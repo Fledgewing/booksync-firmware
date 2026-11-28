@@ -20,6 +20,7 @@
 #include "booksync/interface/StatsWidgets.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/interface/TimeWidgets.h"
+#include "booksync/interface/SyncWidget.h"
 
 namespace booksync {
 // UI reads bounded published values. No scans, writes, parsing or transport in
@@ -52,6 +53,7 @@ class Library {
   virtual DeviceSnapshot deviceStatus() const { return {}; }
   virtual DeviceResult deviceResult() const { return {}; }
   virtual CommandStatus deviceCommand(DeviceCommand) { return CommandStatus::Unavailable; }
+  virtual SyncWidget syncWidget() const { return {}; }
   virtual void readTimeWidgets(TimeWidgetBatch& out) const { out = {}; }
   virtual AccountView accountView() const { return {}; }
   virtual CommandStatus accountAction(AccountFormRequest) { return CommandStatus::Unavailable; }

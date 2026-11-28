@@ -4,6 +4,7 @@
 #include "booksync/ui/widgets/Browse.h"
 #include "booksync/ui/widgets/Continue.h"
 #include "booksync/ui/widgets/Shelf.h"
+#include "booksync/ui/widgets/Sync.h"
 #include "booksync/ui/widgets/TimeDrawing.h"
 namespace booksync {
 void WidgetHost::enter(uint8_t page) {
@@ -12,6 +13,8 @@ void WidgetHost::enter(uint8_t page) {
   accepted_ = false;
   data_.publication = 0;
   data_.windowCount = 0;
+  sync_ = {};
+  syncPublished_ = false;
   library_.requestHomePage(page);
 }
 bool WidgetHost::pollWidgets() {
@@ -33,8 +36,15 @@ bool WidgetHost::pollWidgets() {
     stats_.requested = 0;
     for (auto& statsValue : stats_.cards) statsValue.clear();
     time_ = {};
+    sync_ = {};
+    syncPublished_ = false;
     for (uint8_t i = 0; i < page_.count; ++i) {
       const auto& p = page_.widgets[i];
+      if (p.kind == WidgetKind::Sync && !page_.textOnly) {
+        batch_.syncWidget = true;
+        batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
+        continue;
+      }
       if (isTimeWidget(p.kind) && !page_.textOnly) {
         batch_.timeWidgets |= timeWidgetBit(p.kind == WidgetKind::Clock ? TimeWidget::Clock : TimeWidget::Moon);
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
@@ -85,6 +95,10 @@ bool WidgetHost::pollWidgets() {
       }
     }
     if (batch_.timeWidgets) library_.readTimeWidgets(time_);
+    if (batch_.syncWidget) {
+      sync_ = library_.syncWidget();
+      syncPublished_ = true;
+    }
     return true;
   }
   return changed;
@@ -115,6 +129,19 @@ WidgetView WidgetHost::view(uint8_t widget) const {
   if (widget >= page_.count) return {WidgetState::Error};
   if (!accepted_) return {WidgetState::Error};
   if (data_.windowCount > LibraryBatchRequests) return {WidgetState::Error};
+  if (page_.widgets[widget].kind == WidgetKind::Sync) {
+    const auto* sync = syncCard(widget);
+    if (!sync) return {};
+    const auto state = widgets::Sync::syncState(*sync);
+    const auto mapped = state == TimeCardState::Ready         ? WidgetState::Known
+                        : state == TimeCardState::Empty       ? WidgetState::Empty
+                        : state == TimeCardState::Off         ? WidgetState::Off
+                        : state == TimeCardState::Unsupported ? WidgetState::Unsupported
+                        : state == TimeCardState::Oversize    ? WidgetState::Oversize
+                        : state == TimeCardState::Unavailable ? WidgetState::Error
+                                                              : WidgetState::NotSaved;
+    return {mapped, nullptr, 0, 0, sync->status.stale};
+  }
   if (isStatsWidget(page_.widgets[widget].kind)) {
     const auto* statsValue = statsCard(widget);
     if (!statsValue) return {};
@@ -186,6 +213,11 @@ WidgetView WidgetHost::view(uint8_t widget) const {
          : kind == WidgetKind::Shelf  ? widgets::Shelf::view(viewValue)
                                       : widgets::Browse::view(viewValue);
 }
+const SyncWidget* WidgetHost::syncCard(uint8_t widget) const {
+  if (widget >= page_.count || page_.textOnly || page_.widgets[widget].kind != WidgetKind::Sync || !syncPublished_)
+    return nullptr;
+  return &sync_;
+}
 const StatsCard* WidgetHost::statsCard(uint8_t widget) const {
   if (widget >= page_.count || page_.textOnly || !isStatsWidget(page_.widgets[widget].kind)) return nullptr;
   const auto id = statsWidgetKind(page_.widgets[widget].kind);
@@ -211,6 +243,15 @@ bool WidgetHost::widgetCell(uint8_t widget, WidgetBox itemBox, uint8_t itemIndex
 }
 uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
   if (widget >= page_.count) return 0;
+  if (page_.widgets[widget].kind == WidgetKind::Sync) {
+    const auto* sync = syncCard(widget);
+    widgets::SyncDrawing drawing;
+    if (!sync || !widgets::Sync::layoutSync(*sync,itemBox,drawing) || !drawing.action.width) return 0;
+    return sync->canSync &&
+                   (view(widget).viewState == WidgetState::Known || view(widget).viewState == WidgetState::Empty)
+               ? 1
+               : 0;
+  }
   if (isTimeWidget(page_.widgets[widget].kind)) return 0;
   const auto viewValue = view(widget);
   if (page_.widgets[widget].kind != WidgetKind::Shelf || viewValue.viewState != WidgetState::Known) return 1;
@@ -221,6 +262,13 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
 }
 uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y) const {
   if (widget >= page_.count) return 255;
+  if (page_.widgets[widget].kind == WidgetKind::Sync) {
+    const auto* sync = syncCard(widget);
+    widgets::SyncDrawing drawing;
+    if (!sync || !widgets::Sync::layoutSync(*sync, itemBox, drawing) || !drawing.action.width) return 255;
+    const auto& c = drawing.action;
+    return x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height ? 0 : 255;
+  }
   if (isTimeWidget(page_.widgets[widget].kind)) {
     if (!widgets::timeBoxFits(itemBox)) return 255;
     const auto state = view(widget).viewState;
@@ -247,6 +295,15 @@ bool WidgetHost::retryWidget(uint8_t widget) {
 CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
   if (pending_ || widget >= page_.count) return CommandStatus::Unavailable;
   const auto viewValue = view(widget);
+  if (page_.widgets[widget].kind == WidgetKind::Sync) {
+    const auto* sync = syncCard(widget);
+    const auto account = library_.accountView();
+    if (itemIndex || !sync || !sync->canSync || !account.available || !account.signedIn || !account.syncReady ||
+        sync->scope.owner != account.ticket.owner || sync->scope.epoch != account.ticket.epoch ||
+        (viewValue.viewState != WidgetState::Known && viewValue.viewState != WidgetState::Empty))
+      return CommandStatus::Unavailable;
+    return library_.submit(Intent::Sync);
+  }
   if (viewValue.viewState != WidgetState::Known || itemIndex >= viewValue.count) return CommandStatus::Unavailable;
   if (page_.widgets[widget].kind == WidgetKind::Continue) return library_.submit(Intent::OpenLastBook);
   if (page_.widgets[widget].kind == WidgetKind::Shelf) return library_.open(viewValue.rows[itemIndex].key);

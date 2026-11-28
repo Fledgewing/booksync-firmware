@@ -51,6 +51,7 @@
 #include "booksync/ui/widgets/Year.h"
 #include "booksync/ui/widgets/Clock.h"
 #include "booksync/ui/widgets/Moon.h"
+#include "booksync/ui/widgets/Sync.h"
 #include "components/BookSyncPresentation.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -289,6 +290,8 @@ class ShellActivity final : public Activity {
   }
   const char* kindTitle(WidgetKind kind) const {
     switch (kind) {
+      case WidgetKind::Sync:
+        return tr(STR_HOME_SYNC_NOW);
       case WidgetKind::Clock:
         return tr(STR_HOME_CLOCK);
       case WidgetKind::Moon:
@@ -320,6 +323,123 @@ class ShellActivity final : public Activity {
     renderer.beginTextClip(x,rect.y+cell.y,cell.width,cell.height);
     while(*cursor){const auto cp=utf8NextCodepoint(&cursor);int32_t advance=0;int top=0;if(!renderer.getCodepointMetrics(font,cp,style,advance,top))continue;const int pixels=(advance*scale/256+8)/16;if(x+pixels>right)break;x+=renderer.drawScaledCodepoint(font,cp,style,x,baseline,scale);}
     renderer.endTextClip();
+  }
+  void paintSyncWidget(uint8_t index, Rect rect, bool selected) const {
+    const auto* value = widgets->syncCard(index);
+    widgets::SyncDrawing drawing;
+    const bool fitted = value ? widgets::Sync::layoutSync(*value, widgetBox(index), drawing) : false;
+    renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
+    if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
+    if (!fitted) {
+      paintFittedText(UI_10_FONT_ID, rect.x + 10, rect.y + 6, tr(STR_HOME_SYNC_NOW), rect.width - 20);
+      paintFittedText(SMALL_FONT_ID, rect.x + 10, rect.y + 32,
+                      value ? tr(STR_HOME_WIDGET_SMALL_TILE) : stateText(widgets->view(index).viewState),
+                      rect.width - 20);
+      return;
+    }
+    const int ix = rect.x + rect.width - 25, iy = rect.y + 7;
+    renderer.drawLine(ix, iy + 7, ix + 3, iy + 2);
+    renderer.drawLine(ix + 3, iy + 2, ix + 12, iy + 2);
+    renderer.drawLine(ix + 12, iy + 2, ix + 15, iy + 7);
+    renderer.drawLine(ix + 15, iy + 7, ix + 15, iy);
+    renderer.drawLine(ix + 15, iy + 7, ix + 9, iy + 7);
+    renderer.drawLine(ix + 15, iy + 10, ix + 12, iy + 15);
+    renderer.drawLine(ix + 12, iy + 15, ix + 3, iy + 15);
+    renderer.drawLine(ix + 3, iy + 15, ix, iy + 10);
+    renderer.drawLine(ix, iy + 10, ix, iy + 17);
+    renderer.drawLine(ix, iy + 10, ix + 6, iy + 10);
+    const auto state = value ? widgets::Sync::syncState(*value) : TimeCardState::Unavailable;
+    for (uint8_t i = 0; i < drawing.count; ++i) {
+      const auto& mark = drawing.marks[i];
+      const auto& c = mark.cell;
+      char caption[96]{};
+      const char* text = caption;
+      int font = SMALL_FONT_ID;
+      const bool emphasized = mark.line == widgets::SyncLine::Title || mark.line == widgets::SyncLine::Action;
+      switch (mark.line) {
+        case widgets::SyncLine::Title:
+          text = tr(STR_HOME_SYNC_NOW);
+          font = UI_10_FONT_ID;
+          break;
+        case widgets::SyncLine::Age:
+          font = BITTER_16_FONT_ID;
+          if (!value->ageKnown) {
+            text = tr(STR_HOME_SYNC_SAVED_RESULT);
+            font = UI_10_FONT_ID;
+          } else if (value->ageSeconds >= 86400)
+            std::snprintf(caption, sizeof(caption), tr(STR_HOME_SYNC_DAYS_FORMAT),
+                          static_cast<unsigned long>(value->ageSeconds / 86400));
+          else if (value->ageSeconds >= 3600)
+            std::snprintf(caption, sizeof(caption), tr(STR_HOME_SYNC_HOURS_FORMAT),
+                          static_cast<unsigned long>(value->ageSeconds / 3600));
+          else if (value->ageSeconds >= 60)
+            std::snprintf(caption, sizeof(caption), tr(STR_HOME_SYNC_MINUTES_FORMAT),
+                          static_cast<unsigned long>(value->ageSeconds / 60));
+          else {
+            text = tr(STR_HOME_SYNC_JUST_NOW);
+            font = UI_10_FONT_ID;
+          }
+          break;
+        case widgets::SyncLine::Check:
+          text =
+              value->issue == SyncIssue::ClockUnknown ? tr(STR_HOME_SYNC_TIME_UNKNOWN) : tr(STR_HOME_SYNC_LAST_CHECK);
+          break;
+        case widgets::SyncLine::Action:
+          text = tr(STR_HOME_SYNC_NOW);
+          font = UI_10_FONT_ID;
+          break;
+        case widgets::SyncLine::Stale:
+          std::snprintf(caption, sizeof(caption), tr(STR_HOME_SAVED_DAYS_FORMAT),
+                        static_cast<unsigned long>(value->status.ageDays));
+          break;
+        case widgets::SyncLine::Retry:
+          text = tr(STR_RETRY);
+          break;
+        default:
+          text = state == TimeCardState::Off           ? tr(STR_HOME_SOURCE_OFF)
+                 : state == TimeCardState::Unsupported ? tr(STR_HOME_SYNC_UNSUPPORTED)
+                 : state == TimeCardState::Empty       ? tr(STR_HOME_SYNC_EMPTY)
+                 : state == TimeCardState::NotSaved    ? tr(STR_HOME_SYNC_NOT_CONNECTED)
+                                                       : tr(STR_HOME_WIDGET_DATA_ERROR);
+          break;
+      }
+      if (mark.line == widgets::SyncLine::State) {
+        std::snprintf(caption, sizeof(caption), "%s", text);
+        size_t split = 0, lastSpace = 0;
+        while (caption[split]) {
+          if (caption[split] == ' ') lastSpace = split;
+          if ((static_cast<unsigned char>(caption[split + 1]) & 0xc0) == 0x80) {
+            ++split;
+            continue;
+          }
+          const char held = caption[split + 1];
+          caption[split + 1] = 0;
+          const bool fits = renderer.getTextWidth(font, caption) <= c.width;
+          caption[split + 1] = held;
+          if (!fits) break;
+          ++split;
+        }
+        if (caption[split] && lastSpace) split = lastSpace;
+        const bool wrapped = caption[split] != 0 && lastSpace != 0;
+        if (wrapped) caption[split] = 0;
+        renderer.beginTextClip(rect.x + c.x, rect.y + c.y, c.width, c.height);
+        auto ink = renderer.getTextVerticalBounds(font, caption);
+        paintFittedText(font, rect.x + c.x, rect.y + c.y - ink.top, caption, c.width);
+        if (wrapped) {
+          const auto* second = caption + split + 1;
+          ink = renderer.getTextVerticalBounds(font, second);
+          paintFittedText(font, rect.x + c.x, rect.y + c.y + 20 - ink.top, second, c.width);
+        }
+        renderer.endTextClip();
+        continue;
+      }
+      renderer.beginTextClip(rect.x + c.x, rect.y + c.y, c.width, c.height);
+      const auto style = emphasized ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+      const auto ink = renderer.getTextVerticalBounds(font, text, style);
+      const int ty = rect.y + c.y - ink.top + std::max(0, (c.height - (ink.bottom - ink.top)) / 2);
+      paintFittedText(font, rect.x + c.x, ty, text, c.width, true, style);
+      renderer.endTextClip();
+    }
   }
   void paintTimeWidget(uint8_t index, Rect rect, bool selected) const {
     const auto kind = widgets->page().widgets[index].kind;
@@ -1399,6 +1519,7 @@ class ShellActivity final : public Activity {
 #else
     const bool selected = focus == index && !mappedInput.hasTouch();
 #endif
+    if (p.kind == WidgetKind::Sync) { paintSyncWidget(index,r,selected); return; }
     if (isTimeWidget(p.kind)) {
       paintTimeWidget(index, r, selected);
       return;
@@ -2294,7 +2415,7 @@ class ShellActivity final : public Activity {
           for (uint8_t i = 0; i < count; ++i) {
             const auto r = tileRect(i);
             if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) {
-              if (isTimeWidget(widgets->page().widgets[i].kind) &&
+              if ((isTimeWidget(widgets->page().widgets[i].kind) || widgets->page().widgets[i].kind == WidgetKind::Sync) &&
                   widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) == 255)
                 continue;
               if (!widgets->retryWidget(i)) {
@@ -2399,7 +2520,9 @@ class ShellActivity final : public Activity {
     const char* action = lastAvailable && (!widgets || !widgets->page().revision) ? tr(STR_OPEN) : "";
     if (widgets && focus < widgets->page().count) {
       const auto state = widgets->view(focus).viewState;
-      if (!isStatsWidget(widgets->page().widgets[focus].kind) && state == WidgetState::Known &&
+      if (widgets->page().widgets[focus].kind == WidgetKind::Sync && focusRow < widgets->widgetRows(focus,widgetBox(focus)))
+        action = tr(STR_HOME_SYNC_NOW);
+      else if (!isStatsWidget(widgets->page().widgets[focus].kind) && state == WidgetState::Known &&
           focusRow < widgets->widgetRows(focus, widgetBox(focus)))
         action = widgets->page().widgets[focus].kind == WidgetKind::Browse ? tr(STR_HOME_BROWSE) : tr(STR_OPEN);
       else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus))

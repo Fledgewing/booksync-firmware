@@ -359,8 +359,8 @@ LayoutEditStatus LayoutEditor::prepare(LayoutInput input, const char* device, La
                            : edit.widget == WidgetKind::When     ? "when-you-read"
                            : edit.widget == WidgetKind::Records  ? "reading-records"
                            : edit.widget == WidgetKind::Monthly  ? "monthly-reading"
-                                                                 : edit.widget == WidgetKind::Clock ? "clock" : edit.widget == WidgetKind::Moon ? "moon" : nullptr;
-      const bool timeWidget = isTimeWidget(edit.widget) || isStatsWidget(edit.widget);
+                                                                 : edit.widget == WidgetKind::Sync ? "sync" : edit.widget == WidgetKind::Clock ? "clock" : edit.widget == WidgetKind::Moon ? "moon" : nullptr;
+      const bool timeWidget = isTimeWidget(edit.widget) || isStatsWidget(edit.widget) || edit.widget == WidgetKind::Sync;
       if (!widget || (!std::strcmp(device, "x3") && timeWidget)) return LayoutEditStatus::Invalid;
       const uint8_t h = edit.widget == WidgetKind::Browse || timeWidget ? 1 : 2;
       const uint8_t width = timeWidget && edit.widget != WidgetKind::Year && edit.widget != WidgetKind::Monthly && edit.widget != WidgetKind::Records ? 1 : 2;

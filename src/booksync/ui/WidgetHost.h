@@ -35,6 +35,7 @@ class WidgetHost {
   const StatsRecords* statsRecords(uint8_t widget) const;
   const StatsGoal* statsGoal(uint8_t widget) const;
   const StatsForecast* statsForecast(uint8_t widget) const;
+  const SyncWidget* syncCard(uint8_t widget) const;
   const ClockWidget* clockCard(uint8_t widget) const;
   const MoonWidget* moonCard(uint8_t widget) const;
   auto widgetCell(uint8_t widget, WidgetBox itemBox, uint8_t itemIndex, WidgetCell& itemCell) const -> bool;
@@ -52,10 +53,12 @@ class WidgetHost {
   StatsWidgetBatch stats_{};
   DeliveryTicket statsAccount_{};
   TimeWidgetBatch time_{};
+  SyncWidget sync_{};
+  bool syncPublished_ = false;
   WindowBatchRequest batch_{};
   uint8_t wanted_ = 0;
   bool pending_ = true, accepted_ = false;
 };
-static_assert(sizeof(WidgetHost) <= 10 * 1024 + sizeof(TimeWidgetBatch));
+static_assert(sizeof(WidgetHost) <= 11 * 1024);
 WidgetView boundedWidget(const LibraryWindow&, const WindowSpan&, WindowRequest);
 }  // namespace booksync
