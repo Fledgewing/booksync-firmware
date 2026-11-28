@@ -8,7 +8,8 @@
 #include "booksync/services/Clock.h"
 namespace booksync {
 namespace {
-bool savedAwardDate(const char* text, ClockStatus clock, AchievementWidget& out) {
+// Keep the timezone conversion frame separate from the summary projection.
+__attribute__((noinline)) bool savedAwardDate(const char* text, ClockStatus clock, AchievementWidget& out) {
   const auto checked = projectClock(clock.evidence, clock.utcSeconds, clock.local);
   if (!checked.hasDateTime() || checked.utcOffsetSeconds != clock.utcOffsetSeconds) return false;
   const auto n = std::strlen(text);
