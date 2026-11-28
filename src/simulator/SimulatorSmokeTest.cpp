@@ -12257,6 +12257,7 @@ void prepareSimulatorSmokeState() {
   runUpdateInstallScenario();
   runClockProvenanceScenario();
   runDeviceBridgeScenario();
+  runBatterySourceScenario();
   runRemindersScenario();
   runLookupPoolScenario();
   runLookupCaptureScenario();
