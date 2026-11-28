@@ -737,9 +737,9 @@ class CatalogActivity final : public Activity {
       for (uint8_t i = 0; i < catalog_->catalogChoices().count; ++i) {
         const int y = top + 148 + i * 64;
         const auto action = catalogRect(46, y, 388, 52);
-        BookSyncPresentation::outline(renderer, presentation(), action, catalogFocused(i), !textOnly_);
+        BookSyncPresentation::outline(renderer, presentation(), action, catalogFocused(i));
 #ifdef SIMULATOR
-        recordCatalogControl(action, catalogFocused(i) && !mappedInput.hasTouch(), !textOnly_);
+        recordCatalogControl(action, catalogFocused(i) && !mappedInput.hasTouch());
 #endif
         text(catalogRect(59, y + 16, 255, 24), catalog_->catalogChoices().rows[i].label.data(), 16, true);
         const auto& choice = catalog_->catalogChoices().rows[i];
