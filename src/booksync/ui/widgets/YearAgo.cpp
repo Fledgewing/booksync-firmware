@@ -17,6 +17,7 @@ PersonalCardState YearAgo::datedState(const YearAgoWidget& value) {
     return PersonalCardState::Unavailable;
   if ((value.secondsKnown && value.seconds / 60 > 9999) || (value.daysKnown && value.days > 9999))
     return PersonalCardState::Oversize;
+  if (value.percentKnown && value.percent > 100) return PersonalCardState::Unavailable;
   if (value.stopKnown && value.pages && value.stop > value.pages) return PersonalCardState::Unavailable;
   return PersonalCardState::Ready;
 }

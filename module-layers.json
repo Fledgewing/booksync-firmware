@@ -11769,12 +11769,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/YearAgo.cpp": {
-      "role": "ui",
-      "rationale": "Approved read-only dated Home card renders cached Library history with no source access."
+      "rationale": "Approved read-only dated Home card renders cached Library history with no source access.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/YearAgo.h": {
-      "role": "ui",
-      "rationale": "Approved read-only dated Home card renders cached Library history with no source access."
+      "rationale": "Approved read-only dated Home card renders cached Library history with no source access.",
+      "role": "ui"
     },
     "src/clippings/ClipTextBuilder.cpp": {
       "includes": [

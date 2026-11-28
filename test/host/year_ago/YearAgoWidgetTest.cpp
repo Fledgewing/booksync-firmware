@@ -149,3 +149,20 @@ TEST(YearAgoValue, ValuesBeyondTheCompactMetricWidthBecomeExplicitlyOversize) {
   value.days = 10000;
   EXPECT_EQ(widgets::YearAgo::datedState(value), PersonalCardState::Oversize);
 }
+
+TEST(YearAgoValue, CapturedWholeBookFractionSurvivesUnknownEpubPage) {
+  auto v = known();
+  v.stopKnown = false;
+  v.percentKnown = true;
+  v.percent = 37;
+  EXPECT_EQ(widgets::YearAgo::datedState(v), PersonalCardState::Ready);
+  EXPECT_EQ(widgets::YearAgo::historicalPercent(v), 37);
+  v.percent = 0;
+  EXPECT_EQ(widgets::YearAgo::historicalPercent(v), 0);
+}
+TEST(YearAgoValue, ImpossibleCapturedPercentageIsUnavailable) {
+  auto v = known();
+  v.percentKnown = true;
+  v.percent = 101;
+  EXPECT_EQ(widgets::YearAgo::datedState(v), PersonalCardState::Unavailable);
+}
