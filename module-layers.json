@@ -10613,20 +10613,20 @@
       "role": "services"
     },
     "src/booksync/services/Battery.cpp": {
-      "role": "services",
-      "rationale": "Pooled measured native rates; charging, unknown-clock and history gaps are excluded."
+      "rationale": "Pooled measured native rates; charging, unknown-clock and history gaps are excluded.",
+      "role": "services"
     },
     "src/booksync/services/Battery.h": {
-      "role": "services",
-      "rationale": "Hardware-free bounded native battery measurements and evidence thresholds."
+      "rationale": "Hardware-free bounded native battery measurements and evidence thresholds.",
+      "role": "services"
     },
     "src/booksync/services/BatteryCapture.cpp": {
-      "role": "services",
-      "rationale": "Retry exact unacknowledged measurement and break unavailable intervals."
+      "rationale": "Retry exact unacknowledged measurement and break unavailable intervals.",
+      "role": "services"
     },
     "src/booksync/services/BatteryCapture.h": {
-      "role": "services",
-      "rationale": "Bounded single-producer transition capture; no native reader timer or paint dependency."
+      "rationale": "Bounded single-producer transition capture; no native reader timer or paint dependency.",
+      "role": "services"
     },
     "src/booksync/services/CatalogJobs.cpp": {
       "rationale": "F21 scoped catalog generations and refresh leases; worker-only F16 streaming through F11 admission into F13 snapshots, with F12 presentation retirement kept independent.",
@@ -11072,12 +11072,12 @@
       "role": "services"
     },
     "src/booksync/storage/BatteryJournal.cpp": {
-      "role": "storage",
-      "rationale": "F06 segment publication, per-record CRC, retained future/corrupt sources and permanent cap gap."
+      "rationale": "F06 segment publication, per-record CRC, retained future/corrupt sources and permanent cap gap.",
+      "role": "storage"
     },
     "src/booksync/storage/BatteryJournal.h": {
-      "role": "storage",
-      "rationale": "Device-qualified append-only battery source with cooperative recovery and no eviction."
+      "rationale": "Device-qualified append-only battery source with cooperative recovery and no eviction.",
+      "role": "storage"
     },
     "src/booksync/storage/FilePublish.cpp": {
       "rationale": "F06 worker-only publication mechanics use HAL storage; no UI, adapter or reader dependency.",
@@ -11196,12 +11196,12 @@
       "role": "system"
     },
     "src/booksync/system/BatteryRuntime.cpp": {
-      "role": "system",
-      "rationale": "Native HAL and immutable physical-reader identity; separate path construction cannot change reader migration state. Serialized before SD shutdown with no network activation."
+      "rationale": "Native HAL and immutable physical-reader identity; separate path construction cannot change reader migration state. Serialized before SD shutdown with no network activation.",
+      "role": "system"
     },
     "src/booksync/system/BatteryRuntime.h": {
-      "role": "system",
-      "rationale": "Main-task bridge for native checked battery capture outside rendering."
+      "rationale": "Main-task bridge for native checked battery capture outside rendering.",
+      "role": "system"
     },
     "src/booksync/system/Bootstrap.cpp": {
       "includes": [
