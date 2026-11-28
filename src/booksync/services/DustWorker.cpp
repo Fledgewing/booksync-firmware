@@ -77,7 +77,7 @@ void DustWorker::begin(DustCapture* capture, ClockStatus clock) {
   day_ = 0;
   dayKnown_ = dustDay(clock, day_);
   selectedPick_ = 0;
-  claimsCount_ = observedClaims_ = poolCount_ = 0;
+  claimsCount_ = observedClaims_ = poolCount_ = openingsCount_ = openingPosition_ = 0;
   rowOrdinal_ = collisions_ = 0;
   after_ = totalBytes_ = claimBytes_ = claimId_ = 0;
   unproven_ = false;
@@ -150,7 +150,13 @@ bool DustWorker::tick(ClockStatus clock) {
     uint64_t id = 0;
     const auto step = history_.next("native", "local-unbound", after_, id);
     if (step == storage::JournalResult::NotFound) {
-      stage_ = Stage::Index;
+      if (!claimsCount_) return fail(observedClaims_ ? TimeCardState::Empty : TimeCardState::NotSaved);
+      const auto recovered = nativeHistory_.recover();
+      if (recovered != storage::JournalResult::Ok)
+        return fail(recovered == storage::JournalResult::RecoveryRequired ? TimeCardState::Unsupported
+                                                                          : TimeCardState::Unavailable);
+      after_ = 0;
+      stage_ = Stage::NativeJournal;
       return false;
     }
     if (step != storage::JournalResult::Ok) return fail(TimeCardState::Unavailable);
@@ -169,6 +175,25 @@ bool DustWorker::tick(ClockStatus clock) {
       }
     }
 
+    return false;
+  }
+  if (stage_ == Stage::NativeJournal) {
+    uint64_t id = 0;
+    const auto step = nativeHistory_.next("native", "local-unbound", after_, id);
+    if (step == storage::JournalResult::NotFound) {
+      stage_ = Stage::Index;
+      return false;
+    }
+    if (step != storage::JournalResult::Ok) return fail(TimeCardState::Unavailable);
+    after_ = id;
+    auto& saved = decodedEntry_;
+    if (nativeHistory_.read(id, saved, scratch_.data(), scratch_.size()) != storage::JournalResult::Ok)
+      return fail(TimeCardState::Unavailable);
+    if (saved.document == "native-source") {
+      if (!reader::Capture::decodeOpen(saved.payload, decodedOpening_)) return fail(TimeCardState::Unsupported);
+      if (openingsCount_ == MaxPool) return fail(TimeCardState::Oversize);
+      openings_[openingsCount_++] = {id, pathHash(decodedOpening_.path)};
+    }
     return false;
   }
   if (stage_ == Stage::Index) {
@@ -209,8 +234,27 @@ bool DustWorker::tick(ClockStatus clock) {
       }
       claimBytes_ = claim.bytes;
       claimId_ = claims_[n - 1].id;
+      openingPosition_ = 0;
+      stage_ = Stage::OpenCheck;
+      return false;
+    }
+    return false;
+  }
+  if (stage_ == Stage::OpenCheck) {
+    if (openingPosition_ == openingsCount_) {
       stage_ = Stage::Verify;
       return false;
+    }
+    const auto ref = openings_[openingPosition_++];
+    if (ref.hash != pathHash(row_.path.data())) return false;
+    if (++collisions_ > 1024) return fail(TimeCardState::Oversize);
+    auto& saved = decodedEntry_;
+    if (nativeHistory_.read(ref.id, saved, scratch_.data(), scratch_.size()) != storage::JournalResult::Ok ||
+        !reader::Capture::decodeOpen(saved.payload, decodedOpening_))
+      return fail(TimeCardState::Unavailable);
+    if (decodedOpening_.path == row_.path.data()) {
+      verifier_.reset();
+      stage_ = Stage::Index;
     }
     return false;
   }

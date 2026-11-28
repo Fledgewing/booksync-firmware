@@ -211,3 +211,23 @@ TEST_F(DustWorkerTest, CachedFileAgeHidesImmediatelyWhenClockIsUnknownOrAnotherD
   EXPECT_FALSE(value.fileAgeKnown);
   EXPECT_EQ(card.events.size(), events);
 }
+TEST_F(DustWorkerTest, ARecordedOpeningBeforeAcquisitionStillExcludesThatFullPath) {
+  reader::Capture old(nativeJournal);
+  ASSERT_EQ(old.open("/book.epub", 1), storage::JournalResult::Ok);
+  file("/book.epub", "Recorded old path");
+  ASSERT_TRUE(index.commit());
+  DustWorker worker(index, history, {"/native", "/native.tmp", "/native.bak"});
+  worker.begin(&capture, clock);
+  run(worker);
+  EXPECT_EQ(worker.result().status.state, TimeCardState::Empty);
+}
+TEST_F(DustWorkerTest, AnotherFullPathWithTheSameBasenameDoesNotExcludeANewFile) {
+  reader::Capture old(nativeJournal);
+  ASSERT_EQ(old.open("/other/book.epub", 1), storage::JournalResult::Ok);
+  file("/book.epub", "New local path");
+  ASSERT_TRUE(index.commit());
+  DustWorker worker(index, history, {"/native", "/native.tmp", "/native.bak"});
+  worker.begin(&capture, clock);
+  run(worker);
+  EXPECT_EQ(worker.result().status.state, TimeCardState::Ready);
+}
