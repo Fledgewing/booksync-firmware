@@ -11,6 +11,8 @@ class Http final : public HttpPort {
   unsigned calls = 0;
   int status = 200;
   std::string user, key, path, body = R"({"items":[],"hasMore":false,"total":0})";
+  std::string dashboard=R"({"achievements":{"earned":3,"total":12}})";
+  int finalStatus=200;
   size_t offset = 0;
   int open(const HttpLogin& login, const char*, std::string_view route, std::string_view, size_t) override {
     ++calls;
@@ -21,12 +23,13 @@ class Http final : public HttpPort {
     return status;
   }
   int read(char* out, size_t bytes) override {
-    const auto count = std::min(bytes, body.size() - offset);
-    memcpy(out, body.data() + offset, count);
+    const auto& reply=path=="/koreader/plugin/catalog/dashboard"?dashboard:body;
+    const auto count = std::min(bytes, reply.size() - offset);
+    memcpy(out, reply.data() + offset, count);
     offset += count;
     return count;
   }
-  int finish() override { return status; }
+  int finish() override { return status==200?finalStatus:status; }
   void close() override {}
 };
 class LiveAdapterTest : public testing::Test {
@@ -35,6 +38,7 @@ class LiveAdapterTest : public testing::Test {
   LiveAdapter adapter{http};
   Account first{adapter}, second{adapter};
   CredentialCapture capture;
+  void SetUp()override {card={};}
   AuthError restore(Account& account, const char* user) {
     char key[] = "0123456789abcdef0123456789abcdef";
     EXPECT_TRUE(capture.capture(LoginKind::Sync, "synthetic-origin", user, key, 32, true));
@@ -131,4 +135,26 @@ TEST_F(LiveAdapterTest, WorkerSessionRetirementDropsTheParserButPreservesItsLogi
   EXPECT_FALSE(adapter.startCatalog("synthetic-device"));
   EXPECT_TRUE(adapter.selectSyncSession(owner));
   EXPECT_TRUE(adapter.startCatalog("synthetic-device"));
+}
+
+TEST_F(LiveAdapterTest, RequestedAwardsAreSavedOnlyInsideTheSelectedAdmittedSession) {
+ ASSERT_EQ(restore(first,"first"),AuthError::None);ASSERT_EQ(restore(second,"second"),AuthError::None);
+ const auto owner=first.snapshot().syncOwner;ASSERT_TRUE(adapter.requestAchievementSummary(owner));EXPECT_EQ(http.calls,0);
+ AchievementSummary out;uint64_t revision=0;bool stale=false;
+ ASSERT_TRUE(adapter.cachedAchievementSummary(owner,out,revision,stale));EXPECT_EQ(out.availability,AchievementAvailability::NotSaved);
+ card.events.clear();ASSERT_TRUE(adapter.cachedAchievementSummary(owner,out,revision,stale));EXPECT_TRUE(card.events.empty());
+ ASSERT_TRUE(adapter.selectSyncSession(owner));ASSERT_TRUE(adapter.startCatalog("synthetic-device"));EXPECT_EQ(http.calls,2);adapter.endSyncSession();
+ ASSERT_TRUE(adapter.cachedAchievementSummary(owner,out,revision,stale));EXPECT_EQ(out.availability,AchievementAvailability::Ready);EXPECT_EQ(out.earned,3);EXPECT_FALSE(stale);
+ EXPECT_FALSE(adapter.cachedAchievementSummary(second.snapshot().syncOwner,out,revision,stale));EXPECT_EQ(out.earned,0);
+}
+TEST_F(LiveAdapterTest, OfflineRestoreUsesTheFullSavedAccountScope) {
+ ASSERT_EQ(restore(first,"first"),AuthError::None);auto owner=first.snapshot().syncOwner;ASSERT_TRUE(adapter.requestAchievementSummary(owner));ASSERT_TRUE(adapter.selectSyncSession(owner));ASSERT_TRUE(adapter.startCatalog("synthetic-device"));adapter.endSyncSession();
+ Http offline;LiveAdapter restored(offline);Account account(restored);CredentialCapture input;char key[]="0123456789abcdef0123456789abcdef";ASSERT_TRUE(input.capture(LoginKind::Sync,"synthetic-origin","first",key,32,true));ASSERT_EQ(account.restoreLogin(input,account.snapshot().ticket),AuthError::None);owner=account.snapshot().syncOwner;ASSERT_TRUE(restored.requestAchievementSummary(owner));AchievementSummary out;uint64_t revision;bool stale;ASSERT_TRUE(restored.cachedAchievementSummary(owner,out,revision,stale));EXPECT_EQ(out.earned,3);EXPECT_EQ(offline.calls,0);
+}
+TEST_F(LiveAdapterTest, FailedFramingKeepsThePreviousSavedAwardsAndMarksThemStale) {
+ ASSERT_EQ(restore(first,"first"),AuthError::None);auto owner=first.snapshot().syncOwner;ASSERT_TRUE(adapter.requestAchievementSummary(owner));ASSERT_TRUE(adapter.selectSyncSession(owner));ASSERT_TRUE(adapter.startCatalog("synthetic-device"));adapter.endSyncSession();
+ http.dashboard=R"({"achievements":{"earned":4,"total":12}})";http.finalStatus=0;ASSERT_TRUE(adapter.selectSyncSession(owner));adapter.startCatalog("synthetic-device");AchievementSummary out;uint64_t revision;bool stale;ASSERT_TRUE(adapter.cachedAchievementSummary(owner,out,revision,stale));EXPECT_EQ(out.earned,3);EXPECT_TRUE(stale);
+}
+TEST_F(LiveAdapterTest, RemovedLoginCannotExposeItsCachedAwards) {
+ ASSERT_EQ(restore(first,"first"),AuthError::None);auto owner=first.snapshot().syncOwner;ASSERT_TRUE(adapter.requestAchievementSummary(owner));ASSERT_EQ(adapter.removeLogin(LoginKind::Sync,owner),AuthError::None);AchievementSummary out;uint64_t revision;bool stale;EXPECT_FALSE(adapter.cachedAchievementSummary(owner,out,revision,stale));EXPECT_FALSE(adapter.requestAchievementSummary(owner));
 }
