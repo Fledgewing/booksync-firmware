@@ -3166,3 +3166,16 @@ Unfinished work is retained at the 1,024-round bound. Existing captures, replies
 intents and results remain unchanged. File framing/round markers never prove a
 remote commit to another entry, account or source. Native projection/mapping must
 independently validate source, user generation, UUID and closed-reader ownership.
+
+## BSB1 native battery observations (version 1)
+
+The native battery history is a separate, device-scoped journal; it does not
+change reader progress, statistics or EPUB caches. Each segment has a 16-byte
+header (`BSB1`, little-endian segment number and row count, zero reserved bytes),
+then up to 64 records. Each 20-byte record contains the 16-byte observation and
+its CRC32. At 32,768 observations capture stops with a permanent gap; old
+observations are not evicted. Unknown power or clock evidence produces gaps,
+never a discharge estimate. Recovery is read-only, validates complete records,
+and admits one segment per work tick. Original and backup files are never
+repaired by a reader. Details and field meanings are in
+[the battery source contract](booksync/F40w-battery-source.md).
