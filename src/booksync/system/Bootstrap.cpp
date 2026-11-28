@@ -2486,7 +2486,7 @@ class ShellActivity final : public Activity {
                                                                                               : "";
     const auto labels =
         mappedInput.mapLabels(firstHint, editing ? tr(STR_SELECT) : action, tr(STR_HOME_PREV), tr(STR_HOME_NEXT));
-    if (compact && !editing) {
+    if (compactHome() && !editing) {
       const auto footer = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
       const int top = footer.y + footer.height - 42;
       renderer.drawLine(footer.x, top, footer.x + footer.width, top);
