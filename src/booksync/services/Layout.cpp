@@ -532,7 +532,8 @@ bool Layout::project(LayoutInput input, const char* device, uint8_t page, HomePa
         const auto widgetId = std::string_view(text_, textLength_);
         WidgetKind kind{};
         bool installed = n == 1 && !g.hidden && installedKind(widgetId, output.textOnly, kind);
-        if (isTimeWidget(kind) && (g.w != 1 || g.h != 1)) installed = false;
+        if ((isTimeWidget(kind) || kind == WidgetKind::Light) && (g.w != 1 || g.h != 1)) installed = false;
+        if (kind == WidgetKind::QuickControls && (g.w != 2 || g.h != 1)) installed = false;
         if (installed) {
           if (output.count == HomeWidgets) {
             LOG_ERR("BSL", "Visible widget budget exceeded");
@@ -603,6 +604,10 @@ bool Layout::installedKind(std::string_view id, bool textOnly, WidgetKind& kind)
     kind = WidgetKind::Browse;
   else if (!textOnly && id == "clock")
     kind = WidgetKind::Clock;
+  else if (!textOnly && id == "light")
+    kind = WidgetKind::Light;
+  else if (!textOnly && id == "reader-toggles")
+    kind = WidgetKind::QuickControls;
   else if (!textOnly && id == "moon")
     kind = WidgetKind::Moon;
   else if (!textOnly && id == "this-week")

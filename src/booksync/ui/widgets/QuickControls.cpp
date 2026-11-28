@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "booksync/ui/widgets/QuickControls.h"
+
+#include "booksync/ui/widgets/TimeDrawing.h"
+namespace booksync::widgets {
+TimeCardState QuickControls::controlsState(const QuickControlsWidget& value) {
+  const auto state = boundedTimeCard(value.status, sizeof(value));
+  if (state != TimeCardState::Ready) return state;
+  if (!value.revision || value.orientation > 3 || value.enabled > 15 || value.targets[0] > 1 || value.targets[1] > 1 ||
+      value.targets[2] > 3 ||
+      ((value.enabled & 8) && (!value.syncReady || !value.syncScope.owner || !value.syncScope.epoch)))
+    return TimeCardState::Unavailable;
+  return state;
+}
+bool QuickControls::layoutControls(const QuickControlsWidget& value, WidgetBox box, ControlsDrawing& out) {
+  out = {};
+  if (box.textOnly || box.width < 350 || box.height < 96) return false;
+  out.title = {10, 6, box.width - 42, 18};
+  const auto state = controlsState(value);
+  if (state == TimeCardState::Ready) {
+    const int width = (box.width - 20 - 27) / 4;
+    const int height = value.status.stale ? 50 : box.height - 43 < 61 ? box.height - 43 : 61;
+    for (unsigned i = 0; i < 4; ++i) out.actions[i] = {10 + static_cast<int>(i) * (width + 9), 31, width, height};
+    if (value.status.stale) out.stale = {10, box.height - 19, box.width - 20, 14};
+  } else {
+    out.message = {10, 30, box.width - 20, 40};
+    if (state == TimeCardState::Oversize || state == TimeCardState::Unavailable)
+      out.retryTarget = {box.width - 70, box.height - 50, 60, 50};
+  }
+  return true;
+}
+}  // namespace booksync::widgets

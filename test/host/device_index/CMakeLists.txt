@@ -42,6 +42,8 @@ add_executable(BookSyncIndexTest IndexTest.cpp
   ${REPO_ROOT}/src/booksync/services/RemindersFacade.cpp
   ${REPO_ROOT}/src/booksync/services/Delivery.cpp
   ${REPO_ROOT}/src/booksync/services/Clock.cpp
+  ${REPO_ROOT}/src/booksync/services/widgets/Light.cpp
+  ${REPO_ROOT}/src/booksync/services/widgets/QuickControls.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Clock.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Moon.cpp
   ${REPO_ROOT}/src/booksync/services/SdIndexSource.cpp)

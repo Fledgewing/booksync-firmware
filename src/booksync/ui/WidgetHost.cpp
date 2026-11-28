@@ -3,6 +3,8 @@
 
 #include "booksync/ui/widgets/Browse.h"
 #include "booksync/ui/widgets/Continue.h"
+#include "booksync/ui/widgets/Light.h"
+#include "booksync/ui/widgets/QuickControls.h"
 #include "booksync/ui/widgets/Shelf.h"
 #include "booksync/ui/widgets/TimeDrawing.h"
 namespace booksync {
@@ -12,6 +14,7 @@ void WidgetHost::enter(uint8_t page) {
   accepted_ = false;
   data_.publication = 0;
   data_.windowCount = 0;
+  deviceCards_ = {};
   library_.requestHomePage(page);
 }
 bool WidgetHost::pollWidgets() {
@@ -33,8 +36,15 @@ bool WidgetHost::pollWidgets() {
     stats_.requested = 0;
     for (auto& statsValue : stats_.cards) statsValue.clear();
     time_ = {};
+    deviceCards_ = {};
     for (uint8_t i = 0; i < page_.count; ++i) {
       const auto& p = page_.widgets[i];
+      if ((p.kind == WidgetKind::Light || p.kind == WidgetKind::QuickControls) && !page_.textOnly) {
+        batch_.deviceWidgets |=
+            deviceWidgetBit(p.kind == WidgetKind::Light ? DeviceWidget::Light : DeviceWidget::QuickControls);
+        batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
+        continue;
+      }
       if (isTimeWidget(p.kind) && !page_.textOnly) {
         batch_.timeWidgets |= timeWidgetBit(p.kind == WidgetKind::Clock ? TimeWidget::Clock : TimeWidget::Moon);
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
@@ -85,6 +95,7 @@ bool WidgetHost::pollWidgets() {
       }
     }
     if (batch_.timeWidgets) library_.readTimeWidgets(time_);
+    if (batch_.deviceWidgets) library_.readDeviceWidgets(deviceCards_);
     return true;
   }
   return changed;
@@ -115,6 +126,21 @@ WidgetView WidgetHost::view(uint8_t widget) const {
   if (widget >= page_.count) return {WidgetState::Error};
   if (!accepted_) return {WidgetState::Error};
   if (data_.windowCount > LibraryBatchRequests) return {WidgetState::Error};
+  if (page_.widgets[widget].kind == WidgetKind::Light || page_.widgets[widget].kind == WidgetKind::QuickControls) {
+    const auto* light = lightCard(widget);
+    const auto* controls = controlsCard(widget);
+    if (!light && !controls) return {};
+    const auto status = light ? light->status : controls->status;
+    const auto state = light ? widgets::Light::lightState(*light) : widgets::QuickControls::controlsState(*controls);
+    const auto mapped = state == TimeCardState::Ready         ? WidgetState::Known
+                        : state == TimeCardState::Off         ? WidgetState::Off
+                        : state == TimeCardState::Empty       ? WidgetState::Empty
+                        : state == TimeCardState::NotSaved    ? WidgetState::NotSaved
+                        : state == TimeCardState::Unsupported ? WidgetState::Unsupported
+                        : state == TimeCardState::Oversize    ? WidgetState::Oversize
+                                                              : WidgetState::Error;
+    return {mapped, nullptr, 0, 0, status.stale};
+  }
   if (isStatsWidget(page_.widgets[widget].kind)) {
     const auto* statsValue = statsCard(widget);
     if (!statsValue) return {};
@@ -186,6 +212,18 @@ WidgetView WidgetHost::view(uint8_t widget) const {
          : kind == WidgetKind::Shelf  ? widgets::Shelf::view(viewValue)
                                       : widgets::Browse::view(viewValue);
 }
+const QuickControlsWidget* WidgetHost::controlsCard(uint8_t widget) const {
+  if (widget >= page_.count || page_.textOnly || page_.widgets[widget].kind != WidgetKind::QuickControls ||
+      !(deviceCards_.requested & deviceWidgetBit(DeviceWidget::QuickControls)))
+    return nullptr;
+  return &deviceCards_.controls;
+}
+const LightWidget* WidgetHost::lightCard(uint8_t widget) const {
+  if (widget >= page_.count || page_.textOnly || page_.widgets[widget].kind != WidgetKind::Light ||
+      !(deviceCards_.requested & deviceWidgetBit(DeviceWidget::Light)))
+    return nullptr;
+  return &deviceCards_.light;
+}
 const StatsCard* WidgetHost::statsCard(uint8_t widget) const {
   if (widget >= page_.count || page_.textOnly || !isStatsWidget(page_.widgets[widget].kind)) return nullptr;
   const auto id = statsWidgetKind(page_.widgets[widget].kind);
@@ -211,6 +249,18 @@ bool WidgetHost::widgetCell(uint8_t widget, WidgetBox itemBox, uint8_t itemIndex
 }
 uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
   if (widget >= page_.count) return 0;
+  const auto* controls = controlsCard(widget);
+  if (controls) {
+    widgets::ControlsDrawing drawing;
+    if (!widgets::QuickControls::layoutControls(*controls, itemBox, drawing)) return 0;
+    return view(widget).viewState == WidgetState::Known ? 4 : 0;
+  }
+  const auto* light = lightCard(widget);
+  if (light) {
+    widgets::LightDrawing drawing;
+    if (!widgets::Light::layoutLight(*light, itemBox, drawing)) return 0;
+    return view(widget).viewState == WidgetState::Known || view(widget).viewState == WidgetState::Off ? 2 : 0;
+  }
   if (isTimeWidget(page_.widgets[widget].kind)) return 0;
   const auto viewValue = view(widget);
   if (page_.widgets[widget].kind != WidgetKind::Shelf || viewValue.viewState != WidgetState::Known) return 1;
@@ -221,6 +271,32 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
 }
 uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y) const {
   if (widget >= page_.count) return 255;
+  if (const auto* light = lightCard(widget)) {
+    widgets::LightDrawing drawing;
+    if (!widgets::Light::layoutLight(*light, itemBox, drawing)) return 255;
+    if (drawing.retryTarget.width) {
+      const auto& c = drawing.retryTarget;
+      return x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height ? 0 : 255;
+    }
+    for (uint8_t i = 0; i < 2; ++i) {
+      const auto& c = drawing.actions[i];
+      if (c.width && x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height) return i;
+    }
+    return 255;
+  }
+  if (const auto* controls = controlsCard(widget)) {
+    widgets::ControlsDrawing drawing;
+    if (!widgets::QuickControls::layoutControls(*controls, itemBox, drawing)) return 255;
+    if (drawing.retryTarget.width) {
+      const auto& c = drawing.retryTarget;
+      return x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height ? 0 : 255;
+    }
+    for (uint8_t i = 0; i < 4; ++i) {
+      const auto& c = drawing.actions[i];
+      if (c.width && x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height) return i;
+    }
+    return 255;
+  }
   if (isTimeWidget(page_.widgets[widget].kind)) {
     if (!widgets::timeBoxFits(itemBox)) return 255;
     const auto state = view(widget).viewState;
@@ -247,6 +323,25 @@ bool WidgetHost::retryWidget(uint8_t widget) {
 CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
   if (pending_ || widget >= page_.count) return CommandStatus::Unavailable;
   const auto viewValue = view(widget);
+  if (const auto* light = lightCard(widget)) {
+    if ((viewValue.viewState != WidgetState::Known && viewValue.viewState != WidgetState::Off) || itemIndex >= 2 ||
+        !(light->enabled & (1u << itemIndex)))
+      return CommandStatus::Unavailable;
+    return library_.deviceCommand({light->revision, DeviceAction::LightLevel, light->targets[itemIndex]});
+  }
+  if (const auto* controls = controlsCard(widget)) {
+    if (viewValue.viewState != WidgetState::Known || itemIndex >= 4 || !(controls->enabled & (1u << itemIndex)))
+      return CommandStatus::Unavailable;
+    if (itemIndex == 3) {
+      const auto account = library_.accountView();
+      if (!account.available || !account.signedIn || !account.syncReady ||
+          account.ticket.owner != controls->syncScope.owner || account.ticket.epoch != controls->syncScope.epoch)
+        return CommandStatus::Unavailable;
+      return library_.submit(Intent::Sync);
+    }
+    static constexpr DeviceAction actions[] = {DeviceAction::Wifi, DeviceAction::Night, DeviceAction::Orientation};
+    return library_.deviceCommand({controls->revision, actions[itemIndex], controls->targets[itemIndex]});
+  }
   if (viewValue.viewState != WidgetState::Known || itemIndex >= viewValue.count) return CommandStatus::Unavailable;
   if (page_.widgets[widget].kind == WidgetKind::Continue) return library_.submit(Intent::OpenLastBook);
   if (page_.widgets[widget].kind == WidgetKind::Shelf) return library_.open(viewValue.rows[itemIndex].key);

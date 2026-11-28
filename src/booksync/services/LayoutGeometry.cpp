@@ -17,11 +17,11 @@ const Size* sizes(WidgetKind kind, unsigned& count) {
     count = 2;
     return calendarYear;
   }
-  if ((kind == WidgetKind::Monthly || kind == WidgetKind::Records)) {
+  if ((kind == WidgetKind::Monthly || kind == WidgetKind::Records || kind == WidgetKind::QuickControls)) {
     count = 1;
     return calendarMonth;
   }
-  if (isStatsWidget(kind) || isTimeWidget(kind)) {
+  if (isStatsWidget(kind) || isTimeWidget(kind) || kind == WidgetKind::Light) {
     count = 1;
     return compact;
   }
