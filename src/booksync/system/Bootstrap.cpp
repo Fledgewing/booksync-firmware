@@ -200,6 +200,7 @@ class ShellActivity final : public Activity {
   std::unique_ptr<WidgetHost> widgets;
   // Reused <=160-byte paint scratch avoids adding a chart array to each render frame.
   mutable widgets::StatsDrawing statsDrawing;
+  mutable char highlightExcerptBuffer[224]{};
   uint8_t focus = 0, focusRow = 0;
   bool lastAvailable = false;
   static bool deviceNavigation(void* context, DeviceCommand command) {
@@ -344,11 +345,12 @@ class ShellActivity final : public Activity {
     }
     renderer.endTextClip();
   }
-  void highlightExcerpt(Rect rect, WidgetCell cell, const char* text) const {
+  void highlightExcerpt(Rect rect, WidgetCell cell, const char* text, int font = BITTER_14_FONT_ID, int scale = 155) const {
     if (!cell.width || !cell.height) return;
     // Bounded display scratch; the complete 901-byte saved passage stays in the
     // cached value. Native font metrics determine both lines outside any I/O.
-    char caption[224];
+    auto& caption = highlightExcerptBuffer;
+    const int logicalWidth = cell.width * 256 / scale;
     const int length = std::snprintf(caption, sizeof(caption), "%s", text);
     const bool shortened = length >= static_cast<int>(sizeof(caption));
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
@@ -365,13 +367,13 @@ class ShellActivity final : public Activity {
       }
       const char held = caption[split + 1];
       caption[split + 1] = 0;
-      const bool fits = renderer.getTextWidth(SMALL_FONT_ID, caption) <= cell.width;
+      const bool fits = renderer.getTextWidth(font, caption) <= logicalWidth;
       caption[split + 1] = held;
       if (!fits) break;
       ++split;
     }
     if (!caption[split]) {
-      highlightLine(rect, cell, caption);
+      highlightLine(rect, cell, caption, false, font, false, scale);
       return;
     }
     if (lastSpace)
@@ -379,25 +381,25 @@ class ShellActivity final : public Activity {
     else
       split = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(split)));
     if (!split) {
-      highlightLine(rect, cell, caption);
+      highlightLine(rect, cell, caption, false, font, false, scale);
       return;
     }
     const bool space = caption[split] == ' ';
     const char held = caption[split];
     caption[split] = 0;
-    highlightLine(rect, {cell.x, cell.y, cell.width, 18}, caption);
+    highlightLine(rect, {cell.x, cell.y, cell.width, 21}, caption, false, font, false, scale);
     caption[split] = held;
-    highlightLine(rect, {cell.x, cell.y + 20, cell.width, 18}, caption + split + (space ? 1 : 0), false, SMALL_FONT_ID,
-                  shortened);
+    highlightLine(rect, {cell.x, cell.y + 21, cell.width, 21}, caption + split + (space ? 1 : 0), false, font,
+                  shortened, scale);
   }
   void highlightAttribution(Rect rect, WidgetCell cell, const HighlightWidget& value) const {
     char caption[192];
     if (value.source[0])
-      std::snprintf(caption, sizeof(caption), "%s · %s", value.book.title.data(), value.source.data());
+      std::snprintf(caption, sizeof(caption), tr(STR_HOME_HIGHLIGHT_ATTRIBUTION_SOURCE_FORMAT), value.book.title.data(), value.source.data(), tr(STR_HOME_HIGHLIGHT_SAVED));
     else
-      std::snprintf(caption, sizeof(caption), "%s", value.book.title.data());
+      std::snprintf(caption, sizeof(caption), tr(STR_HOME_HIGHLIGHT_ATTRIBUTION_FORMAT), value.book.title.data(), tr(STR_HOME_HIGHLIGHT_SAVED));
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
-    highlightLine(rect, cell, caption);
+    highlightLine(rect, cell, caption, false, SMALL_FONT_ID, false, 160);
   }
   void paintHighlightWidget(uint8_t index, Rect rect, bool selected) const {
     const auto* value = widgets->highlightCard(index);
@@ -405,7 +407,7 @@ class ShellActivity final : public Activity {
     const bool fitted = value ? widgets::Highlight::layoutHighlight(*value, widgetBox(index), drawing) : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
     if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
-    highlightLine(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_HIGHLIGHT), true, SMALL_FONT_ID, false, 240);
+    highlightLine(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_HIGHLIGHT), true, UI_10_FONT_ID, false, 192);
     const int iconX = rect.x + rect.width - 25, iconY = rect.y + 8;
     for (int n = 0; n < 2; ++n) {
       renderer.drawRect(iconX + n * 8, iconY, 5, 6, 1, true);
@@ -423,7 +425,7 @@ class ShellActivity final : public Activity {
                             : state == PersonalCardState::Unsupported ? tr(STR_HOME_HIGHLIGHT_UNSUPPORTED)
                             : state == PersonalCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
                                                                       : tr(STR_HOME_WIDGET_DATA_ERROR);
-      highlightExcerpt(rect, drawing.message, message);
+      highlightExcerpt(rect, drawing.message, message, SMALL_FONT_ID, 224);
       highlightLine(rect, drawing.retryTarget, tr(STR_RETRY));
       return;
     }
@@ -431,9 +433,8 @@ class ShellActivity final : public Activity {
     highlightAttribution(rect, drawing.attribution, *value);
     const auto& target = drawing.openTarget;
     if (target.width) {
-      renderer.drawRoundedRect(rect.x + target.x, rect.y + target.y, target.width, target.height, 1, 6, true);
-      highlightLine(rect, {target.x + 4, target.y + 17, target.width - 8, 18}, tr(STR_HOME_OPEN_BOOK), true,
-                    SMALL_FONT_ID, false, 224);
+      highlightLine(rect, {target.x + 4, drawing.attribution.y, target.width - 8, 14}, tr(STR_HOME_HIGHLIGHT_OPEN_LINK), false,
+                    SMALL_FONT_ID, false, 160);
     }
     if (drawing.stale.width) {
       char caption[64];
@@ -442,7 +443,7 @@ class ShellActivity final : public Activity {
                       static_cast<unsigned long>(value->status.ageDays));
       else
         std::snprintf(caption, sizeof(caption), "%s", tr(STR_HOME_SAVED_SNAPSHOT));
-      highlightLine(rect, drawing.stale, caption);
+      highlightLine(rect, drawing.stale, caption, false, SMALL_FONT_ID, false, 144);
     }
   }
   bool retryVisible(uint8_t index) const {

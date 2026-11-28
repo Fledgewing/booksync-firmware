@@ -151,7 +151,7 @@ TEST(HighlightDrawing, MainSizeHasTwoExcerptLinesAttributionAndAnIsolatedFiftyPi
   EXPECT_GT(d.attribution.width, 0);
   EXPECT_GE(d.openTarget.height, 50);
   EXPECT_GE(d.openTarget.width, 50);
-  EXPECT_GE(d.openTarget.x, d.passage.x + d.passage.width);
+  EXPECT_GE(d.openTarget.x, d.attribution.x + d.attribution.width);
   EXPECT_LE(d.openTarget.x + d.openTarget.width, 456);
   EXPECT_LE(d.openTarget.y + d.openTarget.height, 108);
 }

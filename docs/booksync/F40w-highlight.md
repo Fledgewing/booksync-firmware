@@ -32,3 +32,5 @@ Maintainer follow-up: on Pro and Classic add the 2×1 card, save native clipping
 return Home and activate only Open book; confirm the exact book/native place.
 Check all unavailable states and undersized custom grids. X3 must not offer the
 card. No EPUB cache reset is needed; agents do not touch devices or serial ports.
+
+The approved excerpt uses the built-in serif face at 17 pixels and two lines; its 224-byte display buffer is owned by Home. Attribution and the inline Open book link use 10 pixels. The existing 90×50 target remains invisible.
