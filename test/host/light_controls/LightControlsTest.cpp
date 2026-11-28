@@ -464,3 +464,20 @@ TEST(DeviceDrawing, ErrorsOnlyExposeAnIsolatedRetryAndStaleKeepsFiftyPixelTarget
   for (const auto target : c.actions) EXPECT_EQ(target.width, 0);
   for (const auto target : l.actions) EXPECT_EQ(target.width, 0);
 }
+
+TEST(LightControlsLayout, CompactErrorTargetsNeverCoverTheirExplanations) {
+  LightWidget light;
+  light.status.bytes = sizeof(light);
+  light.status.state = TimeCardState::Oversize;
+  widgets::LightDrawing l;
+  ASSERT_TRUE(widgets::Light::layoutLight(light, {220, 104}, l));
+  EXPECT_LE(l.message.x + l.message.width, l.retryTarget.x);
+  EXPECT_FALSE(widgets::Light::layoutLight(light, {220, 103}, l));
+  QuickControlsWidget controls;
+  controls.status.bytes = sizeof(controls);
+  controls.status.state = TimeCardState::Oversize;
+  widgets::ControlsDrawing c;
+  ASSERT_TRUE(widgets::QuickControls::layoutControls(controls, {448, 104}, c));
+  EXPECT_LE(c.message.x + c.message.width, c.retryTarget.x);
+  EXPECT_FALSE(widgets::QuickControls::layoutControls(controls, {448, 103}, c));
+}

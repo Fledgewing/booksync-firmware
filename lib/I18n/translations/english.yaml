@@ -1626,3 +1626,6 @@ STR_HOME_LIGHT_NO_HARDWARE: "No frontlight on this reader"
 STR_HOME_LIGHT_LEVEL_FORMAT: "%u%%"
 STR_HOME_LIGHT_INCREASE: "Increase light"
 STR_HOME_LIGHT_DECREASE: "Decrease light"
+
+STR_HOME_LIGHT_NONE: "No frontlight"
+STR_HOME_LIGHT_READER: "on this reader"

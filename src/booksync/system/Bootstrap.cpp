@@ -326,14 +326,15 @@ class ShellActivity final : public Activity {
     renderer.endTextClip();
   }
   void deviceText(Rect rect, WidgetCell cell, const char* text, int font = SMALL_FONT_ID,
-                  EpdFontFamily::Style style = EpdFontFamily::REGULAR, bool centered = false) const {
+                  EpdFontFamily::Style style = EpdFontFamily::REGULAR, bool centered = false, int scale=160) const {
     if (!cell.width || !cell.height) return;
-    renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-    const auto ink = renderer.getTextVerticalBounds(font, text, style);
-    const int x =
-        rect.x + cell.x + (centered ? std::max(0, (cell.width - renderer.getTextWidth(font, text, style)) / 2) : 0);
-    const int y = rect.y + cell.y - ink.top + std::max(0, (cell.height - ink.bottom + ink.top) / 2);
-    paintFittedText(font, x, y, text, cell.width, true, style);
+    const int width=renderer.getTextWidth(font,text,style)*scale/256;
+    int x=rect.x+cell.x+(centered?std::max(0,(cell.width-width)/2):0);
+    const int right=rect.x+cell.x+cell.width;
+    const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(font)*scale/256;
+    const auto* cursor=reinterpret_cast<const unsigned char*>(text);
+    renderer.beginTextClip(rect.x+cell.x,rect.y+cell.y,cell.width,cell.height);
+    while(*cursor){const auto cp=utf8NextCodepoint(&cursor);int32_t advance=0;int top=0;if(!renderer.getCodepointMetrics(font,cp,style,advance,top))continue;const int pixels=(advance*scale/256+8)/16;if(x+pixels>right)break;x+=renderer.drawScaledCodepoint(font,cp,style,x,baseline,scale);}
     renderer.endTextClip();
   }
   void deviceMessage(Rect rect, WidgetCell cell, const char* text) const {
@@ -348,7 +349,7 @@ class ShellActivity final : public Activity {
       }
       const char held = caption[split + 1];
       caption[split + 1] = 0;
-      const bool fits = renderer.getTextWidth(SMALL_FONT_ID, caption) <= cell.width;
+      const bool fits = renderer.getTextWidth(SMALL_FONT_ID, caption)*224/256 <= cell.width;
       caption[split + 1] = held;
       if (!fits) break;
       ++split;
@@ -356,8 +357,8 @@ class ShellActivity final : public Activity {
     if (caption[split] && lastSpace) split = lastSpace;
     const bool wrapped = caption[split] && lastSpace;
     if (wrapped) caption[split] = 0;
-    deviceText(rect, {cell.x, cell.y, cell.width, 18}, caption);
-    if (wrapped) deviceText(rect, {cell.x, cell.y + 20, cell.width, 18}, caption + split + 1);
+    deviceText(rect, {cell.x, cell.y, cell.width, 20}, caption, SMALL_FONT_ID,EpdFontFamily::REGULAR,false,224);
+    if (wrapped) deviceText(rect, {cell.x, cell.y + 20, cell.width, 20}, caption + split + 1,SMALL_FONT_ID,EpdFontFamily::REGULAR,false,224);
   }
   const char* controlLabel(uint8_t index) const {
     static constexpr StrId labels[] = {StrId::STR_HOME_CONTROL_WIFI, StrId::STR_HOME_CONTROL_NIGHT,
@@ -405,12 +406,12 @@ class ShellActivity final : public Activity {
     const bool fitted = value ? widgets::QuickControls::layoutControls(*value, widgetBox(index), drawing) : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
     if (!fitted) {
-      deviceText(rect, {10, 6, rect.width - 20, 18}, tr(STR_HOME_QUICK_CONTROLS), UI_10_FONT_ID, EpdFontFamily::BOLD);
+      deviceText(rect, {10, 6, rect.width - 20, 18}, tr(STR_HOME_QUICK_CONTROLS), UI_10_FONT_ID, EpdFontFamily::BOLD,false,192);
       deviceMessage(rect, {10, 30, rect.width - 20, 40},
                     value ? tr(STR_HOME_WIDGET_SMALL_TILE) : stateText(widgets->view(index).viewState));
       return;
     }
-    deviceText(rect, drawing.title, tr(STR_HOME_QUICK_CONTROLS), UI_10_FONT_ID, EpdFontFamily::BOLD);
+    deviceText(rect, drawing.title, tr(STR_HOME_QUICK_CONTROLS), UI_10_FONT_ID, EpdFontFamily::BOLD,false,192);
     const int ix = rect.x + rect.width - 26, iy = rect.y + 8;
     for (int n = 0; n < 3; ++n) {
       renderer.drawLine(ix, iy + n * 6, ix + 16, iy + n * 6);
@@ -431,7 +432,7 @@ class ShellActivity final : public Activity {
       controlSymbol(i, rect.x + c.x + c.width - 17, rect.y + c.y + 4);
       const int top = c.height < 60 ? 8 : 18;
       deviceText(rect, {c.x + 4, c.y + top, c.width - 8, 18}, controlLabel(i), UI_10_FONT_ID, EpdFontFamily::BOLD,
-                 true);
+                 true,166);
       const char* label =
           i == 0   ? ((value->enabled & 1) ? (value->wifi ? tr(STR_HOME_CONTROL_ON) : tr(STR_HOME_CONTROL_OFF))
                                            : tr(STR_HOME_CONTROL_BUSY))
@@ -457,12 +458,12 @@ class ShellActivity final : public Activity {
     const bool fitted = value ? widgets::Light::layoutLight(*value, widgetBox(index), drawing) : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
     if (!fitted) {
-      deviceText(rect, {10, 6, rect.width - 20, 18}, tr(STR_LIGHT), UI_10_FONT_ID, EpdFontFamily::BOLD);
+      deviceText(rect, {10, 6, rect.width - 20, 18}, tr(STR_LIGHT), UI_10_FONT_ID, EpdFontFamily::BOLD,false,192);
       deviceMessage(rect, {10, 30, rect.width - 20, 40},
                     value ? tr(STR_HOME_WIDGET_SMALL_TILE) : stateText(widgets->view(index).viewState));
       return;
     }
-    deviceText(rect, drawing.title, tr(STR_LIGHT), UI_10_FONT_ID, EpdFontFamily::BOLD);
+    deviceText(rect, drawing.title, tr(STR_LIGHT), UI_10_FONT_ID, EpdFontFamily::BOLD,false,192);
     const int ix = rect.x + rect.width - 23, iy = rect.y + 8;
     static constexpr int8_t bulb[][2] = {{3, 0},  {8, 0},  {11, 3}, {11, 7}, {8, 10}, {8, 13},
                                          {3, 13}, {3, 10}, {0, 7},  {0, 3},  {3, 0}};
@@ -472,9 +473,10 @@ class ShellActivity final : public Activity {
     const auto state = value ? widgets::Light::lightState(*value) : TimeCardState::Unavailable;
     if (state != TimeCardState::Ready && state != TimeCardState::Off) {
       if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
-      deviceMessage(rect, drawing.message,
-                    state == TimeCardState::Unsupported && value->hardwareAbsent ? tr(STR_HOME_LIGHT_NO_HARDWARE)
-                                                                                 : deviceStateText(state, true));
+      if (state == TimeCardState::Unsupported && value->hardwareAbsent) {
+        deviceText(rect,{10,37,rect.width-20,25},tr(STR_HOME_LIGHT_NONE),UI_10_FONT_ID,EpdFontFamily::BOLD,false,256);
+        deviceText(rect,{10,68,rect.width-20,17},tr(STR_HOME_LIGHT_READER),SMALL_FONT_ID,EpdFontFamily::REGULAR,false,192);
+      } else deviceMessage(rect,drawing.message,deviceStateText(state,true));
       deviceText(rect, drawing.retryTarget, tr(STR_RETRY));
       return;
     }
@@ -488,8 +490,17 @@ class ShellActivity final : public Activity {
       if (i == 1) renderer.drawLine(x, y - 7, x, y + 7, 2, true);
     }
     char caption[64];
-    std::snprintf(caption, sizeof(caption), tr(STR_HOME_LIGHT_LEVEL_FORMAT), unsigned(value->level));
-    deviceText(rect, drawing.value, caption, BITTER_16_FONT_ID, EpdFontFamily::REGULAR, true);
+    std::snprintf(caption, sizeof(caption), "%u", unsigned(value->level));
+    auto textWidth = [this](int font,const char* text,int scale) {
+      int width=0;for(const auto* p=text;*p;++p){int32_t advance=0;int top=0;if(renderer.getCodepointMetrics(font,static_cast<unsigned char>(*p),EpdFontFamily::BOLD,advance,top))width+=(advance*scale/256+8)/16;}
+      return width+2;
+    };
+    const int numberWidth=textWidth(UI_12_FONT_ID,caption,320);
+    const int suffixWidth=textWidth(UI_10_FONT_ID,"%",230);
+    const auto cell=drawing.value;
+    const int offset=std::max(0,(cell.width-numberWidth-suffixWidth)/2);
+    deviceText(rect,{cell.x+offset,cell.y+5,numberWidth,40},caption,UI_12_FONT_ID,EpdFontFamily::BOLD,false,320);
+    deviceText(rect,{cell.x+offset+numberWidth,cell.y+17,suffixWidth,24},"%",UI_10_FONT_ID,EpdFontFamily::BOLD,false,230);
     const auto& meter = drawing.meter;
     renderer.drawRect(rect.x + meter.x, rect.y + meter.y, meter.width, meter.height, 1, true);
     const int fill = (meter.width - 2) * value->level / 100;

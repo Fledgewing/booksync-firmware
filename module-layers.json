@@ -13877,7 +13877,7 @@
         "../../test/simulator/DeliveryScenario.h",
         "../../test/simulator/DeviceBridgeScenario.h",
         "../../test/simulator/DeviceIndexScenario.h",
-        "../../test/simulator/DeviceWidgetsScenario.h",
+        "../../test/simulator/DeviceWidgetScenario.h",
         "../../test/simulator/DownloadJobsScenario.h",
         "../../test/simulator/EditorScenario.h",
         "../../test/simulator/FilePublishScenario.h",
