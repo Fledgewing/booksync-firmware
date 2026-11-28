@@ -230,7 +230,7 @@ uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y
   if (isTimeWidget(page_.widgets[widget].kind)) {
     if (!widgets::timeBoxFits(itemBox)) return 255;
     const auto state = view(widget).viewState;
-    return (state == WidgetState::Error || state == WidgetState::Oversize) && x >= itemBox.width - 70 &&
+    return widgets::timeBoxFits(itemBox) && (state == WidgetState::Error || state == WidgetState::Oversize) && x >= itemBox.width - 70 &&
                    x < itemBox.width - 10 && y >= itemBox.height - 50 && y < itemBox.height
                ? 0
                : 255;

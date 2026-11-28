@@ -514,6 +514,13 @@ class ShellActivity final : public Activity {
         renderer.endTextClip();
         continue;
       }
+      if(glyph){
+        const bool title=mark.line==widgets::TimeLine::Title;
+        const bool code=mark.line==widgets::TimeLine::GlyphCode;
+        const int size=title?192:code?166:mark.line==widgets::TimeLine::Stale?144:160;
+        paintTimeText(rect,c,text,title||code?UI_10_FONT_ID:SMALL_FONT_ID,size,title||code);
+        continue;
+      }
       if(mark.line==widgets::TimeLine::Illumination){
         char number[4];std::snprintf(number,sizeof(number),"%u",unsigned(moon->illumination));
         paintTimeText(rect,c,number,UI_12_FONT_ID,267,true);

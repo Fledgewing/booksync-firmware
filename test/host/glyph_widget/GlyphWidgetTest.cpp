@@ -104,3 +104,10 @@ TEST(GlyphLayout, OnlyApprovedMainSizeInstallsAndOtherDeviceBytesArePreserved) {
   EXPECT_EQ(editor.prepare(LayoutInput::memory(original.data(),original.size()),"x3",edit),LayoutEditStatus::Invalid);
 }
 }
+
+TEST(GlyphGeometry, ApprovedMetadataAndStaleFooterFitWithoutAnInvisibleRetry) {
+ GlyphWidget value;projectGlyphWidget(known(),true,{},value);value.status.stale=true;widgets::TimeDrawing drawing;
+ ASSERT_TRUE(widgets::Glyph::layoutTime(value,{220,104},drawing));
+ for(unsigned i=0;i<drawing.count;++i){const auto& mark=drawing.marks[i];EXPECT_LE(mark.cell.y+mark.cell.height,104);if(mark.line==widgets::TimeLine::GlyphSource)EXPECT_EQ(mark.cell.x,70);}
+ EXPECT_FALSE(widgets::Glyph::layoutTime(value,{224,96},drawing));Fixture fixture;++fixture.time.glyph.status.bytes;WidgetHost host(fixture);host.enter();host.pollWidgets();EXPECT_EQ(host.hitWidgetRow(0,{224,96},180,80),255);
+}
