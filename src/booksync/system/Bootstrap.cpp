@@ -405,7 +405,7 @@ class ShellActivity final : public Activity {
     const bool fitted = value ? widgets::Highlight::layoutHighlight(*value, widgetBox(index), drawing) : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
     if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
-    highlightLine(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_HIGHLIGHT), true, UI_10_FONT_ID);
+    highlightLine(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_HIGHLIGHT), true, SMALL_FONT_ID, false, 240);
     const int iconX = rect.x + rect.width - 25, iconY = rect.y + 8;
     for (int n = 0; n < 2; ++n) {
       renderer.drawRect(iconX + n * 8, iconY, 5, 6, 1, true);
