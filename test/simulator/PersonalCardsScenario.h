@@ -5,7 +5,7 @@
 #include "BookListScenario.h"
 #include "WidgetScenario.h"
 #include "booksync/services/widgets/PersonalWidgets.h"
-#include "components/UITheme.h"
+#include "booksync/ui/CompactGrid.h"
 namespace personalCardsScenario {
 using namespace booksync;
 constexpr const char* States[] = {"known", "empty",    "not-saved", "off",     "unsupported",
@@ -230,17 +230,12 @@ inline bool tick() {
     touch = mappedInputManager.hasTouch();
     if (touch && ((frame == 30 || frame == 31) && (all || cycle == 5 || cycle == 6 || cycle == 8) ||
                   (cycle == 9 && (frame == 44 || frame == 45)))) {
+      int topInset, rightInset, bottomInset, leftInset;
+      renderer.getOrientedViewableTRBL(&topInset, &rightInset, &bottomInset, &leftInset);
       const uint8_t widget = cycle == 9 ? 1 : 0;
-      const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-      const auto header = UITheme::getHeaderRect(renderer, 64, safe);
-      const auto& placement = fixture.page.widgets[widget];
-      const int top = header.y + header.height + 6;
-      const int height = safe.y + safe.height - top - 42 + 8;
-      const int width = safe.width - 24 + 8;
-      const Rect box{safe.x + 12 + width * placement.x / fixture.page.cols,
-                     top + height * placement.y / fixture.page.rows,
-                     width * placement.w / fixture.page.cols - 8,
-                     height * placement.h / fixture.page.rows - 8};
+      const auto box = CompactGrid::forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset,
+                                                 rightInset, bottomInset, leftInset, fixture.page.cols, fixture.page.rows)
+                           .compactTile(fixture.page.widgets[widget]);
       const int x = box.x + (cycle == 9   ? 100
                              : cycle == 8 ? box.width - 116
                                           : box.width - 46),
