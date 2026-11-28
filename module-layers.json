@@ -10261,8 +10261,8 @@
       "role": "interface"
     },
     "src/booksync/interface/DeviceWidgets.h": {
-      "role": "interface",
-      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI."
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "interface"
     },
     "src/booksync/interface/Downloads.h": {
       "rationale": "F23 verified resumable single-worker downloads: immutable public status, neutral selection/source, F11 admission and durable same-path staging; protocol resolution stays private to the adapter.",
@@ -10980,12 +10980,12 @@
       "role": "services"
     },
     "src/booksync/services/widgets/Light.cpp": {
-      "role": "services",
-      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI."
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Light.h": {
-      "role": "services",
-      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI."
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Monthly.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
@@ -11008,12 +11008,12 @@
       "role": "services"
     },
     "src/booksync/services/widgets/QuickControls.cpp": {
-      "role": "services",
-      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI."
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "services"
     },
     "src/booksync/services/widgets/QuickControls.h": {
-      "role": "services",
-      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI."
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Records.cpp": {
       "rationale": "F40w approved hourly distribution and five-record strip; bounded F39 union, source-scoped values and pure geometry, no writer or paint I/O.",
@@ -11672,12 +11672,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/Light.cpp": {
-      "role": "ui",
-      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI."
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Light.h": {
-      "role": "ui",
-      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI."
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Monthly.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
@@ -11704,12 +11704,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/QuickControls.cpp": {
-      "role": "ui",
-      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI."
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/QuickControls.h": {
-      "role": "ui",
-      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI."
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Records.cpp": {
       "rationale": "F40w approved hourly distribution and five-record strip; bounded F39 union, source-scoped values and pure geometry, no writer or paint I/O.",

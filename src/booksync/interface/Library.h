@@ -49,7 +49,6 @@ class Library {
   virtual SleepView sleepView() const { return {}; }
   virtual void readPersonalWidgets(PersonalWidgetBatch& out) const { out.clear(); }
   virtual ClockStatus clockStatus() const { return {}; }
-  virtual void readTimeWidgets(TimeWidgetBatch& out) const { out = {}; }
   virtual void readDeviceWidgets(DeviceWidgetBatch& out) const { out = {}; }
   virtual bool requestDeviceStatus() { return false; }
   virtual DeviceSnapshot deviceStatus() const { return {}; }
