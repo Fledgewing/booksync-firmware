@@ -10976,12 +10976,12 @@
       "role": "services"
     },
     "src/booksync/services/widgets/Highlight.cpp": {
-      "role": "services",
-      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references."
+      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Highlight.h": {
-      "role": "services",
-      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references."
+      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Monthly.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
@@ -11659,12 +11659,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/Highlight.cpp": {
-      "role": "ui",
-      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references."
+      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Highlight.h": {
-      "role": "ui",
-      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references."
+      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Monthly.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",

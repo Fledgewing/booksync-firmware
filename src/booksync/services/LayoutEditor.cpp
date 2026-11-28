@@ -367,7 +367,7 @@ LayoutEditStatus LayoutEditor::prepare(LayoutInput input, const char* device, La
       uint8_t xs[3]{}, ys[3]{};
       static constexpr const char* classes[] = {"android-tablet", "x4", "x3"};
       for (unsigned i = 0; i < 3; ++i) {
-        if (x4Only && i == 2) continue;  // An explicit hidden X3 override is written below.
+        if (timeWidget && i == 2) continue;  // An explicit hidden X3 override is written below.
         if (!freeCell(root, pg, classes[i], i == 0 && edit.widget == WidgetKind::Continue ? 4 : width, h, xs[i], ys[i]))
           return LayoutEditStatus::NoSpace;
       }
@@ -423,7 +423,7 @@ LayoutEditStatus LayoutEditor::prepare(LayoutInput input, const char* device, La
       auto* missing = missing_;
       missing[0] = 0;
       for (unsigned i = 1; i < 3; ++i) {
-        const char* hidden = x4Only && i == 2 ? ",\"hidden\":true" : "";
+        const char* hidden = timeWidget && i == 2 ? ",\"hidden\":true" : "";
         auto group = p.field(overrides, classes[i]);
         if (group.type) {
           pos = group.begin + 1;
