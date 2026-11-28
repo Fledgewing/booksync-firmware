@@ -10267,6 +10267,14 @@
       "rationale": "F09 extension queues fixed accepted native page intervals without paint I/O; main loop flushes through bounded page history. No timer or native-store changes.",
       "role": "reader"
     },
+    "src/booksync/server/bookorbit/AnnotationApplication.cpp": {
+      "rationale": "F46b2b concrete immutable SD annotation workspace, scoped capture/reply rounds and durable per-row intent/result receipts. Native projection remains behind its worker-only admission and exact identity interface; no startup, UI or network caller.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationApplication.h": {
+      "rationale": "F46b2b concrete immutable SD annotation workspace, scoped capture/reply rounds and durable per-row intent/result receipts. Native projection remains behind its worker-only admission and exact identity interface; no startup, UI or network caller.",
+      "role": "server"
+    },
     "src/booksync/server/bookorbit/AnnotationApplicationLink.cpp": {
       "rationale": "F46b2b dormant physical-image budget root retains complete annotation spool/codec and closed clipping projection paths. No startup caller, source admission, scheduling, UI or network.",
       "role": "server"
@@ -10285,6 +10293,18 @@
     },
     "src/booksync/server/bookorbit/AnnotationSpool.h": {
       "rationale": "F46b2b immutable full-tuple annotation captures and complete reply spools; bounded caller-owned record storage, create-only checked publication, source admission callback and read-only streamed access. Framing does not prove live source authority or remote commitment.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationWorkspaceLink.cpp": {
+      "rationale": "F46b2b concrete immutable SD annotation workspace, scoped capture/reply rounds and durable per-row intent/result receipts. Native projection remains behind its worker-only admission and exact identity interface; no startup, UI or network caller.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationWorkspaceSD.cpp": {
+      "rationale": "F46b2b concrete immutable SD annotation workspace, scoped capture/reply rounds and durable per-row intent/result receipts. Native projection remains behind its worker-only admission and exact identity interface; no startup, UI or network caller.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationWorkspaceSD.h": {
+      "rationale": "F46b2b concrete immutable SD annotation workspace, scoped capture/reply rounds and durable per-row intent/result receipts. Native projection remains behind its worker-only admission and exact identity interface; no startup, UI or network caller.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/Auth.cpp": {

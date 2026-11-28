@@ -15,6 +15,8 @@
 
 ### Added
 
+- BookSync retains annotation application identities and durable per-row results across restart, advancing frozen sync batches only after acknowledgement; live native mapping and scheduling follow separately.
+
 - BookSync Home adds compact account Reading goal and measured Finish forecast cards on X4 Pro and Classic, with explicit missing evidence and automatic clock/date freshness.
 
 - BookSync Home adds compact When you read and Reading records widgets on X4 Pro and Classic, with local-hour history and explicit per-record source availability.
