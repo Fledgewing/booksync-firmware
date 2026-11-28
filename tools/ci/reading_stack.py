@@ -87,3 +87,6 @@ env.AddBuildMiddleware(finish_frames, "*/ClippingStore.cpp")
 # Lookup words remain in caller-owned workspaces, including aggregate resets.
 env.AddBuildMiddleware(bounded_reading_frame, "*/LookupPool.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/LookupHistorySource.cpp")
+# Native battery analysis/capture also runs on the constrained main-task stack.
+for battery_source in ("*/services/Battery.cpp", "*/BatteryCapture.cpp", "*/BatteryJournal.cpp", "*/BatteryRuntime.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, battery_source)
