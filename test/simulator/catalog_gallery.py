@@ -50,7 +50,7 @@ for row in rows:
     draw.text((8, 8), f'APPROVED / {state} / {labels[device]}', fill='black')
     draw.text((right.width + 32, 8), 'FIRMWARE CAPTURE', fill='black')
     pair.save(args.out / 'pairs' / f'{stem}.png')
-    difference = 'chrome → FK (Back capsule, round header icons, footer, rounded actions and row separators).'
+    difference = 'Shared FK chrome applied: branded header, ‹ Back capsule, footer, rounded pills/actions and row separators; approved content retained.'
     if state in ('scope', 'list-back'):
         difference += ' Pagination uses the actual five-row page: 84 books / 5 = 17 pages; approval shows 28.'
     elif state == 'list-page':

@@ -614,6 +614,7 @@ class CatalogActivity final : public Activity {
       const int rowY = y + (groups ? 64 : 0), rowH = textOnly_ ? 75 : groups ? 80 : 83;
       const auto row = catalogRect(16, rowY, 448, rowH);
       textContainer_ = row;
+      BookSyncPresentation::row(renderer, presentation(), row, "", nullptr);
       if (catalogFocused(i)) paintCatalogFocus(row);
       hit(row, i);
       const int inset = textOnly_ ? 4 + (catalogFocused(i) ? 22 : 0) : 59;
@@ -648,7 +649,6 @@ class CatalogActivity final : public Activity {
       text(catalogRect(16 + inset, rowY + titleInset + 32, 448 - inset - 44, 36), label, 14);
       text(catalogRect(425, rowY + 18, 32, 36), "⋯", 26, false, 1);
       hit(catalogRect(415, rowY, 49, rowH), i, 1);
-      // Row separators are deliberately left for FK.
     }
     textContainer_ = safe();
     if (catalog_->catalogInlineError() == DownloadError::NoSpace)
