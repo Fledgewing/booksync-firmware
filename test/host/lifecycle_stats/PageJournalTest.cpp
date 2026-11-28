@@ -224,3 +224,118 @@ TEST_F(PageJournalTest, VisibleButUnflushedAppendIsNotAcknowledgedByReadOnlyDedu
     EXPECT_EQ(reboot.capped(), cap);
   }
 }
+
+TEST(PageReadRecovery, MissingDirectoryIsReadOnlyAndRemainsUnknown) {
+  card = {};
+  PageJournal source{"/missing"};
+  EXPECT_EQ(source.beginReadRecovery(), JournalResult::NotFound);
+  EXPECT_FALSE(source.available());
+  EXPECT_TRUE(card.files.empty());
+  EXPECT_TRUE(card.events.empty());
+  EXPECT_EQ(source.readRecoveryStep(), JournalResult::Invalid);
+}
+TEST_F(PageJournalTest, ReadOnlyRecoveryYieldsBetweenSegmentsAndRetainsOriginalBytes) {
+  for (unsigned i = 0; i < 70; ++i) ASSERT_EQ(journal.append(event(i)), JournalResult::Ok);
+  card.files["/pages"] = "";
+  const auto original = card.files;
+  card.readOnly = true;
+  card.events.clear();
+  PageJournal source{"/pages"};
+  ASSERT_EQ(source.beginReadRecovery(), JournalResult::Incomplete);
+  ASSERT_EQ(source.readRecoveryStep(), JournalResult::Incomplete);
+  EXPECT_FALSE(source.available());
+  EXPECT_EQ(card.handles, 0);
+  EXPECT_LT(std::count(card.events.begin(), card.events.end(), "read"), 140);
+  unsigned ticks = 1;
+  auto result = JournalResult::Incomplete;
+  while (result == JournalResult::Incomplete && ticks < 1000) {
+    card.events.clear();
+    result = source.readRecoveryStep();
+    ++ticks;
+    EXPECT_EQ(card.handles, 0);
+    EXPECT_LT(std::count(card.events.begin(), card.events.end(), "read"), 140);
+  }
+  ASSERT_EQ(result, JournalResult::Ok);
+  EXPECT_GT(ticks, 700u);
+  EXPECT_EQ(source.count(), 70u);
+  EXPECT_EQ(card.files, original);
+  PageEvent value;
+  ASSERT_EQ(source.read(69, value), JournalResult::Ok);
+  EXPECT_EQ(value, event(69));
+}
+TEST_F(PageJournalTest, ReadRecoveryCannotSkipAHoleOrRepairAFutureCurrent) {
+  ASSERT_EQ(journal.append(event(0)), JournalResult::Ok);
+  card.files["/pages"] = "";
+  const auto original = card.files.at("/pages/000000.bin");
+  card.files["/pages/000002.bin"] = original;
+  PageJournal hole{"/pages"};
+  ASSERT_EQ(hole.beginReadRecovery(), JournalResult::Incomplete);
+  ASSERT_EQ(hole.readRecoveryStep(), JournalResult::Incomplete);
+  ASSERT_EQ(hole.readRecoveryStep(), JournalResult::Incomplete);
+  EXPECT_EQ(hole.readRecoveryStep(), JournalResult::RecoveryRequired);
+  EXPECT_FALSE(hole.available());
+  card.files.erase("/pages/000002.bin");
+  card.files["/pages/000000.bin.bak"] = original;
+  card.files["/pages/000000.bin"][3] = '2';
+  const auto retained = card.files;
+  PageJournal future{"/pages"};
+  ASSERT_EQ(future.beginReadRecovery(), JournalResult::Incomplete);
+  EXPECT_EQ(future.readRecoveryStep(), JournalResult::RecoveryRequired);
+  EXPECT_FALSE(future.available());
+  EXPECT_EQ(card.files, retained);
+}
+TEST_F(PageJournalTest, ReadRecoveryRechecksMissingStorageAndClosesShortReads) {
+  ASSERT_EQ(journal.append(event(0)), JournalResult::Ok);
+  card.files["/pages"] = "";
+  PageJournal source{"/pages"};
+  ASSERT_EQ(source.beginReadRecovery(), JournalResult::Incomplete);
+  card.present = false;
+  EXPECT_EQ(source.readRecoveryStep(), JournalResult::IoError);
+  EXPECT_FALSE(source.available());
+  EXPECT_EQ(card.handles, 0);
+  card.present = true;
+  ASSERT_EQ(source.beginReadRecovery(), JournalResult::Incomplete);
+  card.files["/pages/000000.bin"].resize(18);
+  EXPECT_EQ(source.readRecoveryStep(), JournalResult::RecoveryRequired);
+  EXPECT_FALSE(source.available());
+  EXPECT_EQ(card.handles, 0);
+}
+TEST(PageReadRecovery, EmptyExistingDirectoryAndPermanentCapAreDistinct) {
+  card = {};
+  card.files["/empty"] = "";
+  PageJournal empty{"/empty", 2};
+  ASSERT_EQ(empty.beginReadRecovery(), JournalResult::Incomplete);
+  EXPECT_EQ(empty.readRecoveryStep(), JournalResult::Ok);
+  EXPECT_TRUE(empty.available());
+  EXPECT_EQ(empty.count(), 0u);
+  PageJournal writer{"/cap", 2};
+  ASSERT_EQ(writer.recover(), JournalResult::Ok);
+  ASSERT_EQ(writer.append(event(0)), JournalResult::Ok);
+  ASSERT_EQ(writer.append(event(1)), JournalResult::Ok);
+  ASSERT_EQ(writer.append(event(2)), JournalResult::Capacity);
+  card.files["/cap"] = "";
+  card.readOnly = true;
+  PageJournal capped{"/cap", 2};
+  ASSERT_EQ(capped.beginReadRecovery(), JournalResult::Incomplete);
+  ASSERT_EQ(capped.readRecoveryStep(), JournalResult::Ok);
+  EXPECT_TRUE(capped.capped());
+  EXPECT_EQ(capped.count(), 3u);
+  PageEvent value;
+  ASSERT_EQ(capped.read(2, value), JournalResult::Ok);
+  EXPECT_EQ(value.flags, PageEvent::Gap);
+}
+
+TEST_F(PageJournalTest, ReadVersionEvidenceDoesNotLatchNativeReadsAfterExternalRestoration) {
+  ASSERT_EQ(journal.append(event(0)), JournalResult::Ok);
+  const auto original = card.files.at("/pages/000000.bin");
+  card.files["/pages/000000.bin"][3] = '2';
+  PageEvent value;
+  EXPECT_EQ(journal.read(0, value), JournalResult::RecoveryRequired);
+  EXPECT_TRUE(journal.unsupportedReadVersion());
+  card.files["/pages/000000.bin"] = original;
+  ASSERT_EQ(journal.read(0, value), JournalResult::Ok);
+  EXPECT_EQ(value, event(0));
+  card.files["/pages"] = "";
+  ASSERT_EQ(journal.beginReadRecovery(), JournalResult::Incomplete);
+  EXPECT_FALSE(journal.unsupportedReadVersion());
+}
