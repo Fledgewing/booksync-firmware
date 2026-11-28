@@ -186,16 +186,17 @@ void footer(const GfxRenderer& r, const Frame& f, const char*) {
   const int width = std::min(available, r.getTextWidth(font(Type::Caption), brand));
   text(r, f, Rect{b.x + b.width - pad - width, left.y, width, left.height}, brand, Type::Caption);
 }
-void outline(const GfxRenderer& r, const Frame& f, Rect b, bool focused, bool capsule) {
-  const int radius = capsule ? b.height / 2 : f.unit(9);
-  r.drawRoundedRect(b.x, b.y, b.width, b.height, 1, radius, true);
-  if (focused && !f.touch) {
-    const int gap = f.unit(3);
-    r.drawRoundedRect(b.x - gap, b.y - gap, b.width + gap * 2, b.height + gap * 2, 2, radius + gap, true);
-  }
+void outline(const GfxRenderer& r, const Frame& f, Rect b, bool focused) {
+  TouchActionButtons::Layout layout;
+  layout.container = b;
+  layout.buttons[0] = b;
+  layout.count = 1;
+  const char* labels[] = {""};
+  TouchActionButtons::draw(r, layout, labels, -1, focused ? 0 : -1, font(Type::Label),
+                           TouchActionButtons::Appearance::Rounded, f.touch);
 }
 void pill(const GfxRenderer& r, const Frame& f, Rect b, const char* label, bool focused) {
-  outline(r, f, b, focused, true);
+  outline(r, f, b, focused);
   text(r, f, b, label, Type::Value, true);
 }
 void section(const GfxRenderer& r, const Frame& f, Rect box, const char* label) {

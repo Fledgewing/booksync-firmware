@@ -51,6 +51,9 @@ def control_violations(data, width, height, pixels):
             continue
         if any(pixels[b * width + a] == 0 for a, b in ((x, y), (x+w-1, y), (x, y+h-1), (x+w-1, y+h-1))):
             errors.append(f'control has square ink corners: {c}')
+        quarter = min(w, h)//4
+        if any(pixels[y * width + a] == 0 for a in (x + quarter, x + w - 1 - quarter)):
+            errors.append(f'control is not a full rounded capsule: {c}')
         if pixels[y * width + x + w//2] != 0:
             errors.append(f'control has no outlined top edge: {c}')
     return errors
@@ -98,6 +101,9 @@ class GuardTests(unittest.TestCase):
         pixels[1*8+1] = 0
         self.assertTrue(control_violations(data, 8, 8, pixels))
         pixels[1*8+1] = 255
+        pixels[1*8+2] = 0
+        self.assertTrue(control_violations(data, 8, 8, pixels))
+        pixels[1*8+2] = 255
         pixels[1*8+4] = 255
         self.assertTrue(control_violations(data, 8, 8, pixels))
 

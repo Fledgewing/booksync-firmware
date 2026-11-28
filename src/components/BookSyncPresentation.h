@@ -41,7 +41,7 @@ void header(const GfxRenderer& renderer, const Frame& frame, const char* subtitl
 void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen);
 // Compact outlined controls retain their shape on every profile. Callers can
 // compose outline with their existing wrapped labels; pill uses the kit value face.
-void outline(const GfxRenderer& renderer, const Frame& frame, Rect bounds, bool focused = false, bool capsule = false);
+void outline(const GfxRenderer& renderer, const Frame& frame, Rect bounds, bool focused = false);
 void pill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false);
 void section(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label);
 void row(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, const char* value,
