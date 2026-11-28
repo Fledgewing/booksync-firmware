@@ -30,6 +30,8 @@
 - BookSync Home adds compact Clock/date and approximate Moon phase widgets on X4 Pro and Classic, with independent empty, off, unsupported, stale and oversized-data presentations; X3 keeps these widgets disabled.
 - BookSync prepares a bounded daily word from native saved lookup captures without copying history into another store or writing lookup results twice.
 - BookSync gains shared branded headers with bold Back capsules, two-sided choice/version footers, separator rows, sections and rounded action layouts for X4 Pro, X4 Classic and X3 presentations.
+- BookSync Home adds approved Discover and Recommended for you cards with independent saved-source states, Another, and source-scoped All navigation on X4 Pro and Classic. New cards remain off on X3.
+
 - BookSync Home adds approved compact Library and Lists cards on X4 Pro and Classic, with main/optional sizes, explicit saved-data states and approved Library navigation.
 
 - BookSync Book list uses the approved compact nine-preset previews and top-right All counts on X4; the saved-source list keeps paging, Back and unavailable actions offline. X3 retains its text Home.

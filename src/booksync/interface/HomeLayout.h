@@ -22,6 +22,8 @@ enum class WidgetKind : uint8_t {
   Moon,
   Library,
   Lists,
+  Discover,
+  Recommended,
   Count
 };
 constexpr bool isStatsWidget(WidgetKind kind) {

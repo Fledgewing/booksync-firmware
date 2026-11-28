@@ -350,6 +350,8 @@ LayoutEditStatus LayoutEditor::prepare(LayoutInput input, const char* device, La
                            : edit.widget == WidgetKind::Shelf    ? "booklist"
                            : edit.widget == WidgetKind::Library ? "library"
                            : edit.widget == WidgetKind::Lists ? "lists"
+                           : edit.widget == WidgetKind::Discover ? "discover"
+                           : edit.widget == WidgetKind::Recommended ? "recommended"
                            : edit.widget == WidgetKind::Browse   ? "library"
                            : edit.widget == WidgetKind::Week     ? "this-week"
                            : edit.widget == WidgetKind::Streak   ? "reading-streak"
@@ -365,10 +367,12 @@ LayoutEditStatus LayoutEditor::prepare(LayoutInput input, const char* device, La
                             : edit.widget == WidgetKind::Moon     ? "moon"
                                                                  : nullptr;
       const bool collectionWidget = edit.widget == WidgetKind::Library || edit.widget == WidgetKind::Lists;
-      const bool newX4Only = isStatsWidget(edit.widget) || isTimeWidget(edit.widget) || collectionWidget;
+      const bool personalWidget = edit.widget == WidgetKind::Discover || edit.widget == WidgetKind::Recommended;
+      const bool newX4Only = isStatsWidget(edit.widget) || isTimeWidget(edit.widget) || collectionWidget || personalWidget;
       if (!widget || (!std::strcmp(device, "x3") && newX4Only)) return LayoutEditStatus::Invalid;
-      const uint8_t h = edit.widget == WidgetKind::Browse || newX4Only ? 1 : 2;
-      const uint8_t width = collectionWidget || isTimeWidget(edit.widget) ||
+      const uint8_t h = edit.widget == WidgetKind::Browse || isStatsWidget(edit.widget) || isTimeWidget(edit.widget) ||
+                                collectionWidget || edit.widget == WidgetKind::Recommended ? 1 : 2;
+      const uint8_t width = collectionWidget || isTimeWidget(edit.widget) || edit.widget == WidgetKind::Recommended ||
                                     (isStatsWidget(edit.widget) && edit.widget != WidgetKind::Year &&
                                      edit.widget != WidgetKind::Monthly && edit.widget != WidgetKind::Records)
                                 ? 1 : 2;
