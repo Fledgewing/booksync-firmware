@@ -47,6 +47,7 @@ inline void run() {
                          [](void*) { return true; }, [](void*) { return true; }, [](void*) { return true; }},
                         true};
     acquisitionSourceScenario::Source source;
+    reader::Bridge nativeReader;
     DownloadSpec spec{};
     DustWidget value{};
   };
@@ -133,8 +134,7 @@ inline void run() {
   leaveLocalLibrary();
   {
     RenderLock lock;
-    reader::Bridge reader;
-    reader.open(f.rows[second].path.data(), 1);
+    f.nativeReader.open(f.rows[second].path.data(), 1);
   }
   enterLocalLibrary();
   request();
@@ -144,8 +144,7 @@ inline void run() {
   leaveLocalLibrary();
   {
     RenderLock lock;
-    reader::Bridge reader;
-    reader.open(f.rows[remaining].path.data(), 1);
+    f.nativeReader.open(f.rows[remaining].path.data(), 1);
   }
   enterLocalLibrary();
   request();
@@ -159,10 +158,11 @@ inline void run() {
     require(file.close());
     require(!std::strcmp(bytes, "abc"));
   }
-  // Acquisitions occupy their own journal; native F09 contains just reader opens.
+  // Acquisitions occupy their own journal. Reusing Bridge still deduplicates
+  // native F09, while both full-path eligibility observations persist.
   storage::LifecycleJournal native(
       {"/.booksync/reader.journal", "/.booksync/reader.journal.tmp", "/.booksync/reader.journal.bak"});
-  require(native.recover() == storage::JournalResult::Ok && native.pending() == 2);
+  require(native.recover() == storage::JournalResult::Ok && native.pending() == 1);
   LOG_INF("BSDU", "BookSync local eligibility source PASS: eight production acquisition/Library/reader cases");
   std::fflush(nullptr);
   std::_Exit(0);
