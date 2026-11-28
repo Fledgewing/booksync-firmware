@@ -790,16 +790,17 @@ class CatalogActivity final : public Activity {
     const auto frame = presentation();
     const auto footer = frame.footer();
     BookSyncPresentation::footer(renderer, frame, tr(STR_CATALOG_TITLE));
+    const int navigationWidth = frame.unit(180);
+    const int navigationX = footer.x + (footer.width - navigationWidth) / 2;
     BookSyncPresentation::text(
-        renderer, frame,
-        Rect{footer.x + frame.unit(150), footer.y + frame.unit(8), frame.unit(180), footer.height - frame.unit(16)},
+        renderer, frame, Rect{navigationX, footer.y + frame.unit(8), navigationWidth, footer.height - frame.unit(16)},
         label, BookSyncPresentation::Type::Caption, true);
     if (panel != CatalogSurface::Panel::Dashboard && panel != CatalogSurface::Panel::Browse) {
       const auto count = catalog_->catalogVisibleRows();
-      if (catalog_->catalogOffset())
-        hit(Rect{footer.x + frame.unit(150), footer.y, frame.unit(90), footer.height}, count + 1);
+      if (catalog_->catalogOffset()) hit(Rect{navigationX, footer.y, navigationWidth / 2, footer.height}, count + 1);
       if (catalog_->catalogHasMore())
-        hit(Rect{footer.x + frame.unit(240), footer.y, frame.unit(90), footer.height}, count + 2);
+        hit(Rect{navigationX + navigationWidth / 2, footer.y, navigationWidth - navigationWidth / 2, footer.height},
+            count + 2);
     }
   }
 
