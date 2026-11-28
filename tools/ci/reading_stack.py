@@ -90,3 +90,6 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/LookupHistorySource.cpp")
 # Native battery analysis/capture also runs on the constrained main-task stack.
 for battery_source in ("*/services/Battery.cpp", "*/BatteryCapture.cpp", "*/BatteryJournal.cpp", "*/BatteryRuntime.cpp"):
     env.AddBuildMiddleware(bounded_reading_frame, battery_source)
+
+for battery_widget_source in ("*/BatteryWorker.cpp", "*/services/widgets/Battery.cpp", "*/ui/widgets/Battery.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, battery_widget_source)

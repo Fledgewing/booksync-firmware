@@ -331,3 +331,4 @@ add_subdirectory(host/lookup_pool)
 add_subdirectory(host/continue_widget)
 
 add_subdirectory(host/battery_source)
+add_subdirectory(host/battery_widget)

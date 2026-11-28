@@ -108,6 +108,7 @@ bool batteryCaptureAdmitted() {
          networkDisplayReady() && tailnet_service_idle();
 }
 }  // namespace
+std::string_view batteryMeasurementDirectory() { return directory; }
 void workBatteryCapture() {
   observeBoot();
   if (!batteryCaptureAdmitted()) {
@@ -148,6 +149,7 @@ void captureBatterySleep() {
 
 #else
 namespace booksync {
+std::string_view batteryMeasurementDirectory() { return {}; }
 void workBatteryCapture() {}
 void captureBatterySleep() {}
 }  // namespace booksync

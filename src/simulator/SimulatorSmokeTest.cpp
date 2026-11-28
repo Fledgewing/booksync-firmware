@@ -55,6 +55,7 @@
 #include "../../test/simulator/NativePersonalScenario.h"
 #include "../../test/simulator/DeviceBridgeScenario.h"
 #include "booksync/reader/ChapterCapture.h"
+#include "../../test/simulator/BatteryWidgetScenario.h"
 #include "../../test/simulator/TimeWidgetScenario.h"
 #include "../../test/simulator/LookupPoolScenario.h"
 #include "../../test/simulator/PresentationKitScenario.h"
@@ -12201,6 +12202,7 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  if (batteryWidgetScenario::tick()) return;
   if (reminderUiScenario::tick()) return;
   if (!presentationKitScenario::tick() && !timeWidgetScenario::tick() && !catalogSurfaceScenario::tick() && !seriesSurfaceScenario::tick() && !upgradeNoticeScenario::tick() &&
       !accountSurfaceScenario::tick() && !editorScenario::tick() &&
@@ -12255,7 +12257,6 @@ void prepareSimulatorSmokeState() {
   runUpdateInstallScenario();
   runClockProvenanceScenario();
   runDeviceBridgeScenario();
-  runBatterySourceScenario();
   runRemindersScenario();
   runLookupPoolScenario();
   runLookupCaptureScenario();

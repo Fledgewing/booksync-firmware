@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <string>
+#include <string_view>
 namespace booksync {
 class RemindersFacade;
+void publishBatteryHistoryDirectory(std::string_view);
 struct ReminderActivity;
 void bindReminderActivity(void (*)(ReminderActivity));
 class DeviceBridge;

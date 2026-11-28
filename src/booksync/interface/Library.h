@@ -9,6 +9,7 @@
 #include "booksync/interface/Clock.h"
 #include "booksync/interface/Covers.h"
 #include "booksync/interface/Device.h"
+#include "booksync/interface/BatteryWidget.h"
 #include "booksync/interface/Downloads.h"
 #include "booksync/interface/HomeLayout.h"
 #include "booksync/interface/LayoutEdit.h"
@@ -113,6 +114,7 @@ class Library {
   virtual CommandStatus open(BookKey) { return CommandStatus::Unavailable; }
   virtual LibraryWindow window() const { return {}; }
   virtual void readWindow(LibraryWindow& out) const { out = window(); }
+  virtual void readBatteryWidget(BatteryWidgetValue& out) const {out.clear();}
   virtual void readStatsWidgets(StatsWidgetBatch& out) const {
     out.requested = (1u << StatsWidgetCount) - 1;
     for (unsigned i = 0; i < StatsWidgetCount; ++i) {
