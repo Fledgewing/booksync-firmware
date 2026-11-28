@@ -21,7 +21,7 @@ void ReadModel::setContinue(const BookRow& row, bool available, const PersonalCa
 
 bool ReadModel::accepts(const WindowBatchRequest& batch) {
   constexpr uint32_t Metadata = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows;
-  if ((!batch.count && !batch.personalWidgets) || batch.personalWidgets > 15 || batch.personalPick > 1000000000 ||
+  if ((!batch.count && !batch.personalWidgets && !batch.timeWidgets && !batch.statsWidgets) || batch.personalWidgets > 15 || batch.personalPick > 1000000000 ||
       batch.count > LibraryBatchRequests || !batch.rows || batch.rows > LibraryRows || batch.bytes > LibraryBytes ||
       batch.bytes < Metadata)
     return false;
@@ -63,7 +63,8 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
   window_.count = 0;
   window_.windowCount = batch.count;
   window_.request = batch.windows[0];
-  window_.bytes = Metadata + (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + personalWidgetBytes(batch.personalWidgets);
+  window_.bytes =
+      Metadata + (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + personalWidgetBytes(batch.personalWidgets);
   window_.provenance = index_.provenance();
   window_.total = index_.count();
   window_.stale = false;

@@ -10975,6 +10975,14 @@
       "rationale": "F40w account/year goal and exact-current-book measured forecast; bounded F39 saved values, pure geometry, no transport, writer or paint I/O.",
       "role": "services"
     },
+    "src/booksync/services/widgets/Highlight.cpp": {
+      "role": "services",
+      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references."
+    },
+    "src/booksync/services/widgets/Highlight.h": {
+      "role": "services",
+      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references."
+    },
     "src/booksync/services/widgets/Monthly.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
       "role": "services"
@@ -11198,12 +11206,15 @@
         "booksync/services/OfflineLibrary.h",
         "booksync/services/ServerAdapter.h",
         "booksync/system/CatalogScreen.h",
+        "booksync/ui/CompactGrid.h",
         "booksync/ui/EditorAddRemove.h",
         "booksync/ui/Home.h",
         "booksync/ui/WidgetHost.h",
         "booksync/ui/widgets/Clock.h",
+        "booksync/ui/widgets/Continue.h",
         "booksync/ui/widgets/Forecast.h",
         "booksync/ui/widgets/Goal.h",
+        "booksync/ui/widgets/Highlight.h",
         "booksync/ui/widgets/Monthly.h",
         "booksync/ui/widgets/Moon.h",
         "booksync/ui/widgets/Pages.h",
@@ -11646,6 +11657,14 @@
     "src/booksync/ui/widgets/Goal.h": {
       "rationale": "F40w account/year goal and exact-current-book measured forecast; bounded F39 saved values, pure geometry, no transport, writer or paint I/O.",
       "role": "ui"
+    },
+    "src/booksync/ui/widgets/Highlight.cpp": {
+      "role": "ui",
+      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references."
+    },
+    "src/booksync/ui/widgets/Highlight.h": {
+      "role": "ui",
+      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references."
     },
     "src/booksync/ui/widgets/Monthly.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
@@ -13842,6 +13861,7 @@
         "../../test/simulator/FilePublishScenario.h",
         "../../test/simulator/FinishScenario.h",
         "../../test/simulator/GoalWidgetScenario.h",
+        "../../test/simulator/HighlightWidgetScenario.h",
         "../../test/simulator/LayoutScenario.h",
         "../../test/simulator/LifecycleAnnotationsScenario.h",
         "../../test/simulator/LifecycleJournalScenario.h",

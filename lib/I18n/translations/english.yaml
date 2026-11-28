@@ -1608,3 +1608,8 @@ STR_CATALOG_BACK_SELECT: "Back · Select"
 
 STR_CATALOG_LOADING: "Loading…"
 STR_CATALOG_DOWNLOADING: "Downloading"
+STR_HOME_HIGHLIGHT: "Highlight of the day"
+STR_HOME_HIGHLIGHT_EMPTY: "Save a highlight while reading."
+STR_HOME_HIGHLIGHT_UNSUPPORTED: "Highlights unavailable from this source."
+STR_HOME_OPEN_BOOK: "Open book"
+STR_HOME_SAVED_SNAPSHOT: "Saved snapshot"

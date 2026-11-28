@@ -10,7 +10,7 @@ struct PersonalStatus {
   uint32_t accountEpoch = 0, bytes = 0, total = 0, ageDays = 0;
   PersonalCardState state = PersonalCardState::NotSaved;
   PersonalOrigin origin = PersonalOrigin::Unknown;
-  bool stale = false;
+  bool stale = false, ageKnown = false;
 };
 struct HighlightWidget {
   PersonalStatus status{};

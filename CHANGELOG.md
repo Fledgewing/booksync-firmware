@@ -30,6 +30,9 @@
 - BookSync Home adds compact account Reading goal and measured Finish forecast cards on X4 Pro and Classic, with explicit missing evidence and automatic clock/date freshness.
 
 - BookSync Home adds compact When you read and Reading records widgets on X4 Pro and Classic, with local-hour history and explicit per-record source availability.
+- BookSync Home shows a compact daily saved highlight on X4 Pro and Classic, with an explicit Open book action and independent source/error states.
+
+- BookSync Home adds compact Clock/date and approximate Moon phase widgets on X4 Pro and Classic, with independent empty, off, unsupported, stale and oversized-data presentations; X3 keeps these widgets disabled.
 - BookSync can publish daily native saved highlights through Library without changing original clipping files; incomplete, scoped and oversized captures stay explicit.
 - BookSync prepares a bounded current-book chapter route from the native reader’s TOC and measured timing, preserving unknown pace and retiring old-book observations.
 - BookSync retains opaque native bookmark identities and deletion versions, preserves unrelated clipping rows during closed-file projection, and durably spools complete annotation replies before application; live annotation scheduling follows separately.
