@@ -260,7 +260,8 @@ class ShellActivity final : public Activity {
     if (!pg.textOnly) {
       int topInset, rightInset, bottomInset, leftInset;
       renderer.getOrientedViewableTRBL(&topInset, &rightInset, &bottomInset, &leftInset);
-      const auto tile = CompactGrid::forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset,
+      const CompactGrid compactGrid;
+      const auto tile = compactGrid.forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset,
                                                   rightInset, bottomInset, leftInset, pg.cols, pg.rows).compactTile(p);
       return Rect{tile.x, tile.y, tile.width, tile.height};
     }
