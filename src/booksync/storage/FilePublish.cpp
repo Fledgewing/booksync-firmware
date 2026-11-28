@@ -163,6 +163,7 @@ bool FilePublish::resume(size_t expectedBytes, size_t received) {
   active_ = true;
   return true;
 }
+bool FilePublish::pathsValid(PublishPaths paths) { return validPaths(paths); }
 bool FilePublish::flush() {
   if (!active_ || failed_) return fail("inactive flush");
   if (!file_.sync() || !syncDirectory(paths_.current)) return fail("partial flush");

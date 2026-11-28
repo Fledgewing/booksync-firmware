@@ -31,6 +31,8 @@ class FilePublish {
   ~FilePublish();
   FilePublish(const FilePublish&) = delete;
   FilePublish& operator=(const FilePublish&) = delete;
+  // Pure validation before a caller creates non-authoritative sibling scratch.
+  static bool pathsValid(PublishPaths paths);
   bool begin(size_t expectedBytes);
   // Explicit resume only: caller has authenticated the exact selection/validator.
   // Staging length must equal received; no implicit truncation or publication.

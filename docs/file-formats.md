@@ -20,6 +20,68 @@ history when Reading Stats sync is enabled for the matching account. It is never
 merged into `global_stats.bin`, uploaded as device history, or exported through
 Nearby. Existing stats/cache versions stay unchanged; no cache reset is needed.
 
+## Bound native annotation recovery records
+
+F46 adds private records for newly bound annotations. These records are not an
+import of historical settings, native queues or reading history. Paths are routing
+hints; every load validates the complete account, server, source book UUID,
+edition UUID, source SHA-256, annotation kind and, where applicable, native UUID.
+The worker must separately prove its closed-source lease and producer authority.
+No EPUB cache reset is needed. Existing native files remain original evidence.
+
+`BUI1` archives a new annotation's producer claim. Its 104-byte header contains
+magic (0), native-open `uint64_t` (4), kind byte (12), three reserved zero bytes,
+16-byte native UUID (16), book UUID (32), edition UUID (48), source SHA-256 (64),
+server/account byte lengths as two `uint16_t` values (96), and FNV-1a checksum
+(100). Nonempty server/account bytes follow, each at most 128 bytes. The checksum
+covers bytes 0–99 followed by the body; the maximum file is 360 bytes. A second
+native-open claim cannot silently reuse the UUID. Claims originate in the new
+bound reader journal; an existing native UUID alone grants no ownership.
+
+`BNR1` retains one scoped native annotation's canonical protocol row and its
+projection preparation. Its 184-byte header contains magic/total/FNV-1a at
+0/4/8, state/kind bytes at 12/13, two reserved zero bytes, native user generation
+at 16, native UUID at 24, book/edition/source identity at 40/56/72, exact native
+file SHA-256 before/after at 104/136, three `uint16_t` scope/document lengths at
+168, old/new BAR1 byte lengths as `uint32_t` at 174/178, and two reserved zero
+bytes. The three nonempty scope strings (at most 128 bytes each), optional old
+BAR1 and mandatory new BAR1 follow. Each BAR1 is independently checked and at most
+32 KiB. State 0 is native, 1 prepared, 2 applied. Native state has no old row or
+file hashes. Remote states retain canonical acknowledgement fields without
+claiming remote acknowledgement. A synced `.row` sibling is only temporary
+serialization scratch: it is overwritten from retained input, never adopted as
+authority after restart.
+
+`BNL1` retains the per-kind closed native-file transaction. Its 176-byte header
+contains magic/total/FNV-1a at 0/4/8, pending/known/deletion-retirement flag bits
+at 12, kind at 13, three scope/document `uint16_t` lengths at 14, native user
+generation at 20, book/edition/source identity at 28/44/60, native before/after
+SHA-256 at 92/124, target UUID at 156 and four reserved zero bytes. The three
+scope strings follow, each nonempty and at most 128 bytes. Pending transactions
+require an exact target. Stable transactions have equal before/after hashes.
+Retiring an acknowledged scoped clipping deletion has its own retained operation
+bit so restart cannot mistake cleanup for an ordinary remote deletion.
+
+BNR1/BNL1 checksums cover all bytes after offset 12. Their nonzero generations
+cannot wrap. A zero native-file hash means positively verified absence, never a
+failed read or missing source identity. Unknown changed native bytes cannot
+complete a prepared transaction. Ordinary reads inspect only current files;
+explicit backup recovery requires the expected complete tuple and native hash
+(or the exact retained BUI1 input), and never overwrites a corrupt current file.
+Publication rechecks admission and retains uncertain generations on failure.
+
+`src/booksync/server/bookorbit/recovery.py <copied-record>` inspects BUI1, BNR1
+and BNL1 with bounded reads and prints only format, byte count and validity.
+It makes no repairs and prints no account, locator, note or passage bytes.
+
+Closed native projection streams v6 bookmark and v7 clipping records without
+allocating the native index. The preparation callback must durably record exact
+before/after intent before promotion. Staging, promotion and backup retirement
+each require a directory/volume barrier. Exact UUID/scoped-key matching preserves
+unrelated records and queued deletions. Unsupported old formats defer without
+rewriting them. Deletion retirement requires separate positive acknowledgement;
+it cannot remove legacy keys or a key still present in live native records.
+
 ## Bookmark file safety
 
 Bookmark files under `/.crosspoint/bookmarks/` read versions 2–6. Version 6

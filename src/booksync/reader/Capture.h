@@ -3,6 +3,7 @@
 #include <array>
 #include <string_view>
 
+#include "IdentityClaim.h"
 #include "booksync/storage/Identity.h"
 #include "booksync/storage/LifecycleJournal.h"
 
@@ -61,6 +62,7 @@ class Capture {
   storage::JournalResult update(Sample sample, bool closed);
   storage::JournalResult session(const SessionObservation& observation);
   storage::JournalResult artifact(std::string_view kind, std::string_view book, const char* path, bool deleted = false);
+  storage::JournalResult identity(IdentityKind, const std::array<uint8_t, 16>& independentlyIssuedId);
   const Sample& lastSample() const { return previous_; }
   bool unchanged(Sample sample, bool closed) const {
     if (bound_) sample.nativeOpen = id_;
@@ -76,5 +78,9 @@ class Capture {
   bool sampled_ = false, closed_ = false, bound_ = false;
   SessionObservation session_{};
   uint64_t sessionId_ = 0;
+  // Bounded source/account metadata survives the open caller. Never borrowed
+  // from worker/parser storage and never inferred from native row coordinates.
+  storage::SourceIdentity boundSource_{};
+  std::array<char, 129> boundServer_{}, boundAccount_{};
 };
 }  // namespace booksync::reader

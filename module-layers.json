@@ -5628,6 +5628,59 @@
       "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover.",
       "role": "retained-runtime"
     },
+    "src/NativeBookmarkFile.cpp": {
+      "includes": [
+        "Logging.h",
+        "NativeBookmarkFile.h",
+        "Serialization.h",
+        "cmath",
+        "cstdio",
+        "cstring",
+        "uzlib.h"
+      ],
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
+      "role": "retained-runtime"
+    },
+    "src/NativeBookmarkFile.h": {
+      "includes": [
+        "BookmarkStore.h",
+        "HalStorage.h",
+        "NativeProjection.h",
+        "array",
+        "string_view"
+      ],
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
+      "role": "retained-runtime"
+    },
+    "src/NativeClippingFile.cpp": {
+      "includes": [
+        "Logging.h",
+        "NativeClippingFile.h",
+        "Serialization.h",
+        "algorithm",
+        "cstdio",
+        "cstring",
+        "uzlib.h"
+      ],
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
+      "role": "retained-runtime"
+    },
+    "src/NativeClippingFile.h": {
+      "includes": [
+        "ClippingStore.h",
+        "HalStorage.h",
+        "NativeProjection.h",
+        "array",
+        "string_view"
+      ],
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
+      "role": "retained-runtime"
+    },
+    "src/NativeProjection.h": {
+      "includes": [],
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
+      "role": "retained-runtime"
+    },
     "src/OpdsServerStore.cpp": {
       "includes": [
         "CrossPointSettings.h",
@@ -10303,6 +10356,22 @@
       "rationale": "Bounded main-task observation of native current-book chapter metadata and existing timing; no timer, navigation policy, persistent writer or UI I/O.",
       "role": "reader"
     },
+    "src/booksync/reader/IdentityArchive.cpp": {
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
+      "role": "reader"
+    },
+    "src/booksync/reader/IdentityArchive.h": {
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
+      "role": "reader"
+    },
+    "src/booksync/reader/IdentityClaim.cpp": {
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
+      "role": "reader"
+    },
+    "src/booksync/reader/IdentityClaim.h": {
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
+      "role": "reader"
+    },
     "src/booksync/reader/Locator.cpp": {
       "rationale": "F08 worker-only identity evidence and raw native locator inspection; allocation-free, no UI or transport. Locator delegates EPUB decoding to the retained pure ProgressRecord codec.",
       "role": "reader"
@@ -10337,6 +10406,14 @@
     },
     "src/booksync/server/bookorbit/AnnotationRecord.h": {
       "rationale": "F46b2b bounded BAR1 record codec for immutable capture, raw staging and receipts; retains opaque fields/identity and presence bits. Framing is not source authority or remote commit proof. Caller-owned reusable payload storage; no transport or UI.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationReplica.cpp": {
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationReplica.h": {
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/AnnotationSpool.cpp": {
@@ -10445,6 +10522,18 @@
     },
     "src/booksync/server/bookorbit/LiveAdapter.h": {
       "rationale": "F46a private retained connector ownership and admitted bounded HTTP spooling behind the neutral adapter factory; catalog normalization reuses F16; no UI or scheduling.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/NativeAnnotationLedger.cpp": {
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/NativeAnnotationLedger.h": {
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/NativeAnnotationStorageLink.cpp": {
+      "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/NativeApplicationLink.cpp": {
@@ -15261,7 +15350,7 @@
     },
     "tools/ci/reading_stack.py": {
       "includes": [],
-      "rationale": "F39 hardware-only compiler stack-use gate for fixed personal/stats workspaces; emits stack usage evidence and fails frames above 256 bytes without changing runtime behavior. No SDK, transport or UI dependency. R1 also emits frame evidence and rejects reminder worker frames above its one-record 1 KiB scratch limit. F40w week/streak projections and stats workspace also enforce the 256-byte compiler frame bound.",
+      "rationale": "F39 hardware-only compiler stack-use gate for fixed personal/stats workspaces; emits stack usage evidence and fails frames above 256 bytes without changing runtime behavior. No SDK, transport or UI dependency. R1 also emits frame evidence and rejects reminder worker frames above its one-record 1 KiB scratch limit. F40w week/streak projections and stats workspace also enforce the 256-byte compiler frame bound. F46 native annotation streaming, replica, ledger and producer-claim operations retain the same 512-byte compiler-frame gate.",
       "role": "build-tool"
     },
     "tools/ci/simulator_build.py": {
