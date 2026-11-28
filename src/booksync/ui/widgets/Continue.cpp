@@ -15,7 +15,7 @@ void Continue::paint(Canvas& canvas, WidgetView viewValue, const ContinueValues&
   const int titleHeight = box.line * (fullContext && box.titleLines > 1 ? 2 : 1);
   const int centeredShift = fullContext ? (titleHeight - box.line) / 2 : 0;
   const int readingY = fullContext ? 26 - centeredShift : 12;
-  const int titleTop = fullContext ? 44 - centeredShift : 16 + microLine;
+  const int heroTitleY = fullContext ? 44 - centeredShift : 16 + microLine;
   const int coverWidth = fullContext ? 116 : 72;
   const int textX = coverWidth + 28;
   const int width = box.width - textX - 12;
@@ -43,7 +43,7 @@ void Continue::paint(Canvas& canvas, WidgetView viewValue, const ContinueValues&
     return;
   }
   const auto& book = viewValue.rows[0];
-  const int top = titleTop;
+  const int top = heroTitleY;
   const int coverHeight = coverWidth * 3 / 2;
   canvas.cover({12, (box.height - coverHeight) / 2, coverWidth, coverHeight}, book, black);
   canvas.title({textX, top, width, titleHeight}, book.title.data(), black, true);
