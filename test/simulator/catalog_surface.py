@@ -16,7 +16,7 @@ out = root / 'reports' / profile / 'catalog-surface'
 out.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory(prefix='booksync-catalog-') as directory:
     env = dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',
-               BOOKSYNC_CATALOG_CAPTURES=str(out),CROSSPOINT_SIM_SD=str(Path(directory)/'fs_'))
+               BOOKSYNC_CATALOG_CAPTURES=str(out),BOOKSYNC_KIT_GEOMETRY=str(out/"kit-geometry.txt"),CROSSPOINT_SIM_SD=str(Path(directory)/'fs_'))
     start = time.monotonic()
     run = subprocess.run([str(root/'.pio/build'/profile/'program')],cwd=directory,env=env,capture_output=True,text=True,timeout=180)
     log = run.stdout+run.stderr

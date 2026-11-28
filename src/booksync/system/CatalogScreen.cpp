@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 
 #include "AccountScreen.h"
 #include "activities/Activity.h"
@@ -16,6 +17,7 @@
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/system/NetworkPhase.h"
 #include "booksync/ui/Catalog.h"
+#include "components/BookSyncPresentation.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 namespace booksync {
@@ -148,7 +150,13 @@ class CatalogActivity final : public Activity {
     }
     return advance;
   }
-  int headerBottom() const { return catalogRect(0, 54, 0, 0).y; }
+  BookSyncPresentation::Frame presentation() const {
+    return BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), textOnly_);
+  }
+  int headerBottom() const {
+    const auto bounds = presentation().header();
+    return bounds.y + bounds.height;
+  }
   bool catalogFocused(uint8_t index) const {
     if (mappedInput.hasTouch() || catalog_->catalogFocus() != index) return false;
     const auto panel = catalog_->catalogPanel();
@@ -224,8 +232,8 @@ class CatalogActivity final : public Activity {
     renderer.drawRect(r.x, r.y, r.width, r.height, 1, true);
     if (catalogFocused(index) && !action) paintCatalogFocus(r);
     const int inset = catalogPixels(centered ? 16 : 12);
-    text(Rect{r.x + inset, r.y + catalogPixels(14), r.width - inset * 2, r.height - catalogPixels(18)},
-         label, size, false, centered ? 1 : 0);
+    text(Rect{r.x + inset, r.y + catalogPixels(14), r.width - inset * 2, r.height - catalogPixels(18)}, label, size,
+         false, centered ? 1 : 0);
     hit(r, index, action);
   }
   void formatCatalogCount(char* value, size_t capacity, uint32_t number, bool commas = false) const {
@@ -661,6 +669,12 @@ class CatalogActivity final : public Activity {
     textContainer_ = modal;
 #ifdef SIMULATOR
     geometryLayer = 1;
+    if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
+      if (FILE* trace = std::fopen(path, "a")) {
+        std::fprintf(trace, "owner 1 %d %d %d %d\n", modal.x, modal.y, modal.width, modal.height);
+        std::fclose(trace);
+      }
+    }
 #endif
     const char* title = choices                                ? tr(STR_DOWNLOAD)
                         : offline                              ? tr(STR_CATALOG_OFFLINE_PROMPT)
@@ -752,14 +766,19 @@ class CatalogActivity final : public Activity {
       else
         std::snprintf(label, sizeof(label), "‹ %u / %u ›", page, unsigned(pages ? pages : 1));
     }
-    const auto r = catalogRect(0, 752, 480, 48);
-    renderer.drawLine(r.x, r.y, r.x + r.width, r.y);
-    text(catalogRect(16, 769, 180, 22), mappedInput.hasTouch() ? tr(STR_BACK) : tr(STR_CATALOG_BACK_SELECT), 14);
-    text(catalogRect(240, 769, 224, 22), label, 14, false, 2);
+    const auto frame = presentation();
+    const auto footer = frame.footer();
+    BookSyncPresentation::footer(renderer, frame, tr(STR_CATALOG_TITLE));
+    BookSyncPresentation::text(
+        renderer, frame,
+        Rect{footer.x + frame.unit(150), footer.y + frame.unit(8), frame.unit(180), footer.height - frame.unit(16)},
+        label, BookSyncPresentation::Type::Caption, true);
     if (panel != CatalogSurface::Panel::Dashboard && panel != CatalogSurface::Panel::Browse) {
       const auto count = catalog_->catalogVisibleRows();
-      if (catalog_->catalogOffset()) hit(catalogRect(324, 752, 65, 48), count + 1);
-      if (catalog_->catalogHasMore()) hit(catalogRect(399, 752, 65, 48), count + 2);
+      if (catalog_->catalogOffset())
+        hit(Rect{footer.x + frame.unit(150), footer.y, frame.unit(90), footer.height}, count + 1);
+      if (catalog_->catalogHasMore())
+        hit(Rect{footer.x + frame.unit(240), footer.y, frame.unit(90), footer.height}, count + 2);
     }
   }
 
@@ -867,8 +886,8 @@ class CatalogActivity final : public Activity {
       int x = 0, y = 0;
       unsigned long heldMs = 0;
       if (mappedInput.wasScreenTapped(x, y, heldMs)) {
-        const auto bounds = safe();
-        if (x >= bounds.x && x < bounds.x + 80 && y >= bounds.y && y < headerBottom())
+        const auto bounds = presentation().back();
+        if (x >= bounds.x && x < bounds.x + bounds.width && y >= bounds.y && y < bounds.y + bounds.height)
           catalog_->backCatalog();
         else
           for (uint8_t n = hitCount_; n > 0; --n) {
@@ -922,15 +941,17 @@ class CatalogActivity final : public Activity {
     catalogGeometryWidth = renderer.getScreenWidth();
     catalogGeometryHeight = renderer.getScreenHeight();
     geometryLayer = 0;
+    if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
+      if (FILE* trace = std::fopen(path, "w")) std::fclose(trace);
+    }
 #endif
-    text(catalogRect(16, 15, 54, 26), tr(STR_BACK), 15);
-    text(catalogRect(76, 14, 388, 32),
-         catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard ? tr(STR_CATALOG_TITLE)
-         : catalog_->catalogPanel() == CatalogSurface::Panel::Browse  ? tr(STR_CATALOG_BROWSE_TITLE)
-         : catalog_->catalogScopeTitle()[0]                           ? catalog_->catalogScopeTitle()
-                                                                      : rootTitle(catalog_->catalogRoot()),
-         23, true);
-    renderer.drawLine(s.x, headerBottom(), s.x + s.width, headerBottom());
+    BookSyncPresentation::header(renderer, presentation(),
+                                 catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard ? tr(STR_CATALOG_TITLE)
+                                 : catalog_->catalogPanel() == CatalogSurface::Panel::Browse
+                                     ? tr(STR_CATALOG_BROWSE_TITLE)
+                                 : catalog_->catalogScopeTitle()[0] ? catalog_->catalogScopeTitle()
+                                                                    : rootTitle(catalog_->catalogRoot()),
+                                 nullptr);
     if (catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard)
       dashboard();
     else
@@ -953,6 +974,28 @@ void showCatalogScene(GfxRenderer& renderer, MappedInputManager& input, Library&
 }
 uint32_t catalogScenePaints() { return paints; }
 bool writeCatalogGeometry(const char* path) {
+  const char* kitPath = std::getenv("BOOKSYNC_KIT_GEOMETRY");
+  FILE* trace = kitPath ? std::fopen(kitPath, "r") : nullptr;
+  if (!trace) return false;
+  char line[128];
+  Rect owner{};
+  unsigned layer = 0, kitTexts = 0;
+  while (std::fgets(line, sizeof(line), trace)) {
+    Rect box{}, ink{};
+    if (std::sscanf(line, "frame %d %d %d %d", &owner.x, &owner.y, &owner.width, &owner.height) == 4) {
+      layer = 0;
+    } else if (std::sscanf(line, "owner %u %d %d %d %d", &layer, &owner.x, &owner.y, &owner.width, &owner.height) ==
+               5) {
+      // The Library supplies the owning panel/layer; the kit supplies actual ink.
+    } else if (std::sscanf(line, "text %d %d %d %d %d %d %d %d", &box.x, &box.y, &box.width, &box.height, &ink.x,
+                           &ink.y, &ink.width, &ink.height) == 8 &&
+               ink.width && ink.height) {
+      recordCatalogText(ink, box, owner, "FK measured text", uint8_t(layer));
+      ++kitTexts;
+    }
+  }
+  std::fclose(trace);
+  if (!kitTexts) return false;
   FILE* file = std::fopen(path, "w");
   if (!file) return false;
   std::fprintf(file, "{\"screen\":[0,0,%d,%d],\"capacity_exhausted\":%s,\"texts\":[", catalogGeometryWidth,
