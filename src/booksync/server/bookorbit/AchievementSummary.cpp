@@ -146,6 +146,37 @@ void savedName(JsonVariantConst field, std::array<char, 321>& out) {
     out[bytes] = 0;
   }
 }
+// Keep parsing and normalized-field extraction in separate bounded frames.
+__attribute__((noinline)) AchievementAvailability decodeSavedAwardFields(JsonObjectConst root,
+                                                                         AchievementSummary& out) {
+  auto end = [&](AchievementAvailability result) {
+    out.availability = result;
+    return result;
+  };
+  if (root.isNull()) return end(AchievementAvailability::Unavailable);
+  if (root["achievements"].isUnbound()) return end(AchievementAvailability::Unsupported);
+  const auto value = root["achievements"];
+  if (value.isNull()) return end(AchievementAvailability::Off);
+  if (!value.is<JsonObjectConst>()) return end(AchievementAvailability::Unavailable);
+  if (!count(value["earned"], out.earned) || !count(value["total"], out.total) || out.earned > out.total) {
+    out = {};
+    return end(AchievementAvailability::Unavailable);
+  }
+  savedName(value["latest"]["name"], out.latest);
+  savedName(value["next"]["name"], out.next);
+  const auto stamp = value["latest"]["awardedAt"].as<JsonString>();
+  if (stamp && stamp.size() < out.awardedAt.size() && std::memchr(stamp.c_str(), 0, stamp.size()) == nullptr) {
+    std::memcpy(out.awardedAt.data(), stamp.c_str(), stamp.size());
+  }
+  double progress = 0, threshold = 0;
+  if (numeric(value["next"]["threshold"], threshold) && threshold > 0 && threshold <= 1e12 &&
+      numeric(value["next"]["currentProgress"], progress) && progress >= 0 && progress <= threshold) {
+    out.progressKnown = true;
+    out.progress = progress;
+    out.threshold = threshold;
+  }
+  return end(out.total ? AchievementAvailability::Ready : AchievementAvailability::Empty);
+}
 }  // namespace
 AchievementAvailability decodeAchievementSummary(AchievementSummaryInput source, AchievementSummary& out) {
   out = {};
@@ -170,30 +201,7 @@ AchievementAvailability decodeAchievementSummary(AchievementSummaryInput source,
   if (error)
     return end(error == DeserializationError::NoMemory ? AchievementAvailability::Oversize
                                                        : AchievementAvailability::Unavailable);
-  const auto root = work->doc[0].as<JsonObjectConst>();
-  if (root.isNull()) return end(AchievementAvailability::Unavailable);
-  if (root["achievements"].isUnbound()) return end(AchievementAvailability::Unsupported);
-  const auto value = root["achievements"];
-  if (value.isNull()) return end(AchievementAvailability::Off);
-  if (!value.is<JsonObjectConst>()) return end(AchievementAvailability::Unavailable);
-  if (!count(value["earned"], out.earned) || !count(value["total"], out.total) || out.earned > out.total) {
-    out = {};
-    return end(AchievementAvailability::Unavailable);
-  }
-  savedName(value["latest"]["name"], out.latest);
-  savedName(value["next"]["name"], out.next);
-  const auto stamp = value["latest"]["awardedAt"].as<JsonString>();
-  if (stamp && stamp.size() < out.awardedAt.size() && std::memchr(stamp.c_str(), 0, stamp.size()) == nullptr) {
-    std::memcpy(out.awardedAt.data(), stamp.c_str(), stamp.size());
-  }
-  double progress = 0, threshold = 0;
-  if (numeric(value["next"]["threshold"], threshold) && threshold > 0 && threshold <= 1e12 &&
-      numeric(value["next"]["currentProgress"], progress) && progress >= 0 && progress <= threshold) {
-    out.progressKnown = true;
-    out.progress = progress;
-    out.threshold = threshold;
-  }
-  return end(out.total ? AchievementAvailability::Ready : AchievementAvailability::Empty);
+  return decodeSavedAwardFields(work->doc[0].as<JsonObjectConst>(), out);
 }
 AchievementAvailability decodeAchievementSummary(std::string_view raw, AchievementSummary& out) {
   if (raw.size() > 128 * 1024) {
