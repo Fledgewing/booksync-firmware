@@ -2,6 +2,7 @@
 #pragma once
 #include <optional>
 
+#include "AnnotationWorkspaceScenario.h"
 #include "booksync/server/bookorbit/AnnotationSpool.h"
 #include "booksync/server/bookorbit/NativeCaptureGate.h"
 
@@ -77,5 +78,6 @@ inline bool nativeAnnotationScenario(const char* mode, booksync::Account& accoun
       if (!row || row->change.row.serverId != i + 1 || row->change.row.text.size() != 10000) return false;
     }
   }
-  return gate.verify(entry);
+  return gate.verify(entry) && (capture || annotationWorkspaceScenario(restart, account, scope, source, entry,
+                                                                       scratch.data(), scratch.size()));
 }

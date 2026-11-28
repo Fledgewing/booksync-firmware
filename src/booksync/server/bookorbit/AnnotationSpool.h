@@ -43,6 +43,11 @@ class AnnotationSpool final : public AnnotationRecordReader {
   AnnotationSpool& operator=(const AnnotationSpool&) = delete;
   bool create(const AnnotationSpoolState&, AnnotationRecordReader&, AnnotationKeyReader* = nullptr);
   bool load(AnnotationSpoolState&);
+  // For paired intent/result transactions only: same immutable full binding,
+  // pending kind, independent paths and disjoint reusable record buffers.
+  bool pairsWith(const AnnotationSpool&) const;
+  bool unpublished() const;
+  bool disjoint(const void*, size_t) const;
   const AnnotationRecord* at(size_t) override;
   bool key(size_t, AnnotationKey&);
 
