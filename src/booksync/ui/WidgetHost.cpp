@@ -259,7 +259,6 @@ uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y
                ? 0
                : 255;
   }
-  if (page_.widgets[widget].kind != WidgetKind::Shelf) return 0;
   if (isTimeWidget(page_.widgets[widget].kind)) {
     if (!widgets::timeBoxFits(itemBox)) return 255;
     const auto state = view(widget).viewState;
