@@ -22,11 +22,11 @@ void Recommended::paint(Canvas& canvas, WidgetView snapshot, WidgetBox box, bool
     if (failed) canvas.text({12, box.height - 40, box.width - 24, 36}, Label::Retry, true, true);
     return;
   }
-  canvas.cover({12, box.height - 72, 42, 64}, snapshot.rows[0], true);
-  canvas.serifTitle({64, 40, box.width - 76, 20}, snapshot.rows[0].title.data(), true, 192);
-  canvas.microText({64, 64, box.width - 76, snapshot.stale ? 20 : 32}, Label::ReadingHistory, true);
+  canvas.cover({11, 32, 42, 64}, snapshot.rows[0], true);
+  canvas.serifTitle({62, 44, box.width - 75, 20}, snapshot.rows[0].title.data(), true, 192);
+  canvas.microText({63, 71, box.width - 75, 14}, Label::ReadingHistory, true);
   if (snapshot.stale)
-    canvas.microText({64, box.height - 22, box.width - 76, 18},
+    canvas.microText({63, box.height - 22, box.width - 75, 18},
                      snapshot.ageKnown ? Label::SavedAge : Label::SavedUnknown, true, snapshot.ageDays);
 }
 }  // namespace booksync::widgets

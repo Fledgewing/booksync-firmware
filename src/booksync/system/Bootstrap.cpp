@@ -1040,7 +1040,7 @@ class ShellActivity final : public Activity {
       }
       if (command.label == widgets::Label::DiscoverTitle || command.label == widgets::Label::RecommendedTitle)
         scale = 192;
-      if (command.label == widgets::Label::ReadingHistory) scale = 160;
+      if (command.label == widgets::Label::ReadingHistory) scale = 144;
       if (command.label == widgets::Label::AuthorsLink || command.label == widgets::Label::SeriesLink ||
           command.label == widgets::Label::CollectionsLink || command.label == widgets::Label::Resume) {
         const int measured = renderer.getTextWidth(font, value, EpdFontFamily::BOLD) * scale / 256;

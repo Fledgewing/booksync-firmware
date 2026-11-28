@@ -102,8 +102,19 @@ TEST(PersonalRenderer, RecommendedOneFortyTwoBySixtyFourCoverAndActualHistoryLab
       ++covers;
       EXPECT_EQ(c.box.w, 42);
       EXPECT_EQ(c.box.h, 64);
+      EXPECT_EQ(c.box.x, 11);
+      EXPECT_EQ(c.box.y, 32);
     }
-    if (c.kind == widgets::Drawing::Text && c.label == widgets::Label::ReadingHistory) history = true;
+    if (c.kind == widgets::Drawing::SerifTitle) {
+      EXPECT_EQ(c.box.x, 62);
+      EXPECT_EQ(c.box.y, 44);
+    }
+    if (c.kind == widgets::Drawing::Text && c.label == widgets::Label::ReadingHistory) {
+      history = true;
+      EXPECT_EQ(c.box.x, 63);
+      EXPECT_EQ(c.box.y, 71);
+      EXPECT_EQ(c.box.h, 14);
+    }
     if (c.kind == widgets::Drawing::Text && c.label == widgets::Label::SavedAge) age = true;
   }
   EXPECT_EQ(covers, 1);
