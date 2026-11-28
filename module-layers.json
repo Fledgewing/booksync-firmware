@@ -13879,7 +13879,7 @@
         "../../test/simulator/NativeApplicationScenario.h",
         "../../test/simulator/NativeEvidenceScenario.h",
         "../../test/simulator/NativePersonalScenario.h",
-        "../../test/simulator/NextStopWidgetScenario.h",
+        "../../test/simulator/NextStopScenario.h",
         "../../test/simulator/PersonalReadingScenario.h",
         "../../test/simulator/PositionPolicyScenario.h",
         "../../test/simulator/PresentationKitScenario.h",

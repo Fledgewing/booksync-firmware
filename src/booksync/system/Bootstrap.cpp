@@ -957,7 +957,7 @@ class ShellActivity final : public Activity {
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + positions.footerY, text, r.width - 20, 144 * unit / 108);
     }
   }
-  void routeText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false) const {
+  void routeText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
     if (!cell.width || !cell.height) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     char caption[128];
@@ -965,9 +965,9 @@ class ShellActivity final : public Activity {
     size_t bytes = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption))));
     caption[bytes] = 0;
     const int width = cell.width * 256 / scale;
-    if (written >= static_cast<int>(sizeof(caption)) || renderer.getTextWidth(SMALL_FONT_ID, caption, style) > width) {
-      const int dots = renderer.getTextWidth(SMALL_FONT_ID, "...", style);
-      while (bytes && (bytes + 3 >= sizeof(caption) || renderer.getTextWidth(SMALL_FONT_ID, caption, style) + dots > width)) {
+    if (written >= static_cast<int>(sizeof(caption)) || renderer.getTextWidth(font, caption, style) > width) {
+      const int dots = renderer.getTextWidth(font, "...", style);
+      while (bytes && (bytes + 3 >= sizeof(caption) || renderer.getTextWidth(font, caption, style) + dots > width)) {
         do {
           --bytes;
         } while (bytes && (static_cast<unsigned char>(caption[bytes]) & 0xc0) == 0x80);
@@ -976,20 +976,20 @@ class ShellActivity final : public Activity {
       if (dots <= width) std::memcpy(caption + bytes, "...", 4);
     }
     renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-    if (!bold) paintStatText(SMALL_FONT_ID, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
+    if (!bold) paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
     else {
       const auto* cursor=reinterpret_cast<const unsigned char*>(caption);
       int x=rect.x+cell.x;
-      const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(SMALL_FONT_ID)*scale/256;
-      while(*cursor)x+=renderer.drawScaledCodepoint(SMALL_FONT_ID,utf8NextCodepoint(&cursor),style,x,baseline,scale);
+      const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(font)*scale/256;
+      while(*cursor)x+=renderer.drawScaledCodepoint(font,utf8NextCodepoint(&cursor),style,x,baseline,scale);
     }
     renderer.endTextClip();
   }
-  void routeCaption(Rect rect, WidgetCell cell, const char* text) const {
+  void routeCaption(Rect rect, WidgetCell cell, const char* text, bool bold = true) const {
     char caption[128];
     std::snprintf(caption, sizeof(caption), "%s", text);
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
-    const int width = cell.width * 256 / 224;
+    const int width = cell.width * 256 / 179;
     size_t split = 0, lastSpace = 0;
     while (caption[split]) {
       if (caption[split] == ' ') lastSpace = split;
@@ -999,13 +999,13 @@ class ShellActivity final : public Activity {
       }
       const char held = caption[split + 1];
       caption[split + 1] = 0;
-      const bool fits = renderer.getTextWidth(SMALL_FONT_ID, caption) <= width;
+      const bool fits = renderer.getTextWidth(UI_10_FONT_ID, caption,bold?EpdFontFamily::BOLD:EpdFontFamily::REGULAR) <= width;
       caption[split + 1] = held;
       if (!fits) break;
       ++split;
     }
     if (!caption[split]) {
-      routeText(rect, cell, caption);
+      routeText(rect, cell, caption,179,bold,UI_10_FONT_ID);
       return;
     }
     if (lastSpace)
@@ -1013,15 +1013,15 @@ class ShellActivity final : public Activity {
     else
       split = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(split)));
     if (!split) {
-      routeText(rect, cell, caption);
+      routeText(rect, cell, caption,179,bold,UI_10_FONT_ID);
       return;
     }
     const bool space = caption[split] == ' ';
     const char held = caption[split];
     caption[split] = 0;
-    routeText(rect, {cell.x, cell.y, cell.width, 16}, caption);
+    routeText(rect, {cell.x, cell.y, cell.width, 16}, caption,179,bold,UI_10_FONT_ID);
     caption[split] = held;
-    routeText(rect, {cell.x, cell.y + 17, cell.width, 17}, caption + split + (space ? 1 : 0));
+    routeText(rect, {cell.x, cell.y + 17, cell.width, 17}, caption + split + (space ? 1 : 0),179,bold,UI_10_FONT_ID);
   }
   bool routeRetryVisible(uint8_t index) const {
     if (widgets->page().widgets[index].kind != WidgetKind::NextStop) return true;
@@ -1035,7 +1035,7 @@ class ShellActivity final : public Activity {
     const auto* routeValue = widgets->nextStopCard(index);
     auto& drawing = routeDrawing;
     const bool fitted = routeValue ? widgets::NextStop::layoutNextStop(*routeValue, widgetBox(index), drawing) : false;
-    routeText(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_NEXT_STOP), 240, true);
+    routeText(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_NEXT_STOP), 192, true,UI_10_FONT_ID);
     const int iconX = rect.x + rect.width - 25, iconY = rect.y + 5;
     renderer.drawLine(iconX, iconY, iconX, iconY + 19);
     for (int y : {1, 10, 19}) renderer.drawLine(iconX, iconY + y, iconX + 15, iconY + y);
@@ -1053,7 +1053,7 @@ class ShellActivity final : public Activity {
                             : state == RouteCardState::Unsupported ? tr(STR_HOME_ROUTE_UNSUPPORTED)
                             : state == RouteCardState::Oversize    ? tr(STR_HOME_STATS_OVERSIZE)
                                                                    : tr(STR_HOME_ROUTE_UNAVAILABLE);
-      routeText(rect, drawing.message, message);
+      routeCaption(rect, drawing.message, message,false);
       if (drawing.retryTarget.width) {
         renderer.drawRoundedRect(rect.x + drawing.retryTarget.x, rect.y + drawing.retryTarget.y,
                                  drawing.retryTarget.width, drawing.retryTarget.height, 1, 6, true);
@@ -1087,9 +1087,9 @@ class ShellActivity final : public Activity {
       else if (!(minutes % 60)) std::snprintf(caption,sizeof(caption),tr(STR_HOME_ROUTE_ABOUT_HOURS_FORMAT),static_cast<unsigned long>(minutes/60));
       else std::snprintf(caption, sizeof(caption), tr(STR_HOME_ROUTE_ABOUT_FORMAT), static_cast<unsigned long>(minutes / 60),
                     static_cast<unsigned long>(minutes % 60));
-      routeText(rect, drawing.end, caption);
+      routeText(rect, drawing.end, caption,179,true,UI_10_FONT_ID);
     } else
-      routeText(rect, drawing.end, tr(STR_HOME_ROUTE_PACE_UNKNOWN));
+      routeText(rect, drawing.end, tr(STR_HOME_ROUTE_PACE_UNKNOWN),179,true,UI_10_FONT_ID);
     for (int x : {drawing.firstArrowX, drawing.secondArrowX}) {
       renderer.drawLine(rect.x + x, rect.y + 56, rect.x + x + 5, rect.y + 61);
       renderer.drawLine(rect.x + x + 5, rect.y + 61, rect.x + x, rect.y + 66);

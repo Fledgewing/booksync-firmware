@@ -353,3 +353,13 @@ TEST(WidgetCatalogWindow, AddOffersEveryConcreteInstalledKindAndKeepsOnlyThreeOn
   lib.page.textOnly = true;
   EXPECT_EQ(editor.rows(), 3);
 }
+
+TEST(NextStopLayout, ErrorExplanationFitsBesideRetryAtCompactDensity) {
+  NextStopWidget value;
+  value.bytes = sizeof(value);
+  value.state = RouteCardState::Oversize;
+  widgets::NextStopDrawing drawing;
+  ASSERT_TRUE(widgets::NextStop::layoutNextStop(value, {448, 104}, drawing));
+  EXPECT_LE(drawing.message.x + drawing.message.width, drawing.retryTarget.x);
+  EXPECT_EQ(drawing.retryTarget.height, 50);
+}

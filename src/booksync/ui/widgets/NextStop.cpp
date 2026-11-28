@@ -36,8 +36,10 @@ bool NextStop::layoutNextStop(const NextStopWidget& routeValue, WidgetBox box, N
     if (routeValue.stale) out.stale = {10, box.height - 16, box.width - 20, 14};
   } else {
     out.message = {10, 31, box.width - 20, 40};
-    if (state == RouteCardState::Unavailable || state == RouteCardState::Oversize)
+    if (state == RouteCardState::Unavailable || state == RouteCardState::Oversize) {
+      out.message.width = box.width - 90;
       out.retryTarget = routeRetryCell(box);
+    }
   }
   return true;
 }
