@@ -224,7 +224,7 @@ bool DownloadJobs::recover(storage::ScopeView scope, DeliveryTicket current) {
       !ports_.freeBytes || !ports_.link)
     return false;
   scoped_ = false;
-  firstAppearance_ = false;
+  firstAppearance_ = publishedHere_ = false;
   status_ = {};
   record_ = {};
   owner_ = current;
@@ -408,6 +408,7 @@ uint64_t DownloadJobs::startImpl(const DownloadSpec& spec, storage::Revision pre
   record_.id = id;
   record_.spec = spec;
   record_.previous = previous;
+  publishedHere_ = false;
   firstAppearance_ = !nonzero(previous.bytes) && !Storage.exists(spec.path.data());
   status_ = {};
   status_.id = id;
@@ -439,6 +440,7 @@ bool DownloadJobs::begin(DownloadSource& source) {
   // A replacement only owns bytes matching its journaled old revision. Existing
   // unrelated files still fail closed, including an externally changed SD file.
   if (Storage.exists(record_.spec.path.data())) {
+    if (!publishedHere_) firstAppearance_ = false;
     const bool current = nonzero(record_.spec.identity.revision.bytes) && verifyPath(record_.spec.path.data());
     if (current) {
       storage::FilePublish published({record_.spec.path.data(), staging_.data(), backup_.data()}, artifactValid, this);
@@ -698,6 +700,7 @@ void DownloadJobs::tick(DeliveryTicket current) {
       return;
     }
   }
+  publishedHere_ = true;
   status_.state = DownloadState::Linking;
   ++status_.sequence;
 }

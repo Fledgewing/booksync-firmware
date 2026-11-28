@@ -78,6 +78,24 @@ struct DownloadTest : testing::Test {
     for (unsigned i = 0; i < 20 && j.busy(); ++i) j.tick(owner);
   }
 };
+TEST_F(DownloadTest, AFileAppearingDuringPauseCannotBeClaimedAsThisJobsAcquisition) {
+  unsigned observed = 0;
+  ports.acquired = [](void* context, const DownloadSpec&) { ++*static_cast<unsigned*>(context); };
+  ports.acquiredContext = &observed;
+  DownloadJobs job(journal, admission, ports);
+  ASSERT_TRUE(job.recover(scope, owner));
+  const auto id = job.start(spec, source, owner);
+  job.tick(owner);
+  admission.setReading(true);
+  job.tick(owner);
+  ASSERT_EQ(job.status(owner).state, DownloadState::Paused);
+  card.files[spec.path.data()] = "abc";
+  admission.setReading(false);
+  ASSERT_TRUE(job.resume(id, source, owner));
+  complete(job);
+  EXPECT_EQ(job.result(id, owner), DeliveryResult::Ready);
+  EXPECT_EQ(observed, 0u);
+}
 TEST_F(DownloadTest, FirstAcquisitionObservationRequiresVerifiedFileAndDurableLink) {
   unsigned observed = 0;
   ports.acquired = [](void* context, const DownloadSpec&) { ++*static_cast<unsigned*>(context); };
