@@ -69,6 +69,12 @@ class DustWorker final : public PersonalReadingSource {
   bool fail(TimeCardState);
   bool entry(uint64_t, storage::JournalEntry&);
   bool finishPool();
+  bool tickJournal();
+  bool tickNativeJournal();
+  bool tickIndex();
+  bool tickOpenCheck();
+  bool tickVerify();
+  bool tickRank(ClockStatus);
 };
 static_assert(sizeof(DustWorker) <= 24 * 1024);
 }  // namespace booksync

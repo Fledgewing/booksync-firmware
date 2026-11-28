@@ -146,165 +146,171 @@ bool DustWorker::tick(ClockStatus clock) {
     return true;
   }
   if (stage_ == Stage::Done) return false;
-  if (stage_ == Stage::Journal) {
-    uint64_t id = 0;
-    const auto step = history_.next("native", "local-unbound", after_, id);
-    if (step == storage::JournalResult::NotFound) {
-      if (!claimsCount_) return fail(observedClaims_ ? TimeCardState::Empty : TimeCardState::NotSaved);
-      const auto recovered = nativeHistory_.recover();
-      if (recovered != storage::JournalResult::Ok)
-        return fail(recovered == storage::JournalResult::RecoveryRequired ? TimeCardState::Unsupported
-                                                                          : TimeCardState::Unavailable);
-      after_ = 0;
-      stage_ = Stage::NativeJournal;
-      return false;
-    }
-    if (step != storage::JournalResult::Ok) return fail(TimeCardState::Unavailable);
-    after_ = id;
-    auto& saved = decodedEntry_;
-    if (!entry(id, saved)) return fail(TimeCardState::Unavailable);
-    if (saved.document == "native-dust-file") {
-      auto& claim = decodedClaim_;
-      if (!DustCapture::decodeClaim(saved.payload, claim)) return fail(TimeCardState::Unsupported);
-      if (claim.session == proof_.session && claim.nonce == proof_.nonce) {
-        ++observedClaims_;
-        if (saved.checkpoint == "BDO1") return false;
-        if (!saved.checkpoint.empty()) return fail(TimeCardState::Unsupported);
-        if (claimsCount_ == MaxPool) return fail(TimeCardState::Oversize);
-        claims_[claimsCount_++] = {id, pathHash(claim.path)};
-      }
-    }
-
-    return false;
-  }
-  if (stage_ == Stage::NativeJournal) {
-    uint64_t id = 0;
-    const auto step = nativeHistory_.next("native", "local-unbound", after_, id);
-    if (step == storage::JournalResult::NotFound) {
-      stage_ = Stage::Index;
-      return false;
-    }
-    if (step != storage::JournalResult::Ok) return fail(TimeCardState::Unavailable);
-    after_ = id;
-    auto& saved = decodedEntry_;
-    if (nativeHistory_.read(id, saved, scratch_.data(), scratch_.size()) != storage::JournalResult::Ok)
-      return fail(TimeCardState::Unavailable);
-    if (saved.document == "native-source") {
-      if (!reader::Capture::decodeOpen(saved.payload, decodedOpening_)) return fail(TimeCardState::Unsupported);
-      if (openingsCount_ == MaxPool) return fail(TimeCardState::Oversize);
-      openings_[openingsCount_++] = {id, pathHash(decodedOpening_.path)};
-    }
-    return false;
-  }
-  if (stage_ == Stage::Index) {
+  if (stage_ == Stage::Journal) return tickJournal();
+  if (stage_ == Stage::NativeJournal) return tickNativeJournal();
+  if (stage_ == Stage::Index) return tickIndex();
+  if (stage_ == Stage::OpenCheck) return tickOpenCheck();
+  if (stage_ == Stage::Verify) return tickVerify();
+  if (stage_ == Stage::Rank) return tickRank(clock);
+  return false;
+}
+__attribute__((noinline)) bool DustWorker::tickJournal() {
+  uint64_t id = 0;
+  const auto step = history_.next("native", "local-unbound", after_, id);
+  if (step == storage::JournalResult::NotFound) {
     if (!claimsCount_) return fail(observedClaims_ ? TimeCardState::Empty : TimeCardState::NotSaved);
-    if (rowOrdinal_ == index_.count()) return finishPool();
-    const uint32_t ordinal = rowOrdinal_++;
-    if (!index_.read({provenance_, ordinal}, row_)) return fail(TimeCardState::Unavailable);
-    const auto hash = pathHash(row_.path.data());
-    for (unsigned i = 0; i < poolCount_; ++i) {
-      if (pool_[i].hash != hash) continue;
-      if (++collisions_ > 1024) return fail(TimeCardState::Oversize);
-      auto& saved = decodedEntry_;
-      auto& previous = decodedClaim_;
-      if (!entry(pool_[i].claim, saved) || !DustCapture::decodeClaim(saved.payload, previous))
-        return fail(TimeCardState::Unavailable);
-      if (previous.path == row_.path.data()) return false;
-    }
-    for (unsigned n = claimsCount_; n; --n) {
-      if (claims_[n - 1].hash != hash) continue;
-      if (++collisions_ > 1024) return fail(TimeCardState::Oversize);
-      auto& saved = decodedEntry_;
-      auto& claim = decodedClaim_;
-      if (!entry(claims_[n - 1].id, saved) || !DustCapture::decodeClaim(saved.payload, claim))
-        return fail(TimeCardState::Unavailable);
-      if (claim.path != row_.path.data()) continue;
-      if (storage::valid(row_.source) && row_.source != claim.source) {
-        unproven_ = true;
-        continue;
-      }
-      // Full scope/source/path were independently retained at first acquisition.
-      // The source checker copies that binding before the shared decode buffer moves.
-      verifier_ = makeUniqueNoThrow<storage::SourceFile>(
-          storage::BindingView{claim.scope, {}, claim.path, claim.source},
-          [](void* context) { return static_cast<DustWorker*>(context)->unchanged(); }, this);
-      if (!verifier_ || !verifier_->begin(claim.source, claim.path)) {
-        LOG_ERR("BSDU", "Cannot prepare eligible source verification");
-        return fail(TimeCardState::Unavailable);
-      }
-      claimBytes_ = claim.bytes;
-      claimId_ = claims_[n - 1].id;
-      openingPosition_ = 0;
-      stage_ = Stage::OpenCheck;
-      return false;
-    }
+    const auto recovered = nativeHistory_.recover();
+    if (recovered != storage::JournalResult::Ok)
+      return fail(recovered == storage::JournalResult::RecoveryRequired ? TimeCardState::Unsupported
+                                                                        : TimeCardState::Unavailable);
+    after_ = 0;
+    stage_ = Stage::NativeJournal;
     return false;
   }
-  if (stage_ == Stage::OpenCheck) {
-    if (openingPosition_ == openingsCount_) {
-      stage_ = Stage::Verify;
-      return false;
+  if (step != storage::JournalResult::Ok) return fail(TimeCardState::Unavailable);
+  after_ = id;
+  auto& saved = decodedEntry_;
+  if (!entry(id, saved)) return fail(TimeCardState::Unavailable);
+  if (saved.document == "native-dust-file") {
+    auto& claim = decodedClaim_;
+    if (!DustCapture::decodeClaim(saved.payload, claim)) return fail(TimeCardState::Unsupported);
+    if (claim.session == proof_.session && claim.nonce == proof_.nonce) {
+      ++observedClaims_;
+      if (saved.checkpoint == "BDO1") return false;
+      if (!saved.checkpoint.empty()) return fail(TimeCardState::Unsupported);
+      if (claimsCount_ == MaxPool) return fail(TimeCardState::Oversize);
+      claims_[claimsCount_++] = {id, pathHash(claim.path)};
     }
-    const auto ref = openings_[openingPosition_++];
-    if (ref.hash != pathHash(row_.path.data())) return false;
-    if (++collisions_ > 1024) return fail(TimeCardState::Oversize);
-    auto& saved = decodedEntry_;
-    if (nativeHistory_.read(ref.id, saved, scratch_.data(), scratch_.size()) != storage::JournalResult::Ok ||
-        !reader::Capture::decodeOpen(saved.payload, decodedOpening_))
-      return fail(TimeCardState::Unavailable);
-    if (decodedOpening_.path == row_.path.data()) {
-      verifier_.reset();
-      stage_ = Stage::Index;
-    }
-    return false;
   }
-  if (stage_ == Stage::Verify) {
-    storage::SourceFile::Step step = storage::SourceFile::Step::Working;
-    // At most 4 KiB per main-loop turn; every 256-byte read closes its handle.
-    for (unsigned work = 0; work < 16 && step == storage::SourceFile::Step::Working; ++work) step = verifier_->step();
-    if (step == storage::SourceFile::Step::Working) return false;
-    verifier_.reset();
-    if (step == storage::SourceFile::Step::Mismatch) {
-      unproven_ = true;
-      stage_ = Stage::Index;
-      return false;
-    }
-    if (step != storage::SourceFile::Step::Verified) return fail(TimeCardState::Unavailable);
-    FsFile file = Storage.open(row_.path.data(), O_RDONLY);
-    if (!file) return fail(TimeCardState::Unavailable);
-#if SIZE_MAX < UINT64_MAX
-    const auto bytes = file.fileSize64();
-#else
-    const auto bytes = file.fileSize();
-#endif
-    const auto modified = file.modificationTime();
-    const bool closed = file.close();
-    if (!closed || bytes != claimBytes_) return fail(TimeCardState::Unavailable);
-    if (poolCount_ == MaxPool || totalBytes_ > UINT64_MAX - bytes) return fail(TimeCardState::Oversize);
-    pool_[poolCount_++] = {bytes, pathHash(row_.path.data()), claimId_, rowOrdinal_ - 1, modified};
-    totalBytes_ += bytes;
+
+  return false;
+}
+__attribute__((noinline)) bool DustWorker::tickNativeJournal() {
+  uint64_t id = 0;
+  const auto step = nativeHistory_.next("native", "local-unbound", after_, id);
+  if (step == storage::JournalResult::NotFound) {
     stage_ = Stage::Index;
     return false;
   }
-  if (stage_ == Stage::Rank) {
-    if (selector_.busy()) selector_.tick(1);
-    if (selector_.busy()) return false;
-    const auto& picked = selector_.result();
-    if (picked.state != PersonalState::Ready) return fail(TimeCardState::Unavailable);
-    result_.clear();
-    result_.book = picked.record.book;
-    result_.files = poolCount_;
-    result_.totalBytes = totalBytes_;
-    for (unsigned i = 0; i < poolCount_; ++i)
-      if (pool_[i].ordinal == picked.record.book.key.ordinal)
-        result_.fileAgeKnown = fileAge(pool_[i].modified, clock, result_.fileAgeDays);
-    if (nextToken_ == UINT64_MAX) return fail(TimeCardState::Oversize);
-    result_.nextToken = ++nextToken_;
-    result_.status.state = TimeCardState::Ready;
-    stage_ = Stage::Done;
-    return true;
+  if (step != storage::JournalResult::Ok) return fail(TimeCardState::Unavailable);
+  after_ = id;
+  auto& saved = decodedEntry_;
+  if (nativeHistory_.read(id, saved, scratch_.data(), scratch_.size()) != storage::JournalResult::Ok)
+    return fail(TimeCardState::Unavailable);
+  if (saved.document == "native-source") {
+    if (!reader::Capture::decodeOpen(saved.payload, decodedOpening_)) return fail(TimeCardState::Unsupported);
+    if (openingsCount_ == MaxPool) return fail(TimeCardState::Oversize);
+    openings_[openingsCount_++] = {id, pathHash(decodedOpening_.path)};
   }
   return false;
+}
+__attribute__((noinline)) bool DustWorker::tickIndex() {
+  if (!claimsCount_) return fail(observedClaims_ ? TimeCardState::Empty : TimeCardState::NotSaved);
+  if (rowOrdinal_ == index_.count()) return finishPool();
+  const uint32_t ordinal = rowOrdinal_++;
+  if (!index_.read({provenance_, ordinal}, row_)) return fail(TimeCardState::Unavailable);
+  const auto hash = pathHash(row_.path.data());
+  for (unsigned i = 0; i < poolCount_; ++i) {
+    if (pool_[i].hash != hash) continue;
+    if (++collisions_ > 1024) return fail(TimeCardState::Oversize);
+    auto& saved = decodedEntry_;
+    auto& previous = decodedClaim_;
+    if (!entry(pool_[i].claim, saved) || !DustCapture::decodeClaim(saved.payload, previous))
+      return fail(TimeCardState::Unavailable);
+    if (previous.path == row_.path.data()) return false;
+  }
+  for (unsigned n = claimsCount_; n; --n) {
+    if (claims_[n - 1].hash != hash) continue;
+    if (++collisions_ > 1024) return fail(TimeCardState::Oversize);
+    auto& saved = decodedEntry_;
+    auto& claim = decodedClaim_;
+    if (!entry(claims_[n - 1].id, saved) || !DustCapture::decodeClaim(saved.payload, claim))
+      return fail(TimeCardState::Unavailable);
+    if (claim.path != row_.path.data()) continue;
+    if (storage::valid(row_.source) && row_.source != claim.source) {
+      unproven_ = true;
+      continue;
+    }
+    // Full scope/source/path were independently retained at first acquisition.
+    // The source checker copies that binding before the shared decode buffer moves.
+    verifier_ = makeUniqueNoThrow<storage::SourceFile>(
+        storage::BindingView{claim.scope, {}, claim.path, claim.source},
+        [](void* context) { return static_cast<DustWorker*>(context)->unchanged(); }, this);
+    if (!verifier_ || !verifier_->begin(claim.source, claim.path)) {
+      LOG_ERR("BSDU", "Cannot prepare eligible source verification");
+      return fail(TimeCardState::Unavailable);
+    }
+    claimBytes_ = claim.bytes;
+    claimId_ = claims_[n - 1].id;
+    openingPosition_ = 0;
+    stage_ = Stage::OpenCheck;
+    return false;
+  }
+  return false;
+}
+__attribute__((noinline)) bool DustWorker::tickOpenCheck() {
+  if (openingPosition_ == openingsCount_) {
+    stage_ = Stage::Verify;
+    return false;
+  }
+  const auto ref = openings_[openingPosition_++];
+  if (ref.hash != pathHash(row_.path.data())) return false;
+  if (++collisions_ > 1024) return fail(TimeCardState::Oversize);
+  auto& saved = decodedEntry_;
+  if (nativeHistory_.read(ref.id, saved, scratch_.data(), scratch_.size()) != storage::JournalResult::Ok ||
+      !reader::Capture::decodeOpen(saved.payload, decodedOpening_))
+    return fail(TimeCardState::Unavailable);
+  if (decodedOpening_.path == row_.path.data()) {
+    verifier_.reset();
+    stage_ = Stage::Index;
+  }
+  return false;
+}
+__attribute__((noinline)) bool DustWorker::tickVerify() {
+  storage::SourceFile::Step step = storage::SourceFile::Step::Working;
+  // At most 4 KiB per main-loop turn; every 256-byte read closes its handle.
+  for (unsigned work = 0; work < 16 && step == storage::SourceFile::Step::Working; ++work) step = verifier_->step();
+  if (step == storage::SourceFile::Step::Working) return false;
+  verifier_.reset();
+  if (step == storage::SourceFile::Step::Mismatch) {
+    unproven_ = true;
+    stage_ = Stage::Index;
+    return false;
+  }
+  if (step != storage::SourceFile::Step::Verified) return fail(TimeCardState::Unavailable);
+  FsFile file = Storage.open(row_.path.data(), O_RDONLY);
+  if (!file) return fail(TimeCardState::Unavailable);
+#if SIZE_MAX < UINT64_MAX
+  const auto bytes = file.fileSize64();
+#else
+  const auto bytes = file.fileSize();
+#endif
+  const auto modified = file.modificationTime();
+  const bool closed = file.close();
+  if (!closed || bytes != claimBytes_) return fail(TimeCardState::Unavailable);
+  if (poolCount_ == MaxPool || totalBytes_ > UINT64_MAX - bytes) return fail(TimeCardState::Oversize);
+  pool_[poolCount_++] = {bytes, pathHash(row_.path.data()), claimId_, rowOrdinal_ - 1, modified};
+  totalBytes_ += bytes;
+  stage_ = Stage::Index;
+  return false;
+}
+__attribute__((noinline)) bool DustWorker::tickRank(ClockStatus clock) {
+  if (selector_.busy()) selector_.tick(1);
+  if (selector_.busy()) return false;
+  const auto& picked = selector_.result();
+  if (picked.state != PersonalState::Ready) return fail(TimeCardState::Unavailable);
+  result_.clear();
+  result_.book = picked.record.book;
+  result_.files = poolCount_;
+  result_.totalBytes = totalBytes_;
+  for (unsigned i = 0; i < poolCount_; ++i)
+    if (pool_[i].ordinal == picked.record.book.key.ordinal)
+      result_.fileAgeKnown = fileAge(pool_[i].modified, clock, result_.fileAgeDays);
+  if (nextToken_ == UINT64_MAX) return fail(TimeCardState::Oversize);
+  result_.nextToken = ++nextToken_;
+  result_.status.state = TimeCardState::Ready;
+  stage_ = Stage::Done;
+  return true;
 }
 PersonalState DustWorker::availability(PersonalKind kind) const {
   return kind == PersonalKind::Discover && stage_ == Stage::Rank ? PersonalState::Ready : PersonalState::NotSaved;
