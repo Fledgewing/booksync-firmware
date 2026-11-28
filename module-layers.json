@@ -10232,6 +10232,10 @@
       "rationale": "F37a service picker and F37b approved account flow: Library-only values/intents; foreground render host owns bounded entry and QR workspace; no paint-time service calls.",
       "role": "interface"
     },
+    "src/booksync/interface/Achievements.h": {
+      "rationale": "F40w bounded saved account achievement projection only; no protocol, storage, network or native reader access.",
+      "role": "interface"
+    },
     "src/booksync/interface/Capabilities.h": {
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
       "role": "interface"
@@ -10963,6 +10967,22 @@
       "rationale": "F17 worker-only single sync lease and bounded serial phase delivery; uses neutral adapter and durable journal only.",
       "role": "services"
     },
+    "src/booksync/services/widgets/Achievements.cpp": {
+      "rationale": "F40w one requested saved-account projection with exact account retirement, known clock/calendar handling and explicit absent or failed facts; no UI or network acquisition.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/Achievements.h": {
+      "rationale": "F40w one requested saved-account projection with exact account retirement, known clock/calendar handling and explicit absent or failed facts; no UI or network acquisition.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/AchievementsWorker.cpp": {
+      "rationale": "F40w one requested saved-account projection with exact account retirement, known clock/calendar handling and explicit absent or failed facts; no UI or network acquisition.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/AchievementsWorker.h": {
+      "rationale": "F40w one requested saved-account projection with exact account retirement, known clock/calendar handling and explicit absent or failed facts; no UI or network acquisition.",
+      "role": "services"
+    },
     "src/booksync/services/widgets/Calendar.h": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
       "role": "services"
@@ -11222,6 +11242,7 @@
         "booksync/ui/EditorAddRemove.h",
         "booksync/ui/Home.h",
         "booksync/ui/WidgetHost.h",
+        "booksync/ui/widgets/Achievements.h",
         "booksync/ui/widgets/Clock.h",
         "booksync/ui/widgets/Continue.h",
         "booksync/ui/widgets/Forecast.h",
@@ -11627,6 +11648,14 @@
     },
     "src/booksync/ui/reminders/Settings.h": {
       "rationale": "R1 Settings lifecycle snapshot and bounded unsaved draft, explicit Library-only mutations; native drawing/input adapter has no storage, protocol, timer or scheduler access.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Achievements.cpp": {
+      "rationale": "F40w approved compact read-only account achievements renderer; bounded geometry and visible Retry target only, Library-facing cached values.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Achievements.h": {
+      "rationale": "F40w approved compact read-only account achievements renderer; bounded geometry and visible Retry target only, Library-facing cached values.",
       "role": "ui"
     },
     "src/booksync/ui/widgets/Browse.cpp": {
@@ -13846,6 +13875,7 @@
         "../../test/simulator/AccountScenario.h",
         "../../test/simulator/AccountSurfaceScenario.h",
         "../../test/simulator/AchievementSourceScenario.h",
+        "../../test/simulator/AchievementsWidgetScenario.h",
         "../../test/simulator/ActivationScenario.h",
         "../../test/simulator/CalendarWidgetScenario.h",
         "../../test/simulator/CatalogJobsScenario.h",

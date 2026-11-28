@@ -331,3 +331,4 @@ add_subdirectory(host/lookup_pool)
 add_subdirectory(host/continue_widget)
 
 add_subdirectory(host/achievement_source)
+add_subdirectory(host/achievements_widget)

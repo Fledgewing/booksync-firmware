@@ -90,3 +90,6 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/LookupHistorySource.cpp")
 
 env.AddBuildMiddleware(bounded_reading_frame, "*/AchievementSummary.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/AchievementCache.cpp")
+
+env.AddBuildMiddleware(bounded_reading_frame, "*/services/widgets/Achievements.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/AchievementsWorker.cpp")

@@ -14,6 +14,7 @@ struct AchievementSummary {
   std::array<char, 41> awardedAt{};
   AchievementAvailability availability = AchievementAvailability::NotSaved;
   bool progressKnown = false;
+  void clear(){earned=total=snapshotAt=0;progress=threshold=0;latest.fill(0);next.fill(0);unit.fill(0);awardedAt.fill(0);availability=AchievementAvailability::NotSaved;progressKnown=false;}
 };
 static_assert(sizeof(AchievementSummary) <= 800);
 }  // namespace booksync

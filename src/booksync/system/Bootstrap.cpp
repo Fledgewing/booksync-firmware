@@ -39,6 +39,8 @@
 #include "booksync/ui/WidgetHost.h"
 #include "booksync/ui/CompactGrid.h"
 #include "booksync/ui/widgets/Continue.h"
+#include "booksync/ui/widgets/Clock.h"
+#include "booksync/ui/widgets/Achievements.h"
 #include "booksync/ui/widgets/Forecast.h"
 #include "booksync/ui/widgets/Goal.h"
 #include "booksync/ui/widgets/Monthly.h"
@@ -199,6 +201,8 @@ class ShellActivity final : public Activity {
   std::unique_ptr<WidgetHost> widgets;
   // Reused <=160-byte paint scratch avoids adding a chart array to each render frame.
   mutable widgets::StatsDrawing statsDrawing;
+  mutable widgets::AchievementDrawing awardDrawing;
+  mutable char awardCaptionBuffer[384]{};
   uint8_t focus = 0, focusRow = 0;
   bool lastAvailable = false;
   static bool deviceNavigation(void* context, DeviceCommand command) {
@@ -303,7 +307,10 @@ class ShellActivity final : public Activity {
   }
   bool retryVisible(uint8_t index) const {
     return widgets && index < widgets->page().count &&
-        (isTimeWidget(widgets->page().widgets[index].kind) ? widgets::timeBoxFits(widgetBox(index)) : true);
+           (widgets->page().widgets[index].kind == WidgetKind::Achievements
+                ? widgetBox(index).width >= 350 && widgetBox(index).height >= 104
+            : isTimeWidget(widgets->page().widgets[index].kind) ? widgets::timeBoxFits(widgetBox(index))
+                                                                : true);
   }
   const char* moonPhase(uint8_t phase) const {
     static constexpr StrId names[] = {StrId::STR_HOME_MOON_NEW,           StrId::STR_HOME_MOON_WAXING_CRESCENT,
@@ -320,6 +327,138 @@ class ShellActivity final : public Activity {
     renderer.beginTextClip(x,rect.y+cell.y,cell.width,cell.height);
     while(*cursor){const auto cp=utf8NextCodepoint(&cursor);int32_t advance=0;int top=0;if(!renderer.getCodepointMetrics(font,cp,style,advance,top))continue;const int pixels=(advance*scale/256+8)/16;if(x+pixels>right)break;x+=renderer.drawScaledCodepoint(font,cp,style,x,baseline,scale);}
     renderer.endTextClip();
+  }
+  void awardText(Rect rect, WidgetCell cell, const char* text, int scale = 128, bool bold = false) const {
+    if (cell.width <= 0 || cell.height <= 0) return;
+    if (text != awardCaptionBuffer) std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), "%s", text);
+    const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    auto width = [&](const char* value) {
+      int pixels = 0;
+      const auto* cursor = reinterpret_cast<const unsigned char*>(value);
+      while (*cursor) {
+        const auto cp = utf8NextCodepoint(&cursor);
+        int32_t advance = 0;
+        int top = 0;
+        if (renderer.getCodepointMetrics(UI_10_FONT_ID, cp, style, advance, top))
+          pixels += (advance * scale / 256 + 8) / 16;
+      }
+      return pixels;
+    };
+    if (width(awardCaptionBuffer) > cell.width) {
+      const int ellipsis = width("…");
+      int pixels = 0;
+      const auto* cursor = reinterpret_cast<const unsigned char*>(awardCaptionBuffer);
+      size_t kept = 0;
+      while (*cursor) {
+        const auto* before = cursor;
+        const auto cp = utf8NextCodepoint(&cursor);
+        int32_t advance = 0;
+        int top = 0;
+        if (!renderer.getCodepointMetrics(UI_10_FONT_ID, cp, style, advance, top)) break;
+        const int next = (advance * scale / 256 + 8) / 16;
+        if (pixels + next + ellipsis > cell.width) {
+          cursor = before;
+          break;
+        }
+        pixels += next;
+        kept = cursor - reinterpret_cast<const unsigned char*>(awardCaptionBuffer);
+      }
+      if (kept + 4 < sizeof(awardCaptionBuffer)) {
+        std::memcpy(awardCaptionBuffer + kept, "…", 4);
+      }
+    }
+    paintTimeText(rect, cell, awardCaptionBuffer, UI_10_FONT_ID, scale, bold);
+  }
+  void paintAchievements(uint8_t index, Rect rect, bool selected) const {
+    const auto* value = widgets->achievementCard(index);
+    auto& drawing = awardDrawing;
+    const bool fitted = value ? widgets::Achievements::layoutAwards(*value, widgetBox(index), drawing) : false;
+    renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
+    if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
+    awardText(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_AWARDS), 192, true);
+    const int iconX = rect.x + rect.width - 30, iconY = rect.y + 7;
+    // The approved i-award symbol is a trophy, drawn in its 24-unit viewbox.
+    static constexpr int8_t awardLines[][4] = {
+        {7, 3, 17, 3},  {17, 3, 17, 10}, {17, 10, 16, 14}, {16, 14, 12, 16}, {12, 16, 8, 14}, {8, 14, 7, 10},
+        {7, 10, 7, 3},  {7, 5, 3, 5},    {3, 5, 3, 9},     {3, 9, 4, 12},    {4, 12, 8, 13},  {17, 5, 21, 5},
+        {21, 5, 21, 9}, {21, 9, 20, 12}, {20, 12, 16, 13}, {12, 16, 12, 21}, {7, 22, 17, 22}};
+    for (const auto& edge : awardLines)
+      renderer.drawLine(iconX + edge[0] * 18 / 24, iconY + edge[1] * 18 / 24, iconX + edge[2] * 18 / 24,
+                        iconY + edge[3] * 18 / 24);
+    if (!fitted) {
+      awardText(rect, {10, 33, rect.width - 20, 20}, value ? tr(STR_HOME_WIDGET_SMALL_TILE) : tr(STR_HOME_NOT_SAVED),
+                179);
+      return;
+    }
+    const auto state = value ? widgets::Achievements::awardState(*value) : TimeCardState::Unavailable;
+    if (state != TimeCardState::Ready) {
+      const char* message = state == TimeCardState::Empty         ? tr(STR_HOME_AWARDS_EMPTY)
+                            : state == TimeCardState::Off         ? tr(STR_HOME_SOURCE_OFF)
+                            : state == TimeCardState::Unsupported ? tr(STR_HOME_AWARDS_UNSUPPORTED)
+                            : state == TimeCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
+                                                                  : tr(STR_HOME_WIDGET_DATA_ERROR);
+      awardText(rect, drawing.message, message, 179);
+      if (drawing.retryTarget.width) {
+        const auto c = drawing.retryTarget;
+        renderer.drawRoundedRect(rect.x + c.x, rect.y + c.y, c.width, c.height, 1, 6, true);
+        awardText(rect, {c.x + 8, c.y + 17, c.width - 16, 18}, tr(STR_RETRY), 166);
+      }
+      return;
+    }
+    std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), tr(STR_HOME_AWARDS_COUNT_FORMAT),
+                  (unsigned long long)value->earned);
+    awardText(rect, drawing.earnedCell, awardCaptionBuffer, 384, true);
+    char total[32];
+    std::snprintf(total, sizeof(total), tr(STR_HOME_AWARDS_TOTAL_FORMAT), (unsigned long long)value->total);
+    // The count's actual advance determines the smaller inline denominator.
+    char count[32];
+    std::snprintf(count, sizeof(count), tr(STR_HOME_AWARDS_COUNT_FORMAT), (unsigned long long)value->earned);
+    const int earnedWidth = (renderer.getTextWidth(UI_10_FONT_ID, count, EpdFontFamily::BOLD) * 384 + 128) / 256;
+    awardText(rect, {drawing.earnedCell.x + earnedWidth + 4, drawing.earnedCell.y + 13, 75 - earnedWidth - 4, 24},
+              total, 218);
+    awardText(rect, drawing.sourceCell, tr(STR_HOME_AWARDS_EARNED));
+    const auto latest = drawing.latestCell, next = drawing.nextCell;
+    if (value->dateKnown && value->month >= 1 && value->month <= 12) {
+      static constexpr StrId months[] = {
+          StrId::STR_MONTH_JAN_SHORT, StrId::STR_MONTH_FEB_SHORT, StrId::STR_MONTH_MAR_SHORT,
+          StrId::STR_MONTH_APR_SHORT, StrId::STR_MONTH_MAY_SHORT, StrId::STR_MONTH_JUN_SHORT,
+          StrId::STR_MONTH_JUL_SHORT, StrId::STR_MONTH_AUG_SHORT, StrId::STR_MONTH_SEP_SHORT,
+          StrId::STR_MONTH_OCT_SHORT, StrId::STR_MONTH_NOV_SHORT, StrId::STR_MONTH_DEC_SHORT};
+      std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), tr(STR_HOME_AWARDS_LATEST_DATE_FORMAT),
+                    unsigned(value->day), I18N.get(months[value->month - 1]));
+    } else
+      std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), "%s", tr(STR_HOME_AWARDS_LATEST));
+    awardText(rect, {latest.x, latest.y, latest.width, 14}, awardCaptionBuffer);
+    awardText(rect, {latest.x, latest.y + 19, latest.width, 20},
+              value->latest[0] ? value->latest.data() : tr(STR_HOME_NOT_SAVED), 179, true);
+    awardText(rect, {latest.x, latest.y + 43, latest.width, 14}, tr(STR_HOME_AWARDS_SOURCE));
+    std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), tr(STR_HOME_AWARDS_NEXT_FORMAT),
+                  value->next[0] ? value->next.data() : tr(STR_HOME_NOT_SAVED));
+    awardText(rect, {next.x, next.y, next.width, 14}, awardCaptionBuffer);
+    if (value->progressKnown) {
+      std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), tr(STR_HOME_AWARDS_PROGRESS_FORMAT),
+                    value->progress, value->threshold);
+      const auto* unit = value->unit == AchievementUnit::Days    ? tr(STR_HOME_AWARDS_DAYS)
+                         : value->unit == AchievementUnit::Pages ? tr(STR_HOME_AWARDS_PAGES)
+                         : value->unit == AchievementUnit::Books ? tr(STR_HOME_AWARDS_BOOKS)
+                                                                 : "";
+      const size_t used = std::strlen(awardCaptionBuffer);
+      if (*unit) std::snprintf(awardCaptionBuffer + used, sizeof(awardCaptionBuffer) - used, " %s", unit);
+      awardText(rect, {next.x, next.y + 19, next.width, 20}, awardCaptionBuffer, 179, true);
+      const auto c = drawing.trackCell;
+      renderer.drawRect(rect.x + c.x, rect.y + c.y, c.width, c.height);
+      if (drawing.fillPercent)
+        renderer.fillRect(rect.x + c.x + 1, rect.y + c.y + 1, (c.width - 2) * drawing.fillPercent / 100, c.height - 2);
+    } else
+      awardText(rect, {next.x, next.y + 19, next.width, 20}, tr(STR_HOME_AWARDS_PROGRESS_UNKNOWN), 179);
+    if (value->status.stale) {
+      if (value->ageKnown)
+        std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), tr(STR_HOME_SAVED_DAYS_FORMAT),
+                      (unsigned long)value->status.ageDays);
+      else
+        std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), "%s", tr(STR_HOME_SAVED_SNAPSHOT));
+      awardText(rect, drawing.savedCell, awardCaptionBuffer, 115);
+    }
   }
   void paintTimeWidget(uint8_t index, Rect rect, bool selected) const {
     const auto kind = widgets->page().widgets[index].kind;
@@ -509,6 +648,7 @@ class ShellActivity final : public Activity {
     if (kind == WidgetKind::Pages) return tr(STR_HOME_STATS_PAGES);
     if (kind == WidgetKind::Year) return tr(STR_HOME_YEAR_IN_READING);
     if (kind == WidgetKind::Monthly) return tr(STR_HOME_MONTHLY_READING);
+    if (kind == WidgetKind::Achievements) return tr(STR_HOME_AWARDS);
     if (kind == WidgetKind::Clock) return tr(STR_HOME_CLOCK);
     if (kind == WidgetKind::Moon) return tr(STR_HOME_MOON);
     if (kind == WidgetKind::Week) return tr(STR_HOME_THIS_WEEK);
@@ -1399,6 +1539,10 @@ class ShellActivity final : public Activity {
 #else
     const bool selected = focus == index && !mappedInput.hasTouch();
 #endif
+    if (p.kind == WidgetKind::Achievements) {
+      paintAchievements(index, r, selected);
+      return;
+    }
     if (isTimeWidget(p.kind)) {
       paintTimeWidget(index, r, selected);
       return;
@@ -2294,7 +2438,7 @@ class ShellActivity final : public Activity {
           for (uint8_t i = 0; i < count; ++i) {
             const auto r = tileRect(i);
             if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) {
-              if (isTimeWidget(widgets->page().widgets[i].kind) &&
+              if ((isTimeWidget(widgets->page().widgets[i].kind) || widgets->page().widgets[i].kind == WidgetKind::Achievements) &&
                   widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) == 255)
                 continue;
               if (!widgets->retryWidget(i)) {

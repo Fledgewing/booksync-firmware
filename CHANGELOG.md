@@ -27,6 +27,8 @@
 
 - BookSync retains annotation application identities and durable per-row results across restart, advancing frozen sync batches only after acknowledgement; live native mapping and scheduling follow separately.
 
+- BookSync Home adds compact saved-account Achievements on X4 Pro and Classic, with explicit unknown dates and progress, stale evidence and account isolation; X3 keeps the widget disabled.
+
 - BookSync can retain authorized account achievement summaries for offline Home presentation, preserving unknown, off and unsupported data without deriving awards from native reading.
 
 - BookSync Home adds compact account Reading goal and measured Finish forecast cards on X4 Pro and Classic, with explicit missing evidence and automatic clock/date freshness.

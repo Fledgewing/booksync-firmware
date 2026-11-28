@@ -14,6 +14,7 @@
 #include "booksync/storage/LayoutStore.h"
 #include "widgets/StatsWorker.h"
 #include "widgets/Clock.h"
+#include "widgets/AchievementsWorker.h"
 #include "widgets/Moon.h"
 namespace booksync {
 namespace {
@@ -51,6 +52,7 @@ struct LocalState {
   std::unique_ptr<LocalQueryState> query;
   std::unique_ptr<StatsWorker> stats;
   ServerAdapter* savedStatsSource = nullptr;  // Borrowed Home-lifetime provider; Bootstrap owns it.
+  std::unique_ptr<AchievementsWorker> achievements;
   std::unique_ptr<PersonalWorker> personal;
   bool personalPending = false;
   bool queryChanged = false;
@@ -88,6 +90,9 @@ class OfflineLibrary final : public Library {
   BookRow lastBook{};
   SleepView sleepView() const override { return currentSleep; }
   ClockStatus clockStatus() const override { return currentClock; }
+  void readAchievements(AchievementWidget& out) const override {
+    if(local && local->pending.achievements && local->achievements)out=local->achievements->value();else out.clear();
+  }
   void readPersonalWidgets(PersonalWidgetBatch& out) const override {
     if (local && local->personal) out = local->personal->result(); else out.clear();
   }
@@ -194,7 +199,7 @@ class OfflineLibrary final : public Library {
   }
   bool requestBatch(WindowBatchRequest batch) override {
     if (!local || !ReadModel::accepts(batch)) return false;
-    if (std::string_view(Layout::deviceClass()) == "x3" && batch.personalWidgets) return false;
+    if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.achievements)) return false;
     local->pending = batch;
     local->requested = true;
     return true;
@@ -508,6 +513,10 @@ void workLocalLibrary() {
       }
     }
     if (!state.pending.statsWidgets && state.stats) state.stats->retire();
+    if(state.pending.achievements && !state.page.textOnly){
+      if(!state.achievements)state.achievements=makeUniqueNoThrow<AchievementsWorker>();
+      if(state.achievements)state.achievements->begin();else LOG_ERR("BSAW","Cannot allocate saved award projection");
+    }else state.achievements.reset();
     state.personalPending = state.pending.personalWidgets != 0;
     if (!state.personalPending) state.personal.reset();
     state.time.requested = state.page.textOnly ? 0 : state.pending.timeWidgets;
@@ -517,6 +526,7 @@ void workLocalLibrary() {
         state.history.start())
       state.model.beginHistory(state.history.source());
   }
+  if(state.achievements && state.achievements->tick(state.savedStatsSource,accountPresentation.ticket,currentClock))state.model.notifyQueryPublication();
   if (state.stats && state.stats->tick(currentClock)) state.model.notifyQueryPublication();
   if (state.model.historyBusy()) state.model.historyTick(DeviceIndex::Batch);
   if (!state.worker.busy() && state.personalPending) {
