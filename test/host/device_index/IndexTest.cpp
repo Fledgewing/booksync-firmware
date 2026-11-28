@@ -646,3 +646,19 @@ TEST(ContinueBudget, SummaryAndContextAreChargedToCaller) {
   window.bytes += sizeof(booksync::ContinueValues);
   EXPECT_TRUE(booksync::ReadModel::accepts(request));
 }
+
+TEST(ReadModel, WordChargesItsFixedPayloadAlongsideStats) {
+ WindowBatchRequest batch;batch.count=1;batch.rows=1;batch.windows[0].limit=1;batch.word=true;
+ batch.bytes=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows+sizeof(BookRow);
+ EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(WordWidget);EXPECT_TRUE(ReadModel::accepts(batch));
+ batch.statsWidgets=statsWidgetBit(StatsWidget::Today);EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(StatsWidgetBatch);EXPECT_TRUE(ReadModel::accepts(batch));
+}
+TEST(WordLibrary, MissingAndRetiredPublicationHasNoPaintIOOrLookupAuthority) {
+ card={};enterLocalLibrary();auto& library=offlineLibrary();WordWidget out;card.events.clear();
+ for(unsigned i=0;i<50;++i){library.readWordWidget(out);EXPECT_EQ(out.state,StatsCardState::NotSaved);EXPECT_EQ(library.lookupWord(7),CommandStatus::Unavailable);}
+ EXPECT_TRUE(card.events.empty());leaveLocalLibrary();card.events.clear();library.readWordWidget(out);EXPECT_EQ(out.state,StatsCardState::NotSaved);EXPECT_TRUE(card.events.empty());
+}
+
+TEST(WordLibrary, X3RefusesNewWidgetRequests) {
+ card={};enterLocalLibrary();workLocalLibrary();auto& library=offlineLibrary();ASSERT_TRUE(library.homePage().textOnly);WindowBatchRequest batch;batch.count=1;batch.windows[0].limit=1;batch.word=true;EXPECT_FALSE(library.requestBatch(batch));leaveLocalLibrary();
+}

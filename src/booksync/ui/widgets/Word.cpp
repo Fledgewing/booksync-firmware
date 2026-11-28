@@ -23,7 +23,7 @@ bool Word::layoutWord(const WordWidget& wordValue, WidgetBox box, WordDrawing& o
   out.title = {10, 6, box.width - 42, 18};
   const auto state = wordValue.bytes ? wordCardState(wordValue) : StatsCardState::Unavailable;
   if (state == StatsCardState::Ready) {
-    out.word = {10, 31, box.width - 20, 24};
+    out.word = {10, 29, box.width - 20, 20};
     out.source = {10, 60, box.width - (wordValue.canLookup ? 100 : 20), 24};
     if (wordValue.canLookup) out.lookup = wordLookupCell(box);
     if (wordValue.stale) out.saved = {10, box.height - 14, box.width - 100, 12};

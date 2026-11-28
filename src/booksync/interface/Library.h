@@ -20,6 +20,7 @@
 #include "booksync/interface/StatsWidgets.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/interface/TimeWidgets.h"
+#include "booksync/interface/Word.h"
 
 namespace booksync {
 // UI reads bounded published values. No scans, writes, parsing or transport in
@@ -113,6 +114,8 @@ class Library {
   virtual CommandStatus open(BookKey) { return CommandStatus::Unavailable; }
   virtual LibraryWindow window() const { return {}; }
   virtual void readWindow(LibraryWindow& out) const { out = window(); }
+  virtual void readWordWidget(WordWidget& out) const { out.clear(); }
+  virtual CommandStatus lookupWord(uint64_t) { return CommandStatus::Unavailable; }
   virtual void readStatsWidgets(StatsWidgetBatch& out) const {
     out.requested = (1u << StatsWidgetCount) - 1;
     for (unsigned i = 0; i < StatsWidgetCount; ++i) {

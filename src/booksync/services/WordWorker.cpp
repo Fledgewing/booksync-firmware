@@ -16,7 +16,7 @@ bool WordWorker::tick() {
   projectWordWidget(pool_.result(), options_, published_);
   return true;
 }
-bool WordWorker::lookup(uint64_t revision, NativeWordRequest& out) const {
+bool WordWorker::resolveLookupTarget(uint64_t revision, NativeWordRequest& out) const {
   out.word.fill(0);
   if (pool_.busy() || !published_.canLookup || published_.state != StatsCardState::Ready || !revision ||
       revision != published_.revision)

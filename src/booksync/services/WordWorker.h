@@ -16,7 +16,7 @@ class WordWorker {
     published_.clear();
   }
   const WordWidget& published() const { return published_; }
-  bool lookup(uint64_t revision, NativeWordRequest& out) const;
+  bool resolveLookupTarget(uint64_t revision, NativeWordRequest& out) const;
 
  private:
   LookupPool pool_;

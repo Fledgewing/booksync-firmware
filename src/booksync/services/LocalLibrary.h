@@ -3,6 +3,11 @@
 #include <string>
 namespace booksync {
 class RemindersFacade;
+struct NativeWordRequest;
+void bindWordLookup(bool);
+bool takeWordLookupRequest(NativeWordRequest&);
+bool wordLookupRequested();
+void cancelWordLookupRequest();
 struct ReminderActivity;
 void bindReminderActivity(void (*)(ReminderActivity));
 class DeviceBridge;

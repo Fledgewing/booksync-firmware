@@ -10316,6 +10316,10 @@
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
       "role": "interface"
     },
+    "src/booksync/interface/Word.h": {
+      "role": "interface",
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+    },
     "src/booksync/reader/Bridge.cpp": {
       "includes": [
         "Bridge.h",
@@ -10943,6 +10947,14 @@
       "rationale": "F17 worker-only single sync lease and bounded serial phase delivery; uses neutral adapter and durable journal only.",
       "role": "services"
     },
+    "src/booksync/services/WordWorker.cpp": {
+      "role": "services",
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+    },
+    "src/booksync/services/WordWorker.h": {
+      "role": "services",
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+    },
     "src/booksync/services/widgets/Calendar.h": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
       "role": "services"
@@ -11050,6 +11062,14 @@
     "src/booksync/services/widgets/When.h": {
       "rationale": "F40w approved hourly distribution and five-record strip; bounded F39 union, source-scoped values and pure geometry, no writer or paint I/O.",
       "role": "services"
+    },
+    "src/booksync/services/widgets/Word.cpp": {
+      "role": "services",
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+    },
+    "src/booksync/services/widgets/Word.h": {
+      "role": "services",
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
     },
     "src/booksync/services/widgets/Year.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
@@ -11181,6 +11201,7 @@
         "I18n.h",
         "Logging.h",
         "Memory.h",
+        "NativeWord.h",
         "NetworkPhase.h",
         "ReadingGate.h",
         "RecentBooksStore.h",
@@ -11198,10 +11219,12 @@
         "booksync/services/OfflineLibrary.h",
         "booksync/services/ServerAdapter.h",
         "booksync/system/CatalogScreen.h",
+        "booksync/ui/CompactGrid.h",
         "booksync/ui/EditorAddRemove.h",
         "booksync/ui/Home.h",
         "booksync/ui/WidgetHost.h",
         "booksync/ui/widgets/Clock.h",
+        "booksync/ui/widgets/Continue.h",
         "booksync/ui/widgets/Forecast.h",
         "booksync/ui/widgets/Goal.h",
         "booksync/ui/widgets/Monthly.h",
@@ -11212,6 +11235,7 @@
         "booksync/ui/widgets/Today.h",
         "booksync/ui/widgets/Week.h",
         "booksync/ui/widgets/When.h",
+        "booksync/ui/widgets/Word.h",
         "booksync/ui/widgets/Year.h",
         "components/BookSyncPresentation.h",
         "components/UITheme.h",
@@ -11320,6 +11344,14 @@
     "src/booksync/system/Memory.h": {
       "rationale": "F11 worker-only bounded resource admission and PSRAM-first data allocation; main-loop display ownership uses HAL and F10 leases, never UI or backend protocol.",
       "role": "system"
+    },
+    "src/booksync/system/NativeWord.cpp": {
+      "role": "system",
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+    },
+    "src/booksync/system/NativeWord.h": {
+      "role": "system",
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
     },
     "src/booksync/system/NetworkPhase.cpp": {
       "rationale": "F11 worker-only bounded resource admission and PSRAM-first data allocation; main-loop display ownership uses HAL and F10 leases, never UI or backend protocol.",
@@ -11730,6 +11762,14 @@
     "src/booksync/ui/widgets/When.h": {
       "rationale": "F40w approved hourly distribution and five-record strip; bounded F39 union, source-scoped values and pure geometry, no writer or paint I/O.",
       "role": "ui"
+    },
+    "src/booksync/ui/widgets/Word.cpp": {
+      "role": "ui",
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+    },
+    "src/booksync/ui/widgets/Word.h": {
+      "role": "ui",
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
     },
     "src/booksync/ui/widgets/Year.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
@@ -13876,6 +13916,7 @@
         "../../test/simulator/UpgradeNoticeScenario.h",
         "../../test/simulator/VersionScenario.h",
         "../../test/simulator/WidgetScenario.h",
+        "../../test/simulator/WordWidgetScenario.h",
         "AppVersion.h",
         "ArduinoJson.h",
         "AssetDownloadSmokeTest.h",

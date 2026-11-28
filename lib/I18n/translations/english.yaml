@@ -1608,3 +1608,7 @@ STR_CATALOG_BACK_SELECT: "Back · Select"
 
 STR_CATALOG_LOADING: "Loading…"
 STR_CATALOG_DOWNLOADING: "Downloading"
+STR_HOME_WORD: "Word of the day"
+STR_HOME_WORD_EMPTY: "Look up a word while reading."
+STR_HOME_WORD_SOURCE: "From your lookups"
+STR_HOME_WORD_LOOKUP: "Look up ›"

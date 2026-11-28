@@ -37,6 +37,11 @@ add_executable(BookSyncIndexTest IndexTest.cpp
   ${REPO_ROOT}/src/booksync/services/Clock.cpp
   ${REPO_ROOT}/lib/uzlib/src/uzlib_checksums.c
   ${REPO_ROOT}/src/booksync/services/DeviceBridge.cpp
+  ${REPO_ROOT}/src/booksync/services/widgets/Word.cpp
+  ${REPO_ROOT}/src/booksync/services/WordWorker.cpp
+  ${REPO_ROOT}/src/booksync/services/LookupPool.cpp
+  ${REPO_ROOT}/src/booksync/services/LookupHistorySource.cpp
+  ${REPO_ROOT}/src/booksync/services/SavedLookupPoolSource.cpp
   ${REPO_ROOT}/src/booksync/services/Library.cpp
   ${REPO_ROOT}/src/booksync/services/Reminders.cpp
   ${REPO_ROOT}/src/booksync/services/RemindersFacade.cpp

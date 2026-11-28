@@ -609,6 +609,8 @@ bool Layout::installedKind(std::string_view id, bool textOnly, WidgetKind& kind)
     kind = WidgetKind::Week;
   else if (!textOnly && id == "reading-streak")
     kind = WidgetKind::Streak;
+  else if (!textOnly && id == "word")
+    kind = WidgetKind::Word;
   else if (!textOnly && id == "today")
     kind = WidgetKind::Today;
   else if (!textOnly && id == "pages-read")
