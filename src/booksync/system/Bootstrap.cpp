@@ -1,3 +1,4 @@
+#include <Utf8.h>
 #include "Bootstrap.h"
 
 #include <FreeInkUIGfxRenderer.h>
@@ -331,7 +332,7 @@ class ShellActivity final : public Activity {
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
     if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
     if (!fitted) {
-      paintFittedText(UI_10_FONT_ID, rect.x + 10, rect.y + 6, tr(STR_HOME_SYNC_NOW), rect.width - 20);
+      paintTimeText(rect,{10,6,rect.width-42,18},tr(STR_HOME_SYNC_NOW),UI_10_FONT_ID,192,true);
       paintFittedText(SMALL_FONT_ID, rect.x + 10, rect.y + 32,
                       value ? tr(STR_HOME_WIDGET_SMALL_TILE) : stateText(widgets->view(index).viewState),
                       rect.width - 20);
@@ -362,18 +363,18 @@ class ShellActivity final : public Activity {
           font = UI_10_FONT_ID;
           break;
         case widgets::SyncLine::Age:
-          font = BITTER_16_FONT_ID;
+          font = UI_12_FONT_ID;
           if (!value->ageKnown) {
             text = tr(STR_HOME_SYNC_SAVED_RESULT);
             font = UI_10_FONT_ID;
           } else if (value->ageSeconds >= 86400)
-            std::snprintf(caption, sizeof(caption), tr(STR_HOME_SYNC_DAYS_FORMAT),
+            std::snprintf(caption, sizeof(caption), tr(STR_HOME_SYNC_DAYS_VALUE_FORMAT),
                           static_cast<unsigned long>(value->ageSeconds / 86400));
           else if (value->ageSeconds >= 3600)
-            std::snprintf(caption, sizeof(caption), tr(STR_HOME_SYNC_HOURS_FORMAT),
+            std::snprintf(caption, sizeof(caption), tr(STR_HOME_SYNC_HOURS_VALUE_FORMAT),
                           static_cast<unsigned long>(value->ageSeconds / 3600));
           else if (value->ageSeconds >= 60)
-            std::snprintf(caption, sizeof(caption), tr(STR_HOME_SYNC_MINUTES_FORMAT),
+            std::snprintf(caption, sizeof(caption), tr(STR_HOME_SYNC_MINUTES_VALUE_FORMAT),
                           static_cast<unsigned long>(value->ageSeconds / 60));
           else {
             text = tr(STR_HOME_SYNC_JUST_NOW);
@@ -414,7 +415,7 @@ class ShellActivity final : public Activity {
           }
           const char held = caption[split + 1];
           caption[split + 1] = 0;
-          const bool fits = renderer.getTextWidth(font, caption) <= c.width;
+          const bool fits = renderer.getTextWidth(font, caption) * 224 / 256 <= c.width;
           caption[split + 1] = held;
           if (!fits) break;
           ++split;
@@ -422,23 +423,24 @@ class ShellActivity final : public Activity {
         if (caption[split] && lastSpace) split = lastSpace;
         const bool wrapped = caption[split] != 0 && lastSpace != 0;
         if (wrapped) caption[split] = 0;
-        renderer.beginTextClip(rect.x + c.x, rect.y + c.y, c.width, c.height);
-        auto ink = renderer.getTextVerticalBounds(font, caption);
-        paintFittedText(font, rect.x + c.x, rect.y + c.y - ink.top, caption, c.width);
+        paintTimeText(rect,{c.x,c.y,c.width,20},caption,SMALL_FONT_ID,224);
         if (wrapped) {
           const auto* second = caption + split + 1;
-          ink = renderer.getTextVerticalBounds(font, second);
-          paintFittedText(font, rect.x + c.x, rect.y + c.y + 20 - ink.top, second, c.width);
+          paintTimeText(rect,{c.x,c.y+20,c.width,20},second,SMALL_FONT_ID,224);
         }
-        renderer.endTextClip();
         continue;
       }
-      renderer.beginTextClip(rect.x + c.x, rect.y + c.y, c.width, c.height);
-      const auto style = emphasized ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-      const auto ink = renderer.getTextVerticalBounds(font, text, style);
-      const int ty = rect.y + c.y - ink.top + std::max(0, (c.height - (ink.bottom - ink.top)) / 2);
-      paintFittedText(font, rect.x + c.x, ty, text, c.width, true, style);
-      renderer.endTextClip();
+      if (mark.line == widgets::SyncLine::Age && value->ageKnown && value->ageSeconds >= 60) {
+        constexpr int scale = 331; // 31 px from the native 24 px sans family.
+        const int width = renderer.getTextWidth(UI_12_FONT_ID,text,EpdFontFamily::BOLD)*scale/256;
+        paintTimeText(rect,c,text,UI_12_FONT_ID,scale,true);
+        paintTimeText(rect,{c.x+width+5,c.y+16,c.width-width-5,18},tr(STR_HOME_SYNC_AGO),SMALL_FONT_ID,224);
+      } else {
+        const int scale = mark.line == widgets::SyncLine::Title ? 192 :
+            mark.line == widgets::SyncLine::Action ? 154 :
+            mark.line == widgets::SyncLine::Age ? 154 : 160;
+        paintTimeText(rect,c,text,font,scale,emphasized || mark.line == widgets::SyncLine::Age);
+      }
     }
   }
   void paintTimeWidget(uint8_t index, Rect rect, bool selected) const {

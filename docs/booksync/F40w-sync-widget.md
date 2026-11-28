@@ -34,3 +34,5 @@ age, unknown clock, stale and future-clock correction, offline, Retry and Back.
 Touch only the action target; use Previous/Next/Select on Classic and confirm the
 intent remains Sync. Verify sibling cards and native reader resume are unchanged.
 No cache reset is needed. Agents do not access devices or serial ports.
+
+Compact typography follows the approval: 15-pixel bold sans heading, 31-pixel bold elapsed value, 14-pixel suffix, 10-pixel check line and 12-pixel inline Sync now action. Nineteen focused tests include error text and Retry separation at 220×104.

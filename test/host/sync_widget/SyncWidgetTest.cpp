@@ -298,7 +298,23 @@ TEST(SyncLayout, MainSizeOnlyAndExplicitlyHiddenOnX3) {
 }
 
 TEST(SyncHost, TooSmallCustomGeometryCannotExposeAnInvisibleAction) {
- FixtureLibrary lib;WidgetHost host(lib);host.enter();host.pollWidgets();
- EXPECT_EQ(host.widgetRows(0,{224,90}),0);EXPECT_EQ(host.hitWidgetRow(0,{224,90},20,80),255);
- EXPECT_EQ(host.widgetRows(0,{160,108}),0);EXPECT_EQ(lib.commands,0u);
+  FixtureLibrary lib;
+  WidgetHost host(lib);
+  host.enter();
+  host.pollWidgets();
+  EXPECT_EQ(host.widgetRows(0, {224, 90}), 0);
+  EXPECT_EQ(host.hitWidgetRow(0, {224, 90}, 20, 80), 255);
+  EXPECT_EQ(host.widgetRows(0, {160, 108}), 0);
+  EXPECT_EQ(lib.commands, 0u);
+}
+
+TEST(SyncLayout, CompactErrorsKeepExplanationOutsideRetryAndHideOnShortTiles) {
+  SyncWidget value;
+  value.status.bytes = sizeof(value);
+  value.status.state = TimeCardState::Oversize;
+  widgets::SyncDrawing drawing;
+  ASSERT_TRUE(widgets::Sync::layoutSync(value, {220, 104}, drawing));
+  EXPECT_LE(drawing.marks[1].cell.x + drawing.marks[1].cell.width, drawing.action.x);
+  EXPECT_EQ(drawing.action.height, 50);
+  EXPECT_FALSE(widgets::Sync::layoutSync(value, {220, 103}, drawing));
 }
