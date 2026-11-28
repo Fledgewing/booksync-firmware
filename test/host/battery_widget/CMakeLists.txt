@@ -75,6 +75,7 @@ target_link_libraries(BookSyncBatteryLibraryTest PRIVATE crosspoint_test_common 
 gtest_discover_tests(BookSyncBatteryLibraryTest)
 
 if(NOT APPLE)
+  find_package(OpenSSL REQUIRED)
   target_link_libraries(BookSyncBatteryLibraryTest PRIVATE OpenSSL::Crypto)
 endif()
 # Select the host SHA implementation only; keep FilePublish's fault-injection branch.
