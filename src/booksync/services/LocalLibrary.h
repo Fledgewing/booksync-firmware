@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <string>
+#include <cstdint>
 namespace booksync {
 class RemindersFacade;
 struct ReminderActivity;
@@ -22,7 +23,8 @@ void enterLocalLibrary(ServerAdapter* savedStatsSource = nullptr);
 void leaveLocalLibrary();
 void workLocalLibrary();
 // Pure main-loop values; safe while a network lease owns storage. Never paint.
-void workTimeWidgets(bool twelveHour = false);
+using GlyphFaceProbe = bool (*)(uint32_t, void*);
+void workTimeWidgets(bool twelveHour = false, GlyphFaceProbe = nullptr, void* context = nullptr);
 void invalidateLocalCapture();
 bool takeIndexedOpenRequest(std::string& path);
 }  // namespace booksync

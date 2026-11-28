@@ -33,6 +33,8 @@
 - BookSync can publish daily native saved highlights through Library without changing original clipping files; incomplete, scoped and oversized captures stay explicit.
 - BookSync prepares a bounded current-book chapter route from the native reader’s TOC and measured timing, preserving unknown pace and retiring old-book observations.
 - BookSync retains opaque native bookmark identities and deletion versions, preserves unrelated clipping rows during closed-file projection, and durably spools complete annotation replies before application; live annotation scheduling follows separately.
+- BookSync Home adds the approved Glyph of the day on X4 using the actual built-in serif face and an established local date; unsupported fonts never appear as replacement samples.
+
 - BookSync Home adds compact Clock/date and approximate Moon phase widgets on X4 Pro and Classic, with independent empty, off, unsupported, stale and oversized-data presentations; X3 keeps these widgets disabled.
 - BookSync prepares a bounded daily word from native saved lookup captures without copying history into another store or writing lookup results twice.
 - BookSync gains shared branded headers with bold Back capsules, two-sided choice/version footers, separator rows, sections and rounded action layouts for X4 Pro, X4 Classic and X3 presentations.
