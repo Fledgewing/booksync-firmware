@@ -55,3 +55,5 @@ history and missing mappings. Check EPUB position remains unknown when only a
 spine-local page exists. X3 must not install the widget. Measure internal free and
 largest heap blocks and task high-water marks; PSRAM on Pro is separate. No cache
 reset is required, and no device or serial port was used for this change.
+
+The existing PageJournal append routine is unchanged and retains its measured 288-byte Pro frame. Compiler stack reports include all journal methods; the new dated worker is gated at 256 bytes. Original reader publication and recovery behavior stay covered by the retained journal tests.
