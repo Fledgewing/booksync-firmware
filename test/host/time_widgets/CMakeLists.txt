@@ -6,6 +6,7 @@ add_executable(BookSyncTimeWidgetsTest TimeWidgetsTest.cpp
   ${REPO_ROOT}/src/booksync/services/LayoutEditor.cpp
   ${REPO_ROOT}/src/booksync/services/LayoutGeometry.cpp
   ${REPO_ROOT}/src/booksync/ui/WidgetHost.cpp
+  ${REPO_ROOT}/src/booksync/ui/widgets/Word.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Continue.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Shelf.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Browse.cpp
