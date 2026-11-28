@@ -10,6 +10,7 @@ static constexpr Size calendarYear[] = {{2, 1}, {2, 2}};
 static constexpr Size calendarMonth[] = {{2, 1}};
 static constexpr Size compact[] = {{1, 1}};
 static constexpr Size hero[] = {{2, 2}};
+static constexpr Size routeSize[] = {{2, 1}};
 static constexpr Size shelf[] = {{2, 2}, {1, 3}, {1, 2}, {2, 3}, {2, 4}, {2, 1}};
 static constexpr Size browse[] = {{2, 3}, {1, 2}, {2, 1}, {1, 1}, {2, 2}};
 const Size* sizes(WidgetKind kind, unsigned& count) {
@@ -17,7 +18,7 @@ const Size* sizes(WidgetKind kind, unsigned& count) {
     count = 2;
     return calendarYear;
   }
-  if ((kind == WidgetKind::Monthly || kind == WidgetKind::Records)) {
+  if ((kind == WidgetKind::Monthly || kind == WidgetKind::Records || kind == WidgetKind::NextStop)) {
     count = 1;
     return calendarMonth;
   }
@@ -52,6 +53,7 @@ bool valid(const HomePage& page) {
 }
 }  // namespace
 bool supportedGeometry(WidgetKind kind, uint8_t w, uint8_t h) {
+  if (kind >= WidgetKind::Count) return false;
   unsigned count = 0;
   const auto* list = sizes(kind, count);
   for (unsigned i = 0; i < count; ++i)

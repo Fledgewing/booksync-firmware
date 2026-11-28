@@ -69,6 +69,7 @@ struct WindowBatchRequest {
   uint8_t personalWidgets = 0;
   uint32_t personalPick = 0;
   uint8_t timeWidgets = 0;
+  bool nextStop = false;
 };
 struct WindowSpan {
   WindowRequest request{};

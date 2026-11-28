@@ -359,11 +359,11 @@ LayoutEditStatus LayoutEditor::prepare(LayoutInput input, const char* device, La
                            : edit.widget == WidgetKind::When     ? "when-you-read"
                            : edit.widget == WidgetKind::Records  ? "reading-records"
                            : edit.widget == WidgetKind::Monthly  ? "monthly-reading"
-                                                                 : edit.widget == WidgetKind::Clock ? "clock" : edit.widget == WidgetKind::Moon ? "moon" : nullptr;
-      const bool timeWidget = isTimeWidget(edit.widget) || isStatsWidget(edit.widget);
+                                                                 : edit.widget == WidgetKind::NextStop ? "next-stop" : edit.widget == WidgetKind::Clock ? "clock" : edit.widget == WidgetKind::Moon ? "moon" : nullptr;
+      const bool timeWidget = isTimeWidget(edit.widget) || isStatsWidget(edit.widget) || edit.widget == WidgetKind::NextStop;
       if (!widget || (!std::strcmp(device, "x3") && timeWidget)) return LayoutEditStatus::Invalid;
       const uint8_t h = edit.widget == WidgetKind::Browse || timeWidget ? 1 : 2;
-      const uint8_t width = timeWidget && edit.widget != WidgetKind::Year && edit.widget != WidgetKind::Monthly && edit.widget != WidgetKind::Records ? 1 : 2;
+      const uint8_t width = timeWidget && edit.widget != WidgetKind::Year && edit.widget != WidgetKind::Monthly && edit.widget != WidgetKind::Records && edit.widget != WidgetKind::NextStop ? 1 : 2;
       uint8_t xs[3]{}, ys[3]{};
       static constexpr const char* classes[] = {"android-tablet", "x4", "x3"};
       for (unsigned i = 0; i < 3; ++i) {

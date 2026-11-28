@@ -4,6 +4,7 @@
 #include <Logging.h>
 
 #include "booksync/interface/PersonalWidgets.h"
+#include "booksync/interface/NextStop.h"
 #include "booksync/interface/StatsWidgets.h"
 #include "booksync/interface/TimeWidgets.h"
 #include "widgets/Continue.h"
@@ -42,7 +43,7 @@ bool ReadModel::accepts(const WindowBatchRequest& batch) {
     rows += request.limit;
   }
   return rows <= batch.rows && Metadata + (rows - personalWidgetRows(batch.personalWidgets)) * sizeof(BookRow) +
-                                       statsBytes + timeBytes + personalWidgetBytes(batch.personalWidgets) <=
+                                       statsBytes + timeBytes + personalWidgetBytes(batch.personalWidgets) + (batch.nextStop ? sizeof(NextStopWidget) : 0) <=
                                    batch.bytes;
 }
 bool ReadModel::materialize(WindowRequest request) {

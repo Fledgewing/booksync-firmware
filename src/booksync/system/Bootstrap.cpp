@@ -52,6 +52,7 @@
 #include "booksync/ui/widgets/Clock.h"
 #include "booksync/ui/widgets/Moon.h"
 #include "components/BookSyncPresentation.h"
+#include "booksync/ui/widgets/NextStop.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -199,6 +200,8 @@ class ShellActivity final : public Activity {
   std::unique_ptr<WidgetHost> widgets;
   // Reused <=160-byte paint scratch avoids adding a chart array to each render frame.
   mutable widgets::StatsDrawing statsDrawing;
+  mutable widgets::NextStopDrawing routeDrawing;
+  mutable uint8_t editorFirstVisible = 0;
   uint8_t focus = 0, focusRow = 0;
   bool lastAvailable = false;
   static bool deviceNavigation(void* context, DeviceCommand command) {
@@ -511,6 +514,7 @@ class ShellActivity final : public Activity {
     if (kind == WidgetKind::Monthly) return tr(STR_HOME_MONTHLY_READING);
     if (kind == WidgetKind::Clock) return tr(STR_HOME_CLOCK);
     if (kind == WidgetKind::Moon) return tr(STR_HOME_MOON);
+    if (kind == WidgetKind::NextStop) return tr(STR_HOME_NEXT_STOP);
     if (kind == WidgetKind::Week) return tr(STR_HOME_THIS_WEEK);
     if (kind == WidgetKind::Streak) return tr(STR_HOME_READING_STREAK);
     return kind == WidgetKind::Continue ? tr(STR_CONTINUE_READING)
@@ -953,6 +957,152 @@ class ShellActivity final : public Activity {
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + positions.footerY, text, r.width - 20, 144 * unit / 108);
     }
   }
+  void routeText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false) const {
+    if (!cell.width || !cell.height) return;
+    const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    char caption[128];
+    const int written = std::snprintf(caption, sizeof(caption), "%s", text);
+    size_t bytes = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption))));
+    caption[bytes] = 0;
+    const int width = cell.width * 256 / scale;
+    if (written >= static_cast<int>(sizeof(caption)) || renderer.getTextWidth(SMALL_FONT_ID, caption, style) > width) {
+      const int dots = renderer.getTextWidth(SMALL_FONT_ID, "...", style);
+      while (bytes && (bytes + 3 >= sizeof(caption) || renderer.getTextWidth(SMALL_FONT_ID, caption, style) + dots > width)) {
+        do {
+          --bytes;
+        } while (bytes && (static_cast<unsigned char>(caption[bytes]) & 0xc0) == 0x80);
+        caption[bytes] = 0;
+      }
+      if (dots <= width) std::memcpy(caption + bytes, "...", 4);
+    }
+    renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
+    if (!bold) paintStatText(SMALL_FONT_ID, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
+    else {
+      const auto* cursor=reinterpret_cast<const unsigned char*>(caption);
+      int x=rect.x+cell.x;
+      const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(SMALL_FONT_ID)*scale/256;
+      while(*cursor)x+=renderer.drawScaledCodepoint(SMALL_FONT_ID,utf8NextCodepoint(&cursor),style,x,baseline,scale);
+    }
+    renderer.endTextClip();
+  }
+  void routeCaption(Rect rect, WidgetCell cell, const char* text) const {
+    char caption[128];
+    std::snprintf(caption, sizeof(caption), "%s", text);
+    caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
+    const int width = cell.width * 256 / 224;
+    size_t split = 0, lastSpace = 0;
+    while (caption[split]) {
+      if (caption[split] == ' ') lastSpace = split;
+      if ((static_cast<unsigned char>(caption[split + 1]) & 0xc0) == 0x80) {
+        ++split;
+        continue;
+      }
+      const char held = caption[split + 1];
+      caption[split + 1] = 0;
+      const bool fits = renderer.getTextWidth(SMALL_FONT_ID, caption) <= width;
+      caption[split + 1] = held;
+      if (!fits) break;
+      ++split;
+    }
+    if (!caption[split]) {
+      routeText(rect, cell, caption);
+      return;
+    }
+    if (lastSpace)
+      split = lastSpace;
+    else
+      split = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(split)));
+    if (!split) {
+      routeText(rect, cell, caption);
+      return;
+    }
+    const bool space = caption[split] == ' ';
+    const char held = caption[split];
+    caption[split] = 0;
+    routeText(rect, {cell.x, cell.y, cell.width, 16}, caption);
+    caption[split] = held;
+    routeText(rect, {cell.x, cell.y + 17, cell.width, 17}, caption + split + (space ? 1 : 0));
+  }
+  bool routeRetryVisible(uint8_t index) const {
+    if (widgets->page().widgets[index].kind != WidgetKind::NextStop) return true;
+    return widgets::NextStop::routeBoxFits(widgetBox(index)) ? true : false;
+  }
+  void paintRouteWidget(uint8_t index) const {
+    const auto rect = tileRect(index);
+    renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 9, true);
+    if (widgetSelected(index))
+      renderer.drawRoundedRect(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 4, 3, 8, true);
+    const auto* routeValue = widgets->nextStopCard(index);
+    auto& drawing = routeDrawing;
+    const bool fitted = routeValue ? widgets::NextStop::layoutNextStop(*routeValue, widgetBox(index), drawing) : false;
+    routeText(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_NEXT_STOP), 240, true);
+    const int iconX = rect.x + rect.width - 25, iconY = rect.y + 5;
+    renderer.drawLine(iconX, iconY, iconX, iconY + 19);
+    for (int y : {1, 10, 19}) renderer.drawLine(iconX, iconY + y, iconX + 15, iconY + y);
+    renderer.drawLine(iconX + 12, iconY + 7, iconX + 15, iconY + 10);
+    renderer.drawLine(iconX + 12, iconY + 13, iconX + 15, iconY + 10);
+    if (!fitted) {
+      routeText(rect, {10, 32, rect.width - 20, 20}, tr(STR_HOME_ROUTE_SMALL));
+      return;
+    }
+    const auto state = routeValue ? widgets::NextStop::routeState(*routeValue) : RouteCardState::NotSaved;
+    if (state != RouteCardState::Ready) {
+      const char* message = state == RouteCardState::Empty         ? tr(STR_HOME_ROUTE_EMPTY)
+                            : state == RouteCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
+                            : state == RouteCardState::Off         ? tr(STR_HOME_STATS_OFF)
+                            : state == RouteCardState::Unsupported ? tr(STR_HOME_ROUTE_UNSUPPORTED)
+                            : state == RouteCardState::Oversize    ? tr(STR_HOME_STATS_OVERSIZE)
+                                                                   : tr(STR_HOME_ROUTE_UNAVAILABLE);
+      routeText(rect, drawing.message, message);
+      if (drawing.retryTarget.width) {
+        renderer.drawRoundedRect(rect.x + drawing.retryTarget.x, rect.y + drawing.retryTarget.y,
+                                 drawing.retryTarget.width, drawing.retryTarget.height, 1, 6, true);
+        routeText(rect, {drawing.retryTarget.x + 4, drawing.retryTarget.y + 17, drawing.retryTarget.width - 8, 18},
+                  tr(STR_RETRY));
+      }
+      return;
+    }
+    char caption[128];
+    routeText(rect, drawing.currentHeading, tr(STR_HOME_ROUTE_CURRENT), 144);
+    if (routeValue->nextKnown) {
+      std::snprintf(caption, sizeof(caption), tr(STR_HOME_ROUTE_NEXT_FORMAT),
+                    static_cast<unsigned long>((routeValue->nextSeconds + 59) / 60));
+      routeText(rect, drawing.nextHeading, caption, 144);
+    } else
+      routeText(rect, drawing.nextHeading, tr(STR_HOME_ROUTE_NEXT_UNKNOWN), 144);
+    std::snprintf(caption, sizeof(caption), tr(STR_HOME_ROUTE_END_FORMAT), unsigned(routeValue->remaining));
+    routeText(rect, drawing.endHeading, caption, 144);
+    std::snprintf(caption, sizeof(caption), tr(STR_HOME_ROUTE_CHAPTER_FORMAT), unsigned(routeValue->chapter),
+                  routeValue->current.data());
+    routeCaption(rect, drawing.current, caption);
+    if (routeValue->remaining)
+      std::snprintf(caption, sizeof(caption), tr(STR_HOME_ROUTE_CHAPTER_FORMAT), unsigned(routeValue->chapter + 1),
+                    routeValue->next.data());
+    else
+      std::snprintf(caption, sizeof(caption), "%s", tr(STR_HOME_ROUTE_END_BOOK));
+    routeCaption(rect, drawing.next, caption);
+    if (routeValue->endKnown) {
+      const uint32_t minutes = (routeValue->endSeconds + 59) / 60;
+      if (!minutes || minutes < 60) std::snprintf(caption,sizeof(caption),tr(STR_HOME_ROUTE_ABOUT_MINUTES_FORMAT),static_cast<unsigned long>(minutes));
+      else if (!(minutes % 60)) std::snprintf(caption,sizeof(caption),tr(STR_HOME_ROUTE_ABOUT_HOURS_FORMAT),static_cast<unsigned long>(minutes/60));
+      else std::snprintf(caption, sizeof(caption), tr(STR_HOME_ROUTE_ABOUT_FORMAT), static_cast<unsigned long>(minutes / 60),
+                    static_cast<unsigned long>(minutes % 60));
+      routeText(rect, drawing.end, caption);
+    } else
+      routeText(rect, drawing.end, tr(STR_HOME_ROUTE_PACE_UNKNOWN));
+    for (int x : {drawing.firstArrowX, drawing.secondArrowX}) {
+      renderer.drawLine(rect.x + x, rect.y + 56, rect.x + x + 5, rect.y + 61);
+      renderer.drawLine(rect.x + x + 5, rect.y + 61, rect.x + x, rect.y + 66);
+    }
+    if (routeValue->stale) {
+      if (routeValue->ageKnown) {
+        std::snprintf(caption, sizeof(caption), tr(STR_HOME_ROUTE_SAVED_FORMAT),
+                      static_cast<unsigned long>(routeValue->ageDays));
+        routeText(rect, drawing.stale, caption, 144);
+      } else
+        routeText(rect, drawing.stale, tr(STR_HOME_ROUTE_SAVED), 144);
+    }
+  }
   void paintStatsWidget(uint8_t index) const {
     const auto r = tileRect(index);
     const auto kind = widgets->page().widgets[index].kind;
@@ -1384,6 +1534,7 @@ class ShellActivity final : public Activity {
     const auto r = tileRect(index);
     if (r.width < 24 || r.height < 24) return;
     const auto& p = widgets->page().widgets[index];
+    if (p.kind == WidgetKind::NextStop) { paintRouteWidget(index); return; }
     if (isStatsWidget(p.kind)) {
       paintStatsWidget(index);
       return;
@@ -1711,6 +1862,13 @@ class ShellActivity final : public Activity {
     return Rect{header.x + 12 + index * width, header.y + renderer.getLineHeight(BITTER_14_FONT_ID) + 8, width - 4,
                 height < 50 ? 50 : height};
   }
+  uint8_t widgetMenuCapacity(Rect safe, Rect header) const {
+    const int line=renderer.getLineHeight(UI_10_FONT_ID);
+    const int height=std::max(50,line+26);
+    const int available=safe.y+safe.height-42-(header.y+header.height+line*3+28);
+    const int count=available/height;
+    return static_cast<uint8_t>(std::max(1,std::min(255,count)));
+  }
   Rect editorRow(uint8_t index) const {
     const auto safe = homeSafeArea();
     const auto header = homeHeader(safe);
@@ -2037,6 +2195,18 @@ class ShellActivity final : public Activity {
       }
     }
 #endif
+    if(editor.panel()==Panel::Add && mappedInput.hasTouch()) {
+      MappedInputManager::SwipeDir direction;
+      int sx=0,sy=0,ex=0,ey=0;
+      if(mappedInput.wasSwipeWithPoints(direction,sx,sy,ex,ey) &&
+         (direction==MappedInputManager::SwipeDir::Up || direction==MappedInputManager::SwipeDir::Down) &&
+         sy>=header.y+header.height && sy<safe.y+safe.height-42) {
+        const int step=direction==MappedInputManager::SwipeDir::Up?1:-1;
+        const unsigned rows=widgetMenuCapacity(safe,header);
+        for(unsigned i=0;i<(rows>1?rows-1:1);++i)editor.stepEditor(step);
+        requestUpdate();return true;
+      }
+    }
     if (touchBack || mappedInput.wasReleased(MappedInputManager::Button::Back))
       editor.back();
     else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Right)))
@@ -2285,7 +2455,7 @@ class ShellActivity final : public Activity {
           requestUpdate();
         }
         if (count && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-          const bool retried = retryVisible(focus) && widgets->retryWidget(focus);
+          const bool retried = retryVisible(focus) && routeRetryVisible(focus) && widgets->retryWidget(focus);
           if (!retried && focusRow < widgets->widgetRows(focus, widgetBox(focus)))
             widgets->dispatchWidget(focus, focusRow);
         }
@@ -2297,6 +2467,11 @@ class ShellActivity final : public Activity {
               if (isTimeWidget(widgets->page().widgets[i].kind) &&
                   widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) == 255)
                 continue;
+              if (widgets->page().widgets[i].kind == WidgetKind::NextStop) {
+                const auto row = widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y);
+                if (row != 255) widgets->retryWidget(i);
+                continue;
+              }
               if (!widgets->retryWidget(i)) {
                 const auto row = widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y);
                 if (row != 255) widgets->dispatchWidget(i, row);
@@ -2402,7 +2577,7 @@ class ShellActivity final : public Activity {
       if (!isStatsWidget(widgets->page().widgets[focus].kind) && state == WidgetState::Known &&
           focusRow < widgets->widgetRows(focus, widgetBox(focus)))
         action = widgets->page().widgets[focus].kind == WidgetKind::Browse ? tr(STR_HOME_BROWSE) : tr(STR_OPEN);
-      else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus))
+      else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus) && routeRetryVisible(focus))
         action = tr(STR_RETRY);
     }
 #if CROSSINK_APP_CAP_HOME_EDITOR

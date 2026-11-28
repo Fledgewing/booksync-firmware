@@ -3,6 +3,7 @@
 
 #include "booksync/ui/widgets/Browse.h"
 #include "booksync/ui/widgets/Continue.h"
+#include "booksync/ui/widgets/NextStop.h"
 #include "booksync/ui/widgets/Shelf.h"
 #include "booksync/ui/widgets/TimeDrawing.h"
 namespace booksync {
@@ -30,11 +31,17 @@ bool WidgetHost::pollWidgets() {
     page_ = layout;
     statsAccount_ = accountTicket;
     batch_ = {};
+    route_.clear();
     stats_.requested = 0;
     for (auto& statsValue : stats_.cards) statsValue.clear();
     time_ = {};
     for (uint8_t i = 0; i < page_.count; ++i) {
       const auto& p = page_.widgets[i];
+      if (p.kind == WidgetKind::NextStop && !page_.textOnly) {
+        batch_.nextStop = true;
+        batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
+        continue;
+      }
       if (isTimeWidget(p.kind) && !page_.textOnly) {
         batch_.timeWidgets |= timeWidgetBit(p.kind == WidgetKind::Clock ? TimeWidget::Clock : TimeWidget::Moon);
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
@@ -75,6 +82,7 @@ bool WidgetHost::pollWidgets() {
   const auto publication = library_.subscribe().sequence;
   if (accepted_ && publication != data_.publication) {
     library_.readWindow(data_);
+    if (batch_.nextStop) library_.readNextStopWidget(route_);
     if (batch_.statsWidgets) {
       library_.readStatsWidgets(stats_);
       for (auto& statsValue : stats_.cards) {
@@ -115,6 +123,19 @@ WidgetView WidgetHost::view(uint8_t widget) const {
   if (widget >= page_.count) return {WidgetState::Error};
   if (!accepted_) return {WidgetState::Error};
   if (data_.windowCount > LibraryBatchRequests) return {WidgetState::Error};
+  if (page_.widgets[widget].kind == WidgetKind::NextStop) {
+    const auto* routeValue = nextStopCard(widget);
+    if (!routeValue) return {};
+    const auto state = widgets::NextStop::routeState(*routeValue);
+    const auto mapped = state == RouteCardState::Ready         ? WidgetState::Known
+                        : state == RouteCardState::Empty       ? WidgetState::Empty
+                        : state == RouteCardState::Off         ? WidgetState::Off
+                        : state == RouteCardState::Unsupported ? WidgetState::Unsupported
+                        : state == RouteCardState::Oversize    ? WidgetState::Oversize
+                        : state == RouteCardState::Unavailable ? WidgetState::Error
+                                                               : WidgetState::NotSaved;
+    return {mapped, nullptr, 0, 0, routeValue->stale};
+  }
   if (isStatsWidget(page_.widgets[widget].kind)) {
     const auto* statsValue = statsCard(widget);
     if (!statsValue) return {};
@@ -130,6 +151,18 @@ WidgetView WidgetHost::view(uint8_t widget) const {
                                                                : WidgetState::NotSaved;
     return {mapped, nullptr, 0, 0, statsValue->stale};
   }
+  if (page_.widgets[widget].kind == WidgetKind::NextStop) {
+    const auto* routeValue = nextStopCard(widget);
+    if (!routeValue) return 255;
+    const auto state = widgets::NextStop::routeState(*routeValue);
+    if (state != RouteCardState::Unavailable && state != RouteCardState::Oversize) return 255;
+    const auto hitCell = widgets::NextStop::routeRetryCell(itemBox);
+    return hitCell.width && x >= hitCell.x && x < hitCell.x + hitCell.width && y >= hitCell.y &&
+                   y < hitCell.y + hitCell.height
+               ? 0
+               : 255;
+  }
+  if (page_.widgets[widget].kind != WidgetKind::Shelf) return 0;
   if (isTimeWidget(page_.widgets[widget].kind)) {
     const auto* clock = clockCard(widget);
     const auto* moon = moonCard(widget);
@@ -186,6 +219,12 @@ WidgetView WidgetHost::view(uint8_t widget) const {
          : kind == WidgetKind::Shelf  ? widgets::Shelf::view(viewValue)
                                       : widgets::Browse::view(viewValue);
 }
+const NextStopWidget* WidgetHost::nextStopCard(uint8_t widget) const {
+  return widget < page_.count && !page_.textOnly && page_.widgets[widget].kind == WidgetKind::NextStop &&
+                 batch_.nextStop
+             ? &route_
+             : nullptr;
+}
 const StatsCard* WidgetHost::statsCard(uint8_t widget) const {
   if (widget >= page_.count || page_.textOnly || !isStatsWidget(page_.widgets[widget].kind)) return nullptr;
   const auto id = statsWidgetKind(page_.widgets[widget].kind);
@@ -211,7 +250,7 @@ bool WidgetHost::widgetCell(uint8_t widget, WidgetBox itemBox, uint8_t itemIndex
 }
 uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
   if (widget >= page_.count) return 0;
-  if (isTimeWidget(page_.widgets[widget].kind)) return 0;
+  if (isTimeWidget(page_.widgets[widget].kind) || page_.widgets[widget].kind == WidgetKind::NextStop) return 0;
   const auto viewValue = view(widget);
   if (page_.widgets[widget].kind != WidgetKind::Shelf || viewValue.viewState != WidgetState::Known) return 1;
   WidgetCell itemCell;

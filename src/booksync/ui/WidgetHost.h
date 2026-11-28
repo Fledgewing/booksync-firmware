@@ -28,6 +28,7 @@ class WidgetHost {
   auto enter(uint8_t page = 0) -> void;
   auto pollWidgets() -> bool;  // Main loop under RenderLock, outside paint.
   WidgetView view(uint8_t widget) const;
+  const NextStopWidget* nextStopCard(uint8_t widget) const;
   const StatsCard* statsCard(uint8_t widget) const;
   const StatsYear* statsYear(uint8_t widget) const;
   const StatsMonths* statsMonths(uint8_t widget) const;
@@ -49,6 +50,7 @@ class WidgetHost {
   Library& library_;
   HomePage page_{};
   LibraryWindow data_{};
+  NextStopWidget route_{};
   StatsWidgetBatch stats_{};
   DeliveryTicket statsAccount_{};
   TimeWidgetBatch time_{};
@@ -56,6 +58,6 @@ class WidgetHost {
   uint8_t wanted_ = 0;
   bool pending_ = true, accepted_ = false;
 };
-static_assert(sizeof(WidgetHost) <= 10 * 1024 + sizeof(TimeWidgetBatch));
+static_assert(sizeof(WidgetHost) <= 11 * 1024);
 WidgetView boundedWidget(const LibraryWindow&, const WindowSpan&, WindowRequest);
 }  // namespace booksync
