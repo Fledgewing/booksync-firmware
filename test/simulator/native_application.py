@@ -36,6 +36,11 @@ def inspect(sd):
             with path.open('rb') as stream:
                 recovery.inspect_stream(stream)
             records_checked += 1
+    for path in (sd / '.booksync' / 'native-workspace').rglob('*'):
+        if path.is_file() and not path.name.endswith(('.tmp', '.bak')):
+            with path.open('rb') as stream:
+                recovery.inspect_stream(stream)
+            records_checked += 1
 
 
 def native_bytes(sd):
@@ -125,6 +130,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
 (out / 'native-application.json').write_text(json.dumps({
     'profile': profile, 'result': 'PASS', 'processes': processes, 'deliberate_cuts': len(cuts) + len(annotation_cuts),
     'annotation_reply_rows': 600, 'annotation_capture_keys': 1024,
+    'workspace': 'real SD captures, staged reply, per-row UUID intent/result and post-ack round marker; synthetic projection port',
     'recovery_records_checked': records_checked, 'native_reader_bytes': 'unchanged',
     'network': 'none; concrete SD providers receive normalized synthetic replies',
     'memory': 'Native fixtures do not measure ESP32 heap or task high-water'

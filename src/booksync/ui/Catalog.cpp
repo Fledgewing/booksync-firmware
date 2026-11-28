@@ -61,12 +61,12 @@ void CatalogSurface::requestCatalogPage() {
   references_.fill({});
   if (panel_ == Panel::Dashboard) {
     // 264 bytes of bounded descriptors, no catalogRow payload on the task stack.
-    WindowBatchRequest batch;
-    batch.count = 2;
-    batch.windows[0].source = WindowSource::Random;
-    batch.windows[1].source = WindowSource::Recent;
-    batch.windows[0].limit = batch.windows[1].limit = 4;
-    queryAccepted_ = library_.requestBatch(batch);
+    WindowBatchRequest windowRequest;
+    windowRequest.count = 2;
+    windowRequest.windows[0].source = WindowSource::Random;
+    windowRequest.windows[1].source = WindowSource::Recent;
+    windowRequest.windows[0].limit = windowRequest.windows[1].limit = 4;
+    queryAccepted_ = library_.requestBatch(windowRequest);
     covers_.windowCount = covers_.count = 0;
   } else if (panel_ == Panel::Sources) {
     request_.requestId = ++nextRequest_;

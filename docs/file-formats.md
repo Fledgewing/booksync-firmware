@@ -3084,3 +3084,23 @@ streams these files without printing content, identities or scope.
 Spool publication is local evidence only. It does not prove a remote commit,
 native application or acknowledgement. Per-row durable projection receipts and
 post-ack cursor retirement belong to the workspace layered above this format.
+
+Workspace routing uses `<root>/<entry-hex>-<h|b>/<role>-<round-hex>-<row-hex>`
+with exactly `.tmp`/`.bak` publication sidecars. `capture` uses BAF1 with policy
+bits enabled, legacy-enabled, native, closed, present and known (bits 0–5).
+`reply` uses BAP1 with the complete remote changes. `intent` and `result` use
+single-row BAP1 files with identical full bindings and state: the intent stores
+an independently issued or unambiguously resolved native UUID before native
+publication; the result retains the same identity/version/operation/UUID and applied bit,
+with canonical acknowledgement fields from the completed native merge. The
+original complete raw row stays unchanged in reply and intent.
+No result is verified merely by projection. Unknown/unavailable native outcomes
+have no result, and failed deletions have no result so they can retry without authorizing acknowledgement.
+
+A zero-row/key BAF1 `round` marker has zero policy flags and stores the frozen
+native generation, old cursor and acknowledged next cursor/done. It is published
+only after positive remote acknowledgement (or an empty successful reply).
+Unfinished work is retained at the 1,024-round bound. Existing captures, replies,
+intents and results remain unchanged. File framing/round markers never prove a
+remote commit to another entry, account or source. Native projection/mapping must
+independently validate source, user generation, UUID and closed-reader ownership.

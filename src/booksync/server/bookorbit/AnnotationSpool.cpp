@@ -201,6 +201,25 @@ bool AnnotationSpool::load(AnnotationSpoolState& output) {
   output = state_;
   return true;
 }
+bool AnnotationSpool::unpublished() const {
+  return validBinding() && sourceAdmitted() && !Storage.exists(paths_.current) && !Storage.exists(paths_.backup);
+}
+bool AnnotationSpool::disjoint(const void* bytes, size_t size) const {
+  const auto a = reinterpret_cast<uintptr_t>(scratch_), b = reinterpret_cast<uintptr_t>(bytes);
+  return !size || (a <= b ? b - a >= capacity_ : a - b >= size);
+}
+bool AnnotationSpool::pairsWith(const AnnotationSpool& other) const {
+  if (!pending_ || !other.pending_ || kind_ != other.kind_ || !validBinding() || !other.validBinding() ||
+      binding_.scope != other.binding_.scope || binding_.source != other.binding_.source ||
+      binding_.entry != other.binding_.entry || binding_.nativeOpen != other.binding_.nativeOpen ||
+      binding_.payload != other.binding_.payload || binding_.document != other.binding_.document)
+    return false;
+  if (!disjoint(other.scratch_, other.capacity_)) return false;
+  for (const auto* first : {paths_.current, paths_.staging, paths_.backup})
+    for (const auto* second : {other.paths_.current, other.paths_.staging, other.paths_.backup})
+      if (std::string_view(first) == second) return false;
+  return true;
+}
 const AnnotationRecord* AnnotationSpool::at(size_t index) {
   if (!loaded_ || index >= state_.rows || !sourceAdmitted()) return nullptr;
   auto file = Storage.open(paths_.current, O_RDONLY);
