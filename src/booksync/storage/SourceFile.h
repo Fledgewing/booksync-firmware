@@ -12,7 +12,7 @@ namespace booksync::storage {
 class SourceFile final {
  public:
   using Closed = bool (*)(void*);
-  SourceFile(BindingView binding, Closed closed, void* context);
+  SourceFile(const BindingView& binding, Closed closed, void* context);
   ~SourceFile();
   SourceFile(const SourceFile&) = delete;
   SourceFile& operator=(const SourceFile&) = delete;

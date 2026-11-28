@@ -36,7 +36,7 @@ struct SourceFile::Hash {
   bool finish(uint8_t* p) { return SHA256_Final(p, &state) == 1; }
 #endif
 };
-SourceFile::SourceFile(BindingView binding, Closed closed, void* context)
+SourceFile::SourceFile(const BindingView& binding, Closed closed, void* context)
     : source_(binding.source), closed_(closed), context_(context) {
   valid_ = valid(source_) && closed && !binding.scope.server.empty() && !binding.scope.account.empty() &&
            !binding.path.empty() && binding.path.front() == '/' && binding.path.size() < path_.size() &&

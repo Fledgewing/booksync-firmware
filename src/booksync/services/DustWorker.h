@@ -69,6 +69,7 @@ class DustWorker final : public PersonalReadingSource {
   bool fail(TimeCardState);
   bool entry(uint64_t, storage::JournalEntry&);
   bool finishPool();
+  bool prepareVerifier(const DustClaim&);
   bool tickJournal();
   bool tickNativeJournal();
   bool tickIndex();
