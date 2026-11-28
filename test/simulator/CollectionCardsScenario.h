@@ -6,10 +6,10 @@
 #include "WidgetScenario.h"
 #include "booksync/services/widgets/Collections.h"
 #include "booksync/services/widgets/Continue.h"
-#include "components/UITheme.h"
+#include "booksync/ui/CompactGrid.h"
 #include "booksync/ui/widgets/Library.h"
 #include "booksync/ui/widgets/Lists.h"
-#include "components/UITheme.h"
+#include "booksync/ui/CompactGrid.h"
 #include "fontIds.h"
 namespace collectionCardsScenario {
 using namespace booksync;
@@ -326,16 +326,11 @@ inline bool tick() {
 #if CROSSINK_APP_CAP_TOUCH
   touchNavigation = mappedInputManager.hasTouch();
   if (navigate && touchNavigation && (frame == 36 || frame == 38)) {
-    const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-    const auto header = UITheme::getHeaderRect(renderer, 64, safe);
-    const auto& placement = fixture.page.widgets[0];
-    const int top = header.y + header.height + 6;
-    const int height = safe.y + safe.height - top - 42 + 8;
-    const int width = safe.width - 24 + 8;
-    const Rect tile{safe.x + 12 + width * placement.x / fixture.page.cols,
-                    top + height * placement.y / fixture.page.rows,
-                    width * placement.w / fixture.page.cols - 8,
-                    height * placement.h / fixture.page.rows - 8};
+    int topInset, rightInset, bottomInset, leftInset;
+    renderer.getOrientedViewableTRBL(&topInset, &rightInset, &bottomInset, &leftInset);
+    const auto tile = CompactGrid::forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset,
+                                                rightInset, bottomInset, leftInset, fixture.page.cols, fixture.page.rows)
+                          .compactTile(fixture.page.widgets[0]);
     const WidgetBox box{tile.width, tile.height, renderer.getLineHeight(UI_10_FONT_ID), false, true};
     WidgetCell targetCell;
     const bool found = kind ? widgets::ListsCard{}.listTarget(box, target, targetCell)
