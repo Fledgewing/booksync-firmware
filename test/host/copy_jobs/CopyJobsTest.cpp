@@ -104,6 +104,18 @@ struct CopyTest : testing::Test {
     for (unsigned n = 0; n < 20 && job.busy(); ++n) job.tick(owner);
   }
 };
+TEST_F(CopyTest, ReplacementCannotMintFirstAcquisitionProof) {
+  unsigned observed = 0;
+  ports.acquired = [](void* context, const DownloadSpec&) { ++*static_cast<unsigned*>(context); };
+  ports.acquiredContext = &observed;
+  CopyJobs job(journal, admission, ports);
+  ASSERT_TRUE(job.recover(scope, owner));
+  const auto id = job.start(spec, &binding, 1, source, owner);
+  ASSERT_NE(id, 0u);
+  complete(job);
+  EXPECT_EQ(job.result(id, owner), DeliveryResult::Ready);
+  EXPECT_EQ(observed, 0u);
+}
 TEST_F(CopyTest, CurrentOldAmbiguousAndEditionConflict) {
   EXPECT_EQ(CopyJobs::classify(spec, &binding, 1), CopyState::Old);
   binding.source.revision = spec.identity.revision;
