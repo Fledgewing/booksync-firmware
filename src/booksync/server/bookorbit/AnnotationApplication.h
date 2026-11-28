@@ -13,6 +13,14 @@ class AnnotationProjection {
   // and recheck native user generation/source/closed-reader admission. False
   // means uncertain or unavailable, not an applied:false acknowledgement.
   virtual bool project(const AnnotationRecord&, uint64_t nativeGeneration, bool& applied) = 0;
+  // Canonical acknowledgement fields after a successful durable projection.
+  // A partial edit can preserve an existing datetime/locator/passage. Retain
+  // those merged values in the result while reply/intent keep the raw input.
+  // Views outlive both result-publication passes. Identity/version stay fixed.
+  virtual bool projectionReceipt(const AnnotationRecord& intent, AnnotationRow& row) {
+    row = intent.change.row;
+    return true;
+  }
 };
 class AnnotationApplication final : private AnnotationRecordReader {
  public:

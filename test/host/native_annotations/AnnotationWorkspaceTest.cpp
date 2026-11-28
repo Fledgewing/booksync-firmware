@@ -5,6 +5,7 @@
 
 #include <cstring>
 #include <memory>
+#include <vector>
 
 #include "booksync/server/bookorbit/AnnotationWorkspaceSD.h"
 using namespace booksync;
@@ -23,6 +24,7 @@ class Native final : public AnnotationNative, public AnnotationProjection, publi
  public:
   bool closed = true, available = true, enabled = true, current = true;
   size_t snapshotCount = 0, projected = 0, knownCount = 0, rowCount = 2;
+  std::vector<AnnotationOp> projectedOps;
   uint32_t issued = 0;
   AnnotationRecord record;
   AnnotationProjection& projection(AnnotationKind) override { return *this; }
@@ -66,6 +68,7 @@ class Native final : public AnnotationNative, public AnnotationProjection, publi
     ++projected;
     EXPECT_EQ(generation, 9U);
     if (!available || !current) return false;
+    projectedOps.push_back(incoming.change.op);
     const auto path = "/projected-" + std::to_string(incoming.change.row.serverId);
     if (card.files.contains(path))
       EXPECT_EQ(card.files.at(path), std::string(reinterpret_cast<const char*>(incoming.nativeId.data()), 16));
@@ -181,6 +184,30 @@ TEST_F(AnnotationWorkspaceTest, PendingReaderSurvivesApplicationsAndReceiptReads
   EXPECT_EQ(applied.reader->at(0)->change->row.start, change.row.start);
   EXPECT_EQ(pending.reader->at(0)->row.version, change.row.version);
   EXPECT_EQ(card.maxHandles, 1);
+}
+TEST_F(AnnotationWorkspaceTest, ApplicationsUseAddEditDeleteOrderWhileReceiptsKeepReplyOrder) {
+  ASSERT_TRUE(begin());
+  AnnotationProgress progress;
+  AnnotationPending pending;
+  ASSERT_TRUE(workspace->load(kind, progress, pending));
+  std::array<AnnotationChange, 3> rows{change, change, change};
+  rows[0].op = AnnotationOp::Delete;
+  rows[1].op = AnnotationOp::Edit;
+  rows[1].row.serverId = 72;
+  rows[2].op = AnnotationOp::Add;
+  rows[2].row.serverId = 73;
+  ASSERT_TRUE(workspace->stage(kind, {MatchResult::Ok, rows.data(), rows.size()}, {2, true}));
+  AnnotationApplied applied;
+  ASSERT_TRUE(apply(applied));
+  EXPECT_EQ(native.projectedOps,
+            (std::vector<AnnotationOp>{AnnotationOp::Add, AnnotationOp::Edit, AnnotationOp::Delete}));
+  ASSERT_EQ(applied.count, rows.size());
+  for (size_t i = 0; i < rows.size(); ++i) {
+    const auto* receipt = applied.reader->at(i);
+    ASSERT_NE(receipt, nullptr);
+    EXPECT_EQ(receipt->change->op, rows[i].op);
+    EXPECT_EQ(receipt->change->row.serverId, rows[i].row.serverId);
+  }
 }
 TEST_F(AnnotationWorkspaceTest, EmptyOutgoingRoundsOmitKeysAfterFirstRoundEvenWithZeroCursor) {
   native.rowCount = 0;

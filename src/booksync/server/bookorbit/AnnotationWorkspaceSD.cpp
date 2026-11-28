@@ -222,11 +222,9 @@ bool AnnotationWorkspaceSD::stage(AnnotationKind kind, const AnnotationReply& re
   loaded_ = false;
   return ok && annotationAdmitted();
 }
-bool AnnotationWorkspaceSD::application(size_t i) {
-  const auto* incoming = pending_.spool->at(i);
-  if (!incoming) return failed();
-  replyRows_.record = *incoming;
-  if (!native_.resolve(kind_, incoming->change, replyRows_.record.nativeId) ||
+bool AnnotationWorkspaceSD::application(size_t i, const AnnotationRecord& incoming) {
+  replyRows_.record = incoming;
+  if (!native_.resolve(kind_, incoming.change, replyRows_.record.nativeId) ||
       !slot(intent_, "intent", kind_, round_, uint32_t(i), true, intentScratch_) ||
       !slot(result_, "result", kind_, round_, uint32_t(i), true, recordScratch_))
     return failed();
@@ -244,8 +242,15 @@ bool AnnotationWorkspaceSD::apply(AnnotationKind kind, const AnnotationPending& 
       pending.count != pendingState_.rows || pending.reader != &changes_ ||
       !equal(pending.next, {pendingState_.nextCursor, pendingState_.nextDone}))
     return failed();
-  for (size_t i = 0; i < pending.count; ++i)
-    if (!application(i)) return failed();
+  // Preserve the companion's add/edit/delete order without a full reply array.
+  // Each pass reads sequentially; pass the borrowed row directly so application
+  // does not rewind the spool and rescan the prefix for every matching record.
+  for (const auto op : {AnnotationOp::Add, AnnotationOp::Edit, AnnotationOp::Delete}) {
+    for (size_t i = 0; i < pending.count; ++i) {
+      const auto* incoming = pending_.spool->at(i);
+      if (!incoming || (incoming->change.op == op && !application(i, *incoming))) return failed();
+    }
+  }
   applied_ = true;
   applied = {nullptr, pending.count, &receipts_};
   return annotationAdmitted();

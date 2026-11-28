@@ -3091,9 +3091,11 @@ bits enabled, legacy-enabled, native, closed, present and known (bits 0–5).
 `reply` uses BAP1 with the complete remote changes. `intent` and `result` use
 single-row BAP1 files with identical full bindings and state: the intent stores
 an independently issued or unambiguously resolved native UUID before native
-publication; the result retains the same complete row/UUID and its applied bit.
+publication; the result retains the same identity/version/operation/UUID and applied bit,
+with canonical acknowledgement fields from the completed native merge. The
+original complete raw row stays unchanged in reply and intent.
 No result is verified merely by projection. Unknown/unavailable native outcomes
-have no result, and failed deletions cannot authorize acknowledgement.
+have no result, and failed deletions have no result so they can retry without authorizing acknowledgement.
 
 A zero-row/key BAF1 `round` marker has zero policy flags and stores the frozen
 native generation, old cursor and acknowledged next cursor/done. It is published

@@ -107,7 +107,7 @@ class AnnotationWorkspaceSD final : public AnnotationWorkspace {
   bool slot(Slot&, const char* role, AnnotationKind, uint64_t round, uint32_t row, bool pending, char*);
   bool frozen(AnnotationKind);
   bool result(size_t, AnnotationReceipt&);
-  bool application(size_t);
+  bool application(size_t, const AnnotationRecord&);
 };
 static_assert(sizeof(AnnotationWorkspaceSD) <= 12 * 1024);
 }  // namespace booksync::server

@@ -46,11 +46,21 @@ struct NativeAnnotationApplicationTest : testing::Test {
   server::AnnotationRecord incoming;
   server::AnnotationSpoolState state;
   size_t issued = 0, projected = 0;
-  bool available = true, supported = true;
+  bool available = true, supported = true, canonical = false, invalidReceipt = false;
   std::array<uint8_t, 16> projectedId{};
   struct Projection final : server::AnnotationProjection {
     NativeAnnotationApplicationTest& owner;
     explicit Projection(NativeAnnotationApplicationTest& test) : owner(test) {}
+    bool projectionReceipt(const server::AnnotationRecord& intent, server::AnnotationRow& row) override {
+      row = intent.change.row;
+      if (owner.canonical) {
+        row.datetime = "2026-11-28 10:00:00";
+        row.start = "/retained/native/locator";
+        row.fields |= server::Date | server::Start;
+      }
+      if (owner.invalidReceipt) ++row.serverId;
+      return true;
+    }
     bool project(const server::AnnotationRecord& record, uint64_t generation, bool& applied) override {
       ++owner.projected;
       EXPECT_EQ(generation, 9U);
@@ -130,6 +140,10 @@ TEST_F(NativeAnnotationApplicationTest, FailedDeletionNeverAcknowledges) {
   server::AnnotationReceipt receipt;
   EXPECT_FALSE(run(receipt));
   EXPECT_EQ(receipt.change, nullptr);
+  EXPECT_FALSE(card.files.contains("/result"));
+  supported = true;
+  ASSERT_TRUE(run(receipt));
+  EXPECT_TRUE(receipt.applied);
 }
 TEST_F(NativeAnnotationApplicationTest, EveryFieldAndIndependentRoundAndNativeIdentityMustMatch) {
   initialize();
@@ -166,6 +180,36 @@ TEST_F(NativeAnnotationApplicationTest, CorruptResultCannotBecomeAcknowledgement
   card.files.at("/result").back() ^= 1;
   EXPECT_FALSE(run(receipt));
   EXPECT_EQ(receipt.change, nullptr);
+}
+TEST_F(NativeAnnotationApplicationTest, CanonicalReceiptRetainsMergedNativeFieldsWithoutRewritingRawIntent) {
+  initialize();
+  incoming.change.op = server::AnnotationOp::Edit;
+  incoming.change.row.start = {};
+  incoming.change.row.fields &= ~(server::Date | server::Start);
+  incoming.nativeId[0] = 7;
+  canonical = true;
+  server::AnnotationReceipt receipt;
+  ASSERT_TRUE(run(receipt));
+  EXPECT_EQ(receipt.change->row.datetime, "2026-11-28 10:00:00");
+  EXPECT_EQ(receipt.change->row.start, "/retained/native/locator");
+  ASSERT_TRUE(run(receipt));
+  EXPECT_EQ(projected, 1U);
+  EXPECT_EQ(receipt.change->row.datetime, "2026-11-28 10:00:00");
+  server::AnnotationSpool intent({"/intent", "/intent.tmp", "/intent.bak"}, binding, server::AnnotationKind::Bookmark,
+                                 true, scratch.data(), scratch.size());
+  server::AnnotationSpoolState loaded;
+  ASSERT_TRUE(intent.load(loaded));
+  ASSERT_NE(intent.at(0), nullptr);
+  EXPECT_TRUE(intent.at(0)->change.row.datetime.empty());
+  EXPECT_EQ(intent.at(0)->change.row.start, incoming.change.row.start);
+}
+TEST_F(NativeAnnotationApplicationTest, CanonicalReceiptCannotSubstituteTheRemoteIdentity) {
+  initialize();
+  invalidReceipt = true;
+  server::AnnotationReceipt receipt;
+  EXPECT_FALSE(run(receipt));
+  EXPECT_EQ(receipt.change, nullptr);
+  EXPECT_FALSE(card.files.contains("/result"));
 }
 TEST_F(NativeAnnotationApplicationTest, ResultBufferCanReuseTheIncomingReplyWithoutComparingOverwrittenViews) {
   initialize();

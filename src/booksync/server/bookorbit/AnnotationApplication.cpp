@@ -25,6 +25,11 @@ bool changeMatches(const AnnotationRecord& saved, const AnnotationRecord& incomi
          saved.origin == AnnotationOrigin::Remote && identified(saved.nativeId) &&
          (!identified(incoming.nativeId) || saved.nativeId == incoming.nativeId);
 }
+bool receiptMatches(const AnnotationRecord& saved, const AnnotationRecord& intent) {
+  return saved.change.op == intent.change.op && saved.change.row.serverId == intent.change.row.serverId &&
+         saved.change.row.version == intent.change.row.version && saved.nativeId == intent.nativeId &&
+         saved.origin == AnnotationOrigin::Remote;
+}
 bool failed() {
   LOG_ERR("BSA", "Annotation application retained without acknowledgement");
   return false;
@@ -61,7 +66,12 @@ bool AnnotationApplication::run(const AnnotationRecord& incoming, const Annotati
     if (!result_.unpublished()) return failed();
     bool applied = false;
     if (!projection_.project(*intent, state.nativeGeneration, applied)) return failed();
+    // Deletions have no failed-application acknowledgement. Keep just the
+    // intent so a later closed native attempt can still prove the deletion.
+    if (intent->change.op == AnnotationOp::Delete && !applied) return failed();
     value_ = *intent;
+    if (applied && (!projection_.projectionReceipt(*intent, value_.change.row) || !receiptMatches(value_, *intent)))
+      return failed();
     value_.applied = applied;
     value_.verified = false;
     // Intent and result use disjoint reusable buffers. Native publication is
@@ -69,7 +79,7 @@ bool AnnotationApplication::run(const AnnotationRecord& incoming, const Annotati
     if (!result_.create(state, *this) || !result_.load(restored)) return failed();
   }
   const auto* result = result_.at(0);
-  if (!stateMatches(restored, state) || !result || !changeMatches(*result, *intent) || result->nativeId != id ||
+  if (!stateMatches(restored, state) || !result || !receiptMatches(*result, *intent) || result->nativeId != id ||
       result->verified || (intent->change.op == AnnotationOp::Delete && !result->applied))
     return failed();
   receipt = {&result->change, result->applied, false};

@@ -43,6 +43,12 @@ inline bool annotationWorkspaceScenario(bool restart, booksync::Account& account
       return true;
     }
     bool known(const AnnotationSpoolBinding&) override { return true; }
+    bool projectionReceipt(const AnnotationRecord& intent, AnnotationRow& row) override {
+      row = intent.change.row;
+      row.datetime = "2026-11-28 10:00:00";
+      row.fields |= Date | Start;
+      return true;
+    }
     bool project(const AnnotationRecord& row, uint64_t generation, bool& applied) override {
       applied = false;
       if (generation != 9 || row.change.row.serverId != 19 || row.change.row.note != "synthetic note") return false;
@@ -83,6 +89,7 @@ inline bool annotationWorkspaceScenario(bool restart, booksync::Account& account
     row.row.version = 1;
     row.row.start = "/raw/future-place";
     row.row.note = "synthetic note";
+    row.row.fields = Start;
     if (!workspace->stage(kind, {MatchResult::Ok, &row, 1}, {0, true}) || !workspace->load(kind, progress, pending))
       return false;
   }
@@ -91,6 +98,10 @@ inline bool annotationWorkspaceScenario(bool restart, booksync::Account& account
   const auto* receipt = applied.reader->at(0);
   if (!receipt || !receipt->applied || receipt->verified || !receipt->change || receipt->change->row.serverId != 19)
     return false;
+  if (receipt->change->row.datetime != "2026-11-28 10:00:00" || receipt->change->row.start != "/raw/future-place")
+    return false;
+  const auto* original = pending.reader ? pending.reader->at(0) : nullptr;
+  if (!original || original->row.start != "/raw/future-place" || !original->row.datetime.empty()) return false;
   if (restart && !workspace->finish(kind, pending.next)) return false;
   return gate.verify(entry);
 }
