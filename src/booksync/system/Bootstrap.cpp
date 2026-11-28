@@ -48,6 +48,7 @@
 #include "booksync/ui/widgets/Today.h"
 #include "booksync/ui/widgets/Week.h"
 #include "booksync/ui/widgets/When.h"
+#include "booksync/ui/widgets/Buddy.h"
 #include "booksync/ui/widgets/Year.h"
 #include "booksync/ui/widgets/Clock.h"
 #include "booksync/ui/widgets/Moon.h"
@@ -193,6 +194,7 @@ class ShellActivity final : public Activity {
   mutable char defaultPageName[24]{};
 #endif
   mutable widgets::TimeDrawing timeDrawing;  // Reused geometry keeps the renderer task frame small.
+  mutable widgets::BuddyDrawing buddyDrawing;  // Reused 144-byte geometry keeps paint scratch off task stacks.
   std::string bookPath;
   // One fallible Home-lifetime allocation; WidgetHost enforces its combined bound.
   // page is too large for the task stack and must be freed before reader entry.
@@ -505,6 +507,7 @@ class ShellActivity final : public Activity {
     if (kind == WidgetKind::Forecast) return tr(STR_HOME_STATS_FORECAST);
     if (kind == WidgetKind::When) return tr(STR_HOME_STATS_WHEN);
     if (kind == WidgetKind::Records) return tr(STR_HOME_STATS_RECORDS);
+    if (kind == WidgetKind::Buddy) return tr(STR_HOME_BUDDY);
     if (kind == WidgetKind::Today) return tr(STR_HOME_STATS_TODAY);
     if (kind == WidgetKind::Pages) return tr(STR_HOME_STATS_PAGES);
     if (kind == WidgetKind::Year) return tr(STR_HOME_YEAR_IN_READING);
@@ -1380,10 +1383,117 @@ class ShellActivity final : public Activity {
     }
   }
 #endif
+  void buddyText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false) const {
+    if (!cell.width || !cell.height) return;
+    const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    char caption[128];
+    const int written = std::snprintf(caption, sizeof(caption), "%s", text);
+    size_t bytes = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption))));
+    caption[bytes] = 0;
+    const int width = cell.width * 256 / scale;
+    if (written >= static_cast<int>(sizeof(caption)) || renderer.getTextWidth(SMALL_FONT_ID, caption, style) > width) {
+      const int dots = renderer.getTextWidth(SMALL_FONT_ID, "...", style);
+      while (bytes && (bytes + 3 >= sizeof(caption) || renderer.getTextWidth(SMALL_FONT_ID, caption, style) + dots > width)) {
+        do {
+          --bytes;
+        } while (bytes && (static_cast<unsigned char>(caption[bytes]) & 0xc0) == 0x80);
+        caption[bytes] = 0;
+      }
+      if (dots <= width) std::memcpy(caption + bytes, "...", 4);
+    }
+    renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
+    if (!bold) paintStatText(SMALL_FONT_ID, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
+    else {
+      const auto* cursor=reinterpret_cast<const unsigned char*>(caption);
+      int x=rect.x+cell.x;
+      const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(SMALL_FONT_ID)*scale/256;
+      while(*cursor)x+=renderer.drawScaledCodepoint(SMALL_FONT_ID,utf8NextCodepoint(&cursor),style,x,baseline,scale);
+    }
+    renderer.endTextClip();
+  }
+  void buddyCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false) const {
+    char caption[128];
+    std::snprintf(caption, sizeof(caption), "%s", text);
+    caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
+    const int width = cell.width * 256 / scale;
+    size_t split = 0, lastSpace = 0;
+    while (caption[split]) {
+      if (caption[split] == ' ') lastSpace = split;
+      if ((static_cast<unsigned char>(caption[split + 1]) & 0xc0) == 0x80) {
+        ++split;
+        continue;
+      }
+      const char held = caption[split + 1];
+      caption[split + 1] = 0;
+      const bool fits = renderer.getTextWidth(SMALL_FONT_ID, caption, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR) <= width;
+      caption[split + 1] = held;
+      if (!fits) break;
+      ++split;
+    }
+    if (!caption[split]) {
+      buddyText(rect, cell, caption, scale, bold);
+      return;
+    }
+    if (lastSpace)
+      split = lastSpace;
+    else
+      split = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(split)));
+    if (!split) {
+      buddyText(rect, cell, caption, scale, bold);
+      return;
+    }
+    const bool space = caption[split] == ' ';
+    const char held = caption[split];
+    caption[split] = 0;
+    buddyText(rect, {cell.x, cell.y, cell.width, 16}, caption, scale, bold);
+    caption[split] = held;
+    buddyText(rect, {cell.x, cell.y + (scale <= 160 ? 11 : 17), cell.width, 17}, caption + split + (space ? 1 : 0), scale, bold);
+  }
+  bool buddyRetryVisible(uint8_t index) const {
+    if (widgets->page().widgets[index].kind != WidgetKind::Buddy) return true;
+    return widgets::Buddy::buddyBoxFits(widgetBox(index)) ? true : false;
+  }
+  void paintBuddy(uint8_t index) const {
+    const auto r = tileRect(index);
+    renderer.drawRoundedRect(r.x,r.y,r.width,r.height,1,9,true);
+    if (widgetSelected(index)) renderer.drawRoundedRect(r.x+2,r.y+2,r.width-4,r.height-4,3,8,true);
+    const auto* buddyValue=widgets->buddyCard(index);
+    if (!buddyValue) return;
+    auto& drawing=buddyDrawing;
+    if (!widgets::Buddy::layoutBuddy(*buddyValue,widgetBox(index),drawing)) return;
+    buddyText(r,drawing.title,tr(STR_HOME_BUDDY),240,true);
+    const auto state=buddyValue ? widgets::Buddy::buddyState(*buddyValue) : StatsCardState::Unavailable;
+    if (state==StatsCardState::Ready) {
+      static constexpr int8_t outline[][2]={{4,7},{3,2},{9,5},{10,5},{10,4},{11,4},{12,4},{13,4},{14,4},{14,5},{15,5},{21,2},{20,7},{21,10},{21,13},{20,15},{20,17},{18,19},{17,20},{15,21},{12,21},{9,21},{7,20},{6,19},{4,17},{4,15},{3,13},{3,10},{4,7}};
+      const auto owl=drawing.owl;
+      const int x=r.x+owl.x,y=r.y+owl.y;
+      for (unsigned i=1;i<sizeof(outline)/sizeof(outline[0]);++i)
+        renderer.drawLine(x+outline[i-1][0]*owl.width/24,y+outline[i-1][1]*owl.height/24,x+outline[i][0]*owl.width/24,y+outline[i][1]*owl.height/24,2,true);
+      renderer.drawLine(x+6*owl.width/24,y+10*owl.height/24,x+9*owl.width/24,y+10*owl.height/24,2,true);
+      renderer.drawLine(x+15*owl.width/24,y+10*owl.height/24,x+18*owl.width/24,y+10*owl.height/24,2,true);
+      renderer.drawLine(x+10*owl.width/24,y+14*owl.height/24,x+12*owl.width/24,y+16*owl.height/24,2,true);
+      renderer.drawLine(x+12*owl.width/24,y+16*owl.height/24,x+14*owl.width/24,y+14*owl.height/24,2,true);
+      buddyCaption(r,drawing.message,tr(STR_HOME_BUDDY_MESSAGE),224,true);
+      char text[96];
+      if (buddyValue->seconds<60) std::snprintf(text,sizeof(text),"%s",buddyValue->stale?tr(STR_HOME_BUDDY_SAVED_SUBMINUTE):tr(STR_HOME_BUDDY_SUBMINUTE));
+      else std::snprintf(text,sizeof(text),buddyValue->stale?tr(STR_HOME_BUDDY_SAVED_FORMAT):tr(STR_HOME_BUDDY_MINUTES_FORMAT),static_cast<unsigned long>(buddyValue->seconds/60));
+      buddyCaption(r,drawing.time,text,160);
+      if (buddyValue->stale) {
+        if (buddyValue->ageKnown) std::snprintf(text,sizeof(text),tr(STR_HOME_STATS_SAVED_AGE_FORMAT),static_cast<unsigned long long>(buddyValue->ageDays));
+        else std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_STATS_SAVED_HISTORY));
+        buddyText(r,drawing.stale,text,144);
+      }
+    } else {
+      const char* message=state==StatsCardState::Empty?tr(STR_HOME_BUDDY_EMPTY):state==StatsCardState::Off?tr(STR_HOME_STATS_OFF):state==StatsCardState::Unsupported?tr(STR_HOME_UNAVAILABLE):state==StatsCardState::NotSaved?tr(STR_HOME_NOT_SAVED):tr(STR_HOME_WIDGET_ERROR);
+      buddyCaption(r,drawing.message,message);
+      if (drawing.retryTarget.width) { const auto cell=drawing.retryTarget; renderer.drawRoundedRect(r.x+cell.x,r.y+cell.y,cell.width,cell.height,1,9,true);buddyText(r,{cell.x+7,cell.y+17,cell.width-14,20},tr(STR_RETRY),192); }
+    }
+  }
   void paintWidget(uint8_t index) const {
     const auto r = tileRect(index);
     if (r.width < 24 || r.height < 24) return;
     const auto& p = widgets->page().widgets[index];
+    if (p.kind == WidgetKind::Buddy) { paintBuddy(index); return; }
     if (isStatsWidget(p.kind)) {
       paintStatsWidget(index);
       return;
@@ -2285,7 +2395,7 @@ class ShellActivity final : public Activity {
           requestUpdate();
         }
         if (count && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-          const bool retried = retryVisible(focus) && widgets->retryWidget(focus);
+          const bool retried = retryVisible(focus) && buddyRetryVisible(focus) && widgets->retryWidget(focus);
           if (!retried && focusRow < widgets->widgetRows(focus, widgetBox(focus)))
             widgets->dispatchWidget(focus, focusRow);
         }
@@ -2297,6 +2407,7 @@ class ShellActivity final : public Activity {
               if (isTimeWidget(widgets->page().widgets[i].kind) &&
                   widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) == 255)
                 continue;
+              if (widgets->page().widgets[i].kind==WidgetKind::Buddy && widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y)==255)continue;
               if (!widgets->retryWidget(i)) {
                 const auto row = widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y);
                 if (row != 255) widgets->dispatchWidget(i, row);
@@ -2402,7 +2513,7 @@ class ShellActivity final : public Activity {
       if (!isStatsWidget(widgets->page().widgets[focus].kind) && state == WidgetState::Known &&
           focusRow < widgets->widgetRows(focus, widgetBox(focus)))
         action = widgets->page().widgets[focus].kind == WidgetKind::Browse ? tr(STR_HOME_BROWSE) : tr(STR_OPEN);
-      else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus))
+      else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus) && buddyRetryVisible(focus))
         action = tr(STR_RETRY);
     }
 #if CROSSINK_APP_CAP_HOME_EDITOR

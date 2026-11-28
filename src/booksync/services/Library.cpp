@@ -15,6 +15,8 @@
 #include "widgets/StatsWorker.h"
 #include "widgets/Clock.h"
 #include "widgets/Moon.h"
+#include "widgets/Buddy.h"
+#include "Clock.h"
 namespace booksync {
 namespace {
 struct LocalQueryState {
@@ -50,6 +52,7 @@ struct LocalState {
   BookKey openKey{};
   std::unique_ptr<LocalQueryState> query;
   std::unique_ptr<StatsWorker> stats;
+  BuddyWidget buddy{};
   ServerAdapter* savedStatsSource = nullptr;  // Borrowed Home-lifetime provider; Bootstrap owns it.
   std::unique_ptr<PersonalWorker> personal;
   bool personalPending = false;
@@ -81,6 +84,19 @@ bool noticeDismissalPending = false;
 bool noticePresentationRetired = false;
 bool noticePending = false, upgradeRecovery = false;
 bool (*noticeCheckpoint)() = nullptr;
+void publishBuddy(LocalState& state) {
+ state.buddy.clear();
+ if (!state.pending.buddy || state.page.textOnly) return;
+ const auto clock = projectClock(currentClock.evidence, currentClock.utcSeconds, currentClock.local);
+ if (!clock.hasDateTime()) return;
+ if (!state.stats) { state.buddy.state = StatsCardState::Unavailable; return; }
+ const auto* snapshotValue = state.stats->statsSnapshotValue();
+ if (!snapshotValue) { state.buddy.state = state.stats->statsSnapshotState(); return; }
+ BuddyProjection options;
+ options.dateKnown = true;
+ options.localDay = (clock.utcSeconds + clock.utcOffsetSeconds) / 86400;
+ projectBuddyWidget(*snapshotValue, options, state.buddy);
+}
 class OfflineLibrary final : public Library {
  public:
   bool available = false;
@@ -230,6 +246,7 @@ class OfflineLibrary final : public Library {
       out.clear();
     }
   }
+  void readBuddyWidget(BuddyWidget& out) const override { if (local) out = local->buddy; else out.clear(); }
   void readStatsWidgets(StatsWidgetBatch& out) const override {
     if (local && local->stats && accountPresentation.ticket.epoch <= UINT32_MAX) {
       out = local->stats->published();
@@ -328,13 +345,14 @@ void bindReminderActivity(void (*callback)(ReminderActivity)) { reminderActivity
 void publishClockStatus(ClockStatus value) {
   const bool changedDay = currentClock.hasDateTime() != value.hasDateTime() ||
       currentClock.local.year != value.local.year || currentClock.local.month != value.local.month ||
-      currentClock.local.day != value.local.day;
+      currentClock.local.day != value.local.day || currentClock.utcOffsetSeconds != value.utcOffsetSeconds;
   currentClock = value;
   if (changedDay && local && local->pending.personalWidgets) {
     if (local->personal) local->personal->retire();
     local->personalPending = true;
     local->model.notifyQueryPublication();
   }
+  if (changedDay && local && local->pending.buddy) { local->buddy.clear();local->requested=true;local->model.notifyQueryPublication(); }
 }
 void bindReminders(RemindersFacade& facade) { reminders = &facade; }
 void publishAccountView(AccountView value) {
@@ -491,7 +509,7 @@ void workLocalLibrary() {
   }
   if (state.requested) {
     state.requested = false;
-    if (state.pending.statsWidgets && !state.page.textOnly && accountPresentation.ticket.epoch <= UINT32_MAX) {
+    if ((state.pending.statsWidgets || state.pending.buddy) && !state.page.textOnly && accountPresentation.ticket.epoch <= UINT32_MAX) {
       // <=30 KiB allocated once per Home lifetime, never on paint or C3. Fixed
       // F39 calendar/accumulator buffers cannot fit on the main-loop stack.
       if (!state.stats) {
@@ -504,20 +522,21 @@ void workLocalLibrary() {
         auto provenance = state.index.provenance();
         provenance.owner = accountPresentation.ticket.owner;
         provenance.accountEpoch = uint32_t(accountPresentation.ticket.epoch);
-        state.stats->begin(state.pending.statsWidgets, provenance, currentClock, state.savedStatsSource);
+        state.stats->begin(state.pending.statsWidgets, provenance, currentClock, state.savedStatsSource, state.pending.buddy);
       }
     }
-    if (!state.pending.statsWidgets && state.stats) state.stats->retire();
+    if (!state.pending.statsWidgets && !state.pending.buddy && state.stats) state.stats->retire();
     state.personalPending = state.pending.personalWidgets != 0;
     if (!state.personalPending) state.personal.reset();
     state.time.requested = state.page.textOnly ? 0 : state.pending.timeWidgets;
     state.timeMinute = -1;
+    publishBuddy(state);
     state.model.setContinue(shellLibrary().lastBook, shellLibrary().available);
     if (state.model.materializeBatch(state.pending) && state.model.availability() == Availability::Ready &&
         state.history.start())
       state.model.beginHistory(state.history.source());
   }
-  if (state.stats && state.stats->tick(currentClock)) state.model.notifyQueryPublication();
+  if (state.stats && state.stats->tick(currentClock)) { publishBuddy(state); state.model.notifyQueryPublication(); }
   if (state.model.historyBusy()) state.model.historyTick(DeviceIndex::Batch);
   if (!state.worker.busy() && state.personalPending) {
     state.personalPending = false;

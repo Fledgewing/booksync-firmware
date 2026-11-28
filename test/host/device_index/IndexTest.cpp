@@ -646,3 +646,10 @@ TEST(ContinueBudget, SummaryAndContextAreChargedToCaller) {
   window.bytes += sizeof(booksync::ContinueValues);
   EXPECT_TRUE(booksync::ReadModel::accepts(request));
 }
+
+TEST(ReadModel, BuddyChargesItsFixedPayloadAlongsideTheStatsBatch) {
+ WindowBatchRequest batch;batch.count=1;batch.rows=1;batch.windows[0].limit=1;batch.buddy=true;
+ batch.bytes=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows+sizeof(BookRow);
+ EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(BuddyWidget);EXPECT_TRUE(ReadModel::accepts(batch));
+ batch.statsWidgets=statsWidgetBit(StatsWidget::Today);EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(StatsWidgetBatch);EXPECT_TRUE(ReadModel::accepts(batch));
+}

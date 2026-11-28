@@ -10232,6 +10232,10 @@
       "rationale": "F37a service picker and F37b approved account flow: Library-only values/intents; foreground render host owns bounded entry and QR workspace; no paint-time service calls.",
       "role": "interface"
     },
+    "src/booksync/interface/Buddy.h": {
+      "role": "interface",
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library."
+    },
     "src/booksync/interface/Capabilities.h": {
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
       "role": "interface"
@@ -10943,6 +10947,14 @@
       "rationale": "F17 worker-only single sync lease and bounded serial phase delivery; uses neutral adapter and durable journal only.",
       "role": "services"
     },
+    "src/booksync/services/widgets/Buddy.cpp": {
+      "role": "services",
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library."
+    },
+    "src/booksync/services/widgets/Buddy.h": {
+      "role": "services",
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library."
+    },
     "src/booksync/services/widgets/Calendar.h": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
       "role": "services"
@@ -11198,10 +11210,13 @@
         "booksync/services/OfflineLibrary.h",
         "booksync/services/ServerAdapter.h",
         "booksync/system/CatalogScreen.h",
+        "booksync/ui/CompactGrid.h",
         "booksync/ui/EditorAddRemove.h",
         "booksync/ui/Home.h",
         "booksync/ui/WidgetHost.h",
+        "booksync/ui/widgets/Buddy.h",
         "booksync/ui/widgets/Clock.h",
+        "booksync/ui/widgets/Continue.h",
         "booksync/ui/widgets/Forecast.h",
         "booksync/ui/widgets/Goal.h",
         "booksync/ui/widgets/Monthly.h",
@@ -11614,6 +11629,14 @@
     "src/booksync/ui/widgets/Browse.h": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",
       "role": "ui"
+    },
+    "src/booksync/ui/widgets/Buddy.cpp": {
+      "role": "ui",
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library."
+    },
+    "src/booksync/ui/widgets/Buddy.h": {
+      "role": "ui",
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library."
     },
     "src/booksync/ui/widgets/Clock.cpp": {
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
@@ -13824,6 +13847,7 @@
         "../../test/simulator/AccountScenario.h",
         "../../test/simulator/AccountSurfaceScenario.h",
         "../../test/simulator/ActivationScenario.h",
+        "../../test/simulator/BuddyWidgetScenario.h",
         "../../test/simulator/CalendarWidgetScenario.h",
         "../../test/simulator/CatalogJobsScenario.h",
         "../../test/simulator/CatalogScenario.h",

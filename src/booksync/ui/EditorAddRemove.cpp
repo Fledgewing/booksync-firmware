@@ -10,7 +10,7 @@ void EditorAddRemove::enter() {
 }
 uint8_t EditorAddRemove::rows() const {
   // X3 exposes only Add/Reset/Done; X4 also has six page actions.
-  if (panel_ == Panel::Select) return library_.homePage().count + (library_.homePage().textOnly ? 3 : 9);
+  if (panel_ == Panel::Select) return library_.homePage().count + (library_.homePage().textOnly ? 3 : 10);
   if (panel_ == Panel::Name) return touchNaming_ ? 3 : 13;
   if (panel_ == Panel::Add) return library_.homePage().textOnly ? 3 : uint8_t(WidgetKind::Count);
   if (panel_ == Panel::Selected || panel_ == Panel::Options) return 2;  // Remove, Done.

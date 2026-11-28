@@ -7,6 +7,7 @@
 #include "booksync/interface/StatsWidgets.h"
 #include "booksync/interface/TimeWidgets.h"
 #include "widgets/Continue.h"
+#include "booksync/interface/Buddy.h"
 namespace booksync {
 void ReadModel::setContinue(const BookRow& row, bool available, const PersonalCard* resolved) {
   continue_ = row;
@@ -27,7 +28,7 @@ bool ReadModel::accepts(const WindowBatchRequest& batch) {
     return false;
   constexpr uint16_t StatsMask = (1u << StatsWidgetCount) - 1;
   if (batch.statsWidgets & ~StatsMask) return false;
-  const uint32_t statsBytes = batch.statsWidgets ? sizeof(StatsWidgetBatch) : 0;
+  const uint32_t statsBytes = (batch.statsWidgets ? sizeof(StatsWidgetBatch) : 0) + (batch.buddy ? sizeof(BuddyWidget) : 0);
   const uint32_t timeBytes = batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0;
   if (batch.timeWidgets > 3 || batch.bytes < Metadata + timeBytes) return false;
   uint32_t rows = personalWidgetRows(batch.personalWidgets);

@@ -58,6 +58,7 @@
 #include "../../test/simulator/TimeWidgetScenario.h"
 #include "../../test/simulator/LookupPoolScenario.h"
 #include "../../test/simulator/PresentationKitScenario.h"
+#include "../../test/simulator/BuddyWidgetScenario.h"
 
 #include <Epub.h>
 #include <Epub/WordSpacing.h>
@@ -12200,6 +12201,7 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  if (buddyWidgetScenario::tick()) return;
   if (reminderUiScenario::tick()) return;
   if (!presentationKitScenario::tick() && !timeWidgetScenario::tick() && !catalogSurfaceScenario::tick() && !seriesSurfaceScenario::tick() && !upgradeNoticeScenario::tick() &&
       !accountSurfaceScenario::tick() && !editorScenario::tick() &&

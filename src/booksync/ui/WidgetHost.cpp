@@ -2,6 +2,7 @@
 #include "booksync/ui/WidgetHost.h"
 
 #include "booksync/ui/widgets/Browse.h"
+#include "booksync/ui/widgets/Buddy.h"
 #include "booksync/ui/widgets/Continue.h"
 #include "booksync/ui/widgets/Shelf.h"
 #include "booksync/ui/widgets/TimeDrawing.h"
@@ -31,10 +32,12 @@ bool WidgetHost::pollWidgets() {
     statsAccount_ = accountTicket;
     batch_ = {};
     stats_.requested = 0;
+    buddy_.clear();
     for (auto& statsValue : stats_.cards) statsValue.clear();
     time_ = {};
     for (uint8_t i = 0; i < page_.count; ++i) {
       const auto& p = page_.widgets[i];
+      if(p.kind==WidgetKind::Buddy && !page_.textOnly){batch_.buddy=true;batch_.windows[i]={0,1,LibraryBytes,WindowSource::Unknown};continue;}
       if (isTimeWidget(p.kind) && !page_.textOnly) {
         batch_.timeWidgets |= timeWidgetBit(p.kind == WidgetKind::Clock ? TimeWidget::Clock : TimeWidget::Moon);
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
@@ -75,6 +78,7 @@ bool WidgetHost::pollWidgets() {
   const auto publication = library_.subscribe().sequence;
   if (accepted_ && publication != data_.publication) {
     library_.readWindow(data_);
+    if (batch_.buddy) library_.readBuddyWidget(buddy_);
     if (batch_.statsWidgets) {
       library_.readStatsWidgets(stats_);
       for (auto& statsValue : stats_.cards) {
@@ -115,6 +119,13 @@ WidgetView WidgetHost::view(uint8_t widget) const {
   if (widget >= page_.count) return {WidgetState::Error};
   if (!accepted_) return {WidgetState::Error};
   if (data_.windowCount > LibraryBatchRequests) return {WidgetState::Error};
+  if (page_.widgets[widget].kind == WidgetKind::Buddy) {
+    const auto* buddyValue = buddyCard(widget);
+    if (!buddyValue) return {};
+    const auto state = buddyValue ? widgets::Buddy::buddyState(*buddyValue) : StatsCardState::Unavailable;
+    const auto mapped = state == StatsCardState::Ready ? WidgetState::Known : state == StatsCardState::Empty ? WidgetState::Empty : state == StatsCardState::Off ? WidgetState::Off : state == StatsCardState::Unsupported ? WidgetState::Unsupported : state == StatsCardState::Oversize ? WidgetState::Oversize : state == StatsCardState::Unavailable ? WidgetState::Error : WidgetState::NotSaved;
+    return {mapped,nullptr,0,0,buddyValue->stale};
+  }
   if (isStatsWidget(page_.widgets[widget].kind)) {
     const auto* statsValue = statsCard(widget);
     if (!statsValue) return {};
@@ -186,6 +197,9 @@ WidgetView WidgetHost::view(uint8_t widget) const {
          : kind == WidgetKind::Shelf  ? widgets::Shelf::view(viewValue)
                                       : widgets::Browse::view(viewValue);
 }
+const BuddyWidget* WidgetHost::buddyCard(uint8_t widget) const {
+ return widget < page_.count && !page_.textOnly && page_.widgets[widget].kind == WidgetKind::Buddy && batch_.buddy ? &buddy_ : nullptr;
+}
 const StatsCard* WidgetHost::statsCard(uint8_t widget) const {
   if (widget >= page_.count || page_.textOnly || !isStatsWidget(page_.widgets[widget].kind)) return nullptr;
   const auto id = statsWidgetKind(page_.widgets[widget].kind);
@@ -212,6 +226,7 @@ bool WidgetHost::widgetCell(uint8_t widget, WidgetBox itemBox, uint8_t itemIndex
 uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
   if (widget >= page_.count) return 0;
   if (isTimeWidget(page_.widgets[widget].kind)) return 0;
+  if (page_.widgets[widget].kind == WidgetKind::Buddy) return 0;
   const auto viewValue = view(widget);
   if (page_.widgets[widget].kind != WidgetKind::Shelf || viewValue.viewState != WidgetState::Known) return 1;
   WidgetCell itemCell;
@@ -228,6 +243,12 @@ uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y
                    x < itemBox.width - 10 && y >= itemBox.height - 50 && y < itemBox.height
                ? 0
                : 255;
+  }
+  if (page_.widgets[widget].kind == WidgetKind::Buddy) {
+    const auto state = view(widget).viewState;
+    if (state != WidgetState::Error && state != WidgetState::Oversize) return 255;
+    const auto hitCell = widgets::Buddy::buddyRetryCell(itemBox);
+    return hitCell.width && x >= hitCell.x && x < hitCell.x + hitCell.width && y >= hitCell.y && y < hitCell.y + hitCell.height ? 0 : 255;
   }
   if (page_.widgets[widget].kind != WidgetKind::Shelf) return 0;
   const auto viewValue = view(widget);
