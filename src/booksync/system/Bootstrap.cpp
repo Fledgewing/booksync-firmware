@@ -201,7 +201,6 @@ class ShellActivity final : public Activity {
   // Reused <=160-byte paint scratch avoids adding a chart array to each render frame.
   mutable widgets::StatsDrawing statsDrawing;
   mutable widgets::NextStopDrawing routeDrawing;
-  mutable uint8_t editorFirstVisible = 0;
   uint8_t focus = 0, focusRow = 0;
   bool lastAvailable = false;
   static bool deviceNavigation(void* context, DeviceCommand command) {
@@ -1862,13 +1861,6 @@ class ShellActivity final : public Activity {
     return Rect{header.x + 12 + index * width, header.y + renderer.getLineHeight(BITTER_14_FONT_ID) + 8, width - 4,
                 height < 50 ? 50 : height};
   }
-  uint8_t widgetMenuCapacity(Rect safe, Rect header) const {
-    const int line=renderer.getLineHeight(UI_10_FONT_ID);
-    const int height=std::max(50,line+26);
-    const int available=safe.y+safe.height-42-(header.y+header.height+line*3+28);
-    const int count=available/height;
-    return static_cast<uint8_t>(std::max(1,std::min(255,count)));
-  }
   Rect editorRow(uint8_t index) const {
     const auto safe = homeSafeArea();
     const auto header = homeHeader(safe);
@@ -2195,18 +2187,6 @@ class ShellActivity final : public Activity {
       }
     }
 #endif
-    if(editor.panel()==Panel::Add && mappedInput.hasTouch()) {
-      MappedInputManager::SwipeDir direction;
-      int sx=0,sy=0,ex=0,ey=0;
-      if(mappedInput.wasSwipeWithPoints(direction,sx,sy,ex,ey) &&
-         (direction==MappedInputManager::SwipeDir::Up || direction==MappedInputManager::SwipeDir::Down) &&
-         sy>=header.y+header.height && sy<safe.y+safe.height-42) {
-        const int step=direction==MappedInputManager::SwipeDir::Up?1:-1;
-        const unsigned rows=widgetMenuCapacity(safe,header);
-        for(unsigned i=0;i<(rows>1?rows-1:1);++i)editor.stepEditor(step);
-        requestUpdate();return true;
-      }
-    }
     if (touchBack || mappedInput.wasReleased(MappedInputManager::Button::Back))
       editor.back();
     else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Right)))
