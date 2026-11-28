@@ -1,3 +1,4 @@
+#include "../../test/simulator/AcquisitionSourceScenario.h"
 #ifdef SIMULATOR
 
 #include "SimulatorSmokeTest.h"
@@ -12223,6 +12224,7 @@ bool simulatorInterceptNetworkRestart(const uint32_t target, const uint32_t payl
 void runSimulatorUpgradeBootScenario() { runActivationScenario(); }
 
 void prepareSimulatorSmokeState() {
+  acquisitionSourceScenario::run();
   runNativeEvidenceScenario();
   runNativeApplicationScenario();
   runLiveAdapterScenario();

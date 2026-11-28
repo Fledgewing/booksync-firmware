@@ -224,6 +224,7 @@ bool DownloadJobs::recover(storage::ScopeView scope, DeliveryTicket current) {
       !ports_.freeBytes || !ports_.link)
     return false;
   scoped_ = false;
+  firstAppearance_ = false;
   status_ = {};
   record_ = {};
   owner_ = current;
@@ -274,6 +275,7 @@ bool DownloadJobs::recover(storage::ScopeView scope, DeliveryTicket current) {
     }
     highWater_ = record_.id;
   }
+  firstAppearance_ = record_.id && !nonzero(record_.previous.bytes) && !Storage.exists(record_.spec.path.data());
   scoped_ = true;
   return true;
 }
@@ -406,6 +408,7 @@ uint64_t DownloadJobs::startImpl(const DownloadSpec& spec, storage::Revision pre
   record_.id = id;
   record_.spec = spec;
   record_.previous = previous;
+  firstAppearance_ = !nonzero(previous.bytes) && !Storage.exists(spec.path.data());
   status_ = {};
   status_.id = id;
   if (!save()) {
@@ -600,6 +603,10 @@ void DownloadJobs::tick(DeliveryTicket current) {
         return;
       }
       logReplacement(record_.spec, record_.previous);
+    }
+    if (firstAppearance_ && ports_.acquired) {
+      firstAppearance_ = false;
+      ports_.acquired(ports_.acquiredContext, record_.spec);
     }
     settle(DownloadState::Complete);
     return;

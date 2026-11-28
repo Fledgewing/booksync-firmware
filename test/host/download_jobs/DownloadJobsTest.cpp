@@ -78,6 +78,70 @@ struct DownloadTest : testing::Test {
     for (unsigned i = 0; i < 20 && j.busy(); ++i) j.tick(owner);
   }
 };
+TEST_F(DownloadTest, FirstAcquisitionObservationRequiresVerifiedFileAndDurableLink) {
+  unsigned observed = 0;
+  ports.acquired = [](void* context, const DownloadSpec&) { ++*static_cast<unsigned*>(context); };
+  ports.acquiredContext = &observed;
+  linkOk = false;
+  DownloadJobs job(journal, admission, ports);
+  ASSERT_TRUE(job.recover(scope, owner));
+  const auto id = job.start(spec, source, owner);
+  complete(job);
+  ASSERT_EQ(job.status(owner).state, DownloadState::Linking);
+  EXPECT_EQ(observed, 0u);
+  linkOk = true;
+  ASSERT_TRUE(job.resume(id, source, owner));
+  complete(job);
+  EXPECT_EQ(observed, 1u);
+  EXPECT_EQ(job.result(id, owner), DeliveryResult::Ready);
+  complete(job);
+  EXPECT_EQ(observed, 1u);
+}
+TEST_F(DownloadTest, RecoveredPublishedFileCannotReissueFirstAcquisitionProof) {
+  unsigned observed = 0;
+  ports.acquired = [](void* context, const DownloadSpec&) { ++*static_cast<unsigned*>(context); };
+  ports.acquiredContext = &observed;
+  uint64_t id = 0;
+  {
+    DownloadJobs job(journal, admission, ports);
+    ASSERT_TRUE(job.recover(scope, owner));
+    id = job.start(spec, source, owner);
+    complete(job);
+    ASSERT_EQ(observed, 1u);
+  }
+  DownloadJobs recovered(journal, admission, ports);
+  ASSERT_TRUE(recovered.recover(scope, owner));
+  ASSERT_TRUE(recovered.resume(recovered.status(owner).id, source, owner));
+  complete(recovered);
+  EXPECT_EQ(observed, 1u);
+}
+TEST_F(DownloadTest, FailedDigestCannotIssueAcquisitionObservation) {
+  unsigned observed = 0;
+  ports.acquired = [](void* context, const DownloadSpec&) { ++*static_cast<unsigned*>(context); };
+  ports.acquiredContext = &observed;
+  source.badDigest = true;
+  DownloadJobs job(journal, admission, ports);
+  ASSERT_TRUE(job.recover(scope, owner));
+  job.start(spec, source, owner);
+  complete(job);
+  EXPECT_EQ(observed, 0u);
+}
+TEST_F(DownloadTest, RecoveredPartialAcquisitionMayIssueProofAfterExplicitCompletion) {
+  unsigned observed = 0;
+  ports.acquired = [](void* context, const DownloadSpec&) { ++*static_cast<unsigned*>(context); };
+  ports.acquiredContext = &observed;
+  {
+    DownloadJobs job(journal, admission, ports);
+    ASSERT_TRUE(job.recover(scope, owner));
+    job.start(spec, source, owner);
+    job.tick(owner);
+  }
+  DownloadJobs recovered(journal, admission, ports);
+  ASSERT_TRUE(recovered.recover(scope, owner));
+  ASSERT_TRUE(recovered.resume(recovered.status(owner).id, source, owner));
+  complete(recovered);
+  EXPECT_EQ(observed, 1u);
+}
 TEST_F(DownloadTest, VerifiedPublishAndLink) {
   DownloadJobs j(journal, admission, ports);
   ASSERT_TRUE(j.recover(scope, owner));
