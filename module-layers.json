@@ -10233,8 +10233,8 @@
       "role": "interface"
     },
     "src/booksync/interface/BatteryWidget.h": {
-      "role": "interface",
-      "rationale": "Bounded Library-facing measured battery publication and approved card."
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "interface"
     },
     "src/booksync/interface/Capabilities.h": {
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
@@ -10633,12 +10633,12 @@
       "role": "services"
     },
     "src/booksync/services/BatteryWorker.cpp": {
-      "role": "services",
-      "rationale": "Bounded Library-facing measured battery publication and approved card."
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "services"
     },
     "src/booksync/services/BatteryWorker.h": {
-      "role": "services",
-      "rationale": "Bounded Library-facing measured battery publication and approved card."
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "services"
     },
     "src/booksync/services/CatalogJobs.cpp": {
       "rationale": "F21 scoped catalog generations and refresh leases; worker-only F16 streaming through F11 admission into F13 snapshots, with F12 presentation retirement kept independent.",
@@ -10972,12 +10972,12 @@
       "role": "services"
     },
     "src/booksync/services/widgets/Battery.cpp": {
-      "role": "services",
-      "rationale": "Bounded Library-facing measured battery publication and approved card."
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Battery.h": {
-      "role": "services",
-      "rationale": "Bounded Library-facing measured battery publication and approved card."
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Calendar.h": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
@@ -11664,12 +11664,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/Battery.cpp": {
-      "role": "ui",
-      "rationale": "Bounded Library-facing measured battery publication and approved card."
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Battery.h": {
-      "role": "ui",
-      "rationale": "Bounded Library-facing measured battery publication and approved card."
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Browse.cpp": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",
