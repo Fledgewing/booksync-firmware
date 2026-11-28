@@ -139,9 +139,9 @@ TEST(NextStopDrawing, ThreeColumnsAndArrowsFitMainSizeWithoutActions) {
   widgets::NextStopDrawing d;
   ASSERT_TRUE(widgets::NextStop::layoutNextStop(v, {456, 108, 16, false, true}, d));
   EXPECT_LT(d.current.x, d.next.x);
-  EXPECT_LT(d.next.x, d.end.x);
+  EXPECT_LT(d.next.x, d.endCaption.x);
   EXPECT_EQ(d.retryTarget.width, 0);
-  for (auto c : {d.current, d.next, d.end, d.currentHeading, d.nextHeading, d.endHeading}) {
+  for (auto c : {d.current, d.next, d.endCaption, d.currentHeading, d.nextHeading, d.endHeading}) {
     EXPECT_GE(c.x, 0);
     EXPECT_GE(c.y, 0);
     EXPECT_LE(c.x + c.width, 456);
