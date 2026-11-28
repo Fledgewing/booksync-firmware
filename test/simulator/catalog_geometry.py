@@ -37,6 +37,25 @@ def violations(data, screen=None):
     return errors
 
 
+def control_violations(data, width, height, pixels):
+    errors = []
+    layer = max((v['layer'] for v in data['texts']), default=0)
+    if data.get('controls_exhausted'):
+        errors.append('control trace capacity exhausted')
+    for c in data.get('controls', []):
+        if c['layer'] != layer:
+            continue  # A dialog intentionally occludes/dims background controls.
+        x, y, w, h = c['bounds']
+        if not contains((0, 0, width, height), (x, y, w, h)):
+            errors.append(f'control leaves screen: {c}')
+            continue
+        if any(pixels[b * width + a] == 0 for a, b in ((x, y), (x+w-1, y), (x, y+h-1), (x+w-1, y+h-1))):
+            errors.append(f'control has square ink corners: {c}')
+        if pixels[y * width + x + w//2] != 0:
+            errors.append(f'control has no outlined top edge: {c}')
+    return errors
+
+
 def check(directory):
     paths = sorted(Path(directory).glob('*.geometry.json'))
     if len(paths) != 30:
@@ -49,6 +68,13 @@ def check(directory):
             errors.append(path.stem + ': missing renderer framebuffer dimensions')
         boxes += len(data['texts'])
         errors += [path.stem + ': ' + value for value in violations(data)]
+        if 'controls' not in data:
+            errors.append(path.stem + ': missing rounded-control evidence')
+        pgm = path.with_name(path.name.replace('.geometry.json', '.pgm')).read_bytes().split(b'\n', 3)
+        assert pgm[0] == b'P5' and pgm[2] == b'255'
+        width, height = map(int, pgm[1].split())
+        assert len(pgm[3]) == width * height
+        errors += [path.stem + ': ' + value for value in control_violations(data, width, height, pgm[3])]
     (Path(directory) / 'geometry-result.json').write_text(json.dumps({
         'states': len(paths), 'text_boxes': boxes, 'violations': errors,
         'source': 'production scaled glyph advances, line boxes, slots and owning panels',
@@ -62,6 +88,17 @@ def check(directory):
 class GuardTests(unittest.TestCase):
     def value(self, ink, layer=0, slot=(0, 0, 100, 100)):
         return dict(label='measured text', ink=ink, slot=slot, container=(0, 0, 100, 100), layer=layer)
+    def test_raster_rejects_square_controls_and_missing_outline(self):
+        data = dict(texts=[self.value((0, 0, 1, 1))], controls=[dict(bounds=(1, 1, 6, 6), layer=0)])
+        pixels = bytearray([255] * 64)
+        pixels[1*8+4] = 0
+        self.assertFalse(control_violations(data, 8, 8, pixels))
+        pixels[1*8+1] = 0
+        self.assertTrue(control_violations(data, 8, 8, pixels))
+        pixels[1*8+1] = 255
+        pixels[1*8+4] = 255
+        self.assertTrue(control_violations(data, 8, 8, pixels))
+
     def test_detects_overlap(self):
         self.assertTrue(violations(dict(texts=[self.value((0, 0, 25, 20)), self.value((24, 0, 30, 20))])))
     def test_detects_clipping_and_parent_escape(self):

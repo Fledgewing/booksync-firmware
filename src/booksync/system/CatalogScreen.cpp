@@ -32,9 +32,19 @@ struct CatalogTextGeometry {
 };
 // Host-only diagnostic storage. It is absent from every device build.
 std::array<CatalogTextGeometry, 256> catalogGeometry{};
+uint8_t geometryLayer = 0;
+struct CatalogControlGeometry {
+  Rect bounds{};
+  uint8_t layer = 0;
+};
+std::array<CatalogControlGeometry, 32> catalogControls{};
+unsigned catalogControlCount = 0;
+void recordCatalogControl(Rect bounds) {
+  if (catalogControlCount < catalogControls.size()) catalogControls[catalogControlCount++] = {bounds, geometryLayer};
+}
 unsigned catalogGeometryCount = 0;
 int catalogGeometryWidth = 0, catalogGeometryHeight = 0;
-uint8_t geometryLayer = 0;
+
 void recordCatalogText(Rect ink, Rect slot, Rect container, const char* label, uint8_t layer) {
   if (catalogGeometryCount >= catalogGeometry.size()) return;
   auto& value = catalogGeometry[catalogGeometryCount++];
@@ -230,6 +240,9 @@ class CatalogActivity final : public Activity {
   }
   void button(Rect r, const char* label, uint8_t index, uint8_t action = 0, int size = 16, bool centered = true) const {
     BookSyncPresentation::outline(renderer, presentation(), r, catalogFocused(index) && !action);
+#ifdef SIMULATOR
+    recordCatalogControl(r);
+#endif
     const int inset = catalogPixels(centered ? 16 : 12);
     text(Rect{r.x + inset, r.y + catalogPixels(14), r.width - inset * 2, r.height - catalogPixels(18)}, label, size,
          false, centered ? 1 : 0);
@@ -494,6 +507,9 @@ class CatalogActivity final : public Activity {
       BookSyncPresentation::pill(renderer, presentation(), filter,
                                  groups ? tr(STR_CATALOG_FILTER_ACTIVE) : tr(STR_CATALOG_FILTER),
                                  catalogFocused(count));
+#ifdef SIMULATOR
+      recordCatalogControl(filter);
+#endif
       hit(filter, count, 5);
       if (groups) {
         const auto chip = catalogRect(101, 68, 122, 48);
@@ -501,6 +517,9 @@ class CatalogActivity final : public Activity {
                                    catalog_->catalogRoot() == CatalogRoot::Authors ? tr(STR_CATALOG_BY_AUTHOR_REMOVE)
                                                                                    : tr(STR_CATALOG_BY_SERIES_REMOVE),
                                    catalogFocused(count * 2 + 3));
+#ifdef SIMULATOR
+        recordCatalogControl(chip);
+#endif
         hit(chip, count * 2 + 3);
       }
     }
@@ -712,6 +731,9 @@ class CatalogActivity final : public Activity {
         const int y = top + 148 + i * 64;
         const auto action = catalogRect(46, y, 388, 52);
         BookSyncPresentation::outline(renderer, presentation(), action, catalogFocused(i));
+#ifdef SIMULATOR
+        recordCatalogControl(action);
+#endif
         text(catalogRect(59, y + 16, 255, 24), catalog_->catalogChoices().rows[i].label.data(), 16, true);
         const auto& choice = catalog_->catalogChoices().rows[i];
         if (choice.bytesKnown)
@@ -933,6 +955,7 @@ class CatalogActivity final : public Activity {
     textContainer_ = s;
 #ifdef SIMULATOR
     catalogGeometryCount = 0;
+    catalogControlCount = 0;
     catalogGeometryWidth = renderer.getScreenWidth();
     catalogGeometryHeight = renderer.getScreenHeight();
     geometryLayer = 0;
@@ -1011,6 +1034,13 @@ bool writeCatalogGeometry(const char* path) {
       std::fprintf(file, ",\"%s\":[%d,%d,%d,%d]", keys[i], r.x, r.y, r.width, r.height);
     }
     std::fputc('}', file);
+  }
+  std::fprintf(file, "],\"controls_exhausted\":%s,\"controls\":[",
+               catalogControlCount >= catalogControls.size() ? "true" : "false");
+  for (unsigned i = 0; i < catalogControlCount; ++i) {
+    const auto& c = catalogControls[i];
+    std::fprintf(file, "%s{\"bounds\":[%d,%d,%d,%d],\"layer\":%u}", i ? "," : "", c.bounds.x, c.bounds.y,
+                 c.bounds.width, c.bounds.height, unsigned(c.layer));
   }
   std::fprintf(file, "]}\n");
   return std::fclose(file) == 0;
