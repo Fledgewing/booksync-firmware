@@ -10595,6 +10595,24 @@
       "role": "services",
       "rationale": "F40w Word prerequisite: bounded read-only capture of saved native lookup records, UTF-8/framing validation, <=256-byte worker steps and explicit missing/partial/changed/oversize errors; no UI, repair, network or second vocabulary writer."
     },
+    "src/booksync/services/LookupPool.cpp": {
+      "role": "services",
+      "includes": [
+        "Logging.h",
+        "LookupPool.h",
+        "Memory.h",
+        "cstring"
+      ],
+      "rationale": "Worker-only bounded exact-word aggregation over original native lookup captures; directory and content handles close before the next tick, with no new writer or UI I/O."
+    },
+    "src/booksync/services/LookupPool.h": {
+      "role": "services",
+      "includes": [
+        "LookupHistorySource.h",
+        "memory"
+      ],
+      "rationale": "Worker-only bounded exact-word aggregation over original native lookup captures; directory and content handles close before the next tick, with no new writer or UI I/O."
+    },
     "src/booksync/services/NativeHistory.cpp": {
       "rationale": "F13 read-only F07/F09 journal cursor and native sample decoding; no journal mutation or transport.",
       "role": "services"
@@ -10690,6 +10708,23 @@
     "src/booksync/services/RemindersFormat.h": {
       "rationale": "R1 bounded reminder presentation through Library; no data I/O, transport or native reader policy in UI.",
       "role": "services"
+    },
+    "src/booksync/services/SavedLookupPoolSource.cpp": {
+      "role": "services",
+      "includes": [
+        "SavedLookupPoolSource.h",
+        "cstdio",
+        "cstring"
+      ],
+      "rationale": "Worker-only bounded exact-word aggregation over original native lookup captures; directory and content handles close before the next tick, with no new writer or UI I/O."
+    },
+    "src/booksync/services/SavedLookupPoolSource.h": {
+      "role": "services",
+      "includes": [
+        "HalStorage.h",
+        "LookupPool.h"
+      ],
+      "rationale": "Worker-only bounded exact-word aggregation over original native lookup captures; directory and content handles close before the next tick, with no new writer or UI I/O."
     },
     "src/booksync/services/SavedNativePassages.cpp": {
       "rationale": "F40w production personal prerequisite: bounded original-native saved passage source and cached Library publication; exact identities, frozen generation, full row/byte budgets, no paint I/O or second writer.",
@@ -13636,6 +13671,7 @@
         "../../test/simulator/LiveAdapterScenario.h",
         "../../test/simulator/LocatorScenario.h",
         "../../test/simulator/LookupCaptureScenario.h",
+        "../../test/simulator/LookupPoolScenario.h",
         "../../test/simulator/NativeApplicationScenario.h",
         "../../test/simulator/NativeEvidenceScenario.h",
         "../../test/simulator/NativePersonalScenario.h",

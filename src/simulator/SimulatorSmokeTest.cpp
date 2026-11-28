@@ -55,6 +55,7 @@
 #include "../../test/simulator/DeviceBridgeScenario.h"
 #include "booksync/reader/ChapterCapture.h"
 #include "../../test/simulator/TimeWidgetScenario.h"
+#include "../../test/simulator/LookupPoolScenario.h"
 
 #include <Epub.h>
 #include <Epub/WordSpacing.h>
@@ -12252,6 +12253,7 @@ void prepareSimulatorSmokeState() {
   runClockProvenanceScenario();
   runDeviceBridgeScenario();
   runRemindersScenario();
+  runLookupPoolScenario();
   runLookupCaptureScenario();
   runVersionScenario();
   runUpdateScenario();
