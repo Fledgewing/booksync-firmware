@@ -61,7 +61,7 @@ def check(directory):
     if len(paths) != 30:
         raise AssertionError(f'expected 30 production scene traces, got {len(paths)}')
     errors = []
-    boxes = 0
+    boxes = controls = 0
     for path in paths:
         data = json.loads(path.read_text())
         if 'screen' not in data:
@@ -75,8 +75,10 @@ def check(directory):
         width, height = map(int, pgm[1].split())
         assert len(pgm[3]) == width * height
         errors += [path.stem + ': ' + value for value in control_violations(data, width, height, pgm[3])]
+        layer = max((v['layer'] for v in data['texts']), default=0)
+        controls += sum(c['layer'] == layer for c in data.get('controls', []))
     (Path(directory) / 'geometry-result.json').write_text(json.dumps({
-        'states': len(paths), 'text_boxes': boxes, 'violations': errors,
+        'states': len(paths), 'text_boxes': boxes, 'visible_rounded_controls': controls, 'violations': errors,
         'source': 'production scaled glyph advances, line boxes, slots and owning panels',
         'modal_layers': 'check each layer independently; intentional occlusion is not text overlap'
     }, indent=2)+'\n')

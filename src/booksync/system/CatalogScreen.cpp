@@ -970,6 +970,9 @@ class CatalogActivity final : public Activity {
                                  : catalog_->catalogScopeTitle()[0] ? catalog_->catalogScopeTitle()
                                                                     : rootTitle(catalog_->catalogRoot()),
                                  nullptr);
+#ifdef SIMULATOR
+    recordCatalogControl(presentation().back());
+#endif
     if (catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard)
       dashboard();
     else

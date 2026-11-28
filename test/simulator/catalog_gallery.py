@@ -71,7 +71,13 @@ for row in rows:
 (args.out / 'data.json').write_text(json.dumps(manifest, indent=2)+'\n')
 production = ('src/booksync/system/CatalogScreen.cpp', 'src/booksync/system/CatalogScreen.h',
               'src/booksync/ui/Catalog.cpp', 'src/booksync/ui/Catalog.h',
-              'src/booksync/interface/CatalogView.h', 'src/booksync/interface/Queries.h')
+              'src/booksync/interface/CatalogView.h', 'src/booksync/interface/Queries.h',
+              'src/components/BookSyncPresentation.cpp', 'src/components/BookSyncPresentation.h',
+              'src/components/TouchActionButtons.cpp', 'src/components/TouchActionButtons.h',
+              'src/fontIds.h', 'lib/EpdFont/builtinFonts/booksync_body_regular.h',
+              'lib/EpdFont/builtinFonts/booksync_body_bold.h', 'lib/EpdFont/builtinFonts/booksync_caption_regular.h',
+              'lib/EpdFont/builtinFonts/booksync_caption_bold.h', 'lib/EpdFont/builtinFonts/booksync_label_bold.h',
+              'lib/EpdFont/builtinFonts/booksync_value_regular.h')
 repo = Path(__file__).resolve().parents[2]
 receipt = dict(commit=commit, pairs=len(manifest), sources={name: hashlib.sha256((repo/name).read_bytes()).hexdigest() for name in production},
                programs={profile: hashlib.sha256((repo/'.pio/build'/profile/'program').read_bytes()).hexdigest() for profile in profiles.values()},
