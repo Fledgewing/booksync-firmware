@@ -601,6 +601,8 @@ bool Layout::installedKind(std::string_view id, bool textOnly, WidgetKind& kind)
     kind = WidgetKind::Shelf;
   else if (id == "library")
     kind = WidgetKind::Browse;
+  else if (!textOnly && id == "dust")
+    kind = WidgetKind::Dust;
   else if (!textOnly && id == "clock")
     kind = WidgetKind::Clock;
   else if (!textOnly && id == "moon")

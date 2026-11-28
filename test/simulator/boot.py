@@ -135,4 +135,5 @@ subprocess.run([sys.executable, 'test/simulator/lookup_pool.py', profile], cwd=r
 subprocess.run([sys.executable, 'test/simulator/presentation_kit.py', profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, 'test/simulator/acquisition_source.py', profile], cwd=root, check=True)
 subprocess.run([sys.executable, 'test/simulator/dust_provider.py', profile], cwd=root, check=True)
+subprocess.run([sys.executable, 'test/simulator/dust_widget.py', profile], cwd=root, check=True)
 raise SystemExit(0)

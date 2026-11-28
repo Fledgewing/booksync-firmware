@@ -2,6 +2,7 @@
 #include "booksync/ui/WidgetHost.h"
 
 #include "booksync/ui/widgets/Browse.h"
+#include "booksync/ui/widgets/Dust.h"
 #include "booksync/ui/widgets/Continue.h"
 #include "booksync/ui/widgets/Shelf.h"
 #include "booksync/ui/widgets/TimeDrawing.h"
@@ -10,6 +11,7 @@ void WidgetHost::enter(uint8_t page) {
   wanted_ = page;
   pending_ = true;
   accepted_ = false;
+  dust_.clear();
   data_.publication = 0;
   data_.windowCount = 0;
   library_.requestHomePage(page);
@@ -33,8 +35,14 @@ bool WidgetHost::pollWidgets() {
     stats_.requested = 0;
     for (auto& statsValue : stats_.cards) statsValue.clear();
     time_ = {};
+    dust_.clear();
     for (uint8_t i = 0; i < page_.count; ++i) {
       const auto& p = page_.widgets[i];
+      if(p.kind==WidgetKind::Dust){
+        batch_.dust = batch_.dust || !page_.textOnly;
+        batch_.windows[i]={0,1,LibraryBytes,WindowSource::Unknown};
+        continue;
+      }
       if (isTimeWidget(p.kind) && !page_.textOnly) {
         batch_.timeWidgets |= timeWidgetBit(p.kind == WidgetKind::Clock ? TimeWidget::Clock : TimeWidget::Moon);
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
@@ -85,6 +93,7 @@ bool WidgetHost::pollWidgets() {
       }
     }
     if (batch_.timeWidgets) library_.readTimeWidgets(time_);
+    if(batch_.dust)library_.readDust(dust_);
     return true;
   }
   return changed;
@@ -115,6 +124,12 @@ WidgetView WidgetHost::view(uint8_t widget) const {
   if (widget >= page_.count) return {WidgetState::Error};
   if (!accepted_) return {WidgetState::Error};
   if (data_.windowCount > LibraryBatchRequests) return {WidgetState::Error};
+  if(page_.widgets[widget].kind==WidgetKind::Dust){
+    const auto* value=dustCard(widget);if(!value)return {page_.textOnly?WidgetState::Unsupported:WidgetState::Loading};
+    const auto state=widgets::Dust::dustState(*value);
+    const auto mapped=state==TimeCardState::Ready?WidgetState::Known:state==TimeCardState::Empty?WidgetState::Empty:state==TimeCardState::Off?WidgetState::Off:state==TimeCardState::Unsupported?WidgetState::Unsupported:state==TimeCardState::Oversize?WidgetState::Oversize:state==TimeCardState::Unavailable?WidgetState::Error:WidgetState::NotSaved;
+    return {mapped,state==TimeCardState::Ready?&value->book:nullptr,value->files,static_cast<uint16_t>(state==TimeCardState::Ready?1:0),value->status.stale};
+  }
   if (isStatsWidget(page_.widgets[widget].kind)) {
     const auto* statsValue = statsCard(widget);
     if (!statsValue) return {};
@@ -192,6 +207,10 @@ const StatsCard* WidgetHost::statsCard(uint8_t widget) const {
   if (!(stats_.requested & statsWidgetBit(id))) return nullptr;
   return &stats_.cards[unsigned(id)];
 }
+const DustWidget* WidgetHost::dustCard(uint8_t widget)const{
+ if(widget>=page_.count||page_.textOnly||page_.widgets[widget].kind!=WidgetKind::Dust||!batch_.dust||page_.widgets[widget].w!=2||page_.widgets[widget].h!=1)return nullptr;
+ return &dust_;
+}
 const ClockWidget* WidgetHost::clockCard(uint8_t widget) const {
   if (widget >= page_.count || page_.textOnly || page_.widgets[widget].kind != WidgetKind::Clock ||
       !(time_.requested & timeWidgetBit(TimeWidget::Clock)))
@@ -211,6 +230,10 @@ bool WidgetHost::widgetCell(uint8_t widget, WidgetBox itemBox, uint8_t itemIndex
 }
 uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
   if (widget >= page_.count) return 0;
+  if(page_.widgets[widget].kind==WidgetKind::Dust){
+    const auto* value=dustCard(widget);widgets::DustDrawing drawing;
+    return value&&widgets::Dust::layoutDust(*value,itemBox,drawing)&&widgets::Dust::dustState(*value)==TimeCardState::Ready?2:0;
+  }
   if (isTimeWidget(page_.widgets[widget].kind)) return 0;
   const auto viewValue = view(widget);
   if (page_.widgets[widget].kind != WidgetKind::Shelf || viewValue.viewState != WidgetState::Known) return 1;
@@ -221,6 +244,15 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
 }
 uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y) const {
   if (widget >= page_.count) return 255;
+  if(page_.widgets[widget].kind==WidgetKind::Dust){
+    const auto* value=dustCard(widget);widgets::DustDrawing drawing;
+    if(!value||!widgets::Dust::layoutDust(*value,itemBox,drawing))return 255;
+    const auto dustContains=[&](WidgetCell cell){return cell.width&&x>=cell.x&&x<cell.x+cell.width&&y>=cell.y&&y<cell.y+cell.height;};
+    if(dustContains(drawing.retryTarget))return 0;
+    if(widgets::Dust::dustState(*value)!=TimeCardState::Ready)return 255;
+    if(dustContains(drawing.open)||dustContains({drawing.cover.x-2,drawing.cover.y-2,50,64}))return 0;
+    return dustContains(drawing.next)?1:255;
+  }
   if (isTimeWidget(page_.widgets[widget].kind)) {
     if (!widgets::timeBoxFits(itemBox)) return 255;
     const auto state = view(widget).viewState;
@@ -246,6 +278,12 @@ bool WidgetHost::retryWidget(uint8_t widget) {
 }
 CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
   if (pending_ || widget >= page_.count) return CommandStatus::Unavailable;
+  if(page_.widgets[widget].kind==WidgetKind::Dust){
+    const auto* value=dustCard(widget);if(!value||widgets::Dust::dustState(*value)!=TimeCardState::Ready)return CommandStatus::Unavailable;
+    if(itemIndex==0)return library_.open(value->book.key);
+    if(itemIndex==1)return library_.nextDust(value->nextToken)?CommandStatus::Accepted:CommandStatus::Unavailable;
+    return CommandStatus::Unavailable;
+  }
   const auto viewValue = view(widget);
   if (viewValue.viewState != WidgetState::Known || itemIndex >= viewValue.count) return CommandStatus::Unavailable;
   if (page_.widgets[widget].kind == WidgetKind::Continue) return library_.submit(Intent::OpenLastBook);
