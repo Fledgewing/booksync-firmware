@@ -347,3 +347,25 @@ TEST_F(NativeYearAgoTest, TenThousandBooksYieldBetweenExactPathJoinsWithoutRetai
   EXPECT_EQ(worker->result().seconds, 120u);
 }
 }  // namespace
+
+TEST_F(NativeYearAgoTest, EpubRetainsSavedWholeBookFractionWithoutInventingChapterPage) {
+  const auto id = open(0, 1);
+  const auto stamp = uint64_t(clockAt(2025, 11, 28).utcSeconds);
+  ASSERT_EQ(pages.append({id, stamp, 1, 60, 3, 5, 100, 0, 370, 1000, 0}), JournalResult::Ok);
+  ASSERT_TRUE(worker->begin(clockAt(2026, 11, 28)));
+  finish();
+  const auto& result = worker->result();
+  ASSERT_EQ(result.status.state, PersonalCardState::Ready);
+  EXPECT_FALSE(result.stopKnown);
+  EXPECT_TRUE(result.percentKnown);
+  EXPECT_EQ(result.percent, 37);
+}
+TEST_F(NativeYearAgoTest, SavedZeroFractionRemainsKnownZero) {
+  const auto id = open(0, 1);
+  visit(id, clockAt(2025, 11, 28).utcSeconds, 60, 0);
+  ASSERT_TRUE(worker->begin(clockAt(2026, 11, 28)));
+  finish();
+  ASSERT_EQ(worker->result().status.state, PersonalCardState::Ready);
+  EXPECT_TRUE(worker->result().percentKnown);
+  EXPECT_EQ(worker->result().percent, 0);
+}

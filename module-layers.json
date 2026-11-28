@@ -10737,8 +10737,8 @@
       "role": "services"
     },
     "src/booksync/services/Library.cpp": {
-      "role": "services",
       "rationale": "Private policy contracts; only SyncOwner may mint the serial writer token. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
+      "role": "services",
       "includes": [
         "DeviceBridge.h",
         "LayoutGeometry.h",
@@ -10805,12 +10805,12 @@
       "role": "services"
     },
     "src/booksync/services/NativeYearAgo.cpp": {
-      "role": "services",
-      "rationale": "Read-only dated native visits, exact-path joins and historical calendar projection for the shared personal publication."
+      "rationale": "Read-only dated native visits, exact-path joins and historical calendar projection for the shared personal publication.",
+      "role": "services"
     },
     "src/booksync/services/NativeYearAgo.h": {
-      "role": "services",
-      "rationale": "Read-only dated native visits, exact-path joins and historical calendar projection for the shared personal publication."
+      "rationale": "Read-only dated native visits, exact-path joins and historical calendar projection for the shared personal publication.",
+      "role": "services"
     },
     "src/booksync/services/OfflineLibrary.h": {
       "rationale": "Private policy contracts; only SyncOwner may mint the serial writer token.",
