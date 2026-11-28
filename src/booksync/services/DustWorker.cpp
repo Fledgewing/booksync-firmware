@@ -115,6 +115,11 @@ bool DustWorker::finishPool() {
     return fail(TimeCardState::Unavailable);
   return false;
 }
+void DustWorker::copyDustPublication(ClockStatus current, DustWidget& out) const {
+  out = result_;
+  int64_t day = 0;
+  if (!dayKnown_ || !dustDay(current, day) || day != day_) out.fileAgeKnown = false;
+}
 bool DustWorker::queueNext(uint64_t token) {
   if (stage_ != Stage::Done || nextPending_ || result_.status.state != TimeCardState::Ready || !token ||
       token != result_.nextToken || !unchanged())

@@ -19,6 +19,7 @@ class DustWorker final : public PersonalReadingSource {
   void retire();
   bool busy() const { return nextPending_ || stage_ != Stage::Done; }
   const DustWidget& result() const { return result_; }
+  void copyDustPublication(ClockStatus, DustWidget&) const;
   bool queueNext(uint64_t token);
   ReadingScope owner() const override { return {}; }
   PersonalState availability(PersonalKind) const override;

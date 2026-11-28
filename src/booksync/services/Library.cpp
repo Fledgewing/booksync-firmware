@@ -92,7 +92,7 @@ class OfflineLibrary final : public Library {
   bool openRequested = false;
   BookRow lastBook{};
   SleepView sleepView() const override { return currentSleep; }
-  void readDust(DustWidget& out) const override { if(local && local->dust) out=local->dust->result(); else out.clear(); }
+  void readDust(DustWidget& out) const override { if(local && local->dust) local->dust->copyDustPublication(currentClock,out); else out.clear(); }
   bool nextDust(uint64_t token) override { return local && local->dust && local->dust->queueNext(token); }
   ClockStatus clockStatus() const override { return currentClock; }
   void readPersonalWidgets(PersonalWidgetBatch& out) const override {
@@ -337,6 +337,7 @@ void publishClockStatus(ClockStatus value) {
       currentClock.local.year != value.local.year || currentClock.local.month != value.local.month ||
       currentClock.local.day != value.local.day;
   currentClock = value;
+  if(changedDay && local && local->pending.dust)local->model.notifyQueryPublication();
   if (changedDay && local && local->pending.personalWidgets) {
     if (local->personal) local->personal->retire();
     local->personalPending = true;

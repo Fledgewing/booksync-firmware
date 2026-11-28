@@ -189,3 +189,25 @@ TEST_F(DustWorkerTest, AnExplicitConflictingEditionCannotAdoptTheSamePathClaim) 
   ASSERT_EQ(worker.result().status.state, TimeCardState::Ready);
   EXPECT_EQ(worker.result().files, 1u);
 }
+TEST_F(DustWorkerTest, CachedFileAgeHidesImmediatelyWhenClockIsUnknownOrAnotherDay) {
+  file("/book.epub", "Local");
+  ASSERT_TRUE(index.commit());
+  card.modificationTimes["/book.epub"] = ((2026 - 1980) << 9 | 5 << 5 | 28) << 16;
+  DustWorker worker(index, history);
+  worker.begin(&capture, clock);
+  run(worker);
+  DustWidget value;
+  const auto events = card.events.size();
+  worker.copyDustPublication(clock, value);
+  ASSERT_TRUE(value.fileAgeKnown);
+  worker.copyDustPublication({}, value);
+  EXPECT_FALSE(value.fileAgeKnown);
+  EXPECT_EQ(value.status.state, TimeCardState::Ready);
+  auto next = clock;
+  next.utcSeconds += 86400;
+  ++next.local.day;
+  next.local.weekday = 0;
+  worker.copyDustPublication(next, value);
+  EXPECT_FALSE(value.fileAgeKnown);
+  EXPECT_EQ(card.events.size(), events);
+}
