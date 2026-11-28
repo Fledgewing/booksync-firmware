@@ -83,7 +83,7 @@ class DownloadJobs {
   uint64_t flushed_ = 0, highWater_ = 0;
   bool artifactOpen_ = false;
   bool running_ = false, draining_ = false, scoped_ = false;
-  bool firstAppearance_ = false;
+  bool firstAppearance_ = false, publishedHere_ = false;
   static constexpr size_t JournalBytes = 943;
   static_assert(JournalBytes <= Chunk);
   bool codec(bool encode);
