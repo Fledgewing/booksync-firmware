@@ -85,41 +85,43 @@ TEST(PersonalRenderer, DiscoverBudgetsFourAndKeepsAdjacentFiftyPixelHeaderAction
 }
 TEST(PersonalRenderer, RecommendedOneFortyTwoBySixtyFourCoverAndActualHistoryLabel) {
   EXPECT_EQ(widgets::Recommended::request().limit, 1);
-  BookRow book{};
-  book.title[0] = 'N';
-  widgets::Canvas commands;
-  widgets::Recommended::paint(commands, {WidgetState::Known, &book, 17, 1, true, 2, true}, {224, 108, 20, false, true},
-                              true);
-  unsigned covers = 0;
-  bool history = false, age = false;
-  for (unsigned i = 0; i < commands.count; ++i) {
-    const auto c = commands.commands[i];
-    EXPECT_GE(c.box.x, 0);
-    EXPECT_GE(c.box.y, 0);
-    EXPECT_LE(c.box.x + c.box.w, 224);
-    EXPECT_LE(c.box.y + c.box.h, 108);
-    if (c.kind == widgets::Drawing::BookJacket) {
-      ++covers;
-      EXPECT_EQ(c.box.w, 42);
-      EXPECT_EQ(c.box.h, 64);
-      EXPECT_EQ(c.box.x, 11);
-      EXPECT_EQ(c.box.y, 32);
+  for (bool touch : {false, true}) {
+    BookRow book{};
+    book.title[0] = 'N';
+    widgets::Canvas commands;
+    widgets::Recommended::paint(commands, {WidgetState::Known, &book, 17, 1, true, 2, true},
+                                {224, 108, 20, false, touch}, true);
+    unsigned covers = 0;
+    bool history = false, age = false;
+    for (unsigned i = 0; i < commands.count; ++i) {
+      const auto c = commands.commands[i];
+      EXPECT_GE(c.box.x, 0);
+      EXPECT_GE(c.box.y, 0);
+      EXPECT_LE(c.box.x + c.box.w, 224);
+      EXPECT_LE(c.box.y + c.box.h, 108);
+      if (c.kind == widgets::Drawing::BookJacket) {
+        ++covers;
+        EXPECT_EQ(c.box.w, 42);
+        EXPECT_EQ(c.box.h, 64);
+        EXPECT_EQ(c.box.x, 11);
+        EXPECT_EQ(c.box.y, 32);
+      }
+      if (c.kind == widgets::Drawing::SerifTitle) {
+        EXPECT_EQ(c.box.x, touch ? 63 : 62);
+        EXPECT_EQ(c.box.y, touch ? 45 : 44);
+      }
+      if (c.kind == widgets::Drawing::Text && c.label == widgets::Label::ReadingHistory) {
+        history = true;
+        EXPECT_EQ(c.box.x, 63);
+        EXPECT_EQ(c.box.y, 71);
+        EXPECT_EQ(c.box.h, 14);
+      }
+      if (c.kind == widgets::Drawing::Text && c.label == widgets::Label::SavedAge) age = true;
     }
-    if (c.kind == widgets::Drawing::SerifTitle) {
-      EXPECT_EQ(c.box.x, 62);
-      EXPECT_EQ(c.box.y, 44);
-    }
-    if (c.kind == widgets::Drawing::Text && c.label == widgets::Label::ReadingHistory) {
-      history = true;
-      EXPECT_EQ(c.box.x, 63);
-      EXPECT_EQ(c.box.y, 71);
-      EXPECT_EQ(c.box.h, 14);
-    }
-    if (c.kind == widgets::Drawing::Text && c.label == widgets::Label::SavedAge) age = true;
+    EXPECT_EQ(covers, 1);
+    EXPECT_TRUE(history);
+    EXPECT_TRUE(age);
   }
-  EXPECT_EQ(covers, 1);
-  EXPECT_TRUE(history);
-  EXPECT_TRUE(age);
 }
 
 #include "../widget_geometry/TextGeometry.h"

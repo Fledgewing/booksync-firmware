@@ -23,7 +23,9 @@ void Recommended::paint(Canvas& canvas, WidgetView snapshot, WidgetBox box, bool
     return;
   }
   canvas.cover({11, 32, 42, 64}, snapshot.rows[0], true);
-  canvas.serifTitle({62, 44, box.width - 75, 20}, snapshot.rows[0].title.data(), true, 192);
+  // Prepared serif glyph bearings differ by one pixel between the profiles.
+  const int titleX = box.touch ? 63 : 62, titleY = box.touch ? 45 : 44;
+  canvas.serifTitle({titleX, titleY, box.width - titleX - 12, 20}, snapshot.rows[0].title.data(), true, 192);
   canvas.microText({63, 71, box.width - 75, 14}, Label::ReadingHistory, true);
   if (snapshot.stale)
     canvas.microText({63, box.height - 22, box.width - 75, 18},
