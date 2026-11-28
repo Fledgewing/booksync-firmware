@@ -10317,8 +10317,8 @@
       "role": "interface"
     },
     "src/booksync/interface/Word.h": {
-      "role": "interface",
-      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
+      "role": "interface"
     },
     "src/booksync/reader/Bridge.cpp": {
       "includes": [
@@ -10948,12 +10948,12 @@
       "role": "services"
     },
     "src/booksync/services/WordWorker.cpp": {
-      "role": "services",
-      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
+      "role": "services"
     },
     "src/booksync/services/WordWorker.h": {
-      "role": "services",
-      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Calendar.h": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
@@ -11064,12 +11064,12 @@
       "role": "services"
     },
     "src/booksync/services/widgets/Word.cpp": {
-      "role": "services",
-      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Word.h": {
-      "role": "services",
-      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Year.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
@@ -11346,12 +11346,12 @@
       "role": "system"
     },
     "src/booksync/system/NativeWord.cpp": {
-      "role": "system",
-      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
+      "role": "system"
     },
     "src/booksync/system/NativeWord.h": {
-      "role": "system",
-      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
+      "role": "system"
     },
     "src/booksync/system/NetworkPhase.cpp": {
       "rationale": "F11 worker-only bounded resource admission and PSRAM-first data allocation; main-loop display ownership uses HAL and F10 leases, never UI or backend protocol.",
@@ -11764,12 +11764,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/Word.cpp": {
-      "role": "ui",
-      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Word.h": {
-      "role": "ui",
-      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer."
+      "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Year.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
