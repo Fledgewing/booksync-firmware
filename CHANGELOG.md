@@ -30,6 +30,7 @@
 - BookSync Home adds compact Clock/date and approximate Moon phase widgets on X4 Pro and Classic, with independent empty, off, unsupported, stale and oversized-data presentations; X3 keeps these widgets disabled.
 - BookSync prepares a bounded daily word from native saved lookup captures without copying history into another store or writing lookup results twice.
 - BookSync gains shared branded headers with bold Back capsules, two-sided choice/version footers, separator rows, sections and rounded action layouts for X4 Pro, X4 Classic and X3 presentations.
+- BookSync Book list uses the approved compact nine-preset previews and top-right All counts on X4; the saved-source list keeps paging, Back and unavailable actions offline. X3 retains its text Home.
 
 - BookSync publishes timezone-aware clock and date values only after live or retained clock provenance is known; a persisted expiry floor cannot produce a Home clock.
 - BookSync adds compact Series pages and exact next-1–10 download review on X4 Pro touch, X4 Classic buttons and X3, with offline/Back behavior, frozen file choices and restart-safe account-scoped queues through Library.
@@ -42,6 +43,8 @@
 - BookSync can read saved native word lookups through a bounded capture seam, preserving full Unicode lookup targets and reporting missing, partial, changed or oversized sources without altering reader history. The Home Word widget follows separately.
 
 - BookSync adds the approved compact Library and scoped/grouped lists on touch, buttons and X3 text, with explicit offline download consent, cached file choices, cancel/resume states and Back restoration. The live catalog/download facade remains a separate integration.
+
+- BookSync prepares bounded Book list previews for all nine presets, preserving saved ordering/counts and year/account evidence; new compact widget presentation remains a separate increment.
 
 - BookSync adds shared position conflict, reset, override and decline policy with durable account/edition isolation and stale-answer rejection; late consent uses the existing one-draw reading exception. Live transport and reader presentation remain deferred.
 - BookSync adds account-isolated authenticated catalog transport behind Library, with bounded response spooling and rejection of incomplete or revoked responses; automatic sync scheduling follows separately.
