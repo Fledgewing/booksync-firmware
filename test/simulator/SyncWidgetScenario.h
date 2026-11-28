@@ -7,11 +7,11 @@
 #include <filesystem>
 
 #include "activities/Activity.h"
-#include "components/UITheme.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Sync.h"
 #include "booksync/system/Bootstrap.h"
 #include "booksync/ui/WidgetHost.h"
+#include "components/UITheme.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 namespace syncWidgetScenario {
@@ -110,12 +110,14 @@ inline bool tick() {
     showHomeScene(renderer, mappedInputManager, fixture);
   }
   if (frame == 20 && scene == 0 && !fixture.page.textOnly) {
+#if CROSSINK_APP_CAP_TOUCH
     if (mappedInputManager.hasTouch()) {
       const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
       const auto header = UITheme::getHeaderRect(renderer, 64, safe);
       mappedInputManager.simulatorInjectTouchDown(safe.x + 52, header.y + header.height + 86);
       mappedInputManager.simulatorInjectTouchRelease(safe.x + 52, header.y + header.height + 86);
     } else
+#endif
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
   }
   if (frame < 40) return true;
