@@ -233,19 +233,21 @@ __attribute__((noinline)) bool DustWorker::tickIndex() {
     }
     // Full scope/source/path were independently retained at first acquisition.
     // The source checker copies that binding before the shared decode buffer moves.
-    verifier_ = makeUniqueNoThrow<storage::SourceFile>(
-        storage::BindingView{claim.scope, {}, claim.path, claim.source},
-        [](void* context) { return static_cast<DustWorker*>(context)->unchanged(); }, this);
-    if (!verifier_ || !verifier_->begin(claim.source, claim.path)) {
-      LOG_ERR("BSDU", "Cannot prepare eligible source verification");
-      return fail(TimeCardState::Unavailable);
-    }
+    if (!prepareVerifier(claim)) return fail(TimeCardState::Unavailable);
     claimBytes_ = claim.bytes;
     claimId_ = claims_[n - 1].id;
     openingPosition_ = 0;
     stage_ = Stage::OpenCheck;
     return false;
   }
+  return false;
+}
+__attribute__((noinline)) bool DustWorker::prepareVerifier(const DustClaim& claim) {
+  verifier_ = makeUniqueNoThrow<storage::SourceFile>(
+      storage::BindingView{claim.scope, {}, claim.path, claim.source},
+      [](void* context) { return static_cast<DustWorker*>(context)->unchanged(); }, this);
+  if (verifier_ && verifier_->begin(claim.source, claim.path)) return true;
+  LOG_ERR("BSDU", "Cannot prepare eligible source verification");
   return false;
 }
 __attribute__((noinline)) bool DustWorker::tickOpenCheck() {
