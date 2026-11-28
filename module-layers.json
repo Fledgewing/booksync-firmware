@@ -11197,7 +11197,7 @@
     },
     "src/booksync/system/BatteryRuntime.cpp": {
       "role": "system",
-      "rationale": "Native HAL and existing physical-reader origin; serialized before SD shutdown, no network activation."
+      "rationale": "Native HAL and immutable physical-reader identity; separate path construction cannot change reader migration state. Serialized before SD shutdown with no network activation."
     },
     "src/booksync/system/BatteryRuntime.h": {
       "role": "system",
