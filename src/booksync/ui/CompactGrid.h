@@ -16,6 +16,10 @@ struct CompactGrid {
     const int hintBand = bottomInset > FooterHeight ? bottomInset : FooterHeight;
     return {left, panelWidth - left - right, top, panelHeight - hintBand, cols, rows};
   }
+  static int statusTextTop(int desired, int lineHeight, int topInset) {
+    const int tileTop = topInset > HeaderHeight + 6 ? topInset : HeaderHeight + 6;
+    return desired + lineHeight + 6 <= tileTop ? desired : tileTop - lineHeight - 6;
+  }
   WidgetCell compactTile(WidgetPlacement placement) const {
     if (!cols || !rows || gridWidth <= 0 || gridEdge <= gridTop || !placement.w || !placement.h ||
         placement.x + placement.w > cols || placement.y + placement.h > rows)

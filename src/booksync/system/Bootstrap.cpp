@@ -2372,8 +2372,11 @@ class ShellActivity final : public Activity {
 #endif
     renderer.beginTextClip(header.x + 12, header.y, titleWidth, header.height);
     renderer.drawText(BITTER_14_FONT_ID, header.x + 12, header.y + 4, title, true, EpdFontFamily::BOLD);
-    renderer.drawText(compactHome() ? SMALL_FONT_ID : UI_10_FONT_ID, header.x + 12,
-                      header.y + (compactHome() ? 42 : renderer.getLineHeight(BITTER_14_FONT_ID) + 6),
+    const CompactGrid headerGridLayout;
+    const int offlineY = compactHome()
+                             ? headerGridLayout.statusTextTop(header.y + 42, renderer.getLineHeight(SMALL_FONT_ID), safe.y)
+                             : header.y + renderer.getLineHeight(BITTER_14_FONT_ID) + 6;
+    renderer.drawText(compactHome() ? SMALL_FONT_ID : UI_10_FONT_ID, header.x + 12, offlineY,
                       editing ? "" : tr(STR_HOME_OFFLINE));
     renderer.endTextClip();
 #if CROSSINK_APP_CAP_HOME_EDITOR

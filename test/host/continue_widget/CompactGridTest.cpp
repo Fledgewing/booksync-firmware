@@ -34,3 +34,14 @@ TEST(CompactGrid, StoredSevenRowGridKeepsItsRowCount) {
   EXPECT_GT(tile.height, 0);
   EXPECT_LT(tile.height, 210);
 }
+
+TEST(CompactGrid, StatusTextStaysAboveTheFocusedTileAtBothDefaultBezelInsets) {
+  for (int topInset : {3, 10, 32}) {
+    const auto grid = CompactGrid::forHomePanel(480, 800, topInset, 3, 3, 3);
+    for (int lineHeight : {16, 18, 20}) {
+      const int statusTop = CompactGrid::statusTextTop(topInset + 42, lineHeight, topInset);
+      EXPECT_GE(statusTop, topInset);
+      EXPECT_LE(statusTop + lineHeight + 6, grid.gridTop);
+    }
+  }
+}
