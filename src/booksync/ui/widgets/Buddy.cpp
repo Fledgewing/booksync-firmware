@@ -20,9 +20,9 @@ bool Buddy::layoutBuddy(const BuddyWidget& buddyValue, WidgetBox box, BuddyDrawi
   out.title = {10, 6, box.width - 42, 18};
   const auto state = buddyValue.bytes ? buddyState(buddyValue) : StatsCardState::Unavailable;
   if (state == StatsCardState::Ready) {
-    out.owl = {10, 34, 46, 46};
-    out.message = {66, 30, box.width - 76, 34};
-    out.time = {66, 65, box.width - 76, 24};
+    out.owl = {10, 40, 46, 46};
+    out.message = {66, 46, box.width - 76, 18};
+    out.time = {66, 69, box.width - 76, 20};
     if (buddyValue.stale) out.stale = {10, box.height - 14, box.width - 20, 12};
   } else {
     out.message = {10, 31, box.width - 20, 42};

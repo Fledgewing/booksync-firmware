@@ -1384,6 +1384,7 @@ class ShellActivity final : public Activity {
   }
 #endif
   void buddyText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false) const {
+  void buddyText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
     if (!cell.width || !cell.height) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     char caption[128];
@@ -1391,9 +1392,9 @@ class ShellActivity final : public Activity {
     size_t bytes = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption))));
     caption[bytes] = 0;
     const int width = cell.width * 256 / scale;
-    if (written >= static_cast<int>(sizeof(caption)) || renderer.getTextWidth(SMALL_FONT_ID, caption, style) > width) {
-      const int dots = renderer.getTextWidth(SMALL_FONT_ID, "...", style);
-      while (bytes && (bytes + 3 >= sizeof(caption) || renderer.getTextWidth(SMALL_FONT_ID, caption, style) + dots > width)) {
+    if (written >= static_cast<int>(sizeof(caption)) || renderer.getTextWidth(font, caption, style) > width) {
+      const int dots = renderer.getTextWidth(font, "...", style);
+      while (bytes && (bytes + 3 >= sizeof(caption) || renderer.getTextWidth(font, caption, style) + dots > width)) {
         do {
           --bytes;
         } while (bytes && (static_cast<unsigned char>(caption[bytes]) & 0xc0) == 0x80);
@@ -1402,16 +1403,16 @@ class ShellActivity final : public Activity {
       if (dots <= width) std::memcpy(caption + bytes, "...", 4);
     }
     renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-    if (!bold) paintStatText(SMALL_FONT_ID, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
+    if (!bold) paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
     else {
       const auto* cursor=reinterpret_cast<const unsigned char*>(caption);
       int x=rect.x+cell.x;
-      const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(SMALL_FONT_ID)*scale/256;
-      while(*cursor)x+=renderer.drawScaledCodepoint(SMALL_FONT_ID,utf8NextCodepoint(&cursor),style,x,baseline,scale);
+      const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(font)*scale/256;
+      while(*cursor)x+=renderer.drawScaledCodepoint(font,utf8NextCodepoint(&cursor),style,x,baseline,scale);
     }
     renderer.endTextClip();
   }
-  void buddyCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false) const {
+  void buddyCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
     char caption[128];
     std::snprintf(caption, sizeof(caption), "%s", text);
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
@@ -1425,13 +1426,13 @@ class ShellActivity final : public Activity {
       }
       const char held = caption[split + 1];
       caption[split + 1] = 0;
-      const bool fits = renderer.getTextWidth(SMALL_FONT_ID, caption, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR) <= width;
+      const bool fits = renderer.getTextWidth(font, caption, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR) <= width;
       caption[split + 1] = held;
       if (!fits) break;
       ++split;
     }
     if (!caption[split]) {
-      buddyText(rect, cell, caption, scale, bold);
+      buddyText(rect, cell, caption, scale, bold, font);
       return;
     }
     if (lastSpace)
@@ -1439,19 +1440,30 @@ class ShellActivity final : public Activity {
     else
       split = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(split)));
     if (!split) {
-      buddyText(rect, cell, caption, scale, bold);
+      buddyText(rect, cell, caption, scale, bold, font);
       return;
     }
     const bool space = caption[split] == ' ';
     const char held = caption[split];
     caption[split] = 0;
-    buddyText(rect, {cell.x, cell.y, cell.width, 16}, caption, scale, bold);
+    buddyText(rect, {cell.x, cell.y, cell.width, 16}, caption, scale, bold, font);
     caption[split] = held;
-    buddyText(rect, {cell.x, cell.y + (scale <= 160 ? 11 : 17), cell.width, 17}, caption + split + (space ? 1 : 0), scale, bold);
+    buddyText(rect, {cell.x, cell.y + (scale <= 160 ? 11 : 17), cell.width, 17}, caption + split + (space ? 1 : 0), scale, bold, font);
   }
   bool buddyRetryVisible(uint8_t index) const {
     if (widgets->page().widgets[index].kind != WidgetKind::Buddy) return true;
     return widgets::Buddy::buddyBoxFits(widgetBox(index)) ? true : false;
+  }
+  void buddyOwl(Rect r, WidgetCell owl) const {
+    const int stroke=owl.width>24?2:1;
+      static constexpr int8_t outline[][2]={{4,7},{3,2},{9,5},{10,5},{10,4},{11,4},{12,4},{13,4},{14,4},{14,5},{15,5},{21,2},{20,7},{21,10},{21,13},{20,15},{20,17},{18,19},{17,20},{15,21},{12,21},{9,21},{7,20},{6,19},{4,17},{4,15},{3,13},{3,10},{4,7}};
+      const int x=r.x+owl.x,y=r.y+owl.y;
+      for (unsigned i=1;i<sizeof(outline)/sizeof(outline[0]);++i)
+        renderer.drawLine(x+outline[i-1][0]*owl.width/24,y+outline[i-1][1]*owl.height/24,x+outline[i][0]*owl.width/24,y+outline[i][1]*owl.height/24,stroke,true);
+      renderer.drawLine(x+6*owl.width/24,y+10*owl.height/24,x+9*owl.width/24,y+10*owl.height/24,stroke,true);
+      renderer.drawLine(x+15*owl.width/24,y+10*owl.height/24,x+18*owl.width/24,y+10*owl.height/24,stroke,true);
+      renderer.drawLine(x+10*owl.width/24,y+14*owl.height/24,x+12*owl.width/24,y+16*owl.height/24,stroke,true);
+      renderer.drawLine(x+12*owl.width/24,y+16*owl.height/24,x+14*owl.width/24,y+14*owl.height/24,stroke,true);
   }
   void paintBuddy(uint8_t index) const {
     const auto r = tileRect(index);
@@ -1461,19 +1473,12 @@ class ShellActivity final : public Activity {
     if (!buddyValue) return;
     auto& drawing=buddyDrawing;
     if (!widgets::Buddy::layoutBuddy(*buddyValue,widgetBox(index),drawing)) return;
-    buddyText(r,drawing.title,tr(STR_HOME_BUDDY),240,true);
+    buddyText(r,drawing.title,tr(STR_HOME_BUDDY),192,true,UI_10_FONT_ID);
+    buddyOwl(r,{r.width-31,6,21,21});
     const auto state=buddyValue ? widgets::Buddy::buddyState(*buddyValue) : StatsCardState::Unavailable;
     if (state==StatsCardState::Ready) {
-      static constexpr int8_t outline[][2]={{4,7},{3,2},{9,5},{10,5},{10,4},{11,4},{12,4},{13,4},{14,4},{14,5},{15,5},{21,2},{20,7},{21,10},{21,13},{20,15},{20,17},{18,19},{17,20},{15,21},{12,21},{9,21},{7,20},{6,19},{4,17},{4,15},{3,13},{3,10},{4,7}};
-      const auto owl=drawing.owl;
-      const int x=r.x+owl.x,y=r.y+owl.y;
-      for (unsigned i=1;i<sizeof(outline)/sizeof(outline[0]);++i)
-        renderer.drawLine(x+outline[i-1][0]*owl.width/24,y+outline[i-1][1]*owl.height/24,x+outline[i][0]*owl.width/24,y+outline[i][1]*owl.height/24,2,true);
-      renderer.drawLine(x+6*owl.width/24,y+10*owl.height/24,x+9*owl.width/24,y+10*owl.height/24,2,true);
-      renderer.drawLine(x+15*owl.width/24,y+10*owl.height/24,x+18*owl.width/24,y+10*owl.height/24,2,true);
-      renderer.drawLine(x+10*owl.width/24,y+14*owl.height/24,x+12*owl.width/24,y+16*owl.height/24,2,true);
-      renderer.drawLine(x+12*owl.width/24,y+16*owl.height/24,x+14*owl.width/24,y+14*owl.height/24,2,true);
-      buddyCaption(r,drawing.message,tr(STR_HOME_BUDDY_MESSAGE),224,true);
+      buddyOwl(r,drawing.owl);
+      buddyText(r,drawing.message,tr(STR_HOME_BUDDY_MESSAGE),128,true,BITTER_14_FONT_ID);
       char text[96];
       if (buddyValue->seconds<60) std::snprintf(text,sizeof(text),"%s",buddyValue->stale?tr(STR_HOME_BUDDY_SAVED_SUBMINUTE):tr(STR_HOME_BUDDY_SUBMINUTE));
       else std::snprintf(text,sizeof(text),buddyValue->stale?tr(STR_HOME_BUDDY_SAVED_FORMAT):tr(STR_HOME_BUDDY_MINUTES_FORMAT),static_cast<unsigned long>(buddyValue->seconds/60));
