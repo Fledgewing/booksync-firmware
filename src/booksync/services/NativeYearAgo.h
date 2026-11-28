@@ -39,6 +39,7 @@ class NativeYearAgoWorker {
   struct Total {
     uint64_t seconds = 0, last = 0;
     uint32_t ordinal = 0, stop = 0, pages = 0;
+    uint8_t percent = 0;
     bool stopKnown = false;
   };
   storage::Index& index_;

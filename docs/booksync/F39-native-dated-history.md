@@ -57,3 +57,5 @@ largest heap blocks and task high-water marks; PSRAM on Pro is separate. No cach
 reset is required, and no device or serial port was used for this change.
 
 The existing PageJournal append routine is unchanged and retains its measured 288-byte Pro frame. Compiler stack reports include all journal methods; the new dated worker is gated at 256 bytes. Original reader publication and recovery behavior stay covered by the retained journal tests.
+
+The latest captured whole-book fraction is published independently of a page stop. EPUB chapter pages remain unknown, while a validated BSP1 fraction supplies a known percentage, including zero. Two independent cases verify 37% with no page stop and known 0%. The provider suite now contains 22 cases; the slice adds 29 cases including journal recovery and Library retirement.

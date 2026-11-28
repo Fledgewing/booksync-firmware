@@ -156,6 +156,7 @@ bool NativeYearAgoWorker::readVisit() {
     total.stopKnown = opened->format == 2 || opened->format == 3;
     total.stop = total.stopKnown ? event.page + 1 : 0;
     total.pages = total.stopKnown ? event.pages : 0;
+    total.percent = uint8_t(uint64_t(event.fraction) * 100 / event.scale);
   }
   return true;
 }
@@ -182,6 +183,8 @@ bool NativeYearAgoWorker::publishSelection() {
   published_.stopKnown = total.stopKnown;
   published_.stop = total.stop;
   published_.pages = total.pages;
+  published_.percent = total.percent;
+  published_.percentKnown = true;
   published_.year = day_.year;
   published_.month = day_.month;
   published_.day = day_.day;
