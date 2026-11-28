@@ -229,8 +229,7 @@ class CatalogActivity final : public Activity {
     if (hitCount_ < hits_.size()) hits_[hitCount_++] = {r, index, action};
   }
   void button(Rect r, const char* label, uint8_t index, uint8_t action = 0, int size = 16, bool centered = true) const {
-    renderer.drawRect(r.x, r.y, r.width, r.height, 1, true);
-    if (catalogFocused(index) && !action) paintCatalogFocus(r);
+    BookSyncPresentation::outline(renderer, presentation(), r, catalogFocused(index) && !action);
     const int inset = catalogPixels(centered ? 16 : 12);
     text(Rect{r.x + inset, r.y + catalogPixels(14), r.width - inset * 2, r.height - catalogPixels(18)}, label, size,
          false, centered ? 1 : 0);
@@ -492,19 +491,16 @@ class CatalogActivity final : public Activity {
     const bool groups = panel == Panel::Groups, sources = panel == Panel::Sources;
     if (!sources) {
       const auto filter = catalogRect(16, 68, groups ? 75 : 61, 48);
-      renderer.drawRect(filter.x, filter.y, filter.width, filter.height, 1, true);
-      if (catalogFocused(count)) paintCatalogFocus(filter);
-      text(catalogRect(28, 83, groups ? 62 : 45, 22), groups ? tr(STR_CATALOG_FILTER_ACTIVE) : tr(STR_CATALOG_FILTER),
-           15);
+      BookSyncPresentation::pill(renderer, presentation(), filter,
+                                 groups ? tr(STR_CATALOG_FILTER_ACTIVE) : tr(STR_CATALOG_FILTER),
+                                 catalogFocused(count));
       hit(filter, count, 5);
       if (groups) {
         const auto chip = catalogRect(101, 68, 122, 48);
-        renderer.drawRect(chip.x, chip.y, chip.width, chip.height, 1, true);
-        if (catalogFocused(count * 2 + 3)) paintCatalogFocus(chip);
-        text(catalogRect(113, 83, 104, 22),
-             catalog_->catalogRoot() == CatalogRoot::Authors ? tr(STR_CATALOG_BY_AUTHOR_REMOVE)
-                                                             : tr(STR_CATALOG_BY_SERIES_REMOVE),
-             15);
+        BookSyncPresentation::pill(renderer, presentation(), chip,
+                                   catalog_->catalogRoot() == CatalogRoot::Authors ? tr(STR_CATALOG_BY_AUTHOR_REMOVE)
+                                                                                   : tr(STR_CATALOG_BY_SERIES_REMOVE),
+                                   catalogFocused(count * 2 + 3));
         hit(chip, count * 2 + 3);
       }
     }
@@ -715,8 +711,7 @@ class CatalogActivity final : public Activity {
       for (uint8_t i = 0; i < catalog_->catalogChoices().count; ++i) {
         const int y = top + 148 + i * 64;
         const auto action = catalogRect(46, y, 388, 52);
-        renderer.drawRect(action.x, action.y, action.width, action.height, 1, true);
-        if (catalogFocused(i)) paintCatalogFocus(action);
+        BookSyncPresentation::outline(renderer, presentation(), action, catalogFocused(i));
         text(catalogRect(59, y + 16, 255, 24), catalog_->catalogChoices().rows[i].label.data(), 16, true);
         const auto& choice = catalog_->catalogChoices().rows[i];
         if (choice.bytesKnown)
