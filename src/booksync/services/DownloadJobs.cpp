@@ -12,6 +12,9 @@
 #include <openssl/sha.h>
 #endif
 namespace booksync {
+namespace { void (*nativeAcquisitionCapture)(const DownloadSpec&) = nullptr; }
+void bindNativeAcquisitionCapture(void (*observer)(const DownloadSpec&)) { nativeAcquisitionCapture=observer; }
+
 namespace {
 constexpr std::array<uint8_t, 8> Magic{'B', 'S', 'D', 'L', 3, 0, 0, 0};
 uint32_t checksum(const void* data, size_t n, uint32_t hash = 2166136261u) {
@@ -606,9 +609,10 @@ void DownloadJobs::tick(DeliveryTicket current) {
       }
       logReplacement(record_.spec, record_.previous);
     }
-    if (firstAppearance_ && ports_.acquired) {
+    if (firstAppearance_) {
       firstAppearance_ = false;
-      ports_.acquired(ports_.acquiredContext, record_.spec);
+      if(ports_.acquired) ports_.acquired(ports_.acquiredContext, record_.spec);
+      else if(nativeAcquisitionCapture) nativeAcquisitionCapture(record_.spec);
     }
     settle(DownloadState::Complete);
     return;

@@ -9,6 +9,8 @@
 #include <cstring>
 #if defined(ARDUINO) && !defined(SIMULATOR)
 #include <mbedtls/sha256.h>
+#elif defined(__APPLE__)
+#include <CommonCrypto/CommonDigest.h>
 #else
 #include <openssl/sha.h>
 #endif
@@ -22,6 +24,11 @@ struct SourceFile::Hash {
   bool begin() { return mbedtls_sha256_starts(&state, 0) == 0; }
   bool add(const uint8_t* p, size_t n) { return mbedtls_sha256_update(&state, p, n) == 0; }
   bool finish(uint8_t* p) { return mbedtls_sha256_finish(&state, p) == 0; }
+#elif defined(__APPLE__)
+  CC_SHA256_CTX state{};
+  bool begin() { return CC_SHA256_Init(&state) == 1; }
+  bool add(const uint8_t* p, size_t n) { return CC_SHA256_Update(&state, p, static_cast<CC_LONG>(n)) == 1; }
+  bool finish(uint8_t* p) { return CC_SHA256_Final(p, &state) == 1; }
 #else
   SHA256_CTX state{};
   bool begin() { return SHA256_Init(&state) == 1; }

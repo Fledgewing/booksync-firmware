@@ -5,6 +5,8 @@ namespace booksync {
 class RemindersFacade;
 struct ReminderActivity;
 void bindReminderActivity(void (*)(ReminderActivity));
+class DustCapture;
+void bindDustSource(DustCapture* (*)(), void (*)());
 class DeviceBridge;
 void bindDeviceBridge(DeviceBridge*);
 bool deviceStatusWanted();

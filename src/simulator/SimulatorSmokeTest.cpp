@@ -1,3 +1,4 @@
+#include "../../test/simulator/DustProviderScenario.h"
 #include "../../test/simulator/AcquisitionSourceScenario.h"
 #ifdef SIMULATOR
 
@@ -12224,6 +12225,7 @@ bool simulatorInterceptNetworkRestart(const uint32_t target, const uint32_t payl
 void runSimulatorUpgradeBootScenario() { runActivationScenario(); }
 
 void prepareSimulatorSmokeState() {
+  dustProviderScenario::run();
   acquisitionSourceScenario::run();
   runNativeEvidenceScenario();
   runNativeApplicationScenario();

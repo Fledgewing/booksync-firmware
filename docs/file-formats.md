@@ -3166,3 +3166,33 @@ Unfinished work is retained at the 1,024-round bound. Existing captures, replies
 intents and results remain unchanged. File framing/round markers never prove a
 remote commit to another entry, account or source. Native projection/mapping must
 independently validate source, user generation, UUID and closed-reader ownership.
+
+## Gathering dust acquisition metadata (initial version 1)
+
+The /.booksync/dust.journal file and .tmp/.bak sidecars use the existing BSLJ
+container and F06 publication, separately from native reader history.
+Root owns the sole writer; Home readers never mutate their recovered copy.
+Adapter and owner are the neutral native / local-unbound tuple.
+
+- The native-dust-session entry has a 20-byte BDE1 payload: magic followed by
+  a complete independently issued 16-byte random nonce. The container issues
+  its session ID.
+- The native-dust-file entry has BDF1, then little-endian session ID (8), full
+  nonce (16), book UUID (16), edition UUID (16), source SHA-256 (32), verified
+  byte size (8), server/account/path lengths (2 each), then their exact bytes.
+  Lengths are 1–63, 1–63 and 1–239, without implicit terminators. The header is
+  106 bytes. Future magics and malformed tuples stay unsupported.
+  An empty claim checkpoint is an unopened positive acquisition; exactly BDO1
+  records its observed opening.
+- The session checkpoint is 26-byte BDP1: revision (8), complete flag (1),
+  known-day flag (1), signed local epoch day (8, two's-complement little-endian)
+  and pick (4). Flags are zero/one, unknown day has zero day, and pick is at most
+  63. Each mutation writes an incomplete new revision before claim/pick changes,
+  and confirms it only after every change persists.
+
+No partial or older revision establishes never-opened status. The consumed RTC
+proof must match the complete session, nonce and revision; cold or interrupted
+boots have no continuation authority. Source verification and full path/edition
+comparisons remain mandatory. FAT modification dates are read-only file-age
+metadata and never establish an acquisition claim. Native reader progress,
+annotations, statistics and EPUB-cache formats do not change.

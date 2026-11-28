@@ -87,3 +87,7 @@ env.AddBuildMiddleware(finish_frames, "*/ClippingStore.cpp")
 # Lookup words remain in caller-owned workspaces, including aggregate resets.
 env.AddBuildMiddleware(bounded_reading_frame, "*/LookupPool.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/LookupHistorySource.cpp")
+
+# F40w local eligibility keeps all decode and ranking scratch off task frames.
+for source in ("DustCapture.cpp", "DustWorker.cpp", "DustRuntime.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, "*/" + source)

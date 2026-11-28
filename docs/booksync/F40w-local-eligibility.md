@@ -1,0 +1,19 @@
+# BookSync local acquisition eligibility (F40w-3)
+
+This prerequisite publishes one bounded Gathering dust projection through Library on X4 Pro and X4 Classic. It has no widget renderer. X3 rejects raw requests before allocating or reading the source.
+
+A completed first acquisition enters through the existing serialized DownloadJobs owner, after verified publication and durable identity/path linking. The composition-root fallback observes that event when the owner has no explicit acquisition port. Recovered already-present files and in-place copy replacements cannot mint a claim. Metadata failures leave the downloaded file and native reader outcome unchanged.
+
+The optional Root producer owns exactly one /.booksync/dust.journal writer, using the existing BSLJ/F06 codec. It does not consume native reader-history slots or add a sync writer. A session has an independently issued 128-bit random nonce. Claims retain full account/server scope, issued book/edition IDs, exact verified SHA-256, verified size and full path. A neutral native-reader opening observer marks matching claims before native F09 handling. Nonmatching and previously marked openings use a bounded in-memory lookup and do no additional storage I/O; hashes only accelerate full-path comparisons.
+
+Each mutation checkpoints an incomplete new session revision, changes its claims or pick, then confirms that revision. A failed step revokes eligibility. The clean-sleep RTC proof includes the complete nonce, session and revision with a checksum; only an actual deep-sleep reset can consume it. Cold, watchdog and interrupted boots cannot reuse old claims. Restore checks the current epoch and complete durable revision, so an older backup cannot revive authority. No eligibility follows from absent F09 rows or filesystem dates.
+
+The Home worker holds a read-only snapshot. It joins claims to current index paths, rejects conflicting known editions, excludes opened claims, deduplicates full paths and verifies current bytes with SourceFile. At most 4 KiB are hashed per main-loop turn, with no open handle between reads. Unknown, future, truncated, oversized and unavailable data never become a partial known pool. F39 Discover supplies deterministic daily SHA ordering. Next is deferred through Library and checkpoints the same Root writer; stale tokens cannot change a later pick.
+
+File age comes only from a valid FAT modification date and a known validated clock. It is labelled file age, never acquisition or added date. Unknown or future metadata stays unknown. Count and bytes describe positively verified eligible files.
+
+The fallible Home worker is below 24 KiB, plus one at-most-2-KiB source checker and its at-most-256-byte reusable hash state. Root capture scratch and opening accelerator are below 8 KiB, allocating only for a requested source, new acquisition or trusted continuation. These workspaces exceed task-stack limits, require no PSRAM and are released with their stated lifetimes. Paint performs no file reads, allocation or ranking.
+
+Tests cover capture/restore, publication failures, file proofs, deduplication, clock, Next, cached Library access, combined-window byte accounting and X3 admission. The native probe exercises production download → durable index → Root → Library, then the real Bridge opening seam. It preserves native bytes and verifies that F09 contains only its original opening records. Profile/build receipts and sizes are recorded in the PR.
+
+Later hardware acceptance: on X4 Pro and Classic, explicitly download two new files, add Gathering dust after its UI PR is integrated, cycle Next and resume after a clean sleep. Open the selected file and confirm it leaves the pool. Verify that a cold reset yields Not saved for unproven old claims, an unknown clock hides file age, and X3 has neither requests nor new capture. No device or serial access is performed here.
