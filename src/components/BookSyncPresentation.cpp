@@ -162,8 +162,10 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
   }
 #endif
   const auto h = f.header(), b = f.back();
-  r.drawRoundedRect(b.x, b.y, b.width, b.height, 1, b.height / 2, true);
-  text(r, f, b, tr(STR_BACK), Type::Section, true);
+  r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
+  char backLabel[128];
+  std::snprintf(backLabel, sizeof(backLabel), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
+  text(r, f, b, backLabel, Type::Label, true);
   const int x = b.x + b.width + f.unit(14), right = iconLabel ? f.icon().x - f.unit(10) : h.x + h.width - f.unit(12);
   text(r, f, Rect{x, h.y + f.unit(3), right - x, f.unit(28)}, tr(STR_BOOKSYNC_NAME), Type::Brand);
   text(r, f, Rect{x, h.y + f.unit(29), right - x, f.unit(24)}, subtitle, Type::Caption);
@@ -174,13 +176,15 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
   }
   r.drawLine(h.x, h.y + h.height, h.x + h.width - 1, h.y + h.height);
 }
-void footer(const GfxRenderer& r, const Frame& f, const char* screen) {
+void footer(const GfxRenderer& r, const Frame& f, const char*) {
   const auto b = f.footer();
   r.drawLine(b.x, b.y, b.x + b.width - 1, b.y);
-  char label[128];
-  std::snprintf(label, sizeof(label), tr(STR_BOOKSYNC_SCREEN_FORMAT), screen);
-  text(r, f, Rect{b.x + f.unit(18), b.y + f.unit(8), b.width - f.unit(36), b.height - f.unit(16)}, label,
-       Type::Caption);
+  const int pad = f.unit(18), available = (b.width - 3 * pad) / 2;
+  const Rect left{b.x + pad, b.y + f.unit(8), available, b.height - f.unit(16)};
+  text(r, f, left, tr(STR_BOOKSYNC_FOOTER_HINT), Type::Caption);
+  const char* brand = tr(STR_BOOKSYNC_FOOTER_BRAND);
+  const int width = std::min(available, r.getTextWidth(font(Type::Caption), brand));
+  text(r, f, Rect{b.x + b.width - pad - width, left.y, width, left.height}, brand, Type::Caption);
 }
 void section(const GfxRenderer& r, const Frame& f, Rect box, const char* label) {
   text(r, f, box, label, Type::Section);

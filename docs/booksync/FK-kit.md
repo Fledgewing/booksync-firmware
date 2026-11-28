@@ -11,6 +11,8 @@ Reuse: `TouchActionButtons::vertical` and `indexAt` remain the shared action
 geometry/hit-test seam; `horizontal` and opt-in appearances extend it without
 changing existing callers. `GfxRenderer::drawRoundedRect`, `fillRoundedRect`,
 `getTextWidth` and `getTextVerticalBounds` supply drawing and measurement.
+The header uses a bold “‹ Back” capsule with a two-pixel outline. The footer
+places “Tap a choice” at the left and “BookSync 0.12” at the right.
 The kit intentionally avoids `CompactHeader`/theme status reads because these
 Library screens must render cached presentation values only.
 
