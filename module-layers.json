@@ -10313,8 +10313,8 @@
       "role": "interface"
     },
     "src/booksync/interface/SyncWidget.h": {
-      "role": "interface",
-      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off."
+      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
+      "role": "interface"
     },
     "src/booksync/interface/TimeWidgets.h": {
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
@@ -11028,12 +11028,12 @@
       "role": "services"
     },
     "src/booksync/services/widgets/Sync.cpp": {
-      "role": "services",
-      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off."
+      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Sync.h": {
-      "role": "services",
-      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off."
+      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
+      "role": "services"
     },
     "src/booksync/services/widgets/TimeProjection.h": {
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
@@ -11719,12 +11719,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/Sync.cpp": {
-      "role": "ui",
-      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off."
+      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Sync.h": {
-      "role": "ui",
-      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off."
+      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/TimeDrawing.h": {
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
