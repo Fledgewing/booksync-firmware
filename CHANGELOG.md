@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- BookSync account simulator checks no longer require an undeclared Pillow installation.
+
 - BookSync Home retains an independently saved account best-streak record when native history is unavailable.
 
 - BookSync Home keeps every installed widget reachable in Add through Classic button focus and Pro touch scrolling.

@@ -8,7 +8,6 @@ import time
 import subprocess
 import sys
 import tempfile
-from PIL import Image
 from presentation_kit import check_geometry
 root = Path(__file__).resolve().parents[2]
 profile = sys.argv[1]
@@ -44,9 +43,18 @@ with tempfile.TemporaryDirectory(prefix='booksync-account-forms-') as temporary:
 check_geometry(geometry)
 # Positive control retains the phone QR; both waiting variants have a clear
 # middle panel, so a stale QR or readable link cannot silently reappear.
-with Image.open(out / 'account-phone.pgm') as phone:
-    assert phone.crop((phone.width // 4, 260, phone.width * 3 // 4, 400)).getextrema()[0] == 0
+def panel_extrema(name, top, bottom=None):
+    # Scenario exports are uncompressed P5; keep CI's pixel guards dependency-free.
+    header, dimensions, maximum, pixels = (out / (name + '.pgm')).read_bytes().split(b'\n', 3)
+    width, height = map(int, dimensions.split())
+    assert header == b'P5' and maximum == b'255' and len(pixels) == width * height
+    bottom = height - 100 if bottom is None else bottom
+    assert 0 <= top < bottom <= height
+    panel = b''.join(pixels[y * width + width // 4:y * width + width * 3 // 4] for y in range(top, bottom))
+    return min(panel), max(panel)
+
+
+assert panel_extrema('account-phone', 260, 400)[0] == 0
 for name in ('account-wait', 'account-long-wait'):
-    with Image.open(out / (name + '.pgm')) as waiting:
-        assert waiting.crop((waiting.width // 4, 400, waiting.width * 3 // 4, waiting.height - 100)).getextrema() == (255, 255)
+    assert panel_extrema(name, 400) == (255, 255)
 print(f'BookSync F37b {profile}: 14 captures, picker/entry/Check/Back/epoch/closed-form/paint PASS')

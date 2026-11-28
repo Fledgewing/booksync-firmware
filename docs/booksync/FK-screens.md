@@ -12,7 +12,7 @@ Waiting neither prepares nor draws a QR/link. Phone sign-in retains the QR and
 complete wrapped public approval link, including the long-link fixture. Large
 links use a compact QR so the readable URL and three actions remain in bounds.
 Typography follows the final firmware approval set when duplicate account
-crops show older type variants. The footer follows the requested `BookSync · screen` wording; approval stamps
+crops show older type variants. The footer shows “Tap a choice” at left and “BookSync 0.12” at right; approval stamps
 and review annotations in reference images are not product copy.
 
 `account_forms.py`, `account_surface.py` and `upgrade_notice.py` exercise the
