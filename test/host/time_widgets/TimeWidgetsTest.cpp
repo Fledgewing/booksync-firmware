@@ -233,7 +233,7 @@ TEST(TimeHost, ScalarCardsDoNotShrinkAnAvailableFourCoverBudget) {
   WidgetHost host(f);
   host.enter();
   host.pollWidgets();
-  EXPECT_EQ(f.lastBatch.windows[0].limit, widgets::Shelf::request(WindowSource::Recent).limit);
+  EXPECT_EQ(f.lastBatch.windows[0].limit, widgets::Shelf::request(WindowSource::Recent, false).limit);
   EXPECT_EQ(f.batches, 1u);
 }
 TEST(TimeHost, InvalidTypedValuesAreIsolatedBeforePainting) {
