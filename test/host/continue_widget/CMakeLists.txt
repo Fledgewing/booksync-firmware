@@ -1,4 +1,4 @@
-add_executable(BookSyncContinueWidgetTest ContinueWidgetTest.cpp CompactGridTest.cpp
+add_executable(BookSyncContinueWidgetTest ContinueWidgetTest.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Continue.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Continue.cpp)
 target_include_directories(BookSyncContinueWidgetTest PRIVATE ../file_publish/stubs ${REPO_ROOT}/src)

@@ -34,7 +34,6 @@
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/system/CatalogScreen.h"
-#include "booksync/ui/CompactGrid.h"
 #include "booksync/ui/EditorAddRemove.h"
 #include "booksync/ui/Home.h"
 #include "booksync/ui/WidgetHost.h"
