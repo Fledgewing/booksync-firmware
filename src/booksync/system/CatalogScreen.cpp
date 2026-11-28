@@ -571,7 +571,11 @@ class CatalogActivity final : public Activity {
       top += cardHeight + f.unit(12);
     }
     const bool paged = catalog_->catalogHasMore() || catalog_->catalogOffset();
-    kit::footer(renderer, f, tr(STR_SERIES_TITLE), paged ? "" : nullptr);
+    kit::footer(renderer, f, tr(STR_SERIES_TITLE),
+                paged     ? ""
+                : f.touch ? tr(STR_SERIES_TAP_CHOOSE)
+                          : tr(STR_SERIES_BUTTON_HINT),
+                tr(STR_SERIES_CONTEXT));
     if (paged) {
       TouchActionButtons::Layout layout;
       layout.container = Rect{bounds.x + f.unit(18), f.footer().y + f.unit(5), f.unit(118), f.unit(40)};

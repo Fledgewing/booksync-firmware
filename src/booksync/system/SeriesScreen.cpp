@@ -443,7 +443,7 @@ class SeriesActivity final : public Activity {
            message);
       if (series_.retryEnabled()) {
         const auto retry = retryButton();
-        action(retry, tr(STR_RETRY), !CROSSINK_APP_CAP_TOUCH && focus_ == 0, false, true);
+        action(retry, tr(STR_RETRY), !CROSSINK_APP_CAP_TOUCH && focus_ == 0);
       }
       return;
     }
@@ -502,7 +502,7 @@ class SeriesActivity final : public Activity {
            : !series_.downloadEnabled() ? tr(STR_SERIES_UNAVAILABLE_SOURCE)
            : plan.count                 ? tr(STR_SERIES_DOWNLOAD_NEXT)
                                         : tr(STR_SERIES_DOWNLOADS_MORE),
-           !CROSSINK_APP_CAP_TOUCH && focus_ == 0, !series_.downloadEnabled(), true);
+           !CROSSINK_APP_CAP_TOUCH && focus_ == 0, !series_.downloadEnabled());
     text(Rect{s.x + seriesScale(16), membersY(), seriesScale(130), memberLine_}, tr(STR_SERIES_MEMBERS), true,
          memberFont());
     char range[72];
@@ -1234,8 +1234,7 @@ class SeriesActivity final : public Activity {
     else
       std::snprintf(leading, sizeof(leading), "%s",
                     CROSSINK_APP_CAP_TOUCH ? tr(STR_SERIES_TAP_CHOOSE) : tr(STR_SERIES_BUTTON_HINT));
-    BookSyncPresentation::footer(renderer, chrome(), tr(STR_SERIES_TITLE),
-                                 series_.scene() == SeriesScene::Page && series_.members().count ? leading : nullptr);
+    BookSyncPresentation::footer(renderer, chrome(), tr(STR_SERIES_TITLE), leading, tr(STR_SERIES_CONTEXT));
 #ifdef SIMULATOR
     BookSyncPresentation::setGeometrySink(nullptr);
 #endif
