@@ -30,8 +30,6 @@ class EditorAddRemove {
                                     WidgetKind::Week, WidgetKind::Streak, WidgetKind::Year, WidgetKind::Monthly,
                                     WidgetKind::Today, WidgetKind::Pages, WidgetKind::When, WidgetKind::Records,
                                     WidgetKind::Goal, WidgetKind::Forecast};
-                                    WidgetKind::Week,     WidgetKind::Streak, WidgetKind::Year,    WidgetKind::Monthly,
-                                    WidgetKind::Today, WidgetKind::Pages, WidgetKind::When, WidgetKind::Records, WidgetKind::Goal, WidgetKind::Forecast};
     if (library_.homePage().textOnly)
       return index == 0 ? WidgetKind::Continue : index == 1 ? WidgetKind::Shelf : WidgetKind::Browse;
     return index < uint8_t(WidgetKind::Count) - 1 ? kinds[index] : WidgetKind::Continue;
