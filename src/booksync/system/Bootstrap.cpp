@@ -37,6 +37,7 @@
 #include "booksync/ui/EditorAddRemove.h"
 #include "booksync/ui/Home.h"
 #include "booksync/ui/WidgetHost.h"
+#include "booksync/ui/CompactGrid.h"
 #include "booksync/ui/widgets/Continue.h"
 #include "booksync/ui/widgets/Forecast.h"
 #include "booksync/ui/widgets/Goal.h"
@@ -257,14 +258,11 @@ class ShellActivity final : public Activity {
                            widgets->page();
     const auto& p = pg.widgets[index];
     if (!pg.textOnly) {
-      // Approved compact six-row viewport: 12 px side margins, 8 px gutters,
-      // six px below the existing header and 42 px for the footer. Persisted
-      // custom grids keep their own row/column counts and are never rewritten.
-      const int top = header.y + header.height + 6;
-      const int height = safe.y + safe.height - top - 42 + 8;
-      const int width = safe.width - 24 + 8;
-      return Rect{safe.x + 12 + width * p.x / pg.cols, top + height * p.y / pg.rows, width * p.w / pg.cols - 8,
-                  height * p.h / pg.rows - 8};
+      int topInset, rightInset, bottomInset, leftInset;
+      renderer.getOrientedViewableTRBL(&topInset, &rightInset, &bottomInset, &leftInset);
+      const auto tile = CompactGrid::forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset,
+                                                  rightInset, bottomInset, leftInset, pg.cols, pg.rows).compactTile(p);
+      return Rect{tile.x, tile.y, tile.width, tile.height};
     }
     const int top = header.y + header.height + 16;
     const int height = safe.y + safe.height - top - 56;

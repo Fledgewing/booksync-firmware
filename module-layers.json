@@ -15379,6 +15379,10 @@
     "src/booksync/ui/widgets/Canvas.h": {
       "role": "ui",
       "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint."
+    },
+    "src/booksync/ui/CompactGrid.h": {
+      "role": "ui",
+      "rationale": "F40w compact six-row geometry preserves stored grids and reserves the shared footer once on both X4 profiles; pure Library presentation values only."
     }
   },
   "generators": {
