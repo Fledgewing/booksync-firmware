@@ -1087,9 +1087,9 @@ class ShellActivity final : public Activity {
       else if (!(minutes % 60)) std::snprintf(caption,sizeof(caption),tr(STR_HOME_ROUTE_ABOUT_HOURS_FORMAT),static_cast<unsigned long>(minutes/60));
       else std::snprintf(caption, sizeof(caption), tr(STR_HOME_ROUTE_ABOUT_FORMAT), static_cast<unsigned long>(minutes / 60),
                     static_cast<unsigned long>(minutes % 60));
-      routeText(rect, drawing.end, caption,179,true,UI_10_FONT_ID);
+      routeText(rect, drawing.endCaption, caption,179,true,UI_10_FONT_ID);
     } else
-      routeText(rect, drawing.end, tr(STR_HOME_ROUTE_PACE_UNKNOWN),179,true,UI_10_FONT_ID);
+      routeText(rect, drawing.endCaption, tr(STR_HOME_ROUTE_PACE_UNKNOWN),179,true,UI_10_FONT_ID);
     for (int x : {drawing.firstArrowX, drawing.secondArrowX}) {
       renderer.drawLine(rect.x + x, rect.y + 56, rect.x + x + 5, rect.y + 61);
       renderer.drawLine(rect.x + x + 5, rect.y + 61, rect.x + x, rect.y + 66);

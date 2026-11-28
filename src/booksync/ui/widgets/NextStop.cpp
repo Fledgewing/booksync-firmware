@@ -30,7 +30,7 @@ bool NextStop::layoutNextStop(const NextStopWidget& routeValue, WidgetBox box, N
     out.endHeading = {x3, 34, width, 14};
     out.current = {10, 53, width, 34};
     out.next = {x2, 53, width, 34};
-    out.end = {x3, 53, width, 25};
+    out.endCaption = {x3, 53, width, 25};
     out.firstArrowX = 10 + width + 3;
     out.secondArrowX = x2 + width + 3;
     if (routeValue.stale) out.stale = {10, box.height - 16, box.width - 20, 14};

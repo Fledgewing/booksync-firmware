@@ -151,18 +151,6 @@ WidgetView WidgetHost::view(uint8_t widget) const {
                                                                : WidgetState::NotSaved;
     return {mapped, nullptr, 0, 0, statsValue->stale};
   }
-  if (page_.widgets[widget].kind == WidgetKind::NextStop) {
-    const auto* routeValue = nextStopCard(widget);
-    if (!routeValue) return 255;
-    const auto state = widgets::NextStop::routeState(*routeValue);
-    if (state != RouteCardState::Unavailable && state != RouteCardState::Oversize) return 255;
-    const auto hitCell = widgets::NextStop::routeRetryCell(itemBox);
-    return hitCell.width && x >= hitCell.x && x < hitCell.x + hitCell.width && y >= hitCell.y &&
-                   y < hitCell.y + hitCell.height
-               ? 0
-               : 255;
-  }
-  if (page_.widgets[widget].kind != WidgetKind::Shelf) return 0;
   if (isTimeWidget(page_.widgets[widget].kind)) {
     const auto* clock = clockCard(widget);
     const auto* moon = moonCard(widget);
@@ -260,6 +248,18 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
 }
 uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y) const {
   if (widget >= page_.count) return 255;
+  if (page_.widgets[widget].kind == WidgetKind::NextStop) {
+    const auto* routeValue = nextStopCard(widget);
+    if (!routeValue) return 255;
+    const auto state = widgets::NextStop::routeState(*routeValue);
+    if (state != RouteCardState::Unavailable && state != RouteCardState::Oversize) return 255;
+    const auto hitCell = widgets::NextStop::routeRetryCell(itemBox);
+    return hitCell.width && x >= hitCell.x && x < hitCell.x + hitCell.width && y >= hitCell.y &&
+                   y < hitCell.y + hitCell.height
+               ? 0
+               : 255;
+  }
+  if (page_.widgets[widget].kind != WidgetKind::Shelf) return 0;
   if (isTimeWidget(page_.widgets[widget].kind)) {
     if (!widgets::timeBoxFits(itemBox)) return 255;
     const auto state = view(widget).viewState;

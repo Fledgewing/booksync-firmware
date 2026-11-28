@@ -4,7 +4,7 @@
 #include "booksync/ui/WidgetHost.h"
 namespace booksync::widgets {
 struct NextStopDrawing {
-  WidgetCell title{}, currentHeading{}, nextHeading{}, endHeading{}, current{}, next{}, end{}, stale{}, message{},
+  WidgetCell title{}, currentHeading{}, nextHeading{}, endHeading{}, current{}, next{}, endCaption{}, stale{}, message{},
       retryTarget{};
   int firstArrowX = 0, secondArrowX = 0;
 };

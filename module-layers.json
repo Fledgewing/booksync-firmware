@@ -10281,8 +10281,8 @@
       "role": "interface"
     },
     "src/booksync/interface/NextStop.h": {
-      "role": "interface",
-      "rationale": "Concrete cached native chapter route; no reader handles, acquisition or server fields."
+      "rationale": "Concrete cached native chapter route; no reader handles, acquisition or server fields.",
+      "role": "interface"
     },
     "src/booksync/interface/PersonalWidgets.h": {
       "rationale": "F40w production personal prerequisite: bounded original-native saved passage source and cached Library publication; exact identities, frozen generation, full row/byte budgets, no paint I/O or second writer.",
@@ -10992,12 +10992,12 @@
       "role": "services"
     },
     "src/booksync/services/widgets/NextStop.cpp": {
-      "role": "services",
-      "rationale": "Independent state and pace projection; no Series-next-book substitution."
+      "rationale": "Independent state and pace projection; no Series-next-book substitution.",
+      "role": "services"
     },
     "src/booksync/services/widgets/NextStop.h": {
-      "role": "services",
-      "rationale": "F39 projection options for the current native book only."
+      "rationale": "F39 projection options for the current native book only.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Pages.cpp": {
       "rationale": "F40w approved Today/page-visit projection and pure bounded summary layout; independent native/account availability, no writer or paint I/O.",
@@ -11679,12 +11679,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/NextStop.cpp": {
-      "role": "ui",
-      "rationale": "Read-only route geometry; isolated Retry only if its target can be drawn."
+      "rationale": "Read-only route geometry; isolated Retry only if its target can be drawn.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/NextStop.h": {
-      "role": "ui",
-      "rationale": "One pure 2x1 geometry renderer and bounded value validation."
+      "rationale": "One pure 2x1 geometry renderer and bounded value validation.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Pages.cpp": {
       "rationale": "F40w approved Today/page-visit projection and pure bounded summary layout; independent native/account availability, no writer or paint I/O.",
