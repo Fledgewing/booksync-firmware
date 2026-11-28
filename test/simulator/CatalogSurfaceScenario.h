@@ -9,6 +9,7 @@
 #include "../host/catalog_surface/SceneFixture.h"
 #include "activities/Activity.h"
 #include "booksync/system/CatalogScreen.h"
+#include "components/BookSyncPresentation.h"
 #include "components/UITheme.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
@@ -30,7 +31,8 @@ inline bool tick() {
     catalogFixture::arrange(*controller, library);
   }
   // Fixture arrangement bypasses input; publish its geometry before tapping.
-  if (scene == 6 && frame == 7 && activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered)
+  if ((scene == 6 || scene == 10) && frame == 7 &&
+      activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered)
     std::_Exit(7);
   // Exercise the actual profile input route for the group header, then Back.
   if (scene == 6 && frame == 8) {
@@ -61,7 +63,14 @@ inline bool tick() {
       std::fflush(nullptr);
       std::_Exit(5);
     }
-    mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+#if CROSSINK_APP_CAP_TOUCH
+    if (mappedInputManager.hasTouch()) {
+      const auto back = BookSyncPresentation::frame(renderer, true, false).back();
+      mappedInputManager.simulatorInjectTouchDown(back.x + back.width / 2, back.y + back.height / 2);
+      mappedInputManager.simulatorInjectTouchRelease(back.x + back.width / 2, back.y + back.height / 2);
+    } else
+#endif
+      mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
   }
   if (scene == 6 && frame == 14) {
     RenderLock lock;
@@ -69,6 +78,34 @@ inline bool tick() {
     if (controller->catalogPanel() != booksync::CatalogSurface::Panel::Groups ||
         controller->catalogFocus() != controller->catalogVisibleRows() + 3)
       std::_Exit(6);
+    controller->selectCatalogControl(0);
+  }
+  // Page forwards/backwards through the kit footer using its rendered hit regions.
+  if (scene == 10 && (frame == 8 || frame == 11)) {
+    const bool next = frame == 8;
+    auto* controller = booksync::catalogSceneController();
+    if (!controller || (!next && controller->catalogOffset() != 5)) std::_Exit(8);
+#if CROSSINK_APP_CAP_TOUCH
+    if (mappedInputManager.hasTouch()) {
+      const auto f = BookSyncPresentation::frame(renderer, true, false);
+      const auto footer = f.footer();
+      const int x = footer.x + f.unit(next ? 285 : 195), y = footer.y + footer.height / 2;
+      mappedInputManager.simulatorInjectTouchDown(x, y);
+      mappedInputManager.simulatorInjectTouchRelease(x, y);
+    } else
+#endif
+    {
+      RenderLock lock;
+      controller->selectCatalogControl(controller->catalogVisibleRows() + (next ? 2 : 1));
+      mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+    }
+  }
+  if (scene == 10 && frame == 14) {
+    RenderLock lock;
+    auto* controller = booksync::catalogSceneController();
+    if (!controller || controller->catalogOffset() ||
+        controller->catalogPanel() != booksync::CatalogSurface::Panel::Books)
+      std::_Exit(9);
     controller->selectCatalogControl(0);
   }
   if (frame < 25) return true;
