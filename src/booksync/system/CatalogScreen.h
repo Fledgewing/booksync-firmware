@@ -13,6 +13,7 @@ namespace booksync {
 std::unique_ptr<Activity> createCatalogScreen(GfxRenderer&, MappedInputManager&, Library&);
 #ifdef SIMULATOR
 CatalogSurface* catalogSceneController();
+void catalogSceneEnterSeries(uint8_t group);
 void showCatalogScene(GfxRenderer&, MappedInputManager&, Library&);
 uint32_t catalogScenePaints();
 bool writeCatalogGeometry(const char* path);

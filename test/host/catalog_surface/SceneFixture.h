@@ -168,7 +168,9 @@ class SceneLibrary final : public Library {
                                         : Availability::Ready;
     result.membershipComplete = scene != 15;
     result.matchedBooks = scene == 13 ? 0 : scene == 8 ? 6 : q.scope[0] ? 84 : 10020;
-    result.count = scene == 13 || scene == 14 || scene == 16 ? 0 : q.kind == QueryKind::Groups ? 3 : q.limit;
+    result.count = scene == 13 || scene == 14 || scene == 16 ? 0
+                   : q.kind == QueryKind::Groups             ? (q.limit < 3 ? q.limit : 3)
+                                                             : q.limit;
     result.optionTotal = q.kind == QueryKind::Groups ? (q.filter.group == QueryGroup::Author ? 24 : 18) : 0;
     result.bytes = result.count * sizeof(QueryEntry);
     result.hasMore = result.count > 0 && (q.kind == QueryKind::Groups || q.offset + result.count < result.matchedBooks);

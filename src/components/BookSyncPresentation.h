@@ -49,9 +49,20 @@ void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen,
 // compose outline with their existing wrapped labels; pill uses the kit value face.
 void outline(const GfxRenderer& renderer, const Frame& frame, Rect bounds, bool focused = false, bool rounded = true);
 void pill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false);
+void backCapsule(const GfxRenderer& renderer, const Frame& frame);
+void headerAction(const GfxRenderer& renderer, const Frame& frame, const char* label, bool search = false,
+                  bool focused = false);
+#ifdef SIMULATOR
+using GeometrySink = void (*)(Rect, const char*, bool);
+void setGeometrySink(GeometrySink sink);
+#endif
 void section(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label);
+void choicePill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, const char* value,
+                bool focused = false);
 void row(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, const char* value,
          bool focused = false, bool chevron = false, bool selected = false);
+void actionPills(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
+                 const char* const* labels, int primary, int focused);
 void drawActions(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
                  const char* const* labels, int primary, int focused);
 }  // namespace BookSyncPresentation

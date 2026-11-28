@@ -13,6 +13,9 @@
 #include "fontIds.h"
 namespace BookSyncPresentation {
 namespace {
+#ifdef SIMULATOR
+GeometrySink geometrySink = nullptr;
+#endif
 EpdFontFamily::Style weight(Type type) {
   return type == Type::Body || type == Type::Value || type == Type::Caption ? EpdFontFamily::REGULAR
                                                                             : EpdFontFamily::BOLD;
@@ -22,6 +25,13 @@ EpdFontFamily::Style weight(Type type) {
 void record(const GfxRenderer& r, Rect box, int id, int x, int y, const char* label, EpdFontFamily::Style style,
             int8_t spacing = 0) {
 #ifdef SIMULATOR
+  const auto bounds = r.getTextVerticalBounds(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing);
+  const Rect ink{x, y + bounds.top, r.getTextWidth(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing),
+                 bounds.bottom - bounds.top};
+  if (geometrySink)
+    geometrySink(ink, label,
+                 ink.x >= box.x && ink.y >= box.y && ink.x + ink.width <= box.x + box.width &&
+                     ink.y + ink.height <= box.y + box.height);
   if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
     if (FILE* f = std::fopen(path, "a")) {
       const auto ink = r.getTextVerticalBounds(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing);
@@ -58,6 +68,9 @@ unsigned prefix(const GfxRenderer& r, int id, const char* label, char (&out)[128
   return n;
 }
 }  // namespace
+#ifdef SIMULATOR
+void setGeometrySink(GeometrySink sink) { geometrySink = sink; }
+#endif
 Rect Frame::header() const { return Rect{area.x, area.y, area.width, unit(58)}; }
 Rect Frame::back() const { return Rect{area.x + unit(12), area.y + unit(7), unit(74), unit(44)}; }
 Rect Frame::backLink() const { return Rect{area.x + unit(12), area.y + unit(3), unit(50), unit(50)}; }
@@ -79,6 +92,8 @@ Frame frame(const GfxRenderer& r, bool touch, bool textDevice) {
 }
 int font(Type type, bool textDevice) {
   switch (type) {
+    case Type::SurfaceTitle:
+      return UI_12_FONT_ID;
     case Type::Title:
       return textDevice ? UI_12_FONT_ID : BITTER_14_FONT_ID;
     case Type::Label:
@@ -155,6 +170,23 @@ int paragraphHeight(const GfxRenderer& r, const Frame& f, int width, const char*
   return layoutParagraph(r, f, Rect{0, 0, width, 4096}, label, type, false);
 }
 
+void backCapsule(const GfxRenderer& r, const Frame& f) {
+  const auto b = f.back();
+  r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
+  char label[64];
+  std::snprintf(label, sizeof(label), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
+  text(r, f, b, label, Type::Label, true);
+}
+void headerAction(const GfxRenderer& r, const Frame& f, const char* label, bool search, bool focused) {
+  const auto i = f.icon();
+  r.drawRoundedRect(i.x, i.y, i.width, i.height, focused ? 2 : 1, i.width / 2, true);
+  if (search) {
+    const int diameter = f.unit(16), x = i.x + f.unit(10), y = i.y + f.unit(10);
+    r.drawRoundedRect(x, y, diameter, diameter, 1, diameter / 2, true);
+    r.drawLine(x + diameter - 1, y + diameter - 1, x + diameter + f.unit(7), y + diameter + f.unit(7));
+  } else
+    text(r, f, i, label, Type::Label, true);
+}
 void backLink(const GfxRenderer& r, const Frame& f) {
   char label[128];
   std::snprintf(label, sizeof(label), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
@@ -233,7 +265,22 @@ void row(const GfxRenderer& r, const Frame& f, Rect b, const char* label, const 
          Type::Value);
   if (chevron) text(r, f, Rect{b.x + b.width - reserved, b.y + 2, reserved, b.height - 4}, "›", Type::Label);
 }
-void drawActions(const GfxRenderer& r, const Frame& f, const TouchActionButtons::Layout& layout,
+void choicePill(const GfxRenderer& r, const Frame& f, Rect b, const char* label, const char* value, bool focused) {
+  TouchActionButtons::Layout layout;
+  layout.container = b;
+  layout.count = 1;
+  layout.buttons[0] = b;
+  const char* empty[] = {""};
+  TouchActionButtons::draw(
+      r, layout, empty, -1, focused ? 0 : -1, font(Type::Label),
+      f.textDevice ? TouchActionButtons::Appearance::Text : TouchActionButtons::Appearance::Rounded, f.touch);
+  const int pad = f.unit(12), valueWidth = std::min(b.width * 55 / 100, r.getTextWidth(font(Type::Caption), value));
+  char title[128];
+  std::snprintf(title, sizeof(title), "%s%s", f.textDevice && focused ? "› " : "", label);
+  text(r, f, Rect{b.x + pad, b.y + 2, b.width - valueWidth - 3 * pad, b.height - 4}, title, Type::Label);
+  text(r, f, Rect{b.x + b.width - pad - valueWidth, b.y + 2, valueWidth, b.height - 4}, value, Type::Caption);
+}
+void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons::Layout& layout,
                  const char* const* labels, int primary, int focused) {
   // The retained helper owns shapes/focus and shared hit-test geometry; the
   // kit owns bounded typography, including long translated action labels.
@@ -248,6 +295,10 @@ void drawActions(const GfxRenderer& r, const Frame& f, const TouchActionButtons:
     text(r, f, Rect{b.x + f.unit(12), b.y + 2, b.width - f.unit(24), b.height - 4}, label, Type::Label, !f.textDevice,
          !(f.touch && i == primary));
   }
+}
+void drawActions(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
+                 const char* const* labels, int primary, int focused) {
+  actionPills(renderer, frame, layout, labels, primary, focused);
 }
 }  // namespace BookSyncPresentation
 

@@ -37,6 +37,9 @@ void CatalogSurface::retireCatalog() {
   panel_ = Panel::Closed;
   dialog_ = Dialog::None;
   autoOpen_ = connecting_ = preparing_ = false;
+  groupPreviewsStarted_ = groupPreviewPending_ = groupRefreshOnReturn_ = false;
+  groupPreviewCounts_.fill(0);
+  groupProgressCounts_.fill(0);
   selected_ = {};
   references_.fill({});
   bitmapCount_ = 0;
@@ -59,6 +62,11 @@ void CatalogSurface::requestCatalogPage() {
   job_ = {};
   expectedDownload_ = 0;
   choices_.count = 0;
+  if (groupPreviewsStarted_ && request_.requestId) library_.retireQuery(request_.requestId);
+  groupPreviewsStarted_ = groupPreviewPending_ = groupRefreshOnReturn_ = false;
+  groupPreviewIndex_ = 0;
+  groupPreviewCounts_.fill(0);
+  groupProgressCounts_.fill(0);
   pending_ = true;
   queryAccepted_ = false;
   state_ = State::Loading;
@@ -281,14 +289,16 @@ bool CatalogSurface::pageCatalog(int direction) {
 void CatalogSurface::loadCatalogCovers() {
   coverChanged_ = false;
   if (textOnly_) return;
-  const auto count = panel_ == Panel::Dashboard                            ? covers_.count
+  const auto count = (panel_ == Panel::Dashboard || catalogSeriesGroups()) ? covers_.count
                      : (panel_ == Panel::Books || panel_ == Panel::Groups) ? result_.count
                                                                            : 0;
   bitmapCount_ = count > 8 ? 8 : uint8_t(count);
   uint8_t admitted = 0;
   for (uint8_t i = 0; i < bitmapCount_; ++i) {
-    const auto key = panel_ == Panel::Dashboard ? covers_.rows[i].key : result_.entries[i].book.key;
-    if (!catalogKeyValid(key)) continue;
+    const auto key =
+        (panel_ == Panel::Dashboard || catalogSeriesGroups()) ? covers_.rows[i].key : result_.entries[i].book.key;
+    if (!catalogKeyValid(key) || ((panel_ == Panel::Dashboard || catalogSeriesGroups()) && !covers_.rows[i].title[0]))
+      continue;
     if (i >= requestedCovers_ && admitted < 4) {
       library_.requestCover(key);
       requestedCovers_ = i + 1;
@@ -307,6 +317,10 @@ bool CatalogSurface::pollCatalog() {
     retireCatalog();
     return true;
   }
+  if (groupRefreshOnReturn_) {
+    requestCatalogPage();
+    return true;
+  }
   bool changed = false;
   const auto nextSummary = library_.catalogSummary();
   if (nextSummary.provenance.accountEpoch != accountEpoch_) {
@@ -319,8 +333,15 @@ bool CatalogSurface::pollCatalog() {
     summary_.sourceLabel.back() = 0;
     changed = true;
   }
+  if (groupPreviewsStarted_) {
+    const auto currentGeneration = library_.snapshot().generation;
+    if (currentGeneration && currentGeneration != retainedProvenance_.generation) {
+      requestCatalogPage();
+      return true;
+    }
+  }
   const auto catalogNext = library_.subscribe();
-  if (queryAccepted_ &&
+  if (queryAccepted_ && !groupPreviewsStarted_ &&
       (pending_ || catalogNext.sequence != seen_.sequence || catalogNext.lifetime != seen_.lifetime)) {
     seen_ = catalogNext;
     const auto priorState = state_;
@@ -407,8 +428,9 @@ bool CatalogSurface::pollCatalog() {
       }
       library_.readQuery(result_);
       if (result_.requestId != request_.requestId) {
-        // A nested catalog owner used the one worker window. Restore this
-        // parent's exact query/cursor with a fresh correlation on return.
+        // A nested owner used the one worker window. Never paint its rows
+        // while restoring this parent's exact query/cursor on return.
+        result_.clear();
         request_.requestId = ++nextRequest_;
         queryAccepted_ = library_.requestQuery(request_);
         pending_ = queryAccepted_;
@@ -453,7 +475,23 @@ bool CatalogSurface::pollCatalog() {
     pagePublication_ = publication;
     if (contentChanged) requestedCovers_ = 0;
     changed = changed || contentChanged;
+    if (catalogSeriesGroups() && state_ == State::Ready && result_.membershipComplete && result_.count) {
+      retainedLocation_ = current_;
+      retainedProvenance_ = result_.provenance;
+      retainedTotal_ = result_.matchedBooks;
+      retainedComplete_ = result_.membershipComplete;
+      retainedCount_ = uint8_t(result_.count);
+      for (uint8_t i = 0; i < retainedCount_; ++i) retained_[i] = result_.entries[i];
+      covers_.count = 8;
+      for (uint8_t i = 0; i < 8; ++i) covers_.rows[i] = {};
+      groupHasMore_ = result_.hasMore;
+      groupOptionTotal_ = result_.optionTotal;
+      groupPreviewsStarted_ = true;
+      groupPreviewIndex_ = 0;
+      requestCatalogGroupPreview();
+    }
   }
+  if (groupPreviewPending_) changed = pollCatalogGroupPreview() || changed;
   if (preparing_) {
     prepareCatalogChoices();
     changed = !preparing_ || changed;
@@ -482,6 +520,9 @@ bool CatalogSurface::pollCatalog() {
       if (status.id && status.state == DownloadState::Complete) {
         for (uint16_t i = 0; i < result_.count; ++i)
           if (result_.entries[i].book.key == selected_.key) result_.entries[i].onDevice = QueryTruth::Yes;
+        if (catalogSeriesGroups())
+          for (uint8_t i = 0; i < 8; ++i)
+            if (covers_.rows[i].key == selected_.key) covers_.fileAvailability[i] = FileAvailability::OnCard;
       }
       if (autoOpen_ && expectedDownload_ && status.id == expectedDownload_ && dialog_ == Dialog::None &&
           status.state == DownloadState::Complete) {
@@ -494,6 +535,82 @@ bool CatalogSurface::pollCatalog() {
   changed = changed || coverChanged_;
   if (focus_ >= catalogControls()) focus_ = 0;
   return changed;
+}
+void CatalogSurface::restoreCatalogGroups() {
+  result_.clear();
+  result_.count = retainedCount_;
+  result_.matchedBooks = retainedTotal_;
+  result_.optionTotal = groupOptionTotal_;
+  result_.hasMore = groupHasMore_;
+  result_.provenance = retainedProvenance_;
+  result_.membershipComplete = retainedComplete_;
+  result_.availability = Availability::Ready;
+  result_.bytes = retainedCount_ * sizeof(QueryEntry);
+  for (uint8_t i = 0; i < retainedCount_; ++i) result_.entries[i] = retained_[i];
+}
+void CatalogSurface::requestCatalogGroupPreview() {
+  groupPreviewPending_ = false;
+  while (groupPreviewIndex_ < retainedCount_ && groupPreviewIndex_ < 2) {
+    const auto& group = retained_[groupPreviewIndex_];
+    if (!group.missing && !group.groupKey[0]) {
+      ++groupPreviewIndex_;
+      continue;
+    }
+    request_.kind = QueryKind::Books;
+    request_.filter.group = QueryGroup::None;
+    request_.filter.sort = QuerySort::Series;
+    request_.seriesKey = group.missing ? std::array<char, 64>{} : group.groupKey;
+    request_.filter.withoutSeries = group.missing;
+    request_.offset = 0;
+    request_.limit = LibraryRows;
+    request_.requestId = ++nextRequest_;
+    if (library_.requestQuery(request_)) {
+      groupPreviewPending_ = true;
+      return;
+    }
+    ++groupPreviewIndex_;
+  }
+}
+bool CatalogSurface::pollCatalogGroupPreview() {
+  library_.readQuery(result_);
+  if (result_.requestId != request_.requestId || result_.pending) {
+    restoreCatalogGroups();
+    return false;
+  }
+  bool catalogPreviewValid = result_.availability == Availability::Ready && result_.membershipComplete &&
+                             result_.provenance == retainedProvenance_ && result_.count <= LibraryRows &&
+                             result_.bytes <= LibraryBytes && result_.bytes >= result_.count * sizeof(QueryEntry);
+  for (uint16_t i = 0; catalogPreviewValid && i < result_.count; ++i)
+    catalogPreviewValid = result_.entries[i].book.key.provenance == retainedProvenance_ &&
+                          catalogTextValid(result_.entries[i].book.title);
+  if (catalogPreviewValid) {
+    const auto group = groupPreviewIndex_;
+    groupPreviewCounts_[group] = uint8_t(result_.count < 4 ? result_.count : 4);
+    groupProgressCounts_[group] = uint8_t(result_.count);
+    for (uint8_t i = 0; i < groupProgressCounts_[group]; ++i) {
+      groupProgress_[group][i] = result_.entries[i].status;
+      if (i < 4) {
+        covers_.rows[group * 4 + i] = result_.entries[i].book;
+        covers_.fileAvailability[group * 4 + i] =
+            result_.entries[i].onDevice == QueryTruth::Yes  ? FileAvailability::OnCard
+            : result_.entries[i].onDevice == QueryTruth::No ? FileAvailability::ServerOnly
+                                                            : FileAvailability::Unknown;
+      }
+    }
+  }
+  restoreCatalogGroups();
+  ++groupPreviewIndex_;
+  requestedCovers_ = 0;
+  requestCatalogGroupPreview();
+  return true;
+}
+CommandStatus CatalogSurface::activateCatalogGroupPreview(uint8_t group, uint8_t item) {
+  if (!catalogSeriesGroups() || group >= 2 || item >= groupPreviewCounts_[group]) return CommandStatus::Unavailable;
+  const auto index = group * 4 + item;
+  const auto truth = covers_.fileAvailability[index];
+  return selectCatalogBook(covers_.rows[index], truth == FileAvailability::OnCard       ? QueryTruth::Yes
+                                                : truth == FileAvailability::ServerOnly ? QueryTruth::No
+                                                                                        : QueryTruth::Unknown);
 }
 void CatalogSurface::prepareCatalogChoices() {
   library_.readDownloadChoices(selected_.key, choices_);
@@ -691,7 +808,9 @@ CommandStatus CatalogSurface::activateCatalog() {
   if (panel_ == Panel::Groups && focus_ >= catalogVisibleRows() + 3)
     return activateCatalogRow(focus_ - catalogVisibleRows() - 3);
   if (focus_ < catalogVisibleRows())
-    return panel_ == Panel::Groups ? activateCatalogGroupBook(focus_) : activateCatalogRow(focus_);
+    return catalogSeriesGroups()     ? catalogSeries(focus_)
+           : panel_ == Panel::Groups ? activateCatalogGroupBook(focus_)
+                                     : activateCatalogRow(focus_);
   if (focus_ == catalogVisibleRows()) return catalogFilter();
   if (panel_ != Panel::Groups && focus_ == catalogVisibleRows() + 3) {
     if (state_ == State::Empty) return catalogFilter();
@@ -724,10 +843,17 @@ CommandStatus CatalogSurface::catalogDetails(uint8_t catalogRow) {
 CommandStatus CatalogSurface::catalogSeries(uint8_t catalogRow) {
   autoOpen_ = connecting_ = preparing_ = false;
   if (catalogRow < result_.count) focus_ = catalogRow;
-  return catalogLive() && panel_ == Panel::Groups && current_.root == CatalogRoot::Series &&
-                 catalogRow < result_.count && !result_.entries[catalogRow].missing
-             ? library_.showCatalogSeries(result_.entries[catalogRow].groupKey)
-             : CommandStatus::Unavailable;
+  const auto status = catalogLive() && panel_ == Panel::Groups && current_.root == CatalogRoot::Series &&
+                              catalogRow < result_.count && !result_.entries[catalogRow].missing
+                          ? library_.showCatalogSeries(result_.entries[catalogRow].groupKey)
+                          : CommandStatus::Unavailable;
+  if (status == CommandStatus::Accepted) {
+    library_.retireQuery(request_.requestId);
+    request_.requestId = 0;
+    groupPreviewPending_ = false;
+    groupRefreshOnReturn_ = true;
+  }
+  return status;
 }
 CommandStatus CatalogSurface::catalogFilter() {
   autoOpen_ = connecting_ = preparing_ = false;

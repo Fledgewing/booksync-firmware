@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+
 #include "booksync/ui/Catalog.h"
 
 namespace {
@@ -698,3 +700,186 @@ TEST(CatalogStateMachine, PagingRetiresInlinePresentationWithoutCancelingDurable
   EXPECT_EQ(f.connects, 0u);
   EXPECT_EQ(f.opens, 0u);
 }
+
+namespace {
+class SeriesGroupsFixture final : public Fixture {
+ public:
+  bool previewFailure = false, foreignPreview = false, pendingPreview = false;
+  unsigned retired = 0, seriesCalls = 0;
+  SeriesGroupsFixture() { owner.generation = summary.provenance.generation = 1; }
+  bool requestQuery(const QueryRequest& q) override {
+    Fixture::requestQuery(q);
+    result.clear();
+    result.requestId = q.requestId;
+    result.publication = q.requestId;
+    result.provenance = summary.provenance;
+    result.availability = Availability::Ready;
+    if (q.kind == QueryKind::Groups) {
+      result.count = 2;
+      result.matchedBooks = 14;
+      for (unsigned i = 0; i < 2; ++i) {
+        auto& r = result.entries[i];
+        r.books = i ? 6 : 8;
+        r.book.key = {result.provenance, i * 4};
+        std::snprintf(r.label.data(), r.label.size(), "Group %u", i);
+        std::snprintf(r.groupKey.data(), r.groupKey.size(), "group-%u", i);
+      }
+    } else {
+      const unsigned group = q.seriesKey[6] == '1';
+      result.matchedBooks = group ? 6 : 8;
+      result.count = std::min<uint16_t>(q.limit, result.matchedBooks);
+      for (unsigned i = 0; i < result.count; ++i) {
+        auto& r = result.entries[i];
+        r.book.key = {result.provenance, group * 8 + i};
+        r.onDevice = QueryTruth::Yes;
+        std::snprintf(r.book.title.data(), r.book.title.size(), "Preview %u-%u", group, i);
+        r.status = i == 0 ? QueryShow::Finished : i == 1 ? QueryShow::Reading : QueryShow::Unread;
+      }
+      result.pending = pendingPreview;
+      if (previewFailure) result.availability = Availability::Unavailable;
+      if (foreignPreview) ++result.provenance.accountEpoch;
+    }
+    result.bytes = result.count * sizeof(QueryEntry);
+    return true;
+  }
+  void retireQuery(uint64_t) override { ++retired; }
+  CommandStatus showCatalogSeries(std::array<char, 64>) override {
+    ++seriesCalls;
+    return CommandStatus::Accepted;
+  }
+};
+TEST(SeriesGroupPreviews, CachesTwoFourBookWindowsAndProgressWithoutPaintReads) {
+  SeriesGroupsFixture f;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::Series);
+  EXPECT_EQ(f.wanted.limit, 2);
+  for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
+  ASSERT_EQ(ui.catalogResult().count, 2);
+  EXPECT_EQ(ui.catalogGroupPreviewCount(0), 4);
+  EXPECT_EQ(ui.catalogGroupPreviewCount(1), 4);
+  EXPECT_STREQ(ui.catalogGroupPreview(1, 3).title.data(), "Preview 1-3");
+  EXPECT_EQ(ui.catalogGroupProgressCount(0), 8);
+  EXPECT_EQ(ui.catalogGroupProgress(0, 1), QueryShow::Reading);
+  const auto reads = f.reads;
+  (void)ui.catalogGroupPreview(0, 0);
+  (void)ui.catalogGroupProgress(0, 0);
+  EXPECT_EQ(f.reads, reads);
+  EXPECT_EQ(f.opens, 0u);
+  EXPECT_EQ(f.connects, 0u);
+  EXPECT_EQ(ui.activateCatalog(), CommandStatus::Accepted);
+  EXPECT_EQ(f.seriesCalls, 1u);
+  EXPECT_GT(f.retired, 0u);
+  EXPECT_EQ(f.opens, 0u);
+}
+TEST(SeriesGroupPreviews, FailedOrForeignPreviewDoesNotInventBooks) {
+  for (bool foreign : {false, true}) {
+    SeriesGroupsFixture f;
+    f.previewFailure = !foreign;
+    f.foreignPreview = foreign;
+    CatalogSurface ui(f);
+    ui.enterCatalog();
+    ui.browseCatalog(CatalogRoot::Series);
+    for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
+    EXPECT_EQ(ui.catalogGroupPreviewCount(0), 0);
+    EXPECT_EQ(ui.catalogGroupPreviewCount(1), 0);
+    EXPECT_EQ(ui.catalogResult().count, 2);
+    EXPECT_EQ(f.opens, 0u);
+  }
+}
+TEST(SeriesGroupPreviews, PendingReplyAndDepartureRetireTheScopedRequest) {
+  SeriesGroupsFixture f;
+  f.pendingPreview = true;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::Series);
+  ui.pollCatalog();
+  ui.pollCatalog();
+  EXPECT_EQ(ui.catalogGroupPreviewCount(0), 0);
+  ui.retireCatalog();
+  EXPECT_GT(f.retired, 0u);
+  EXPECT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Closed);
+}
+}  // namespace
+
+namespace {
+TEST(SeriesGroupPreviews, ExplicitBookOpenAndAllRemainSeparateFromHeaderEntry) {
+  SeriesGroupsFixture f;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::Series);
+  for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
+  EXPECT_EQ(ui.activateCatalogGroupPreview(1, 3), CommandStatus::Accepted);
+  EXPECT_EQ(f.opens, 1u);
+  EXPECT_EQ(ui.activateCatalogRow(0), CommandStatus::Accepted);
+  EXPECT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Books);
+  EXPECT_STREQ(f.wanted.seriesKey.data(), "group-0");
+  EXPECT_EQ(f.seriesCalls, 0u);
+}
+TEST(SeriesGroupPreviews, ReturnFromSeriesRefreshesTheSameGroupAndFocus) {
+  SeriesGroupsFixture f;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::Series);
+  for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
+  ui.selectCatalogControl(1);
+  EXPECT_EQ(ui.activateCatalog(), CommandStatus::Accepted);
+  const auto queries = f.queries;
+  ui.pollCatalog();
+  EXPECT_GT(f.queries, queries);
+  EXPECT_EQ(f.wanted.kind, QueryKind::Groups);
+  for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
+  EXPECT_EQ(ui.catalogFocus(), 1);
+  EXPECT_EQ(ui.catalogGroupPreviewCount(1), 4);
+  EXPECT_EQ(f.opens, 0u);
+}
+TEST(SeriesGroupPreviews, CatalogGenerationChangeRebuildsTheScopedPreviews) {
+  SeriesGroupsFixture f;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::Series);
+  for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
+  ++f.owner.generation;
+  f.summary.provenance.generation = f.owner.generation;
+  ui.pollCatalog();
+  EXPECT_EQ(f.wanted.kind, QueryKind::Groups);
+  EXPECT_EQ(ui.catalogGroupPreviewCount(0), 0);
+  for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
+  EXPECT_EQ(ui.catalogGroupPreview(0, 0).key.provenance.generation, f.owner.generation);
+}
+}  // namespace
+
+namespace {
+TEST(SeriesGroupPreviews, UnknownSnapshotGenerationDoesNotLoopOnSavedPreviews) {
+  SeriesGroupsFixture f;
+  f.owner.generation = 0;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::Series);
+  for (unsigned i = 0; i < 8; ++i) ui.pollCatalog();
+  EXPECT_EQ(f.queries, 3u);
+  EXPECT_EQ(ui.catalogGroupPreviewCount(0), 4);
+  EXPECT_EQ(ui.catalogGroupPreviewCount(1), 4);
+}
+}  // namespace
+
+namespace {
+TEST(SeriesGroupPreviews, LateChildReplyCannotBecomeAParentGroupHeader) {
+  SeriesGroupsFixture f;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::Series);
+  for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
+  ui.activateCatalog();
+  for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
+  ui.activateCatalog();
+  ui.pollCatalog();
+  f.result.requestId = 7;  // A later page from the child's independent Series counter.
+  std::snprintf(f.result.entries[0].label.data(), f.result.entries[0].label.size(), "Foreign child row");
+  ui.pollCatalog();
+  EXPECT_EQ(ui.catalogVisibleRows(), 0);
+  for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
+  ASSERT_EQ(ui.catalogVisibleRows(), 2);
+  EXPECT_STREQ(ui.catalogResult().entries[0].label.data(), "Group 0");
+}
+}  // namespace

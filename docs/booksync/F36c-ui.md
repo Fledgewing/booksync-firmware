@@ -2,8 +2,8 @@
 
 This increment implements the maintainer-approved compact Series gallery in
 `ui/Series.*`, `system/SeriesScreen.*`, and the neutral `interface/SeriesFlow.h`.
-The integration approval remains owned by the design-doc coordinator. F36a owns
-the grouped Library page and F36b owns ordinary book/detail routing. This slice
+The integration approval remains owned by the design-doc coordinator. The existing F36a Catalog activity also renders the approved Library entry into
+Series; F36b owns ordinary book/detail routing. This slice
 exports the existing-caller `showSeries` push/pop seam and a shared group header;
 “All (n) ›” appears only at that header's top right. Full Series has Search at
 top right and no redundant All or bottom See all action.
@@ -20,8 +20,10 @@ Library, opens files, decodes covers or starts network work.
 
 Android's existing surface families remain unchanged: Series page, preview,
 count editor, file chooser, final review, one-button notice and queue. The
-existing grouped-page context uses the shared header rather than another screen
-factory. Offline entry reads saved values. Preview defaults to three, count
+grouped-page context is captured through the production F36a Catalog activity;
+its two group cards read scoped Series queries through Library and cache four
+preview books per group. The dashboard window and last-good header rows are reused,
+so no second query window or per-paint allocation is added. Offline entry reads saved values. Preview defaults to three, count
 accepts integers 1–10, invalid Review stays in the same editor, and count Cancel
 returns to Series. Pro's numeric keyboard is bottom docked; button profiles
 adjust the same value. Ten-item lists scroll inside the same dialog. There is no
@@ -73,8 +75,15 @@ is introduced.
 Host tests cover count bounds, offline and Back actions, malformed/stale/foreign
 results, opaque choices, changed plan/file proof, every approved notice reason,
 queue cancellation/resume/completion and writer/reading revocation. The simulator
-captures 31 approved Series states plus the shared grouped-header component on
-Pro, Classic and X3. Every actual activity paint asserts zero Library reads or
+captures 31 approved Series states plus the production grouped Library context on
+Pro, Classic and X3. Each Series state exports measured text boxes; positive checks
+reject intersections and a negative probe recreates the old overlapping title pitch.
+The review gallery pairs all 32 approval strips with native captures at equal pixel
+scale, preserving the native X3 aspect ratio. The Library entry now has its own geometry receipt, including FK component text.
+The shared FK kit provides the Back capsule, actions and footer; its compact role
+faces replace three redundant private faces. Only the bounded numeric face remains
+Series-specific. Reader font choices stay unchanged, and measured line extents are
+cached once on entry. Every actual activity paint asserts zero Library reads or
 writes and zero implicit reader opens. The queue simulator separately performs
 real cut/read-only recovery/explicit-resume processes through F23. All six build
 profiles and three hardware image/map/partition/reserve receipts remain required

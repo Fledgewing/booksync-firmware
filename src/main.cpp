@@ -35,6 +35,7 @@
 #include <XteinkDetect.h>
 #endif
 #include <builtinFonts/all.h>
+#include <builtinFonts/inter_16_numbers.h>
 #include <uzlib.h>
 
 #include "AppCapabilities.h"
@@ -244,8 +245,12 @@ EpdFont bitter16BoldItalicFont(&bitter_16_bolditalic);
 EpdFontFamily bitter16FontFamily(&bitter16RegularFont, &bitter16BoldFont, &bitter16ItalicFont, &bitter16BoldItalicFont);
 
 #endif
+EpdFont seriesNumberFont(&inter_16_numbers);
+EpdFontFamily seriesNumberFontFamily(&seriesNumberFont);
+
 EpdFont smallFont(&inter_8_regular);
 EpdFontFamily smallFontFamily(&smallFont);
+
 
 const EpdFont uiSymbols10Font(&ui_symbols_10);
 
@@ -1377,6 +1382,7 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(BOOKSYNC_CAPTION_FONT_ID, booksyncCaptionFamily);
   renderer.insertFont(BOOKSYNC_LABEL_FONT_ID, booksyncLabelFamily);
   renderer.insertFont(BOOKSYNC_VALUE_FONT_ID, booksyncValueFamily);
+  renderer.insertFont(SERIES_NUMBER_FONT_ID, seriesNumberFontFamily);
   // Network screens can return Home without another reboot. Keep the lookup
   // callback available for the next reader, without loading font data here.
   sdFontSystem.begin(renderer, loadReaderResources);

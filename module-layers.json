@@ -641,6 +641,13 @@
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
       "role": "retained-library"
     },
+    "lib/EpdFont/builtinFonts/inter_16_numbers.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "F36c generated numeric statistics face from the retained Inter source; immutable digits only, shared FK role fonts supply all remaining Series text.",
+      "role": "retained-library"
+    },
     "lib/EpdFont/builtinFonts/inter_8_regular.h": {
       "includes": [
         "EpdFontData.h"
@@ -12810,6 +12817,7 @@
         "booksync/system/ReminderPresenter.h",
         "booksync/system/SleepRuntime.h",
         "builtinFonts/all.h",
+        "builtinFonts/inter_16_numbers.h",
         "components/UITheme.h",
         "components/icons/tablerFilledIcons.h",
         "cstdlib",
