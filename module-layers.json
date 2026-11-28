@@ -10388,6 +10388,22 @@
       "rationale": "F09 extension queues fixed accepted native page intervals without paint I/O; main loop flushes through bounded page history. No timer or native-store changes.",
       "role": "reader"
     },
+    "src/booksync/server/bookorbit/AchievementCache.cpp": {
+      "rationale": "F40w saved account awards: bounded private dashboard decoding and checksummed full-scope cache, serialized through the existing admitted worker; no UI or native reader access.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AchievementCache.h": {
+      "rationale": "F40w saved account awards: bounded private dashboard decoding and checksummed full-scope cache, serialized through the existing admitted worker; no UI or native reader access.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AchievementSummary.cpp": {
+      "rationale": "F40w saved account awards: bounded private dashboard decoding and checksummed full-scope cache, serialized through the existing admitted worker; no UI or native reader access.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AchievementSummary.h": {
+      "rationale": "F40w saved account awards: bounded private dashboard decoding and checksummed full-scope cache, serialized through the existing admitted worker; no UI or native reader access.",
+      "role": "server"
+    },
     "src/booksync/server/bookorbit/AnnotationApplication.cpp": {
       "rationale": "F46b2b concrete immutable SD annotation workspace, scoped capture/reply rounds and durable per-row intent/result receipts. Native projection remains behind its worker-only admission and exact identity interface; no startup, UI or network caller.",
       "role": "server"
@@ -10606,6 +10622,10 @@
     },
     "src/booksync/services/Account.h": {
       "rationale": "F15 server-neutral worker account state, bounded secret capture and typed auth contract; no UI, transport or persistence.",
+      "role": "services"
+    },
+    "src/booksync/services/AchievementSummary.h": {
+      "rationale": "F40w normalized saved account award facts; explicit absent, zero, off, unsupported and failed states with no protocol or transport access.",
       "role": "services"
     },
     "src/booksync/services/AuthAdapter.h": {
@@ -11198,10 +11218,12 @@
         "booksync/services/OfflineLibrary.h",
         "booksync/services/ServerAdapter.h",
         "booksync/system/CatalogScreen.h",
+        "booksync/ui/CompactGrid.h",
         "booksync/ui/EditorAddRemove.h",
         "booksync/ui/Home.h",
         "booksync/ui/WidgetHost.h",
         "booksync/ui/widgets/Clock.h",
+        "booksync/ui/widgets/Continue.h",
         "booksync/ui/widgets/Forecast.h",
         "booksync/ui/widgets/Goal.h",
         "booksync/ui/widgets/Monthly.h",
@@ -13823,6 +13845,7 @@
       "includes": [
         "../../test/simulator/AccountScenario.h",
         "../../test/simulator/AccountSurfaceScenario.h",
+        "../../test/simulator/AchievementSourceScenario.h",
         "../../test/simulator/ActivationScenario.h",
         "../../test/simulator/CalendarWidgetScenario.h",
         "../../test/simulator/CatalogJobsScenario.h",

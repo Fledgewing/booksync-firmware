@@ -87,3 +87,6 @@ env.AddBuildMiddleware(finish_frames, "*/ClippingStore.cpp")
 # Lookup words remain in caller-owned workspaces, including aggregate resets.
 env.AddBuildMiddleware(bounded_reading_frame, "*/LookupPool.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/LookupHistorySource.cpp")
+
+env.AddBuildMiddleware(bounded_reading_frame, "*/AchievementSummary.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/AchievementCache.cpp")

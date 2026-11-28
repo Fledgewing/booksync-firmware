@@ -5,6 +5,7 @@
 
 #include "Auth.h"
 #include "Catalog.h"
+#include "booksync/services/AchievementSummary.h"
 #include "booksync/services/ServerAdapter.h"
 
 namespace booksync::server {
@@ -18,7 +19,10 @@ struct HttpLogin final {
   std::array<char, 1025> authorizationSecret{};
   LoginKind kind = LoginKind::Sync;
   uint32_t owner = 0;
-  ~HttpLogin() { eraseSecret(this, sizeof(*this)); }
+  std::unique_ptr<AchievementSummary> awards;
+  uint64_t awardsRevision = 0;
+  bool awardsWanted = false, awardsStale = false;
+  ~HttpLogin() { awards.reset(); eraseSecret(this, sizeof(*this)); }
 };
 static_assert(sizeof(HttpLogin) <= 3 * 1024);
 // Worker-only HTTP body cursor. open returns only after complete framing has
@@ -57,6 +61,8 @@ class LiveAdapter final : public ServerAdapter {
   bool selectSyncSession(uint32_t owner) override;
   void endSyncSession() override;
   bool startCatalog(std::string_view device) override;
+  bool requestAchievementSummary(uint32_t owner) override;
+  bool cachedAchievementSummary(uint32_t, AchievementSummary&, uint64_t&, bool&) const override;
   CatalogSource* catalogSource() override;
   AuthError sessionError() const override;
   CommandStatus deliver(const SyncWriterToken&, Intent) override { return CommandStatus::Unavailable; }
@@ -96,5 +102,6 @@ class LiveAdapter final : public ServerAdapter {
   AuthReply stage(LoginKind, std::string_view, std::string_view, std::string_view, bool, std::string_view,
                   std::string_view);
   void finishAuth(bool);
+  void refreshAchievementSummary();
 };
 }  // namespace booksync::server
