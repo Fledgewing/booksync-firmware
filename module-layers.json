@@ -10233,8 +10233,8 @@
       "role": "interface"
     },
     "src/booksync/interface/Buddy.h": {
-      "role": "interface",
-      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library."
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library.",
+      "role": "interface"
     },
     "src/booksync/interface/Capabilities.h": {
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
@@ -10948,12 +10948,12 @@
       "role": "services"
     },
     "src/booksync/services/widgets/Buddy.cpp": {
-      "role": "services",
-      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library."
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Buddy.h": {
-      "role": "services",
-      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library."
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Calendar.h": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
@@ -11631,12 +11631,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/Buddy.cpp": {
-      "role": "ui",
-      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library."
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Buddy.h": {
-      "role": "ui",
-      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library."
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Clock.cpp": {
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
