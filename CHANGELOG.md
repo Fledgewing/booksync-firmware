@@ -126,6 +126,10 @@
 
 - BookSync firmware CI reuses cached PlatformIO packages across configuration changes and retries package installation after transient release-download failures.
 
+### Added
+
+- A compact A year ago Home card on X4 Pro and X4 Classic, showing captured historical reading with explicit unknown and saved states.
+
 ## [v2.0.0] - 2026-11-24
 
 ### Added

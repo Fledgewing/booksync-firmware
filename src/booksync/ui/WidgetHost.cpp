@@ -5,6 +5,7 @@
 #include "booksync/ui/widgets/Continue.h"
 #include "booksync/ui/widgets/Shelf.h"
 #include "booksync/ui/widgets/TimeDrawing.h"
+#include "booksync/ui/widgets/YearAgo.h"
 namespace booksync {
 void WidgetHost::enter(uint8_t page) {
   wanted_ = page;
@@ -25,11 +26,16 @@ bool WidgetHost::pollWidgets() {
     pending_ = true;
     stats_.requested = 0;
   }
+  if (personal_.yearAgo.status.owner &&
+      (personal_.yearAgo.status.owner!=accountTicket.owner || personal_.yearAgo.status.accountEpoch!=accountTicket.epoch)) {
+    personal_.yearAgo.clear();personal_.yearAgo.status.bytes=sizeof(YearAgoWidget);pending_=true;
+  }
   bool changed = false;
   if (pending_ || layout.revision != page_.revision || layout.page != page_.page) {
     page_ = layout;
     statsAccount_ = accountTicket;
     batch_ = {};
+    personal_.clear();
     stats_.requested = 0;
     for (auto& statsValue : stats_.cards) statsValue.clear();
     time_ = {};
@@ -39,6 +45,10 @@ bool WidgetHost::pollWidgets() {
         batch_.timeWidgets |= timeWidgetBit(p.kind == WidgetKind::Clock ? TimeWidget::Clock : TimeWidget::Moon);
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
         continue;
+      }
+      if (p.kind==WidgetKind::YearAgo && !page_.textOnly) {
+        batch_.personalWidgets|=personalWidgetBit(PersonalWidget::YearAgo);
+        batch_.windows[i]={0,1,LibraryBytes,WindowSource::Unknown};continue;
       }
       if (isStatsWidget(p.kind) && !page_.textOnly) {
         batch_.statsWidgets |= statsWidgetBit(statsWidgetKind(p.kind));
@@ -75,6 +85,7 @@ bool WidgetHost::pollWidgets() {
   const auto publication = library_.subscribe().sequence;
   if (accepted_ && publication != data_.publication) {
     library_.readWindow(data_);
+    if(batch_.personalWidgets)library_.readPersonalWidgets(personal_);
     if (batch_.statsWidgets) {
       library_.readStatsWidgets(stats_);
       for (auto& statsValue : stats_.cards) {
@@ -115,6 +126,12 @@ WidgetView WidgetHost::view(uint8_t widget) const {
   if (widget >= page_.count) return {WidgetState::Error};
   if (!accepted_) return {WidgetState::Error};
   if (data_.windowCount > LibraryBatchRequests) return {WidgetState::Error};
+  if(page_.widgets[widget].kind==WidgetKind::YearAgo){
+    const auto* value=yearAgoCard(widget);if(!value)return {WidgetState::NotSaved};
+    const auto state=widgets::YearAgo::datedState(*value);
+    const auto mapped=state==PersonalCardState::Ready?WidgetState::Known:state==PersonalCardState::Empty?WidgetState::Empty:state==PersonalCardState::Off?WidgetState::Off:state==PersonalCardState::Unsupported?WidgetState::Unsupported:state==PersonalCardState::Oversize?WidgetState::Oversize:state==PersonalCardState::Unavailable?WidgetState::Error:WidgetState::NotSaved;
+    return {mapped,nullptr,value->status.total,0,value->status.stale};
+  }
   if (isStatsWidget(page_.widgets[widget].kind)) {
     const auto* statsValue = statsCard(widget);
     if (!statsValue) return {};
@@ -186,6 +203,11 @@ WidgetView WidgetHost::view(uint8_t widget) const {
          : kind == WidgetKind::Shelf  ? widgets::Shelf::view(viewValue)
                                       : widgets::Browse::view(viewValue);
 }
+const YearAgoWidget* WidgetHost::yearAgoCard(uint8_t widget)const{
+ if(widget>=page_.count||page_.textOnly||page_.widgets[widget].kind!=WidgetKind::YearAgo||!(personal_.requested&personalWidgetBit(PersonalWidget::YearAgo)))return nullptr;
+ if(personal_.yearAgo.status.owner && (personal_.yearAgo.status.owner!=statsAccount_.owner || personal_.yearAgo.status.accountEpoch!=statsAccount_.epoch))return nullptr;
+ return &personal_.yearAgo;
+}
 const StatsCard* WidgetHost::statsCard(uint8_t widget) const {
   if (widget >= page_.count || page_.textOnly || !isStatsWidget(page_.widgets[widget].kind)) return nullptr;
   const auto id = statsWidgetKind(page_.widgets[widget].kind);
@@ -212,6 +234,7 @@ bool WidgetHost::widgetCell(uint8_t widget, WidgetBox itemBox, uint8_t itemIndex
 uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
   if (widget >= page_.count) return 0;
   if (isTimeWidget(page_.widgets[widget].kind)) return 0;
+  if(page_.widgets[widget].kind==WidgetKind::YearAgo)return 0;
   const auto viewValue = view(widget);
   if (page_.widgets[widget].kind != WidgetKind::Shelf || viewValue.viewState != WidgetState::Known) return 1;
   WidgetCell itemCell;
@@ -229,6 +252,11 @@ uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y
                ? 0
                : 255;
   }
+  if(page_.widgets[widget].kind==WidgetKind::YearAgo){
+    const auto* value=yearAgoCard(widget);widgets::YearAgoDrawing drawing;
+    if(!value||!widgets::YearAgo::layoutDated(*value,itemBox,drawing))return 255;
+    const auto c=drawing.retryTarget;return c.width&&x>=c.x&&x<c.x+c.width&&y>=c.y&&y<c.y+c.height?0:255;
+  }
   if (page_.widgets[widget].kind != WidgetKind::Shelf) return 0;
   const auto viewValue = view(widget);
   WidgetCell itemCell;
@@ -245,6 +273,7 @@ bool WidgetHost::retryWidget(uint8_t widget) {
   return library_.requestBatch(batch_);
 }
 CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
+  if(widget<page_.count&&page_.widgets[widget].kind==WidgetKind::YearAgo)return CommandStatus::Unavailable;
   if (pending_ || widget >= page_.count) return CommandStatus::Unavailable;
   const auto viewValue = view(widget);
   if (viewValue.viewState != WidgetState::Known || itemIndex >= viewValue.count) return CommandStatus::Unavailable;

@@ -7,6 +7,7 @@
 #include <Memory.h>
 #include <ScalableBuiltins.h>
 #include <Utf8.h>
+#include <Utf8.h>
 
 #include <algorithm>
 #include <atomic>
@@ -40,6 +41,7 @@
 #include "booksync/ui/CompactGrid.h"
 #include "booksync/ui/widgets/Continue.h"
 #include "booksync/ui/widgets/Forecast.h"
+#include "booksync/ui/widgets/YearAgo.h"
 #include "booksync/ui/widgets/Goal.h"
 #include "booksync/ui/widgets/Monthly.h"
 #include "booksync/ui/widgets/Pages.h"
@@ -197,6 +199,8 @@ class ShellActivity final : public Activity {
   // One fallible Home-lifetime allocation; WidgetHost enforces its combined bound.
   // page is too large for the task stack and must be freed before reader entry.
   std::unique_ptr<WidgetHost> widgets;
+  mutable char datedCaption[128]{};
+  mutable widgets::YearAgoDrawing datedDrawing;
   // Reused <=160-byte paint scratch avoids adding a chart array to each render frame.
   mutable widgets::StatsDrawing statsDrawing;
   uint8_t focus = 0, focusRow = 0;
@@ -501,6 +505,7 @@ class ShellActivity final : public Activity {
     }
   }
   const char* widgetTitle(WidgetKind kind) const {
+    if(kind==WidgetKind::YearAgo)return tr(STR_HOME_YEAR_AGO);
     if (kind == WidgetKind::Goal) return tr(STR_HOME_STATS_GOAL);
     if (kind == WidgetKind::Forecast) return tr(STR_HOME_STATS_FORECAST);
     if (kind == WidgetKind::When) return tr(STR_HOME_STATS_WHEN);
@@ -817,7 +822,7 @@ class ShellActivity final : public Activity {
     const auto* hours = widgets->statsHours(index);
     if (!hours) return;
     const auto r = tileRect(index);
-    const int unit = std::min(r.height, 108), metadata = 160 * unit / 108;
+    const int unit = std::min(r.height, 108), datedCaptionCell = 160 * unit / 108;
     char text[64];
     if (hours->peakKnown)
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_HOUR_FORMAT), unsigned(hours->peakHour));
@@ -825,7 +830,7 @@ class ShellActivity final : public Activity {
       std::snprintf(text, sizeof(text), "?");
     paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 28 * unit / 108, text, r.width / 3, 224 * unit / 108);
     std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_AFTER18_FORMAT), unsigned(hours->after18));
-    paintStatText(UI_10_FONT_ID, r.x + r.width / 3, r.y + 32 * unit / 108, text, r.width * 2 / 3 - 10, metadata);
+    paintStatText(UI_10_FONT_ID, r.x + r.width / 3, r.y + 32 * unit / 108, text, r.width * 2 / 3 - 10, datedCaptionCell);
     widgets::StatsMark mark;
     for (unsigned hour = 0; hour < 24; ++hour) {
       if (!widgets::When::hourColumn(card, *hours, widgetBox(index), hour, mark)) continue;
@@ -841,19 +846,19 @@ class ShellActivity final : public Activity {
         renderer.drawLine(x, y, x + mark.width, y);
       if (hour % 6 == 0) {
         std::snprintf(text, sizeof(text), "%02u", hour);
-        paintStatText(UI_10_FONT_ID, x, r.y + (card.stale ? 73 : 90) * unit / 108, text, 24 * unit / 108, metadata);
+        paintStatText(UI_10_FONT_ID, x, r.y + (card.stale ? 73 : 90) * unit / 108, text, 24 * unit / 108, datedCaptionCell);
       }
     }
     if (card.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)card.ageDays);
-      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 90 * unit / 108, text, r.width - 20, metadata);
+      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 90 * unit / 108, text, r.width - 20, datedCaptionCell);
     }
   }
   void paintRecordsStats(uint8_t index, const StatsCard& card) const {
     const auto* records = widgets->statsRecords(index);
     if (!records) return;
     const auto r = tileRect(index);
-    const int unit = std::min(r.height, 108), metadata = 128 * unit / 108;
+    const int unit = std::min(r.height, 108), datedCaptionCell = 128 * unit / 108;
     static constexpr StrId labels[] = {StrId::STR_HOME_STATS_RECORD_PAGES, StrId::STR_HOME_STATS_RECORD_SESSION,
                                        StrId::STR_HOME_STATS_RECORD_DAY, StrId::STR_HOME_STATS_RECORD_BOOKS,
                                        StrId::STR_HOME_STATS_RECORD_STREAK};
@@ -874,7 +879,7 @@ class ShellActivity final : public Activity {
         std::snprintf(text, sizeof(text), "%s", number);
       }
       paintStatText(UI_10_FONT_ID, r.x + cell.x, r.y + cell.y, text, cell.width, 224 * unit / 108);
-      paintStatText(UI_10_FONT_ID, r.x + cell.x, r.y + 54 * unit / 108, I18N.get(labels[column]), cell.width, metadata);
+      paintStatText(UI_10_FONT_ID, r.x + cell.x, r.y + 54 * unit / 108, I18N.get(labels[column]), cell.width, datedCaptionCell);
     }
     renderer.drawLine(r.x + 10, r.y + 74 * unit / 108, r.x + r.width - 10, r.y + 74 * unit / 108);
     paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 84 * unit / 108,
@@ -951,6 +956,73 @@ class ShellActivity final : public Activity {
     if (card.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)card.ageDays);
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + positions.footerY, text, r.width - 20, 144 * unit / 108);
+    }
+  }
+  void datedText(Rect rect,WidgetCell cell,const char* text,int font=SMALL_FONT_ID,int scale=192,bool bold=false)const{
+    auto& caption=datedCaption;
+    const int written=std::snprintf(caption,sizeof(caption),"%s",text);
+    size_t size=utf8SafeTruncateBuffer(caption,static_cast<int>(std::strlen(caption)));caption[size]=0;
+    const auto style=bold?EpdFontFamily::BOLD:EpdFontFamily::REGULAR;
+    const int logical=cell.width*256/scale;
+    if(written>=static_cast<int>(sizeof(caption))||renderer.getTextWidth(font,caption,style)>logical){
+      const int dots=renderer.getTextWidth(font,"...",style);
+      while(size&&(size+3>=sizeof(caption)||renderer.getTextWidth(font,caption,style)+dots>logical)){do{--size;}while(size&&(static_cast<unsigned char>(caption[size])&0xc0)==0x80);caption[size]=0;}
+      if(dots<=logical)std::memcpy(caption+size,"...",4);
+    }
+    text=caption;
+    int x=rect.x+cell.x;const int right=x+cell.width;
+    const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(font)*scale/256;
+    const auto* cursor=reinterpret_cast<const unsigned char*>(text);
+    renderer.beginTextClip(x,rect.y+cell.y,cell.width,cell.height);
+    while(*cursor){const auto cp=utf8NextCodepoint(&cursor);int32_t advance=0;int top=0;if(!renderer.getCodepointMetrics(font,cp,style,advance,top))continue;const int pixels=(advance*scale/256+8)/16;if(x+pixels>right)break;x+=renderer.drawScaledCodepoint(font,cp,style,x,baseline,scale);}
+    renderer.endTextClip();
+  }
+  void paintYearAgoWidget(uint8_t index,Rect rect,bool selected)const {
+    const auto* value=widgets->yearAgoCard(index);auto& d=datedDrawing;
+    const bool fitted=value?widgets::YearAgo::layoutDated(*value,widgetBox(index),d):false;
+    renderer.drawRoundedRect(rect.x,rect.y,rect.width,rect.height,1,8,true);
+    if(selected)renderer.drawRect(rect.x+3,rect.y+3,rect.width-6,rect.height-6,2,true);
+    datedText(rect,{10,6,rect.width-42,18},tr(STR_HOME_YEAR_AGO),UI_10_FONT_ID,192,true);
+    const int ix=rect.x+rect.width-25,iy=rect.y+8;
+    renderer.drawRect(ix,iy+2,17,16,1,true);renderer.drawLine(ix,iy+7,ix+17,iy+7);
+    renderer.drawLine(ix+4,iy,ix+4,iy+5);renderer.drawLine(ix+12,iy,ix+12,iy+5);
+    if(!fitted){datedText(rect,{10,32,rect.width-20,40},tr(STR_HOME_YEAR_AGO_SMALL),SMALL_FONT_ID,224);return;}
+    const auto state=value?widgets::YearAgo::datedState(*value):PersonalCardState::Unavailable;
+    if(state!=PersonalCardState::Ready){
+      const char* message=state==PersonalCardState::Empty?tr(STR_HOME_YEAR_AGO_EMPTY):state==PersonalCardState::NotSaved?tr(STR_HOME_NOT_SAVED):state==PersonalCardState::Off?tr(STR_HOME_STATS_OFF):state==PersonalCardState::Unsupported?tr(STR_HOME_YEAR_AGO_UNSUPPORTED):state==PersonalCardState::Oversize?tr(STR_HOME_STATS_OVERSIZE):tr(STR_HOME_YEAR_AGO_UNAVAILABLE);
+      // At most two clipped lines; complete source values remain cached.
+      char copy[96];std::snprintf(copy,sizeof(copy),"%s",message);size_t split=0,last=0;
+      const int width=d.message.width*256/224;
+      while(copy[split]){if(copy[split]==' ')last=split;const char held=copy[split+1];copy[split+1]=0;const bool fits=renderer.getTextWidth(SMALL_FONT_ID,copy)<=width;copy[split+1]=held;if(!fits)break;++split;}
+      if(copy[split]&&last){copy[last]=0;datedText(rect,{d.message.x,d.message.y,d.message.width,20},copy,SMALL_FONT_ID,224);datedText(rect,{d.message.x,d.message.y+20,d.message.width,20},copy+last+1,SMALL_FONT_ID,224);}else datedText(rect,d.message,copy,SMALL_FONT_ID,224);
+      if(d.retryTarget.width){renderer.drawRoundedRect(rect.x+d.retryTarget.x,rect.y+d.retryTarget.y,d.retryTarget.width,d.retryTarget.height,1,6,true);datedText(rect,{d.retryTarget.x+6,d.retryTarget.y+17,d.retryTarget.width-12,18},tr(STR_RETRY),SMALL_FONT_ID,192);}
+      return;
+    }
+    datedText(rect,d.book,value->book.title.data(),UI_10_FONT_ID,166,true);
+    char caption[96];
+    auto metric=[&](WidgetCell c,const char* number,const char* unit,int gap=4){
+      int width=0;const auto* cursor=reinterpret_cast<const unsigned char*>(number);
+      while(*cursor){const auto cp=utf8NextCodepoint(&cursor);int32_t advance=0;int top=0;if(renderer.getCodepointMetrics(UI_10_FONT_ID,cp,EpdFontFamily::BOLD,advance,top))width+=(advance*230/256+8)/16;}
+      datedText(rect,c,number,UI_10_FONT_ID,230,true);
+      if(unit[0])datedText(rect,{c.x+width+gap,c.y+7,c.width-width-gap,15},unit,SMALL_FONT_ID,160);
+    };
+    if(!value->secondsKnown)std::snprintf(caption,sizeof(caption),"%s",tr(STR_HOME_YEAR_AGO_UNKNOWN));
+    else if(value->seconds&&value->seconds<60)std::snprintf(caption,sizeof(caption),"%s",tr(STR_HOME_YEAR_AGO_SUBMINUTE));
+    else std::snprintf(caption,sizeof(caption),"%llu",static_cast<unsigned long long>(value->seconds/60));
+    metric(d.minutes,caption,tr(STR_HOME_YEAR_AGO_MIN));
+    if(value->daysKnown)std::snprintf(caption,sizeof(caption),"%lu",static_cast<unsigned long>(value->days));else std::snprintf(caption,sizeof(caption),"%s",tr(STR_HOME_YEAR_AGO_UNKNOWN));
+    metric(d.days,caption,tr(STR_HOME_YEAR_AGO_DAYS));
+    const auto percentage=value?widgets::YearAgo::historicalPercent(*value):255;
+    if(percentage==255)std::snprintf(caption,sizeof(caption),"%s",tr(STR_HOME_YEAR_AGO_UNKNOWN));else std::snprintf(caption,sizeof(caption),"%u",unsigned(percentage));
+    metric(d.percent,caption,tr(STR_HOME_YEAR_AGO_PERCENT),0);
+    static constexpr StrId months[]={StrId::STR_MONTH_JAN_SHORT,StrId::STR_MONTH_FEB_SHORT,StrId::STR_MONTH_MAR_SHORT,StrId::STR_MONTH_APR_SHORT,StrId::STR_MONTH_MAY_SHORT,StrId::STR_MONTH_JUN_SHORT,StrId::STR_MONTH_JUL_SHORT,StrId::STR_MONTH_AUG_SHORT,StrId::STR_MONTH_SEP_SHORT,StrId::STR_MONTH_OCT_SHORT,StrId::STR_MONTH_NOV_SHORT,StrId::STR_MONTH_DEC_SHORT};
+    if(value->stopKnown)std::snprintf(caption,sizeof(caption),tr(STR_HOME_YEAR_AGO_DATE_STOP_FORMAT),unsigned(value->day),I18N.get(months[value->month-1]),int(value->year),static_cast<unsigned long>(value->stop));
+    else std::snprintf(caption,sizeof(caption),tr(STR_HOME_YEAR_AGO_DATE_FORMAT),unsigned(value->day),I18N.get(months[value->month-1]),int(value->year));
+    datedText(rect,d.datedCaptionCell,caption,SMALL_FONT_ID,160);
+    if(value->status.stale){
+      if(value->status.ageKnown)std::snprintf(caption,sizeof(caption),tr(STR_HOME_YEAR_AGO_SAVED_DAYS_FORMAT),static_cast<unsigned long>(value->status.ageDays));
+      else std::snprintf(caption,sizeof(caption),"%s",tr(STR_HOME_YEAR_AGO_SAVED));
+      datedText(rect,d.stale,caption,SMALL_FONT_ID,144);
     }
   }
   void paintStatsWidget(uint8_t index) const {
@@ -1384,6 +1456,7 @@ class ShellActivity final : public Activity {
     const auto r = tileRect(index);
     if (r.width < 24 || r.height < 24) return;
     const auto& p = widgets->page().widgets[index];
+    if(p.kind==WidgetKind::YearAgo){paintYearAgoWidget(index,r,focus==index && !mappedInput.hasTouch());return;}
     if (isStatsWidget(p.kind)) {
       paintStatsWidget(index);
       return;
@@ -2285,6 +2358,8 @@ class ShellActivity final : public Activity {
           requestUpdate();
         }
         if (count && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+          if (widgets->page().widgets[focus].kind==WidgetKind::YearAgo &&
+              (widgetBox(focus).width<180 || widgetBox(focus).height<104))return;
           const bool retried = retryVisible(focus) && widgets->retryWidget(focus);
           if (!retried && focusRow < widgets->widgetRows(focus, widgetBox(focus)))
             widgets->dispatchWidget(focus, focusRow);
@@ -2294,6 +2369,10 @@ class ShellActivity final : public Activity {
           for (uint8_t i = 0; i < count; ++i) {
             const auto r = tileRect(i);
             if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) {
+              if (widgets->page().widgets[i].kind==WidgetKind::YearAgo) {
+                if (widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y)!=255) widgets->retryWidget(i);
+                continue;
+              }
               if (isTimeWidget(widgets->page().widgets[i].kind) &&
                   widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) == 255)
                 continue;

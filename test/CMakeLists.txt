@@ -331,3 +331,5 @@ add_subdirectory(host/lookup_pool)
 add_subdirectory(host/continue_widget)
 
 add_subdirectory(host/native_yearago)
+
+add_subdirectory(host/year_ago)
