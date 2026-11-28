@@ -503,7 +503,8 @@ class CatalogActivity final : public Activity {
     }
     const bool groups = panel == Panel::Groups, sources = panel == Panel::Sources;
     if (!sources) {
-      const auto filter = catalogRect(16, 68, groups ? 75 : 61, 48);
+      auto filter = catalogRect(16, 68, groups ? 75 : 61, 48);
+      filter.y = std::max(filter.y, headerBottom() + 2);
       BookSyncPresentation::pill(renderer, presentation(), filter,
                                  groups ? tr(STR_CATALOG_FILTER_ACTIVE) : tr(STR_CATALOG_FILTER),
                                  catalogFocused(count));
@@ -512,7 +513,8 @@ class CatalogActivity final : public Activity {
 #endif
       hit(filter, count, 5);
       if (groups) {
-        const auto chip = catalogRect(101, 68, 122, 48);
+        auto chip = catalogRect(101, 68, 122, 48);
+        chip.y = filter.y;
         BookSyncPresentation::pill(renderer, presentation(), chip,
                                    catalog_->catalogRoot() == CatalogRoot::Authors ? tr(STR_CATALOG_BY_AUTHOR_REMOVE)
                                                                                    : tr(STR_CATALOG_BY_SERIES_REMOVE),
