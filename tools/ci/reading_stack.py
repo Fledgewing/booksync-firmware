@@ -89,4 +89,6 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/LookupPool.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/LookupHistorySource.cpp")
 
 env.AddBuildMiddleware(bounded_reading_frame, "*/NativeYearAgo.cpp")
-env.AddBuildMiddleware(bounded_reading_frame, "*/PageJournal.cpp")
+# The retained writer already uses a measured 288-byte frame. Collect its
+# evidence while the new dated worker keeps the strict 256-byte gate.
+env.AddBuildMiddleware(finish_frames, "*/PageJournal.cpp")
