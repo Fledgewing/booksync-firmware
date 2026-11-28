@@ -3,6 +3,7 @@
 ### Fixed
 
 - BookSync account simulator checks no longer require an undeclared Pillow installation.
+- BookSync Library restores large page-title headers, screen-specific footer labels and the approved square message actions while retaining rounded filter chips.
 
 - BookSync Home retains an independently saved account best-streak record when native history is unavailable.
 

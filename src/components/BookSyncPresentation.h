@@ -7,7 +7,7 @@
 // Presentation only: callers supply translated labels and cached values. No
 // Library/device-status reads, storage, allocations, or second framebuffer.
 namespace BookSyncPresentation {
-enum class Type : uint8_t { Title, Body, Label, Value, Caption, Section, Brand };
+enum class Type : uint8_t { Title, Body, Label, Value, Caption, Section, Brand, SurfaceTitle };
 struct Frame {
   Rect area;
   bool touch;
@@ -37,11 +37,14 @@ int paragraph(const GfxRenderer& renderer, const Frame& frame, Rect container, c
               Type type = Type::Body);
 int paragraphHeight(const GfxRenderer& renderer, const Frame& frame, int width, const char* label,
                     Type type = Type::Body);
-void header(const GfxRenderer& renderer, const Frame& frame, const char* subtitle, const char* iconLabel = nullptr);
-void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen);
+void header(const GfxRenderer& renderer, const Frame& frame, const char* subtitle, const char* iconLabel = nullptr,
+            bool pageTitle = false);
+// Same per-screen label API as F36c #74; omitted labels retain account defaults.
+void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen, const char* leading = nullptr,
+            const char* trailing = nullptr);
 // Compact outlined controls retain their shape on every profile. Callers can
 // compose outline with their existing wrapped labels; pill uses the kit value face.
-void outline(const GfxRenderer& renderer, const Frame& frame, Rect bounds, bool focused = false);
+void outline(const GfxRenderer& renderer, const Frame& frame, Rect bounds, bool focused = false, bool rounded = true);
 void pill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false);
 void section(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label);
 void row(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, const char* value,

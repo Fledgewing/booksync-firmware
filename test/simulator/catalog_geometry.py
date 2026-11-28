@@ -49,13 +49,16 @@ def control_violations(data, width, height, pixels):
         if not contains((0, 0, width, height), (x, y, w, h)):
             errors.append(f'control leaves screen: {c}')
             continue
-        if any(pixels[b * width + a] == 0 for a, b in ((x, y), (x+w-1, y), (x, y+h-1), (x+w-1, y+h-1))):
-            errors.append(f'control has square ink corners: {c}')
+        corners = [pixels[b * width + a] == 0 for a, b in ((x, y), (x+w-1, y), (x, y+h-1), (x+w-1, y+h-1))]
+        if c.get('rounded', True) and any(corners):
+            errors.append(f'capsule has square ink corners: {c}')
+        if not c.get('rounded', True) and not all(corners):
+            errors.append(f'square action has rounded/missing corners: {c}')
         quarter = min(w, h)//4
         # The canonical external focus ring can cross these near-corner probes.
         # Unfocused variants assert the radius; all variants still require clear
         # corners and the control's own outlined top edge.
-        if not c.get('focused', False) and any(pixels[y * width + a] == 0 for a in (x + quarter, x + w - 1 - quarter)):
+        if c.get('rounded', True) and not c.get('focused', False) and any(pixels[y * width + a] == 0 for a in (x + quarter, x + w - 1 - quarter)):
             errors.append(f'control is not a full rounded capsule: {c}')
         if pixels[y * width + x + w//2] != 0:
             errors.append(f'control has no outlined top edge: {c}')
@@ -84,7 +87,7 @@ def check(directory):
         layer = max((v['layer'] for v in data['texts']), default=0)
         controls += sum(c['layer'] == layer for c in data.get('controls', []))
     (Path(directory) / 'geometry-result.json').write_text(json.dumps({
-        'states': len(paths), 'text_boxes': boxes, 'visible_rounded_controls': controls, 'violations': errors,
+        'states': len(paths), 'text_boxes': boxes, 'visible_controls': controls, 'violations': errors,
         'source': 'production scaled glyph advances, line boxes, slots and owning panels',
         'modal_layers': 'check each layer independently; intentional occlusion is not text overlap'
     }, indent=2)+'\n')
@@ -108,6 +111,15 @@ class GuardTests(unittest.TestCase):
         self.assertTrue(control_violations(data, 8, 8, pixels))
         pixels[1*8+2] = 255
         pixels[1*8+4] = 255
+        self.assertTrue(control_violations(data, 8, 8, pixels))
+
+    def test_square_action_rejects_rounded_or_missing_corners(self):
+        data = dict(texts=[self.value((0, 0, 1, 1))], controls=[dict(bounds=(1, 1, 6, 6), layer=0, rounded=False)])
+        pixels = bytearray([255] * 64)
+        for x, y in ((1, 1), (6, 1), (1, 6), (6, 6), (4, 1)):
+            pixels[y*8+x] = 0
+        self.assertFalse(control_violations(data, 8, 8, pixels))
+        pixels[1*8+1] = 255
         self.assertTrue(control_violations(data, 8, 8, pixels))
 
     def test_external_focus_does_not_hide_square_corners(self):

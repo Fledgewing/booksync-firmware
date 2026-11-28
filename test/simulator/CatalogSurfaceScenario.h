@@ -89,7 +89,9 @@ inline bool tick() {
     if (mappedInputManager.hasTouch()) {
       const auto f = BookSyncPresentation::frame(renderer, true, false);
       const auto footer = f.footer();
-      const int x = footer.x + footer.width / 2 + (next ? f.unit(45) : -f.unit(45)), y = footer.y + footer.height / 2;
+      const int width = (footer.width - 3 * f.unit(18)) / 2;
+      const int x = footer.x + footer.width - f.unit(18) - width + width * (next ? 3 : 1) / 4;
+      const int y = footer.y + footer.height / 2;
       mappedInputManager.simulatorInjectTouchDown(x, y);
       mappedInputManager.simulatorInjectTouchRelease(x, y);
     } else

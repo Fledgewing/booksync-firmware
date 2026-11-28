@@ -37,12 +37,13 @@ struct CatalogControlGeometry {
   Rect bounds{};
   uint8_t layer = 0;
   bool focused = false;
+  bool rounded = true;
 };
 std::array<CatalogControlGeometry, 32> catalogControls{};
 unsigned catalogControlCount = 0;
-void recordCatalogControl(Rect bounds, bool focused = false) {
+void recordCatalogControl(Rect bounds, bool focused = false, bool rounded = true) {
   if (catalogControlCount < catalogControls.size())
-    catalogControls[catalogControlCount++] = {bounds, geometryLayer, focused};
+    catalogControls[catalogControlCount++] = {bounds, geometryLayer, focused, rounded};
 }
 unsigned catalogGeometryCount = 0;
 int catalogGeometryWidth = 0, catalogGeometryHeight = 0;
@@ -240,10 +241,12 @@ class CatalogActivity final : public Activity {
   void hit(Rect r, uint8_t index, uint8_t action = 0) const {
     if (hitCount_ < hits_.size()) hits_[hitCount_++] = {r, index, action};
   }
-  void button(Rect r, const char* label, uint8_t index, uint8_t action = 0, int size = 16, bool centered = true) const {
-    BookSyncPresentation::outline(renderer, presentation(), r, catalogFocused(index) && !action);
+  void button(Rect r, const char* label, uint8_t index, uint8_t action = 0, int size = 16, bool centered = true,
+              bool rounded = true) const {
+    const bool capsule = rounded && !textOnly_;
+    BookSyncPresentation::outline(renderer, presentation(), r, catalogFocused(index) && !action, capsule);
 #ifdef SIMULATOR
-    recordCatalogControl(r, catalogFocused(index) && !action && !mappedInput.hasTouch());
+    recordCatalogControl(r, catalogFocused(index) && !action && !mappedInput.hasTouch(), capsule);
 #endif
     const int inset = catalogPixels(centered ? 16 : 12);
     text(Rect{r.x + inset, r.y + catalogPixels(14), r.width - inset * 2, r.height - catalogPixels(18)}, label, size,
@@ -568,7 +571,7 @@ class CatalogActivity final : public Activity {
       text(catalogRect(16, sources ? 104 : 176, 448, 60), message, sources ? 18 : 20);
       if (state != State::Unsupported && !(sources && state == State::Empty))
         button(catalogRect(16, 237, state == State::Empty ? 66 : 70, 50),
-               state == State::Empty ? tr(STR_CATALOG_FILTER) : tr(STR_RETRY), count + 3, 0, 18, false);
+               state == State::Empty ? tr(STR_CATALOG_FILTER) : tr(STR_RETRY), count + 3, 0, 18, false, false);
     }
     for (uint8_t i = 0; i < count && (catalog_->catalogDialog() == CatalogSurface::Dialog::None || i < 3); ++i) {
       if (sources) {
@@ -656,7 +659,7 @@ class CatalogActivity final : public Activity {
     }
     textContainer_ = safe();
     if (catalog_->catalogInlineError() == DownloadError::NoSpace)
-      button(catalogRect(16, textOnly_ ? 582 : 622, 70, 50), tr(STR_RETRY), count + 3, 0, 18, false);
+      button(catalogRect(16, textOnly_ ? 582 : 622, 70, 50), tr(STR_RETRY), count + 3, 0, 18, false, false);
   }
   void formatCatalogBytes(char* out, size_t capacity, uint64_t value) const {
     if (value >= 1000000)
@@ -734,9 +737,9 @@ class CatalogActivity final : public Activity {
       for (uint8_t i = 0; i < catalog_->catalogChoices().count; ++i) {
         const int y = top + 148 + i * 64;
         const auto action = catalogRect(46, y, 388, 52);
-        BookSyncPresentation::outline(renderer, presentation(), action, catalogFocused(i));
+        BookSyncPresentation::outline(renderer, presentation(), action, catalogFocused(i), !textOnly_);
 #ifdef SIMULATOR
-        recordCatalogControl(action, catalogFocused(i) && !mappedInput.hasTouch());
+        recordCatalogControl(action, catalogFocused(i) && !mappedInput.hasTouch(), !textOnly_);
 #endif
         text(catalogRect(59, y + 16, 255, 24), catalog_->catalogChoices().rows[i].label.data(), 16, true);
         const auto& choice = catalog_->catalogChoices().rows[i];
@@ -789,12 +792,10 @@ class CatalogActivity final : public Activity {
     }
     const auto frame = presentation();
     const auto footer = frame.footer();
-    BookSyncPresentation::footer(renderer, frame, tr(STR_CATALOG_TITLE));
-    const int navigationWidth = frame.unit(180);
-    const int navigationX = footer.x + (footer.width - navigationWidth) / 2;
-    BookSyncPresentation::text(
-        renderer, frame, Rect{navigationX, footer.y + frame.unit(8), navigationWidth, footer.height - frame.unit(16)},
-        label, BookSyncPresentation::Type::Caption, true);
+    BookSyncPresentation::footer(renderer, frame, tr(STR_CATALOG_TITLE),
+                                 mappedInput.hasTouch() ? tr(STR_BACK) : tr(STR_CATALOG_BACK_SELECT), label);
+    const int navigationWidth = (footer.width - 3 * frame.unit(18)) / 2;
+    const int navigationX = footer.x + footer.width - frame.unit(18) - navigationWidth;
     if (panel != CatalogSurface::Panel::Dashboard && panel != CatalogSurface::Panel::Browse) {
       const auto count = catalog_->catalogVisibleRows();
       if (catalog_->catalogOffset()) hit(Rect{navigationX, footer.y, navigationWidth / 2, footer.height}, count + 1);
@@ -974,7 +975,7 @@ class CatalogActivity final : public Activity {
                                      ? tr(STR_CATALOG_BROWSE_TITLE)
                                  : catalog_->catalogScopeTitle()[0] ? catalog_->catalogScopeTitle()
                                                                     : rootTitle(catalog_->catalogRoot()),
-                                 nullptr);
+                                 nullptr, true);
 #ifdef SIMULATOR
     recordCatalogControl(presentation().back());
 #endif
@@ -1047,8 +1048,9 @@ bool writeCatalogGeometry(const char* path) {
                catalogControlCount >= catalogControls.size() ? "true" : "false");
   for (unsigned i = 0; i < catalogControlCount; ++i) {
     const auto& c = catalogControls[i];
-    std::fprintf(file, "%s{\"bounds\":[%d,%d,%d,%d],\"layer\":%u,\"focused\":%s}", i ? "," : "", c.bounds.x, c.bounds.y,
-                 c.bounds.width, c.bounds.height, unsigned(c.layer), c.focused ? "true" : "false");
+    std::fprintf(file, "%s{\"bounds\":[%d,%d,%d,%d],\"layer\":%u,\"focused\":%s,\"rounded\":%s}", i ? "," : "",
+                 c.bounds.x, c.bounds.y, c.bounds.width, c.bounds.height, unsigned(c.layer),
+                 c.focused ? "true" : "false", c.rounded ? "true" : "false");
   }
   std::fprintf(file, "]}\n");
   return std::fclose(file) == 0;
