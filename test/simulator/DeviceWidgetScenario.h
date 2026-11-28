@@ -132,20 +132,24 @@ inline bool tick() {
     showHomeScene(renderer, mappedInputManager, fixture);
   }
   if (frame == 20 && scene == 0 && !fixture.page.textOnly) {
+#if CROSSINK_APP_CAP_TOUCH
     if (mappedInputManager.hasTouch()) {
       const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
       const auto header = UITheme::getHeaderRect(renderer, 64, safe);
       mappedInputManager.simulatorInjectTouchDown(safe.x + 156, header.y + header.height + 58);
       mappedInputManager.simulatorInjectTouchRelease(safe.x + 156, header.y + header.height + 58);
     } else
+#endif
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
   }
+#if CROSSINK_APP_CAP_TOUCH
   if (frame == 25 && scene == 0 && !fixture.page.textOnly && mappedInputManager.hasTouch()) {
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
     const auto header = UITheme::getHeaderRect(renderer, 64, safe);
     mappedInputManager.simulatorInjectTouchDown(safe.x + 190, header.y + header.height + 116 + 58);
     mappedInputManager.simulatorInjectTouchRelease(safe.x + 190, header.y + header.height + 116 + 58);
   }
+#endif
   if (frame < 40) return true;
   if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(2);
   {
