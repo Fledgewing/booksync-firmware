@@ -36,6 +36,7 @@
 - BookSync Home adds compact Clock/date and approximate Moon phase widgets on X4 Pro and Classic, with independent empty, off, unsupported, stale and oversized-data presentations; X3 keeps these widgets disabled.
 - BookSync prepares a bounded daily word from native saved lookup captures without copying history into another store or writing lookup results twice.
 - BookSync gains shared branded headers with bold Back capsules, two-sided choice/version footers, separator rows, sections and rounded action layouts for X4 Pro, X4 Classic and X3 presentations.
+- BookSync retains device-scoped native battery measurements for measured reading/standby estimates, preserving unknown intervals and interrupted writes. The Home card follows separately.
 
 - BookSync publishes timezone-aware clock and date values only after live or retained clock provenance is known; a persisted expiry floor cannot produce a Home clock.
 - BookSync adds compact Series pages and exact next-1–10 download review on X4 Pro touch, X4 Classic buttons and X3, with offline/Back behavior, frozen file choices and restart-safe account-scoped queues through Library.
