@@ -10968,12 +10968,12 @@
       "role": "services"
     },
     "src/booksync/services/widgets/Glyph.cpp": {
-      "role": "services",
-      "rationale": "F40w Glyph: established-local-date selection, explicit actual-face support and bounded read-only native-serif sample geometry; no source I/O, network or paint allocation."
+      "rationale": "F40w Glyph: established-local-date selection, explicit actual-face support and bounded read-only native-serif sample geometry; no source I/O, network or paint allocation.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Glyph.h": {
-      "role": "services",
-      "rationale": "F40w Glyph: established-local-date selection, explicit actual-face support and bounded read-only native-serif sample geometry; no source I/O, network or paint allocation."
+      "rationale": "F40w Glyph: established-local-date selection, explicit actual-face support and bounded read-only native-serif sample geometry; no source I/O, network or paint allocation.",
+      "role": "services"
     },
     "src/booksync/services/widgets/Goal.cpp": {
       "rationale": "F40w account/year goal and exact-current-book measured forecast; bounded F39 saved values, pure geometry, no transport, writer or paint I/O.",
@@ -11651,12 +11651,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/Glyph.cpp": {
-      "role": "ui",
-      "rationale": "F40w Glyph: established-local-date selection, explicit actual-face support and bounded read-only native-serif sample geometry; no source I/O, network or paint allocation."
+      "rationale": "F40w Glyph: established-local-date selection, explicit actual-face support and bounded read-only native-serif sample geometry; no source I/O, network or paint allocation.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Glyph.h": {
-      "role": "ui",
-      "rationale": "F40w Glyph: established-local-date selection, explicit actual-face support and bounded read-only native-serif sample geometry; no source I/O, network or paint allocation."
+      "rationale": "F40w Glyph: established-local-date selection, explicit actual-face support and bounded read-only native-serif sample geometry; no source I/O, network or paint allocation.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Goal.cpp": {
       "rationale": "F40w account/year goal and exact-current-book measured forecast; bounded F39 saved values, pure geometry, no transport, writer or paint I/O.",
