@@ -31,10 +31,11 @@ void Shelf::paint(Canvas& canvas, WidgetView viewValue, WindowSource source, uin
     Label label = completeEmpty ? Label::EmptyShelf : Label::NotSaved;
     if (viewValue.viewState == WidgetState::Off) label = Label::Off;
     if (viewValue.viewState == WidgetState::Unsupported) label = Label::Unsupported;
-    const bool failure = viewValue.viewState == WidgetState::Error || viewValue.viewState == WidgetState::Oversize;
-    if (failure) label = viewValue.viewState == WidgetState::Oversize ? Label::OversizedData : Label::Error;
+    const bool widgetDataFailure =
+        viewValue.viewState == WidgetState::Error || viewValue.viewState == WidgetState::Oversize;
+    if (widgetDataFailure) label = viewValue.viewState == WidgetState::Oversize ? Label::OversizedData : Label::Error;
     canvas.text({12, 64, box.width - 24, box.line * 2}, label, true);
-    if (failure) canvas.text({12, box.height - 58, box.width - 24, 50}, Label::Retry, true, true);
+    if (widgetDataFailure) canvas.text({12, box.height - 58, box.width - 24, 50}, Label::Retry, true, true);
     return;
   }
   if (viewValue.stale && source != WindowSource::Unopened)
