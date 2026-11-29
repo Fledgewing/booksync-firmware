@@ -25,6 +25,7 @@ enum class WidgetKind : uint8_t {
   Achievements,
   Dust,
   Glyph,
+  Word,
   Count
 };
 constexpr bool isStatsWidget(WidgetKind kind) {

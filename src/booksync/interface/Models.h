@@ -82,6 +82,7 @@ struct WindowBatchRequest {
   bool battery = false;
   bool achievements = false;
   bool dust = false;
+  bool word = false;
 };
 struct WindowSpan {
   WindowRequest request{};

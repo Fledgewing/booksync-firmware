@@ -4,6 +4,7 @@
 #include "booksync/ui/widgets/Browse.h"
 #include "booksync/ui/widgets/Battery.h"
 #include "booksync/ui/widgets/Dust.h"
+#include "booksync/ui/widgets/Word.h"
 #include "booksync/ui/widgets/Continue.h"
 #include "booksync/ui/widgets/Shelf.h"
 #include "booksync/ui/widgets/TimeDrawing.h"
@@ -43,6 +44,7 @@ bool WidgetHost::pollWidgets() {
     personal_.clear();
     stats_.requested = 0;
     battery_.clear();
+    word_.clear();
     for (auto& statsValue : stats_.cards) statsValue.clear();
     time_ = {};
     achievements_.clear();
@@ -55,6 +57,7 @@ bool WidgetHost::pollWidgets() {
         batch_.windows[i]={0,1,LibraryBytes,WindowSource::Unknown};
         continue;
       }
+      if(p.kind==WidgetKind::Word && !page_.textOnly){batch_.word=true;batch_.windows[i]={0,1,LibraryBytes,WindowSource::Unknown};continue;}
       if (isTimeWidget(p.kind) && !page_.textOnly) {
         batch_.timeWidgets |= timeWidgetBit(p.kind == WidgetKind::Clock ? TimeWidget::Clock : p.kind == WidgetKind::Moon ? TimeWidget::Moon : TimeWidget::Glyph);
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
@@ -102,6 +105,7 @@ bool WidgetHost::pollWidgets() {
     library_.readWindow(data_);
     if(batch_.battery)library_.readBatteryWidget(battery_);
     if(batch_.personalWidgets)library_.readPersonalWidgets(personal_);
+    if (batch_.word) library_.readWordWidget(word_);
     if (batch_.statsWidgets) {
       library_.readStatsWidgets(stats_);
       for (auto& statsValue : stats_.cards) {
@@ -175,6 +179,13 @@ WidgetView WidgetHost::view(uint8_t widget) const {
     const auto state=widgets::Dust::dustState(*value);
     const auto mapped=state==TimeCardState::Ready?WidgetState::Known:state==TimeCardState::Empty?WidgetState::Empty:state==TimeCardState::Off?WidgetState::Off:state==TimeCardState::Unsupported?WidgetState::Unsupported:state==TimeCardState::Oversize?WidgetState::Oversize:state==TimeCardState::Unavailable?WidgetState::Error:WidgetState::NotSaved;
     return {mapped,state==TimeCardState::Ready?&value->book:nullptr,value->files,static_cast<uint16_t>(state==TimeCardState::Ready?1:0),value->status.stale};
+}
+  if (page_.widgets[widget].kind == WidgetKind::Word) {
+    const auto* wordValue = wordCard(widget);
+    if (!wordValue) return {};
+    const auto state = wordValue ? widgets::Word::wordCardState(*wordValue) : StatsCardState::NotSaved;
+    const auto mapped = state == StatsCardState::Ready ? WidgetState::Known : state == StatsCardState::Empty ? WidgetState::Empty : state == StatsCardState::Off ? WidgetState::Off : state == StatsCardState::Unsupported ? WidgetState::Unsupported : state == StatsCardState::Oversize ? WidgetState::Oversize : state == StatsCardState::Unavailable ? WidgetState::Error : WidgetState::NotSaved;
+    return {mapped,nullptr,0,0,wordValue->stale};
   }
   if (isStatsWidget(page_.widgets[widget].kind)) {
     const auto* statsValue = statsCard(widget);
@@ -260,6 +271,9 @@ const AchievementWidget* WidgetHost::achievementCard(uint8_t widget)const{
  if(achievements_.status.state==TimeCardState::Ready&&(achievements_.account.owner!=current.owner||achievements_.account.epoch!=current.epoch))return nullptr;
  return &achievements_;
 }
+const WordWidget* WidgetHost::wordCard(uint8_t widget) const {
+ return widget < page_.count && !page_.textOnly && page_.widgets[widget].kind == WidgetKind::Word && batch_.word ? &word_ : nullptr;
+}
 const StatsCard* WidgetHost::statsCard(uint8_t widget) const {
   if (widget >= page_.count || page_.textOnly || !isStatsWidget(page_.widgets[widget].kind)) return nullptr;
   const auto id = statsWidgetKind(page_.widgets[widget].kind);
@@ -302,6 +316,7 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
   if(page_.widgets[widget].kind==WidgetKind::Battery)return 0;
   if(page_.widgets[widget].kind==WidgetKind::YearAgo)return 0;
   if (isTimeWidget(page_.widgets[widget].kind)||page_.widgets[widget].kind==WidgetKind::Achievements) return 0;
+  if (page_.widgets[widget].kind == WidgetKind::Word) return wordCard(widget) && word_.canLookup && view(widget).viewState==WidgetState::Known && widgets::Word::wordBoxFits(itemBox) ? 1 : 0;
   const auto viewValue = view(widget);
   if (page_.widgets[widget].kind != WidgetKind::Shelf) return 1;
   if (!page_.textOnly && viewValue.viewState == WidgetState::Empty) return 1;
@@ -340,6 +355,13 @@ uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y
     const auto* value=yearAgoCard(widget);widgets::YearAgoDrawing drawing;
     if(!value||!widgets::YearAgo::layoutDated(*value,itemBox,drawing))return 255;
     const auto c=drawing.retryTarget;return c.width&&x>=c.x&&x<c.x+c.width&&y>=c.y&&y<c.y+c.height?0:255;
+}
+  if (page_.widgets[widget].kind == WidgetKind::Word) {
+    const auto state = view(widget).viewState;
+    const bool lookup = state==WidgetState::Known && word_.canLookup;
+    if(!lookup && state!=WidgetState::Error && state!=WidgetState::Oversize)return 255;
+    const auto hitCell = lookup ? widgets::Word::wordLookupCell(itemBox) : widgets::Word::wordRetryCell(itemBox);
+    return hitCell.width && x>=hitCell.x && x<hitCell.x+hitCell.width && y>=hitCell.y && y<hitCell.y+hitCell.height ? 0 : 255;
   }
   if (page_.widgets[widget].kind != WidgetKind::Shelf) return 0;
   const auto viewValue = view(widget);
@@ -379,6 +401,7 @@ CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
     --itemIndex;
     if (page_.widgets[widget].style == 1 && itemIndex >= 3) return CommandStatus::Unavailable;
   }
+  if(page_.widgets[widget].kind==WidgetKind::Word)return itemIndex==0 && viewValue.viewState==WidgetState::Known && word_.canLookup ? library_.lookupWord(word_.revision) : CommandStatus::Unavailable;
   if (viewValue.viewState != WidgetState::Known || itemIndex >= viewValue.count) return CommandStatus::Unavailable;
   if (page_.widgets[widget].kind == WidgetKind::Continue) return library_.submit(Intent::OpenLastBook);
   if (page_.widgets[widget].kind == WidgetKind::Shelf) return library_.open(viewValue.rows[itemIndex].key);

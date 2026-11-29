@@ -42,6 +42,11 @@ add_executable(BookSyncIndexTest IndexTest.cpp
   ${REPO_ROOT}/src/booksync/services/DustWorker.cpp
   ${REPO_ROOT}/src/booksync/services/DustCapture.cpp
   ${REPO_ROOT}/src/booksync/storage/SourceFile.cpp
+  ${REPO_ROOT}/src/booksync/services/widgets/Word.cpp
+  ${REPO_ROOT}/src/booksync/services/WordWorker.cpp
+  ${REPO_ROOT}/src/booksync/services/LookupPool.cpp
+  ${REPO_ROOT}/src/booksync/services/LookupHistorySource.cpp
+  ${REPO_ROOT}/src/booksync/services/SavedLookupPoolSource.cpp
   ${REPO_ROOT}/src/booksync/services/Library.cpp
   ${REPO_ROOT}/src/booksync/services/BatteryWorker.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Battery.cpp

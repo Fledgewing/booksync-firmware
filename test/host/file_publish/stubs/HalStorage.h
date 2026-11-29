@@ -99,6 +99,10 @@ class HalFile {
     offset += size;
     return static_cast<int>(size);
   }
+  struct DirectoryPosition { size_t offset = 0; };
+  size_t position() const { return offset; }
+  DirectoryPosition directoryPosition() const { return {offset}; }
+  bool seekDirectoryPosition(DirectoryPosition saved) { return seekSet(saved.offset); }
   bool isDirectory() const { return false; }
   HalFile openNextFile() { return {}; }
   bool allocationFailed() const { return false; }

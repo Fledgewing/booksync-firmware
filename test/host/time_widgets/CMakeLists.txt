@@ -10,6 +10,7 @@ add_executable(BookSyncTimeWidgetsTest TimeWidgetsTest.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/YearAgo.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Achievements.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Dust.cpp
+  ${REPO_ROOT}/src/booksync/ui/widgets/Word.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Continue.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Shelf.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Browse.cpp

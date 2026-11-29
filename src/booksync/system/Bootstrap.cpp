@@ -1,4 +1,5 @@
 #include "Bootstrap.h"
+#include "NativeWord.h"
 
 #include <FreeInkUIGfxRenderer.h>
 #include <HalStorage.h>
@@ -35,6 +36,7 @@
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "booksync/services/LocalLibrary.h"
+#include "booksync/services/Layout.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/system/CatalogScreen.h"
 #include "booksync/ui/EditorAddRemove.h"
@@ -58,6 +60,7 @@
 #include "booksync/ui/widgets/Week.h"
 #include "booksync/ui/widgets/Battery.h"
 #include "booksync/ui/widgets/When.h"
+#include "booksync/ui/widgets/Word.h"
 #include "booksync/ui/widgets/Year.h"
 #include "booksync/ui/widgets/Clock.h"
 #include "booksync/ui/widgets/Moon.h"
@@ -216,6 +219,7 @@ class ShellActivity final : public Activity {
   mutable widgets::TimeDrawing timeDrawing;  // Reused geometry keeps the renderer task frame small.
   mutable char batteryTextBuffer[96]{},batteryCaptionBuffer[128]{};
   mutable widgets::BatteryDrawing batteryDrawing;  // Reused 244-byte geometry, not task-stack storage.
+  mutable widgets::WordDrawing wordDrawing;  // Reused 168-byte geometry outside the task stack.
   std::string bookPath;
   // One fallible Home-lifetime allocation; WidgetHost enforces its combined bound.
   // page is too large for the task stack and must be freed before reader entry.
@@ -948,6 +952,7 @@ class ShellActivity final : public Activity {
     if (kind == WidgetKind::When) return tr(STR_HOME_STATS_WHEN);
     if (kind == WidgetKind::Records) return tr(STR_HOME_STATS_RECORDS);
     if(kind==WidgetKind::Battery)return tr(STR_HOME_BATTERY);
+    if(kind==WidgetKind::Word)return tr(STR_HOME_WORD);
     if (kind == WidgetKind::Today) return tr(STR_HOME_STATS_TODAY);
     if (kind == WidgetKind::Pages) return tr(STR_HOME_STATS_PAGES);
     if (kind == WidgetKind::Year) return tr(STR_HOME_YEAR_IN_READING);
@@ -2037,6 +2042,100 @@ class ShellActivity final : public Activity {
     }
     if(batteryValue->stale){if(batteryValue->ageKnown)std::snprintf(text,sizeof(text),tr(STR_HOME_STATS_SAVED_AGE_FORMAT),static_cast<unsigned long long>(batteryValue->ageDays));else std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_STATS_SAVED_HISTORY));batteryText(r,drawing.saved,text,144);}
   }
+  void wordText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
+    if (!cell.width || !cell.height) return;
+    const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    char caption[128];
+    const int written = std::snprintf(caption, sizeof(caption), "%s", text);
+    size_t bytes = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption))));
+    caption[bytes] = 0;
+    const int width = cell.width * 256 / scale;
+    if (written >= static_cast<int>(sizeof(caption)) || renderer.getTextWidth(font, caption, style) > width) {
+      const int dots = renderer.getTextWidth(font, "...", style);
+      while (bytes && (bytes + 3 >= sizeof(caption) || renderer.getTextWidth(font, caption, style) + dots > width)) {
+        do {
+          --bytes;
+        } while (bytes && (static_cast<unsigned char>(caption[bytes]) & 0xc0) == 0x80);
+        caption[bytes] = 0;
+      }
+      if (dots <= width) std::memcpy(caption + bytes, "...", 4);
+    }
+    renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
+    if (!bold) paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
+    else {
+      const auto* cursor=reinterpret_cast<const unsigned char*>(caption);
+      int x=rect.x+cell.x;
+      const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(font)*scale/256;
+      while(*cursor)x+=renderer.drawScaledCodepoint(font,utf8NextCodepoint(&cursor),style,x,baseline,scale);
+    }
+    renderer.endTextClip();
+  }
+  void wordCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
+    char caption[128];
+    std::snprintf(caption, sizeof(caption), "%s", text);
+    caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
+    const int width = cell.width * 256 / scale;
+    size_t split = 0, lastSpace = 0;
+    while (caption[split]) {
+      if (caption[split] == ' ') lastSpace = split;
+      if ((static_cast<unsigned char>(caption[split + 1]) & 0xc0) == 0x80) {
+        ++split;
+        continue;
+      }
+      const char held = caption[split + 1];
+      caption[split + 1] = 0;
+      const bool fits = renderer.getTextWidth(font, caption, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR) <= width;
+      caption[split + 1] = held;
+      if (!fits) break;
+      ++split;
+    }
+    if (!caption[split]) {
+      wordText(rect, cell, caption, scale, bold, font);
+      return;
+    }
+    if (lastSpace)
+      split = lastSpace;
+    else
+      split = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(split)));
+    if (!split) {
+      wordText(rect, cell, caption, scale, bold, font);
+      return;
+    }
+    const bool space = caption[split] == ' ';
+    const char held = caption[split];
+    caption[split] = 0;
+    wordText(rect, {cell.x, cell.y, cell.width, 16}, caption, scale, bold, font);
+    caption[split] = held;
+    wordText(rect, {cell.x, cell.y + (scale <= 160 ? 11 : 17), cell.width, 17}, caption + split + (space ? 1 : 0), scale, bold, font);
+  }
+  bool wordRetryVisible(uint8_t index) const {
+    if(widgets->page().widgets[index].kind!=WidgetKind::Word)return true;
+    return widgets::Word::wordBoxFits(widgetBox(index)) ? true : false;
+  }
+  void paintWord(uint8_t index)const{
+    const auto r=tileRect(index);
+    renderer.drawRoundedRect(r.x,r.y,r.width,r.height,1,9,true);
+    if(widgetSelected(index))renderer.drawRoundedRect(r.x+2,r.y+2,r.width-4,r.height-4,3,8,true);
+    const auto* wordValue=widgets->wordCard(index);if(!wordValue)return;
+    auto& drawing=wordDrawing;
+    if(!widgets::Word::layoutWord(*wordValue,widgetBox(index),drawing))return;
+    wordText(r,drawing.title,tr(STR_HOME_WORD),192,true,UI_10_FONT_ID);
+    const int iconX=r.x+r.width-29,iconY=r.y+5;
+    auto iconStroke=[&](int ax,int ay,int bx,int by){renderer.drawLine(iconX+ax*21/24,iconY+ay*21/24,iconX+bx*21/24,iconY+by*21/24);};
+    renderer.drawRect(iconX+3*21/24,iconY+5*21/24,18*21/24,14*21/24);
+    iconStroke(7,16,11,7);iconStroke(11,7,15,16);iconStroke(9,13,13,13);iconStroke(17,8,17,16);
+    const auto state=wordValue ? widgets::Word::wordCardState(*wordValue) : StatsCardState::NotSaved;
+    if(state==StatsCardState::Ready){
+      wordText(r,drawing.word,wordValue->word.data(),219,false,BITTER_14_FONT_ID);
+      wordCaption(r,drawing.source,tr(STR_HOME_WORD_SOURCE),160);
+      if(drawing.lookup.width){const auto cell=drawing.lookup;wordText(r,{cell.x+5,drawing.source.y,cell.width-10,14},tr(STR_HOME_WORD_LOOKUP_LINK),160);}
+      if(wordValue->stale){char text[64];if(wordValue->ageKnown)std::snprintf(text,sizeof(text),tr(STR_HOME_STATS_SAVED_AGE_FORMAT),static_cast<unsigned long long>(wordValue->ageDays));else std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_STATS_SAVED_HISTORY));wordText(r,drawing.saved,text,144);}
+    }else{
+      const char* message=state==StatsCardState::Empty?tr(STR_HOME_WORD_EMPTY):state==StatsCardState::NotSaved?tr(STR_HOME_NOT_SAVED):state==StatsCardState::Off?tr(STR_HOME_STATS_OFF):state==StatsCardState::Unsupported?tr(STR_HOME_UNAVAILABLE):tr(STR_HOME_STATS_OVERSIZE);
+      wordCaption(r,drawing.message,message);
+      if(drawing.retryTarget.width){const auto cell=drawing.retryTarget;renderer.drawRoundedRect(r.x+cell.x,r.y+cell.y,cell.width,cell.height,1,9,true);wordText(r,{cell.x+7,cell.y+17,cell.width-14,20},tr(STR_RETRY),192);}
+    }
+  }
   void paintWidget(uint8_t index) const {
     const auto r = tileRect(index);
     if (r.width < 24 || r.height < 24) return;
@@ -2846,6 +2945,7 @@ class ShellActivity final : public Activity {
         title = book.title.c_str();
         break;
       }
+    bindWordLookup(std::string_view(Layout::deviceClass())!="x3");
     publishHomeBook(lastAvailable, title);
 
     widgets = makeUniqueNoThrow<WidgetHost>(library);
@@ -2869,6 +2969,7 @@ class ShellActivity final : public Activity {
 #if CROSSINK_APP_CAP_HOME_EDITOR && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
     artworkCache.resetArtworkCache();
 #endif
+    bindWordLookup(false);
     widgets.reset();
     leaveLocalLibrary();
     publishHomeBook(false);
@@ -2976,7 +3077,7 @@ class ShellActivity final : public Activity {
         if (count && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
           if (widgets->page().widgets[focus].kind==WidgetKind::YearAgo &&
               (widgetBox(focus).width<180 || widgetBox(focus).height<104))return;
-          const bool retried = retryVisible(focus) && batteryRetryVisible(focus) && widgets->retryWidget(focus);
+          const bool retried = retryVisible(focus) && batteryRetryVisible(focus) && wordRetryVisible(focus) && widgets->retryWidget(focus);
           if (!retried && focusRow < widgets->widgetRows(focus, widgetBox(focus)))
             widgets->dispatchWidget(focus, focusRow);
         }
@@ -2998,6 +3099,7 @@ class ShellActivity final : public Activity {
                 if (widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y)!=255) widgets->retryWidget(i);
                 continue;
               }
+              if (widgets->page().widgets[i].kind==WidgetKind::Word && widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y)==255)continue;
               if (!widgets->retryWidget(i)) {
                 const auto row = widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y);
                 if (row != 255) widgets->dispatchWidget(i, row);
@@ -3045,6 +3147,14 @@ class ShellActivity final : public Activity {
         });
     }
     std::string indexedPath;
+    if (wordLookupRequested()) {
+      auto request=makeUniqueNoThrow<NativeWordRequest>();
+      if(!request){cancelWordLookupRequest();LOG_ERR("BSW","Cannot allocate native word target (%u bytes)",unsigned(sizeof(NativeWordRequest)));}
+      else if(takeWordLookupRequest(*request)){
+        auto lookup=createNativeWordLookup(renderer,mappedInput,std::move(request));
+        if(lookup)activityManager.pushActivity(std::move(lookup));
+      }
+    }
     if (takeIndexedOpenRequest(indexedPath)) activityManager.goToReader(indexedPath);
     if (takeHomeOpenRequest()) activityManager.goToReader(bookPath);
   }
@@ -3117,8 +3227,8 @@ class ShellActivity final : public Activity {
       const auto state = widgets->view(focus).viewState;
       if (!isStatsWidget(widgets->page().widgets[focus].kind) && state == WidgetState::Known &&
           focusRow < widgets->widgetRows(focus, widgetBox(focus)))
-        action = widgets->page().widgets[focus].kind == WidgetKind::Browse ? tr(STR_HOME_BROWSE) : tr(STR_OPEN);
-      else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus) && batteryRetryVisible(focus))
+        action = widgets->page().widgets[focus].kind == WidgetKind::Word ? tr(STR_HOME_WORD_LOOKUP) : widgets->page().widgets[focus].kind == WidgetKind::Browse ? tr(STR_HOME_BROWSE) : tr(STR_OPEN);
+      else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus) && batteryRetryVisible(focus) && wordRetryVisible(focus))
         action = tr(STR_RETRY);
     }
 #if CROSSINK_APP_CAP_HOME_EDITOR

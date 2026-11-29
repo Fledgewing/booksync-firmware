@@ -23,7 +23,7 @@ const Size* sizes(WidgetKind kind, unsigned& count) {
     count = 1;
     return calendarMonth;
   }
-  if (isStatsWidget(kind) || isTimeWidget(kind) || kind == WidgetKind::YearAgo) {
+  if (isStatsWidget(kind) || isTimeWidget(kind) || kind == WidgetKind::YearAgo || kind == WidgetKind::Word) {
     count = 1;
     return compact;
   }

@@ -9,6 +9,11 @@
 namespace booksync {
 class RemindersFacade;
 void publishBatteryHistoryDirectory(std::string_view);
+struct NativeWordRequest;
+void bindWordLookup(bool);
+bool takeWordLookupRequest(NativeWordRequest&);
+bool wordLookupRequested();
+void cancelWordLookupRequest();
 struct ReminderActivity;
 void bindReminderActivity(void (*)(ReminderActivity));
 class DustCapture;

@@ -36,6 +36,7 @@ class WidgetHost {
   const BatteryWidgetValue* batteryCard(uint8_t widget) const;
   const YearAgoWidget* yearAgoCard(uint8_t widget) const;
   const AchievementWidget* achievementCard(uint8_t widget) const;
+  const WordWidget* wordCard(uint8_t widget) const;
   const StatsCard* statsCard(uint8_t widget) const;
   const StatsYear* statsYear(uint8_t widget) const;
   const StatsMonths* statsMonths(uint8_t widget) const;
@@ -62,6 +63,7 @@ class WidgetHost {
   StatsWidgetBatch stats_{};
   BatteryWidgetValue battery_{};
   PersonalWidgetBatch personal_{};
+  WordWidget word_{};
   DeliveryTicket statsAccount_{};
   TimeWidgetBatch time_{};
   AchievementWidget achievements_{};
@@ -71,6 +73,6 @@ class WidgetHost {
   uint8_t wanted_ = 0;
   bool pending_ = true, accepted_ = false;
 };
-static_assert(sizeof(WidgetHost) <= 14 * 1024);
 WidgetView boundedWidget(const LibraryWindow&, const WindowSpan&, WindowRequest);
 }  // namespace booksync
+static_assert(sizeof(WidgetHost) <= 16 * 1024);

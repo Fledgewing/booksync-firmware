@@ -113,3 +113,6 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/AchievementsWorker.cpp")
 # F40w local eligibility keeps all decode and ranking scratch off task frames.
 for source in ("DustCapture.cpp", "DustWorker.cpp", "DustRuntime.cpp"):
     env.AddBuildMiddleware(bounded_reading_frame, "*/" + source)
+
+env.AddBuildMiddleware(bounded_reading_frame, "*/Word.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/WordWorker.cpp")

@@ -68,6 +68,7 @@
 #include "../../test/simulator/BatteryWidgetScenario.h"
 #include "../../test/simulator/TimeWidgetScenario.h"
 #include "../../test/simulator/CompactViewportScenario.h"
+#include "../../test/simulator/WordWidgetScenario.h"
 #include "../../test/simulator/LookupPoolScenario.h"
 #include "../../test/simulator/PresentationKitScenario.h"
 #include "../../test/simulator/BatterySourceScenario.h"
@@ -12224,6 +12225,7 @@ void runSimulatorSmokeTestTick() {
       !accountSurfaceScenario::tick() && !editorScenario::tick() &&
       !goalWidgetScenario::tick() && !recordsWidgetScenario::tick() && !dailyWidgetScenario::tick() && !calendarWidgetScenario::tick() && !statsWidgetScenario::tick() && !bookListScenario::tick() && !continueScenario::tick() && !widgetScenario::tick() && !runBookSyncHomeSmokeTestTick() &&
   if (glyphWidgetScenario::tick()) return;
+  if (wordWidgetScenario::tick()) return;
   if (reminderUiScenario::tick()) return;
   if (!presentationKitScenario::tick() && !timeWidgetScenario::tick() && !catalogSurfaceScenario::tick() && !seriesSurfaceScenario::tick() && !upgradeNoticeScenario::tick() &&
       !accountSurfaceScenario::tick() && !editorScenario::tick() &&

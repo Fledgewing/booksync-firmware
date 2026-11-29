@@ -21,6 +21,8 @@
 #include "widgets/AchievementsWorker.h"
 #include "widgets/Moon.h"
 #include "widgets/Glyph.h"
+#include "WordWorker.h"
+#include "SavedLookupPoolSource.h"
 namespace booksync {
 namespace {
 struct LocalQueryState {
@@ -29,6 +31,11 @@ struct LocalQueryState {
   explicit LocalQueryState(storage::Index& index) : source(index), worker(source.source()) {}
 };
 static_assert(sizeof(LocalQueryState) <= 48 * 1024);
+struct LocalWordState {
+ SavedLookupPoolSource source;
+ WordWorker worker;
+};
+static_assert(sizeof(LocalWordState)<=4096);
 struct LocalState {
   storage::Index index{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
                        "/.booksync/device.a",
@@ -62,6 +69,8 @@ struct LocalState {
   uint64_t batteryDeviceRevision=UINT64_MAX;
   int64_t batteryMinute=-2;
   bool batteryPending=false;
+  std::unique_ptr<LocalWordState> word;
+  uint64_t wordLookup = 0;
   ServerAdapter* savedStatsSource = nullptr;  // Borrowed Home-lifetime provider; Bootstrap owns it.
   std::unique_ptr<AchievementsWorker> achievements;
   std::unique_ptr<PersonalWorker> personal;
@@ -89,6 +98,7 @@ ClockStatus currentClock{};
 std::array<char,128> batteryDirectory{};
 HistoricDay personalHistoricDay{};
 bool personalHistoricDayKnown = false;
+bool wordLookupEnabled = false;
 AccountView accountPresentation{};
 // One fixed <=368-byte cached form plus an 8-byte monotonic counter: avoids
 // a heap allocation for the offline capability view and never holds credentials.
@@ -257,6 +267,7 @@ class OfflineLibrary final : public Library {
     if (batch.battery) deviceWanted = devices != nullptr;
     if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.achievements)) return false;
     if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.dust)) return false;
+    if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.word)) return false;
     local->pending = batch;
     local->requested = true;
     return true;
@@ -293,6 +304,13 @@ class OfflineLibrary final : public Library {
     }
   }
   void readBatteryWidget(BatteryWidgetValue& out) const override {if(local)out=local->batteryValue;else out.clear();}
+  void readWordWidget(WordWidget& out) const override { if(local && local->word) out=local->word->worker.published(); else {out.clear();if(local && local->pending.word && !local->page.textOnly)out.state=StatsCardState::Unavailable;} }
+  CommandStatus lookupWord(uint64_t revision) override {
+   if(!local || !local->word || local->wordLookup || !wordLookupEnabled)return CommandStatus::Unavailable;
+   const auto& wordValue=local->word->worker.published();
+   if(!revision || wordValue.revision!=revision || !wordValue.canLookup || wordValue.state!=StatsCardState::Ready)return CommandStatus::Unavailable;
+   local->wordLookup=revision;return CommandStatus::Accepted;
+  }
   void readStatsWidgets(StatsWidgetBatch& out) const override {
     if (local && local->stats && accountPresentation.ticket.epoch <= UINT32_MAX) {
       out = local->stats->published();
@@ -414,8 +432,8 @@ void publishClockStatus(ClockStatus value) {
   personalHistoricDay = nextHistoricDay;
   personalHistoricDayKnown = nextHistoricDayKnown;
   const bool changedDay = currentClock.hasDateTime() != value.hasDateTime() ||
-                          currentClock.local.year != value.local.year ||
-                          currentClock.local.month != value.local.month || currentClock.local.day != value.local.day;
+      currentClock.local.year != value.local.year || currentClock.local.month != value.local.month ||
+      currentClock.local.day != value.local.day || currentClock.utcOffsetSeconds != value.utcOffsetSeconds;
   currentClock = value;
   if(changedDay && local && local->pending.dust)local->model.notifyQueryPublication();
   if ((changedDay || changedHistory) && local && local->pending.personalWidgets) {
@@ -424,6 +442,7 @@ void publishClockStatus(ClockStatus value) {
     local->model.notifyQueryPublication();
   }
 if(changed && local && local->pending.battery){local->batteryPending=true;if(local->battery)local->battery->retire();local->batteryValue.clear();local->model.notifyQueryPublication();}
+  if(changedDay && local && local->pending.word) {if(local->word)local->word->worker.retire();local->wordLookup=0;local->requested=true;local->model.notifyQueryPublication();}
 }
 void publishBatteryHistoryDirectory(std::string_view path) {
  if(path.size()>=batteryDirectory.size() || path.find('\0')!=path.npos){LOG_ERR("BSBT","Battery namespace unavailable");path={};}
@@ -438,6 +457,14 @@ bool bindHomeBookListSource(BookListSource source, ReadingScope scope, uint16_t 
   local->model.setBookListSource(source, scope, year);
   local->requested = true;
   return true;
+}
+void bindWordLookup(bool enabled){wordLookupEnabled=enabled;}
+void cancelWordLookupRequest(){if(local)local->wordLookup=0;}
+bool wordLookupRequested(){return local && local->word && local->wordLookup && wordLookupEnabled;}
+bool takeWordLookupRequest(NativeWordRequest& out){
+ if(!local || !local->word || !local->wordLookup || !wordLookupEnabled)return false;
+ const auto revision=local->wordLookup;local->wordLookup=0;
+ return local->word->worker.resolveLookupTarget(revision,out);
 }
 void bindReminders(RemindersFacade& facade) { reminders = &facade; }
 void publishAccountView(AccountView value) {
@@ -642,6 +669,13 @@ void workLocalLibrary() {
     state.timeMinute = -1;
     state.batteryPending=state.pending.battery && !state.page.textOnly;
     if(!state.batteryPending){state.battery.reset();state.batteryValue.clear();}
+    state.wordLookup=0;
+    if(state.pending.word && !state.page.textOnly) {
+      // One optional <=4-KiB Home-lifetime worker; native decoder buffers cannot fit on task stacks.
+      if(!state.word)state.word=makeUniqueNoThrow<LocalWordState>();
+      if(!state.word)LOG_ERR("BSW","Cannot allocate word workspace (%u bytes)",unsigned(sizeof(LocalWordState)));
+      else {state.word->source.begin();state.word->worker.begin(state.word->source.ports(),currentClock,wordLookupEnabled);}
+    } else state.word.reset();
     state.model.setContinue(shellLibrary().lastBook, shellLibrary().available);
     state.model.materializeBatch(state.pending);
     // One failed widget must not suppress the native position overlay for its
@@ -659,6 +693,7 @@ void workLocalLibrary() {
   if(state.pending.battery && !state.page.textOnly){const bool changed=state.battery && state.battery->tick();updateBatteryPublication(state,changed);}
   if(state.achievements && state.achievements->tick(state.savedStatsSource,accountPresentation.ticket,currentClock))state.model.notifyQueryPublication();
   if (state.stats && state.stats->tick(currentClock)) state.model.notifyQueryPublication();
+  if(state.word && state.word->worker.tick())state.model.notifyQueryPublication();
   if (state.model.historyBusy()) state.model.historyTick(DeviceIndex::Batch);
   if (!state.worker.busy() && state.personalPending) {
     state.personalPending = false;
