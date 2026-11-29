@@ -866,9 +866,9 @@ CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
     if (!itemIndex) return library_.browseCatalog({CatalogDestination::Lists});
     const auto& lists = listsValues(widget);
     if (itemIndex > lists.count) return CommandStatus::Unavailable;
-    CatalogRoute route{CatalogDestination::SavedList, lists.entries[itemIndex - 1].key};
-    route.caption = lists.entries[itemIndex - 1].name;
-    return library_.browseCatalog(route);
+    CatalogRoute catalogRoute{CatalogDestination::SavedList, lists.entries[itemIndex - 1].key};
+    catalogRoute.caption = lists.entries[itemIndex - 1].name;
+    return library_.browseCatalog(catalogRoute);
   }
   if (kind == WidgetKind::Browse && saved)
     return page_.textOnly ? library_.submit(Intent::BrowseOnDevice) : library_.browseSource(WindowSource::OnDevice);
