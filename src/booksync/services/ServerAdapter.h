@@ -24,7 +24,7 @@ class SyncWriterToken final {
   SyncWriterToken& operator=(const SyncWriterToken&) = delete;
 };
 
-enum class PhaseOutcome : uint8_t { Confirmed, Uncertain, Unavailable, Checkpointed };
+enum class PhaseOutcome : uint8_t { Confirmed, Uncertain, Unavailable, Checkpointed, NotCommitted };
 struct PhaseRequest {
   const storage::JournalEntry& entry;
   storage::LifecyclePhase phase;
@@ -36,6 +36,8 @@ struct PhaseRequest {
   // Uncertain/unavailable outcomes retain the prior bytes.
   std::string_view* confirmedCheckpoint = nullptr;
 };
+// NotCommitted proves this fresh attempt had no remote effect. It cannot clear
+// an earlier uncertain attempt. The owner retains capture/checkpoint for retry.
 // Checkpointed means a durable partial batch, never phase completion.
 // Worker-only contract. No protocol DTO, session or transport escapes here.
 // Neutral credential captures enter only through the private auth boundary.

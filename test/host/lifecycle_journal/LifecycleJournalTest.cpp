@@ -461,3 +461,42 @@ TEST(LifecycleJournal, UnknownAttemptAndAttemptInV1ArePreservedAndBlocked) {
     EXPECT_EQ(card.files.at(paths.current), original);
   }
 }
+
+TEST(LifecycleJournal, EveryRejectionRetirementCutKeepsCaptureAndEitherAttemptGeneration) {
+  seed();
+  LifecycleJournal journal(paths);
+  ASSERT_EQ(journal.recover(), JournalResult::Ok);
+  uint64_t id = 0;
+  ASSERT_EQ(journal.enqueue(intent(), id), JournalResult::Ok);
+  ASSERT_EQ(journal.acknowledge(id, LifecyclePhase::Match, "matched"), JournalResult::Ok);
+  ASSERT_EQ(journal.attempt(id, LifecyclePhase::Stats), JournalResult::Ok);
+  EXPECT_EQ(journal.notCommitted(id, LifecyclePhase::Match), JournalResult::Invalid);
+  const auto disk = card.disk;
+  card.events.clear();
+  ASSERT_EQ(journal.notCommitted(id, LifecyclePhase::Stats), JournalResult::Ok);
+  const auto operations = card.events.size();
+  for (bool eager : {false, true})
+    for (size_t cut = 0; cut < operations; ++cut) {
+      SCOPED_TRACE(cut);
+      SCOPED_TRACE(eager);
+      card = {};
+      card.disk = disk;
+      card.restart();
+      card.eager = eager;
+      LifecycleJournal interrupted(paths);
+      ASSERT_EQ(interrupted.recover(), JournalResult::Ok);
+      card.events.clear();
+      card.stop = cut;
+      EXPECT_THROW(interrupted.notCommitted(id, LifecyclePhase::Stats), PowerCut);
+      card.restart();
+      LifecycleJournal reboot(paths);
+      ASSERT_EQ(reboot.recover(), JournalResult::Ok);
+      char scratch[256];
+      JournalEntry entry;
+      ASSERT_EQ(reboot.read(id, entry, scratch, sizeof(scratch)), JournalResult::Ok);
+      EXPECT_EQ(entry.payload, "offline-capture");
+      EXPECT_EQ(entry.checkpoint, "matched");
+      EXPECT_EQ(entry.acknowledged, 1);
+      EXPECT_TRUE(entry.attempting == 0 || entry.attempting == 2);
+    }
+}

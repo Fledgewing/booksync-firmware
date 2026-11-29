@@ -12,7 +12,7 @@ class Toy final : public ServerAdapter {
  public:
   std::array<unsigned, 5> commits{};
   unsigned calls = 0, reconciles = 0;
-  bool uncertain = true;
+  bool uncertain = true, rejected = false;
   SyncOwner* owner = nullptr;
   Capabilities capabilities() const override { return {}; }
   Snapshot cachedSnapshot() const override { return {}; }
@@ -27,6 +27,7 @@ class Toy final : public ServerAdapter {
       EXPECT_EQ(owner->step(), SyncResult::Busy);
       EXPECT_EQ(owner->deactivate(), SyncResult::Busy);
     }
+    if (rejected) return PhaseOutcome::NotCommitted;
     auto& n = commits[unsigned(request.phase)];
     if (!n) ++n;  // Toy remote deduplicates by scoped entry ID + phase.
     return uncertain ? PhaseOutcome::Uncertain : PhaseOutcome::Confirmed;
@@ -189,4 +190,36 @@ TEST_F(SyncOwnerTest, DamagedUncertainRecordCannotReachAdapterOrBeResealed) {
   EXPECT_EQ(owner.step(), SyncResult::StorageError);
   EXPECT_EQ(toy.calls, 1);
   EXPECT_EQ(card.files.at(paths.current), damaged);
+}
+
+TEST_F(SyncOwnerTest, KnownRejectionRetainsCaptureAndRetriesFreshAfterRestart) {
+  toy.rejected = true;
+  {
+    SyncOwner owner(journal, toy, "toy:grove", "scope:fern", scratch.data(), scratch.size());
+    ASSERT_EQ(owner.activate(), SyncResult::Ready);
+    EXPECT_EQ(owner.step(), SyncResult::Unavailable);
+    JournalEntry entry;
+    ASSERT_EQ(journal.read(1, entry, scratch.data(), scratch.size()), JournalResult::Ok);
+    EXPECT_EQ(entry.attempting, 0);
+    EXPECT_EQ(entry.acknowledged, 0);
+    EXPECT_EQ(entry.payload, "offline");
+    EXPECT_EQ(entry.checkpoint, "native-capture");
+  }
+  card.restart();
+  toy.rejected = toy.uncertain = false;
+  SyncOwner next(journal, toy, "toy:grove", "scope:fern", scratch.data(), scratch.size());
+  ASSERT_EQ(next.activate(), SyncResult::Ready);
+  EXPECT_EQ(next.step(), SyncResult::Advanced);
+  EXPECT_EQ(toy.reconciles, 0);
+  EXPECT_EQ(toy.commits[0], 1);
+}
+TEST_F(SyncOwnerTest, RejectionCannotEraseAnEarlierUncertainAttempt) {
+  SyncOwner owner(journal, toy, "toy:grove", "scope:fern", scratch.data(), scratch.size());
+  ASSERT_EQ(owner.activate(), SyncResult::Ready);
+  ASSERT_EQ(owner.step(), SyncResult::Uncertain);
+  toy.rejected = true;
+  EXPECT_EQ(owner.step(), SyncResult::Uncertain);
+  JournalEntry entry;
+  ASSERT_EQ(journal.read(1, entry, scratch.data(), scratch.size()), JournalResult::Ok);
+  EXPECT_EQ(entry.attempting, 1);
 }

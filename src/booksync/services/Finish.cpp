@@ -248,6 +248,11 @@ SyncResult Finish::step(const SyncWriterToken& token, ServerAdapter& adapter, co
   if (!e.attempting && journal_.attempt(e.id, selected) != JournalResult::Ok) return SyncResult::StorageError;
   auto checkpoint = e.checkpoint;
   const auto outcome = adapter.finishPhase(token, {e, v, selected, e.attempting != 0, &checkpoint});
+  if (outcome == PhaseOutcome::NotCommitted) {
+    if (e.attempting) return SyncResult::Uncertain;
+    return journal_.notCommitted(e.id, selected) == JournalResult::Ok ? SyncResult::Unavailable
+                                                                      : SyncResult::StorageError;
+  }
   if (outcome == PhaseOutcome::Uncertain) return SyncResult::Uncertain;
   if (outcome == PhaseOutcome::Checkpointed) {
     if (checkpoint == e.checkpoint || journal_.checkpoint(e.id, checkpoint) != JournalResult::Ok)

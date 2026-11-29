@@ -12,12 +12,13 @@ class CopyJobs {
  public:
   CopyJobs(storage::PublishPaths journal, Admission& admission, DownloadPorts ports)
       : jobs_(journal, admission, ports) {}
-  static CopyState classify(const DownloadSpec&, const storage::BindingView*, size_t);
+  __attribute__((noinline)) static CopyState classify(const DownloadSpec&, const storage::BindingView*, size_t);
   // Main-loop recovery runs under the caller's SD writer/open exclusion, before
   // exposing a queued path to the reader. No open book/job; never activates
   // networking or parks the display to restore an old filename.
-  bool recover(storage::ScopeView scope, DeliveryTicket current);
-  uint64_t start(const DownloadSpec&, const storage::BindingView*, size_t, DownloadSource&, DeliveryTicket);
+  __attribute__((noinline)) bool recover(storage::ScopeView scope, DeliveryTicket current);
+  __attribute__((noinline)) uint64_t start(const DownloadSpec&, const storage::BindingView*, size_t, DownloadSource&,
+                                           DeliveryTicket);
   bool resume(uint64_t id, DownloadSource& source, DeliveryTicket current) { return jobs_.resume(id, source, current); }
   void tick(DeliveryTicket current) { jobs_.tick(current); }
   bool busy() const { return jobs_.busy(); }

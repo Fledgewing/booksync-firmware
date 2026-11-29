@@ -38,8 +38,8 @@ class Feed {
   // with a tag and a matching firmware asset, in input order. The caller owns selection.
   using ReleaseVisitor = void (*)(void* ctx, const Release& release);
 
-  explicit Feed(AssetMatcher assetMatcher = nullptr, ReleaseVisitor releaseVisitor = nullptr,
-                void* releaseVisitorCtx = nullptr);
+  __attribute__((noinline)) explicit Feed(AssetMatcher assetMatcher = nullptr, ReleaseVisitor releaseVisitor = nullptr,
+                                          void* releaseVisitorCtx = nullptr);
 
   Feed(const Feed&) = delete;
   Feed& operator=(const Feed&) = delete;

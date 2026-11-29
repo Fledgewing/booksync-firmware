@@ -94,8 +94,9 @@ class PackagingTests(unittest.TestCase):
                                'src/NativeClippingFile.cpp', 'src/booksync/reader/IdentityArchive.cpp',
                                'lib/KOReaderSync/ChapterTextAnchor.cpp'):
                     self.assertEqual(flags([], [source], env, True), ['-flto'] + save)
-                for source in ('src/booksync/services/Library.cpp',
-                               'src/booksync/storage/RemindersStore.cpp', 'src/booksync/ui/WidgetHost.cpp',
+                for source in ('src/booksync/services/Library.cpp', 'src/booksync/ui/WidgetHost.cpp'):
+                    self.assertEqual(flags([], [source], env, True), ['-flto'] + save if save else [])
+                for source in ('src/booksync/storage/RemindersStore.cpp',
                                'src/booksync/server/bookorbit/Cover.cpp'):
                     self.assertEqual(flags([], [source], env, True), save)
                 for source in ('src/activities/reader/EpubReaderActivity.cpp',

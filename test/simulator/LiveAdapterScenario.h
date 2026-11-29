@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "NativeTrustScenario.h"
 #include <HalStorage.h>
 #include <Logging.h>
 
@@ -10,6 +9,8 @@
 #include <cstring>
 #include <thread>
 
+#include "NativeTrustScenario.h"
+#include "PhaseHttpScenario.h"
 #include "booksync/services/Account.h"
 #include "booksync/services/CatalogSource.h"
 #include "booksync/services/ServerAdapter.h"
@@ -18,6 +19,7 @@
 
 inline void runLiveAdapterScenario() {
   runNativeTrustScenario();
+  phase_http_scenario::run();
   const char* mode = std::getenv("BOOKSYNC_LIVE_ADAPTER_SCENARIO");
   if (!mode) return;
   using namespace booksync;

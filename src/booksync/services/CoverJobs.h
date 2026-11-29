@@ -22,12 +22,12 @@ class CoverJobs {
   // Notify on catalog artwork revision changes, including removal (zero
   // revision). Old references become unusable before another fetch is queued.
   void observe(const CoverSpec&, DeliveryTicket);
-  uint64_t request(const CoverSpec&, CoverSource&, DeliveryTicket);
+  __attribute__((noinline)) uint64_t request(const CoverSpec&, CoverSource&, DeliveryTicket);
   void tick(DeliveryTicket);
   bool busy() const { return pending_ || running_ || draining_; }
   DeliveryResult result(uint64_t, DeliveryTicket) const;
   CoverReference reference(uint64_t, DeliveryTicket) const;
-  bool copy(CoverReference, DeliveryTicket, CoverBitmap&) const;
+  __attribute__((noinline)) bool copy(CoverReference, DeliveryTicket, CoverBitmap&) const;
 
  private:
   struct Entry {
