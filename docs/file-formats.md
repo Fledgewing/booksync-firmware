@@ -3211,3 +3211,17 @@ never a discharge estimate. Recovery is read-only, validates complete records,
 and admits one segment per work tick. Original and backup files are never
 repaired by a reader. Details and field meanings are in
 [the battery source contract](booksync/F40w-battery-source.md).
+## BSA1 saved account achievement summary
+
+Adapter-private `/.booksync/awards-<bucket>` with F06 `.tmp` and `.bak` sidecars.
+The 64-bit bucket is only a locator. The entire null-padded origin (513 bytes)
+and account identity (101 bytes) must match before adopting or replacing a record.
+The fixed 1,380-byte version-1 record is serialized explicitly, independent of C++
+structure padding: `BSA1` (4); origin (513); account (101); earned, total and saved
+UTC timestamp (three little-endian uint64); progress and threshold (two IEEE-754
+binary64 bit patterns encoded little-endian); latest name (321), next name (321),
+optional unit (33) and original award timestamp (41), all null-terminated and
+zero-padded; availability (uint8); progress-known (0/1 uint8); FNV-1a-32 checksum
+of all preceding bytes (little-endian uint32). Saved UTC zero means unknown.
+Unknown format, wrong scope, invalid values, extent or checksum cannot publish a
+summary. Reads never repair files. No native reader or EPUB cache format changes.

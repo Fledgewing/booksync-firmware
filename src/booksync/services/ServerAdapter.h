@@ -13,6 +13,7 @@ class CatalogSource;
 class DownloadSource;
 struct RemoteReadingStats;
 struct ReadingForecast;
+struct AchievementSummary;
 // Only the serial owner can mint this capability. No public/default constructor,
 // copying or moving; adapter writes must require the live owner's borrowed token.
 class SyncWriterToken final {
@@ -53,6 +54,10 @@ class ServerAdapter : public AuthAdapter {
   // F39 current-reader evidence, exact book/edition and measured pace. Cached
   // only: false until native binding/coverage is proven, never a title join.
   virtual bool cachedReadingForecast(ReadingForecast&) const { return false; }
+  // Requested by the serialized Home worker. Acquisition participates only in
+  // an already-admitted catalog/sync session; cached getters never perform I/O.
+  virtual bool requestAchievementSummary(uint32_t) { return false; }
+  virtual bool cachedAchievementSummary(uint32_t, AchievementSummary&, uint64_t&, bool&) const { return false; }
   // Borrowed worker cursor, absent until authenticated catalog transport is available.
   virtual CatalogSource* catalogSource() { return nullptr; }
   // Serialized worker session selection; connector tokens are process-local.

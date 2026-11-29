@@ -56,6 +56,7 @@
 #include "../../test/simulator/UpgradeNoticeScenario.h"
 #include "../../test/simulator/NativePersonalScenario.h"
 #include "../../test/simulator/DatedHistoryScenario.h"
+#include "../../test/simulator/AchievementSourceScenario.h"
 #include "../../test/simulator/DeviceBridgeScenario.h"
 #include "../../test/simulator/YearAgoWidgetScenario.h"
 #include "booksync/reader/ChapterCapture.h"
@@ -12233,6 +12234,7 @@ bool simulatorInterceptNetworkRestart(const uint32_t target, const uint32_t payl
 void runSimulatorUpgradeBootScenario() { runActivationScenario(); }
 
 void prepareSimulatorSmokeState() {
+  achievementSourceScenario::run();
   runNativeEvidenceScenario();
   runNativeApplicationScenario();
   runLiveAdapterScenario();

@@ -1,12 +1,15 @@
 add_executable(BookSyncLiveAdapterTest LiveAdapterTest.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/LiveAdapter.cpp
+  ${REPO_ROOT}/src/booksync/server/bookorbit/AchievementSummary.cpp
+  ${REPO_ROOT}/src/booksync/server/bookorbit/AchievementCache.cpp
+  ${REPO_ROOT}/src/booksync/storage/FilePublish.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/Auth.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/Catalog.cpp
   ${REPO_ROOT}/src/booksync/services/Account.cpp)
 target_include_directories(BookSyncLiveAdapterTest PRIVATE ../file_publish/stubs
   ${REPO_ROOT}/src ${REPO_ROOT}/lib/Memory)
-target_compile_definitions(BookSyncLiveAdapterTest PRIVATE SIMULATOR)
-target_link_libraries(BookSyncLiveAdapterTest PRIVATE GTest::gtest_main)
+set_source_files_properties(${REPO_ROOT}/src/booksync/server/bookorbit/Auth.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
+target_link_libraries(BookSyncLiveAdapterTest PRIVATE GTest::gtest_main ArduinoJson)
 if(NOT APPLE)
   find_package(OpenSSL REQUIRED)
   target_link_libraries(BookSyncLiveAdapterTest PRIVATE OpenSSL::Crypto)

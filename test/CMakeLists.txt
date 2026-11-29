@@ -340,3 +340,4 @@ add_subdirectory(host/battery_widget)
 add_subdirectory(host/native_yearago)
 
 add_subdirectory(host/year_ago)
+add_subdirectory(host/achievement_source)

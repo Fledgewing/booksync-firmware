@@ -37,6 +37,7 @@
 - BookSync retains annotation application identities and durable per-row results across restart, advancing frozen sync batches only after acknowledgement; live native mapping and scheduling follow separately.
 
 - BookSync can project a saved native reading day from a year ago through Library, retaining unknown coverage and exact book identity without changing reader history.
+- BookSync can retain authorized account achievement summaries for offline Home presentation, preserving unknown, off and unsupported data without deriving awards from native reading.
 
 - BookSync Home adds compact account Reading goal and measured Finish forecast cards on X4 Pro and Classic, with explicit missing evidence and automatic clock/date freshness.
 - BookSync Home adds the approved main and optional detailed Battery cards on X4 Pro and Classic, keeping unproven discharge estimates explicitly unknown.
