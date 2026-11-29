@@ -61,6 +61,7 @@
 - BookSync gains shared branded headers with bold Back capsules, two-sided choice/version footers, separator rows, sections and rounded action layouts for X4 Pro, X4 Classic and X3 presentations.
 - BookSync Book list uses the approved compact nine-preset previews and top-right All counts on X4; the saved-source list keeps paging, Back and unavailable actions offline. X3 retains its text Home.
 - BookSync retains device-scoped native battery measurements for measured reading/standby estimates, preserving unknown intervals and interrupted writes. The Home card follows separately.
+- BookSync Home adds the approved static Reading buddy on X4 Pro and Classic using proven reading time on this reader, with explicit missing and known-zero states.
 
 - BookSync publishes timezone-aware clock and date values only after live or retained clock provenance is known; a persisted expiry floor cannot produce a Home clock.
 - BookSync adds compact Series pages and exact next-1–10 download review on X4 Pro touch, X4 Classic buttons and X3, with offline/Back behavior, frozen file choices and restart-safe account-scoped queues through Library.

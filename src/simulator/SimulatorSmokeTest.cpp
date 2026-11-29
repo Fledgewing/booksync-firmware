@@ -73,6 +73,7 @@
 #include "../../test/simulator/PresentationKitScenario.h"
 #include "../../test/simulator/BatterySourceScenario.h"
 #include "../../test/simulator/GlyphWidgetScenario.h"
+#include "../../test/simulator/BuddyWidgetScenario.h"
 
 #include <Epub.h>
 #include <Epub/WordSpacing.h>
@@ -12226,6 +12227,7 @@ void runSimulatorSmokeTestTick() {
       !goalWidgetScenario::tick() && !recordsWidgetScenario::tick() && !dailyWidgetScenario::tick() && !calendarWidgetScenario::tick() && !statsWidgetScenario::tick() && !bookListScenario::tick() && !continueScenario::tick() && !widgetScenario::tick() && !runBookSyncHomeSmokeTestTick() &&
   if (glyphWidgetScenario::tick()) return;
   if (wordWidgetScenario::tick()) return;
+  if (buddyWidgetScenario::tick()) return;
   if (reminderUiScenario::tick()) return;
   if (!presentationKitScenario::tick() && !timeWidgetScenario::tick() && !catalogSurfaceScenario::tick() && !seriesSurfaceScenario::tick() && !upgradeNoticeScenario::tick() &&
       !accountSurfaceScenario::tick() && !editorScenario::tick() &&

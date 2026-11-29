@@ -10279,6 +10279,10 @@
       "rationale": "Bounded Library-facing measured battery publication and approved card.",
       "role": "interface"
     },
+    "src/booksync/interface/Buddy.h": {
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library.",
+      "role": "interface"
+    },
     "src/booksync/interface/Capabilities.h": {
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
       "role": "interface"
@@ -11169,6 +11173,14 @@
       "rationale": "F40w Book list worker projection: at most four frozen indexed records, independent preset order/count/year/scope evidence, fixed caller-owned output and no UI, transport, allocation or writer.",
       "role": "services"
     },
+    "src/booksync/services/widgets/Buddy.cpp": {
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/Buddy.h": {
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library.",
+      "role": "services"
+    },
     "src/booksync/services/widgets/Calendar.h": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
       "role": "services"
@@ -11476,6 +11488,7 @@
         "booksync/ui/WidgetHost.h",
         "booksync/ui/widgets/Achievements.h",
         "booksync/ui/widgets/Battery.h",
+        "booksync/ui/widgets/Buddy.h",
         "booksync/ui/widgets/Clock.h",
         "booksync/ui/widgets/Continue.h",
         "booksync/ui/widgets/Dust.h",
@@ -11929,6 +11942,14 @@
     },
     "src/booksync/ui/widgets/Browse.h": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Buddy.cpp": {
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Buddy.h": {
+      "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library.",
       "role": "ui"
     },
     "src/booksync/ui/widgets/Canvas.h": {
@@ -14186,6 +14207,7 @@
         "../../test/simulator/BatteryWidgetScenario.h",
         "../../test/simulator/BookListProjectionScenario.h",
         "../../test/simulator/BookListScenario.h",
+        "../../test/simulator/BuddyWidgetScenario.h",
         "../../test/simulator/CalendarWidgetScenario.h",
         "../../test/simulator/CatalogJobsScenario.h",
         "../../test/simulator/CatalogScenario.h",

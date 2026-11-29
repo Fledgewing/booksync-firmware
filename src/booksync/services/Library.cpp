@@ -23,6 +23,8 @@
 #include "widgets/Glyph.h"
 #include "WordWorker.h"
 #include "SavedLookupPoolSource.h"
+#include "widgets/Buddy.h"
+#include "Clock.h"
 namespace booksync {
 namespace {
 struct LocalQueryState {
@@ -71,6 +73,7 @@ struct LocalState {
   bool batteryPending=false;
   std::unique_ptr<LocalWordState> word;
   uint64_t wordLookup = 0;
+  BuddyWidget buddy{};
   ServerAdapter* savedStatsSource = nullptr;  // Borrowed Home-lifetime provider; Bootstrap owns it.
   std::unique_ptr<AchievementsWorker> achievements;
   std::unique_ptr<PersonalWorker> personal;
@@ -131,6 +134,19 @@ void updateBatteryPublication(LocalState& state,bool changed){
   projectBatteryWidget(evidence,options,state.batteryValue);
  }
  state.model.notifyQueryPublication();
+}
+void publishBuddy(LocalState& state) {
+ state.buddy.clear();
+ if (!state.pending.buddy || state.page.textOnly) return;
+ const auto clock = projectClock(currentClock.evidence, currentClock.utcSeconds, currentClock.local);
+ if (!clock.hasDateTime()) return;
+ if (!state.stats) { state.buddy.state = StatsCardState::Unavailable; return; }
+ const auto* snapshotValue = state.stats->statsSnapshotValue();
+ if (!snapshotValue) { state.buddy.state = state.stats->statsSnapshotState(); return; }
+ BuddyProjection options;
+ options.dateKnown = true;
+ options.localDay = (clock.utcSeconds + clock.utcOffsetSeconds) / 86400;
+ projectBuddyWidget(*snapshotValue, options, state.buddy);
 }
 class OfflineLibrary final : public Library {
  public:
@@ -311,6 +327,7 @@ class OfflineLibrary final : public Library {
    if(!revision || wordValue.revision!=revision || !wordValue.canLookup || wordValue.state!=StatsCardState::Ready)return CommandStatus::Unavailable;
    local->wordLookup=revision;return CommandStatus::Accepted;
   }
+  void readBuddyWidget(BuddyWidget& out) const override { if (local) out = local->buddy; else out.clear(); }
   void readStatsWidgets(StatsWidgetBatch& out) const override {
     if (local && local->stats && accountPresentation.ticket.epoch <= UINT32_MAX) {
       out = local->stats->published();
@@ -441,6 +458,7 @@ void publishClockStatus(ClockStatus value) {
     local->personalPending = true;
     local->model.notifyQueryPublication();
   }
+  if (changedDay && local && local->pending.buddy) { local->buddy.clear();local->requested=true;local->model.notifyQueryPublication(); }
 if(changed && local && local->pending.battery){local->batteryPending=true;if(local->battery)local->battery->retire();local->batteryValue.clear();local->model.notifyQueryPublication();}
   if(changedDay && local && local->pending.word) {if(local->word)local->word->worker.retire();local->wordLookup=0;local->requested=true;local->model.notifyQueryPublication();}
 }
@@ -640,7 +658,7 @@ void workLocalLibrary() {
   }
   if (state.requested) {
     state.requested = false;
-    if (state.pending.statsWidgets && !state.page.textOnly && accountPresentation.ticket.epoch <= UINT32_MAX) {
+    if ((state.pending.statsWidgets || state.pending.buddy) && !state.page.textOnly && accountPresentation.ticket.epoch <= UINT32_MAX) {
       // <=30 KiB allocated once per Home lifetime, never on paint or C3. Fixed
       // F39 calendar/accumulator buffers cannot fit on the main-loop stack.
       if (!state.stats) {
@@ -653,10 +671,10 @@ void workLocalLibrary() {
         auto provenance = state.index.provenance();
         provenance.owner = accountPresentation.ticket.owner;
         provenance.accountEpoch = uint32_t(accountPresentation.ticket.epoch);
-        state.stats->begin(state.pending.statsWidgets, provenance, currentClock, state.savedStatsSource);
+        state.stats->begin(state.pending.statsWidgets, provenance, currentClock, state.savedStatsSource, state.pending.buddy);
       }
     }
-    if (!state.pending.statsWidgets && state.stats) state.stats->retire();
+    if (!state.pending.statsWidgets && !state.pending.buddy && state.stats) state.stats->retire();
     if(state.pending.achievements && !state.page.textOnly){
       if(!state.achievements)state.achievements=makeUniqueNoThrow<AchievementsWorker>();
       if(state.achievements)state.achievements->begin();else LOG_ERR("BSAW","Cannot allocate saved award projection");
@@ -676,6 +694,7 @@ void workLocalLibrary() {
       if(!state.word)LOG_ERR("BSW","Cannot allocate word workspace (%u bytes)",unsigned(sizeof(LocalWordState)));
       else {state.word->source.begin();state.word->worker.begin(state.word->source.ports(),currentClock,wordLookupEnabled);}
     } else state.word.reset();
+    publishBuddy(state);
     state.model.setContinue(shellLibrary().lastBook, shellLibrary().available);
     state.model.materializeBatch(state.pending);
     // One failed widget must not suppress the native position overlay for its
@@ -692,7 +711,7 @@ void workLocalLibrary() {
   }
   if(state.pending.battery && !state.page.textOnly){const bool changed=state.battery && state.battery->tick();updateBatteryPublication(state,changed);}
   if(state.achievements && state.achievements->tick(state.savedStatsSource,accountPresentation.ticket,currentClock))state.model.notifyQueryPublication();
-  if (state.stats && state.stats->tick(currentClock)) state.model.notifyQueryPublication();
+  if (state.stats && state.stats->tick(currentClock)) { publishBuddy(state); state.model.notifyQueryPublication(); }
   if(state.word && state.word->worker.tick())state.model.notifyQueryPublication();
   if (state.model.historyBusy()) state.model.historyTick(DeviceIndex::Batch);
   if (!state.worker.busy() && state.personalPending) {

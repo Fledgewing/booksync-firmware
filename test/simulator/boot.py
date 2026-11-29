@@ -152,4 +152,5 @@ subprocess.run([sys.executable, 'test/simulator/dust_provider.py', profile], cwd
 subprocess.run([sys.executable, 'test/simulator/dust_widget.py', profile], cwd=root, check=True)
 subprocess.run([sys.executable, "test/simulator/glyph_widget.py", profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, "test/simulator/word_widget.py", profile], cwd=root, env=env, check=True)
+subprocess.run([sys.executable, "test/simulator/buddy_widget.py", profile], cwd=root, env=env, check=True)
 raise SystemExit(0)

@@ -630,6 +630,8 @@ bool Layout::installedKind(std::string_view id, bool textOnly, WidgetKind& kind)
     kind = WidgetKind::Battery;
   else if (!textOnly && id == "word")
     kind = WidgetKind::Word;
+  else if (!textOnly && id == "buddy")
+    kind = WidgetKind::Buddy;
   else if (!textOnly && id == "today")
     kind = WidgetKind::Today;
   else if (!textOnly && id == "pages-read")

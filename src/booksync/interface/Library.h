@@ -24,6 +24,7 @@
 #include "booksync/interface/TimeWidgets.h"
 #include "booksync/interface/Achievements.h"
 #include "booksync/interface/Word.h"
+#include "booksync/interface/Buddy.h"
 
 namespace booksync {
 // UI reads bounded published values. No scans, writes, parsing or transport in
@@ -125,6 +126,7 @@ class Library {
   virtual void readBatteryWidget(BatteryWidgetValue& out) const {out.clear();}
   virtual void readWordWidget(WordWidget& out) const { out.clear(); }
   virtual CommandStatus lookupWord(uint64_t) { return CommandStatus::Unavailable; }
+  virtual void readBuddyWidget(BuddyWidget& out) const { out.clear(); }
   virtual void readStatsWidgets(StatsWidgetBatch& out) const {
     out.requested = (1u << StatsWidgetCount) - 1;
     for (unsigned i = 0; i < StatsWidgetCount; ++i) {
