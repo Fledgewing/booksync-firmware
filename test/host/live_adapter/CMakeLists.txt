@@ -15,6 +15,7 @@ gtest_discover_tests(BookSyncLiveAdapterTest)
 
 add_executable(BookSyncHttpTest HttpTest.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/Http.cpp
+  ${REPO_ROOT}/src/booksync/server/bookorbit/NativeTrust.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/TransportTrust.cpp
   ${REPO_ROOT}/src/booksync/system/Admission.cpp
   ${REPO_ROOT}/tailnet/shim/TailnetNetPhase.cpp
@@ -29,3 +30,6 @@ gtest_discover_tests(BookSyncHttpTest)
 # Other retained host suites install simplified Memory stubs globally. This
 # production HAL test needs the real fallible allocation helpers.
 target_include_directories(BookSyncHttpTest BEFORE PRIVATE ${REPO_ROOT}/lib/Memory)
+
+find_package(OpenSSL REQUIRED)
+target_link_libraries(BookSyncHttpTest PRIVATE OpenSSL::Crypto)

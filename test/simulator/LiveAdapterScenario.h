@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "NativeTrustScenario.h"
 #include <HalStorage.h>
 #include <Logging.h>
 
@@ -16,6 +17,7 @@
 #include "booksync/system/Worker.h"
 
 inline void runLiveAdapterScenario() {
+  runNativeTrustScenario();
   const char* mode = std::getenv("BOOKSYNC_LIVE_ADAPTER_SCENARIO");
   if (!mode) return;
   using namespace booksync;

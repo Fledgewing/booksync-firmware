@@ -10544,7 +10544,7 @@
       "role": "server"
     },
     "src/booksync/server/bookorbit/Http.cpp": {
-      "rationale": "F46a private retained connector ownership and admitted bounded HTTP spooling behind the neutral adapter factory; catalog normalization reuses F16; no UI or scheduling.",
+      "rationale": "F46a private retained connector ownership and admitted bounded HTTP spooling behind the neutral adapter factory; catalog normalization reuses F16; no UI or scheduling. F46b2c selects retained host-scoped trust on the admitted worker, preserves root-buffer lifetime and rechecks memory after its allocation.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/LifecycleAnnotations.cpp": {
@@ -10649,6 +10649,14 @@
     },
     "src/booksync/server/bookorbit/NativeStateStore.h": {
       "rationale": "F46b2a private immutable account/source captures and closed native state/F19 progress application. Full raw values, pinned epoch, status/override guards and idempotent publication; no UI, legacy-reading import or automatic network scheduling.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/NativeTrust.cpp": {
+      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, per-request reload and no insecure fallback, mutation, UI or worker scheduling.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/NativeTrust.h": {
+      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, per-request reload and no insecure fallback, mutation, UI or worker scheduling.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/ProgressCapture.cpp": {

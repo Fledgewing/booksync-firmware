@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include "../../../lib/hal/HalHttp.h"
+#include "../transport_trust/Fixture.h"
 #include "booksync/server/bookorbit/LiveAdapter.h"
 #include "booksync/server/bookorbit/TransportTrust.h"
 #include "booksync/system/NetworkPhase.h"
@@ -10,10 +11,16 @@
 // Use the pinned SDK's scripted socket to fault the production HTTP parser;
 // production body spooling, framing and admission checks remain linked.
 unsigned insecureCalls = 0;
+unsigned memoryReads = 0;
+bool lowAfterTrust = false;
 const char* observedRoots = nullptr;
+std::string observedRootBytes;
 namespace freeink {
 SecureClient::~SecureClient() = default;
-void SecureClient::setCACert(const char* roots) { observedRoots = roots; }
+void SecureClient::setCACert(const char* roots) {
+  observedRoots = roots;
+  observedRootBytes = roots ? roots : "";
+}
 void SecureClient::setInsecure() { ++insecureCalls; }
 int SecureClient::connect(IPAddress ip, uint16_t port) { return _transport.connect(ip, port); }
 int SecureClient::connect(const char* host, uint16_t port) { return _transport.connect(host, port); }
@@ -30,7 +37,10 @@ bool SecureClient::tls13Available() { return false; }
 bool hostResolves(const char*) { return true; }
 }  // namespace freeink
 namespace booksync {
-MemorySnapshot memorySnapshot() { return {128 * 1024, 64 * 1024, 0}; }
+MemorySnapshot memorySnapshot() {
+  ++memoryReads;
+  return lowAfterTrust && memoryReads > 1 ? MemorySnapshot{0, 0, 0} : MemorySnapshot{128 * 1024, 64 * 1024, 0};
+}
 Admission& networkAdmission() {
   static Admission admission({nullptr, [](void*) { return MemorySnapshot{128 * 1024, 64 * 1024, 0}; },
                               [](void*) { return true; }, [](void*) { return true; }, [](void*) { return true; }},
@@ -48,7 +58,10 @@ class HttpTest : public testing::Test {
   void SetUp() override {
     http.close();
     insecureCalls = 0;
+    memoryReads = 0;
+    lowAfterTrust = false;
     observedRoots = nullptr;
+    observedRootBytes.clear();
     card = {};
     FakeNet::requests().clear();
     FakeNet::replies().clear();
@@ -175,4 +188,66 @@ TEST_F(HttpTest, HalRefusesHttpsWithoutExplicitVerificationRoots) {
                 [] { return networkAdmission().permitted(); }, nullptr),
             0);
   EXPECT_TRUE(FakeNet::requests().empty());
+}
+
+TEST_F(HttpTest, RetainedNativeAnchorReachesTheVerifiedSdkAndClosesBeforeBodyRead) {
+  strcpy(login.origin.data(), "https://synthetic");
+  const auto retained = trust_fixture::record("synthetic");
+  ASSERT_FALSE(retained.empty());
+  card.files[NativeTrust::Path] = retained;
+  card.oneReader = true;
+  response("complete");
+  ASSERT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 200);
+  EXPECT_EQ(observedRootBytes, std::string(defaultTransportRoots()) + trust_fixture::pem());
+  EXPECT_EQ(insecureCalls, 0u);
+  EXPECT_EQ(card.maxReaders, 1);
+  EXPECT_EQ(card.handles, 1);
+  EXPECT_EQ(card.files.at(NativeTrust::Path), retained);
+}
+TEST_F(HttpTest, AccountHostSwitchAndRemovalCannotReuseAnEarlierAnchor) {
+  strcpy(login.origin.data(), "https://synthetic");
+  card.files[NativeTrust::Path] = trust_fixture::record("synthetic");
+  response("first");
+  ASSERT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 200);
+  const auto selected = observedRootBytes;
+  http.close();
+  strcpy(login.user.data(), "next-user");
+  strcpy(login.secret.data(), "next-key");
+  response("next");
+  ASSERT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 200);
+  EXPECT_EQ(observedRootBytes, selected);
+  EXPECT_NE(FakeNet::requests().back().find("x-auth-user: next-user"), std::string::npos);
+  EXPECT_EQ(FakeNet::requests().back().find("synthetic-user"), std::string::npos);
+  EXPECT_EQ(FakeNet::requests().back().find("synthetic-key"), std::string::npos);
+  http.close();
+  strcpy(login.origin.data(), "https://other");
+  response("other");
+  ASSERT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 200);
+  EXPECT_EQ(observedRootBytes, defaultTransportRoots());
+  http.close();
+  strcpy(login.origin.data(), "https://synthetic");
+  card.files.erase(NativeTrust::Path);
+  response("removed");
+  ASSERT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 200);
+  EXPECT_EQ(observedRootBytes, defaultTransportRoots());
+  EXPECT_EQ(insecureCalls, 0u);
+}
+TEST_F(HttpTest, DamagedNativeTrustKeepsPublicVerificationAndNativeBytes) {
+  strcpy(login.origin.data(), "https://synthetic");
+  card.files[NativeTrust::Path] = "damaged";
+  response("complete");
+  ASSERT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 200);
+  EXPECT_EQ(observedRootBytes, defaultTransportRoots());
+  EXPECT_EQ(insecureCalls, 0u);
+  EXPECT_EQ(card.files.at(NativeTrust::Path), "damaged");
+}
+
+TEST_F(HttpTest, RetainedTrustAllocationCannotSpendTheHandshakeAdmissionFloor) {
+  strcpy(login.origin.data(), "https://synthetic");
+  card.files[NativeTrust::Path] = trust_fixture::record("synthetic");
+  lowAfterTrust = true;
+  response("unused");
+  EXPECT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 0);
+  EXPECT_TRUE(FakeNet::requests().empty());
+  EXPECT_EQ(card.handles, 0);
 }
