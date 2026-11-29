@@ -68,7 +68,6 @@
 - BookSync adds the compact Sync now Home widget on X4, using the neutral Sync action and explicit connection/freshness states; it never substitutes catalog Refresh.
 - BookSync Home adds Quick controls and X4 Pro Light tiles with checked native values, explicit control targets and isolated unavailable states.
 
-- BookSync Home adds compact Clock/date and approximate Moon phase widgets on X4 Pro and Classic, with independent empty, off, unsupported, stale and oversized-data presentations; X3 keeps these widgets disabled.
 - BookSync Home adds Word of the day on X4 Pro and Classic from exact saved lookups, with an existing native dictionary action and no extra history writer.
 
 - BookSync prepares a bounded daily word from native saved lookup captures without copying history into another store or writing lookup results twice.
@@ -80,7 +79,6 @@
 
 - BookSync Home adds approved compact Library and Lists cards on X4 Pro and Classic, with main/optional sizes, explicit saved-data states and approved Library navigation.
 
-- BookSync Book list uses the approved compact nine-preset previews and top-right All counts on X4; the saved-source list keeps paging, Back and unavailable actions offline. X3 retains its text Home.
 
 - BookSync publishes timezone-aware clock and date values only after live or retained clock provenance is known; a persisted expiry floor cannot produce a Home clock.
 - BookSync adds compact Series pages and exact next-1–10 download review on X4 Pro touch, X4 Classic buttons and X3, with offline/Back behavior, frozen file choices and restart-safe account-scoped queues through Library.
