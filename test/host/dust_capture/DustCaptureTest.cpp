@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <cstring>
+
 #include "booksync/reader/Capture.h"
 #include "booksync/services/DustCapture.h"
 using namespace booksync;
