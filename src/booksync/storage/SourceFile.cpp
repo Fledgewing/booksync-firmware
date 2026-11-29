@@ -12,7 +12,7 @@
 #elif defined(__APPLE__)
 #include <CommonCrypto/CommonDigest.h>
 #else
-#include <openssl/sha.h>
+#include <openssl/evp.h>
 #endif
 
 namespace booksync::storage {
@@ -30,10 +30,16 @@ struct SourceFile::Hash {
   bool add(const uint8_t* p, size_t n) { return CC_SHA256_Update(&state, p, static_cast<CC_LONG>(n)) == 1; }
   bool finish(uint8_t* p) { return CC_SHA256_Final(p, &state) == 1; }
 #else
-  SHA256_CTX state{};
-  bool begin() { return SHA256_Init(&state) == 1; }
-  bool add(const uint8_t* p, size_t n) { return SHA256_Update(&state, p, n) == 1; }
-  bool finish(uint8_t* p) { return SHA256_Final(p, &state) == 1; }
+  // OpenSSL owns this native-host-only opaque context. It cannot live in
+  // application stack/static storage; allocation failure is reported by begin.
+  EVP_MD_CTX* state = EVP_MD_CTX_new();
+  ~Hash() { EVP_MD_CTX_free(state); }
+  bool begin() { return state && EVP_DigestInit_ex(state, EVP_sha256(), nullptr) == 1; }
+  bool add(const uint8_t* p, size_t n) { return state && EVP_DigestUpdate(state, p, n) == 1; }
+  bool finish(uint8_t* p) {
+    unsigned bytes = 0;
+    return state && EVP_DigestFinal_ex(state, p, &bytes) == 1 && bytes == 32;
+  }
 #endif
 };
 SourceFile::SourceFile(const BindingView& binding, Closed closed, void* context)
@@ -61,8 +67,9 @@ bool SourceFile::fingerprint(const char* path, Revision& output) {
     return false;
   }
   if (!hash_) {
-    // At most 256 bytes, retained and reused for this optional worker object's
-    // lifetime. Fallible allocation avoids a hash context on nested task frames.
+    // At most 256 application-owned bytes, retained for this worker lifetime.
+    // The native OpenSSL backend additionally owns its opaque host context.
+    // Fallible allocation avoids an embedded hash context on nested task frames.
     static_assert(sizeof(Hash) <= 256);
     hash_ = makeUniqueNoThrow<Hash>();
     if (!hash_) {
