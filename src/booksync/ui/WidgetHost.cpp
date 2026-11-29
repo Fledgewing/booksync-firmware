@@ -660,20 +660,14 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
     return 0;
   if ((widgetBuilt(WidgetKind::Battery) && page_.widgets[widget].kind == WidgetKind::Battery)) return 0;
   if ((widgetBuilt(WidgetKind::YearAgo) && page_.widgets[widget].kind == WidgetKind::YearAgo)) return 0;
-  if ((BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH) &&
-          isTimeWidget(page_.widgets[widget].kind) ||
-      (widgetBuilt(WidgetKind::Achievements) && page_.widgets[widget].kind == WidgetKind::Achievements))
-    return 0;
+  if (widgetBuilt(WidgetKind::Achievements) && page_.widgets[widget].kind == WidgetKind::Achievements) return 0;
   if ((widgetBuilt(WidgetKind::Word) && page_.widgets[widget].kind == WidgetKind::Word))
     return wordCard(widget) && word_.canLookup && view(widget).viewState == WidgetState::Known &&
                    widgets::Word::wordBoxFits(itemBox)
                ? 1
                : 0;
   if ((widgetBuilt(WidgetKind::Buddy) && page_.widgets[widget].kind == WidgetKind::Buddy)) return 0;
-  if ((BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH) &&
-          isTimeWidget(page_.widgets[widget].kind) ||
-      (widgetBuilt(WidgetKind::NextStop) && page_.widgets[widget].kind == WidgetKind::NextStop))
-    return 0;
+  if (widgetBuilt(WidgetKind::NextStop) && page_.widgets[widget].kind == WidgetKind::NextStop) return 0;
   const auto viewValue = view(widget);
   if ((widgetBuilt(WidgetKind::Library) && page_.widgets[widget].kind == WidgetKind::Library))
     return viewValue.viewState == WidgetState::Known || viewValue.viewState == WidgetState::Empty

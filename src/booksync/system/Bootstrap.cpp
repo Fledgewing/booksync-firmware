@@ -522,13 +522,20 @@ class ShellActivity final : public Activity {
     }
   }
   bool retryVisible(uint8_t index) const {
-    if (widgets && index < widgets->page().count && widgets->page().widgets[index].kind == WidgetKind::Highlight) {
+    if (!widgets || index >= widgets->page().count) return false;
+    const auto kind = widgets->page().widgets[index].kind;
+    if (BOOKSYNC_WIDGET_HIGHLIGHT && kind == WidgetKind::Highlight) {
       const auto* value = widgets->highlightCard(index);
       widgets::HighlightDrawing drawing;
       return value ? widgets::Highlight::layoutHighlight(*value, widgetBox(index), drawing) : false;
     }
-    return widgets && index < widgets->page().count &&
-           (isTimeWidget(widgets->page().widgets[index].kind) ? widgets::timeBoxFits(widgetBox(index)) : true);
+    if (BOOKSYNC_WIDGET_ACHIEVEMENTS && kind == WidgetKind::Achievements)
+      return widgetBox(index).width >= 350 && widgetBox(index).height >= 104;
+    if (BOOKSYNC_WIDGET_DUST && kind == WidgetKind::Dust)
+      return !widgets->page().textOnly && widgetBox(index).width >= 420 && widgetBox(index).height >= 104;
+    if ((BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH) && isTimeWidget(kind))
+      return widgets::timeBoxFits(widgetBox(index));
+    return true;
   }
   const char* moonPhase(uint8_t phase) const {
     static constexpr StrId names[] = {StrId::STR_HOME_MOON_NEW,           StrId::STR_HOME_MOON_WAXING_CRESCENT,
@@ -2649,6 +2656,7 @@ class ShellActivity final : public Activity {
     routeText(rect, {cell.x, cell.y + 17, cell.width, 17}, caption + split + (space ? 1 : 0), 179, bold, UI_10_FONT_ID);
   }
   bool routeRetryVisible(uint8_t index) const {
+    if constexpr (!BOOKSYNC_WIDGET_NEXT_STOP) return true;
     if (widgets->page().widgets[index].kind != WidgetKind::NextStop) return true;
     return widgets::NextStop::routeBoxFits(widgetBox(index)) ? true : false;
   }
@@ -2939,6 +2947,7 @@ class ShellActivity final : public Activity {
                 scale, bold, font);
   }
   bool batteryRetryVisible(uint8_t index) const {
+    if constexpr (!BOOKSYNC_WIDGET_BATTERY) return true;
     if (widgets->page().widgets[index].kind != WidgetKind::Battery) return true;
     return widgets::Battery::batteryBoxFits(widgetBox(index)) ? true : false;
   }
@@ -3133,6 +3142,7 @@ class ShellActivity final : public Activity {
              scale, bold, font);
   }
   bool wordRetryVisible(uint8_t index) const {
+    if constexpr (!BOOKSYNC_WIDGET_WORD) return true;
     if (widgets->page().widgets[index].kind != WidgetKind::Word) return true;
     return widgets::Word::wordBoxFits(widgetBox(index)) ? true : false;
   }
@@ -3258,6 +3268,7 @@ class ShellActivity final : public Activity {
               scale, bold, font);
   }
   bool buddyRetryVisible(uint8_t index) const {
+    if constexpr (!BOOKSYNC_WIDGET_BUDDY) return true;
     if (widgets->page().widgets[index].kind != WidgetKind::Buddy) return true;
     return widgets::Buddy::buddyBoxFits(widgetBox(index)) ? true : false;
   }
