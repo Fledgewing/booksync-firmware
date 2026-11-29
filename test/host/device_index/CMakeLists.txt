@@ -62,6 +62,7 @@ add_executable(BookSyncIndexTest IndexTest.cpp
   ${REPO_ROOT}/src/booksync/services/Clock.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Achievements.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/AchievementsWorker.cpp
+  ${REPO_ROOT}/src/booksync/services/widgets/Sync.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Clock.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Moon.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Glyph.cpp

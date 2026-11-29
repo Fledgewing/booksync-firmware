@@ -84,6 +84,7 @@ struct WindowBatchRequest {
   bool dust = false;
   bool word = false;
   bool buddy = false;
+  bool syncWidget = false;
 };
 struct WindowSpan {
   WindowRequest request{};

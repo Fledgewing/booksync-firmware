@@ -47,6 +47,7 @@ class WidgetHost {
   const StatsGoal* statsGoal(uint8_t widget) const;
   const StatsForecast* statsForecast(uint8_t widget) const;
   const DustWidget* dustCard(uint8_t widget) const;
+  const SyncWidget* syncCard(uint8_t widget) const;
   const ClockWidget* clockCard(uint8_t widget) const;
   const MoonWidget* moonCard(uint8_t widget) const;
   const GlyphWidget* glyphCard(uint8_t widget) const;
@@ -74,6 +75,8 @@ class WidgetHost {
   DustWidget dust_{};
   PersonalWidgetBatch personal_{};
   DeliveryTicket personalScope_{};
+  SyncWidget sync_{};
+  bool syncPublished_ = false;
   WindowBatchRequest batch_{};
   uint8_t wanted_ = 0;
   bool pending_ = true, accepted_ = false;

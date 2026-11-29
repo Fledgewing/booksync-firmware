@@ -10371,6 +10371,10 @@
       "rationale": "F40w compact week/streak projections and immutable Home batch values; bounded worker-only F39 history, pure UI geometry, no transport or new writer.",
       "role": "interface"
     },
+    "src/booksync/interface/SyncWidget.h": {
+      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
+      "role": "interface"
+    },
     "src/booksync/interface/TimeWidgets.h": {
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
       "role": "interface"
@@ -11285,6 +11289,14 @@
       "rationale": "F40w compact week/streak projections and immutable Home batch values; bounded worker-only F39 history, pure UI geometry, no transport or new writer.",
       "role": "services"
     },
+    "src/booksync/services/widgets/Sync.cpp": {
+      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/Sync.h": {
+      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
+      "role": "services"
+    },
     "src/booksync/services/widgets/TimeProjection.h": {
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
       "role": "services"
@@ -11509,6 +11521,7 @@
         "booksync/ui/widgets/Pages.h",
         "booksync/ui/widgets/Records.h",
         "booksync/ui/widgets/Streak.h",
+        "booksync/ui/widgets/Sync.h",
         "booksync/ui/widgets/Today.h",
         "booksync/ui/widgets/Week.h",
         "booksync/ui/widgets/When.h",
@@ -12075,6 +12088,14 @@
     },
     "src/booksync/ui/widgets/Streak.h": {
       "rationale": "F40w compact week/streak projections and immutable Home batch values; bounded worker-only F39 history, pure UI geometry, no transport or new writer.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Sync.cpp": {
+      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Sync.h": {
+      "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
       "role": "ui"
     },
     "src/booksync/ui/widgets/TimeDrawing.h": {
@@ -14277,6 +14298,7 @@
         "../../test/simulator/SleepScenario.h",
         "../../test/simulator/StatsWidgetScenario.h",
         "../../test/simulator/SyncOwnerScenario.h",
+        "../../test/simulator/SyncWidgetScenario.h",
         "../../test/simulator/TimeWidgetScenario.h",
         "../../test/simulator/UpdateInstallScenario.h",
         "../../test/simulator/UpdateScenario.h",

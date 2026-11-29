@@ -9,6 +9,7 @@
 #include "booksync/ui/widgets/Continue.h"
 #include "booksync/ui/widgets/Highlight.h"
 #include "booksync/ui/widgets/Shelf.h"
+#include "booksync/ui/widgets/Sync.h"
 #include "booksync/ui/widgets/TimeDrawing.h"
 #include "booksync/ui/widgets/YearAgo.h"
 #include "booksync/ui/widgets/Achievements.h"
@@ -21,6 +22,8 @@ void WidgetHost::enter(uint8_t page) {
   data_.publication = 0;
   data_.windowCount = 0;
   personal_.clear();
+  sync_ = {};
+  syncPublished_ = false;
   library_.requestHomePage(page);
 }
 bool WidgetHost::pollWidgets() {
@@ -61,6 +64,8 @@ bool WidgetHost::pollWidgets() {
     buddy_.clear();
     for (auto& statsValue : stats_.cards) statsValue.clear();
     time_ = {};
+    sync_ = {};
+    syncPublished_ = false;
     personal_.clear();
     achievements_.clear();
     achievementAccount_=accountTicket;
@@ -76,6 +81,11 @@ bool WidgetHost::pollWidgets() {
       if(p.kind==WidgetKind::Buddy && !page_.textOnly){batch_.buddy=true;batch_.windows[i]={0,1,LibraryBytes,WindowSource::Unknown};continue;}
       if (p.kind == WidgetKind::Highlight && !page_.textOnly) {
         batch_.personalWidgets |= personalWidgetBit(PersonalWidget::Highlight);
+      if (p.kind == WidgetKind::Sync && !page_.textOnly) {
+        batch_.syncWidget = true;
+        batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
+        continue;
+      }
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
         continue;
       }
@@ -141,6 +151,10 @@ bool WidgetHost::pollWidgets() {
     if(batch_.achievements)library_.readAchievements(achievements_);
     if(batch_.dust)library_.readDust(dust_);
     if (batch_.personalWidgets) library_.readPersonalWidgets(personal_);
+    if (batch_.syncWidget) {
+      sync_ = library_.syncWidget();
+      syncPublished_ = true;
+    }
     return true;
   }
   return changed;
@@ -230,6 +244,19 @@ WidgetView WidgetHost::view(uint8_t widget) const {
                                                                   : WidgetState::NotSaved;
     return {mapped, state == PersonalCardState::Ready ? &highlightValue->book : nullptr, highlightValue->status.total,
             uint16_t(state == PersonalCardState::Ready ? 1 : 0), highlightValue->status.stale};
+}
+  if (page_.widgets[widget].kind == WidgetKind::Sync) {
+    const auto* sync = syncCard(widget);
+    if (!sync) return {};
+    const auto state = widgets::Sync::syncState(*sync);
+    const auto mapped = state == TimeCardState::Ready         ? WidgetState::Known
+                        : state == TimeCardState::Empty       ? WidgetState::Empty
+                        : state == TimeCardState::Off         ? WidgetState::Off
+                        : state == TimeCardState::Unsupported ? WidgetState::Unsupported
+                        : state == TimeCardState::Oversize    ? WidgetState::Oversize
+                        : state == TimeCardState::Unavailable ? WidgetState::Error
+                                                              : WidgetState::NotSaved;
+    return {mapped, nullptr, 0, 0, sync->status.stale};
   }
   if (isStatsWidget(page_.widgets[widget].kind)) {
     const auto* statsValue = statsCard(widget);
@@ -327,6 +354,11 @@ const HighlightWidget* WidgetHost::highlightCard(uint8_t widget) const {
     return nullptr;
   return &personal_.highlight;
 }
+const SyncWidget* WidgetHost::syncCard(uint8_t widget) const {
+  if (widget >= page_.count || page_.textOnly || page_.widgets[widget].kind != WidgetKind::Sync || !syncPublished_)
+    return nullptr;
+  return &sync_;
+}
 const StatsCard* WidgetHost::statsCard(uint8_t widget) const {
   if (widget >= page_.count || page_.textOnly || !isStatsWidget(page_.widgets[widget].kind)) return nullptr;
   const auto id = statsWidgetKind(page_.widgets[widget].kind);
@@ -370,6 +402,13 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
     widgets::HighlightDrawing drawing;
     return highlightValue && widgets::Highlight::layoutHighlight(*highlightValue, itemBox, drawing) &&
                    view(widget).viewState == WidgetState::Known && highlightValue->canOpen
+}
+  if (page_.widgets[widget].kind == WidgetKind::Sync) {
+    const auto* sync = syncCard(widget);
+    widgets::SyncDrawing drawing;
+    if (!sync || !widgets::Sync::layoutSync(*sync,itemBox,drawing) || !drawing.action.width) return 0;
+    return sync->canSync &&
+                   (view(widget).viewState == WidgetState::Known || view(widget).viewState == WidgetState::Empty)
                ? 1
                : 0;
   }
@@ -413,6 +452,13 @@ uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y
                    y < hitCell.y + hitCell.height
                ? 0
                : 255;
+}
+  if (page_.widgets[widget].kind == WidgetKind::Sync) {
+    const auto* sync = syncCard(widget);
+    widgets::SyncDrawing drawing;
+    if (!sync || !widgets::Sync::layoutSync(*sync, itemBox, drawing) || !drawing.action.width) return 255;
+    const auto& c = drawing.action;
+    return x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height ? 0 : 255;
   }
   if (isTimeWidget(page_.widgets[widget].kind)) {
     if (!widgets::timeBoxFits(itemBox)) return 255;
@@ -480,6 +526,15 @@ CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
     if (page_.widgets[widget].style == 1 && itemIndex >= 3) return CommandStatus::Unavailable;
   }
   if(page_.widgets[widget].kind==WidgetKind::Word)return itemIndex==0 && viewValue.viewState==WidgetState::Known && word_.canLookup ? library_.lookupWord(word_.revision) : CommandStatus::Unavailable;
+  if (page_.widgets[widget].kind == WidgetKind::Sync) {
+    const auto* sync = syncCard(widget);
+    const auto account = library_.accountView();
+    if (itemIndex || !sync || !sync->canSync || !account.available || !account.signedIn || !account.syncReady ||
+        sync->scope.owner != account.ticket.owner || sync->scope.epoch != account.ticket.epoch ||
+        (viewValue.viewState != WidgetState::Known && viewValue.viewState != WidgetState::Empty))
+      return CommandStatus::Unavailable;
+    return library_.submit(Intent::Sync);
+  }
   if (viewValue.viewState != WidgetState::Known || itemIndex >= viewValue.count) return CommandStatus::Unavailable;
   if (page_.widgets[widget].kind == WidgetKind::Highlight) {
     const auto* highlightValue = highlightCard(widget);

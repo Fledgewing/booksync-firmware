@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ReadModel.h"
 #include "booksync/interface/Dust.h"
+#include "booksync/interface/SyncWidget.h"
 
 #include <Logging.h>
 
@@ -26,7 +27,7 @@ void ReadModel::setContinue(const BookRow& row, bool available, const PersonalCa
 
 bool ReadModel::accepts(const WindowBatchRequest& batch) {
   constexpr uint32_t Metadata = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows;
-  if ((!batch.count && !batch.personalWidgets && !batch.statsWidgets && !batch.timeWidgets && !batch.achievements && !batch.dust) || batch.personalWidgets > 15 || batch.personalPick > 1000000000 ||
+  if ((!batch.count && !batch.personalWidgets && !batch.statsWidgets && !batch.timeWidgets && !batch.achievements && !batch.dust && !batch.syncWidget) || batch.personalWidgets > 15 || batch.personalPick > 1000000000 ||
       batch.count > LibraryBatchRequests || !batch.rows || batch.rows > LibraryRows || batch.bytes > LibraryBytes ||
       batch.bytes < Metadata)
     return false;
@@ -84,7 +85,7 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
   window_.count = 0;
   window_.windowCount = batch.count;
   window_.request = batch.windows[0];
-  window_.bytes = Metadata + (batch.dust ? sizeof(DustWidget) : 0) + (batch.achievements ? sizeof(AchievementWidget) : 0) + (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + personalWidgetBytes(batch.personalWidgets) + (batch.battery ? sizeof(BatteryWidgetValue) : 0);
+  window_.bytes = Metadata + (batch.syncWidget ? sizeof(SyncWidget) : 0) + (batch.dust ? sizeof(DustWidget) : 0) + (batch.achievements ? sizeof(AchievementWidget) : 0) + (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + personalWidgetBytes(batch.personalWidgets) + (batch.battery ? sizeof(BatteryWidgetValue) : 0);
   window_.provenance = index_.provenance();
   window_.total = index_.count();
   window_.stale = false;

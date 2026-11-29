@@ -66,6 +66,7 @@
 #include "../../test/simulator/YearAgoWidgetScenario.h"
 #include "booksync/reader/ChapterCapture.h"
 #include "../../test/simulator/BatteryWidgetScenario.h"
+#include "../../test/simulator/SyncWidgetScenario.h"
 #include "../../test/simulator/TimeWidgetScenario.h"
 #include "../../test/simulator/CompactViewportScenario.h"
 #include "../../test/simulator/WordWidgetScenario.h"
@@ -12230,6 +12231,7 @@ void runSimulatorSmokeTestTick() {
   if (wordWidgetScenario::tick()) return;
   if (buddyWidgetScenario::tick()) return;
   if (highlightWidgetScenario::tick()) return;
+  if (syncWidgetScenario::tick()) return;
   if (reminderUiScenario::tick()) return;
   if (!presentationKitScenario::tick() && !timeWidgetScenario::tick() && !catalogSurfaceScenario::tick() && !seriesSurfaceScenario::tick() && !upgradeNoticeScenario::tick() &&
       !accountSurfaceScenario::tick() && !editorScenario::tick() &&

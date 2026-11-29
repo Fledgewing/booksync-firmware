@@ -25,6 +25,7 @@
 #include "SavedLookupPoolSource.h"
 #include "widgets/Buddy.h"
 #include "Clock.h"
+#include "widgets/Sync.h"
 namespace booksync {
 namespace {
 struct LocalQueryState {
@@ -57,6 +58,7 @@ struct LocalState {
   NativeHistory history;
   WindowBatchRequest pending{};
   TimeWidgetBatch time{};
+  SyncWidget sync{};
   int64_t timeMinute = -1;
   ClockEvidence timeEvidence = ClockEvidence::Unknown;
   int32_t timeOffset = 0;
@@ -172,6 +174,7 @@ class OfflineLibrary final : public Library {
     support.clockKnown = currentClock.known();
     return {true, true, false, support};
   }
+  SyncWidget syncWidget() const override { return local ? local->sync : SyncWidget{}; }
   void readTimeWidgets(TimeWidgetBatch& out) const override { out = local ? local->time : TimeWidgetBatch{}; }
   AccountView accountView() const override { return accountPresentation; }
   CommandStatus selectService(ServiceSelection selection) override {
@@ -584,6 +587,15 @@ void leaveLocalLibrary() {
 void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
   if (!local) return;
   auto& state = *local;
+  if (state.pending.syncWidget && !state.page.textOnly) {
+    SyncWidget fresh;
+    projectSyncWidget({accountPresentation, currentClock}, {}, fresh);
+    if (fresh.status.state != state.sync.status.state || fresh.issue != state.sync.issue ||
+        fresh.canSync != state.sync.canSync || fresh.scope.owner != state.sync.scope.owner || fresh.scope.epoch != state.sync.scope.epoch) {
+      state.sync = fresh;
+      state.model.notifyQueryPublication();
+    }
+  }
   if (state.time.requested &&
       (state.timeMinute != currentClock.utcSeconds / 60 || state.timeEvidence != currentClock.evidence ||
        state.timeOffset != currentClock.utcOffsetSeconds || state.twelveHour != twelveHour)) {
@@ -684,6 +696,7 @@ void workLocalLibrary() {
     state.personalPending = state.pending.personalWidgets != 0;
     if (!state.personalPending) state.personal.reset();
     state.time.requested = state.page.textOnly ? 0 : state.pending.timeWidgets;
+    if (!state.pending.syncWidget || state.page.textOnly) state.sync = {};
     state.timeMinute = -1;
     state.batteryPending=state.pending.battery && !state.page.textOnly;
     if(!state.batteryPending){state.battery.reset();state.batteryValue.clear();}
