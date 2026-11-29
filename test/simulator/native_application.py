@@ -120,7 +120,9 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
     provider_checkpoints = int(re.search(r'checkpoints=(\d+)', log).group(1))
     inspect(provider)
     run(provider, 'provider-restart', 'provider-restart')
-    for cut in sorted({0, 1, provider_checkpoints // 3, provider_checkpoints // 2, provider_checkpoints - 2, provider_checkpoints - 1}):
+    provider_cuts = sorted({0, 1, provider_checkpoints // 3, provider_checkpoints // 2,
+                            provider_checkpoints - 2, provider_checkpoints - 1})
+    for cut in provider_cuts:
         sd = directory / f'provider-cut-{cut}'
         shutil.copytree(captured, sd)
         run(sd, 'provider-apply', f'provider-cut-{cut}', cut)
@@ -142,11 +144,11 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
             raise SystemExit('Rejected native application mutated private authority')
         inspect(sd)
 (out / 'native-application.json').write_text(json.dumps({
-    'profile': profile, 'result': 'PASS', 'processes': processes, 'deliberate_cuts': len(cuts) + len(annotation_cuts),
+    'profile': profile, 'result': 'PASS', 'processes': processes, 'deliberate_cuts': len(cuts) + len(annotation_cuts) + len(provider_cuts),
     'annotation_reply_rows': 600, 'annotation_capture_keys': 1024,
-    'workspace': 'real SD captures, staged reply, per-row UUID intent/result and post-ack round marker; synthetic projection port',
-    'recovery_records_checked': records_checked, 'native_reader_bytes': 'unchanged',
+    'workspace': 'real SD captures, staged replies and durable UUID intent/results; synthetic workspace fault port plus concrete native provider and real EPUB anchors',
+    'recovery_records_checked': records_checked, 'native_reader_bytes': 'pre-existing files unchanged; only scoped native projection files created',
     'network': 'none; concrete SD providers receive normalized synthetic replies',
     'memory': 'Native fixtures do not measure ESP32 heap or task high-water'
 }, indent=2) + '\n')
-print(f'BookSync F46b2a {profile}: {processes} processes, {len(cuts) + len(annotation_cuts)} deliberate cuts PASS')
+print(f'BookSync native application {profile}: {processes} processes, {len(cuts) + len(annotation_cuts) + len(provider_cuts)} deliberate cuts PASS')
