@@ -139,8 +139,10 @@ class AnnotationTransport {
   // envelope + sync login. Dedup is the protocol datetime/position key, never an
   // invented HTTP idempotency header. Reconcile an uncertain exchange using the
   // SAME frozen batch and keys. Reject unmatched/incompatible/partial responses.
+  // captureComplete proves the snapshot, but wire keysComplete must be false
+  // when batch.keysIncluded is false. Empty later wire keys are not deletion proof.
   virtual AnnotationReply exchange(const SyncWriterToken&, AnnotationKind, std::string_view hash,
-                                   const AnnotationBatch&, bool keysComplete, bool reconcile) = 0;
+                                   const AnnotationBatch&, bool captureComplete, bool reconcile) = 0;
   // POST corresponding exchange-ack after durable local application. Highlights
   // are applied with verified:false until native anchor verification succeeds;
   // new non-xpointer highlights fail. Bookmarks ack applied with key/date/pos;

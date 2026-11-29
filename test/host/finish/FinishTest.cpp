@@ -13,7 +13,7 @@ class Toy : public ServerAdapter {
   unsigned positions = 0, writes = 0, reconciles = 0, normalStates = 0, effects = 0;
   std::array<std::array<bool, 5>, 65> committed{};
   FinishValues lastDesired{};
-  bool uncertain = false, uncertainPosition = false;
+  bool uncertain = false, uncertainPosition = false, rejected = false;
   Capabilities capabilities() const override { return {}; }
   Snapshot cachedSnapshot() const override { return {}; }
   CommandStatus deliver(const SyncWriterToken&, Intent) override { return CommandStatus::Unavailable; }
@@ -35,6 +35,7 @@ class Toy : public ServerAdapter {
     if (phase == 2 && !r.intent.day.empty()) EXPECT_TRUE(committed[r.entry.id][1]);
     if (phase == 3 && r.intent.desired.status != ReadingStatus::Unknown) EXPECT_TRUE(committed[r.entry.id][2]);
     if (phase == 4 && r.intent.desired.ratingKnown) EXPECT_TRUE(committed[r.entry.id][3]);
+    if (rejected) return PhaseOutcome::NotCommitted;
     if (!committed[r.entry.id][phase]) {
       committed[r.entry.id][phase] = true;
       ++effects;
@@ -422,4 +423,22 @@ TEST_F(FinishTest, QueuedUndoInheritsTheReconciledResultWithoutOverwritingItsOwn
   ASSERT_EQ(owner.activate(), SyncResult::Ready);
   drain(owner);
   EXPECT_EQ(adapter.restored, 1U);
+}
+
+TEST_F(FinishTest, KnownRejectionRetriesFreshWithoutLosingFinishIntent) {
+  enqueue();
+  SyncOwner owner(journal, toy, "toy:grove", "scope:fern", scratch.data(), scratch.size(), nullptr, nullptr, &finish);
+  ASSERT_EQ(owner.activate(), SyncResult::Ready);
+  for (unsigned i = 0; i < 5; ++i) ASSERT_EQ(owner.step(), SyncResult::Advanced);
+  ASSERT_EQ(owner.step(), SyncResult::Completed);
+  toy.rejected = true;
+  EXPECT_EQ(owner.step(), SyncResult::Unavailable);
+  JournalEntry entry;
+  ASSERT_EQ(journal.read(intent, entry, finishScratch.data(), finishScratch.size()), JournalResult::Ok);
+  EXPECT_EQ(entry.attempting, 0);
+  EXPECT_EQ(entry.acknowledged, 1);
+  toy.rejected = false;
+  drain(owner);
+  EXPECT_EQ(toy.reconciles, 0);
+  EXPECT_EQ(toy.effects, 4);
 }

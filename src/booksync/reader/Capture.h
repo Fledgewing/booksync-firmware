@@ -59,7 +59,8 @@ class Capture {
   storage::JournalResult open(std::string_view path, uint16_t nativeFormat);
   storage::JournalResult open(std::string_view path, uint16_t nativeFormat, const CaptureBinding& binding);
   static bool decodeOpen(std::string_view payload, OpenCapture& opened);
-  storage::JournalResult update(Sample sample, bool closed);
+  // Preserve the native capture admission boundary across whole-graph builds.
+  __attribute__((noinline)) storage::JournalResult update(Sample sample, bool closed);
   storage::JournalResult session(const SessionObservation& observation);
   storage::JournalResult artifact(std::string_view kind, std::string_view book, const char* path, bool deleted = false);
   storage::JournalResult identity(IdentityKind, const std::array<uint8_t, 16>& independentlyIssuedId);

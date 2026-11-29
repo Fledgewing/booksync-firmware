@@ -17,7 +17,7 @@ class Diagnostics final {
  public:
   // Worker-owned paths; same-volume atomic publication. A damaged current receipt
   // is never replaced by an older success from backup: recovery stays unknown.
-  bool load(Receipt& out);
+  __attribute__((noinline)) bool load(Receipt& out);
   bool save(const Receipt& value);
 
  private:

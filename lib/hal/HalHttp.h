@@ -12,6 +12,11 @@
 struct HalHttpHeader {
   std::string_view name, value;
 };
+struct HalHttpUpload {
+  size_t size = 0;
+  size_t (*read)(void*, size_t offset, uint8_t*, size_t capacity) = nullptr;
+  void* context = nullptr;
+};
 // Generic bounded response cursor. Caller serializes the spool and supplies an
 // atomic cancellation predicate; no application/account policy enters the HAL.
 // Header-only so native simulator profiles can reuse it while replacing the
@@ -21,9 +26,12 @@ class HalHttp final {
   using Permitted = bool (*)();
   ~HalHttp() { reset(); }
   int open(const std::string& url, const char* method, std::string_view payload, const HalHttpHeader* headers,
-           size_t count, const char* spool, size_t maximum, Permitted permitted, const char* trustedRoots) {
+           size_t count, const char* spool, size_t maximum, Permitted permitted, const char* trustedRoots,
+           HalHttpUpload upload = {}) {
     close();
     if (!permitted || !permitted() || !spool || !maximum || maximum > 4 * 1024 * 1024 || count > 8) return 0;
+    if (upload.size > 4 * 1024 * 1024 || bool(upload.size) != bool(upload.read) || (upload.read && !payload.empty()))
+      return 0;
     const bool secure = url.rfind("https://", 0) == 0;
     if ((!secure && url.rfind("http://", 0) != 0) || (secure && (!trustedRoots || !*trustedRoots))) {
       LOG_ERR("HTTP", "Verified transport trust unavailable");
@@ -58,18 +66,20 @@ class HalHttp final {
     }
     size_t bytes = 0;
     bool written = true;
-    const auto status = http_->sendRequest(
-        method, reinterpret_cast<const uint8_t*>(payload.data()), payload.size(),
-        [&](const uint8_t* data, size_t size) {
-          if (!permitted() || size > maximum - bytes) return false;
-          if (body_.write(data, size) != size) {
-            written = false;
-            return false;
-          }
-          bytes += size;
-          return true;
-        },
-        [permitted] { return !permitted(); });
+    const auto receive = [&](const uint8_t* data, size_t size) {
+      if (!permitted() || size > maximum - bytes) return false;
+      if (body_.write(data, size) != size) {
+        written = false;
+        return false;
+      }
+      bytes += size;
+      return true;
+    };
+    const auto abort = [permitted] { return !permitted(); };
+    const auto status = upload.read
+                            ? http_->sendRequestStream(method, upload.size, upload.read, upload.context, receive, abort)
+                            : http_->sendRequest(method, reinterpret_cast<const uint8_t*>(payload.data()),
+                                                 payload.size(), receive, abort);
     complete_ = written && http_->responseComplete() && !http_->callbackAborted() && !http_->aborted();
     if (!body_.close()) {
       LOG_ERR("HTTP", "Response spool close failed");

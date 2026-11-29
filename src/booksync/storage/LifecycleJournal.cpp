@@ -203,6 +203,10 @@ JournalResult LifecycleJournal::attempt(uint64_t id, LifecyclePhase phase) {
   if (unsigned(phase) > 4) return error(JournalResult::Invalid);
   return change(Change::Attempt, id, {}, uint8_t(unsigned(phase) + 1));
 }
+JournalResult LifecycleJournal::notCommitted(uint64_t id, LifecyclePhase phase) {
+  if (unsigned(phase) > 4) return error(JournalResult::Invalid);
+  return change(Change::NotCommitted, id, {}, uint8_t(unsigned(phase) + 1));
+}
 JournalResult LifecycleJournal::acknowledge(uint64_t id, LifecyclePhase phase, std::string_view bytes) {
   if (unsigned(phase) > 4) return error(JournalResult::Invalid);
   JournalEntry e;
@@ -258,6 +262,8 @@ JournalResult LifecycleJournal::change(Change kind, uint64_t id, const JournalEn
       return error(JournalResult::IoError);
     }
     if (!found) return error(JournalResult::NotFound);
+    if (kind == Change::NotCommitted && (r.attempting != bit || r.ack != (1U << (bit - 1)) - 1))
+      return error(JournalResult::Invalid);
     if (kind == Change::Finish) {
       if (r.ack != AllPhases) return error(JournalResult::Incomplete);
       newBytes -= targetSize;
@@ -295,15 +301,16 @@ JournalResult LifecycleJournal::change(Change kind, uint64_t id, const JournalEn
     if (kind != Change::Finish) {
       RecordInfo r{};
       ok = ok && record(source, r);
-      if (kind != Change::Attempt) r.lengths[4] = entry.checkpoint.size();
+      if (kind != Change::Attempt && kind != Change::NotCommitted) r.lengths[4] = entry.checkpoint.size();
       if (kind == Change::Attempt) r.attempting = bit;
+      if (kind == Change::NotCommitted) r.attempting = 0;
       if (kind == Change::Acknowledge) {
         r.ack |= bit;
         r.attempting = 0;
       }
       encode(r, h);
       ok = ok && output.write(h, Record) && output.copy(source, r.prefix());
-      if (kind == Change::Attempt)
+      if (kind == Change::Attempt || kind == Change::NotCommitted)
         ok = ok && output.copy(source, MaxCheckpoint);
       else
         ok = ok && output.write(entry.checkpoint.data(), entry.checkpoint.size()) &&

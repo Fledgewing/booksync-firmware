@@ -129,7 +129,9 @@ PhaseOutcome LifecycleAnnotations::run(const SyncWriterToken& token, const Phase
       if (!value || !row(*value, kind)) return unavailable();
     }
     // Full keys only accompany the first chunk of a known current closed capture.
-    // Subsequent requests preserve keysComplete but do not repeat the key array.
+    // Subsequent requests preserve capture completeness but omit key contents.
+    // The transport asserts wire keysComplete only with this full key snapshot;
+    // an empty later wire array must never imply authoritative deletion.
     if (!complete || progress.cursor != 0 || !batch.keysIncluded) {
       batch.keys = nullptr;
       batch.keyReader = nullptr;

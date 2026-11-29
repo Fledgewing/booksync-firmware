@@ -31,6 +31,8 @@ class LifecycleJournal {
   JournalResult enqueue(const JournalEntry& entry, uint64_t& id);
   JournalResult checkpoint(uint64_t id, std::string_view bytes);
   JournalResult attempt(uint64_t id, LifecyclePhase phase);
+  // Atomically retire a known rejection; preserve capture, checkpoint and acks.
+  JournalResult notCommitted(uint64_t id, LifecyclePhase phase);
   JournalResult acknowledge(uint64_t id, LifecyclePhase phase, std::string_view checkpoint);
   JournalResult finish(uint64_t id);  // Caller also proves adapter reconciliation before removal.
   // Returned views expire when the caller-owned bounded buffer is reused.
@@ -48,7 +50,7 @@ class LifecycleJournal {
   uint32_t bytes_ = 28;
   uint16_t count_ = 0;
   bool ready_ = false;
-  enum class Change { Append, Checkpoint, Attempt, Acknowledge, Finish };
+  enum class Change { Append, Checkpoint, Attempt, NotCommitted, Acknowledge, Finish };
   JournalResult change(Change kind, uint64_t id, const JournalEntry& entry, uint8_t bit);
   static bool validate(FsFile& file, void*);
 };

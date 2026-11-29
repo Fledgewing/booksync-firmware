@@ -84,6 +84,7 @@ subprocess.run([sys.executable, "test/simulator/native_evidence.py", profile], c
 subprocess.run([sys.executable, "test/simulator/native_application.py", profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, "test/simulator/native_trust.py", profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, "test/simulator/live_adapter.py", profile], cwd=root, env=env, check=True)
+subprocess.run([sys.executable, "test/simulator/phase_http.py", profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, 'test/simulator/catalog_jobs.py', profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, 'test/simulator/download_jobs.py', profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, 'test/simulator/queries.py', profile], cwd=root, env=env, check=True)

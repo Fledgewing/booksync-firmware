@@ -5,6 +5,7 @@
 #include "../../../lib/hal/HalHttp.h"
 #include "../transport_trust/Fixture.h"
 #include "booksync/server/bookorbit/LiveAdapter.h"
+#include "booksync/server/bookorbit/PhasePayload.h"
 #include "booksync/server/bookorbit/TransportTrust.h"
 #include "booksync/system/NetworkPhase.h"
 
@@ -250,4 +251,84 @@ TEST_F(HttpTest, RetainedTrustAllocationCannotSpendTheHandshakeAdmissionFloor) {
   EXPECT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 0);
   EXPECT_TRUE(FakeNet::requests().empty());
   EXPECT_EQ(card.handles, 0);
+}
+
+namespace {
+struct UploadFixture {
+  std::string bytes;
+  size_t offset = 0, failAt = SIZE_MAX, revokeAt = SIZE_MAX;
+  unsigned calls = 0;
+  static size_t read(void* raw, size_t at, uint8_t* out, size_t count) {
+    auto& self = *static_cast<UploadFixture*>(raw);
+    if (at != self.offset || at >= self.failAt) return 0;
+    if (at >= self.revokeAt) networkAdmission().setReading(true);
+    count = std::min(count, self.bytes.size() - at);
+    memcpy(out, self.bytes.data() + at, count);
+    self.offset += count;
+    ++self.calls;
+    return count;
+  }
+  HttpBody body() { return {bytes.size(), read, this}; }
+};
+}  // namespace
+TEST_F(HttpTest, LargeStreamedRequestReachesTheSdkWithoutAContiguousTransportCopy) {
+  UploadFixture source{std::string(96 * 1024, 'x')};
+  source.bytes.replace(40000, 8, "retained");
+  response("ok");
+  ASSERT_EQ(http.openStream(login, "POST", "/exchange", source.body(), 1024), 200);
+  const auto& request = FakeNet::requests().back();
+  const auto split = request.find("\r\n\r\n");
+  ASSERT_NE(split, request.npos);
+  EXPECT_EQ(request.substr(split + 4), source.bytes);
+  EXPECT_NE(request.find("Content-Length: 98304\r\n"), request.npos);
+  EXPECT_NE(request.find("Content-Type: application/json\r\n"), request.npos);
+  EXPECT_GT(source.calls, 1u);
+  EXPECT_EQ(source.offset, source.bytes.size());
+}
+TEST_F(HttpTest, StreamFailureNeverPublishesAResponseOrRetriesAMutation) {
+  UploadFixture source{std::string(8192, 'x')};
+  source.failAt = 1024;
+  response("must not publish");
+  EXPECT_EQ(http.openStream(login, "POST", "/exchange", source.body(), 1024), 0);
+  EXPECT_EQ(FakeNet::hosts().size(), 1u);
+  EXPECT_EQ(http.finish(), 0);
+  EXPECT_EQ(card.handles, 0);
+}
+TEST_F(HttpTest, ReadingRevocationDuringUploadStopsTheRequest) {
+  UploadFixture source{std::string(8192, 'x')};
+  source.revokeAt = 1024;
+  response("must not publish");
+  EXPECT_EQ(http.openStream(login, "POST", "/exchange", source.body(), 1024), 0);
+  EXPECT_LT(source.offset, source.bytes.size());
+  EXPECT_EQ(http.finish(), 0);
+  networkAdmission().setReading(false);
+}
+TEST_F(HttpTest, OversizedOrAbsentUploadSourceCannotStartNetwork) {
+  UploadFixture source{"small"};
+  auto body = source.body();
+  body.size = 4 * 1024 * 1024 + 1;
+  EXPECT_EQ(http.openStream(login, "POST", "/exchange", body, 1024), 0);
+  body = source.body();
+  body.read = nullptr;
+  EXPECT_EQ(http.openStream(login, "POST", "/exchange", body, 1024), 0);
+  EXPECT_TRUE(FakeNet::hosts().empty());
+}
+
+TEST_F(HttpTest, StreamedNativeSpoolClosesBeforeResponseAndDoesNotOverlapTrustReader) {
+  strcpy(login.origin.data(), "https://synthetic");
+  card.files[NativeTrust::Path] = trust_fixture::record("synthetic");
+  card.oneReader = true;
+  PhasePayload source([] { return networkAdmission().permitted(); });
+  ASSERT_TRUE(source.begin());
+  ASSERT_TRUE(source.text(std::string(96 * 1024, 'x')));
+  ASSERT_TRUE(source.seal());
+  EXPECT_EQ(card.handles, 0);
+  response("complete");
+  ASSERT_EQ(http.openStream(login, "POST", "/exchange", source.body(), 1024), 200);
+  EXPECT_EQ(card.maxReaders, 1);
+  EXPECT_EQ(card.handles, 1);
+  char body[16]{};
+  EXPECT_EQ(http.read(body, sizeof(body)), 8);
+  EXPECT_STREQ(body, "complete");
+  EXPECT_EQ(http.finish(), 200);
 }
