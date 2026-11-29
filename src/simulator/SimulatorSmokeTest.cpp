@@ -61,6 +61,7 @@
 #include "../../test/simulator/CompactViewportScenario.h"
 #include "../../test/simulator/LookupPoolScenario.h"
 #include "../../test/simulator/PresentationKitScenario.h"
+#include "../../test/simulator/BatterySourceScenario.h"
 
 #include <Epub.h>
 #include <Epub/WordSpacing.h>
@@ -12259,6 +12260,7 @@ void prepareSimulatorSmokeState() {
   runUpdateInstallScenario();
   runClockProvenanceScenario();
   runDeviceBridgeScenario();
+  runBatterySourceScenario();
   runRemindersScenario();
   runLookupPoolScenario();
   runLookupCaptureScenario();

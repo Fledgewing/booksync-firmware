@@ -136,3 +136,9 @@ subprocess.run([sys.executable,"test/simulator/lookup_capture.py",profile],cwd=r
 subprocess.run([sys.executable, 'test/simulator/lookup_pool.py', profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, 'test/simulator/presentation_kit.py', profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, "test/simulator/compact_viewport.py", profile], cwd=root, env=env, check=True)
+subprocess.run([sys.executable, "test/simulator/battery_source.py", profile], cwd=root, env=env, check=True)
+
+
+subprocess.run([sys.executable, "test/simulator/booklist_projection.py", profile], cwd=root, env=env, check=True)
+subprocess.run([sys.executable, "test/simulator/booklist_cancel.py", profile], cwd=root, env=env, check=True)
+raise SystemExit(0)
