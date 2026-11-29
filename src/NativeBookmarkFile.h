@@ -28,6 +28,8 @@ class NativeBookmarkFile final {
   // metadata. Unsupported old formats defer to the normal native migration.
   bool apply(const Patch&, NativeProjectionHooks);
 
+  const char* currentPath() const { return current_.data(); }
+
  private:
   std::string_view book_, title_, author_;
   std::array<char, 96> current_{}, staging_{}, backup_{};

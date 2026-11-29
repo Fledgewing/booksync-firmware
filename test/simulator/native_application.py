@@ -36,8 +36,8 @@ def inspect(sd):
             with path.open('rb') as stream:
                 recovery.inspect_stream(stream)
             records_checked += 1
-    for path in (sd / '.booksync' / 'native-workspace').rglob('*'):
-        if path.is_file() and not path.name.endswith(('.tmp', '.bak')):
+    for path in [*(sd / '.booksync' / 'native-workspace').rglob('*'), *(sd / '.booksync' / 'provider').rglob('*')]:
+        if path.is_file() and not path.name.endswith(('.tmp', '.bak', '.row')):
             with path.open('rb') as stream:
                 recovery.inspect_stream(stream)
             records_checked += 1
@@ -75,7 +75,8 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
         expected = 86 if cut is not None else 0
         if result.returncode != expected or (cut is None and 'BookSync native application scenario PASS' not in log):
             raise SystemExit(f'F46b2a failed: {profile} {label}; see retained log')
-        if native_bytes(sd) != original_native:
+        current_native = native_bytes(sd)
+        if (any(current_native.get(k) != v for k, v in original_native.items()) if mode.startswith('provider-') else current_native != original_native):
             raise SystemExit(f'F46b2a changed native reader bytes: {profile} {label}')
         return log
 
@@ -112,6 +113,19 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
         run(sd, 'annotation-stage', f'annotation-cut-{cut}', cut)
         run(sd, 'annotation-stage', f'annotation-recover-{cut}')
         run(sd, 'annotation-restart', f'annotation-replay-{cut}')
+        inspect(sd)
+    provider = directory / 'provider'
+    shutil.copytree(captured, provider)
+    log = run(provider, 'provider-apply', 'provider-apply')
+    provider_checkpoints = int(re.search(r'checkpoints=(\d+)', log).group(1))
+    inspect(provider)
+    run(provider, 'provider-restart', 'provider-restart')
+    for cut in sorted({0, 1, provider_checkpoints // 3, provider_checkpoints // 2, provider_checkpoints - 2, provider_checkpoints - 1}):
+        sd = directory / f'provider-cut-{cut}'
+        shutil.copytree(captured, sd)
+        run(sd, 'provider-apply', f'provider-cut-{cut}', cut)
+        run(sd, 'provider-apply', f'provider-recover-{cut}')
+        run(sd, 'provider-restart', f'provider-replay-{cut}')
         inspect(sd)
     for mode in ('wrong-scope', 'account-switch', 'changed-source'):
         sd = directory / mode

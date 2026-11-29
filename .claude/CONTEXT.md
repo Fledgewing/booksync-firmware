@@ -52,4 +52,6 @@ Refer to https://freeink.org/llms.txt for guidance.
 
 ## BookSync presentation fonts
 
+- Concurrent physical/simulator builds in one source worktree can remove each other's generated font headers. Use separate worktrees per concurrent profile; isolate toolchain cores too if their mutable framework setup overlaps.
+
 - The retained 1-bit font converter defaults to 2/15 coverage, which thickens light glyph edges. Compact BookSync role faces use `--bw-threshold 8` and explicit DPI to map points to mockup pixels; do not change the default or regenerate retained reader/UI faces for a BookSync type adjustment.

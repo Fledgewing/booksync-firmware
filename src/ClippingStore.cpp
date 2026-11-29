@@ -293,12 +293,32 @@ ClippingStore::AddResult ClippingStore::addClipping(const uint16_t spineIndex, c
   const size_t cappedLength = std::min(text.size(), CLIPPING_TEXT_MAX);
   clipping.textLength = static_cast<uint16_t>(utf8SafeTruncateBuffer(text.data(), static_cast<int>(cappedLength)));
 
+  // Only a NEW row can receive a bound producer UUID. Fixed local encoding
+  // avoids another allocation while the existing synchronous rewrite borrows it.
+  char nativeKey[50]{};
+  if (native_reader_observer::identity) {
+    uint8_t id[16]{};
+    if (native_reader_observer::identity("highlights", bookFilePath, id, sizeof(id))) {
+      bool identified = false;
+      for (auto byte : id) identified = identified || byte;
+      if (identified) {
+        static constexpr char hex[] = "0123456789abcdef";
+        std::memcpy(nativeKey, "NP1:000000000000:", 17);
+        for (size_t i = 0; i < 16; ++i) {
+          nativeKey[17 + 2 * i] = hex[id[i] >> 4];
+          nativeKey[18 + 2 * i] = hex[id[i] & 15];
+        }
+        clipping.scoped = true;
+      }
+    }
+  }
+
   if (!clippings.push_back(clipping)) {
     LOG_ERR("CLIP", "OOM: clipping index");
     return AddResult::SaveFailed;
   }
   dirty = true;
-  if (!writeToFile({.index = clippings.size() - 1, .text = &text})) {
+  if (!writeToFile({.index = clippings.size() - 1, .text = &text, .issuedKey = nativeKey})) {
     clippings.pop_back();
     dirty = true;
     return AddResult::SaveFailed;
@@ -982,13 +1002,17 @@ bool ClippingStore::writeToFile(const Rewrite& rewrite) {
   for (uint16_t i = 0; i < count; ++i) {
     const Clipping& clipping = clippings[i];
     bool keyReady = true;
-    if (rewrite.key && rewrite.index == i)
+    const bool issued = !rewrite.issuedKey.empty() && rewrite.index == i;
+    if (issued)
+      key.clear();
+    else if (rewrite.key && rewrite.index == i)
       key = *rewrite.key;
     else
       keyReady = readStoredKey(source, clipping, key);
     const bool bind = rewrite.binding && needsSyncKey(clipping);
     if (keyReady && bind)
       keyReady = bindLocalKey(rewrite.binding->scope, clipping, source, rewrite.binding->legacyIds, key);
+    const auto storedKey = issued ? rewrite.issuedKey : std::string_view(key);
     const uint8_t flags = bind ? 3 : (clipping.uploaded ? 1 : 0) | (clipping.scoped ? 2 : 0);
     if (!keyReady || !serialization::tryWritePod(f, clipping.spineIndex) ||
         !serialization::tryWritePod(f, clipping.startPage) || !serialization::tryWritePod(f, clipping.endPage) ||
@@ -1001,7 +1025,9 @@ bool ClippingStore::writeToFile(const Rewrite& rewrite) {
         !serialization::tryWritePod(f, clippingSourceRangeBlocked(clipping)
                                            ? 0U
                                            : (clippingHasSourceRange(clipping) ? clipping.sourceEnd : UINT32_MAX)) ||
-        !serialization::tryWriteString(f, key) || !serialization::tryWritePod(f, flags) ||
+        !serialization::tryWritePod(f, uint32_t(storedKey.size())) ||
+        f.write(reinterpret_cast<const uint8_t*>(storedKey.data()), storedKey.size()) != storedKey.size() ||
+        !serialization::tryWritePod(f, flags) ||
         f.write(reinterpret_cast<const uint8_t*>(clipping.chapterTitle), sizeof(clipping.chapterTitle)) !=
             sizeof(clipping.chapterTitle)) {
       LOG_ERR("CLIP", "Failed to write clipping record %u: %s", i, storeFilePath.c_str());
@@ -1036,7 +1062,7 @@ bool ClippingStore::writeToFile(const Rewrite& rewrite) {
       return false;
     }
     newTextOffsets[i] = newTextOffset;
-    newKeyLengths[i] = key.size();
+    newKeyLengths[i] = storedKey.size();
   }
 
   const bool synced = f.sync();

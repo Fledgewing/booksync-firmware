@@ -83,8 +83,8 @@ bool AnnotationReplica::validate(FsFile& file) {
   if (!validKey() || !storageAdmitted() || file.read(header_.data(), Header) != int(Header)) return false;
   const auto* h = header_.data();
   const auto state = uint8_t(h[12]);
-  if (std::string_view(h, 4) != "BNR1" || get(h + 4, 4) != file.fileSize() || state > 2 || get(h + 14, 2) ||
-      get(h + 182, 2))
+  if ((std::string_view(h, 4) != "BNR1" && std::string_view(h, 4) != "BNR2") || get(h + 4, 4) != file.fileSize() ||
+      state > 4 || (state >= 3 && std::string_view(h, 4) != "BNR2") || get(h + 14, 2) || get(h + 182, 2))
     return false;
   if (uint8_t(h[13]) != uint8_t(key_.kind) || std::memcmp(h + 24, key_.nativeId.data(), 16) ||
       std::memcmp(h + 40, key_.source.book.bytes.data(), 16) ||
@@ -125,9 +125,12 @@ bool AnnotationReplica::validate(FsFile& file) {
     checksum = sum({scratch_, oldBytes_}, checksum);
   }
   newAt_ = file.position();
-  if (!decodeRecord(file, newBytes_) || !validRecord(decoded_, info_.state == AnnotationReplicaState::Native))
+  if (!decodeRecord(file, newBytes_) || !validRecord(decoded_, info_.state == AnnotationReplicaState::Native ||
+                                                                   (info_.state == AnnotationReplicaState::Retired &&
+                                                                    decoded_.origin == AnnotationOrigin::Native)))
     return false;
-  if (info_.state != AnnotationReplicaState::Native && !nonzero(info_.after.bytes) &&
+  if (info_.state != AnnotationReplicaState::Native && info_.state != AnnotationReplicaState::Rejected &&
+      info_.state != AnnotationReplicaState::Retired && !nonzero(info_.after.bytes) &&
       decoded_.change.op != AnnotationOp::Delete)
     return false;
   checksum = sum({scratch_, newBytes_}, checksum);
@@ -228,7 +231,7 @@ bool AnnotationReplica::publish(const AnnotationRecord* next, AnnotationReplicaI
   // canonical row is already on SD, and output metadata is built afterward.
   header_.fill(0);
   auto* h = header_.data();
-  std::memcpy(h, "BNR1", 4);
+  std::memcpy(h, "BNR2", 4);
   put(h + 4, Header + wholeBytes, 4);
   h[12] = char(info.state);
   h[13] = char(key_.kind);
@@ -311,8 +314,8 @@ bool AnnotationReplica::prepare(const AnnotationRecord& next, uint64_t generatio
       for (auto part :
            {incoming.datetime, incoming.updated, incoming.start, incoming.end, incoming.format, incoming.drawer,
             incoming.color, incoming.text, incoming.note, incoming.chapter, incoming.title, incoming.key})
-        if (!disjoint(part)) return failure();
-      const auto* existing = row();
+        if (!disjoint(part) && !decodedLatest_) return failure();
+      const auto* existing = decodedLatest_ ? &decoded_ : row();
       return (generation == info_.nativeGeneration && before == info_.before && after == info_.after && existing &&
               same(*existing, next)) ||
              failure();
@@ -325,9 +328,32 @@ bool AnnotationReplica::prepare(const AnnotationRecord& next, uint64_t generatio
   info.after = after;
   return publish(&next, info, !loaded_);
 }
+bool AnnotationReplica::reject(const AnnotationRecord& next, uint64_t generation) {
+  if (!validKey() || !storageAdmitted() || !generation || generation == UINT64_MAX ||
+      next.change.op == AnnotationOp::Delete || !validRecord(next, false) || !inputLoad(next) ||
+      (loaded_ && (info_.state == AnnotationReplicaState::Preparing || generation < info_.nativeGeneration)))
+    return failure();
+  AnnotationReplicaInfo info;
+  info.state = AnnotationReplicaState::Rejected;
+  info.nativeGeneration = generation;
+  return publish(&next, info, !loaded_);
+}
+bool AnnotationReplica::retireKnown() {
+  AnnotationReplicaInfo info;
+  if (load(info) != AnnotationReplicaLoad::Ready || info.state == AnnotationReplicaState::Preparing ||
+      info.state == AnnotationReplicaState::Rejected)
+    return failure();
+  if (info.state == AnnotationReplicaState::Retired) return true;
+  info.state = AnnotationReplicaState::Retired;
+  info.before = {};
+  info.after = {};
+  return publish(nullptr, info, false);
+}
 bool AnnotationReplica::markApplied(const storage::Revision& actualNativeHash) {
   AnnotationReplicaInfo info;
-  if (load(info) != AnnotationReplicaLoad::Ready || info.state == AnnotationReplicaState::Native ||
+  if (load(info) != AnnotationReplicaLoad::Ready ||
+      (info.state == AnnotationReplicaState::Native || info.state == AnnotationReplicaState::Rejected ||
+       info.state == AnnotationReplicaState::Retired) ||
       actualNativeHash != info.after)
     return failure();
   if (info.state == AnnotationReplicaState::Applied) return true;

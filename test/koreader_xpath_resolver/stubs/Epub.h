@@ -28,6 +28,21 @@ class Epub {
   };
 
   explicit Epub(std::vector<std::string> spineContents) : spineContents(std::move(spineContents)) {}
+  enum class XLocationLoadMode { Immediate, Skip };
+  inline static std::vector<std::string> fileFixture;
+  inline static std::string lastCache;
+  inline static size_t fileObjects = 0;
+  inline static bool failLoad = false;
+  Epub(std::string, const std::string& cache) : spineContents(fileFixture), fileObject(true) {
+    lastCache = cache;
+    ++fileObjects;
+  }
+  ~Epub() {
+    if (fileObject) --fileObjects;
+  }
+  bool load(bool = true, bool = false, XLocationLoadMode = XLocationLoadMode::Immediate, bool = false) {
+    return !failLoad && !spineContents.empty();
+  }
 
   size_t streamChunkSize = 1024;
   bool failRead = false;
@@ -36,8 +51,17 @@ class Epub {
   bool sourceMapPresent = false;
   bool hasSourceSpineMap() const { return sourceMapPresent; }
   bool requiresSourceSpineMap() const { return sourceMapRequired; }
-  bool getSourceSpineMapEntry(int, SourceSpineMapEntry&) const { return false; }
-  const SourceChildRange* getSourceChildRange(const SourceSpineMapEntry&, size_t) const { return nullptr; }
+  std::vector<SourceSpineMapEntry> sourceEntries;
+  std::vector<SourceChildRange> sourceRanges;
+  bool getSourceSpineMapEntry(int index, SourceSpineMapEntry& result) const {
+    if (index < 0 || size_t(index) >= sourceEntries.size()) return false;
+    result = sourceEntries[index];
+    return result.sourceSpineIndex != UINT16_MAX;
+  }
+  const SourceChildRange* getSourceChildRange(const SourceSpineMapEntry& entry, size_t ordinal) const {
+    const auto index = size_t(entry.firstRange) + ordinal;
+    return ordinal < entry.rangeCount && index < sourceRanges.size() ? &sourceRanges[index] : nullptr;
+  }
   bool findCurrentSpineForSource(int, uint8_t, const char*, uint16_t, int&, uint16_t&) const { return false; }
   size_t getCumulativeSpineItemSize(int index) const {
     size_t size = 0;
@@ -76,4 +100,5 @@ class Epub {
 
  private:
   std::vector<std::string> spineContents;
+  bool fileObject = false;
 };

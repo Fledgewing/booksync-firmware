@@ -2885,6 +2885,33 @@
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
       "role": "retained-library"
     },
+    "lib/KOReaderSync/ChapterTextAnchor.cpp": {
+      "includes": [
+        "ChapterTextAnchor.h",
+        "Epub/htmlEntities.h",
+        "Logging.h",
+        "Memory.h",
+        "Print.h",
+        "XmlParserUtils.h",
+        "array",
+        "cstdio",
+        "cstring",
+        "expat.h",
+        "limits"
+      ],
+      "rationale": "Generic exact closed-EPUB annotation locator; worker-only decoded body source and verified source-map coordinates, no server protocol or reader behavior changes.",
+      "role": "retained-native-network"
+    },
+    "lib/KOReaderSync/ChapterTextAnchor.h": {
+      "includes": [
+        "Epub.h",
+        "cstdint",
+        "memory",
+        "string_view"
+      ],
+      "rationale": "Generic exact closed-EPUB annotation locator; worker-only decoded body source and verified source-map coordinates, no server protocol or reader behavior changes.",
+      "role": "retained-native-network"
+    },
     "lib/KOReaderSync/ChapterXPathResolver.cpp": {
       "includes": [
         "ChapterXPathResolver.h",
@@ -10405,6 +10432,34 @@
     },
     "src/booksync/server/bookorbit/AnnotationApplicationLink.cpp": {
       "rationale": "F46b2b dormant physical-image budget root retains complete annotation spool/codec and closed clipping projection paths. No startup caller, source admission, scheduling, UI or network.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationIndex.cpp": {
+      "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationIndex.h": {
+      "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationLocator.cpp": {
+      "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationLocator.h": {
+      "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationNativeLink.cpp": {
+      "rationale": "F46 physical budget root retains concrete worker-only native annotation providers and their fallible construction before runtime activation.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationNativeSD.cpp": {
+      "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationNativeSD.h": {
+      "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/AnnotationRecord.cpp": {

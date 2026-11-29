@@ -253,6 +253,7 @@ class ClippingStore {
     size_t index = SIZE_MAX;
     const std::string* text = nullptr;
     const std::string* key = nullptr;
+    std::string_view issuedKey;
     const std::string* sourcePath = nullptr;
     UploadBinding* binding = nullptr;
     bool notify = true;

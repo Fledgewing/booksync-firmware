@@ -8,6 +8,7 @@
 #include <cstring>
 #include <optional>
 
+#include "NativeAnnotationProviderScenario.h"
 #include "NativeAnnotationScenario.h"
 #include "activities/reader/ProgressRecord.h"
 #include "booksync/reader/Locator.h"
@@ -167,11 +168,13 @@ inline void runNativeApplicationScenario() {
     ok = progressCapture.load(scope, identity, entry.id, nativeId, entry.payload, entry.document, frozenProgress) &&
          !frozenProgress.deliver && frozenProgress.value.kind == reader::NativeEpubProgress &&
          frozenProgress.value.raw.size() == 20 && ok;
-  } else if (std::strcmp(mode, "annotation-stage") != 0 && std::strcmp(mode, "annotation-restart") != 0) {
+  } else if (std::strcmp(mode, "annotation-stage") != 0 && std::strcmp(mode, "annotation-restart") != 0 &&
+             !std::string_view(mode).starts_with("provider-")) {
     ok = false;
   }
   ok = entry.acknowledged == 0 && ok;  // Providers never manufacture a phase acknowledgement.
   ok = nativeAnnotationScenario(mode, account, scope, *source, entry, nativeId) && ok;
+  ok = nativeAnnotationProviderScenario(mode, account, scope, *source, entry) && ok;
   LOG_INF("BSE", "BookSync native application scenario %s; checkpoints=%u; network=none", ok ? "PASS" : "FAIL",
           publicationCheckpoints());
   std::fflush(nullptr);

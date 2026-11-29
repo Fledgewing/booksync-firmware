@@ -240,6 +240,27 @@ void streamingNativeProjectionCutsAndTombstoneRetirement() {
 }  // namespace
 
 int main() {
+  reset();
+  assert(load());
+  native_reader_observer::identity = [](std::string_view kind, std::string_view book, uint8_t* id, size_t count) {
+    assert(kind == "highlights" && book == BOOK && count == 16);
+    std::memset(id, 0, count);
+    id[0] = 5;
+    return true;
+  };
+  assert(add() == ClippingStore::AddResult::Added);
+  native_reader_observer::identity = nullptr;
+  {
+    char scratch[4096];
+    NativeClippingFile file(BOOK, "Title", "Author", scratch, sizeof(scratch));
+    Clipping value;
+    std::string_view passage, key;
+    bool done = false;
+    assert(file.read(0, value, passage, key, done) && !done);
+    assert(value.scoped && key == "NP1:000000000000:05000000000000000000000000000000");
+  }
+  reset();
+
   streamingNativeProjectionPreservesUnboundRowsAndDeletionBytes();
   streamingNativeProjectionDefersLegacyAndUnknownBackups();
   streamingNativeProjectionCutsAndTombstoneRetirement();

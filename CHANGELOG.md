@@ -27,6 +27,8 @@
 
 ### Added
 
+- BookSync prepares live native annotation capture and projection with exact EPUB source anchors, scoped producer ownership and power-cut replay; worker activation follows separately.
+
 - BookSync prepares restart-safe native annotation projection with exact scoped identities, preserving unrelated bookmarks, highlights and deletion queues; live sync scheduling follows separately.
 
 - BookSync retains annotation application identities and durable per-row results across restart, advancing frozen sync batches only after acknowledgement; live native mapping and scheduling follow separately.
