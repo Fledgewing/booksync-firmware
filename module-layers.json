@@ -10343,6 +10343,10 @@
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded.",
       "role": "interface"
     },
+    "src/booksync/interface/NextStop.h": {
+      "rationale": "Concrete cached native chapter route; no reader handles, acquisition or server fields.",
+      "role": "interface"
+    },
     "src/booksync/interface/PersonalWidgets.h": {
       "rationale": "F40w production personal prerequisite: bounded original-native saved passage source and cached Library publication; exact identities, frozen generation, full row/byte budgets, no paint I/O or second writer.",
       "role": "interface"
@@ -11265,6 +11269,14 @@
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
       "role": "services"
     },
+    "src/booksync/services/widgets/NextStop.cpp": {
+      "rationale": "Independent state and pace projection; no Series-next-book substitution.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/NextStop.h": {
+      "rationale": "F39 projection options for the current native book only.",
+      "role": "services"
+    },
     "src/booksync/services/widgets/Pages.cpp": {
       "rationale": "F40w approved Today/page-visit projection and pure bounded summary layout; independent native/account availability, no writer or paint I/O.",
       "role": "services"
@@ -11539,6 +11551,7 @@
         "booksync/ui/widgets/Light.h",
         "booksync/ui/widgets/Monthly.h",
         "booksync/ui/widgets/Moon.h",
+        "booksync/ui/widgets/NextStop.h",
         "booksync/ui/widgets/Pages.h",
         "booksync/ui/widgets/QuickControls.h",
         "booksync/ui/widgets/Records.h",
@@ -12078,6 +12091,14 @@
     },
     "src/booksync/ui/widgets/Moon.h": {
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/NextStop.cpp": {
+      "rationale": "Read-only route geometry; isolated Retry only if its target can be drawn.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/NextStop.h": {
+      "rationale": "One pure 2x1 geometry renderer and bounded value validation.",
       "role": "ui"
     },
     "src/booksync/ui/widgets/Pages.cpp": {
@@ -14323,6 +14344,7 @@
         "../../test/simulator/NativeApplicationScenario.h",
         "../../test/simulator/NativeEvidenceScenario.h",
         "../../test/simulator/NativePersonalScenario.h",
+        "../../test/simulator/NextStopScenario.h",
         "../../test/simulator/PersonalReadingScenario.h",
         "../../test/simulator/PositionPolicyScenario.h",
         "../../test/simulator/PresentationKitScenario.h",

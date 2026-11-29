@@ -825,3 +825,10 @@ TEST(ReadModel, BuddyChargesItsFixedPayloadAlongsideTheStatsBatch) {
  EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(BuddyWidget);EXPECT_TRUE(ReadModel::accepts(batch));
  batch.statsWidgets=statsWidgetBit(StatsWidget::Today);EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(StatsWidgetBatch);EXPECT_TRUE(ReadModel::accepts(batch));
 }
+TEST(ReadModel, ChapterSummaryChargesItsOwnFixedPayloadAlongsideStatistics) {
+ WindowBatchRequest batch;batch.count=1;batch.windows[0].limit=1;batch.rows=1;batch.nextStop=true;
+ constexpr uint32_t metadata=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows;
+ batch.bytes=metadata+sizeof(BookRow)+sizeof(NextStopWidget);EXPECT_TRUE(ReadModel::accepts(batch));
+ --batch.bytes;EXPECT_FALSE(ReadModel::accepts(batch));++batch.bytes;batch.statsWidgets=statsWidgetBit(StatsWidget::Week);EXPECT_FALSE(ReadModel::accepts(batch));
+ batch.bytes+=sizeof(StatsWidgetBatch);EXPECT_TRUE(ReadModel::accepts(batch));
+}

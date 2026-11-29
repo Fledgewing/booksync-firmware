@@ -49,6 +49,8 @@ add_executable(BookSyncIndexTest IndexTest.cpp
   ${REPO_ROOT}/src/booksync/services/LookupHistorySource.cpp
   ${REPO_ROOT}/src/booksync/services/SavedLookupPoolSource.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Buddy.cpp
+  ${REPO_ROOT}/src/booksync/services/widgets/NextStop.cpp
+  ${REPO_ROOT}/src/booksync/reader/ChapterCapture.cpp
   ${REPO_ROOT}/src/booksync/services/Library.cpp
   ${REPO_ROOT}/src/booksync/services/BatteryWorker.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Battery.cpp

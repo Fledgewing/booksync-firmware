@@ -19,7 +19,7 @@ const Size* sizes(WidgetKind kind, unsigned& count) {
     count = 2;
     return calendarYear;
   }
-  if ((kind == WidgetKind::Monthly || kind == WidgetKind::Records || kind == WidgetKind::Achievements || kind == WidgetKind::Dust || kind == WidgetKind::Highlight || kind == WidgetKind::QuickControls)) {
+  if ((kind == WidgetKind::Monthly || kind == WidgetKind::Records || kind == WidgetKind::Achievements || kind == WidgetKind::Dust || kind == WidgetKind::Highlight || kind == WidgetKind::QuickControls || kind == WidgetKind::NextStop)) {
     count = 1;
     return calendarMonth;
   }
@@ -54,6 +54,7 @@ bool valid(const HomePage& page) {
 }
 }  // namespace
 bool supportedGeometry(WidgetKind kind, uint8_t w, uint8_t h) {
+  if (kind >= WidgetKind::Count) return false;
   unsigned count = 0;
   const auto* list = sizes(kind, count);
   for (unsigned i = 0; i < count; ++i)

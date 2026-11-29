@@ -10,6 +10,7 @@
 #include "booksync/ui/widgets/Highlight.h"
 #include "booksync/ui/widgets/Light.h"
 #include "booksync/ui/widgets/QuickControls.h"
+#include "booksync/ui/widgets/NextStop.h"
 #include "booksync/ui/widgets/Shelf.h"
 #include "booksync/ui/widgets/Sync.h"
 #include "booksync/ui/widgets/TimeDrawing.h"
@@ -61,6 +62,7 @@ bool WidgetHost::pollWidgets() {
     statsAccount_ = accountTicket;
     batch_ = {};
     personal_.clear();
+    route_.clear();
     stats_.requested = 0;
     battery_.clear();
     word_.clear();
@@ -90,6 +92,11 @@ bool WidgetHost::pollWidgets() {
       if ((p.kind == WidgetKind::Light || p.kind == WidgetKind::QuickControls) && !page_.textOnly) {
         batch_.deviceWidgets |=
             deviceWidgetBit(p.kind == WidgetKind::Light ? DeviceWidget::Light : DeviceWidget::QuickControls);
+      if (p.kind == WidgetKind::NextStop && !page_.textOnly) {
+        batch_.nextStop = true;
+        batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
+        continue;
+      }
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
         continue;
       }
@@ -148,6 +155,7 @@ bool WidgetHost::pollWidgets() {
     if(batch_.personalWidgets)library_.readPersonalWidgets(personal_);
     if (batch_.word) library_.readWordWidget(word_);
     if (batch_.buddy) library_.readBuddyWidget(buddy_);
+    if (batch_.nextStop) library_.readNextStopWidget(route_);
     if (batch_.statsWidgets) {
       library_.readStatsWidgets(stats_);
       for (auto& statsValue : stats_.cards) {
@@ -283,6 +291,19 @@ WidgetView WidgetHost::view(uint8_t widget) const {
                         : state == TimeCardState::Oversize    ? WidgetState::Oversize
                                                               : WidgetState::Error;
     return {mapped, nullptr, 0, 0, status.stale};
+}
+  if (page_.widgets[widget].kind == WidgetKind::NextStop) {
+    const auto* routeValue = nextStopCard(widget);
+    if (!routeValue) return {};
+    const auto state = widgets::NextStop::routeState(*routeValue);
+    const auto mapped = state == RouteCardState::Ready         ? WidgetState::Known
+                        : state == RouteCardState::Empty       ? WidgetState::Empty
+                        : state == RouteCardState::Off         ? WidgetState::Off
+                        : state == RouteCardState::Unsupported ? WidgetState::Unsupported
+                        : state == RouteCardState::Oversize    ? WidgetState::Oversize
+                        : state == RouteCardState::Unavailable ? WidgetState::Error
+                                                               : WidgetState::NotSaved;
+    return {mapped, nullptr, 0, 0, routeValue->stale};
   }
   if (isStatsWidget(page_.widgets[widget].kind)) {
     const auto* statsValue = statsCard(widget);
@@ -397,6 +418,12 @@ const LightWidget* WidgetHost::lightCard(uint8_t widget) const {
     return nullptr;
   return &deviceCards_.light;
 }
+const NextStopWidget* WidgetHost::nextStopCard(uint8_t widget) const {
+  return widget < page_.count && !page_.textOnly && page_.widgets[widget].kind == WidgetKind::NextStop &&
+                 batch_.nextStop
+             ? &route_
+             : nullptr;
+}
 const StatsCard* WidgetHost::statsCard(uint8_t widget) const {
   if (widget >= page_.count || page_.textOnly || !isStatsWidget(page_.widgets[widget].kind)) return nullptr;
   const auto id = statsWidgetKind(page_.widgets[widget].kind);
@@ -468,6 +495,7 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
   if (isTimeWidget(page_.widgets[widget].kind)||page_.widgets[widget].kind==WidgetKind::Achievements) return 0;
   if (page_.widgets[widget].kind == WidgetKind::Word) return wordCard(widget) && word_.canLookup && view(widget).viewState==WidgetState::Known && widgets::Word::wordBoxFits(itemBox) ? 1 : 0;
   if (page_.widgets[widget].kind == WidgetKind::Buddy) return 0;
+  if (isTimeWidget(page_.widgets[widget].kind) || page_.widgets[widget].kind == WidgetKind::NextStop) return 0;
   const auto viewValue = view(widget);
   if (page_.widgets[widget].kind != WidgetKind::Shelf) return 1;
   if (!page_.textOnly && viewValue.viewState == WidgetState::Empty) return 1;
@@ -498,6 +526,13 @@ uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y
     widgets::HighlightDrawing drawing;
     if (!highlightValue || !widgets::Highlight::layoutHighlight(*highlightValue, itemBox, drawing)) return 255;
     const auto& hitCell = drawing.retryTarget.width ? drawing.retryTarget : drawing.openTarget;
+}
+  if (page_.widgets[widget].kind == WidgetKind::NextStop) {
+    const auto* routeValue = nextStopCard(widget);
+    if (!routeValue) return 255;
+    const auto state = widgets::NextStop::routeState(*routeValue);
+    if (state != RouteCardState::Unavailable && state != RouteCardState::Oversize) return 255;
+    const auto hitCell = widgets::NextStop::routeRetryCell(itemBox);
     return hitCell.width && x >= hitCell.x && x < hitCell.x + hitCell.width && y >= hitCell.y &&
                    y < hitCell.y + hitCell.height
                ? 0

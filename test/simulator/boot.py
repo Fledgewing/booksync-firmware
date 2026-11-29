@@ -156,4 +156,5 @@ subprocess.run([sys.executable, "test/simulator/buddy_widget.py", profile], cwd=
 subprocess.run([sys.executable, 'test/simulator/highlight_widget.py', profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, "test/simulator/sync_widget.py", profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, 'test/simulator/device_widgets.py', profile], cwd=root, env=env, check=True)
+subprocess.run([sys.executable, "test/simulator/next_stop.py", profile], cwd=root, env=env, check=True)
 raise SystemExit(0)

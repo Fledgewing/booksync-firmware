@@ -27,6 +27,7 @@
 #include "booksync/interface/Word.h"
 #include "booksync/interface/Buddy.h"
 #include "booksync/interface/SyncWidget.h"
+#include "booksync/interface/NextStop.h"
 
 namespace booksync {
 // UI reads bounded published values. No scans, writes, parsing or transport in
@@ -138,6 +139,7 @@ class Library {
       out.cards[i].state = StatsCardState::Unsupported;
     }
   }
+  virtual void readNextStopWidget(NextStopWidget& out) const { out.clear(); out.state = RouteCardState::Unsupported; }
   virtual HomePage homePage() const { return {}; }
   virtual bool requestHomePage(uint8_t) { return false; }
   virtual CommandStatus editLayout(LayoutEdit) { return CommandStatus::Unavailable; }

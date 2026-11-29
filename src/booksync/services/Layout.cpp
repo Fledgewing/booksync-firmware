@@ -630,6 +630,8 @@ bool Layout::installedKind(std::string_view id, bool textOnly, WidgetKind& kind)
     kind = WidgetKind::Light;
   else if (!textOnly && id == "reader-toggles")
     kind = WidgetKind::QuickControls;
+  else if (!textOnly && id == "next-stop")
+    kind = WidgetKind::NextStop;
   else if (!textOnly && id == "moon")
     kind = WidgetKind::Moon;
   else if (!textOnly && id == "yearago")

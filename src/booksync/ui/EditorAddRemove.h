@@ -2,6 +2,22 @@
 #pragma once
 #include "booksync/interface/Library.h"
 namespace booksync {
+struct WidgetEditorWindow {
+  uint8_t first = 0, count = 0;
+};
+// Viewport only; keeps stable rows until focus crosses an edge. No acquisition.
+constexpr WidgetEditorWindow widgetEditorWindow(uint8_t rows, uint8_t focus, uint8_t capacity, uint8_t previousFirst) {
+  if (!rows || !capacity) return {};
+  const uint8_t count = rows < capacity ? rows : capacity;
+  if (focus >= rows) focus = rows - 1;
+  uint8_t first = previousFirst > rows - count ? rows - count : previousFirst;
+  if (focus < first)
+    first = focus;
+  else if (focus >= first + count)
+    first = focus - count + 1;
+  return {first, count};
+}
+
 // Approved X4 spatial and X3 Settings-list add/remove/reset operations.
 class EditorAddRemove {
  public:

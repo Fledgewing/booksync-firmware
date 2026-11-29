@@ -16,6 +16,7 @@
 #include "RemindersFacade.h"
 #include "SdIndexSource.h"
 #include "booksync/storage/LayoutStore.h"
+#include "widgets/NextStop.h"
 #include "widgets/StatsWorker.h"
 #include "widgets/Clock.h"
 #include "widgets/AchievementsWorker.h"
@@ -88,6 +89,9 @@ struct LocalState {
   std::unique_ptr<DustWorker> dust;
   bool dustPending = false;
   bool personalPending = false;
+  NextStopWidget route;
+  uint64_t routeRevision = UINT64_MAX;
+  bool routeWanted = false;
   bool queryChanged = false;
   uint64_t queryRequestId = 0;
   bool requested = false, rescan = false, resolveOpen = false, openReady = false;
@@ -277,6 +281,7 @@ class OfflineLibrary final : public Library {
     return requestBatch(batch);
   }
   bool requestBatch(WindowBatchRequest batch) override {
+    if (local && local->page.textOnly && batch.nextStop) return false;
     if (!local || !ReadModel::accepts(batch)) return false;
     if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.battery)) return false;
     for (uint8_t i = 0; i < batch.count; ++i) {
@@ -299,6 +304,7 @@ class OfflineLibrary final : public Library {
       deviceWanted = true;
       if (devices) devices->acknowledgeResult();
     }
+    if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.nextStop)) return false;
     local->pending = batch;
     local->requested = true;
     return true;
@@ -367,6 +373,12 @@ class OfflineLibrary final : public Library {
   void retireOpen(BookKey key) override {
     if (!local || !(local->openKey == key)) return;
     local->resolveOpen = local->openReady = false;
+}
+  void readNextStopWidget(NextStopWidget& out) const override {
+    if (local && local->routeWanted)
+      out = local->route;
+    else
+      out.clear();
   }
   CommandStatus open(BookKey key) override {
     if (!local || !local->index.ready() || key.provenance != local->index.provenance() ||
@@ -701,6 +713,9 @@ void workLocalLibrary() {
   }
   if (state.requested) {
     state.requested = false;
+    state.routeWanted = state.pending.nextStop && !state.page.textOnly;
+    state.routeRevision = UINT64_MAX;
+    if (!state.routeWanted) state.route.clear();
     if ((state.pending.statsWidgets || state.pending.buddy) && !state.page.textOnly && accountPresentation.ticket.epoch <= UINT32_MAX) {
       // <=30 KiB allocated once per Home lifetime, never on paint or C3. Fixed
       // F39 calendar/accumulator buffers cannot fit on the main-loop stack.
@@ -745,6 +760,12 @@ void workLocalLibrary() {
     // One failed widget must not suppress the native position overlay for its
     // ready siblings. beginHistory still checks exact native scope/identity.
     if (state.index.ready() && state.history.start()) state.model.beginHistory(state.history.source());
+  }
+  if (state.routeWanted && state.routeRevision != reader::chapterCapture().value().revision) {
+    const auto& capturedRoute = reader::chapterCapture().value();
+    projectNextStopWidget(capturedRoute, {}, state.route);
+    state.routeRevision = capturedRoute.revision;
+    state.model.notifyQueryPublication();
   }
   if(state.batteryPending){
     state.batteryPending=false;
