@@ -43,9 +43,10 @@ void LibraryCard::paint(Canvas& canvas, const LibraryWidgetValues& summaryValue,
     if (paintState == CollectionWidgetState::Unsupported) message = Label::Unsupported;
     if (paintState == CollectionWidgetState::Error) message = Label::Error;
     if (paintState == CollectionWidgetState::Oversize) message = Label::OversizedData;
-    const bool failure = paintState == CollectionWidgetState::Error || paintState == CollectionWidgetState::Oversize;
+    const bool widgetDataFailure =
+        paintState == CollectionWidgetState::Error || paintState == CollectionWidgetState::Oversize;
     canvas.text({12, 36, box.width - 24, 40}, message, true);
-    if (failure) canvas.text({box.width - 76, box.height - 28, 64, 20}, Label::Retry, true, true);
+    if (widgetDataFailure) canvas.text({box.width - 76, box.height - 28, 64, 20}, Label::Retry, true, true);
     return;
   }
   const bool expanded = box.width >= 360 && box.height >= 210;

@@ -3,6 +3,7 @@
 ### Fixed
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
+- BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.
 
 - BookSync account simulator checks no longer require an undeclared Pillow installation.
 - BookSync Library restores large page-title headers, screen-specific footer labels and the approved square message actions while retaining rounded filter chips.
