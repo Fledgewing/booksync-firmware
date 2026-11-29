@@ -16,7 +16,7 @@ out = root / 'reports' / profile / 'catalog-surface'
 out.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory(prefix='booksync-catalog-') as directory:
     env = dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',
-               BOOKSYNC_CATALOG_CAPTURES=str(out),CROSSPOINT_SIM_SD=str(Path(directory)/'fs_'))
+               BOOKSYNC_CATALOG_CAPTURES=str(out),BOOKSYNC_KIT_GEOMETRY=str(out/"kit-geometry.txt"),CROSSPOINT_SIM_SD=str(Path(directory)/'fs_'))
     start = time.monotonic()
     run = subprocess.run([str(root/'.pio/build'/profile/'program')],cwd=directory,env=env,capture_output=True,text=True,timeout=180)
     log = run.stdout+run.stderr
@@ -37,4 +37,6 @@ with tempfile.TemporaryDirectory(prefix='booksync-catalog-') as directory:
     assert len(list(out.glob('*.pgm'))) == 30
     assert all(p.stat().st_size>1000 for p in out.glob('*.pgm'))
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
+from catalog_geometry import check
+check(out)
 print(f'F36a {profile}: 30 approved states PASS')

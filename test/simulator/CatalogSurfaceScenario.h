@@ -9,6 +9,7 @@
 #include "../host/catalog_surface/SceneFixture.h"
 #include "activities/Activity.h"
 #include "booksync/system/CatalogScreen.h"
+#include "components/BookSyncPresentation.h"
 #include "components/UITheme.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
@@ -30,7 +31,8 @@ inline bool tick() {
     catalogFixture::arrange(*controller, library);
   }
   // Fixture arrangement bypasses input; publish its geometry before tapping.
-  if (scene == 6 && frame == 7 && activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered)
+  if ((scene == 6 || scene == 10) && frame == 7 &&
+      activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered)
     std::_Exit(7);
   // Exercise the actual profile input route for the group header, then Back.
   if (scene == 6 && frame == 8) {
@@ -40,7 +42,7 @@ inline bool tick() {
     if (touch) {
       const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
       const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-      const int x = safe.x + safe.width - 80, y = header.y + header.height + 77;
+      const int x = safe.x + safe.width - 80, y = 181 * renderer.getScreenHeight() / 800;
       mappedInputManager.simulatorInjectTouchDown(x, y);
       mappedInputManager.simulatorInjectTouchRelease(x, y);
     }
@@ -61,7 +63,14 @@ inline bool tick() {
       std::fflush(nullptr);
       std::_Exit(5);
     }
-    mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+#if CROSSINK_APP_CAP_TOUCH
+    if (mappedInputManager.hasTouch()) {
+      const auto back = BookSyncPresentation::frame(renderer, true, false).backLink();
+      mappedInputManager.simulatorInjectTouchDown(back.x + back.width / 2, back.y + back.height / 2);
+      mappedInputManager.simulatorInjectTouchRelease(back.x + back.width / 2, back.y + back.height / 2);
+    } else
+#endif
+      mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
   }
   if (scene == 6 && frame == 14) {
     RenderLock lock;
@@ -69,6 +78,37 @@ inline bool tick() {
     if (controller->catalogPanel() != booksync::CatalogSurface::Panel::Groups ||
         controller->catalogFocus() != controller->catalogVisibleRows() + 3)
       std::_Exit(6);
+    controller->selectCatalogControl(0);
+  }
+  // Page forwards/backwards through the kit footer using its rendered hit regions.
+  if (scene == 10 && (frame == 8 || frame == 11)) {
+    const bool next = frame == 8;
+    auto* controller = booksync::catalogSceneController();
+    if (!controller || (!next && controller->catalogOffset() != 5)) std::_Exit(8);
+#if CROSSINK_APP_CAP_TOUCH
+    if (mappedInputManager.hasTouch()) {
+      const auto f = BookSyncPresentation::frame(renderer, true, false);
+      const auto footer = f.footer();
+      const int width = (footer.width - 3 * f.unit(18)) / 2;
+      const int x = footer.x + footer.width - f.unit(18) - width + width * (next ? 3 : 1) / 4;
+      const int y = footer.y + footer.height / 2;
+      mappedInputManager.simulatorInjectTouchDown(x, y);
+      mappedInputManager.simulatorInjectTouchRelease(x, y);
+    } else
+#endif
+    {
+      RenderLock lock;
+      controller->selectCatalogControl(controller->catalogVisibleRows() + (next ? 2 : 1));
+      mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+    }
+  }
+  if (scene == 10 && frame == 14) {
+    RenderLock lock;
+    auto* controller = booksync::catalogSceneController();
+    if (!controller || controller->catalogOffset() ||
+        controller->catalogPanel() != booksync::CatalogSurface::Panel::Books)
+      std::_Exit(9);
+    controller->selectCatalogControl(0);
   }
   if (frame < 25) return true;
   const auto reads = library.reads;
@@ -87,6 +127,9 @@ inline bool tick() {
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
     std::fclose(file);
+    const auto geometry =
+        std::filesystem::path(output) / (std::string(catalogFixture::names[scene]) + ".geometry.json");
+    if (!booksync::writeCatalogGeometry(geometry.c_str())) std::_Exit(8);
   }
   frame = 0;
   if (++scene == 30) {
