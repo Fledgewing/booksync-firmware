@@ -2,11 +2,13 @@
 #pragma once
 #include <Memory.h>
 
+#include <array>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <thread>
+#include <utility>
 
 #include "booksync/server/bookorbit/PhaseHttp.h"
 #include "booksync/services/SyncOwner.h"

@@ -1,7 +1,9 @@
 #include <HalStorage.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
+#include <string>
 
 #include "booksync/server/bookorbit/PhasePayload.h"
 using namespace booksync::server;

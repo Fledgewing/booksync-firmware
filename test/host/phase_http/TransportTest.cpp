@@ -1,8 +1,12 @@
 #include <HalStorage.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
+#include <cstring>
 #include <functional>
+#include <string>
+#include <vector>
 
 #include "booksync/server/bookorbit/LifecycleFinish.h"
 #include "booksync/server/bookorbit/PhaseHttp.h"

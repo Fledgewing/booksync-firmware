@@ -4,6 +4,7 @@
 // operations and the sole worker against the existing isolated E2E server.
 #include <curl/curl.h>
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 

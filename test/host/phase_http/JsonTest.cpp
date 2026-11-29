@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstring>
+#include <string>
 
 #include "booksync/server/bookorbit/PhaseJson.h"
 using booksync::server::PhaseJson;
