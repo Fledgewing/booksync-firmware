@@ -11824,7 +11824,8 @@
     },
     "src/booksync/storage/NativeArchive.h": {
       "includes": [
-        "LifecycleJournal.h"
+        "LifecycleJournal.h",
+        "array"
       ],
       "rationale": "F46c2 exact immutable native producer generations and streaming monotonic manifest; archive-before-capacity-release preserves F09 history/raw observations with no remote ack, identity inference or legacy-file mutation.",
       "role": "storage"

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <array>
 #include "LifecycleJournal.h"
 namespace booksync::storage {
 // Immutable native producer generations plus a bounded streaming manifest.
