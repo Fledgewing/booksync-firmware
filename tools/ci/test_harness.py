@@ -30,6 +30,17 @@ class HarnessTests(unittest.TestCase):
         self.assertIn('test/simulator/lifecycle_stats.py', scenarios)
         self.assertIn('test/simulator/activation.py', scenarios)
 
+    def test_native_annotation_image_retains_concrete_paths_without_obsolete_projection(self):
+        from retired_writers import NATIVE_ANNOTATION_REQUIRED, annotation_projection_symbols
+        complete = '\n'.join(NATIVE_ANNOTATION_REQUIRED)
+        self.assertEqual(annotation_projection_symbols(complete), [])
+        for required in NATIVE_ANNOTATION_REQUIRED:
+            self.assertTrue(annotation_projection_symbols('\n'.join(
+                symbol for symbol in NATIVE_ANNOTATION_REQUIRED if symbol != required)))
+        for obsolete in ('booksync_annotation_application_link', 'booksync_annotation_workspace_link',
+                         'booksync_native_annotation_storage_link', 'ClippingStore::applyProjection('):
+            self.assertTrue(annotation_projection_symbols(complete + '\n' + obsolete))
+
     def test_partitions(self):
         with tempfile.TemporaryDirectory() as directory:
             p = Path(directory) / 'partitions.csv'

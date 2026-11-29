@@ -32,9 +32,6 @@ if 'simulator' not in env['PIOENV']:
                           '-Wl,--undefined=booksync_position_link',
                           '-Wl,--undefined=booksync_native_evidence_link',
                           '-Wl,--undefined=booksync_native_application_link',
-                          '-Wl,--undefined=booksync_annotation_application_link',
-                          '-Wl,--undefined=booksync_annotation_workspace_link',
-                          '-Wl,--undefined=booksync_native_annotation_storage_link',
                           '-Wl,--undefined=booksync_native_annotation_provider_link'])
 if tag:
     # Artifact copying only. This hook has no release/feed publishing capability.

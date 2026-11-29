@@ -10282,6 +10282,10 @@
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
       "role": "interface"
     },
+    "src/booksync/interface/ContinueValues.h": {
+      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint.",
+      "role": "interface"
+    },
     "src/booksync/interface/Covers.h": {
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
       "role": "interface"
@@ -10451,7 +10455,7 @@
       "role": "server"
     },
     "src/booksync/server/bookorbit/AnnotationNativeLink.cpp": {
-      "rationale": "F46 physical budget root retains concrete worker-only native annotation providers and their fallible construction before runtime activation.",
+      "rationale": "F46 consolidated physical budget root retains the concrete native provider, producer archive and SD workspace; obsolete allocating projection roots are retired and live ELF symbols are checked.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/AnnotationNativeSD.cpp": {
@@ -11005,6 +11009,14 @@
       "rationale": "F17 worker-only single sync lease and bounded serial phase delivery; uses neutral adapter and durable journal only.",
       "role": "services"
     },
+    "src/booksync/services/widgets/BookList.cpp": {
+      "rationale": "F40w Book list worker projection: at most four frozen indexed records, independent preset order/count/year/scope evidence, fixed caller-owned output and no UI, transport, allocation or writer.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/BookList.h": {
+      "rationale": "F40w Book list worker projection: at most four frozen indexed records, independent preset order/count/year/scope evidence, fixed caller-owned output and no UI, transport, allocation or writer.",
+      "role": "services"
+    },
     "src/booksync/services/widgets/Calendar.h": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
       "role": "services"
@@ -11019,6 +11031,14 @@
     },
     "src/booksync/services/widgets/Clock.h": {
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/Continue.cpp": {
+      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/Continue.h": {
+      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint.",
       "role": "services"
     },
     "src/booksync/services/widgets/Forecast.cpp": {
@@ -11231,6 +11251,10 @@
     },
     "src/booksync/system/Admission.h": {
       "rationale": "F11 worker-only bounded resource admission and PSRAM-first data allocation; main-loop display ownership uses HAL and F10 leases, never UI or backend protocol.",
+      "role": "system"
+    },
+    "src/booksync/system/ArtworkCache.h": {
+      "rationale": "F40w foreground native paint/input glue for approved source lists and thumbnails; X4 PSRAM cache is fallible, page bounded and prepared after paint, with no additional framebuffer or reader policy.",
       "role": "system"
     },
     "src/booksync/system/Bootstrap.cpp": {
@@ -11601,6 +11625,10 @@
       "rationale": "F36a approved compact Library/list projection and foreground navigation. Public bounded values/intents only in UI; composition root owns the activity, mapped input, cached painting and optional S3 thumbnails. No transport or competing writer.",
       "role": "ui"
     },
+    "src/booksync/ui/CompactGrid.h": {
+      "rationale": "F40w compact six-row geometry preserves stored grids and reserves the shared footer once on both X4 profiles; pure Library presentation values only.",
+      "role": "ui"
+    },
     "src/booksync/ui/EditorAddRemove.cpp": {
       "rationale": "F35a bounded Home add/remove/reset: public revision-checked intents; worker streaming edits; UI consumes Library only. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O.",
       "role": "ui"
@@ -11675,6 +11703,10 @@
     },
     "src/booksync/ui/widgets/Browse.h": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Canvas.h": {
+      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint.",
       "role": "ui"
     },
     "src/booksync/ui/widgets/Clock.cpp": {
@@ -15517,38 +15549,6 @@
       "includes": [],
       "rationale": "Native portal source; scanned alongside generated output for backend leakage.",
       "role": "retained-resource"
-    },
-    "src/booksync/interface/ContinueValues.h": {
-      "role": "interface",
-      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint."
-    },
-    "src/booksync/services/widgets/Continue.h": {
-      "role": "services",
-      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint."
-    },
-    "src/booksync/services/widgets/Continue.cpp": {
-      "role": "services",
-      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint."
-    },
-    "src/booksync/ui/widgets/Canvas.h": {
-      "role": "ui",
-      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint."
-    },
-    "src/booksync/ui/CompactGrid.h": {
-      "role": "ui",
-      "rationale": "F40w compact six-row geometry preserves stored grids and reserves the shared footer once on both X4 profiles; pure Library presentation values only."
-    },
-    "src/booksync/services/widgets/BookList.h": {
-      "role": "services",
-      "rationale": "F40w Book list worker projection: at most four frozen indexed records, independent preset order/count/year/scope evidence, fixed caller-owned output and no UI, transport, allocation or writer."
-    },
-    "src/booksync/services/widgets/BookList.cpp": {
-      "role": "services",
-      "rationale": "F40w Book list worker projection: at most four frozen indexed records, independent preset order/count/year/scope evidence, fixed caller-owned output and no UI, transport, allocation or writer."
-    },
-    "src/booksync/system/ArtworkCache.h": {
-      "role": "system",
-      "rationale": "F40w foreground native paint/input glue for approved source lists and thumbnails; X4 PSRAM cache is fallible, page bounded and prepared after paint, with no additional framebuffer or reader policy."
     }
   },
   "generators": {
