@@ -19,6 +19,7 @@ struct LiveSync::NativeFrame {
   std::unique_ptr<storage::SourceFile> file;
   std::array<char, 65> route{};
   std::array<char, 96> root{};
+  std::array<char, 112> workspaceRoot{};
   explicit NativeFrame(LiveSync& value) : owner(value) {}
   bool prepare(const storage::JournalEntry& entry) {
     if (!workerPermitted(&owner) || !reader::Capture::decodeOpen(entry.payload, open) || !open.bound ||
@@ -40,15 +41,20 @@ struct LiveSync::NativeFrame {
       route[i * 2 + 1] = digits[digest.bytes[i] & 15];
     }
     char suffix[48];
-    std::snprintf(suffix, sizeof(suffix), ".state-%llu", static_cast<unsigned long long>(entry.id));
+    std::snprintf(suffix, sizeof(suffix), open.inspection ? ".inspection-state-%llu" : ".state-%llu",
+                  static_cast<unsigned long long>(entry.id));
     if (!stateCapture.set("/.booksync/native-", route.data(), suffix)) return false;
-    std::snprintf(suffix, sizeof(suffix), ".progress-%llu", static_cast<unsigned long long>(entry.id));
+    std::snprintf(suffix, sizeof(suffix), open.inspection ? ".inspection-progress-%llu" : ".progress-%llu",
+                  static_cast<unsigned long long>(entry.id));
     if (!progressCapture.set("/.booksync/native-", route.data(), suffix) ||
         !state.set("/.booksync/native-", route.data(), ".state") ||
         !position.set("/.booksync/native-", route.data(), ".position"))
       return false;
     const auto n = std::snprintf(root.data(), root.size(), "/.booksync/replica-%s", route.data());
     if (n <= 0 || size_t(n) >= root.size()) return false;
+    const auto workspace = std::snprintf(workspaceRoot.data(), workspaceRoot.size(), "%s-%s", root.data(),
+                                         open.inspection ? "inspection" : "native");
+    if (workspace <= 0 || size_t(workspace) >= workspaceRoot.size()) return false;
     file = makeUniqueNoThrow<storage::SourceFile>(storage::BindingView{open.binding.scope, {}, open.path, source},
                                                   workerPermitted, &owner);
     return file && file->verify(source, open.path);
@@ -87,8 +93,8 @@ struct LiveSync::NativeFrame {
         : native({frame.owner.scope_.scopeTokens(), frame.open.binding.source, frame.open.path, {}, {}, entry.document},
                  *frame.file, locator, frame.root.data(), record.get(), nativeBytes.get(),
                  AnnotationRecordCodec::MaxBytes, workerPermitted, issue, barrier, &frame.owner),
-          workspace(frame.owner.account_, frame.owner.scope_.scopeTokens(), *frame.file, native, frame.root.data(),
-                    record.get(), nativeBytes.get(), AnnotationRecordCodec::MaxBytes) {}
+          workspace(frame.owner.account_, frame.owner.scope_.scopeTokens(), *frame.file, native,
+                    frame.workspaceRoot.data(), record.get(), nativeBytes.get(), AnnotationRecordCodec::MaxBytes) {}
     static bool barrier(void* context, const char* path) {
       return workerPermitted(context) && storage::FilePublish::syncParent(path) && workerPermitted(context);
     }
@@ -127,6 +133,7 @@ PhaseOutcome LiveSync::phase(const SyncWriterToken& token, const PhaseRequest& r
   }
   wire->beginPhase();
   const auto outcome = dispatch(token, request, *wire);
+  matchAbsent_ = request.phase == storage::LifecyclePhase::Match && wire->matchAbsent();
   // A complete phase can contain many annotation exchanges and ACK batches.
   // Only a fresh phase with no possible earlier mutation may retire its attempt.
   if (!request.reconcile && !wire->mutationPossible() && outcome != PhaseOutcome::Confirmed &&

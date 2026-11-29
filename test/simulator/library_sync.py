@@ -53,6 +53,7 @@ def seed(name, book=1):
     sd = run_dir / name
     sd.mkdir()
     shutil.copyfile(state_dir / 'library' / manifest['books'][book]['file'], sd / 'Synthetic.epub')
+    (sd / 'LocalOnly.txt').write_text('Synthetic unmatched local source.\n')
     legacy = sd / '.crosspoint/retained'
     legacy.mkdir(parents=True)
     (legacy / 'opaque.bin').write_bytes(b'old-native-queue\0retained')

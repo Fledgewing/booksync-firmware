@@ -549,3 +549,27 @@ TEST_F(PhaseHttpTest, PhaseMutationEvidenceStaysStickyAcrossLaterAuthenticationR
     EXPECT_TRUE(wire.mutationPossible());
   });
 }
+
+TEST_F(PhaseHttpTest, CompleteEmptyMatchLookupIsAbsentWithoutInventingABinding) {
+  http.response = R"({"matches":[],"libraryVersion":"synthetic-version"})";
+  token([&](const SyncWriterToken& t) {
+    const auto reply = wire.check(t, {Hash}, false);
+    EXPECT_EQ(reply.result, MatchResult::Ok);
+    EXPECT_EQ(reply.count, 0u);
+    EXPECT_TRUE(wire.matchAbsent());
+  });
+  http.complete = false;
+  token([&](const SyncWriterToken& t) {
+    EXPECT_EQ(wire.check(t, {Hash}, true).result, MatchResult::Uncertain);
+    EXPECT_FALSE(wire.matchAbsent());
+  });
+}
+TEST_F(PhaseHttpTest, WrongUnmatchedHashAndMissingMatchArrayCannotProveAbsence) {
+  for (const auto* body : {R"({"matches":[],"unmatched":["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]})", R"({})"}) {
+    http.response = body;
+    token([&](const SyncWriterToken& t) {
+      EXPECT_EQ(wire.check(t, {Hash}, false).result, MatchResult::Uncertain);
+      EXPECT_FALSE(wire.matchAbsent());
+    });
+  }
+}

@@ -25,7 +25,7 @@ class LiveSync final {
     std::array<std::array<char, 192>, 3> text{};
     bool set(const char* prefix, std::string_view key, const char* suffix);
     storage::PublishPaths publicationPaths() const { return {text[0].data(), text[1].data(), text[2].data()}; }
-  } scopePaths_, queuePaths_, authorityPaths_;
+  } scopePaths_, queuePaths_, authorityPaths_, inspectionPaths_;
 #if BOOKSYNC_WIDGET_SYNC
   Paths checkPaths_;
   std::unique_ptr<storage::SyncCheck> check_;
@@ -46,7 +46,9 @@ class LiveSync final {
   bool select();
   bool catalog();
   __attribute__((noinline)) bool inspect();
-  bool drain();
+  bool drain(bool inspection = false);
+  bool pending_ = false, matchAbsent_ = false;
+  __attribute__((noinline)) bool inspectSource(const char*, uint16_t, const storage::SourceIdentity&, std::string_view);
   bool freeze(const storage::JournalEntry&);
   __attribute__((noinline)) PhaseOutcome dispatch(const SyncWriterToken&, const PhaseRequest&, PhaseHttp&);
   static bool workerPermitted(void*);

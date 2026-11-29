@@ -168,7 +168,20 @@ bool LiveSync::catalog() {
   publication_.catalog = committed;
   return committed;
 }
-bool LiveSync::drain() {
+bool LiveSync::drain(bool inspection) {
+  // Bounded reused metadata keeps a blocked book ordered while other books
+  // progress. No queued capture is evicted or acknowledged to bypass it.
+  struct Walk {
+    std::array<storage::BookId, 64> blocked{};
+    reader::OpenCapture opened{};
+    size_t count = 0;
+    uint64_t after = 0;
+  };
+  auto walk = makeUniqueNoThrow<Walk>();
+  if (!walk || journal_->limits().entries > walk->blocked.size()) {
+    LOG_ERR("BSS", "Bounded queue walk unavailable");
+    return false;
+  }
   SyncObserver observer = nullptr;
 #ifdef SIMULATOR
   observer = [](SyncCheckpoint point, uint64_t, unsigned phase, void*) {
@@ -190,20 +203,42 @@ bool LiveSync::drain() {
   if (owner.activate() != SyncResult::Ready) return false;
   while (workerPermitted(this)) {
     uint64_t id = 0;
-    const auto next = journal_->next(scope_.server.data(), scope_.account.data(), 0, id);
+    const auto next = journal_->next(scope_.server.data(), scope_.account.data(), walk->after, id);
     if (next == storage::JournalResult::NotFound) return true;
     storage::JournalEntry entry;
     if (next != storage::JournalResult::Ok ||
         journal_->read(id, entry, journalScratch_.get(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
       return false;
+    if (!reader::Capture::decodeOpen(entry.payload, walk->opened) || !walk->opened.bound ||
+        walk->opened.binding.scope != scope_.scopeTokens())
+      return false;
+    const auto book = walk->opened.binding.source.book;
+    if (std::find(walk->blocked.begin(), walk->blocked.begin() + walk->count, book) !=
+        walk->blocked.begin() + walk->count) {
+      walk->after = id;
+      continue;
+    }
     if (entry.acknowledged == 1 && entry.checkpoint.substr(0, 4) == "BSM1") {
       auto bindings = makeUniqueNoThrow<MatchBindings>(scope_.scopeTokens(), workerPermitted, this);
       auto scratch = makeUniqueNoThrow<char[]>(SyncOwner::ScratchBytes);
       if (!bindings || !scratch || !bindings->remember(entry, scratch.get(), SyncOwner::ScratchBytes)) return false;
     }
-    if (!entry.acknowledged && !entry.attempting && !freeze(entry)) return false;
+    if (!entry.acknowledged && !entry.attempting && !freeze(entry)) {
+      if (inspection) pending_ = true;
+      walk->blocked[walk->count++] = book;
+      walk->after = id;
+      continue;
+    }
     if (entry.acknowledged == storage::LifecycleJournal::AllPhases && !delivery_->beforeFinish(entry)) return false;
-    const auto result = owner.step();
+    const auto acknowledged = entry.acknowledged;
+    matchAbsent_ = false;
+    const auto result = owner.stepAfter(walk->after);
+    if (result == SyncResult::Unavailable || result == SyncResult::Uncertain) {
+      if (inspection && (acknowledged || !matchAbsent_)) pending_ = true;
+      walk->blocked[walk->count++] = book;
+      walk->after = id;
+      continue;
+    }
     if (result != SyncResult::Advanced && result != SyncResult::Completed) return false;
   }
   return false;
@@ -215,8 +250,6 @@ bool LiveSync::inspect() {
     storage::SourceFile probe;
     storage::Revision revision, route;
     storage::SourceIdentity identity;
-    reader::Sample sample;
-    storage::JournalEntry preparedEntry;
     explicit Scan(LiveSync* owner) : probe(workerPermitted, owner) {}
   };
   auto scan = makeUniqueNoThrow<Scan>(this);
@@ -257,24 +290,72 @@ bool LiveSync::inspect() {
     if (!workerPermitted(this) ||
         !NativeEvidence::proof(hash, scan->row.title.data(), {}, proof_.data(), proof_.size(), encoded))
       break;
-    // Capture owns bounded scope/sample metadata (~1 KiB), unsuitable for the
-    // network task's stack. It exists only for this cold closed-file inspection.
-    auto capture = makeUniqueNoThrow<reader::Capture>(*journal_);
-    if (!capture) break;
-    scan->sample = {};
-    scan->sample.pageBegin = scan->sample.pageEnd = pages_.count();
-    if (capture->inspect(path, format, {scan->identity, scope_.scopeTokens(), encoded}, scan->sample) !=
-        storage::JournalResult::Ok)
-      break;
-    auto prepared = makeUniqueNoThrow<reader::PreparedCapture>(scope_.scopeTokens(), path);
-    if (!prepared ||
-        journal_->read(capture->id(), scan->preparedEntry, journalScratch_.get(), SyncOwner::ScratchBytes) !=
-            storage::JournalResult::Ok ||
-        !prepared->save(scan->preparedEntry.payload) || !drain())
-      break;
+    if (!inspectSource(path, format, scan->identity, encoded)) break;
   }
   scan->source.close();
   return complete;
+}
+bool LiveSync::inspectSource(const char* path, uint16_t format, const storage::SourceIdentity& identity,
+                             std::string_view proof) {
+  if (!inspectionPaths_.set("/.booksync/inspection-", sourceKey_.data(), ".journal")) return false;
+  auto candidate = makeUniqueNoThrow<storage::LifecycleJournal>(inspectionPaths_.publicationPaths(),
+                                                                storage::JournalLimits{16384, 1});
+  if (!candidate || candidate->recover() != storage::JournalResult::Ok) return false;
+  struct Inspection {
+    // BSO2/3 header + path + two scopes + proof; reuse across the owner call.
+    std::array<char, 80 + 1024 + 2 * 128 + 1152> payload{};
+    storage::JournalEntry entry;
+    reader::OpenCapture opened;
+    reader::Sample sample;
+  };
+  auto inspection = makeUniqueNoThrow<Inspection>();
+  if (!inspection) {
+    LOG_ERR("BSS", "Cold source capture workspace unavailable");
+    return false;
+  }
+  // Never let a fresh inspection bypass uncertain native work for this book.
+  uint64_t queued = 0;
+  storage::JournalResult next;
+  while ((next = journal_->next(scope_.server.data(), scope_.account.data(), queued, queued)) ==
+         storage::JournalResult::Ok) {
+    if (journal_->read(queued, inspection->entry, journalScratch_.get(), SyncOwner::ScratchBytes) !=
+            storage::JournalResult::Ok ||
+        !reader::Capture::decodeOpen(inspection->entry.payload, inspection->opened))
+      return false;
+    if (inspection->opened.binding.source.book == identity.book) return true;
+  }
+  if (next != storage::JournalResult::NotFound) return false;
+  // Each exact closed source owns one durable inspection envelope. An unmatched
+  // local book cannot fill or block the shared native delivery queue.
+  struct Restore {
+    std::unique_ptr<storage::LifecycleJournal>& selected;
+    std::unique_ptr<storage::LifecycleJournal> original;
+    ~Restore() { selected = std::move(original); }
+  } restore{journal_, std::move(journal_)};
+  journal_ = std::move(candidate);
+  if (!journal_->pending()) {
+    auto capture = makeUniqueNoThrow<reader::Capture>(*journal_);
+    if (!capture) return false;
+    inspection->sample.pageBegin = inspection->sample.pageEnd = pages_.count();
+    if (capture->inspect(path, format, {identity, scope_.scopeTokens(), proof}, inspection->sample) !=
+        storage::JournalResult::Ok)
+      return false;
+  }
+  uint64_t id = 0;
+  if (journal_->next(scope_.server.data(), scope_.account.data(), 0, id) != storage::JournalResult::Ok ||
+      journal_->read(id, inspection->entry, journalScratch_.get(), SyncOwner::ScratchBytes) !=
+          storage::JournalResult::Ok ||
+      !reader::Capture::decodeOpen(inspection->entry.payload, inspection->opened) || !inspection->opened.inspection ||
+      inspection->opened.path != path || inspection->opened.format != format ||
+      inspection->opened.binding.scope != scope_.scopeTokens() || inspection->opened.binding.source != identity)
+    return false;
+  const auto size = inspection->entry.payload.size();
+  if (size > inspection->payload.size()) return false;
+  std::memcpy(inspection->payload.data(), inspection->entry.payload.data(), size);
+  if (!drain(true)) return false;
+  if (journal_->pending()) return true;  // Exact attempt/capture remains available for later reconciliation.
+  auto prepared = makeUniqueNoThrow<reader::PreparedCapture>(scope_.scopeTokens(), path);
+  return prepared && prepared->save({inspection->payload.data(), size});
 }
 SyncWorkResult LiveSync::run() {
   if (!select()) return SyncWorkResult::Unavailable;
@@ -290,6 +371,7 @@ SyncWorkResult LiveSync::run() {
   if (!catalog() || !drain() || !delivery_->run([](void* self) { return static_cast<LiveSync*>(self)->drain(); }) ||
       !inspect() || !catalog())
     return SyncWorkResult::Unavailable;
+  if (pending_ || journal_->pending()) return SyncWorkResult::Unavailable;
 #if BOOKSYNC_WIDGET_SYNC
   const auto now = request_.wallClock ? request_.wallClock() : 0;
   if (now && check_ && check_->save(now)) publication_.lastCheckUtc = now;

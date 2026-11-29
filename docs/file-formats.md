@@ -3342,3 +3342,15 @@ layout. A newly created bookmark in an independently bound reader session may
 observe trusted UTC through the optional native creation-time observer. Unknown
 time remains zero; saved and legacy timestamps are never redated. This metadata
 is captured at the native add intent, independently of later worker delivery.
+
+
+Closed source inspection uses one existing F07 journal at
+`inspection-<scoped-source-routing-digest>.journal`, capped at one record / 16 KiB.
+A complete empty match lookup retains that record without ACK or prepared binding;
+only a completed inspection publishes `BPC1`. Native delivery stays in its original
+scoped queue. Source-local frozen state/progress use `.inspection-state-<id>` and
+`.inspection-progress-<id>` for inspection, separate from native `.state-<id>` and
+`.progress-<id>`. Annotation spools similarly use `-inspection` / `-native` workspace
+roots, while the native replica/claim namespace remains shared per exact source.
+Queue-local IDs therefore cannot collide in immutable capture files. These paths
+reuse the existing F07/BNS1/BPG1/BAF1/BAP1 formats without a binary layout change.

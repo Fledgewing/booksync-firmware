@@ -223,3 +223,22 @@ TEST_F(SyncOwnerTest, RejectionCannotEraseAnEarlierUncertainAttempt) {
   ASSERT_EQ(journal.read(1, entry, scratch.data(), scratch.size()), JournalResult::Ok);
   EXPECT_EQ(entry.attempting, 1);
 }
+
+TEST_F(SyncOwnerTest, LaterIndependentWorkDoesNotAcknowledgeOrEraseAnUncertainHead) {
+  uint64_t later = 0;
+  ASSERT_EQ(journal.enqueue({0, "toy:grove", "scope:fern", "leaf:violet", "later", "native-capture", 0}, later),
+            JournalResult::Ok);
+  SyncOwner owner(journal, toy, "toy:grove", "scope:fern", scratch.data(), scratch.size());
+  ASSERT_EQ(owner.activate(), SyncResult::Ready);
+  ASSERT_EQ(owner.step(), SyncResult::Uncertain);
+  toy.uncertain = false;
+  for (unsigned phase = 0; phase < 5; ++phase) ASSERT_EQ(owner.stepAfter(1), SyncResult::Advanced);
+  ASSERT_EQ(owner.stepAfter(1), SyncResult::Completed);
+  EXPECT_EQ(journal.pending(), 1);
+  JournalEntry head;
+  ASSERT_EQ(journal.read(1, head, scratch.data(), scratch.size()), JournalResult::Ok);
+  EXPECT_EQ(head.attempting, 1);
+  EXPECT_EQ(head.acknowledged, 0);
+  EXPECT_EQ(head.payload, "offline");
+  EXPECT_EQ(owner.stepAfter(later), SyncResult::Idle);
+}

@@ -11487,10 +11487,19 @@
       "role": "services"
     },
     "src/booksync/services/SyncOwner.cpp": {
+      "includes": [
+        "Finish.h",
+        "Logging.h",
+        "SyncOwner.h"
+      ],
       "rationale": "F17 worker-only single sync lease and bounded serial phase delivery; uses neutral adapter and durable journal only.",
       "role": "services"
     },
     "src/booksync/services/SyncOwner.h": {
+      "includes": [
+        "ServerAdapter.h",
+        "atomic"
+      ],
       "rationale": "F17 worker-only single sync lease and bounded serial phase delivery; uses neutral adapter and durable journal only.",
       "role": "services"
     },

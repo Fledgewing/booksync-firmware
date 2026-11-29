@@ -58,6 +58,7 @@ PhaseHttp::~PhaseHttp() {
   http_.close();
 }
 bool PhaseHttp::begin() {
+  unmatched_ = matchAbsent_ = false;
   http_.close();
   rowsFile_.close();
   payload_.close();
@@ -119,6 +120,7 @@ MatchResult PhaseHttp::perform(std::string_view path, ReplyKind kind) {
     LOG_ERR("BPH", "Incomplete phase reply");
     return MatchResult::Uncertain;
   }
+  matchAbsent_ = kind == ReplyKind::Match && !count_ && (!rejected_ || unmatched_);
   return rejected_ ? MatchResult::Unavailable : MatchResult::Ok;
 }
 bool PhaseHttp::decode(PhaseJson& json, ReplyKind kind) {
@@ -136,13 +138,18 @@ bool PhaseHttp::decode(PhaseJson& json, ReplyKind kind) {
       if (!once(seen, field) || !json.expect('[')) return false;
       bool item = true;
       while (json.next(item, ']')) {
-        if (!json.skip()) return false;
+        if (kind == ReplyKind::Match && key == "unmatched") {
+          std::string_view missing;
+          if (unmatched_ || !json.text(missing, 32) || missing != hash_) return false;
+          unmatched_ = true;
+        } else if (!json.skip())
+          return false;
         rejected_ = true;
       }
     } else if (!json.skip())
       return false;
   }
-  return json.good() && found;
+  return json.good() && found && !(kind == ReplyKind::Match && count_ && unmatched_);
 }
 bool PhaseHttp::results(PhaseJson& json, ReplyKind kind) {
   if (!json.expect('[')) return false;
@@ -152,7 +159,7 @@ bool PhaseHttp::results(PhaseJson& json, ReplyKind kind) {
     if (++rows > (kind == ReplyKind::Match ? LifecycleMatch::MaxRows : 1)) return false;
     if (kind == ReplyKind::Match ? !match(json) : !result(json, kind)) return false;
   }
-  return json.good() && rows > 0;
+  return json.good() && (rows > 0 || kind == ReplyKind::Match);
 }
 bool PhaseHttp::match(PhaseJson& json) {
   if (count_ == matches_.size() || !json.expect('{')) return false;
