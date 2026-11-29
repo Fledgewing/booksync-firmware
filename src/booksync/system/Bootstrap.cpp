@@ -65,6 +65,7 @@
 #include "booksync/ui/widgets/Year.h"
 #include "booksync/ui/widgets/Clock.h"
 #include "booksync/ui/widgets/Moon.h"
+#include "booksync/ui/widgets/Highlight.h"
 #include "components/BookSyncPresentation.h"
 #include "booksync/ui/widgets/Glyph.h"
 #include "components/UITheme.h"
@@ -242,6 +243,7 @@ class ShellActivity final : public Activity {
   mutable widgets::DustDrawing dustDrawing{};
   mutable char dustCaption[256]{};
 #endif
+  mutable char highlightExcerptBuffer[224]{};
   uint8_t focus = 0, focusRow = 0;
   bool lastAvailable = false;
   static bool deviceNavigation(void* context, DeviceCommand command) {
@@ -343,6 +345,8 @@ class ShellActivity final : public Activity {
         return tr(STR_HOME_MOON);
       case WidgetKind::Glyph:
         return tr(STR_HOME_GLYPH);
+      case WidgetKind::Highlight:
+        return tr(STR_HOME_HIGHLIGHT);
       case WidgetKind::Continue:
         return tr(STR_CONTINUE_READING);
       case WidgetKind::Shelf:
@@ -351,14 +355,155 @@ class ShellActivity final : public Activity {
         return tr(STR_HOME_BROWSE);
     }
   }
+  void highlightLine(Rect rect, WidgetCell cell, const char* text, bool bold = false, int font = SMALL_FONT_ID,
+                     bool forceEllipsis = false, int scale = 256) const {
+    if (!cell.width || !cell.height) return;
+    const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    char caption[96]{};
+    size_t bytes = 0;
+    while (bytes + 1 < sizeof(caption) && text[bytes]) {
+      caption[bytes] = text[bytes];
+      ++bytes;
+    }
+    const bool clipped = text[bytes] || forceEllipsis;
+    const int logicalWidth = cell.width * 256 / scale;
+    bytes = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(bytes)));
+    caption[bytes] = 0;
+    if (clipped || renderer.getTextWidth(font, caption, style) > logicalWidth) {
+      const int dots = renderer.getTextWidth(font, "...", style);
+      while (bytes &&
+             (bytes + 3 >= sizeof(caption) || renderer.getTextWidth(font, caption, style) + dots > logicalWidth)) {
+        do {
+          --bytes;
+        } while (bytes && (static_cast<unsigned char>(caption[bytes]) & 0xc0) == 0x80);
+        caption[bytes] = 0;
+      }
+      if (dots <= logicalWidth) {
+        std::memcpy(caption + bytes, "...", 4);
+      }
+    }
+    renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
+    const auto ink = renderer.getTextVerticalBounds(font, caption, style);
+    if (scale == 256)
+      renderer.drawText(font, rect.x + cell.x, rect.y + cell.y - ink.top, caption, true, style);
+    else {
+      // Reuse the loaded native glyphs for the compact action caption.
+      const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
+      int x = rect.x + cell.x;
+      const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
+      while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
+    }
+    renderer.endTextClip();
+  }
+  void highlightExcerpt(Rect rect, WidgetCell cell, const char* text, int font = BITTER_14_FONT_ID, int scale = 155) const {
+    if (!cell.width || !cell.height) return;
+    // Bounded display scratch; the complete 901-byte saved passage stays in the
+    // cached value. Native font metrics determine both lines outside any I/O.
+    auto& caption = highlightExcerptBuffer;
+    const int logicalWidth = cell.width * 256 / scale;
+    const int length = std::snprintf(caption, sizeof(caption), "%s", text);
+    const bool shortened = length >= static_cast<int>(sizeof(caption));
+    caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
+    for (char& c : caption) {
+      if (!c) break;
+      if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+    }
+    size_t split = 0, lastSpace = 0;
+    while (caption[split]) {
+      if (caption[split] == ' ') lastSpace = split;
+      if ((static_cast<unsigned char>(caption[split + 1]) & 0xc0) == 0x80) {
+        ++split;
+        continue;
+      }
+      const char held = caption[split + 1];
+      caption[split + 1] = 0;
+      const bool fits = renderer.getTextWidth(font, caption) <= logicalWidth;
+      caption[split + 1] = held;
+      if (!fits) break;
+      ++split;
+    }
+    if (!caption[split]) {
+      highlightLine(rect, cell, caption, false, font, false, scale);
+      return;
+    }
+    if (lastSpace)
+      split = lastSpace;
+    else
+      split = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(split)));
+    if (!split) {
+      highlightLine(rect, cell, caption, false, font, false, scale);
+      return;
+    }
+    const bool space = caption[split] == ' ';
+    const char held = caption[split];
+    caption[split] = 0;
+    highlightLine(rect, {cell.x, cell.y, cell.width, 21}, caption, false, font, false, scale);
+    caption[split] = held;
+    highlightLine(rect, {cell.x, cell.y + 21, cell.width, 21}, caption + split + (space ? 1 : 0), false, font,
+                  shortened, scale);
+  }
+  void highlightAttribution(Rect rect, WidgetCell cell, const HighlightWidget& value) const {
+    char caption[192];
+    if (value.source[0])
+      std::snprintf(caption, sizeof(caption), tr(STR_HOME_HIGHLIGHT_ATTRIBUTION_SOURCE_FORMAT), value.book.title.data(), value.source.data(), tr(STR_HOME_HIGHLIGHT_SAVED));
+    else
+      std::snprintf(caption, sizeof(caption), tr(STR_HOME_HIGHLIGHT_ATTRIBUTION_FORMAT), value.book.title.data(), tr(STR_HOME_HIGHLIGHT_SAVED));
+    caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
+    highlightLine(rect, cell, caption, false, SMALL_FONT_ID, false, 160);
+  }
+  void paintHighlightWidget(uint8_t index, Rect rect, bool selected) const {
+    const auto* value = widgets->highlightCard(index);
+    widgets::HighlightDrawing drawing;
+    const bool fitted = value ? widgets::Highlight::layoutHighlight(*value, widgetBox(index), drawing) : false;
+    renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
+    if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
+    highlightLine(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_HIGHLIGHT), true, UI_10_FONT_ID, false, 192);
+    const int iconX = rect.x + rect.width - 25, iconY = rect.y + 8;
+    for (int n = 0; n < 2; ++n) {
+      renderer.drawRect(iconX + n * 8, iconY, 5, 6, 1, true);
+      renderer.drawLine(iconX + n * 8 + 4, iconY + 6, iconX + n * 8 + 1, iconY + 10);
+    }
+    if (!fitted) {
+      highlightLine(rect, {10, 31, rect.width - 20, 18},
+                    value ? tr(STR_HOME_WIDGET_SMALL_TILE) : tr(STR_HOME_NOT_SAVED));
+      return;
+    }
+    const auto state = value ? widgets::Highlight::highlightState(*value) : PersonalCardState::Unavailable;
+    if (state != PersonalCardState::Ready) {
+      const char* message = state == PersonalCardState::Empty         ? tr(STR_HOME_HIGHLIGHT_EMPTY)
+                            : state == PersonalCardState::Off         ? tr(STR_HOME_SOURCE_OFF)
+                            : state == PersonalCardState::Unsupported ? tr(STR_HOME_HIGHLIGHT_UNSUPPORTED)
+                            : state == PersonalCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
+                                                                      : tr(STR_HOME_WIDGET_DATA_ERROR);
+      highlightExcerpt(rect, drawing.message, message, SMALL_FONT_ID, 224);
+      highlightLine(rect, drawing.retryTarget, tr(STR_RETRY));
+      return;
+    }
+    highlightExcerpt(rect, drawing.passage, value->passage.data());
+    highlightAttribution(rect, drawing.attribution, *value);
+    const auto& target = drawing.openTarget;
+    if (target.width) {
+      highlightLine(rect, {target.x + 4, drawing.attribution.y, target.width - 8, 14}, tr(STR_HOME_HIGHLIGHT_OPEN_LINK), false,
+                    SMALL_FONT_ID, false, 160);
+    }
+    if (drawing.stale.width) {
+      char caption[64];
+      if (value->status.ageKnown)
+        std::snprintf(caption, sizeof(caption), tr(STR_HOME_SAVED_DAYS_FORMAT),
+                      static_cast<unsigned long>(value->status.ageDays));
+      else
+        std::snprintf(caption, sizeof(caption), "%s", tr(STR_HOME_SAVED_SNAPSHOT));
+      highlightLine(rect, drawing.stale, caption, false, SMALL_FONT_ID, false, 144);
+    }
+  }
   bool retryVisible(uint8_t index) const {
+    if (widgets && index < widgets->page().count && widgets->page().widgets[index].kind == WidgetKind::Highlight) {
+      const auto* value = widgets->highlightCard(index);
+      widgets::HighlightDrawing drawing;
+      return value ? widgets::Highlight::layoutHighlight(*value, widgetBox(index), drawing) : false;
+    }
     return widgets && index < widgets->page().count &&
-           (widgets->page().widgets[index].kind == WidgetKind::Dust ? !widgets->page().textOnly && widgetBox(index).width >= 420 && widgetBox(index).height >= 104 : widgets->page().widgets[index].kind == WidgetKind::Achievements
-                ? widgetBox(index).width >= 350 && widgetBox(index).height >= 104
-           (widgets->page().widgets[index].kind == WidgetKind::Dust
-                ? !widgets->page().textOnly && widgetBox(index).width >= 420 && widgetBox(index).height >= 104
-            : isTimeWidget(widgets->page().widgets[index].kind) ? widgets::timeBoxFits(widgetBox(index))
-                                                                : true);
+           (isTimeWidget(widgets->page().widgets[index].kind) ? widgets::timeBoxFits(widgetBox(index)) : true);
   }
   const char* moonPhase(uint8_t phase) const {
     static constexpr StrId names[] = {StrId::STR_HOME_MOON_NEW,           StrId::STR_HOME_MOON_WAXING_CRESCENT,
@@ -2271,13 +2416,9 @@ class ShellActivity final : public Activity {
 #else
     const bool selected = focus == index && !mappedInput.hasTouch();
 #endif
-    if (p.kind == WidgetKind::Dust) { paintDust(index, r, selected); return; }
-    if (p.kind == WidgetKind::Achievements) {
-      paintAchievements(index, r, selected);
-    if (p.kind == WidgetKind::Dust) {
-      paintDust(index, r, selected);
-      return;
-    }
+    if (p.kind == WidgetKind::Achievements) { paintAchievements(index,r,selected); return; }
+    if (p.kind == WidgetKind::Dust) { paintDust(index,r,selected); return; }
+    if (p.kind == WidgetKind::Highlight) { paintHighlightWidget(index,r,selected); return; }
     if (isTimeWidget(p.kind)) {
       paintTimeWidget(index, r, selected);
       return;
@@ -3204,9 +3345,7 @@ class ShellActivity final : public Activity {
                 if (widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y)!=255) widgets->retryWidget(i);
                 continue;
               }
-              if ((isTimeWidget(widgets->page().widgets[i].kind) || widgets->page().widgets[i].kind == WidgetKind::Achievements || widgets->page().widgets[i].kind == WidgetKind::Dust) &&
-              if ((isTimeWidget(widgets->page().widgets[i].kind) ||
-                   widgets->page().widgets[i].kind == WidgetKind::Dust) &&
+              if ((isTimeWidget(widgets->page().widgets[i].kind) || widgets->page().widgets[i].kind == WidgetKind::Highlight || widgets->page().widgets[i].kind == WidgetKind::Achievements || widgets->page().widgets[i].kind == WidgetKind::Dust) &&
                   widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) == 255)
                 continue;
               if (widgets->page().widgets[i].kind==WidgetKind::Battery) {
@@ -3342,7 +3481,7 @@ class ShellActivity final : public Activity {
       const auto state = widgets->view(focus).viewState;
       if (!isStatsWidget(widgets->page().widgets[focus].kind) && state == WidgetState::Known &&
           focusRow < widgets->widgetRows(focus, widgetBox(focus)))
-        action = widgets->page().widgets[focus].kind == WidgetKind::Word ? tr(STR_HOME_WORD_LOOKUP) : widgets->page().widgets[focus].kind == WidgetKind::Browse ? tr(STR_HOME_BROWSE) : tr(STR_OPEN);
+        action = widgets->page().widgets[focus].kind == WidgetKind::Highlight ? tr(STR_HOME_OPEN_BOOK) : widgets->page().widgets[focus].kind == WidgetKind::Word ? tr(STR_HOME_WORD_LOOKUP) : widgets->page().widgets[focus].kind == WidgetKind::Browse ? tr(STR_HOME_BROWSE) : tr(STR_OPEN);
       else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus) && batteryRetryVisible(focus) && wordRetryVisible(focus) && buddyRetryVisible(focus))
         action = tr(STR_RETRY);
     }

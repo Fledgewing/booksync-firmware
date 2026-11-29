@@ -6,6 +6,7 @@ add_executable(BookSyncWidgetHostTest WidgetHostTest.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Dust.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Word.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Buddy.cpp
+  ${REPO_ROOT}/src/booksync/ui/widgets/Highlight.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Continue.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Shelf.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Browse.cpp)

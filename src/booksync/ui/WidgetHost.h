@@ -38,6 +38,7 @@ class WidgetHost {
   const AchievementWidget* achievementCard(uint8_t widget) const;
   const WordWidget* wordCard(uint8_t widget) const;
   const BuddyWidget* buddyCard(uint8_t widget) const;
+  const HighlightWidget* highlightCard(uint8_t widget) const;
   const StatsCard* statsCard(uint8_t widget) const;
   const StatsYear* statsYear(uint8_t widget) const;
   const StatsMonths* statsMonths(uint8_t widget) const;
@@ -71,6 +72,8 @@ class WidgetHost {
   AchievementWidget achievements_{};
   DeliveryTicket achievementAccount_{};
   DustWidget dust_{};
+  PersonalWidgetBatch personal_{};
+  DeliveryTicket personalScope_{};
   WindowBatchRequest batch_{};
   uint8_t wanted_ = 0;
   bool pending_ = true, accepted_ = false;

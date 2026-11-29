@@ -11229,6 +11229,14 @@
       "rationale": "F40w account/year goal and exact-current-book measured forecast; bounded F39 saved values, pure geometry, no transport, writer or paint I/O.",
       "role": "services"
     },
+    "src/booksync/services/widgets/Highlight.cpp": {
+      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/Highlight.h": {
+      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references.",
+      "role": "services"
+    },
     "src/booksync/services/widgets/Monthly.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
       "role": "services"
@@ -11495,6 +11503,7 @@
         "booksync/ui/widgets/Forecast.h",
         "booksync/ui/widgets/Glyph.h",
         "booksync/ui/widgets/Goal.h",
+        "booksync/ui/widgets/Highlight.h",
         "booksync/ui/widgets/Monthly.h",
         "booksync/ui/widgets/Moon.h",
         "booksync/ui/widgets/Pages.h",
@@ -12002,6 +12011,14 @@
     },
     "src/booksync/ui/widgets/Goal.h": {
       "rationale": "F40w account/year goal and exact-current-book measured forecast; bounded F39 saved values, pure geometry, no transport, writer or paint I/O.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Highlight.cpp": {
+      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Highlight.h": {
+      "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references.",
       "role": "ui"
     },
     "src/booksync/ui/widgets/Monthly.cpp": {
@@ -14231,6 +14248,7 @@
         "../../test/simulator/FinishScenario.h",
         "../../test/simulator/GlyphWidgetScenario.h",
         "../../test/simulator/GoalWidgetScenario.h",
+        "../../test/simulator/HighlightWidgetScenario.h",
         "../../test/simulator/LayoutScenario.h",
         "../../test/simulator/LifecycleAnnotationsScenario.h",
         "../../test/simulator/LifecycleJournalScenario.h",

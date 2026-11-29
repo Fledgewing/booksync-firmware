@@ -7,6 +7,7 @@
 #include "booksync/ui/widgets/Word.h"
 #include "booksync/ui/widgets/Buddy.h"
 #include "booksync/ui/widgets/Continue.h"
+#include "booksync/ui/widgets/Highlight.h"
 #include "booksync/ui/widgets/Shelf.h"
 #include "booksync/ui/widgets/TimeDrawing.h"
 #include "booksync/ui/widgets/YearAgo.h"
@@ -19,6 +20,7 @@ void WidgetHost::enter(uint8_t page) {
   dust_.clear();
   data_.publication = 0;
   data_.windowCount = 0;
+  personal_.clear();
   library_.requestHomePage(page);
 }
 bool WidgetHost::pollWidgets() {
@@ -38,6 +40,16 @@ bool WidgetHost::pollWidgets() {
     personal_.yearAgo.clear();personal_.yearAgo.status.bytes=sizeof(YearAgoWidget);pending_=true;
   }
   bool changed = false;
+  const auto current = library_.accountView().ticket;
+  if (current.owner != personalScope_.owner || current.epoch != personalScope_.epoch) {
+    personalScope_ = current;
+    if (personal_.highlight.status.owner && (personal_.highlight.status.owner != current.owner ||
+                                             personal_.highlight.status.accountEpoch != current.epoch)) {
+      personal_.highlight.clear();
+      personal_.highlight.status.bytes = sizeof(HighlightWidget);
+    }
+    changed = true;
+  }
   if (pending_ || layout.revision != page_.revision || layout.page != page_.page) {
     page_ = layout;
     statsAccount_ = accountTicket;
@@ -49,6 +61,7 @@ bool WidgetHost::pollWidgets() {
     buddy_.clear();
     for (auto& statsValue : stats_.cards) statsValue.clear();
     time_ = {};
+    personal_.clear();
     achievements_.clear();
     achievementAccount_=accountTicket;
     for (uint8_t i = 0; i < page_.count; ++i) {
@@ -61,6 +74,11 @@ bool WidgetHost::pollWidgets() {
       }
       if(p.kind==WidgetKind::Word && !page_.textOnly){batch_.word=true;batch_.windows[i]={0,1,LibraryBytes,WindowSource::Unknown};continue;}
       if(p.kind==WidgetKind::Buddy && !page_.textOnly){batch_.buddy=true;batch_.windows[i]={0,1,LibraryBytes,WindowSource::Unknown};continue;}
+      if (p.kind == WidgetKind::Highlight && !page_.textOnly) {
+        batch_.personalWidgets |= personalWidgetBit(PersonalWidget::Highlight);
+        batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
+        continue;
+      }
       if (isTimeWidget(p.kind) && !page_.textOnly) {
         batch_.timeWidgets |= timeWidgetBit(p.kind == WidgetKind::Clock ? TimeWidget::Clock : p.kind == WidgetKind::Moon ? TimeWidget::Moon : TimeWidget::Glyph);
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
@@ -122,6 +140,7 @@ bool WidgetHost::pollWidgets() {
     if (batch_.timeWidgets) library_.readTimeWidgets(time_);
     if(batch_.achievements)library_.readAchievements(achievements_);
     if(batch_.dust)library_.readDust(dust_);
+    if (batch_.personalWidgets) library_.readPersonalWidgets(personal_);
     return true;
   }
   return changed;
@@ -197,6 +216,20 @@ WidgetView WidgetHost::view(uint8_t widget) const {
     const auto state = buddyValue ? widgets::Buddy::buddyState(*buddyValue) : StatsCardState::Unavailable;
     const auto mapped = state == StatsCardState::Ready ? WidgetState::Known : state == StatsCardState::Empty ? WidgetState::Empty : state == StatsCardState::Off ? WidgetState::Off : state == StatsCardState::Unsupported ? WidgetState::Unsupported : state == StatsCardState::Oversize ? WidgetState::Oversize : state == StatsCardState::Unavailable ? WidgetState::Error : WidgetState::NotSaved;
     return {mapped,nullptr,0,0,buddyValue->stale};
+}
+  if (page_.widgets[widget].kind == WidgetKind::Highlight) {
+    const auto* highlightValue = highlightCard(widget);
+    if (!highlightValue) return {WidgetState::NotSaved};
+    const auto state = widgets::Highlight::highlightState(*highlightValue);
+    const auto mapped = state == PersonalCardState::Ready         ? WidgetState::Known
+                        : state == PersonalCardState::Empty       ? WidgetState::Empty
+                        : state == PersonalCardState::Off         ? WidgetState::Off
+                        : state == PersonalCardState::Unsupported ? WidgetState::Unsupported
+                        : state == PersonalCardState::Oversize    ? WidgetState::Oversize
+                        : state == PersonalCardState::Unavailable ? WidgetState::Error
+                                                                  : WidgetState::NotSaved;
+    return {mapped, state == PersonalCardState::Ready ? &highlightValue->book : nullptr, highlightValue->status.total,
+            uint16_t(state == PersonalCardState::Ready ? 1 : 0), highlightValue->status.stale};
   }
   if (isStatsWidget(page_.widgets[widget].kind)) {
     const auto* statsValue = statsCard(widget);
@@ -288,6 +321,12 @@ const WordWidget* WidgetHost::wordCard(uint8_t widget) const {
 const BuddyWidget* WidgetHost::buddyCard(uint8_t widget) const {
  return widget < page_.count && !page_.textOnly && page_.widgets[widget].kind == WidgetKind::Buddy && batch_.buddy ? &buddy_ : nullptr;
 }
+const HighlightWidget* WidgetHost::highlightCard(uint8_t widget) const {
+  if (widget >= page_.count || page_.textOnly || page_.widgets[widget].kind != WidgetKind::Highlight ||
+      !(personal_.requested & personalWidgetBit(PersonalWidget::Highlight)))
+    return nullptr;
+  return &personal_.highlight;
+}
 const StatsCard* WidgetHost::statsCard(uint8_t widget) const {
   if (widget >= page_.count || page_.textOnly || !isStatsWidget(page_.widgets[widget].kind)) return nullptr;
   const auto id = statsWidgetKind(page_.widgets[widget].kind);
@@ -325,6 +364,14 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
   if(page_.widgets[widget].kind==WidgetKind::Dust){
     const auto* value=dustCard(widget);widgets::DustDrawing drawing;
     return value&&widgets::Dust::layoutDust(*value,itemBox,drawing)&&widgets::Dust::dustState(*value)==TimeCardState::Ready?2:0;
+}
+  if (page_.widgets[widget].kind == WidgetKind::Highlight) {
+    const auto* highlightValue = highlightCard(widget);
+    widgets::HighlightDrawing drawing;
+    return highlightValue && widgets::Highlight::layoutHighlight(*highlightValue, itemBox, drawing) &&
+                   view(widget).viewState == WidgetState::Known && highlightValue->canOpen
+               ? 1
+               : 0;
   }
   if (isTimeWidget(page_.widgets[widget].kind)) return 0;
   if(page_.widgets[widget].kind==WidgetKind::Battery)return 0;
@@ -356,6 +403,16 @@ uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y
     if(widgets::Dust::dustState(*value)!=TimeCardState::Ready)return 255;
     if(dustContains(drawing.open)||dustContains({drawing.cover.x-2,drawing.cover.y-2,50,64}))return 0;
     return dustContains(drawing.next)?1:255;
+}
+  if (page_.widgets[widget].kind == WidgetKind::Highlight) {
+    const auto* highlightValue = highlightCard(widget);
+    widgets::HighlightDrawing drawing;
+    if (!highlightValue || !widgets::Highlight::layoutHighlight(*highlightValue, itemBox, drawing)) return 255;
+    const auto& hitCell = drawing.retryTarget.width ? drawing.retryTarget : drawing.openTarget;
+    return hitCell.width && x >= hitCell.x && x < hitCell.x + hitCell.width && y >= hitCell.y &&
+                   y < hitCell.y + hitCell.height
+               ? 0
+               : 255;
   }
   if (isTimeWidget(page_.widgets[widget].kind)) {
     if (!widgets::timeBoxFits(itemBox)) return 255;
@@ -424,6 +481,11 @@ CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
   }
   if(page_.widgets[widget].kind==WidgetKind::Word)return itemIndex==0 && viewValue.viewState==WidgetState::Known && word_.canLookup ? library_.lookupWord(word_.revision) : CommandStatus::Unavailable;
   if (viewValue.viewState != WidgetState::Known || itemIndex >= viewValue.count) return CommandStatus::Unavailable;
+  if (page_.widgets[widget].kind == WidgetKind::Highlight) {
+    const auto* highlightValue = highlightCard(widget);
+    if (!highlightValue || !highlightValue->canOpen || itemIndex) return CommandStatus::Unavailable;
+    return library_.open(highlightValue->book.key);
+  }
   if (page_.widgets[widget].kind == WidgetKind::Continue) return library_.submit(Intent::OpenLastBook);
   if (page_.widgets[widget].kind == WidgetKind::Shelf) return library_.open(viewValue.rows[itemIndex].key);
   return library_.submit(Intent::BrowseLibrary);

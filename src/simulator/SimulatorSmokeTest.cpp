@@ -74,6 +74,7 @@
 #include "../../test/simulator/BatterySourceScenario.h"
 #include "../../test/simulator/GlyphWidgetScenario.h"
 #include "../../test/simulator/BuddyWidgetScenario.h"
+#include "../../test/simulator/HighlightWidgetScenario.h"
 
 #include <Epub.h>
 #include <Epub/WordSpacing.h>
@@ -12228,6 +12229,7 @@ void runSimulatorSmokeTestTick() {
   if (glyphWidgetScenario::tick()) return;
   if (wordWidgetScenario::tick()) return;
   if (buddyWidgetScenario::tick()) return;
+  if (highlightWidgetScenario::tick()) return;
   if (reminderUiScenario::tick()) return;
   if (!presentationKitScenario::tick() && !timeWidgetScenario::tick() && !catalogSurfaceScenario::tick() && !seriesSurfaceScenario::tick() && !upgradeNoticeScenario::tick() &&
       !accountSurfaceScenario::tick() && !editorScenario::tick() &&

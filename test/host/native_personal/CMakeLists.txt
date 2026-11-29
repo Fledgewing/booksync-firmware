@@ -6,6 +6,7 @@ add_executable(BookSyncNativePersonalTest NativePersonalTest.cpp SavedNativePass
   ${REPO_ROOT}/src/booksync/reader/Capture.cpp
   ${REPO_ROOT}/src/booksync/reader/IdentityClaim.cpp
   ${REPO_ROOT}/src/booksync/services/NativeYearAgo.cpp
+  ${REPO_ROOT}/src/booksync/services/widgets/Highlight.cpp
   ${REPO_ROOT}/src/booksync/services/ReadingStats.cpp
   ${REPO_ROOT}/src/booksync/storage/PageJournal.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/BookList.cpp

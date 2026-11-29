@@ -4,6 +4,7 @@
 #include <Logging.h>
 
 #include "Clock.h"
+#include "widgets/Highlight.h"
 namespace booksync {
 void PersonalWorker::publish() { published_.publication = ++sequence_; }
 void PersonalWorker::retire() {
@@ -79,40 +80,7 @@ bool PersonalWorker::tick() {
   }
   selection_.tick(1);
   if (selection_.busy()) return true;
-  const auto& selected = selection_.result();
-  auto& out = published_.highlight;
-  // Enum layouts deliberately differ (Oversized/Off); map explicitly.
-  switch (selected.state) {
-    case PersonalState::NotSaved:
-      out.status.state = PersonalCardState::NotSaved;
-      break;
-    case PersonalState::Ready:
-      out.status.state = PersonalCardState::Ready;
-      break;
-    case PersonalState::Empty:
-      out.status.state = PersonalCardState::Empty;
-      break;
-    case PersonalState::Unsupported:
-      out.status.state = PersonalCardState::Unsupported;
-      break;
-    case PersonalState::Unavailable:
-      out.status.state = PersonalCardState::Unavailable;
-      break;
-    case PersonalState::Off:
-      out.status.state = PersonalCardState::Off;
-      break;
-    case PersonalState::Oversized:
-      out.status.state = PersonalCardState::Oversize;
-      break;
-  }
-  out.status.total = selected.count;
-  out.status.origin = selected.coverage.saved ? PersonalOrigin::ThisReader : PersonalOrigin::Unknown;
-  if (selected.state == PersonalState::Ready) {
-    out.book = selected.record.book;
-    out.passage = selected.record.passage;
-    out.source = selected.record.source;
-    out.canOpen = true;
-  }
+  projectHighlightWidget(selection_.result(), {}, published_.highlight);
   native_.retire();
   busy_ = selecting_ = false;
   publish();

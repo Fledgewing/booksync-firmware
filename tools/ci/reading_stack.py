@@ -117,3 +117,4 @@ for source in ("DustCapture.cpp", "DustWorker.cpp", "DustRuntime.cpp"):
 env.AddBuildMiddleware(bounded_reading_frame, "*/Word.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/WordWorker.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Buddy.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/Highlight.cpp")

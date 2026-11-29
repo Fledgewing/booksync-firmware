@@ -534,6 +534,7 @@ bool Layout::project(LayoutInput input, const char* device, uint8_t page, HomePa
         bool installed = n == 1 && !g.hidden && installedKind(widgetId, output.textOnly, kind);
         if (isTimeWidget(kind) && (g.w != 1 || g.h != 1)) installed = false;
         if(kind == WidgetKind::Achievements && (g.w != 2 || g.h != 1))installed=false;
+        if (kind == WidgetKind::Highlight && (g.w != 2 || g.h != 1)) installed = false;
         if (installed) {
           if (output.count == HomeWidgets) {
             LOG_ERR("BSL", "Visible widget budget exceeded");
@@ -618,6 +619,8 @@ bool Layout::installedKind(std::string_view id, bool textOnly, WidgetKind& kind)
     kind = WidgetKind::Glyph;
   else if (!textOnly && id == "clock")
     kind = WidgetKind::Clock;
+  else if (!textOnly && id == "highlight")
+    kind = WidgetKind::Highlight;
   else if (!textOnly && id == "moon")
     kind = WidgetKind::Moon;
   else if (!textOnly && id == "yearago")
