@@ -60,6 +60,7 @@ unsigned prefix(const GfxRenderer& r, int id, const char* label, char (&out)[128
 }  // namespace
 Rect Frame::header() const { return Rect{area.x, area.y, area.width, unit(58)}; }
 Rect Frame::back() const { return Rect{area.x + unit(12), area.y + unit(7), unit(74), unit(44)}; }
+Rect Frame::backLink() const { return Rect{area.x + unit(12), area.y + unit(3), unit(50), unit(50)}; }
 Rect Frame::icon() const { return Rect{area.x + area.width - unit(54), area.y + unit(7), unit(44), unit(44)}; }
 Rect Frame::footer() const { return Rect{area.x, area.y + area.height - unit(50), area.width, unit(50)}; }
 Rect Frame::content() const {
@@ -154,6 +155,11 @@ int paragraphHeight(const GfxRenderer& r, const Frame& f, int width, const char*
   return layoutParagraph(r, f, Rect{0, 0, width, 4096}, label, type, false);
 }
 
+void backLink(const GfxRenderer& r, const Frame& f) {
+  char label[128];
+  std::snprintf(label, sizeof(label), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
+  text(r, f, f.backLink(), label, Type::Caption);
+}
 void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const char* iconLabel, bool pageTitle) {
 #ifdef SIMULATOR
   if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
@@ -163,15 +169,19 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
     }
   }
 #endif
-  const auto h = f.header(), b = f.back();
-  r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
-  char backLabel[128];
-  std::snprintf(backLabel, sizeof(backLabel), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-  text(r, f, b, backLabel, Type::Label, true);
-  const int x = b.x + b.width + f.unit(14), right = iconLabel ? f.icon().x - f.unit(10) : h.x + h.width - f.unit(12);
-  if (pageTitle)
+  const auto h = f.header();
+  const int right = iconLabel ? f.icon().x - f.unit(10) : h.x + h.width - f.unit(12);
+  if (pageTitle) {
+    backLink(r, f);
+    const int x = h.x + f.unit(74);
     text(r, f, Rect{x, h.y + f.unit(3), right - x, f.unit(50)}, subtitle, Type::SurfaceTitle);
-  else {
+  } else {
+    const auto b = f.back();
+    r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
+    char backLabel[128];
+    std::snprintf(backLabel, sizeof(backLabel), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
+    text(r, f, b, backLabel, Type::Label, true);
+    const int x = b.x + b.width + f.unit(14);
     text(r, f, Rect{x, h.y + f.unit(3), right - x, f.unit(28)}, tr(STR_BOOKSYNC_NAME), Type::Brand);
     text(r, f, Rect{x, h.y + f.unit(29), right - x, f.unit(24)}, subtitle, Type::Caption);
   }

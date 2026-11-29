@@ -47,6 +47,7 @@ void recordCatalogControl(Rect bounds, bool focused = false, bool rounded = true
 }
 unsigned catalogGeometryCount = 0;
 int catalogGeometryWidth = 0, catalogGeometryHeight = 0;
+Rect catalogBackLink{};
 
 void recordCatalogText(Rect ink, Rect slot, Rect container, const char* label, uint8_t layer) {
   if (catalogGeometryCount >= catalogGeometry.size()) return;
@@ -909,7 +910,7 @@ class CatalogActivity final : public Activity {
       int x = 0, y = 0;
       unsigned long heldMs = 0;
       if (mappedInput.wasScreenTapped(x, y, heldMs)) {
-        const auto bounds = presentation().back();
+        const auto bounds = presentation().backLink();
         if (x >= bounds.x && x < bounds.x + bounds.width && y >= bounds.y && y < bounds.y + bounds.height)
           catalog_->backCatalog();
         else
@@ -977,7 +978,7 @@ class CatalogActivity final : public Activity {
                                                                     : rootTitle(catalog_->catalogRoot()),
                                  nullptr, true);
 #ifdef SIMULATOR
-    recordCatalogControl(presentation().back());
+    catalogBackLink = presentation().backLink();
 #endif
     if (catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard)
       dashboard();
@@ -1025,8 +1026,9 @@ bool writeCatalogGeometry(const char* path) {
   if (!kitTexts) return false;
   FILE* file = std::fopen(path, "w");
   if (!file) return false;
-  std::fprintf(file, "{\"screen\":[0,0,%d,%d],\"capacity_exhausted\":%s,\"texts\":[", catalogGeometryWidth,
-               catalogGeometryHeight, catalogGeometryCount >= catalogGeometry.size() ? "true" : "false");
+  std::fprintf(file, "{\"screen\":[0,0,%d,%d],\"back_link\":[%d,%d,%d,%d],\"capacity_exhausted\":%s,\"texts\":[",
+               catalogGeometryWidth, catalogGeometryHeight, catalogBackLink.x, catalogBackLink.y, catalogBackLink.width,
+               catalogBackLink.height, catalogGeometryCount >= catalogGeometry.size() ? "true" : "false");
   for (unsigned n = 0; n < catalogGeometryCount; ++n) {
     const auto& value = catalogGeometry[n];
     std::fprintf(file, "%s{\"label\":\"", n ? "," : "");

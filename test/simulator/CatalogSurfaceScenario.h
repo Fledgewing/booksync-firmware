@@ -65,7 +65,7 @@ inline bool tick() {
     }
 #if CROSSINK_APP_CAP_TOUCH
     if (mappedInputManager.hasTouch()) {
-      const auto back = BookSyncPresentation::frame(renderer, true, false).back();
+      const auto back = BookSyncPresentation::frame(renderer, true, false).backLink();
       mappedInputManager.simulatorInjectTouchDown(back.x + back.width / 2, back.y + back.height / 2);
       mappedInputManager.simulatorInjectTouchRelease(back.x + back.width / 2, back.y + back.height / 2);
     } else

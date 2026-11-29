@@ -20,6 +20,7 @@ struct Frame {
   Rect content() const;
   Rect header() const;
   Rect back() const;
+  Rect backLink() const;
   Rect icon() const;
   Rect footer() const;
   Rect row(int y, int height = 62) const;
@@ -37,6 +38,8 @@ int paragraph(const GfxRenderer& renderer, const Frame& frame, Rect container, c
               Type type = Type::Body);
 int paragraphHeight(const GfxRenderer& renderer, const Frame& frame, int width, const char* label,
                     Type type = Type::Body);
+// Surface headers use the plain Back link; branded account headers keep the capsule.
+void backLink(const GfxRenderer& renderer, const Frame& frame);
 void header(const GfxRenderer& renderer, const Frame& frame, const char* subtitle, const char* iconLabel = nullptr,
             bool pageTitle = false);
 // Same per-screen label API as F36c #74; omitted labels retain account defaults.

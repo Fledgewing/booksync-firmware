@@ -50,7 +50,7 @@ for row in rows:
     draw.text((8, 8), f'APPROVED / {state} / {labels[device]}', fill='black')
     draw.text((right.width + 32, 8), 'FIRMWARE CAPTURE', fill='black')
     pair.save(args.out / 'pairs' / f'{stem}.png')
-    difference = 'Page-title header and per-screen footer restored; top chips are capsules, message actions square, and dialog actions follow each profile. Shared chrome → FK.'
+    difference = 'Plain ‹ Back link, page-title header and per-screen footer restored; top chips are capsules, message actions square, and dialog actions follow each profile. Shared chrome → FK.'
     if state in ('scope', 'list-back'):
         difference += ' Pagination uses the actual five-row page: 84 books / 5 = 17 pages; approval shows 28.'
     elif state == 'list-page':

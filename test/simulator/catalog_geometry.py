@@ -65,6 +65,19 @@ def control_violations(data, width, height, pixels):
     return errors
 
 
+def back_link_violations(data, width, height, pixels):
+    # Modal scenes intentionally dim their background; test the visible header.
+    if max((v['layer'] for v in data['texts']), default=0):
+        return []
+    box = data['back_link']
+    if not contains((0, 0, width, height), box):
+        return [f'Back link leaves screen: {box}']
+    x, y, w, h = box
+    if any(pixels[b*width+a] == 0 for b in (y, y+h-1) for a in range(x, x+w)):
+        return ['plain Back link has an outlined top/bottom edge']
+    return []
+
+
 def check(directory):
     paths = sorted(Path(directory).glob('*.geometry.json'))
     if len(paths) != 30:
@@ -77,6 +90,8 @@ def check(directory):
             errors.append(path.stem + ': missing renderer framebuffer dimensions')
         boxes += len(data['texts'])
         errors += [path.stem + ': ' + value for value in violations(data)]
+        if 'back_link' not in data:
+            errors.append(path.stem + ': missing plain Back link evidence')
         if 'controls' not in data:
             errors.append(path.stem + ': missing rounded-control evidence')
         pgm = path.with_name(path.name.replace('.geometry.json', '.pgm')).read_bytes().split(b'\n', 3)
@@ -84,6 +99,8 @@ def check(directory):
         width, height = map(int, pgm[1].split())
         assert len(pgm[3]) == width * height
         errors += [path.stem + ': ' + value for value in control_violations(data, width, height, pgm[3])]
+        if 'back_link' in data:
+            errors += [path.stem + ': ' + value for value in back_link_violations(data, width, height, pgm[3])]
         layer = max((v['layer'] for v in data['texts']), default=0)
         controls += sum(c['layer'] == layer for c in data.get('controls', []))
     (Path(directory) / 'geometry-result.json').write_text(json.dumps({
@@ -112,6 +129,14 @@ class GuardTests(unittest.TestCase):
         pixels[1*8+2] = 255
         pixels[1*8+4] = 255
         self.assertTrue(control_violations(data, 8, 8, pixels))
+
+    def test_plain_back_link_rejects_capsule_outline(self):
+        data = dict(texts=[self.value((2, 3, 3, 2))], back_link=(1, 1, 6, 6))
+        pixels = bytearray([255] * 64)
+        pixels[3*8+3] = 0  # Text ink inside the link is allowed.
+        self.assertFalse(back_link_violations(data, 8, 8, pixels))
+        pixels[1*8+4] = 0  # A rounded capsule's top midpoint must fail.
+        self.assertTrue(back_link_violations(data, 8, 8, pixels))
 
     def test_square_action_rejects_rounded_or_missing_corners(self):
         data = dict(texts=[self.value((0, 0, 1, 1))], controls=[dict(bounds=(1, 1, 6, 6), layer=0, rounded=False)])
