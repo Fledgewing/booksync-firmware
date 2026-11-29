@@ -8,8 +8,9 @@
 #include "LayoutGeometry.h"
 #include "LocalLibrary.h"
 #include "NativeHistory.h"
-#include "PersonalWorker.h"
+#include "NativeYearAgo.h"
 #include "OfflineLibrary.h"
+#include "PersonalWorker.h"
 #include "Queries.h"
 #include "RemindersFacade.h"
 #include "SdIndexSource.h"
@@ -78,6 +79,8 @@ void (*reminderConnectHook)() = nullptr;
 void (*reminderActivityHook)(ReminderActivity) = nullptr;
 ClockStatus currentClock{};
 std::array<char,128> batteryDirectory{};
+HistoricDay personalHistoricDay{};
+bool personalHistoricDayKnown = false;
 AccountView accountPresentation{};
 // One fixed <=368-byte cached form plus an 8-byte monotonic counter: avoids
 // a heap allocation for the offline capability view and never holds credentials.
@@ -119,7 +122,10 @@ class OfflineLibrary final : public Library {
   SleepView sleepView() const override { return currentSleep; }
   ClockStatus clockStatus() const override { return currentClock; }
   void readPersonalWidgets(PersonalWidgetBatch& out) const override {
-    if (local && local->personal) out = local->personal->result(); else out.clear();
+    if (local && local->personal)
+      out = local->personal->result();
+    else
+      out.clear();
   }
   Capabilities capabilities() const override {
     ReminderCapabilities support{reminders != nullptr};
@@ -383,11 +389,20 @@ void bindReminderConnect(void (*callback)()) { reminderConnectHook = callback; }
 void bindReminderActivity(void (*callback)(ReminderActivity)) { reminderActivityHook = callback; }
 void publishClockStatus(ClockStatus value) {
  const bool changed=currentClock.hasDateTime()!=value.hasDateTime() || currentClock.local.year!=value.local.year || currentClock.local.month!=value.local.month || currentClock.local.day!=value.local.day || currentClock.utcOffsetSeconds!=value.utcOffsetSeconds || value.utcSeconds<currentClock.utcSeconds;
+  // Compare the actual historical calendar window, not just today's offset:
+  // two timezone rules can agree today but disagree on last year's DST boundary.
+  HistoricDay nextHistoricDay{};
+  const bool nextHistoricDayKnown = previousYearDay(value, nextHistoricDay);
+  const bool changedHistory = personalHistoricDayKnown != nextHistoricDayKnown ||
+                              personalHistoricDay.start != nextHistoricDay.start ||
+                              personalHistoricDay.end != nextHistoricDay.end;
+  personalHistoricDay = nextHistoricDay;
+  personalHistoricDayKnown = nextHistoricDayKnown;
   const bool changedDay = currentClock.hasDateTime() != value.hasDateTime() ||
-      currentClock.local.year != value.local.year || currentClock.local.month != value.local.month ||
-      currentClock.local.day != value.local.day;
+                          currentClock.local.year != value.local.year ||
+                          currentClock.local.month != value.local.month || currentClock.local.day != value.local.day;
   currentClock = value;
-  if (changedDay && local && local->pending.personalWidgets) {
+  if ((changedDay || changedHistory) && local && local->pending.personalWidgets) {
     if (local->personal) local->personal->retire();
     local->personalPending = true;
     local->model.notifyQueryPublication();
@@ -419,7 +434,8 @@ void publishAccountView(AccountView value) {
   }
   value.serviceLabel.back() = 0;
   const bool ownerChanged = value.ticket.owner != accountPresentation.ticket.owner ||
-      value.ticket.epoch != accountPresentation.ticket.epoch || value.selectedService != accountPresentation.selectedService;
+                            value.ticket.epoch != accountPresentation.ticket.epoch ||
+                            value.selectedService != accountPresentation.selectedService;
   accountPresentation = value;
   if (ownerChanged && local && local->pending.personalWidgets) {
     if (local->personal) local->personal->retire();

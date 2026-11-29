@@ -10850,7 +10850,25 @@
     },
     "src/booksync/services/Library.cpp": {
       "rationale": "Private policy contracts; only SyncOwner may mint the serial writer token. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
-      "role": "services"
+      "role": "services",
+      "includes": [
+        "DeviceBridge.h",
+        "LayoutGeometry.h",
+        "LocalLibrary.h",
+        "Logging.h",
+        "Memory.h",
+        "NativeHistory.h",
+        "NativeYearAgo.h",
+        "OfflineLibrary.h",
+        "PersonalWorker.h",
+        "Queries.h",
+        "RemindersFacade.h",
+        "SdIndexSource.h",
+        "booksync/storage/LayoutStore.h",
+        "widgets/Clock.h",
+        "widgets/Moon.h",
+        "widgets/StatsWorker.h"
+      ]
     },
     "src/booksync/services/LocalLibrary.h": {
       "rationale": "F13 main-loop Home lifetime, worker scheduling and indexed-open system handoff; no renderer or transport.",
@@ -10896,6 +10914,14 @@
     },
     "src/booksync/services/NativePersonalSource.h": {
       "rationale": "F40w production personal prerequisite: bounded original-native saved passage source and cached Library publication; exact identities, frozen generation, full row/byte budgets, no paint I/O or second writer.",
+      "role": "services"
+    },
+    "src/booksync/services/NativeYearAgo.cpp": {
+      "rationale": "Read-only dated native visits, exact-path joins and historical calendar projection for the shared personal publication.",
+      "role": "services"
+    },
+    "src/booksync/services/NativeYearAgo.h": {
+      "rationale": "Read-only dated native visits, exact-path joins and historical calendar projection for the shared personal publication.",
       "role": "services"
     },
     "src/booksync/services/OfflineLibrary.h": {
@@ -14017,6 +14043,7 @@
         "../../test/simulator/CoverJobsScenario.h",
         "../../test/simulator/CredentialsScenario.h",
         "../../test/simulator/DailyWidgetScenario.h",
+        "../../test/simulator/DatedHistoryScenario.h",
         "../../test/simulator/DeliveryScenario.h",
         "../../test/simulator/DeviceBridgeScenario.h",
         "../../test/simulator/DeviceIndexScenario.h",

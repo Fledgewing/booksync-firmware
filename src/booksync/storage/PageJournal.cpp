@@ -100,7 +100,9 @@ PublishedFile PageJournal::select(uint32_t segment, uint32_t& rows) {
     char magic[4];
     const auto n = file.read(magic, sizeof(magic));
     const bool closed = file.close();
-    if (n < 0 || !closed || (n == 4 && !memcmp(magic, "BSP", 3) && magic[3] != '1')) return PublishedFile::Unreadable;
+    const bool unsupported = n == 4 && !memcmp(magic, "BSP", 3) && magic[3] != '1';
+    if (unsupported) unsupportedReadVersion_ = true;
+    if (n < 0 || !closed || unsupported) return PublishedFile::Unreadable;
   }
   Segment context{segment};
   const auto selected = FilePublish::select({current_, staging_, backup_}, validate, &context);
@@ -109,6 +111,7 @@ PublishedFile PageJournal::select(uint32_t segment, uint32_t& rows) {
   return selected;
 }
 JournalResult PageJournal::recover() {
+  unsupportedReadVersion_ = false;
   ready_ = false;
   count_ = 0;
   capped_ = false;
@@ -139,6 +142,48 @@ JournalResult PageJournal::recover() {
     capped_ = count_ > limit_;
     if (capped_ && e.flags != PageEvent::Gap) {
       ready_ = false;
+      return error(JournalResult::RecoveryRequired);
+    }
+  }
+  return JournalResult::Ok;
+}
+JournalResult PageJournal::beginReadRecovery() {
+  ready_ = capped_ = readRecovering_ = recoveryTail_ = unsupportedReadVersion_ = false;
+  count_ = recoverySegment_ = 0;
+  if (!directory_ || directory_[0] != '/' || !limit_ || limit_ > MaxEvents) return error(JournalResult::Invalid);
+  if (!Storage.ready()) return error(JournalResult::IoError);
+  if (!Storage.exists(directory_)) return JournalResult::NotFound;
+  readRecovering_ = true;
+  return JournalResult::Incomplete;
+}
+JournalResult PageJournal::readRecoveryStep() {
+  if (!readRecovering_) return error(JournalResult::Invalid);
+  if (!Storage.ready()) {
+    readRecovering_ = false;
+    return error(JournalResult::IoError);
+  }
+  Segment segment{recoverySegment_};
+  const auto selected = select(recoverySegment_, segment.rows);
+  if (selected == PublishedFile::Unreadable ||
+      (selected != PublishedFile::Missing && (recoveryTail_ || count_ + segment.rows > limit_ + 1))) {
+    readRecovering_ = false;
+    return error(JournalResult::RecoveryRequired);
+  }
+  if (selected == PublishedFile::Missing)
+    recoveryTail_ = true;
+  else {
+    count_ += segment.rows;
+    if (segment.rows < SegmentRows) recoveryTail_ = true;
+  }
+  if (++recoverySegment_ < (limit_ + SegmentRows) / SegmentRows) return JournalResult::Incomplete;
+  readRecovering_ = false;
+  ready_ = true;
+  capped_ = count_ > limit_;
+  // The final step additionally verifies the last row and permanent cap marker.
+  if (count_) {
+    PageEvent last;
+    if (read(count_ - 1, last) != JournalResult::Ok || (capped_ && last.flags != PageEvent::Gap)) {
+      ready_ = capped_ = false;
       return error(JournalResult::RecoveryRequired);
     }
   }

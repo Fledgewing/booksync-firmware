@@ -55,6 +55,7 @@
 #include "../../test/simulator/AccountSurfaceScenario.h"
 #include "../../test/simulator/UpgradeNoticeScenario.h"
 #include "../../test/simulator/NativePersonalScenario.h"
+#include "../../test/simulator/DatedHistoryScenario.h"
 #include "../../test/simulator/DeviceBridgeScenario.h"
 #include "booksync/reader/ChapterCapture.h"
 #include "../../test/simulator/BatteryWidgetScenario.h"
@@ -12241,6 +12242,7 @@ void prepareSimulatorSmokeState() {
   runLifecycleProgressScenario();
   runFinishScenario();
   runLifecycleAnnotationsScenario();
+  datedHistoryScenario::run();
   runNativePersonalScenario();
   bookListProjectionScenario::run();
   runPersonalReadingScenario();

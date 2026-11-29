@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "PersonalWorker.h"
 
+#include <Logging.h>
+
 #include "Clock.h"
 namespace booksync {
 void PersonalWorker::publish() { published_.publication = ++sequence_; }
 void PersonalWorker::retire() {
+  yearAgo_.reset();
   native_.retire();
   published_.clear();
   busy_ = selecting_ = false;
@@ -23,13 +26,29 @@ bool PersonalWorker::begin(uint8_t mask, uint32_t pick, ClockStatus clock) {
     return true;
   }
   published_.localDay = (validated.utcSeconds + validated.utcOffsetSeconds) / 86400;
-  // Account history/recommendations require a saved, owner-verified provider.
-  // The native source does not infer these from file absence or session totals.
-  if (!(mask & personalWidgetBit(PersonalWidget::Highlight))) {
+  // Sequential workspaces: finish dated history and release it before the
+  // optional 80-KiB highlight locator is allocated on a constrained Classic.
+  if (mask & personalWidgetBit(PersonalWidget::YearAgo)) {
+    yearAgo_ = makeUniqueNoThrow<NativeYearAgoWorker>(index_);
+    if (!yearAgo_) {
+      LOG_ERR("BSYA", "Cannot allocate dated history workspace (%u bytes)", unsigned(sizeof(NativeYearAgoWorker)));
+      published_.yearAgo.status.state = PersonalCardState::Unavailable;
+    } else {
+      yearAgo_->begin(clock);
+      busy_ = true;
+      return true;
+    }
+  }
+  return startHighlight();
+}
+bool PersonalWorker::startHighlight() {
+  if (!(published_.requested & personalWidgetBit(PersonalWidget::Highlight))) {
+    busy_ = false;
     publish();
     return true;
   }
   if (!native_.begin()) {
+    busy_ = false;
     published_.highlight.status.state = native_.availability(PersonalKind::Highlight) == PersonalState::Oversized
                                             ? PersonalCardState::Oversize
                                             : PersonalCardState::Unavailable;
@@ -41,6 +60,15 @@ bool PersonalWorker::begin(uint8_t mask, uint32_t pick, ClockStatus clock) {
 }
 bool PersonalWorker::tick() {
   if (!busy_) return true;
+  if (yearAgo_) {
+    if (yearAgo_->busy()) {
+      yearAgo_->tick();
+      return true;
+    }
+    published_.yearAgo = yearAgo_->result();
+    yearAgo_.reset();
+    return startHighlight();
+  }
   if (native_.busy()) {
     native_.tick();
     return true;
