@@ -27,6 +27,8 @@
 
 ### Added
 
+- BookSync retains previously trusted server certificates for verified sync connections, scoped to their saved host and refreshed after changes or removal.
+
 - BookSync prepares live native annotation capture and projection with exact EPUB source anchors, scoped producer ownership and power-cut replay; worker activation follows separately.
 
 - BookSync prepares restart-safe native annotation projection with exact scoped identities, preserving unrelated bookmarks, highlights and deletion queues; live sync scheduling follows separately.

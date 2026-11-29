@@ -3182,3 +3182,20 @@ Unfinished work is retained at the 1,024-round bound. Existing captures, replies
 intents and results remain unchanged. File framing/round markers never prove a
 remote commit to another entry, account or source. Native projection/mapping must
 independently validate source, user generation, UUID and closed-reader ownership.
+
+### Retained native TLS anchor (read-only)
+
+BookSync reads the existing native server-certificate decision without rewriting,
+repairing or migrating it. The bounded record is at most 8,192 bytes: a retained
+v1 marker, canonical host, 64 lowercase hexadecimal characters for the SHA-256 of
+the certificate DER, then one PEM certificate. The private adapter owns the
+compatibility marker and path. The DER fingerprint and complete PEM framing must
+agree before an anchor is selected.
+
+The saved host excludes the port and is compared with the request's lowercase
+host after removing one trailing dot. Public ISRG roots remain available. A
+missing, malformed or other-host record contributes no additional anchor; an I/O
+or allocation failure defers the request. No path enables unverified TLS. Each
+request takes a fresh closed-file snapshot, so removal, replacement and host
+switches cannot reuse a previous anchor. TLS still verifies the chain and request
+hostname. Trust-offer presentation is outside this reader.

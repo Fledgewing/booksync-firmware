@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../../../../lib/hal/HalHttp.h"
 #include "LiveAdapter.h"
+#include "NativeTrust.h"
 #include "TransportTrust.h"
 #include "booksync/system/NetworkPhase.h"
 
@@ -8,6 +9,8 @@ namespace booksync::server {
 namespace {
 bool permitted() { return networkAdmission().permitted(); }
 class DeviceHttp final : public HttpPort {
+  // The borrower is destroyed before its retained trust snapshot.
+  NativeTrust trust_;
   HalHttp http_;
 
  public:
@@ -38,6 +41,15 @@ class DeviceHttp final : public HttpPort {
     url += "/api/v1";
     url.append(path.data(), path.size());
     if (login.authorizationUser[0] && url.rfind("https://", 0) != 0) return 0;
+    if (!trust_.prepare(url, permitted)) return 0;
+    // A retained certificate is a bounded worker allocation. Recheck after it
+    // is loaded rather than spending the admission floor on the TLS handshake.
+    const auto ready = memorySnapshot();
+    if (ready.internalFree < Admission::minimumFree || ready.internalLargest < Admission::minimumLargest) {
+      trust_.reset();
+      LOG_ERR("BSH", "Sync deferred: trust workspace below admission floor");
+      return 0;
+    }
     // Six borrowed header pairs (~192 bytes on host) avoid a second heap-backed
     // header list; the HAL's SDK copies them only for this bounded request.
     HalHttpHeader headers[6]{
@@ -49,12 +61,18 @@ class DeviceHttp final : public HttpPort {
     }
     if (!payload.empty()) headers[count++] = {"Content-Type", "application/json"};
     return http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
-                      defaultTransportRoots());
+                      trust_.selectedRoots());
   }
   int read(char* out, size_t size) override { return http_.read(out, size); }
   int finish() override { return http_.finish(); }
-  void close() override { http_.close(); }
-  void release() override { http_.reset(); }
+  void close() override {
+    http_.close();
+    trust_.reset();
+  }
+  void release() override {
+    http_.reset();
+    trust_.reset();
+  }
 };
 }  // namespace
 HttpPort& deviceHttpPort() {

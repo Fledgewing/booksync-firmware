@@ -49,7 +49,7 @@ def annotation_stack_usage(build):
     if not paths:
         raise RuntimeError('missing final adapter stack evidence')
     bounded = {'SourceFile.cpp', 'NativeCaptureGate.cpp', 'IdentityClaim.cpp', 'IdentityArchive.cpp',
-               'NativeBookmarkFile.cpp', 'NativeClippingFile.cpp', 'ChapterTextAnchor.cpp',
+               'NativeBookmarkFile.cpp', 'NativeClippingFile.cpp', 'ChapterTextAnchor.cpp', 'NativeTrust.cpp',
                'ProgressCapture.cpp', 'NativeProgress.cpp', 'NativeStateStore.cpp',
                'NativeState.cpp', 'AnnotationRecord.cpp', 'AnnotationSpool.cpp',
                'AnnotationApplication.cpp', 'AnnotationWorkspaceSD.cpp', 'AnnotationReplica.cpp',
