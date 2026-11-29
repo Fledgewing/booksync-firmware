@@ -3335,3 +3335,10 @@ metadata publication enables those filters. Missing status remains Unknown.
 Device filters require a verified local binding and an existing file, never a
 server destination or matching title. Unsupported secondary memberships, length
 and rating metadata remain explicitly unsupported by the stored source.
+
+
+Native bookmark version 6 keeps its existing uint32 timestamp field and byte
+layout. A newly created bookmark in an independently bound reader session may
+observe trusted UTC through the optional native creation-time observer. Unknown
+time remains zero; saved and legacy timestamps are never redated. This metadata
+is captured at the native add intent, independently of later worker delivery.

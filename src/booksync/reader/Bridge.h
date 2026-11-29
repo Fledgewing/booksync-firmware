@@ -21,6 +21,7 @@ class Bridge {
  public:
   Bridge();
   ~Bridge();
+  static uint32_t nativeCreationTime(std::string_view, std::string_view);
   static bool issueNativeIdentity(std::string_view, std::string_view, uint8_t*, size_t);
   uint64_t nativeOpen() const { return capture_.id(); }
   const Sample& lastObservation() const { return capture_.lastSample(); }

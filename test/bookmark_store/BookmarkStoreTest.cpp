@@ -713,9 +713,30 @@ void closedProjectionRechecksAdmissionAfterPreparedPublication() {
   assert(openBookmarkReaders == 0 && openBookmarkWriters == 0);
   std::puts("PASS: admission revocation after a prepared projection never promotes native bytes");
 }
+void newlyObservedBookmarksRetainTheirCreationClockWithoutRedatingOldRows() {
+  reset();
+  Storage.files[storePath(BOOK)] = fixture(BOOK, 1, 6);
+  assert(load());
+  const auto original = BOOKMARKS.getBookmarks()[0].timestamp;
+  native_reader_observer::creationTime = [](std::string_view kind, std::string_view book) -> uint32_t {
+    assert(kind == "bookmarks" && book == BOOK);
+    return 1735689600;
+  };
+  assert(BOOKMARKS.addBookmark(90, 0.25f, 10, "New") == BookmarkStore::AddResult::Added);
+  assert(BOOKMARKS.getBookmarks()[1].timestamp == 1735689600);
+  assert(BOOKMARKS.getBookmarks()[0].timestamp == original);
+  native_reader_observer::creationTime = nullptr;
+  assert(load());
+  assert(BOOKMARKS.getBookmarks()[1].timestamp == 1735689600);
+  assert(BOOKMARKS.getBookmarks()[0].timestamp == original);
+  assert(BOOKMARKS.addBookmark(91, 0.5f, 10, "Unknown") == BookmarkStore::AddResult::Added);
+  assert(BOOKMARKS.getBookmarks()[2].timestamp == 0);
+  std::puts("PASS: new observed bookmark clocks persist; old and unknown native dates remain unchanged");
+}
 }  // namespace
 
 int main() {
+  newlyObservedBookmarksRetainTheirCreationClockWithoutRedatingOldRows();
   closedProjectionUsesExactUuidWithoutNativeEcho();
   closedProjectionDefersUnadmittedLegacyAndNewerNativeState();
   closedProjectionSurvivesEveryNativePublicationCut();

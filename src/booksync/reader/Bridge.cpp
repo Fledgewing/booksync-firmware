@@ -30,6 +30,16 @@ std::array<char, 129> selectedServer{}, selectedAccount{};
 CaptureEntropy entropy = nullptr;
 void* entropyContext = nullptr;
 bool prepare() {
+  // The worker may have recovered this producer before the first reader opens.
+  // Hook installation belongs to reader preparation, independently of recovery.
+  native_reader_observer::identity = Bridge::issueNativeIdentity;
+  native_reader_observer::creationTime = Bridge::nativeCreationTime;
+  native_reader_observer::artifact = [](std::string_view kind, std::string_view book, const char* path, bool deleted) {
+    std::optional<RenderLock> lock;
+    if (!RenderLock::heldByCurrentTask()) lock.emplace();
+    const auto result = Bridge::artifact(kind, book, path, deleted);
+    if (result != storage::JournalResult::Ok) LOG_ERR("BSC", "Native artifact not captured: %u", unsigned(result));
+  };
   if (ready) {
     if (journal.verify() == storage::JournalResult::Ok) return true;
     ready = false;
@@ -38,13 +48,6 @@ bool prepare() {
     LOG_ERR("BSC", "Cannot create local capture directory");
     return false;
   }
-  native_reader_observer::identity = Bridge::issueNativeIdentity;
-  native_reader_observer::artifact = [](std::string_view kind, std::string_view book, const char* path, bool deleted) {
-    std::optional<RenderLock> lock;
-    if (!RenderLock::heldByCurrentTask()) lock.emplace();
-    const auto result = Bridge::artifact(kind, book, path, deleted);
-    if (result != storage::JournalResult::Ok) LOG_ERR("BSC", "Native artifact not captured: %u", unsigned(result));
-  };
   ready = journal.recover() == storage::JournalResult::Ok;
   return ready;
 }
@@ -70,6 +73,13 @@ storage::LifecycleJournal* capturedJournal() {
 Bridge::Bridge() : capture_(journal), pages_(pageQueue) {}
 Bridge::~Bridge() {
   if (active == this) active = nullptr;
+}
+uint32_t Bridge::nativeCreationTime(std::string_view kind, std::string_view path) {
+  if (!active || kind != "bookmarks" || path != active->path_ || !active->capture_.hasBoundSource() ||
+      trustedtime::clockStatus() == trustedtime::ClockSource::Unknown)
+    return 0;
+  const auto now = std::time(nullptr);
+  return now >= 946684800LL && uint64_t(now) <= UINT32_MAX ? uint32_t(now) : 0;
 }
 bool Bridge::issueNativeIdentity(std::string_view kind, std::string_view path, uint8_t* output, size_t size) {
   if (!active || path != active->path_ || !output || size != 16 || !entropy ||

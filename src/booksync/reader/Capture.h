@@ -75,6 +75,7 @@ class Capture {
     return sampled_ && previous_ == sample && closed_ == closed;
   }
   uint64_t id() const { return id_; }
+  bool hasBoundSource() const { return bound_; }
   static bool decode(std::string_view checkpoint, Sample& sample, bool& closed);
 
  private:

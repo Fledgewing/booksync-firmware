@@ -59,7 +59,8 @@ inline void runLibrarySyncScenario() {
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
   }
   const auto summary = library.catalogSummary();
-  const bool read = !std::strcmp(mode, "read");
+  const bool unknownClock = !std::strcmp(mode, "read-unknown-clock");
+  const bool read = unknownClock || !std::strcmp(mode, "read");
   const bool success = read || !std::strcmp(mode, "success");
   ok = ok && started && settled && summary.online == success;
   if (success) ok = ok && summary.books.availability == Availability::Ready && summary.books.value > 0;
@@ -90,7 +91,7 @@ inline void runLibrarySyncScenario() {
   }
   if (ok && read) {
     setNetworkReading(true);
-    trustedtime::adopt(1735689600);
+    if (!unknownClock) trustedtime::adopt(1735689600);
     {
       RenderLock lock;
       reader::Bridge capture;
@@ -103,11 +104,16 @@ inline void runLibrarySyncScenario() {
       sample.pages = 100;
       sample.totalSeconds = sample.sessionSeconds = 3;
       capture.observe(sample, "/.booksync/synthetic-reader-cache");
-      ok = ok && capture.lastObservation().nativeOpen && capture.lastObservation().observedAt;
+      ok = ok && capture.lastObservation().nativeOpen &&
+           bool(capture.lastObservation().observedAt) != unknownClock;
       BookmarkStore bookmarks;
       ok = ok && bookmarks.loadForBook("/Synthetic.epub", "Synthetic", "Fixture", "epub");
       const auto added = bookmarks.addBookmark(0, 0.1f, 100, "Synthetic chapter", 1, "Synthetic passage");
-      ok = ok && added == BookmarkStore::AddResult::Added;
+      ok = ok && added == BookmarkStore::AddResult::Added && !bookmarks.getBookmarks().empty();
+      if (ok) {
+        const auto stamp = bookmarks.getBookmarks()[bookmarks.getBookmarks().size() - 1].timestamp;
+        ok = unknownClock ? stamp == 0 : stamp >= 946684800U;
+      }
       bookmarks.unload();
       capture.observe(sample, "/.booksync/synthetic-reader-cache", true);
     }

@@ -5405,7 +5405,7 @@
         "limits",
         "uzlib.h"
       ],
-      "rationale": "F09 declared engine bridge: local observations only on the main task outside paint; native navigation, timing and persistence formats remain owned by CrossInk. F46b2b retains v6 opaque row UUIDs across edits/rename using existing record padding and one source reader; issuance is optional and generic, not inferred from coordinates or paths.",
+      "rationale": "F09 declared engine bridge: local observations only on the main task outside paint; native navigation, timing and persistence formats remain owned by CrossInk. F46b2b retains v6 opaque row UUIDs across edits/rename using existing record padding and one source reader; issuance is optional and generic, not inferred from coordinates or paths. F46c2 observes trusted creation time only for new bound bookmarks; unknown and previously stored dates remain unchanged.",
       "role": "retained-runtime"
     },
     "src/BookmarkStore.h": {
@@ -8372,7 +8372,7 @@
         "cstdint",
         "string_view"
       ],
-      "rationale": "F09 declared engine bridge: local observations only on the main task outside paint; native navigation, timing and persistence formats remain owned by CrossInk. F46b2b adds an optional main-task new-row identity issuer; missing authority leaves native data unbound. No transport or paint work.",
+      "rationale": "F09 declared engine bridge: local observations only on the main task outside paint; native navigation, timing and persistence formats remain owned by CrossInk. F46b2b adds an optional main-task new-row identity issuer; missing authority leaves native data unbound. No transport or paint work. F46c2 observes trusted creation time only for new bound bookmarks; unknown and previously stored dates remain unchanged.",
       "role": "retained-runtime"
     },
     "src/activities/reader/NearbyBookPositionSyncActivity.cpp": {

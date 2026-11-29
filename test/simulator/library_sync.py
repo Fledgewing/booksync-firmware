@@ -16,6 +16,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import urllib.request
 
 root = Path(__file__).resolve().parents[2]
 profile = sys.argv[1]
@@ -85,6 +86,22 @@ def run(name, sd, mode='success', *, secret=None, account=None, cut=None, saved=
     return entries
 
 
+def remote_bookmark():
+    # A new-sidecar exchange is a bounded read-back; it supplies no changes and
+    # cannot infer deletions. Assert actual server storage, not just HTTP traffic.
+    payload = {'deviceId': 'booksync-library-proof', 'deviceModel': 'BookSync', 'pluginVersion': 'booksync-fw-1',
+               'books': [{'hash': manifest['books'][1]['hash'], 'keys': [], 'keysComplete': True,
+                          'sidecarState': 'new', 'changes': []}]}
+    request = urllib.request.Request(upstream + '/api/v1/koreader/plugin/bookmarks/exchange',
+                                     data=json.dumps(payload).encode(),
+                                     headers={'Content-Type': 'application/json', 'x-auth-user': user, 'x-auth-key': key})
+    with urllib.request.urlopen(request, timeout=15) as reply:
+        response = json.load(reply)
+    rows = [row for group in response.get('results', []) for row in group.get('toApply', {}).get('add', [])]
+    if not any(row.get('title') == 'Synthetic passage' for row in rows):
+        raise AssertionError('Captured native bookmark did not reach server storage')
+
+
 try:
     sd = seed('main')
     first = run('first-sync', sd)
@@ -109,6 +126,7 @@ try:
     read = run('native-read-and-bookmark', sd, 'read', saved=True)
     if not any(entry['path'].endswith('/page-stats') for entry in read):
         raise AssertionError('Closed native page event never reached the real statistics endpoint')
+    remote_bookmark()
     second = os.environ.get('BOOKSYNC_E2E_SECOND_CONNECTOR')
     if second:
         connector = json.loads(Path(second).read_text())
@@ -117,6 +135,11 @@ try:
         if any(entry['path'].endswith('/page-stats') for entry in other):
             raise AssertionError('Prior-account native reading was uploaded under the new account')
         run('account-a-restored', sd, saved=True)
+    unknown = seed('unknown-clock', 10)
+    unknown_read = run('unknown-clock-read', unknown, 'read-unknown-clock')
+    unknown_restart = run('unknown-clock-restart', unknown, saved=True)
+    if any(entry['path'].endswith('/page-stats') for entry in unknown_read + unknown_restart):
+        raise AssertionError('Unknown native clock was treated as upload evidence')
     for index, point in enumerate(('return-0', 'ack-0', 'ack-1', 'ack-2', 'return-3', 'ack-3', 'ack-4')):
         cut_sd = seed('power-' + point, 2 + index)
         run('power-' + point, cut_sd, 'read', cut=point, code=86)

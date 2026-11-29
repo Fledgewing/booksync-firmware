@@ -14,6 +14,10 @@ inline Artifact artifact = nullptr;
 // or locator. Missing/failed issuance keeps the native row local and unbound.
 using Identity = bool (*)(std::string_view kind, std::string_view book, uint8_t* bytes, size_t count);
 inline Identity identity = nullptr;
+// Optional trusted UTC observation for a NEW row in the currently bound book.
+// Missing/unknown time stays zero; stored records are never dated retroactively.
+using CreationTime = uint32_t (*)(std::string_view kind, std::string_view book);
+inline CreationTime creationTime = nullptr;
 inline void published(std::string_view kind, std::string_view book, const char* path, bool deleted = false) {
   if (artifact) artifact(kind, book, path, deleted);
 }
