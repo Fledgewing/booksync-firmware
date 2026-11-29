@@ -13,6 +13,7 @@ add_executable(BookSyncNativeYearAgoTest NativeYearAgoTest.cpp
   ${REPO_ROOT}/src/booksync/storage/LifecycleJournal.cpp
   ${REPO_ROOT}/src/booksync/storage/FilePublish.cpp
   ${REPO_ROOT}/src/booksync/reader/Capture.cpp
+  ${REPO_ROOT}/src/booksync/reader/IdentityClaim.cpp
   ${REPO_ROOT}/src/booksync/reader/CaptureBinding.cpp)
 target_include_directories(BookSyncNativeYearAgoTest PRIVATE ../file_publish/stubs ${REPO_ROOT}/src ${REPO_ROOT}/lib/Memory ${REPO_ROOT}/lib/uzlib/src)
 target_link_libraries(BookSyncNativeYearAgoTest PRIVATE crosspoint_test_common GTest::gtest_main)
