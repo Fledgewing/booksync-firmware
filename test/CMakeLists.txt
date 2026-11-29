@@ -345,3 +345,4 @@ add_subdirectory(host/achievements_widget)
 add_subdirectory(host/dust_capture)
 
 add_subdirectory(host/dust_widget)
+add_subdirectory(host/glyph_widget)

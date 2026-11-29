@@ -32,7 +32,7 @@ bool ReadModel::accepts(const WindowBatchRequest& batch) {
   if (batch.statsWidgets & ~StatsMask) return false;
   const uint32_t statsBytes = (batch.statsWidgets ? sizeof(StatsWidgetBatch) : 0) + (batch.battery ? sizeof(BatteryWidgetValue) : 0);
   const uint32_t timeBytes = (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + (batch.achievements ? sizeof(AchievementWidget) : 0) + (batch.dust ? sizeof(DustWidget) : 0);
-  if (batch.timeWidgets > 3 || batch.bytes < Metadata + timeBytes) return false;
+  if (batch.timeWidgets > 7 || batch.bytes < Metadata + timeBytes) return false;
   uint32_t rows = personalWidgetRows(batch.personalWidgets);
   for (unsigned i = 0; i < batch.count; ++i) {
     const auto request = batch.windows[i];

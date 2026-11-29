@@ -5,6 +5,7 @@
 #include "booksync/interface/Models.h"
 #include "booksync/services/widgets/BookList.h"
 #include <string_view>
+#include <cstdint>
 namespace booksync {
 class RemindersFacade;
 void publishBatteryHistoryDirectory(std::string_view);
@@ -32,7 +33,8 @@ bool bindHomeBookListSource(BookListSource, ReadingScope, uint16_t year);
 void leaveLocalLibrary();
 void workLocalLibrary();
 // Pure main-loop values; safe while a network lease owns storage. Never paint.
-void workTimeWidgets(bool twelveHour = false);
+using GlyphFaceProbe = bool (*)(uint32_t, void*);
+void workTimeWidgets(bool twelveHour = false, GlyphFaceProbe = nullptr, void* context = nullptr);
 void invalidateLocalCapture();
 bool takeSourceBrowseRequest(WindowSource& source);
 bool takeIndexedOpenRequest(std::string& path);

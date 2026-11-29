@@ -360,7 +360,7 @@ LayoutEditStatus LayoutEditor::prepare(LayoutInput input, const char* device, La
                            : edit.widget == WidgetKind::When     ? "when-you-read"
                            : edit.widget == WidgetKind::Records  ? "reading-records"
                            : edit.widget == WidgetKind::Monthly  ? "monthly-reading"
-                                                                 : edit.widget == WidgetKind::Achievements ? "achievements" : edit.widget == WidgetKind::Dust ? "dust" : edit.widget == WidgetKind::Battery ? "battery" : edit.widget == WidgetKind::Clock ? "clock" : edit.widget == WidgetKind::Moon ? "moon" : nullptr;
+                                                                 : edit.widget == WidgetKind::Glyph ? "glyph" : edit.widget == WidgetKind::Achievements ? "achievements" : edit.widget == WidgetKind::Dust ? "dust" : edit.widget == WidgetKind::Battery ? "battery" : edit.widget == WidgetKind::Clock ? "clock" : edit.widget == WidgetKind::Moon ? "moon" : nullptr;
       const bool timeWidget = isTimeWidget(edit.widget) || isStatsWidget(edit.widget) || edit.widget == WidgetKind::Battery || edit.widget == WidgetKind::YearAgo || edit.widget == WidgetKind::Achievements || edit.widget == WidgetKind::Dust;
 
       if (!widget || (!std::strcmp(device, "x3") && timeWidget)) return LayoutEditStatus::Invalid;

@@ -614,6 +614,8 @@ bool Layout::installedKind(std::string_view id, bool textOnly, WidgetKind& kind)
     kind = WidgetKind::Achievements;
   else if (!textOnly && id == "dust")
     kind = WidgetKind::Dust;
+  else if (!textOnly && id == "glyph")
+    kind = WidgetKind::Glyph;
   else if (!textOnly && id == "clock")
     kind = WidgetKind::Clock;
   else if (!textOnly && id == "moon")

@@ -11189,6 +11189,14 @@
       "rationale": "F40w account/year goal and exact-current-book measured forecast; bounded F39 saved values, pure geometry, no transport, writer or paint I/O.",
       "role": "services"
     },
+    "src/booksync/services/widgets/Glyph.cpp": {
+      "rationale": "F40w Glyph: established-local-date selection, explicit actual-face support and bounded read-only native-serif sample geometry; no source I/O, network or paint allocation.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/Glyph.h": {
+      "rationale": "F40w Glyph: established-local-date selection, explicit actual-face support and bounded read-only native-serif sample geometry; no source I/O, network or paint allocation.",
+      "role": "services"
+    },
     "src/booksync/services/widgets/Goal.cpp": {
       "rationale": "F40w account/year goal and exact-current-book measured forecast; bounded F39 saved values, pure geometry, no transport, writer or paint I/O.",
       "role": "services"
@@ -11451,6 +11459,7 @@
         "booksync/ui/widgets/Continue.h",
         "booksync/ui/widgets/Dust.h",
         "booksync/ui/widgets/Forecast.h",
+        "booksync/ui/widgets/Glyph.h",
         "booksync/ui/widgets/Goal.h",
         "booksync/ui/widgets/Monthly.h",
         "booksync/ui/widgets/Moon.h",
@@ -11926,6 +11935,14 @@
     },
     "src/booksync/ui/widgets/Forecast.h": {
       "rationale": "F40w account/year goal and exact-current-book measured forecast; bounded F39 saved values, pure geometry, no transport, writer or paint I/O.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Glyph.cpp": {
+      "rationale": "F40w Glyph: established-local-date selection, explicit actual-face support and bounded read-only native-serif sample geometry; no source I/O, network or paint allocation.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Glyph.h": {
+      "rationale": "F40w Glyph: established-local-date selection, explicit actual-face support and bounded read-only native-serif sample geometry; no source I/O, network or paint allocation.",
       "role": "ui"
     },
     "src/booksync/ui/widgets/Goal.cpp": {
@@ -14152,6 +14169,7 @@
         "../../test/simulator/EditorScenario.h",
         "../../test/simulator/FilePublishScenario.h",
         "../../test/simulator/FinishScenario.h",
+        "../../test/simulator/GlyphWidgetScenario.h",
         "../../test/simulator/GoalWidgetScenario.h",
         "../../test/simulator/LayoutScenario.h",
         "../../test/simulator/LifecycleAnnotationsScenario.h",

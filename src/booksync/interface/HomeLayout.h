@@ -24,6 +24,7 @@ enum class WidgetKind : uint8_t {
   YearAgo,
   Achievements,
   Dust,
+  Glyph,
   Count
 };
 constexpr bool isStatsWidget(WidgetKind kind) {
@@ -44,7 +45,7 @@ constexpr StatsWidget statsWidgetKind(WidgetKind kind) {
          : kind == WidgetKind::Goal    ? StatsWidget::Goal
                                        : StatsWidget::Forecast;
 }
-inline bool isTimeWidget(WidgetKind kind) { return kind == WidgetKind::Clock || kind == WidgetKind::Moon; }
+inline bool isTimeWidget(WidgetKind kind) { return kind == WidgetKind::Clock || kind == WidgetKind::Moon || kind == WidgetKind::Glyph; }
 struct WidgetPlacement {
   WidgetKind kind = WidgetKind::Continue;
   WindowSource source = WindowSource::Recent;
