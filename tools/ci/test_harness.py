@@ -61,6 +61,17 @@ class HarnessTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     annotation_stack_usage(root)
 
+    def test_xtensa_clone_names_remain_visible_to_image_guards(self):
+        from retired_writers import demangle_symbols, RETIRED
+        base = '_ZN18NativeClippingFile5applyERKNS_5PatchE21NativeProjectionHooks'
+        actual = demangle_symbols('10 257 T ' + base + '$constprop$0\n', 'c++filt')
+        self.assertIn('NativeClippingFile::apply(', actual)
+        self.assertIn('.constprop.0', actual)
+        hidden = '_ZN17ReadingSyncUpload5statsEv$isra$1'
+        self.assertIsNotNone(RETIRED.search(demangle_symbols(hidden, 'c++filt')))
+        unknown = base + '$unknown$0'
+        self.assertIn('$unknown$0', demangle_symbols(unknown, 'c++filt'))
+
     def test_partitions(self):
         with tempfile.TemporaryDirectory() as directory:
             p = Path(directory) / 'partitions.csv'

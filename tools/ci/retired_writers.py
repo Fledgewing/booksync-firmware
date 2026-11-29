@@ -33,6 +33,15 @@ NATIVE_ANNOTATION_REQUIRED = (
 )
 
 
+def demangle_symbols(text, filt):
+    # Xtensa emits $constprop$N / $isra$N suffixes that GNU c++filt does not
+    # decode. Canonicalize only known compiler clone suffixes, then demangle.
+    # Preserve addresses/sizes and leave unknown decorations untouched.
+    renamed = re.sub(r'(\b_Z[A-Za-z0-9_]+)((?:\$(?:constprop|isra|part)\$[0-9]+)+)',
+                     lambda match: match[1] + match[2].replace('$', '.'), text)
+    return subprocess.check_output([str(filt)], input=renamed, text=True)
+
+
 def annotation_stack_usage(build):
     # LTO moves code generation to the link. Validate those final frames rather
     # than stale or empty per-translation-unit .su files from the bytecode pass.
@@ -82,7 +91,8 @@ def annotation_projection_symbols(symbols):
 
 
 def check(elf, nm='nm', map_path=None, environment=None):
-    symbols = subprocess.check_output([str(nm), '-C', str(elf)], text=True)
+    filt = str(nm).removesuffix('nm') + 'c++filt'
+    symbols = demangle_symbols(subprocess.check_output([str(nm), '-C', str(elf)], text=True), filt)
     # Full native Settings is retained for Pro touch recovery, but must not be
     # rooted by BookSync's bounded button-profile Settings entry. Inspect live
     # demangled ELF symbols: maps also list discarded input sections.
@@ -101,7 +111,7 @@ def check(elf, nm='nm', map_path=None, environment=None):
         # Demangle the actual map: word-boundary regexes cannot recognize C++
         # identifiers embedded in Itanium length-prefixed symbol names.
         filt = str(nm).removesuffix('nm') + 'c++filt'
-        demangled = subprocess.check_output([filt], input=mapping, text=True)
+        demangled = demangle_symbols(mapping, filt)
         writers = sorted(set(m[0] for m in RETIRED.finditer(demangled)))
         if writers:
             raise RuntimeError('retired writer symbols in map: ' + ', '.join(writers))

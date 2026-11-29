@@ -26,7 +26,8 @@ class NativeBookmarkFile final {
   bool read(size_t ordinal, Bookmark&, std::array<uint8_t, 16>&, uint64_t& generation, bool& done);
   // Exact UUID only. Preserve user generation, unrelated rows and original
   // metadata. Unsupported old formats defer to the normal native migration.
-  bool apply(const Patch&, NativeProjectionHooks);
+  // Keep the closed-file mutation entry visible in optimized image evidence.
+  __attribute__((noinline)) bool apply(const Patch&, NativeProjectionHooks);
 
   const char* currentPath() const { return current_.data(); }
 
