@@ -70,12 +70,13 @@ class Update final {
       : ports_(ports), device_(device), diagnostics_(diagnostics) {}
   Update(const Update&) = delete;
   Update& operator=(const Update&) = delete;
-  Result install(const Feed::Release& release, version::Identity installed, update_pick::Channel channel);
+  __attribute__((used, noinline)) Result install(const Feed::Release& release, version::Identity installed,
+                                                 update_pick::Channel channel);
   bool canReturn();
-  Result returnPrevious();
+  __attribute__((used, noinline)) Result returnPrevious();
   // Deferred restart gets a fresh ReadingGate/F11/F29 check on every call.
   Result restart();
-  bool recover();
+  __attribute__((used, noinline)) bool recover();
   const Receipt& receipt() const { return receipt_; }
 
  private:

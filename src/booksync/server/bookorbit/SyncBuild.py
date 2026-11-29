@@ -21,10 +21,33 @@ if phase == 'compile':
             '/lib/KOReaderSync/ChapterTextAnchor.cpp'))
         if private or storage or native:
             return sync_flags
-        # Share register-save prologues across BookSync on C3. Ordinary objects
-        # retain their existing stack gates; reader and SDK objects are outside
-        # this source boundary, and S3 never receives this RISC-V option.
-        return c3_flags if '/src/booksync/' in path and path.endswith('.cpp') else []
+        # C3 must retain the same app-slot reserve with the complete live graph.
+        # Optimize BookSync's application graph together; native CrossInk reader
+        # and SDK objects keep their existing compilation. Preserve every pure
+        # projection/reminder TU's compile-time 256/1024-byte frame gate by
+        # leaving those objects outside LTO. Native providers retain their
+        # separately checked final-link 512-byte gate above.
+        preserved = (
+            'PersonalReading.cpp', 'ReadingStats.cpp', 'BookList.cpp',
+            'SeriesPlan.cpp', 'SeriesQueue.cpp', 'SeriesQueueStore.cpp',
+            'SeriesFlow.cpp', 'Series.cpp', 'ChapterCapture.cpp',
+            'LookupPool.cpp', 'LookupHistorySource.cpp',
+            'Reminders.cpp', 'RemindersFacade.cpp', 'RemindersStore.cpp',
+            'RemindersRuntime.cpp', 'ReminderPresenter.cpp', 'DueSheet.cpp',
+            'RemindersFormat.cpp', 'ReminderSettingsScreen.cpp', 'Settings.cpp',
+            'ReminderText.cpp', 'StatsWorker.cpp', 'Continue.cpp', 'Week.cpp',
+            'Streak.cpp', 'Year.cpp', 'Monthly.cpp', 'Today.cpp', 'Pages.cpp',
+            'When.cpp', 'Records.cpp', 'Goal.cpp', 'Forecast.cpp',
+            'Battery.cpp', 'BatteryCapture.cpp', 'BatteryJournal.cpp',
+            'BatteryRuntime.cpp', 'BatteryWorker.cpp', 'NativeYearAgo.cpp',
+            'Achievements.cpp', 'AchievementsWorker.cpp',
+            'DustCapture.cpp', 'DustWorker.cpp', 'DustRuntime.cpp',
+            'Word.cpp', 'WordWorker.cpp', 'Buddy.cpp', 'Highlight.cpp', 'NextStop.cpp')
+        application = '/src/booksync/' in path and path.endswith('.cpp')
+        if c3_flags and application and not path.endswith('/Cover.cpp') and not any(
+                path.endswith('/' + name) for name in preserved):
+            return sync_flags
+        return c3_flags if application else []
     # A SCons flag generator composes with the existing stack-frame middleware;
     # a second Object middleware would try to compile an already-built object.
     env.Append(CCFLAGS=[adapter_lto])
@@ -37,6 +60,10 @@ elif phase == 'link':
     flags = ['-flto', '-fstack-usage', '-save-temps=obj']
     if env.BoardConfig().get('build.mcu') == 'esp32c3':
         flags.append('-msave-restore')
+    flags.append('-Wl,--undefined=booksync_phase_http_link')
+    # LTO can fold metadata probes to a single character. Retain the complete
+    # immutable source identity for firmware diagnostics and artifact provenance.
+    flags.append('-Wl,--undefined=_ZN8booksync7version12sourceCommitEv')
     env.Append(LINKFLAGS=flags)
 else:
     raise ValueError('unknown sync build phase')

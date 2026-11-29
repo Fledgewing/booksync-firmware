@@ -82,6 +82,7 @@ class PackagingTests(unittest.TestCase):
                 self.assertEqual([pattern for _, pattern in env['middleware']],
                                  ['*src/booksync/system/Version.cpp'])
                 self.assertIn('-Wl,--undefined=booksync_update_pick_link', env['linkflags'])
+                self.assertIn('-Wl,--undefined=_ZN8booksync7version12sourceCommitEv', env['linkflags'])
                 self.assertIn('-flto', env['linkflags'])
                 self.assertIn('-fstack-usage', env['linkflags'])
                 self.assertIn('-save-temps=obj', env['linkflags'])
@@ -94,8 +95,9 @@ class PackagingTests(unittest.TestCase):
                                'src/NativeClippingFile.cpp', 'src/booksync/reader/IdentityArchive.cpp',
                                'lib/KOReaderSync/ChapterTextAnchor.cpp'):
                     self.assertEqual(flags([], [source], env, True), ['-flto'] + save)
-                for source in ('src/booksync/services/Library.cpp',
-                               'src/booksync/storage/RemindersStore.cpp', 'src/booksync/ui/WidgetHost.cpp',
+                for source in ('src/booksync/services/Library.cpp', 'src/booksync/ui/WidgetHost.cpp'):
+                    self.assertEqual(flags([], [source], env, True), ['-flto'] + save if save else [])
+                for source in ('src/booksync/storage/RemindersStore.cpp',
                                'src/booksync/server/bookorbit/Cover.cpp'):
                     self.assertEqual(flags([], [source], env, True), save)
                 for source in ('src/activities/reader/EpubReaderActivity.cpp',

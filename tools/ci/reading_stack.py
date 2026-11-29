@@ -69,7 +69,7 @@ for source in ("SourceFile.cpp", "ProgressCapture.cpp", "NativeCaptureGate.cpp",
                "AnnotationRecord.cpp", "AnnotationSpool.cpp", "AnnotationApplication.cpp", "AnnotationWorkspaceSD.cpp",
                "AnnotationReplica.cpp", "NativeAnnotationLedger.cpp", "IdentityClaim.cpp", "IdentityArchive.cpp",
                "NativeBookmarkFile.cpp", "NativeClippingFile.cpp", "AnnotationIndex.cpp", "AnnotationNativeSD.cpp",
-               "AnnotationLocator.cpp", "ChapterTextAnchor.cpp", "NativeTrust.cpp"):
+               "AnnotationLocator.cpp", "ChapterTextAnchor.cpp", "NativeTrust.cpp", "PhaseJson.cpp", "PhasePayload.cpp", "PhaseHttp.cpp", "LifecycleFinish.cpp"):
     env.AddBuildMiddleware(bounded_native_application_frame, "*/" + source)
 env.AddBuildMiddleware(bounded_reminder_frame, "*/ReminderPresenter.cpp")
 env.AddBuildMiddleware(bounded_reminder_frame, "*/DueSheet.cpp")

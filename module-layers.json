@@ -4376,7 +4376,7 @@
         "string",
         "string_view"
       ],
-      "rationale": "F46a generic SDK HTTP wrapper owns bounded verified-framing response spooling and cancellation, with a fallible worker-session client and no protocol/account policy. Header-only for native profiles that replace board HAL sources.",
+      "rationale": "F46a/F46c1 generic SDK HTTP wrapper owns bounded verified-framing response spooling, known-length streamed request upload and cancellation, with a fallible worker-session client and no protocol/account policy. Header-only for native profiles that replace board HAL sources.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalPowerManager.cpp": {
@@ -10611,6 +10611,14 @@
       "rationale": "F18c adapter-private bounded annotation/bookmark exchanges, tombstones and durable application receipts. F15 scopes admission; only F17 supplies the writer token. No UI or external delivery activation.",
       "role": "server"
     },
+    "src/booksync/server/bookorbit/LifecycleFinish.cpp": {
+      "rationale": "F46c1 private F20 operation adapter: guarded typed endpoint writes, durable known-result checkpoint before acknowledgement, account/source admission and no replay of uncertain mutations. Physical budget root has no startup caller.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/LifecycleFinish.h": {
+      "rationale": "F46c1 private F20 operation adapter: guarded typed endpoint writes, durable known-result checkpoint before acknowledgement, account/source admission and no replay of uncertain mutations. Physical budget root has no startup caller.",
+      "role": "server"
+    },
     "src/booksync/server/bookorbit/LifecycleMatch.cpp": {
       "rationale": "F18a adapter-private bounded match protocol and F08 evidence; only a borrowed SyncOwner token may call transport. F15 sync identity and epoch gate admission; no UI dependency or outgoing activation.",
       "role": "server"
@@ -10713,6 +10721,34 @@
     },
     "src/booksync/server/bookorbit/NativeTrust.h": {
       "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, per-request reload and no insecure fallback, mutation, UI or worker scheduling.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/PhaseHttp.cpp": {
+      "rationale": "F46c1 private bounded phase wire transport: immutable SD request streaming, complete response validation, frozen reconciliation, typed phase replies and no presentation or worker scheduling.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/PhaseHttp.h": {
+      "rationale": "F46c1 private bounded phase wire transport: immutable SD request streaming, complete response validation, frozen reconciliation, typed phase replies and no presentation or worker scheduling.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/PhaseHttpLink.cpp": {
+      "rationale": "F46c1 private F20 operation adapter: guarded typed endpoint writes, durable known-result checkpoint before acknowledgement, account/source admission and no replay of uncertain mutations. Physical budget root has no startup caller.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/PhaseJson.cpp": {
+      "rationale": "F46c1 private bounded phase wire transport: immutable SD request streaming, complete response validation, frozen reconciliation, typed phase replies and no presentation or worker scheduling.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/PhaseJson.h": {
+      "rationale": "F46c1 private bounded phase wire transport: immutable SD request streaming, complete response validation, frozen reconciliation, typed phase replies and no presentation or worker scheduling.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/PhasePayload.cpp": {
+      "rationale": "F46c1 private bounded phase wire transport: immutable SD request streaming, complete response validation, frozen reconciliation, typed phase replies and no presentation or worker scheduling.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/PhasePayload.h": {
+      "rationale": "F46c1 private bounded phase wire transport: immutable SD request streaming, complete response validation, frozen reconciliation, typed phase replies and no presentation or worker scheduling.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/ProgressCapture.cpp": {

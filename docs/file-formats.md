@@ -3254,3 +3254,33 @@ boots have no continuation authority. Source verification and full path/edition
 comparisons remain mandatory. FAT modification dates are read-only file-age
 metadata and never establish an acquisition claim. Native reader progress,
 annotations, statistics and EPUB-cache formats do not change.
+
+### Private live phase workspaces and finish receipt
+
+The admitted serial worker owns disposable request/response spools, each bounded
+to 4 MiB. Request writers close before upload; the request reader opens after
+native trust selection and closes before response-reader publication. A complete
+annotation response is converted to existing BAR1 records using one reusable
+32 KiB arena. These temporary files grant no native or remote commit authority.
+The existing durable annotation workspace stages the entire decoded reply before
+application or acknowledgement; up to 600 receipts are acknowledged in repeatable
+200-row requests, and the pending reply retires only after every request succeeds.
+Only a request carrying the complete frozen key snapshot asserts wire
+`keysComplete`; empty later wire arrays cannot authorize deletions.
+
+F20's opaque journal checkpoint may contain BFH1: four marker bytes, version 1,
+one phase byte (1–4), a little-endian 16-bit matched-checkpoint length, a
+little-endian 64-bit originating journal entry ID, then the unchanged verified
+match checkpoint. The complete checkpoint remains within the journal's existing
+limit. This receipt is written only after a complete successful operation or
+idempotent local application. An uncertain remote attempt without its own receipt
+stays queued; equal current server values do not prove the earlier commit. Undo
+may borrow the original receipt's resolved identity but cannot reuse its entry ID
+as proof that compensation ran. Unknown versions, malformed lengths or mismatched
+account/source evidence remain pending. Existing native formats are unchanged.
+
+A proven, fresh remote rejection may atomically retire only the journal's current
+attempt marker. The existing capture, checkpoint and acknowledgement bits stay
+unchanged. This reuses the existing zero-attempt representation and does not
+change the journal format. An earlier uncertain attempt cannot be retired by a
+later rejection; it still requires reconciliation.

@@ -25,6 +25,13 @@ struct HttpLogin final {
   ~HttpLogin() { awards.reset(); eraseSecret(this, sizeof(*this)); }
 };
 static_assert(sizeof(HttpLogin) <= 3 * 1024);
+// Borrowed immutable request stream. The worker freezes and closes its spool
+// before openStream; offset is exact and a short read fails the transaction.
+struct HttpBody {
+  size_t size = 0;
+  size_t (*read)(void*, size_t offset, uint8_t*, size_t capacity) = nullptr;
+  void* context = nullptr;
+};
 // Worker-only HTTP body cursor. open returns only after complete framing has
 // been verified. Production streams to a bounded disposable SD spool. Nothing
 // reads a partial spool or buffers a catalog response in RAM.
@@ -33,6 +40,7 @@ class HttpPort {
   virtual ~HttpPort() = default;
   virtual int open(const HttpLogin&, const char* method, std::string_view path, std::string_view payload,
                    size_t maximum) = 0;
+  virtual int openStream(const HttpLogin&, const char*, std::string_view, HttpBody, size_t) { return 0; }
   virtual int read(char*, size_t) = 0;
   virtual int finish() = 0;
   virtual void close() = 0;

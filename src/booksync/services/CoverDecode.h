@@ -11,7 +11,8 @@ class CoverDecode {
  public:
   static constexpr uint32_t MaxInput = 512 * 1024;
   static constexpr int MaxDimension = 2048, MaxPixels = 2 * 1024 * 1024;
-  bool decode(const char* path, CoverBitmap& out, bool (*permitted)(void*) = nullptr, void* context = nullptr);
+  __attribute__((noinline)) bool decode(const char* path, CoverBitmap& out, bool (*permitted)(void*) = nullptr,
+                                        void* context = nullptr);
 
  private:
   static int draw(JPEGDRAW*);

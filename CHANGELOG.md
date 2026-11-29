@@ -33,6 +33,8 @@
 ### Added
 - Add independent compact Home viewport regression checks for approved X4 card sizes, native bezel bounds, custom grids and X3 retention.
 
+- BookSync sync transport streams bounded lifecycle requests and complete replies, protects annotation deletion evidence across chunks, and retains uncertain finish writes for reconciliation.
+
 - BookSync retains previously trusted server certificates for verified sync connections, scoped to their saved host and refreshed after changes or removal.
 
 - BookSync prepares live native annotation capture and projection with exact EPUB source anchors, scoped producer ownership and power-cut replay; worker activation follows separately.

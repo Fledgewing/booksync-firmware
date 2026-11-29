@@ -36,7 +36,8 @@ class Credentials final {
   bool proof(CredentialFamily family, storage::PublishPaths paths, uint32_t& value);
   size_t loginCount(storage::PublishPaths paths);
   bool activateWifi(storage::PublishPaths paths);
-  ImportResult restoreWifi(storage::PublishPaths destination, WifiTarget& target);
+  // Retained import authority remains a visible full-link boundary.
+  __attribute__((noinline)) ImportResult restoreWifi(storage::PublishPaths destination, WifiTarget& target);
 
  private:
   struct Workspace;

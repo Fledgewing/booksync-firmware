@@ -34,7 +34,9 @@ class Account final {
   }
   AccountSnapshot snapshot() const;
   AuthError signIn(CredentialCapture& input, DeliveryTicket expected);
-  AuthError restoreLogin(CredentialCapture& input, DeliveryTicket expected, LoginAuthorization authorization = {});
+  // Keep the retained credential authority visible to full-link diagnostics.
+  __attribute__((noinline)) AuthError restoreLogin(CredentialCapture& input, DeliveryTicket expected,
+                                                   LoginAuthorization authorization = {});
   AuthError signOut(DeliveryTicket expected);
   AuthError removeLogin(LoginKind kind, DeliveryTicket expected);
   AuthError useAccountLogin(LoginKind kind, DeliveryTicket expected);

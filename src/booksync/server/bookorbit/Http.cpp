@@ -16,6 +16,20 @@ class DeviceHttp final : public HttpPort {
  public:
   int open(const HttpLogin& login, const char* method, std::string_view path, std::string_view payload,
            size_t maximum) override {
+    return request(login, method, path, payload, maximum, {});
+  }
+  int openStream(const HttpLogin& login, const char* method, std::string_view path, HttpBody body,
+                 size_t maximum) override {
+    if (!body.size || !body.read || body.size > Catalog::MaxPageBytes) {
+      close();
+      return 0;
+    }
+    return request(login, method, path, {}, maximum, {body.size, body.read, body.context});
+  }
+
+ private:
+  int request(const HttpLogin& login, const char* method, std::string_view path, std::string_view payload,
+              size_t maximum, HalHttpUpload upload) {
     close();
     if (!permitted() || !maximum || maximum > Catalog::MaxPageBytes || path.empty() || path.front() != '/' ||
         path.find_first_of(std::string_view("\r\n\0", 3)) != path.npos)
@@ -59,10 +73,12 @@ class DeviceHttp final : public HttpPort {
       headers[count++] = {"CF-Access-Client-Id", login.authorizationUser.data()};
       headers[count++] = {"CF-Access-Client-Secret", login.authorizationSecret.data()};
     }
-    if (!payload.empty()) headers[count++] = {"Content-Type", "application/json"};
+    if (!payload.empty() || upload.read) headers[count++] = {"Content-Type", "application/json"};
     return http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
-                      trust_.selectedRoots());
+                      trust_.selectedRoots(), upload);
   }
+
+ public:
   int read(char* out, size_t size) override { return http_.read(out, size); }
   int finish() override { return http_.finish(); }
   void close() override {

@@ -123,6 +123,10 @@ SyncResult SyncOwner::step() {
   auto checkpoint = entry.checkpoint;
   const auto outcome = adapter_.syncPhase(token, {entry, selected, reconcile, &checkpoint});
   observe(SyncCheckpoint::RemoteReturned, id, phase);
+  if (outcome == PhaseOutcome::NotCommitted) {
+    if (reconcile) return SyncResult::Uncertain;
+    return journal_.notCommitted(id, selected) == JournalResult::Ok ? SyncResult::Unavailable : storageError();
+  }
   if (outcome == PhaseOutcome::Uncertain) return SyncResult::Uncertain;
   if (outcome == PhaseOutcome::Checkpointed) {
     if (checkpoint == entry.checkpoint || journal_.checkpoint(id, checkpoint) != JournalResult::Ok)
