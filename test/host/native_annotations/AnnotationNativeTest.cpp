@@ -611,3 +611,27 @@ TEST_F(AnnotationNativeTest, RemoteNativeProjectionRetainsKnownTimeAndChapterMet
 }
 
 }  // namespace
+TEST_F(AnnotationNativeTest, AppliedReplayRepairsAnInventoryNotYetPublishedBeforeAcknowledgement) {
+  auto captured = snapshot(server::AnnotationKind::Highlight);
+  auto input = incoming();
+  bool applied = false;
+  ASSERT_TRUE(
+      native->projection(server::AnnotationKind::Highlight).project(input, captured.state.nativeGeneration, applied));
+  ASSERT_TRUE(applied);
+  // A cut after native/replica commit but before initial inventory publication
+  // retains the durable operation. Replay must publish routing before its ack,
+  // including when a later change arrives in the same exchange round.
+  for (auto it = card.files.begin(); it != card.files.end();) {
+    if (it->first.ends_with("/index") || it->first.ends_with("/index.bak"))
+      it = card.files.erase(it);
+    else
+      ++it;
+  }
+  reset();
+  ASSERT_TRUE(
+      native->projection(server::AnnotationKind::Highlight).project(input, captured.state.nativeGeneration, applied));
+  ASSERT_TRUE(applied);
+  std::array<uint8_t, 16> resolved{};
+  ASSERT_TRUE(native->resolve(server::AnnotationKind::Highlight, input.change, resolved));
+  EXPECT_EQ(resolved, input.nativeId);
+}

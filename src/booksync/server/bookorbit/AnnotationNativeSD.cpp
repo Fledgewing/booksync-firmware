@@ -641,7 +641,7 @@ bool AnnotationNativeSD::project(AnnotationKind kind, const AnnotationRecord& in
         row_.change.row.key = {};
     }
     if (repeated) {
-      if (!same(prior_, row_.change.row)) return failure();
+      if (!same(prior_, row_.change.row) || !inventory(kind) || !index_->ensure(intent.nativeId)) return failure();
       applied = true;
       return true;
     }
