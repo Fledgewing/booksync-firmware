@@ -55,14 +55,23 @@ bool SourceFile::lookupDigest(std::initializer_list<std::string_view> fields, Re
   output = {};
   Hash hash;
   static_assert(sizeof(Hash) <= 256);
-  if (!hash.begin()) return false;
+  if (!hash.begin()) {
+    LOG_ERR("BSE", "Lookup digest initialization failed");
+    return false;
+  }
   for (auto field : fields) {
     uint8_t size[8];
     for (unsigned i = 0; i < 8; ++i) size[i] = uint8_t(uint64_t(field.size()) >> (8 * i));
-    if (!hash.add(size, sizeof(size)) ||
-        !hash.add(reinterpret_cast<const uint8_t*>(field.data()), field.size())) return false;
+    if (!hash.add(size, sizeof(size)) || !hash.add(reinterpret_cast<const uint8_t*>(field.data()), field.size())) {
+      LOG_ERR("BSE", "Lookup digest update failed");
+      return false;
+    }
   }
-  return hash.finish(output.bytes.data());
+  if (!hash.finish(output.bytes.data())) {
+    LOG_ERR("BSE", "Lookup digest completion failed");
+    return false;
+  }
+  return true;
 }
 bool SourceFile::verify(const SourceIdentity& source, std::string_view path) {
   if (!valid_ || source != source_ || path != path_.data()) {

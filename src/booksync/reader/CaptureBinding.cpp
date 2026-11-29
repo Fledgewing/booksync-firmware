@@ -62,9 +62,15 @@ storage::JournalResult Capture::publishOpen(std::string_view path, uint16_t form
   }
   char checkpoint[140]{};
   if (inspection) encodeSample(*inspection, true, true, checkpoint);
-  const auto result = journal_.enqueue(
-      {0, inspection ? binding.scope.server : "native", inspection ? binding.scope.account : "local-unbound",
-       "native-source", {bytes.get(), size}, inspection ? std::string_view(checkpoint, sizeof(checkpoint)) : std::string_view{}, 0}, id_);
+  const auto result =
+      journal_.enqueue({0,
+                        inspection ? binding.scope.server : "native",
+                        inspection ? binding.scope.account : "local-unbound",
+                        "native-source",
+                        {bytes.get(), size},
+                        inspection ? std::string_view(checkpoint, sizeof(checkpoint)) : std::string_view{},
+                        0},
+                       id_);
   if (result == JournalResult::Ok) {
     bound_ = true;
     if (inspection) {

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ServiceChoice.h"
+
 #include <Logging.h>
+
 #include <cstring>
 namespace booksync::storage {
 namespace {
@@ -14,18 +16,16 @@ uint32_t get(const uint8_t* p) {
   for (unsigned i = 0; i < 4; ++i) n |= uint32_t(p[i]) << (8 * i);
   return n;
 }
-}
-bool ServiceChoice::validate(FsFile& file, void*) {
+}  // namespace
+bool NativeServiceChoice::validate(FsFile& file, void*) {
   uint8_t bytes[16];
   return file.fileSize() == sizeof(bytes) && file.read(bytes, sizeof(bytes)) == sizeof(bytes) &&
-      !std::memcmp(bytes, "BSV1\1\0\0\0", 8) && !bytes[10] && !bytes[11] &&
-      get(bytes + 12) == checksum(bytes);
+         !std::memcmp(bytes, "BSV1\1\0\0\0", 8) && !bytes[10] && !bytes[11] && get(bytes + 12) == checksum(bytes);
 }
-bool ServiceChoice::load(uint16_t& out) {
+bool NativeServiceChoice::load(uint16_t& out) {
   out = 0;
   const auto selected = FilePublish::select(paths_, validate);
-  if (selected == PublishedFile::Unreadable ||
-      (Storage.exists(paths_.current) && selected != PublishedFile::Current)) {
+  if (selected == PublishedFile::Unreadable || (Storage.exists(paths_.current) && selected != PublishedFile::Current)) {
     LOG_ERR("BSSC", "Saved service choice unavailable; retained");
     return false;
   }
@@ -41,7 +41,7 @@ bool ServiceChoice::load(uint16_t& out) {
   out = uint16_t(bytes[8]) | uint16_t(bytes[9]) << 8;
   return true;
 }
-bool ServiceChoice::save(uint16_t selected) {
+bool NativeServiceChoice::save(uint16_t selected) {
   uint16_t prior;
   if (!load(prior)) return false;
   uint8_t bytes[16]{};

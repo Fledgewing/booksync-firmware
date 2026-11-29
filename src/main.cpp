@@ -1,4 +1,3 @@
-#include "booksync/system/DustRuntime.h"
 #include <Arduino.h>
 #include <BoardConfig.h>
 #include <CrossInkHalFrontlight.h>
@@ -27,10 +26,11 @@
 
 #include <cstdlib>
 
-#include "booksync/system/NetworkPhase.h"
 #include "booksync/system/BatteryRuntime.h"
-#include "booksync/system/SleepRuntime.h"
+#include "booksync/system/DustRuntime.h"
+#include "booksync/system/NetworkPhase.h"
 #include "booksync/system/ReminderPresenter.h"
+#include "booksync/system/SleepRuntime.h"
 #include "sync/ProgressBookIterator.h"
 #include "util/PluginEvents.h"
 #if !defined(SIMULATOR) && !FREEINK_MCU_C3
@@ -253,7 +253,6 @@ EpdFontFamily seriesNumberFontFamily(&seriesNumberFont);
 
 EpdFont smallFont(&inter_8_regular);
 EpdFontFamily smallFontFamily(&smallFont);
-
 
 const EpdFont uiSymbols10Font(&ui_symbols_10);
 
@@ -2101,7 +2100,8 @@ void loop() {
   bool reminderFreshInput = gpio.wasAnyPressed();
 #if CROSSINK_APP_CAP_TOUCH
   float reminderTouchX = 0.0f, reminderTouchY = 0.0f;
-  reminderFreshInput = reminderFreshInput || gpio.wasTouchDown(reminderTouchX, reminderTouchY) || gpio.wasHomeKeyPressed();
+  reminderFreshInput =
+      reminderFreshInput || gpio.wasTouchDown(reminderTouchX, reminderTouchY) || gpio.wasHomeKeyPressed();
 #endif
   if (reminderFreshInput) booksync::reminderInput();
 

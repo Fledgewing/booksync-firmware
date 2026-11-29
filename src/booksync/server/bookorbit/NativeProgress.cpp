@@ -17,8 +17,17 @@ bool NativeProgress::freeze(const storage::JournalEntry& entry, const storage::P
     return false;
   }
   const auto& opened = gate_.opened();
-  frozen_ = {scope_,  opened.binding.source, entry.id,      gate_.sample().nativeOpen, entry.payload, value,
-             deliver, wasOverride,           entry.document};
+  // Populate reusable metadata directly; a second aggregate adds a large
+  // temporary to the final C3 LTO frame.
+  frozen_.scope = scope_;
+  frozen_.source = opened.binding.source;
+  frozen_.entry = entry.id;
+  frozen_.nativeOpen = gate_.sample().nativeOpen;
+  frozen_.payload = entry.payload;
+  frozen_.value = value;
+  frozen_.deliver = deliver;
+  frozen_.wasOverride = wasOverride;
+  frozen_.document = entry.document;
   return capture_.freeze(frozen_);
 }
 bool NativeProgress::restoreProjection() {

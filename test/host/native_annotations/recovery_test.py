@@ -225,5 +225,49 @@ class RecoveryTest(unittest.TestCase):
             self.assertEqual(list(Path(temporary).iterdir()), [path])
 
 
+class RuntimeRecovery(unittest.TestCase):
+    def fixtures(self):
+        scope = b'BSC3' + struct.pack('<I', 1) + bytes(range(32)) + bytes(range(1, 17)) + bytes(range(2, 18))
+        choice = b'BSV1' + struct.pack('<IHH', 1, 1, 0)
+        check = b'BCK1' + struct.pack('<IQHH', 1, 1735689600, 6, 7)
+        check += struct.pack('<I', recovery.checksum(b'serveraccount', recovery.checksum(check))) + b'serveraccount'
+        archive = b'BNA1' + struct.pack('<IIQI', 1, 2, 9, 0) + struct.pack('<QQ', 3, 9)
+        source = bytes([1]) + bytes(15) + bytes([2]) + bytes(15) + bytes([3]) + bytes(31)
+        payload = struct.pack('<4s6H', b'BSO3', 1, 10, 6, 7, 5, 0) + source + b'/book.epubserveraccountproof'
+        prepared = b'BPC1' + struct.pack('<II', len(payload), recovery.checksum(payload)) + payload
+        sample = bytearray(140)
+        sample[:4] = b'BSC2'
+        sample[4] = 1
+        struct.pack_into('<Q', sample, 132, 7)
+        promotion = b'BPD1' + struct.pack('<QQB', 1, 7, 1) + sample
+        return [prepared, promotion, scope + struct.pack('<I', recovery.checksum(scope)),
+                choice + struct.pack('<I', recovery.checksum(choice)), check,
+                archive + struct.pack('<I', recovery.checksum(archive))]
+
+    def test_runtime_records_round_trip_without_private_fields(self):
+        for data in self.fixtures():
+            with self.subTest(tag=data[:4]):
+                result = recovery.inspect_stream(io.BytesIO(data))
+                self.assertTrue(result['valid'])
+                self.assertNotIn('server', json.dumps(result))
+
+    def test_runtime_truncation_trailing_and_corruption_fail_closed(self):
+        for data in self.fixtures():
+            for end in range(len(data)):
+                with self.assertRaises(ValueError):
+                    recovery.inspect_stream(io.BytesIO(data[:end]))
+            for broken in (data + b'x', data[:-1] + bytes([data[-1] ^ 1])):
+                with self.assertRaises(ValueError):
+                    recovery.inspect_stream(io.BytesIO(broken))
+
+    def test_archive_inspection_streams_in_eight_byte_steps(self):
+        class Bounded(io.BytesIO):
+            def read(self, size=-1):
+                if size < 0 or size > 20:
+                    raise AssertionError('unbounded runtime inspection')
+                return super().read(size)
+        self.assertTrue(recovery.inspect_stream(Bounded(self.fixtures()[-1]))['valid'])
+
+
 if __name__ == '__main__':
     unittest.main()

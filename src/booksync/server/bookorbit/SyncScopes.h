@@ -5,7 +5,7 @@
 namespace booksync::server {
 struct SyncScope {
   std::array<char, 35> server{}, account{};
-  storage::ScopeView view() const { return {server.data(), account.data()}; }
+  storage::ScopeView scopeTokens() const { return {server.data(), account.data()}; }
 };
 // One immutable authority per retained connector. The 256-bit input is only a
 // routing/integrity lookup, never identity. Both namespace UUIDs are independent

@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "LiveSync.h"
 #include <Logging.h>
 #include <Memory.h>
+
 #include <cstdio>
 #include <cstring>
 #include <optional>
+
 #include "AnnotationNativeSD.h"
+#include "LiveSync.h"
+#include "NativeDelivery.h"
 #include "NativeProgress.h"
 #include "NativeState.h"
-#include "NativeDelivery.h"
 namespace booksync::server {
 struct LiveSync::NativeFrame {
   LiveSync& owner;
@@ -19,15 +21,18 @@ struct LiveSync::NativeFrame {
   std::array<char, 96> root{};
   explicit NativeFrame(LiveSync& value) : owner(value) {}
   bool prepare(const storage::JournalEntry& entry) {
-    if (!admitted(&owner) || !reader::Capture::decodeOpen(entry.payload, open) || !open.bound ||
-        open.binding.scope != owner.scope_.view()) return false;
+    if (!workerPermitted(&owner) || !reader::Capture::decodeOpen(entry.payload, open) || !open.bound ||
+        open.binding.scope != owner.scope_.scopeTokens())
+      return false;
     storage::Revision digest;
     const auto& source = open.binding.source;
     if (!storage::SourceFile::lookupDigest(
-          {owner.scope_.server.data(), owner.scope_.account.data(),
-           {reinterpret_cast<const char*>(source.book.bytes.data()), source.book.bytes.size()},
-           {reinterpret_cast<const char*>(source.edition.bytes.data()), source.edition.bytes.size()},
-           {reinterpret_cast<const char*>(source.revision.bytes.data()), source.revision.bytes.size()}}, digest))
+            {owner.scope_.server.data(),
+             owner.scope_.account.data(),
+             {reinterpret_cast<const char*>(source.book.bytes.data()), source.book.bytes.size()},
+             {reinterpret_cast<const char*>(source.edition.bytes.data()), source.edition.bytes.size()},
+             {reinterpret_cast<const char*>(source.revision.bytes.data()), source.revision.bytes.size()}},
+            digest))
       return false;
     constexpr char digits[] = "0123456789abcdef";
     for (size_t i = 0; i < digest.bytes.size(); ++i) {
@@ -40,11 +45,12 @@ struct LiveSync::NativeFrame {
     std::snprintf(suffix, sizeof(suffix), ".progress-%llu", static_cast<unsigned long long>(entry.id));
     if (!progressCapture.set("/.booksync/native-", route.data(), suffix) ||
         !state.set("/.booksync/native-", route.data(), ".state") ||
-        !position.set("/.booksync/native-", route.data(), ".position")) return false;
+        !position.set("/.booksync/native-", route.data(), ".position"))
+      return false;
     const auto n = std::snprintf(root.data(), root.size(), "/.booksync/replica-%s", route.data());
     if (n <= 0 || size_t(n) >= root.size()) return false;
     file = makeUniqueNoThrow<storage::SourceFile>(storage::BindingView{open.binding.scope, {}, open.path, source},
-                                                 admitted, &owner);
+                                                  workerPermitted, &owner);
     return file && file->verify(source, open.path);
   }
   struct StateOwner {
@@ -52,10 +58,10 @@ struct LiveSync::NativeFrame {
     std::unique_ptr<char[]> currentBytes{makeUniqueNoThrow<char[]>(NativeStateStore::MaxBytes)};
     NativeStateStore captured, current;
     NativeState evidence;
-    explicit StateOwner(NativeFrame& frame)
-        : captured(frame.stateCapture.view(), capturedBytes.get(), NativeStateStore::MaxBytes),
-          current(frame.state.view(), currentBytes.get(), NativeStateStore::MaxBytes),
-          evidence(frame.owner.account_, frame.owner.scope_.view(), *frame.file, captured, current) {}
+    __attribute__((noinline)) explicit StateOwner(NativeFrame& frame)
+        : captured(frame.stateCapture.publicationPaths(), capturedBytes.get(), NativeStateStore::MaxBytes),
+          current(frame.state.publicationPaths(), currentBytes.get(), NativeStateStore::MaxBytes),
+          evidence(frame.owner.account_, frame.owner.scope_.scopeTokens(), *frame.file, captured, current) {}
     bool ready() const { return capturedBytes && currentBytes; }
   };
   struct ProgressOwner {
@@ -64,11 +70,11 @@ struct LiveSync::NativeFrame {
     ProgressCapture captured;
     storage::PositionStore current;
     NativeProgress evidence;
-    explicit ProgressOwner(NativeFrame& frame)
-        : captured(frame.progressCapture.view(), capturedBytes.get(), ProgressCapture::MaxBytes),
-          current(frame.position.view()),
-          evidence(frame.owner.account_, frame.owner.scope_.view(), *frame.file, captured, current,
-                    currentBytes.get(), storage::PositionStore::MaxBytes) {}
+    __attribute__((noinline)) explicit ProgressOwner(NativeFrame& frame)
+        : captured(frame.progressCapture.publicationPaths(), capturedBytes.get(), ProgressCapture::MaxBytes),
+          current(frame.position.publicationPaths()),
+          evidence(frame.owner.account_, frame.owner.scope_.scopeTokens(), *frame.file, captured, current,
+                   currentBytes.get(), storage::PositionStore::MaxBytes) {}
     bool ready() const { return capturedBytes && currentBytes; }
   };
   struct AnnotationOwner {
@@ -77,14 +83,14 @@ struct LiveSync::NativeFrame {
     EpubAnnotationLocator locator;
     AnnotationNativeSD native;
     AnnotationWorkspaceSD workspace;
-    AnnotationOwner(NativeFrame& frame, const storage::JournalEntry& entry)
-        : native({frame.owner.scope_.view(), frame.open.binding.source, frame.open.path, {}, {}, entry.document},
-                 *frame.file, locator, frame.root.data(), record.get(), nativeBytes.get(), AnnotationRecordCodec::MaxBytes,
-                 admitted, issue, barrier, &frame.owner),
-          workspace(frame.owner.account_, frame.owner.scope_.view(), *frame.file, native, frame.root.data(),
+    __attribute__((noinline)) AnnotationOwner(NativeFrame& frame, const storage::JournalEntry& entry)
+        : native({frame.owner.scope_.scopeTokens(), frame.open.binding.source, frame.open.path, {}, {}, entry.document},
+                 *frame.file, locator, frame.root.data(), record.get(), nativeBytes.get(),
+                 AnnotationRecordCodec::MaxBytes, workerPermitted, issue, barrier, &frame.owner),
+          workspace(frame.owner.account_, frame.owner.scope_.scopeTokens(), *frame.file, native, frame.root.data(),
                     record.get(), nativeBytes.get(), AnnotationRecordCodec::MaxBytes) {}
     static bool barrier(void* context, const char* path) {
-      return admitted(context) && storage::FilePublish::syncParent(path) && admitted(context);
+      return workerPermitted(context) && storage::FilePublish::syncParent(path) && workerPermitted(context);
     }
     bool ready() const { return record && nativeBytes; }
   };
@@ -113,23 +119,33 @@ PhaseOutcome LiveSync::phase(const SyncWriterToken& token, const PhaseRequest& r
   // Separate buffers preserve evidence views across transport parsing/writeback.
   auto arena = makeUniqueNoThrow<char[]>(PhaseHttp::ScratchBytes);
   auto wire = arena ? makeUniqueNoThrow<PhaseHttp>(http_, login_, PhaseDevice{request_.device, {}}, arena.get(),
-                                                  PhaseHttp::ScratchBytes, request_.permitted) : nullptr;
+                                                   PhaseHttp::ScratchBytes, request_.permitted)
+                    : nullptr;
   if (!wire) {
     LOG_ERR("BSS", "Native phase transport allocation deferred");
     return request.reconcile ? PhaseOutcome::Unavailable : PhaseOutcome::NotCommitted;
   }
   wire->beginPhase();
+  const auto outcome = dispatch(token, request, *wire);
+  // A complete phase can contain many annotation exchanges and ACK batches.
+  // Only a fresh phase with no possible earlier mutation may retire its attempt.
+  if (!request.reconcile && !wire->mutationPossible() && outcome != PhaseOutcome::Confirmed &&
+      outcome != PhaseOutcome::Checkpointed)
+    return PhaseOutcome::NotCommitted;
+  return outcome;
+}
+PhaseOutcome LiveSync::dispatch(const SyncWriterToken& token, const PhaseRequest& request, PhaseHttp& wire) {
   auto outcome = PhaseOutcome::Unavailable;
   if (request.phase == storage::LifecyclePhase::Match || request.phase == storage::LifecyclePhase::Stats) {
-    auto evidence = makeUniqueNoThrow<NativeEvidence>(account_, scope_.view(), pages_);
+    auto evidence = makeUniqueNoThrow<NativeEvidence>(account_, scope_.scopeTokens(), pages_);
     if (evidence) {
       if (request.phase == storage::LifecyclePhase::Match) {
-        LifecycleMatch handler(account_, *evidence, *wire, output_.get(), storage::LifecycleJournal::MaxCheckpoint);
+        LifecycleMatch handler(account_, *evidence, wire, output_.get(), storage::LifecycleJournal::MaxCheckpoint);
         outcome = handler.run(token, request);
       } else {
         auto batch = makeUniqueNoThrow<StatsEvent[]>(LifecycleStats::Batch);
         if (batch) {
-          LifecycleStats handler(account_, *evidence, *wire, batch.get(), LifecycleStats::Batch, output_.get(),
+          LifecycleStats handler(account_, *evidence, wire, batch.get(), LifecycleStats::Batch, output_.get(),
                                  storage::LifecycleJournal::MaxCheckpoint);
           outcome = handler.run(token, request);
         }
@@ -140,30 +156,31 @@ PhaseOutcome LiveSync::phase(const SyncWriterToken& token, const PhaseRequest& r
     if (frame && frame->prepare(request.entry)) {
       if (request.phase == storage::LifecyclePhase::Annotations) {
         auto annotations = makeUniqueNoThrow<NativeFrame::AnnotationOwner>(*frame, request.entry);
-        if (annotations && annotations->ready() && delivery_->claims(frame->open.binding.source, &annotations->native,
-              [](void* native, std::string_view claim) { return static_cast<AnnotationNativeSD*>(native)->archive(claim); })) {
-          LifecycleAnnotations handler(account_, annotations->workspace, *wire);
+        if (annotations && annotations->ready() &&
+            delivery_->claims(frame->open.binding.source, &annotations->native,
+                              [](void* native, std::string_view claim) {
+                                return static_cast<AnnotationNativeSD*>(native)->archive(claim);
+                              })) {
+          LifecycleAnnotations handler(account_, annotations->workspace, wire);
           outcome = handler.run(token, request);
         }
       } else if (request.phase == storage::LifecyclePhase::State) {
         auto state = makeUniqueNoThrow<NativeFrame::StateOwner>(*frame);
         if (state && state->ready()) {
-          LifecycleState handler(account_, state->evidence, *wire, output_.get(), storage::LifecycleJournal::MaxCheckpoint);
+          LifecycleState handler(account_, state->evidence, wire, output_.get(),
+                                 storage::LifecycleJournal::MaxCheckpoint);
           outcome = handler.run(token, request);
         }
       } else if (request.phase == storage::LifecyclePhase::Progress) {
         auto progress = makeUniqueNoThrow<NativeFrame::ProgressOwner>(*frame);
         if (progress && progress->ready()) {
-          LifecycleProgress handler(account_, progress->evidence, *wire, output_.get(), storage::LifecycleJournal::MaxCheckpoint);
+          LifecycleProgress handler(account_, progress->evidence, wire, output_.get(),
+                                    storage::LifecycleJournal::MaxCheckpoint);
           outcome = handler.run(token, request);
         }
       }
     }
   }
-  // A complete phase can contain many annotation exchanges and ACK batches.
-  // Only a fresh phase with no possible earlier mutation may retire its attempt.
-  if (!request.reconcile && !wire->mutationPossible() && outcome != PhaseOutcome::Confirmed &&
-      outcome != PhaseOutcome::Checkpointed) return PhaseOutcome::NotCommitted;
   return outcome;
 }
 }  // namespace booksync::server

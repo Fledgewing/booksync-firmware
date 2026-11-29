@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "LibrarySync.h"
+
 #include <Arduino.h>
 #include <Logging.h>
 #include <StatsIdentity.h>
+#include <TrustedTime.h>
 #include <WifiCredentialStore.h>
+
 #include <atomic>
+#include <ctime>
+
 #include "../../../lib/hal/HalSyncNetwork.h"
 #include "NetworkPhase.h"
 #include "SyncRuntime.h"
 #include "Upgrade.h"
 #include "Worker.h"
 #include "activities/RenderLock.h"
-#include "booksync/services/Account.h"
 #include "booksync/reader/Bridge.h"
+#include "booksync/services/Account.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/services/ServerAdapter.h"
@@ -21,7 +26,8 @@ namespace booksync {
 namespace {
 Account* account = nullptr;
 ServerAdapter* adapter = nullptr;
-storage::ServiceChoice choice{{"/.booksync/service.choice", "/.booksync/service.choice.tmp", "/.booksync/service.choice.bak"}};
+storage::NativeServiceChoice choice{
+    {"/.booksync/service.choice", "/.booksync/service.choice.tmp", "/.booksync/service.choice.bak"}};
 uint8_t selected = 0;
 std::atomic<bool> canceled{false};
 Admission::Token tls, catalog;
@@ -48,6 +54,11 @@ void run(void*) {
   publication = {};
   if (permit()) result = adapter->synchronize(*account, request, publication);
 }
+uint64_t wallClock() {
+  if (trustedtime::clockStatus() == trustedtime::ClockSource::Unknown) return 0;
+  const auto now = std::time(nullptr);
+  return now > 0 ? uint64_t(now) : 0;
+}
 SyncContext context() {
   SyncContext state;
   state.now = millis();
@@ -68,7 +79,7 @@ bool start(void*, const SyncContext& state) {
   tls = networkAdmission().acquire(Resource::Tls);
   catalog = networkAdmission().acquire(Resource::Catalog);
   canceled.store(false);
-  request = {state.owner, device.data(), permit, HalSyncNetwork::entropy, nullptr, connect};
+  request = {state.owner, device.data(), permit, HalSyncNetwork::entropy, nullptr, wallClock, connect};
   if (tls && catalog && startNetworkWorker(run, nullptr)) {
     active = true;
     return true;
@@ -92,12 +103,14 @@ SyncCompletion poll(void*) {
   if (canceled.load()) return SyncCompletion::Unavailable;
   {
     RenderLock lock;
-    publishSyncCatalog(publication.scope(), request.owner, result == SyncWorkResult::Complete);
+    publishSyncCatalog(publication.scope(), request.owner, result == SyncWorkResult::Complete,
+                       publication.lastCheckUtc);
     invalidateLocalCapture();
     reader::setCaptureContext(publication.scope(), HalSyncNetwork::entropy);
   }
-  return result == SyncWorkResult::Complete ? SyncCompletion::Complete :
-         result == SyncWorkResult::More ? SyncCompletion::More : SyncCompletion::Unavailable;
+  return result == SyncWorkResult::Complete ? SyncCompletion::Complete
+         : result == SyncWorkResult::More   ? SyncCompletion::More
+                                            : SyncCompletion::Unavailable;
 }
 SyncRuntime runtime{{nullptr, start, cancel, poll}};
 bool select(void*, uint8_t value) {

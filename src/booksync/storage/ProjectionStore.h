@@ -11,6 +11,7 @@ namespace booksync::storage {
 class ProjectionStore {
  public:
   ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope);
+  ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope, std::string_view domain);
   ProjectionStore(const ProjectionStore&) = delete;
   ProjectionStore& operator=(const ProjectionStore&) = delete;
   bool recover();
@@ -23,6 +24,7 @@ class ProjectionStore {
   bool read(BookKey key, CatalogRow& row);
   ~ProjectionStore() { cancel(); }
   Index& index() { return index_; }
+  bool exactStatus() const { return exactStatus_; }
 
  private:
   const uint32_t owner_;
@@ -36,7 +38,7 @@ class ProjectionStore {
   Index index_;
   FsFile catalog_;
   uint32_t pendingGeneration_ = 0, pendingCount_ = 0;
-  bool failed_ = false;
+  bool failed_ = false, exactStatus_ = false;
   bool validCatalog();
 };
 static_assert(sizeof(ProjectionStore) <= 3 * 1024);

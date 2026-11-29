@@ -3,8 +3,8 @@
 
 #include <array>
 
-#include "booksync/storage/NativeArchive.h"
 #include "booksync/services/NativeHistory.h"
+#include "booksync/storage/NativeArchive.h"
 using namespace booksync::storage;
 namespace {
 constexpr PublishPaths producerPaths{"/producer", "/producer.tmp", "/producer.bak"};

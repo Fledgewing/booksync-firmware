@@ -8,7 +8,7 @@ void projectSyncWidget(SyncInput input, TimeProjection options, SyncWidget& out)
   out.scope = input.account.ticket;
   if (!startTimeCard(options, out.status, sizeof(out))) {
     out.canSync = options.enabled && options.availability == TimeCardState::Empty && input.account.available &&
-                  input.account.signedIn && input.account.syncSupported && input.account.syncReady;
+                  input.account.selectedService && input.account.syncSupported && input.account.syncReady;
     return;
   }
   const auto& account = input.account;
@@ -17,8 +17,8 @@ void projectSyncWidget(SyncInput input, TimeProjection options, SyncWidget& out)
     out.issue = SyncIssue::Unsupported;
     return;
   }
-  const bool connected =
-      account.available && account.signedIn && account.syncReady && account.ticket.owner && account.ticket.epoch;
+  const bool connected = account.available && account.selectedService && account.syncSupported && account.syncReady &&
+                         account.ticket.owner && account.ticket.epoch;
   const bool saved = input.checkKnown && input.resultOwner.owner && input.resultOwner.epoch &&
                      input.resultOwner.owner == account.ticket.owner && input.resultOwner.epoch == account.ticket.epoch;
   out.canSync = connected;

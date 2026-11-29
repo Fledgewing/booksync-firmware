@@ -3284,3 +3284,54 @@ attempt marker. The existing capture, checkpoint and acknowledgement bits stay
 unchanged. This reuses the existing zero-attempt representation and does not
 change the journal format. An earlier uncertain attempt cannot be retired by a
 later rejection; it still requires reconciliation.
+
+
+## BookSync live worker records (F46c2)
+
+All integers below are little endian. FNV-1a uses basis 2166136261 and multiplier
+16777619. F06 publishes each mutable record with `.tmp` and `.bak`; staging files
+never authorize a reader. Unknown or corrupt current records are retained and
+block replacement. These are private SD records, never UI or wire models.
+
+| Tag | Layout and integrity |
+| --- | --- |
+| `BSC3` | 76 bytes: tag, version 1 (u32), routing-only SHA-256 at 8, independent server/account UUIDs at 40/56, FNV of bytes 0–71 at 72. UUIDs become opaque `s-`/`a-` tokens; credentials are absent. Secret rotation preserves authority. |
+| `BSV1` | 16 bytes: tag, version 1 (u32), neutral service choice (u16) at 8, two reserved zero bytes, FNV of bytes 0–11 at 12. Missing means local service. |
+| `BCK1` | 24-byte header plus exact server/account scope: tag, version 1 (u32), actual successful check UTC (u64) at 8, scope lengths (u16 each) at 16/18, checksum at 20 over header bytes 0–19 followed by both scope fields. Each scope is 1–128 bytes; unknown time is never saved. |
+| `BPC1` | 12-byte header followed by complete `BSO2` or `BSO3`: tag, payload length (u32), payload FNV (u32). Maximum 2524 bytes. Reader lookup must match full captured scope/path, never a filename alone. |
+| `BPD1` | A 161-byte checkpoint inside an F07 `native-promotion` record retaining the original complete payload and scope: tag, child journal ID (u64) at 4, original native open ID (u64) at 12, done flag at 20, exact closed 140-byte `BSC2` at 21. Publish before running the child; publish done before retiring it. This prevents duplicate promotion after a cut. |
+| `BNA1` | 24-byte header: tag, version 1 (u32), generation count (u32) at 8, highest native ID (u64) at 12, reserved zero u32 at 20. Follow with strictly increasing u64 generation IDs and a final FNV of all preceding bytes. At most 100000 generations, streamed with bounded scratch. |
+
+`BSO3` has the exact `BSO2` layout but represents closed source inspection with
+an empty page range. It creates no reading time, session, opening history or
+outgoing position. Its prepared binding permits a subsequent genuine native
+reader visit to issue `BSO2` evidence under that immutable scope.
+
+Before freeing producer capacity, copy its complete verified F07 bytes to
+`reader-visit-<20-digit-highest-ID>.journal`, publish that generation in `BNA1`,
+and verify the exact copy again before retirement. Archives retain the original
+native/local-unbound envelopes and checkpoints without manufacturing remote
+acknowledgements. History readers stream archive generations and the current
+producer, deduplicating monotonically by original native ID.
+
+The read-only `src/booksync/server/bookorbit/recovery.py` inspector recognizes
+these formats (including extracted `BPD1` checkpoints) and emits structural
+summaries without private fields. Copy complete current/backup files before
+inspection; do not edit or delete uncertain state to force a replay.
+
+Inventory uses a separate `inventory-v1` ProjectionStore cache domain while
+preserving the exact opaque account scope in every header. The main projection
+joins complete metadata to the ascending inventory by numeric alias with bounded
+binary search. Both use the existing checksummed catalog/index formats; the
+main saved generation is retained if the feeds disagree.
+
+
+Catalog projection headers now write `BCP3`, retaining the fixed row size and
+checksum layout. The reading byte extends 0 Unknown / 1 Unstarted / 2 InProgress /
+3 Finished with 4 WantToRead / 5 Rereading / 6 OnHold / 7 Abandoned. `BCP2` remains
+readable with its original 0–3 bound, but cannot advertise exact status filtering
+because its prior normalization combined several states. Only a complete new
+metadata publication enables those filters. Missing status remains Unknown.
+Device filters require a verified local binding and an existing file, never a
+server destination or matching title. Unsupported secondary memberships, length
+and rating metadata remain explicitly unsupported by the stored source.

@@ -22,7 +22,10 @@ struct HttpLogin final {
   std::unique_ptr<AchievementSummary> awards;
   uint64_t awardsRevision = 0;
   bool awardsWanted = false, awardsStale = false;
-  ~HttpLogin() { awards.reset(); eraseSecret(this, sizeof(*this)); }
+  ~HttpLogin() {
+    awards.reset();
+    eraseSecret(this, sizeof(*this));
+  }
 };
 static_assert(sizeof(HttpLogin) <= 3 * 1024);
 // Borrowed immutable request stream. The worker freezes and closes its spool
@@ -73,6 +76,7 @@ class LiveAdapter final : public ServerAdapter {
   bool selectSyncSession(uint32_t owner) override;
   void endSyncSession() override;
   bool startCatalog(std::string_view device) override;
+  bool startMetadata(std::string_view device);
   bool requestAchievementSummary(uint32_t owner) override;
   bool cachedAchievementSummary(uint32_t, AchievementSummary&, uint64_t&, bool&) const override;
   CatalogSource* catalogSource() override;
@@ -81,6 +85,9 @@ class LiveAdapter final : public ServerAdapter {
   PhaseOutcome syncPhase(const SyncWriterToken& token, const PhaseRequest& request) override {
     return phaseCall_ ? phaseCall_(phaseContext_, token, request) : PhaseOutcome::Unavailable;
   }
+  // F20's wire handler is built, but Library has no native finish intent/apply
+  // port yet. Keep its existing interface explicitly off; no fabricated proof.
+  PhaseOutcome finishPhase(const SyncWriterToken&, const FinishRequest&) override { return PhaseOutcome::Unavailable; }
   CommandStatus deliver(const SyncWriterToken&, Intent) override { return CommandStatus::Unavailable; }
 
  private:

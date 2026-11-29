@@ -173,7 +173,6 @@ TEST(SourceFile, CooperativeVerificationUsesWholeContentAndChecksFinalClose) {
   EXPECT_EQ(card.handles, 0);
 }
 
-
 TEST(SourceFile, InitialProbeHashesWithoutGrantingAnySourceIdentity) {
   card = {};
   card.files["/book.epub"] = "synthetic edition";

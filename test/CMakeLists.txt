@@ -372,3 +372,5 @@ add_subdirectory(host/sync_scopes)
 add_subdirectory(host/native_archive)
 
 add_subdirectory(host/service_choice)
+
+add_subdirectory(host/sync_check)

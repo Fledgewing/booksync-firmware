@@ -89,6 +89,14 @@ class PackagingTests(unittest.TestCase):
                 save = ['-msave-restore'] if mcu == 'esp32c3' else []
                 self.assertEqual('-msave-restore' in env['linkflags'], bool(save))
                 flags = env['ccflags'][0]
+                for source in ('src/activities/reader/EpubReaderActivity.cpp',
+                               'src/activities/settings/SettingsActivity.cpp',
+                               'lib/Epub/Epub.cpp', 'lib/GfxRenderer/GfxRenderer.cpp',
+                               'lib/EpdFont/EpdFont.cpp', 'lib/Txt/Txt.cpp', 'lib/Xtc/Xtc.cpp'):
+                    self.assertEqual(flags([], [source], env, True), save)
+                for source in ('src/main.cpp', 'lib/hal/HalGPIO.cpp',
+                               'freeink-sdk/libs/ui/FreeInkUI/src/FreeInkUI.cpp'):
+                    self.assertEqual(flags([], [source], env, True), [])
                 for source in ('src/booksync/server/bookorbit/AnnotationNativeSD.cpp',
                                '/checkout/src/booksync/server/bookorbit/Http.cpp',
                                'src/booksync/storage/FilePublish.cpp', 'src/booksync/storage/LifecycleJournal.cpp',
@@ -100,8 +108,7 @@ class PackagingTests(unittest.TestCase):
                 for source in ('src/booksync/storage/RemindersStore.cpp',
                                'src/booksync/server/bookorbit/Cover.cpp'):
                     self.assertEqual(flags([], [source], env, True), save)
-                for source in ('src/activities/reader/EpubReaderActivity.cpp',
-                               'freeink-sdk/libs/network/NetworkClient.cpp', 'lib/Epub/Epub.cpp',
+                for source in ('freeink-sdk/libs/network/NetworkClient.cpp',
                                'src/booksync/interface/Library.h'):
                     self.assertEqual(flags([], [source], env, True), [])
                 self.assertFalse(hasattr(env, 'defines'))

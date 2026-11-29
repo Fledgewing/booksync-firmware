@@ -1066,14 +1066,16 @@ TEST(LibrarySync, IntentUsesRegisteredSchedulerAndPersistsChoiceBeforePublicatio
   account.available = account.syncReady = true;
   account.service = 1;
   publishAccountView(account);
-  struct State { bool accept = false; unsigned requests = 0; } state;
-  bindLibrarySync({&state,
-    [](void* raw, uint8_t) { return static_cast<State*>(raw)->accept; },
-    [](void* raw, DeliveryTicket owner) {
-      EXPECT_EQ(owner.owner, 41u);
-      ++static_cast<State*>(raw)->requests;
-      return true;
-    }});
+  struct State {
+    bool accept = false;
+    unsigned requests = 0;
+  } state;
+  bindLibrarySync({&state, [](void* raw, uint8_t) { return static_cast<State*>(raw)->accept; },
+                   [](void* raw, DeliveryTicket owner) {
+                     EXPECT_EQ(owner.owner, 41u);
+                     ++static_cast<State*>(raw)->requests;
+                     return true;
+                   }});
   auto& library = offlineLibrary();
   EXPECT_EQ(library.selectService({account.ticket, 1}), CommandStatus::Unavailable);
   EXPECT_EQ(library.accountView().selectedService, 0);

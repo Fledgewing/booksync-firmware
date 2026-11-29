@@ -56,7 +56,7 @@ struct Codec {
     if (!writing) v = b;
   }
 };
-bool rowCodec(FsFile& file, CatalogRow& row, bool writing) {
+bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = true) {
   Codec c{file, writing};
   c.text(row.alias);
   c.text(row.title);
@@ -102,7 +102,7 @@ bool rowCodec(FsFile& file, CatalogRow& row, bool writing) {
   if (!writing) std::memcpy(&row.fraction, &fraction, 8);
   uint64_t reading = static_cast<uint8_t>(row.reading);
   c.number(reading, 1);
-  c.ok = c.ok && reading <= static_cast<uint8_t>(CatalogReading::Finished);
+  c.ok = c.ok && reading <= static_cast<uint8_t>(exactStatus ? CatalogReading::Abandoned : CatalogReading::Finished);
   if (!writing) row.reading = static_cast<CatalogReading>(reading);
   c.flag(row.fractionKnown);
   c.flag(row.artworkKnown);
@@ -117,9 +117,9 @@ bool rowCodec(FsFile& file, CatalogRow& row, bool writing) {
   return c.ok && (writing || sum == expected);
 }
 bool header(FsFile& file, uint64_t namespaceId, const char* server, const char* account, uint32_t generation,
-            bool writing) {
+            bool writing, bool* exactStatus = nullptr) {
   Codec c{file, writing};
-  uint64_t magic = 0x32504342, scope = namespaceId, g = generation, bytes = RowBytes;
+  uint64_t magic = 0x33504342, scope = namespaceId, g = generation, bytes = RowBytes;
   uint64_t serverLength = std::strlen(server), accountLength = std::strlen(account), reserved = 0;
   c.number(magic, 4);
   c.number(scope, 8);
@@ -132,17 +132,20 @@ bool header(FsFile& file, uint64_t namespaceId, const char* server, const char* 
   c.number(reserved, 2);
   uint64_t sum = c.hash, expected = sum;
   c.number(sum, 4);
-  return c.ok && magic == 0x32504342 && scope == namespaceId && g == generation && bytes == RowBytes &&
-         serverLength == std::strlen(server) && accountLength == std::strlen(account) && !reserved &&
-         (writing || sum == expected);
+  if (exactStatus) *exactStatus = magic == 0x33504342;
+  return c.ok && (magic == 0x32504342 || magic == 0x33504342) && scope == namespaceId && g == generation &&
+         bytes == RowBytes && serverLength == std::strlen(server) && accountLength == std::strlen(account) &&
+         !reserved && (writing || sum == expected);
 }
 bool token(std::string_view value) { return !value.empty() && value.size() <= 128 && value.find('\0') == value.npos; }
 }  // namespace
 ProjectionStore::ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope)
+    : ProjectionStore(owner, epoch, scope, {}) {}
+ProjectionStore::ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope, std::string_view domain)
     : owner_(owner),
       epoch_(epoch),
       index_({paths_[0].data(), paths_[1].data(), paths_[2].data()}, paths_[3].data(), paths_[4].data(), true) {
-  scopeValid_ = token(scope.server) && token(scope.account);
+  scopeValid_ = token(scope.server) && token(scope.account) && domain.size() <= 32 && domain.find('\0') == domain.npos;
   if (!scopeValid_) return;
   std::memcpy(server_.data(), scope.server.data(), scope.server.size());
   std::memcpy(account_.data(), scope.account.data(), scope.account.size());
@@ -152,6 +155,10 @@ ProjectionStore::ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope
   for (const auto* field : {server_.data(), account_.data()})
     for (size_t i = 0; i < server_.size(); ++i)
       namespace_ = (namespace_ ^ static_cast<uint8_t>(field[i])) * 1099511628211ull;
+  if (!domain.empty()) {
+    namespace_ = (namespace_ ^ 0xffu) * 1099511628211ull;
+    for (const auto byte : domain) namespace_ = (namespace_ ^ static_cast<uint8_t>(byte)) * 1099511628211ull;
+  }
   if (!namespace_) namespace_ = 1;
   static constexpr const char* suffix[] = {"index", "index.tmp", "index.bak", "a", "b", "rows-a", "rows-b"};
   for (unsigned i = 0; i < paths_.size(); ++i)
@@ -228,7 +235,9 @@ bool ProjectionStore::commit() {
   }
   // F13's manifest is the sole commit pointer for BOTH streams. Raw records
   // have reached stable storage first; no second manifest can tear independently.
-  return index_.commit();
+  const bool committed = index_.commit();
+  if (committed) exactStatus_ = true;
+  return committed;
 }
 void ProjectionStore::cancel() {
   if (catalog_ && !catalog_.close()) LOG_ERR("BSC", "Catalog close failed");
@@ -238,7 +247,7 @@ bool ProjectionStore::validCatalog() {
   const auto p = index_.provenance();
   auto file = Storage.open(paths_[5 + (p.generation % 2)].data(), O_RDONLY);
   const bool valid = file && file.fileSize() == HeaderBytes + size_t(index_.count()) * RowBytes &&
-                     header(file, namespace_, server_.data(), account_.data(), p.generation, false);
+                     header(file, namespace_, server_.data(), account_.data(), p.generation, false, &exactStatus_);
   const bool closed = file.close();
   if (!valid || !closed) LOG_ERR("BSC", "Catalog stream integrity/scope failed; bytes retained");
   return valid && closed;
@@ -248,9 +257,11 @@ bool ProjectionStore::read(BookKey key, CatalogRow& row) {
       key.provenance != index_.provenance() || key.ordinal >= index_.count())
     return false;
   auto file = Storage.open(paths_[5 + (key.provenance.generation % 2)].data(), O_RDONLY);
-  const bool valid = file &&
-                     header(file, namespace_, server_.data(), account_.data(), key.provenance.generation, false) &&
-                     file.seekSet(HeaderBytes + size_t(key.ordinal) * RowBytes) && rowCodec(file, row, false);
+  bool exactStatus = false;
+  const bool valid =
+      file &&
+      header(file, namespace_, server_.data(), account_.data(), key.provenance.generation, false, &exactStatus) &&
+      file.seekSet(HeaderBytes + size_t(key.ordinal) * RowBytes) && rowCodec(file, row, false, exactStatus);
   const bool closed = file.close();
   if (!valid || !closed) LOG_ERR("BSC", "Catalog record read/integrity failed");
   return valid && closed;

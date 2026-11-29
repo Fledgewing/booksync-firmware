@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Bridge.h"
-#include "ChapterCapture.h"
-#include "PreparedCapture.h"
-#include <Memory.h>
-#include <TrustedTime.h>
-#include <ctime>
 
 #include <Logging.h>
+#include <Memory.h>
+#include <TrustedTime.h>
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <optional>
 
+#include "ChapterCapture.h"
+#include "PreparedCapture.h"
 #include "activities/RenderLock.h"
 #include "activities/reader/NativeReaderObserver.h"
 #include "activities/reader/ReadingSessionJournal.h"
@@ -56,7 +56,8 @@ void setCaptureContext(storage::ScopeView scope, CaptureEntropy issuer, void* co
   entropy = nullptr;
   entropyContext = nullptr;
   if (scope.server.empty() || scope.server.size() >= selectedServer.size() || scope.account.empty() ||
-      scope.account.size() >= selectedAccount.size()) return;
+      scope.account.size() >= selectedAccount.size())
+    return;
   std::memcpy(selectedServer.data(), scope.server.data(), scope.server.size());
   std::memcpy(selectedAccount.data(), scope.account.data(), scope.account.size());
   entropy = issuer;
@@ -67,23 +68,27 @@ storage::LifecycleJournal* capturedJournal() {
   return ready ? &journal : nullptr;
 }
 Bridge::Bridge() : capture_(journal), pages_(pageQueue) {}
-Bridge::~Bridge() { if (active == this) active = nullptr; }
+Bridge::~Bridge() {
+  if (active == this) active = nullptr;
+}
 bool Bridge::issueNativeIdentity(std::string_view kind, std::string_view path, uint8_t* output, size_t size) {
   if (!active || path != active->path_ || !output || size != 16 || !entropy ||
-      (kind != "highlights" && kind != "bookmarks")) return false;
+      (kind != "highlights" && kind != "bookmarks"))
+    return false;
   std::optional<RenderLock> lock;
   if (!RenderLock::heldByCurrentTask()) lock.emplace();
   std::array<uint8_t, 16> id{};
   if (!entropy(id.data(), id.size(), entropyContext)) return false;
   id[6] = (id[6] & 15) | 64;
   id[8] = (id[8] & 63) | 128;
-  const auto result = active->capture_.identity(kind == "highlights" ? IdentityKind::Highlight : IdentityKind::Bookmark, id);
+  const auto result =
+      active->capture_.identity(kind == "highlights" ? IdentityKind::Highlight : IdentityKind::Bookmark, id);
   if (result != storage::JournalResult::Ok) return false;
   std::memcpy(output, id.data(), id.size());
   return true;
 }
 void Bridge::open(std::string_view path, uint16_t format) {
-  if(nativeOpeningObserved)nativeOpeningObserved(path);
+  if (nativeOpeningObserved) nativeOpeningObserved(path);
   if (capture_.id()) return;
   chapterCapture().begin(0, format);
   if (!prepare()) return;
@@ -91,7 +96,8 @@ void Bridge::open(std::string_view path, uint16_t format) {
   active = this;
   if (!pagesReady) pagesReady = pageHistory.recover() == storage::JournalResult::Ok;
   pageBegin_ = pagesReady ? pageHistory.count() : 0;
-  auto prepared = makeUniqueNoThrow<PreparedCapture>(storage::ScopeView{selectedServer.data(), selectedAccount.data()}, path);
+  auto prepared =
+      makeUniqueNoThrow<PreparedCapture>(storage::ScopeView{selectedServer.data(), selectedAccount.data()}, path);
   OpenCapture opened;
   const bool bound = prepared && prepared->load(opened) && opened.format == format;
   const auto result = bound ? capture_.open(path, format, opened.binding) : capture_.open(path, format);

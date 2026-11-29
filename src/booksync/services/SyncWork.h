@@ -2,6 +2,7 @@
 #pragma once
 #include <array>
 #include <string_view>
+
 #include "booksync/interface/Delivery.h"
 #include "booksync/storage/Identity.h"
 namespace booksync {
@@ -12,12 +13,14 @@ struct SyncWorkRequest {
   bool (*permitted)() = nullptr;
   bool (*entropy)(uint8_t*, size_t, void*) = nullptr;
   void* context = nullptr;
-  bool (*connect)() = nullptr;  // Optional worker-only radio admission after local scope restore.
+  uint64_t (*wallClock)() = nullptr;  // Worker-safe verified wall time; zero stays unknown.
+  bool (*connect)() = nullptr;        // Optional worker-only radio admission after local scope restore.
 };
 enum class SyncWorkResult : uint8_t { Complete, More, Unavailable };
 struct SyncPublication {
   std::array<char, 129> server{}, account{};
   bool catalog = false;
+  uint64_t lastCheckUtc = 0;
   storage::ScopeView scope() const { return {server.data(), account.data()}; }
 };
 }  // namespace booksync

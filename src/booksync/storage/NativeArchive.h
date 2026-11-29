@@ -33,10 +33,13 @@ class NativeRecords final {
  public:
   bool start();
   JournalResult next(JournalEntry&, char* scratch, size_t capacity);
+
  private:
-  NativeArchive archive_{{"/.booksync/reader.history", "/.booksync/reader.history.tmp", "/.booksync/reader.history.bak"},
-                         "/.booksync/reader-visit-"};
-  LifecycleJournal journal_{{"/.booksync/reader.journal", "/.booksync/reader.journal.tmp", "/.booksync/reader.journal.bak"}};
+  NativeArchive archive_{
+      {"/.booksync/reader.history", "/.booksync/reader.history.tmp", "/.booksync/reader.history.bak"},
+      "/.booksync/reader-visit-"};
+  LifecycleJournal journal_{
+      {"/.booksync/reader.journal", "/.booksync/reader.journal.tmp", "/.booksync/reader.journal.bak"}};
   uint32_t generation_ = 0;
   uint64_t after_ = 0;
   bool select();

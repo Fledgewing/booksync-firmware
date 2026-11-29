@@ -272,9 +272,66 @@ def inspect_annotation_index(stream, prefix):
     return {'format': 'BNI1', 'bytes': total, 'valid': True}
 
 
+def inspect_runtime(stream, prefix):
+    """Inspection exposes only structure; scope tokens and native data stay private."""
+    if prefix == b'BNA1':
+        header = prefix + stream.read(20)
+        require(len(header) == 24 and header[4:8] == b'\1\0\0\0' and not number(header, 20, 4))
+        count, highest = number(header, 8, 4), number(header, 12, 8)
+        require(count <= 100000 and bool(count) == bool(highest))
+        digest, previous = checksum(header), 0
+        for _ in range(count):
+            entry = stream.read(8)
+            require(len(entry) == 8)
+            current = number(entry, 0, 8)
+            require(current > previous)
+            previous, digest = current, checksum(entry, digest)
+        tail = stream.read(4)
+        require(previous == highest and len(tail) == 4 and number(tail, 0, 4) == digest and not stream.read(1))
+        return {'format': 'BNA1', 'valid': True, 'generations': count}
+    data = prefix + stream.read(4097)
+    require(len(data) <= 4096 and not stream.read(1))
+    if prefix == b'BSC3':
+        require(len(data) == 76 and data[4:8] == b'\1\0\0\0')
+        require(any(data[8:40]) and any(data[40:56]) and any(data[56:72]) and data[40:56] != data[56:72])
+        require(number(data, 72, 4) == checksum(data[:72]))
+    elif prefix == b'BSV1':
+        require(len(data) == 16 and data[4:8] == b'\1\0\0\0' and data[10:12] == bytes(2))
+        require(number(data, 12, 4) == checksum(data[:12]))
+    elif prefix == b'BCK1':
+        require(len(data) >= 24 and data[4:8] == b'\1\0\0\0')
+        sizes = [number(data, offset, 2) for offset in (16, 18)]
+        require(all(0 < size <= 128 for size in sizes) and len(data) == 24 + sum(sizes))
+        require(946684800 <= number(data, 8, 8) <= 4165516800)
+        text(data[24:24 + sizes[0]], 128, True)
+        text(data[24 + sizes[0]:], 128, True)
+        require(number(data, 20, 4) == checksum(data[24:], checksum(data[:20])))
+    elif prefix == b'BPC1':
+        require(12 <= len(data) <= 2524 and number(data, 4, 4) == len(data) - 12)
+        require(number(data, 8, 4) == checksum(data[12:]))
+        payload = data[12:]
+        require(len(payload) >= 80)
+        lengths = [number(payload, offset, 2) for offset in (6, 8, 10, 12)]
+        server_at = 80 + lengths[0]
+        scope = (payload[server_at:server_at + lengths[1]],
+                 payload[server_at + lengths[1]:server_at + lengths[1] + lengths[2]])
+        bound_open(payload, scope, payload[16:80])
+    elif prefix == b'BPD1':
+        require(len(data) == 161 and number(data, 4, 8) and number(data, 12, 8) and data[20] <= 1)
+        sample = data[21:]
+        require(sample[:4] == b'BSC2' and sample[4] == 1 and sample[5] <= 1 and sample[6] <= 1 and not sample[7])
+        require(sample[92] <= 20 and sample[93] <= 20 and number(sample, 132, 8) == number(data, 12, 8))
+        require(number(sample, 116, 4) <= number(sample, 120, 4) <= 50001)
+    else:
+        require(False)
+    return {'format': prefix.decode('ascii'), 'bytes': len(data), 'valid': True}
+
+
 def inspect_stream(stream):
     """Bounded inspection: at most one BAR1 record, never an entire push-down."""
     prefix = stream.read(4)
+    if prefix in (b'BNA1', b'BSC3', b'BSV1', b'BCK1', b'BPC1', b'BPD1'):
+        return inspect_runtime(stream, prefix)
     if prefix == b'BNI1':
         return inspect_annotation_index(stream, prefix)
     if prefix in (b'BUI1', b'BNR1', b'BNR2', b'BNL1'):

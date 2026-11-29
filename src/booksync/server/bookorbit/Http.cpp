@@ -77,7 +77,7 @@ class DeviceHttp final : public HttpPort {
     }
     if (!payload.empty() || upload.read) headers[count++] = {"Content-Type", "application/json"};
     const auto status = http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
-                      trust_.selectedRoots(), upload);
+                                   trust_.selectedRoots(), upload);
     started_ = http_.requestStarted();
     return status;
   }

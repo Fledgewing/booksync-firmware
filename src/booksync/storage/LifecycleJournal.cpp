@@ -351,13 +351,13 @@ bool LifecycleJournal::sameSnapshot(const char* archive, char* scratch, size_t c
   for (size_t offset = 0; offset < bytes_;) {
     const size_t n = std::min<size_t>(256, bytes_ - offset);
     auto source = Storage.open(selected_, O_RDONLY);
-    const bool sourceOk =
-        source && source.fileSize() == bytes_ && source.seekSet(offset) && source.read(scratch, n) == int(n);
+    const bool sourceOk = source && source.fileSize() == bytes_ && source.seekSet(offset) &&
+                          source.read(scratch, n) == static_cast<int>(n);
     const bool sourceClosed = close(source);
     if (!sourceOk || !sourceClosed) return false;
     auto target = Storage.open(archive, O_RDONLY);
-    const bool targetOk =
-        target && target.fileSize() == bytes_ && target.seekSet(offset) && target.read(scratch + 256, n) == int(n);
+    const bool targetOk = target && target.fileSize() == bytes_ && target.seekSet(offset) &&
+                          target.read(scratch + 256, n) == static_cast<int>(n);
     const bool targetClosed = close(target);
     if (!targetOk || !targetClosed || std::memcmp(scratch, scratch + 256, n)) return false;
     offset += n;
@@ -380,7 +380,7 @@ JournalResult LifecycleJournal::copyNativeSnapshot(PublishPaths archive, char* s
   bool ok = bool(source);
   for (size_t left = bytes_; ok && left;) {
     const size_t n = std::min<size_t>(left, 256);
-    ok = source.read(scratch, n) == int(n) && writer.write(scratch, n);
+    ok = source.read(scratch, n) == static_cast<int>(n) && writer.write(scratch, n);
     left -= n;
   }
   const bool closed = close(source);

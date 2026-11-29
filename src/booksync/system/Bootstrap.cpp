@@ -25,10 +25,10 @@
 #include "BatteryRuntime.h"
 #include "CatalogScreen.h"
 #include "DeviceRuntime.h"
-#include "NetworkPhase.h"
 #include "LibrarySync.h"
-#include "booksync/reader/Bridge.h"
+#include "NetworkPhase.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "booksync/reader/Bridge.h"
 #include "booksync/services/Layout.h"
 #ifndef SIMULATOR
 #include <WiFi.h>
@@ -310,8 +310,8 @@ class ShellActivity final : public Activity {
     return UITheme::getInstance().getScreenSafeArea(renderer, !compactHome() || !homeEditorClosed(), false);
   }
   Rect homeHeader(Rect safe) const {
-    return UITheme::getHeaderRect(renderer, compactHome() && homeEditorClosed() ? 64 : UITheme::getInstance().getMetrics().headerHeight,
-                                  safe);
+    return UITheme::getHeaderRect(
+        renderer, compactHome() && homeEditorClosed() ? 64 : UITheme::getInstance().getMetrics().headerHeight, safe);
   }
   Rect tileRect(uint8_t index) const {
     const auto safe = homeSafeArea();

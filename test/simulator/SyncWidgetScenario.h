@@ -86,6 +86,7 @@ class Fixture final : public Library {
     const TimeProjection options{states[sceneIndex], sceneIndex == 7 ? 2u : 0u, true, sceneIndex == 7};
     SyncInput input;
     input.account.available = input.account.signedIn = input.account.syncSupported = input.account.syncReady = true;
+    input.account.selectedService = 1;
     input.account.ticket = {7, 9};
     input.resultOwner = {7, 9};
     input.checkKnown = true;

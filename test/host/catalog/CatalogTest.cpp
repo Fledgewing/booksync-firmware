@@ -217,10 +217,10 @@ TEST(Catalog, NormalizesMetadataAndCompleteness) {
   reply.body =
       R"({"items":[{"id":7,"title":"A","readStatus":"on_hold","progressPercentage":25.5,"hasCover":false,"seriesId":9,"lastReadAt":null}],"total":1})";
   server::Catalog catalog(reply);
-  ASSERT_TRUE(catalog.start({{}, {}, server::CatalogFeed::Metadata}));
+  ASSERT_TRUE(catalog.start({"synthetic-reader", "original", server::CatalogFeed::Metadata}));
   static CatalogRow row;
   ASSERT_EQ(catalog.next(row), CatalogStep::Record);
-  EXPECT_EQ(row.reading, CatalogReading::InProgress);
+  EXPECT_EQ(row.reading, CatalogReading::OnHold);
   EXPECT_DOUBLE_EQ(row.fraction, .255);
   EXPECT_TRUE(row.artworkKnown);
   EXPECT_FALSE(row.artworkPresent);

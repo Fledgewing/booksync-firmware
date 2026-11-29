@@ -2,6 +2,11 @@
 // but this test intentionally has no socket, TLS, filesystem or worker runtime.
 #include "booksync/server/bookorbit/LiveAdapter.h"
 namespace booksync::server {
+SyncWorkResult runLiveSync(LiveAdapter&, Account&, HttpPort&, const HttpLogin&, const SyncWorkRequest&,
+                           SyncPublication& out) {
+  out = {};
+  return SyncWorkResult::Unavailable;
+}
 HttpPort& deviceHttpPort() {
   class Offline final : public HttpPort {
     int open(const HttpLogin&, const char*, std::string_view, std::string_view, size_t) override { return 0; }

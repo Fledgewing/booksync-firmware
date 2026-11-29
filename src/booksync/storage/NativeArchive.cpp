@@ -37,7 +37,7 @@ bool NativeArchive::validate(FsFile& file, void*) {
   uint8_t block[128];
   for (uint64_t left = count * 8; left;) {
     const auto n = std::min<uint64_t>(left, sizeof(block));
-    if (file.read(block, n) != int(n)) return false;
+    if (file.read(block, n) != static_cast<int>(n)) return false;
     hash = checksum(hash, block, n);
     for (size_t i = 0; i < n; i += 8) {
       const auto id = get(block + i, 8);
@@ -118,7 +118,7 @@ bool NativeArchive::append(uint64_t high, char* scratch) {
   }
   for (uint64_t left = uint64_t(count_) * 8; ok && left;) {
     const auto n = std::min<uint64_t>(left, 128);
-    ok = source.read(scratch, n) == int(n) && writer.write(scratch, n);
+    ok = source.read(scratch, n) == static_cast<int>(n) && writer.write(scratch, n);
     hash = checksum(hash, scratch, n);
     left -= n;
   }
@@ -152,7 +152,8 @@ bool NativeRecords::select() {
   PublishPaths paths{"/.booksync/reader.journal", "/.booksync/reader.journal.tmp", "/.booksync/reader.journal.bak"};
   if (generation_ < archive_.count()) {
     if (archive_.paths(generation_, paths) != JournalResult::Ok ||
-        (!Storage.exists(paths.current) && !Storage.exists(paths.backup))) return false;
+        (!Storage.exists(paths.current) && !Storage.exists(paths.backup)))
+      return false;
   }
   journal_ = LifecycleJournal(paths);
   return journal_.recover() == JournalResult::Ok;

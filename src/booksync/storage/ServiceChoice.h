@@ -4,11 +4,12 @@
 namespace booksync::storage {
 // Saved neutral service number from the approved picker. No credentials or
 // adapter identity. Main-loop storage owner only, outside paint/network leases.
-class ServiceChoice final {
+class NativeServiceChoice final {
  public:
-  explicit ServiceChoice(PublishPaths paths) : paths_(paths) {}
+  explicit NativeServiceChoice(PublishPaths paths) : paths_(paths) {}
   bool load(uint16_t&);
   bool save(uint16_t);
+
  private:
   PublishPaths paths_;
   static bool validate(FsFile&, void*);

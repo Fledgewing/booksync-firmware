@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "LiveAdapter.h"
-#include "AchievementCache.h"
-#include "AchievementSummary.h"
-#include "booksync/services/Account.h"
 
 #include <Logging.h>
 #include <Memory.h>
 
 #include <cstring>
+
+#include "AchievementCache.h"
+#include "AchievementSummary.h"
+#include "booksync/services/Account.h"
 
 namespace booksync::server {
 namespace {
@@ -113,12 +114,14 @@ bool LiveAdapter::selectSyncSession(uint32_t owner) {
   }
   return false;
 }
-SyncWorkResult LiveAdapter::synchronize(Account& account, const SyncWorkRequest& request, SyncPublication& publication) {
+SyncWorkResult LiveAdapter::synchronize(Account& account, const SyncWorkRequest& request,
+                                        SyncPublication& publication) {
   publication = {};
   const auto current = account.snapshot();
   if (!runner_ || !request.permitted || !request.permitted() || !request.entropy || request.device.empty() ||
       current.ticket.owner != request.owner.owner || current.ticket.epoch != request.owner.epoch ||
-      !selectSyncSession(current.syncOwner)) return SyncWorkResult::Unavailable;
+      !selectSyncSession(current.syncOwner))
+    return SyncWorkResult::Unavailable;
   const auto result = runner_(*this, account, http_, *selected_, request, publication);
   endSyncSession();
   return result;
@@ -133,51 +136,79 @@ bool LiveAdapter::startCatalog(std::string_view device) {
   if (selected_ && cursor_ && selected_->awardsWanted) refreshAchievementSummary();
   return selected_ && cursor_ && cursor_->catalog.start({device, "original", CatalogFeed::Inventory});
 }
+bool LiveAdapter::startMetadata(std::string_view device) {
+  return selected_ && cursor_ && cursor_->catalog.start({device, "original", CatalogFeed::Metadata});
+}
 bool LiveAdapter::requestAchievementSummary(uint32_t owner) {
- for(auto& login:logins_){
-  if(!login || login->owner!=owner || login->kind!=LoginKind::Sync)continue;
-  login->awardsWanted=true;
-  if(login->awards)return true;
-  // Optional account snapshot and 3-KiB codec workspace are too large for a
-  // constrained task frame; both allocations are checked and the codec retires.
-  auto value=makeUniqueNoThrow<AchievementSummary>();
-  auto cache=makeUniqueNoThrow<AchievementCache>(login->origin.data(),login->user.data());
-  if(!value||!cache){LOG_ERR("BSAW","Cannot load saved account award workspace");return false;}
-  cache->load(*value);login->awards=std::move(value);++login->awardsRevision;return true;
- }
- return false;
+  for (auto& login : logins_) {
+    if (!login || login->owner != owner || login->kind != LoginKind::Sync) continue;
+    login->awardsWanted = true;
+    if (login->awards) return true;
+    // Optional account snapshot and 3-KiB codec workspace are too large for a
+    // constrained task frame; both allocations are checked and the codec retires.
+    auto value = makeUniqueNoThrow<AchievementSummary>();
+    auto cache = makeUniqueNoThrow<AchievementCache>(login->origin.data(), login->user.data());
+    if (!value || !cache) {
+      LOG_ERR("BSAW", "Cannot load saved account award workspace");
+      return false;
+    }
+    cache->load(*value);
+    login->awards = std::move(value);
+    ++login->awardsRevision;
+    return true;
+  }
+  return false;
 }
-bool LiveAdapter::cachedAchievementSummary(uint32_t owner,AchievementSummary& out,uint64_t& revision,bool& stale)const{
- out={};revision=0;stale=false;
- for(const auto& login:logins_){
-  if(!login||login->owner!=owner||login->kind!=LoginKind::Sync||!login->awards)continue;
-  out=*login->awards;revision=login->awardsRevision;stale=login->awardsStale;return true;
- }
- return false;
+bool LiveAdapter::cachedAchievementSummary(uint32_t owner, AchievementSummary& out, uint64_t& revision,
+                                           bool& stale) const {
+  out = {};
+  revision = 0;
+  stale = false;
+  for (const auto& login : logins_) {
+    if (!login || login->owner != owner || login->kind != LoginKind::Sync || !login->awards) continue;
+    out = *login->awards;
+    revision = login->awardsRevision;
+    stale = login->awardsStale;
+    return true;
+  }
+  return false;
 }
-void LiveAdapter::refreshAchievementSummary(){
- auto& login=*selected_;
- if(!login.awards&&!requestAchievementSummary(login.owner))return;
- auto candidate=makeUniqueNoThrow<AchievementSummary>();
- if(!candidate){LOG_ERR("BSAW","Cannot allocate account award candidate");return;}
- const int code=http_.open(login,"GET","/koreader/plugin/catalog/dashboard",{},128*1024);
- auto read=[](void* context,char* data,size_t capacity)->int{return static_cast<HttpPort*>(context)->read(data,capacity);};
- auto state=code==200?decodeAchievementSummary({read,&http_},*candidate):AchievementAvailability::Unavailable;
- const int finished=http_.finish();http_.close();
- if(finished!=200)state=AchievementAvailability::Unavailable;
- bool accepted=false;
- if(state!=AchievementAvailability::Unavailable&&state!=AchievementAvailability::Oversize){
-  auto cache=makeUniqueNoThrow<AchievementCache>(login.origin.data(),login.user.data());
-  if(!cache)LOG_ERR("BSAW","Cannot allocate account award publication workspace");
-  else accepted=cache->publish(*candidate);
- }
- if(accepted){*login.awards=*candidate;login.awardsStale=false;}
- else {
-  login.awardsStale=true;
-  if(login.awards->availability==AchievementAvailability::NotSaved)login.awards->availability=state==AchievementAvailability::Oversize?state:AchievementAvailability::Unavailable;
-  LOG_ERR("BSAW","Saved account award check deferred");
- }
- ++login.awardsRevision;
+void LiveAdapter::refreshAchievementSummary() {
+  auto& login = *selected_;
+  if (!login.awards && !requestAchievementSummary(login.owner)) return;
+  auto candidate = makeUniqueNoThrow<AchievementSummary>();
+  if (!candidate) {
+    LOG_ERR("BSAW", "Cannot allocate account award candidate");
+    return;
+  }
+  const int code = http_.open(login, "GET", "/koreader/plugin/catalog/dashboard", {}, 128 * 1024);
+  auto read = [](void* context, char* data, size_t capacity) -> int {
+    return static_cast<HttpPort*>(context)->read(data, capacity);
+  };
+  auto state =
+      code == 200 ? decodeAchievementSummary({read, &http_}, *candidate) : AchievementAvailability::Unavailable;
+  const int finished = http_.finish();
+  http_.close();
+  if (finished != 200) state = AchievementAvailability::Unavailable;
+  bool accepted = false;
+  if (state != AchievementAvailability::Unavailable && state != AchievementAvailability::Oversize) {
+    auto cache = makeUniqueNoThrow<AchievementCache>(login.origin.data(), login.user.data());
+    if (!cache)
+      LOG_ERR("BSAW", "Cannot allocate account award publication workspace");
+    else
+      accepted = cache->publish(*candidate);
+  }
+  if (accepted) {
+    *login.awards = *candidate;
+    login.awardsStale = false;
+  } else {
+    login.awardsStale = true;
+    if (login.awards->availability == AchievementAvailability::NotSaved)
+      login.awards->availability =
+          state == AchievementAvailability::Oversize ? state : AchievementAvailability::Unavailable;
+    LOG_ERR("BSAW", "Saved account award check deferred");
+  }
+  ++login.awardsRevision;
 }
 CatalogSource* LiveAdapter::catalogSource() { return selected_ && cursor_ ? &cursor_->catalog : nullptr; }
 AuthError LiveAdapter::sessionError() const {

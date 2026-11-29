@@ -5,12 +5,12 @@
 #include <string_view>
 
 #include "booksync/interface/Commands.h"
+#include "booksync/interface/Delivery.h"
 #include "booksync/interface/Models.h"
 #include "booksync/interface/PersonalWidgets.h"
-#include "booksync/interface/Delivery.h"
-#include "booksync/storage/Identity.h"
 #include "booksync/services/widgets/BookList.h"
 #include "booksync/services/widgets/Collections.h"
+#include "booksync/storage/Identity.h"
 namespace booksync {
 struct LibrarySyncPorts {
   void* context = nullptr;
@@ -22,7 +22,7 @@ struct LibrarySyncPorts {
 void bindLibrarySync(LibrarySyncPorts);
 // Main-loop adoption only after worker join, with rendering excluded. This
 // recovers a stable scoped projection; paint reads cached values only.
-void publishSyncCatalog(storage::ScopeView, DeliveryTicket, bool online);
+void publishSyncCatalog(storage::ScopeView, DeliveryTicket, bool online, uint64_t lastCheckUtc = 0);
 class RemindersFacade;
 void publishBatteryHistoryDirectory(std::string_view);
 struct NativeWordRequest;

@@ -35,8 +35,8 @@ void token(const char* bytes, char kind, std::array<char, 35>& out) {
 bool SyncScopes::validate(FsFile& file, void* raw) {
   auto& self = *static_cast<SyncScopes*>(raw);
   auto& b = self.bytes_;
-  return file.fileSize() == b.size() && file.read(b.data(), b.size()) == int(b.size()) &&
-         !std::memcmp(b.data(), "BNS1\1\0\0\0", 8) && !std::memcmp(b.data() + 8, self.lookup_.data(), 32) &&
+  return file.fileSize() == b.size() && file.read(b.data(), b.size()) == static_cast<int>(b.size()) &&
+         !std::memcmp(b.data(), "BSC3\1\0\0\0", 8) && !std::memcmp(b.data() + 8, self.lookup_.data(), 32) &&
          get(b.data() + 72) == checksum(b.data()) && nonzero(reinterpret_cast<const uint8_t*>(b.data() + 40), 16) &&
          nonzero(reinterpret_cast<const uint8_t*>(b.data() + 56), 16) && std::memcmp(b.data() + 40, b.data() + 56, 16);
 }
@@ -59,7 +59,7 @@ bool SyncScopes::select(const std::array<uint8_t, 32>& lookup, Entropy entropy, 
     return false;
   }
   bytes_.fill(0);
-  std::memcpy(bytes_.data(), "BNS1\1", 5);
+  std::memcpy(bytes_.data(), "BSC3\1", 5);
   std::memcpy(bytes_.data() + 8, lookup.data(), lookup.size());
   if (!entropy(reinterpret_cast<uint8_t*>(bytes_.data() + 40), 32, context) ||
       !nonzero(reinterpret_cast<const uint8_t*>(bytes_.data() + 40), 16) ||

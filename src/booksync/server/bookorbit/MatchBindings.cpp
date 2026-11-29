@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "MatchBindings.h"
+
 #include <Logging.h>
 #include <Memory.h>
+
 #include <cstdio>
 #include <cstring>
+
 #include "booksync/reader/Capture.h"
 namespace booksync::server {
 bool MatchBindings::route(std::string_view book) {
   storage::Revision digest;
   if (!admitted_ || !admitted_(context_) || book.empty() || book.size() > 20 ||
-      !storage::SourceFile::lookupDigest({scope_.server, scope_.account, book}, digest)) return false;
+      !storage::SourceFile::lookupDigest({scope_.server, scope_.account, book}, digest))
+    return false;
   constexpr char hex[] = "0123456789abcdef";
   std::array<char, 65> key{};
   for (size_t i = 0; i < digest.bytes.size(); ++i) {
@@ -36,7 +40,8 @@ bool MatchBindings::remember(const storage::JournalEntry& entry, char* scratch, 
   auto& opened = workspace_.opened;
   if (!(entry.acknowledged & 1) || entry.adapter != scope_.server || entry.owner != scope_.account ||
       !LifecycleMatch::decode(entry.checkpoint, matched) || !reader::Capture::decodeOpen(entry.payload, opened) ||
-      !opened.bound || opened.binding.scope != scope_ || opened.binding.source != matched.source) return false;
+      !opened.bound || opened.binding.scope != scope_ || opened.binding.source != matched.source)
+    return false;
   char book[24];
   std::snprintf(book, sizeof(book), "%llu", static_cast<unsigned long long>(matched.bookId));
   if (!route(book)) return false;
@@ -51,9 +56,11 @@ bool MatchBindings::remember(const storage::JournalEntry& entry, char* scratch, 
     if (registry.read(id, prior, scratch, capacity) != storage::JournalResult::Ok ||
         !LifecycleMatch::decode(prior.checkpoint, proof) || !reader::Capture::decodeOpen(prior.payload, source) ||
         !source.bound || source.binding.scope != scope_ || proof.source != source.binding.source ||
-        proof.bookId != matched.bookId) return false;
+        proof.bookId != matched.bookId)
+      return false;
     if (proof.source == matched.source && source.path == opened.path && proof.bookFileId == matched.bookFileId &&
-        proof.hash == matched.hash) return true;
+        proof.hash == matched.hash)
+      return true;
   }
   if (next != storage::JournalResult::NotFound) return false;
   return registry.enqueue({0, scope_.server, scope_.account, "matched-source", entry.payload, entry.checkpoint}, id) ==
@@ -86,11 +93,18 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
     candidate_[opened.path.size()] = 0;
     storage::Revision actual;
     if (!probe->fingerprint(candidate_.data(), actual) || actual != matched.source.revision) continue;
-    if (++candidates == 1) { selected = matched.source; out.path = candidate_; }
+    if (++candidates == 1) {
+      selected = matched.source;
+      out.path = candidate_;
+    }
   }
   if (next != storage::JournalResult::NotFound) return false;
-  if (candidates == 1) out.source = selected;
-  else { out.source = {}; out.path.fill(0); }
+  if (candidates == 1)
+    out.source = selected;
+  else {
+    out.source = {};
+    out.path.fill(0);
+  }
   return true;
 }
 }  // namespace booksync::server

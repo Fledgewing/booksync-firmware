@@ -80,9 +80,7 @@ class PhaseHttp final : public MatchTransport,
   size_t count_ = 0, next_ = 0;
   int status_ = 0;
   bool more_ = false, rejected_ = false, mutationPossible_ = false;
-  void recordMutation() {
-    mutationPossible_ |= http_.requestStarted() && status_ != 401 && status_ != 403;
-  }
+  void recordMutation() { mutationPossible_ |= http_.requestStarted() && status_ != 401 && status_ != 403; }
   AnnotationKind annotationKind_ = AnnotationKind::Highlight;
   std::array<char, 256> finishRoute_{};
   static constexpr const char* ReplyPath = "/.booksync/phase.reply.tmp";

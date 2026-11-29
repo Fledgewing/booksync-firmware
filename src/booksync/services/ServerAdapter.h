@@ -1,11 +1,11 @@
 #pragma once
 
+#include "SyncWork.h"
 #include "booksync/interface/Capabilities.h"
 #include "booksync/interface/Commands.h"
 #include "booksync/interface/Models.h"
 #include "booksync/services/AuthAdapter.h"
 #include "booksync/storage/LifecycleJournal.h"
-#include "SyncWork.h"
 
 namespace booksync {
 class SyncOwner;

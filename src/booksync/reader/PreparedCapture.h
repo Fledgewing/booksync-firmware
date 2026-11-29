@@ -9,6 +9,7 @@ class PreparedCapture final {
   PreparedCapture(storage::ScopeView scope, std::string_view path) : scope_(scope), path_(path) {}
   bool save(std::string_view boundPayload);
   bool load(OpenCapture&);
+
  private:
   storage::ScopeView scope_;
   std::string_view path_;

@@ -1,13 +1,14 @@
 #include <HalStorage.h>
 #include <gtest/gtest.h>
+
 #include "booksync/storage/ServiceChoice.h"
 using namespace booksync::storage;
 namespace {
 constexpr PublishPaths paths{"/choice", "/choice.tmp", "/choice.bak"};
 }
-TEST(ServiceChoice, MissingIsLocalAndSelectedChoiceSurvivesRestart) {
+TEST(NativeServiceChoice, MissingIsLocalAndSelectedChoiceSurvivesRestart) {
   card = {};
-  ServiceChoice choice(paths);
+  NativeServiceChoice choice(paths);
   uint16_t selected = 9;
   ASSERT_TRUE(choice.load(selected));
   EXPECT_EQ(selected, 0);
@@ -20,9 +21,9 @@ TEST(ServiceChoice, MissingIsLocalAndSelectedChoiceSurvivesRestart) {
   ASSERT_TRUE(choice.load(selected));
   EXPECT_EQ(selected, 0);
 }
-TEST(ServiceChoice, UnknownOrCorruptCurrentIsRetainedWithoutOverwriting) {
+TEST(NativeServiceChoice, UnknownOrCorruptCurrentIsRetainedWithoutOverwriting) {
   card = {};
-  ServiceChoice choice(paths);
+  NativeServiceChoice choice(paths);
   ASSERT_TRUE(choice.save(1));
   card.files[paths.current][4] = 2;
   const auto before = card.files;
@@ -32,9 +33,9 @@ TEST(ServiceChoice, UnknownOrCorruptCurrentIsRetainedWithoutOverwriting) {
   EXPECT_FALSE(choice.save(0));
   EXPECT_EQ(card.files, before);
 }
-TEST(ServiceChoice, EveryPowerCutLeavesOldOrNewCompleteChoice) {
+TEST(NativeServiceChoice, EveryPowerCutLeavesOldOrNewCompleteChoice) {
   card = {};
-  ServiceChoice choice(paths);
+  NativeServiceChoice choice(paths);
   ASSERT_TRUE(choice.save(0));
   const auto before = card.disk;
   card.events.clear();

@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include <Logging.h>
 #include <BookmarkStore.h>
+#include <Logging.h>
 #include <TrustedTime.h>
-#include "booksync/reader/Bridge.h"
-#include "activities/reader/ReadingStatsUtils.h"
+
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <thread>
+
+#include "activities/RenderLock.h"
+#include "activities/reader/ReadingStatsUtils.h"
+#include "booksync/reader/Bridge.h"
 #include "booksync/services/Account.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/services/ServerAdapter.h"
 #include "booksync/system/LibrarySync.h"
 #include "booksync/system/NetworkPhase.h"
-#include "activities/RenderLock.h"
 inline void runLibrarySyncScenario() {
   const auto* mode = std::getenv("BOOKSYNC_LIBRARY_SYNC_SCENARIO");
   if (!mode) return;
@@ -50,7 +52,10 @@ inline void runLibrarySyncScenario() {
     networkAdmissionTick();
     librarySyncTick();
     started = started || networkAdmission().busy();
-    if (started && !librarySyncBusy() && !networkAdmission().busy()) { settled = true; break; }
+    if (started && !librarySyncBusy() && !networkAdmission().busy()) {
+      settled = true;
+      break;
+    }
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
   }
   const auto summary = library.catalogSummary();
@@ -60,6 +65,29 @@ inline void runLibrarySyncScenario() {
   if (success) ok = ok && summary.books.availability == Availability::Ready && summary.books.value > 0;
   if (std::getenv("BOOKSYNC_LIBRARY_SYNC_SAVED"))
     ok = ok && summary.books.availability == Availability::Ready && summary.books.value > 0;
+  if (ok && success) {
+    // Exercise F21 and actual remote BookKey opening through Library only.
+    static QueryRequest query;
+    static QueryResult result;
+    query = {};
+    query.requestId = 701;
+    query.filter.where = QueryWhere::OnDevice;
+    ok = library.requestQuery(query);
+    for (unsigned tick = 0; ok && tick < 1000; ++tick) {
+      workLocalLibrary();
+      library.readQuery(result);
+      if (!result.pending && result.availability == Availability::Ready) break;
+    }
+    ok = ok && !result.pending && result.availability == Availability::Ready && result.count == 1 &&
+         result.entries[0].onDevice == QueryTruth::Yes;
+    if (ok) {
+      ok = library.open(result.entries[0].book.key) == CommandStatus::Accepted;
+      workLocalLibrary();
+      std::string resolved;
+      ok = ok && takeIndexedOpenRequest(resolved) && resolved == "/Synthetic.epub";
+    }
+    library.retireQuery(query.requestId);
+  }
   if (ok && read) {
     setNetworkReading(true);
     trustedtime::adopt(1735689600);
@@ -67,31 +95,36 @@ inline void runLibrarySyncScenario() {
       RenderLock lock;
       reader::Bridge capture;
       capture.open("/Synthetic.epub", 1);
-      ReadingStatsDateTime start{{2025,1,1},0,0,0}, end{{2025,1,1},0,0,3};
-      capture.startPage(start,48,0,10,100,1000,10000);
-      capture.acceptPage(end,48,3);
+      ReadingStatsDateTime start{{2025, 1, 1}, 0, 0, 0}, end{{2025, 1, 1}, 0, 0, 3};
+      capture.startPage(start, 48, 0, 10, 100, 1000, 10000);
+      capture.acceptPage(end, 48, 3);
       reader::Sample sample;
-      sample.page=10;sample.pages=100;
-      sample.totalSeconds=sample.sessionSeconds=3;
-      capture.observe(sample,"/.booksync/synthetic-reader-cache");
+      sample.page = 10;
+      sample.pages = 100;
+      sample.totalSeconds = sample.sessionSeconds = 3;
+      capture.observe(sample, "/.booksync/synthetic-reader-cache");
       ok = ok && capture.lastObservation().nativeOpen && capture.lastObservation().observedAt;
       BookmarkStore bookmarks;
-      ok = ok && bookmarks.loadForBook("/Synthetic.epub","Synthetic","Fixture","epub");
-      const auto added = bookmarks.addBookmark(0,0.1f,100,"Synthetic chapter",1,"Synthetic passage");
+      ok = ok && bookmarks.loadForBook("/Synthetic.epub", "Synthetic", "Fixture", "epub");
+      const auto added = bookmarks.addBookmark(0, 0.1f, 100, "Synthetic chapter", 1, "Synthetic passage");
       ok = ok && added == BookmarkStore::AddResult::Added;
       bookmarks.unload();
-      capture.observe(sample,"/.booksync/synthetic-reader-cache",true);
+      capture.observe(sample, "/.booksync/synthetic-reader-cache", true);
     }
     setNetworkReading(false);
-    if (const auto* cut=std::getenv("BOOKSYNC_LIBRARY_SYNC_CUT_AFTER_READ"))
-      setenv("BOOKSYNC_LIBRARY_SYNC_PHASE_CUT",cut,1);
-    ok = ok && library.submit(Intent::Sync)==CommandStatus::Accepted;
-    started=settled=false;
-    const auto readingStart=std::chrono::steady_clock::now();
-    while(ok && std::chrono::steady_clock::now()-readingStart<std::chrono::seconds(90)) {
-      networkAdmissionTick();librarySyncTick();
-      started=started||networkAdmission().busy();
-      if(started&&!librarySyncBusy()&&!networkAdmission().busy()){settled=true;break;}
+    if (const auto* cut = std::getenv("BOOKSYNC_LIBRARY_SYNC_CUT_AFTER_READ"))
+      setenv("BOOKSYNC_LIBRARY_SYNC_PHASE_CUT", cut, 1);
+    ok = ok && library.submit(Intent::Sync) == CommandStatus::Accepted;
+    started = settled = false;
+    const auto readingStart = std::chrono::steady_clock::now();
+    while (ok && std::chrono::steady_clock::now() - readingStart < std::chrono::seconds(90)) {
+      networkAdmissionTick();
+      librarySyncTick();
+      started = started || networkAdmission().busy();
+      if (started && !librarySyncBusy() && !networkAdmission().busy()) {
+        settled = true;
+        break;
+      }
       std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
     ok = ok && started && settled && library.catalogSummary().online;

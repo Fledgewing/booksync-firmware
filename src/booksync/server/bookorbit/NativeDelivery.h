@@ -12,6 +12,7 @@ class NativeDelivery final {
   bool run(bool (*drain)(void*));
   bool beforeFinish(const storage::JournalEntry&);
   bool claims(const storage::SourceIdentity&, void*, bool (*archive)(void*, std::string_view));
+
  private:
   storage::ScopeView scope_;
   storage::LifecycleJournal& delivery_;
@@ -19,7 +20,8 @@ class NativeDelivery final {
   storage::SourceFile::Closed admitted_;
   void* context_;
   std::array<char, 3 * storage::LifecycleJournal::MaxIdentity + storage::LifecycleJournal::MaxPayload +
-                       storage::LifecycleJournal::MaxCheckpoint> scratch_{};
+                       storage::LifecycleJournal::MaxCheckpoint>
+      scratch_{};
   // Cold worker metadata is reused across native rows and completion checks;
   // decoded full tuples must not accumulate on the 6 KiB task stack.
   struct Workspace {
