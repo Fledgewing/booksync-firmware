@@ -928,3 +928,11 @@ TEST_F(IndexTest, SavedListMembershipCannotQueryAnUnrelatedIndexAccount) {
   EXPECT_FALSE(capture.resolved);
   EXPECT_FALSE(scope[0]);
 }
+
+TEST(ReadModel, IntegratedDeviceSyncAndBatteryChargeEveryPayload) {
+  WindowBatchRequest batch; batch.count=1; batch.windows[0].limit=1; batch.rows=1;
+  batch.battery=true; batch.syncWidget=true; batch.deviceWidgets=3;
+  batch.bytes=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows+sizeof(BookRow)+sizeof(BatteryWidgetValue)+sizeof(SyncWidget)+sizeof(DeviceWidgetBatch);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+  --batch.bytes; EXPECT_FALSE(ReadModel::accepts(batch));
+}

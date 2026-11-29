@@ -1,5 +1,19 @@
 add_executable(BookSyncAchievementsWidgetTest AchievementsTest.cpp AchievementsHostTest.cpp
  ${REPO_ROOT}/src/booksync/ui/WidgetHost.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Battery.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/YearAgo.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Dust.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Word.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Buddy.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Highlight.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Sync.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Light.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/QuickControls.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/NextStop.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Library.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Lists.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Discover.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Recommended.cpp
  ${REPO_ROOT}/src/booksync/ui/widgets/Continue.cpp
  ${REPO_ROOT}/src/booksync/ui/widgets/Shelf.cpp
  ${REPO_ROOT}/src/booksync/ui/widgets/Browse.cpp
@@ -23,7 +37,11 @@ target_compile_definitions(BookSyncAchievementsLibraryTest PRIVATE SIMULATOR_DEV
 target_include_directories(BookSyncAchievementsLibraryTest BEFORE PRIVATE ${REPO_ROOT}/lib/Memory)
 target_include_directories(BookSyncAchievementsLibraryTest PRIVATE ../file_publish/stubs ${REPO_ROOT}/src ${REPO_ROOT}/lib/uzlib/src)
 target_link_libraries(BookSyncAchievementsLibraryTest PRIVATE crosspoint_test_common GTest::gtest_main)
-set_source_files_properties(${REPO_ROOT}/src/booksync/services/PersonalReading.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
+set_source_files_properties(${REPO_ROOT}/src/booksync/services/PersonalReading.cpp
+${REPO_ROOT}/src/booksync/services/widgets/BookList.cpp
+${REPO_ROOT}/src/booksync/services/widgets/Library.cpp
+${REPO_ROOT}/src/booksync/services/widgets/Lists.cpp
+${REPO_ROOT}/src/booksync/services/widgets/PersonalWidgets.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
 if(NOT APPLE)
  find_package(OpenSSL REQUIRED)
  target_link_libraries(BookSyncAchievementsLibraryTest PRIVATE OpenSSL::Crypto)

@@ -40,15 +40,26 @@ class EditorAddRemove {
   uint8_t selected() const { return selected_; }
   uint8_t rows() const;
   uint8_t firstVisibleRow(uint8_t capacity) const;
+  uint8_t editorAddCount() const {
+    uint8_t count=0;
+    for (unsigned i=0;i<unsigned(WidgetKind::Count);++i) {
+      auto kind=WidgetKind(i);
+      if (editorOffers(kind)) ++count;
+    }
+    return count;
+  }
   WidgetKind editorAddKind(uint8_t index) const {
-    constexpr WidgetKind kinds[] = {WidgetKind::Continue, WidgetKind::Shelf, WidgetKind::Library, WidgetKind::Lists,
-                                    WidgetKind::Discover, WidgetKind::Recommended, WidgetKind::Clock, WidgetKind::Moon,
-                                    WidgetKind::Week, WidgetKind::Streak, WidgetKind::Year, WidgetKind::Monthly,
-                                    WidgetKind::Today, WidgetKind::Pages, WidgetKind::When, WidgetKind::Records,
-                                    WidgetKind::Goal, WidgetKind::Forecast};
+    for (unsigned i=0;i<unsigned(WidgetKind::Count);++i) {
+      auto kind=WidgetKind(i);
+      if (editorOffers(kind) && index--==0) return kind;
+    }
+    return WidgetKind::Count;
+  }
+  bool editorOffers(WidgetKind kind) const {
+    if (!widgetBuilt(kind)) return false;
     if (library_.homePage().textOnly)
-      return index == 0 ? WidgetKind::Continue : index == 1 ? WidgetKind::Shelf : WidgetKind::Browse;
-    return index < uint8_t(WidgetKind::Count) - 1 ? kinds[index] : WidgetKind::Continue;
+      return kind==WidgetKind::Continue || kind==WidgetKind::Shelf || kind==WidgetKind::Browse;
+    return kind!=WidgetKind::Browse;
   }
   char* nameBuffer() { return name_.data(); }
   const char* pageName() const { return name_.data(); }

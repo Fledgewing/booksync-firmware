@@ -670,7 +670,7 @@ bool Layout::installedKind(std::string_view id, bool textOnly, WidgetKind& kind)
     kind = WidgetKind::Monthly;
   else
     return false;
-  return true;
+  return widgetBuilt(kind);
 }
 const char* Layout::deviceClass() {
 #if (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) ||                                             \

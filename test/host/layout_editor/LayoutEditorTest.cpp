@@ -1037,23 +1037,6 @@ TEST(LayoutGeometry, BookListOffersOnlyItsApprovedTwoByTwoSize) {
   EXPECT_FALSE(supportedGeometry(WidgetKind::Shelf, 2, 3));
 }
 
-TEST(LayoutGeometry, ContinueOffersOnlyApprovedSizeAndCanNormalizeLegacySize) {
-  EXPECT_TRUE(supportedGeometry(WidgetKind::Continue, 2, 2));
-  EXPECT_FALSE(supportedGeometry(WidgetKind::Continue, 1, 2));
-  EXPECT_FALSE(supportedGeometry(WidgetKind::Continue, 2, 3));
-  HomePage page;
-  page.cols = 2;
-  page.rows = 6;
-  page.count = 1;
-  page.widgets[0] = {WidgetKind::Continue, WindowSource::Continue, 0, 0, 1, 2};
-  const auto resized = previewGeometry(page, 0, LayoutStep::Size);
-  EXPECT_EQ(resized.status, LayoutEditStatus::Saved);
-  EXPECT_EQ(resized.page.widgets[0].w, 2);
-  EXPECT_EQ(resized.page.widgets[0].h, 2);
-}
 
-TEST(LayoutGeometry, BookListOffersOnlyItsApprovedTwoByTwoSize) {
-  EXPECT_TRUE(supportedGeometry(WidgetKind::Shelf, 2, 2));
-  EXPECT_FALSE(supportedGeometry(WidgetKind::Shelf, 1, 2));
-  EXPECT_FALSE(supportedGeometry(WidgetKind::Shelf, 2, 3));
-}
+
+

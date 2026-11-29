@@ -123,16 +123,6 @@ class HomeSettingsActivity;
 HomeSettingsActivity* homeSettingsScene = nullptr;
 #endif
 class HomeSettingsActivity final : public Activity {
-#if CROSSINK_APP_CAP_DUST_HISTORY
-  // One cached cover and fixed text/geometry scratch, owned by this Home.
-  // All preparation occurs in loop; paint reads these values only.
-  CoverBitmap dustCoverBitmap{};
-  BookKey dustCoverKey{};
-  CoverReference dustCoverReference{};
-  bool dustCoverKnown = false, dustCoverRequested = false;
-  mutable widgets::DustDrawing dustDrawing{};
-  mutable char dustCaption[256]{};
-#endif
   uint8_t focus = 0;
   const bool returnEditor;
   void leaveSettings() {
@@ -467,6 +457,7 @@ class ShellActivity final : public Activity {
     highlightLine(rect, cell, caption, false, SMALL_FONT_ID, false, 160);
   }
   void paintHighlightWidget(uint8_t index, Rect rect, bool selected) const {
+    if constexpr (!BOOKSYNC_WIDGET_HIGHLIGHT) return;
     const auto* value = widgets->highlightCard(index);
     widgets::HighlightDrawing drawing;
     const bool fitted = value ? widgets::Highlight::layoutHighlight(*value, widgetBox(index), drawing) : false;
@@ -578,6 +569,7 @@ class ShellActivity final : public Activity {
     paintTimeText(rect, cell, awardCaptionBuffer, UI_10_FONT_ID, scale, bold);
   }
   void paintAchievements(uint8_t index, Rect rect, bool selected) const {
+    if constexpr (!BOOKSYNC_WIDGET_ACHIEVEMENTS) return;
     const auto* value = widgets->achievementCard(index);
     auto& drawing = awardDrawing;
     const bool fitted = value ? widgets::Achievements::layoutAwards(*value, widgetBox(index), drawing) : false;
@@ -753,6 +745,7 @@ class ShellActivity final : public Activity {
 #endif
   }
   void paintDust(uint8_t index, Rect rect, bool selected) const {
+    if constexpr (!BOOKSYNC_WIDGET_DUST) return;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
     if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
 #if CROSSINK_APP_CAP_DUST_HISTORY
@@ -885,6 +878,7 @@ class ShellActivity final : public Activity {
     return found.glyph && found.fontData == actual && self.renderer.getGlyphBitmap(found.fontData, found.glyph);
 }
   void paintSyncWidget(uint8_t index, Rect rect, bool selected) const {
+    if constexpr (!BOOKSYNC_WIDGET_SYNC) return;
     const auto* value = widgets->syncCard(index);
     widgets::SyncDrawing drawing;
     const bool fitted = value ? widgets::Sync::layoutSync(*value, widgetBox(index), drawing) : false;
@@ -1078,6 +1072,7 @@ class ShellActivity final : public Activity {
                : tr(STR_HOME_WIDGET_DATA_ERROR);
   }
   void paintControlsWidget(uint8_t index, Rect rect, bool selected) const {
+    if constexpr (!BOOKSYNC_WIDGET_QUICK_CONTROLS) return;
     const auto* value = widgets->controlsCard(index);
     widgets::ControlsDrawing drawing;
     const bool fitted = value ? widgets::QuickControls::layoutControls(*value, widgetBox(index), drawing) : false;
@@ -1130,6 +1125,7 @@ class ShellActivity final : public Activity {
     }
   }
   void paintLightWidget(uint8_t index, Rect rect, bool selected) const {
+    if constexpr (!BOOKSYNC_WIDGET_LIGHT) return;
     const auto* value = widgets->lightCard(index);
     widgets::LightDrawing drawing;
     const bool fitted = value ? widgets::Light::layoutLight(*value, widgetBox(index), drawing) : false;
@@ -1189,6 +1185,7 @@ class ShellActivity final : public Activity {
     }
   }
   void paintTimeWidget(uint8_t index, Rect rect, bool selected) const {
+    if constexpr (!(BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH)) return;
     const auto kind = widgets->page().widgets[index].kind;
     const auto view = widgets->view(index);
     const auto* clock = widgets->clockCard(index);
@@ -2384,6 +2381,7 @@ class ShellActivity final : public Activity {
     renderer.endTextClip();
   }
   void paintYearAgoWidget(uint8_t index,Rect rect,bool selected)const {
+    if constexpr (!BOOKSYNC_WIDGET_YEAR_AGO) return;
     const auto* value=widgets->yearAgoCard(index);auto& d=datedDrawing;
     const bool fitted=value?widgets::YearAgo::layoutDated(*value,widgetBox(index),d):false;
     renderer.drawRoundedRect(rect.x,rect.y,rect.width,rect.height,1,8,true);
@@ -2502,6 +2500,7 @@ class ShellActivity final : public Activity {
     return widgets::NextStop::routeBoxFits(widgetBox(index)) ? true : false;
   }
   void paintRouteWidget(uint8_t index) const {
+    if constexpr (!BOOKSYNC_WIDGET_NEXT_STOP) return;
     const auto rect = tileRect(index);
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 9, true);
     if (widgetSelected(index))
@@ -2578,6 +2577,7 @@ class ShellActivity final : public Activity {
     }
   }
   void paintStatsWidget(uint8_t index) const {
+    if constexpr (!BOOKSYNC_WIDGET_STATS) return;
     const auto r = tileRect(index);
     const auto kind = widgets->page().widgets[index].kind;
     const auto view = widgets->view(index);
@@ -2709,324 +2709,6 @@ class ShellActivity final : public Activity {
     }
     renderer.endTextClip();
   }
-#if CROSSINK_APP_CAP_HOME_EDITOR && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-  mutable widgets::Canvas continueDrawing;  // <=1536 B, activity-owned reusable paint scratch.
-  widgets::Continue continueRenderer;
-  widgets::Shelf shelfRenderer;
-  ArtworkCache artworkCache;
-  mutable bool continuePainted = false;
-  void pollContinueArtwork() {
-    if (!widgets || !continuePainted) return;
-    bool changed = false;
-    for (uint8_t i = 0; i < widgets->page().count; ++i) {
-      const auto view = widgets->view(i);
-      if (view.viewState != WidgetState::Known) continue;
-      for (uint16_t n = 0; n < view.count; ++n) changed |= artworkCache.pollArtworkKey(library, view.rows[n].key);
-    }
-    if (changed) requestUpdate();
-  }
-  void paintTitleLines(int font, int x, int y, int width, int height, const char* caption, bool black,
-                       bool bold) const {
-    char line[96]{};  // Bounded title scratch; never a heap string or row payload.
-    const auto family = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    const int lineHeight = renderer.getLineHeight(font);
-    if (lineHeight <= 0) {
-      LOG_ERR("BSW", "Widget title font unavailable");
-      return;
-    }
-    const int lines = std::clamp(height / lineHeight, 1, 2);
-    size_t start = 0;
-    for (int rowIndex = 0; rowIndex < lines && caption[start]; ++rowIndex) {
-      size_t bytes = 0, lastSpace = 0;
-      line[0] = 0;
-      while (caption[start + bytes] && bytes + 1 < sizeof(line)) {
-        line[bytes] = caption[start + bytes];
-        ++bytes;
-        line[bytes] = 0;
-        if ((static_cast<unsigned char>(caption[start + bytes]) & 0xc0) == 0x80) continue;
-        if (line[bytes - 1] == ' ') lastSpace = bytes - 1;
-        if (renderer.getTextWidth(font, line, family) <= width) continue;
-        if (lastSpace)
-          bytes = lastSpace;
-        else {
-          do {
-            --bytes;
-          } while (bytes && (static_cast<unsigned char>(line[bytes]) & 0xc0) == 0x80);
-        }
-        line[bytes] = 0;
-        break;
-      }
-      if (!bytes) break;
-      renderer.drawText(font, x, y + rowIndex * lineHeight, line, black, family);
-      start += bytes;
-      while (caption[start] == ' ') ++start;
-    }
-  }
-  // Draw prepared built-in glyphs at the approved UI density. The 96-byte
-  // line scratch is reused; no string allocation, font loading or Library call.
-  void paintWidgetText(int x, int y, int width, int height, const char* caption, bool black, int font, int scale,
-                       bool bold = false, bool alignRight = false) const {
-    const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    const int line = renderer.getLineHeight(font) * scale / 256;
-    if (line <= 0 || width <= 0 || height <= 0 || !caption) return;
-    char captionLine[96]{};
-    size_t start = 0;
-    renderer.beginTextClip(x, y, width, height);
-    for (int top = 0; top < height && (top == 0 || top + line <= height) && caption[start]; top += line) {
-      size_t bytes = 0, lastSpace = 0;
-      captionLine[0] = 0;
-      while (caption[start + bytes] && bytes + 1 < sizeof(captionLine)) {
-        captionLine[bytes] = caption[start + bytes];
-        ++bytes;
-        captionLine[bytes] = 0;
-        if ((static_cast<uint8_t>(caption[start + bytes]) & 0xc0) == 0x80) continue;
-        if (captionLine[bytes - 1] == ' ') lastSpace = bytes - 1;
-        if (renderer.getTextWidth(font, captionLine, style) * scale / 256 <= width) continue;
-        if (lastSpace)
-          bytes = lastSpace;
-        else {
-          do {
-            --bytes;
-          } while (bytes && (static_cast<uint8_t>(captionLine[bytes]) & 0xc0) == 0x80);
-        }
-        captionLine[bytes] = 0;
-        break;
-      }
-      if (!bytes) break;
-      const auto* cursor = reinterpret_cast<const uint8_t*>(captionLine);
-      int pen =
-          x + (alignRight ? std::max(0, width - renderer.getTextWidth(font, captionLine, style) * scale / 256) : 0);
-      const int baseline = y + top + renderer.getFontAscenderSize(font) * scale / 256;
-      uint32_t prior = 0;
-      while (const uint32_t codepoint = utf8NextCodepoint(&cursor)) {
-        if (prior) pen += renderer.getKerning(font, prior, codepoint, style) * scale / 256;
-        pen += renderer.drawScaledCodepoint(font, codepoint, style, pen, baseline, scale, black);
-        prior = codepoint;
-      }
-      start += bytes;
-      while (caption[start] == ' ') ++start;
-    }
-    renderer.endTextClip();
-  }
-  void paintContinueCommands(Rect r) const {
-    for (unsigned i = 0; i < continueDrawing.count; ++i) {
-      const auto& command = continueDrawing.commands[i];
-      const auto b = command.box;
-      const bool black = command.black;
-      const int x = r.x + b.x, y = r.y + b.y;
-      if (command.kind == widgets::Drawing::Fill) {
-        if (b.w > 0 && b.h > 0) {
-          if (command.radius)
-            renderer.fillRoundedRect(x, y, b.w, b.h, command.radius, black ? Color::Black : Color::White);
-          else
-            renderer.fillRect(x, y, b.w, b.h, black);
-        }
-        continue;
-      }
-      if (command.kind == widgets::Drawing::Border) {
-        if (command.radius)
-          renderer.drawRoundedRect(x, y, b.w, b.h, command.thickness, command.radius, black);
-        else
-          renderer.drawRect(x, y, b.w, b.h, command.thickness, black);
-        continue;
-      }
-      if (command.kind == widgets::Drawing::OnCardMark) {
-        renderer.fillRoundedRect(x, y, b.w, b.h, b.w / 2, Color::White);
-        renderer.drawRoundedRect(x, y, b.w, b.h, 1, b.w / 2, true);
-        renderer.drawLine(x + 3, y + 7, x + 6, y + 10, true);
-        renderer.drawLine(x + 6, y + 10, x + 11, y + 3, true);
-        continue;
-      }
-      if (command.kind == widgets::Drawing::Title || command.kind == widgets::Drawing::SerifTitle) {
-        const int face = command.kind == widgets::Drawing::SerifTitle ? BITTER_10_FONT_ID
-                         : command.bold                               ? UI_10_FONT_ID
-                                                                      : SMALL_FONT_ID;
-        if (command.scale)
-          paintWidgetText(x, y, b.w, b.h, command.caption, black, face, command.scale, command.bold);
-        else {
-          renderer.beginTextClip(x, y, b.w, b.h);
-          paintTitleLines(face, x, y, b.w, b.h, command.caption, black, command.bold);
-          renderer.endTextClip();
-        }
-        continue;
-      }
-      if (command.kind == widgets::Drawing::BookJacket) {
-        if (const auto* artwork = artworkCache.bitmapForArtwork(command.book->key)) {
-          // Draw from the immutable decoded 1-bit cache only. At most 128x192
-          // sampled pixels; no decoder, file access or temporary raster buffer.
-          int width = std::min(b.w, int(artwork->width));
-          int height = width * artwork->height / artwork->width;
-          if (height > b.h) {
-            height = b.h;
-            width = height * artwork->width / artwork->height;
-          }
-          const int stride = (artwork->width + 7) / 8;
-          for (int py = 0; py < height; ++py) {
-            const int sy = py * artwork->height / height;
-            for (int px = 0; px < width; ++px) {
-              const int sx = px * artwork->width / width;
-              const bool white = artwork->pixels[sy * stride + sx / 8] & (0x80 >> (sx % 8));
-              renderer.drawPixel(x + (b.w - width) / 2 + px, y + py, !white);
-            }
-          }
-          if (black) renderer.drawRect(x, y, b.w, b.h, 1, black);
-          continue;
-        }
-        renderer.drawRect(x, y, b.w, b.h, 1, black);
-        char initial[2] = {command.book->title[0] >= 32 && command.book->title[0] < 127 ? command.book->title[0] : '?',
-                           0};
-        paintFittedText(UI_10_FONT_ID, x + 8, y + 8, initial, b.w - 16, black);
-        continue;
-      }
-      const char* value = tr(STR_HOME_NOT_SAVED);
-      char formatted[96]{};
-      switch (command.label) {
-        case widgets::Label::Reading:
-          value = tr(STR_HOME_HERO_READING);
-          break;
-        case widgets::Label::ShelfTitle:
-          if (static_cast<WindowSource>(command.first) == WindowSource::FinishedYear && command.second &&
-              command.second <= 9999) {
-            std::snprintf(formatted, sizeof(formatted), tr(STR_HOME_FINISHED_IN_YEAR_FORMAT),
-                          static_cast<unsigned>(command.second));
-            value = formatted;
-          } else
-            value = shelfTitle(static_cast<WindowSource>(command.first));
-          break;
-        case widgets::Label::UnopenedMeaning:
-          value = tr(STR_HOME_UNOPENED_MEANING);
-          break;
-        case widgets::Label::UnopenedSavedData:
-          value = tr(STR_HOME_UNOPENED_SAVED_DATA);
-          break;
-        case widgets::Label::UnopenedSavedAge:
-          std::snprintf(formatted, sizeof(formatted), tr(STR_HOME_UNOPENED_SAVED_AGE_FORMAT),
-                        static_cast<unsigned long>(command.first));
-          value = formatted;
-          break;
-        case widgets::Label::AllBooks:
-          std::snprintf(formatted, sizeof(formatted), tr(STR_HOME_ALL_BOOKS_FORMAT),
-                        static_cast<unsigned long>(command.first));
-          value = formatted;
-          break;
-        case widgets::Label::EmptyShelf:
-          value = tr(STR_HOME_NO_BOOKS);
-          break;
-        case widgets::Label::Continue:
-          value = tr(STR_CONTINUE_READING);
-          break;
-        case widgets::Label::Resume:
-          value = tr(STR_HOME_RESUME);
-          break;
-        case widgets::Label::EmptyContinue:
-          value = tr(STR_HOME_START_READING);
-          break;
-        case widgets::Label::Off:
-          value = tr(STR_HOME_SOURCE_OFF);
-          break;
-        case widgets::Label::Unsupported:
-          value = tr(STR_HOME_SOURCE_UNSUPPORTED);
-          break;
-        case widgets::Label::OversizedData:
-          value = tr(STR_HOME_WIDGET_DATA_UNAVAILABLE);
-          break;
-        case widgets::Label::Error:
-          value = tr(STR_HOME_WIDGET_ERROR);
-          break;
-        case widgets::Label::Retry:
-          value = tr(STR_RETRY);
-          break;
-        case widgets::Label::BookProgress:
-        case widgets::Label::Progress:
-          std::snprintf(
-              formatted, sizeof(formatted), tr(STR_HOME_PERCENT_FORMAT),
-              static_cast<unsigned long>(
-                  command.second ? (command.first < command.second ? command.first * 100 / command.second : 100) : 0));
-          value = formatted;
-          break;
-        case widgets::Label::TimeLeft:
-          std::snprintf(formatted, sizeof(formatted),
-                        command.second == static_cast<uint8_t>(ContinueTimeUnit::Hours)
-                            ? tr(STR_HOME_TIME_LEFT_HOURS_FORMAT)
-                            : tr(STR_HOME_TIME_LEFT_FORMAT),
-                        static_cast<unsigned long>(command.first));
-          value = formatted;
-          break;
-        case widgets::Label::FinishDayText:
-          switch (command.first) {
-            case 0:
-              value = tr(STR_HOME_FINISH_THU);
-              break;
-            case 1:
-              value = tr(STR_HOME_FINISH_FRI);
-              break;
-            case 2:
-              value = tr(STR_HOME_FINISH_SAT);
-              break;
-            case 3:
-              value = tr(STR_HOME_FINISH_SUN);
-              break;
-            case 4:
-              value = tr(STR_HOME_FINISH_MON);
-              break;
-            case 5:
-              value = tr(STR_HOME_FINISH_TUE);
-              break;
-            default:
-              value = tr(STR_HOME_FINISH_WED);
-              break;
-          }
-          break;
-        case widgets::Label::SavedUnknown:
-          value = tr(STR_HOME_SAVED_DATA);
-          break;
-        case widgets::Label::SavedAge:
-          std::snprintf(formatted, sizeof(formatted), tr(STR_HOME_SAVED_DAYS_FORMAT),
-                        static_cast<unsigned long>(command.first));
-          value = formatted;
-          break;
-        default:
-          break;
-      }
-      int font = command.bold ? UI_10_FONT_ID : SMALL_FONT_ID;
-      int scale = command.scale ? command.scale : 192;
-      bool rightAligned = false;
-      if (command.label == widgets::Label::Reading) scale = 144;
-      if (command.label == widgets::Label::Resume) scale = 166;
-      if (command.label == widgets::Label::Progress) {
-        font = UI_10_FONT_ID;
-        scale = 230;
-        rightAligned = true;
-      }
-      if (command.label == widgets::Label::SavedAge || command.label == widgets::Label::SavedUnknown ||
-          command.label == widgets::Label::FinishDayText)
-        scale = 144;
-      if (command.label == widgets::Label::ShelfTitle) scale = 192;
-      if (command.label == widgets::Label::UnopenedMeaning || command.label == widgets::Label::UnopenedSavedAge ||
-          command.label == widgets::Label::UnopenedSavedData)
-        scale = 144;
-      if (command.label == widgets::Label::AllBooks) {
-        scale = 154;
-        rightAligned = true;
-      }
-      if (command.label == widgets::Label::BookProgress) {
-        scale = 160;
-        rightAligned = true;
-      }
-      if (rightAligned) {
-        const int measured =
-            renderer.getTextWidth(font, value, command.bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
-        if (measured > 0 && measured * scale / 256 > b.w) scale = b.w * 256 / measured;
-      }
-      if (command.label == widgets::Label::Resume) {
-        const int measured = renderer.getTextWidth(font, value, EpdFontFamily::BOLD) * scale / 256;
-        const int centered = measured < b.w ? (b.w - measured) / 2 : 0;
-        paintWidgetText(x + centered, y, b.w - centered, b.h, value, black, font, scale, command.bold);
-      } else
-        paintWidgetText(x, y, b.w, b.h, value, black, font, scale, command.bold, rightAligned);
-    }
-  }
-#endif
   void batteryText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
     if (!cell.width || !cell.height) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
@@ -3098,6 +2780,7 @@ class ShellActivity final : public Activity {
     return widgets::Battery::batteryBoxFits(widgetBox(index))?true:false;
   }
   void paintBattery(uint8_t index)const{
+    if constexpr (!BOOKSYNC_WIDGET_BATTERY) return;
     const auto r=tileRect(index);
     renderer.drawRoundedRect(r.x,r.y,r.width,r.height,1,9,true);
     if(widgetSelected(index))renderer.drawRoundedRect(r.x+2,r.y+2,r.width-4,r.height-4,3,8,true);
@@ -3219,6 +2902,7 @@ class ShellActivity final : public Activity {
     return widgets::Word::wordBoxFits(widgetBox(index)) ? true : false;
   }
   void paintWord(uint8_t index)const{
+    if constexpr (!BOOKSYNC_WIDGET_WORD) return;
     const auto r=tileRect(index);
     renderer.drawRoundedRect(r.x,r.y,r.width,r.height,1,9,true);
     if(widgetSelected(index))renderer.drawRoundedRect(r.x+2,r.y+2,r.width-4,r.height-4,3,8,true);
@@ -3324,6 +3008,7 @@ class ShellActivity final : public Activity {
       renderer.drawLine(x+12*owl.width/24,y+16*owl.height/24,x+14*owl.width/24,y+14*owl.height/24,stroke,true);
   }
   void paintBuddy(uint8_t index) const {
+    if constexpr (!BOOKSYNC_WIDGET_BUDDY) return;
     const auto r = tileRect(index);
     renderer.drawRoundedRect(r.x,r.y,r.width,r.height,1,9,true);
     if (widgetSelected(index)) renderer.drawRoundedRect(r.x+2,r.y+2,r.width-4,r.height-4,3,8,true);
@@ -4223,7 +3908,6 @@ class ShellActivity final : public Activity {
       RenderLock lock;
       if (deviceStatusWanted() && workDeviceRuntime({this, deviceNavigation})) notifyDevicePublication();
       workTimeWidgets(SETTINGS.clockFormat == 1, glyphFace, this);
-      workTimeWidgets(SETTINGS.clockFormat == 1);
       workDeviceWidgets();
       if (widgets && widgets->pollWidgets()) {
 #if CROSSINK_APP_CAP_HOME_EDITOR && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
@@ -4324,8 +4008,13 @@ class ShellActivity final : public Activity {
                 if (widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y)!=255) widgets->retryWidget(i);
                 continue;
               }
-              if ((isTimeWidget(widgets->page().widgets[i].kind) || widgets->page().widgets[i].kind == WidgetKind::Highlight || widgets->page().widgets[i].kind == WidgetKind::Achievements || widgets->page().widgets[i].kind == WidgetKind::Dust || widgets->page().widgets[i].kind == WidgetKind::Sync) &&
-              if ((isTimeWidget(widgets->page().widgets[i].kind) || widgets->page().widgets[i].kind==WidgetKind::Light || widgets->page().widgets[i].kind==WidgetKind::QuickControls) &&
+              if ((isTimeWidget(widgets->page().widgets[i].kind) ||
+                   widgets->page().widgets[i].kind == WidgetKind::Highlight ||
+                   widgets->page().widgets[i].kind == WidgetKind::Achievements ||
+                   widgets->page().widgets[i].kind == WidgetKind::Dust ||
+                   widgets->page().widgets[i].kind == WidgetKind::Sync ||
+                   widgets->page().widgets[i].kind == WidgetKind::Light ||
+                   widgets->page().widgets[i].kind == WidgetKind::QuickControls) &&
                   widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) == 255)
                 continue;
               if (widgets->page().widgets[i].kind==WidgetKind::Battery) {
@@ -4394,20 +4083,6 @@ class ShellActivity final : public Activity {
           requestUpdate();
         });
       return;
-    }
-    WindowSource browseSource;
-    if (takeSourceBrowseRequest(browseSource)) {
-      CatalogRoute route;
-      route.destination = CatalogDestination::BookList;
-      route.source = browseSource;
-      std::snprintf(route.caption.data(), route.caption.size(), "%s", shelfTitle(browseSource));
-      auto destination = createCatalogScreen(renderer, mappedInput, library, route);
-      if (destination)
-        startActivityForResult(std::move(destination), [this](const ActivityResult&) {
-          RenderLock lock;
-          if (widgets) widgets->enter(widgets->page().page);
-          requestUpdate();
-        });
     }
     std::string indexedPath;
     if (wordLookupRequested()) {
@@ -4488,18 +4163,23 @@ class ShellActivity final : public Activity {
     const char* action = lastAvailable && (!widgets || !widgets->page().revision) ? tr(STR_OPEN) : "";
     if (widgets && focus < widgets->page().count) {
       const auto state = widgets->view(focus).viewState;
-      if (widgets->page().widgets[focus].kind == WidgetKind::Sync && focusRow < widgets->widgetRows(focus,widgetBox(focus)))
+      const auto kind = widgets->page().widgets[focus].kind;
+      const auto* light = widgets->lightCard(focus);
+      const auto* controls = widgets->controlsCard(focus);
+      const bool focusedAction = focusRow < widgets->widgetRows(focus, widgetBox(focus));
+      if (light && focusedAction && focusRow < 2 && (light->enabled & (1u << focusRow)) &&
+          (state == WidgetState::Known || state == WidgetState::Off))
+        action = focusRow ? tr(STR_HOME_LIGHT_INCREASE) : tr(STR_HOME_LIGHT_DECREASE);
+      else if (controls && focusedAction && focusRow < 4 && (controls->enabled & (1u << focusRow)) && state == WidgetState::Known)
+        action = controlLabel(focusRow);
+      else if (kind == WidgetKind::Sync && focusedAction)
         action = tr(STR_HOME_SYNC_NOW);
-      else if (!isStatsWidget(widgets->page().widgets[focus].kind) && state == WidgetState::Known &&
-          focusRow < widgets->widgetRows(focus, widgetBox(focus)))
-        action = widgets->page().widgets[focus].kind == WidgetKind::Highlight ? tr(STR_HOME_OPEN_BOOK) : widgets->page().widgets[focus].kind == WidgetKind::Word ? tr(STR_HOME_WORD_LOOKUP) : widgets->page().widgets[focus].kind == WidgetKind::Browse ? tr(STR_HOME_BROWSE) : tr(STR_OPEN);
-      else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus) && batteryRetryVisible(focus) && wordRetryVisible(focus) && buddyRetryVisible(focus))
-      const auto* light=widgets->lightCard(focus);const auto* controls=widgets->controlsCard(focus);
-      if(light && focusRow<widgets->widgetRows(focus,widgetBox(focus)) && focusRow<2 && (light->enabled & (1u<<focusRow)) && (state==WidgetState::Known || state==WidgetState::Off)) action=focusRow ? tr(STR_HOME_LIGHT_INCREASE) : tr(STR_HOME_LIGHT_DECREASE);
-      else if(controls && focusRow<widgets->widgetRows(focus,widgetBox(focus)) && focusRow<4 && (controls->enabled & (1u<<focusRow)) && state==WidgetState::Known) action=controlLabel(focusRow);
-      else if (!isStatsWidget(widgets->page().widgets[focus].kind) && state == WidgetState::Known && !light && !controls && focusRow < widgets->widgetRows(focus, widgetBox(focus)))
-        action = widgets->page().widgets[focus].kind == WidgetKind::Browse ? tr(STR_HOME_BROWSE) : tr(STR_OPEN);
-      else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus) && routeRetryVisible(focus))
+      else if (!isStatsWidget(kind) && state == WidgetState::Known && !light && !controls && focusedAction)
+        action = kind == WidgetKind::Highlight ? tr(STR_HOME_OPEN_BOOK) :
+                 kind == WidgetKind::Word ? tr(STR_HOME_WORD_LOOKUP) :
+                 kind == WidgetKind::Browse ? tr(STR_HOME_BROWSE) : tr(STR_OPEN);
+      else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus) &&
+               batteryRetryVisible(focus) && wordRetryVisible(focus) && buddyRetryVisible(focus) && routeRetryVisible(focus))
         action = tr(STR_RETRY);
     }
 #if CROSSINK_APP_CAP_HOME_EDITOR

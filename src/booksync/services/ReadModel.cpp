@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ReadModel.h"
+#include "booksync/interface/WidgetBuild.h"
 #include "booksync/interface/Dust.h"
 #include "booksync/interface/SyncWidget.h"
 #include "booksync/interface/DeviceWidgets.h"
@@ -27,6 +28,16 @@ void ReadModel::setContinue(const BookRow& row, bool available, const PersonalCa
                   false, &row);
 }
 
+namespace {
+uint32_t homeProjectionBytes(const WindowBatchRequest& batch) {
+  return (batch.statsWidgets ? sizeof(StatsWidgetBatch) : 0) + (batch.buddy ? sizeof(BuddyWidget) : 0) +
+         (batch.word ? sizeof(WordWidget) : 0) + (batch.battery ? sizeof(BatteryWidgetValue) : 0) +
+         (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + (batch.achievements ? sizeof(AchievementWidget) : 0) +
+         (batch.dust ? sizeof(DustWidget) : 0) + (batch.deviceWidgets ? sizeof(DeviceWidgetBatch) : 0) +
+         (batch.syncWidget ? sizeof(SyncWidget) : 0) + (batch.nextStop ? sizeof(NextStopWidget) : 0) +
+         personalWidgetBytes(batch.personalWidgets);
+}
+}
 bool ReadModel::accepts(const WindowBatchRequest& batch) {
   constexpr uint32_t Metadata = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows;
   if ((!batch.count && !batch.personalWidgets && !batch.statsWidgets && !batch.timeWidgets && !batch.achievements && !batch.dust && !batch.syncWidget) || batch.personalWidgets > 15 || batch.personalPick > 1000000000 ||
@@ -35,9 +46,8 @@ bool ReadModel::accepts(const WindowBatchRequest& batch) {
     return false;
   constexpr uint16_t StatsMask = (1u << StatsWidgetCount) - 1;
   if (batch.statsWidgets & ~StatsMask) return false;
-  const uint32_t statsBytes = (batch.statsWidgets ? sizeof(StatsWidgetBatch) : 0) + (batch.buddy ? sizeof(BuddyWidget) : 0) + (batch.word ? sizeof(WordWidget) : 0) + (batch.battery ? sizeof(BatteryWidgetValue) : 0);
-  const uint32_t timeBytes = (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + (batch.achievements ? sizeof(AchievementWidget) : 0) + (batch.dust ? sizeof(DustWidget) : 0);
-  if (batch.timeWidgets > 7 || batch.deviceWidgets > 3 || batch.bytes < Metadata + timeBytes) return false;
+  const uint32_t projectionBytes = homeProjectionBytes(batch);
+  if (batch.timeWidgets > 7 || batch.deviceWidgets > 3 || batch.bytes < Metadata + projectionBytes) return false;
   uint32_t rows = personalWidgetRows(batch.personalWidgets);
   for (unsigned i = 0; i < batch.count; ++i) {
     const auto request = batch.windows[i];
@@ -52,7 +62,7 @@ bool ReadModel::accepts(const WindowBatchRequest& batch) {
     rows += request.limit;
   }
   return rows <= batch.rows && Metadata + (rows - personalWidgetRows(batch.personalWidgets)) * sizeof(BookRow) +
-                                       statsBytes + timeBytes + personalWidgetBytes(batch.personalWidgets) + (batch.nextStop ? sizeof(NextStopWidget) : 0) <=
+                                       projectionBytes <=
                                    batch.bytes;
 }
 bool ReadModel::materialize(WindowRequest request) {
@@ -89,7 +99,7 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
   window_.count = 0;
   window_.windowCount = batch.count;
   window_.request = batch.windows[0];
-  window_.bytes = Metadata + (batch.deviceWidgets ? sizeof(DeviceWidgetBatch) : 0) + (batch.syncWidget ? sizeof(SyncWidget) : 0) + (batch.dust ? sizeof(DustWidget) : 0) + (batch.achievements ? sizeof(AchievementWidget) : 0) + (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + personalWidgetBytes(batch.personalWidgets) + (batch.battery ? sizeof(BatteryWidgetValue) : 0);
+  window_.bytes = Metadata + homeProjectionBytes(batch);
   window_.provenance = index_.provenance();
   window_.total = index_.count();
   window_.stale = false;
@@ -105,7 +115,8 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
     span.total = index_.count();
     span.bytes = sizeof(WindowSpan);
     span.availability = window_.availability;
-    if (span.request.source == WindowSource::LibrarySummary || span.request.source == WindowSource::ListsPreview) {
+    if ((BOOKSYNC_WIDGET_LIBRARY && span.request.source == WindowSource::LibrarySummary) ||
+        (BOOKSYNC_WIDGET_LISTS && span.request.source == WindowSource::ListsPreview)) {
       bool valid = false;
       CollectionWidgetState state = CollectionWidgetState::NotSaved;
       uint32_t payload = 0;
@@ -167,7 +178,8 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
       continue;
     }
     if (span.request.presentation == WindowPresentation::Preview &&
-        (span.request.source == WindowSource::Random || span.request.source == WindowSource::Recommended)) {
+        ((BOOKSYNC_WIDGET_DISCOVER && span.request.source == WindowSource::Random) ||
+         (BOOKSYNC_WIDGET_RECOMMENDED && span.request.source == WindowSource::Recommended))) {
       if (!materializePersonal(span)) ok = false;
       continue;
     }

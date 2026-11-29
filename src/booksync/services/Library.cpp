@@ -133,7 +133,8 @@ bool noticePresentationRetired = false;
 bool noticePending = false, upgradeRecovery = false;
 bool (*noticeCheckpoint)() = nullptr;
 void updateBatteryPublication(LocalState& state,bool changed){
- if(!state.pending.battery || state.page.textOnly)return;
+  if constexpr (!BOOKSYNC_WIDGET_BATTERY) return;
+ if(!(BOOKSYNC_WIDGET_BATTERY && state.pending.battery) || state.page.textOnly)return;
  const auto live=devices?devices->snapshot():DeviceSnapshot{};
  const int64_t minute=currentClock.hasDateTime()?currentClock.utcSeconds/60:-1;
  if(!changed && live.revision==state.batteryDeviceRevision && minute==state.batteryMinute)return;
@@ -154,8 +155,9 @@ void updateBatteryPublication(LocalState& state,bool changed){
  state.model.notifyQueryPublication();
 }
 void publishBuddy(LocalState& state) {
+  if constexpr (!BOOKSYNC_WIDGET_BUDDY) return;
  state.buddy.clear();
- if (!state.pending.buddy || state.page.textOnly) return;
+ if (!(BOOKSYNC_WIDGET_BUDDY && state.pending.buddy) || state.page.textOnly) return;
  const auto clock = projectClock(currentClock.evidence, currentClock.utcSeconds, currentClock.local);
  if (!clock.hasDateTime()) return;
  if (!state.stats) { state.buddy.state = StatsCardState::Unavailable; return; }
@@ -172,8 +174,10 @@ class OfflineLibrary final : public Library {
   bool openRequested = false;
   BookRow lastBook{};
   SleepView sleepView() const override { return currentSleep; }
-  void readDust(DustWidget& out) const override { if(local && local->dust) local->dust->copyDustPublication(currentClock,out); else out.clear(); }
-  bool nextDust(uint64_t token) override { return local && local->dust && local->dust->queueNext(token); }
+  void readDust(DustWidget& out) const override {
+  if constexpr (!BOOKSYNC_WIDGET_DUST) { out.clear(); return; } if(local && local->dust) local->dust->copyDustPublication(currentClock,out); else out.clear(); }
+  bool nextDust(uint64_t token) override {
+  if constexpr (!BOOKSYNC_WIDGET_DUST) return false; return local && local->dust && local->dust->queueNext(token); }
   ClockStatus clockStatus() const override { return currentClock; }
   void readAchievements(AchievementWidget& out) const override {
     if(local && local->pending.achievements && local->achievements)out=local->achievements->value();else out.clear();
@@ -289,28 +293,15 @@ class OfflineLibrary final : public Library {
   bool requestBatch(WindowBatchRequest batch) override {
     if (local && local->page.textOnly && batch.nextStop) return false;
     if (!local || !ReadModel::accepts(batch)) return false;
-    if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.battery)) return false;
-    for (uint8_t i = 0; i < batch.count; ++i) {
-      if (batch.windows[i].presentation != WindowPresentation::Preview) continue;
-      if (!local->bookListScratch) {
-        local->bookListScratch = makeUniqueNoThrow<BookListProjection>();
-        if (!local->bookListScratch) LOG_ERR("BSBL", "Cannot allocate bounded Book list preview workspace");
-      }
-      local->model.setBookListScratch(local->bookListScratch.get());
-      break;
-    }
+    if (std::string_view(Layout::deviceClass()) == "x3" &&
+        (batch.personalWidgets || batch.statsWidgets || batch.timeWidgets || batch.battery || batch.achievements ||
+         batch.dust || batch.word || batch.buddy || batch.syncWidget || batch.deviceWidgets || batch.nextStop)) return false;
     if (batch.battery && local->page.textOnly) return false;
     if (batch.battery) deviceWanted = devices != nullptr;
-    if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.achievements)) return false;
-    if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.dust)) return false;
-    if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.word)) return false;
-    if (std::string_view(Layout::deviceClass()) == "x3" && batch.personalWidgets) return false;
-    if (batch.deviceWidgets && std::string_view(Layout::deviceClass()) == "x3") return false;
     if (batch.deviceWidgets) {
       deviceWanted = true;
       if (devices) devices->acknowledgeResult();
     }
-    if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.nextStop)) return false;
     for (uint8_t i = 0; i < batch.count; ++i) {
       const auto source = batch.windows[i].source;
       if (batch.windows[i].presentation != WindowPresentation::Preview || source == WindowSource::Random ||
@@ -359,8 +350,10 @@ class OfflineLibrary final : public Library {
     }
   }
   void readBatteryWidget(BatteryWidgetValue& out) const override {if(local)out=local->batteryValue;else out.clear();}
-  void readWordWidget(WordWidget& out) const override { if(local && local->word) out=local->word->worker.published(); else {out.clear();if(local && local->pending.word && !local->page.textOnly)out.state=StatsCardState::Unavailable;} }
+  void readWordWidget(WordWidget& out) const override {
+  if constexpr (!BOOKSYNC_WIDGET_WORD) { out.clear(); return; } if(local && local->word) out=local->word->worker.published(); else {out.clear();if(local && local->pending.word && !local->page.textOnly)out.state=StatsCardState::Unavailable;} }
   CommandStatus lookupWord(uint64_t revision) override {
+  if constexpr (!BOOKSYNC_WIDGET_WORD) return CommandStatus::Unsupported;
    if(!local || !local->word || local->wordLookup || !wordLookupEnabled)return CommandStatus::Unavailable;
    const auto& wordValue=local->word->worker.published();
    if(!revision || wordValue.revision!=revision || !wordValue.canLookup || wordValue.state!=StatsCardState::Ready)return CommandStatus::Unavailable;
@@ -454,20 +447,6 @@ class OfflineLibrary final : public Library {
       statsValue.state = StatsCardState::Unavailable;
     }
   }
-  WindowSource requestedSource = WindowSource::Unknown;
-  CommandStatus browseSource(WindowSource source) override {
-    if (source == WindowSource::Continue || source == WindowSource::Unknown) return CommandStatus::Unsupported;
-    if (local) {
-      local->resolveOpen = local->openReady = false;
-      local->openKey = {};
-    }
-    requestedSource = source;
-    return CommandStatus::Accepted;
-  }
-  void retireOpen(BookKey key) override {
-    if (!local || !(local->openKey == key)) return;
-    local->resolveOpen = local->openReady = false;
-}
   void readNextStopWidget(NextStopWidget& out) const override {
     if (local && local->routeWanted)
       out = local->route;
@@ -602,6 +581,7 @@ void bindWordLookup(bool enabled){wordLookupEnabled=enabled;}
 void cancelWordLookupRequest(){if(local)local->wordLookup=0;}
 bool wordLookupRequested(){return local && local->word && local->wordLookup && wordLookupEnabled;}
 bool takeWordLookupRequest(NativeWordRequest& out){
+  if constexpr (!BOOKSYNC_WIDGET_WORD) return false;
  if(!local || !local->word || !local->wordLookup || !wordLookupEnabled)return false;
  const auto revision=local->wordLookup;local->wordLookup=0;
  return local->word->worker.resolveLookupTarget(revision,out);
@@ -621,14 +601,6 @@ bool bindHomePersonalSources(PersonalHomeSources source) {
     return false;
   local->homePersonal = source;
   local->model.setPersonalWidgetSources(source.discover, source.recommended, source.scope, source.discoverList);
-  local->requested = true;
-  return true;
-}
-bool bindHomeBookListSource(BookListSource source, ReadingScope scope, uint16_t year) {
-  if (!local || (scope.owner &&
-                 (scope.owner != accountPresentation.ticket.owner || scope.epoch != accountPresentation.ticket.epoch)))
-    return false;
-  local->model.setBookListSource(source, scope, year);
   local->requested = true;
   return true;
 }
@@ -717,11 +689,6 @@ bool takeCatalogRequest() {
   catalogRequested = false;
   return requested;
 }
-bool takeSourceBrowseRequest(WindowSource& source) {
-  source = shellLibrary().requestedSource;
-  shellLibrary().requestedSource = WindowSource::Unknown;
-  return source != WindowSource::Unknown;
-}
 bool takeHomeOpenRequest() {
   const bool requested = shellLibrary().openRequested;
   shellLibrary().openRequested = false;
@@ -769,24 +736,26 @@ void leaveLocalLibrary() {
   local.reset();
 }
 void workDeviceWidgets() {
+  if constexpr (!(BOOKSYNC_WIDGET_LIGHT || BOOKSYNC_WIDGET_QUICK_CONTROLS)) return;
   if (!local || !local->pending.deviceWidgets || local->page.textOnly) return;
   auto& state = *local;
   const auto value = devices ? devices->snapshot() : DeviceSnapshot{};
   const auto result = devices ? devices->result() : DeviceResult{};
   const auto& a = accountPresentation;
   const auto& old = state.deviceAccount;
-  if (state.deviceCards.requested == state.pending.deviceWidgets && state.deviceRevision == value.revision &&
+  if (state.deviceCards.requested == ((BOOKSYNC_WIDGET_LIGHT || BOOKSYNC_WIDGET_QUICK_CONTROLS) ? state.pending.deviceWidgets : 0) && state.deviceRevision == value.revision &&
       state.deviceOutcome == result.outcome && a.ticket.owner == old.ticket.owner && a.ticket.epoch == old.ticket.epoch &&
       a.available == old.available && a.signedIn == old.signedIn && a.syncSupported == old.syncSupported && a.syncReady == old.syncReady) return;
-  state.deviceCards.requested = state.pending.deviceWidgets;
+  state.deviceCards.requested = ((BOOKSYNC_WIDGET_LIGHT || BOOKSYNC_WIDGET_QUICK_CONTROLS) ? state.pending.deviceWidgets : 0);
   state.deviceRevision = value.revision; state.deviceOutcome = result.outcome; state.deviceAccount = a;
-  if (state.pending.deviceWidgets & deviceWidgetBit(DeviceWidget::QuickControls))
+  if (((BOOKSYNC_WIDGET_LIGHT || BOOKSYNC_WIDGET_QUICK_CONTROLS) ? state.pending.deviceWidgets : 0) & deviceWidgetBit(DeviceWidget::QuickControls))
     projectQuickControls(value,result,a,{},state.deviceCards.controls);
-  if (state.pending.deviceWidgets & deviceWidgetBit(DeviceWidget::Light))
+  if (((BOOKSYNC_WIDGET_LIGHT || BOOKSYNC_WIDGET_QUICK_CONTROLS) ? state.pending.deviceWidgets : 0) & deviceWidgetBit(DeviceWidget::Light))
     projectLightWidget(value,result,{},state.deviceCards.light);
   state.model.notifyQueryPublication();
 }
 void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
+  if constexpr (!(BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH)) return;
   if (!local) return;
   auto& state = *local;
   if (state.pending.syncWidget && !state.page.textOnly) {
@@ -868,19 +837,19 @@ void workLocalLibrary() {
   if (scanning && !state.worker.tick()) state.source.close();
   if (scanning && !state.worker.busy()) {
     state.source.close();
-    state.requested = state.pending.count != 0 || state.pending.personalWidgets || state.pending.dust;
+    state.requested = state.pending.count != 0 || state.pending.personalWidgets || (BOOKSYNC_WIDGET_DUST && state.pending.dust);
   }
   if (state.requested) {
     state.requested = false;
-    state.routeWanted = state.pending.nextStop && !state.page.textOnly;
+    state.routeWanted = (BOOKSYNC_WIDGET_NEXT_STOP && state.pending.nextStop) && !state.page.textOnly;
     state.routeRevision = UINT64_MAX;
     if (!state.routeWanted) state.route.clear();
-    if ((state.pending.statsWidgets || state.pending.buddy) && !state.page.textOnly && accountPresentation.ticket.epoch <= UINT32_MAX) {
+    if (((BOOKSYNC_WIDGET_STATS ? state.pending.statsWidgets : 0) || (BOOKSYNC_WIDGET_BUDDY && state.pending.buddy)) && !state.page.textOnly && accountPresentation.ticket.epoch <= UINT32_MAX) {
       // <=30 KiB allocated once per Home lifetime, never on paint or C3. Fixed
       // F39 calendar/accumulator buffers cannot fit on the main-loop stack.
       if (!state.stats) {
         state.stats = makeUniqueNoThrow<StatsWorker>();
-        if (state.stats) LOG_INF("BSW", "Stats workspace bounded allocation: %u bytes", unsigned(sizeof(StatsWorker)));
+        if (BOOKSYNC_WIDGET_STATS && state.stats) LOG_INF("BSW", "Stats workspace bounded allocation: %u bytes", unsigned(sizeof(StatsWorker)));
       }
       if (!state.stats)
         LOG_ERR("BSW", "Cannot allocate stats workspace (%u bytes)", unsigned(sizeof(StatsWorker)));
@@ -888,26 +857,26 @@ void workLocalLibrary() {
         auto provenance = state.index.provenance();
         provenance.owner = accountPresentation.ticket.owner;
         provenance.accountEpoch = uint32_t(accountPresentation.ticket.epoch);
-        state.stats->begin(state.pending.statsWidgets, provenance, currentClock, state.savedStatsSource, state.pending.buddy);
+        state.stats->begin((BOOKSYNC_WIDGET_STATS ? state.pending.statsWidgets : 0), provenance, currentClock, state.savedStatsSource, (BOOKSYNC_WIDGET_BUDDY && state.pending.buddy));
       }
     }
-    if (!state.pending.statsWidgets && !state.pending.buddy && state.stats) state.stats->retire();
-    if(state.pending.achievements && !state.page.textOnly){
+    if (!(BOOKSYNC_WIDGET_STATS ? state.pending.statsWidgets : 0) && !(BOOKSYNC_WIDGET_BUDDY && state.pending.buddy) && state.stats) state.stats->retire();
+    if((BOOKSYNC_WIDGET_ACHIEVEMENTS && state.pending.achievements) && !state.page.textOnly){
       if(!state.achievements)state.achievements=makeUniqueNoThrow<AchievementsWorker>();
-      if(state.achievements)state.achievements->begin();else LOG_ERR("BSAW","Cannot allocate saved award projection");
+      if (BOOKSYNC_WIDGET_ACHIEVEMENTS && state.achievements)state.achievements->begin();else LOG_ERR("BSAW","Cannot allocate saved award projection");
     }else state.achievements.reset();
-    state.dustPending = state.pending.dust;
+    state.dustPending = (BOOKSYNC_WIDGET_DUST && state.pending.dust);
     if(!state.dustPending)state.dust.reset();
     state.personalPending = state.pending.personalWidgets != 0;
     if (!state.personalPending) state.personal.reset();
-    state.time.requested = state.page.textOnly ? 0 : state.pending.timeWidgets;
+    state.time.requested = state.page.textOnly ? 0 : ((BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH) ? state.pending.timeWidgets : 0);
     if (!state.pending.syncWidget || state.page.textOnly) state.sync = {};
-    if (!state.pending.deviceWidgets || state.page.textOnly) state.deviceCards = {};
+    if (!((BOOKSYNC_WIDGET_LIGHT || BOOKSYNC_WIDGET_QUICK_CONTROLS) ? state.pending.deviceWidgets : 0) || state.page.textOnly) state.deviceCards = {};
     state.timeMinute = -1;
-    state.batteryPending=state.pending.battery && !state.page.textOnly;
+    state.batteryPending=(BOOKSYNC_WIDGET_BATTERY && state.pending.battery) && !state.page.textOnly;
     if(!state.batteryPending){state.battery.reset();state.batteryValue.clear();}
     state.wordLookup=0;
-    if(state.pending.word && !state.page.textOnly) {
+    if((BOOKSYNC_WIDGET_WORD && state.pending.word) && !state.page.textOnly) {
       // One optional <=4-KiB Home-lifetime worker; native decoder buffers cannot fit on task stacks.
       if(!state.word)state.word=makeUniqueNoThrow<LocalWordState>();
       if(!state.word)LOG_ERR("BSW","Cannot allocate word workspace (%u bytes)",unsigned(sizeof(LocalWordState)));
@@ -920,13 +889,13 @@ void workLocalLibrary() {
     // ready siblings. beginHistory still checks exact native scope/identity.
     if (state.index.ready() && state.history.start()) state.model.beginHistory(state.history.source());
   }
-  if (state.routeWanted && state.routeRevision != reader::chapterCapture().value().revision) {
+  if (BOOKSYNC_WIDGET_NEXT_STOP && state.routeWanted && state.routeRevision != reader::chapterCapture().value().revision) {
     const auto& capturedRoute = reader::chapterCapture().value();
     projectNextStopWidget(capturedRoute, {}, state.route);
     state.routeRevision = capturedRoute.revision;
     state.model.notifyQueryPublication();
   }
-  if(state.batteryPending){
+  if (BOOKSYNC_WIDGET_BATTERY && state.batteryPending){
     state.batteryPending=false;
     // Optional <=3-KiB Home workspace contains analysis/codec state, never a task-stack object.
     if(!state.battery)state.battery=makeUniqueNoThrow<BatteryWorker>();
@@ -934,10 +903,10 @@ void workLocalLibrary() {
     else state.battery->begin(batteryDirectory.data(),currentClock,devices && devices->snapshot().light.supported);
     updateBatteryPublication(state,true);
   }
-  if(state.pending.battery && !state.page.textOnly){const bool changed=state.battery && state.battery->tick();updateBatteryPublication(state,changed);}
-  if(state.achievements && state.achievements->tick(state.savedStatsSource,accountPresentation.ticket,currentClock))state.model.notifyQueryPublication();
-  if (state.stats && state.stats->tick(currentClock)) { publishBuddy(state); state.model.notifyQueryPublication(); }
-  if(state.word && state.word->worker.tick())state.model.notifyQueryPublication();
+  if((BOOKSYNC_WIDGET_BATTERY && state.pending.battery) && !state.page.textOnly){const bool changed=state.battery && state.battery->tick();updateBatteryPublication(state,changed);}
+  if (BOOKSYNC_WIDGET_ACHIEVEMENTS && state.achievements && state.achievements->tick(state.savedStatsSource,accountPresentation.ticket,currentClock))state.model.notifyQueryPublication();
+  if ((BOOKSYNC_WIDGET_STATS || BOOKSYNC_WIDGET_BUDDY) && state.stats && state.stats->tick(currentClock)) { publishBuddy(state); state.model.notifyQueryPublication(); }
+  if (BOOKSYNC_WIDGET_WORD && state.word && state.word->worker.tick())state.model.notifyQueryPublication();
   if (state.catalogSourcesPending && state.listPage) {
     state.catalogSourcesPending = false;
     state.model.materializeSavedLists({state.pendingCatalogSources.offset, LibraryBytes, CatalogSourceRows},
@@ -999,7 +968,7 @@ void workLocalLibrary() {
       state.dust=makeUniqueNoThrow<DustWorker>(state.index,storage::PublishPaths{"/.booksync/dust.journal","/.booksync/dust.journal.tmp","/.booksync/dust.journal.bak"});
       if(!state.dust)LOG_ERR("BSDU","Cannot allocate local eligibility worker");
     }
-    if(state.dust)state.dust->begin(dustSource?dustSource():nullptr,currentClock);
+    if (BOOKSYNC_WIDGET_DUST && state.dust)state.dust->begin(dustSource?dustSource():nullptr,currentClock);
     state.model.notifyQueryPublication();
   }
   if(!state.worker.busy() && state.dust && state.dust->tick(currentClock))state.model.notifyQueryPublication();

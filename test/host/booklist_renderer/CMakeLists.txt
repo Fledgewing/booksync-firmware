@@ -1,5 +1,16 @@
 add_executable(BookSyncBookListRendererTest BookListRendererTest.cpp ArtworkCacheTest.cpp BookListHostTest.cpp
   ${REPO_ROOT}/src/booksync/ui/WidgetHost.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Battery.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/YearAgo.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Achievements.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Dust.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Word.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Buddy.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Highlight.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Sync.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/Light.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/QuickControls.cpp
+${REPO_ROOT}/src/booksync/ui/widgets/NextStop.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Library.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Lists.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Discover.cpp

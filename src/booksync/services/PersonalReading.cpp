@@ -2,6 +2,7 @@
 // Selection semantics follow BookSync companion PersonalReading.kt. Provider
 // arrays are replaced by bounded cooperative cursors for C3 memory constraints.
 #include "PersonalReading.h"
+#include "booksync/interface/WidgetBuild.h"
 
 #include <Logging.h>
 
@@ -317,11 +318,11 @@ struct ReadingLinkInput {
 // no runtime instance or additional workspace is introduced.
 __attribute__((noinline)) bool projectLinkedPersonalWidgets(ReadingLinkInput& input) {
   bool widgets = true;
-  if (input.discoverWidget && input.widgetCapture && input.widgetAllowance) {
+  if (BOOKSYNC_WIDGET_DISCOVER && input.discoverWidget && input.widgetCapture && input.widgetAllowance) {
     widgets &= input.discoverWidget->begin(input.day, input.pick, *input.widgetCapture, *input.widgetAllowance);
     widgets &= input.discoverWidget->tick(*input.widgetCapture);
   }
-  if (input.recommendedWidget && input.widgetCapture && input.widgetAllowance)
+  if (BOOKSYNC_WIDGET_RECOMMENDED && input.recommendedWidget && input.widgetCapture && input.widgetAllowance)
     widgets &= booksync::projectRecommendedWidget(input.personal.result(), *input.widgetCapture, *input.widgetAllowance,
                                                   *input.recommendedWidget);
   return widgets;
@@ -330,10 +331,10 @@ __attribute__((noinline)) bool projectLinkedPersonalWidgets(ReadingLinkInput& in
 __attribute__((noinline)) bool projectLinkedCollections(ReadingLinkInput& input) {
   const auto scope = input.source.scope;
   bool collections = true;
-  if (input.libraryWidget && input.libraryWidgetOut && input.collectionAllowance)
+  if (BOOKSYNC_WIDGET_LIBRARY && input.libraryWidget && input.libraryWidgetOut && input.collectionAllowance)
     collections &= booksync::projectLibraryWidget(*input.libraryWidget, scope, *input.collectionAllowance,
                                                   *input.libraryWidgetOut);
-  if (input.listsWidget && input.listsWidgetOut && input.collectionAllowance)
+  if (BOOKSYNC_WIDGET_LISTS && input.listsWidget && input.listsWidgetOut && input.collectionAllowance)
     collections &=
         booksync::projectListsWidget(*input.listsWidget, scope, *input.collectionAllowance, *input.listsWidgetOut);
   return collections;

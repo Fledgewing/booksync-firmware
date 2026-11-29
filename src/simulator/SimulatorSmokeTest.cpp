@@ -12227,12 +12227,25 @@ void runSimulatorSmokeTestTick() {
   if (compactViewportScenario::tick()) return;
   if (batteryWidgetScenario::tick()) return;
   if (yearAgoWidgetScenario::tick()) return;
-  if(achievementsWidgetScenario::tick())return;
-  if(dustWidgetScenario::tick())return;
+  if (achievementsWidgetScenario::tick()) return;
+  if (dustWidgetScenario::tick()) return;
   if (reminderUiScenario::tick()) return;
-  if (!presentationKitScenario::tick() && !timeWidgetScenario::tick() && !catalogSurfaceScenario::tick() && !seriesSurfaceScenario::tick() && !upgradeNoticeScenario::tick() &&
-      !accountSurfaceScenario::tick() && !editorScenario::tick() &&
-      !goalWidgetScenario::tick() && !recordsWidgetScenario::tick() && !dailyWidgetScenario::tick() && !calendarWidgetScenario::tick() && !statsWidgetScenario::tick() && !bookListScenario::tick() && !continueScenario::tick() && !widgetScenario::tick() && !runBookSyncHomeSmokeTestTick() &&
+  if (presentationKitScenario::tick()) return;
+  if (timeWidgetScenario::tick()) return;
+  if (catalogSurfaceScenario::tick()) return;
+  if (seriesSurfaceScenario::tick()) return;
+  if (upgradeNoticeScenario::tick()) return;
+  if (accountSurfaceScenario::tick()) return;
+  if (editorScenario::tick()) return;
+  if (goalWidgetScenario::tick()) return;
+  if (recordsWidgetScenario::tick()) return;
+  if (dailyWidgetScenario::tick()) return;
+  if (calendarWidgetScenario::tick()) return;
+  if (statsWidgetScenario::tick()) return;
+  if (bookListScenario::tick()) return;
+  if (continueScenario::tick()) return;
+  if (widgetScenario::tick()) return;
+  if (runBookSyncHomeSmokeTestTick()) return;
   if (glyphWidgetScenario::tick()) return;
   if (wordWidgetScenario::tick()) return;
   if (buddyWidgetScenario::tick()) return;
@@ -12240,16 +12253,12 @@ void runSimulatorSmokeTestTick() {
   if (syncWidgetScenario::tick()) return;
   if (deviceWidgetScenario::tick()) return;
   if (nextStopScenario::tick()) return;
-  if (reminderUiScenario::tick()) return;
-  if (!presentationKitScenario::tick() && !timeWidgetScenario::tick() && !catalogSurfaceScenario::tick() && !seriesSurfaceScenario::tick() && !upgradeNoticeScenario::tick() &&
-      !accountSurfaceScenario::tick() && !editorScenario::tick() &&
-      !goalWidgetScenario::tick() && !recordsWidgetScenario::tick() && !dailyWidgetScenario::tick() && !calendarWidgetScenario::tick() && !statsWidgetScenario::tick() && !continueScenario::tick() && !widgetScenario::tick() && !runBookSyncHomeSmokeTestTick() &&
-      !goalWidgetScenario::tick() && !recordsWidgetScenario::tick() && !dailyWidgetScenario::tick() && !calendarWidgetScenario::tick() && !statsWidgetScenario::tick() && !widgetScenario::tick() && !runBookSyncHomeSmokeTestTick() &&
-      !goalWidgetScenario::tick() && !recordsWidgetScenario::tick() && !dailyWidgetScenario::tick() && !calendarWidgetScenario::tick() && !statsWidgetScenario::tick() && !personalCardsScenario::tick() && !collectionCardsScenario::tick() && !bookListScenario::tick() && !continueScenario::tick() && !widgetScenario::tick() && !runBookSyncHomeSmokeTestTick() &&
-      !EpubReaderCompletionSmokeTest::sleepScenarioTick() &&
-      !EpubReaderCompletionSmokeTest::readerCaptureScenarioTick() &&
-      !EpubReaderCompletionSmokeTest::locatorScenarioTick())
-    smokeTest.tick();
+  if (personalCardsScenario::tick()) return;
+  if (collectionCardsScenario::tick()) return;
+  if (EpubReaderCompletionSmokeTest::sleepScenarioTick()) return;
+  if (EpubReaderCompletionSmokeTest::readerCaptureScenarioTick()) return;
+  if (EpubReaderCompletionSmokeTest::locatorScenarioTick()) return;
+  smokeTest.tick();
 }
 
 bool simulatorInterceptNetworkRestart(const uint32_t target, const uint32_t payload) {

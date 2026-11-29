@@ -115,7 +115,6 @@ class HalFile {
   }
   int available() const { return opened ? int(fileSize() - offset) : 0; }
   uint32_t modificationTime() { const auto saved=card.modificationTimes.find(path); return saved==card.modificationTimes.end()?0:saved->second; }
-  size_t position() const { return offset; }
   size_t fileSize() const { return card.reportedSize ? card.reportedSize : card.files.at(path).size(); }
 };
 using FsFile = HalFile;

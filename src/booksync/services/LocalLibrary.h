@@ -57,7 +57,6 @@ void workLocalLibrary();
 // Pure main-loop values; safe while a network lease owns storage. Never paint.
 using GlyphFaceProbe = bool (*)(uint32_t, void*);
 void workTimeWidgets(bool twelveHour = false, GlyphFaceProbe = nullptr, void* context = nullptr);
-void workTimeWidgets(bool twelveHour = false);
 void workDeviceWidgets();
 void invalidateLocalCapture();
 bool takeCatalogBrowseRequest(CatalogRoute& route);

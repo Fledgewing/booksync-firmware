@@ -10924,7 +10924,10 @@
       "rationale": "Private policy contracts; only SyncOwner may mint the serial writer token. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
       "role": "services",
       "includes": [
+        "BatteryWorker.h",
+        "Clock.h",
         "DeviceBridge.h",
+        "DustWorker.h",
         "LayoutGeometry.h",
         "LocalLibrary.h",
         "Logging.h",
@@ -10935,11 +10938,21 @@
         "PersonalWorker.h",
         "Queries.h",
         "RemindersFacade.h",
+        "SavedLookupPoolSource.h",
         "SdIndexSource.h",
+        "WordWorker.h",
         "booksync/storage/LayoutStore.h",
+        "cstring",
+        "widgets/AchievementsWorker.h",
+        "widgets/Buddy.h",
         "widgets/Clock.h",
+        "widgets/Glyph.h",
+        "widgets/Light.h",
         "widgets/Moon.h",
-        "widgets/StatsWorker.h"
+        "widgets/NextStop.h",
+        "widgets/QuickControls.h",
+        "widgets/StatsWorker.h",
+        "widgets/Sync.h"
       ]
     },
     "src/booksync/services/LocalLibrary.h": {
@@ -11535,8 +11548,10 @@
     },
     "src/booksync/system/Bootstrap.cpp": {
       "includes": [
+        "ArtworkCache.h",
         "BatteryRuntime.h",
         "Bootstrap.h",
+        "CatalogScreen.h",
         "CrossPointState.h",
         "DeviceRuntime.h",
         "FreeInkUIGfxRenderer.h",
@@ -11571,18 +11586,23 @@
         "booksync/ui/widgets/Buddy.h",
         "booksync/ui/widgets/Clock.h",
         "booksync/ui/widgets/Continue.h",
+        "booksync/ui/widgets/Discover.h",
         "booksync/ui/widgets/Dust.h",
         "booksync/ui/widgets/Forecast.h",
         "booksync/ui/widgets/Glyph.h",
         "booksync/ui/widgets/Goal.h",
         "booksync/ui/widgets/Highlight.h",
+        "booksync/ui/widgets/Library.h",
         "booksync/ui/widgets/Light.h",
+        "booksync/ui/widgets/Lists.h",
         "booksync/ui/widgets/Monthly.h",
         "booksync/ui/widgets/Moon.h",
         "booksync/ui/widgets/NextStop.h",
         "booksync/ui/widgets/Pages.h",
         "booksync/ui/widgets/QuickControls.h",
+        "booksync/ui/widgets/Recommended.h",
         "booksync/ui/widgets/Records.h",
+        "booksync/ui/widgets/Shelf.h",
         "booksync/ui/widgets/Streak.h",
         "booksync/ui/widgets/Sync.h",
         "booksync/ui/widgets/Today.h",
@@ -16008,6 +16028,10 @@
       "includes": [],
       "rationale": "Native portal source; scanned alongside generated output for backend leakage.",
       "role": "retained-resource"
+    },
+    "src/booksync/interface/WidgetBuild.h": {
+      "role": "interface",
+      "rationale": "Compile-time per-profile Home widget availability; shared registry gates Library-facing editor and projections without I/O or runtime allocation."
     }
   },
   "generators": {

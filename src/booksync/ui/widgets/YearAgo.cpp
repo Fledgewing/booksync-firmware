@@ -11,8 +11,8 @@ PersonalCardState YearAgo::datedState(const YearAgoWidget& value) {
       value.year > 9998 || !value.month || value.month > 12 || !value.day)
     return PersonalCardState::Unavailable;
   static constexpr uint8_t lengths[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-  const bool leap = value.year % 4 == 0 && (value.year % 100 != 0 || value.year % 400 == 0);
-  if (value.day > lengths[value.month - 1] + (value.month == 2 && leap)) return PersonalCardState::Unavailable;
+  const bool datedLeapYear = value.year % 4 == 0 && (value.year % 100 != 0 || value.year % 400 == 0);
+  if (value.day > lengths[value.month - 1] + (value.month == 2 && datedLeapYear)) return PersonalCardState::Unavailable;
   if (value.status.origin == PersonalOrigin::Account && (!value.status.owner || !value.status.accountEpoch))
     return PersonalCardState::Unavailable;
   if ((value.secondsKnown && value.seconds / 60 > 9999) || (value.daysKnown && value.days > 9999))

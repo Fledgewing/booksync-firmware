@@ -361,3 +361,4 @@ add_subdirectory(host/collection_renderers)
 
 add_subdirectory(host/personal_renderer)
 add_subdirectory(host/personal_widgets)
+add_subdirectory(host/widget_profile)

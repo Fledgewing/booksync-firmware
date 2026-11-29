@@ -82,7 +82,6 @@ class WidgetHost {
   AchievementWidget achievements_{};
   DeliveryTicket achievementAccount_{};
   DustWidget dust_{};
-  PersonalWidgetBatch personal_{};
   DeliveryTicket personalScope_{};
   SyncWidget sync_{};
   bool syncPublished_ = false;
@@ -95,4 +94,4 @@ class WidgetHost {
 // Combined storage remains bounded; no per-widget allocation.
 WidgetView boundedWidget(const LibraryWindow&, const WindowSpan&, WindowRequest);
 }  // namespace booksync
-static_assert(sizeof(WidgetHost) <= 20 * 1024);
+static_assert(sizeof(booksync::WidgetHost) <= 20 * 1024);
