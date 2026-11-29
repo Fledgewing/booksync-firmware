@@ -24,6 +24,10 @@ class AnnotationNativeSD final : public AnnotationNative {
   AnnotationNativeSD(NativeAnnotationBinding, storage::SourceFile&, AnnotationLocator&, const char* root,
                      char* recordScratch, char* nativeScratch, size_t capacity, Admission, Issuer, Barrier, void*);
   bool annotationAdmitted() const override;
+  bool annotationBoundTo(storage::ScopeView scope, const storage::SourceIdentity& source,
+                         std::string_view path) const override {
+    return annotationAdmitted() && scope == binding_.scope && source == binding_.source && path == binding_.path;
+  }
   bool annotationEnabled() const override { return binding_.enabled; }
   bool annotationLegacyEnabled() const override { return binding_.legacyEnabled; }
   bool annotationSnapshotCurrent(AnnotationKind, uint64_t) const override;

@@ -20,6 +20,11 @@ class AnnotationNative {
  public:
   virtual ~AnnotationNative() = default;
   virtual bool annotationAdmitted() const = 0;
+  // Concrete providers fence their immutable dependency binding against the
+  // verified entry before any snapshot or private authority is created.
+  virtual bool annotationBoundTo(storage::ScopeView, const storage::SourceIdentity&, std::string_view) const {
+    return true;
+  }
   virtual bool annotationEnabled() const = 0;
   virtual bool annotationLegacyEnabled() const = 0;
   virtual bool annotationSnapshotCurrent(AnnotationKind, uint64_t nativeGeneration) const = 0;

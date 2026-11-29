@@ -78,7 +78,8 @@ bool AnnotationWorkspaceSD::begin(const storage::JournalEntry& entry, const Matc
   } initializing{initializing_};
   output = {};
   if (!recordScratch_ || !intentScratch_ || capacity_ < AnnotationRecordCodec::MaxBytes || !gate_.verify(entry) ||
-      gate_.opened().binding.source != match.source || !native_.annotationAdmitted())
+      gate_.opened().binding.source != match.source || !native_.annotationAdmitted() ||
+      !native_.annotationBoundTo(scope_, match.source, gate_.opened().path))
     return failed();
   const auto a = reinterpret_cast<uintptr_t>(recordScratch_), b = reinterpret_cast<uintptr_t>(intentScratch_);
   if (a <= b ? b - a < capacity_ : a - b < capacity_) return failed();

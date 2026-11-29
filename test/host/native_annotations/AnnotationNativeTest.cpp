@@ -635,3 +635,51 @@ TEST_F(AnnotationNativeTest, AppliedReplayRepairsAnInventoryNotYetPublishedBefor
   ASSERT_TRUE(native->resolve(server::AnnotationKind::Highlight, input.change, resolved));
   EXPECT_EQ(resolved, input.nativeId);
 }
+
+TEST_F(AnnotationNativeTest, WorkspaceRejectsAProviderBoundToAnotherSourceBeforeCreatingAuthority) {
+  class Login final : public AuthAdapter {
+   public:
+    AuthCapabilities authCapabilities() const override { return {false, true, false, false}; }
+    AuthResult restoreLogin(const CredentialCapture&) override { return {AuthError::None, 42}; }
+  } login;
+  Account account(login);
+  CredentialCapture credential;
+  char secret[] = "synthetic";
+  ASSERT_TRUE(credential.capture(LoginKind::Sync, "synthetic-origin", "synthetic-user", secret, sizeof(secret) - 1));
+  ASSERT_EQ(account.restoreLogin(credential, account.snapshot().ticket), AuthError::None);
+  const std::string book = "synthetic closed source";
+  card.files[std::string(binding.path)] = book;
+  SHA256(reinterpret_cast<const uint8_t*>(book.data()), book.size(), source.source.revision.bytes.data());
+  file = std::make_unique<storage::SourceFile>(source, admit, this);
+  storage::LifecycleJournal journal({"/journal", "/journal.tmp", "/journal.bak"});
+  ASSERT_EQ(journal.recover(), storage::JournalResult::Ok);
+  reader::Capture capture(journal);
+  ASSERT_EQ(capture.open(binding.path, 1, {source.source, binding.scope, "opaque"}), storage::JournalResult::Ok);
+  ASSERT_EQ(capture.update({}, true), storage::JournalResult::Ok);
+  std::array<char, 4096> bytes;
+  storage::JournalEntry entry;
+  ASSERT_EQ(journal.read(capture.id(), entry, bytes.data(), bytes.size()), storage::JournalResult::Ok);
+  entry.adapter = binding.scope.server;
+  entry.owner = binding.scope.account;
+  server::MatchCheckpoint match;
+  match.source = source.source;
+  binding.source = source.source;
+  const auto correct = binding;
+  const auto before = card.files;
+  for (unsigned field = 0; field < 7; ++field) {
+    binding = correct;
+    if (field == 0) binding.source.book.bytes[0]++;
+    if (field == 1) binding.source.edition.bytes[0]++;
+    if (field == 2) binding.source.revision.bytes[0]++;
+    if (field == 3) binding.scope.server = "foreign-server";
+    if (field == 4) binding.scope.account = "foreign-account";
+    if (field == 5) binding.path = "/books/different.epub";
+    if (field == 6) binding.path = "/books/FIXTURE.epub";
+    reset();
+    server::AnnotationWorkspaceSD workspace(account, source.scope, *file, *native, "/.booksync/workspace", a.data(),
+                                            b.data(), a.size());
+    server::AnnotationCapture result;
+    EXPECT_FALSE(workspace.begin(entry, match, result)) << "binding field " << field;
+    EXPECT_EQ(card.files, before);
+  }
+}
