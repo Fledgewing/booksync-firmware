@@ -69,6 +69,9 @@ class PackagingTests(unittest.TestCase):
                 if 'LINKFLAGS' in kwargs: self.setdefault('linkflags', []).extend(kwargs['LINKFLAGS'])
                 if 'CCFLAGS' in kwargs: self.setdefault('ccflags', []).extend(kwargs['CCFLAGS'])
             def Object(self, node): return node
+            def SConscript(self, path, exports):
+                scope = dict(exports, Import=lambda *names: None)
+                exec(compile(Path(path).read_text(), str(path), 'exec'), scope)
         for mcu, profile in [('esp32c3', 'default'), ('esp32s3', 'x4-pro')]:
             with self.subTest(mcu=mcu):
                 env = Env(PROJECT_DIR=str(ROOT), PIOENV=profile, mcu=mcu)

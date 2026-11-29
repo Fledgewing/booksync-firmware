@@ -4694,9 +4694,14 @@
       "rationale": "Retained build/generator input; inventoried and scanned alongside generated resources. Build dependency changes require review.",
       "role": "retained-build-input"
     },
+    "scripts/booksync_adapter_link.py": {
+      "includes": [],
+      "rationale": "F46 build-only dispatcher replays the manifest-declared sync compiler bridge after platform linker defaults. No runtime or direct private dependency; unchanged reserve, map and final native-frame guards remain authoritative.",
+      "role": "build-tool"
+    },
     "scripts/booksync_version.py": {
       "includes": [],
-      "rationale": "F31: shared product/source identity and pure update selection; no network, writer, UI or installer. F19 retains the complete dormant position-policy/store budget root in physical images. F46b1 retains the dormant native provider/source-authority budget root using linker-only flags; no startup activation.",
+      "rationale": "F31: shared product/source identity and pure update selection; no network, writer, UI or installer. F19 retains the complete dormant position-policy/store budget root in physical images. F46b1 retains the dormant native provider/source-authority budget root using linker-only flags; no startup activation. F46 dispatches the inventory-declared physical sync compiler bridge; private source selection stays with its owner.",
       "role": "build-tool"
     },
     "scripts/build_scalable_font_assets.py": {
@@ -10652,6 +10657,11 @@
     },
     "src/booksync/server/bookorbit/ProgressCapture.h": {
       "rationale": "F46b2a private immutable account/source captures and closed native state/F19 progress application. Full raw values, pinned epoch, status/override guards and idempotent publication; no UI, legacy-reading import or automatic network scheduling.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/SyncBuild.py": {
+      "build_hook": "sync-options",
+      "rationale": "F46 build-only private sync cohort: scoped LTO, stable build-local objects and final frame evidence; C3 shares register-save prologues across BookSync. Native reader and SDK compilation remain unchanged. This declared bridge executes only during physical builds, with no startup, UI, network or writer.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/TransportTrust.cpp": {

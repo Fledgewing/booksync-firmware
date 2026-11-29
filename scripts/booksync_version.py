@@ -28,32 +28,14 @@ env.AddBuildMiddleware(stamp, '*src/booksync/system/Version.cpp')
 # Xtensa ignores retain; force the dormant F31 budget root into hardware links.
 # LINKFLAGS avoids putting a linker-only change in every compile command.
 if 'simulator' not in env['PIOENV']:
-    # The private adapter's many bounded codecs share validation and storage
-    # helpers. Optimize that graph together without changing native reader or
-    # SDK compilation; the ELF guard still requires the complete provider.
-    c3_flags = ['-msave-restore'] if env.BoardConfig().get('build.mcu') == 'esp32c3' else []
-    sync_flags = ['-flto'] + c3_flags
-    def adapter_lto(target, source, env, for_signature):
-        path = '/' + str(source[0]).replace('\\', '/') if source else ''
-        stores = ('FilePublish.cpp', 'Identity.cpp', 'SourceAuthority.cpp', 'SourceFile.cpp',
-                  'PositionStore.cpp', 'LifecycleJournal.cpp', 'PageJournal.cpp')
-        # F25's separately budgeted Cover entry stays outside the sync cohort.
-        private = ('/src/booksync/server/bookorbit/' in path and path.endswith('.cpp')
-                   and not path.endswith('/Cover.cpp'))
-        storage = any(path.endswith('/src/booksync/storage/' + name) for name in stores)
-        native = any(path.endswith(name) for name in (
-            '/src/NativeBookmarkFile.cpp', '/src/NativeClippingFile.cpp',
-            '/src/booksync/reader/IdentityClaim.cpp', '/src/booksync/reader/IdentityArchive.cpp',
-            '/lib/KOReaderSync/ChapterTextAnchor.cpp'))
-        if private or storage or native:
-            return sync_flags
-        # Share register-save prologues across BookSync on C3. Ordinary objects
-        # retain their existing stack gates; reader and SDK objects are outside
-        # this source boundary, and S3 never receives this RISC-V option.
-        return c3_flags if '/src/booksync/' in path and path.endswith('.cpp') else []
-    # A SCons flag generator composes with the existing stack-frame middleware;
-    # a second Object middleware would try to compile an already-built object.
-    env.Append(CCFLAGS=[adapter_lto])
+    # The inventory declares build bridges alongside their owning source.
+    import json
+    manifest = json.loads((root / 'module-layers.json').read_text())
+    hooks = [str(root / name) for name, record in manifest['files'].items()
+             if record.get('build_hook') == 'sync-options']
+    env['BOOKSYNC_SYNC_BUILD_HOOKS'] = hooks
+    for hook in hooks:
+        env.SConscript(hook, exports={'env': env, 'phase': 'compile'})
     env.Append(LINKFLAGS=['-Wl,--undefined=booksync_update_pick_link',
                           '-Wl,--undefined=booksync_position_link',
                           '-Wl,--undefined=booksync_native_evidence_link',
