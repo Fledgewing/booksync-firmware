@@ -10271,6 +10271,10 @@
       "rationale": "F37a service picker and F37b approved account flow: Library-only values/intents; foreground render host owns bounded entry and QR workspace; no paint-time service calls.",
       "role": "interface"
     },
+    "src/booksync/interface/BatteryWidget.h": {
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "interface"
+    },
     "src/booksync/interface/Capabilities.h": {
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
       "role": "interface"
@@ -10712,6 +10716,14 @@
       "rationale": "Bounded single-producer transition capture; no native reader timer or paint dependency.",
       "role": "services"
     },
+    "src/booksync/services/BatteryWorker.cpp": {
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "services"
+    },
+    "src/booksync/services/BatteryWorker.h": {
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "services"
+    },
     "src/booksync/services/CatalogJobs.cpp": {
       "rationale": "F21 scoped catalog generations and refresh leases; worker-only F16 streaming through F11 admission into F13 snapshots, with F12 presentation retirement kept independent.",
       "role": "services"
@@ -11043,6 +11055,14 @@
       "rationale": "F17 worker-only single sync lease and bounded serial phase delivery; uses neutral adapter and durable journal only.",
       "role": "services"
     },
+    "src/booksync/services/widgets/Battery.cpp": {
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/Battery.h": {
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "services"
+    },
     "src/booksync/services/widgets/BookList.cpp": {
       "rationale": "F40w Book list worker projection: at most four frozen indexed records, independent preset order/count/year/scope evidence, fixed caller-owned output and no UI, transport, allocation or writer.",
       "role": "services"
@@ -11309,6 +11329,7 @@
     },
     "src/booksync/system/Bootstrap.cpp": {
       "includes": [
+        "BatteryRuntime.h",
         "Bootstrap.h",
         "CrossPointState.h",
         "DeviceRuntime.h",
@@ -11338,6 +11359,7 @@
         "booksync/ui/EditorAddRemove.h",
         "booksync/ui/Home.h",
         "booksync/ui/WidgetHost.h",
+        "booksync/ui/widgets/Battery.h",
         "booksync/ui/widgets/Clock.h",
         "booksync/ui/widgets/Continue.h",
         "booksync/ui/widgets/Forecast.h",
@@ -11747,6 +11769,14 @@
     },
     "src/booksync/ui/reminders/Settings.h": {
       "rationale": "R1 Settings lifecycle snapshot and bounded unsaved draft, explicit Library-only mutations; native drawing/input adapter has no storage, protocol, timer or scheduler access.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Battery.cpp": {
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Battery.h": {
+      "rationale": "Bounded Library-facing measured battery publication and approved card.",
       "role": "ui"
     },
     "src/booksync/ui/widgets/Browse.cpp": {
@@ -13973,6 +14003,7 @@
         "../../test/simulator/AccountSurfaceScenario.h",
         "../../test/simulator/ActivationScenario.h",
         "../../test/simulator/BatterySourceScenario.h",
+        "../../test/simulator/BatteryWidgetScenario.h",
         "../../test/simulator/BookListProjectionScenario.h",
         "../../test/simulator/BookListScenario.h",
         "../../test/simulator/CalendarWidgetScenario.h",

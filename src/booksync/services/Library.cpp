@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <Logging.h>
 #include <Memory.h>
+#include <cstring>
 
 #include "DeviceBridge.h"
+#include "BatteryWorker.h"
 #include "LayoutGeometry.h"
 #include "LocalLibrary.h"
 #include "NativeHistory.h"
@@ -51,6 +53,11 @@ struct LocalState {
   std::unique_ptr<BookListProjection> bookListScratch;  // <=1 KiB, allocated once for an X4 preview only.
   std::unique_ptr<LocalQueryState> query;
   std::unique_ptr<StatsWorker> stats;
+  std::unique_ptr<BatteryWorker> battery;
+  BatteryWidgetValue batteryValue{};
+  uint64_t batteryDeviceRevision=UINT64_MAX;
+  int64_t batteryMinute=-2;
+  bool batteryPending=false;
   ServerAdapter* savedStatsSource = nullptr;  // Borrowed Home-lifetime provider; Bootstrap owns it.
   std::unique_ptr<PersonalWorker> personal;
   bool personalPending = false;
@@ -70,6 +77,7 @@ RemindersFacade* reminders = nullptr;
 void (*reminderConnectHook)() = nullptr;
 void (*reminderActivityHook)(ReminderActivity) = nullptr;
 ClockStatus currentClock{};
+std::array<char,128> batteryDirectory{};
 AccountView accountPresentation{};
 // One fixed <=368-byte cached form plus an 8-byte monotonic counter: avoids
 // a heap allocation for the offline capability view and never holds credentials.
@@ -82,6 +90,27 @@ bool noticeDismissalPending = false;
 bool noticePresentationRetired = false;
 bool noticePending = false, upgradeRecovery = false;
 bool (*noticeCheckpoint)() = nullptr;
+void updateBatteryPublication(LocalState& state,bool changed){
+ if(!state.pending.battery || state.page.textOnly)return;
+ const auto live=devices?devices->snapshot():DeviceSnapshot{};
+ const int64_t minute=currentClock.hasDateTime()?currentClock.utcSeconds/60:-1;
+ if(!changed && live.revision==state.batteryDeviceRevision && minute==state.batteryMinute)return;
+ state.batteryDeviceRevision=live.revision;state.batteryMinute=minute;
+ if(!state.battery){state.batteryValue.clear();state.batteryValue.state=StatsCardState::Unavailable;}
+ else {
+  state.battery->refreshClock(currentClock);
+  BatteryProjection options;
+  options.availability=state.battery->availability()==StatsCardState::NotSaved?StatsCardState::Ready:state.battery->availability();
+  options.supported=live.battery.supported;options.percentageKnown=live.battery.percentKnown;options.percentage=static_cast<uint8_t>(live.battery.percent);
+  if(live.battery.percentKnown && live.battery.percent>100)options.availability=StatsCardState::Unavailable;
+  options.charging=live.battery.externalPowerKnown?live.battery.externalPower:live.battery.chargingKnown&&live.battery.charging;
+  options.powerKnown=live.battery.externalPowerKnown;options.clockKnown=currentClock.hasDateTime();options.now=options.clockKnown?static_cast<uint64_t>(currentClock.utcSeconds):0;
+  const auto& evidence=state.battery->evidence();
+  if(options.clockKnown && evidence.measuredTimeKnown && options.now>=evidence.measuredAt){options.ageDays=static_cast<uint32_t>((options.now-evidence.measuredAt)/86400);options.stale=options.ageDays>0;options.ageKnown=options.stale;}
+  projectBatteryWidget(evidence,options,state.batteryValue);
+ }
+ state.model.notifyQueryPublication();
+}
 class OfflineLibrary final : public Library {
  public:
   bool available = false;
@@ -195,7 +224,7 @@ class OfflineLibrary final : public Library {
   }
   bool requestBatch(WindowBatchRequest batch) override {
     if (!local || !ReadModel::accepts(batch)) return false;
-    if (std::string_view(Layout::deviceClass()) == "x3" && batch.personalWidgets) return false;
+    if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.battery)) return false;
     for (uint8_t i = 0; i < batch.count; ++i) {
       if (batch.windows[i].presentation != WindowPresentation::Preview) continue;
       if (!local->bookListScratch) {
@@ -205,6 +234,8 @@ class OfflineLibrary final : public Library {
       local->model.setBookListScratch(local->bookListScratch.get());
       break;
     }
+    if (batch.battery && local->page.textOnly) return false;
+    if (batch.battery) deviceWanted = devices != nullptr;
     local->pending = batch;
     local->requested = true;
     return true;
@@ -240,6 +271,7 @@ class OfflineLibrary final : public Library {
       out.clear();
     }
   }
+  void readBatteryWidget(BatteryWidgetValue& out) const override {if(local)out=local->batteryValue;else out.clear();}
   void readStatsWidgets(StatsWidgetBatch& out) const override {
     if (local && local->stats && accountPresentation.ticket.epoch <= UINT32_MAX) {
       out = local->stats->published();
@@ -350,6 +382,7 @@ void publishSleepView(SleepView value) { currentSleep = value; }
 void bindReminderConnect(void (*callback)()) { reminderConnectHook = callback; }
 void bindReminderActivity(void (*callback)(ReminderActivity)) { reminderActivityHook = callback; }
 void publishClockStatus(ClockStatus value) {
+ const bool changed=currentClock.hasDateTime()!=value.hasDateTime() || currentClock.local.year!=value.local.year || currentClock.local.month!=value.local.month || currentClock.local.day!=value.local.day || currentClock.utcOffsetSeconds!=value.utcOffsetSeconds || value.utcSeconds<currentClock.utcSeconds;
   const bool changedDay = currentClock.hasDateTime() != value.hasDateTime() ||
       currentClock.local.year != value.local.year || currentClock.local.month != value.local.month ||
       currentClock.local.day != value.local.day;
@@ -359,6 +392,13 @@ void publishClockStatus(ClockStatus value) {
     local->personalPending = true;
     local->model.notifyQueryPublication();
   }
+if(changed && local && local->pending.battery){local->batteryPending=true;if(local->battery)local->battery->retire();local->batteryValue.clear();local->model.notifyQueryPublication();}
+}
+void publishBatteryHistoryDirectory(std::string_view path) {
+ if(path.size()>=batteryDirectory.size() || path.find('\0')!=path.npos){LOG_ERR("BSBT","Battery namespace unavailable");path={};}
+ if(path==std::string_view(batteryDirectory.data()))return;
+ batteryDirectory.fill(0);if(!path.empty())std::memcpy(batteryDirectory.data(),path.data(),path.size());
+ if(local){if(local->battery)local->battery->retire();local->batteryValue.clear();local->batteryPending=local->pending.battery;local->batteryDeviceRevision=UINT64_MAX;local->model.notifyQueryPublication();}
 }
 bool bindHomeBookListSource(BookListSource source, ReadingScope scope, uint16_t year) {
   if (!local || (scope.owner &&
@@ -556,12 +596,23 @@ void workLocalLibrary() {
     if (!state.personalPending) state.personal.reset();
     state.time.requested = state.page.textOnly ? 0 : state.pending.timeWidgets;
     state.timeMinute = -1;
+    state.batteryPending=state.pending.battery && !state.page.textOnly;
+    if(!state.batteryPending){state.battery.reset();state.batteryValue.clear();}
     state.model.setContinue(shellLibrary().lastBook, shellLibrary().available);
     state.model.materializeBatch(state.pending);
     // One failed widget must not suppress the native position overlay for its
     // ready siblings. beginHistory still checks exact native scope/identity.
     if (state.index.ready() && state.history.start()) state.model.beginHistory(state.history.source());
   }
+  if(state.batteryPending){
+    state.batteryPending=false;
+    // Optional <=3-KiB Home workspace contains analysis/codec state, never a task-stack object.
+    if(!state.battery)state.battery=makeUniqueNoThrow<BatteryWorker>();
+    if(!state.battery)LOG_ERR("BSBT","Cannot allocate battery workspace (%u bytes)",unsigned(sizeof(BatteryWorker)));
+    else state.battery->begin(batteryDirectory.data(),currentClock,devices && devices->snapshot().light.supported);
+    updateBatteryPublication(state,true);
+  }
+  if(state.pending.battery && !state.page.textOnly){const bool changed=state.battery && state.battery->tick();updateBatteryPublication(state,changed);}
   if (state.stats && state.stats->tick(currentClock)) state.model.notifyQueryPublication();
   if (state.model.historyBusy()) state.model.historyTick(DeviceIndex::Batch);
   if (!state.worker.busy() && state.personalPending) {

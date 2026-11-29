@@ -22,6 +22,7 @@
 #endif
 #include "DeviceRuntime.h"
 #include "ArtworkCache.h"
+#include "BatteryRuntime.h"
 #include "NetworkPhase.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "booksync/services/Layout.h"
@@ -49,6 +50,7 @@
 #include "booksync/ui/widgets/Streak.h"
 #include "booksync/ui/widgets/Today.h"
 #include "booksync/ui/widgets/Week.h"
+#include "booksync/ui/widgets/Battery.h"
 #include "booksync/ui/widgets/When.h"
 #include "booksync/ui/widgets/Year.h"
 #include "booksync/ui/widgets/Clock.h"
@@ -195,6 +197,8 @@ class ShellActivity final : public Activity {
   mutable char defaultPageName[24]{};
 #endif
   mutable widgets::TimeDrawing timeDrawing;  // Reused geometry keeps the renderer task frame small.
+  mutable char batteryTextBuffer[96]{},batteryCaptionBuffer[128]{};
+  mutable widgets::BatteryDrawing batteryDrawing;  // Reused 244-byte geometry, not task-stack storage.
   std::string bookPath;
   // One fallible Home-lifetime allocation; WidgetHost enforces its combined bound.
   // page is too large for the task stack and must be freed before reader entry.
@@ -282,6 +286,9 @@ class ShellActivity final : public Activity {
         box.height >= 210 && view.viewState == WidgetState::Known && view.rows && view.count &&
         renderer.getTextWidth(UI_10_FONT_ID, view.rows[0].title.data(), EpdFontFamily::BOLD) > box.width - 156)
       box.titleLines = 2;
+    const auto& placement = widgets->page().widgets[index];
+    box.spanW = placement.w;
+    box.spanH = placement.h;
     return box;
   }
   uint8_t focusRows(uint8_t index) const {
@@ -511,6 +518,7 @@ class ShellActivity final : public Activity {
     if (kind == WidgetKind::Forecast) return tr(STR_HOME_STATS_FORECAST);
     if (kind == WidgetKind::When) return tr(STR_HOME_STATS_WHEN);
     if (kind == WidgetKind::Records) return tr(STR_HOME_STATS_RECORDS);
+    if(kind==WidgetKind::Battery)return tr(STR_HOME_BATTERY);
     if (kind == WidgetKind::Today) return tr(STR_HOME_STATS_TODAY);
     if (kind == WidgetKind::Pages) return tr(STR_HOME_STATS_PAGES);
     if (kind == WidgetKind::Year) return tr(STR_HOME_YEAR_IN_READING);
@@ -1409,10 +1417,132 @@ class ShellActivity final : public Activity {
     }
   }
 #endif
+  void batteryText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
+    if (!cell.width || !cell.height) return;
+    const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    char caption[128];
+    const int written = std::snprintf(caption, sizeof(caption), "%s", text);
+    size_t bytes = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption))));
+    caption[bytes] = 0;
+    const int width = cell.width * 256 / scale;
+    if (written >= static_cast<int>(sizeof(caption)) || renderer.getTextWidth(font, caption, style) > width) {
+      const int dots = renderer.getTextWidth(font, "...", style);
+      while (bytes && (bytes + 3 >= sizeof(caption) || renderer.getTextWidth(font, caption, style) + dots > width)) {
+        do {
+          --bytes;
+        } while (bytes && (static_cast<unsigned char>(caption[bytes]) & 0xc0) == 0x80);
+        caption[bytes] = 0;
+      }
+      if (dots <= width) std::memcpy(caption + bytes, "...", 4);
+    }
+    renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
+    if (!bold) paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
+    else {
+      const auto* cursor=reinterpret_cast<const unsigned char*>(caption);
+      int x=rect.x+cell.x;
+      const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(font)*scale/256;
+      while(*cursor)x+=renderer.drawScaledCodepoint(font,utf8NextCodepoint(&cursor),style,x,baseline,scale);
+    }
+    renderer.endTextClip();
+  }
+  void batteryCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
+    char caption[128];
+    std::snprintf(caption, sizeof(caption), "%s", text);
+    caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
+    const int width = cell.width * 256 / scale;
+    size_t split = 0, lastSpace = 0;
+    while (caption[split]) {
+      if (caption[split] == ' ') lastSpace = split;
+      if ((static_cast<unsigned char>(caption[split + 1]) & 0xc0) == 0x80) {
+        ++split;
+        continue;
+      }
+      const char held = caption[split + 1];
+      caption[split + 1] = 0;
+      const bool fits = renderer.getTextWidth(font, caption, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR) <= width;
+      caption[split + 1] = held;
+      if (!fits) break;
+      ++split;
+    }
+    if (!caption[split]) {
+      batteryText(rect, cell, caption, scale, bold, font);
+      return;
+    }
+    if (lastSpace)
+      split = lastSpace;
+    else
+      split = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(split)));
+    if (!split) {
+      batteryText(rect, cell, caption, scale, bold, font);
+      return;
+    }
+    const bool space = caption[split] == ' ';
+    const char held = caption[split];
+    caption[split] = 0;
+    batteryText(rect, {cell.x, cell.y, cell.width, 16}, caption, scale, bold, font);
+    caption[split] = held;
+    batteryText(rect, {cell.x, cell.y + (scale <= 160 ? 11 : 17), cell.width, 17}, caption + split + (space ? 1 : 0), scale, bold, font);
+  }
+  bool batteryRetryVisible(uint8_t index)const{
+    if(widgets->page().widgets[index].kind!=WidgetKind::Battery)return true;
+    return widgets::Battery::batteryBoxFits(widgetBox(index))?true:false;
+  }
+  void paintBattery(uint8_t index)const{
+    const auto r=tileRect(index);
+    renderer.drawRoundedRect(r.x,r.y,r.width,r.height,1,9,true);
+    if(widgetSelected(index))renderer.drawRoundedRect(r.x+2,r.y+2,r.width-4,r.height-4,3,8,true);
+    const auto* batteryValue=widgets->batteryCard(index);if(!batteryValue)return;
+    auto& drawing=batteryDrawing;
+    if(!widgets::Battery::layoutBattery(*batteryValue,widgetBox(index),drawing))return;
+    batteryText(r,drawing.title,tr(STR_HOME_BATTERY),192,true,UI_10_FONT_ID);
+    const int iconX=r.x+r.width-29,iconY=r.y+6;
+    renderer.drawRect(iconX+2,iconY+5,16,11);renderer.drawLine(iconX+20,iconY+8,iconX+20,iconY+12);renderer.fillRect(iconX+5,iconY+8,9,5);
+    const auto state=batteryValue?widgets::Battery::batteryCardState(*batteryValue):StatsCardState::NotSaved;
+    if(state!=StatsCardState::Ready){
+      const char* message=state==StatsCardState::Empty?tr(STR_HOME_BATTERY_EMPTY):state==StatsCardState::NotSaved?tr(STR_HOME_NOT_SAVED):state==StatsCardState::Off?tr(STR_HOME_STATS_OFF):state==StatsCardState::Unsupported?tr(STR_HOME_UNAVAILABLE):tr(STR_HOME_STATS_OVERSIZE);
+      batteryCaption(r,drawing.message,message);
+      if(drawing.retryTarget.width){const auto cell=drawing.retryTarget;renderer.drawRoundedRect(r.x+cell.x,r.y+cell.y,cell.width,cell.height,1,9,true);batteryText(r,{cell.x+7,cell.y+17,cell.width-14,20},tr(STR_RETRY),192);}return;
+    }
+    const auto gauge=drawing.gauge;
+    renderer.drawRoundedRect(r.x+gauge.x,r.y+gauge.y,gauge.width-5,gauge.height,1,3,true);
+    renderer.fillRect(r.x+gauge.x+gauge.width-5,r.y+gauge.y+gauge.height/3,4,gauge.height/3);
+    const int fill=(gauge.width-11)*batteryValue->percentage/100;
+    if(fill)renderer.fillRect(r.x+gauge.x+3,r.y+gauge.y+3,fill,gauge.height-6);
+    auto& text=batteryTextBuffer;std::snprintf(text,sizeof(text),"%u",unsigned(batteryValue->percentage));
+    batteryText(r,drawing.percentageCell,text,331,true,UI_12_FONT_ID);
+    const int numberWidth=renderer.getTextWidth(UI_12_FONT_ID,text,EpdFontFamily::BOLD)*331/256;
+    batteryText(r,{drawing.percentageCell.x+numberWidth+2,drawing.percentageCell.y+12,drawing.percentageCell.width-numberWidth-2,22},"%",288);
+    if(batteryValue->charging)std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_BATTERY_EXTERNAL));
+    else if(!batteryValue->usualSeconds.known)std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_BATTERY_NEEDS_DATA));
+    else{const auto seconds=batteryValue->usualSeconds.value;if(seconds>=86400)std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_USUAL_DAYS_FORMAT),static_cast<unsigned long>(seconds/86400),static_cast<unsigned long>(seconds%86400/3600));else if(seconds>=3600)std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_USUAL_HOURS_FORMAT),static_cast<unsigned long>(seconds/3600));else std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_USUAL_MINUTES_FORMAT),static_cast<unsigned long>(seconds/60));}
+    batteryCaption(r,drawing.estimate,text,160);
+    if(drawing.source.width)batteryText(r,drawing.source,batteryValue->usualSeconds.known?tr(STR_HOME_BATTERY_MEASURED):"",160);
+    if(drawing.expanded){
+      static constexpr StrId labels[]={StrId::STR_HOME_BATTERY_READING,StrId::STR_HOME_BATTERY_STANDBY,StrId::STR_HOME_BATTERY_READING_RATE,StrId::STR_HOME_BATTERY_STANDBY_RATE,StrId::STR_HOME_BATTERY_WEEK_USED};
+      const StatsMetric* values[]={&batteryValue->readingRemaining,&batteryValue->standbyRemaining,&batteryValue->readingRate,&batteryValue->standbyRate,&batteryValue->weekUsed};
+      const auto details=drawing.details;const int half=details.width/2;
+      for(unsigned row=0;row<5;++row){
+        const int y=details.y+int(row)*28;
+        batteryText(r,{details.x,y,half,20},I18N.get(labels[row]),192);
+        const auto metric=*values[row];
+        if(!metric.known)std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_NOT_SAVED));
+        else if(row<2){if(metric.value>=86400)std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_DURATION_DAYS_FORMAT),static_cast<unsigned long>(metric.value/86400));else if(metric.value>=3600)std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_DURATION_HOURS_FORMAT),static_cast<unsigned long>(metric.value/3600),static_cast<unsigned long>(metric.value%3600/60));else std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_DURATION_MINUTES_FORMAT),static_cast<unsigned long>(metric.value/60));}
+        else if(row<4){const auto tenths=(metric.value+5)/10;std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_RATE_FORMAT),static_cast<unsigned long>(tenths/10),static_cast<unsigned long>(tenths%10));}
+        else std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_USED_FORMAT),static_cast<unsigned long>((metric.value+50)/100));
+        batteryText(r,{details.x+half,y,details.width-half,20},text,192,true);
+        renderer.drawLine(r.x+details.x,r.y+y+23,r.x+details.x+details.width,r.y+y+23);
+      }
+      if(batteryValue->lastChargeLocalKnown){static constexpr StrId days[]={StrId::STR_HOME_BATTERY_SUN,StrId::STR_HOME_BATTERY_MON,StrId::STR_HOME_BATTERY_TUE,StrId::STR_HOME_BATTERY_WED,StrId::STR_HOME_BATTERY_THU,StrId::STR_HOME_BATTERY_FRI,StrId::STR_HOME_BATTERY_SAT};std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_CHARGE_TIME_FORMAT),I18N.get(days[batteryValue->lastChargeWeekday]),unsigned(batteryValue->lastChargeHour),unsigned(batteryValue->lastChargeMinute));}
+      else std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_NOT_SAVED));
+      auto& caption=batteryCaptionBuffer;std::snprintf(caption,sizeof(caption),tr(STR_HOME_BATTERY_LAST_CHARGE_FORMAT),text);batteryText(r,drawing.lastCharge,caption,160);
+    }
+    if(batteryValue->stale){if(batteryValue->ageKnown)std::snprintf(text,sizeof(text),tr(STR_HOME_STATS_SAVED_AGE_FORMAT),static_cast<unsigned long long>(batteryValue->ageDays));else std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_STATS_SAVED_HISTORY));batteryText(r,drawing.saved,text,144);}
+  }
   void paintWidget(uint8_t index) const {
     const auto r = tileRect(index);
     if (r.width < 24 || r.height < 24) return;
     const auto& p = widgets->page().widgets[index];
+    if(p.kind==WidgetKind::Battery){paintBattery(index);return;}
     if (isStatsWidget(p.kind)) {
       paintStatsWidget(index);
       return;
@@ -2244,6 +2374,7 @@ class ShellActivity final : public Activity {
     if (!networkAdmission().busy()) {
       RenderLock lock(RenderLock::Mode::Try);
       if (lock.ownsLock()) {
+        publishBatteryHistoryDirectory(batteryMeasurementDirectory());
         workLocalLibrary();
         localWorked = true;
       }
@@ -2335,7 +2466,7 @@ class ShellActivity final : public Activity {
           requestUpdate();
         }
         if (count && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-          const bool retried = retryVisible(focus) && widgets->retryWidget(focus);
+          const bool retried = retryVisible(focus) && batteryRetryVisible(focus) && widgets->retryWidget(focus);
           if (!retried && focusRow < widgets->widgetRows(focus, widgetBox(focus)))
             widgets->dispatchWidget(focus, focusRow);
         }
@@ -2347,6 +2478,10 @@ class ShellActivity final : public Activity {
               if (isTimeWidget(widgets->page().widgets[i].kind) &&
                   widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) == 255)
                 continue;
+              if (widgets->page().widgets[i].kind==WidgetKind::Battery) {
+                if (widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y)!=255) widgets->retryWidget(i);
+                continue;
+              }
               if (!widgets->retryWidget(i)) {
                 const auto row = widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y);
                 if (row != 255) widgets->dispatchWidget(i, row);
@@ -2467,7 +2602,7 @@ class ShellActivity final : public Activity {
       if (!isStatsWidget(widgets->page().widgets[focus].kind) && state == WidgetState::Known &&
           focusRow < widgets->widgetRows(focus, widgetBox(focus)))
         action = widgets->page().widgets[focus].kind == WidgetKind::Browse ? tr(STR_HOME_BROWSE) : tr(STR_OPEN);
-      else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus))
+      else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus) && batteryRetryVisible(focus))
         action = tr(STR_RETRY);
     }
 #if CROSSINK_APP_CAP_HOME_EDITOR

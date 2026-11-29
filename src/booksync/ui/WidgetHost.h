@@ -18,6 +18,7 @@ struct WidgetBox {
   int width = 0, height = 0, line = 0;
   bool textOnly = false, touch = false;
   uint8_t titleLines = 1;
+  uint8_t spanW = 0, spanH = 0;
 };
 struct WidgetCell {
   int x = 0, y = 0, width = 0, height = 0;
@@ -32,6 +33,7 @@ class WidgetHost {
   auto enter(uint8_t page = 0) -> void;
   auto pollWidgets() -> bool;  // Main loop under RenderLock, outside paint.
   WidgetView view(uint8_t widget) const;
+  const BatteryWidgetValue* batteryCard(uint8_t widget) const;
   const StatsCard* statsCard(uint8_t widget) const;
   const StatsYear* statsYear(uint8_t widget) const;
   const StatsMonths* statsMonths(uint8_t widget) const;
@@ -54,12 +56,13 @@ class WidgetHost {
   HomePage page_{};
   LibraryWindow data_{};
   StatsWidgetBatch stats_{};
+  BatteryWidgetValue battery_{};
   DeliveryTicket statsAccount_{};
   TimeWidgetBatch time_{};
   WindowBatchRequest batch_{};
   uint8_t wanted_ = 0;
   bool pending_ = true, accepted_ = false;
 };
-static_assert(sizeof(WidgetHost) <= 10 * 1024 + sizeof(TimeWidgetBatch));
+static_assert(sizeof(WidgetHost) <= 11 * 1024);
 WidgetView boundedWidget(const LibraryWindow&, const WindowSpan&, WindowRequest);
 }  // namespace booksync

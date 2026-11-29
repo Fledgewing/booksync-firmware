@@ -4,8 +4,10 @@
 
 #include "booksync/interface/Models.h"
 #include "booksync/services/widgets/BookList.h"
+#include <string_view>
 namespace booksync {
 class RemindersFacade;
+void publishBatteryHistoryDirectory(std::string_view);
 struct ReminderActivity;
 void bindReminderActivity(void (*)(ReminderActivity));
 class DeviceBridge;

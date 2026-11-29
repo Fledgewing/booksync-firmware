@@ -772,3 +772,17 @@ TEST_F(IndexTest, FailedPreviewWorkspaceLeavesContinueSiblingUsable) {
   EXPECT_EQ(result.windows[1].availability, Availability::Unavailable);
   EXPECT_EQ(result.windows[1].count, 0);
 }
+
+#include "booksync/services/Layout.h"
+#include "booksync/services/DeviceBridge.h"
+#include "booksync/services/Clock.h"
+TEST(ReadModel, BatteryAndStatsShareTheFixedByteBudget) {
+ WindowBatchRequest request;request.count=1;request.rows=1;request.windows[0].limit=1;request.battery=true;request.statsWidgets=statsWidgetBit(StatsWidget::Week);
+ const uint32_t bytes=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows+sizeof(BookRow)+sizeof(StatsWidgetBatch)+sizeof(BatteryWidgetValue);
+ request.bytes=bytes-1;EXPECT_FALSE(ReadModel::accepts(request));request.bytes=bytes;EXPECT_TRUE(ReadModel::accepts(request));
+}
+TEST_F(IndexTest, X3RejectsRawBatteryBatchesWithoutSourceReads) {
+ Index runtime{{"/.booksync/device.index","/.booksync/device.index.tmp","/.booksync/device.index.bak"},"/.booksync/device.a","/.booksync/device.b"};ASSERT_TRUE(runtime.begin({1,1,0,0}));ASSERT_TRUE(runtime.commit());enterLocalLibrary();workLocalLibrary();auto& library=offlineLibrary();EXPECT_TRUE(library.homePage().textOnly);
+ WindowBatchRequest request;request.count=1;request.windows[0]={0,1,LibraryBytes,WindowSource::Unknown};request.battery=true;
+ card.events.clear();EXPECT_FALSE(library.requestBatch(request));BatteryWidgetValue out;library.readBatteryWidget(out);EXPECT_EQ(out.state,StatsCardState::NotSaved);EXPECT_TRUE(card.events.empty());leaveLocalLibrary();
+}
