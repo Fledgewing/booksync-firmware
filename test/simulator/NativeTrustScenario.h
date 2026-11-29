@@ -33,5 +33,5 @@ inline void runNativeTrustScenario() {
   }
   std::puts(ok ? "BookSync retained trust scenario PASS" : "BookSync retained trust scenario FAIL");
   std::fflush(stdout);
-  std::exit(ok ? 0 : 1);
+  std::_Exit(ok ? 0 : 1);
 }
