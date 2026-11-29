@@ -17,12 +17,23 @@ enum class Label : uint8_t {
   FinishDayText,
   SavedAge,
   SavedUnknown,
-  OversizedData
+  OversizedData,
+  ShelfTitle,
+  UnopenedMeaning,
+  UnopenedSavedAge,
+  UnopenedSavedData,
+  AllBooks,
+  EmptyShelf,
+  BookProgress
 };
 struct Box {
   int x = 0, y = 0, w = 0, h = 0;
 };
-enum class Drawing : uint8_t { Fill, Border, Text, Title, SerifTitle, BookJacket };
+// Approved gallery: right 7, All min-width 79, 50-pixel height;
+// Another is 50 wide, five pixels immediately to its left.
+inline Box allHeaderBox(int width) { return {width - 86, 0, 79, 50}; }
+inline Box anotherHeaderBox(int width) { return {width - 141, 0, 50, 50}; }
+enum class Drawing : uint8_t { Fill, Border, Text, Title, SerifTitle, BookJacket, OnCardMark };
 struct PaintCommand {
   Box box{};
   uint64_t first = 0, second = 0;
@@ -50,6 +61,7 @@ class Canvas {
       c->radius = radius;
     }
   }
+  void onCard(Box b) { appendPaint(b, Drawing::OnCardMark, true); }
   void title(Box b, const char* paintCaption, bool black, bool bold = false, uint16_t scale = 0) {
     if (auto* c = appendPaint(b, Drawing::Title, black)) {
       c->caption = paintCaption;
