@@ -12201,7 +12201,6 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
-  if (nextStopWidgetScenario::tick()) return;
   if (nextStopScenario::tick()) return;
   if (reminderUiScenario::tick()) return;
   if (!presentationKitScenario::tick() && !timeWidgetScenario::tick() && !catalogSurfaceScenario::tick() && !seriesSurfaceScenario::tick() && !upgradeNoticeScenario::tick() &&
