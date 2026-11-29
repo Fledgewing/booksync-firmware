@@ -19,11 +19,11 @@ const Size* sizes(WidgetKind kind, unsigned& count) {
     count = 2;
     return calendarYear;
   }
-  if ((kind == WidgetKind::Monthly || kind == WidgetKind::Records || kind == WidgetKind::Achievements || kind == WidgetKind::Dust || kind == WidgetKind::Highlight)) {
+  if ((kind == WidgetKind::Monthly || kind == WidgetKind::Records || kind == WidgetKind::Achievements || kind == WidgetKind::Dust || kind == WidgetKind::Highlight || kind == WidgetKind::QuickControls)) {
     count = 1;
     return calendarMonth;
   }
-  if (isStatsWidget(kind) || isTimeWidget(kind) || kind == WidgetKind::YearAgo || kind == WidgetKind::Word || kind == WidgetKind::Buddy) {
+  if (isStatsWidget(kind) || isTimeWidget(kind) || kind == WidgetKind::YearAgo || kind == WidgetKind::Word || kind == WidgetKind::Buddy || kind == WidgetKind::Light || kind == WidgetKind::Sync) {
     count = 1;
     return compact;
   }

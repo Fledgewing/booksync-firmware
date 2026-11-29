@@ -10315,6 +10315,10 @@
       "rationale": "F40w Library-facing cached device values and bounded main-loop command bridge over existing native controls; explicit unknown/support flags, absolute revision-checked targets, no paint I/O or second sync writer.",
       "role": "interface"
     },
+    "src/booksync/interface/DeviceWidgets.h": {
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "interface"
+    },
     "src/booksync/interface/Downloads.h": {
       "rationale": "F23 verified resumable single-worker downloads: immutable public status, neutral selection/source, F11 admission and durable same-path staging; protocol resolution stays private to the adapter.",
       "role": "interface"
@@ -11241,6 +11245,14 @@
       "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references.",
       "role": "services"
     },
+    "src/booksync/services/widgets/Light.cpp": {
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/Light.h": {
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "services"
+    },
     "src/booksync/services/widgets/Monthly.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
       "role": "services"
@@ -11259,6 +11271,14 @@
     },
     "src/booksync/services/widgets/Pages.h": {
       "rationale": "F40w approved Today/page-visit projection and pure bounded summary layout; independent native/account availability, no writer or paint I/O.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/QuickControls.cpp": {
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/QuickControls.h": {
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
       "role": "services"
     },
     "src/booksync/services/widgets/Records.cpp": {
@@ -11516,9 +11536,11 @@
         "booksync/ui/widgets/Glyph.h",
         "booksync/ui/widgets/Goal.h",
         "booksync/ui/widgets/Highlight.h",
+        "booksync/ui/widgets/Light.h",
         "booksync/ui/widgets/Monthly.h",
         "booksync/ui/widgets/Moon.h",
         "booksync/ui/widgets/Pages.h",
+        "booksync/ui/widgets/QuickControls.h",
         "booksync/ui/widgets/Records.h",
         "booksync/ui/widgets/Streak.h",
         "booksync/ui/widgets/Sync.h",
@@ -12034,6 +12056,14 @@
       "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references.",
       "role": "ui"
     },
+    "src/booksync/ui/widgets/Light.cpp": {
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Light.h": {
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "ui"
+    },
     "src/booksync/ui/widgets/Monthly.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
       "role": "ui"
@@ -12056,6 +12086,14 @@
     },
     "src/booksync/ui/widgets/Pages.h": {
       "rationale": "F40w approved Today/page-visit projection and pure bounded summary layout; independent native/account availability, no writer or paint I/O.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/QuickControls.cpp": {
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/QuickControls.h": {
+      "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
       "role": "ui"
     },
     "src/booksync/ui/widgets/Records.cpp": {
@@ -14261,6 +14299,7 @@
         "../../test/simulator/DeliveryScenario.h",
         "../../test/simulator/DeviceBridgeScenario.h",
         "../../test/simulator/DeviceIndexScenario.h",
+        "../../test/simulator/DeviceWidgetScenario.h",
         "../../test/simulator/DownloadJobsScenario.h",
         "../../test/simulator/DustProviderScenario.h",
         "../../test/simulator/DustWidgetScenario.h",

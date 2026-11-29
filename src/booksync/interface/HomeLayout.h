@@ -29,6 +29,8 @@ enum class WidgetKind : uint8_t {
   Buddy,
   Highlight,
   Sync,
+  Light,
+  QuickControls,
   Count
 };
 constexpr bool isStatsWidget(WidgetKind kind) {

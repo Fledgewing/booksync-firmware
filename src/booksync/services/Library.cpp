@@ -26,6 +26,8 @@
 #include "widgets/Buddy.h"
 #include "Clock.h"
 #include "widgets/Sync.h"
+#include "widgets/Light.h"
+#include "widgets/QuickControls.h"
 namespace booksync {
 namespace {
 struct LocalQueryState {
@@ -59,6 +61,10 @@ struct LocalState {
   WindowBatchRequest pending{};
   TimeWidgetBatch time{};
   SyncWidget sync{};
+  DeviceWidgetBatch deviceCards{};
+  uint64_t deviceRevision = 0;
+  DeviceOutcome deviceOutcome = DeviceOutcome::None;
+  AccountView deviceAccount{};
   int64_t timeMinute = -1;
   ClockEvidence timeEvidence = ClockEvidence::Unknown;
   int32_t timeOffset = 0;
@@ -287,6 +293,12 @@ class OfflineLibrary final : public Library {
     if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.achievements)) return false;
     if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.dust)) return false;
     if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.word)) return false;
+    if (std::string_view(Layout::deviceClass()) == "x3" && batch.personalWidgets) return false;
+    if (batch.deviceWidgets && std::string_view(Layout::deviceClass()) == "x3") return false;
+    if (batch.deviceWidgets) {
+      deviceWanted = true;
+      if (devices) devices->acknowledgeResult();
+    }
     local->pending = batch;
     local->requested = true;
     return true;
@@ -393,6 +405,7 @@ class OfflineLibrary final : public Library {
   LibraryWindow window() const override { return local ? local->model.window() : LibraryWindow{}; }
   Subscription subscribe() const override { return local ? local->model.subscribe() : Subscription{}; }
   bool changed(Subscription value) const override { return local && local->model.changed(value); }
+  void readDeviceWidgets(DeviceWidgetBatch& out) const override { out = local ? local->deviceCards : DeviceWidgetBatch{}; }
   bool requestDeviceStatus() override {
     deviceWanted = devices != nullptr;
     return deviceWanted;
@@ -584,6 +597,24 @@ void leaveLocalLibrary() {
   local->source.close();
   local.reset();
 }
+void workDeviceWidgets() {
+  if (!local || !local->pending.deviceWidgets || local->page.textOnly) return;
+  auto& state = *local;
+  const auto value = devices ? devices->snapshot() : DeviceSnapshot{};
+  const auto result = devices ? devices->result() : DeviceResult{};
+  const auto& a = accountPresentation;
+  const auto& old = state.deviceAccount;
+  if (state.deviceCards.requested == state.pending.deviceWidgets && state.deviceRevision == value.revision &&
+      state.deviceOutcome == result.outcome && a.ticket.owner == old.ticket.owner && a.ticket.epoch == old.ticket.epoch &&
+      a.available == old.available && a.signedIn == old.signedIn && a.syncSupported == old.syncSupported && a.syncReady == old.syncReady) return;
+  state.deviceCards.requested = state.pending.deviceWidgets;
+  state.deviceRevision = value.revision; state.deviceOutcome = result.outcome; state.deviceAccount = a;
+  if (state.pending.deviceWidgets & deviceWidgetBit(DeviceWidget::QuickControls))
+    projectQuickControls(value,result,a,{},state.deviceCards.controls);
+  if (state.pending.deviceWidgets & deviceWidgetBit(DeviceWidget::Light))
+    projectLightWidget(value,result,{},state.deviceCards.light);
+  state.model.notifyQueryPublication();
+}
 void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
   if (!local) return;
   auto& state = *local;
@@ -697,6 +728,7 @@ void workLocalLibrary() {
     if (!state.personalPending) state.personal.reset();
     state.time.requested = state.page.textOnly ? 0 : state.pending.timeWidgets;
     if (!state.pending.syncWidget || state.page.textOnly) state.sync = {};
+    if (!state.pending.deviceWidgets || state.page.textOnly) state.deviceCards = {};
     state.timeMinute = -1;
     state.batteryPending=state.pending.battery && !state.page.textOnly;
     if(!state.batteryPending){state.battery.reset();state.batteryValue.clear();}

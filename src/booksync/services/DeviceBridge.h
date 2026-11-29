@@ -13,6 +13,9 @@ class DeviceBridge {
   DeviceSnapshot snapshot() const { return current_; }
   DeviceResult result() const { return {command_, outcome_}; }
   void publish(DeviceSnapshot);
+  void acknowledgeResult() {
+    if (outcome_ == DeviceOutcome::Failed || outcome_ == DeviceOutcome::Discarded) outcome_ = DeviceOutcome::None;
+  }
   CommandStatus submit(DeviceCommand);
   bool work(DevicePorts);
   void retire() {

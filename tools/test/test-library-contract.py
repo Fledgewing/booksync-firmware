@@ -81,6 +81,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-contract-') as temp:
                        'services/widgets/Buddy.cpp',
                        'services/widgets/Highlight.cpp',
                        'services/widgets/Sync.cpp',
+                       'services/widgets/Light.cpp','services/widgets/QuickControls.cpp',
                        'services/NativeHistory.cpp','services/LayoutEditor.cpp','services/LayoutGeometry.cpp','services/Layout.cpp','storage/LayoutStore.cpp','storage/Index.cpp','storage/FilePublish.cpp',
                        'storage/Identity.cpp','storage/LifecycleJournal.cpp','reader/Capture.cpp','reader/IdentityClaim.cpp','reader/CaptureBinding.cpp','reader/Locator.cpp')],
                    str(ROOT / 'src/booksync/server/bookorbit/Factory.cpp'), str(ROOT / 'test/host/live_adapter/OfflineHttp.cpp'), str(obj), *([] if sys.platform == 'darwin' else ['-lcrypto']), '-o', str(app)], check=True)

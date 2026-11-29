@@ -10,6 +10,7 @@
 #include "booksync/interface/Covers.h"
 #include "booksync/interface/Device.h"
 #include "booksync/interface/BatteryWidget.h"
+#include "booksync/interface/DeviceWidgets.h"
 #include "booksync/interface/Downloads.h"
 #include "booksync/interface/Dust.h"
 #include "booksync/interface/HomeLayout.h"
@@ -57,6 +58,7 @@ class Library {
   virtual void readDust(DustWidget& out) const { out.clear(); }
   virtual bool nextDust(uint64_t) { return false; }
   virtual ClockStatus clockStatus() const { return {}; }
+  virtual void readDeviceWidgets(DeviceWidgetBatch& out) const { out = {}; }
   virtual bool requestDeviceStatus() { return false; }
   virtual DeviceSnapshot deviceStatus() const { return {}; }
   virtual DeviceResult deviceResult() const { return {}; }

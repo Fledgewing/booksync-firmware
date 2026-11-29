@@ -2,18 +2,15 @@
 #include "DeviceRuntime.h"
 
 #include <CrossInkHalFrontlight.h>
-#include <GfxRenderer.h>
 #include <HalPowerManager.h>
 #include <Logging.h>
 
 #include "CrossPointSettings.h"
 #include "NetworkPhase.h"
 #include "activities/Activity.h"
-#include "activities/reader/ReaderUtils.h"
 #ifndef SIMULATOR
 #include <WiFi.h>
 #endif
-extern GfxRenderer renderer;
 namespace booksync {
 namespace {
 DeviceBridge bridge;
@@ -31,7 +28,9 @@ bool apply(void*, DeviceCommand command) {
       break;
     case DeviceAction::Orientation:
       SETTINGS.orientation = command.value;
-      ReaderUtils::applyOrientation(renderer, command.value);
+      // Home follows the native portrait convention. The retained reader applies
+      // this native preference on entry; rotating Home would shrink six saved
+      // rows below the approved widget height and silently change layout meaning.
       break;
     case DeviceAction::LightOn:
       if (!Frontlight.present()) return false;

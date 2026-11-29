@@ -57,6 +57,7 @@
 - BookSync retains opaque native bookmark identities and deletion versions, preserves unrelated clipping rows during closed-file projection, and durably spools complete annotation replies before application; live annotation scheduling follows separately.
 - BookSync Home adds the approved Glyph of the day on X4 using the actual built-in serif face and an established local date; unsupported fonts never appear as replacement samples.
 - BookSync adds the compact Sync now Home widget on X4, using the neutral Sync action and explicit connection/freshness states; it never substitutes catalog Refresh.
+- BookSync Home adds Quick controls and X4 Pro Light tiles with checked native values, explicit control targets and isolated unavailable states.
 
 - BookSync Home adds compact Clock/date and approximate Moon phase widgets on X4 Pro and Classic, with independent empty, off, unsupported, stale and oversized-data presentations; X3 keeps these widgets disabled.
 - BookSync Home adds Word of the day on X4 Pro and Classic from exact saved lookups, with an existing native dictionary action and no extra history writer.

@@ -2,6 +2,7 @@
 #include "ReadModel.h"
 #include "booksync/interface/Dust.h"
 #include "booksync/interface/SyncWidget.h"
+#include "booksync/interface/DeviceWidgets.h"
 
 #include <Logging.h>
 
@@ -35,7 +36,7 @@ bool ReadModel::accepts(const WindowBatchRequest& batch) {
   if (batch.statsWidgets & ~StatsMask) return false;
   const uint32_t statsBytes = (batch.statsWidgets ? sizeof(StatsWidgetBatch) : 0) + (batch.buddy ? sizeof(BuddyWidget) : 0) + (batch.word ? sizeof(WordWidget) : 0) + (batch.battery ? sizeof(BatteryWidgetValue) : 0);
   const uint32_t timeBytes = (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + (batch.achievements ? sizeof(AchievementWidget) : 0) + (batch.dust ? sizeof(DustWidget) : 0);
-  if (batch.timeWidgets > 7 || batch.bytes < Metadata + timeBytes) return false;
+  if (batch.timeWidgets > 7 || batch.deviceWidgets > 3 || batch.bytes < Metadata + timeBytes) return false;
   uint32_t rows = personalWidgetRows(batch.personalWidgets);
   for (unsigned i = 0; i < batch.count; ++i) {
     const auto request = batch.windows[i];
@@ -85,7 +86,7 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
   window_.count = 0;
   window_.windowCount = batch.count;
   window_.request = batch.windows[0];
-  window_.bytes = Metadata + (batch.syncWidget ? sizeof(SyncWidget) : 0) + (batch.dust ? sizeof(DustWidget) : 0) + (batch.achievements ? sizeof(AchievementWidget) : 0) + (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + personalWidgetBytes(batch.personalWidgets) + (batch.battery ? sizeof(BatteryWidgetValue) : 0);
+  window_.bytes = Metadata + (batch.deviceWidgets ? sizeof(DeviceWidgetBatch) : 0) + (batch.syncWidget ? sizeof(SyncWidget) : 0) + (batch.dust ? sizeof(DustWidget) : 0) + (batch.achievements ? sizeof(AchievementWidget) : 0) + (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + personalWidgetBytes(batch.personalWidgets) + (batch.battery ? sizeof(BatteryWidgetValue) : 0);
   window_.provenance = index_.provenance();
   window_.total = index_.count();
   window_.stale = false;

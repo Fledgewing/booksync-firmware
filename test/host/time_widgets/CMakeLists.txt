@@ -14,6 +14,8 @@ add_executable(BookSyncTimeWidgetsTest TimeWidgetsTest.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Buddy.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Highlight.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Sync.cpp
+  ${REPO_ROOT}/src/booksync/ui/widgets/Light.cpp
+  ${REPO_ROOT}/src/booksync/ui/widgets/QuickControls.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Continue.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Shelf.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Browse.cpp
