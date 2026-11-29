@@ -28,6 +28,26 @@ ARCHIVED = {
 
 
 class NativeWritersRetired(unittest.TestCase):
+    @staticmethod
+    def annotation_probe(guard):
+        # Settings probes model an otherwise complete image. Keep real compiled
+        # symbols so the annotation gate still runs instead of mocking it away.
+        classes = {}
+        for symbol in guard.NATIVE_ANNOTATION_REQUIRED:
+            owner, method = symbol.removesuffix('(').rsplit('::', 1)
+            classes.setdefault(owner, []).append(method)
+        source = []
+        for owner, methods in classes.items():
+            namespace, _, name = owner.rpartition('::')
+            if namespace:
+                source.append('namespace ' + namespace + ' {')
+            source.append('class ' + name + ' { public: ' +
+                          ' '.join('void ' + method + '();' for method in methods) + ' };')
+            source.extend('void ' + name + '::' + method + '() {}' for method in methods)
+            if namespace:
+                source.append('}')
+        return '\n'.join(source) + '\n'
+
     def test_no_retained_callers(self):
         violations = []
         for path in (ROOT / 'src').rglob('*'):
@@ -91,7 +111,7 @@ class NativeWritersRetired(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
             source = base / 'probe.cpp'
-            source.write_text('class SettingsActivity { public: void render() {} }; '
+            source.write_text(self.annotation_probe(guard) + 'class SettingsActivity { public: void render() {} }; '
                               'int main() { SettingsActivity screen; screen.render(); }')
             subprocess.run(['c++', str(source), '-o', str(base / 'probe')], check=True)
             for profile in ('default', 'x4-classic'):
@@ -108,7 +128,7 @@ class NativeWritersRetired(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
             source = base / 'probe.cpp'
-            source.write_text('class ReaderSettingsActivity { public: void render() {} }; '
+            source.write_text(self.annotation_probe(guard) + 'class ReaderSettingsActivity { public: void render() {} }; '
                               'int main() { ReaderSettingsActivity screen; screen.render(); }')
             subprocess.run(['c++', str(source), '-o', str(base / 'probe')], check=True)
             for profile in ('default', 'x4-classic'):
