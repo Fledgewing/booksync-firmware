@@ -61,8 +61,9 @@ bool StatsWorker::splitHour(void*, uint64_t stamp, StatsHourSlice& out) {
   out = {end, uint8_t(date.tm_hour)};
   return end > stamp;
 }
-bool StatsWorker::begin(uint16_t requested, Provenance provenance, const ClockStatus& clock, ServerAdapter* adapter) {
+bool StatsWorker::begin(uint16_t requested, Provenance provenance, const ClockStatus& clock, ServerAdapter* adapter, bool nativeWanted) {
   busy_ = false;
+  nativeWanted_=nativeWanted;
   published_.requested = requested;
   clearCards();
   clock_ = clock;
@@ -75,6 +76,7 @@ bool StatsWorker::begin(uint16_t requested, Provenance provenance, const ClockSt
   const auto now = clock.utcSeconds;
   StatsDaySlice day;
   if (!clock.hasDateTime() || !split(nullptr, uint64_t(now), day)) return true;
+  if(!requested && !nativeWanted_)return true;
   today_ = day.day;
   loadSaved();
   const auto recovered = Storage.ready() ? journal_.recover() : storage::JournalResult::IoError;
@@ -96,6 +98,7 @@ bool StatsWorker::begin(uint16_t requested, Provenance provenance, const ClockSt
   return !busy_;
 }
 void StatsWorker::publish() {
+  snapshotState_=localFailed_?StatsCardState::Unavailable:StatsCardState::Ready;
   const auto now = clock_.utcSeconds;
   options_.now = now > 0 ? uint64_t(now) : 0;
   options_.today = today_;
@@ -152,6 +155,7 @@ void StatsWorker::publish() {
   }
 }
 void StatsWorker::clearCards() {
+  snapshotState_=StatsCardState::NotSaved;
   for (auto& value : published_.cards) value.clear();
 }
 void StatsWorker::freshness(const ReadingCoverage& coverage) {
@@ -162,12 +166,12 @@ void StatsWorker::freshness(const ReadingCoverage& coverage) {
 }
 void StatsWorker::loadSaved() {
   refreshedAt_ = clock_.utcSeconds > 0 ? uint64_t(clock_.utcSeconds) : 0;
-  remoteReady_ = adapter_ && adapter_->cachedReadingStats(remote_) && remote_.scope == scope_ && scope_.owner != 0;
+  remoteReady_ = published_.requested && adapter_ && adapter_->cachedReadingStats(remote_) && remote_.scope == scope_ && scope_.owner != 0;
   forecastReady_ = adapter_ && (published_.requested & statsWidgetBit(StatsWidget::Forecast)) &&
                    adapter_->cachedReadingForecast(forecast_);
 }
 bool StatsWorker::tick(const ClockStatus& clock) {
-  if (!published_.requested) return false;
+  if (!published_.requested && !nativeWanted_) return false;
   if (!clock.hasDateTime()) {
     if (!clock_.hasDateTime()) return false;
     clock_ = {};
@@ -181,7 +185,7 @@ bool StatsWorker::tick(const ClockStatus& clock) {
                        clock.utcSeconds < clock_.utcSeconds ||
                        std::strncmp(timezone_.data(), zone ? zone : "", timezone_.size()) != 0;
   if (!clock_.hasDateTime() || changed) {
-    begin(published_.requested, options_.provenance, clock, adapter_);
+    begin(published_.requested, options_.provenance, clock, adapter_, nativeWanted_);
     return true;
   }
   clock_ = clock;

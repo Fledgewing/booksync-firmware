@@ -3199,6 +3199,61 @@ or allocation failure defers the request. No path enables unverified TLS. Each
 request takes a fresh closed-file snapshot, so removal, replacement and host
 switches cannot reuse a previous anchor. TLS still verifies the chain and request
 hostname. Trust-offer presentation is outside this reader.
+## BSB1 native battery observations (version 1)
+
+The native battery history is a separate, device-scoped journal; it does not
+change reader progress, statistics or EPUB caches. Each segment has a 16-byte
+header (`BSB1`, little-endian segment number and row count, zero reserved bytes),
+then up to 64 records. Each 20-byte record contains the 16-byte observation and
+its CRC32. At 32,768 observations capture stops with a permanent gap; old
+observations are not evicted. Unknown power or clock evidence produces gaps,
+never a discharge estimate. Recovery is read-only, validates complete records,
+and admits one segment per work tick. Original and backup files are never
+repaired by a reader. Details and field meanings are in
+[the battery source contract](booksync/F40w-battery-source.md).
+## BSA1 saved account achievement summary
+
+Adapter-private `/.booksync/awards-<bucket>` with F06 `.tmp` and `.bak` sidecars.
+The 64-bit bucket is only a locator. The entire null-padded origin (513 bytes)
+and account identity (101 bytes) must match before adopting or replacing a record.
+The fixed 1,380-byte version-1 record is serialized explicitly, independent of C++
+structure padding: `BSA1` (4); origin (513); account (101); earned, total and saved
+UTC timestamp (three little-endian uint64); progress and threshold (two IEEE-754
+binary64 bit patterns encoded little-endian); latest name (321), next name (321),
+optional unit (33) and original award timestamp (41), all null-terminated and
+zero-padded; availability (uint8); progress-known (0/1 uint8); FNV-1a-32 checksum
+of all preceding bytes (little-endian uint32). Saved UTC zero means unknown.
+Unknown format, wrong scope, invalid values, extent or checksum cannot publish a
+summary. Reads never repair files. No native reader or EPUB cache format changes.
+## Gathering dust acquisition metadata (initial version 1)
+
+The /.booksync/dust.journal file and .tmp/.bak sidecars use the existing BSLJ
+container and F06 publication, separately from native reader history.
+Root owns the sole writer; Home readers never mutate their recovered copy.
+Adapter and owner are the neutral native / local-unbound tuple.
+
+- The native-dust-session entry has a 20-byte BDE1 payload: magic followed by
+  a complete independently issued 16-byte random nonce. The container issues
+  its session ID.
+- The native-dust-file entry has BDF1, then little-endian session ID (8), full
+  nonce (16), book UUID (16), edition UUID (16), source SHA-256 (32), verified
+  byte size (8), server/account/path lengths (2 each), then their exact bytes.
+  Lengths are 1–63, 1–63 and 1–239, without implicit terminators. The header is
+  106 bytes. Future magics and malformed tuples stay unsupported.
+  An empty claim checkpoint is an unopened positive acquisition; exactly BDO1
+  records its observed opening.
+- The session checkpoint is 26-byte BDP1: revision (8), complete flag (1),
+  known-day flag (1), signed local epoch day (8, two's-complement little-endian)
+  and pick (4). Flags are zero/one, unknown day has zero day, and pick is at most
+  63. Each mutation writes an incomplete new revision before claim/pick changes,
+  and confirms it only after every change persists.
+
+No partial or older revision establishes never-opened status. The consumed RTC
+proof must match the complete session, nonce and revision; cold or interrupted
+boots have no continuation authority. Source verification and full path/edition
+comparisons remain mandatory. FAT modification dates are read-only file-age
+metadata and never establish an acquisition claim. Native reader progress,
+annotations, statistics and EPUB-cache formats do not change.
 
 ### Private live phase workspaces and finish receipt
 

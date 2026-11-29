@@ -2,9 +2,17 @@ add_executable(BookSyncNativePersonalTest NativePersonalTest.cpp SavedNativePass
   ${REPO_ROOT}/src/booksync/services/NativePersonalSource.cpp
   ${REPO_ROOT}/src/booksync/services/SavedNativePassages.cpp
   ${REPO_ROOT}/src/booksync/services/PersonalWorker.cpp
+  ${REPO_ROOT}/src/booksync/reader/CaptureBinding.cpp
+  ${REPO_ROOT}/src/booksync/reader/Capture.cpp
+  ${REPO_ROOT}/src/booksync/reader/IdentityClaim.cpp
+  ${REPO_ROOT}/src/booksync/services/NativeYearAgo.cpp
+  ${REPO_ROOT}/src/booksync/services/widgets/Highlight.cpp
   ${REPO_ROOT}/src/booksync/services/ReadingStats.cpp
   ${REPO_ROOT}/src/booksync/storage/PageJournal.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/BookList.cpp
+  ${REPO_ROOT}/src/booksync/services/widgets/Library.cpp
+  ${REPO_ROOT}/src/booksync/services/widgets/Lists.cpp
+  ${REPO_ROOT}/src/booksync/services/widgets/PersonalWidgets.cpp
   ${REPO_ROOT}/src/booksync/services/PersonalReading.cpp
   ${REPO_ROOT}/src/booksync/services/Clock.cpp
   ${REPO_ROOT}/src/booksync/storage/LifecycleJournal.cpp

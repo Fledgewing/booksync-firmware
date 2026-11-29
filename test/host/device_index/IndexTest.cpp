@@ -1,3 +1,4 @@
+#include "booksync/interface/Dust.h"
 #include "booksync/interface/StatsWidgets.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <gtest/gtest.h>
@@ -513,6 +514,8 @@ TEST_F(IndexTest, RegisteredBookListSharesOneSnapshotWithNativeAndPagesItsOwnMem
   EXPECT_EQ(preview.windows[0].ageDays, 2u);
   EXPECT_EQ(preview.windows[1].total, 2u);
   EXPECT_EQ(preview.rows[4].key.provenance, index.provenance());
+  EXPECT_EQ(preview.fileAvailability[0], FileAvailability::Unknown);
+  EXPECT_EQ(preview.fileAvailability[4], FileAvailability::OnCard);
   ASSERT_TRUE(model.materialize({12, 12, LibraryBytes, WindowSource::Recent}));
   const auto full = model.window();
   EXPECT_EQ(full.count, 3);
@@ -721,8 +724,18 @@ TEST(ReadModel, CombinedStatsAndPersonalChargeBothConcretePayloads) {
 }
 
 TEST(ReadModel, TimeChargesItsPayloadAlongsidePersonalAndStats) {
- WindowBatchRequest batch;batch.count=1;batch.rows=3;batch.windows[0].limit=1;batch.personalWidgets=personalWidgetBit(PersonalWidget::Highlight);batch.statsWidgets=statsWidgetBit(StatsWidget::Week);batch.timeWidgets=timeWidgetBit(TimeWidget::Clock);
- batch.bytes=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows+sizeof(BookRow)+personalWidgetBytes(batch.personalWidgets)+sizeof(StatsWidgetBatch);EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(TimeWidgetBatch);EXPECT_TRUE(ReadModel::accepts(batch));
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.rows = 3;
+  batch.windows[0].limit = 1;
+  batch.personalWidgets = personalWidgetBit(PersonalWidget::Highlight);
+  batch.statsWidgets = statsWidgetBit(StatsWidget::Week);
+  batch.timeWidgets = timeWidgetBit(TimeWidget::Clock);
+  batch.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + sizeof(BookRow) +
+                personalWidgetBytes(batch.personalWidgets) + sizeof(StatsWidgetBatch);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(TimeWidgetBatch);
+  EXPECT_TRUE(ReadModel::accepts(batch));
 }
 
 TEST(ContinueBudget, SummaryAndContextAreChargedToCaller) {
@@ -771,4 +784,278 @@ TEST_F(IndexTest, FailedPreviewWorkspaceLeavesContinueSiblingUsable) {
   EXPECT_EQ(result.windows[0].count, 1);
   EXPECT_EQ(result.windows[1].availability, Availability::Unavailable);
   EXPECT_EQ(result.windows[1].count, 0);
+}
+
+#include "booksync/services/Clock.h"
+#include "booksync/services/DeviceBridge.h"
+#include "booksync/services/Layout.h"
+TEST(ReadModel, BatteryAndStatsShareTheFixedByteBudget) {
+  WindowBatchRequest request;
+  request.count = 1;
+  request.rows = 1;
+  request.windows[0].limit = 1;
+  request.battery = true;
+  request.statsWidgets = statsWidgetBit(StatsWidget::Week);
+  const uint32_t bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + sizeof(BookRow) +
+                         sizeof(StatsWidgetBatch) + sizeof(BatteryWidgetValue);
+  request.bytes = bytes - 1;
+  EXPECT_FALSE(ReadModel::accepts(request));
+  request.bytes = bytes;
+  EXPECT_TRUE(ReadModel::accepts(request));
+}
+TEST_F(IndexTest, X3RejectsRawBatteryBatchesWithoutSourceReads) {
+  Index runtime{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
+                "/.booksync/device.a",
+                "/.booksync/device.b"};
+  ASSERT_TRUE(runtime.begin({1, 1, 0, 0}));
+  ASSERT_TRUE(runtime.commit());
+  enterLocalLibrary();
+  workLocalLibrary();
+  auto& library = offlineLibrary();
+  EXPECT_TRUE(library.homePage().textOnly);
+  WindowBatchRequest request;
+  request.count = 1;
+  request.windows[0] = {0, 1, LibraryBytes, WindowSource::Unknown};
+  request.battery = true;
+  card.events.clear();
+  EXPECT_FALSE(library.requestBatch(request));
+  BatteryWidgetValue out;
+  library.readBatteryWidget(out);
+  EXPECT_EQ(out.state, StatsCardState::NotSaved);
+  EXPECT_TRUE(card.events.empty());
+  leaveLocalLibrary();
+}
+#include "booksync/interface/Achievements.h"
+TEST(ReadModel, AccountAwardsChargeTheirOwnPayloadAlongsideStatistics) {
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.windows[0].limit = 1;
+  batch.rows = 1;
+  batch.achievements = true;
+  constexpr auto metadata = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows;
+  batch.bytes = metadata + sizeof(BookRow) + sizeof(AchievementWidget) - 1;
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  ++batch.bytes;
+  EXPECT_TRUE(ReadModel::accepts(batch));
+  batch.statsWidgets = statsWidgetBit(StatsWidget::Week);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(StatsWidgetBatch);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+}
+TEST(ReadModel, LocalEligibilityChargesItsOwnBytesAlongsideEveryOtherPayload) {
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.windows[0].limit = 1;
+  batch.rows = 3;
+  batch.personalWidgets = personalWidgetBit(PersonalWidget::Highlight);
+  batch.statsWidgets = statsWidgetBit(StatsWidget::Week);
+  batch.timeWidgets = timeWidgetBit(TimeWidget::Clock);
+  batch.dust = true;
+  batch.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + sizeof(BookRow) +
+                personalWidgetBytes(batch.personalWidgets) + sizeof(StatsWidgetBatch) + sizeof(TimeWidgetBatch);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(DustWidget);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+  --batch.bytes;
+  EXPECT_FALSE(ReadModel::accepts(batch));
+}
+TEST_F(IndexTest, LocalEligibilityRequestIsRejectedOnX3BeforeAnyStorageWork) {
+  leaveLocalLibrary();
+  enterLocalLibrary();
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.windows[0].limit = 1;
+  batch.dust = true;
+  const auto events = card.events.size();
+  EXPECT_FALSE(offlineLibrary().requestBatch(batch));
+  EXPECT_EQ(card.events.size(), events);
+  leaveLocalLibrary();
+}
+TEST(ReadModel, WordChargesItsFixedPayloadAlongsideStats) {
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.rows = 1;
+  batch.windows[0].limit = 1;
+  batch.word = true;
+  batch.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + sizeof(BookRow);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(WordWidget);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+  batch.statsWidgets = statsWidgetBit(StatsWidget::Today);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(StatsWidgetBatch);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+}
+TEST(WordLibrary, MissingAndRetiredPublicationHasNoPaintIOOrLookupAuthority) {
+  card = {};
+  enterLocalLibrary();
+  auto& library = offlineLibrary();
+  WordWidget out;
+  card.events.clear();
+  for (unsigned i = 0; i < 50; ++i) {
+    library.readWordWidget(out);
+    EXPECT_EQ(out.state, StatsCardState::NotSaved);
+    EXPECT_EQ(library.lookupWord(7), CommandStatus::Unavailable);
+  }
+  EXPECT_TRUE(card.events.empty());
+  leaveLocalLibrary();
+  card.events.clear();
+  library.readWordWidget(out);
+  EXPECT_EQ(out.state, StatsCardState::NotSaved);
+  EXPECT_TRUE(card.events.empty());
+}
+
+TEST(WordLibrary, X3RefusesNewWidgetRequests) {
+  card = {};
+  enterLocalLibrary();
+  workLocalLibrary();
+  auto& library = offlineLibrary();
+  ASSERT_TRUE(library.homePage().textOnly);
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.windows[0].limit = 1;
+  batch.word = true;
+  EXPECT_FALSE(library.requestBatch(batch));
+  leaveLocalLibrary();
+}
+TEST(ReadModel, BuddyChargesItsFixedPayloadAlongsideTheStatsBatch) {
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.rows = 1;
+  batch.windows[0].limit = 1;
+  batch.buddy = true;
+  batch.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + sizeof(BookRow);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(BuddyWidget);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+  batch.statsWidgets = statsWidgetBit(StatsWidget::Today);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(StatsWidgetBatch);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+}
+TEST(ReadModel, ChapterSummaryChargesItsOwnFixedPayloadAlongsideStatistics) {
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.windows[0].limit = 1;
+  batch.rows = 1;
+  batch.nextStop = true;
+  constexpr uint32_t metadata = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows;
+  batch.bytes = metadata + sizeof(BookRow) + sizeof(NextStopWidget);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+  --batch.bytes;
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  ++batch.bytes;
+  batch.statsWidgets = statsWidgetBit(StatsWidget::Week);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(StatsWidgetBatch);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+}
+TEST_F(IndexTest, PersonalWidgetBatchKeepsOversizeSiblingAndOwnerRetirementIndependent) {
+  publish(2);
+  ReadModel model{index};
+  PersonalWidgetValues discover, recommended;
+  discover.state = recommended.state = PersonalWidgetState::Ready;
+  discover.total = discover.count = discover.rows = 4;
+  recommended.total = recommended.count = recommended.rows = 1;
+  for (uint8_t i = 0; i < 4; ++i) {
+    discover.books[i].key = {{8, 4, 17, 0}, i};
+    discover.books[i].title[0] = 'D';
+  }
+  recommended.books[0] = discover.books[0];
+  model.setPersonalWidgetSources(&discover, &recommended, {17, 4});
+  WindowBatchRequest batch;
+  batch.count = 2;
+  batch.windows[0] = {0, 4, LibraryBytes, WindowSource::Random, WindowPresentation::Preview};
+  batch.windows[1] = {0, 1, LibraryBytes, WindowSource::Recommended, WindowPresentation::Preview};
+  ASSERT_TRUE(model.materializeBatch(batch));
+  ASSERT_EQ(model.window().count, 5);
+  discover.bytes = LibraryBytes + 1;
+  EXPECT_FALSE(model.materializeBatch(batch));
+  EXPECT_EQ(model.window().windows[0].availability, Availability::Unavailable);
+  EXPECT_EQ(model.window().windows[0].count, 0);
+  EXPECT_EQ(model.window().windows[1].availability, Availability::Ready);
+  EXPECT_EQ(model.window().windows[1].count, 1);
+  model.invalidate(Invalidation::Account);
+  ASSERT_TRUE(model.materializeBatch(batch));
+  EXPECT_EQ(model.window().count, 0);
+  EXPECT_EQ(model.window().windows[1].availability, Availability::NotSaved);
+}
+TEST_F(IndexTest, DiscoverAllUsesItsFrozenSourceAndNeverNativeOrAnotherPresetMembership) {
+  publish(2);
+  ReadModel model{index};
+  SavedSelection saved;
+  model.setBookListSource(saved.source(), {17, 4}, 2026);
+  ASSERT_TRUE(model.materialize({0, 5, LibraryBytes, WindowSource::Random}));
+  EXPECT_EQ(model.window().windows[0].availability, Availability::NotSaved);
+  model.setPersonalWidgetSources(nullptr, nullptr, {17, 4}, saved.source());
+  ASSERT_TRUE(model.materialize({12, 5, LibraryBytes, WindowSource::Random}));
+  EXPECT_EQ(model.window().count, 3);
+  EXPECT_EQ(model.window().total, 37u);
+  EXPECT_EQ(model.window().provenance, saved.meta.provenance);
+  EXPECT_EQ(model.window().rows[0].key.ordinal, 12u);
+  model.invalidate(Invalidation::Account);
+  ASSERT_TRUE(model.materialize({0, 5, LibraryBytes, WindowSource::Random}));
+  EXPECT_EQ(model.window().count, 0);
+  EXPECT_EQ(model.window().windows[0].availability, Availability::NotSaved);
+}
+TEST_F(IndexTest, PersonalWidgetRejectsForeignAndDuplicatePreparedRows) {
+  publish(2);
+  ReadModel model{index};
+  PersonalWidgetValues value;
+  value.state = PersonalWidgetState::Ready;
+  value.count = value.rows = value.total = 4;
+  for (uint8_t i = 0; i < 4; ++i) {
+    value.books[i].key = {{8, 4, 17, 0}, i};
+    value.books[i].title[0] = 'D';
+  }
+  model.setPersonalWidgetSources(&value, nullptr, {17, 4});
+  value.books[3].key = value.books[0].key;
+  EXPECT_FALSE(model.materialize({0, 4, LibraryBytes, WindowSource::Random, WindowPresentation::Preview}));
+  EXPECT_EQ(model.window().count, 0);
+  value.books[3].key.ordinal = 3;
+  value.books[3].key.provenance.accountEpoch = 3;
+  EXPECT_FALSE(model.materialize({0, 4, LibraryBytes, WindowSource::Random, WindowPresentation::Preview}));
+  EXPECT_EQ(model.window().count, 0);
+}
+
+TEST_F(IndexTest, SavedListMembershipCannotQueryAnUnrelatedIndexAccount) {
+  publish(2);
+  ReadModel model{index};
+  struct Capture {
+    ListsWidgetMeta meta;
+    bool resolved = false;
+  } capture;
+  capture.meta.state = PersonalState::Ready;
+  capture.meta.provenance = index.provenance();
+  ListsWidgetSource source{&capture, [](void* context) { return static_cast<Capture*>(context)->meta; }, nullptr,
+                           [](void* context, ListKey, std::array<char, 64>& scope) {
+                             static_cast<Capture*>(context)->resolved = true;
+                             std::snprintf(scope.data(), scope.size(), "saved-scope");
+                             return true;
+                           }};
+  model.setListsWidgetSource(source, {capture.meta.provenance.owner, capture.meta.provenance.accountEpoch});
+  std::array<char, 64> scope{};
+  ASSERT_TRUE(model.savedListScope({capture.meta.provenance, 0}, scope));
+  EXPECT_TRUE(capture.resolved);
+  ++capture.meta.provenance.owner;
+  capture.resolved = false;
+  model.setListsWidgetSource(source, {capture.meta.provenance.owner, capture.meta.provenance.accountEpoch});
+  EXPECT_FALSE(model.savedListScope({capture.meta.provenance, 0}, scope));
+  EXPECT_FALSE(capture.resolved);
+  EXPECT_FALSE(scope[0]);
+}
+
+TEST(ReadModel, IntegratedDeviceSyncAndBatteryChargeEveryPayload) {
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.windows[0].limit = 1;
+  batch.rows = 1;
+  batch.battery = true;
+  batch.syncWidget = true;
+  batch.deviceWidgets = 3;
+  batch.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + sizeof(BookRow) + sizeof(BatteryWidgetValue) +
+                sizeof(SyncWidget) + sizeof(DeviceWidgetBatch);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+  --batch.bytes;
+  EXPECT_FALSE(ReadModel::accepts(batch));
 }

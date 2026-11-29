@@ -23,7 +23,7 @@ PIPELINE = ('booksync::legacy::Activation::boot(', '__wrap_nvs_flash_init', 'mic
             'booksync::server::LifecycleState::run(',
             'booksync::server::LifecycleProgress::run(',
             'booksync_position_link',
-            'booksync_identity_audit_link', 'booksync_personal_reading_link', 'booksync::projectContinue(', 'booksync::projectBookList(',
+            'booksync_identity_audit_link', 'booksync_personal_reading_link', 'booksync::projectContinue(', 'booksync::projectBookList(', 'booksync::projectLibraryWidget(', 'booksync::projectListsWidget(', 'booksync::DiscoverProjection::begin(', 'booksync::projectRecommendedWidget(',
             'booksync_credentials_import_link', 'booksync::legacy::Credentials::stage(',
             'booksync::legacy::Credentials::restore(', 'booksync::legacy::Credentials::restoreWifi(',
             'booksync::Account::restoreLogin(',
@@ -43,11 +43,29 @@ PIPELINE = ('booksync::legacy::Activation::boot(', '__wrap_nvs_flash_init', 'mic
             'booksync::server::Cover::open(')
 
 
-def require_pipeline(names):
-    missing = [prefix for prefix in PIPELINE if not any(
+# These Home-only projections are deliberately absent from the C3 widget set.
+PROFILE_WIDGET_PIPELINE = ('booksync::projectLibraryWidget(', 'booksync::projectListsWidget(',
+                           'booksync::DiscoverProjection::begin(', 'booksync::projectRecommendedWidget(')
+
+def require_pipeline(names, environment=None):
+    required = tuple(prefix for prefix in PIPELINE if environment != 'default' or prefix not in PROFILE_WIDGET_PIPELINE)
+    missing = [prefix for prefix in required if not any(
         name.startswith(prefix) if prefix.endswith('(') else name == prefix for name in names)]
     if missing:
         raise ValueError('early full-link pipeline missing: ' + ', '.join(missing))
+
+
+def require_widget_profile(names, environment):
+    if environment != 'default':
+        return
+    excluded = ('Battery', 'YearAgo', 'Achievements', 'Dust', 'Glyph', 'Word', 'Buddy', 'Highlight',
+                'Sync', 'Light', 'QuickControls', 'NextStop', 'LibraryCard', 'ListsCard', 'Discover',
+                'Recommended', 'Clock', 'Moon', 'Week', 'Streak', 'Year', 'Monthly', 'Today', 'Pages',
+                'When', 'Records', 'Goal', 'Forecast')
+    prefixes = tuple('booksync::widgets::' + name + '::' for name in excluded)
+    retained = sorted(name for name in names if name.startswith(prefixes))
+    if retained:
+        raise ValueError('C3 retains excluded Home renderer symbols: ' + ', '.join(retained))
 
 
 def sections(text):
@@ -119,7 +137,8 @@ def measurement(environment):
     row['partitions'] = partition_map((ROOT / '.pio/build' / environment / 'partitions.bin').read_bytes())
     row['map_objects'] = map_objects((ROOT / '.pio/build' / environment / 'firmware.map').read_text())
     all_symbols = symbols((out / 'symbols.txt').read_text())
-    require_pipeline(all_symbols)
+    require_pipeline(all_symbols, environment)
+    require_widget_profile(all_symbols, environment)
     # Keep the baseline reviewable: largest 50 plus all owned service symbols.
     selected = set(sorted(all_symbols, key=lambda n: (-all_symbols[n], n))[:50])
     selected.update(n for n in all_symbols if 'booksync::' in n or n.startswith('tailnet_'))

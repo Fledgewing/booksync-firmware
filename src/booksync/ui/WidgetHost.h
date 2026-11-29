@@ -18,6 +18,7 @@ struct WidgetBox {
   int width = 0, height = 0, line = 0;
   bool textOnly = false, touch = false;
   uint8_t titleLines = 1;
+  uint8_t spanW = 0, spanH = 0;
 };
 struct WidgetCell {
   int x = 0, y = 0, width = 0, height = 0;
@@ -32,6 +33,13 @@ class WidgetHost {
   auto enter(uint8_t page = 0) -> void;
   auto pollWidgets() -> bool;  // Main loop under RenderLock, outside paint.
   WidgetView view(uint8_t widget) const;
+  const BatteryWidgetValue* batteryCard(uint8_t widget) const;
+  const YearAgoWidget* yearAgoCard(uint8_t widget) const;
+  const AchievementWidget* achievementCard(uint8_t widget) const;
+  const WordWidget* wordCard(uint8_t widget) const;
+  const BuddyWidget* buddyCard(uint8_t widget) const;
+  const HighlightWidget* highlightCard(uint8_t widget) const;
+  const NextStopWidget* nextStopCard(uint8_t widget) const;
   const StatsCard* statsCard(uint8_t widget) const;
   const StatsYear* statsYear(uint8_t widget) const;
   const StatsMonths* statsMonths(uint8_t widget) const;
@@ -39,27 +47,51 @@ class WidgetHost {
   const StatsRecords* statsRecords(uint8_t widget) const;
   const StatsGoal* statsGoal(uint8_t widget) const;
   const StatsForecast* statsForecast(uint8_t widget) const;
+  const DustWidget* dustCard(uint8_t widget) const;
+  const SyncWidget* syncCard(uint8_t widget) const;
+  const QuickControlsWidget* controlsCard(uint8_t widget) const;
+  const LightWidget* lightCard(uint8_t widget) const;
   const ClockWidget* clockCard(uint8_t widget) const;
   const MoonWidget* moonCard(uint8_t widget) const;
+  const GlyphWidget* glyphCard(uint8_t widget) const;
   auto widgetCell(uint8_t widget, WidgetBox itemBox, uint8_t itemIndex, WidgetCell& itemCell) const -> bool;
   uint8_t widgetRows(uint8_t widget, WidgetBox itemBox) const;
   uint8_t hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y) const;
   auto retryWidget(uint8_t widget) -> bool;
   CommandStatus dispatchWidget(uint8_t widget, uint8_t itemIndex = 0);
   const ContinueValues& continueValues() const { return data_.resume; }
+  const LibraryWidgetValues& libraryValues() const { return data_.librarySummary; }
+  const ListsWidgetValues& listsValues(uint8_t widget) const {
+    return widget < page_.count && page_.widgets[widget].w >= 2 && page_.widgets[widget].h >= 2 ? data_.expandedLists
+                                                                                                : data_.savedLists;
+  }
   const HomePage& page() const { return page_; }
 
  private:
   Library& library_;
   HomePage page_{};
   LibraryWindow data_{};
+  NextStopWidget route_{};
   StatsWidgetBatch stats_{};
+  BatteryWidgetValue battery_{};
+  PersonalWidgetBatch personal_{};
+  WordWidget word_{};
+  BuddyWidget buddy_{};
   DeliveryTicket statsAccount_{};
   TimeWidgetBatch time_{};
+  AchievementWidget achievements_{};
+  DeliveryTicket achievementAccount_{};
+  DustWidget dust_{};
+  DeliveryTicket personalScope_{};
+  SyncWidget sync_{};
+  bool syncPublished_ = false;
+  DeviceWidgetBatch deviceCards_{};
   WindowBatchRequest batch_{};
   uint8_t wanted_ = 0;
   bool pending_ = true, accepted_ = false;
 };
-static_assert(sizeof(WidgetHost) <= 10 * 1024 + sizeof(TimeWidgetBatch));
+// One host owns the fixed Library, stats and time batches.
+// Combined storage remains bounded; no per-widget allocation.
 WidgetView boundedWidget(const LibraryWindow&, const WindowSpan&, WindowRequest);
 }  // namespace booksync
+static_assert(sizeof(booksync::WidgetHost) <= 20 * 1024);

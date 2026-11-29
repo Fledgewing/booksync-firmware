@@ -1,13 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <cstdint>
 #include <string>
+#include <string_view>
 
+#include "booksync/interface/Commands.h"
 #include "booksync/interface/Models.h"
+#include "booksync/interface/PersonalWidgets.h"
 #include "booksync/services/widgets/BookList.h"
+#include "booksync/services/widgets/Collections.h"
 namespace booksync {
 class RemindersFacade;
+void publishBatteryHistoryDirectory(std::string_view);
+struct NativeWordRequest;
+void bindWordLookup(bool);
+bool takeWordLookupRequest(NativeWordRequest&);
+bool wordLookupRequested();
+void cancelWordLookupRequest();
 struct ReminderActivity;
 void bindReminderActivity(void (*)(ReminderActivity));
+class DustCapture;
+void bindDustSource(DustCapture* (*)(), void (*)());
 class DeviceBridge;
 void bindDeviceBridge(DeviceBridge*);
 bool deviceStatusWanted();
@@ -17,6 +30,9 @@ void bindReminderConnect(void (*)());
 // Composition root publishes small cached values and a private checkpoint port.
 // No storage access occurs through Library snapshot/paint.
 void publishUpgradeState(bool pending, bool recovery, bool (*dismiss)());
+// Main-loop composition root borrows frozen F39 values; clear before owner
+// release. The existing capture owner remains the only sync writer.
+bool bindHomeCollectionSources(const LibraryWidgetInput*, ListsWidgetSource, ReadingScope);
 bool takeCatalogRequest();
 bool takeCatalogAccountRequest();
 bool localLibraryActive();
@@ -24,12 +40,24 @@ class ServerAdapter;
 void enterLocalLibrary(ServerAdapter* savedStatsSource = nullptr);
 // Main-loop composition seam. Borrowed frozen data must outlive Home; clear it
 // before owner retirement. Only the existing capture/sync owner registers it.
+struct PersonalHomeSources {
+  const PersonalWidgetValues* discover = nullptr;
+  const PersonalWidgetValues* recommended = nullptr;
+  ReadingScope scope{};
+  BookListSource discoverList{};  // Same frozen ranking as the four-book projection.
+  void* context = nullptr;
+  CommandStatus (*another)(void*, ReadingScope) = nullptr;
+};
+bool bindHomePersonalSources(PersonalHomeSources);
 bool bindHomeBookListSource(BookListSource, ReadingScope, uint16_t year);
 void leaveLocalLibrary();
 void workLocalLibrary();
 // Pure main-loop values; safe while a network lease owns storage. Never paint.
-void workTimeWidgets(bool twelveHour = false);
+using GlyphFaceProbe = bool (*)(uint32_t, void*);
+void workTimeWidgets(bool twelveHour = false, GlyphFaceProbe = nullptr, void* context = nullptr);
+void workDeviceWidgets();
 void invalidateLocalCapture();
+bool takeCatalogBrowseRequest(CatalogRoute& route);
 bool takeSourceBrowseRequest(WindowSource& source);
 bool takeIndexedOpenRequest(std::string& path);
 }  // namespace booksync

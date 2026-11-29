@@ -5,21 +5,29 @@
 #include "Models.h"
 #include "booksync/interface/AccountForm.h"
 #include "booksync/interface/AccountView.h"
+#include "booksync/interface/Achievements.h"
+#include "booksync/interface/BatteryWidget.h"
+#include "booksync/interface/Buddy.h"
 #include "booksync/interface/CatalogView.h"
 #include "booksync/interface/Clock.h"
 #include "booksync/interface/Covers.h"
 #include "booksync/interface/Device.h"
+#include "booksync/interface/DeviceWidgets.h"
 #include "booksync/interface/Downloads.h"
+#include "booksync/interface/Dust.h"
 #include "booksync/interface/HomeLayout.h"
 #include "booksync/interface/LayoutEdit.h"
+#include "booksync/interface/NextStop.h"
+#include "booksync/interface/PersonalWidgets.h"
 #include "booksync/interface/Queries.h"
 #include "booksync/interface/Reminders.h"
-#include "booksync/interface/Sleep.h"
 #include "booksync/interface/Series.h"
 #include "booksync/interface/SeriesFlow.h"
+#include "booksync/interface/Sleep.h"
 #include "booksync/interface/StatsWidgets.h"
-#include "booksync/interface/PersonalWidgets.h"
+#include "booksync/interface/SyncWidget.h"
 #include "booksync/interface/TimeWidgets.h"
+#include "booksync/interface/Word.h"
 
 namespace booksync {
 // UI reads bounded published values. No scans, writes, parsing or transport in
@@ -47,11 +55,16 @@ class Library {
   virtual Snapshot snapshot() const = 0;
   virtual SleepView sleepView() const { return {}; }
   virtual void readPersonalWidgets(PersonalWidgetBatch& out) const { out.clear(); }
+  virtual void readAchievements(AchievementWidget& out) const { out.clear(); }
+  virtual void readDust(DustWidget& out) const { out.clear(); }
+  virtual bool nextDust(uint64_t) { return false; }
   virtual ClockStatus clockStatus() const { return {}; }
+  virtual void readDeviceWidgets(DeviceWidgetBatch& out) const { out = {}; }
   virtual bool requestDeviceStatus() { return false; }
   virtual DeviceSnapshot deviceStatus() const { return {}; }
   virtual DeviceResult deviceResult() const { return {}; }
   virtual CommandStatus deviceCommand(DeviceCommand) { return CommandStatus::Unavailable; }
+  virtual SyncWidget syncWidget() const { return {}; }
   virtual void readTimeWidgets(TimeWidgetBatch& out) const { out = {}; }
   virtual AccountView accountView() const { return {}; }
   virtual CommandStatus accountAction(AccountFormRequest) { return CommandStatus::Unavailable; }
@@ -95,6 +108,11 @@ class Library {
     out = {};
     return false;
   }
+  virtual CommandStatus browseCatalog(CatalogRoute) { return CommandStatus::Unavailable; }
+  virtual bool requestListBooks(const QueryRequest&, ListKey) { return false; }
+  virtual CommandStatus anotherDiscover() { return CommandStatus::Unavailable; }
+  virtual CommandStatus browseSource(WindowSource) { return CommandStatus::Unavailable; }
+  virtual void retireOpen(BookKey) {}
   virtual CommandStatus showBook(BookKey key) { return open(key); }
   // F36 cached presentation projections. Dispatch/request methods run outside paint.
   virtual CatalogSummary catalogSummary() const { return {}; }
@@ -110,17 +128,23 @@ class Library {
   virtual CommandStatus showCatalogSeries(std::array<char, 64>) { return CommandStatus::Unavailable; }
   virtual CommandStatus showCatalogFilter() { return CommandStatus::Unavailable; }
   virtual CommandStatus showDownloadAccount() { return submit(Intent::OpenAccount); }
-  virtual CommandStatus browseSource(WindowSource) { return CommandStatus::Unavailable; }
-  virtual void retireOpen(BookKey) {}
   virtual CommandStatus open(BookKey) { return CommandStatus::Unavailable; }
   virtual LibraryWindow window() const { return {}; }
   virtual void readWindow(LibraryWindow& out) const { out = window(); }
+  virtual void readBatteryWidget(BatteryWidgetValue& out) const { out.clear(); }
+  virtual void readWordWidget(WordWidget& out) const { out.clear(); }
+  virtual CommandStatus lookupWord(uint64_t) { return CommandStatus::Unavailable; }
+  virtual void readBuddyWidget(BuddyWidget& out) const { out.clear(); }
   virtual void readStatsWidgets(StatsWidgetBatch& out) const {
     out.requested = (1u << StatsWidgetCount) - 1;
     for (unsigned i = 0; i < StatsWidgetCount; ++i) {
       out.cards[i].clear();
       out.cards[i].state = StatsCardState::Unsupported;
     }
+  }
+  virtual void readNextStopWidget(NextStopWidget& out) const {
+    out.clear();
+    out.state = RouteCardState::Unsupported;
   }
   virtual HomePage homePage() const { return {}; }
   virtual bool requestHomePage(uint8_t) { return false; }

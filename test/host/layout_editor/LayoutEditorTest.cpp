@@ -54,7 +54,7 @@ TEST(LayoutEditor, AddRemoveResetAndRestart) {
     ASSERT_EQ(restarted.load(), storage::LayoutSource::Current);
     ASSERT_TRUE(restarted.project(0, page));
     EXPECT_EQ(page.count, 3);
-    EXPECT_EQ(page.widgets[1].kind, WidgetKind::Browse);
+    EXPECT_EQ(page.widgets[1].kind, !std::strcmp(device, "x3") ? WidgetKind::Browse : WidgetKind::Library);
     raw = card.files[paths.current];
     edit = request(LayoutEditKind::Reset, 3);
     ASSERT_EQ(editor.prepare(LayoutInput::memory(raw.data(), raw.size()), device, edit), LayoutEditStatus::Saved);
@@ -259,7 +259,7 @@ TEST(EditorAddRemove, AddRemoveCompletionFocusAndStaleSelection) {
   ui.chooseEditor(3);
   ui.chooseEditor(2);
   EXPECT_EQ(lib.captured.kind, LayoutEditKind::Add);
-  EXPECT_EQ(lib.captured.widget, WidgetKind::Browse);
+  EXPECT_EQ(lib.captured.widget, WidgetKind::Library);
   lib.page.count = 4;
   lib.page.revision = 2;
   lib.result.status = LayoutEditStatus::Saved;
@@ -416,7 +416,7 @@ TEST(LayoutEditor, EscapedNullCannotAliasAnInstalledWidget) {
   EXPECT_NE(changed.find(R"(continue-reading\u0000future)"), std::string::npos);
   ASSERT_TRUE(parser.project(LayoutInput::memory(changed.data(), changed.size()), "x4", 0, page));
   ASSERT_EQ(page.count, 1);
-  EXPECT_EQ(page.widgets[0].kind, WidgetKind::Browse);
+  EXPECT_EQ(page.widgets[0].kind, WidgetKind::Library);
 }
 
 TEST(LayoutGeometry, BandSwapResizeAndCancelValues) {
@@ -1002,7 +1002,7 @@ TEST(EditorAddRemove, EveryInstalledAddEntryHasAVisibleFocusedViewport) {
   ui.enter();
   ui.chooseEditor(3);
   ASSERT_EQ(ui.panel(), EditorAddRemove::Panel::Add);
-  ASSERT_EQ(ui.rows(), uint8_t(WidgetKind::Count));
+  ASSERT_EQ(ui.rows(), uint8_t(WidgetKind::Count) - 1);
   for (uint8_t index = 0; index < ui.rows(); ++index) {
     ASSERT_EQ(ui.focus(), index);
     for (uint8_t capacity : {uint8_t(1), uint8_t(7), uint8_t(10)}) {
@@ -1013,7 +1013,7 @@ TEST(EditorAddRemove, EveryInstalledAddEntryHasAVisibleFocusedViewport) {
     ui.stepEditor(1);
   }
   ui.activateEditor();
-  EXPECT_EQ(lib.captured.widget, WidgetKind(uint8_t(WidgetKind::Count) - 1));
+  EXPECT_EQ(lib.captured.widget, WidgetKind::NextStop);
 }
 
 TEST(LayoutGeometry, ContinueOffersOnlyApprovedSizeAndCanNormalizeLegacySize) {
@@ -1035,4 +1035,38 @@ TEST(LayoutGeometry, BookListOffersOnlyItsApprovedTwoByTwoSize) {
   EXPECT_TRUE(supportedGeometry(WidgetKind::Shelf, 2, 2));
   EXPECT_FALSE(supportedGeometry(WidgetKind::Shelf, 1, 2));
   EXPECT_FALSE(supportedGeometry(WidgetKind::Shelf, 2, 3));
+}
+
+TEST(LayoutEditor, IntegratedRegistryAddsEveryWidgetAtItsApprovedMainSize) {
+  const char* raw =
+      R"({"schemaVersion":1,"revision":1,"grids":{"android-tablet":{"cols":4,"rows":8},"x4":{"cols":2,"rows":6},"x3":{"cols":2,"rows":6}},"pages":[{"id":"home","tab":"Home","placements":[]}],"overrides":{}})";
+  struct ApprovedMain {
+    WidgetKind kind;
+    uint8_t width, height;
+  };
+  const ApprovedMain approved[] = {
+      {WidgetKind::Continue, 2, 2},      {WidgetKind::Shelf, 2, 2},        {WidgetKind::Week, 1, 1},
+      {WidgetKind::Streak, 1, 1},        {WidgetKind::Year, 2, 1},         {WidgetKind::Monthly, 2, 1},
+      {WidgetKind::Today, 1, 1},         {WidgetKind::Pages, 1, 1},        {WidgetKind::When, 1, 1},
+      {WidgetKind::Records, 2, 1},       {WidgetKind::Goal, 1, 1},         {WidgetKind::Forecast, 1, 1},
+      {WidgetKind::Clock, 1, 1},         {WidgetKind::Moon, 1, 1},         {WidgetKind::Battery, 1, 1},
+      {WidgetKind::YearAgo, 1, 1},       {WidgetKind::Achievements, 2, 1}, {WidgetKind::Dust, 2, 1},
+      {WidgetKind::Glyph, 1, 1},         {WidgetKind::Word, 1, 1},         {WidgetKind::Buddy, 1, 1},
+      {WidgetKind::Highlight, 2, 1},     {WidgetKind::Sync, 1, 1},         {WidgetKind::Light, 1, 1},
+      {WidgetKind::QuickControls, 2, 1}, {WidgetKind::NextStop, 2, 1},     {WidgetKind::Library, 1, 1},
+      {WidgetKind::Lists, 1, 1},         {WidgetKind::Discover, 2, 2},     {WidgetKind::Recommended, 1, 1}};
+  for (const auto& item : approved) {
+    SCOPED_TRACE(unsigned(item.kind));
+    LayoutEditor editor;
+    auto edit = request(LayoutEditKind::Add);
+    edit.widget = item.kind;
+    ASSERT_EQ(editor.prepare(LayoutInput::memory(raw, std::strlen(raw)), "x4", edit), LayoutEditStatus::Saved);
+    Layout parser;
+    HomePage page;
+    ASSERT_TRUE(parser.project(editor.output(), "x4", 0, page));
+    ASSERT_EQ(page.count, 1);
+    EXPECT_EQ(page.widgets[0].kind, item.kind);
+    EXPECT_EQ(page.widgets[0].w, item.width);
+    EXPECT_EQ(page.widgets[0].h, item.height);
+  }
 }

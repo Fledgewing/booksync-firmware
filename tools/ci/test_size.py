@@ -11,6 +11,23 @@ import size
 from size import sections, symbols, compare, partition_map, map_objects
 
 class SizeTests(unittest.TestCase):
+    def test_c3_pipeline_keeps_services_without_graphical_home_roots(self):
+        retained = tuple(name for name in size.PIPELINE if name not in size.PROFILE_WIDGET_PIPELINE)
+        size.require_pipeline(retained, 'default')
+        with self.assertRaises(ValueError):
+            size.require_pipeline(retained, 'x4-pro')
+        with self.assertRaises(ValueError):
+            size.require_pipeline(tuple(name for name in retained if name != 'booksync_personal_reading_link'), 'default')
+
+    def test_c3_elf_rejects_excluded_widget_renderers(self):
+        retained = ['booksync::widgets::Continue::paint(', 'booksync::widgets::Shelf::request(']
+        size.require_widget_profile(retained, 'default')
+        for renderer in ('Word','Battery','YearAgo','QuickControls','Clock','Discover','Week'):
+            names = retained + ['booksync::widgets::' + renderer + '::paint(']
+            with self.assertRaises(ValueError):
+                size.require_widget_profile(names, 'default')
+            size.require_widget_profile(names, 'x4-pro')
+
     def test_sections(self):
         self.assertEqual(sections('app.elf :\nsection size addr\n.data 12 100\n.bss 24 112\nTotal 36\n'), {'.data': 12, '.bss': 24})
         for text in ('', 'section size addr\n.data broken 100', '.debug_info 12 0'):

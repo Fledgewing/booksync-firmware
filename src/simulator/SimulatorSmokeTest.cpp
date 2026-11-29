@@ -1,4 +1,7 @@
+#include "../../test/simulator/DustProviderScenario.h"
+#include "../../test/simulator/AcquisitionSourceScenario.h"
 #ifdef SIMULATOR
+#include "../../test/simulator/DustWidgetScenario.h"
 
 #include "SimulatorSmokeTest.h"
 #include "booksync/reader/Locator.h"
@@ -55,11 +58,26 @@
 #include "../../test/simulator/AccountSurfaceScenario.h"
 #include "../../test/simulator/UpgradeNoticeScenario.h"
 #include "../../test/simulator/NativePersonalScenario.h"
+#include "../../test/simulator/DatedHistoryScenario.h"
+#include "../../test/simulator/AchievementSourceScenario.h"
+#include "../../test/simulator/AchievementSourceScenario.h"
+#include "../../test/simulator/AchievementsWidgetScenario.h"
 #include "../../test/simulator/DeviceBridgeScenario.h"
+#include "../../test/simulator/YearAgoWidgetScenario.h"
 #include "booksync/reader/ChapterCapture.h"
+#include "../../test/simulator/BatteryWidgetScenario.h"
+#include "../../test/simulator/SyncWidgetScenario.h"
+#include "../../test/simulator/DeviceWidgetScenario.h"
+#include "../../test/simulator/NextStopScenario.h"
 #include "../../test/simulator/TimeWidgetScenario.h"
+#include "../../test/simulator/CompactViewportScenario.h"
+#include "../../test/simulator/WordWidgetScenario.h"
 #include "../../test/simulator/LookupPoolScenario.h"
 #include "../../test/simulator/PresentationKitScenario.h"
+#include "../../test/simulator/BatterySourceScenario.h"
+#include "../../test/simulator/GlyphWidgetScenario.h"
+#include "../../test/simulator/BuddyWidgetScenario.h"
+#include "../../test/simulator/HighlightWidgetScenario.h"
 
 #include <Epub.h>
 #include <Epub/WordSpacing.h>
@@ -81,6 +99,10 @@
 #include <exception>
 #include <filesystem>
 
+#include "../../test/simulator/CollectionCardsScenario.h"
+#include "../../test/simulator/CollectionWidgetsScenario.h"
+#include "../../test/simulator/PersonalCardsScenario.h"
+#include "../../test/simulator/PersonalWidgetsScenario.h"
 #include "AssetDownloadSmokeTest.h"
 #include "BookFontSystem.h"
 #include "BookSyncAdmissionSmokeTest.h"
@@ -12202,14 +12224,41 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  if (compactViewportScenario::tick()) return;
+  if (batteryWidgetScenario::tick()) return;
+  if (yearAgoWidgetScenario::tick()) return;
+  if (achievementsWidgetScenario::tick()) return;
+  if (dustWidgetScenario::tick()) return;
   if (reminderUiScenario::tick()) return;
-  if (!presentationKitScenario::tick() && !timeWidgetScenario::tick() && !catalogSurfaceScenario::tick() && !seriesSurfaceScenario::tick() && !upgradeNoticeScenario::tick() &&
-      !accountSurfaceScenario::tick() && !editorScenario::tick() &&
-      !goalWidgetScenario::tick() && !recordsWidgetScenario::tick() && !dailyWidgetScenario::tick() && !calendarWidgetScenario::tick() && !statsWidgetScenario::tick() && !bookListScenario::tick() && !continueScenario::tick() && !widgetScenario::tick() && !runBookSyncHomeSmokeTestTick() &&
-      !EpubReaderCompletionSmokeTest::sleepScenarioTick() &&
-      !EpubReaderCompletionSmokeTest::readerCaptureScenarioTick() &&
-      !EpubReaderCompletionSmokeTest::locatorScenarioTick())
-    smokeTest.tick();
+  if (presentationKitScenario::tick()) return;
+  if (timeWidgetScenario::tick()) return;
+  if (catalogSurfaceScenario::tick()) return;
+  if (seriesSurfaceScenario::tick()) return;
+  if (upgradeNoticeScenario::tick()) return;
+  if (accountSurfaceScenario::tick()) return;
+  if (editorScenario::tick()) return;
+  if (goalWidgetScenario::tick()) return;
+  if (recordsWidgetScenario::tick()) return;
+  if (dailyWidgetScenario::tick()) return;
+  if (calendarWidgetScenario::tick()) return;
+  if (statsWidgetScenario::tick()) return;
+  if (bookListScenario::tick()) return;
+  if (continueScenario::tick()) return;
+  if (widgetScenario::tick()) return;
+  if (runBookSyncHomeSmokeTestTick()) return;
+  if (glyphWidgetScenario::tick()) return;
+  if (wordWidgetScenario::tick()) return;
+  if (buddyWidgetScenario::tick()) return;
+  if (highlightWidgetScenario::tick()) return;
+  if (syncWidgetScenario::tick()) return;
+  if (deviceWidgetScenario::tick()) return;
+  if (nextStopScenario::tick()) return;
+  if (personalCardsScenario::tick()) return;
+  if (collectionCardsScenario::tick()) return;
+  if (EpubReaderCompletionSmokeTest::sleepScenarioTick()) return;
+  if (EpubReaderCompletionSmokeTest::readerCaptureScenarioTick()) return;
+  if (EpubReaderCompletionSmokeTest::locatorScenarioTick()) return;
+  smokeTest.tick();
 }
 
 bool simulatorInterceptNetworkRestart(const uint32_t target, const uint32_t payload) {
@@ -12225,6 +12274,9 @@ bool simulatorInterceptNetworkRestart(const uint32_t target, const uint32_t payl
 void runSimulatorUpgradeBootScenario() { runActivationScenario(); }
 
 void prepareSimulatorSmokeState() {
+  achievementSourceScenario::run();
+  dustProviderScenario::run();
+  acquisitionSourceScenario::run();
   runNativeEvidenceScenario();
   runNativeApplicationScenario();
   runLiveAdapterScenario();
@@ -12236,8 +12288,11 @@ void prepareSimulatorSmokeState() {
   runLifecycleProgressScenario();
   runFinishScenario();
   runLifecycleAnnotationsScenario();
+  datedHistoryScenario::run();
   runNativePersonalScenario();
+  collectionWidgetsScenario::run();
   bookListProjectionScenario::run();
+  personalWidgetsScenario::run();
   runPersonalReadingScenario();
   runSyncOwnerScenario();
   runLifecycleJournalScenario();
@@ -12257,6 +12312,7 @@ void prepareSimulatorSmokeState() {
   runUpdateInstallScenario();
   runClockProvenanceScenario();
   runDeviceBridgeScenario();
+  runBatterySourceScenario();
   runRemindersScenario();
   runLookupPoolScenario();
   runLookupCaptureScenario();

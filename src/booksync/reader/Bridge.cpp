@@ -40,6 +40,7 @@ bool prepare() {
 }  // namespace
 Bridge::Bridge() : capture_(journal), pages_(pageQueue) {}
 void Bridge::open(std::string_view path, uint16_t format) {
+  if(nativeOpeningObserved)nativeOpeningObserved(path);
   if (capture_.id()) return;
   chapterCapture().begin(0, format);
   if (!prepare()) return;

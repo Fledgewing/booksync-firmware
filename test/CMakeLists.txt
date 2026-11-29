@@ -330,8 +330,37 @@ add_subdirectory(host/lookup_capture)
 
 add_subdirectory(host/lookup_pool)
 add_subdirectory(host/continue_widget)
-add_subdirectory(host/booklist_widget)
 
+add_subdirectory(host/home_viewport)
+add_subdirectory(host/battery_source)
+
+add_subdirectory(host/booklist_widget)
 add_subdirectory(host/booklist_renderer)
+add_subdirectory(host/battery_widget)
+add_subdirectory(host/native_yearago)
+
+add_subdirectory(host/year_ago)
+add_subdirectory(host/achievement_source)
+add_subdirectory(host/achievements_widget)
+add_subdirectory(host/dust_capture)
+
+add_subdirectory(host/dust_widget)
+add_subdirectory(host/glyph_widget)
+add_subdirectory(host/word_widget)
+add_subdirectory(host/buddy_widget)
+add_subdirectory(host/highlight_widget)
+add_subdirectory(host/sync_widget)
+add_subdirectory(host/light_controls)
+add_subdirectory(host/next_stop)
+
+
+add_subdirectory(host/collection_widgets)
+
+add_subdirectory(host/collection_renderers)
+
+
+add_subdirectory(host/personal_renderer)
+add_subdirectory(host/personal_widgets)
+add_subdirectory(host/widget_profile)
 
 add_subdirectory(host/phase_http)

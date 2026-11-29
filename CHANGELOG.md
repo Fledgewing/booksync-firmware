@@ -1,8 +1,13 @@
 ## [Unreleased] - 2026-11-27
 
+### Changed
+
+- BookSync Home builds a profile-specific widget registry: X3 retains Continue reading, Book list and Browse within the unchanged firmware reserve; X4 keeps the approved compact widget set. The Home editor offers only built widgets.
+
 ### Fixed
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
+- BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.
 
 - BookSync account simulator checks no longer require an undeclared Pillow installation.
 - BookSync Library restores large page-title headers, screen-specific footer labels and the approved square message actions while retaining rounded filter chips.
@@ -26,6 +31,7 @@
 - BookSync Home widgets no longer pulls the retired native Settings screen graph into button images; X3 uses a bounded Settings entry and X4 keeps its spatial editor. Physical symbol guards reject regressions.
 
 ### Added
+- Add independent compact Home viewport regression checks for approved X4 card sizes, native bezel bounds, custom grids and X3 retention.
 
 - BookSync sync transport streams bounded lifecycle requests and complete replies, protects annotation deletion evidence across chunks, and retains uncertain finish writes for reconciliation.
 
@@ -34,19 +40,45 @@
 - BookSync prepares live native annotation capture and projection with exact EPUB source anchors, scoped producer ownership and power-cut replay; worker activation follows separately.
 
 - BookSync prepares restart-safe native annotation projection with exact scoped identities, preserving unrelated bookmarks, highlights and deletion queues; live sync scheduling follows separately.
+- BookSync Home adds the compact Gathering dust card on X4 Pro and Classic, with verified local eligibility, cached covers, Open and Next, and explicit missing or unknown-date states.
+
+- BookSync can publish verified local acquisitions that have no observed opening through Library, with restart-safe Next selection and explicit unknown file age; native reader history stays unchanged. The Gathering dust UI follows separately.
 
 - BookSync retains annotation application identities and durable per-row results across restart, advancing frozen sync batches only after acknowledgement; live native mapping and scheduling follow separately.
 
+- BookSync can project a saved native reading day from a year ago through Library, retaining unknown coverage and exact book identity without changing reader history.
+- BookSync Home adds compact saved-account Achievements on X4 Pro and Classic, with explicit unknown dates and progress, stale evidence and account isolation; X3 keeps the widget disabled.
+
+- BookSync can retain authorized account achievement summaries for offline Home presentation, preserving unknown, off and unsupported data without deriving awards from native reading.
+- BookSync can observe a first local acquisition after verified publication and durable linking, and verify the saved source in bounded closed-file steps for later Home projections.
+
 - BookSync Home adds compact account Reading goal and measured Finish forecast cards on X4 Pro and Classic, with explicit missing evidence and automatic clock/date freshness.
+- BookSync Home adds the approved main and optional detailed Battery cards on X4 Pro and Classic, keeping unproven discharge estimates explicitly unknown.
 
 - BookSync Home adds compact When you read and Reading records widgets on X4 Pro and Classic, with local-hour history and explicit per-record source availability.
+- BookSync Home shows a compact daily saved highlight on X4 Pro and Classic, with an explicit Open book action and independent source/error states.
+
+- BookSync Home adds compact Clock/date and approximate Moon phase widgets on X4 Pro and Classic, with independent empty, off, unsupported, stale and oversized-data presentations; X3 keeps these widgets disabled.
 - BookSync can publish daily native saved highlights through Library without changing original clipping files; incomplete, scoped and oversized captures stay explicit.
+- BookSync Home adds the compact current-book Next stop route on X4 Pro and Classic, with honest unknown pace and a scrolling widget chooser.
+
 - BookSync prepares a bounded current-book chapter route from the native reader’s TOC and measured timing, preserving unknown pace and retiring old-book observations.
 - BookSync retains opaque native bookmark identities and deletion versions, preserves unrelated clipping rows during closed-file projection, and durably spools complete annotation replies before application; live annotation scheduling follows separately.
-- BookSync Home adds compact Clock/date and approximate Moon phase widgets on X4 Pro and Classic, with independent empty, off, unsupported, stale and oversized-data presentations; X3 keeps these widgets disabled.
+- BookSync Home adds the approved Glyph of the day on X4 using the actual built-in serif face and an established local date; unsupported fonts never appear as replacement samples.
+- BookSync adds the compact Sync now Home widget on X4, using the neutral Sync action and explicit connection/freshness states; it never substitutes catalog Refresh.
+- BookSync Home adds Quick controls and X4 Pro Light tiles with checked native values, explicit control targets and isolated unavailable states.
+
+- BookSync Home adds Word of the day on X4 Pro and Classic from exact saved lookups, with an existing native dictionary action and no extra history writer.
+
 - BookSync prepares a bounded daily word from native saved lookup captures without copying history into another store or writing lookup results twice.
 - BookSync gains shared branded headers with bold Back capsules, two-sided choice/version footers, separator rows, sections and rounded action layouts for X4 Pro, X4 Classic and X3 presentations.
 - BookSync Book list uses the approved compact nine-preset previews and top-right All counts on X4; the saved-source list keeps paging, Back and unavailable actions offline. X3 retains its text Home.
+- BookSync retains device-scoped native battery measurements for measured reading/standby estimates, preserving unknown intervals and interrupted writes. The Home card follows separately.
+- BookSync Home adds the approved static Reading buddy on X4 Pro and Classic using proven reading time on this reader, with explicit missing and known-zero states.
+- BookSync Home adds approved Discover and Recommended for you cards with independent saved-source states, Another, and source-scoped All navigation on X4 Pro and Classic. New cards remain off on X3.
+
+- BookSync Home adds approved compact Library and Lists cards on X4 Pro and Classic, with main/optional sizes, explicit saved-data states and approved Library navigation.
+
 
 - BookSync publishes timezone-aware clock and date values only after live or retained clock provenance is known; a persisted expiry floor cannot produce a Home clock.
 - BookSync adds compact Series pages and exact next-1–10 download review on X4 Pro touch, X4 Classic buttons and X3, with offline/Back behavior, frozen file choices and restart-safe account-scoped queues through Library.
@@ -136,6 +168,10 @@
 - BookSync reliably notifies Library views when their first query snapshot is published.
 
 - BookSync firmware CI reuses cached PlatformIO packages across configuration changes and retries package installation after transient release-download failures.
+
+### Added
+
+- A compact A year ago Home card on X4 Pro and X4 Classic, showing captured historical reading with explicit unknown and saved states.
 
 ## [v2.0.0] - 2026-11-24
 

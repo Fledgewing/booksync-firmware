@@ -1,3 +1,4 @@
+#include "booksync/system/DustRuntime.h"
 #include <Arduino.h>
 #include <BoardConfig.h>
 #include <CrossInkHalFrontlight.h>
@@ -27,6 +28,7 @@
 #include <cstdlib>
 
 #include "booksync/system/NetworkPhase.h"
+#include "booksync/system/BatteryRuntime.h"
 #include "booksync/system/SleepRuntime.h"
 #include "booksync/system/ReminderPresenter.h"
 #include "sync/ProgressBookIterator.h"
@@ -1282,6 +1284,8 @@ void enterDeepSleep(bool fromTimeout) {
   BatteryDiagnosticLog::record(BatteryDiagnosticLog::Event::Sleep, BoardConfig::ACTIVE.name);
   std::optional<RenderLock> storageSleepLock;
   if (!RenderLock::heldByCurrentTask()) storageSleepLock.emplace();
+  booksync::captureBatterySleep();
+  booksync::captureDustSleep();
   libraryScanSleepToken.save(!library::libraryIndexNeedsRefresh());
   // Flush and stop SDMMC before cutting rails or isolating the bus pads.
 #if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
@@ -1617,6 +1621,7 @@ void setup() {
     activityManager.goToFullScreenMessage(StrId::STR_SD_START_ERROR, description);
     return;
   }
+  booksync::prepareDustCaptureBoot();
   booksync::prepareUpgradeDetection();
   if (!FilePublication::recoverAtBoot()) LOG_ERR("MAIN", "Interrupted SD transfer needs recovery");
   booksync::initializeUpgrade();
@@ -1960,6 +1965,7 @@ void loop() {
   // Resource cleanup must run even when Quick Lock or another input path
   // returns before the foreground activity loop.
   booksync::networkAdmissionTick();
+  booksync::workBatteryCapture();
   if (quickLockWaitingForNetwork && booksync::networkDisplayReady() && !sleepWaitingForNetwork) {
     quickLockWaitingForNetwork = false;
     quickLockBadgeBackdrop.valid = false;

@@ -37,7 +37,14 @@ if phase == 'compile':
             'RemindersFormat.cpp', 'ReminderSettingsScreen.cpp', 'Settings.cpp',
             'ReminderText.cpp', 'StatsWorker.cpp', 'Continue.cpp', 'Week.cpp',
             'Streak.cpp', 'Year.cpp', 'Monthly.cpp', 'Today.cpp', 'Pages.cpp',
-            'When.cpp', 'Records.cpp', 'Goal.cpp', 'Forecast.cpp')
+            'When.cpp', 'Records.cpp', 'Goal.cpp', 'Forecast.cpp',
+            'Battery.cpp', 'BatteryCapture.cpp', 'BatteryJournal.cpp',
+            'BatteryRuntime.cpp', 'BatteryWorker.cpp', 'NativeYearAgo.cpp',
+            'Achievements.cpp', 'AchievementsWorker.cpp',
+            'DustCapture.cpp', 'DustWorker.cpp', 'DustRuntime.cpp',
+            'Word.cpp', 'WordWorker.cpp', 'Buddy.cpp', 'Highlight.cpp', 'NextStop.cpp',
+            'services/widgets/Library.cpp', 'services/widgets/Lists.cpp',
+            'services/widgets/PersonalWidgets.cpp')
         application = '/src/booksync/' in path and path.endswith('.cpp')
         if c3_flags and application and not path.endswith('/Cover.cpp') and not any(
                 path.endswith('/' + name) for name in preserved):

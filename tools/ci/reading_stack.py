@@ -14,6 +14,9 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/PersonalReading.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/ReadingStats.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/services/widgets/Continue.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/BookList.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/services/widgets/Library.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/services/widgets/Lists.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/services/widgets/PersonalWidgets.cpp")
 
 # F20 keeps payloads in borrowed worker storage; retain exact hardware frame
 # measurements separately from F39's stricter pure-projection gate.
@@ -89,3 +92,31 @@ env.AddBuildMiddleware(finish_frames, "*/ClippingStore.cpp")
 # Lookup words remain in caller-owned workspaces, including aggregate resets.
 env.AddBuildMiddleware(bounded_reading_frame, "*/LookupPool.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/LookupHistorySource.cpp")
+# Native battery analysis/capture also runs on the constrained main-task stack.
+for battery_source in ("*/services/Battery.cpp", "*/BatteryCapture.cpp", "*/BatteryJournal.cpp", "*/BatteryRuntime.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, battery_source)
+
+for battery_widget_source in ("*/BatteryWorker.cpp", "*/services/widgets/Battery.cpp", "*/ui/widgets/Battery.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, battery_widget_source)
+
+env.AddBuildMiddleware(bounded_reading_frame, "*/NativeYearAgo.cpp")
+# The retained writer already uses a measured 288-byte frame. Collect its
+# evidence while the new dated worker keeps the strict 256-byte gate.
+env.AddBuildMiddleware(finish_frames, "*/PageJournal.cpp")
+
+env.AddBuildMiddleware(bounded_reading_frame, "*/AchievementSummary.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/AchievementCache.cpp")
+
+
+env.AddBuildMiddleware(bounded_reading_frame, "*/services/widgets/Achievements.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/AchievementsWorker.cpp")
+
+# F40w local eligibility keeps all decode and ranking scratch off task frames.
+for source in ("DustCapture.cpp", "DustWorker.cpp", "DustRuntime.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, "*/" + source)
+
+env.AddBuildMiddleware(bounded_reading_frame, "*/Word.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/WordWorker.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/Buddy.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/Highlight.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/NextStop.cpp")

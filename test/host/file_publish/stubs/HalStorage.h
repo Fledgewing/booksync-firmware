@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <string>
 #include <utility>
@@ -12,6 +13,7 @@ constexpr int O_TRUNC = 4;
 struct PowerCut {};
 struct FakeCard {
   std::map<std::string, std::string> files, disk;
+  std::map<std::string, uint32_t> modificationTimes;
   std::vector<std::string> events;
   int stop = -1, fail = -1, readOnlyAt = -1;
   int cutWrite = -1, prefix = 0, writes = 0;
@@ -97,6 +99,10 @@ class HalFile {
     offset += size;
     return static_cast<int>(size);
   }
+  struct DirectoryPosition { size_t offset = 0; };
+  size_t position() const { return offset; }
+  DirectoryPosition directoryPosition() const { return {offset}; }
+  bool seekDirectoryPosition(DirectoryPosition saved) { return seekSet(saved.offset); }
   bool isDirectory() const { return false; }
   HalFile openNextFile() { return {}; }
   bool allocationFailed() const { return false; }
@@ -108,7 +114,7 @@ class HalFile {
     return true;
   }
   int available() const { return opened ? int(fileSize() - offset) : 0; }
-  size_t position() const { return offset; }
+  uint32_t modificationTime() { const auto saved=card.modificationTimes.find(path); return saved==card.modificationTimes.end()?0:saved->second; }
   size_t fileSize() const { return card.reportedSize ? card.reportedSize : card.files.at(path).size(); }
 };
 using FsFile = HalFile;

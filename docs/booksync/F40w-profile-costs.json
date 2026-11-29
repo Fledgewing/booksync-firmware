@@ -1,0 +1,343 @@
+{
+  "source_head": "3f5936ec5e8a69f3765cfa2c4b4880b56989b190",
+  "app_slot_bytes": 6553600,
+  "minimum_reserve_bytes": 131072,
+  "baseline_widgets": [
+    "Continue reading",
+    "Book list",
+    "Browse"
+  ],
+  "baseline_bin_bytes": 6416480,
+  "control_byte_identical": true,
+  "control_bin_sha256": "329f116a5c623b3d93d7c1be8ba7c10d798fe69ec5df41d8569c1835707af629",
+  "recompiled_translation_units": [
+    "services/Library.cpp",
+    "services/ReadModel.cpp",
+    "services/PersonalReading.cpp",
+    "services/Layout.cpp",
+    "services/LayoutEditor.cpp",
+    "system/Bootstrap.cpp",
+    "ui/WidgetHost.cpp",
+    "ui/EditorAddRemove.cpp"
+  ],
+  "trials": [
+    {
+      "name": "week",
+      "bin_bytes": 6438480,
+      "elf_sha256": "91169fb66705040522d332ef8fddb841233d9d0da6db84cfce5fb496de70fa46",
+      "bin_sha256": "503e47b4bf25f163714a089262916f45ba7d0471ef540df5a5299d04ee08a34a",
+      "additional_bin_bytes": 22000,
+      "free_bytes": 115120,
+      "above_reserve": -15952,
+      "flag": "BOOKSYNC_WIDGET_WEEK=1",
+      "widget": "This week"
+    },
+    {
+      "name": "streak",
+      "bin_bytes": 6438944,
+      "elf_sha256": "b22fb96d64318a9a71b0210573c63a6fa19854e703ee38a3bbfbed70dc79b9f2",
+      "bin_sha256": "5433ca6165dfe616996c382a5ea36a6748cf34c0b492805f63ef0ad77e44459d",
+      "additional_bin_bytes": 22464,
+      "free_bytes": 114656,
+      "above_reserve": -16416,
+      "flag": "BOOKSYNC_WIDGET_STREAK=1",
+      "widget": "Reading streak"
+    },
+    {
+      "name": "year",
+      "bin_bytes": 6440016,
+      "elf_sha256": "205aca282af245defe77ff22d931d716e6e87a5489d083d8ae8e2fa1590f211d",
+      "bin_sha256": "359c074319022f381f51640e31eb827d15e518bfd3b1495e2b2e19e1303c572a",
+      "additional_bin_bytes": 23536,
+      "free_bytes": 113584,
+      "above_reserve": -17488,
+      "flag": "BOOKSYNC_WIDGET_YEAR=1",
+      "widget": "Year in reading"
+    },
+    {
+      "name": "monthly",
+      "bin_bytes": 6439728,
+      "elf_sha256": "a5922a11e05c769fdc86d9e1ae640a6550ee6a94ddfa915ba18bfc8c220b37d8",
+      "bin_sha256": "e4e2778e961f547d3fd4d1d88ca916f446ab17253fc68bff99158bacdaae2b49",
+      "additional_bin_bytes": 23248,
+      "free_bytes": 113872,
+      "above_reserve": -17200,
+      "flag": "BOOKSYNC_WIDGET_MONTHLY=1",
+      "widget": "Monthly reading"
+    },
+    {
+      "name": "today",
+      "bin_bytes": 6438944,
+      "elf_sha256": "eca80e656082751eb94f9e7343ef312684beee9a2ed7d5112917ca4846bd2183",
+      "bin_sha256": "49171015caf09fc3e66eaa9fd76e97f648ed55b8bbd95efe2ff8490964bd19fe",
+      "additional_bin_bytes": 22464,
+      "free_bytes": 114656,
+      "above_reserve": -16416,
+      "flag": "BOOKSYNC_WIDGET_TODAY=1",
+      "widget": "Today"
+    },
+    {
+      "name": "pages",
+      "bin_bytes": 6438944,
+      "elf_sha256": "16b3a7f5605c9afa6dc667bf6aab096fc8e1f9963cbdb521a9b8e356256f7782",
+      "bin_sha256": "2db486ef0c84ac2037f80f09b194152720213beb63cdffe556259470902445a4",
+      "additional_bin_bytes": 22464,
+      "free_bytes": 114656,
+      "above_reserve": -16416,
+      "flag": "BOOKSYNC_WIDGET_PAGES=1",
+      "widget": "Pages read"
+    },
+    {
+      "name": "when",
+      "bin_bytes": 6440000,
+      "elf_sha256": "df9709976856d5386c61703c9ac2c03d53999adb212936144c1706973743d7e9",
+      "bin_sha256": "5daf6c0189b37f8a7f84e21c0d754a08a932fd9e272383c1b26c8bbf7f44128f",
+      "additional_bin_bytes": 23520,
+      "free_bytes": 113600,
+      "above_reserve": -17472,
+      "flag": "BOOKSYNC_WIDGET_WHEN=1",
+      "widget": "When you read"
+    },
+    {
+      "name": "records",
+      "bin_bytes": 6439808,
+      "elf_sha256": "0416a53d840568a3a1c7495bef1dc2d315a9cb6d726bf9ee780214bb20cdd85a",
+      "bin_sha256": "e5494107e5965438d2d6cdccb430506b9527fc0e60d4bd66f2c2663941dc0357",
+      "additional_bin_bytes": 23328,
+      "free_bytes": 113792,
+      "above_reserve": -17280,
+      "flag": "BOOKSYNC_WIDGET_RECORDS=1",
+      "widget": "Reading records"
+    },
+    {
+      "name": "goal",
+      "bin_bytes": 6439744,
+      "elf_sha256": "e0a82471184e315f8844e452c1e29adbc7a8185f9de4bc9a4f9eab8ea4518b62",
+      "bin_sha256": "19baf60408782b90ebcc8c0bcfc4f51576aa481d52d97ea9c02e308f2ed08a2c",
+      "additional_bin_bytes": 23264,
+      "free_bytes": 113856,
+      "above_reserve": -17216,
+      "flag": "BOOKSYNC_WIDGET_GOAL=1",
+      "widget": "Reading goal"
+    },
+    {
+      "name": "forecast",
+      "bin_bytes": 6440016,
+      "elf_sha256": "f7b40d3f56d1a3c3665798839eee8e5f5edc50cf31aaf143b3b5536f4f53d5f8",
+      "bin_sha256": "e2ca542bd4a01f3fe442f1806c17f04de00e7dc8f7a7f1fef56ceb47bb55cfdd",
+      "additional_bin_bytes": 23536,
+      "free_bytes": 113584,
+      "above_reserve": -17488,
+      "flag": "BOOKSYNC_WIDGET_FORECAST=1",
+      "widget": "Finish forecast"
+    },
+    {
+      "name": "clock",
+      "bin_bytes": 6430192,
+      "elf_sha256": "c54c4a02442e9ffdb55eb9a6886e6e249215cc859d74f0f0552e40cdc5cb51d3",
+      "bin_sha256": "0ec1926ec1dccf3ed27d3218c581095409e7014892824256ebe4e7f6df21036d",
+      "additional_bin_bytes": 13712,
+      "free_bytes": 123408,
+      "above_reserve": -7664,
+      "flag": "BOOKSYNC_WIDGET_CLOCK=1",
+      "widget": "Clock / date"
+    },
+    {
+      "name": "moon",
+      "bin_bytes": 6430208,
+      "elf_sha256": "1d6f957eeb65f01f6adb6381cf45d72dd4aa55a48062e4bf7a6f368e9bd2f5e1",
+      "bin_sha256": "ad629dffb7fd57c3b4dc684307529d830ac30433f66de0ac6f5f0614ba9f62b4",
+      "additional_bin_bytes": 13728,
+      "free_bytes": 123392,
+      "above_reserve": -7680,
+      "flag": "BOOKSYNC_WIDGET_MOON=1",
+      "widget": "Moon phase"
+    },
+    {
+      "name": "battery",
+      "bin_bytes": 6433504,
+      "elf_sha256": "7775fcddcd067cf4213390a37416264e1286e72814ab80aa7afc625805a11f6d",
+      "bin_sha256": "c106f945fdc59d5fb03bc943b555fb249cc7299900033d413263616550a21c9d",
+      "additional_bin_bytes": 17024,
+      "free_bytes": 120096,
+      "above_reserve": -10976,
+      "flag": "BOOKSYNC_WIDGET_BATTERY=1",
+      "widget": "Battery"
+    },
+    {
+      "name": "year_ago",
+      "bin_bytes": 6430544,
+      "elf_sha256": "63eeb497ce1e33db18776be008a9b4fde0a5fe9764fd8b75c6592d91acbb1154",
+      "bin_sha256": "9162422ef798e5b30c11d269673f97f3689e8fdc35908033436840b3ef01cb39",
+      "additional_bin_bytes": 14064,
+      "free_bytes": 123056,
+      "above_reserve": -8016,
+      "flag": "BOOKSYNC_WIDGET_YEAR_AGO=1",
+      "widget": "A year ago"
+    },
+    {
+      "name": "achievements",
+      "bin_bytes": 6424480,
+      "elf_sha256": "97066d9d3f1396e024e3ca0f484f402810a753e5477a7047eabf2c85c566b5e8",
+      "bin_sha256": "f1fcbf94d6557d5ab39d473d1a7e809cca7096efacac0246d255ad454966667f",
+      "additional_bin_bytes": 8000,
+      "free_bytes": 129120,
+      "above_reserve": -1952,
+      "flag": "BOOKSYNC_WIDGET_ACHIEVEMENTS=1",
+      "widget": "Achievements"
+    },
+    {
+      "name": "dust",
+      "bin_bytes": 6425872,
+      "elf_sha256": "eb7815f7bba8f8fd98d4b361edfcb6b43e1892c26b65d64f5cf053455ed09c76",
+      "bin_sha256": "465393d527cbe5d84b6cd736991ff7fec737e186abe4b6ff5e3cf6b840b71597",
+      "additional_bin_bytes": 9392,
+      "free_bytes": 127728,
+      "above_reserve": -3344,
+      "flag": "BOOKSYNC_WIDGET_DUST=1",
+      "widget": "Gathering dust"
+    },
+    {
+      "name": "glyph",
+      "bin_bytes": 6430192,
+      "elf_sha256": "f79ddd5dc53f1d4738711868fbc19c83106f32473f148bfa5f6ad01cc60daf74",
+      "bin_sha256": "2896dbf2b6dba7f7c2da435ba2596aec920f59361708e716ab22bd1a6972548d",
+      "additional_bin_bytes": 13712,
+      "free_bytes": 123408,
+      "above_reserve": -7664,
+      "flag": "BOOKSYNC_WIDGET_GLYPH=1",
+      "widget": "Glyph of the day"
+    },
+    {
+      "name": "word",
+      "bin_bytes": 6422320,
+      "elf_sha256": "ec86e9884ea96f7b54e6067f00bcf36e36c6eaba187d7f3d92ca26645fd5cd61",
+      "bin_sha256": "514d57110b7309a7a0dacc512fa6b5f0a346db5b2dbb8392673825779c392e3c",
+      "additional_bin_bytes": 5840,
+      "free_bytes": 131280,
+      "above_reserve": 208,
+      "flag": "BOOKSYNC_WIDGET_WORD=1",
+      "widget": "Word of the day"
+    },
+    {
+      "name": "buddy",
+      "bin_bytes": 6436400,
+      "elf_sha256": "9822337e67e2be70446aefec643fc4e5aecd75c2244ebf07c2d25fbc60ea11c9",
+      "bin_sha256": "b38a34a3f4043167500416710ccc76d2c5a6a16587503795e92665e91a550062",
+      "additional_bin_bytes": 19920,
+      "free_bytes": 117200,
+      "above_reserve": -13872,
+      "flag": "BOOKSYNC_WIDGET_BUDDY=1",
+      "widget": "Reading buddy"
+    },
+    {
+      "name": "highlight",
+      "bin_bytes": 6429984,
+      "elf_sha256": "c2b6101c4af300fc60deaf48c4032eb8e56a03d898fa9a0a1ce449caf1d079a2",
+      "bin_sha256": "35e090bbf03207d4a7a34a4a7e4ba1f3f02832f9557b9f9558908a92948c94d9",
+      "additional_bin_bytes": 13504,
+      "free_bytes": 123616,
+      "above_reserve": -7456,
+      "flag": "BOOKSYNC_WIDGET_HIGHLIGHT=1",
+      "widget": "Highlight of the day"
+    },
+    {
+      "name": "sync",
+      "bin_bytes": 6420032,
+      "elf_sha256": "e8a8b6626a1d4228cf4344515db7a5525769a547a5a7479af72ed303b6727789",
+      "bin_sha256": "875d028214d30cb6fef8d36e642ab49224680a13512fbad98a15bc74e8a7d238",
+      "additional_bin_bytes": 3552,
+      "free_bytes": 133568,
+      "above_reserve": 2496,
+      "flag": "BOOKSYNC_WIDGET_SYNC=1",
+      "widget": "Sync now"
+    },
+    {
+      "name": "light",
+      "bin_bytes": 6420992,
+      "elf_sha256": "cd05496657c60a05a7f7daee485a787845644d65b99241b30b7b6337b89b3d90",
+      "bin_sha256": "6132ca23a9e93223776bd521ef07c23319e09b43792377bf7cd99fbf7c12c1b3",
+      "additional_bin_bytes": 4512,
+      "free_bytes": 132608,
+      "above_reserve": 1536,
+      "flag": "BOOKSYNC_WIDGET_LIGHT=1",
+      "widget": "Light"
+    },
+    {
+      "name": "quick_controls",
+      "bin_bytes": 6421312,
+      "elf_sha256": "8dcc89a6897fb66cf349a9379b39ab27d198f784ca491fca66b1d580ee9f27b0",
+      "bin_sha256": "3ec08b90119559a5740f0bc7dd61cc1e5e07987060118f98f29ad4241dfd53ea",
+      "additional_bin_bytes": 4832,
+      "free_bytes": 132288,
+      "above_reserve": 1216,
+      "flag": "BOOKSYNC_WIDGET_QUICK_CONTROLS=1",
+      "widget": "Quick controls"
+    },
+    {
+      "name": "next_stop",
+      "bin_bytes": 6422000,
+      "elf_sha256": "25b39fa64838f37159d4575b066c387bca7f0e3d1f3654e93fd5096c7390fae6",
+      "bin_sha256": "4a9e97b499087e5a47ee08782dcdf35656144238fd7e2e9c971e515ce12812bf",
+      "additional_bin_bytes": 5520,
+      "free_bytes": 131600,
+      "above_reserve": 528,
+      "flag": "BOOKSYNC_WIDGET_NEXT_STOP=1",
+      "widget": "Next stop"
+    },
+    {
+      "name": "library",
+      "bin_bytes": 6419168,
+      "elf_sha256": "b719a0c886dfd2c963e5cab5bd8a4916d499a34c0f580e95f5d55e4e66244468",
+      "bin_sha256": "9a8fc2087d2a498b953774720a8c7754a5ca36227b0d532b7506dba8abc31055",
+      "additional_bin_bytes": 2688,
+      "free_bytes": 134432,
+      "above_reserve": 3360,
+      "flag": "BOOKSYNC_WIDGET_LIBRARY=1",
+      "widget": "Library card"
+    },
+    {
+      "name": "lists",
+      "bin_bytes": 6419200,
+      "elf_sha256": "268be49b896ff451416a60efb49c25d807d93c4af1ce2bd8534ada5314cd1388",
+      "bin_sha256": "77a8ee87dd086eec0f17f1080440aacd803c656f2a493ebf60f64593f471fd50",
+      "additional_bin_bytes": 2720,
+      "free_bytes": 134400,
+      "above_reserve": 3328,
+      "flag": "BOOKSYNC_WIDGET_LISTS=1",
+      "widget": "Lists card"
+    },
+    {
+      "name": "discover",
+      "bin_bytes": 6419760,
+      "elf_sha256": "d5ef673485382b6bf2c8100da4e76ac091dda69c79ec8425c8a94a25809f2753",
+      "bin_sha256": "f15584cd9e0696b1bcff50dbfea1abca80aafb58f268d94a25984a044c01862f",
+      "additional_bin_bytes": 3280,
+      "free_bytes": 133840,
+      "above_reserve": 2768,
+      "flag": "BOOKSYNC_WIDGET_DISCOVER=1",
+      "widget": "Discover"
+    },
+    {
+      "name": "recommended",
+      "bin_bytes": 6418768,
+      "elf_sha256": "179472d2c0a5aec8f702e9f7655eb8ca1deb236f602c6f25e1576f2229b2a54e",
+      "bin_sha256": "abfff91f6a77503a85fe94a929319feae70d78fe6269db4ea3798a3c13cfcda0",
+      "additional_bin_bytes": 2288,
+      "free_bytes": 134832,
+      "above_reserve": 3760,
+      "flag": "BOOKSYNC_WIDGET_RECOMMENDED=1",
+      "widget": "Recommended for you"
+    },
+    {
+      "name": "all_graphical",
+      "bin_bytes": 6532576,
+      "elf_sha256": "cd2d91262c910867e81f5e8b5160b69e755dc238d2a2bbbde351211c0955eac1",
+      "bin_sha256": "b0584c2dce8d9fb0606a2620ffe1bdc19189eeef848c8db9df80703c9af68444",
+      "additional_bin_bytes": 116096,
+      "free_bytes": 21024,
+      "above_reserve": -110048,
+      "flag": "BOOKSYNC_WIDGET_C3=0"
+    }
+  ]
+}

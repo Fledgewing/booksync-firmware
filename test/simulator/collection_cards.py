@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Approved Library/Lists main and optional sizes, all states, real destinations."""
+from pathlib import Path
+import os, subprocess, sys, tempfile
+def read_panel(path):
+    magic, size, maximum, pixels = path.read_bytes().split(b'\n', 3)
+    assert magic == b'P5' and maximum == b'255'
+    width, height = map(int, size.split())
+    assert len(pixels) == width * height
+    return width, height, pixels
+
+def ink_shape(panel, box):
+    width, height, pixels = panel
+    left, top, right, bottom = box
+    ink = {(x, y) for y in range(top, bottom) for x in range(left, right) if pixels[y * width + x] < 128}
+    assert ink, 'caption must contain ink'
+    x0, y0 = min(x for x, y in ink), min(y for x, y in ink)
+    return {(x - x0, y - y0) for x, y in ink}
+
+def check_caption(directory, profile):
+    reference = read_panel(directory / 'books-caption.reference')
+    expected = ink_shape(reference, (0, 0, 64, 17))
+    if profile == 'simulator-X3':
+        # New Lists tiles remain excluded; the scenario asserts no new-widget reads.
+        assert (directory / 'new-widgets-off.pgm').is_file()
+        return
+    for state in ('known', 'stale'):
+        panel = read_panel(directory / ('lists-main-' + state + '.pgm'))
+        actual = ink_shape(panel, (166, 151, 228, 168))
+        assert actual == expected, profile + '/' + state + ': books caption must match the complete unclipped glyphs'
+
+root=Path(__file__).resolve().parents[2]
+profile=sys.argv[1]
+assert profile in ('x4-pro-simulator','x4-classic-simulator','simulator-X3')
+out=root/'reports'/profile/'collection-cards';out.mkdir(parents=True,exist_ok=True)
+with tempfile.TemporaryDirectory(prefix='booksync-collection-cards-') as directory:
+    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',BOOKSYNC_COLLECTION_CARDS_CAPTURES=str(out),CROSSPOINT_SIM_SD=str(Path(directory)/'fs_'))
+    result=subprocess.run([str(root/'.pio/build'/profile/'program')],cwd=directory,env=env,capture_output=True,text=True,timeout=900)
+    log=result.stdout+result.stderr;(out/'cards.log').write_text(log)
+    assert not result.returncode and 'BookSync collection cards PASS:' in log, f'Collection cards {profile} failed: {out}/cards.log'
+    assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
+    assert len(list(out.glob('*.pgm')))==(1 if profile=='simulator-X3' else 71)
+check_caption(out, profile)
+print(f'BookSync collection cards {profile}: both sizes, independent states and destinations PASS')

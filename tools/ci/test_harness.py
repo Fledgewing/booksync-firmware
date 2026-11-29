@@ -12,6 +12,48 @@ from measure import validate_partitions, validate_partition_binary
 CONFIG = {'app_slot_bytes': 6553600}
 
 class HarnessTests(unittest.TestCase):
+    def test_reading_stack_middleware_has_one_builder_per_source(self):
+        import fnmatch
+        root = Path(__file__).resolve().parents[2]
+        class Collector:
+            def __init__(self):
+                self.patterns = []
+                self.callbacks = []
+            def AddBuildMiddleware(self, callback, pattern):
+                self.patterns.append(pattern)
+                self.callbacks.append((callback.__name__,pattern))
+        collector = Collector()
+        exec(compile((root / 'tools/ci/reading_stack.py').read_text(), 'reading_stack.py', 'exec'),
+             {'env': collector, 'Import': lambda name: None})
+        for directory in ('src', 'lib'):
+            for source in (root / directory).rglob('*.cpp'):
+                matches = [pattern for pattern in collector.patterns if fnmatch.fnmatch(str(source), pattern)]
+                self.assertLessEqual(len(matches), 1, f'{source.relative_to(root)}: {matches}')
+
+    def test_c3_lto_preserves_each_strict_application_frame_gate(self):
+        import fnmatch
+        root = Path(__file__).resolve().parents[2]
+        records=[]
+        class Frames:
+            def AddBuildMiddleware(self,callback,pattern):
+                records.append((callback.__name__,pattern))
+        exec(compile((root/'tools/ci/reading_stack.py').read_text(),'reading_stack.py','exec'),
+             {'env':Frames(),'Import':lambda *names:None})
+        class Build:
+            def __init__(self): self.flags=[]
+            def BoardConfig(self): return {'build.mcu':'esp32c3'}
+            def Append(self,**values): self.flags.extend(values.get('CCFLAGS',[]))
+        build=Build()
+        exec(compile((root/'src/booksync/server/bookorbit/SyncBuild.py').read_text(),'SyncBuild.py','exec'),
+             {'env':build,'phase':'compile','Import':lambda *names:None})
+        generator=next(flag for flag in build.flags if callable(flag))
+        for source in (root/'src/booksync').rglob('*.cpp'):
+            if '/server/' in str(source): continue  # private/native cohort has its separate final-link gate
+            strict=any(name in ('bounded_reading_frame','bounded_reminder_frame') and
+                       fnmatch.fnmatch(str(source),pattern) for name,pattern in records)
+            if strict:
+                self.assertNotIn('-flto',generator(None,[str(source)],build,True),str(source.relative_to(root)))
+
     def test_simulator_scenarios_are_reachable(self):
         script = Path(__file__).resolve().parents[2] / 'test/simulator/boot.py'
         terminated = False

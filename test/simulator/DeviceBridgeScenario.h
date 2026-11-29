@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <CrossInkHalFrontlight.h>
+#include <GfxRenderer.h>
 #include <Logging.h>
 
 #include <cstdio>
@@ -11,6 +12,7 @@
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/system/DeviceRuntime.h"
 #include "booksync/system/NetworkPhase.h"
+extern GfxRenderer renderer;
 inline void runDeviceBridgeScenario() {
   if (!std::getenv("BOOKSYNC_DEVICE_BRIDGE_TEST")) return;
   using namespace booksync;
@@ -22,6 +24,7 @@ inline void runDeviceBridgeScenario() {
       std::_Exit(2);
     }
   };
+  const int homeWidth = renderer.getScreenWidth(), homeHeight = renderer.getScreenHeight();
   const auto night = SETTINGS.screenInverted, orientation = SETTINGS.orientation;
   const auto level = SETTINGS.frontlightBrightness, lightOn = SETTINGS.frontlightOn;
   setNetworkReading(false);
@@ -43,6 +46,7 @@ inline void runDeviceBridgeScenario() {
     require(lib.deviceCommand({saved.revision, DeviceAction::Orientation, target}) == CommandStatus::Accepted);
     workDeviceRuntime({});
     require(SETTINGS.orientation == target);
+    require(renderer.getScreenWidth() == homeWidth && renderer.getScreenHeight() == homeHeight);
   }
   saved = lib.deviceStatus();
   if (Frontlight.present()) {

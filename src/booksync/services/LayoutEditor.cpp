@@ -346,28 +346,62 @@ LayoutEditStatus LayoutEditor::prepare(LayoutInput input, const char* device, La
       if (!removed) return LayoutEditStatus::Invalid;
     } else {
       if (page.count >= HomeWidgets || p.instanceCount_ >= 128) return LayoutEditStatus::NoSpace;
-      const char* widget = edit.widget == WidgetKind::Continue   ? "continue-reading"
-                           : edit.widget == WidgetKind::Shelf    ? "booklist"
-                           : edit.widget == WidgetKind::Browse   ? "library"
-                           : edit.widget == WidgetKind::Week     ? "this-week"
-                           : edit.widget == WidgetKind::Streak   ? "reading-streak"
-                           : edit.widget == WidgetKind::Today    ? "today"
-                           : edit.widget == WidgetKind::Pages    ? "pages-read"
-                           : edit.widget == WidgetKind::Year     ? "year-in-reading"
-                           : edit.widget == WidgetKind::Goal     ? "reading-goal"
-                           : edit.widget == WidgetKind::Forecast ? "finish-forecast"
-                           : edit.widget == WidgetKind::When     ? "when-you-read"
-                           : edit.widget == WidgetKind::Records  ? "reading-records"
-                           : edit.widget == WidgetKind::Monthly  ? "monthly-reading"
-                                                                 : edit.widget == WidgetKind::Clock ? "clock" : edit.widget == WidgetKind::Moon ? "moon" : nullptr;
-      const bool timeWidget = isTimeWidget(edit.widget) || isStatsWidget(edit.widget);
-      if (!widget || (!std::strcmp(device, "x3") && timeWidget)) return LayoutEditStatus::Invalid;
+      const char* widget = edit.widget == WidgetKind::Continue        ? "continue-reading"
+                           : edit.widget == WidgetKind::Shelf         ? "booklist"
+                           : edit.widget == WidgetKind::Library       ? "library"
+                           : edit.widget == WidgetKind::Lists         ? "lists"
+                           : edit.widget == WidgetKind::Discover      ? "discover"
+                           : edit.widget == WidgetKind::Recommended   ? "recommended"
+                           : edit.widget == WidgetKind::Browse        ? "library"
+                           : edit.widget == WidgetKind::Week          ? "this-week"
+                           : edit.widget == WidgetKind::Streak        ? "reading-streak"
+                           : edit.widget == WidgetKind::Today         ? "today"
+                           : edit.widget == WidgetKind::Pages         ? "pages-read"
+                           : edit.widget == WidgetKind::Year          ? "year-in-reading"
+                           : edit.widget == WidgetKind::Goal          ? "reading-goal"
+                           : edit.widget == WidgetKind::YearAgo       ? "yearago"
+                           : edit.widget == WidgetKind::Forecast      ? "finish-forecast"
+                           : edit.widget == WidgetKind::When          ? "when-you-read"
+                           : edit.widget == WidgetKind::Records       ? "reading-records"
+                           : edit.widget == WidgetKind::Monthly       ? "monthly-reading"
+                           : edit.widget == WidgetKind::NextStop      ? "next-stop"
+                           : edit.widget == WidgetKind::Light         ? "light"
+                           : edit.widget == WidgetKind::QuickControls ? "reader-toggles"
+                           : edit.widget == WidgetKind::Highlight     ? "highlight"
+                           : edit.widget == WidgetKind::Sync          ? "sync"
+                           : edit.widget == WidgetKind::Buddy         ? "buddy"
+                           : edit.widget == WidgetKind::Word          ? "word"
+                           : edit.widget == WidgetKind::Glyph         ? "glyph"
+                           : edit.widget == WidgetKind::Achievements  ? "achievements"
+                           : edit.widget == WidgetKind::Dust          ? "dust"
+                           : edit.widget == WidgetKind::Battery       ? "battery"
+                           : edit.widget == WidgetKind::Clock         ? "clock"
+                           : edit.widget == WidgetKind::Moon          ? "moon"
+                                                                      : nullptr;
+      const bool timeWidget = isTimeWidget(edit.widget) || isStatsWidget(edit.widget) ||
+                              edit.widget == WidgetKind::Battery || edit.widget == WidgetKind::YearAgo ||
+                              edit.widget == WidgetKind::Achievements || edit.widget == WidgetKind::Dust ||
+                              edit.widget == WidgetKind::Word || edit.widget == WidgetKind::Buddy ||
+                              edit.widget == WidgetKind::Highlight || edit.widget == WidgetKind::Light ||
+                              edit.widget == WidgetKind::QuickControls || edit.widget == WidgetKind::NextStop ||
+                              edit.widget == WidgetKind::Library || edit.widget == WidgetKind::Lists ||
+                              edit.widget == WidgetKind::Recommended || edit.widget == WidgetKind::Sync;
+
+      const bool newX4Only =
+          edit.widget != WidgetKind::Continue && edit.widget != WidgetKind::Shelf && edit.widget != WidgetKind::Browse;
+      if (!widget || !widgetBuilt(edit.widget) || (!std::strcmp(device, "x3") && newX4Only))
+        return LayoutEditStatus::Invalid;
       const uint8_t h = edit.widget == WidgetKind::Browse || timeWidget ? 1 : 2;
-      const uint8_t width = timeWidget && edit.widget != WidgetKind::Year && edit.widget != WidgetKind::Monthly && edit.widget != WidgetKind::Records ? 1 : 2;
+      const uint8_t width = timeWidget && edit.widget != WidgetKind::Year && edit.widget != WidgetKind::Monthly &&
+                                    edit.widget != WidgetKind::Records && edit.widget != WidgetKind::Achievements &&
+                                    edit.widget != WidgetKind::Dust && edit.widget != WidgetKind::Highlight &&
+                                    edit.widget != WidgetKind::QuickControls && edit.widget != WidgetKind::NextStop
+                                ? 1
+                                : 2;
       uint8_t xs[3]{}, ys[3]{};
       static constexpr const char* classes[] = {"android-tablet", "x4", "x3"};
       for (unsigned i = 0; i < 3; ++i) {
-        if (timeWidget && i == 2) continue;  // An explicit hidden X3 override is written below.
+        if (i == 2 && newX4Only) continue;
         if (!freeCell(root, pg, classes[i], i == 0 && edit.widget == WidgetKind::Continue ? 4 : width, h, xs[i], ys[i]))
           return LayoutEditStatus::NoSpace;
       }
@@ -423,7 +457,7 @@ LayoutEditStatus LayoutEditor::prepare(LayoutInput input, const char* device, La
       auto* missing = missing_;
       missing[0] = 0;
       for (unsigned i = 1; i < 3; ++i) {
-        const char* hidden = timeWidget && i == 2 ? ",\"hidden\":true" : "";
+        const char* hidden = newX4Only && i == 2 ? ",\"hidden\":true" : "";
         auto group = p.field(overrides, classes[i]);
         if (group.type) {
           pos = group.begin + 1;

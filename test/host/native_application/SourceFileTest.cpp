@@ -118,3 +118,57 @@ TEST(SourceFile, MissingAndRevokedFingerprintNeverMasqueradeAsProvenNativeAbsenc
   EXPECT_EQ(card.events.size(), events);
   EXPECT_EQ(card.handles, 0);
 }
+
+TEST(SourceFile, CooperativeVerificationClosesEveryBoundedReadAndKeepsUnknownUntilDone) {
+  card = {};
+  card.files["/book.epub"] = "synthetic edition";
+  bool allowed = true;
+  const auto identity = source();
+  SourceFile proof({{"server-a", "account-a"}, {}, "/book.epub", identity}, closed, &allowed);
+  ASSERT_TRUE(proof.begin(identity, "/book.epub"));
+  unsigned steps = 0;
+  while (proof.step(3) == SourceFile::Step::Working) {
+    EXPECT_EQ(card.handles, 0);
+    ASSERT_LT(++steps, 20u);
+  }
+  EXPECT_EQ(proof.result(), SourceFile::Step::Verified);
+  EXPECT_GT(steps, 1u);
+  EXPECT_EQ(card.handles, 0);
+  EXPECT_EQ(card.files["/book.epub"], "synthetic edition");
+}
+TEST(SourceFile, CooperativeVerificationRejectsMutationOrAdmissionLossBetweenTicks) {
+  card = {};
+  card.files["/book.epub"] = "synthetic edition";
+  bool allowed = true;
+  const auto identity = source();
+  SourceFile proof({{"server-a", "account-a"}, {}, "/book.epub", identity}, closed, &allowed);
+  ASSERT_TRUE(proof.begin(identity, "/book.epub"));
+  ASSERT_EQ(proof.step(3), SourceFile::Step::Working);
+  allowed = false;
+  EXPECT_EQ(proof.step(3), SourceFile::Step::Unavailable);
+  allowed = true;
+  ASSERT_TRUE(proof.begin(identity, "/book.epub"));
+  ASSERT_EQ(proof.step(3), SourceFile::Step::Working);
+  card.files["/book.epub"].push_back('x');
+  EXPECT_EQ(proof.step(3), SourceFile::Step::Mismatch);
+  EXPECT_EQ(card.handles, 0);
+}
+TEST(SourceFile, CooperativeVerificationUsesWholeContentAndChecksFinalClose) {
+  card = {};
+  card.files["/book.epub"] = "synthetic edition";
+  bool allowed = true;
+  const auto identity = source();
+  SourceFile proof({{"server-a", "account-a"}, {}, "/book.epub", identity}, closed, &allowed);
+  ASSERT_TRUE(proof.begin(identity, "/book.epub"));
+  ASSERT_EQ(proof.step(3), SourceFile::Step::Working);
+  card.files["/book.epub"][10] = 'x';
+  while (proof.step(3) == SourceFile::Step::Working) {
+  }
+  EXPECT_EQ(proof.result(), SourceFile::Step::Mismatch);
+  EXPECT_EQ(card.handles, 0);
+  card.files["/book.epub"] = "synthetic edition";
+  ASSERT_TRUE(proof.begin(identity, "/book.epub"));
+  card.fail = static_cast<int>(card.events.size()) + 3;
+  EXPECT_NE(proof.step(256), SourceFile::Step::Verified);
+  EXPECT_EQ(card.handles, 0);
+}

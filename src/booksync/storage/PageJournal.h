@@ -20,6 +20,11 @@ class PageJournal {
   static constexpr uint32_t MaxEvents = 50000, SegmentRows = 64, RowBytes = 64;
   explicit PageJournal(const char* directory, uint32_t limit = MaxEvents) : directory_(directory), limit_(limit) {}
   JournalResult recover();
+  // Worker-only snapshot recovery: no mkdir/repair/write, one segment per step.
+  // Incomplete means yield; count/read are usable only after available().
+  JournalResult beginReadRecovery();
+  JournalResult readRecoveryStep();
+  bool unsupportedReadVersion() const { return unsupportedReadVersion_; }
   JournalResult append(const PageEvent& event);
   JournalResult read(uint32_t row, PageEvent& event);
   uint32_t count() const { return count_; }
@@ -30,6 +35,8 @@ class PageJournal {
   const char* directory_;
   uint32_t limit_, count_ = 0;
   bool ready_ = false, capped_ = false, uncertain_ = false;
+  uint32_t recoverySegment_ = 0;
+  bool readRecovering_ = false, recoveryTail_ = false, unsupportedReadVersion_ = false;
   char current_[128]{}, staging_[132]{}, backup_[132]{};
   bool paths(uint32_t segment);
   PublishedFile select(uint32_t segment, uint32_t& rows);

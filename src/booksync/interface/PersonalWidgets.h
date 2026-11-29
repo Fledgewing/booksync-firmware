@@ -10,7 +10,7 @@ struct PersonalStatus {
   uint32_t accountEpoch = 0, bytes = 0, total = 0, ageDays = 0;
   PersonalCardState state = PersonalCardState::NotSaved;
   PersonalOrigin origin = PersonalOrigin::Unknown;
-  bool stale = false;
+  bool stale = false, ageKnown = false;
 };
 struct HighlightWidget {
   PersonalStatus status{};
@@ -32,16 +32,16 @@ struct YearAgoWidget {
   uint64_t seconds = 0;
   uint32_t days = 0, stop = 0, pages = 0;
   int16_t year = 0;
-  uint8_t month = 0, day = 0;
-  bool secondsKnown = false, daysKnown = false, stopKnown = false;
+  uint8_t month = 0, day = 0, percent = 0;
+  bool secondsKnown = false, daysKnown = false, stopKnown = false, percentKnown = false;
   void clear() {
     status = {};
     book = {};
     seconds = 0;
     days = stop = pages = 0;
     year = 0;
-    month = day = 0;
-    secondsKnown = daysKnown = stopKnown = false;
+    month = day = percent = 0;
+    secondsKnown = daysKnown = stopKnown = percentKnown = false;
   }
 };
 struct RecommendedWidget {
@@ -93,4 +93,21 @@ constexpr uint32_t personalWidgetBytes(uint8_t mask) {
                    (((mask / 8) % 2) ? sizeof(DiscoverWidget) : 0);
 }
 static_assert(sizeof(PersonalWidgetBatch) <= 4096);
+
+enum class PersonalWidgetState : uint8_t { NotSaved, Ready, Empty, Off, Unsupported, Error, Oversize };
+struct PersonalWidgetValues {
+  static constexpr uint8_t MaxBooks = 4;
+  std::array<BookRow, MaxBooks> books{};
+  uint32_t total = 0, bytes = 0, ageDays = 0;
+  PersonalWidgetState state = PersonalWidgetState::NotSaved;
+  uint8_t count = 0, rows = 0;
+  bool stale = false, ageKnown = false;
+  void clear() {
+    for (uint8_t i = 0; i < MaxBooks; ++i) books[i] = {};
+    total = bytes = ageDays = count = rows = 0;
+    state = PersonalWidgetState::NotSaved;
+    stale = ageKnown = false;
+  }
+};
+static_assert(sizeof(PersonalWidgetValues) <= 1024);
 }  // namespace booksync

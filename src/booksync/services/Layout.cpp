@@ -533,6 +533,11 @@ bool Layout::project(LayoutInput input, const char* device, uint8_t page, HomePa
         WidgetKind kind{};
         bool installed = n == 1 && !g.hidden && installedKind(widgetId, output.textOnly, kind);
         if (isTimeWidget(kind) && (g.w != 1 || g.h != 1)) installed = false;
+        if (kind == WidgetKind::Achievements && (g.w != 2 || g.h != 1)) installed = false;
+        if (kind == WidgetKind::Highlight && (g.w != 2 || g.h != 1)) installed = false;
+        if ((isTimeWidget(kind) || kind == WidgetKind::Sync) && (g.w != 1 || g.h != 1)) installed = false;
+        if ((isTimeWidget(kind) || kind == WidgetKind::Light) && (g.w != 1 || g.h != 1)) installed = false;
+        if (kind == WidgetKind::QuickControls && (g.w != 2 || g.h != 1)) installed = false;
         if (installed) {
           if (output.count == HomeWidgets) {
             LOG_ERR("BSL", "Visible widget budget exceeded");
@@ -608,15 +613,45 @@ bool Layout::installedKind(std::string_view id, bool textOnly, WidgetKind& kind)
   else if (id == "booklist")
     kind = WidgetKind::Shelf;
   else if (id == "library")
-    kind = WidgetKind::Browse;
+    kind = textOnly ? WidgetKind::Browse : WidgetKind::Library;
+  else if (!textOnly && id == "achievements")
+    kind = WidgetKind::Achievements;
+  else if (!textOnly && id == "dust")
+    kind = WidgetKind::Dust;
+  else if (!textOnly && id == "glyph")
+    kind = WidgetKind::Glyph;
   else if (!textOnly && id == "clock")
     kind = WidgetKind::Clock;
+  else if (!textOnly && id == "highlight")
+    kind = WidgetKind::Highlight;
+  else if (!textOnly && id == "sync")
+    kind = WidgetKind::Sync;
+  else if (!textOnly && id == "light")
+    kind = WidgetKind::Light;
+  else if (!textOnly && id == "reader-toggles")
+    kind = WidgetKind::QuickControls;
+  else if (!textOnly && id == "next-stop")
+    kind = WidgetKind::NextStop;
   else if (!textOnly && id == "moon")
     kind = WidgetKind::Moon;
+  else if (!textOnly && id == "yearago")
+    kind = WidgetKind::YearAgo;
+  else if (!textOnly && id == "discover")
+    kind = WidgetKind::Discover;
+  else if (!textOnly && id == "recommended")
+    kind = WidgetKind::Recommended;
+  else if (!textOnly && id == "lists")
+    kind = WidgetKind::Lists;
   else if (!textOnly && id == "this-week")
     kind = WidgetKind::Week;
   else if (!textOnly && id == "reading-streak")
     kind = WidgetKind::Streak;
+  else if (!textOnly && id == "battery")
+    kind = WidgetKind::Battery;
+  else if (!textOnly && id == "word")
+    kind = WidgetKind::Word;
+  else if (!textOnly && id == "buddy")
+    kind = WidgetKind::Buddy;
   else if (!textOnly && id == "today")
     kind = WidgetKind::Today;
   else if (!textOnly && id == "pages-read")
@@ -635,7 +670,7 @@ bool Layout::installedKind(std::string_view id, bool textOnly, WidgetKind& kind)
     kind = WidgetKind::Monthly;
   else
     return false;
-  return true;
+  return widgetBuilt(kind);
 }
 const char* Layout::deviceClass() {
 #if (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) ||                                             \
@@ -648,7 +683,7 @@ const char* Layout::deviceClass() {
 }
 LayoutInput Layout::defaults() {
   static constexpr char raw[] =
-      R"({"schemaVersion":1,"revision":1,"grids":{"android-tablet":{"cols":4,"rows":8},"x4":{"cols":2,"rows":6},"x3":{"cols":2,"rows":7}},"pages":[{"id":"home","tab":"Home","placements":[{"instance":"resume","widget":"continue-reading","version":1,"x":0,"y":0,"w":4,"h":3,"settings":{}},{"instance":"recent","widget":"booklist","version":1,"x":0,"y":3,"w":2,"h":2,"settings":{"src":"recent","style":0,"sort":0,"cap":1}},{"instance":"library","widget":"library","version":1,"x":2,"y":3,"w":2,"h":1,"settings":{}}]}],"overrides":{"x4":{"resume":{"w":2,"h":2},"recent":{"y":2},"library":{"x":0,"y":4}},"x3":{"resume":{"w":2,"h":2},"recent":{"y":2},"library":{"x":0,"y":4}}}})";
+      R"({"schemaVersion":1,"revision":1,"grids":{"android-tablet":{"cols":4,"rows":8},"x4":{"cols":2,"rows":6},"x3":{"cols":2,"rows":7}},"pages":[{"id":"home","tab":"Home","placements":[{"instance":"resume","widget":"continue-reading","version":1,"x":0,"y":0,"w":4,"h":3,"settings":{}},{"instance":"recent","widget":"booklist","version":1,"x":0,"y":3,"w":2,"h":2,"settings":{"src":"recent","style":0,"sort":0,"cap":1}},{"instance":"library","widget":"library","version":1,"x":2,"y":3,"w":2,"h":1,"settings":{}}]}],"overrides":{"x4":{"resume":{"w":2,"h":2},"recent":{"y":2},"library":{"x":0,"y":4,"w":1,"h":1}},"x3":{"resume":{"w":2,"h":2},"recent":{"y":2},"library":{"x":0,"y":4}}}})";
   return LayoutInput::memory(raw, sizeof(raw) - 1);
 }
 }  // namespace booksync
