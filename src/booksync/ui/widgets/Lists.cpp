@@ -45,9 +45,10 @@ void ListsCard::paint(Canvas& canvas, const ListsWidgetValues& listValue, Widget
     if (paintState == CollectionWidgetState::Unsupported) message = Label::Unsupported;
     if (paintState == CollectionWidgetState::Error) message = Label::Error;
     if (paintState == CollectionWidgetState::Oversize) message = Label::OversizedData;
-    const bool failure = paintState == CollectionWidgetState::Error || paintState == CollectionWidgetState::Oversize;
-    canvas.text({12, failure ? 34 : 54, box.width - 24, failure ? 42 : box.line * 2}, message, true);
-    if (failure) canvas.text({box.width - 76, box.height - 28, 64, 20}, Label::Retry, true, true);
+    const bool widgetDataFailure =
+        paintState == CollectionWidgetState::Error || paintState == CollectionWidgetState::Oversize;
+    canvas.text({12, widgetDataFailure ? 34 : 54, box.width - 24, widgetDataFailure ? 42 : box.line * 2}, message, true);
+    if (widgetDataFailure) canvas.text({box.width - 76, box.height - 28, 64, 20}, Label::Retry, true, true);
     return;
   }
   const bool expanded = box.width >= 360 && box.height >= 210;
