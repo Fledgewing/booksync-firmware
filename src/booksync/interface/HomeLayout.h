@@ -32,6 +32,10 @@ enum class WidgetKind : uint8_t {
   Light,
   QuickControls,
   NextStop,
+  Library,
+  Lists,
+  Discover,
+  Recommended,
   Count
 };
 constexpr bool isStatsWidget(WidgetKind kind) {

@@ -352,3 +352,12 @@ add_subdirectory(host/highlight_widget)
 add_subdirectory(host/sync_widget)
 add_subdirectory(host/light_controls)
 add_subdirectory(host/next_stop)
+
+
+add_subdirectory(host/collection_widgets)
+
+add_subdirectory(host/collection_renderers)
+
+
+add_subdirectory(host/personal_renderer)
+add_subdirectory(host/personal_widgets)

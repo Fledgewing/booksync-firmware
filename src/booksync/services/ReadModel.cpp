@@ -44,6 +44,8 @@ bool ReadModel::accepts(const WindowBatchRequest& batch) {
     if (!request.limit || request.limit > LibraryRows || request.bytes > LibraryBytes ||
         request.bytes < sizeof(WindowSpan) + request.limit * sizeof(BookRow))
       return false;
+    if (request.source == WindowSource::LibrarySummary && request.limit > 2) return false;
+    if (request.source == WindowSource::ListsPreview && request.limit > 3) return false;
     if (request.source == WindowSource::Continue &&
         request.bytes < sizeof(WindowSpan) + request.limit * sizeof(BookRow) + sizeof(ContinueValues))
       return false;
@@ -93,6 +95,9 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
   window_.stale = false;
   window_.availability = index_.ready() ? Availability::Ready : Availability::NotSaved;
   bool ok = true;
+  window_.savedLists.clear();
+  window_.expandedLists.clear();
+  window_.librarySummary = {};
   for (unsigned n = 0; n < batch.count; ++n) {
     auto& span = window_.windows[n];
     span.request = batch.windows[n];
@@ -100,6 +105,55 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
     span.total = index_.count();
     span.bytes = sizeof(WindowSpan);
     span.availability = window_.availability;
+    if (span.request.source == WindowSource::LibrarySummary || span.request.source == WindowSource::ListsPreview) {
+      bool valid = false;
+      CollectionWidgetState state = CollectionWidgetState::NotSaved;
+      uint32_t payload = 0;
+      if (span.request.source == WindowSource::LibrarySummary) {
+        LibraryWidgetInput native;
+        native.provenance = index_.provenance();
+        native.state = index_.ready() ? PersonalState::Ready : PersonalState::NotSaved;
+        native.onCard = {index_.count(), index_.ready()};
+        // Native file evidence cannot stand in for the account/library total or
+        // storage/group figures. These remain unknown without their saved source.
+        valid =
+            projectLibraryWidget(libraryInput_ ? *libraryInput_ : native, collectionScope_,
+                                 {static_cast<uint32_t>(span.request.bytes - sizeof(WindowSpan)), span.request.limit},
+                                 window_.librarySummary);
+        const auto& value = window_.librarySummary;
+        state = value.state;
+        span.materializedRows = value.rows;
+        payload = value.bytes;
+        span.total = value.booksKnown ? value.books : 0;
+        span.stale = value.stale;
+        span.ageKnown = value.ageKnown;
+        span.ageDays = value.ageDays;
+      } else {
+        auto& listValue = span.request.limit == 1 ? window_.savedLists : window_.expandedLists;
+        valid = projectListsWidget(listsSource_, collectionScope_,
+                                   {static_cast<uint32_t>(span.request.bytes - sizeof(WindowSpan)), span.request.limit},
+                                   listValue);
+        const auto& value = listValue;
+        state = value.state;
+        span.materializedRows = value.count;
+        payload = value.bytes;
+        span.total = value.total;
+        span.stale = value.stale;
+        span.ageKnown = value.ageKnown;
+        span.ageDays = value.ageDays;
+      }
+      span.bytes += payload;
+      span.availability = state == CollectionWidgetState::Ready || state == CollectionWidgetState::Empty
+                              ? Availability::Ready
+                          : state == CollectionWidgetState::Off         ? Availability::Off
+                          : state == CollectionWidgetState::Unsupported ? Availability::Unsupported
+                          : state == CollectionWidgetState::Error || state == CollectionWidgetState::Oversize
+                              ? Availability::Unavailable
+                              : Availability::NotSaved;
+      if (state == CollectionWidgetState::Oversize) span.bytes = span.request.bytes + 1;
+      ok &= valid;
+      continue;
+    }
     if (span.request.source == WindowSource::Continue) {
       span.bytes += sizeof(ContinueValues);  // Charge all summary/context fields to this caller.
       span.availability = Availability::Ready;
@@ -112,7 +166,13 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
       }
       continue;
     }
-    if (bookListSource_.peek || span.request.presentation == WindowPresentation::Preview) {
+    if (span.request.presentation == WindowPresentation::Preview &&
+        (span.request.source == WindowSource::Random || span.request.source == WindowSource::Recommended)) {
+      if (!materializePersonal(span)) ok = false;
+      continue;
+    }
+    if (bookListSource_.peek || span.request.source == WindowSource::Random ||
+        span.request.presentation == WindowPresentation::Preview) {
       if (!materializeList(span)) ok = false;
       continue;
     }
@@ -142,14 +202,80 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
   publishChanged();
   return ok;
 }
+bool ReadModel::materializePersonal(WindowSpan& span) {
+  const uint8_t required = span.request.source == WindowSource::Random ? 4 : 1;
+  span.total = 0;
+  span.availability = Availability::NotSaved;
+  if (span.request.limit < required) {
+    LOG_ERR("BSPW", "Personal widget row allowance too small");
+    span.bytes = span.request.bytes + 1;
+    span.availability = Availability::Unavailable;
+    return false;
+  }
+  const auto* prepared = required == 4 ? discoverInput_ : recommendedInput_;
+  if (!prepared) return true;
+  if (prepared->state != PersonalWidgetState::Ready && prepared->state != PersonalWidgetState::Empty) {
+    span.availability = prepared->state == PersonalWidgetState::Off           ? Availability::Off
+                        : prepared->state == PersonalWidgetState::Unsupported ? Availability::Unsupported
+                        : prepared->state == PersonalWidgetState::NotSaved    ? Availability::NotSaved
+                                                                              : Availability::Unavailable;
+    if (prepared->state == PersonalWidgetState::Oversize) span.bytes = span.request.bytes + 1;
+    return span.availability != Availability::Unavailable;
+  }
+  if (prepared->bytes > span.request.bytes ||
+      sizeof(WindowSpan) + prepared->count * sizeof(BookRow) > span.request.bytes) {
+    LOG_ERR("BSPW", "Personal widget byte allowance exceeded");
+    span.bytes = span.request.bytes + 1;
+    span.availability = Availability::Unavailable;
+    return false;
+  }
+  if (prepared->count > required || prepared->count != prepared->rows || prepared->count > prepared->total ||
+      (prepared->state == PersonalWidgetState::Ready && !prepared->count) ||
+      (prepared->state == PersonalWidgetState::Empty && (prepared->count || prepared->total))) {
+    LOG_ERR("BSPW", "Personal widget metadata invalid");
+    span.availability = Availability::Unavailable;
+    return false;
+  }
+  for (uint8_t i = 0; i < prepared->count; ++i) {
+    const auto& book = prepared->books[i];
+    if (!book.title[0] || book.title.back() ||
+        (book.key.provenance.owner && (book.key.provenance.owner != personalScope_.owner ||
+                                       book.key.provenance.accountEpoch != personalScope_.epoch))) {
+      LOG_ERR("BSPW", "Personal widget row invalid");
+      span.availability = Availability::Unavailable;
+      return false;
+    }
+    for (uint8_t previous = 0; previous < i; ++previous)
+      if (prepared->books[previous].key == book.key) {
+        LOG_ERR("BSPW", "Personal widget duplicate key");
+        span.availability = Availability::Unavailable;
+        return false;
+      }
+  }
+  for (uint8_t i = 0; i < prepared->count; ++i) {
+    window_.rows[window_.count++] = prepared->books[i];
+    ++span.count;
+    span.bytes += sizeof(BookRow);
+    window_.bytes += sizeof(BookRow);
+  }
+  span.total = prepared->total;
+  span.stale = prepared->stale;
+  span.ageKnown = prepared->ageKnown;
+  span.ageDays = prepared->ageKnown ? prepared->ageDays : 0;
+  span.availability = Availability::Ready;
+  return true;
+}
 bool ReadModel::materializeList(WindowSpan& span) {
-  const bool registered = bookListSource_.peek != nullptr && span.request.source != WindowSource::OnDevice;
+  const bool discoverPage = span.request.source == WindowSource::Random;
+  const auto savedSource = discoverPage ? discoverListSource_ : bookListSource_;
+  const bool registered = savedSource.peek != nullptr && span.request.source != WindowSource::OnDevice;
   const auto provenance = index_.provenance();
-  const auto source = registered ? bookListSource_
+  const auto source = registered ? savedSource
                       : span.request.source == WindowSource::OnDevice
                           ? BookListSource{&index_, nativeListMeta, nativeListRow, nativeListFile}
                           : BookListSource{};
-  const auto scope = registered ? bookListScope_ : ReadingScope{provenance.owner, provenance.accountEpoch};
+  const auto scope = registered ? (discoverPage ? personalScope_ : bookListScope_)
+                                : ReadingScope{provenance.owner, provenance.accountEpoch};
   span.total = 0;
   if (span.request.presentation == WindowPresentation::Preview) {
     if (!bookListScratch_) {
@@ -260,6 +386,9 @@ void ReadModel::invalidate(Invalidation reason) {
   historyBusy_ = false;
   window_.stale = true;
   if (reason == Invalidation::Account) {
+    discoverInput_ = recommendedInput_ = nullptr;
+    personalScope_ = {};
+    discoverListSource_ = {};
     bookListSource_ = {};
     bookListScope_ = {};
     bookListYear_ = 0;
@@ -269,6 +398,12 @@ void ReadModel::invalidate(Invalidation reason) {
     window_.fileAvailability.fill(FileAvailability::Unknown);
     window_.windows.fill({});
     window_.resume = {};
+    window_.librarySummary = {};
+    window_.savedLists.clear();
+    window_.expandedLists.clear();
+    libraryInput_ = nullptr;
+    listsSource_ = {};
+    collectionScope_ = {};
     continueProgressResolved_ = false;
     window_.provenance = {};
     window_.request = {};

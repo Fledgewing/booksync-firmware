@@ -12,6 +12,7 @@ static constexpr Size batterySizes[]={{1,1},{2,2}};
 static constexpr Size compact[] = {{1, 1}};
 static constexpr Size hero[] = {{2, 2}};
 static constexpr Size shelf[] = {{2, 2}};
+static constexpr Size compactCounts[] = {{1, 1}, {2, 2}};
 static constexpr Size browse[] = {{2, 3}, {1, 2}, {2, 1}, {1, 1}, {2, 2}};
 const Size* sizes(WidgetKind kind, unsigned& count) {
   if(kind==WidgetKind::Battery){count=2;return batterySizes;}
@@ -27,6 +28,15 @@ const Size* sizes(WidgetKind kind, unsigned& count) {
     count = 1;
     return compact;
   }
+  static constexpr Size discovery[] = {{2, 2}}, recommendation[] = {{1, 1}};
+  if (kind == WidgetKind::Discover) {
+    count = 1;
+    return discovery;
+  }
+  if (kind == WidgetKind::Recommended) {
+    count = 1;
+    return recommendation;
+  }
   if (kind == WidgetKind::Continue) {
     count = 1;
     return hero;
@@ -34,6 +44,10 @@ const Size* sizes(WidgetKind kind, unsigned& count) {
   if (kind == WidgetKind::Shelf) {
     count = 1;
     return shelf;
+  }
+  if (kind == WidgetKind::Library || kind == WidgetKind::Lists) {
+    count = 2;
+    return compactCounts;
   }
   count = 5;
   return browse;

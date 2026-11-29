@@ -60,6 +60,11 @@ class WidgetHost {
   auto retryWidget(uint8_t widget) -> bool;
   CommandStatus dispatchWidget(uint8_t widget, uint8_t itemIndex = 0);
   const ContinueValues& continueValues() const { return data_.resume; }
+  const LibraryWidgetValues& libraryValues() const { return data_.librarySummary; }
+  const ListsWidgetValues& listsValues(uint8_t widget) const {
+    return widget < page_.count && page_.widgets[widget].w >= 2 && page_.widgets[widget].h >= 2 ? data_.expandedLists
+                                                                                                : data_.savedLists;
+  }
   const HomePage& page() const { return page_; }
 
  private:
@@ -86,6 +91,8 @@ class WidgetHost {
   uint8_t wanted_ = 0;
   bool pending_ = true, accepted_ = false;
 };
+// One host owns the fixed Library, stats and time batches.
+// Combined storage remains bounded; no per-widget allocation.
 WidgetView boundedWidget(const LibraryWindow&, const WindowSpan&, WindowRequest);
 }  // namespace booksync
-static_assert(sizeof(WidgetHost) <= 19 * 1024);
+static_assert(sizeof(WidgetHost) <= 20 * 1024);

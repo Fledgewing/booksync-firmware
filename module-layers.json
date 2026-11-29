@@ -10295,6 +10295,10 @@
       "rationale": "R1 immutable wall-clock provenance published through Library on the main loop. No UI, network callback presentation, storage, timer task or expiry-floor inference.",
       "role": "interface"
     },
+    "src/booksync/interface/CollectionWidgets.h": {
+      "role": "interface",
+      "rationale": "F40w bounded neutral Library counts/storage and saved-list identities, with explicit unknown/zero/scope/age values; no wire identifiers, rules, transport or mutable handles."
+    },
     "src/booksync/interface/Commands.h": {
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
       "role": "interface"
@@ -10330,6 +10334,10 @@
     "src/booksync/interface/HomeLayout.h": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O.",
       "role": "interface"
+    },
+    "src/booksync/interface/Identity.h": {
+      "role": "interface",
+      "rationale": "F40w Library/Lists compact main and optional drawing over the single immutable Library publication; neutral identities, no source selection, acquisition or allocation during paint."
     },
     "src/booksync/interface/LayoutEdit.h": {
       "rationale": "F35a bounded Home add/remove/reset: public revision-checked intents; worker streaming edits; UI consumes Library only. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O.",
@@ -11209,6 +11217,10 @@
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
       "role": "services"
     },
+    "src/booksync/services/widgets/Collections.h": {
+      "role": "services",
+      "rationale": "F40w Library and Lists worker projections preserve two-row Library accounting and one/three-row saved-list previews, frozen source rank/counts, independent states and retired account/generation guards; no acquisition, allocation or writer."
+    },
     "src/booksync/services/widgets/Continue.cpp": {
       "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint.",
       "role": "services"
@@ -11249,6 +11261,10 @@
       "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references.",
       "role": "services"
     },
+    "src/booksync/services/widgets/Library.cpp": {
+      "role": "services",
+      "rationale": "F40w Library and Lists worker projections preserve two-row Library accounting and one/three-row saved-list previews, frozen source rank/counts, independent states and retired account/generation guards; no acquisition, allocation or writer."
+    },
     "src/booksync/services/widgets/Light.cpp": {
       "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
       "role": "services"
@@ -11256,6 +11272,10 @@
     "src/booksync/services/widgets/Light.h": {
       "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
       "role": "services"
+    },
+    "src/booksync/services/widgets/Lists.cpp": {
+      "role": "services",
+      "rationale": "F40w Library and Lists worker projections preserve two-row Library accounting and one/three-row saved-list previews, frozen source rank/counts, independent states and retired account/generation guards; no acquisition, allocation or writer."
     },
     "src/booksync/services/widgets/Monthly.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
@@ -11284,6 +11304,14 @@
     "src/booksync/services/widgets/Pages.h": {
       "rationale": "F40w approved Today/page-visit projection and pure bounded summary layout; independent native/account availability, no writer or paint I/O.",
       "role": "services"
+    },
+    "src/booksync/services/widgets/PersonalWidgets.cpp": {
+      "role": "services",
+      "rationale": "F40w explicit four-row Discover projection and one-row Recommended projection over a frozen F39 capture. Caller-owned bounded values, cooperative worker steps, no UI, transport, allocation or writer."
+    },
+    "src/booksync/services/widgets/PersonalWidgets.h": {
+      "role": "services",
+      "rationale": "F40w explicit four-row Discover projection and one-row Recommended projection over a frozen F39 capture. Caller-owned bounded values, cooperative worker steps, no UI, transport, allocation or writer."
     },
     "src/booksync/services/widgets/QuickControls.cpp": {
       "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
@@ -12029,6 +12057,14 @@
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",
       "role": "ui"
     },
+    "src/booksync/ui/widgets/Discover.cpp": {
+      "role": "ui",
+      "rationale": "F40w approved compact personal widget renderer; bounded caller-owned commands and public Library values only, no I/O, allocation or source selection."
+    },
+    "src/booksync/ui/widgets/Discover.h": {
+      "role": "ui",
+      "rationale": "F40w approved compact personal widget renderer; bounded caller-owned commands and public Library values only, no I/O, allocation or source selection."
+    },
     "src/booksync/ui/widgets/Dust.cpp": {
       "rationale": "F40w-3 approved compact Gathering dust card, pure cached Library geometry and state mapping. Uses existing Open and deferred Next; no queries, file access or private provider imports in UI.",
       "role": "ui"
@@ -12069,6 +12105,14 @@
       "rationale": "Approved bounded Highlight projection and geometry renderer over one cached personal-reading page batch; native saved quote and verified local open remain separate from account-only references.",
       "role": "ui"
     },
+    "src/booksync/ui/widgets/Library.cpp": {
+      "role": "ui",
+      "rationale": "F40w Library/Lists compact main and optional drawing over the single immutable Library publication; neutral identities, no source selection, acquisition or allocation during paint."
+    },
+    "src/booksync/ui/widgets/Library.h": {
+      "role": "ui",
+      "rationale": "F40w Library/Lists compact main and optional drawing over the single immutable Library publication; neutral identities, no source selection, acquisition or allocation during paint."
+    },
     "src/booksync/ui/widgets/Light.cpp": {
       "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
       "role": "ui"
@@ -12076,6 +12120,14 @@
     "src/booksync/ui/widgets/Light.h": {
       "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
       "role": "ui"
+    },
+    "src/booksync/ui/widgets/Lists.cpp": {
+      "role": "ui",
+      "rationale": "F40w Library/Lists compact main and optional drawing over the single immutable Library publication; neutral identities, no source selection, acquisition or allocation during paint."
+    },
+    "src/booksync/ui/widgets/Lists.h": {
+      "role": "ui",
+      "rationale": "F40w Library/Lists compact main and optional drawing over the single immutable Library publication; neutral identities, no source selection, acquisition or allocation during paint."
     },
     "src/booksync/ui/widgets/Monthly.cpp": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
@@ -12116,6 +12168,14 @@
     "src/booksync/ui/widgets/QuickControls.h": {
       "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
       "role": "ui"
+    },
+    "src/booksync/ui/widgets/Recommended.cpp": {
+      "role": "ui",
+      "rationale": "F40w approved compact personal widget renderer; bounded caller-owned commands and public Library values only, no I/O, allocation or source selection."
+    },
+    "src/booksync/ui/widgets/Recommended.h": {
+      "role": "ui",
+      "rationale": "F40w approved compact personal widget renderer; bounded caller-owned commands and public Library values only, no I/O, allocation or source selection."
     },
     "src/booksync/ui/widgets/Records.cpp": {
       "rationale": "F40w approved hourly distribution and five-record strip; bounded F39 union, source-scoped values and pure geometry, no writer or paint I/O.",
@@ -14310,6 +14370,8 @@
         "../../test/simulator/CatalogScenario.h",
         "../../test/simulator/CatalogSurfaceScenario.h",
         "../../test/simulator/ClockScenario.h",
+        "../../test/simulator/CollectionCardsScenario.h",
+        "../../test/simulator/CollectionWidgetsScenario.h",
         "../../test/simulator/CompactViewportScenario.h",
         "../../test/simulator/ContinueScenario.h",
         "../../test/simulator/CopyJobsScenario.h",
@@ -14345,7 +14407,9 @@
         "../../test/simulator/NativeEvidenceScenario.h",
         "../../test/simulator/NativePersonalScenario.h",
         "../../test/simulator/NextStopScenario.h",
+        "../../test/simulator/PersonalCardsScenario.h",
         "../../test/simulator/PersonalReadingScenario.h",
+        "../../test/simulator/PersonalWidgetsScenario.h",
         "../../test/simulator/PositionPolicyScenario.h",
         "../../test/simulator/PresentationKitScenario.h",
         "../../test/simulator/QueriesScenario.h",

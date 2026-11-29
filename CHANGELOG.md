@@ -69,6 +69,11 @@
 - BookSync Book list uses the approved compact nine-preset previews and top-right All counts on X4; the saved-source list keeps paging, Back and unavailable actions offline. X3 retains its text Home.
 - BookSync retains device-scoped native battery measurements for measured reading/standby estimates, preserving unknown intervals and interrupted writes. The Home card follows separately.
 - BookSync Home adds the approved static Reading buddy on X4 Pro and Classic using proven reading time on this reader, with explicit missing and known-zero states.
+- BookSync Home adds approved Discover and Recommended for you cards with independent saved-source states, Another, and source-scoped All navigation on X4 Pro and Classic. New cards remain off on X3.
+
+- BookSync Home adds approved compact Library and Lists cards on X4 Pro and Classic, with main/optional sizes, explicit saved-data states and approved Library navigation.
+
+- BookSync Book list uses the approved compact nine-preset previews and top-right All counts on X4; the saved-source list keeps paging, Back and unavailable actions offline. X3 retains its text Home.
 
 - BookSync publishes timezone-aware clock and date values only after live or retained clock provenance is known; a persisted expiry floor cannot produce a Home clock.
 - BookSync adds compact Series pages and exact next-1–10 download review on X4 Pro touch, X4 Classic buttons and X3, with offline/Back behavior, frozen file choices and restart-safe account-scoped queues through Library.

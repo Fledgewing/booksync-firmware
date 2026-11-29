@@ -99,6 +99,10 @@
 #include <exception>
 #include <filesystem>
 
+#include "../../test/simulator/CollectionCardsScenario.h"
+#include "../../test/simulator/CollectionWidgetsScenario.h"
+#include "../../test/simulator/PersonalCardsScenario.h"
+#include "../../test/simulator/PersonalWidgetsScenario.h"
 #include "AssetDownloadSmokeTest.h"
 #include "BookFontSystem.h"
 #include "BookSyncAdmissionSmokeTest.h"
@@ -12241,6 +12245,7 @@ void runSimulatorSmokeTestTick() {
       !accountSurfaceScenario::tick() && !editorScenario::tick() &&
       !goalWidgetScenario::tick() && !recordsWidgetScenario::tick() && !dailyWidgetScenario::tick() && !calendarWidgetScenario::tick() && !statsWidgetScenario::tick() && !continueScenario::tick() && !widgetScenario::tick() && !runBookSyncHomeSmokeTestTick() &&
       !goalWidgetScenario::tick() && !recordsWidgetScenario::tick() && !dailyWidgetScenario::tick() && !calendarWidgetScenario::tick() && !statsWidgetScenario::tick() && !widgetScenario::tick() && !runBookSyncHomeSmokeTestTick() &&
+      !goalWidgetScenario::tick() && !recordsWidgetScenario::tick() && !dailyWidgetScenario::tick() && !calendarWidgetScenario::tick() && !statsWidgetScenario::tick() && !personalCardsScenario::tick() && !collectionCardsScenario::tick() && !bookListScenario::tick() && !continueScenario::tick() && !widgetScenario::tick() && !runBookSyncHomeSmokeTestTick() &&
       !EpubReaderCompletionSmokeTest::sleepScenarioTick() &&
       !EpubReaderCompletionSmokeTest::readerCaptureScenarioTick() &&
       !EpubReaderCompletionSmokeTest::locatorScenarioTick())
@@ -12276,7 +12281,9 @@ void prepareSimulatorSmokeState() {
   runLifecycleAnnotationsScenario();
   datedHistoryScenario::run();
   runNativePersonalScenario();
+  collectionWidgetsScenario::run();
   bookListProjectionScenario::run();
+  personalWidgetsScenario::run();
   runPersonalReadingScenario();
   runSyncOwnerScenario();
   runLifecycleJournalScenario();

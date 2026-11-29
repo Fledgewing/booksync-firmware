@@ -47,6 +47,13 @@ class SceneLibrary final : public Library {
            detailsCalls = 0, seriesCalls = 0, filterCalls = 0;
   unsigned coverRequests = 0, retiredOpenCalls = 0;
   bool dashboardCovers = true;
+  unsigned listQueries = 0;
+  ListKey requestedList{};
+  bool requestListBooks(const QueryRequest& q, ListKey key) override {
+    ++listQueries;
+    requestedList = key;
+    return requestQuery(q);
+  }
   void retireOpen(BookKey) override { ++retiredOpenCalls; }
   mutable unsigned reads = 0;
   Snapshot owner{};
