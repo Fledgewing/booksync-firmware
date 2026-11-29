@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.
+
 - BookSync account simulator checks no longer require an undeclared Pillow installation.
 
 - BookSync Home retains an independently saved account best-streak record when native history is unavailable.

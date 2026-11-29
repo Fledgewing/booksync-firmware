@@ -636,10 +636,11 @@ class ShellActivity final : public Activity {
   // Draw prepared built-in glyphs at the approved UI density. The 96-byte
   // line scratch is reused; no string allocation, font loading or Library call.
   void paintWidgetText(int x, int y, int width, int height, const char* caption, bool black, int font, int scale,
-                       bool bold = false, bool alignRight = false) const {
+                       bool bold = false, bool alignRight = false, int rightReserve = 0) const {
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const int line = renderer.getLineHeight(font) * scale / 256;
     if (line <= 0 || width <= 0 || height <= 0 || !caption) return;
+    const int textWidth = std::max(0, width - rightReserve);
     char captionLine[96]{};
     size_t start = 0;
     renderer.beginTextClip(x, y, width, height);
@@ -652,7 +653,7 @@ class ShellActivity final : public Activity {
         captionLine[bytes] = 0;
         if ((static_cast<uint8_t>(caption[start + bytes]) & 0xc0) == 0x80) continue;
         if (captionLine[bytes - 1] == ' ') lastSpace = bytes - 1;
-        if (renderer.getTextWidth(font, captionLine, style) * scale / 256 <= width) continue;
+        if (renderer.getTextWidth(font, captionLine, style) * scale / 256 <= textWidth) continue;
         if (lastSpace)
           bytes = lastSpace;
         else {
@@ -666,7 +667,7 @@ class ShellActivity final : public Activity {
       if (!bytes) break;
       const auto* cursor = reinterpret_cast<const uint8_t*>(captionLine);
       int pen =
-          x + (alignRight ? std::max(0, width - renderer.getTextWidth(font, captionLine, style) * scale / 256) : 0);
+          x + (alignRight ? std::max(0, textWidth - renderer.getTextWidth(font, captionLine, style) * scale / 256) : 0);
       const int baseline = y + top + renderer.getFontAscenderSize(font) * scale / 256;
       uint32_t prior = 0;
       while (const uint32_t codepoint = utf8NextCodepoint(&cursor)) {
@@ -996,8 +997,12 @@ class ShellActivity final : public Activity {
             renderer.getTextWidth(font, value, command.bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
         if (measured > 0 && measured * scale / 256 > b.w) scale = b.w * 256 / measured;
       }
-      if (command.label == widgets::Label::AuthorsLink || command.label == widgets::Label::SeriesLink ||
-          command.label == widgets::Label::CollectionsLink || command.label == widgets::Label::Resume) {
+      if (command.label == widgets::Label::ListBooksCaption) {
+        // Per-glyph scaled advances round separately from whole-string measurement.
+        // Leave ink room inside the caption's clip rather than cutting its final glyph.
+        paintWidgetText(x, y, b.w, b.h, value, black, font, scale, command.bold, rightAligned, 4);
+      } else if (command.label == widgets::Label::AuthorsLink || command.label == widgets::Label::SeriesLink ||
+                 command.label == widgets::Label::CollectionsLink || command.label == widgets::Label::Resume) {
         const int measured = renderer.getTextWidth(font, value, EpdFontFamily::BOLD) * scale / 256;
         const int centered = measured < b.w ? (b.w - measured) / 2 : 0;
         paintWidgetText(x + centered, y, b.w - centered, b.h, value, black, font, scale, command.bold);
