@@ -5,6 +5,7 @@ add_executable(BookSyncIndexTest IndexTest.cpp
   ${REPO_ROOT}/src/booksync/services/DeviceIndex.cpp
   ${REPO_ROOT}/src/booksync/services/ReadModel.cpp
   ${REPO_ROOT}/src/booksync/reader/Capture.cpp
+  ${REPO_ROOT}/src/booksync/reader/IdentityClaim.cpp
   ${REPO_ROOT}/src/booksync/reader/CaptureBinding.cpp
   ${REPO_ROOT}/src/booksync/reader/Locator.cpp
   ${REPO_ROOT}/src/booksync/storage/LifecycleJournal.cpp

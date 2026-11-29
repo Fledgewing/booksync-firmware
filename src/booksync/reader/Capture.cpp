@@ -20,6 +20,12 @@ void putWide(char* p, uint64_t n, size_t bytes) {
   for (size_t i = 0; i < bytes; ++i) p[i] = static_cast<char>(n >> (8 * i));
 }
 constexpr size_t Bytes = 116;
+char* captureScratch() {
+  // Existing artifact scratch, shared by serialized main-task native actions
+  // under RenderLock. Identity publication finishes before artifact capture.
+  static char bytes[3136];
+  return bytes;
+}
 }  // namespace
 storage::JournalResult Capture::open(std::string_view path, uint16_t nativeFormat) {
   if (id_ || path.empty() || path.size() > 1024 || path.find('\0') != path.npos || !nativeFormat)
@@ -176,7 +182,7 @@ storage::JournalResult Capture::artifact(std::string_view kind, std::string_view
   }
   // One reusable main-task buffer, no per-turn heap churn and no large stack.
   // At most 2048 raw bytes + 1024-byte book path + 32-byte kind + 32-byte header.
-  static char buffer[3136];
+  char* const buffer = captureScratch();
   uint64_t group = 0;
   for (size_t part = 0; part < parts; ++part) {
     const size_t offset = part * Chunk;
@@ -214,5 +220,25 @@ storage::JournalResult Capture::artifact(std::string_view kind, std::string_view
   }
   if (captureChanged) captureChanged();
   return JournalResult::Ok;
+}
+storage::JournalResult Capture::identity(IdentityKind kind, const std::array<uint8_t, 16>& nativeId) {
+  using storage::JournalResult;
+  if (!id_ || !bound_ || closed_) return JournalResult::Invalid;
+  std::string_view encoded;
+  {
+    // This 128-byte value dies before composing the journal entry. Reuse the
+    // existing artifact buffer rather than adding permanent payload storage or
+    // allocating in each native add. Only a new row's issuer calls this seam.
+    IdentityClaim claim{id_, {boundServer_.data(), boundAccount_.data()}, boundSource_, nativeId, kind};
+    if (!IdentityClaimCodec::encode(claim, captureScratch(), 3136, encoded)) return JournalResult::Invalid;
+  }
+  uint64_t id = 0;
+  const auto result = journal_.enqueue({0, "native", "local-unbound", "native-identity", encoded, {}, 0}, id);
+  if (result == JournalResult::Ok) {
+    if (captureChanged) captureChanged();
+  } else {
+    LOG_ERR("BSC", "Native identity claim unavailable: %u", unsigned(result));
+  }
+  return result;
 }
 }  // namespace booksync::reader

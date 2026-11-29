@@ -1,5 +1,7 @@
-add_executable(ReaderCaptureTest ReaderCaptureTest.cpp BoundCaptureTest.cpp
+add_executable(ReaderCaptureTest ReaderCaptureTest.cpp BoundCaptureTest.cpp IdentityArchiveTest.cpp
   ${REPO_ROOT}/src/booksync/reader/Capture.cpp
+  ${REPO_ROOT}/src/booksync/reader/IdentityClaim.cpp
+  ${REPO_ROOT}/src/booksync/reader/IdentityArchive.cpp
   ${REPO_ROOT}/src/booksync/reader/CaptureBinding.cpp
   ${REPO_ROOT}/src/booksync/reader/Locator.cpp
   ${REPO_ROOT}/src/booksync/storage/Identity.cpp

@@ -51,6 +51,9 @@ storage::JournalResult Capture::open(std::string_view path, uint16_t format, con
       journal_.enqueue({0, "native", "local-unbound", "native-source", {bytes.get(), size}, {}, 0}, id_);
   if (result == JournalResult::Ok) {
     bound_ = true;
+    boundSource_ = binding.source;
+    memcpy(boundServer_.data(), binding.scope.server.data(), binding.scope.server.size());
+    memcpy(boundAccount_.data(), binding.scope.account.data(), binding.scope.account.size());
     if (captureChanged) captureChanged();
   }
   return result;

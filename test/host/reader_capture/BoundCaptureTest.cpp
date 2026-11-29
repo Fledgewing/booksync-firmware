@@ -1,7 +1,10 @@
 #include <HalStorage.h>
 #include <gtest/gtest.h>
 
+#include <cstring>
+
 #include "booksync/reader/Capture.h"
+#include "booksync/reader/IdentityClaim.h"
 
 using namespace std::string_view_literals;
 using namespace booksync::reader;
@@ -165,4 +168,119 @@ TEST(BoundCapture, UnchangedObservationNeedsNoNewWriteOrNativeIdFromCaller) {
   EXPECT_TRUE(capture.unchanged(sample, false));
   EXPECT_EQ(capture.update(sample, false), JournalResult::Ok);
   EXPECT_TRUE(card.events.empty());
+}
+
+TEST(BoundCapture, NativeIdentityClaimRetainsFullScopeSourceAndKindAcrossRestart) {
+  card = {};
+  LifecycleJournal journal(paths);
+  ASSERT_EQ(journal.recover(), JournalResult::Ok);
+  Capture capture(journal);
+  ASSERT_EQ(capture.open("/book", 1, {source(), {"server-a", "account-a"}, "proof"}), JournalResult::Ok);
+  std::array<uint8_t, 16> nativeId{};
+  nativeId[0] = 9;
+  ASSERT_EQ(capture.identity(IdentityKind::Bookmark, nativeId), JournalResult::Ok);
+  const auto nativeOpen = capture.id();
+  card.restart();
+  LifecycleJournal restored(paths);
+  ASSERT_EQ(restored.recover(), JournalResult::Ok);
+  uint64_t id = 0;
+  ASSERT_EQ(restored.next("native", "local-unbound", nativeOpen, id), JournalResult::Ok);
+  std::array<char, 4096> buffer{};
+  JournalEntry entry;
+  ASSERT_EQ(restored.read(id, entry, buffer.data(), buffer.size()), JournalResult::Ok);
+  EXPECT_EQ(entry.document, "native-identity");
+  IdentityClaim claim;
+  ASSERT_TRUE(IdentityClaimCodec::decode(entry.payload, claim));
+  EXPECT_EQ(claim.nativeOpen, nativeOpen);
+  EXPECT_EQ(claim.kind, IdentityKind::Bookmark);
+  EXPECT_EQ(claim.nativeId, nativeId);
+  EXPECT_EQ(claim.source, source());
+  EXPECT_EQ(claim.scope.server, "server-a");
+  EXPECT_EQ(claim.scope.account, "account-a");
+}
+TEST(BoundCapture, UnboundAndClosedNativeSessionsCannotClaimExistingRows) {
+  card = {};
+  LifecycleJournal journal(paths);
+  ASSERT_EQ(journal.recover(), JournalResult::Ok);
+  std::array<uint8_t, 16> nativeId{};
+  nativeId[0] = 9;
+  Capture unbound(journal);
+  ASSERT_EQ(unbound.open("/book", 1), JournalResult::Ok);
+  const auto before = card.files;
+  EXPECT_EQ(unbound.identity(IdentityKind::Bookmark, nativeId), JournalResult::Invalid);
+  EXPECT_EQ(card.files, before);
+  Capture bound(journal);
+  ASSERT_EQ(bound.open("/book", 1, {source(), {"server-a", "account-a"}, "proof"}), JournalResult::Ok);
+  Sample sample;
+  ASSERT_EQ(bound.update(sample, true), JournalResult::Ok);
+  const auto closed = card.files;
+  EXPECT_EQ(bound.identity(IdentityKind::Highlight, nativeId), JournalResult::Invalid);
+  EXPECT_EQ(card.files, closed);
+}
+TEST(BoundCapture, ClaimScopeIsOwnedRatherThanBorrowedFromTheOpenCaller) {
+  card = {};
+  LifecycleJournal journal(paths);
+  ASSERT_EQ(journal.recover(), JournalResult::Ok);
+  Capture capture(journal);
+  std::string server = "server-a", account = "account-a";
+  ASSERT_EQ(capture.open("/book", 1, {source(), {server, account}, "proof"}), JournalResult::Ok);
+  server.assign(server.size(), 'x');
+  account.assign(account.size(), 'y');
+  std::array<uint8_t, 16> nativeId{};
+  nativeId[0] = 9;
+  ASSERT_EQ(capture.identity(IdentityKind::Highlight, nativeId), JournalResult::Ok);
+  uint64_t id = 0;
+  ASSERT_EQ(journal.next("native", "local-unbound", capture.id(), id), JournalResult::Ok);
+  std::array<char, 4096> buffer{};
+  JournalEntry entry;
+  ASSERT_EQ(journal.read(id, entry, buffer.data(), buffer.size()), JournalResult::Ok);
+  IdentityClaim claim;
+  ASSERT_TRUE(IdentityClaimCodec::decode(entry.payload, claim));
+  EXPECT_EQ(claim.scope.server, "server-a");
+  EXPECT_EQ(claim.scope.account, "account-a");
+}
+TEST(BoundCapture, ZeroUnknownKindAndCapacityFailuresKeepIdentityUnclaimed) {
+  card = {};
+  LifecycleJournal journal(paths, {256 * 1024, 1});
+  ASSERT_EQ(journal.recover(), JournalResult::Ok);
+  Capture capture(journal);
+  ASSERT_EQ(capture.open("/book", 1, {source(), {"server-a", "account-a"}, "proof"}), JournalResult::Ok);
+  std::array<uint8_t, 16> nativeId{};
+  EXPECT_EQ(capture.identity(IdentityKind::Bookmark, nativeId), JournalResult::Invalid);
+  nativeId[0] = 9;
+  EXPECT_EQ(capture.identity(static_cast<IdentityKind>(2), nativeId), JournalResult::Invalid);
+  const auto original = card.files;
+  EXPECT_EQ(capture.identity(IdentityKind::Bookmark, nativeId), JournalResult::Capacity);
+  EXPECT_EQ(card.files, original);
+}
+TEST(BoundCapture, IdentityFramingRejectsTruncationUnknownFieldsAndMissingSource) {
+  IdentityClaim input;
+  input.scope = {"server-a", "account-a"};
+  input.source = source();
+  input.nativeOpen = 1;
+  input.nativeId[0] = 9;
+  std::array<char, IdentityClaimCodec::MaxBytes> buffer{};
+  std::string_view bytes;
+  ASSERT_TRUE(IdentityClaimCodec::encode(input, buffer.data(), buffer.size(), bytes));
+  IdentityClaim output;
+  for (size_t length = 0; length < bytes.size(); ++length)
+    EXPECT_FALSE(IdentityClaimCodec::decode(bytes.substr(0, length), output));
+  buffer[13] = 1;
+  EXPECT_FALSE(IdentityClaimCodec::decode(bytes, output));
+  buffer[13] = 0;
+  std::memset(buffer.data() + 64, 0, 32);
+  EXPECT_FALSE(IdentityClaimCodec::decode(bytes, output));
+}
+TEST(BoundCapture, StandaloneIdentityClaimRejectsChangedProvenanceBytes) {
+  IdentityClaim input;
+  input.scope = {"server-a", "account-a"};
+  input.source = source();
+  input.nativeOpen = 1;
+  input.nativeId[0] = 9;
+  std::array<char, IdentityClaimCodec::MaxBytes> buffer{};
+  std::string_view bytes;
+  ASSERT_TRUE(IdentityClaimCodec::encode(input, buffer.data(), buffer.size(), bytes));
+  buffer[4] ^= 64;  // Still a nonzero open ID; integrity must cover provenance too.
+  IdentityClaim output;
+  EXPECT_FALSE(IdentityClaimCodec::decode(bytes, output));
 }

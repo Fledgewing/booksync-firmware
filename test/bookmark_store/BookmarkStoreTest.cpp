@@ -9,6 +9,7 @@
 #include <new>
 
 #include "BookmarkStore.h"
+#include "NativeBookmarkFile.h"
 #include "activities/reader/NativeReaderObserver.h"
 
 namespace {
@@ -503,7 +504,224 @@ void opaqueIdentitiesSurviveNativeEditsAndRename() {
   assert(BOOKMARKS.getBookmarks().size() == 1024);
 }
 }  // namespace
+
+namespace {
+unsigned projectionObservations = 0;
+struct ProjectionChecks {
+  bool admitted = true, failPrepared = false, revokePrepared = false;
+  unsigned prepared = 0, barriers = 0, failBarrier = 0;
+  NativeProjectionHooks hooks() {
+    return {this, [](void* p) { return static_cast<ProjectionChecks*>(p)->admitted; },
+            [](void* p, const char* current, const char* staging) {
+              auto& c = *static_cast<ProjectionChecks*>(p);
+              assert(openBookmarkReaders == 0 && openBookmarkWriters == 0);
+              assert(Storage.exists(staging) && !std::string(current).ends_with(".tmp"));
+              ++c.prepared;
+              if (c.revokePrepared) c.admitted = false;
+              return !c.failPrepared;
+            },
+            [](void* p, const char*) {
+              assert(openBookmarkReaders == 0 && openBookmarkWriters == 0);
+              auto& c = *static_cast<ProjectionChecks*>(p);
+              return ++c.barriers != c.failBarrier;
+            }};
+  }
+};
+void closedProjectionUsesExactUuidWithoutNativeEcho() {
+  reset();
+  const auto original = fixture(BOOK, 3, 6);
+  Storage.files[storePath(BOOK)] = original;
+  const auto ids = identities(original);
+  projectionObservations = 0;
+  native_reader_observer::artifact = [](std::string_view, std::string_view, const char*, bool) {
+    ++projectionObservations;
+  };
+  NativeBookmarkFile::Patch patch;
+  patch.value = {};
+  patch.value.spineIndex = 80;
+  patch.value.progress = 0.25f;
+  patch.value.paragraphIndex = 9;
+  std::snprintf(patch.value.chapterTitle, sizeof(patch.value.chapterTitle), "Remote chapter");
+  std::copy_n(reinterpret_cast<const uint8_t*>(ids[1].data()), 16, patch.id.begin());
+  patch.nativeGeneration = 5;
+  ProjectionChecks checks;
+  maxArrayBytes = 0;  // Projection must not allocate the 128 KiB native index.
+  assert(NativeBookmarkFile(BOOK, "Title", "Author").apply(patch, checks.hooks()));
+  const auto changed = Storage.files.at(storePath(BOOK));
+  assert(nativeGeneration(changed) == 5 && identities(changed) == ids);
+  assert(checks.prepared == 1 && checks.barriers == 3);
+  Bookmark selected{};
+  std::array<uint8_t, 16> id{};
+  uint64_t generation = 0;
+  bool done = false;
+  assert(NativeBookmarkFile(BOOK, "Title", "Author").read(1, selected, id, generation, done));
+  assert(!done && generation == 5 && selected.spineIndex == 80 && selected.paragraphIndex == 9 && id == patch.id);
+  assert(NativeBookmarkFile(BOOK, "Title", "Author").read(0, selected, id, generation, done));
+  assert(selected.spineIndex == 0);
+  assert(NativeBookmarkFile(BOOK, "Title", "Author").read(2, selected, id, generation, done));
+  assert(selected.spineIndex == 2);
+  assert(NativeBookmarkFile(BOOK, "Title", "Author").apply(patch, checks.hooks()));
+  assert(Storage.files.at(storePath(BOOK)) == changed);
+  patch.deleted = true;
+  assert(NativeBookmarkFile(BOOK, "Title", "Author").apply(patch, checks.hooks()));
+  const auto removed = Storage.files.at(storePath(BOOK));
+  assert(identities(removed) == (std::vector<std::string>{ids[0], ids[2]}));
+  assert(nativeGeneration(removed) == 5);
+  assert(NativeBookmarkFile(BOOK, "Title", "Author").apply(patch, checks.hooks()));
+  assert(Storage.files.at(storePath(BOOK)) == removed);
+  maxArrayBytes = SIZE_MAX;
+  assert(projectionObservations == 0);
+  native_reader_observer::artifact = nullptr;
+  std::puts("PASS: closed bookmark projection streams exact UUIDs, preserves user generation and replays idempotently");
+}
+void closedProjectionDefersUnadmittedLegacyAndNewerNativeState() {
+  for (int reason = 0; reason < 4; ++reason) {
+    reset();
+    Storage.files[storePath(BOOK)] = fixture(BOOK, 2, reason == 0 ? 5 : 6);
+    const auto before = Storage.files;
+    NativeBookmarkFile::Patch patch;
+    patch.id[0] = 1;
+    patch.id[6] = 0x40;
+    patch.id[8] = 0x80;
+    patch.nativeGeneration = reason == 1 ? 4 : 5;
+    ProjectionChecks checks;
+    if (reason == 2) checks.admitted = false;
+    if (reason == 3) patch.id.fill(0);
+    assert(!NativeBookmarkFile(BOOK, "Title", "Author").apply(patch, checks.hooks()));
+    assert(Storage.files == before && checks.prepared == 0);
+  }
+  reset();
+  Storage.files[storePath(BOOK)] = fixture(BOOK, 2, 6);
+  const auto before = Storage.files.at(storePath(BOOK));
+  NativeBookmarkFile::Patch patch;
+  patch.id[0] = 3;
+  patch.nativeGeneration = 5;
+  ProjectionChecks checks;
+  checks.failPrepared = true;
+  assert(!NativeBookmarkFile(BOOK, "Title", "Author").apply(patch, checks.hooks()));
+  assert(Storage.files.at(storePath(BOOK)) == before);
+  assert(checks.prepared == 1);
+  std::puts("PASS: closed bookmark projection rejects revoked, legacy, newer and untracked input before publication");
+}
+
+void closedProjectionSurvivesEveryNativePublicationCut() {
+  for (int cut = 0; cut < 8; ++cut) {
+    reset();
+    const auto original = fixture(BOOK, 2, 6);
+    Storage.files[storePath(BOOK)] = original;
+    NativeBookmarkFile::Patch patch;
+    patch.id[0] = 100;
+    patch.value.spineIndex = 80;
+    patch.nativeGeneration = 5;
+    ProjectionChecks checks;
+    if (cut < 3) checks.failBarrier = cut + 1;
+    if (cut == 3) failBookmarkWriteOpen = true;
+    if (cut == 4) failBookmarkSync = true;
+    if (cut == 5) failBookmarkClose = true;
+    if (cut == 6) failBookmarkRenameFrom = storePath(BOOK);
+    if (cut == 7) failBookmarkRenameFrom = storePath(BOOK) + ".tmp";
+    assert(!NativeBookmarkFile(BOOK, "Title", "Author").apply(patch, checks.hooks()));
+    failBookmarkWriteOpen = failBookmarkSync = failBookmarkClose = false;
+    failBookmarkRenameFrom.clear();
+    checks.failBarrier = 0;
+    assert(NativeBookmarkFile(BOOK, "Title", "Author").apply(patch, checks.hooks()));
+    const auto complete = Storage.files.at(storePath(BOOK));
+    assert(identities(complete).size() == 3 && nativeGeneration(complete) == 5);
+    assert(NativeBookmarkFile(BOOK, "Title", "Author").apply(patch, checks.hooks()));
+    assert(Storage.files.at(storePath(BOOK)) == complete);
+    assert(openBookmarkReaders == 0 && openBookmarkWriters == 0);
+  }
+  std::puts(
+      "PASS: bookmark projection retries write, sync, close, rename and all three barrier cuts without duplicate "
+      "UUIDs");
+}
+void closedProjectionRefusesUnrelatedBackupAndDuplicateUuid() {
+  for (int reason = 0; reason < 3; ++reason) {
+    reset();
+    auto bytes = fixture(BOOK, 2, 6);
+    const auto ids = identities(bytes);
+    if (reason == 0) Storage.files[storePath(BOOK) + ".bak"] = "unknown retained native backup";
+    if (reason == 1) bytes.replace(bytes.size() - 16, 16, ids[0]);
+    if (reason == 2) bytes = fixture(MOVED, 2, 6);
+    Storage.files[storePath(BOOK)] = bytes;
+    const auto before = Storage.files;
+    NativeBookmarkFile::Patch patch;
+    std::copy_n(reinterpret_cast<const uint8_t*>(ids[0].data()), 16, patch.id.begin());
+    patch.nativeGeneration = 5;
+    ProjectionChecks checks;
+    assert(!NativeBookmarkFile(BOOK, "Title", "Author").apply(patch, checks.hooks()));
+    assert(Storage.files == before);
+  }
+  std::puts("PASS: corrupt unrelated backups, duplicate UUIDs and path-bucket collisions cannot authorize projection");
+}
+
+void closedProjectionCaptureDoesNotUpgradeLegacyOrEraseEmptyGeneration() {
+  for (uint8_t version : {2, 3, 4, 5, 6}) {
+    reset();
+    Storage.files[storePath(BOOK)] = fixture(BOOK, 2, version);
+    const auto before = Storage.files;
+    NativeBookmarkFile file(BOOK, "Title", "Author");
+    Bookmark value{};
+    std::array<uint8_t, 16> id{};
+    uint64_t generation = 0;
+    bool done = false;
+    assert(file.read(0, value, id, generation, done) && !done && value.spineIndex == 0);
+    assert((id == std::array<uint8_t, 16>{}) == (version < 6));
+    assert(generation == (version == 6 ? 5 : 0));
+    assert(file.read(1, value, id, generation, done) && !done && value.spineIndex == 1);
+    assert(file.read(2, value, id, generation, done) && done);
+    assert(Storage.files == before && Storage.writes == 0);
+  }
+  reset();
+  Storage.files[storePath(BOOK)] = fixture(BOOK, 1, 6);
+  NativeBookmarkFile::Patch patch;
+  const auto id = identities(Storage.files.at(storePath(BOOK))).front();
+  std::copy_n(reinterpret_cast<const uint8_t*>(id.data()), 16, patch.id.begin());
+  patch.nativeGeneration = 5;
+  patch.deleted = true;
+  ProjectionChecks checks;
+  NativeBookmarkFile file(BOOK, "Title", "Author");
+  assert(file.apply(patch, checks.hooks()));
+  assert(Storage.exists(storePath(BOOK).c_str()));
+  assert(identities(Storage.files.at(storePath(BOOK))).empty());
+  assert(nativeGeneration(Storage.files.at(storePath(BOOK))) == 5);
+  Bookmark value{};
+  std::array<uint8_t, 16> selected{};
+  uint64_t generation = 0;
+  bool done = false;
+  assert(file.read(0, value, selected, generation, done) && done && generation == 5);
+  reset();
+  NativeBookmarkFile newFile(BOOK, "Title", "Author");
+  assert(newFile.read(0, value, selected, generation, done) && done && generation == 0);
+  patch.deleted = false;
+  patch.nativeGeneration = 0;
+  assert(newFile.apply(patch, checks.hooks()));
+  assert(newFile.read(0, value, selected, generation, done) && !done && selected == patch.id && generation == 0);
+  std::puts("PASS: native capture keeps legacy bytes unbound and retains final empty user-generation markers");
+}
+void closedProjectionRechecksAdmissionAfterPreparedPublication() {
+  reset();
+  const auto bytes = fixture(BOOK, 2, 6);
+  Storage.files[storePath(BOOK)] = bytes;
+  NativeBookmarkFile::Patch patch;
+  patch.id[0] = 90;
+  patch.nativeGeneration = 5;
+  ProjectionChecks checks;
+  checks.revokePrepared = true;
+  assert(!NativeBookmarkFile(BOOK, "Title", "Author").apply(patch, checks.hooks()));
+  assert(checks.prepared == 1 && Storage.files.at(storePath(BOOK)) == bytes);
+  assert(openBookmarkReaders == 0 && openBookmarkWriters == 0);
+  std::puts("PASS: admission revocation after a prepared projection never promotes native bytes");
+}
+}  // namespace
+
 int main() {
+  closedProjectionUsesExactUuidWithoutNativeEcho();
+  closedProjectionDefersUnadmittedLegacyAndNewerNativeState();
+  closedProjectionSurvivesEveryNativePublicationCut();
+  closedProjectionRefusesUnrelatedBackupAndDuplicateUuid();
+  closedProjectionCaptureDoesNotUpgradeLegacyOrEraseEmptyGeneration();
+  closedProjectionRechecksAdmissionAfterPreparedPublication();
   deletionCannotLookLikeAnOlderMissingOrEmptyNativeStore();
   emptyMarkersDoNotConsumeTheActiveBookScanBudget();
   opaqueIdentitiesSurviveNativeEditsAndRename();

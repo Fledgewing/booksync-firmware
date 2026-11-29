@@ -18,6 +18,8 @@
 
 ### Added
 
+- BookSync prepares restart-safe native annotation projection with exact scoped identities, preserving unrelated bookmarks, highlights and deletion queues; live sync scheduling follows separately.
+
 - BookSync retains annotation application identities and durable per-row results across restart, advancing frozen sync batches only after acknowledgement; live native mapping and scheduling follow separately.
 
 - BookSync Home adds compact account Reading goal and measured Finish forecast cards on X4 Pro and Classic, with explicit missing evidence and automatic clock/date freshness.
