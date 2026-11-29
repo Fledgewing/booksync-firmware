@@ -94,7 +94,7 @@ PhaseOutcome LifecycleFinish::run(const SyncWriterToken& token, const FinishRequ
     return checkpoint(request, matched);
   }
   if (request.reconcile) {
-    LOG_ERR("BFH", "Finish result unknown; original intent retained without replay");
+    LOG_ERR("BFH", "Finish result unknown; retained");
     return PhaseOutcome::Uncertain;
   }
   const auto remote = http_.finishDetail(token, identity.bookId);
@@ -102,7 +102,7 @@ PhaseOutcome LifecycleFinish::run(const SyncWriterToken& token, const FinishRequ
   if (remote.result != MatchResult::Ok) return outcome(remote.result, http_.lastStatus());
   const bool rating = request.phase == storage::LifecyclePhase::State;
   if (!guarded(intent, remote.value, rating)) {
-    LOG_ERR("BFH", "Newer remote finish choice retained");
+    LOG_ERR("BFH", "Newer finish choice retained");
     return PhaseOutcome::Unavailable;
   }
   if (!native_.admits(entry, identity) || !current()) return PhaseOutcome::Unavailable;

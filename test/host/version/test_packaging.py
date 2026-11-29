@@ -82,6 +82,7 @@ class PackagingTests(unittest.TestCase):
                 self.assertEqual([pattern for _, pattern in env['middleware']],
                                  ['*src/booksync/system/Version.cpp'])
                 self.assertIn('-Wl,--undefined=booksync_update_pick_link', env['linkflags'])
+                self.assertIn('-Wl,--undefined=_ZN8booksync7version12sourceCommitEv', env['linkflags'])
                 self.assertIn('-flto', env['linkflags'])
                 self.assertIn('-fstack-usage', env['linkflags'])
                 self.assertIn('-save-temps=obj', env['linkflags'])

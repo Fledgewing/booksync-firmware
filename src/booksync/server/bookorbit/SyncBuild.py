@@ -56,6 +56,9 @@ elif phase == 'link':
     if env.BoardConfig().get('build.mcu') == 'esp32c3':
         flags.append('-msave-restore')
     flags.append('-Wl,--undefined=booksync_phase_http_link')
+    # LTO can fold metadata probes to a single character. Retain the complete
+    # immutable source identity for firmware diagnostics and artifact provenance.
+    flags.append('-Wl,--undefined=_ZN8booksync7version12sourceCommitEv')
     env.Append(LINKFLAGS=flags)
 else:
     raise ValueError('unknown sync build phase')

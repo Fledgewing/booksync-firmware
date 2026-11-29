@@ -115,7 +115,7 @@ MatchResult PhaseHttp::perform(std::string_view path, ReplyKind kind) {
   const bool closed = rowsFile_.close();
   http_.close();
   if (!decoded || !framed || !closed || !permitted_()) {
-    LOG_ERR("BPH", "Phase reply incomplete; frozen capture retained");
+    LOG_ERR("BPH", "Incomplete phase reply");
     return MatchResult::Uncertain;
   }
   return rejected_ ? MatchResult::Unavailable : MatchResult::Ok;

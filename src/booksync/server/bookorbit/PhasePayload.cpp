@@ -38,7 +38,7 @@ bool PhasePayload::begin() {
   if (!permitted_ || !permitted_()) return false;
   file_ = Storage.open(Path, O_WRONLY | O_CREAT | O_TRUNC);
   writing_ = bool(file_);
-  if (!writing_) LOG_ERR("BPH", "Cannot create phase request spool");
+  if (!writing_) LOG_ERR("BPH", "Request spool failed");
   return writing_;
 }
 bool PhasePayload::raw(std::string_view bytes) {
@@ -48,7 +48,7 @@ bool PhasePayload::raw(std::string_view bytes) {
   }
   if (!bytes.empty() && file_.write(bytes.data(), bytes.size()) != bytes.size()) {
     writing_ = false;
-    LOG_ERR("BPH", "Phase request spool write failed");
+    LOG_ERR("BPH", "Request write failed");
     return false;
   }
   size_ += bytes.size();
@@ -57,7 +57,7 @@ bool PhasePayload::raw(std::string_view bytes) {
 bool PhasePayload::text(std::string_view value) {
   if (!valid(value)) {
     writing_ = false;
-    LOG_ERR("BPH", "Invalid phase request text");
+    LOG_ERR("BPH", "Invalid JSON text");
     return false;
   }
   if (!raw("\"")) return false;
@@ -99,7 +99,7 @@ bool PhasePayload::seal() {
   const bool closed = file_.close();
   writing_ = false;
   sealed_ = allowed && closed && size_ != 0;
-  if (!sealed_) LOG_ERR("BPH", "Phase request spool incomplete");
+  if (!sealed_) LOG_ERR("BPH", "Request incomplete");
   return sealed_;
 }
 size_t PhasePayload::read(void* raw, size_t at, uint8_t* out, size_t count) {
