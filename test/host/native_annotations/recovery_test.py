@@ -88,6 +88,30 @@ def native_storage(replica):
 
 
 class RecoveryTest(unittest.TestCase):
+    def test_index_and_rejected_replica_are_bounded_private_metadata(self):
+        parts = (b'server-token', b'account-token', b'document-token')
+        header = bytearray(92)
+        header[:4] = b'BNI1'
+        header[20], header[36], header[52] = 1, 2, 3
+        struct.pack_into('<I', header, 16, 2)
+        struct.pack_into('<3H', header, 84, *map(len, parts))
+        raw = header + b''.join(parts) + b'\1' + bytes(15) + b'\2' + bytes(15)
+        struct.pack_into('<I', raw, 4, len(raw))
+        index = seal(raw)
+        rejected = bytearray(native_storage(True))
+        rejected[:4], rejected[12] = b'BNR2', 3
+        rejected[104:168] = bytes(64)
+        rejected = seal(rejected)
+        for data in (index, rejected):
+            self.assertTrue(recovery.inspect_stream(io.BytesIO(data))['valid'])
+            for at in range(len(data)):
+                with self.assertRaises(ValueError):
+                    recovery.inspect_stream(io.BytesIO(data[:at]))
+        self.assertNotIn('server-token', json.dumps(recovery.inspect_stream(io.BytesIO(index))))
+        raw[-16:] = raw[-32:-16]
+        with self.assertRaises(ValueError):
+            recovery.inspect_stream(io.BytesIO(seal(raw)))
+
     def test_native_storage_metadata_without_private_values(self):
         for tag, data in ((b'BUI1', native_identity()), (b'BNR1', native_storage(True)),
                           (b'BNL1', native_storage(False))):

@@ -85,6 +85,7 @@ def main():
     prefix = 'riscv32-esp-elf' if args.environment == 'default' else 'xtensa-esp32s3-elf'
     core = Path(__import__('os').environ.get('PLATFORMIO_CORE_DIR', Path.home() / '.platformio'))
     versions = {}
+    from retired_writers import check, annotation_stack_usage, demangle_symbols
     for tool, flags, name in [('size', ['-A'], 'sections.txt'),
                               ('nm', ['-C', '--print-size', '--size-sort', '--radix=d'], 'symbols.txt')]:
         candidates = sorted((core / 'packages').glob(f'*/bin/{prefix}-{tool}'))
@@ -92,11 +93,15 @@ def main():
             raise SystemExit(f'missing toolchain evidence tool: {prefix}-{tool}')
         result = subprocess.run([str(candidates[0]), *flags, str(build / 'firmware.elf')],
                                 check=True, capture_output=True, text=True)
-        (out / name).write_text(result.stdout)
+        output = result.stdout
+        if tool == 'nm':
+            (out / 'symbols-raw.txt').write_text(output)
+            output = demangle_symbols(output, str(candidates[0]).removesuffix('nm') + 'c++filt')
+        (out / name).write_text(output)
         versions[tool] = subprocess.check_output([str(candidates[0]), '--version'], text=True).splitlines()[0]
-    from retired_writers import check
     nm = sorted((core / 'packages').glob(f'*/bin/{prefix}-nm'))[0]
     check(build / 'firmware.elf', nm, build / 'firmware.map', args.environment)
+    (out / 'native-annotation-stack-usage.txt').write_text(annotation_stack_usage(build))
     receipt = {'commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
                'toolchain': versions,
                'submodules': subprocess.check_output(['git', 'submodule', 'status', '--recursive'], text=True).splitlines(),

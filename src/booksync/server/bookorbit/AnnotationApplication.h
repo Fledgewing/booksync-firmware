@@ -33,7 +33,8 @@ class AnnotationApplication final : private AnnotationRecordReader {
   // Existing identity comes from a fully scoped, unambiguous replica mapping, never from
   // coordinates alone. Zero requests independent issuance. On success the
   // receipt borrows result scratch until its next operation.
-  bool run(const AnnotationRecord& incoming, const AnnotationSpoolState&, AnnotationReceipt&);
+  // Preserve the closed-file application boundary in optimized image evidence.
+  __attribute__((noinline)) bool run(const AnnotationRecord& incoming, const AnnotationSpoolState&, AnnotationReceipt&);
 
  private:
   AnnotationSpool& intent_;

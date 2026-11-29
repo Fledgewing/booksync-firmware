@@ -59,25 +59,56 @@ class PackagingTests(unittest.TestCase):
         import os
         from unittest.mock import patch
         class Env(dict):
-            def AddBuildMiddleware(self, fn, pattern): self.middleware = (fn, pattern)
+            def BoardConfig(self): return {'build.mcu': self['mcu']}
+            def AddBuildMiddleware(self, fn, pattern):
+                self.setdefault('middleware', []).append((fn, pattern))
             def AddPostAction(self, pattern, fn): self.package = (pattern, fn)
             def Clone(self): return self
             def Append(self, **kwargs):
                 if 'CPPDEFINES' in kwargs: self.defines = kwargs['CPPDEFINES']
-                if 'LINKFLAGS' in kwargs: self.linkflags = kwargs['LINKFLAGS']
+                if 'LINKFLAGS' in kwargs: self.setdefault('linkflags', []).extend(kwargs['LINKFLAGS'])
+                if 'CCFLAGS' in kwargs: self.setdefault('ccflags', []).extend(kwargs['CCFLAGS'])
             def Object(self, node): return node
-        env = Env(PROJECT_DIR=str(ROOT), PIOENV='default')
-        with patch.dict(os.environ, {}, clear=True):
-            exec(compile((ROOT/'scripts/booksync_version.py').read_text(), 'booksync_version.py', 'exec'),
-                 {'env': env, 'Import': lambda _: None})
-        self.assertEqual(env.middleware[1], '*src/booksync/system/Version.cpp')
-        self.assertIn('-Wl,--undefined=booksync_update_pick_link', env.linkflags)
-        env.middleware[0](env, 'Version.cpp')
-        values = dict(env.defines)
-        self.assertIn('0.0.0-0.test.1', values['BOOKSYNC_VERSION'])
-        self.assertIn(identity.BASE, values['BOOKSYNC_CROSSINK_BASE'])
-        self.assertIn(identity.BASE_COMMIT, values['BOOKSYNC_CROSSINK_COMMIT'])
-        self.assertEqual(len(values['BOOKSYNC_SOURCE_COMMIT'].strip('\\"')), 40)
+            def SConscript(self, path, exports):
+                scope = dict(exports, Import=lambda *names: None)
+                exec(compile(Path(path).read_text(), str(path), 'exec'), scope)
+        for mcu, profile in [('esp32c3', 'default'), ('esp32s3', 'x4-pro')]:
+            with self.subTest(mcu=mcu):
+                env = Env(PROJECT_DIR=str(ROOT), PIOENV=profile, mcu=mcu)
+                with patch.dict(os.environ, {}, clear=True):
+                    for script in ('booksync_version.py', 'booksync_adapter_link.py'):
+                        exec(compile((ROOT/'scripts'/script).read_text(), script, 'exec'),
+                             {'env': env, 'Import': lambda _: None})
+                self.assertEqual([pattern for _, pattern in env['middleware']],
+                                 ['*src/booksync/system/Version.cpp'])
+                self.assertIn('-Wl,--undefined=booksync_update_pick_link', env['linkflags'])
+                self.assertIn('-flto', env['linkflags'])
+                self.assertIn('-fstack-usage', env['linkflags'])
+                self.assertIn('-save-temps=obj', env['linkflags'])
+                save = ['-msave-restore'] if mcu == 'esp32c3' else []
+                self.assertEqual('-msave-restore' in env['linkflags'], bool(save))
+                flags = env['ccflags'][0]
+                for source in ('src/booksync/server/bookorbit/AnnotationNativeSD.cpp',
+                               '/checkout/src/booksync/server/bookorbit/Http.cpp',
+                               'src/booksync/storage/FilePublish.cpp', 'src/booksync/storage/LifecycleJournal.cpp',
+                               'src/NativeClippingFile.cpp', 'src/booksync/reader/IdentityArchive.cpp',
+                               'lib/KOReaderSync/ChapterTextAnchor.cpp'):
+                    self.assertEqual(flags([], [source], env, True), ['-flto'] + save)
+                for source in ('src/booksync/services/Library.cpp',
+                               'src/booksync/storage/RemindersStore.cpp', 'src/booksync/ui/WidgetHost.cpp',
+                               'src/booksync/server/bookorbit/Cover.cpp'):
+                    self.assertEqual(flags([], [source], env, True), save)
+                for source in ('src/activities/reader/EpubReaderActivity.cpp',
+                               'freeink-sdk/libs/network/NetworkClient.cpp', 'lib/Epub/Epub.cpp',
+                               'src/booksync/interface/Library.h'):
+                    self.assertEqual(flags([], [source], env, True), [])
+                self.assertFalse(hasattr(env, 'defines'))
+                env['middleware'][0][0](env, 'Version.cpp')
+                values = dict(env.defines)
+                self.assertIn('0.0.0-0.test.1', values['BOOKSYNC_VERSION'])
+                self.assertIn(identity.BASE, values['BOOKSYNC_CROSSINK_BASE'])
+                self.assertIn(identity.BASE_COMMIT, values['BOOKSYNC_CROSSINK_COMMIT'])
+                self.assertEqual(len(values['BOOKSYNC_SOURCE_COMMIT'].strip('\\"')), 40)
 
 
 if __name__ == '__main__':

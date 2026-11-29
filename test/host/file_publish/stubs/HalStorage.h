@@ -16,7 +16,8 @@ struct FakeCard {
   int stop = -1, fail = -1, readOnlyAt = -1;
   int cutWrite = -1, prefix = 0, writes = 0;
   bool readOnly = false, full = false, eager = false, dead = false, present = true;
-  int handles = 0, maxHandles = 0;
+  int handles = 0, maxHandles = 0, readers = 0, maxReaders = 0;
+  bool oneReader = false;
   size_t reportedSize = 0;
   bool event(const std::string& name) {
     events.push_back(name);
@@ -35,19 +36,20 @@ struct FakeCard {
     files = disk;
     stop = fail = cutWrite = readOnlyAt = -1;
     dead = false;
-    handles = 0;
+    handles = readers = 0;
     events.clear();
   }
 };
 inline FakeCard card;
 class HalFile {
   std::string path;
-  bool opened = false;
+  bool opened = false, reader = false;
   size_t offset = 0;
 
  public:
   HalFile() = default;
-  explicit HalFile(std::string p) : path(std::move(p)), opened(true) {
+  explicit HalFile(std::string p, bool reading = true) : path(std::move(p)), opened(true), reader(reading) {
+    if (reader) card.maxReaders = std::max(card.maxReaders, ++card.readers);
     ++card.handles;
     card.maxHandles = std::max(card.maxHandles, card.handles);
   }
@@ -56,6 +58,7 @@ class HalFile {
     path = std::move(other.path);
     opened = std::exchange(other.opened, false);
     offset = other.offset;
+    reader = other.reader;
     return *this;
   }
   explicit operator bool() const { return opened; }
@@ -83,6 +86,7 @@ class HalFile {
     opened = false;
     if (card.dead) return false;
     --card.handles;
+    if (reader) --card.readers;
     return card.event("close");
   }
   int read(void* data, size_t size) {
@@ -103,6 +107,7 @@ class HalFile {
     offset = position;
     return true;
   }
+  int available() const { return opened ? int(fileSize() - offset) : 0; }
   size_t position() const { return offset; }
   size_t fileSize() const { return card.reportedSize ? card.reportedSize : card.files.at(path).size(); }
 };
@@ -116,7 +121,7 @@ class HalStorage {
   }
   bool exists(const char* path) { return card.files.count(path); }
   FsFile open(const char* path, int flags = O_RDONLY) {
-    if (!card.event("open")) return {};
+    if (!card.event("open") || (card.oneReader && !(flags & O_WRONLY) && card.readers)) return {};
     if (flags & O_WRONLY) {
       if (card.readOnly || card.full) return {};
       if (flags & O_TRUNC)
@@ -126,7 +131,11 @@ class HalStorage {
       card.metadata();
     } else if (!exists(path))
       return {};
-    return FsFile(path);
+    return FsFile(path, !(flags & O_WRONLY));
+  }
+  bool openFileForWrite(const char*, const char* path, HalFile& file) {
+    file = open(path, O_WRONLY | O_CREAT | O_TRUNC);
+    return bool(file);
   }
   bool remove(const char* path) {
     if (!card.event("remove:before") || card.readOnly) return false;

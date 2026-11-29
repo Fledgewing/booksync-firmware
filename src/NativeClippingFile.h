@@ -23,10 +23,15 @@ class NativeClippingFile final {
                      size_t capacity);
   bool read(size_t ordinal, Clipping&, std::string_view& text, std::string_view& key, bool& done);
   bool deletion(size_t ordinal, std::string_view& key, bool& done);
-  bool apply(const Patch&, NativeProjectionHooks);
+  // Keep closed-file mutation boundaries visible in optimized image evidence.
+  __attribute__((noinline)) bool apply(const Patch&, NativeProjectionHooks);
+  // Metadata-only exact-key lookup; never overwrites borrowed payload scratch.
+  bool contains(std::string_view key, bool& found);
   // Only an acknowledged, fully scoped native tombstone may call this. Never
   // retire a legacy key or a key still present in the live native records.
-  bool retireDeletion(std::string_view key, NativeProjectionHooks);
+  __attribute__((noinline)) bool retireDeletion(std::string_view key, NativeProjectionHooks);
+
+  const char* currentPath() const { return current_.data(); }
 
  private:
   std::string_view book_, title_, author_;

@@ -30,6 +30,48 @@ class HarnessTests(unittest.TestCase):
         self.assertIn('test/simulator/lifecycle_stats.py', scenarios)
         self.assertIn('test/simulator/activation.py', scenarios)
 
+    def test_native_annotation_image_retains_concrete_paths_without_obsolete_projection(self):
+        from retired_writers import NATIVE_ANNOTATION_REQUIRED, annotation_projection_symbols
+        complete = '\n'.join(NATIVE_ANNOTATION_REQUIRED)
+        self.assertEqual(annotation_projection_symbols(complete), [])
+        for required in NATIVE_ANNOTATION_REQUIRED:
+            self.assertTrue(annotation_projection_symbols('\n'.join(
+                symbol for symbol in NATIVE_ANNOTATION_REQUIRED if symbol != required)))
+        for obsolete in ('booksync_annotation_application_link', 'booksync_annotation_workspace_link',
+                         'booksync_native_annotation_storage_link', 'ClippingStore::applyProjection('):
+            self.assertTrue(annotation_projection_symbols(complete + '\n' + obsolete))
+
+    def test_final_lto_native_frames_are_bounded_and_required(self):
+        from retired_writers import annotation_stack_usage
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(RuntimeError, 'missing'):
+                annotation_stack_usage(root)
+            path = root / 'firmware.elf.ltrans0.ltrans.su'
+            rows = ('src/booksync/server/bookorbit/AnnotationNativeSD.cpp:1:1:snapshot\t512\tstatic\n'
+                    'src/booksync/server/bookorbit/AnnotationWorkspaceSD.cpp:1:1:apply\t256\tstatic\n'
+                    'freeink-sdk/libs/network/SecureHttpClient.h:1:1:readFixed\t2112\tstatic\n'
+                    '<built-in>:_sub_I_65535_0\t16\tstatic\n')
+            path.write_text(rows)
+            self.assertIn('snapshot', annotation_stack_usage(root))
+            for bad in (rows.replace('512\tstatic', '513\tstatic'),
+                        rows.replace('512\tstatic', '512\tdynamic'),
+                        rows.replace('AnnotationNativeSD.cpp', 'Other.cpp')):
+                path.write_text(bad)
+                with self.assertRaises(RuntimeError):
+                    annotation_stack_usage(root)
+
+    def test_xtensa_clone_names_remain_visible_to_image_guards(self):
+        from retired_writers import demangle_symbols, RETIRED
+        base = '_ZN18NativeClippingFile5applyERKNS_5PatchE21NativeProjectionHooks'
+        actual = demangle_symbols('10 257 T ' + base + '$constprop$0\n', 'c++filt')
+        self.assertIn('NativeClippingFile::apply(', actual)
+        self.assertIn('.constprop.0', actual)
+        hidden = '_ZN17ReadingSyncUpload5statsEv$isra$1'
+        self.assertIsNotNone(RETIRED.search(demangle_symbols(hidden, 'c++filt')))
+        unknown = base + '$unknown$0'
+        self.assertIn('$unknown$0', demangle_symbols(unknown, 'c++filt'))
+
     def test_partitions(self):
         with tempfile.TemporaryDirectory() as directory:
             p = Path(directory) / 'partitions.csv'

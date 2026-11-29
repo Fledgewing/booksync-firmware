@@ -143,6 +143,14 @@ bool NativeClippingFile::inspect(const char* path, std::string_view targetKey) {
   const bool closed = file.close();
   return (ok && closed) || failure();
 }
+bool NativeClippingFile::contains(std::string_view key, bool& found) {
+  found = false;
+  if (!valid_ || !target(key)) return failure();
+  if (!Storage.exists(current_.data())) return !Storage.exists(backup_.data()) || failure();
+  if (!inspect(current_.data(), key)) return false;
+  found = match_ != SIZE_MAX;
+  return true;
+}
 bool NativeClippingFile::captureReady(bool& missing) {
   missing = false;
   if (!valid_) return failure();

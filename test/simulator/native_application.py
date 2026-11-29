@@ -36,8 +36,8 @@ def inspect(sd):
             with path.open('rb') as stream:
                 recovery.inspect_stream(stream)
             records_checked += 1
-    for path in (sd / '.booksync' / 'native-workspace').rglob('*'):
-        if path.is_file() and not path.name.endswith(('.tmp', '.bak')):
+    for path in [*(sd / '.booksync' / 'native-workspace').rglob('*'), *(sd / '.booksync' / 'provider').rglob('*')]:
+        if path.is_file() and not path.name.endswith(('.tmp', '.bak', '.row')):
             with path.open('rb') as stream:
                 recovery.inspect_stream(stream)
             records_checked += 1
@@ -75,7 +75,8 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
         expected = 86 if cut is not None else 0
         if result.returncode != expected or (cut is None and 'BookSync native application scenario PASS' not in log):
             raise SystemExit(f'F46b2a failed: {profile} {label}; see retained log')
-        if native_bytes(sd) != original_native:
+        current_native = native_bytes(sd)
+        if (any(current_native.get(k) != v for k, v in original_native.items()) if mode.startswith('provider-') else current_native != original_native):
             raise SystemExit(f'F46b2a changed native reader bytes: {profile} {label}')
         return log
 
@@ -113,6 +114,21 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
         run(sd, 'annotation-stage', f'annotation-recover-{cut}')
         run(sd, 'annotation-restart', f'annotation-replay-{cut}')
         inspect(sd)
+    provider = directory / 'provider'
+    shutil.copytree(captured, provider)
+    log = run(provider, 'provider-apply', 'provider-apply')
+    provider_checkpoints = int(re.search(r'checkpoints=(\d+)', log).group(1))
+    inspect(provider)
+    run(provider, 'provider-restart', 'provider-restart')
+    provider_cuts = sorted({0, 1, provider_checkpoints // 3, provider_checkpoints // 2,
+                            provider_checkpoints - 2, provider_checkpoints - 1})
+    for cut in provider_cuts:
+        sd = directory / f'provider-cut-{cut}'
+        shutil.copytree(captured, sd)
+        run(sd, 'provider-apply', f'provider-cut-{cut}', cut)
+        run(sd, 'provider-apply', f'provider-recover-{cut}')
+        run(sd, 'provider-restart', f'provider-replay-{cut}')
+        inspect(sd)
     for mode in ('wrong-scope', 'account-switch', 'changed-source'):
         sd = directory / mode
         shutil.copytree(captured, sd)
@@ -128,11 +144,11 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
             raise SystemExit('Rejected native application mutated private authority')
         inspect(sd)
 (out / 'native-application.json').write_text(json.dumps({
-    'profile': profile, 'result': 'PASS', 'processes': processes, 'deliberate_cuts': len(cuts) + len(annotation_cuts),
+    'profile': profile, 'result': 'PASS', 'processes': processes, 'deliberate_cuts': len(cuts) + len(annotation_cuts) + len(provider_cuts),
     'annotation_reply_rows': 600, 'annotation_capture_keys': 1024,
-    'workspace': 'real SD captures, staged reply, per-row UUID intent/result and post-ack round marker; synthetic projection port',
-    'recovery_records_checked': records_checked, 'native_reader_bytes': 'unchanged',
+    'workspace': 'real SD captures, staged replies and durable UUID intent/results; synthetic workspace fault port plus concrete native provider and real EPUB anchors',
+    'recovery_records_checked': records_checked, 'native_reader_bytes': 'pre-existing files unchanged; only scoped native projection files created',
     'network': 'none; concrete SD providers receive normalized synthetic replies',
     'memory': 'Native fixtures do not measure ESP32 heap or task high-water'
 }, indent=2) + '\n')
-print(f'BookSync F46b2a {profile}: {processes} processes, {len(cuts) + len(annotation_cuts)} deliberate cuts PASS')
+print(f'BookSync native application {profile}: {processes} processes, {len(cuts) + len(annotation_cuts) + len(provider_cuts)} deliberate cuts PASS')

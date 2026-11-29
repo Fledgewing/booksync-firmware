@@ -11,7 +11,7 @@ struct AnnotationReplicaKey {
   std::array<uint8_t, 16> nativeId{};
   std::string_view document;
 };
-enum class AnnotationReplicaState : uint8_t { Native, Preparing, Applied };
+enum class AnnotationReplicaState : uint8_t { Native, Preparing, Applied, Rejected, Retired };
 enum class AnnotationReplicaLoad : uint8_t { Missing, Ready, Conflict, Unreadable };
 struct AnnotationReplicaInfo {
   AnnotationReplicaState state = AnnotationReplicaState::Native;
@@ -43,6 +43,10 @@ class AnnotationReplica final {
   // publication passes. An existing Preparing record is never replaced.
   bool prepare(const AnnotationRecord&, uint64_t nativeGeneration, const storage::Revision& before,
                const storage::Revision& after);
+  // Retain unsupported remote values without claiming native application.
+  bool reject(const AnnotationRecord&, uint64_t nativeGeneration);
+  // Caller proves the retained positive-ack deletion-retirement ledger.
+  bool retireKnown();
   bool markApplied(const storage::Revision& actualNativeHash);
   // Explicit worker recovery only after the native ledger proves which file
   // hash is expected. Never overwrite a damaged/conflicting current file.

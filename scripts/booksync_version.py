@@ -28,13 +28,19 @@ env.AddBuildMiddleware(stamp, '*src/booksync/system/Version.cpp')
 # Xtensa ignores retain; force the dormant F31 budget root into hardware links.
 # LINKFLAGS avoids putting a linker-only change in every compile command.
 if 'simulator' not in env['PIOENV']:
+    # The inventory declares build bridges alongside their owning source.
+    import json
+    manifest = json.loads((root / 'module-layers.json').read_text())
+    hooks = [str(root / name) for name, record in manifest['files'].items()
+             if record.get('build_hook') == 'sync-options']
+    env['BOOKSYNC_SYNC_BUILD_HOOKS'] = hooks
+    for hook in hooks:
+        env.SConscript(hook, exports={'env': env, 'phase': 'compile'})
     env.Append(LINKFLAGS=['-Wl,--undefined=booksync_update_pick_link',
                           '-Wl,--undefined=booksync_position_link',
                           '-Wl,--undefined=booksync_native_evidence_link',
                           '-Wl,--undefined=booksync_native_application_link',
-                          '-Wl,--undefined=booksync_annotation_application_link',
-                          '-Wl,--undefined=booksync_annotation_workspace_link',
-                          '-Wl,--undefined=booksync_native_annotation_storage_link'])
+                          '-Wl,--undefined=booksync_native_annotation_provider_link'])
 if tag:
     # Artifact copying only. This hook has no release/feed publishing capability.
     import shutil

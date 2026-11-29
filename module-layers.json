@@ -2885,6 +2885,33 @@
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
       "role": "retained-library"
     },
+    "lib/KOReaderSync/ChapterTextAnchor.cpp": {
+      "includes": [
+        "ChapterTextAnchor.h",
+        "Epub/htmlEntities.h",
+        "Logging.h",
+        "Memory.h",
+        "Print.h",
+        "XmlParserUtils.h",
+        "array",
+        "cstdio",
+        "cstring",
+        "expat.h",
+        "limits"
+      ],
+      "rationale": "Generic exact closed-EPUB annotation locator; worker-only decoded body source and verified source-map coordinates, no server protocol or reader behavior changes.",
+      "role": "retained-native-network"
+    },
+    "lib/KOReaderSync/ChapterTextAnchor.h": {
+      "includes": [
+        "Epub.h",
+        "cstdint",
+        "memory",
+        "string_view"
+      ],
+      "rationale": "Generic exact closed-EPUB annotation locator; worker-only decoded body source and verified source-map coordinates, no server protocol or reader behavior changes.",
+      "role": "retained-native-network"
+    },
     "lib/KOReaderSync/ChapterXPathResolver.cpp": {
       "includes": [
         "ChapterXPathResolver.h",
@@ -4667,9 +4694,14 @@
       "rationale": "Retained build/generator input; inventoried and scanned alongside generated resources. Build dependency changes require review.",
       "role": "retained-build-input"
     },
+    "scripts/booksync_adapter_link.py": {
+      "includes": [],
+      "rationale": "F46 build-only dispatcher replays the manifest-declared sync compiler bridge after platform linker defaults. No runtime or direct private dependency; unchanged reserve, map and final native-frame guards remain authoritative.",
+      "role": "build-tool"
+    },
     "scripts/booksync_version.py": {
       "includes": [],
-      "rationale": "F31: shared product/source identity and pure update selection; no network, writer, UI or installer. F19 retains the complete dormant position-policy/store budget root in physical images. F46b1 retains the dormant native provider/source-authority budget root using linker-only flags; no startup activation.",
+      "rationale": "F31: shared product/source identity and pure update selection; no network, writer, UI or installer. F19 retains the complete dormant position-policy/store budget root in physical images. F46b1 retains the dormant native provider/source-authority budget root using linker-only flags; no startup activation. F46 dispatches the inventory-declared physical sync compiler bridge; private source selection stays with its owner.",
       "role": "build-tool"
     },
     "scripts/build_scalable_font_assets.py": {
@@ -10255,6 +10287,10 @@
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
       "role": "interface"
     },
+    "src/booksync/interface/ContinueValues.h": {
+      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint.",
+      "role": "interface"
+    },
     "src/booksync/interface/Covers.h": {
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
       "role": "interface"
@@ -10405,6 +10441,34 @@
     },
     "src/booksync/server/bookorbit/AnnotationApplicationLink.cpp": {
       "rationale": "F46b2b dormant physical-image budget root retains complete annotation spool/codec and closed clipping projection paths. No startup caller, source admission, scheduling, UI or network.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationIndex.cpp": {
+      "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationIndex.h": {
+      "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationLocator.cpp": {
+      "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationLocator.h": {
+      "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationNativeLink.cpp": {
+      "rationale": "F46 consolidated physical budget root retains the concrete native provider, producer archive and SD workspace; obsolete allocating projection roots are retired and live ELF symbols are checked.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationNativeSD.cpp": {
+      "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/AnnotationNativeSD.h": {
+      "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/AnnotationRecord.cpp": {
@@ -10593,6 +10657,11 @@
     },
     "src/booksync/server/bookorbit/ProgressCapture.h": {
       "rationale": "F46b2a private immutable account/source captures and closed native state/F19 progress application. Full raw values, pinned epoch, status/override guards and idempotent publication; no UI, legacy-reading import or automatic network scheduling.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/SyncBuild.py": {
+      "build_hook": "sync-options",
+      "rationale": "F46 build-only private sync cohort: scoped LTO, stable build-local objects and final frame evidence; C3 shares register-save prologues across BookSync. Native reader and SDK compilation remain unchanged. This declared bridge executes only during physical builds, with no startup, UI, network or writer.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/TransportTrust.cpp": {
@@ -10950,6 +11019,14 @@
       "rationale": "F17 worker-only single sync lease and bounded serial phase delivery; uses neutral adapter and durable journal only.",
       "role": "services"
     },
+    "src/booksync/services/widgets/BookList.cpp": {
+      "rationale": "F40w Book list worker projection: at most four frozen indexed records, independent preset order/count/year/scope evidence, fixed caller-owned output and no UI, transport, allocation or writer.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/BookList.h": {
+      "rationale": "F40w Book list worker projection: at most four frozen indexed records, independent preset order/count/year/scope evidence, fixed caller-owned output and no UI, transport, allocation or writer.",
+      "role": "services"
+    },
     "src/booksync/services/widgets/Calendar.h": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
       "role": "services"
@@ -10964,6 +11041,14 @@
     },
     "src/booksync/services/widgets/Clock.h": {
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/Continue.cpp": {
+      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint.",
+      "role": "services"
+    },
+    "src/booksync/services/widgets/Continue.h": {
+      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint.",
       "role": "services"
     },
     "src/booksync/services/widgets/Forecast.cpp": {
@@ -11176,6 +11261,10 @@
     },
     "src/booksync/system/Admission.h": {
       "rationale": "F11 worker-only bounded resource admission and PSRAM-first data allocation; main-loop display ownership uses HAL and F10 leases, never UI or backend protocol.",
+      "role": "system"
+    },
+    "src/booksync/system/ArtworkCache.h": {
+      "rationale": "F40w foreground native paint/input glue for approved source lists and thumbnails; X4 PSRAM cache is fallible, page bounded and prepared after paint, with no additional framebuffer or reader policy.",
       "role": "system"
     },
     "src/booksync/system/Bootstrap.cpp": {
@@ -11546,6 +11635,10 @@
       "rationale": "F36a approved compact Library/list projection and foreground navigation. Public bounded values/intents only in UI; composition root owns the activity, mapped input, cached painting and optional S3 thumbnails. No transport or competing writer.",
       "role": "ui"
     },
+    "src/booksync/ui/CompactGrid.h": {
+      "rationale": "F40w compact six-row geometry preserves stored grids and reserves the shared footer once on both X4 profiles; pure Library presentation values only.",
+      "role": "ui"
+    },
     "src/booksync/ui/EditorAddRemove.cpp": {
       "rationale": "F35a bounded Home add/remove/reset: public revision-checked intents; worker streaming edits; UI consumes Library only. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O.",
       "role": "ui"
@@ -11620,6 +11713,10 @@
     },
     "src/booksync/ui/widgets/Browse.h": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/Canvas.h": {
+      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint.",
       "role": "ui"
     },
     "src/booksync/ui/widgets/Clock.cpp": {
@@ -15462,38 +15559,6 @@
       "includes": [],
       "rationale": "Native portal source; scanned alongside generated output for backend leakage.",
       "role": "retained-resource"
-    },
-    "src/booksync/interface/ContinueValues.h": {
-      "role": "interface",
-      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint."
-    },
-    "src/booksync/services/widgets/Continue.h": {
-      "role": "services",
-      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint."
-    },
-    "src/booksync/services/widgets/Continue.cpp": {
-      "role": "services",
-      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint."
-    },
-    "src/booksync/ui/widgets/Canvas.h": {
-      "role": "ui",
-      "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint."
-    },
-    "src/booksync/ui/CompactGrid.h": {
-      "role": "ui",
-      "rationale": "F40w compact six-row geometry preserves stored grids and reserves the shared footer once on both X4 profiles; pure Library presentation values only."
-    },
-    "src/booksync/services/widgets/BookList.h": {
-      "role": "services",
-      "rationale": "F40w Book list worker projection: at most four frozen indexed records, independent preset order/count/year/scope evidence, fixed caller-owned output and no UI, transport, allocation or writer."
-    },
-    "src/booksync/services/widgets/BookList.cpp": {
-      "role": "services",
-      "rationale": "F40w Book list worker projection: at most four frozen indexed records, independent preset order/count/year/scope evidence, fixed caller-owned output and no UI, transport, allocation or writer."
-    },
-    "src/booksync/system/ArtworkCache.h": {
-      "role": "system",
-      "rationale": "F40w foreground native paint/input glue for approved source lists and thumbnails; X4 PSRAM cache is fallible, page bounded and prepared after paint, with no additional framebuffer or reader policy."
     }
   },
   "generators": {

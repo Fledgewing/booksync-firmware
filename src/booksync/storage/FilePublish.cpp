@@ -163,6 +163,11 @@ bool FilePublish::resume(size_t expectedBytes, size_t received) {
   active_ = true;
   return true;
 }
+bool FilePublish::syncParent(const char* current) {
+  return current && current[0] == '/' && current[1] && std::strlen(current) < 192 &&
+         current[std::strlen(current) - 1] != '/' && !std::strstr(current, "/../") && !std::strstr(current, "/./") &&
+         !std::strstr(current, "//") && syncDirectory(current);
+}
 bool FilePublish::pathsValid(PublishPaths paths) { return validPaths(paths); }
 bool FilePublish::flush() {
   if (!active_ || failed_) return fail("inactive flush");

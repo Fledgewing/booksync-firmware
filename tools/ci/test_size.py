@@ -90,15 +90,25 @@ class SizeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as directory:
             mapping = Path(directory) / 'firmware.map'
             mapping.write_text('_ZN17ReadingSyncUpload5statsEv')
+            def tool_output(elf, decoded_map):
+                def output(command, **kwargs):
+                    if command[0] == 'target-nm':
+                        return elf
+                    if kwargs.get('input') == elf:
+                        return elf
+                    self.assertEqual(kwargs.get('input'), mapping.read_text())
+                    return decoded_map
+                return output
+
             # Isolate map proof from ELF proof: ELF is clean but the map is bad.
             for demangled, message in [('ReadingSyncUpload::stats()', 'retired writer symbols in map'),
                                        ('HomeActivity::render()', 'native Home/catalog symbols'),
                                        ('OpdsBookBrowserActivity::render()', 'native Home/catalog symbols')]:
-                with patch.object(guard.subprocess, 'check_output', side_effect=['localSave', demangled]):
+                with patch.object(guard.subprocess, 'check_output', side_effect=tool_output('localSave', demangled)):
                     with self.assertRaisesRegex(RuntimeError, message):
                         guard.check('firmware.elf', 'target-nm', mapping)
             with patch.object(guard.subprocess, 'check_output',
-                              side_effect=['booksync::showHome', 'EpubReaderActivity::render()']):
+                              side_effect=tool_output('booksync::showHome', 'EpubReaderActivity::render()')):
                 guard.check('firmware.elf', 'target-nm', mapping)
 
 if __name__ == '__main__':

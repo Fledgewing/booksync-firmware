@@ -199,7 +199,7 @@ def inspect_native_storage(stream, prefix):
         text(data[104 + server:], 128, True)
         require(number(data, 100, 4) == checksum(data[104:], checksum(data[:100])))
         return {'format': 'BUI1', 'bytes': len(data), 'valid': True}
-    replica = prefix == b'BNR1'
+    replica = prefix in (b'BNR1', b'BNR2')
     size = 184 if replica else 176
     header = prefix + stream.read(size - 4)
     require(len(header) == size)
@@ -208,7 +208,7 @@ def inspect_native_storage(stream, prefix):
     require(header[13] <= 1)
     identity(header[40:104] if replica else header[28:92])
     if replica:
-        require(header[12] <= 2 and not any(header[14:16]) and not any(header[182:184]))
+        require(header[12] <= (4 if prefix == b'BNR2' else 2) and not any(header[14:16]) and not any(header[182:184]))
         require(any(header[24:40]))
         old, new = number(header, 174, 4), number(header, 178, 4)
         require((not old or 80 <= old <= MAX_BYTES) and 80 <= new <= MAX_BYTES)
@@ -240,17 +240,44 @@ def inspect_native_storage(stream, prefix):
             require(data[:4] == b'BAR1' and data[36:52] == header[24:40] and not data[77])
             require(data[76] in (1, 2))
             if latest:
-                require(data[76] == (1 if not header[12] else 2))
-                require(not header[12] or number(data, 12, 8))
-                require(not header[12] or any(header[136:168]) or data[34] == 2)
+                require(data[76] == (1 if not header[12] else 2) or header[12] == 4)
+                require(header[12] in (0, 4) or number(data, 12, 8))
+                require(header[12] in (0, 3, 4) or any(header[136:168]) or data[34] == 2)
     require(consumed == total and value == wanted and not stream.read(1))
     return {'format': prefix.decode('ascii'), 'bytes': total, 'valid': True}
+
+
+def inspect_annotation_index(stream, prefix):
+    header = prefix + stream.read(88)
+    require(len(header) == 92 and header[12] <= 1 and not any(header[13:16]) and not any(header[90:92]))
+    identity(header[20:84])
+    count = number(header, 16, 4)
+    require(0 < count <= 2048)
+    total, wanted = number(header, 4, 4), number(header, 8, 4)
+    lengths = [number(header, at, 2) for at in (84, 86, 88)]
+    require(all(0 < n <= 128 for n in lengths) and total == 92 + sum(lengths) + 16 * count)
+    value = checksum(header[12:])
+    for length in lengths:
+        data = stream.read(length)
+        require(len(data) == length)
+        text(data, 128, True)
+        value = checksum(data, value)
+    previous = bytes(16)
+    for _ in range(count):
+        data = stream.read(16)
+        require(len(data) == 16 and previous < data)
+        value = checksum(data, value)
+        previous = data
+    require(value == wanted and not stream.read(1))
+    return {'format': 'BNI1', 'bytes': total, 'valid': True}
 
 
 def inspect_stream(stream):
     """Bounded inspection: at most one BAR1 record, never an entire push-down."""
     prefix = stream.read(4)
-    if prefix in (b'BUI1', b'BNR1', b'BNL1'):
+    if prefix == b'BNI1':
+        return inspect_annotation_index(stream, prefix)
+    if prefix in (b'BUI1', b'BNR1', b'BNR2', b'BNL1'):
         return inspect_native_storage(stream, prefix)
     if prefix not in (b'BAF1', b'BAP1'):
         return inspect_record(prefix + stream.read(MAX_BYTES - 3))
