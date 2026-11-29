@@ -49,7 +49,21 @@ SourceFile::SourceFile(const BindingView& binding, Closed closed, void* context)
            binding.path.find('\0') == binding.path.npos;
   if (valid_) std::memcpy(path_.data(), binding.path.data(), binding.path.size());
 }
+SourceFile::SourceFile(Closed closed, void* context) : closed_(closed), context_(context), probe_(true) {}
 SourceFile::~SourceFile() = default;
+bool SourceFile::lookupDigest(std::initializer_list<std::string_view> fields, Revision& output) {
+  output = {};
+  Hash hash;
+  static_assert(sizeof(Hash) <= 256);
+  if (!hash.begin()) return false;
+  for (auto field : fields) {
+    uint8_t size[8];
+    for (unsigned i = 0; i < 8; ++i) size[i] = uint8_t(uint64_t(field.size()) >> (8 * i));
+    if (!hash.add(size, sizeof(size)) ||
+        !hash.add(reinterpret_cast<const uint8_t*>(field.data()), field.size())) return false;
+  }
+  return hash.finish(output.bytes.data());
+}
 bool SourceFile::verify(const SourceIdentity& source, std::string_view path) {
   if (!valid_ || source != source_ || path != path_.data()) {
     LOG_ERR("BSE", "Closed source binding unavailable");
@@ -62,7 +76,7 @@ bool SourceFile::verify(const SourceIdentity& source, std::string_view path) {
 }
 bool SourceFile::fingerprint(const char* path, Revision& output) {
   output = {};
-  if (!valid_ || !path || path[0] != '/' || std::strlen(path) > 1024 || !closed_(context_)) {
+  if ((!valid_ && !probe_) || !closed_ || !path || path[0] != '/' || std::strlen(path) > 1024 || !closed_(context_)) {
     LOG_ERR("BSE", "Closed file fingerprint unavailable");
     return false;
   }

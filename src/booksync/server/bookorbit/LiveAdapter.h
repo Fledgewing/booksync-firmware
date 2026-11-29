@@ -41,6 +41,8 @@ class HttpPort {
   virtual int open(const HttpLogin&, const char* method, std::string_view path, std::string_view payload,
                    size_t maximum) = 0;
   virtual int openStream(const HttpLogin&, const char*, std::string_view, HttpBody, size_t) { return 0; }
+  // Conservative default for injected transports that cannot prove preflight rejection.
+  virtual bool requestStarted() const { return true; }
   virtual int read(char*, size_t) = 0;
   virtual int finish() = 0;
   virtual void close() = 0;
@@ -50,7 +52,9 @@ HttpPort& deviceHttpPort();
 
 class LiveAdapter final : public ServerAdapter {
  public:
-  explicit LiveAdapter(HttpPort& http);
+  using SyncRunner = SyncWorkResult (*)(LiveAdapter&, Account&, HttpPort&, const HttpLogin&, const SyncWorkRequest&,
+                                        SyncPublication&);
+  explicit LiveAdapter(HttpPort& http, SyncRunner runner = nullptr);
   ~LiveAdapter() override;
   const char* serviceLabel() const override { return "BookOrbit"; }
   AuthCapabilities authCapabilities() const override { return {false, true, true, true}; }
@@ -73,6 +77,10 @@ class LiveAdapter final : public ServerAdapter {
   bool cachedAchievementSummary(uint32_t, AchievementSummary&, uint64_t&, bool&) const override;
   CatalogSource* catalogSource() override;
   AuthError sessionError() const override;
+  SyncWorkResult synchronize(Account&, const SyncWorkRequest&, SyncPublication&) override;
+  PhaseOutcome syncPhase(const SyncWriterToken& token, const PhaseRequest& request) override {
+    return phaseCall_ ? phaseCall_(phaseContext_, token, request) : PhaseOutcome::Unavailable;
+  }
   CommandStatus deliver(const SyncWriterToken&, Intent) override { return CommandStatus::Unavailable; }
 
  private:
@@ -99,7 +107,10 @@ class LiveAdapter final : public ServerAdapter {
    private:
     LiveAdapter& adapter_;
   };
+  friend SyncWorkResult runLiveSync(LiveAdapter&, Account&, HttpPort&, const HttpLogin&, const SyncWorkRequest&,
+                                    SyncPublication&);
   HttpPort& http_;
+  SyncRunner runner_;
   LoginTransport authTransport_{*this};
   Auth auth_{authTransport_};
   std::array<std::unique_ptr<HttpLogin>, 10> logins_{};
@@ -107,6 +118,8 @@ class LiveAdapter final : public ServerAdapter {
   std::unique_ptr<Cursor> cursor_;
   HttpLogin* selected_ = nullptr;
   uint32_t nextOwner_ = 1;
+  void* phaseContext_ = nullptr;
+  PhaseOutcome (*phaseCall_)(void*, const SyncWriterToken&, const PhaseRequest&) = nullptr;
   AuthReply stage(LoginKind, std::string_view, std::string_view, std::string_view, bool, std::string_view,
                   std::string_view);
   void finishAuth(bool);

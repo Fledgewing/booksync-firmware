@@ -14,6 +14,7 @@ add_executable(BookSyncIndexTest IndexTest.cpp
   ${REPO_ROOT}/src/booksync/reader/Locator.cpp
   ${REPO_ROOT}/src/booksync/storage/LifecycleJournal.cpp
   ${REPO_ROOT}/src/booksync/services/NativeHistory.cpp
+  ${REPO_ROOT}/src/booksync/storage/NativeArchive.cpp
   ${REPO_ROOT}/src/booksync/services/Layout.cpp
   ${REPO_ROOT}/src/booksync/services/LayoutEditor.cpp
   ${REPO_ROOT}/src/booksync/services/LayoutGeometry.cpp

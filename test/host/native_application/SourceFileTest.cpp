@@ -172,3 +172,19 @@ TEST(SourceFile, CooperativeVerificationUsesWholeContentAndChecksFinalClose) {
   EXPECT_NE(proof.step(256), SourceFile::Step::Verified);
   EXPECT_EQ(card.handles, 0);
 }
+
+
+TEST(SourceFile, InitialProbeHashesWithoutGrantingAnySourceIdentity) {
+  card = {};
+  card.files["/book.epub"] = "synthetic edition";
+  bool allowed = true;
+  SourceFile probe(closed, &allowed);
+  Revision revision;
+  ASSERT_TRUE(probe.fingerprint("/book.epub", revision));
+  EXPECT_EQ(revision, source().revision);
+  EXPECT_FALSE(probe.verify(source(), "/book.epub"));
+  allowed = false;
+  EXPECT_FALSE(probe.fingerprint("/book.epub", revision));
+  EXPECT_EQ(revision, Revision{});
+  EXPECT_EQ(card.handles, 0);
+}

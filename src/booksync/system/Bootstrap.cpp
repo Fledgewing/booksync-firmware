@@ -26,6 +26,8 @@
 #include "CatalogScreen.h"
 #include "DeviceRuntime.h"
 #include "NetworkPhase.h"
+#include "LibrarySync.h"
+#include "booksync/reader/Bridge.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "booksync/services/Layout.h"
 #ifndef SIMULATOR
@@ -94,6 +96,7 @@ Account acquisitionAccounts[8] = {Account(defaultServerAdapter()), Account(defau
 // Serialized boot/main-loop publication only. Future asynchronous auth must
 // hand its result to this main-loop publisher before a presentation can adopt it.
 void publishRetainedAccountView() {
+  reader::setCaptureContext({});
   const auto account = syncAccount.snapshot();
   AccountView value;
   value.ticket = account.ticket;
@@ -104,6 +107,7 @@ void publishRetainedAccountView() {
   value.syncReady = account.syncReady;
   value.catalogReady = account.acquisitionReady;
   value.service = 1;
+  value.selectedService = offlineLibrary().accountView().selectedService;
   value.available = true;
   const auto* label = defaultServerAdapter().serviceLabel();
   if (label) std::snprintf(value.serviceLabel.data(), value.serviceLabel.size(), "%s", label);
@@ -293,17 +297,20 @@ class ShellActivity final : public Activity {
     return widgets && widgets->page().revision ? !widgets->page().textOnly
                                                : std::string_view(Layout::deviceClass()) != "x3";
   }
+  bool homeEditorClosed() const {
+#if CROSSINK_APP_CAP_HOME_EDITOR
+    return editor.panel() == EditorAddRemove::Panel::Closed;
+#else
+    return true;
+#endif
+  }
   Rect homeSafeArea() const {
     // The approved footer is reserved once by tileRect, not again by native
     // button-hint metrics. Bezel-safe bounds still come from the native theme.
-    return UITheme::getInstance().getScreenSafeArea(
-        renderer, !compactHome() || editor.panel() != EditorAddRemove::Panel::Closed, false);
+    return UITheme::getInstance().getScreenSafeArea(renderer, !compactHome() || !homeEditorClosed(), false);
   }
   Rect homeHeader(Rect safe) const {
-    return UITheme::getHeaderRect(renderer,
-                                  compactHome() && editor.panel() == EditorAddRemove::Panel::Closed
-                                      ? 64
-                                      : UITheme::getInstance().getMetrics().headerHeight,
+    return UITheme::getHeaderRect(renderer, compactHome() && homeEditorClosed() ? 64 : UITheme::getInstance().getMetrics().headerHeight,
                                   safe);
   }
   Rect tileRect(uint8_t index) const {
@@ -4604,6 +4611,7 @@ void initializeUpgrade() {
   recoveryRequired = upgrade.recoveryRequired() || restoreUnresolved;
   publishUpgradeState(noticePending, recoveryRequired, dismissUpgradeNotice);
   publishRetainedAccountView();
+  initializeLibrarySync(syncAccount, defaultServerAdapter());
 }
 AccountSnapshot retainedLoginSnapshot(unsigned scope) {
   if (scope == 0) return syncAccount.snapshot();
@@ -4612,6 +4620,7 @@ AccountSnapshot retainedLoginSnapshot(unsigned scope) {
 }
 AuthError removeRetainedLogin(unsigned scope) {
   if (scope >= 10) return AuthError::Invalid;
+  if (!drainLibrarySync()) return AuthError::Unavailable;
   auto& account = scope == 0 ? syncAccount : scope == 1 ? nativeAccount : acquisitionAccounts[scope - 2];
   const auto family = scope == 0   ? legacy::CredentialFamily::LibrarySync
                       : scope == 1 ? legacy::CredentialFamily::NativeSync

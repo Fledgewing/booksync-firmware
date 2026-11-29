@@ -59,7 +59,7 @@ class Cursor:
 
 
 def bound_open(payload, scope, source):
-    require(len(payload) >= 80 and payload[:4] == b'BSO2' and number(payload, 4, 2) != 0)
+    require(len(payload) >= 80 and payload[:4] in (b'BSO2', b'BSO3') and number(payload, 4, 2) != 0)
     lengths = [number(payload, at, 2) for at in (6, 8, 10, 12)]
     require(number(payload, 14, 2) == 0)
     require(all(0 < size <= maximum for size, maximum in zip(lengths, (1024, 128, 128, 1152))))

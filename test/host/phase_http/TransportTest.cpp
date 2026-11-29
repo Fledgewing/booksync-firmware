@@ -528,3 +528,24 @@ TEST_F(FinishWireTest, AuthRejectionPermitsFreshRetryButNeverRetiresPriorUncerta
   EXPECT_EQ(http.calls, 1u);
   EXPECT_EQ(native.mutations, 0u);
 }
+TEST_F(PhaseHttpTest, PhaseMutationEvidenceStaysStickyAcrossLaterAuthenticationRejection) {
+  token([&](const SyncWriterToken& t) {
+    wire.beginPhase();
+    http.response = "{}";
+    http.status = 401;
+    (void)wire.check(t, {Hash, {}, {}, 0}, false);
+    EXPECT_FALSE(wire.mutationPossible());
+    http.status = 201;
+    http.response = "{\"matches\":[{\"hash\":\"" + std::string(Hash) + "\",\"bookId\":7,\"bookFileId\":9}]}";
+    (void)wire.check(t, {Hash, {}, {}, 0}, false);
+    EXPECT_TRUE(wire.mutationPossible());
+    http.status = 401;
+    (void)wire.check(t, {Hash, {}, {}, 0}, false);
+    EXPECT_TRUE(wire.mutationPossible());
+    wire.beginPhase();
+    EXPECT_FALSE(wire.mutationPossible());
+    http.status = 0;
+    (void)wire.check(t, {Hash, {}, {}, 0}, false);
+    EXPECT_TRUE(wire.mutationPossible());
+  });
+}

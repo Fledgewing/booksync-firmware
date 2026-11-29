@@ -158,3 +158,45 @@ TEST_F(LiveAdapterTest, FailedFramingKeepsThePreviousSavedAwardsAndMarksThemStal
 TEST_F(LiveAdapterTest, RemovedLoginCannotExposeItsCachedAwards) {
  ASSERT_EQ(restore(first,"first"),AuthError::None);auto owner=first.snapshot().syncOwner;ASSERT_TRUE(adapter.requestAchievementSummary(owner));ASSERT_EQ(adapter.removeLogin(LoginKind::Sync,owner),AuthError::None);AchievementSummary out;uint64_t revision;bool stale;EXPECT_FALSE(adapter.cachedAchievementSummary(owner,out,revision,stale));EXPECT_FALSE(adapter.requestAchievementSummary(owner));
 }
+
+namespace {
+unsigned syncRuns = 0;
+bool syncAllowed = true;
+bool syncPermit() { return syncAllowed; }
+bool syncEntropy(uint8_t*, size_t, void*) { return false; }
+SyncWorkResult syncRunner(LiveAdapter&, Account& account, HttpPort&, const HttpLogin& login,
+                         const SyncWorkRequest& request, SyncPublication& publication) {
+  ++syncRuns;
+  EXPECT_EQ(login.owner, account.snapshot().syncOwner);
+  EXPECT_EQ(login.kind, LoginKind::Sync);
+  EXPECT_EQ(request.owner.owner, account.snapshot().ticket.owner);
+  publication.catalog = true;
+  return SyncWorkResult::Complete;
+}
+}
+TEST(LiveSyncRegistration, UsesOnlyExactRetainedSessionAndReleasesItBeforeReturning) {
+  Http http;
+  LiveAdapter adapter(http, syncRunner);
+  Account account(adapter);
+  CredentialCapture capture;
+  char key[] = "0123456789abcdef0123456789abcdef";
+  ASSERT_TRUE(capture.capture(LoginKind::Sync, "synthetic-origin", "synthetic-user", key, 32, true));
+  ASSERT_EQ(account.restoreLogin(capture, account.snapshot().ticket), AuthError::None);
+  SyncWorkRequest request{account.snapshot().ticket, "synthetic-device", syncPermit, syncEntropy, nullptr};
+  SyncPublication publication;
+  syncRuns = 0;
+  syncAllowed = true;
+  EXPECT_EQ(adapter.synchronize(account, request, publication), SyncWorkResult::Complete);
+  EXPECT_TRUE(publication.catalog);
+  EXPECT_EQ(syncRuns, 1u);
+  EXPECT_EQ(adapter.catalogSource(), nullptr);
+  EXPECT_EQ(http.calls, 0u);
+  request.owner.epoch++;
+  EXPECT_EQ(adapter.synchronize(account, request, publication), SyncWorkResult::Unavailable);
+  EXPECT_FALSE(publication.catalog);
+  EXPECT_EQ(syncRuns, 1u);
+  request.owner = account.snapshot().ticket;
+  syncAllowed = false;
+  EXPECT_EQ(adapter.synchronize(account, request, publication), SyncWorkResult::Unavailable);
+  EXPECT_EQ(syncRuns, 1u);
+}

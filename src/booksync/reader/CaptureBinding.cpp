@@ -19,6 +19,19 @@ void put(char* p, size_t n) {
 uint16_t get(const char* p) { return uint8_t(p[0]) | (uint16_t(uint8_t(p[1])) << 8); }
 }  // namespace
 storage::JournalResult Capture::open(std::string_view path, uint16_t format, const CaptureBinding& binding) {
+  return publishOpen(path, format, binding, nullptr);
+}
+storage::JournalResult Capture::inspect(std::string_view path, uint16_t format, const CaptureBinding& binding,
+                                        Sample sample) {
+  if (sample.pageBegin != sample.pageEnd || sample.hasStats || sample.sessionSeconds || sample.forwardTurns ||
+      sample.observedAt || sample.totalSeconds || sample.nativeSessions)
+    return storage::JournalResult::Invalid;
+  sample.nativeOpen = journal_.sequence() + 1;
+  if (!sample.nativeOpen || sample.pageEnd > 50001) return storage::JournalResult::Invalid;
+  return publishOpen(path, format, binding, &sample);
+}
+storage::JournalResult Capture::publishOpen(std::string_view path, uint16_t format, const CaptureBinding& binding,
+                                            const Sample* inspection) {
   using storage::JournalResult;
   if (id_ || !format || !text(path, 1024) || !storage::valid(binding.source) || !text(binding.scope.server, 128) ||
       !text(binding.scope.account, 128) || binding.proof.empty() || binding.proof.size() > MaxProof)
@@ -33,7 +46,7 @@ storage::JournalResult Capture::open(std::string_view path, uint16_t format, con
     return JournalResult::IoError;
   }
   memset(bytes.get(), 0, Header);
-  memcpy(bytes.get(), "BSO2", 4);
+  memcpy(bytes.get(), inspection ? "BSO3" : "BSO2", 4);
   put(bytes.get() + 4, format);
   put(bytes.get() + 6, path.size());
   put(bytes.get() + 8, binding.scope.server.size());
@@ -47,10 +60,17 @@ storage::JournalResult Capture::open(std::string_view path, uint16_t format, con
     memcpy(bytes.get() + cursor, value.data(), value.size());
     cursor += value.size();
   }
-  const auto result =
-      journal_.enqueue({0, "native", "local-unbound", "native-source", {bytes.get(), size}, {}, 0}, id_);
+  char checkpoint[140]{};
+  if (inspection) encodeSample(*inspection, true, true, checkpoint);
+  const auto result = journal_.enqueue(
+      {0, inspection ? binding.scope.server : "native", inspection ? binding.scope.account : "local-unbound",
+       "native-source", {bytes.get(), size}, inspection ? std::string_view(checkpoint, sizeof(checkpoint)) : std::string_view{}, 0}, id_);
   if (result == JournalResult::Ok) {
     bound_ = true;
+    if (inspection) {
+      previous_ = *inspection;
+      sampled_ = closed_ = true;
+    }
     boundSource_ = binding.source;
     memcpy(boundServer_.data(), binding.scope.server.data(), binding.scope.server.size());
     memcpy(boundAccount_.data(), binding.scope.account.data(), binding.scope.account.size());
@@ -67,7 +87,8 @@ bool Capture::decodeOpen(std::string_view payload, OpenCapture& opened) {
   if (payload.substr(0, 4) == "BSO1") {
     if (payload.size() != 8 + pathBytes) return false;
     value.path = payload.substr(8);
-  } else if (payload.substr(0, 4) == "BSO2") {
+  } else if (payload.substr(0, 4) == "BSO2" || payload.substr(0, 4) == "BSO3") {
+    value.inspection = payload.substr(0, 4) == "BSO3";
     if (payload.size() < Header || payload[14] || payload[15]) return false;
     const size_t serverBytes = get(payload.data() + 8), accountBytes = get(payload.data() + 10),
                  proofBytes = get(payload.data() + 12);

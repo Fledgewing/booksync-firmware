@@ -5,6 +5,7 @@
 #include "booksync/interface/Models.h"
 #include "booksync/services/AuthAdapter.h"
 #include "booksync/storage/LifecycleJournal.h"
+#include "SyncWork.h"
 
 namespace booksync {
 class SyncOwner;
@@ -70,6 +71,11 @@ class ServerAdapter : public AuthAdapter {
   virtual bool startCatalog(std::string_view) { return false; }
   virtual AuthError sessionError() const { return AuthError::Unavailable; }
   virtual DownloadSource* downloadSource() { return nullptr; }
+  // Sole admitted worker only. Native evidence, catalog and phase composition
+  // remain behind this neutral boundary. Publication is adopted after join.
+  virtual SyncWorkResult synchronize(Account&, const SyncWorkRequest&, SyncPublication&) {
+    return SyncWorkResult::Unavailable;
+  }
   virtual PhaseOutcome syncPhase(const SyncWriterToken&, const PhaseRequest&) { return PhaseOutcome::Unavailable; }
   virtual PhaseOutcome finishPhase(const SyncWriterToken&, const FinishRequest&) { return PhaseOutcome::Unavailable; }
   virtual CommandStatus deliver(const SyncWriterToken& token, Intent intent) = 0;

@@ -44,16 +44,8 @@ storage::JournalResult Capture::open(std::string_view path, uint16_t nativeForma
   if (result == storage::JournalResult::Ok && captureChanged) captureChanged();
   return result;
 }
-storage::JournalResult Capture::update(Sample sample, bool closed) {
-  if (!id_ || (closed_ && !closed)) return storage::JournalResult::Invalid;
-  if (bound_) sample.nativeOpen = id_;
-  sample.openingTotalSeconds = sampled_ ? previous_.openingTotalSeconds : sample.totalSeconds;
-  sample.openingCounter = sampled_ ? previous_.openingCounter : sample.counter;
-  if (sampled_ && previous_ == sample && closed_ == closed) return storage::JournalResult::Ok;
-  if (bound_ && (sample.pageBegin > sample.pageEnd || sample.pageEnd > 50001 || (closed_ && previous_ != sample)))
-    return storage::JournalResult::Invalid;
-  char bytes[Bytes + 24]{};  // 140-byte versioned sample, below the 256-byte stack bound.
-  memcpy(bytes, bound_ ? "BSC2" : "BSC1", 4);
+void Capture::encodeSample(const Sample& sample, bool closed, bool bound, char* bytes) {
+  memcpy(bytes, bound ? "BSC2" : "BSC1", 4);
   bytes[4] = closed;
   bytes[5] = sample.hasSourceOffset;
   bytes[6] = sample.hasStats;
@@ -70,15 +62,28 @@ storage::JournalResult Capture::update(Sample sample, bool closed) {
   bytes[93] = sample.backupBytes;
   bytes[94] = static_cast<char>(sample.nativeSessions);
   bytes[95] = static_cast<char>(sample.nativeSessions >> 8);
-  put(bytes + 96, sampled_ ? previous_.openingTotalSeconds : sample.totalSeconds);
-  const auto& openingCounter = sampled_ ? previous_.openingCounter : sample.counter;
+  put(bytes + 96, sample.openingTotalSeconds);
+  const auto& openingCounter = sample.openingCounter;
   memcpy(bytes + 100, openingCounter.data(), openingCounter.size());
-  if (bound_) {
+  if (bound) {
     put(bytes + Bytes, sample.pageBegin);
     put(bytes + Bytes + 4, sample.pageEnd);
     putWide(bytes + Bytes + 8, sample.observedAt, 8);
     putWide(bytes + Bytes + 16, sample.nativeOpen, 8);
   }
+}
+storage::JournalResult Capture::update(Sample sample, bool closed) {
+  if (!id_ || (closed_ && !closed)) return storage::JournalResult::Invalid;
+  if (bound_) sample.nativeOpen = id_;
+  sample.openingTotalSeconds = sampled_ ? previous_.openingTotalSeconds : sample.totalSeconds;
+  sample.openingCounter = sampled_ ? previous_.openingCounter : sample.counter;
+  if (sampled_ && previous_ == sample && closed_ == closed) return storage::JournalResult::Ok;
+  if (bound_ && (sample.pageBegin > sample.pageEnd || sample.pageEnd > 50001 || (closed_ && previous_ != sample)))
+    return storage::JournalResult::Invalid;
+  char bytes[Bytes + 24]{};  // 140-byte versioned sample, below the 256-byte stack bound.
+  sample.openingTotalSeconds = sampled_ ? previous_.openingTotalSeconds : sample.totalSeconds;
+  sample.openingCounter = sampled_ ? previous_.openingCounter : sample.counter;
+  encodeSample(sample, closed, bound_, bytes);
   const auto result = journal_.checkpoint(id_, {bytes, bound_ ? sizeof(bytes) : Bytes});
   if (result == storage::JournalResult::Ok) {
     previous_ = sample;

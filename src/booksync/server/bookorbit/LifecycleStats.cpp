@@ -60,7 +60,7 @@ PhaseOutcome LifecycleStats::run(const SyncWriterToken& token, const PhaseReques
       !evidence_.load(request.entry, input) || input.syncOwner != account.syncOwner ||
       input.scope.server != request.entry.adapter || input.scope.account != request.entry.owner ||
       input.source != match.source || !input.history || !input.history->available() || !input.open ||
-      !input.capturedAt || input.begin > input.end || input.end > input.history->count() ||
+      (!input.capturedAt && input.begin != input.end) || input.begin > input.end || input.end > input.history->count() ||
       (input.history->capped() && input.end == input.history->count()))
     return unavailable();
   if (resumed) {

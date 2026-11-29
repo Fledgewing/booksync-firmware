@@ -95,6 +95,7 @@ bool PhaseHttp::writeRecord(void* raw, std::string_view value) {
 MatchResult PhaseHttp::perform(std::string_view path, ReplyKind kind) {
   if (!permitted_()) return MatchResult::Unavailable;
   status_ = http_.openStream(login_, "POST", path, payload_.body(), Catalog::MaxPageBytes);
+  recordMutation();
   payload_.close();
   if (status_ != 200 && status_ != 201) {
     const auto result = statusResult(status_);
@@ -318,6 +319,7 @@ ProgressReply PhaseHttp::request(const SyncWriterToken&, std::string_view method
         !payload_.integerField(",\"timestamp\":", query.capturedAt) || !payload_.raw("}") || !payload_.seal())
       return {};
     status_ = http_.openStream(login_, "PUT", path, payload_.body(), Catalog::MaxPageBytes);
+    recordMutation();
   } else {
     payload_.close();
     status_ = http_.open(login_, "GET", path, {}, Catalog::MaxPageBytes);
@@ -700,6 +702,7 @@ MatchResult PhaseHttp::finishStatus(const SyncWriterToken&, uint64_t book, Readi
       !payload_.textField("{\"status\":", status) || !payload_.raw("}") || !payload_.seal())
     return MatchResult::Unavailable;
   status_ = http_.openStream(login_, "PUT", finishRoute_.data(), payload_.body(), Catalog::MaxPageBytes);
+  recordMutation();
   payload_.close();
   const auto reply = finishReply(true, false, 0);
   return reply.result == MatchResult::Ok && reply.value.status != desired ? MatchResult::Uncertain : reply.result;
@@ -709,6 +712,7 @@ MatchResult PhaseHttp::finishRating(const SyncWriterToken&, uint64_t book, uint8
       !(rating ? payload_.integer(rating) : payload_.raw("null")) || !payload_.raw("}") || !payload_.seal())
     return MatchResult::Unavailable;
   status_ = http_.openStream(login_, "PUT", finishRoute_.data(), payload_.body(), Catalog::MaxPageBytes);
+  recordMutation();
   payload_.close();
   const auto reply = finishReply(false, true, 0);
   return reply.result == MatchResult::Ok && reply.value.rating != rating ? MatchResult::Uncertain : reply.result;

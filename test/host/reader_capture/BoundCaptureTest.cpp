@@ -101,7 +101,7 @@ TEST(BoundCapture, TruncatedOrUnknownRecordsNeverProduceBindingEvidence) {
   for (size_t length = 0; length < entry.payload.size(); ++length)
     EXPECT_FALSE(Capture::decodeOpen(entry.payload.substr(0, length), output)) << length;
   std::string unknown(entry.payload);
-  unknown[3] = '3';
+  unknown[3] = '4';
   EXPECT_FALSE(Capture::decodeOpen(unknown, output));
 }
 TEST(BoundCapture, EveryCloseCutRetainsWholeSourceBoundCheckpoint) {
@@ -283,4 +283,45 @@ TEST(BoundCapture, StandaloneIdentityClaimRejectsChangedProvenanceBytes) {
   buffer[4] ^= 64;  // Still a nonzero open ID; integrity must cover provenance too.
   IdentityClaim output;
   EXPECT_FALSE(IdentityClaimCodec::decode(bytes, output));
+}
+TEST(BoundCapture, InspectionIsAtomicClosedEvidenceWithoutAReadingVisit) {
+  card = {};
+  LifecycleJournal journal(paths);
+  ASSERT_EQ(journal.recover(), JournalResult::Ok);
+  Capture capture(journal);
+  Sample sample{};
+  sample.pageBegin = sample.pageEnd = 7;
+  ASSERT_EQ(capture.inspect("/book.epub", 1, {source(), {"server", "account"}, "proof"}, sample), JournalResult::Ok);
+  char bytes[4096];
+  JournalEntry entry;
+  ASSERT_EQ(journal.read(capture.id(), entry, bytes, sizeof(bytes)), JournalResult::Ok);
+  EXPECT_EQ(entry.adapter, "server");
+  EXPECT_EQ(entry.owner, "account");
+  OpenCapture open;
+  ASSERT_TRUE(Capture::decodeOpen(entry.payload, open));
+  EXPECT_TRUE(open.inspection);
+  EXPECT_TRUE(open.bound);
+  bool closed = false;
+  ASSERT_TRUE(Capture::decode(entry.checkpoint, sample, closed));
+  EXPECT_TRUE(closed);
+  EXPECT_EQ(sample.nativeOpen, capture.id());
+  EXPECT_EQ(sample.observedAt, 0);
+  EXPECT_EQ(sample.pageBegin, sample.pageEnd);
+  EXPECT_FALSE(sample.hasStats);
+}
+TEST(BoundCapture, InspectionCannotInventPageHistoryOrReadingTime) {
+  card = {};
+  LifecycleJournal journal(paths);
+  ASSERT_EQ(journal.recover(), JournalResult::Ok);
+  const CaptureBinding binding{source(), {"server", "account"}, "proof"};
+  for (unsigned field = 0; field < 4; ++field) {
+    Capture capture(journal);
+    Sample sample{};
+    if (field == 0) sample.pageEnd = 1;
+    if (field == 1) sample.sessionSeconds = 1;
+    if (field == 2) sample.forwardTurns = 1;
+    if (field == 3) sample.hasStats = true;
+    EXPECT_EQ(capture.inspect("/book", 1, binding, sample), JournalResult::Invalid);
+  }
+  EXPECT_EQ(journal.pending(), 0);
 }

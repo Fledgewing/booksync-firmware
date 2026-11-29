@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <memory>
+#include <initializer_list>
 
 #include "Identity.h"
 
@@ -13,6 +14,9 @@ class SourceFile final {
  public:
   using Closed = bool (*)(void*);
   SourceFile(const BindingView& binding, Closed closed, void* context);
+  // Initial read-only digest before independent identity issuance. This grants
+  // fingerprint access only; verify() still requires a retained F08 binding.
+  SourceFile(Closed closed, void* context);
   ~SourceFile();
   SourceFile(const SourceFile&) = delete;
   SourceFile& operator=(const SourceFile&) = delete;
@@ -29,6 +33,8 @@ class SourceFile final {
   bool begin(const SourceIdentity&, std::string_view path);
   Step step(uint16_t allowance = 256);
   Step result() const { return result_; }
+  // Length-framed routing digest only. Never issues identity or source proof.
+  static bool lookupDigest(std::initializer_list<std::string_view>, Revision&);
 
  private:
   struct Hash;
@@ -38,7 +44,7 @@ class SourceFile final {
   std::unique_ptr<Hash> hash_;
   Closed closed_;
   void* context_;
-  bool valid_ = false, sized_ = false;
+  bool valid_ = false, sized_ = false, probe_ = false;
   uint64_t offset_ = 0, size_ = 0;
   Step result_ = Step::Unavailable;
 };

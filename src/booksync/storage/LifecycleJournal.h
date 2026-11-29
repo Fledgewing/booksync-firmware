@@ -34,6 +34,13 @@ class LifecycleJournal {
   // Atomically retire a known rejection; preserve capture, checkpoint and acks.
   JournalResult notCommitted(uint64_t id, LifecyclePhase phase);
   JournalResult acknowledge(uint64_t id, LifecyclePhase phase, std::string_view checkpoint);
+  // Local producer archival, never a remote acknowledgement. Caller excludes
+  // all producers/readers. Exact immutable F07 bytes must be durably published
+  // before native/local-unbound records can release capacity. IDs never reset.
+  JournalResult copyNativeSnapshot(PublishPaths archive, char* scratch, size_t capacity);
+  JournalResult retireNativeSnapshot(PublishPaths archive, char* scratch, size_t capacity);
+  uint64_t sequence() const { return ready_ ? nextId_ - 1 : 0; }
+  static bool validateSnapshot(FsFile& file, void* context) { return validate(file, context); }
   JournalResult finish(uint64_t id);  // Caller also proves adapter reconciliation before removal.
   // Returned views expire when the caller-owned bounded buffer is reused.
   JournalResult read(uint64_t id, JournalEntry& entry, char* buffer, size_t capacity);
@@ -53,5 +60,8 @@ class LifecycleJournal {
   enum class Change { Append, Checkpoint, Attempt, NotCommitted, Acknowledge, Finish };
   JournalResult change(Change kind, uint64_t id, const JournalEntry& entry, uint8_t bit);
   static bool validate(FsFile& file, void*);
+  bool nativeOnly(char*, size_t);
+  bool archivePaths(PublishPaths) const;
+  bool sameSnapshot(const char* archive, char*, size_t);
 };
 }  // namespace booksync::storage

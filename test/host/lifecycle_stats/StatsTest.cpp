@@ -401,3 +401,16 @@ TEST(PageCaptureTest, FailedFlushSurvivesReaderDestructionAndRetainsTheOriginalB
   EXPECT_EQ(e.open, 2);
   EXPECT_EQ(e.seconds, 10);
 }
+TEST_F(LifecycleStatsTest, EmptyInspectionRangeNeedsNoClockAndSendsNoStatistics) {
+  adapter.evidence.input.begin = adapter.evidence.input.end = 70;
+  adapter.evidence.input.capturedAt = 0;
+  EXPECT_EQ(step(), SyncResult::Advanced);
+  EXPECT_EQ(read().acknowledged, 3);
+  EXPECT_EQ(adapter.remote.calls, 0);
+}
+TEST_F(LifecycleStatsTest, UnknownClockNeverUploadsNonemptyHistory) {
+  adapter.evidence.input.capturedAt = 0;
+  EXPECT_EQ(step(), SyncResult::Unavailable);
+  EXPECT_EQ(adapter.remote.calls, 0);
+  EXPECT_EQ(read().acknowledged, 1);
+}

@@ -7,9 +7,22 @@
 #include "booksync/interface/Commands.h"
 #include "booksync/interface/Models.h"
 #include "booksync/interface/PersonalWidgets.h"
+#include "booksync/interface/Delivery.h"
+#include "booksync/storage/Identity.h"
 #include "booksync/services/widgets/BookList.h"
 #include "booksync/services/widgets/Collections.h"
 namespace booksync {
+struct LibrarySyncPorts {
+  void* context = nullptr;
+  bool (*select)(void*, uint8_t) = nullptr;
+  bool (*request)(void*, DeliveryTicket) = nullptr;
+};
+// Main-loop composition only. Selection must persist before public adoption;
+// request queues work and performs no transport or filesystem operation.
+void bindLibrarySync(LibrarySyncPorts);
+// Main-loop adoption only after worker join, with rendering excluded. This
+// recovers a stable scoped projection; paint reads cached values only.
+void publishSyncCatalog(storage::ScopeView, DeliveryTicket, bool online);
 class RemindersFacade;
 void publishBatteryHistoryDirectory(std::string_view);
 struct NativeWordRequest;

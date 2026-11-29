@@ -82,7 +82,7 @@ bool NativeEvidence::load(const storage::JournalEntry& entry, MatchInput& input)
            proof.substr(4, 32),
            proof.substr(40, title),
            proof.substr(40 + title),
-           sample.observedAt,
+           open.inspection ? 0 : sample.observedAt,
            rows,
            count,
            aliases_,
@@ -98,7 +98,7 @@ bool NativeEvidence::load(const storage::JournalEntry& entry, StatsInput& input)
   reader::Sample sample;
   bool closed = false;
   if (matched.native.substr(0, 4) != "BSC2" || !reader::Capture::decode(matched.native, sample, closed) || !closed ||
-      !sample.observedAt || !pages_.available() || sample.pageEnd > pages_.count())
+      (!sample.observedAt && (!open.inspection || sample.pageBegin != sample.pageEnd)) || !pages_.available() || sample.pageEnd > pages_.count())
     return false;
   input = {scope_,           session_.syncOwner, open.binding.source,
            &pages_,          sample.nativeOpen,  sample.observedAt,

@@ -2,6 +2,7 @@
 #include "LiveAdapter.h"
 #include "AchievementCache.h"
 #include "AchievementSummary.h"
+#include "booksync/services/Account.h"
 
 #include <Logging.h>
 #include <Memory.h>
@@ -32,7 +33,7 @@ struct LiveAdapter::Cursor final : CatalogTransport {
   int finish() override { return http.finish(); }
   void close() override { http.close(); }
 };
-LiveAdapter::LiveAdapter(HttpPort& http) : http_(http) {}
+LiveAdapter::LiveAdapter(HttpPort& http, SyncRunner runner) : http_(http), runner_(runner) {}
 LiveAdapter::~LiveAdapter() { endSyncSession(); }
 AuthReply LiveAdapter::stage(LoginKind kind, std::string_view origin, std::string_view user, std::string_view secret,
                              bool derived, std::string_view identity, std::string_view authorization) {
@@ -111,6 +112,16 @@ bool LiveAdapter::selectSyncSession(uint32_t owner) {
     }
   }
   return false;
+}
+SyncWorkResult LiveAdapter::synchronize(Account& account, const SyncWorkRequest& request, SyncPublication& publication) {
+  publication = {};
+  const auto current = account.snapshot();
+  if (!runner_ || !request.permitted || !request.permitted() || !request.entropy || request.device.empty() ||
+      current.ticket.owner != request.owner.owner || current.ticket.epoch != request.owner.epoch ||
+      !selectSyncSession(current.syncOwner)) return SyncWorkResult::Unavailable;
+  const auto result = runner_(*this, account, http_, *selected_, request, publication);
+  endSyncSession();
+  return result;
 }
 void LiveAdapter::endSyncSession() {
   if (cursor_) cursor_->catalog.cancel();

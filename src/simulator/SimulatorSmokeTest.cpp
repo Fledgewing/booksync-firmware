@@ -25,6 +25,7 @@
 #include "../../test/simulator/CredentialsScenario.h"
 #include "../../test/simulator/CatalogJobsScenario.h"
 #include "../../test/simulator/LiveAdapterScenario.h"
+#include "../../test/simulator/LibrarySyncScenario.h"
 #include "../../test/simulator/NativeEvidenceScenario.h"
 #include "../../test/simulator/NativeApplicationScenario.h"
 
@@ -12280,6 +12281,7 @@ void prepareSimulatorSmokeState() {
   runNativeEvidenceScenario();
   runNativeApplicationScenario();
   runLiveAdapterScenario();
+  runLibrarySyncScenario();
   runFilePublishScenario();
   runLifecycleMatchScenario();
   runLifecycleStatsScenario();

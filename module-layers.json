@@ -4461,6 +4461,17 @@
       "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals.",
       "role": "hal-wrapper"
     },
+    "lib/hal/HalSyncNetwork.h": {
+      "role": "hal-wrapper",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work.",
+      "includes": [
+        "WiFi.h",
+        "cstddef",
+        "cstdint",
+        "esp_random.h",
+        "openssl/rand.h"
+      ]
+    },
     "lib/hal/HalSystem.cpp": {
       "includes": [
         "AppVersion.h",
@@ -10395,6 +10406,10 @@
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
       "role": "interface"
     },
+    "src/booksync/interface/WidgetBuild.h": {
+      "role": "interface",
+      "rationale": "Compile-time per-profile Home widget availability; shared registry gates Library-facing editor and projections without I/O or runtime allocation."
+    },
     "src/booksync/interface/Word.h": {
       "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
       "role": "interface"
@@ -10659,6 +10674,18 @@
       "rationale": "F46a private retained connector ownership and admitted bounded HTTP spooling behind the neutral adapter factory; catalog normalization reuses F16; no UI or scheduling.",
       "role": "server"
     },
+    "src/booksync/server/bookorbit/LiveSync.cpp": {
+      "role": "server",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work."
+    },
+    "src/booksync/server/bookorbit/LiveSync.h": {
+      "role": "server",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work."
+    },
+    "src/booksync/server/bookorbit/LiveSyncPhases.cpp": {
+      "role": "server",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work."
+    },
     "src/booksync/server/bookorbit/NativeAnnotationLedger.cpp": {
       "rationale": "F46 native annotation storage: closed-file streaming projection, full scoped provenance and restart-safe publication; runtime scheduling is separate.",
       "role": "server"
@@ -10762,6 +10789,14 @@
     "src/booksync/server/bookorbit/SyncBuild.py": {
       "build_hook": "sync-options",
       "rationale": "F46 build-only private sync cohort: scoped LTO, stable build-local objects and final frame evidence; C3 shares register-save prologues across BookSync. Native reader and SDK compilation remain unchanged. This declared bridge executes only during physical builds, with no startup, UI, network or writer.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/SyncScopes.cpp": {
+      "rationale": "F46c2 private immutable connector namespace authority: independent random server/account UUIDs, opaque lookup integrity and atomic create-only persistence; no credential bytes, network or UI.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/SyncScopes.h": {
+      "rationale": "F46c2 private immutable connector namespace authority: independent random server/account UUIDs, opaque lookup integrity and atomic create-only persistence; no credential bytes, network or UI.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/TransportTrust.cpp": {
@@ -11202,6 +11237,10 @@
       "rationale": "F17 worker-only single sync lease and bounded serial phase delivery; uses neutral adapter and durable journal only.",
       "role": "services"
     },
+    "src/booksync/services/SyncWork.h": {
+      "role": "services",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work."
+    },
     "src/booksync/services/WordWorker.cpp": {
       "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
       "role": "services"
@@ -11494,6 +11533,14 @@
       "rationale": "F07 worker-only bounded lifecycle envelopes, checkpoint/ack persistence and recovery over F06 HAL publication; no UI or transport edges.",
       "role": "storage"
     },
+    "src/booksync/storage/NativeArchive.cpp": {
+      "rationale": "F46c2 exact immutable native producer generations and streaming monotonic manifest; archive-before-capacity-release preserves F09 history/raw observations with no remote ack, identity inference or legacy-file mutation.",
+      "role": "storage"
+    },
+    "src/booksync/storage/NativeArchive.h": {
+      "rationale": "F46c2 exact immutable native producer generations and streaming monotonic manifest; archive-before-capacity-release preserves F09 history/raw observations with no remote ack, identity inference or legacy-file mutation.",
+      "role": "storage"
+    },
     "src/booksync/storage/PageJournal.cpp": {
       "rationale": "F18b bounded append-only page history; F06 complete segment publication, F07 version/CRC/recovery and non-eviction rules. No transport or UI. Fixed 50k-row cap reserves a durable gap marker.",
       "role": "storage"
@@ -11533,6 +11580,14 @@
     "src/booksync/storage/SeriesQueueStore.h": {
       "rationale": "F36c fixed versioned scoped queue/index storage and immutable projection; streamed F15 publication, no implicit repair/eviction or execution.",
       "role": "storage"
+    },
+    "src/booksync/storage/ServiceChoice.cpp": {
+      "role": "storage",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work."
+    },
+    "src/booksync/storage/ServiceChoice.h": {
+      "role": "storage",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work."
     },
     "src/booksync/storage/SourceAuthority.cpp": {
       "rationale": "F46b1 create-only source identity authority with independent entropy-issued UUIDs, exact revision and scope; current-only validation forbids rollback/reissue on corruption.",
@@ -11755,6 +11810,14 @@
       "rationale": "F30: bounded OTA feed decoding and release trust verification; no Library writer, live feed, UI or installer.",
       "role": "system"
     },
+    "src/booksync/system/LibrarySync.cpp": {
+      "role": "system",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work."
+    },
+    "src/booksync/system/LibrarySync.h": {
+      "role": "system",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work."
+    },
     "src/booksync/system/Memory.cpp": {
       "rationale": "F11 worker-only bounded resource admission and PSRAM-first data allocation; main-loop display ownership uses HAL and F10 leases, never UI or backend protocol.",
       "role": "system"
@@ -11896,6 +11959,14 @@
     },
     "src/booksync/system/SleepRuntime.h": {
       "rationale": "F42 bounded main-loop sleep pass, immutable Library-only cached presentation and safe ownership retirement; no transport, extra framebuffer or new artwork.",
+      "role": "system"
+    },
+    "src/booksync/system/SyncRuntime.cpp": {
+      "rationale": "F46c2 allocation-free main-loop scheduling: selected retained account, reader deferral, coalesced explicit/Wi-Fi/periodic opportunities and one joined worker; no protocol, UI, filesystem or transport execution.",
+      "role": "system"
+    },
+    "src/booksync/system/SyncRuntime.h": {
+      "rationale": "F46c2 allocation-free main-loop scheduling: selected retained account, reader deferral, coalesced explicit/Wi-Fi/periodic opportunities and one joined worker; no protocol, UI, filesystem or transport execution.",
       "role": "system"
     },
     "src/booksync/system/Update.cpp": {
@@ -13394,6 +13465,7 @@
         "booksync/system/BatteryRuntime.h",
         "booksync/system/Bootstrap.h",
         "booksync/system/DustRuntime.h",
+        "booksync/system/LibrarySync.h",
         "booksync/system/NetworkPhase.h",
         "booksync/system/ReminderPresenter.h",
         "booksync/system/SleepRuntime.h",
@@ -16064,10 +16136,6 @@
       "includes": [],
       "rationale": "Native portal source; scanned alongside generated output for backend leakage.",
       "role": "retained-resource"
-    },
-    "src/booksync/interface/WidgetBuild.h": {
-      "role": "interface",
-      "rationale": "Compile-time per-profile Home widget availability; shared registry gates Library-facing editor and projections without I/O or runtime allocation."
     }
   },
   "generators": {

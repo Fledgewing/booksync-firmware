@@ -327,6 +327,92 @@ JournalResult LifecycleJournal::change(Change kind, uint64_t id, const JournalEn
   ready_ = true;
   return JournalResult::Ok;
 }
+bool LifecycleJournal::nativeOnly(char* scratch, size_t capacity) {
+  uint64_t id = 0;
+  uint16_t seen = 0;
+  JournalResult result;
+  while ((result = next("native", "local-unbound", id, id)) == JournalResult::Ok) {
+    JournalEntry entry;
+    if (read(id, entry, scratch, capacity) != JournalResult::Ok || entry.acknowledged || entry.attempting) return false;
+    ++seen;
+  }
+  return result == JournalResult::NotFound && seen == count_;
+}
+bool LifecycleJournal::archivePaths(PublishPaths archive) const {
+  if (!FilePublish::pathsValid(archive)) return false;
+  for (const char* target : {archive.current, archive.staging, archive.backup})
+    for (const char* source : {paths_.current, paths_.staging, paths_.backup})
+      if (!std::strcmp(target, source)) return false;
+  return true;
+}
+bool LifecycleJournal::sameSnapshot(const char* archive, char* scratch, size_t capacity) {
+  if (!selected_ || !scratch || capacity < 512) return false;
+  // Two caller-owned 256-byte slots avoid concurrent readers, including on FAT.
+  for (size_t offset = 0; offset < bytes_;) {
+    const size_t n = std::min<size_t>(256, bytes_ - offset);
+    auto source = Storage.open(selected_, O_RDONLY);
+    const bool sourceOk =
+        source && source.fileSize() == bytes_ && source.seekSet(offset) && source.read(scratch, n) == int(n);
+    const bool sourceClosed = close(source);
+    if (!sourceOk || !sourceClosed) return false;
+    auto target = Storage.open(archive, O_RDONLY);
+    const bool targetOk =
+        target && target.fileSize() == bytes_ && target.seekSet(offset) && target.read(scratch + 256, n) == int(n);
+    const bool targetClosed = close(target);
+    if (!targetOk || !targetClosed || std::memcmp(scratch, scratch + 256, n)) return false;
+    offset += n;
+  }
+  return true;
+}
+JournalResult LifecycleJournal::copyNativeSnapshot(PublishPaths archive, char* scratch, size_t capacity) {
+  if (!archivePaths(archive) || !scratch || capacity < 3 * MaxIdentity + MaxPayload + MaxCheckpoint)
+    return error(JournalResult::Invalid);
+  if (verify() != JournalResult::Ok) return error(JournalResult::RecoveryRequired);
+  if (!count_ || !nativeOnly(scratch, capacity)) return error(JournalResult::Invalid);
+  FilePublish writer(archive, validate);
+  if (Storage.exists(archive.current) || Storage.exists(archive.backup)) {
+    return writer.confirm() && sameSnapshot(archive.current, scratch, capacity)
+               ? JournalResult::Ok
+               : error(JournalResult::RecoveryRequired);
+  }
+  if (!writer.begin(bytes_)) return error(JournalResult::IoError);
+  auto source = Storage.open(selected_, O_RDONLY);
+  bool ok = bool(source);
+  for (size_t left = bytes_; ok && left;) {
+    const size_t n = std::min<size_t>(left, 256);
+    ok = source.read(scratch, n) == int(n) && writer.write(scratch, n);
+    left -= n;
+  }
+  const bool closed = close(source);
+  if (!ok || !closed || (!writer.finishNew() && !writer.confirm()) || !sameSnapshot(archive.current, scratch, capacity))
+    return error(JournalResult::IoError);
+  return JournalResult::Ok;
+}
+JournalResult LifecycleJournal::retireNativeSnapshot(PublishPaths archive, char* scratch, size_t capacity) {
+  if (!archivePaths(archive) || !scratch || capacity < 3 * MaxIdentity + MaxPayload + MaxCheckpoint)
+    return error(JournalResult::Invalid);
+  if (verify() != JournalResult::Ok) return error(JournalResult::RecoveryRequired);
+  FilePublish preserved(archive, validate);
+  if (!preserved.confirm()) return error(JournalResult::RecoveryRequired);
+  if (!count_) return JournalResult::Ok;
+  if (!nativeOnly(scratch, capacity) || !sameSnapshot(archive.current, scratch, capacity))
+    return error(JournalResult::Invalid);
+  ready_ = false;
+  FilePublish writer(paths_, validate);
+  if (!writer.begin(Header + Trailer)) return error(JournalResult::IoError);
+  uint8_t h[Header]{};
+  std::memcpy(h, "BSLJ", 4);
+  put(h + 4, Version, 4);
+  put(h + 8, nextId_, 8);
+  put(h + 20, Header + Trailer, 4);
+  Output output(writer);
+  if (!output.write(h, sizeof(h)) || !output.finish() || !writer.finish()) return error(JournalResult::IoError);
+  selected_ = paths_.current;
+  count_ = 0;
+  bytes_ = Header + Trailer;
+  ready_ = true;
+  return JournalResult::Ok;
+}
 JournalResult LifecycleJournal::read(uint64_t id, JournalEntry& entry, char* buffer, size_t capacity) {
   if (!ready_) return error(JournalResult::RecoveryRequired);
   if (!selected_) return JournalResult::NotFound;

@@ -1,0 +1,126 @@
+#include <gtest/gtest.h>
+
+#include "booksync/system/SyncRuntime.h"
+using namespace booksync;
+namespace {
+struct Fixture : testing::Test {
+  unsigned starts = 0, cancels = 0;
+  bool admit = true;
+  SyncCompletion completion = SyncCompletion::Pending;
+  SyncContext state{{1, 1}, 100, true, true, true, false, false};
+  SyncRuntime runtime{{this, start, cancel, poll}};
+  static bool start(void* raw, const SyncContext&) {
+    auto& f = *static_cast<Fixture*>(raw);
+    ++f.starts;
+    return f.admit;
+  }
+  static void cancel(void* raw) { ++static_cast<Fixture*>(raw)->cancels; }
+  static SyncCompletion poll(void* raw) { return static_cast<Fixture*>(raw)->completion; }
+};
+}  // namespace
+TEST_F(Fixture, SubmissionOnlyQueuesAndReadingDefersTheFirstOpportunity) {
+  state.reading = true;
+  runtime.observe(state);
+  EXPECT_TRUE(runtime.request(state.owner));
+  EXPECT_EQ(starts, 0);
+  runtime.tick(state);
+  EXPECT_EQ(starts, 0);
+  state.reading = false;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 1);
+  EXPECT_TRUE(runtime.running());
+}
+TEST_F(Fixture, MissingChoiceCredentialsOrActivationNeverStarts) {
+  for (unsigned i = 0; i < 3; ++i) {
+    auto blocked = state;
+    if (i == 0) blocked.selected = false;
+    if (i == 1) blocked.credentials = false;
+    if (i == 2) blocked.activated = false;
+    runtime.tick(blocked);
+    EXPECT_FALSE(runtime.request(blocked.owner));
+  }
+  EXPECT_EQ(starts, 0);
+}
+TEST_F(Fixture, PeriodicCadenceIsBoundedAndTheWorkersOwnConnectionDoesNotRetrigger) {
+  runtime.tick(state);
+  ASSERT_EQ(starts, 1);
+  state.wifi = true;
+  runtime.tick(state);
+  completion = SyncCompletion::Complete;
+  runtime.tick(state);
+  completion = SyncCompletion::Pending;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 1);
+  state.now += SyncRuntime::PeriodMs - 1;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 1);
+  ++state.now;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 2);
+}
+TEST_F(Fixture, ExternalWifiUpAndExplicitIntentEachQueueOneOpportunity) {
+  runtime.tick(state);
+  completion = SyncCompletion::Complete;
+  runtime.tick(state);
+  completion = SyncCompletion::Pending;
+  state.wifi = true;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 2);
+  EXPECT_TRUE(runtime.request(state.owner));
+  EXPECT_TRUE(runtime.request(state.owner));
+  completion = SyncCompletion::Complete;
+  runtime.tick(state);
+  completion = SyncCompletion::Pending;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 3);
+}
+TEST_F(Fixture, AccountSwitchCancelsAndWaitsForTheOldWorkerBeforeStartingNewScope) {
+  runtime.tick(state);
+  state.owner = {2, 2};
+  runtime.tick(state);
+  runtime.tick(state);
+  EXPECT_EQ(cancels, 1);
+  EXPECT_EQ(starts, 1);
+  EXPECT_FALSE(runtime.request({1, 1}));
+  completion = SyncCompletion::Complete;
+  runtime.tick(state);
+  completion = SyncCompletion::Pending;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 2);
+}
+TEST_F(Fixture, AdmissionRetryAndContinuationAreThrottledAcrossClockWrap) {
+  state.now = UINT32_MAX - 200;
+  admit = false;
+  runtime.tick(state);
+  ASSERT_EQ(starts, 1);
+  state.now += SyncRuntime::RetryMs - 1;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 1);
+  admit = true;
+  ++state.now;
+  runtime.tick(state);
+  ASSERT_EQ(starts, 2);
+  completion = SyncCompletion::More;
+  runtime.tick(state);
+  completion = SyncCompletion::Pending;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 2);
+  state.now += SyncRuntime::RetryMs;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 3);
+}
+TEST_F(Fixture, ReadingOrRevocationCancelsOnlyOnceAndNeverStartsASecondWriter) {
+  runtime.tick(state);
+  state.reading = true;
+  runtime.tick(state);
+  runtime.tick(state);
+  EXPECT_EQ(cancels, 1);
+  completion = SyncCompletion::Complete;
+  runtime.tick(state);
+  completion = SyncCompletion::Pending;
+  state.selected = false;
+  state.reading = false;
+  state.now += SyncRuntime::PeriodMs;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 1);
+}
