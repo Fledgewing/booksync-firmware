@@ -44,6 +44,8 @@
 #include "booksync/ui/widgets/Continue.h"
 #include "booksync/ui/widgets/Clock.h"
 #include "booksync/ui/widgets/Achievements.h"
+#include "booksync/ui/widgets/Dust.h"
+#include "booksync/ui/widgets/Dust.h"
 #include "booksync/ui/widgets/Forecast.h"
 #include "booksync/ui/widgets/YearAgo.h"
 #include "booksync/ui/widgets/Goal.h"
@@ -105,6 +107,16 @@ class HomeSettingsActivity;
 HomeSettingsActivity* homeSettingsScene = nullptr;
 #endif
 class HomeSettingsActivity final : public Activity {
+#if CROSSINK_APP_CAP_DUST_HISTORY
+  // One cached cover and fixed text/geometry scratch, owned by this Home.
+  // All preparation occurs in loop; paint reads these values only.
+  CoverBitmap dustCoverBitmap{};
+  BookKey dustCoverKey{};
+  CoverReference dustCoverReference{};
+  bool dustCoverKnown = false, dustCoverRequested = false;
+  mutable widgets::DustDrawing dustDrawing{};
+  mutable char dustCaption[256]{};
+#endif
   uint8_t focus = 0;
   const bool returnEditor;
   void leaveSettings() {
@@ -213,6 +225,16 @@ class ShellActivity final : public Activity {
   mutable widgets::StatsDrawing statsDrawing;
   mutable widgets::AchievementDrawing awardDrawing;
   mutable char awardCaptionBuffer[384]{};
+#if CROSSINK_APP_CAP_DUST_HISTORY
+  // One cached cover and fixed text/geometry scratch, owned by this Home.
+  // All preparation occurs in loop; paint reads these values only.
+  CoverBitmap dustCoverBitmap{};
+  BookKey dustCoverKey{};
+  CoverReference dustCoverReference{};
+  bool dustCoverKnown = false, dustCoverRequested = false;
+  mutable widgets::DustDrawing dustDrawing{};
+  mutable char dustCaption[256]{};
+#endif
   uint8_t focus = 0, focusRow = 0;
   bool lastAvailable = false;
   static bool deviceNavigation(void* context, DeviceCommand command) {
@@ -306,6 +328,8 @@ class ShellActivity final : public Activity {
   }
   const char* kindTitle(WidgetKind kind) const {
     switch (kind) {
+      case WidgetKind::Dust:
+        return tr(STR_HOME_DUST);
       case WidgetKind::Clock:
         return tr(STR_HOME_CLOCK);
       case WidgetKind::Moon:
@@ -320,8 +344,10 @@ class ShellActivity final : public Activity {
   }
   bool retryVisible(uint8_t index) const {
     return widgets && index < widgets->page().count &&
-           (widgets->page().widgets[index].kind == WidgetKind::Achievements
+           (widgets->page().widgets[index].kind == WidgetKind::Dust ? !widgets->page().textOnly && widgetBox(index).width >= 420 && widgetBox(index).height >= 104 : widgets->page().widgets[index].kind == WidgetKind::Achievements
                 ? widgetBox(index).width >= 350 && widgetBox(index).height >= 104
+           (widgets->page().widgets[index].kind == WidgetKind::Dust
+                ? !widgets->page().textOnly && widgetBox(index).width >= 420 && widgetBox(index).height >= 104
             : isTimeWidget(widgets->page().widgets[index].kind) ? widgets::timeBoxFits(widgetBox(index))
                                                                 : true);
   }
@@ -472,6 +498,208 @@ class ShellActivity final : public Activity {
         std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), "%s", tr(STR_HOME_SAVED_SNAPSHOT));
       awardText(rect, drawing.savedCell, awardCaptionBuffer, 115);
     }
+  }
+  int dustAdvance(const char* text, int scale, bool bold = false) const {
+    const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    int pixels = 0;
+    const auto* cursor = reinterpret_cast<const unsigned char*>(text);
+    while (*cursor) {
+      const auto cp = utf8NextCodepoint(&cursor);
+      int32_t advance = 0;
+      int top = 0;
+      if (renderer.getCodepointMetrics(UI_10_FONT_ID, cp, style, advance, top))
+        pixels += (advance * scale / 256 + 8) / 16;
+    }
+    return pixels;
+  }
+  void dustText(Rect rect, WidgetCell cell, const char* text, int scale = 128, bool bold = false) const {
+#if CROSSINK_APP_CAP_DUST_HISTORY
+    if (cell.width <= 0 || cell.height <= 0) return;
+    if (text != dustCaption) std::snprintf(dustCaption, sizeof(dustCaption), "%s", text);
+    if (dustAdvance(dustCaption, scale, bold) > cell.width) {
+      const int ellipsis = dustAdvance("…", scale, bold);
+      int pixels = 0;
+      size_t kept = 0;
+      const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+      const auto* cursor = reinterpret_cast<const unsigned char*>(dustCaption);
+      while (*cursor) {
+        const auto cp = utf8NextCodepoint(&cursor);
+        int32_t advance = 0;
+        int top = 0;
+        if (!renderer.getCodepointMetrics(UI_10_FONT_ID, cp, style, advance, top)) break;
+        const int next = (advance * scale / 256 + 8) / 16;
+        if (pixels + next + ellipsis > cell.width) break;
+        pixels += next;
+        kept = cursor - reinterpret_cast<const unsigned char*>(dustCaption);
+      }
+      if (kept + 4 < sizeof(dustCaption)) std::memcpy(dustCaption + kept, "…", 4);
+    }
+    paintTimeText(rect, cell, dustCaption, UI_10_FONT_ID, scale, bold);
+#else
+    (void)rect;
+    (void)cell;
+    (void)text;
+    (void)scale;
+    (void)bold;
+#endif
+  }
+  bool prepareDustCover() {
+#if CROSSINK_APP_CAP_DUST_HISTORY
+    const DustWidget* picked = nullptr;
+    if (widgets)
+      for (uint8_t i = 0; i < widgets->page().count; ++i) {
+        const auto* value = widgets->dustCard(i);
+        if (value && widgetBox(i).width >= 420 && widgetBox(i).height >= 104 &&
+            widgets::Dust::dustState(*value) == TimeCardState::Ready) {
+          picked = value;
+          break;
+        }
+      }
+    if (!picked) {
+      const bool changed = dustCoverKnown;
+      dustCoverKnown = false;
+      dustCoverRequested = false;
+      dustCoverReference = {};
+      return changed;
+    }
+    if (!dustCoverRequested || !(dustCoverKey == picked->book.key)) {
+      dustCoverKey = picked->book.key;
+      dustCoverKnown = false;
+      dustCoverReference = {};
+      dustCoverRequested = true;
+      library.requestCover(dustCoverKey);  // Existing post-paint intent, never file work here.
+    }
+    const auto reference = library.coverReference(dustCoverKey);
+    if (!reference.id || reference == dustCoverReference) return false;
+    dustCoverReference = reference;
+    dustCoverKnown = library.readCover(reference, dustCoverBitmap) && dustCoverBitmap.width && dustCoverBitmap.height &&
+                     dustCoverBitmap.width <= CoverWidth && dustCoverBitmap.height <= CoverHeight &&
+                     dustCoverBitmap.width == reference.width && dustCoverBitmap.height == reference.height;
+    if (!dustCoverKnown) {
+      dustCoverBitmap.width = dustCoverBitmap.height = 0;
+    }
+    return true;
+#else
+    return false;
+#endif
+  }
+  void paintDust(uint8_t index, Rect rect, bool selected) const {
+    renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
+    if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
+#if CROSSINK_APP_CAP_DUST_HISTORY
+    const auto* value = widgets->dustCard(index);
+    auto& drawing = dustDrawing;
+    const bool fitted = value ? widgets::Dust::layoutDust(*value, widgetBox(index), drawing) : false;
+    dustText(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_DUST), 192, true);
+    const int ix = rect.x + rect.width - 31, iy = rect.y + 7;
+    static constexpr int8_t icon[][4] = {{4, 4, 18, 4}, {18, 4, 18, 20}, {18, 20, 4, 20}, {4, 20, 4, 4},
+                                         {7, 8, 15, 8}, {7, 12, 15, 12}, {21, 3, 21, 7},  {19, 5, 23, 5}};
+    for (const auto& edge : icon)
+      renderer.drawLine(ix + edge[0] * 21 / 24, iy + edge[1] * 21 / 24, ix + edge[2] * 21 / 24, iy + edge[3] * 21 / 24);
+    if (!fitted) {
+      dustText(rect, {10, 33, rect.width - 20, 30}, value ? tr(STR_HOME_WIDGET_SMALL_TILE) : tr(STR_HOME_NOT_SAVED),
+               179);
+      return;
+    }
+    const auto state = value ? widgets::Dust::dustState(*value) : TimeCardState::Unavailable;
+    if (state != TimeCardState::Ready) {
+      const char* message = state == TimeCardState::Empty         ? tr(STR_HOME_DUST_EMPTY)
+                            : state == TimeCardState::Off         ? tr(STR_HOME_SOURCE_OFF)
+                            : state == TimeCardState::Unsupported ? tr(STR_HOME_DUST_UNSUPPORTED)
+                            : state == TimeCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
+                                                                  : tr(STR_HOME_WIDGET_DATA_ERROR);
+      dustText(rect, drawing.title, message, 179);
+      if (drawing.retryTarget.width) {
+        const auto c = drawing.retryTarget;
+        renderer.drawRoundedRect(rect.x + c.x, rect.y + c.y, c.width, c.height, 1, 6, true);
+        dustText(rect, {c.x + 8, c.y + 17, c.width - 16, 18}, tr(STR_RETRY), 166);
+      }
+      return;
+    }
+    const auto cover = drawing.cover;
+    renderer.drawRect(rect.x + cover.x, rect.y + cover.y, cover.width, cover.height);
+    if (dustCoverKnown && dustCoverKey == value->book.key) {
+      const unsigned stride = (dustCoverBitmap.width + 7) / 8;
+      for (int y = 1; y < cover.height - 1; ++y)
+        for (int x = 1; x < cover.width - 1; ++x) {
+          const unsigned sx = (x - 1) * dustCoverBitmap.width / (cover.width - 2),
+                         sy = (y - 1) * dustCoverBitmap.height / (cover.height - 2);
+          if (!(dustCoverBitmap.pixels[sy * stride + sx / 8] & (0x80 >> (sx % 8))))
+            renderer.drawPixel(rect.x + cover.x + x, rect.y + cover.y + y);
+        }
+    } else {
+      renderer.drawRect(rect.x + cover.x + 10, rect.y + cover.y + 20, 18, 24);
+      renderer.drawLine(rect.x + cover.x + 14, rect.y + cover.y + 20, rect.x + cover.x + 14, rect.y + cover.y + 44);
+      renderer.drawLine(rect.x + cover.x + 17, rect.y + cover.y + 27, rect.x + cover.x + 24, rect.y + cover.y + 27);
+    }
+    dustText(rect, drawing.title, value->book.title[0] ? value->book.title.data() : tr(STR_HOME_DUST_TITLE_UNKNOWN),
+             166, true);
+    if (value->fileAgeKnown) {
+      const uint32_t days = value->fileAgeDays;
+      const uint32_t count = days >= 365 ? days / 365 : days >= 30 ? days / 30 : days;
+      const char* pattern = days >= 365 ? (count == 1 ? tr(STR_HOME_DUST_YEAR_FORMAT) : tr(STR_HOME_DUST_YEARS_FORMAT))
+                            : days >= 30
+                                ? (count == 1 ? tr(STR_HOME_DUST_MONTH_FORMAT) : tr(STR_HOME_DUST_MONTHS_FORMAT))
+                                : (count == 1 ? tr(STR_HOME_DUST_DAY_FORMAT) : tr(STR_HOME_DUST_DAYS_FORMAT));
+      char age[48];
+      std::snprintf(age, sizeof(age), pattern, static_cast<unsigned long>(count));
+      dustText(rect, drawing.age, age, 282, true);
+      const int width = dustAdvance(age, 282, true);
+      dustText(rect, {drawing.age.x + width + 4, drawing.age.y + 12, drawing.age.width - width - 4, 14},
+               tr(STR_HOME_DUST_FILE_AGE), 128);
+    } else
+      dustText(rect, drawing.age, tr(STR_HOME_DUST_AGE_UNKNOWN), 166);
+    char size[32];
+    const auto bytes = value->totalBytes;
+    const char* pattern = bytes >= 1024ull * 1024 * 1024 ? tr(STR_HOME_DUST_GB_FORMAT)
+                          : bytes >= 1024 * 1024         ? tr(STR_HOME_DUST_MB_FORMAT)
+                          : bytes >= 1024                ? tr(STR_HOME_DUST_KB_FORMAT)
+                                                         : tr(STR_HOME_DUST_BYTES_FORMAT);
+    const uint64_t divisor = bytes >= 1024ull * 1024 * 1024 ? 1024ull * 1024 * 1024
+                             : bytes >= 1024 * 1024         ? 1024 * 1024
+                             : bytes >= 1024                ? 1024
+                                                            : 1;
+    std::snprintf(size, sizeof(size), pattern, static_cast<unsigned long long>(bytes / divisor));
+    std::snprintf(dustCaption, sizeof(dustCaption),
+                  value->files == 1 ? tr(STR_HOME_DUST_FILE_POOL_FORMAT) : tr(STR_HOME_DUST_FILES_POOL_FORMAT),
+                  static_cast<unsigned long>(value->files), size);
+    dustText(rect, drawing.poolCaption, dustCaption, 115);
+    for (unsigned button = 0; button < 2; ++button) {
+      const auto c = button ? drawing.next : drawing.open;
+      renderer.drawRoundedRect(rect.x + c.x, rect.y + c.y, c.width, c.height, 1, 23, true);
+      if (selected && focusRow == button)
+        renderer.drawRoundedRect(rect.x + c.x + 2, rect.y + c.y + 2, c.width - 4, c.height - 4, 1, 21, true);
+      const char* caption = button ? tr(STR_HOME_DUST_NEXT) : tr(STR_OPEN);
+      const int textWidth = std::min(dustAdvance(caption, 154, true), c.width - (button ? 28 : 12));
+      const int start = c.x + (c.width - textWidth - (button ? 14 : 0)) / 2;
+      dustText(rect, {start, c.y + 18, textWidth, 17}, caption, 154, true);
+      if (button) {
+        const int x = rect.x + start + textWidth + 5, y = rect.y + c.y + 20;
+        auto dustArrowSegment = [&](int x1, int y1, int x2, int y2) {
+          renderer.drawLine(x + x1 * 3 / 4, y + y1 * 3 / 4, x + x2 * 3 / 4, y + y2 * 3 / 4);
+        };
+        dustArrowSegment(2, 0, 9, 0);
+        dustArrowSegment(9, 0, 12, 4);
+        dustArrowSegment(12, 4, 12, 9);
+        dustArrowSegment(12, 9, 8, 12);
+        dustArrowSegment(8, 12, 2, 12);
+        dustArrowSegment(2, 12, 0, 8);
+        dustArrowSegment(9, 0, 9, 5);
+        dustArrowSegment(9, 5, 5, 3);
+      }
+    }
+    if (value->status.stale) {
+      if (value->status.ageDays)
+        std::snprintf(dustCaption, sizeof(dustCaption), tr(STR_HOME_SAVED_DAYS_FORMAT),
+                      static_cast<unsigned long>(value->status.ageDays));
+      else
+        std::snprintf(dustCaption, sizeof(dustCaption), "%s", tr(STR_HOME_DUST_SAVED_SNAPSHOT));
+      dustText(rect, drawing.saved, dustCaption, 115);
+    }
+#else
+    (void)index;
+    renderer.drawText(UI_10_FONT_ID, rect.x + 10, rect.y + 10, tr(STR_HOME_DUST_UNSUPPORTED));
+#endif
   }
   void paintTimeWidget(uint8_t index, Rect rect, bool selected) const {
     const auto kind = widgets->page().widgets[index].kind;
@@ -667,7 +895,9 @@ class ShellActivity final : public Activity {
     if (kind == WidgetKind::Pages) return tr(STR_HOME_STATS_PAGES);
     if (kind == WidgetKind::Year) return tr(STR_HOME_YEAR_IN_READING);
     if (kind == WidgetKind::Monthly) return tr(STR_HOME_MONTHLY_READING);
+    if (kind == WidgetKind::Dust) return tr(STR_HOME_DUST);
     if (kind == WidgetKind::Achievements) return tr(STR_HOME_AWARDS);
+    if (kind == WidgetKind::Dust) return tr(STR_HOME_DUST);
     if (kind == WidgetKind::Clock) return tr(STR_HOME_CLOCK);
     if (kind == WidgetKind::Moon) return tr(STR_HOME_MOON);
     if (kind == WidgetKind::Week) return tr(STR_HOME_THIS_WEEK);
@@ -1771,8 +2001,11 @@ class ShellActivity final : public Activity {
 #else
     const bool selected = focus == index && !mappedInput.hasTouch();
 #endif
+    if (p.kind == WidgetKind::Dust) { paintDust(index, r, selected); return; }
     if (p.kind == WidgetKind::Achievements) {
       paintAchievements(index, r, selected);
+    if (p.kind == WidgetKind::Dust) {
+      paintDust(index, r, selected);
       return;
     }
     if (isTimeWidget(p.kind)) {
@@ -2618,6 +2851,7 @@ class ShellActivity final : public Activity {
 #if CROSSINK_APP_CAP_HOME_EDITOR && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
       pollContinueArtwork();
 #endif
+      if (prepareDustCover()) requestUpdate();
 #if CROSSINK_APP_CAP_HOME_EDITOR
       if (editor.pollEditor()) {
         if (widgets) {
@@ -2698,8 +2932,9 @@ class ShellActivity final : public Activity {
                 if (widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y)!=255) widgets->retryWidget(i);
                 continue;
               }
-              if (isTimeWidget(widgets->page().widgets[i].kind) &&
-              if ((isTimeWidget(widgets->page().widgets[i].kind) || widgets->page().widgets[i].kind == WidgetKind::Achievements) &&
+              if ((isTimeWidget(widgets->page().widgets[i].kind) || widgets->page().widgets[i].kind == WidgetKind::Achievements || widgets->page().widgets[i].kind == WidgetKind::Dust) &&
+              if ((isTimeWidget(widgets->page().widgets[i].kind) ||
+                   widgets->page().widgets[i].kind == WidgetKind::Dust) &&
                   widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) == 255)
                 continue;
               if (widgets->page().widgets[i].kind==WidgetKind::Battery) {

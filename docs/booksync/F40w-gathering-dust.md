@@ -1,0 +1,9 @@
+# Gathering dust Home widget
+
+Implements the approved compact 2×1 card on X4 Pro and X4 Classic. X3 has no new widget. Depends on the separately reviewed acquisition and eligibility providers (#99 and #101).
+
+The F34 host requests one Library publication, including duplicate placements. The provider owns eligibility, verified source bindings, daily selection, unknown-clock handling and the durable Next intent. The renderer reads the cached DTO and cached cover bitmap; painting performs no storage or network work. A cover key is requested once, and each completed cover reference is copied once outside painting. Missing and pending covers have explicit placeholders. Opening uses the Library book key; Next submits the current publication token. Empty, missing, off, unsupported, oversize and unavailable states expose no book actions. Retry exists only when it fits. File age is displayed only when the provider supplies a known date.
+
+Validation includes 28 independent host cases, 34 retained time-widget cases and 18 isolated simulator scenes on each X4 profile. X3 checks the disabled path. Scenes cover known, empty, not saved, off, unsupported, oversize, unavailable, stale, small, zero age, unknown age, long title, absent cover, pending cover, Open, Next, unknown clock and cover Open. Every scene runs in a fresh process and filesystem, including assertions on provider, cover and action counts.
+
+Hardware verification after coordinator review: on X4 Pro use Settings → Home widgets to add Gathering dust; on Classic use button focus and Confirm. Acquire an unopened file through the existing verified download path, compare the compact card with the approved mockup, try Open and Next, then return Home. Test cold restart versus clean sleep and an unknown clock; unknown eligibility or dates must remain explicit. Do not clear or modify native reader history. No hardware or serial access was performed during implementation.

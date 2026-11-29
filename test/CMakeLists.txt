@@ -343,3 +343,5 @@ add_subdirectory(host/year_ago)
 add_subdirectory(host/achievement_source)
 add_subdirectory(host/achievements_widget)
 add_subdirectory(host/dust_capture)
+
+add_subdirectory(host/dust_widget)

@@ -19,7 +19,7 @@ const Size* sizes(WidgetKind kind, unsigned& count) {
     count = 2;
     return calendarYear;
   }
-  if ((kind == WidgetKind::Monthly || kind == WidgetKind::Records || kind == WidgetKind::Achievements)) {
+  if ((kind == WidgetKind::Monthly || kind == WidgetKind::Records || kind == WidgetKind::Achievements || kind == WidgetKind::Dust)) {
     count = 1;
     return calendarMonth;
   }

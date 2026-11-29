@@ -1,6 +1,7 @@
 #include "../../test/simulator/DustProviderScenario.h"
 #include "../../test/simulator/AcquisitionSourceScenario.h"
 #ifdef SIMULATOR
+#include "../../test/simulator/DustWidgetScenario.h"
 
 #include "SimulatorSmokeTest.h"
 #include "booksync/reader/Locator.h"
@@ -12216,6 +12217,7 @@ void runSimulatorSmokeTestTick() {
   if (batteryWidgetScenario::tick()) return;
   if (yearAgoWidgetScenario::tick()) return;
   if(achievementsWidgetScenario::tick())return;
+  if(dustWidgetScenario::tick())return;
   if (reminderUiScenario::tick()) return;
   if (!presentationKitScenario::tick() && !timeWidgetScenario::tick() && !catalogSurfaceScenario::tick() && !seriesSurfaceScenario::tick() && !upgradeNoticeScenario::tick() &&
       !accountSurfaceScenario::tick() && !editorScenario::tick() &&
