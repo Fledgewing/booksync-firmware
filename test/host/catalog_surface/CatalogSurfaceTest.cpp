@@ -756,6 +756,7 @@ TEST(SeriesGroupPreviews, CachesTwoFourBookWindowsAndProgressWithoutPaintReads) 
   EXPECT_EQ(f.wanted.limit, 2);
   for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
   ASSERT_EQ(ui.catalogResult().count, 2);
+  EXPECT_EQ(ui.catalogControls(), 7);
   EXPECT_EQ(ui.catalogGroupPreviewCount(0), 4);
   EXPECT_EQ(ui.catalogGroupPreviewCount(1), 4);
   EXPECT_STREQ(ui.catalogGroupPreview(1, 3).title.data(), "Preview 1-3");

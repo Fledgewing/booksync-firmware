@@ -7,7 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from series_presentation_checks import check_emphasis, check_footer
+from series_presentation_checks import check_emphasis, check_footer, check_header
 root=Path(__file__).resolve().parents[2]
 profile=sys.argv[1]
 if profile not in ('x4-pro-simulator','x4-classic-simulator','simulator-X3'):
@@ -41,6 +41,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
         boxes = json.loads(geometry.read_text())
         if not boxes: raise SystemExit(f'empty text geometry: {geometry.name}')
         capture = geometry.with_name(geometry.name.replace('.geometry.json', '.pgm'))
+        check_header(capture, boxes)
         check_emphasis(capture, boxes, profile)
         check_footer(capture.stem, boxes, profile)
         for index, a in enumerate(boxes):

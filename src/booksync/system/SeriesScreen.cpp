@@ -377,9 +377,14 @@ class SeriesActivity final : public Activity {
     s.y += seriesScale(16);
     const auto target = headerSearchTarget();
     const int cy = target.y + target.height / 2;
-    BookSyncPresentation::backCapsule(renderer, chrome());
+    const auto back = chrome().back();
+    const int backX = s.x + seriesScale(16);
+    renderer.drawLine(backX + seriesScale(7), cy - seriesScale(9), backX, cy);
+    renderer.drawLine(backX, cy, backX + seriesScale(7), cy + seriesScale(9));
+    BookSyncPresentation::text(renderer, chrome(), Rect{s.x + seriesScale(38), back.y, seriesScale(50), back.height},
+                               tr(STR_BACK), BookSyncPresentation::Type::Value);
     const auto titleInk = renderer.getTextVerticalBounds(titleFont(), tr(STR_SERIES_TITLE), EpdFontFamily::BOLD);
-    text(Rect{s.x + seriesScale(100), cy - (titleInk.top + titleInk.bottom) / 2, s.width - seriesScale(168),
+    text(Rect{s.x + seriesScale(92), cy - (titleInk.top + titleInk.bottom) / 2, s.width - seriesScale(160),
               std::max(titleLine_, titleInk.bottom)},
          tr(STR_SERIES_TITLE), true, titleFont());
     const bool focused =
@@ -918,9 +923,9 @@ class SeriesActivity final : public Activity {
     for (uint8_t i = 0; i < actionCount(); ++i) {
       const auto a = actionRect(i);
       const bool disabled = series_.scene() == SeriesScene::Count && i == 1 && !series_.countValid();
-      const bool primary = series_.scene() == SeriesScene::Count                                               ? i == 1
-                           : series_.scene() == SeriesScene::Preview || series_.scene() == SeriesScene::Review ? i == 0
-                                                                                                               : false;
+      const bool primary = series_.scene() == SeriesScene::Count    ? i == 1
+                           : series_.scene() == SeriesScene::Review ? i == 0
+                                                                    : false;
       action(a, actionLabel(i, buffer, sizeof(buffer)),
              !CROSSINK_APP_CAP_TOUCH && series_.scene() != SeriesScene::Count && focus_ == rows + i, disabled, primary);
     }

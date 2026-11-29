@@ -92,8 +92,6 @@ Frame frame(const GfxRenderer& r, bool touch, bool textDevice) {
 }
 int font(Type type, bool textDevice) {
   switch (type) {
-    case Type::SurfaceTitle:
-      return UI_12_FONT_ID;
     case Type::Title:
       return textDevice ? UI_12_FONT_ID : BITTER_14_FONT_ID;
     case Type::Label:

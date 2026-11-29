@@ -489,9 +489,22 @@ class CatalogActivity final : public Activity {
     const auto bounds = f.area;
     f.area.y += f.unit(16);
     f.area.height -= f.unit(16);
-    kit::backCapsule(renderer, f);
+    const auto back = f.back();
+#ifdef SIMULATOR
+    catalogBackLink = Rect{bounds.x + f.unit(12), back.y, f.unit(76), back.height};
+    if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
+      if (FILE* trace = std::fopen(path, "a")) {
+        std::fprintf(trace, "frame %d %d %d %d\n", bounds.x, bounds.y, bounds.width, bounds.height);
+        std::fclose(trace);
+      }
+    }
+#endif
+    const int backX = bounds.x + f.unit(16), backY = back.y + back.height / 2;
+    renderer.drawLine(backX + f.unit(7), backY - f.unit(9), backX, backY);
+    renderer.drawLine(backX, backY, backX + f.unit(7), backY + f.unit(9));
+    kit::text(renderer, f, Rect{backX + f.unit(22), back.y, f.unit(50), back.height}, tr(STR_BACK), kit::Type::Value);
     hit(f.back(), 0, 8);
-    kit::text(renderer, f, Rect{bounds.x + f.unit(100), bounds.y + f.unit(21), bounds.width - f.unit(168), f.unit(48)},
+    kit::text(renderer, f, Rect{bounds.x + f.unit(92), bounds.y + f.unit(21), bounds.width - f.unit(160), f.unit(48)},
               tr(STR_CATALOG_TITLE), kit::Type::SurfaceTitle);
     const auto search = f.icon();
     kit::headerAction(renderer, f, nullptr, true,
@@ -1100,18 +1113,6 @@ class CatalogActivity final : public Activity {
 #endif
     hitCount_ = 0;
     renderer.clearScreen();
-    if (catalog_->catalogSeriesGroups()) {
-#ifdef SIMULATOR
-      const bool capture = std::getenv("BOOKSYNC_SERIES_SURFACES");
-      if (capture) seriesScenarioBeginGeometry();
-#endif
-      seriesGroups();
-#ifdef SIMULATOR
-      BookSyncPresentation::setGeometrySink(nullptr);
-#endif
-      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-      return;
-    }
     const auto s = safe();
     textContainer_ = s;
 #ifdef SIMULATOR
@@ -1124,6 +1125,18 @@ class CatalogActivity final : public Activity {
       if (FILE* trace = std::fopen(path, "w")) std::fclose(trace);
     }
 #endif
+    if (catalog_->catalogSeriesGroups()) {
+#ifdef SIMULATOR
+      const bool capture = std::getenv("BOOKSYNC_SERIES_SURFACES");
+      if (capture) seriesScenarioBeginGeometry();
+#endif
+      seriesGroups();
+#ifdef SIMULATOR
+      BookSyncPresentation::setGeometrySink(nullptr);
+#endif
+      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+      return;
+    }
     BookSyncPresentation::header(renderer, presentation(),
                                  catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard ? tr(STR_CATALOG_TITLE)
                                  : catalog_->catalogPanel() == CatalogSurface::Panel::Browse

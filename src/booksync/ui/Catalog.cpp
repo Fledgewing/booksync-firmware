@@ -222,7 +222,7 @@ uint8_t CatalogSurface::catalogControls() const {
   if (dialog_ != Dialog::None) return 2;
   if (panel_ == Panel::Dashboard) return 14;  // Shelf headers/books and four compact tiles.
   if (panel_ == Panel::Browse) return catalogBrowseCount();
-  if (panel_ == Panel::Groups) return catalogVisibleRows() * 2 + 4;
+  if (panel_ == Panel::Groups) return catalogVisibleRows() * 2 + (catalogSeriesGroups() ? 3 : 4);
   if (panel_ == Panel::Sources && (state_ == State::Unsupported || state_ == State::Empty)) return 0;
   if (state_ == State::Error || state_ == State::NotSaved || state_ == State::Empty ||
       inlineError_ == DownloadError::NoSpace)
@@ -241,7 +241,7 @@ bool CatalogSurface::catalogControlEnabled(uint8_t index) const {
     const uint8_t item = shelf ? index - 6 : index - 1;
     return shelf < covers_.windowCount && item < covers_.windows[shelf].count;
   }
-  if (panel_ == Panel::Groups && index == catalogVisibleRows() * 2 + 3) return true;
+  if (panel_ == Panel::Groups && !catalogSeriesGroups() && index == catalogVisibleRows() * 2 + 3) return true;
   if (panel_ == Panel::Groups && index >= catalogVisibleRows() + 3) {
     const auto group = index - catalogVisibleRows() - 3;
     return group < result_.count && result_.membershipComplete && result_.entries[group].books > 1;
@@ -798,7 +798,7 @@ CommandStatus CatalogSurface::activateCatalog() {
     browseCatalog(catalogBrowseRootAt(focus_));
     return CommandStatus::Accepted;
   }
-  if (panel_ == Panel::Groups && focus_ == catalogVisibleRows() * 2 + 3) {
+  if (panel_ == Panel::Groups && !catalogSeriesGroups() && focus_ == catalogVisibleRows() * 2 + 3) {
     panel_ = Panel::Books;
     current_.root = CatalogRoot::All;
     current_.offset = focus_ = 0;
