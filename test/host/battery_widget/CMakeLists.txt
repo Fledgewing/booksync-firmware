@@ -34,6 +34,7 @@ add_executable(BookSyncBatteryLibraryTest LibraryTest.cpp
   ${REPO_ROOT}/src/booksync/storage/Identity.cpp
   ${REPO_ROOT}/src/booksync/services/DeviceIndex.cpp
   ${REPO_ROOT}/src/booksync/services/ReadModel.cpp
+  ${REPO_ROOT}/src/booksync/services/widgets/Continue.cpp
   ${REPO_ROOT}/src/booksync/reader/Capture.cpp
   ${REPO_ROOT}/src/booksync/reader/IdentityClaim.cpp
   ${REPO_ROOT}/src/booksync/reader/CaptureBinding.cpp
