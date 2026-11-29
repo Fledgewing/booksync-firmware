@@ -4,6 +4,7 @@ add_executable(BookSyncNativePersonalTest NativePersonalTest.cpp SavedNativePass
   ${REPO_ROOT}/src/booksync/services/PersonalWorker.cpp
   ${REPO_ROOT}/src/booksync/reader/CaptureBinding.cpp
   ${REPO_ROOT}/src/booksync/reader/Capture.cpp
+  ${REPO_ROOT}/src/booksync/reader/IdentityClaim.cpp
   ${REPO_ROOT}/src/booksync/services/NativeYearAgo.cpp
   ${REPO_ROOT}/src/booksync/services/ReadingStats.cpp
   ${REPO_ROOT}/src/booksync/storage/PageJournal.cpp
