@@ -35,6 +35,7 @@ class WidgetHost {
   WidgetView view(uint8_t widget) const;
   const BatteryWidgetValue* batteryCard(uint8_t widget) const;
   const YearAgoWidget* yearAgoCard(uint8_t widget) const;
+  const AchievementWidget* achievementCard(uint8_t widget) const;
   const StatsCard* statsCard(uint8_t widget) const;
   const StatsYear* statsYear(uint8_t widget) const;
   const StatsMonths* statsMonths(uint8_t widget) const;
@@ -61,6 +62,8 @@ class WidgetHost {
   PersonalWidgetBatch personal_{};
   DeliveryTicket statsAccount_{};
   TimeWidgetBatch time_{};
+  AchievementWidget achievements_{};
+  DeliveryTicket achievementAccount_{};
   WindowBatchRequest batch_{};
   uint8_t wanted_ = 0;
   bool pending_ = true, accepted_ = false;

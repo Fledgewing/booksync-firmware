@@ -786,3 +786,10 @@ TEST_F(IndexTest, X3RejectsRawBatteryBatchesWithoutSourceReads) {
  WindowBatchRequest request;request.count=1;request.windows[0]={0,1,LibraryBytes,WindowSource::Unknown};request.battery=true;
  card.events.clear();EXPECT_FALSE(library.requestBatch(request));BatteryWidgetValue out;library.readBatteryWidget(out);EXPECT_EQ(out.state,StatsCardState::NotSaved);EXPECT_TRUE(card.events.empty());leaveLocalLibrary();
 }
+#include "booksync/interface/Achievements.h"
+TEST(ReadModel, AccountAwardsChargeTheirOwnPayloadAlongsideStatistics) {
+ WindowBatchRequest batch;batch.count=1;batch.windows[0].limit=1;batch.rows=1;batch.achievements=true;
+ constexpr auto metadata=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows;
+ batch.bytes=metadata+sizeof(BookRow)+sizeof(AchievementWidget)-1;EXPECT_FALSE(ReadModel::accepts(batch));++batch.bytes;EXPECT_TRUE(ReadModel::accepts(batch));
+ batch.statsWidgets=statsWidgetBit(StatsWidget::Week);EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(StatsWidgetBatch);EXPECT_TRUE(ReadModel::accepts(batch));
+}

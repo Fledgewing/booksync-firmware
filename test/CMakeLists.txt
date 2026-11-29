@@ -341,3 +341,4 @@ add_subdirectory(host/native_yearago)
 
 add_subdirectory(host/year_ago)
 add_subdirectory(host/achievement_source)
+add_subdirectory(host/achievements_widget)

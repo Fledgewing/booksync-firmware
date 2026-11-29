@@ -80,6 +80,7 @@ struct WindowBatchRequest {
   uint32_t personalPick = 0;
   uint8_t timeWidgets = 0;
   bool battery = false;
+  bool achievements = false;
 };
 struct WindowSpan {
   WindowRequest request{};

@@ -7,6 +7,7 @@
 #include "booksync/ui/widgets/Shelf.h"
 #include "booksync/ui/widgets/TimeDrawing.h"
 #include "booksync/ui/widgets/YearAgo.h"
+#include "booksync/ui/widgets/Achievements.h"
 namespace booksync {
 void WidgetHost::enter(uint8_t page) {
   wanted_ = page;
@@ -22,10 +23,11 @@ bool WidgetHost::pollWidgets() {
       layout.cols > 12 || layout.rows > 12 || layout.title.back())
     return false;
   const auto accountTicket = library_.accountView().ticket;
-  if (batch_.statsWidgets &&
+  if ((batch_.statsWidgets || batch_.achievements) &&
       (accountTicket.owner != statsAccount_.owner || accountTicket.epoch != statsAccount_.epoch)) {
     pending_ = true;
     stats_.requested = 0;
+    achievements_.clear();
   }
   if (personal_.yearAgo.status.owner &&
       (personal_.yearAgo.status.owner!=accountTicket.owner || personal_.yearAgo.status.accountEpoch!=accountTicket.epoch)) {
@@ -41,8 +43,11 @@ bool WidgetHost::pollWidgets() {
     battery_.clear();
     for (auto& statsValue : stats_.cards) statsValue.clear();
     time_ = {};
+    achievements_.clear();
+    achievementAccount_=accountTicket;
     for (uint8_t i = 0; i < page_.count; ++i) {
       const auto& p = page_.widgets[i];
+      if(p.kind==WidgetKind::Achievements && !page_.textOnly){batch_.achievements=true;batch_.windows[i]={0,1,LibraryBytes,WindowSource::Unknown};continue;}
       if (isTimeWidget(p.kind) && !page_.textOnly) {
         batch_.timeWidgets |= timeWidgetBit(p.kind == WidgetKind::Clock ? TimeWidget::Clock : TimeWidget::Moon);
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
@@ -100,6 +105,7 @@ bool WidgetHost::pollWidgets() {
       }
     }
     if (batch_.timeWidgets) library_.readTimeWidgets(time_);
+    if(batch_.achievements)library_.readAchievements(achievements_);
     return true;
   }
   return changed;
@@ -149,6 +155,12 @@ WidgetView WidgetHost::view(uint8_t widget) const {
     const auto state=widgets::YearAgo::datedState(*value);
     const auto mapped=state==PersonalCardState::Ready?WidgetState::Known:state==PersonalCardState::Empty?WidgetState::Empty:state==PersonalCardState::Off?WidgetState::Off:state==PersonalCardState::Unsupported?WidgetState::Unsupported:state==PersonalCardState::Oversize?WidgetState::Oversize:state==PersonalCardState::Unavailable?WidgetState::Error:WidgetState::NotSaved;
     return {mapped,nullptr,value->status.total,0,value->status.stale};
+}
+  if(page_.widgets[widget].kind==WidgetKind::Achievements){
+    const auto* value=achievementCard(widget);if(!value)return {};
+    const auto state=widgets::Achievements::awardState(*value);
+    const auto mapped=state==TimeCardState::Ready?WidgetState::Known:state==TimeCardState::Empty?WidgetState::Empty:state==TimeCardState::Off?WidgetState::Off:state==TimeCardState::Unsupported?WidgetState::Unsupported:state==TimeCardState::Oversize?WidgetState::Oversize:state==TimeCardState::Unavailable?WidgetState::Error:WidgetState::NotSaved;
+    return {mapped,nullptr,0,0,value->status.stale};
   }
   if (isStatsWidget(page_.widgets[widget].kind)) {
     const auto* statsValue = statsCard(widget);
@@ -227,6 +239,12 @@ const YearAgoWidget* WidgetHost::yearAgoCard(uint8_t widget)const{
  if(personal_.yearAgo.status.owner && (personal_.yearAgo.status.owner!=statsAccount_.owner || personal_.yearAgo.status.accountEpoch!=statsAccount_.epoch))return nullptr;
  return &personal_.yearAgo;
 }
+const AchievementWidget* WidgetHost::achievementCard(uint8_t widget)const{
+ const auto current=library_.accountView().ticket;
+ if(widget>=page_.count||page_.textOnly||page_.widgets[widget].kind!=WidgetKind::Achievements||!batch_.achievements||current.owner!=achievementAccount_.owner||current.epoch!=achievementAccount_.epoch)return nullptr;
+ if(achievements_.status.state==TimeCardState::Ready&&(achievements_.account.owner!=current.owner||achievements_.account.epoch!=current.epoch))return nullptr;
+ return &achievements_;
+}
 const StatsCard* WidgetHost::statsCard(uint8_t widget) const {
   if (widget >= page_.count || page_.textOnly || !isStatsWidget(page_.widgets[widget].kind)) return nullptr;
   const auto id = statsWidgetKind(page_.widgets[widget].kind);
@@ -255,6 +273,7 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
   if (isTimeWidget(page_.widgets[widget].kind)) return 0;
   if(page_.widgets[widget].kind==WidgetKind::Battery)return 0;
   if(page_.widgets[widget].kind==WidgetKind::YearAgo)return 0;
+  if (isTimeWidget(page_.widgets[widget].kind)||page_.widgets[widget].kind==WidgetKind::Achievements) return 0;
   const auto viewValue = view(widget);
   if (page_.widgets[widget].kind != WidgetKind::Shelf) return 1;
   if (!page_.textOnly && viewValue.viewState == WidgetState::Empty) return 1;
@@ -266,6 +285,11 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
 }
 uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y) const {
   if (widget >= page_.count) return 255;
+  if(page_.widgets[widget].kind==WidgetKind::Achievements){
+    const auto* value=achievementCard(widget);widgets::AchievementDrawing drawing;
+    if(!value||!widgets::Achievements::layoutAwards(*value,itemBox,drawing))return 255;
+    const auto cell=drawing.retryTarget;return cell.width&&x>=cell.x&&x<cell.x+cell.width&&y>=cell.y&&y<cell.y+cell.height?0:255;
+  }
   if (isTimeWidget(page_.widgets[widget].kind)) {
     if (!widgets::timeBoxFits(itemBox)) return 255;
     const auto state = view(widget).viewState;

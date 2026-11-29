@@ -22,6 +22,7 @@ enum class WidgetKind : uint8_t {
   Moon,
   Battery,
   YearAgo,
+  Achievements,
   Count
 };
 constexpr bool isStatsWidget(WidgetKind kind) {
