@@ -336,6 +336,7 @@ add_subdirectory(host/battery_source)
 
 add_subdirectory(host/booklist_widget)
 add_subdirectory(host/booklist_renderer)
-add_subdirectory(host/battery_source)
 add_subdirectory(host/battery_widget)
 add_subdirectory(host/native_yearago)
+
+add_subdirectory(host/year_ago)

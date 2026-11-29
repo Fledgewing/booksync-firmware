@@ -11399,6 +11399,7 @@
         "booksync/ui/widgets/Week.h",
         "booksync/ui/widgets/When.h",
         "booksync/ui/widgets/Year.h",
+        "booksync/ui/widgets/YearAgo.h",
         "components/BookSyncPresentation.h",
         "components/UITheme.h",
         "cstdio",
@@ -11939,6 +11940,14 @@
     },
     "src/booksync/ui/widgets/Year.h": {
       "rationale": "F40w approved year/month calendar projection and pure geometry; bounded shared Home values, no writer or renderer I/O.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/YearAgo.cpp": {
+      "rationale": "Approved read-only dated Home card renders cached Library history with no source access.",
+      "role": "ui"
+    },
+    "src/booksync/ui/widgets/YearAgo.h": {
+      "rationale": "Approved read-only dated Home card renders cached Library history with no source access.",
       "role": "ui"
     },
     "src/clippings/ClipTextBuilder.cpp": {
@@ -14086,6 +14095,7 @@
         "../../test/simulator/UpgradeNoticeScenario.h",
         "../../test/simulator/VersionScenario.h",
         "../../test/simulator/WidgetScenario.h",
+        "../../test/simulator/YearAgoWidgetScenario.h",
         "AppVersion.h",
         "ArduinoJson.h",
         "AssetDownloadSmokeTest.h",

@@ -613,6 +613,8 @@ bool Layout::installedKind(std::string_view id, bool textOnly, WidgetKind& kind)
     kind = WidgetKind::Clock;
   else if (!textOnly && id == "moon")
     kind = WidgetKind::Moon;
+  else if (!textOnly && id == "yearago")
+    kind = WidgetKind::YearAgo;
   else if (!textOnly && id == "this-week")
     kind = WidgetKind::Week;
   else if (!textOnly && id == "reading-streak")

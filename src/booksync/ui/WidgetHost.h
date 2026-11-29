@@ -34,6 +34,7 @@ class WidgetHost {
   auto pollWidgets() -> bool;  // Main loop under RenderLock, outside paint.
   WidgetView view(uint8_t widget) const;
   const BatteryWidgetValue* batteryCard(uint8_t widget) const;
+  const YearAgoWidget* yearAgoCard(uint8_t widget) const;
   const StatsCard* statsCard(uint8_t widget) const;
   const StatsYear* statsYear(uint8_t widget) const;
   const StatsMonths* statsMonths(uint8_t widget) const;
@@ -57,12 +58,13 @@ class WidgetHost {
   LibraryWindow data_{};
   StatsWidgetBatch stats_{};
   BatteryWidgetValue battery_{};
+  PersonalWidgetBatch personal_{};
   DeliveryTicket statsAccount_{};
   TimeWidgetBatch time_{};
   WindowBatchRequest batch_{};
   uint8_t wanted_ = 0;
   bool pending_ = true, accepted_ = false;
 };
-static_assert(sizeof(WidgetHost) <= 11 * 1024);
+static_assert(sizeof(WidgetHost) <= 14 * 1024);
 WidgetView boundedWidget(const LibraryWindow&, const WindowSpan&, WindowRequest);
 }  // namespace booksync

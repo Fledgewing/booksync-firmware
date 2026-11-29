@@ -57,6 +57,7 @@
 #include "../../test/simulator/NativePersonalScenario.h"
 #include "../../test/simulator/DatedHistoryScenario.h"
 #include "../../test/simulator/DeviceBridgeScenario.h"
+#include "../../test/simulator/YearAgoWidgetScenario.h"
 #include "booksync/reader/ChapterCapture.h"
 #include "../../test/simulator/BatteryWidgetScenario.h"
 #include "../../test/simulator/TimeWidgetScenario.h"
@@ -12208,6 +12209,7 @@ SimulatorSmokeTest smokeTest;
 void runSimulatorSmokeTestTick() {
   if (compactViewportScenario::tick()) return;
   if (batteryWidgetScenario::tick()) return;
+  if (yearAgoWidgetScenario::tick()) return;
   if (reminderUiScenario::tick()) return;
   if (!presentationKitScenario::tick() && !timeWidgetScenario::tick() && !catalogSurfaceScenario::tick() && !seriesSurfaceScenario::tick() && !upgradeNoticeScenario::tick() &&
       !accountSurfaceScenario::tick() && !editorScenario::tick() &&

@@ -6,6 +6,7 @@
 #include "booksync/ui/widgets/Continue.h"
 #include "booksync/ui/widgets/Shelf.h"
 #include "booksync/ui/widgets/TimeDrawing.h"
+#include "booksync/ui/widgets/YearAgo.h"
 namespace booksync {
 void WidgetHost::enter(uint8_t page) {
   wanted_ = page;
@@ -26,11 +27,16 @@ bool WidgetHost::pollWidgets() {
     pending_ = true;
     stats_.requested = 0;
   }
+  if (personal_.yearAgo.status.owner &&
+      (personal_.yearAgo.status.owner!=accountTicket.owner || personal_.yearAgo.status.accountEpoch!=accountTicket.epoch)) {
+    personal_.yearAgo.clear();personal_.yearAgo.status.bytes=sizeof(YearAgoWidget);pending_=true;
+  }
   bool changed = false;
   if (pending_ || layout.revision != page_.revision || layout.page != page_.page) {
     page_ = layout;
     statsAccount_ = accountTicket;
     batch_ = {};
+    personal_.clear();
     stats_.requested = 0;
     battery_.clear();
     for (auto& statsValue : stats_.cards) statsValue.clear();
@@ -43,6 +49,10 @@ bool WidgetHost::pollWidgets() {
         continue;
       }
       if(p.kind==WidgetKind::Battery && !page_.textOnly){batch_.battery=true;batch_.windows[i]={0,1,LibraryBytes,WindowSource::Unknown};continue;}
+      if (p.kind==WidgetKind::YearAgo && !page_.textOnly) {
+        batch_.personalWidgets|=personalWidgetBit(PersonalWidget::YearAgo);
+        batch_.windows[i]={0,1,LibraryBytes,WindowSource::Unknown};continue;
+      }
       if (isStatsWidget(p.kind) && !page_.textOnly) {
         batch_.statsWidgets |= statsWidgetBit(statsWidgetKind(p.kind));
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
@@ -79,6 +89,7 @@ bool WidgetHost::pollWidgets() {
   if (accepted_ && publication != data_.publication) {
     library_.readWindow(data_);
     if(batch_.battery)library_.readBatteryWidget(battery_);
+    if(batch_.personalWidgets)library_.readPersonalWidgets(personal_);
     if (batch_.statsWidgets) {
       library_.readStatsWidgets(stats_);
       for (auto& statsValue : stats_.cards) {
@@ -132,6 +143,12 @@ WidgetView WidgetHost::view(uint8_t widget) const {
     const auto state=batteryValue?widgets::Battery::batteryCardState(*batteryValue):StatsCardState::NotSaved;
     const auto mapped=state==StatsCardState::Ready?WidgetState::Known:state==StatsCardState::Empty?WidgetState::Empty:state==StatsCardState::Off?WidgetState::Off:state==StatsCardState::Unsupported?WidgetState::Unsupported:state==StatsCardState::Oversize?WidgetState::Oversize:state==StatsCardState::Unavailable?WidgetState::Error:WidgetState::NotSaved;
     return {mapped,nullptr,0,0,batteryValue->stale};
+  }
+  if(page_.widgets[widget].kind==WidgetKind::YearAgo){
+    const auto* value=yearAgoCard(widget);if(!value)return {WidgetState::NotSaved};
+    const auto state=widgets::YearAgo::datedState(*value);
+    const auto mapped=state==PersonalCardState::Ready?WidgetState::Known:state==PersonalCardState::Empty?WidgetState::Empty:state==PersonalCardState::Off?WidgetState::Off:state==PersonalCardState::Unsupported?WidgetState::Unsupported:state==PersonalCardState::Oversize?WidgetState::Oversize:state==PersonalCardState::Unavailable?WidgetState::Error:WidgetState::NotSaved;
+    return {mapped,nullptr,value->status.total,0,value->status.stale};
   }
   if (isStatsWidget(page_.widgets[widget].kind)) {
     const auto* statsValue = statsCard(widget);
@@ -205,6 +222,11 @@ WidgetView WidgetHost::view(uint8_t widget) const {
                                       : widgets::Browse::view(viewValue);
 }
 const BatteryWidgetValue* WidgetHost::batteryCard(uint8_t widget)const{return widget<page_.count && !page_.textOnly && page_.widgets[widget].kind==WidgetKind::Battery && batch_.battery?&battery_:nullptr;}
+const YearAgoWidget* WidgetHost::yearAgoCard(uint8_t widget)const{
+ if(widget>=page_.count||page_.textOnly||page_.widgets[widget].kind!=WidgetKind::YearAgo||!(personal_.requested&personalWidgetBit(PersonalWidget::YearAgo)))return nullptr;
+ if(personal_.yearAgo.status.owner && (personal_.yearAgo.status.owner!=statsAccount_.owner || personal_.yearAgo.status.accountEpoch!=statsAccount_.epoch))return nullptr;
+ return &personal_.yearAgo;
+}
 const StatsCard* WidgetHost::statsCard(uint8_t widget) const {
   if (widget >= page_.count || page_.textOnly || !isStatsWidget(page_.widgets[widget].kind)) return nullptr;
   const auto id = statsWidgetKind(page_.widgets[widget].kind);
@@ -232,6 +254,7 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
   if (widget >= page_.count) return 0;
   if (isTimeWidget(page_.widgets[widget].kind)) return 0;
   if(page_.widgets[widget].kind==WidgetKind::Battery)return 0;
+  if(page_.widgets[widget].kind==WidgetKind::YearAgo)return 0;
   const auto viewValue = view(widget);
   if (page_.widgets[widget].kind != WidgetKind::Shelf) return 1;
   if (!page_.textOnly && viewValue.viewState == WidgetState::Empty) return 1;
@@ -252,6 +275,11 @@ uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y
                : 255;
   }
   if(page_.widgets[widget].kind==WidgetKind::Battery){const auto state=view(widget).viewState;if(state!=WidgetState::Error && state!=WidgetState::Oversize)return 255;const auto hitCell=widgets::Battery::batteryRetryCell(itemBox);return hitCell.width && x>=hitCell.x && x<hitCell.x+hitCell.width && y>=hitCell.y && y<hitCell.y+hitCell.height?0:255;}
+  if(page_.widgets[widget].kind==WidgetKind::YearAgo){
+    const auto* value=yearAgoCard(widget);widgets::YearAgoDrawing drawing;
+    if(!value||!widgets::YearAgo::layoutDated(*value,itemBox,drawing))return 255;
+    const auto c=drawing.retryTarget;return c.width&&x>=c.x&&x<c.x+c.width&&y>=c.y&&y<c.y+c.height?0:255;
+  }
   if (page_.widgets[widget].kind != WidgetKind::Shelf) return 0;
   const auto viewValue = view(widget);
   const auto all = widgets::allHeaderBox(itemBox.width);
@@ -272,6 +300,7 @@ bool WidgetHost::retryWidget(uint8_t widget) {
   return library_.requestBatch(batch_);
 }
 CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
+  if(widget<page_.count&&page_.widgets[widget].kind==WidgetKind::YearAgo)return CommandStatus::Unavailable;
   if (pending_ || widget >= page_.count) return CommandStatus::Unavailable;
   const auto viewValue = view(widget);
   const auto kind = page_.widgets[widget].kind;
