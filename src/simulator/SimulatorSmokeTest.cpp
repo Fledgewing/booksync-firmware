@@ -56,6 +56,7 @@
 #include "../../test/simulator/DeviceBridgeScenario.h"
 #include "booksync/reader/ChapterCapture.h"
 #include "../../test/simulator/TimeWidgetScenario.h"
+#include "../../test/simulator/CompactViewportScenario.h"
 #include "../../test/simulator/LookupPoolScenario.h"
 #include "../../test/simulator/PresentationKitScenario.h"
 
@@ -12200,6 +12201,7 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  if (compactViewportScenario::tick()) return;
   if (reminderUiScenario::tick()) return;
   if (!presentationKitScenario::tick() && !timeWidgetScenario::tick() && !catalogSurfaceScenario::tick() && !seriesSurfaceScenario::tick() && !upgradeNoticeScenario::tick() &&
       !accountSurfaceScenario::tick() && !editorScenario::tick() &&

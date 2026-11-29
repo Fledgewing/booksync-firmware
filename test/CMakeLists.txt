@@ -329,3 +329,5 @@ add_subdirectory(host/lookup_capture)
 
 add_subdirectory(host/lookup_pool)
 add_subdirectory(host/continue_widget)
+
+add_subdirectory(host/home_viewport)

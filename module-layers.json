@@ -13829,6 +13829,7 @@
         "../../test/simulator/CatalogScenario.h",
         "../../test/simulator/CatalogSurfaceScenario.h",
         "../../test/simulator/ClockScenario.h",
+        "../../test/simulator/CompactViewportScenario.h",
         "../../test/simulator/ContinueScenario.h",
         "../../test/simulator/CopyJobsScenario.h",
         "../../test/simulator/CoverJobsScenario.h",

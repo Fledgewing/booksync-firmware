@@ -22,6 +22,7 @@
 - BookSync Home widgets no longer pulls the retired native Settings screen graph into button images; X3 uses a bounded Settings entry and X4 keeps its spatial editor. Physical symbol guards reject regressions.
 
 ### Added
+- Add independent compact Home viewport regression checks for approved X4 card sizes, native bezel bounds, custom grids and X3 retention.
 
 - BookSync prepares restart-safe native annotation projection with exact scoped identities, preserving unrelated bookmarks, highlights and deletion queues; live sync scheduling follows separately.
 
