@@ -14087,6 +14087,7 @@
         "../../test/simulator/AccountSurfaceScenario.h",
         "../../test/simulator/AchievementSourceScenario.h",
         "../../test/simulator/AchievementsWidgetScenario.h",
+        "../../test/simulator/AcquisitionSourceScenario.h",
         "../../test/simulator/ActivationScenario.h",
         "../../test/simulator/BatterySourceScenario.h",
         "../../test/simulator/BatteryWidgetScenario.h",

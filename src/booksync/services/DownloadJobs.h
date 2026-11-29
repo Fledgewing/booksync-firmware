@@ -19,6 +19,11 @@ struct DownloadPorts {
   // lifetime check, including a loaded book beneath Home/panels. Must perform no
   // I/O or painting. Caller also excludes reader opens during publication.
   bool (*replacementClosed)(void*, const char* path) = nullptr;
+  // Optional local acquisition observation, after verified publication and
+  // durable linking. Never replayed for an already present recovered target.
+  // Failure to save optional metadata must not change the download outcome.
+  void (*acquired)(void*, const DownloadSpec&) = nullptr;
+  void* acquiredContext = nullptr;
 };
 class DownloadJobs {
  public:
@@ -78,6 +83,7 @@ class DownloadJobs {
   uint64_t flushed_ = 0, highWater_ = 0;
   bool artifactOpen_ = false;
   bool running_ = false, draining_ = false, scoped_ = false;
+  bool firstAppearance_ = false, publishedHere_ = false;
   static constexpr size_t JournalBytes = 943;
   static_assert(JournalBytes <= Chunk);
   bool codec(bool encode);

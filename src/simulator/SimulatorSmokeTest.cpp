@@ -1,3 +1,4 @@
+#include "../../test/simulator/AcquisitionSourceScenario.h"
 #ifdef SIMULATOR
 
 #include "SimulatorSmokeTest.h"
@@ -12238,6 +12239,7 @@ void runSimulatorUpgradeBootScenario() { runActivationScenario(); }
 
 void prepareSimulatorSmokeState() {
   achievementSourceScenario::run();
+  acquisitionSourceScenario::run();
   runNativeEvidenceScenario();
   runNativeApplicationScenario();
   runLiveAdapterScenario();

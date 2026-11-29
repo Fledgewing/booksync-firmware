@@ -22,6 +22,13 @@ class SourceFile final {
   // path is null-terminated. Missing/read/close/admission failures return false
   // with an empty output; callers must prove absence separately.
   bool fingerprint(const char* path, Revision&);
+  enum class Step : uint8_t { Working, Verified, Mismatch, Unavailable };
+  // Cooperative alternative. begin performs no file I/O; step reads at most
+  // min(allowance, 256) bytes and closes its handle before returning. The caller
+  // retains the same closed-writer proof for the complete verification lifetime.
+  bool begin(const SourceIdentity&, std::string_view path);
+  Step step(uint16_t allowance = 256);
+  Step result() const { return result_; }
 
  private:
   struct Hash;
@@ -31,7 +38,9 @@ class SourceFile final {
   std::unique_ptr<Hash> hash_;
   Closed closed_;
   void* context_;
-  bool valid_ = false;
+  bool valid_ = false, sized_ = false;
+  uint64_t offset_ = 0, size_ = 0;
+  Step result_ = Step::Unavailable;
 };
 static_assert(sizeof(SourceFile) <= 2 * 1024);
 }  // namespace booksync::storage
