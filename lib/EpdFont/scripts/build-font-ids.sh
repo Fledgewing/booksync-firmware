@@ -48,6 +48,7 @@ emit_hash_define BOOKSYNC_BODY_FONT_ID ./booksync_body_regular.h ./booksync_body
 emit_hash_define BOOKSYNC_CAPTION_FONT_ID ./booksync_caption_regular.h ./booksync_caption_bold.h
 emit_hash_define BOOKSYNC_LABEL_FONT_ID ./booksync_label_bold.h
 emit_hash_define BOOKSYNC_VALUE_FONT_ID ./booksync_value_regular.h
+emit_hash_define SERIES_NUMBER_FONT_ID ./inter_16_numbers.h
 
 echo ""
 echo "// Font ID 0 is reserved as the \"not found\" sentinel."
@@ -55,6 +56,6 @@ echo "// Guard against any hash accidentally producing 0."
 for id in \
   LEXENDDECA_10_FONT_ID LEXENDDECA_12_FONT_ID LEXENDDECA_14_FONT_ID LEXENDDECA_16_FONT_ID \
   BITTER_10_FONT_ID BITTER_12_FONT_ID BITTER_14_FONT_ID BITTER_16_FONT_ID \
-  UI_10_FONT_ID UI_12_FONT_ID SMALL_FONT_ID BOOKSYNC_BODY_FONT_ID BOOKSYNC_CAPTION_FONT_ID BOOKSYNC_LABEL_FONT_ID BOOKSYNC_VALUE_FONT_ID; do
+  UI_10_FONT_ID UI_12_FONT_ID SMALL_FONT_ID BOOKSYNC_BODY_FONT_ID BOOKSYNC_CAPTION_FONT_ID BOOKSYNC_LABEL_FONT_ID BOOKSYNC_VALUE_FONT_ID SERIES_NUMBER_FONT_ID; do
   echo "static_assert(${id} != 0, \"Font ID collision with sentinel\");"
 done

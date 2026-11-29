@@ -22,6 +22,7 @@ class CatalogSurface {
   CommandStatus activateCatalogRow(uint8_t catalogRow);
   CommandStatus activateCatalogShelfBook(uint8_t index);
   CommandStatus activateCatalogGroupBook(uint8_t index);
+  CommandStatus activateCatalogGroupPreview(uint8_t group, uint8_t item);
   CommandStatus chooseCatalogDownload(uint8_t choice);
   CommandStatus catalogDialogAction(uint8_t action);
   CommandStatus catalogDetails(uint8_t catalogRow);
@@ -37,7 +38,10 @@ class CatalogSurface {
   auto catalogControls() const -> uint8_t;
   auto catalogVisibleRows() const -> uint8_t;
   uint8_t catalogPageRows() const {
-    return panel_ == Panel::Sources || panel_ == Panel::Groups || current_.root == CatalogRoot::OnCard ? 3 : 5;
+    return panel_ == Panel::Sources               ? 3
+           : panel_ == Panel::Groups              ? (current_.root == CatalogRoot::Series ? 2 : 3)
+           : current_.root == CatalogRoot::OnCard ? 3
+                                                  : 5;
   }
   static CatalogRoot catalogBrowseRoot(uint8_t index);
   CatalogCount catalogRootCount(CatalogRoot root) const;
@@ -54,6 +58,15 @@ class CatalogSurface {
   const DownloadChoices& catalogChoices() const { return choices_; }
   const DownloadStatus& catalogTransferValue() const { return job_; }
   const BookRow& catalogSelectedBook() const { return selected_; }
+  bool catalogSeriesGroups() const { return panel_ == Panel::Groups && current_.root == CatalogRoot::Series; }
+  uint8_t catalogGroupPreviewCount(uint8_t group) const { return group < 2 ? groupPreviewCounts_[group] : 0; }
+  const BookRow& catalogGroupPreview(uint8_t group, uint8_t item) const {
+    return group < 2 && item < groupPreviewCounts_[group] ? covers_.rows[group * 4 + item] : emptyPreview_;
+  }
+  uint8_t catalogGroupProgressCount(uint8_t group) const { return group < 2 ? groupProgressCounts_[group] : 0; }
+  QueryShow catalogGroupProgress(uint8_t group, uint8_t item) const {
+    return group < 2 && item < groupProgressCounts_[group] ? groupProgress_[group][item] : QueryShow::Unknown;
+  }
   CoverReference catalogCover(uint8_t index) const { return references_[index]; }
   uint8_t catalogCoverCount() const { return bitmapCount_; }
   bool catalogAvailabilityUnknown() const { return availabilityUnknown_; }
@@ -99,6 +112,18 @@ class CatalogSurface {
   DownloadStatus job_{};
   // Cached references only; the host allocates decoded thumbnails on S3 only.
   std::array<CoverReference, 8> references_{};
+  // Reuse the idle dashboard window for eight previews and the last-good rows
+  // for two group headers. Only bounded scalar progress is additional storage.
+  inline static const BookRow emptyPreview_{};
+  std::array<std::array<QueryShow, LibraryRows>, 2> groupProgress_{};
+  std::array<uint8_t, 2> groupPreviewCounts_{}, groupProgressCounts_{};
+  uint8_t groupPreviewIndex_ = 0;
+  bool groupPreviewsStarted_ = false, groupPreviewPending_ = false, groupHasMore_ = false,
+       groupRefreshOnReturn_ = false;
+  uint32_t groupOptionTotal_ = 0;
+  auto requestCatalogGroupPreview() -> void;
+  auto pollCatalogGroupPreview() -> bool;
+  auto restoreCatalogGroups() -> void;
   Subscription seen_{};
   uint64_t pagePublication_ = 0, expectedDownload_ = 0;
   Panel panel_ = Panel::Closed;
@@ -110,7 +135,9 @@ class CatalogSurface {
   uint8_t returnFocus_ = 0, focus_ = 0, depth_ = 0, bitmapCount_ = 0;
   bool textOnly_ = false, pending_ = false, queryAccepted_ = false, autoOpen_ = false, connecting_ = false;
   DownloadError inlineError_ = DownloadError::None;
-  inline static uint64_t nextRequest_ = 0;
+  // Keep this foreground domain separate from per-Series query counters, so
+  // a late child reply cannot impersonate its parent's next group request.
+  inline static uint64_t nextRequest_ = uint64_t{0x43} << 56;
   auto requestCatalogPage() -> void;
   auto pushCatalogLocation() -> bool;
   auto prepareCatalogChoices() -> void;

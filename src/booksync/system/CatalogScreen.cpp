@@ -19,6 +19,11 @@
 #include "booksync/ui/Catalog.h"
 #include "components/BookSyncPresentation.h"
 #include "components/UITheme.h"
+#ifdef SIMULATOR
+#include <cstdlib>
+
+#include "SeriesScreen.h"
+#endif
 #include "fontIds.h"
 namespace booksync {
 namespace {
@@ -59,6 +64,8 @@ void recordCatalogText(Rect ink, Rect slot, Rect container, const char* label, u
   std::snprintf(value.label.data(), value.label.size(), "%s", label);
 }
 
+class CatalogActivity;
+CatalogActivity* sceneActivity = nullptr;
 #endif
 const char* rootTitle(CatalogRoot root) {
   switch (root) {
@@ -476,6 +483,127 @@ class CatalogActivity final : public Activity {
       std::snprintf(value, sizeof(value), "%s", fileText);
     }
   }
+  void seriesGroups() const {
+    namespace kit = BookSyncPresentation;
+    auto f = kit::frame(renderer, CROSSINK_APP_CAP_TOUCH, textOnly_);
+    const auto bounds = f.area;
+    f.area.y += f.unit(16);
+    f.area.height -= f.unit(16);
+    const auto back = f.back();
+#ifdef SIMULATOR
+    catalogBackLink = Rect{bounds.x + f.unit(12), back.y, f.unit(76), back.height};
+    if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
+      if (FILE* trace = std::fopen(path, "a")) {
+        std::fprintf(trace, "frame %d %d %d %d\n", bounds.x, bounds.y, bounds.width, bounds.height);
+        std::fclose(trace);
+      }
+    }
+#endif
+    const int backX = bounds.x + f.unit(16), backY = back.y + back.height / 2;
+    renderer.drawLine(backX + f.unit(7), backY - f.unit(9), backX, backY);
+    renderer.drawLine(backX, backY, backX + f.unit(7), backY + f.unit(9));
+    kit::text(renderer, f, Rect{backX + f.unit(22), back.y, f.unit(50), back.height}, tr(STR_BACK), kit::Type::Value);
+    hit(f.back(), 0, 8);
+    kit::text(renderer, f, Rect{bounds.x + f.unit(92), bounds.y + f.unit(21), bounds.width - f.unit(160), f.unit(48)},
+              tr(STR_CATALOG_TITLE), kit::Type::SurfaceTitle);
+    const auto search = f.icon();
+    kit::headerAction(renderer, f, nullptr, true,
+                      catalog_->catalogFocus() == catalog_->catalogVisibleRows() && !f.touch);
+    hit(search, 0, 9);
+    renderer.drawLine(bounds.x, bounds.y + f.unit(80), bounds.x + bounds.width, bounds.y + f.unit(80));
+    kit::text(renderer, f, Rect{bounds.x + f.unit(16), bounds.y + f.unit(94), bounds.width - f.unit(32), f.unit(34)},
+              tr(STR_CATALOG_TITLE), kit::Type::SurfaceTitle);
+    kit::text(renderer, f, Rect{bounds.x + f.unit(16), bounds.y + f.unit(132), bounds.width - f.unit(32), f.unit(20)},
+              tr(STR_CATALOG_GROUPED_SERIES), kit::Type::Caption);
+    const auto& result = catalog_->catalogResult();
+    int top = bounds.y + f.unit(158);
+    const int cardWidth = bounds.width - f.unit(32), inner = cardWidth - f.unit(24), gap = f.unit(10);
+    const int coverWidth = (inner - 3 * gap) / 4, coverHeight = coverWidth * 3 / 2;
+    for (uint8_t group = 0; group < result.count && group < 2; ++group) {
+      const auto& entry = result.entries[group];
+      bool progressKnown = false;
+      for (uint8_t i = 0; i < catalog_->catalogGroupProgressCount(group); ++i)
+        progressKnown = progressKnown || catalog_->catalogGroupProgress(group, i) != QueryShow::Unknown;
+      const int cardHeight = f.textDevice ? f.unit(208) : f.unit(progressKnown ? 119 : 92) + coverHeight;
+      const Rect card{bounds.x + f.unit(16), top, cardWidth, cardHeight};
+      renderer.drawRoundedRect(card.x, card.y, card.width, card.height, 1, f.textDevice ? 0 : f.unit(12), true);
+      const Rect header{card.x + f.unit(12), card.y + f.unit(10), inner, f.unit(50)};
+      char all[48];
+      if (result.membershipComplete)
+        std::snprintf(all, sizeof(all), tr(STR_CATALOG_ALL_FORMAT), unsigned(entry.books));
+      else
+        std::snprintf(all, sizeof(all), "%s", tr(STR_CATALOG_ALL_UNKNOWN));
+      const int labelWidth = renderer.getTextWidth(kit::font(kit::Type::Label), all, EpdFontFamily::BOLD);
+      const int allWidth = std::max(f.unit(82), labelWidth);
+      const Rect title{header.x, header.y, header.width - allWidth - f.unit(8), header.height};
+      const Rect allBox{header.x + header.width - allWidth, header.y, allWidth, header.height};
+      if (!f.touch && catalog_->catalogFocus() == group)
+        renderer.drawRoundedRect(header.x - f.unit(4), header.y - f.unit(4), header.width + f.unit(8),
+                                 header.height + f.unit(8), 2, f.textDevice ? 0 : f.unit(8), true);
+      if (!f.touch && catalog_->catalogFocus() == catalog_->catalogVisibleRows() + 3 + group)
+        renderer.drawRoundedRect(allBox.x - f.unit(4), allBox.y - f.unit(4), allBox.width + f.unit(8),
+                                 allBox.height + f.unit(8), 2, f.textDevice ? 0 : f.unit(8), true);
+      kit::text(renderer, f, title, entry.missing ? tr(STR_CATALOG_NO_SERIES) : entry.label.data(), kit::Type::Label);
+      kit::text(renderer, f, Rect{allBox.x + allBox.width - labelWidth, allBox.y, labelWidth, allBox.height}, all,
+                kit::Type::Label);
+      hit(title, group, 2);
+      hit(allBox, group, 4);
+      int previewTop = header.y + header.height + f.unit(4);
+      if (!f.textDevice && progressKnown) {
+        const uint8_t segments = uint8_t(std::min<uint32_t>(entry.books, LibraryRows));
+        const int dotGap = f.unit(4), barY = previewTop + f.unit(9);
+        for (uint8_t i = 0; i < segments; ++i) {
+          const int x = header.x + i * (inner + dotGap) / segments, w = (inner + dotGap) / segments - dotGap;
+          renderer.drawRoundedRect(x, barY, w, f.unit(6), 1, f.unit(3), true);
+          const auto state = catalog_->catalogGroupProgress(group, i);
+          if (state == QueryShow::Finished)
+            renderer.fillRect(x, barY, w, f.unit(6));
+          else if (state == QueryShow::Reading || state == QueryShow::Rereading)
+            renderer.fillRect(x, barY, w / 2, f.unit(6));
+        }
+        previewTop = barY + f.unit(18);
+      }
+      for (uint8_t item = 0; item < catalog_->catalogGroupPreviewCount(group); ++item) {
+        const auto& book = catalog_->catalogGroupPreview(group, item);
+        if (f.textDevice) {
+          const Rect row{header.x, previewTop + item * f.unit(34), inner, f.unit(34)};
+          kit::text(renderer, f, row, book.title.data(), kit::Type::Value);
+          renderer.drawLine(row.x, row.y + row.height - 1, row.x + row.width, row.y + row.height - 1);
+          hit(row, group * 4 + item, 7);
+        } else {
+          const Rect cover{header.x + item * (coverWidth + gap), previewTop, coverWidth, coverHeight};
+          paintCatalogCover(cover, book, group * 4 + item);
+          kit::text(renderer, f, Rect{cover.x, cover.y + cover.height + f.unit(4), cover.width, f.unit(16)},
+                    book.title.data(), kit::Type::Caption);
+          hit(Rect{cover.x, cover.y, cover.width, cover.height + f.unit(24)}, group * 4 + item, 7);
+        }
+      }
+      if (!catalog_->catalogGroupPreviewCount(group))
+        kit::text(renderer, f, Rect{header.x, previewTop, inner, f.unit(24)}, tr(STR_HOME_NOT_SAVED),
+                  kit::Type::Caption);
+      top += cardHeight + f.unit(12);
+    }
+    const bool paged = catalog_->catalogHasMore() || catalog_->catalogOffset();
+    kit::footer(renderer, f, tr(STR_SERIES_TITLE),
+                paged     ? ""
+                : f.touch ? tr(STR_SERIES_TAP_CHOOSE)
+                          : tr(STR_SERIES_BUTTON_HINT),
+                tr(STR_SERIES_CONTEXT));
+    if (paged) {
+      TouchActionButtons::Layout layout;
+      layout.container = Rect{bounds.x + f.unit(18), f.footer().y + f.unit(5), f.unit(118), f.unit(40)};
+      layout.count = 2;
+      layout.buttons[0] = Rect{layout.container.x, layout.container.y, f.unit(50), layout.container.height};
+      layout.buttons[1] =
+          Rect{layout.container.x + f.unit(64), layout.container.y, f.unit(50), layout.container.height};
+      const char* labels[] = {"‹", "›"};
+      const int focused = catalog_->catalogFocus() == catalog_->catalogVisibleRows() + 1   ? 0
+                          : catalog_->catalogFocus() == catalog_->catalogVisibleRows() + 2 ? 1
+                                                                                           : -1;
+      kit::actionPills(renderer, f, layout, labels, -1, focused);
+      for (uint8_t i = 0; i < 2; ++i) hit(layout.buttons[i], catalog_->catalogVisibleRows() + 1 + i);
+    }
+  }
   void list() const {
     using Panel = CatalogSurface::Panel;
     using State = CatalogSurface::State;
@@ -836,12 +964,14 @@ class CatalogActivity final : public Activity {
     catalog_->enterCatalog(textOnly_);
 #ifdef SIMULATOR
     sceneController = catalog_.get();
+    sceneActivity = this;
 #endif
     requestUpdate();
   }
   void onExit() override {
 #ifdef SIMULATOR
     if (sceneController == catalog_.get()) sceneController = nullptr;
+    if (sceneActivity == this) sceneActivity = nullptr;
 #endif
     if (catalog_) catalog_->retireCatalog();
     bitmaps_.reset();
@@ -849,6 +979,25 @@ class CatalogActivity final : public Activity {
     if (ownsLocal_) leaveLocalLibrary();
     Activity::onExit();
   }
+#ifdef SIMULATOR
+  void scenarioEnterSeries(uint8_t group) {
+    if (!catalog_ || !catalog_->catalogSeriesGroups()) return;
+#if CROSSINK_APP_CAP_TOUCH
+    if (mappedInput.hasTouch()) {
+      for (uint8_t i = 0; i < hitCount_; ++i)
+        if (hits_[i].action == 2 && hits_[i].index == group) {
+          const auto b = hits_[i].box;
+          const int x = b.x + b.width / 2, y = b.y + b.height / 2;
+          mappedInput.simulatorInjectTouchDown(x, y);
+          mappedInput.simulatorInjectTouchRelease(x, y);
+          return;
+        }
+    }
+#endif
+    catalog_->selectCatalogControl(group);
+    mappedInput.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+  }
+#endif
   void loop() override {
     if (!catalog_ || !networkDisplayReady()) return;
     if (!networkAdmission().busy()) {
@@ -917,7 +1066,13 @@ class CatalogActivity final : public Activity {
           for (uint8_t n = hitCount_; n > 0; --n) {
             const auto& h = hits_[n - 1];
             if (x >= h.box.x && x < h.box.x + h.box.width && y >= h.box.y && y < h.box.y + h.box.height) {
-              if (h.action == 5)
+              if (h.action == 8)
+                catalog_->backCatalog();
+              else if (h.action == 9)
+                catalog_->catalogFilter();
+              else if (h.action == 7)
+                catalog_->activateCatalogGroupPreview(h.index / 4, h.index % 4);
+              else if (h.action == 5)
                 catalog_->catalogFilter();
               else if (h.action == 1)
                 catalog_->catalogDetails(h.index);
@@ -970,6 +1125,18 @@ class CatalogActivity final : public Activity {
       if (FILE* trace = std::fopen(path, "w")) std::fclose(trace);
     }
 #endif
+    if (catalog_->catalogSeriesGroups()) {
+#ifdef SIMULATOR
+      const bool capture = std::getenv("BOOKSYNC_SERIES_SURFACES");
+      if (capture) seriesScenarioBeginGeometry();
+#endif
+      seriesGroups();
+#ifdef SIMULATOR
+      BookSyncPresentation::setGeometrySink(nullptr);
+#endif
+      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+      return;
+    }
     BookSyncPresentation::header(renderer, presentation(),
                                  catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard ? tr(STR_CATALOG_TITLE)
                                  : catalog_->catalogPanel() == CatalogSurface::Panel::Browse
@@ -1059,5 +1226,8 @@ bool writeCatalogGeometry(const char* path) {
 }
 
 CatalogSurface* catalogSceneController() { return sceneController; }
+void catalogSceneEnterSeries(uint8_t group) {
+  if (sceneActivity) sceneActivity->scenarioEnterSeries(group);
+}
 #endif
 }  // namespace booksync
