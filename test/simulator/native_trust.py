@@ -17,6 +17,8 @@ if profile not in ('simulator-X3', 'x4-pro-simulator', 'x4-classic-simulator'):
 out = root / 'reports' / profile
 out.mkdir(parents=True, exist_ok=True)
 source = (root / 'src/booksync/server/bookorbit/TransportTrust.cpp').read_text()
+literals = source.split('static const char roots[] =', 1)[1].split(';', 1)[0]
+source = ''.join(json.loads(value) for value in re.findall(r'"(?:[^"\\]|\\.)*"', literals))
 pems = [pem + '\n' for pem in re.findall(r'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----', source, re.S)]
 assert len(pems) == 2
 
