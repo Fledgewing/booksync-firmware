@@ -1,3 +1,4 @@
+#include "booksync/interface/Dust.h"
 #include "booksync/interface/StatsWidgets.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <gtest/gtest.h>
@@ -792,4 +793,14 @@ TEST(ReadModel, AccountAwardsChargeTheirOwnPayloadAlongsideStatistics) {
  constexpr auto metadata=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows;
  batch.bytes=metadata+sizeof(BookRow)+sizeof(AchievementWidget)-1;EXPECT_FALSE(ReadModel::accepts(batch));++batch.bytes;EXPECT_TRUE(ReadModel::accepts(batch));
  batch.statsWidgets=statsWidgetBit(StatsWidget::Week);EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(StatsWidgetBatch);EXPECT_TRUE(ReadModel::accepts(batch));
+}
+TEST(ReadModel, LocalEligibilityChargesItsOwnBytesAlongsideEveryOtherPayload) {
+ WindowBatchRequest batch;batch.count=1;batch.windows[0].limit=1;batch.rows=3;
+ batch.personalWidgets=personalWidgetBit(PersonalWidget::Highlight);batch.statsWidgets=statsWidgetBit(StatsWidget::Week);batch.timeWidgets=timeWidgetBit(TimeWidget::Clock);batch.dust=true;
+ batch.bytes=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows+sizeof(BookRow)+personalWidgetBytes(batch.personalWidgets)+sizeof(StatsWidgetBatch)+sizeof(TimeWidgetBatch);
+ EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(DustWidget);EXPECT_TRUE(ReadModel::accepts(batch));--batch.bytes;EXPECT_FALSE(ReadModel::accepts(batch));
+}
+TEST_F(IndexTest, LocalEligibilityRequestIsRejectedOnX3BeforeAnyStorageWork){
+ leaveLocalLibrary();enterLocalLibrary();WindowBatchRequest batch;batch.count=1;batch.windows[0].limit=1;batch.dust=true;
+ const auto events=card.events.size();EXPECT_FALSE(offlineLibrary().requestBatch(batch));EXPECT_EQ(card.events.size(),events);leaveLocalLibrary();
 }

@@ -1,3 +1,4 @@
+#include "../../test/simulator/DustProviderScenario.h"
 #include "../../test/simulator/AcquisitionSourceScenario.h"
 #ifdef SIMULATOR
 
@@ -12239,6 +12240,7 @@ void runSimulatorUpgradeBootScenario() { runActivationScenario(); }
 
 void prepareSimulatorSmokeState() {
   achievementSourceScenario::run();
+  dustProviderScenario::run();
   acquisitionSourceScenario::run();
   runNativeEvidenceScenario();
   runNativeApplicationScenario();

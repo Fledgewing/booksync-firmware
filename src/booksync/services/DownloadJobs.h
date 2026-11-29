@@ -25,6 +25,9 @@ struct DownloadPorts {
   void (*acquired)(void*, const DownloadSpec&) = nullptr;
   void* acquiredContext = nullptr;
 };
+// Composition root fallback for the existing single serialized transfer owner.
+// An explicit per-owner port takes precedence; this never creates a writer.
+void bindNativeAcquisitionCapture(void (*)(const DownloadSpec&));
 class DownloadJobs {
  public:
   static constexpr uint64_t MaxBytes = 512ull * 1024 * 1024, Headroom = 200000000;

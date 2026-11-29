@@ -5,6 +5,7 @@
 
 #include "DeviceBridge.h"
 #include "BatteryWorker.h"
+#include "DustWorker.h"
 #include "LayoutGeometry.h"
 #include "LocalLibrary.h"
 #include "NativeHistory.h"
@@ -63,6 +64,8 @@ struct LocalState {
   ServerAdapter* savedStatsSource = nullptr;  // Borrowed Home-lifetime provider; Bootstrap owns it.
   std::unique_ptr<AchievementsWorker> achievements;
   std::unique_ptr<PersonalWorker> personal;
+  std::unique_ptr<DustWorker> dust;
+  bool dustPending = false;
   bool personalPending = false;
   bool queryChanged = false;
   uint64_t queryRequestId = 0;
@@ -76,6 +79,8 @@ std::unique_ptr<LocalState> local;
 SleepView currentSleep{};
 DeviceBridge* devices = nullptr;
 bool deviceWanted = false;
+DustCapture* (*dustSource)() = nullptr;
+void (*dustChanged)() = nullptr;
 RemindersFacade* reminders = nullptr;
 void (*reminderConnectHook)() = nullptr;
 void (*reminderActivityHook)(ReminderActivity) = nullptr;
@@ -122,6 +127,8 @@ class OfflineLibrary final : public Library {
   bool openRequested = false;
   BookRow lastBook{};
   SleepView sleepView() const override { return currentSleep; }
+  void readDust(DustWidget& out) const override { if(local && local->dust) local->dust->copyDustPublication(currentClock,out); else out.clear(); }
+  bool nextDust(uint64_t token) override { return local && local->dust && local->dust->queueNext(token); }
   ClockStatus clockStatus() const override { return currentClock; }
   void readAchievements(AchievementWidget& out) const override {
     if(local && local->pending.achievements && local->achievements)out=local->achievements->value();else out.clear();
@@ -248,6 +255,7 @@ class OfflineLibrary final : public Library {
     if (batch.battery && local->page.textOnly) return false;
     if (batch.battery) deviceWanted = devices != nullptr;
     if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.achievements)) return false;
+    if (std::string_view(Layout::deviceClass()) == "x3" && (batch.personalWidgets || batch.dust)) return false;
     local->pending = batch;
     local->requested = true;
     return true;
@@ -408,6 +416,7 @@ void publishClockStatus(ClockStatus value) {
                           currentClock.local.year != value.local.year ||
                           currentClock.local.month != value.local.month || currentClock.local.day != value.local.day;
   currentClock = value;
+  if(changedDay && local && local->pending.dust)local->model.notifyQueryPublication();
   if ((changedDay || changedHistory) && local && local->pending.personalWidgets) {
     if (local->personal) local->personal->retire();
     local->personalPending = true;
@@ -511,6 +520,7 @@ void enterLocalLibrary(ServerAdapter* savedStatsSource) {
   if (!local->index.ready() && local->source.start() && !local->worker.start(local->source.source(), {1, 1, 0, 0}))
     local->source.close();
 }
+void bindDustSource(DustCapture* (*source)(),void (*changed)()){dustSource=source;dustChanged=changed;}
 void bindDeviceBridge(DeviceBridge* bridge) {
   devices = bridge;
   deviceWanted = false;
@@ -593,7 +603,7 @@ void workLocalLibrary() {
   if (scanning && !state.worker.tick()) state.source.close();
   if (scanning && !state.worker.busy()) {
     state.source.close();
-    state.requested = state.pending.count != 0 || state.pending.personalWidgets;
+    state.requested = state.pending.count != 0 || state.pending.personalWidgets || state.pending.dust;
   }
   if (state.requested) {
     state.requested = false;
@@ -618,6 +628,8 @@ void workLocalLibrary() {
       if(!state.achievements)state.achievements=makeUniqueNoThrow<AchievementsWorker>();
       if(state.achievements)state.achievements->begin();else LOG_ERR("BSAW","Cannot allocate saved award projection");
     }else state.achievements.reset();
+    state.dustPending = state.pending.dust;
+    if(!state.dustPending)state.dust.reset();
     state.personalPending = state.pending.personalWidgets != 0;
     if (!state.personalPending) state.personal.reset();
     state.time.requested = state.page.textOnly ? 0 : state.pending.timeWidgets;
@@ -657,6 +669,18 @@ void workLocalLibrary() {
     state.personal->tick();
     if (!state.personal->busy()) state.model.notifyQueryPublication();
   }
+  if(!state.worker.busy() && state.dustPending){
+    state.dustPending=false;
+    if(!state.dust){
+      // Optional <=24 KiB fixed eligibility/ranking buffers exceed the stack.
+      // Released with Home; no per-row catalog allocation or X3 workspace.
+      state.dust=makeUniqueNoThrow<DustWorker>(state.index,storage::PublishPaths{"/.booksync/dust.journal","/.booksync/dust.journal.tmp","/.booksync/dust.journal.bak"});
+      if(!state.dust)LOG_ERR("BSDU","Cannot allocate local eligibility worker");
+    }
+    if(state.dust)state.dust->begin(dustSource?dustSource():nullptr,currentClock);
+    state.model.notifyQueryPublication();
+  }
+  if(!state.worker.busy() && state.dust && state.dust->tick(currentClock))state.model.notifyQueryPublication();
   if (state.query && state.query->worker.busy()) {
     state.query->worker.tick();
     if (!state.query->worker.busy()) state.queryChanged = true;
@@ -675,6 +699,7 @@ bool takeIndexedOpenRequest(std::string& path) {
   return true;
 }
 void invalidateLocalCapture() {
+  if(dustChanged)dustChanged();
   if (local) {
     local->model.invalidate(Invalidation::Capture);
     if (local->query) {
@@ -682,7 +707,9 @@ void invalidateLocalCapture() {
       local->queryChanged = true;
     }
     if (local->personal) local->personal->retire();
-    local->requested = local->pending.count != 0 || local->pending.personalWidgets;
+    if(local->dust)local->dust->retire();
+    local->dustPending=local->pending.dust;
+    local->requested = local->pending.count != 0 || local->pending.personalWidgets || local->pending.dust;
   }
 }
 }  // namespace booksync

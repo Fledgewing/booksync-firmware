@@ -81,6 +81,7 @@ struct WindowBatchRequest {
   uint8_t timeWidgets = 0;
   bool battery = false;
   bool achievements = false;
+  bool dust = false;
 };
 struct WindowSpan {
   WindowRequest request{};

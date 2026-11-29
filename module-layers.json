@@ -6,11 +6,11 @@
       "role": "retained-build-input"
     },
     "include/AppCapabilities.h": {
-      "role": "retained-runtime",
-      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover. F35a gates editor presentation to approved X4 profiles; X3 editor awaits approval. R1 enables only the approved Pro, Classic and C3 reminder profiles, with opt-in native UI scenarios. Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover. F35a gates editor presentation to approved X4 profiles; X3 editor awaits approval. Central battery-history capability excludes X3/C3 and unrelated board profiles from the native producer workspace.",
       "includes": [
         "BoardConfig.h"
-      ]
+      ],
+      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover. F35a gates editor presentation to approved X4 profiles; X3 editor awaits approval. R1 enables only the approved Pro, Classic and C3 reminder profiles, with opt-in native UI scenarios. Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover. F35a gates editor presentation to approved X4 profiles; X3 editor awaits approval. Central battery-history capability excludes X3/C3 and unrelated board profiles from the native producer workspace.",
+      "role": "retained-runtime"
     },
     "include/CrossInkHalFrontlight.h": {
       "includes": [
@@ -10315,6 +10315,10 @@
       "rationale": "F23 verified resumable single-worker downloads: immutable public status, neutral selection/source, F11 admission and durable same-path staging; protocol resolution stays private to the adapter.",
       "role": "interface"
     },
+    "src/booksync/interface/Dust.h": {
+      "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
+      "role": "interface"
+    },
     "src/booksync/interface/HomeLayout.h": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O.",
       "role": "interface"
@@ -10834,6 +10838,22 @@
     },
     "src/booksync/services/DownloadSource.h": {
       "rationale": "F23 verified resumable single-worker downloads: immutable public status, neutral selection/source, F11 admission and durable same-path staging; protocol resolution stays private to the adapter.",
+      "role": "services"
+    },
+    "src/booksync/services/DustCapture.cpp": {
+      "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
+      "role": "services"
+    },
+    "src/booksync/services/DustCapture.h": {
+      "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
+      "role": "services"
+    },
+    "src/booksync/services/DustWorker.cpp": {
+      "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
+      "role": "services"
+    },
+    "src/booksync/services/DustWorker.h": {
+      "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
       "role": "services"
     },
     "src/booksync/services/Finish.cpp": {
@@ -11500,6 +11520,14 @@
         "cstdint"
       ],
       "rationale": "F32 serial install/return admission and bounded local boot receipts; F30 trust, F31 version, F11 ownership and F12/F29 readiness. No live feed, UI, transport or library writer.",
+      "role": "system"
+    },
+    "src/booksync/system/DustRuntime.cpp": {
+      "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
+      "role": "system"
+    },
+    "src/booksync/system/DustRuntime.h": {
+      "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
       "role": "system"
     },
     "src/booksync/system/Ed25519Verify.cpp": {
@@ -13067,6 +13095,7 @@
         "array",
         "booksync/system/BatteryRuntime.h",
         "booksync/system/Bootstrap.h",
+        "booksync/system/DustRuntime.h",
         "booksync/system/NetworkPhase.h",
         "booksync/system/ReminderPresenter.h",
         "booksync/system/SleepRuntime.h",
@@ -14109,6 +14138,7 @@
         "../../test/simulator/DeviceBridgeScenario.h",
         "../../test/simulator/DeviceIndexScenario.h",
         "../../test/simulator/DownloadJobsScenario.h",
+        "../../test/simulator/DustProviderScenario.h",
         "../../test/simulator/EditorScenario.h",
         "../../test/simulator/FilePublishScenario.h",
         "../../test/simulator/FinishScenario.h",

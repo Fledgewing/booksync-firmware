@@ -11,6 +11,7 @@
 #include "booksync/interface/Device.h"
 #include "booksync/interface/BatteryWidget.h"
 #include "booksync/interface/Downloads.h"
+#include "booksync/interface/Dust.h"
 #include "booksync/interface/HomeLayout.h"
 #include "booksync/interface/LayoutEdit.h"
 #include "booksync/interface/Queries.h"
@@ -50,6 +51,8 @@ class Library {
   virtual SleepView sleepView() const { return {}; }
   virtual void readPersonalWidgets(PersonalWidgetBatch& out) const { out.clear(); }
   virtual void readAchievements(AchievementWidget& out) const { out.clear(); }
+  virtual void readDust(DustWidget& out) const { out.clear(); }
+  virtual bool nextDust(uint64_t) { return false; }
   virtual ClockStatus clockStatus() const { return {}; }
   virtual bool requestDeviceStatus() { return false; }
   virtual DeviceSnapshot deviceStatus() const { return {}; }

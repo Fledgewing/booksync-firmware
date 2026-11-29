@@ -39,6 +39,9 @@ add_executable(BookSyncIndexTest IndexTest.cpp
   ${REPO_ROOT}/src/booksync/services/Clock.cpp
   ${REPO_ROOT}/lib/uzlib/src/uzlib_checksums.c
   ${REPO_ROOT}/src/booksync/services/DeviceBridge.cpp
+  ${REPO_ROOT}/src/booksync/services/DustWorker.cpp
+  ${REPO_ROOT}/src/booksync/services/DustCapture.cpp
+  ${REPO_ROOT}/src/booksync/storage/SourceFile.cpp
   ${REPO_ROOT}/src/booksync/services/Library.cpp
   ${REPO_ROOT}/src/booksync/services/BatteryWorker.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Battery.cpp

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ReadModel.h"
+#include "booksync/interface/Dust.h"
 
 #include <Logging.h>
 
@@ -23,14 +24,14 @@ void ReadModel::setContinue(const BookRow& row, bool available, const PersonalCa
 
 bool ReadModel::accepts(const WindowBatchRequest& batch) {
   constexpr uint32_t Metadata = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows;
-  if ((!batch.count && !batch.personalWidgets && !batch.statsWidgets && !batch.timeWidgets && !batch.achievements) || batch.personalWidgets > 15 || batch.personalPick > 1000000000 ||
+  if ((!batch.count && !batch.personalWidgets && !batch.statsWidgets && !batch.timeWidgets && !batch.achievements && !batch.dust) || batch.personalWidgets > 15 || batch.personalPick > 1000000000 ||
       batch.count > LibraryBatchRequests || !batch.rows || batch.rows > LibraryRows || batch.bytes > LibraryBytes ||
       batch.bytes < Metadata)
     return false;
   constexpr uint16_t StatsMask = (1u << StatsWidgetCount) - 1;
   if (batch.statsWidgets & ~StatsMask) return false;
   const uint32_t statsBytes = (batch.statsWidgets ? sizeof(StatsWidgetBatch) : 0) + (batch.battery ? sizeof(BatteryWidgetValue) : 0);
-  const uint32_t timeBytes = (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + (batch.achievements ? sizeof(AchievementWidget) : 0);
+  const uint32_t timeBytes = (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + (batch.achievements ? sizeof(AchievementWidget) : 0) + (batch.dust ? sizeof(DustWidget) : 0);
   if (batch.timeWidgets > 3 || batch.bytes < Metadata + timeBytes) return false;
   uint32_t rows = personalWidgetRows(batch.personalWidgets);
   for (unsigned i = 0; i < batch.count; ++i) {
@@ -81,7 +82,7 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
   window_.count = 0;
   window_.windowCount = batch.count;
   window_.request = batch.windows[0];
-  window_.bytes = Metadata + (batch.achievements ? sizeof(AchievementWidget) : 0) + (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + personalWidgetBytes(batch.personalWidgets) + (batch.battery ? sizeof(BatteryWidgetValue) : 0);
+  window_.bytes = Metadata + (batch.dust ? sizeof(DustWidget) : 0) + (batch.achievements ? sizeof(AchievementWidget) : 0) + (batch.timeWidgets ? sizeof(TimeWidgetBatch) : 0) + personalWidgetBytes(batch.personalWidgets) + (batch.battery ? sizeof(BatteryWidgetValue) : 0);
   window_.provenance = index_.provenance();
   window_.total = index_.count();
   window_.stale = false;

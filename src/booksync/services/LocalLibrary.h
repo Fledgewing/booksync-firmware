@@ -10,6 +10,8 @@ class RemindersFacade;
 void publishBatteryHistoryDirectory(std::string_view);
 struct ReminderActivity;
 void bindReminderActivity(void (*)(ReminderActivity));
+class DustCapture;
+void bindDustSource(DustCapture* (*)(), void (*)());
 class DeviceBridge;
 void bindDeviceBridge(DeviceBridge*);
 bool deviceStatusWanted();
