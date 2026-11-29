@@ -30,7 +30,7 @@ class HalHttp final {
            HalHttpUpload upload = {}) {
     close();
     requestStarted_ = false;
-    if (!permitted || !permitted() || !spool || !maximum || maximum > 4 * 1024 * 1024 || count > 8) return 0;
+    if (!permitted || !permitted() || !spool || !maximum || maximum > 512ull * 1024 * 1024 || count > 8) return 0;
     if (upload.size > 4 * 1024 * 1024 || bool(upload.size) != bool(upload.read) || (upload.read && !payload.empty()))
       return 0;
     const bool secure = url.rfind("https://", 0) == 0;

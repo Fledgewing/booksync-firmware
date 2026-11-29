@@ -71,6 +71,8 @@ class ServerAdapter : public AuthAdapter {
   virtual bool startCatalog(std::string_view) { return false; }
   virtual AuthError sessionError() const { return AuthError::Unavailable; }
   virtual DownloadSource* downloadSource() { return nullptr; }
+  // Main-loop local recovery before reader exposure/admission. No networking.
+  virtual bool recoverSyncCopies(DeliveryTicket) { return true; }
   // Sole admitted worker only. Native evidence, catalog and phase composition
   // remain behind this neutral boundary. Publication is adopted after join.
   virtual SyncWorkResult synchronize(Account&, const SyncWorkRequest&, SyncPublication&) {

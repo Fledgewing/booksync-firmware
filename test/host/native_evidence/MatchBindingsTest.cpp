@@ -80,3 +80,111 @@ TEST_F(MatchBindingsTest, UnacknowledgedAndAliasedScratchCannotCreateReceipts) {
   EXPECT_FALSE(bindings.remember(entry, entryBytes.data(), entryBytes.size()));
   EXPECT_EQ(card.files, before);
 }
+TEST_F(MatchBindingsTest, VerifiedReplacementRetainsCanonicalEditionAndRejectsForeignFile) {
+  MatchBindings bindings(scope, allowed, &admitted);
+  ASSERT_TRUE(bindings.remember(entry, scratch.data(), scratch.size()));
+  DownloadSpec spec;
+  std::strcpy(spec.server.data(), "server-a");
+  std::strcpy(spec.account.data(), "account-a");
+  std::strcpy(spec.book.data(), "7");
+  std::strcpy(spec.file.data(), "9");
+  std::strcpy(spec.path.data(), "/book.epub");
+  std::strcpy(spec.proof.data(), "abcdef0123456789abcdef0123456789");
+  spec.identity = source;
+  card.files["/book.epub"] = "verified new edition revision";
+  SHA256(reinterpret_cast<const uint8_t*>(card.files["/book.epub"].data()), card.files["/book.epub"].size(),
+         spec.identity.revision.bytes.data());
+  std::strcpy(spec.file.data(), "10");
+  EXPECT_FALSE(bindings.replaced(spec, scratch.data(), scratch.size()));
+  std::strcpy(spec.file.data(), "9");
+  auto foreign = spec;
+  ++foreign.identity.edition.bytes[0];
+  EXPECT_FALSE(bindings.replaced(foreign, scratch.data(), scratch.size()));
+  ASSERT_TRUE(bindings.replaced(spec, scratch.data(), scratch.size()));
+  ASSERT_TRUE(bindings.replaced(spec, scratch.data(), scratch.size()));
+  card.disk = card.files;
+  card.restart();
+  uint64_t file = 0;
+  MatchBindings restored(scope, allowed, &admitted);
+  ASSERT_TRUE(restored.bind(row, record, scratch.data(), scratch.size(), &file));
+  EXPECT_EQ(record.source, spec.identity);
+  EXPECT_EQ(file, 9u);
+  EXPECT_STREQ(record.path.data(), "/book.epub");
+}
+TEST_F(MatchBindingsTest, ReplacementLinkCutsNeverMintAnotherCanonicalEdition) {
+  MatchBindings bindings(scope, allowed, &admitted);
+  ASSERT_TRUE(bindings.remember(entry, scratch.data(), scratch.size()));
+  DownloadSpec spec;
+  std::strcpy(spec.server.data(), "server-a");
+  std::strcpy(spec.account.data(), "account-a");
+  std::strcpy(spec.book.data(), "7");
+  std::strcpy(spec.file.data(), "9");
+  std::strcpy(spec.path.data(), "/book.epub");
+  std::strcpy(spec.proof.data(), "abcdef0123456789abcdef0123456789");
+  spec.identity = source;
+  card.files["/book.epub"] = "verified new bytes";
+  SHA256(reinterpret_cast<const uint8_t*>(card.files["/book.epub"].data()), card.files["/book.epub"].size(),
+         spec.identity.revision.bytes.data());
+  card.disk = card.files;
+  card.events.clear();
+  const auto initial = card;
+  ASSERT_TRUE(bindings.replaced(spec, scratch.data(), scratch.size()));
+  const auto steps = card.events.size();
+  for (bool eager : {false, true})
+    for (size_t cut = 0; cut < steps; ++cut) {
+      card = initial;
+      card.eager = eager;
+      card.stop = int(cut);
+      try {
+        MatchBindings attempt(scope, allowed, &admitted);
+        attempt.replaced(spec, scratch.data(), scratch.size());
+      } catch (const PowerCut&) {
+      }
+      card.restart();
+      MatchBindings restored(scope, allowed, &admitted);
+      restored.replaced(spec, scratch.data(), scratch.size());
+      record = {};
+      if (restored.bind(row, record, scratch.data(), scratch.size()) && valid(record.source))
+        EXPECT_EQ(record.source, spec.identity) << cut;
+      EXPECT_EQ(card.files["/book.epub"], "verified new bytes") << cut;
+      EXPECT_EQ(card.handles, 0) << cut;
+    }
+}
+TEST_F(MatchBindingsTest, LocalCopyReceiptNeverClaimsARemoteLifecycleAcknowledgement) {
+  MatchBindings bindings(scope, allowed, &admitted);
+  ASSERT_TRUE(bindings.remember(entry, scratch.data(), scratch.size()));
+  DownloadSpec spec;
+  std::strcpy(spec.server.data(), "server-a");
+  std::strcpy(spec.account.data(), "account-a");
+  std::strcpy(spec.book.data(), "7");
+  std::strcpy(spec.file.data(), "9");
+  std::strcpy(spec.path.data(), "/book.epub");
+  std::strcpy(spec.proof.data(), "abcdef0123456789abcdef0123456789");
+  spec.identity = source;
+  card.files["/book.epub"] = "verified copy bytes";
+  SHA256(reinterpret_cast<const uint8_t*>(card.files["/book.epub"].data()), card.files["/book.epub"].size(),
+         spec.identity.revision.bytes.data());
+  ASSERT_TRUE(bindings.replaced(spec, scratch.data(), scratch.size()));
+  Revision route;
+  ASSERT_TRUE(SourceFile::lookupDigest({scope.server, scope.account, "7"}, route));
+  constexpr char digits[] = "0123456789abcdef";
+  char key[65]{};
+  for (size_t i = 0; i < 32; ++i) {
+    key[2 * i] = digits[route.bytes[i] >> 4];
+    key[2 * i + 1] = digits[route.bytes[i] & 15];
+  }
+  const std::string path = std::string("/.booksync/match-") + key + ".journal";
+  const auto temporary = path + ".tmp", backup = path + ".bak";
+  LifecycleJournal registry({path.c_str(), temporary.c_str(), backup.c_str()}, {256 * 1024, 8});
+  ASSERT_EQ(registry.recover(), JournalResult::Ok);
+  bool found = false;
+  uint64_t id = 0;
+  while (registry.next(scope.server, scope.account, id, id) == JournalResult::Ok) {
+    JournalEntry saved;
+    ASSERT_EQ(registry.read(id, saved, scratch.data(), scratch.size()), JournalResult::Ok);
+    EXPECT_EQ(saved.acknowledged, 0);
+    EXPECT_EQ(saved.attempting, 0);
+    if (saved.document == "verified-copy") found = true;
+  }
+  EXPECT_TRUE(found);
+}

@@ -18,6 +18,14 @@ namespace {
 uint32_t checkpointCount = 0;
 }
 uint32_t publicationCheckpoints() { return checkpointCount; }
+void copyPublicationTestPoint(const char* path, const char* stage) {
+  const auto* requested = std::getenv("BOOKSYNC_LIBRARY_COPY_CUT");
+  const auto* book = std::getenv("BOOKSYNC_LIBRARY_SYNC_BOOK");
+  if (requested && book && !std::strcmp(path, book) && !std::strcmp(stage, requested)) {
+    std::fflush(nullptr);
+    std::_Exit(86);
+  }
+}
 #endif
 namespace {
 void publicationCheckpoint() {
@@ -232,6 +240,9 @@ bool FilePublish::finishImpl(bool replace) {
     if (!Storage.rename(paths_.current, paths_.backup)) return fail("retain current");
     publicationCheckpoint();
     if (!syncDirectory(paths_.current)) return fail("retain current directory sync");
+#ifdef SIMULATOR
+    copyPublicationTestPoint(paths_.current, "backup");
+#endif
     publicationCheckpoint();
   } else if (source == PublishedFile::Backup && Storage.exists(paths_.current)) {
     publicationCheckpoint();
@@ -242,6 +253,9 @@ bool FilePublish::finishImpl(bool replace) {
   }
   publicationCheckpoint();
   if (!Storage.rename(paths_.staging, paths_.current)) return fail("publish rename");
+#ifdef SIMULATOR
+  copyPublicationTestPoint(paths_.current, "visible");
+#endif
   publicationCheckpoint();
   if (!syncDirectory(paths_.current)) return fail("publish directory sync");
   publicationCheckpoint();

@@ -332,3 +332,31 @@ TEST_F(HttpTest, StreamedNativeSpoolClosesBeforeResponseAndDoesNotOverlapTrustRe
   EXPECT_STREQ(body, "complete");
   EXPECT_EQ(http.finish(), 200);
 }
+TEST_F(HttpTest, BinaryPortHasSeparateBoundsAndRetiresItsDisposableSpool) {
+  constexpr size_t maximum = 512ull * 1024 * 1024;
+  EXPECT_EQ(http.openBinary(login, "/copy", maximum + 1), 0);
+  EXPECT_EQ(http.open(login, "GET", "/catalog", {}, 4 * 1024 * 1024 + 1), 0);
+  EXPECT_TRUE(FakeNet::requests().empty());
+  response(std::string("zip\0bytes", 9));
+  ASSERT_EQ(http.openBinary(login, "/copy", maximum), 200);
+  char bytes[16]{};
+  EXPECT_EQ(http.read(bytes, sizeof(bytes)), 9);
+  EXPECT_EQ(http.finish(), 200);
+  EXPECT_TRUE(Storage.exists("/.booksync/http.body.tmp"));
+  http.release();
+  EXPECT_FALSE(Storage.exists("/.booksync/http.body.tmp"));
+  EXPECT_EQ(card.handles, 0);
+}
+TEST_F(HttpTest, BinaryIncompleteAndReadingRevocationNeverPublishASpoolCursor) {
+  FakeNet::replies().push_back("HTTP/1.1 200 OK\r\nContent-Length: 12\r\n\r\nshort");
+  EXPECT_EQ(http.openBinary(login, "/copy", 1024), 0);
+  char out[16];
+  EXPECT_EQ(http.read(out, sizeof(out)), -1);
+  http.close();
+  EXPECT_FALSE(Storage.exists("/.booksync/http.body.tmp"));
+  const auto requests = FakeNet::requests().size();
+  networkAdmission().setReading(true);
+  EXPECT_EQ(http.openBinary(login, "/copy", 1024), 0);
+  EXPECT_EQ(FakeNet::requests().size(), requests);
+  networkAdmission().setReading(false);
+}

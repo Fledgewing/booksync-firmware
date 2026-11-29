@@ -7,7 +7,10 @@
 #include <cstdio>
 #include <cstring>
 
+#include "NativeEvidence.h"
 #include "booksync/reader/Capture.h"
+#include "booksync/reader/PreparedCapture.h"
+#include "booksync/storage/SourceAuthority.h"
 namespace booksync::server {
 bool MatchBindings::route(std::string_view book) {
   storage::Revision digest;
@@ -26,6 +29,10 @@ bool MatchBindings::route(std::string_view book) {
   return Storage.exists("/.booksync") || Storage.mkdir("/.booksync");
 }
 bool MatchBindings::remember(const storage::JournalEntry& entry, char* scratch, size_t capacity) {
+  return (entry.acknowledged & 1) && storeReceipt(entry, scratch, capacity, "matched-source");
+}
+bool MatchBindings::storeReceipt(const storage::JournalEntry& entry, char* scratch, size_t capacity,
+                                 std::string_view document) {
   constexpr size_t required = 3 * storage::LifecycleJournal::MaxIdentity + storage::LifecycleJournal::MaxPayload +
                               storage::LifecycleJournal::MaxCheckpoint;
   const auto overlaps = [scratch, capacity](std::string_view value) {
@@ -38,7 +45,7 @@ bool MatchBindings::remember(const storage::JournalEntry& entry, char* scratch, 
   }
   auto& matched = workspace_.matched;
   auto& opened = workspace_.opened;
-  if (!(entry.acknowledged & 1) || entry.adapter != scope_.server || entry.owner != scope_.account ||
+  if (entry.adapter != scope_.server || entry.owner != scope_.account ||
       !LifecycleMatch::decode(entry.checkpoint, matched) || !reader::Capture::decodeOpen(entry.payload, opened) ||
       !opened.bound || opened.binding.scope != scope_ || opened.binding.source != matched.source)
     return false;
@@ -63,10 +70,12 @@ bool MatchBindings::remember(const storage::JournalEntry& entry, char* scratch, 
       return true;
   }
   if (next != storage::JournalResult::NotFound) return false;
-  return registry.enqueue({0, scope_.server, scope_.account, "matched-source", entry.payload, entry.checkpoint}, id) ==
+  return registry.enqueue({0, scope_.server, scope_.account, document, entry.payload, entry.checkpoint}, id) ==
          storage::JournalResult::Ok;
 }
-bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char* scratch, size_t capacity) {
+bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char* scratch, size_t capacity,
+                         uint64_t* file) {
+  if (file) *file = 0;
   if (!route(row.alias.data())) return false;
   storage::LifecycleJournal registry(paths(), {256 * 1024, 8});
   if (registry.recover() != storage::JournalResult::Ok) return false;
@@ -95,6 +104,7 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
     if (!probe->fingerprint(candidate_.data(), actual) || actual != matched.source.revision) continue;
     if (++candidates == 1) {
       selected = matched.source;
+      if (file) *file = matched.bookFileId;
       out.path = candidate_;
     }
   }
@@ -104,7 +114,117 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
   else {
     out.source = {};
     out.path.fill(0);
+    if (file) *file = 0;
   }
   return true;
+}
+bool MatchBindings::replaced(const DownloadSpec& spec, char* scratch, size_t capacity) {
+  if (scope_ != storage::ScopeView{spec.server.data(), spec.account.data()} || !storage::valid(spec.identity) ||
+      !route(spec.book.data()))
+    return false;
+  storage::LifecycleJournal registry(paths(), {256 * 1024, 8});
+  if (registry.recover() != storage::JournalResult::Ok) return false;
+  // A verified selection can extend only a retained exact book/file/edition
+  // association. This is local F24 linking, never a remote phase ACK.
+  uint64_t id = 0;
+  bool found = false;
+  storage::JournalResult next;
+  while ((next = registry.next(scope_.server, scope_.account, id, id)) == storage::JournalResult::Ok) {
+    auto& entry = workspace_.entry;
+    auto& matched = workspace_.matched;
+    auto& opened = workspace_.opened;
+    if (registry.read(id, entry, scratch, capacity) != storage::JournalResult::Ok ||
+        !LifecycleMatch::decode(entry.checkpoint, matched) || !reader::Capture::decodeOpen(entry.payload, opened))
+      return false;
+    char file[24], book[24];
+    std::snprintf(book, sizeof(book), "%llu", static_cast<unsigned long long>(matched.bookId));
+    std::snprintf(file, sizeof(file), "%llu", static_cast<unsigned long long>(matched.bookFileId));
+    if (opened.binding.scope == scope_ && opened.path == spec.path.data() &&
+        matched.source.book == spec.identity.book && matched.source.edition == spec.identity.edition &&
+        spec.file.data() == std::string_view(file) && spec.book.data() == std::string_view(book))
+      found = true;
+  }
+  if (next != storage::JournalResult::NotFound || !found) return false;
+  struct Link {
+    std::array<char, 3500> bytes{};
+    std::array<char, 1064> proof{};
+    std::array<std::array<char, 192>, 3> authority{};
+  };
+  // Reused 5.1 KiB link codec, followed by <512-byte authority and <3 KiB
+  // prepared binding objects: cold verified-link lifetime, too large for stack.
+  static_assert(sizeof(Link) <= 6 * 1024);
+  auto link = makeUniqueNoThrow<Link>();
+  if (!link) {
+    LOG_ERR("BSC", "Verified copy link codec unavailable");
+    return false;
+  }
+  std::string_view proof;
+  if (!NativeEvidence::proof(spec.proof.data(), {}, {}, link->proof.data(), link->proof.size(), proof)) return false;
+  const std::string_view path(spec.path.data());
+  const auto size = 80 + path.size() + scope_.server.size() + scope_.account.size() + proof.size();
+  auto* payload = link->bytes.data();
+  std::memcpy(payload, "BSO3", 4);
+  const auto put = [](char* out, uint64_t n, size_t bytes) {
+    for (size_t i = 0; i < bytes; ++i) out[i] = char(n >> (8 * i));
+  };
+  put(payload + 4, 1, 2);
+  put(payload + 6, path.size(), 2);
+  put(payload + 8, scope_.server.size(), 2);
+  put(payload + 10, scope_.account.size(), 2);
+  put(payload + 12, proof.size(), 2);
+  std::memcpy(payload + 16, spec.identity.book.bytes.data(), 16);
+  std::memcpy(payload + 32, spec.identity.edition.bytes.data(), 16);
+  std::memcpy(payload + 48, spec.identity.revision.bytes.data(), 32);
+  size_t at = 80;
+  for (const auto part : {path, scope_.server, scope_.account, proof}) {
+    std::memcpy(payload + at, part.data(), part.size());
+    at += part.size();
+  }
+  auto* checkpoint = payload + size;
+  std::memcpy(checkpoint, "BSM1", 4);
+  std::memcpy(checkpoint + 4, payload + 16, 64);
+  // The original validated aliases are decimal, bounded by the parser.
+  const auto number = [](const char* text) {
+    uint64_t value = 0;
+    for (; *text >= '0' && *text <= '9'; ++text) value = value * 10 + (*text - '0');
+    return value;
+  };
+  put(checkpoint + 68, number(spec.book.data()), 8);
+  put(checkpoint + 76, number(spec.file.data()), 8);
+  checkpoint[84] = 0;  // New locator compatibility requires a fresh F18 match.
+  std::memcpy(checkpoint + 85, spec.proof.data(), 32);
+  storage::Revision routeDigest;
+  if (!storage::SourceFile::lookupDigest({scope_.server,
+                                          scope_.account,
+                                          path,
+                                          {reinterpret_cast<const char*>(spec.identity.revision.bytes.data()), 32}},
+                                         routeDigest))
+    return false;
+  constexpr char digits[] = "0123456789abcdef";
+  char key[65]{};
+  for (size_t i = 0; i < 32; ++i) {
+    key[2 * i] = digits[routeDigest.bytes[i] >> 4];
+    key[2 * i + 1] = digits[routeDigest.bytes[i] & 15];
+  }
+  std::snprintf(link->authority[0].data(), link->authority[0].size(), "/.booksync/source-%s.authority", key);
+  for (size_t i = 1; i < 3; ++i)
+    std::snprintf(link->authority[i].data(), link->authority[i].size(), "%s%s", link->authority[0].data(),
+                  i == 1 ? ".tmp" : ".bak");
+  auto authority = makeUniqueNoThrow<storage::SourceAuthority>(
+      storage::PublishPaths{link->authority[0].data(), link->authority[1].data(), link->authority[2].data()});
+  if (!authority) {
+    LOG_ERR("BSC", "Verified copy authority workspace unavailable");
+    return false;
+  }
+  if (!authority->retain(scope_, spec.identity)) return false;
+  storage::JournalEntry receipt{
+      0, scope_.server, scope_.account, "verified-copy", {payload, size}, {checkpoint, LifecycleMatch::HeaderBytes}};
+  if (!storeReceipt(receipt, scratch, capacity, "verified-copy")) return false;
+  auto prepared = makeUniqueNoThrow<reader::PreparedCapture>(scope_, path);
+  if (!prepared) {
+    LOG_ERR("BSC", "Verified copy binding workspace unavailable");
+    return false;
+  }
+  return prepared->save({payload, size});
 }
 }  // namespace booksync::server

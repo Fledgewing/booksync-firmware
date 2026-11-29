@@ -50,6 +50,9 @@ Refer to https://freeink.org/llms.txt for guidance.
 - BookSync's legacy sync TLS policy verifies ISRG roots plus a host-scoped trusted anchor. The generic CrossInk downloader's insecure setting is not that policy.
 - `tools/e2e/kit.py` captures `Admin`/`Device` default server addresses at import. Isolated fixtures must pass `base=` explicitly to both; changing `kit.SERVER` alone does not redirect their calls.
 
+- Firmware link policy retains the three-argument `DownloadJobs` constructor by
+  its exact symbol. Preserve that overload when extending execution modes.
+
 ## BookSync presentation fonts
 
 - Concurrent physical/simulator builds in one source worktree can remove each other's generated font headers. Use separate worktrees per concurrent profile; isolate toolchain cores too if their mutable framework setup overlaps.

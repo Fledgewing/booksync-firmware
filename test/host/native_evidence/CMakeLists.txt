@@ -5,6 +5,7 @@ add_executable(NativeEvidenceTest NativeEvidenceTest.cpp SourceAuthorityTest.cpp
   ${REPO_ROOT}/src/booksync/storage/NativeArchive.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/MatchBindings.cpp
   ${REPO_ROOT}/src/booksync/storage/SourceFile.cpp
+  ${REPO_ROOT}/src/booksync/reader/PreparedCapture.cpp
   ${REPO_ROOT}/src/booksync/reader/Capture.cpp
   ${REPO_ROOT}/src/booksync/reader/IdentityClaim.cpp
   ${REPO_ROOT}/src/booksync/reader/CaptureBinding.cpp

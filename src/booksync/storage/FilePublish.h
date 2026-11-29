@@ -9,6 +9,7 @@
 namespace booksync::storage {
 #ifdef SIMULATOR
 uint32_t publicationCheckpoints();
+void copyPublicationTestPoint(const char* path, const char* stage);
 #endif
 // Caller-owned, null-terminated paths, alive for the transaction. Reserve exactly
 // <current>.tmp and <current>.bak in the same directory, on the same volume.

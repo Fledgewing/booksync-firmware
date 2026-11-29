@@ -3,6 +3,7 @@
 namespace booksync {
 class Account;
 class ServerAdapter;
+bool recoverLibraryCopiesAtBoot();
 void initializeLibrarySync(Account&, ServerAdapter&);
 // Main loop, outside paint. Continues polling even when Home/reader changes.
 void librarySyncTick();

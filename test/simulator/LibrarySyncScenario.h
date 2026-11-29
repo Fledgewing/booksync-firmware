@@ -25,6 +25,15 @@ inline void runLibrarySyncScenario() {
   const auto* origin = std::getenv("BOOKSYNC_LIVE_ORIGIN");
   const auto* user = std::getenv("BOOKSYNC_LIVE_USER");
   const auto* key = std::getenv("BOOKSYNC_LIVE_KEY");
+  const char* bookPath = std::getenv("BOOKSYNC_LIBRARY_SYNC_BOOK");
+  if (!bookPath) bookPath = "/Synthetic.epub";
+  if (!std::strcmp(mode, "copy-recovery")) {
+    const bool recovered = Storage.exists(bookPath) && !networkAdmission().busy();
+    LOG_INF("BSC", "BookSync Library sync scenario %s; local boot recovery without credentials",
+            recovered ? "PASS" : "FAIL");
+    std::fflush(nullptr);
+    std::_Exit(recovered ? 0 : 1);
+  }
   static Account account(defaultServerAdapter());
   static CredentialCapture capture;
   char secret[32]{};
@@ -61,8 +70,9 @@ inline void runLibrarySyncScenario() {
   const auto summary = library.catalogSummary();
   const bool unknownClock = !std::strcmp(mode, "read-unknown-clock");
   const bool read = unknownClock || !std::strcmp(mode, "read");
-  const bool success = read || !std::strcmp(mode, "success");
-  ok = ok && started && settled && summary.online == success;
+  const bool cachedCopy = !std::strcmp(mode, "copy");
+  const bool success = read || cachedCopy || !std::strcmp(mode, "success");
+  ok = ok && started && settled && (cachedCopy || summary.online == success);
   if (success) ok = ok && summary.books.availability == Availability::Ready && summary.books.value > 0;
   if (std::getenv("BOOKSYNC_LIBRARY_SYNC_SAVED"))
     ok = ok && summary.books.availability == Availability::Ready && summary.books.value > 0;
@@ -85,7 +95,7 @@ inline void runLibrarySyncScenario() {
       ok = library.open(result.entries[0].book.key) == CommandStatus::Accepted;
       workLocalLibrary();
       std::string resolved;
-      ok = ok && takeIndexedOpenRequest(resolved) && resolved == "/Synthetic.epub";
+      ok = ok && takeIndexedOpenRequest(resolved) && resolved == bookPath;
     }
     library.retireQuery(query.requestId);
   }
@@ -95,7 +105,7 @@ inline void runLibrarySyncScenario() {
     {
       RenderLock lock;
       reader::Bridge capture;
-      capture.open("/Synthetic.epub", 1);
+      capture.open(bookPath, 1);
       ReadingStatsDateTime start{{2025, 1, 1}, 0, 0, 0}, end{{2025, 1, 1}, 0, 0, 3};
       capture.startPage(start, 48, 0, 10, 100, 1000, 10000);
       capture.acceptPage(end, 48, 3);
@@ -104,10 +114,9 @@ inline void runLibrarySyncScenario() {
       sample.pages = 100;
       sample.totalSeconds = sample.sessionSeconds = 3;
       capture.observe(sample, "/.booksync/synthetic-reader-cache");
-      ok = ok && capture.lastObservation().nativeOpen &&
-           bool(capture.lastObservation().observedAt) != unknownClock;
+      ok = ok && capture.lastObservation().nativeOpen && bool(capture.lastObservation().observedAt) != unknownClock;
       BookmarkStore bookmarks;
-      ok = ok && bookmarks.loadForBook("/Synthetic.epub", "Synthetic", "Fixture", "epub");
+      ok = ok && bookmarks.loadForBook(bookPath, "Synthetic", "Fixture", "epub");
       const auto added = bookmarks.addBookmark(0, 0.1f, 100, "Synthetic chapter", 1, "Synthetic passage");
       ok = ok && added == BookmarkStore::AddResult::Added && !bookmarks.getBookmarks().empty();
       if (ok) {

@@ -3,7 +3,7 @@
 
 namespace booksync {
 ServerAdapter& defaultServerAdapter() {
-  static server::LiveAdapter adapter(server::deviceHttpPort(), server::runLiveSync);
+  static server::LiveAdapter adapter(server::deviceHttpPort(), server::runLiveSync, server::liveCopyCoordinator);
   return adapter;
 }
 }  // namespace booksync

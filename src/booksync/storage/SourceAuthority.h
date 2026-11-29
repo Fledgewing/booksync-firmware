@@ -10,6 +10,7 @@ class SourceAuthority final {
  public:
   using Entropy = bool (*)(uint8_t*, size_t, void*);
   explicit SourceAuthority(PublishPaths paths) : paths_(paths) {}
+  bool retain(ScopeView scope, const SourceIdentity& verified);
   bool load(ScopeView scope, const Revision& revision, SourceIdentity& output);
   bool issue(ScopeView scope, const Revision& revision, Entropy entropy, void* context, SourceIdentity& output);
 

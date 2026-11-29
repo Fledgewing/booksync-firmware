@@ -28,16 +28,23 @@ struct DownloadPorts {
 // Composition root fallback for the existing single serialized transfer owner.
 // An explicit per-owner port takes precedence; this never creates a writer.
 void bindNativeAcquisitionCapture(void (*)(const DownloadSpec&));
+enum class DownloadExecution : uint8_t { Owned, Borrowed };
 class DownloadJobs {
  public:
   static constexpr uint64_t MaxBytes = 512ull * 1024 * 1024, Headroom = 200000000;
   static constexpr size_t Chunk = 1024;
   DownloadJobs(storage::PublishPaths journal, Admission& admission, DownloadPorts ports);
+  DownloadJobs(storage::PublishPaths journal, Admission& admission, DownloadPorts ports, DownloadExecution execution);
   ~DownloadJobs();
   DownloadJobs(const DownloadJobs&) = delete;
   DownloadJobs& operator=(const DownloadJobs&) = delete;
   // Boot is read-only and never starts transport or creates an open intent.
   bool recover(storage::ScopeView scope, DeliveryTicket current);
+  // Global copy journal only: offline recovery uses its retained scope even
+  // after an account switch. The current login never authorizes this job.
+  bool recoverAny(DeliveryTicket current);
+  bool retireComplete(DeliveryTicket);
+  storage::ScopeView scope() const { return {record_.spec.server.data(), record_.spec.account.data()}; }
   // Serialized worker coordinator only: paths remain borrowed until next bind.
   // A paused journal is never resumed by selecting it.
   bool selectJournal(storage::PublishPaths, storage::ScopeView, DeliveryTicket);
@@ -71,6 +78,7 @@ class DownloadJobs {
   storage::PublishPaths journal_;
   Admission& admission_;
   DownloadPorts ports_;
+  DownloadExecution execution_;
   Admission::Token tls_, worker_, catalog_;
   DownloadSource* source_ = nullptr;
   DownloadSource* proofSource_ = nullptr;

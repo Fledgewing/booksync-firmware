@@ -54,6 +54,27 @@ bool SourceAuthority::load(ScopeView scope, const Revision& revision, SourceIden
   output = value;
   return true;
 }
+bool SourceAuthority::retain(ScopeView scope, const SourceIdentity& verified) {
+  SourceIdentity existing;
+  if (!scopeText(scope.server) || !scopeText(scope.account) || !valid(verified)) return false;
+  if (load(scope, verified.revision, existing)) return existing == verified;
+  if (Storage.exists(paths_.current) || Storage.exists(paths_.backup)) return false;
+  expected_ = scope;
+  revision_ = verified.revision;
+  bytes_.fill(0);
+  memcpy(bytes_.data(), "BSID\1", 5);
+  memcpy(bytes_.data() + 8, verified.book.bytes.data(), 16);
+  memcpy(bytes_.data() + 24, verified.edition.bytes.data(), 16);
+  memcpy(bytes_.data() + 40, verified.revision.bytes.data(), 32);
+  memcpy(bytes_.data() + 72, scope.server.data(), scope.server.size());
+  memcpy(bytes_.data() + 201, scope.account.data(), scope.account.size());
+  const auto hash = checksum(bytes_.data());
+  for (unsigned i = 0; i < 4; ++i) bytes_[330 + i] = char(hash >> (8 * i));
+  FilePublish publication(paths_, validate, this);
+  return publication.begin(bytes_.size()) && publication.write(bytes_.data(), bytes_.size()) &&
+         (publication.finishNew() || publication.confirm()) && load(scope, verified.revision, existing) &&
+         existing == verified;
+}
 bool SourceAuthority::issue(ScopeView scope, const Revision& revision, Entropy entropy, void* context,
                             SourceIdentity& output) {
   if (load(scope, revision, output)) return true;
