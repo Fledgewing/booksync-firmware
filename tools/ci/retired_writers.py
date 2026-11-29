@@ -33,6 +33,44 @@ NATIVE_ANNOTATION_REQUIRED = (
 )
 
 
+def annotation_stack_usage(build):
+    # LTO moves code generation to the link. Validate those final frames rather
+    # than stale or empty per-translation-unit .su files from the bytecode pass.
+    paths = sorted(Path(build).glob('firmware.elf.ltrans*.su'))
+    if not paths:
+        raise RuntimeError('missing final adapter stack evidence')
+    bounded = {'SourceFile.cpp', 'NativeCaptureGate.cpp', 'IdentityClaim.cpp', 'IdentityArchive.cpp',
+               'NativeBookmarkFile.cpp', 'NativeClippingFile.cpp', 'ChapterTextAnchor.cpp',
+               'ProgressCapture.cpp', 'NativeProgress.cpp', 'NativeStateStore.cpp',
+               'NativeState.cpp', 'AnnotationRecord.cpp', 'AnnotationSpool.cpp',
+               'AnnotationApplication.cpp', 'AnnotationWorkspaceSD.cpp', 'AnnotationReplica.cpp',
+               'NativeAnnotationLedger.cpp', 'AnnotationIndex.cpp', 'AnnotationNativeSD.cpp',
+               'AnnotationLocator.cpp'}
+    seen = set()
+    text = ''.join(path.read_text() for path in paths)
+    for line in text.splitlines():
+        fields = line.split('\t')
+        match = re.match(r'(.+?):[0-9]+:[0-9]+:', fields[0])
+        if not match:
+            if (len(fields) == 3 and fields[0].startswith('<built-in>:')
+                    and fields[1].isdigit() and fields[2] == 'static'):
+                continue
+            raise RuntimeError('invalid final adapter stack record')
+        source = match[1].replace('\\', '/')
+        name = source.rsplit('/', 1)[-1]
+        owned = any(part in '/' + source for part in (
+            '/src/booksync/', '/src/NativeBookmarkFile.cpp', '/src/NativeClippingFile.cpp',
+            '/lib/KOReaderSync/ChapterTextAnchor.cpp'))
+        if name not in bounded or not owned:
+            continue
+        seen.add(name)
+        if len(fields) != 3 or not fields[1].isdigit() or int(fields[1]) > 512 or fields[2] != 'static':
+            raise RuntimeError('native annotation frame exceeds static 512-byte gate: ' + line)
+    if not {'AnnotationNativeSD.cpp', 'AnnotationWorkspaceSD.cpp'} <= seen:
+        raise RuntimeError('missing final native provider stack evidence')
+    return text
+
+
 def annotation_projection_symbols(symbols):
     problems = ['missing concrete annotation path: ' + name
                 for name in NATIVE_ANNOTATION_REQUIRED if name not in symbols]

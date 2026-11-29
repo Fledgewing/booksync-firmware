@@ -38,7 +38,8 @@ class AnnotationNativeSD final : public AnnotationNative {
   bool known(const AnnotationSpoolBinding&) override;
   // Only the journal owner may call this with a fully validated F07 producer
   // entry. Full BUI1 tuple validation is repeated by the immutable archive.
-  bool archive(std::string_view encodedClaim);
+  // Retain this authority boundary in the physical image symbol check.
+  __attribute__((noinline)) bool archive(std::string_view encodedClaim);
 
  private:
   struct Paths {
@@ -109,10 +110,13 @@ class AnnotationNativeSD final : public AnnotationNative {
   bool restoreNative(AnnotationKind, const NativeAnnotationLedgerValue&);
   bool fingerprint(AnnotationKind, storage::Revision&);
   bool present(AnnotationKind, const std::array<uint8_t, 16>&, bool&);
-  bool capture(AnnotationKind);
+  // Keep capture and inventory counting in separate frames under LTO.
+  __attribute__((noinline)) bool capture(AnnotationKind);
   bool captureRow(AnnotationKind, const std::array<uint8_t, 16>&);
   bool load(size_t, AnnotationReplicaInfo&, bool& done);
   bool project(AnnotationKind, const AnnotationRecord&, uint64_t, bool&);
+  // Keep native patch metadata out of the reconciliation frame under LTO.
+  __attribute__((noinline)) bool applyNative(AnnotationKind, const AnnotationRecord&, uint64_t);
   bool retire(const std::array<uint8_t, 16>&);
   bool receipt(AnnotationKind, const AnnotationRecord&, AnnotationRow&);
   bool uuid(std::string_view, std::array<uint8_t, 16>&) const;

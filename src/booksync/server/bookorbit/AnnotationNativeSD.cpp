@@ -675,25 +675,7 @@ bool AnnotationNativeSD::project(AnnotationKind kind, const AnnotationRecord& in
   projectionGeneration_ = generation;
   prepared_ = false;
   cleanup_ = false;
-  const NativeProjectionHooks hooks{this, admit, prepared, barrier};
-  bool ok = false;
-  if (kind == AnnotationKind::Bookmark) {
-    NativeBookmarkFile::Patch patch;
-    patch.value = bookmarkValue_;
-    patch.id = intent.nativeId;
-    patch.nativeGeneration = generation - 1;
-    patch.deleted = intent.change.op == AnnotationOp::Delete;
-    ok = bookmark_->apply(patch, hooks);
-  } else {
-    nativeKey(intent.nativeId);
-    NativeClippingFile::Patch patch;
-    patch.value = clippingValue_;
-    patch.key = nativeKey_.data();
-    patch.text = row_.change.row.text;
-    patch.deleted = intent.change.op == AnnotationOp::Delete;
-    ok = clipping_->apply(patch, hooks);
-  }
-  if (!ok || !fingerprint(kind, after_)) return failure();
+  if (!applyNative(kind, intent, generation) || !fingerprint(kind, after_)) return failure();
   if (!prepared_) {
     if (intent.change.op != AnnotationOp::Delete || after_ != before_ ||
         !replica_->prepare(row_, generation, before_, after_) ||
@@ -711,6 +693,25 @@ bool AnnotationNativeSD::project(AnnotationKind kind, const AnnotationRecord& in
   clipping_.reset();
   applied = true;
   return annotationAdmitted();
+}
+bool AnnotationNativeSD::applyNative(AnnotationKind kind, const AnnotationRecord& intent, uint64_t generation) {
+  const NativeProjectionHooks hooks{this, admit, prepared, barrier};
+  if (kind == AnnotationKind::Bookmark) {
+    NativeBookmarkFile::Patch patch;
+    patch.value = bookmarkValue_;
+    patch.id = intent.nativeId;
+    patch.nativeGeneration = generation - 1;
+    patch.deleted = intent.change.op == AnnotationOp::Delete;
+    return bookmark_->apply(patch, hooks);
+  } else {
+    nativeKey(intent.nativeId);
+    NativeClippingFile::Patch patch;
+    patch.value = clippingValue_;
+    patch.key = nativeKey_.data();
+    patch.text = row_.change.row.text;
+    patch.deleted = intent.change.op == AnnotationOp::Delete;
+    return clipping_->apply(patch, hooks);
+  }
 }
 bool AnnotationNativeSD::receipt(AnnotationKind kind, const AnnotationRecord& intent, AnnotationRow& output) {
   if (!annotationAdmitted() || !replica(kind, intent.nativeId)) return false;

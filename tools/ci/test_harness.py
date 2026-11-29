@@ -41,6 +41,26 @@ class HarnessTests(unittest.TestCase):
                          'booksync_native_annotation_storage_link', 'ClippingStore::applyProjection('):
             self.assertTrue(annotation_projection_symbols(complete + '\n' + obsolete))
 
+    def test_final_lto_native_frames_are_bounded_and_required(self):
+        from retired_writers import annotation_stack_usage
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(RuntimeError, 'missing'):
+                annotation_stack_usage(root)
+            path = root / 'firmware.elf.ltrans0.ltrans.su'
+            rows = ('src/booksync/server/bookorbit/AnnotationNativeSD.cpp:1:1:snapshot\t512\tstatic\n'
+                    'src/booksync/server/bookorbit/AnnotationWorkspaceSD.cpp:1:1:apply\t256\tstatic\n'
+                    'freeink-sdk/libs/network/SecureHttpClient.h:1:1:readFixed\t2112\tstatic\n'
+                    '<built-in>:_sub_I_65535_0\t16\tstatic\n')
+            path.write_text(rows)
+            self.assertIn('snapshot', annotation_stack_usage(root))
+            for bad in (rows.replace('512\tstatic', '513\tstatic'),
+                        rows.replace('512\tstatic', '512\tdynamic'),
+                        rows.replace('AnnotationNativeSD.cpp', 'Other.cpp')):
+                path.write_text(bad)
+                with self.assertRaises(RuntimeError):
+                    annotation_stack_usage(root)
+
     def test_partitions(self):
         with tempfile.TemporaryDirectory() as directory:
             p = Path(directory) / 'partitions.csv'

@@ -94,9 +94,10 @@ def main():
                                 check=True, capture_output=True, text=True)
         (out / name).write_text(result.stdout)
         versions[tool] = subprocess.check_output([str(candidates[0]), '--version'], text=True).splitlines()[0]
-    from retired_writers import check
+    from retired_writers import check, annotation_stack_usage
     nm = sorted((core / 'packages').glob(f'*/bin/{prefix}-nm'))[0]
     check(build / 'firmware.elf', nm, build / 'firmware.map', args.environment)
+    (out / 'native-annotation-stack-usage.txt').write_text(annotation_stack_usage(build))
     receipt = {'commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
                'toolchain': versions,
                'submodules': subprocess.check_output(['git', 'submodule', 'status', '--recursive'], text=True).splitlines(),

@@ -26,7 +26,8 @@ class IdentityArchive final {
   IdentityArchiveLoad load(IdentityClaim&);
   // Exact duplicate is harmless. Another native-open claim cannot silently
   // reuse this UUID. Backup-only recovery needs the exact retained input.
-  bool put(std::string_view encodedClaim);
+  // Keep producer authority validation visible in optimized image evidence.
+  __attribute__((noinline)) bool put(std::string_view encodedClaim);
 
  private:
   storage::PublishPaths paths_;
