@@ -1385,7 +1385,6 @@ class ShellActivity final : public Activity {
     }
   }
 #endif
-  void wordText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false) const {
   void wordText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
     if (!cell.width || !cell.height) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
