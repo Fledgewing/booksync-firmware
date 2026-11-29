@@ -1624,6 +1624,7 @@ void setup() {
   booksync::prepareDustCaptureBoot();
   booksync::prepareUpgradeDetection();
   if (!FilePublication::recoverAtBoot()) LOG_ERR("MAIN", "Interrupted SD transfer needs recovery");
+  if (!booksync::recoverLibraryCopiesAtBoot()) LOG_ERR("MAIN", "Copy filename recovery remains pending");
   booksync::initializeUpgrade();
 #ifdef SIMULATOR
   runSimulatorUpgradeBootScenario();

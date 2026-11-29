@@ -45,6 +45,7 @@ class HttpPort {
                    size_t maximum) = 0;
   virtual int openStream(const HttpLogin&, const char*, std::string_view, HttpBody, size_t) { return 0; }
   // Conservative default for injected transports that cannot prove preflight rejection.
+  virtual int openBinary(const HttpLogin&, std::string_view, size_t) { return 0; }
   virtual bool requestStarted() const { return true; }
   virtual int read(char*, size_t) = 0;
   virtual int finish() = 0;
@@ -53,11 +54,21 @@ class HttpPort {
 };
 HttpPort& deviceHttpPort();
 
+class LiveAdapter;
+class LiveCopyCoordinator {
+ public:
+  virtual ~LiveCopyCoordinator() = default;
+  virtual bool recover(DeliveryTicket) = 0;
+  virtual bool run(LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, storage::ScopeView,
+                   bool resumeOnly) = 0;
+};
+std::unique_ptr<LiveCopyCoordinator> liveCopyCoordinator();
 class LiveAdapter final : public ServerAdapter {
  public:
   using SyncRunner = SyncWorkResult (*)(LiveAdapter&, Account&, HttpPort&, const HttpLogin&, const SyncWorkRequest&,
                                         SyncPublication&);
-  explicit LiveAdapter(HttpPort& http, SyncRunner runner = nullptr);
+  using CopyFactory = std::unique_ptr<LiveCopyCoordinator> (*)();
+  explicit LiveAdapter(HttpPort& http, SyncRunner runner = nullptr, CopyFactory copies = nullptr);
   ~LiveAdapter() override;
   const char* serviceLabel() const override { return "BookOrbit"; }
   AuthCapabilities authCapabilities() const override { return {false, true, true, true}; }
@@ -81,6 +92,7 @@ class LiveAdapter final : public ServerAdapter {
   bool cachedAchievementSummary(uint32_t, AchievementSummary&, uint64_t&, bool&) const override;
   CatalogSource* catalogSource() override;
   AuthError sessionError() const override;
+  bool recoverSyncCopies(DeliveryTicket) override;
   SyncWorkResult synchronize(Account&, const SyncWorkRequest&, SyncPublication&) override;
   PhaseOutcome syncPhase(const SyncWriterToken& token, const PhaseRequest& request) override {
     return phaseCall_ ? phaseCall_(phaseContext_, token, request) : PhaseOutcome::Unavailable;
@@ -116,6 +128,9 @@ class LiveAdapter final : public ServerAdapter {
   };
   friend SyncWorkResult runLiveSync(LiveAdapter&, Account&, HttpPort&, const HttpLogin&, const SyncWorkRequest&,
                                     SyncPublication&);
+  friend class LiveSync;
+  std::unique_ptr<LiveCopyCoordinator> copies_;
+  CopyFactory copyFactory_;
   HttpPort& http_;
   SyncRunner runner_;
   LoginTransport authTransport_{*this};

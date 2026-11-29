@@ -535,3 +535,77 @@ TEST_F(CopyTest, MultipleBooksThenAnotherRevisionDoNotOrphanRollbackFiles) {
 }
 
 }  // namespace
+
+TEST_F(CopyTest, BorrowedWorkerKeepsTheSoleAdmissionUntilMainLoopJoin) {
+  CopyJobs job(journal, admission, ports, DownloadExecution::Borrowed);
+  ASSERT_TRUE(job.recover(scope, owner));
+  EXPECT_EQ(job.start(spec, &binding, 1, source, owner), 0u);
+  ASSERT_EQ(admission.begin(TAILNET_JOB_CATALOG), AdmissionResult::Admitted);
+  auto tls = admission.acquire(Resource::Tls);
+  auto catalog = admission.acquire(Resource::Catalog);
+  auto worker = admission.acquire(Resource::Worker);
+  const auto id = job.start(spec, &binding, 1, source, owner);
+  ASSERT_NE(id, 0u);
+  complete(job);
+  EXPECT_EQ(job.result(id, owner), DeliveryResult::Ready);
+  EXPECT_TRUE(admission.busy());
+  EXPECT_EQ(parks, 1u);
+  EXPECT_EQ(stops, 0u);
+  worker.reset();
+  catalog.reset();
+  tls.reset();
+  ASSERT_TRUE(admission.finish());
+  EXPECT_EQ(restores, 1u);
+}
+TEST_F(CopyTest, BorrowedWorkerPausesWithoutReleasingMainLoopTokens) {
+  CopyJobs job(journal, admission, ports, DownloadExecution::Borrowed);
+  ASSERT_TRUE(job.recover(scope, owner));
+  ASSERT_EQ(admission.begin(TAILNET_JOB_CATALOG), AdmissionResult::Admitted);
+  auto worker = admission.acquire(Resource::Worker);
+  auto id = job.start(spec, &binding, 1, source, owner);
+  ASSERT_NE(id, 0u);
+  admission.setReading(true);
+  job.tick(owner);
+  EXPECT_FALSE(job.busy());
+  EXPECT_EQ(job.status(owner).state, DownloadState::Paused);
+  EXPECT_TRUE(admission.busy());
+  EXPECT_EQ(stops, 0u);
+  worker.reset();
+  ASSERT_TRUE(admission.finish());
+  EXPECT_EQ(card.files[spec.path.data()], "old");
+}
+TEST_F(CopyTest, GlobalRecoveryRestoresOriginalAccountBeforeAnyNetworkAdmission) {
+  {
+    CopyJobs job(journal, admission, ports);
+    ASSERT_TRUE(job.recover(scope, owner));
+    linkOk = false;
+    ASSERT_NE(job.start(spec, &binding, 1, source, owner), 0u);
+    complete(job);
+  }
+  card.files.erase(spec.path.data());
+  card.files[std::string(spec.path.data()) + ".bak"] = "old";
+  const auto parksBefore = parks;
+  CopyJobs recovered(journal, admission, ports, DownloadExecution::Borrowed);
+  ASSERT_TRUE(recovered.recoverAny(owner));
+  EXPECT_EQ(card.files[spec.path.data()], "old");
+  EXPECT_EQ(parks, parksBefore);
+  EXPECT_EQ(recovered.scope(), scope);
+}
+TEST_F(CopyTest, CompletedDescriptorRetiresOnlyAfterDurableLink) {
+  CopyJobs job(journal, admission, ports);
+  ASSERT_TRUE(job.recover(scope, owner));
+  linkOk = false;
+  auto id = job.start(spec, &binding, 1, source, owner);
+  complete(job);
+  EXPECT_FALSE(job.retireComplete(owner));
+  EXPECT_TRUE(Storage.exists(journal.current));
+  linkOk = true;
+  ASSERT_TRUE(job.resume(id, source, owner));
+  complete(job);
+  ASSERT_EQ(job.result(id, owner), DeliveryResult::Ready);
+  EXPECT_FALSE(job.retireComplete({owner.owner + 1, owner.epoch}));
+  ASSERT_TRUE(job.retireComplete(owner));
+  EXPECT_FALSE(Storage.exists(journal.current));
+  EXPECT_FALSE(Storage.exists(journal.backup));
+  EXPECT_EQ(card.files[spec.path.data()], "new");
+}

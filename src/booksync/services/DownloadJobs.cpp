@@ -12,8 +12,10 @@
 #include <openssl/sha.h>
 #endif
 namespace booksync {
-namespace { void (*nativeAcquisitionCapture)(const DownloadSpec&) = nullptr; }
-void bindNativeAcquisitionCapture(void (*observer)(const DownloadSpec&)) { nativeAcquisitionCapture=observer; }
+namespace {
+void (*nativeAcquisitionCapture)(const DownloadSpec&) = nullptr;
+}
+void bindNativeAcquisitionCapture(void (*observer)(const DownloadSpec&)) { nativeAcquisitionCapture = observer; }
 
 namespace {
 constexpr std::array<uint8_t, 8> Magic{'B', 'S', 'D', 'L', 3, 0, 0, 0};
@@ -74,9 +76,13 @@ struct Hash {
 };
 }  // namespace
 DownloadJobs::DownloadJobs(storage::PublishPaths journal, Admission& admission, DownloadPorts ports)
+    : DownloadJobs(journal, admission, ports, DownloadExecution::Owned) {}
+DownloadJobs::DownloadJobs(storage::PublishPaths journal, Admission& admission, DownloadPorts ports,
+                           DownloadExecution execution)
     : journal_(journal),
       admission_(admission),
       ports_(ports),
+      execution_(execution),
       artifact_({record_.spec.path.data(), staging_.data(), backup_.data()}, artifactValid, this) {}
 DownloadJobs::~DownloadJobs() {
   if (running_) settle(DownloadState::Paused);
@@ -282,8 +288,35 @@ bool DownloadJobs::recover(storage::ScopeView scope, DeliveryTicket current) {
   scoped_ = true;
   return true;
 }
+bool DownloadJobs::retireComplete(DeliveryTicket current) {
+  if (!same(current) || busy() || status_.state != DownloadState::Complete) return false;
+  // Remove backup first. A cut can only replay the completed idempotent link.
+  for (const auto path : {journal_.backup, journal_.staging, journal_.current})
+    if (Storage.exists(path) && !Storage.remove(path)) return false;
+  if (!storage::FilePublish::syncParent(journal_.current)) return false;
+  status_ = {};
+  return true;
+}
+bool DownloadJobs::recoverAny(DeliveryTicket current) {
+  if (busy() || !admission_.storageIdle()) return false;
+  const auto selected = storage::FilePublish::select(journal_, recordValid);
+  if (selected == storage::PublishedFile::Unreadable) return false;
+  if (selected == storage::PublishedFile::Missing) return recover({"unused", "unused"}, current);
+  auto file = Storage.open(selected == storage::PublishedFile::Current ? journal_.current : journal_.backup, O_RDONLY);
+  if (!file) return false;
+  const auto length = file.fileSize();
+  const bool read = length <= buffer_.size() && file.read(buffer_.data(), length) == static_cast<int>(length);
+  const bool closed = file.close();
+  if (!read || !closed || !codec(false) || !text(record_.spec.server) || !text(record_.spec.account)) return false;
+  const auto server = record_.spec.server, account = record_.spec.account;
+  return recover({server.data(), account.data()}, current);
+}
 bool DownloadJobs::admit() {
   if (busy()) return false;
+  if (execution_ == DownloadExecution::Borrowed) {
+    running_ = admission_.permitted();
+    return running_;
+  }
   const auto result = admission_.begin(TAILNET_JOB_CATALOG);
   if (result != AdmissionResult::Admitted) {
     draining_ = result != AdmissionResult::Busy && admission_.busy();
@@ -307,14 +340,16 @@ void DownloadJobs::settle(DownloadState state, DownloadError error) {
     if (!artifact_.checkpoint()) LOG_ERR("BSD", "Partial download checkpoint failed");
     artifactOpen_ = false;
   }
-  worker_.reset();
-  tls_.reset();
-  catalog_.reset();
+  if (execution_ == DownloadExecution::Owned) {
+    worker_.reset();
+    tls_.reset();
+    catalog_.reset();
+  }
   running_ = false;
   status_.state = state;
   status_.error = error;
   ++status_.sequence;
-  draining_ = !admission_.finish();
+  draining_ = execution_ == DownloadExecution::Owned && !admission_.finish();
 }
 void DownloadJobs::fail(DownloadError error) {
   LOG_ERR("BSD", "%s stopped: %u", nonzero(record_.previous.bytes) ? "Copy update" : "Download", unsigned(error));
@@ -587,7 +622,7 @@ void DownloadJobs::cancel(uint64_t id, DeliveryTicket current) {
 }
 void DownloadJobs::tick(DeliveryTicket current) {
   if (draining_) {
-    draining_ = !admission_.finish();
+    draining_ = execution_ == DownloadExecution::Owned && !admission_.finish();
     return;
   }
   if (!running_) return;
@@ -600,6 +635,9 @@ void DownloadJobs::tick(DeliveryTicket current) {
       settle(DownloadState::Linking, DownloadError::StorageFailure);
       return;
     }
+#ifdef SIMULATOR
+    if (nonzero(record_.previous.bytes)) storage::copyPublicationTestPoint(record_.spec.path.data(), "linked");
+#endif
     if (nonzero(record_.previous.bytes)) {
       // Do not advance the single journal to another book with an orphaned
       // rollback file. Retire it only after verified publication AND link.
@@ -611,8 +649,10 @@ void DownloadJobs::tick(DeliveryTicket current) {
     }
     if (firstAppearance_) {
       firstAppearance_ = false;
-      if(ports_.acquired) ports_.acquired(ports_.acquiredContext, record_.spec);
-      else if(nativeAcquisitionCapture) nativeAcquisitionCapture(record_.spec);
+      if (ports_.acquired)
+        ports_.acquired(ports_.acquiredContext, record_.spec);
+      else if (nativeAcquisitionCapture)
+        nativeAcquisitionCapture(record_.spec);
     }
     settle(DownloadState::Complete);
     return;

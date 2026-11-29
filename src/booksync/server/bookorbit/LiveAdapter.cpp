@@ -34,7 +34,8 @@ struct LiveAdapter::Cursor final : CatalogTransport {
   int finish() override { return http.finish(); }
   void close() override { http.close(); }
 };
-LiveAdapter::LiveAdapter(HttpPort& http, SyncRunner runner) : http_(http), runner_(runner) {}
+LiveAdapter::LiveAdapter(HttpPort& http, SyncRunner runner, CopyFactory copies)
+    : copyFactory_(copies), http_(http), runner_(runner) {}
 LiveAdapter::~LiveAdapter() { endSyncSession(); }
 AuthReply LiveAdapter::stage(LoginKind kind, std::string_view origin, std::string_view user, std::string_view secret,
                              bool derived, std::string_view identity, std::string_view authorization) {
@@ -113,6 +114,15 @@ bool LiveAdapter::selectSyncSession(uint32_t owner) {
     }
   }
   return false;
+}
+bool LiveAdapter::recoverSyncCopies(DeliveryTicket owner) {
+  if (!copyFactory_) return true;
+  if (!copies_) copies_ = copyFactory_();
+  if (!copies_) {
+    LOG_ERR("BSC", "Copy coordinator unavailable");
+    return false;
+  }
+  return copies_->recover(owner);
 }
 SyncWorkResult LiveAdapter::synchronize(Account& account, const SyncWorkRequest& request,
                                         SyncPublication& publication) {

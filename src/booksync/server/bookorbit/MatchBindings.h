@@ -3,6 +3,7 @@
 #include "LifecycleMatch.h"
 #include "booksync/reader/Capture.h"
 #include "booksync/services/CatalogSource.h"
+#include "booksync/services/DownloadSource.h"
 #include "booksync/storage/SourceFile.h"
 namespace booksync::server {
 // F07-backed, retained match receipts. Routing is private server book alias;
@@ -13,7 +14,8 @@ class MatchBindings final {
   MatchBindings(storage::ScopeView scope, storage::SourceFile::Closed admitted, void* context)
       : scope_(scope), admitted_(admitted), context_(context) {}
   bool remember(const storage::JournalEntry& confirmed, char* scratch, size_t capacity);
-  bool bind(const CatalogRow&, storage::IndexRecord&, char* scratch, size_t capacity);
+  bool bind(const CatalogRow&, storage::IndexRecord&, char* scratch, size_t capacity, uint64_t* file = nullptr);
+  bool replaced(const DownloadSpec&, char* scratch, size_t capacity);
 
  private:
   storage::ScopeView scope_;
@@ -28,6 +30,7 @@ class MatchBindings final {
     reader::OpenCapture opened{}, priorOpened{};
     storage::JournalEntry entry{};
   } workspace_;
+  bool storeReceipt(const storage::JournalEntry&, char* scratch, size_t capacity, std::string_view document);
   bool route(std::string_view book);
   storage::PublishPaths paths() const { return {paths_[0].data(), paths_[1].data(), paths_[2].data()}; }
 };

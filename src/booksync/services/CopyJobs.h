@@ -10,13 +10,17 @@ enum class CopyState : uint8_t { Missing, Current, Old, Ambiguous, Unverifiable 
 // document is closed, including beneath Home/panels; missing proof fails closed.
 class CopyJobs {
  public:
-  CopyJobs(storage::PublishPaths journal, Admission& admission, DownloadPorts ports)
-      : jobs_(journal, admission, ports) {}
+  CopyJobs(storage::PublishPaths journal, Admission& admission, DownloadPorts ports,
+           DownloadExecution execution = DownloadExecution::Owned)
+      : jobs_(journal, admission, ports, execution) {}
   __attribute__((noinline)) static CopyState classify(const DownloadSpec&, const storage::BindingView*, size_t);
   // Main-loop recovery runs under the caller's SD writer/open exclusion, before
   // exposing a queued path to the reader. No open book/job; never activates
   // networking or parks the display to restore an old filename.
   __attribute__((noinline)) bool recover(storage::ScopeView scope, DeliveryTicket current);
+  bool recoverAny(DeliveryTicket current) { return jobs_.recoverAny(current) && jobs_.restoreReplacement(current); }
+  bool retireComplete(DeliveryTicket owner) { return jobs_.retireComplete(owner); }
+  storage::ScopeView scope() const { return jobs_.scope(); }
   __attribute__((noinline)) uint64_t start(const DownloadSpec&, const storage::BindingView*, size_t, DownloadSource&,
                                            DeliveryTicket);
   bool resume(uint64_t id, DownloadSource& source, DeliveryTicket current) { return jobs_.resume(id, source, current); }

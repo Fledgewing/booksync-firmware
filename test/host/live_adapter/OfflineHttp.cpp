@@ -2,6 +2,8 @@
 // but this test intentionally has no socket, TLS, filesystem or worker runtime.
 #include "booksync/server/bookorbit/LiveAdapter.h"
 namespace booksync::server {
+// This offline fixture deliberately provides no worker or copy execution.
+std::unique_ptr<LiveCopyCoordinator> liveCopyCoordinator() { return {}; }
 SyncWorkResult runLiveSync(LiveAdapter&, Account&, HttpPort&, const HttpLogin&, const SyncWorkRequest&,
                            SyncPublication& out) {
   out = {};

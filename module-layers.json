@@ -10761,6 +10761,30 @@
       "rationale": "F46a private retained connector ownership and admitted bounded HTTP spooling behind the neutral adapter factory; catalog normalization reuses F16; no UI or scheduling.",
       "role": "server"
     },
+    "src/booksync/server/bookorbit/LiveCopies.cpp": {
+      "includes": [
+        "Download.h",
+        "KOReaderDocumentId.h",
+        "LiveCopies.h",
+        "Logging.h",
+        "MatchBindings.h",
+        "Memory.h",
+        "booksync/storage/ProjectionStore.h",
+        "booksync/system/NetworkPhase.h",
+        "cstdio",
+        "cstring"
+      ],
+      "rationale": "F46d private exact-selection transport and sole Library-worker copy coordinator; offline journal recovery, preserved canonical authority and no UI or independent admission owner.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/LiveCopies.h": {
+      "includes": [
+        "LiveAdapter.h",
+        "booksync/services/CopyJobs.h"
+      ],
+      "rationale": "F46d private exact-selection transport and sole Library-worker copy coordinator; offline journal recovery, preserved canonical authority and no UI or independent admission owner.",
+      "role": "server"
+    },
     "src/booksync/server/bookorbit/LiveSync.cpp": {
       "includes": [
         "AnnotationNativeSD.h",

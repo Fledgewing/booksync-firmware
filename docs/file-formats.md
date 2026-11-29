@@ -3354,3 +3354,14 @@ scoped queue. Source-local frozen state/progress use `.inspection-state-<id>` an
 roots, while the native replica/claim namespace remains shared per exact source.
 Queue-local IDs therefore cannot collide in immutable capture files. These paths
 reuse the existing F07/BNS1/BPG1/BAF1/BAP1 formats without a binary layout change.
+
+
+F46d's single `/.booksync/copy.journal` is the existing BSDL v3 descriptor. Boot
+recovery reads its retained scope independently of credentials. A verified
+same-file replacement adds a local `verified-copy` F07 receipt containing BSO3
+and BSM1, retains the original canonical book/edition UUIDs in a new-revision
+BSID authority, and replaces the BPC1 prepared binding. This receipt is local
+copy-link evidence, not a lifecycle phase acknowledgement. New position
+compatibility remains false until a fresh remote match. No binary layouts or
+native cache versions change. Completed descriptor retirement follows durable
+identity linking and verified backup retirement.

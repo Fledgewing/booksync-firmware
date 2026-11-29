@@ -12,7 +12,7 @@ class DeviceHttp final : public HttpPort {
   // The borrower is destroyed before its retained trust snapshot.
   NativeTrust trust_;
   HalHttp http_;
-  bool started_ = false;
+  bool started_ = false, binary_ = false;
 
  public:
   int open(const HttpLogin& login, const char* method, std::string_view path, std::string_view payload,
@@ -28,13 +28,17 @@ class DeviceHttp final : public HttpPort {
     return request(login, method, path, {}, maximum, {body.size, body.read, body.context});
   }
 
+  int openBinary(const HttpLogin& login, std::string_view path, size_t maximum) override {
+    return request(login, "GET", path, {}, maximum, {}, true);
+  }
+
  private:
   int request(const HttpLogin& login, const char* method, std::string_view path, std::string_view payload,
-              size_t maximum, HalHttpUpload upload) {
+              size_t maximum, HalHttpUpload upload, bool binary = false) {
     close();
     started_ = false;
-    if (!permitted() || !maximum || maximum > Catalog::MaxPageBytes || path.empty() || path.front() != '/' ||
-        path.find_first_of(std::string_view("\r\n\0", 3)) != path.npos)
+    if (!permitted() || !maximum || maximum > (binary ? 512ull * 1024 * 1024 : Catalog::MaxPageBytes) || path.empty() ||
+        path.front() != '/' || path.find_first_of(std::string_view("\r\n\0", 3)) != path.npos)
       return 0;
     // Evidence/cursor allocations may have followed initial phase admission.
     const auto memory = memorySnapshot();
@@ -76,6 +80,7 @@ class DeviceHttp final : public HttpPort {
       headers[count++] = {"CF-Access-Client-Secret", login.authorizationSecret.data()};
     }
     if (!payload.empty() || upload.read) headers[count++] = {"Content-Type", "application/json"};
+    binary_ = binary;
     const auto status = http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
                                    trust_.selectedRoots(), upload);
     started_ = http_.requestStarted();
@@ -88,9 +93,13 @@ class DeviceHttp final : public HttpPort {
   int finish() override { return http_.finish(); }
   void close() override {
     http_.close();
+    if (binary_ && Storage.exists("/.booksync/http.body.tmp") && !Storage.remove("/.booksync/http.body.tmp"))
+      LOG_ERR("BSD", "Disposable copy spool cleanup deferred");
+    binary_ = false;
     trust_.reset();
   }
   void release() override {
+    close();
     http_.reset();
     trust_.reset();
   }

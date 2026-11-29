@@ -368,8 +368,14 @@ SyncWorkResult LiveSync::run() {
       archive->preserve(*producer, journalScratch_.get(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
     return SyncWorkResult::Unavailable;
   if (request_.connect && !request_.connect()) return SyncWorkResult::Unavailable;
+  // Resume/link a published copy before inspection can issue identity for its
+  // new revision. Account-scoped native captures remain untouched on failure.
+  if (adapter_.copies_ && !adapter_.copies_->run(adapter_, http_, login_, request_, scope_.scopeTokens(), true))
+    return SyncWorkResult::Unavailable;
   if (!catalog() || !drain() || !delivery_->run([](void* self) { return static_cast<LiveSync*>(self)->drain(); }) ||
-      !inspect() || !catalog())
+      !inspect() || !catalog() ||
+      (adapter_.copies_ && !adapter_.copies_->run(adapter_, http_, login_, request_, scope_.scopeTokens(), false)) ||
+      !catalog())
     return SyncWorkResult::Unavailable;
   if (pending_ || journal_->pending()) return SyncWorkResult::Unavailable;
 #if BOOKSYNC_WIDGET_SYNC

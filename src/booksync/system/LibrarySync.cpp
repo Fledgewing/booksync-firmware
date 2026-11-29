@@ -74,6 +74,7 @@ SyncContext context() {
 }
 bool start(void*, const SyncContext& state) {
   if (active || !StatsIdentity::readerId(device.data(), device.size())) return false;
+  if (!adapter->recoverSyncCopies(state.owner)) return false;
   const auto admitted = networkAdmission().begin(TAILNET_JOB_CATALOG);
   if (admitted != AdmissionResult::Admitted) return false;
   tls = networkAdmission().acquire(Resource::Tls);
@@ -130,6 +131,15 @@ bool submit(void*, DeliveryTicket owner) {
   return runtime.request(owner);
 }
 }  // namespace
+bool recoverLibraryCopiesAtBoot() {
+  // Called after storage mount, before any activity or reader exists. Scope
+  // comes from the local journal even without retained credentials or service.
+  const bool initiallyReading = networkAdmission().isReading();
+  networkAdmission().setReading(false);
+  const bool recovered = defaultServerAdapter().recoverSyncCopies({1, 1});
+  networkAdmission().setReading(initiallyReading);
+  return recovered;
+}
 void initializeLibrarySync(Account& value, ServerAdapter& service) {
   reader::setCaptureContext({});
   account = &value;
