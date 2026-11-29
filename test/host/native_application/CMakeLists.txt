@@ -3,6 +3,7 @@ add_executable(NativeApplicationTest SourceFileTest.cpp ProgressCaptureTest.cpp 
   ${REPO_ROOT}/src/booksync/storage/SourceFile.cpp
   ${REPO_ROOT}/src/booksync/storage/Identity.cpp
   ${REPO_ROOT}/src/booksync/reader/Capture.cpp
+  ${REPO_ROOT}/src/booksync/reader/IdentityClaim.cpp
   ${REPO_ROOT}/src/booksync/reader/CaptureBinding.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/ProgressCapture.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/NativeProgress.cpp

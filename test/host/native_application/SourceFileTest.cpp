@@ -77,3 +77,44 @@ TEST(SourceFile, AReadingTransitionDuringHashingInvalidatesTheWholeProof) {
   EXPECT_FALSE(proof.verify(identity, "/book.epub"));
   EXPECT_EQ(card.handles, 0);
 }
+TEST(SourceFile, FingerprintsPreparedNativeBytesWithoutChangingTheRetainedSourceBinding) {
+  card = {};
+  card.files["/book.epub"] = "synthetic edition";
+  card.files["/native.tmp"] = std::string(2049, 'x');
+  bool allowed = true;
+  const auto identity = source();
+  SourceFile proof({{"server-a", "account-a"}, {}, "/book.epub", identity}, closed, &allowed);
+  Revision expected, actual;
+  const auto& bytes = card.files.at("/native.tmp");
+  SHA256(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size(), expected.bytes.data());
+  const auto original = card.files;
+  ASSERT_TRUE(proof.fingerprint("/native.tmp", actual));
+  EXPECT_EQ(actual, expected);
+  ASSERT_TRUE(proof.verify(identity, "/book.epub"));
+  card.files["/native.tmp"][2048] = 'y';
+  ASSERT_TRUE(proof.fingerprint("/native.tmp", actual));
+  EXPECT_NE(actual, expected);
+  card.files["/native.tmp"][2048] = 'x';
+  EXPECT_EQ(card.files, original);
+  EXPECT_EQ(card.handles, 0);
+  EXPECT_LE(card.maxHandles, 1);
+}
+TEST(SourceFile, MissingAndRevokedFingerprintNeverMasqueradeAsProvenNativeAbsence) {
+  card = {};
+  card.files["/book.epub"] = "synthetic edition";
+  bool allowed = true;
+  SourceFile proof({{"server-a", "account-a"}, {}, "/book.epub", source()}, closed, &allowed);
+  Revision actual;
+  actual.bytes.fill(7);
+  EXPECT_FALSE(proof.fingerprint("/missing", actual));
+  EXPECT_EQ(actual, Revision{});
+  card.files["/native"] = "";
+  ASSERT_TRUE(proof.fingerprint("/native", actual));
+  EXPECT_NE(actual, Revision{});
+  allowed = false;
+  const auto events = card.events.size();
+  EXPECT_FALSE(proof.fingerprint("/native", actual));
+  EXPECT_EQ(actual, Revision{});
+  EXPECT_EQ(card.events.size(), events);
+  EXPECT_EQ(card.handles, 0);
+}

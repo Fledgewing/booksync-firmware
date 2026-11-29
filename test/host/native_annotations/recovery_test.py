@@ -51,7 +51,87 @@ def spool(pending=False):
     return seal(raw)
 
 
+def native_identity():
+    header = bytearray(104)
+    header[:4] = b'BUI1'
+    struct.pack_into('<Q', header, 4, 7)
+    header[16], header[32], header[48], header[64] = 4, 1, 2, 3
+    parts = (b'server-token', b'account-token')
+    struct.pack_into('<2H', header, 96, *map(len, parts))
+    value = recovery.checksum(header[:100])
+    struct.pack_into('<I', header, 100, recovery.checksum(b''.join(parts), value))
+    return bytes(header) + b''.join(parts)
+
+
+def native_storage(replica):
+    parts = (b'server-token', b'account-token', b'document-token')
+    header = bytearray(184 if replica else 176)
+    header[:4] = b'BNR1' if replica else b'BNL1'
+    source = b'\1' + bytes(15) + b'\2' + bytes(15) + b'\3' + bytes(31)
+    if replica:
+        header[12] = 1
+        struct.pack_into('<Q', header, 16, 2)
+        header[24:40] = bytes(range(16))
+        header[40:104] = source
+        header[104], header[136] = 5, 6
+        struct.pack_into('<3H2I', header, 168, *map(len, parts), 0, len(record()))
+        canonical = bytearray(record())
+        canonical[77] = 0
+        body = b''.join(parts) + seal(canonical)
+    else:
+        struct.pack_into('<3HQ', header, 14, *map(len, parts), 2)
+        header[28:92] = source
+        header[92], header[124] = 5, 5
+        body = b''.join(parts)
+    struct.pack_into('<I', header, 4, len(header) + len(body))
+    return seal(header + body)
+
+
 class RecoveryTest(unittest.TestCase):
+    def test_native_storage_metadata_without_private_values(self):
+        for tag, data in ((b'BUI1', native_identity()), (b'BNR1', native_storage(True)),
+                          (b'BNL1', native_storage(False))):
+            with self.subTest(tag=tag):
+                summary = recovery.inspect_stream(io.BytesIO(data))
+                self.assertEqual(summary['format'], tag.decode())
+                self.assertEqual(summary['bytes'], len(data))
+                for secret in ('server-token', 'account-token', 'document-token', 'private-note'):
+                    self.assertNotIn(secret, json.dumps(summary))
+                for at in range(len(data)):
+                    damaged = bytearray(data)
+                    damaged[at] ^= 1
+                    with self.assertRaises(ValueError):
+                        recovery.inspect_stream(io.BytesIO(damaged))
+                for end in range(len(data)):
+                    with self.assertRaises(ValueError):
+                        recovery.inspect_stream(io.BytesIO(data[:end]))
+                with self.assertRaises(ValueError):
+                    recovery.inspect_stream(io.BytesIO(data + b'x'))
+
+    def test_native_storage_semantics_survive_a_resealed_checksum(self):
+        for replica in (False, True):
+            valid = native_storage(replica)
+            cases = [(13, 2), (16 if replica else 20, 0), (182 if replica else 172, 1)]
+            if replica:
+                cases += [(12, 3), (14, 1), (24, 255)]
+            else:
+                cases += [(12, 1), (124, 6)]
+            for at, value in cases:
+                damaged = bytearray(valid)
+                damaged[at] = value
+                # A changed UUID is structurally valid; mismatch is rejected by
+                # the scoped worker loader, not this identity-free inspector.
+                if replica and at == 24:
+                    continue
+                with self.subTest(replica=replica, offset=at), self.assertRaises(ValueError):
+                    recovery.inspect_stream(io.BytesIO(seal(damaged)))
+        damaged = bytearray(native_identity())
+        damaged[12] = 2
+        value = recovery.checksum(damaged[:100])
+        struct.pack_into('<I', damaged, 100, recovery.checksum(damaged[104:], value))
+        with self.assertRaises(ValueError):
+            recovery.inspect_stream(io.BytesIO(damaged))
+
     def test_streams_full_capture_and_six_hundred_row_reply(self):
         class Bounded(io.BytesIO):
             def read(self, count=-1):

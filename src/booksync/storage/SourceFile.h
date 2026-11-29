@@ -17,6 +17,11 @@ class SourceFile final {
   SourceFile(const SourceFile&) = delete;
   SourceFile& operator=(const SourceFile&) = delete;
   bool verify(const SourceIdentity&, std::string_view path);
+  // Reuse the same bounded context for a closed native file or prepared
+  // sibling. This digest grants no book identity and changes no binding.
+  // path is null-terminated. Missing/read/close/admission failures return false
+  // with an empty output; callers must prove absence separately.
+  bool fingerprint(const char* path, Revision&);
 
  private:
   struct Hash;

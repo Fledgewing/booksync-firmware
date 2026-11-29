@@ -1,5 +1,6 @@
 add_executable(ClippingStoreTest ClippingStoreTest.cpp
   ${REPO_ROOT}/src/ClippingStore.cpp
+  ${REPO_ROOT}/src/NativeClippingFile.cpp
   ${REPO_ROOT}/src/sync/SyncFiles.cpp
   ${REPO_ROOT}/src/clippings/ClippingIdentity.cpp
   ${REPO_ROOT}/lib/Utf8/Utf8.cpp

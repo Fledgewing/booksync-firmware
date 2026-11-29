@@ -38,8 +38,19 @@ SourceFile::SourceFile(BindingView binding, Closed closed, void* context)
 }
 SourceFile::~SourceFile() = default;
 bool SourceFile::verify(const SourceIdentity& source, std::string_view path) {
-  if (!valid_ || source != source_ || path != path_.data() || !closed_(context_)) {
+  if (!valid_ || source != source_ || path != path_.data()) {
     LOG_ERR("BSE", "Closed source binding unavailable");
+    return false;
+  }
+  Revision actual;
+  const bool ok = fingerprint(path_.data(), actual) && actual == source_.revision;
+  if (!ok) LOG_ERR("BSE", "Source revision or closed-file proof changed");
+  return ok;
+}
+bool SourceFile::fingerprint(const char* path, Revision& output) {
+  output = {};
+  if (!valid_ || !path || path[0] != '/' || std::strlen(path) > 1024 || !closed_(context_)) {
+    LOG_ERR("BSE", "Closed file fingerprint unavailable");
     return false;
   }
   if (!hash_) {
@@ -56,7 +67,7 @@ bool SourceFile::verify(const SourceIdentity& source, std::string_view path) {
     LOG_ERR("BSE", "Source digest initialization failed");
     return false;
   }
-  FsFile file = Storage.open(path_.data(), O_RDONLY);
+  FsFile file = Storage.open(path, O_RDONLY);
   if (!file) {
     LOG_ERR("BSE", "Source verification open failed");
     return false;
@@ -87,8 +98,11 @@ bool SourceFile::verify(const SourceIdentity& source, std::string_view path) {
 #endif
   const bool closed = file.close();
   Revision actual;
-  ok = ok && closed && closed_(context_) && hash_->finish(actual.bytes.data()) && actual == source_.revision;
-  if (!ok) LOG_ERR("BSE", "Source revision or closed-file proof changed");
+  ok = ok && closed && closed_(context_) && hash_->finish(actual.bytes.data());
+  if (ok)
+    output = actual;
+  else
+    LOG_ERR("BSE", "Complete closed file digest unavailable");
   return ok;
 }
 }  // namespace booksync::storage

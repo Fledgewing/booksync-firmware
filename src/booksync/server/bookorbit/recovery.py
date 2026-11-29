@@ -187,9 +187,71 @@ def inspect_record(data):
     return result
 
 
+def inspect_native_storage(stream, prefix):
+    if prefix == b'BUI1':
+        data = prefix + stream.read(357)
+        require(104 <= len(data) <= 360 and not any(data[13:16]) and data[12] <= 1)
+        require(number(data, 4, 8) and any(data[16:32]))
+        identity(data[32:96])
+        server, account = number(data, 96, 2), number(data, 98, 2)
+        require(len(data) == 104 + server + account)
+        text(data[104:104 + server], 128, True)
+        text(data[104 + server:], 128, True)
+        require(number(data, 100, 4) == checksum(data[104:], checksum(data[:100])))
+        return {'format': 'BUI1', 'bytes': len(data), 'valid': True}
+    replica = prefix == b'BNR1'
+    size = 184 if replica else 176
+    header = prefix + stream.read(size - 4)
+    require(len(header) == size)
+    total, wanted = number(header, 4, 4), number(header, 8, 4)
+    require(0 < number(header, 16 if replica else 20, 8) < (1 << 64) - 1)
+    require(header[13] <= 1)
+    identity(header[40:104] if replica else header[28:92])
+    if replica:
+        require(header[12] <= 2 and not any(header[14:16]) and not any(header[182:184]))
+        require(any(header[24:40]))
+        old, new = number(header, 174, 4), number(header, 178, 4)
+        require((not old or 80 <= old <= MAX_BYTES) and 80 <= new <= MAX_BYTES)
+        if not header[12]:
+            require(not old and not any(header[104:168]))
+        lengths = [number(header, at, 2) for at in (168, 170, 172)]
+    else:
+        require(not header[12] & ~7 and not any(header[172:176]))
+        require(not header[12] & 5 or any(header[156:172]))
+        require(header[12] & 1 or header[92:124] == header[124:156])
+        lengths = [number(header, at, 2) for at in (14, 16, 18)]
+    value, consumed = checksum(header[12:]), size
+    def take(count):
+        nonlocal value, consumed
+        data = stream.read(count)
+        require(len(data) == count)
+        consumed += count
+        value = checksum(data, value)
+        return data
+    for length in lengths:
+        require(0 < length <= 128)
+        text(take(length), 128, True)
+    if replica:
+        for length, latest in ((old, False), (new, True)):
+            if not length:
+                continue
+            data = take(length)
+            inspect_record(data)
+            require(data[:4] == b'BAR1' and data[36:52] == header[24:40] and not data[77])
+            require(data[76] in (1, 2))
+            if latest:
+                require(data[76] == (1 if not header[12] else 2))
+                require(not header[12] or number(data, 12, 8))
+                require(not header[12] or any(header[136:168]) or data[34] == 2)
+    require(consumed == total and value == wanted and not stream.read(1))
+    return {'format': prefix.decode('ascii'), 'bytes': total, 'valid': True}
+
+
 def inspect_stream(stream):
     """Bounded inspection: at most one BAR1 record, never an entire push-down."""
     prefix = stream.read(4)
+    if prefix in (b'BUI1', b'BNR1', b'BNL1'):
+        return inspect_native_storage(stream, prefix)
     if prefix not in (b'BAF1', b'BAP1'):
         return inspect_record(prefix + stream.read(MAX_BYTES - 3))
     header = prefix + stream.read(132)
