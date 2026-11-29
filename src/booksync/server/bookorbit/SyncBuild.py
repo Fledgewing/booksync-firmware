@@ -3,8 +3,8 @@ Import('env', 'phase')
 
 if phase == 'compile':
     # The private adapter's many bounded codecs share validation and storage
-    # helpers. Optimize that graph together without changing native reader or
-    # SDK compilation; the ELF guard still requires the complete provider.
+    # helpers. Optimize that graph together; LTO excludes native reader/SDK
+    # objects, and the ELF guard still requires the complete provider.
     c3_flags = ['-msave-restore'] if env.BoardConfig().get('build.mcu') == 'esp32c3' else []
     sync_flags = ['-flto'] + c3_flags
     def adapter_lto(target, source, env, for_signature):
@@ -23,7 +23,7 @@ if phase == 'compile':
             return sync_flags
         # C3 must retain the same app-slot reserve with the complete live graph.
         # Optimize BookSync's application graph together; native CrossInk reader
-        # and SDK objects keep their existing compilation. Preserve every pure
+        # and SDK objects remain outside LTO. Preserve every pure
         # projection/reminder TU's compile-time 256/1024-byte frame gate by
         # leaving those objects outside LTO. Native providers retain their
         # separately checked final-link 512-byte gate above.
@@ -49,7 +49,15 @@ if phase == 'compile':
         if c3_flags and application and not path.endswith('/Cover.cpp') and not any(
                 path.endswith('/' + name) for name in preserved):
             return sync_flags
-        return c3_flags if application else []
+        # Foreground C3 functions share compiler-generated register saves. This
+        # changes no reader logic and adds no LTO to these objects. None of these
+        # task-only sources contains an ISR/IRAM handler; HAL, main and SDK keep
+        # their original flags so interrupt/cache-disabled code never calls a
+        # flash-resident save helper.
+        foreground = any(part in path for part in (
+            '/src/activities/', '/lib/Epub/', '/lib/GfxRenderer/',
+            '/lib/EpdFont/', '/lib/Txt/', '/lib/Xtc/'))
+        return c3_flags if application or foreground else []
     # A SCons flag generator composes with the existing stack-frame middleware;
     # a second Object middleware would try to compile an already-built object.
     env.Append(CCFLAGS=[adapter_lto])

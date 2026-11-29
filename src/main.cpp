@@ -1,4 +1,3 @@
-#include "booksync/system/DustRuntime.h"
 #include <Arduino.h>
 #include <BoardConfig.h>
 #include <CrossInkHalFrontlight.h>
@@ -27,10 +26,11 @@
 
 #include <cstdlib>
 
-#include "booksync/system/NetworkPhase.h"
 #include "booksync/system/BatteryRuntime.h"
-#include "booksync/system/SleepRuntime.h"
+#include "booksync/system/DustRuntime.h"
+#include "booksync/system/NetworkPhase.h"
 #include "booksync/system/ReminderPresenter.h"
+#include "booksync/system/SleepRuntime.h"
 #include "sync/ProgressBookIterator.h"
 #include "util/PluginEvents.h"
 #if !defined(SIMULATOR) && !FREEINK_MCU_C3
@@ -123,6 +123,7 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "booksync/system/Bootstrap.h"
+#include "booksync/system/LibrarySync.h"
 #include "components/UITheme.h"
 #include "components/icons/tablerFilledIcons.h"
 #include "fontIds.h"
@@ -252,7 +253,6 @@ EpdFontFamily seriesNumberFontFamily(&seriesNumberFont);
 
 EpdFont smallFont(&inter_8_regular);
 EpdFontFamily smallFontFamily(&smallFont);
-
 
 const EpdFont uiSymbols10Font(&ui_symbols_10);
 
@@ -1966,6 +1966,7 @@ void loop() {
   // returns before the foreground activity loop.
   booksync::networkAdmissionTick();
   booksync::workBatteryCapture();
+  booksync::librarySyncTick();
   if (quickLockWaitingForNetwork && booksync::networkDisplayReady() && !sleepWaitingForNetwork) {
     quickLockWaitingForNetwork = false;
     quickLockBadgeBackdrop.valid = false;
@@ -2099,7 +2100,8 @@ void loop() {
   bool reminderFreshInput = gpio.wasAnyPressed();
 #if CROSSINK_APP_CAP_TOUCH
   float reminderTouchX = 0.0f, reminderTouchY = 0.0f;
-  reminderFreshInput = reminderFreshInput || gpio.wasTouchDown(reminderTouchX, reminderTouchY) || gpio.wasHomeKeyPressed();
+  reminderFreshInput =
+      reminderFreshInput || gpio.wasTouchDown(reminderTouchX, reminderTouchY) || gpio.wasHomeKeyPressed();
 #endif
   if (reminderFreshInput) booksync::reminderInput();
 

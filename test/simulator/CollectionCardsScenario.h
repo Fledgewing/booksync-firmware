@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <I18n.h>
 #include <Utf8.h>
 
 #include <cstring>

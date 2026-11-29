@@ -1,5 +1,9 @@
 ## [Unreleased] - 2026-11-27
 
+### Added
+
+- BookSync Library sync runs on its network worker after choosing the service and saving credentials, with Wi-Fi, manual Sync and bounded periodic triggers. It retains the saved catalog offline and scopes new native statistics, annotations and state to their original account. Remote positions are retained pending reader integration; finish delivery remains disabled pending its native intent and apply ports.
+
 ### Changed
 
 - BookSync Home builds a profile-specific widget registry: X3 retains Continue reading, Book list and Browse within the unchanged firmware reserve; X4 keeps the approved compact widget set. The Home editor offers only built widgets.

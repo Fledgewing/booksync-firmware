@@ -515,3 +515,19 @@ TEST(ProjectionStore, FullWidthProcessEpochIsNotTruncatedIntoDurableIdentity) {
   ASSERT_TRUE(reopened.recover());
   EXPECT_TRUE(reopened.index().ready());
 }
+
+TEST_F(CatalogJobsFixture, InventoryCacheDomainCannotReplacePresentationOrForeignScope) {
+  finish(jobs.start(request(), {7, 1}));
+  storage::ProjectionStore inventory(7, 1, StableScope, "inventory-v1");
+  ASSERT_TRUE(inventory.recover());
+  EXPECT_FALSE(inventory.index().ready());
+  ASSERT_TRUE(inventory.begin());
+  ASSERT_TRUE(inventory.commit());
+  EXPECT_EQ(store.index().count(), 20u);
+  storage::ProjectionStore recovered(7, 1, StableScope);
+  ASSERT_TRUE(recovered.recover());
+  EXPECT_EQ(recovered.index().count(), 20u);
+  EXPECT_TRUE(inventory.accepts(StableScope));
+  EXPECT_FALSE(inventory.accepts(OtherScope));
+  EXPECT_NE(inventory.index().provenance(), recovered.index().provenance());
+}

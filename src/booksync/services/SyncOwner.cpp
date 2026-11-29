@@ -58,7 +58,8 @@ SyncResult SyncOwner::deactivate() {
   SyncOwner* expected = this;
   return active_.compare_exchange_strong(expected, nullptr) ? SyncResult::Ready : SyncResult::Inactive;
 }
-SyncResult SyncOwner::step() {
+SyncResult SyncOwner::step() { return stepAfter(0); }
+SyncResult SyncOwner::stepAfter(uint64_t after) {
   if (busy_.test_and_set()) return SyncResult::Busy;
   Unlock unlock{busy_};
   if (active_.load() != this) return SyncResult::Inactive;
@@ -74,7 +75,7 @@ SyncResult SyncOwner::step() {
     }
     if (scan != JournalResult::NotFound) return storageError();
   }
-  uint64_t id = 0;
+  uint64_t id = after;
   JournalEntry entry;
   auto result = JournalResult::Ok;
   do {

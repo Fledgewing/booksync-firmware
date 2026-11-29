@@ -1,6 +1,8 @@
 #include <HalStorage.h>
 #include <gtest/gtest.h>
 
+#include <array>
+
 #include "booksync/storage/LifecycleJournal.h"
 using namespace booksync::storage;
 namespace {
@@ -498,5 +500,91 @@ TEST(LifecycleJournal, EveryRejectionRetirementCutKeepsCaptureAndEitherAttemptGe
       EXPECT_EQ(entry.checkpoint, "matched");
       EXPECT_EQ(entry.acknowledged, 1);
       EXPECT_TRUE(entry.attempting == 0 || entry.attempting == 2);
+    }
+}
+
+TEST(LifecycleJournal, NativeSnapshotRetainsExactRecordsBeforeCapacityIsReleased) {
+  seed();
+  LifecycleJournal journal(paths);
+  ASSERT_EQ(journal.recover(), JournalResult::Ok);
+  uint64_t id = 0;
+  ASSERT_EQ(journal.enqueue({0, "native", "local-unbound", "native-source", "opaque", "closed"}, id),
+            JournalResult::Ok);
+  constexpr PublishPaths archive{"/archive", "/archive.tmp", "/archive.bak"};
+  std::array<char, 6000> scratch{};
+  EXPECT_EQ(journal.retireNativeSnapshot(archive, scratch.data(), scratch.size()), JournalResult::RecoveryRequired);
+  ASSERT_EQ(journal.copyNativeSnapshot(archive, scratch.data(), scratch.size()), JournalResult::Ok);
+  ASSERT_EQ(journal.retireNativeSnapshot(archive, scratch.data(), scratch.size()), JournalResult::Ok);
+  EXPECT_EQ(journal.pending(), 0);
+  LifecycleJournal saved(archive);
+  ASSERT_EQ(saved.recover(), JournalResult::Ok);
+  JournalEntry entry;
+  ASSERT_EQ(saved.read(id, entry, scratch.data(), scratch.size()), JournalResult::Ok);
+  EXPECT_EQ(entry.payload, "opaque");
+  EXPECT_EQ(entry.checkpoint, "closed");
+  uint64_t later = 0;
+  ASSERT_EQ(journal.enqueue({0, "native", "local-unbound", "native-source", "later", {}}, later), JournalResult::Ok);
+  EXPECT_GT(later, id);
+  EXPECT_EQ(journal.copyNativeSnapshot(archive, scratch.data(), scratch.size()), JournalResult::RecoveryRequired);
+}
+TEST(LifecycleJournal, NativeArchivalCannotBypassRemoteAcknowledgementOrReplaceAnArchive) {
+  seed();
+  LifecycleJournal journal(paths);
+  ASSERT_EQ(journal.recover(), JournalResult::Ok);
+  uint64_t id = 0;
+  ASSERT_EQ(journal.enqueue(intent(), id), JournalResult::Ok);
+  constexpr PublishPaths archive{"/archive", "/archive.tmp", "/archive.bak"};
+  std::array<char, 6000> scratch{};
+  EXPECT_EQ(journal.copyNativeSnapshot(archive, scratch.data(), scratch.size()), JournalResult::Invalid);
+  EXPECT_EQ(journal.pending(), 1);
+  EXPECT_FALSE(Storage.exists(archive.current));
+}
+TEST(LifecycleJournal, EveryNativeArchiveAndRetirementCutKeepsAnAuthoritativeCopy) {
+  seed();
+  LifecycleJournal journal(paths);
+  ASSERT_EQ(journal.recover(), JournalResult::Ok);
+  uint64_t id = 0;
+  ASSERT_EQ(journal.enqueue({0, "native", "local-unbound", "native-source", "opaque", "closed"}, id),
+            JournalResult::Ok);
+  constexpr PublishPaths archive{"/archive", "/archive.tmp", "/archive.bak"};
+  std::array<char, 6000> scratch{};
+  const auto before = card.disk;
+  card.events.clear();
+  ASSERT_EQ(journal.copyNativeSnapshot(archive, scratch.data(), scratch.size()), JournalResult::Ok);
+  ASSERT_EQ(journal.retireNativeSnapshot(archive, scratch.data(), scratch.size()), JournalResult::Ok);
+  const auto operations = card.events.size();
+  for (bool eager : {false, true})
+    for (size_t cut = 0; cut < operations; ++cut) {
+      SCOPED_TRACE(cut);
+      SCOPED_TRACE(eager);
+      card = {};
+      card.disk = before;
+      card.restart();
+      card.eager = eager;
+      LifecycleJournal interrupted(paths);
+      ASSERT_EQ(interrupted.recover(), JournalResult::Ok);
+      card.events.clear();
+      card.stop = cut;
+      EXPECT_THROW(
+          {
+            interrupted.copyNativeSnapshot(archive, scratch.data(), scratch.size());
+            interrupted.retireNativeSnapshot(archive, scratch.data(), scratch.size());
+          },
+          PowerCut);
+      card.restart();
+      LifecycleJournal reboot(paths);
+      ASSERT_EQ(reboot.recover(), JournalResult::Ok);
+      LifecycleJournal preserved(archive);
+      ASSERT_EQ(preserved.recover(), JournalResult::Ok);
+      EXPECT_TRUE(reboot.pending() == 1 || preserved.pending() == 1);
+      if (reboot.pending()) {
+        ASSERT_EQ(reboot.copyNativeSnapshot(archive, scratch.data(), scratch.size()), JournalResult::Ok);
+        ASSERT_EQ(reboot.retireNativeSnapshot(archive, scratch.data(), scratch.size()), JournalResult::Ok);
+      }
+      ASSERT_EQ(preserved.recover(), JournalResult::Ok);
+      JournalEntry entry;
+      ASSERT_EQ(preserved.read(id, entry, scratch.data(), scratch.size()), JournalResult::Ok);
+      EXPECT_EQ(entry.payload, "opaque");
+      EXPECT_EQ(entry.checkpoint, "closed");
     }
 }

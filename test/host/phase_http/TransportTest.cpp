@@ -528,3 +528,48 @@ TEST_F(FinishWireTest, AuthRejectionPermitsFreshRetryButNeverRetiresPriorUncerta
   EXPECT_EQ(http.calls, 1u);
   EXPECT_EQ(native.mutations, 0u);
 }
+TEST_F(PhaseHttpTest, PhaseMutationEvidenceStaysStickyAcrossLaterAuthenticationRejection) {
+  token([&](const SyncWriterToken& t) {
+    wire.beginPhase();
+    http.response = "{}";
+    http.status = 401;
+    (void)wire.check(t, {Hash, {}, {}, 0}, false);
+    EXPECT_FALSE(wire.mutationPossible());
+    http.status = 201;
+    http.response = "{\"matches\":[{\"hash\":\"" + std::string(Hash) + "\",\"bookId\":7,\"bookFileId\":9}]}";
+    (void)wire.check(t, {Hash, {}, {}, 0}, false);
+    EXPECT_TRUE(wire.mutationPossible());
+    http.status = 401;
+    (void)wire.check(t, {Hash, {}, {}, 0}, false);
+    EXPECT_TRUE(wire.mutationPossible());
+    wire.beginPhase();
+    EXPECT_FALSE(wire.mutationPossible());
+    http.status = 0;
+    (void)wire.check(t, {Hash, {}, {}, 0}, false);
+    EXPECT_TRUE(wire.mutationPossible());
+  });
+}
+
+TEST_F(PhaseHttpTest, CompleteEmptyMatchLookupIsAbsentWithoutInventingABinding) {
+  http.response = R"({"matches":[],"libraryVersion":"synthetic-version"})";
+  token([&](const SyncWriterToken& t) {
+    const auto reply = wire.check(t, {Hash}, false);
+    EXPECT_EQ(reply.result, MatchResult::Ok);
+    EXPECT_EQ(reply.count, 0u);
+    EXPECT_TRUE(wire.matchAbsent());
+  });
+  http.complete = false;
+  token([&](const SyncWriterToken& t) {
+    EXPECT_EQ(wire.check(t, {Hash}, true).result, MatchResult::Uncertain);
+    EXPECT_FALSE(wire.matchAbsent());
+  });
+}
+TEST_F(PhaseHttpTest, WrongUnmatchedHashAndMissingMatchArrayCannotProveAbsence) {
+  for (const auto* body : {R"({"matches":[],"unmatched":["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]})", R"({})"}) {
+    http.response = body;
+    token([&](const SyncWriterToken& t) {
+      EXPECT_EQ(wire.check(t, {Hash}, false).result, MatchResult::Uncertain);
+      EXPECT_FALSE(wire.matchAbsent());
+    });
+  }
+}

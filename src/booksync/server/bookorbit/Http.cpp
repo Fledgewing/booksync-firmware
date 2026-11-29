@@ -12,6 +12,7 @@ class DeviceHttp final : public HttpPort {
   // The borrower is destroyed before its retained trust snapshot.
   NativeTrust trust_;
   HalHttp http_;
+  bool started_ = false;
 
  public:
   int open(const HttpLogin& login, const char* method, std::string_view path, std::string_view payload,
@@ -31,6 +32,7 @@ class DeviceHttp final : public HttpPort {
   int request(const HttpLogin& login, const char* method, std::string_view path, std::string_view payload,
               size_t maximum, HalHttpUpload upload) {
     close();
+    started_ = false;
     if (!permitted() || !maximum || maximum > Catalog::MaxPageBytes || path.empty() || path.front() != '/' ||
         path.find_first_of(std::string_view("\r\n\0", 3)) != path.npos)
       return 0;
@@ -74,11 +76,14 @@ class DeviceHttp final : public HttpPort {
       headers[count++] = {"CF-Access-Client-Secret", login.authorizationSecret.data()};
     }
     if (!payload.empty() || upload.read) headers[count++] = {"Content-Type", "application/json"};
-    return http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
-                      trust_.selectedRoots(), upload);
+    const auto status = http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
+                                   trust_.selectedRoots(), upload);
+    started_ = http_.requestStarted();
+    return status;
   }
 
  public:
+  bool requestStarted() const override { return started_; }
   int read(char* out, size_t size) override { return http_.read(out, size); }
   int finish() override { return http_.finish(); }
   void close() override {

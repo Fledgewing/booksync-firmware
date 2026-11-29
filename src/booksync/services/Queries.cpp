@@ -545,9 +545,11 @@ namespace booksync {
 QueryState StoredQuerySource::state(void* context) {
   auto& self = *static_cast<StoredQuerySource*>(context);
   auto fields = queryField(QueryField::Title);
-  if (self.catalog_)
-    fields |= queryField(QueryField::Author) | queryField(QueryField::Added) | queryField(QueryField::Last);
-  else
+  if (self.catalog_) {
+    fields |= queryField(QueryField::Author) | queryField(QueryField::Added) | queryField(QueryField::Last) |
+              queryField(QueryField::Device);
+    if (self.catalog_->exactStatus()) fields |= queryField(QueryField::Status) | queryField(QueryField::WantToRead);
+  } else
     fields |= queryField(QueryField::Device);
   return {self.index_.provenance(), self.index_.count(), fields, self.index_.ready()};
 }
@@ -564,6 +566,36 @@ bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
   }
   if (!self.catalog_->read(key, self.catalogRow_)) return false;
   const auto& row = self.catalogRow_;
+  if (!self.index_.read(key, self.localRecord_)) return false;
+  out.onDevice = out.book.identityKnown && self.localRecord_.path[0] && Storage.exists(self.localRecord_.path.data())
+                     ? QueryTruth::Yes
+                     : QueryTruth::No;
+  switch (row.reading) {
+    case CatalogReading::Unstarted:
+      out.status = QueryShow::Unread;
+      break;
+    case CatalogReading::InProgress:
+      out.status = QueryShow::Reading;
+      break;
+    case CatalogReading::Finished:
+      out.status = QueryShow::Finished;
+      break;
+    case CatalogReading::WantToRead:
+      out.status = QueryShow::WantToRead;
+      out.wantToRead = true;
+      break;
+    case CatalogReading::Rereading:
+      out.status = QueryShow::Rereading;
+      break;
+    case CatalogReading::OnHold:
+      out.status = QueryShow::OnHold;
+      break;
+    case CatalogReading::Abandoned:
+      out.status = QueryShow::Abandoned;
+      break;
+    case CatalogReading::Unknown:
+      break;
+  }
   out.authors = row.authors;
   out.authorCount = row.authorCount;
   out.added = row.added;

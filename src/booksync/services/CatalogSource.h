@@ -18,7 +18,16 @@ struct CatalogFile {
   uint64_t bytes = 0;
   bool sizeKnown = false;
 };
-enum class CatalogReading : uint8_t { Unknown, Unstarted, InProgress, Finished };
+enum class CatalogReading : uint8_t {
+  Unknown,
+  Unstarted,
+  InProgress,
+  Finished,
+  WantToRead,
+  Rereading,
+  OnHold,
+  Abandoned
+};
 struct CatalogRow {
   std::array<char, 64> alias{};
   std::array<char, 96> title{}, series{};

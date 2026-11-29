@@ -47,6 +47,10 @@ class PhaseHttp final : public MatchTransport,
   StateReply exchange(const SyncWriterToken&, const StateQuery&, bool reconcile) override;
   using ProgressTransport::exchange;
   const AnnotationChange* at(size_t) override;
+  // Reset once for a complete owner phase, never for each HTTP exchange.
+  void beginPhase() { mutationPossible_ = false; }
+  bool mutationPossible() const { return mutationPossible_; }
+  bool matchAbsent() const { return matchAbsent_; }
   int lastStatus() const { return status_; }
   uint32_t connectorOwner() const { return login_.owner; }
   FinishRemote finishDetail(const SyncWriterToken&, uint64_t book);
@@ -76,7 +80,8 @@ class PhaseHttp final : public MatchTransport,
   uint64_t replyOffset_ = 0;
   size_t count_ = 0, next_ = 0;
   int status_ = 0;
-  bool more_ = false, rejected_ = false;
+  bool more_ = false, rejected_ = false, mutationPossible_ = false, unmatched_ = false, matchAbsent_ = false;
+  void recordMutation() { mutationPossible_ |= http_.requestStarted() && status_ != 401 && status_ != 403; }
   AnnotationKind annotationKind_ = AnnotationKind::Highlight;
   std::array<char, 256> finishRoute_{};
   static constexpr const char* ReplyPath = "/.booksync/phase.reply.tmp";

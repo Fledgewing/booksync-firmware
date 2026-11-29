@@ -50,7 +50,7 @@ struct CaptureBinding {
 struct OpenCapture {
   std::string_view path;
   uint16_t format = 0;
-  bool bound = false;
+  bool bound = false, inspection = false;
   CaptureBinding binding{};
 };
 // Main-task only, under the reader's RenderLock. Never called by paint. This
@@ -60,6 +60,9 @@ class Capture {
   explicit Capture(storage::LifecycleJournal& journal, uint64_t resume = 0) : journal_(journal), id_(resume) {}
   storage::JournalResult open(std::string_view path, uint16_t nativeFormat);
   storage::JournalResult open(std::string_view path, uint16_t nativeFormat, const CaptureBinding& binding);
+  // Worker-only closed-file inspection. Atomically queues scoped evidence;
+  // it is never a reading visit and cannot contain page/time observations.
+  storage::JournalResult inspect(std::string_view path, uint16_t, const CaptureBinding&, Sample);
   static bool decodeOpen(std::string_view payload, OpenCapture& opened);
   // Preserve the native capture admission boundary across whole-graph builds.
   __attribute__((noinline)) storage::JournalResult update(Sample sample, bool closed);
@@ -72,9 +75,12 @@ class Capture {
     return sampled_ && previous_ == sample && closed_ == closed;
   }
   uint64_t id() const { return id_; }
+  bool hasBoundSource() const { return bound_; }
   static bool decode(std::string_view checkpoint, Sample& sample, bool& closed);
 
  private:
+  storage::JournalResult publishOpen(std::string_view, uint16_t, const CaptureBinding&, const Sample* inspection);
+  static void encodeSample(const Sample&, bool closed, bool bound, char* bytes);
   storage::LifecycleJournal& journal_;
   uint64_t id_ = 0;
   Sample previous_{};

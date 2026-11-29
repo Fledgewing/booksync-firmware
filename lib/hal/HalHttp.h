@@ -29,6 +29,7 @@ class HalHttp final {
            size_t count, const char* spool, size_t maximum, Permitted permitted, const char* trustedRoots,
            HalHttpUpload upload = {}) {
     close();
+    requestStarted_ = false;
     if (!permitted || !permitted() || !spool || !maximum || maximum > 4 * 1024 * 1024 || count > 8) return 0;
     if (upload.size > 4 * 1024 * 1024 || bool(upload.size) != bool(upload.read) || (upload.read && !payload.empty()))
       return 0;
@@ -76,6 +77,7 @@ class HalHttp final {
       return true;
     };
     const auto abort = [permitted] { return !permitted(); };
+    requestStarted_ = true;  // Conservative: the SDK may have sent bytes even on failure.
     const auto status = upload.read
                             ? http_->sendRequestStream(method, upload.size, upload.read, upload.context, receive, abort)
                             : http_->sendRequest(method, reinterpret_cast<const uint8_t*>(payload.data()),
@@ -101,6 +103,7 @@ class HalHttp final {
     }
     return status_;
   }
+  bool requestStarted() const { return requestStarted_; }
   int read(char* out, size_t size) {
     if (!complete_ || !body_ || !permitted_ || !permitted_()) return -1;
     const auto bytes = body_.read(out, size);
@@ -129,6 +132,6 @@ class HalHttp final {
   FsFile body_;
   Permitted permitted_ = nullptr;
   int status_ = 0;
-  bool complete_ = false;
+  bool complete_ = false, requestStarted_ = false;
   size_t read_ = 0, size_ = 0;
 };

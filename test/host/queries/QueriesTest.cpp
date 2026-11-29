@@ -454,3 +454,92 @@ TEST_F(QueryFixture, MissingAuthorScopeUsesAbsenceInsteadOfDisplayLabel) {
   run();
   EXPECT_EQ(result.availability, Availability::Unsupported);
 }
+
+TEST(StoredQueries, LiveMetadataKeepsEveryStatusAndVerifiedDeviceMembershipDistinct) {
+  card = {};
+  storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
+  CatalogRow row{};
+  storage::IndexRecord index{};
+  ASSERT_TRUE(store.begin());
+  const CatalogReading states[] = {CatalogReading::Unstarted,  CatalogReading::InProgress, CatalogReading::Finished,
+                                   CatalogReading::WantToRead, CatalogReading::Rereading,  CatalogReading::OnHold,
+                                   CatalogReading::Abandoned};
+  const QueryShow expected[] = {QueryShow::Unread,    QueryShow::Reading, QueryShow::Finished, QueryShow::WantToRead,
+                                QueryShow::Rereading, QueryShow::OnHold,  QueryShow::Abandoned};
+  std::strcpy(row.title.data(), "Saved title");
+  index.title = row.title;
+  for (unsigned n = 0; n < 7; ++n) {
+    std::snprintf(row.alias.data(), row.alias.size(), "%u", n + 1);
+    row.reading = states[n];
+    if (!n) {
+      index.source.book.bytes[0] = 1;
+      index.source.edition.bytes[0] = 2;
+      index.source.revision.bytes[0] = 3;
+      std::strcpy(index.path.data(), "/fixture.epub");
+      card.files[index.path.data()] = "verified fixture";
+    } else {
+      index.path.fill(0);
+      index.source = {};
+    }
+    ASSERT_TRUE(store.append(row, index));
+  }
+  ASSERT_TRUE(store.commit());
+  StoredQuerySource source(store);
+  Queries query(source.source());
+  QueryRequest request{};
+  QueryResult result{};
+  for (const auto status : expected) {
+    request.filter.show = status;
+    ASSERT_TRUE(query.start(request));
+    while (query.busy()) query.tick();
+    query.copyResult(result);
+    ASSERT_EQ(result.availability, Availability::Ready);
+    ASSERT_EQ(result.count, status == QueryShow::Reading ? 2 : 1);
+    EXPECT_EQ(result.entries[0].status, status);
+    if (status == QueryShow::Reading) EXPECT_EQ(result.entries[1].status, QueryShow::Rereading);
+  }
+  request.filter.show = QueryShow::All;
+  request.filter.where = QueryWhere::OnDevice;
+  ASSERT_TRUE(query.start(request));
+  while (query.busy()) query.tick();
+  query.copyResult(result);
+  ASSERT_EQ(result.count, 1);
+  EXPECT_EQ(result.entries[0].onDevice, QueryTruth::Yes);
+  card.files.erase("/fixture.epub");
+  ASSERT_TRUE(query.start(request));
+  while (query.busy()) query.tick();
+  query.copyResult(result);
+  EXPECT_EQ(result.matchedBooks, 0u);
+}
+
+TEST(StoredQueries, OlderCatalogRetainsRowsWithoutClaimingExactStatusEvidence) {
+  card = {};
+  storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
+  CatalogRow row{};
+  storage::IndexRecord index{};
+  std::strcpy(row.alias.data(), "1");
+  std::strcpy(row.title.data(), "Saved title");
+  index.title = row.title;
+  ASSERT_TRUE(store.begin());
+  ASSERT_TRUE(store.append(row, index));
+  ASSERT_TRUE(store.commit());
+  for (auto& [path, bytes] : card.files) {
+    if (path.find("rows-") == std::string::npos || bytes.size() < 288) continue;
+    bytes[3] = '2';
+    uint32_t sum = 2166136261u;
+    for (size_t i = 0; i < 284; ++i) sum = (sum ^ uint8_t(bytes[i])) * 16777619u;
+    for (unsigned i = 0; i < 4; ++i) bytes[284 + i] = char(sum >> (8 * i));
+  }
+  storage::ProjectionStore old(7, 1, {"fixture-server", "fixture-account"});
+  ASSERT_TRUE(old.recover());
+  EXPECT_EQ(old.index().count(), 1u);
+  EXPECT_FALSE(old.exactStatus());
+  StoredQuerySource source(old);
+  Queries query(source.source());
+  QueryRequest request{};
+  request.filter.show = QueryShow::OnHold;
+  QueryResult result{};
+  ASSERT_TRUE(query.start(request));
+  query.copyResult(result);
+  EXPECT_EQ(result.availability, Availability::Unsupported);
+}

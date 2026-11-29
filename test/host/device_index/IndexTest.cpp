@@ -1059,3 +1059,33 @@ TEST(ReadModel, IntegratedDeviceSyncAndBatteryChargeEveryPayload) {
   --batch.bytes;
   EXPECT_FALSE(ReadModel::accepts(batch));
 }
+
+TEST(LibrarySync, IntentUsesRegisteredSchedulerAndPersistsChoiceBeforePublication) {
+  AccountView account;
+  account.ticket = {41, 2};
+  account.available = account.syncReady = true;
+  account.service = 1;
+  publishAccountView(account);
+  struct State {
+    bool accept = false;
+    unsigned requests = 0;
+  } state;
+  bindLibrarySync({&state, [](void* raw, uint8_t) { return static_cast<State*>(raw)->accept; },
+                   [](void* raw, DeliveryTicket owner) {
+                     EXPECT_EQ(owner.owner, 41u);
+                     ++static_cast<State*>(raw)->requests;
+                     return true;
+                   }});
+  auto& library = offlineLibrary();
+  EXPECT_EQ(library.selectService({account.ticket, 1}), CommandStatus::Unavailable);
+  EXPECT_EQ(library.accountView().selectedService, 0);
+  EXPECT_EQ(library.submit(Intent::Sync), CommandStatus::Unavailable);
+  state.accept = true;
+  EXPECT_EQ(library.selectService({account.ticket, 1}), CommandStatus::Accepted);
+  EXPECT_EQ(library.submit(Intent::Sync), CommandStatus::Accepted);
+  EXPECT_EQ(state.requests, 1u);
+  EXPECT_EQ(library.selectService({{99, 2}, 0}), CommandStatus::Unavailable);
+  EXPECT_EQ(library.accountView().selectedService, 1);
+  bindLibrarySync({});
+  publishAccountView({});
+}

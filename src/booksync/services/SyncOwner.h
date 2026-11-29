@@ -39,7 +39,10 @@ class SyncOwner final {
   SyncOwner& operator=(const SyncOwner&) = delete;
   SyncResult activate();
   SyncResult deactivate();  // Busy until the borrowed adapter call has returned.
-  SyncResult step();        // One phase only. Caller schedules retries, never paint.
+  // Scheduler may pass a retained head to attempt a later independent source.
+  // Earlier attempts/ACKs remain unchanged; caller preserves order per source.
+  SyncResult stepAfter(uint64_t after);
+  SyncResult step();  // One phase only. Caller schedules retries, never paint.
  private:
   static std::atomic<SyncOwner*> active_;
   std::atomic_flag busy_ = ATOMIC_FLAG_INIT;

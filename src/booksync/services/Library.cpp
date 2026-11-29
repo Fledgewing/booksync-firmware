@@ -36,6 +36,7 @@ struct LocalQueryState {
   StoredQuerySource source;
   Queries worker;
   explicit LocalQueryState(storage::Index& index) : source(index), worker(source.source()) {}
+  explicit LocalQueryState(storage::ProjectionStore& store) : source(store), worker(source.source()) {}
 };
 static_assert(sizeof(LocalQueryState) <= 48 * 1024);
 struct LocalWordState {
@@ -80,6 +81,7 @@ struct LocalState {
   CatalogSources catalogSources{};
   bool catalogSourcesPending = false;
 
+  std::unique_ptr<storage::ProjectionStore> remote;
   std::unique_ptr<StatsWorker> stats;
   std::unique_ptr<BatteryWorker> battery;
   BatteryWidgetValue batteryValue{};
@@ -122,6 +124,36 @@ HistoricDay personalHistoricDay{};
 bool personalHistoricDayKnown = false;
 bool wordLookupEnabled = false;
 AccountView accountPresentation{};
+LibrarySyncPorts syncPorts{};
+std::array<char, 129> savedServer{}, savedAccount{};
+DeliveryTicket savedCatalogOwner{};
+bool savedCatalogOnline = false;
+uint64_t savedLastCheckUtc = 0;
+bool selectedRemote() {
+  return local && local->remote && accountPresentation.selectedService &&
+         local->remote->matches(accountPresentation.ticket);
+}
+void recoverRemote() {
+  if (!local) return;
+  const bool eligible = accountPresentation.selectedService && savedServer[0] && savedAccount[0] &&
+                        accountPresentation.ticket.owner == savedCatalogOwner.owner &&
+                        accountPresentation.ticket.epoch == savedCatalogOwner.epoch;
+  if (!eligible && !local->remote) return;
+  local->query.reset();
+  local->queryChanged = true;
+  local->remote.reset();
+  if (!accountPresentation.selectedService || !savedServer[0] || !savedAccount[0] ||
+      accountPresentation.ticket.owner != savedCatalogOwner.owner ||
+      accountPresentation.ticket.epoch != savedCatalogOwner.epoch)
+    return;
+  local->remote = makeUniqueNoThrow<storage::ProjectionStore>(
+      savedCatalogOwner.owner, savedCatalogOwner.epoch, storage::ScopeView{savedServer.data(), savedAccount.data()});
+  if (!local->remote || !local->remote->recover()) {
+    local->remote.reset();
+    LOG_ERR("BSC", "Saved scoped Library projection unavailable");
+  }
+  local->model.notifyQueryPublication();
+}
 // One fixed <=368-byte cached form plus an 8-byte monotonic counter: avoids
 // a heap allocation for the offline capability view and never holds credentials.
 AccountFormView formPresentation{};
@@ -236,7 +268,9 @@ class OfflineLibrary final : public Library {
       return CommandStatus::Unavailable;
     if (selection.service && (!current.available || selection.service != current.service))
       return CommandStatus::Unsupported;
+    if (syncPorts.select && !syncPorts.select(syncPorts.context, selection.service)) return CommandStatus::Unavailable;
     accountPresentation.selectedService = selection.service;
+    recoverRemote();
     return CommandStatus::Accepted;
   }
   CommandStatus accountAction(AccountFormRequest request) override {
@@ -314,6 +348,14 @@ class OfflineLibrary final : public Library {
       // A device index proves local files only; never impersonate server totals.
       value.onCard = {local->index.count(), local->index.ready() ? Availability::Ready : Availability::NotSaved};
     }
+    if (selectedRemote()) {
+      const auto& index = local->remote->index();
+      value.provenance = index.provenance();
+      value.books = {index.count(), index.ready() ? Availability::Ready : Availability::NotSaved};
+      value.online = savedCatalogOnline;
+      value.stale = !savedCatalogOnline;
+      value.sourceLabel = accountPresentation.serviceLabel;
+    }
     return value;
   }
   bool requestWindow(WindowRequest request) override {
@@ -357,7 +399,8 @@ class OfflineLibrary final : public Library {
     if (!local->query) {
       // Optional query-lifetime workspace <=48 KiB, too large for the worker
       // stack. No allocation on ordinary Home entry or per scanned record.
-      local->query = makeUniqueNoThrow<LocalQueryState>(local->index);
+      local->query = selectedRemote() ? makeUniqueNoThrow<LocalQueryState>(*local->remote)
+                                      : makeUniqueNoThrow<LocalQueryState>(local->index);
       if (!local->query) {
         LOG_ERR("BSQ", "Cannot allocate query workspace (%u bytes)", unsigned(sizeof(LocalQueryState)));
         return false;
@@ -510,8 +553,9 @@ class OfflineLibrary final : public Library {
       out.clear();
   }
   CommandStatus open(BookKey key) override {
-    if (!local || !local->index.ready() || key.provenance != local->index.provenance() ||
-        key.ordinal >= local->index.count())
+    if (!local) return CommandStatus::Unavailable;
+    auto& index = selectedRemote() ? local->remote->index() : local->index;
+    if (!index.ready() || key.provenance != index.provenance() || key.ordinal >= index.count())
       return CommandStatus::Unavailable;
     local->openKey = key;
     local->resolveOpen = true;
@@ -559,6 +603,12 @@ class OfflineLibrary final : public Library {
     return devices ? devices->submit(command) : CommandStatus::Unavailable;
   }
   CommandStatus submit(Intent intent) override {
+    if (intent == Intent::Sync) {
+      if (!accountPresentation.selectedService || !accountPresentation.syncReady || !syncPorts.request)
+        return CommandStatus::Unavailable;
+      return syncPorts.request(syncPorts.context, accountPresentation.ticket) ? CommandStatus::Accepted
+                                                                              : CommandStatus::Unavailable;
+    }
     if (intent == Intent::OpenAccount) {
       catalogAccountRequested = true;
       return CommandStatus::Accepted;
@@ -693,6 +743,22 @@ bool bindHomePersonalSources(PersonalHomeSources source) {
   local->requested = true;
   return true;
 }
+void bindLibrarySync(LibrarySyncPorts ports) { syncPorts = ports; }
+void publishSyncCatalog(storage::ScopeView scope, DeliveryTicket owner, bool online, uint64_t lastCheckUtc) {
+  if (owner.owner != accountPresentation.ticket.owner || owner.epoch != accountPresentation.ticket.epoch ||
+      scope.server.empty() || scope.server.size() >= savedServer.size() || scope.account.empty() ||
+      scope.account.size() >= savedAccount.size() || scope.server.find('\0') != scope.server.npos ||
+      scope.account.find('\0') != scope.account.npos)
+    return;
+  savedServer.fill(0);
+  savedAccount.fill(0);
+  std::memcpy(savedServer.data(), scope.server.data(), scope.server.size());
+  std::memcpy(savedAccount.data(), scope.account.data(), scope.account.size());
+  savedCatalogOwner = owner;
+  savedCatalogOnline = online;
+  savedLastCheckUtc = lastCheckUtc;
+  recoverRemote();
+}
 void bindReminders(RemindersFacade& facade) { reminders = &facade; }
 void publishAccountView(AccountView value) {
   if (local && (accountPresentation.ticket.owner != value.ticket.owner ||
@@ -732,6 +798,7 @@ void publishAccountView(AccountView value) {
                             value.ticket.epoch != accountPresentation.ticket.epoch ||
                             value.selectedService != accountPresentation.selectedService;
   accountPresentation = value;
+  if (ownerChanged) recoverRemote();
   if (ownerChanged && local && local->pending.personalWidgets) {
     if (local->personal) local->personal->retire();
     local->personalPending = true;
@@ -797,6 +864,7 @@ void enterLocalLibrary(ServerAdapter* savedStatsSource) {
     return;
   }
   local->savedStatsSource = savedStatsSource;
+  recoverRemote();
   if (!local->index.recover()) {
     local.reset();
     return;
@@ -860,10 +928,14 @@ void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
   auto& state = *local;
   if (state.pending.syncWidget && !state.page.textOnly) {
     SyncWidget fresh;
-    projectSyncWidget({accountPresentation, currentClock}, {}, fresh);
+    const bool saved = selectedRemote() && savedLastCheckUtc;
+    projectSyncWidget({accountPresentation, currentClock, saved ? savedCatalogOwner : DeliveryTicket{},
+                       saved ? savedLastCheckUtc : 0, saved},
+                      {TimeCardState::Ready, 0, true, saved && !savedCatalogOnline}, fresh);
     if (fresh.status.state != state.sync.status.state || fresh.issue != state.sync.issue ||
-        fresh.canSync != state.sync.canSync || fresh.scope.owner != state.sync.scope.owner ||
-        fresh.scope.epoch != state.sync.scope.epoch) {
+        fresh.canSync != state.sync.canSync || fresh.ageKnown != state.sync.ageKnown ||
+        fresh.ageSeconds / 60 != state.sync.ageSeconds / 60 || fresh.status.stale != state.sync.status.stale ||
+        fresh.scope.owner != state.sync.scope.owner || fresh.scope.epoch != state.sync.scope.epoch) {
       state.sync = fresh;
       state.model.notifyQueryPublication();
     }
@@ -923,7 +995,9 @@ void workLocalLibrary() {
   }
   if (state.resolveOpen) {
     state.resolveOpen = false;
-    state.openReady = state.index.read(state.openKey, state.openRecord) && Storage.exists(state.openRecord.path.data());
+    auto& index = selectedRemote() ? state.remote->index() : state.index;
+    state.openReady = index.read(state.openKey, state.openRecord) && state.openRecord.path[0] &&
+                      Storage.exists(state.openRecord.path.data());
     if (!state.openReady) {
       LOG_ERR("BSI", "Indexed file unavailable; scheduling bounded device-index refresh");
       state.model.invalidate(Invalidation::Files);
@@ -1124,7 +1198,8 @@ void workLocalLibrary() {
 bool takeIndexedOpenRequest(std::string& path) {
   if (!local || !local->openReady) return false;
   local->openReady = false;
-  if (local->openKey.provenance != local->index.provenance()) return false;
+  const auto& index = selectedRemote() ? local->remote->index() : local->index;
+  if (local->openKey.provenance != index.provenance()) return false;
   // One user-initiated navigation string, copied into ActivityManager ownership.
   path = local->openRecord.path.data();
   return true;

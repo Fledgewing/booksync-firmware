@@ -165,6 +165,7 @@ class StoredQuerySource {
   storage::Index& index_;
   storage::ProjectionStore* catalog_ = nullptr;
   CatalogRow catalogRow_{};
+  storage::IndexRecord localRecord_{};
   static QueryState state(void*);
   static bool read(void*, BookKey, QueryRecord&);
 };

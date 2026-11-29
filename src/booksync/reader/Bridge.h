@@ -9,11 +9,20 @@ namespace ReadingSessionJournal {
 struct Record;
 }
 namespace booksync::reader {
+using CaptureEntropy = bool (*)(uint8_t*, size_t, void*);
+// Main-loop publication after account fencing/join. Empty scope disables binding.
+void setCaptureContext(storage::ScopeView, CaptureEntropy = nullptr, void* = nullptr);
+// Sole worker only, with readers excluded; returns the producer's exact object
+// so its cached sequence/capacity cannot drift after archival retirement.
+storage::LifecycleJournal* capturedJournal();
 // Engine integration only. All methods run on the main task with rendering
 // excluded. No subscriptions, network, native file mutations or presentation.
 class Bridge {
  public:
   Bridge();
+  ~Bridge();
+  static uint32_t nativeCreationTime(std::string_view, std::string_view);
+  static bool issueNativeIdentity(std::string_view, std::string_view, uint8_t*, size_t);
   uint64_t nativeOpen() const { return capture_.id(); }
   const Sample& lastObservation() const { return capture_.lastSample(); }
   void open(std::string_view path, uint16_t format);
@@ -41,5 +50,9 @@ class Bridge {
   Capture capture_;
   PageCapture pages_;
   uint8_t pageOffset_ = 255;
+  uint32_t pageBegin_ = 0;
+  // All three native call sites pass their owned book's stable getPath() value.
+  // The reader destroys this bridge before releasing that book object.
+  std::string_view path_{};
 };
 }  // namespace booksync::reader

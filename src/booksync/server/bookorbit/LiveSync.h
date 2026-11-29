@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include "LiveAdapter.h"
+#include "NativeEvidence.h"
+#include "PhaseHttp.h"
+#include "SyncScopes.h"
+#include "booksync/interface/WidgetBuild.h"
+#include "booksync/storage/SourceFile.h"
+#include "booksync/storage/SyncCheck.h"
+namespace booksync::server {
+SyncWorkResult runLiveSync(LiveAdapter&, Account&, HttpPort&, const HttpLogin&, const SyncWorkRequest&,
+                           SyncPublication&);
+// Sole admitted worker lifetime. No clients survive its enclosing session.
+class NativeDelivery;
+class LiveSync final {
+ public:
+  LiveSync(Account&, LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, SyncPublication&);
+  ~LiveSync();
+  SyncWorkResult run();
+  PhaseOutcome phase(const SyncWriterToken&, const PhaseRequest&);
+
+ private:
+  struct NativeFrame;
+  struct Paths {
+    std::array<std::array<char, 192>, 3> text{};
+    bool set(const char* prefix, std::string_view key, const char* suffix);
+    storage::PublishPaths publicationPaths() const { return {text[0].data(), text[1].data(), text[2].data()}; }
+  } scopePaths_, queuePaths_, authorityPaths_, inspectionPaths_;
+#if BOOKSYNC_WIDGET_SYNC
+  Paths checkPaths_;
+  std::unique_ptr<storage::SyncCheck> check_;
+#endif
+  Account& account_;
+  LiveAdapter& adapter_;
+  HttpPort& http_;
+  const HttpLogin& login_;
+  const SyncWorkRequest& request_;
+  SyncPublication& publication_;
+  SyncScope scope_{};
+  std::array<char, 65> scopeKey_{}, sourceKey_{};
+  std::array<char, 1064> proof_{};
+  std::unique_ptr<char[]> journalScratch_, output_;
+  storage::PageJournal pages_{"/.booksync/pages"};
+  std::unique_ptr<storage::LifecycleJournal> journal_;
+  std::unique_ptr<NativeDelivery> delivery_;
+  bool select();
+  bool catalog();
+  __attribute__((noinline)) bool inspect();
+  bool drain(bool inspection = false);
+  bool pending_ = false, matchAbsent_ = false;
+  __attribute__((noinline)) bool inspectSource(const char*, uint16_t, const storage::SourceIdentity&, std::string_view);
+  bool freeze(const storage::JournalEntry&);
+  __attribute__((noinline)) PhaseOutcome dispatch(const SyncWriterToken&, const PhaseRequest&, PhaseHttp&);
+  static bool workerPermitted(void*);
+  static bool issue(void*, std::array<uint8_t, 16>&);
+};
+}  // namespace booksync::server

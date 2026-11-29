@@ -11,6 +11,7 @@ SyncInput connected() {
   SyncInput in;
   in.account.available = in.account.signedIn = in.account.syncSupported = in.account.syncReady = true;
   in.account.ticket = {7, 9};
+  in.account.selectedService = 1;
   in.resultOwner = {7, 9};
   in.checkKnown = true;
   in.lastCheckUtc = 1795768320;
@@ -317,4 +318,22 @@ TEST(SyncLayout, CompactErrorsKeepExplanationOutsideRetryAndHideOnShortTiles) {
   EXPECT_LE(drawing.marks[1].cell.x + drawing.marks[1].cell.width, drawing.action.x);
   EXPECT_EQ(drawing.action.height, 50);
   EXPECT_FALSE(widgets::Sync::layoutSync(value, {220, 103}, drawing));
+}
+TEST(SyncProjection, SelectedRetainedConnectorWorksWithoutWebSignIn) {
+  auto in = connected();
+  in.account.signedIn = false;
+  in.account.selectedService = 1;
+  SyncWidget out;
+  projectSyncWidget(in, {}, out);
+  EXPECT_TRUE(out.canSync);
+  EXPECT_EQ(out.status.state, TimeCardState::Ready);
+}
+TEST(SyncProjection, LocalSelectionDoesNotOfferAnUnavailableSyncIntent) {
+  auto in = connected();
+  in.account.selectedService = 0;
+  in.checkKnown = false;
+  SyncWidget out;
+  projectSyncWidget(in, {}, out);
+  EXPECT_FALSE(out.canSync);
+  EXPECT_EQ(out.issue, SyncIssue::NotConnected);
 }

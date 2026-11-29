@@ -364,3 +364,13 @@ add_subdirectory(host/personal_widgets)
 add_subdirectory(host/widget_profile)
 
 add_subdirectory(host/phase_http)
+
+add_subdirectory(host/sync_runtime)
+
+add_subdirectory(host/sync_scopes)
+
+add_subdirectory(host/native_archive)
+
+add_subdirectory(host/service_choice)
+
+add_subdirectory(host/sync_check)

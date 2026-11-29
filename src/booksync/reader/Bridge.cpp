@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Bridge.h"
-#include "ChapterCapture.h"
 
 #include <Logging.h>
+#include <Memory.h>
+#include <TrustedTime.h>
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <optional>
 
+#include "ChapterCapture.h"
+#include "PreparedCapture.h"
 #include "activities/RenderLock.h"
 #include "activities/reader/NativeReaderObserver.h"
 #include "activities/reader/ReadingSessionJournal.h"
@@ -21,30 +25,92 @@ storage::PageJournal pageHistory("/.booksync/pages");
 PageCaptureQueue pageQueue;  // Pending accepted intervals must outlive reader activities.
 bool pagesReady = false;
 bool ready = false;
+Bridge* active = nullptr;
+std::array<char, 129> selectedServer{}, selectedAccount{};
+CaptureEntropy entropy = nullptr;
+void* entropyContext = nullptr;
 bool prepare() {
-  if (ready) return true;
-  if (!Storage.exists("/.booksync") && !Storage.mkdir("/.booksync")) {
-    LOG_ERR("BSC", "Cannot create local capture directory");
-    return false;
-  }
+  // The worker may have recovered this producer before the first reader opens.
+  // Hook installation belongs to reader preparation, independently of recovery.
+  native_reader_observer::identity = Bridge::issueNativeIdentity;
+  native_reader_observer::creationTime = Bridge::nativeCreationTime;
   native_reader_observer::artifact = [](std::string_view kind, std::string_view book, const char* path, bool deleted) {
     std::optional<RenderLock> lock;
     if (!RenderLock::heldByCurrentTask()) lock.emplace();
     const auto result = Bridge::artifact(kind, book, path, deleted);
     if (result != storage::JournalResult::Ok) LOG_ERR("BSC", "Native artifact not captured: %u", unsigned(result));
   };
+  if (ready) {
+    if (journal.verify() == storage::JournalResult::Ok) return true;
+    ready = false;
+  }
+  if (!Storage.exists("/.booksync") && !Storage.mkdir("/.booksync")) {
+    LOG_ERR("BSC", "Cannot create local capture directory");
+    return false;
+  }
   ready = journal.recover() == storage::JournalResult::Ok;
   return ready;
 }
 
 }  // namespace
+void setCaptureContext(storage::ScopeView scope, CaptureEntropy issuer, void* context) {
+  selectedServer.fill(0);
+  selectedAccount.fill(0);
+  entropy = nullptr;
+  entropyContext = nullptr;
+  if (scope.server.empty() || scope.server.size() >= selectedServer.size() || scope.account.empty() ||
+      scope.account.size() >= selectedAccount.size())
+    return;
+  std::memcpy(selectedServer.data(), scope.server.data(), scope.server.size());
+  std::memcpy(selectedAccount.data(), scope.account.data(), scope.account.size());
+  entropy = issuer;
+  entropyContext = context;
+}
+storage::LifecycleJournal* capturedJournal() {
+  ready = journal.recover() == storage::JournalResult::Ok;
+  return ready ? &journal : nullptr;
+}
 Bridge::Bridge() : capture_(journal), pages_(pageQueue) {}
+Bridge::~Bridge() {
+  if (active == this) active = nullptr;
+}
+uint32_t Bridge::nativeCreationTime(std::string_view kind, std::string_view path) {
+  if (!active || kind != "bookmarks" || path != active->path_ || !active->capture_.hasBoundSource() ||
+      trustedtime::clockStatus() == trustedtime::ClockSource::Unknown)
+    return 0;
+  const auto now = std::time(nullptr);
+  return now >= 946684800LL && uint64_t(now) <= UINT32_MAX ? uint32_t(now) : 0;
+}
+bool Bridge::issueNativeIdentity(std::string_view kind, std::string_view path, uint8_t* output, size_t size) {
+  if (!active || path != active->path_ || !output || size != 16 || !entropy ||
+      (kind != "highlights" && kind != "bookmarks"))
+    return false;
+  std::optional<RenderLock> lock;
+  if (!RenderLock::heldByCurrentTask()) lock.emplace();
+  std::array<uint8_t, 16> id{};
+  if (!entropy(id.data(), id.size(), entropyContext)) return false;
+  id[6] = (id[6] & 15) | 64;
+  id[8] = (id[8] & 63) | 128;
+  const auto result =
+      active->capture_.identity(kind == "highlights" ? IdentityKind::Highlight : IdentityKind::Bookmark, id);
+  if (result != storage::JournalResult::Ok) return false;
+  std::memcpy(output, id.data(), id.size());
+  return true;
+}
 void Bridge::open(std::string_view path, uint16_t format) {
-  if(nativeOpeningObserved)nativeOpeningObserved(path);
+  if (nativeOpeningObserved) nativeOpeningObserved(path);
   if (capture_.id()) return;
   chapterCapture().begin(0, format);
   if (!prepare()) return;
-  const auto result = capture_.open(path, format);
+  path_ = path;
+  active = this;
+  if (!pagesReady) pagesReady = pageHistory.recover() == storage::JournalResult::Ok;
+  pageBegin_ = pagesReady ? pageHistory.count() : 0;
+  auto prepared =
+      makeUniqueNoThrow<PreparedCapture>(storage::ScopeView{selectedServer.data(), selectedAccount.data()}, path);
+  OpenCapture opened;
+  const bool bound = prepared && prepared->load(opened) && opened.format == format;
+  const auto result = bound ? capture_.open(path, format, opened.binding) : capture_.open(path, format);
   chapterCapture().begin(capture_.id(), format);
   if (result != storage::JournalResult::Ok) LOG_ERR("BSC", "Local book capture unavailable: %u", unsigned(result));
 }
@@ -88,6 +154,9 @@ void Bridge::observe(Sample sample, const std::string& cache, bool closed, bool 
       LOG_ERR("BSC", "Page history pending; native saves continue independently");
   }
   if (!capture_.id()) return;
+  sample.pageBegin = pageBegin_;
+  sample.pageEnd = pagesReady ? pageHistory.count() : pageBegin_;
+  sample.observedAt = capture_.lastSample().observedAt;
   sample.openingTotalSeconds = capture_.lastSample().openingTotalSeconds;
   sample.openingCounter = capture_.lastSample().openingCounter;
   sample.rawProgress = capture_.lastSample().rawProgress;
@@ -95,6 +164,13 @@ void Bridge::observe(Sample sample, const std::string& cache, bool closed, bool 
   sample.backupBytes = capture_.lastSample().backupBytes;
   const bool captureClosed = closed && !pages_.hasWork();
   if (!refreshNative && capture_.unchanged(sample, captureClosed)) return;
+  // Time annotates an existing native change; it must never cause another
+  // capture write just because the foreground loop advanced by one second.
+  sample.observedAt = 0;
+  if (trustedtime::clockStatus() != trustedtime::ClockSource::Unknown) {
+    const auto now = std::time(nullptr);
+    if (now > 0) sample.observedAt = uint64_t(now);
+  }
   for (unsigned slot = 0; slot < 2; ++slot) {
     char path[128];
     const auto n = snprintf(path, sizeof(path), "%s/progress.bin%s", cache.c_str(), slot ? ".bak" : "");

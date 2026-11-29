@@ -454,7 +454,10 @@ BookmarkStore::AddResult BookmarkStore::addBookmark(uint16_t spineIndex, float p
   Bookmark bm{};
   bm.spineIndex = spineIndex;
   bm.progress = progress;
-  bm.timestamp = 0;  // ESP32-C3 has no battery-backed RTC; reserved for future use
+  // A bound observer may retain the actual trusted creation time. Without it,
+  // keep the original unknown date; existing records are never redated.
+  bm.timestamp =
+      native_reader_observer::creationTime ? native_reader_observer::creationTime("bookmarks", bookFilePath) : 0;
   bm.identityStorage(NEW_IDENTITY);
   snprintf(bm.chapterTitle, sizeof(bm.chapterTitle), "%s", chapterTitle ? chapterTitle : "");
   bm.paragraphIndex = paragraphIndex;

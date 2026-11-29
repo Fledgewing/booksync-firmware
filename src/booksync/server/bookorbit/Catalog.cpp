@@ -94,8 +94,8 @@ bool Catalog::openPage() {
     if (!add("/koreader/plugin/catalog/books?size=100&page=") || !add(page)) return fail(CatalogError::Oversized);
   } else if (!add("/koreader/plugin/catalog/manifest?size=200"))
     return fail(CatalogError::Oversized);
-  if (!query("&deviceId=", device_.data()) || !query("&variant=", variant_.data()) ||
-      !query("&cursor=", cursor_.data()))
+  if (feed_ == CatalogFeed::Inventory && (!query("&deviceId=", device_.data()) ||
+                                          !query("&variant=", variant_.data()) || !query("&cursor=", cursor_.data())))
     return fail(CatalogError::Oversized);
   open_ = true;  // Even failed open may hold a transport/session resource.
   if (!status(transport_.open({text_.data(), n}))) return false;
@@ -638,12 +638,20 @@ bool Catalog::row(CatalogRow& out) {
           ok = literal("null");
         else if ((ok = string())) {
           std::string_view state(text_.data(), length_);
-          if (state == "reading" || state == "rereading" || state == "on_hold")
+          if (state == "reading")
             out.reading = CatalogReading::InProgress;
-          else if (state == "read" || state == "skimmed" || state == "abandoned" || state == "finished")
+          else if (state == "read" || state == "skimmed" || state == "finished")
             out.reading = CatalogReading::Finished;
           else if (state == "unread")
             out.reading = CatalogReading::Unstarted;
+          else if (state == "want_to_read")
+            out.reading = CatalogReading::WantToRead;
+          else if (state == "rereading")
+            out.reading = CatalogReading::Rereading;
+          else if (state == "on_hold")
+            out.reading = CatalogReading::OnHold;
+          else if (state == "abandoned")
+            out.reading = CatalogReading::Abandoned;
         }
         break;
       case Fraction:
