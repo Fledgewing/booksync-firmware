@@ -35,6 +35,9 @@ TEST(WidgetProfile, EditorNeverOffersAnExcludedKindOrDuplicate) {
   EditorAddRemove editor(library, false);
   editor.enter();
   editor.chooseEditor(0);
+  EXPECT_EQ(editor.editorAddKind(0), WidgetKind::Continue);
+  EXPECT_EQ(editor.editorAddKind(1), WidgetKind::Shelf);
+  EXPECT_EQ(editor.editorAddKind(2), BOOKSYNC_WIDGET_C3 ? WidgetKind::Browse : WidgetKind::Library);
   uint64_t seen = 0;
   for (unsigned i = 0; i < editor.rows(); ++i) {
     auto kind = editor.editorAddKind(i);

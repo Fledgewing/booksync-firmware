@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include <cstring>
 #include <Utf8.h>
+
+#include <cstring>
 
 #include "AppCapabilities.h"
 #include "WidgetScenario.h"
@@ -10,7 +11,6 @@
 #include "booksync/ui/CompactGrid.h"
 #include "booksync/ui/widgets/Library.h"
 #include "booksync/ui/widgets/Lists.h"
-#include "booksync/ui/CompactGrid.h"
 #include "fontIds.h"
 namespace collectionCardsScenario {
 using namespace booksync;
@@ -30,6 +30,7 @@ struct Fixture final : Library {
   CatalogRoute route{};
   unsigned scene = 0, batches = 0, copies = 0, queryRequests = 0, listRequests = 0, queryCopies = 0, listCopies = 0,
            listRows = 0, resumes = 0, covers = 0, coverIntents = 0, newWidgetRequests = 0;
+  unsigned seriesGroups = 0, seriesPreviews = 0;
   uint64_t sequence = 0;
   inline static uint64_t nextSequence = 0;
   Capabilities capabilities() const override { return {}; }
@@ -223,12 +224,34 @@ struct Fixture final : Library {
   }
   bool requestQuery(const QueryRequest& request) override {
     ++queryRequests;
+    if (route.destination == CatalogDestination::Series) {
+      bool exact = request.offset == 0 && request.bytes == LibraryBytes;
+      if (request.kind == QueryKind::Groups) {
+        ++seriesGroups;
+        exact = exact && request.filter.group == QueryGroup::Series && request.limit == 2 && !request.seriesKey[0];
+      } else {
+        char expectedKey[64];
+        std::snprintf(expectedKey, sizeof(expectedKey), "saved-series-%u", seriesPreviews++);
+        exact = exact && request.kind == QueryKind::Books && request.filter.group == QueryGroup::None &&
+                request.filter.sort == QuerySort::Series && request.limit == LibraryRows &&
+                std::string_view(request.seriesKey.data()) == expectedKey;
+      }
+      if (!exact) {
+        LOG_ERR("BSWC", "Series destination query scope or bound changed");
+        std::_Exit(115);
+      }
+    }
+
     query = request;
     queryData.clear();
     queryData.requestId = request.requestId;
     queryData.provenance = {4, 3, 17, 0};
     queryData.availability = Availability::Ready;
-    queryData.matchedBooks = scene == 1 ? 0 : route.destination == CatalogDestination::SavedList ? 84 : 2418;
+    queryData.matchedBooks = scene == 1                                           ? 0
+                             : route.destination == CatalogDestination::SavedList ? 84
+                             : route.destination == CatalogDestination::Series && request.kind == QueryKind::Books
+                                 ? 8
+                                 : 2418;
     queryData.optionTotal = scene == 1 ? 0 : request.filter.group == QueryGroup::Author ? 410 : 92;
     const auto total = request.kind == QueryKind::Groups ? queryData.optionTotal : queryData.matchedBooks;
     queryData.count = request.offset < total ? std::min<uint32_t>(request.limit, total - request.offset) : 0;
@@ -290,8 +313,7 @@ inline void captionReference(const char* output) {
   const int baseline = renderer.getFontAscenderSize(SMALL_FONT_ID) * 144 / 256;
   uint32_t prior = 0;
   while (const uint32_t cp = utf8NextCodepoint(&cursor)) {
-    if (prior)
-      pen += renderer.getKerning(SMALL_FONT_ID, prior, cp, EpdFontFamily::REGULAR) * 144 / 256;
+    if (prior) pen += renderer.getKerning(SMALL_FONT_ID, prior, cp, EpdFontFamily::REGULAR) * 144 / 256;
     pen += renderer.drawScaledCodepoint(SMALL_FONT_ID, cp, EpdFontFamily::REGULAR, pen, baseline, 144, true);
     prior = cp;
   }
@@ -337,6 +359,7 @@ inline bool tick() {
     fixture.batches = fixture.copies = fixture.queryRequests = fixture.listRequests = fixture.queryCopies =
         fixture.listCopies = fixture.listRows = fixture.resumes = fixture.covers = fixture.coverIntents =
             fixture.newWidgetRequests = 0;
+    fixture.seriesGroups = fixture.seriesPreviews = 0;
     showHomeScene(renderer, mappedInputManager, fixture);
   }
   const std::string name =
@@ -351,9 +374,10 @@ inline bool tick() {
   if (navigate && touchNavigation && (frame == 36 || frame == 38)) {
     int topInset, rightInset, bottomInset, leftInset;
     renderer.getOrientedViewableTRBL(&topInset, &rightInset, &bottomInset, &leftInset);
-    const auto tile = CompactGrid::forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset,
-                                                rightInset, bottomInset, leftInset, fixture.page.cols, fixture.page.rows)
-                          .compactTile(fixture.page.widgets[0]);
+    const auto tile =
+        CompactGrid::forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset, rightInset,
+                                  bottomInset, leftInset, fixture.page.cols, fixture.page.rows)
+            .compactTile(fixture.page.widgets[0]);
     const WidgetBox box{tile.width, tile.height, renderer.getLineHeight(UI_10_FONT_ID), false, true};
     WidgetCell targetCell;
     const bool found = kind ? widgets::ListsCard{}.listTarget(box, target, targetCell)
@@ -381,10 +405,14 @@ inline bool tick() {
   const bool dashboard = navigate && kind == 0 && target == 0;
   // F36a's approved dashboard owns one bounded Random/Recent preview batch.
   const unsigned expected = dashboard ? 3 : navigate || (!text && (state == 5 || state == 6)) ? 2 : 1;
+  const bool series = navigate && fixture.route.destination == CatalogDestination::Series;
   if (fixture.batches != expected || fixture.copies != expected ||
       fixture.resumes != (!text && (state == 5 || state == 6) ? 1u : 0u) ||
       (text && (fixture.newWidgetRequests || fixture.covers || fixture.coverIntents)) ||
-      (navigate && fixture.queryRequests + fixture.listRequests != (dashboard ? 0u : 1u))) {
+      (series && (fixture.seriesGroups != 1 || fixture.seriesPreviews != 2)) ||
+      (navigate && fixture.queryRequests + fixture.listRequests != (dashboard ? 0u
+                                                                    : series  ? 3u
+                                                                              : 1u))) {
     LOG_ERR("BSWC", "Collection scene %u failed: batches=%u copies=%u query=%u lists=%u resumes=%u", cycle,
             fixture.batches, fixture.copies, fixture.queryRequests, fixture.listRequests, fixture.resumes);
     std::fflush(nullptr);

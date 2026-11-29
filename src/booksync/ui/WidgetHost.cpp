@@ -68,8 +68,8 @@ bool WidgetHost::pollWidgets() {
     uint8_t retained = 0;
     for (uint8_t i = 0; i < page_.count; ++i) {
       const auto kind = page_.widgets[i].kind;
-      if (widgetBuilt(kind) && (!page_.textOnly || kind == WidgetKind::Continue ||
-                               kind == WidgetKind::Shelf || kind == WidgetKind::Browse))
+      if (widgetBuilt(kind) &&
+          (!page_.textOnly || kind == WidgetKind::Continue || kind == WidgetKind::Shelf || kind == WidgetKind::Browse))
         page_.widgets[retained++] = page_.widgets[i];
     }
     page_.count = retained;
@@ -135,7 +135,8 @@ bool WidgetHost::pollWidgets() {
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
         continue;
       }
-      if (isTimeWidget(p.kind) && !page_.textOnly) {
+      if ((BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH) && isTimeWidget(p.kind) &&
+          !page_.textOnly) {
         batch_.timeWidgets |=
             timeWidgetBit((widgetBuilt(WidgetKind::Clock) && p.kind == WidgetKind::Clock) ? TimeWidget::Clock
                           : (widgetBuilt(WidgetKind::Moon) && p.kind == WidgetKind::Moon) ? TimeWidget::Moon
@@ -153,7 +154,7 @@ bool WidgetHost::pollWidgets() {
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
         continue;
       }
-      if (isStatsWidget(p.kind) && !page_.textOnly) {
+      if (BOOKSYNC_WIDGET_STATS && isStatsWidget(p.kind) && !page_.textOnly) {
         batch_.statsWidgets |= statsWidgetBit(statsWidgetKind(p.kind));
         batch_.windows[i] = {0, 1, LibraryBytes, WindowSource::Unknown};
         continue;
@@ -188,7 +189,7 @@ bool WidgetHost::pollWidgets() {
         batch_.windows[i].limit = share;
     batch_.count = page_.count;
     data_.publication = library_.subscribe().sequence;
-    accepted_ = !batch_.count || library_.requestBatch(batch_);
+    accepted_ = batch_.count && library_.requestBatch(batch_);
     data_.windowCount = 0;
     pending_ = false;
     changed = true;
@@ -393,7 +394,7 @@ WidgetView WidgetHost::view(uint8_t widget) const {
                                                                : WidgetState::NotSaved;
     return {mapped, nullptr, 0, 0, routeValue->stale};
   }
-  if (isStatsWidget(page_.widgets[widget].kind)) {
+  if (BOOKSYNC_WIDGET_STATS && isStatsWidget(page_.widgets[widget].kind)) {
     const auto* statsValue = statsCard(widget);
     if (!statsValue) return {};
     const auto state = statsValue->bytes > sizeof(StatsCard)    ? StatsCardState::Oversize
@@ -408,10 +409,11 @@ WidgetView WidgetHost::view(uint8_t widget) const {
                                                                : WidgetState::NotSaved;
     return {mapped, nullptr, 0, 0, statsValue->stale};
   }
-  if (isTimeWidget(page_.widgets[widget].kind)) {
-    const auto* clock = clockCard(widget);
-    const auto* moon = moonCard(widget);
-    const auto* glyph = glyphCard(widget);
+  if ((BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH) &&
+      isTimeWidget(page_.widgets[widget].kind)) {
+    const auto* clock = BOOKSYNC_WIDGET_CLOCK ? clockCard(widget) : nullptr;
+    const auto* moon = BOOKSYNC_WIDGET_MOON ? moonCard(widget) : nullptr;
+    const auto* glyph = BOOKSYNC_WIDGET_GLYPH ? glyphCard(widget) : nullptr;
     if (!clock && !moon && !glyph) return {};
     const auto status = clock ? clock->status : moon ? moon->status : glyph->status;
     const auto state = clock  ? widgets::boundedClockCard(*clock)
@@ -653,10 +655,13 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
     if (!widgets::Light::layoutLight(*light, itemBox, drawing)) return 0;
     return view(widget).viewState == WidgetState::Known || view(widget).viewState == WidgetState::Off ? 2 : 0;
   }
-  if (isTimeWidget(page_.widgets[widget].kind)) return 0;
+  if ((BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH) &&
+      isTimeWidget(page_.widgets[widget].kind))
+    return 0;
   if ((widgetBuilt(WidgetKind::Battery) && page_.widgets[widget].kind == WidgetKind::Battery)) return 0;
   if ((widgetBuilt(WidgetKind::YearAgo) && page_.widgets[widget].kind == WidgetKind::YearAgo)) return 0;
-  if (isTimeWidget(page_.widgets[widget].kind) ||
+  if ((BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH) &&
+          isTimeWidget(page_.widgets[widget].kind) ||
       (widgetBuilt(WidgetKind::Achievements) && page_.widgets[widget].kind == WidgetKind::Achievements))
     return 0;
   if ((widgetBuilt(WidgetKind::Word) && page_.widgets[widget].kind == WidgetKind::Word))
@@ -665,7 +670,8 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
                ? 1
                : 0;
   if ((widgetBuilt(WidgetKind::Buddy) && page_.widgets[widget].kind == WidgetKind::Buddy)) return 0;
-  if (isTimeWidget(page_.widgets[widget].kind) ||
+  if ((BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH) &&
+          isTimeWidget(page_.widgets[widget].kind) ||
       (widgetBuilt(WidgetKind::NextStop) && page_.widgets[widget].kind == WidgetKind::NextStop))
     return 0;
   const auto viewValue = view(widget);
@@ -762,7 +768,8 @@ uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y
     }
     return 255;
   }
-  if (isTimeWidget(page_.widgets[widget].kind)) {
+  if ((BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH) &&
+      isTimeWidget(page_.widgets[widget].kind)) {
     if (!widgets::timeBoxFits(itemBox)) return 255;
     const auto state = view(widget).viewState;
     return widgets::timeBoxFits(itemBox) && (state == WidgetState::Error || state == WidgetState::Oversize) &&

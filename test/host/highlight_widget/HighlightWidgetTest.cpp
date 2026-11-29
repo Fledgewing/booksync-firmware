@@ -332,7 +332,9 @@ TEST(HighlightHost, X3NeverRequestsOrCopiesTheNewPersonalWidget) {
   EXPECT_EQ(f.cards.requested, 0);
   EXPECT_EQ(f.personalReads, 0u);
   EXPECT_EQ(h.highlightCard(0), nullptr);
-  EXPECT_EQ(h.widgetRows(0, {456, 108}), 0);
+  ASSERT_EQ(h.page().count, 1);
+  EXPECT_EQ(h.page().widgets[0].kind, WidgetKind::Browse);
+  EXPECT_EQ(h.widgetRows(0, {456, 108}), 1);
   EXPECT_EQ(h.dispatchWidget(0), CommandStatus::Unavailable);
 }
 }  // namespace

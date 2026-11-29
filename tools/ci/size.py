@@ -55,6 +55,19 @@ def require_pipeline(names, environment=None):
         raise ValueError('early full-link pipeline missing: ' + ', '.join(missing))
 
 
+def require_widget_profile(names, environment):
+    if environment != 'default':
+        return
+    excluded = ('Battery', 'YearAgo', 'Achievements', 'Dust', 'Glyph', 'Word', 'Buddy', 'Highlight',
+                'Sync', 'Light', 'QuickControls', 'NextStop', 'LibraryCard', 'ListsCard', 'Discover',
+                'Recommended', 'Clock', 'Moon', 'Week', 'Streak', 'Year', 'Monthly', 'Today', 'Pages',
+                'When', 'Records', 'Goal', 'Forecast')
+    prefixes = tuple('booksync::widgets::' + name + '::' for name in excluded)
+    retained = sorted(name for name in names if name.startswith(prefixes))
+    if retained:
+        raise ValueError('C3 retains excluded Home renderer symbols: ' + ', '.join(retained))
+
+
 def sections(text):
     result = {name: int(size) for name, size in
               re.findall(r'^(\.[\w.]+)\s+(\d+)\s+\d+\s*$', text, re.M)}
@@ -125,6 +138,7 @@ def measurement(environment):
     row['map_objects'] = map_objects((ROOT / '.pio/build' / environment / 'firmware.map').read_text())
     all_symbols = symbols((out / 'symbols.txt').read_text())
     require_pipeline(all_symbols, environment)
+    require_widget_profile(all_symbols, environment)
     # Keep the baseline reviewable: largest 50 plus all owned service symbols.
     selected = set(sorted(all_symbols, key=lambda n: (-all_symbols[n], n))[:50])
     selected.update(n for n in all_symbols if 'booksync::' in n or n.startswith('tailnet_'))

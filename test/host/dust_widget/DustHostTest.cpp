@@ -195,7 +195,10 @@ TEST(DustHost, TextProfileNeverRequestsOrReadsLocalEligibility) {
   host.pollWidgets();
   EXPECT_FALSE(library.batch.dust);
   EXPECT_EQ(library.dustReads, 0u);
-  EXPECT_EQ(host.widgetRows(0, {448, 104, 20, true, false}), 0);
+  ASSERT_EQ(host.page().count, 1);
+  EXPECT_EQ(host.page().widgets[0].kind, WidgetKind::Shelf);
+  EXPECT_EQ(host.dustCard(0), nullptr);
+  EXPECT_EQ(host.widgetRows(0, {448, 104, 20, true, false}), 1);
   EXPECT_EQ(host.dispatchWidget(0, 0), CommandStatus::Unavailable);
 }
 TEST(DustHost, EnteringAnotherPageRetiresThePriorCachedAction) {

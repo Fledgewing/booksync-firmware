@@ -42,15 +42,13 @@ class EditorAddRemove {
   uint8_t firstVisibleRow(uint8_t capacity) const;
   uint8_t editorAddCount() const {
     uint8_t count = 0;
-    for (unsigned i = 0; i < unsigned(WidgetKind::Count); ++i) {
-      auto kind = WidgetKind(i);
+    for (auto kind : addOrder_) {
       if (editorOffers(kind)) ++count;
     }
     return count;
   }
   WidgetKind editorAddKind(uint8_t index) const {
-    for (unsigned i = 0; i < unsigned(WidgetKind::Count); ++i) {
-      auto kind = WidgetKind(i);
+    for (auto kind : addOrder_) {
       if (editorOffers(kind) && index-- == 0) return kind;
     }
     return WidgetKind::Count;
@@ -74,6 +72,15 @@ class EditorAddRemove {
   LayoutEditStatus editorFailure() const { return error_; }
 
  private:
+  static constexpr WidgetKind addOrder_[] = {
+      WidgetKind::Continue, WidgetKind::Shelf,         WidgetKind::Browse,      WidgetKind::Library,
+      WidgetKind::Lists,    WidgetKind::Discover,      WidgetKind::Recommended, WidgetKind::Clock,
+      WidgetKind::Moon,     WidgetKind::Week,          WidgetKind::Streak,      WidgetKind::Year,
+      WidgetKind::Monthly,  WidgetKind::Today,         WidgetKind::Pages,       WidgetKind::When,
+      WidgetKind::Records,  WidgetKind::Goal,          WidgetKind::Forecast,    WidgetKind::Battery,
+      WidgetKind::YearAgo,  WidgetKind::Achievements,  WidgetKind::Dust,        WidgetKind::Glyph,
+      WidgetKind::Word,     WidgetKind::Buddy,         WidgetKind::Highlight,   WidgetKind::Sync,
+      WidgetKind::Light,    WidgetKind::QuickControls, WidgetKind::NextStop};
   Library& library_;
   const bool touchNaming_;
   HomePage draft_{};

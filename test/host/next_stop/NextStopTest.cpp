@@ -349,7 +349,7 @@ TEST(WidgetCatalogWindow, AddOffersEveryConcreteInstalledKindAndKeepsOnlyThreeOn
   editor.enter();
   editor.chooseEditor(lib.page.count);
   ASSERT_EQ(editor.panel(), EditorAddRemove::Panel::Add);
-  EXPECT_EQ(editor.rows(), static_cast<unsigned>(WidgetKind::Count));
+  EXPECT_EQ(editor.rows(), static_cast<unsigned>(WidgetKind::Count) - 1);
   lib.page.textOnly = true;
   EXPECT_EQ(editor.rows(), 3);
 }

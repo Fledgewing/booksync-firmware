@@ -331,7 +331,7 @@ bool CatalogSurface::pageCatalog(int direction) {
     requestCatalogPage();
     return true;
   }
-  const uint32_t limit = panel_ == Panel::Sources ? CatalogSourceRows : catalogPageRows();
+  const uint32_t limit = catalogPageRows();
   if (direction > 0) {
     if (!catalogHasMore() || current_.offset > UINT32_MAX - limit) return false;
     current_.offset += limit;
