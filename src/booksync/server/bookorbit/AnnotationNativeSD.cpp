@@ -70,7 +70,7 @@ int nibble(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f
 void bounded(char* out, size_t capacity, std::string_view input) {
   auto n = std::min(capacity - 1, input.size());
   while (n && n < input.size() && (uint8_t(input[n]) & 0xc0) == 0x80) --n;
-  std::memcpy(out, input.data(), n);
+  if (n) std::memcpy(out, input.data(), n);
   out[n] = 0;
 }
 }  // namespace
