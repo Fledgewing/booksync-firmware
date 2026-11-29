@@ -5,29 +5,29 @@
 #include "Models.h"
 #include "booksync/interface/AccountForm.h"
 #include "booksync/interface/AccountView.h"
+#include "booksync/interface/Achievements.h"
+#include "booksync/interface/BatteryWidget.h"
+#include "booksync/interface/Buddy.h"
 #include "booksync/interface/CatalogView.h"
 #include "booksync/interface/Clock.h"
 #include "booksync/interface/Covers.h"
 #include "booksync/interface/Device.h"
-#include "booksync/interface/BatteryWidget.h"
 #include "booksync/interface/DeviceWidgets.h"
 #include "booksync/interface/Downloads.h"
 #include "booksync/interface/Dust.h"
 #include "booksync/interface/HomeLayout.h"
 #include "booksync/interface/LayoutEdit.h"
+#include "booksync/interface/NextStop.h"
+#include "booksync/interface/PersonalWidgets.h"
 #include "booksync/interface/Queries.h"
 #include "booksync/interface/Reminders.h"
 #include "booksync/interface/Series.h"
 #include "booksync/interface/SeriesFlow.h"
 #include "booksync/interface/Sleep.h"
 #include "booksync/interface/StatsWidgets.h"
-#include "booksync/interface/PersonalWidgets.h"
-#include "booksync/interface/TimeWidgets.h"
-#include "booksync/interface/Achievements.h"
-#include "booksync/interface/Word.h"
-#include "booksync/interface/Buddy.h"
 #include "booksync/interface/SyncWidget.h"
-#include "booksync/interface/NextStop.h"
+#include "booksync/interface/TimeWidgets.h"
+#include "booksync/interface/Word.h"
 
 namespace booksync {
 // UI reads bounded published values. No scans, writes, parsing or transport in
@@ -131,7 +131,7 @@ class Library {
   virtual CommandStatus open(BookKey) { return CommandStatus::Unavailable; }
   virtual LibraryWindow window() const { return {}; }
   virtual void readWindow(LibraryWindow& out) const { out = window(); }
-  virtual void readBatteryWidget(BatteryWidgetValue& out) const {out.clear();}
+  virtual void readBatteryWidget(BatteryWidgetValue& out) const { out.clear(); }
   virtual void readWordWidget(WordWidget& out) const { out.clear(); }
   virtual CommandStatus lookupWord(uint64_t) { return CommandStatus::Unavailable; }
   virtual void readBuddyWidget(BuddyWidget& out) const { out.clear(); }
@@ -142,7 +142,10 @@ class Library {
       out.cards[i].state = StatsCardState::Unsupported;
     }
   }
-  virtual void readNextStopWidget(NextStopWidget& out) const { out.clear(); out.state = RouteCardState::Unsupported; }
+  virtual void readNextStopWidget(NextStopWidget& out) const {
+    out.clear();
+    out.state = RouteCardState::Unsupported;
+  }
   virtual HomePage homePage() const { return {}; }
   virtual bool requestHomePage(uint8_t) { return false; }
   virtual CommandStatus editLayout(LayoutEdit) { return CommandStatus::Unavailable; }

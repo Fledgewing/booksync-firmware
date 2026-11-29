@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "booksync/interface/Models.h"
-#include "booksync/interface/WidgetBuild.h"
 #include "booksync/interface/StatsWidgets.h"
+#include "booksync/interface/WidgetBuild.h"
 namespace booksync {
 constexpr uint8_t HomeWidgets = LibraryBatchRequests;
 enum class WidgetKind : uint8_t {
@@ -41,38 +41,70 @@ enum class WidgetKind : uint8_t {
 };
 constexpr bool widgetBuilt(WidgetKind kind) {
   switch (kind) {
-    case WidgetKind::Continue: return BOOKSYNC_WIDGET_CONTINUE;
-    case WidgetKind::Shelf: return BOOKSYNC_WIDGET_SHELF;
-    case WidgetKind::Browse: return BOOKSYNC_WIDGET_BROWSE;
-    case WidgetKind::Week: return BOOKSYNC_WIDGET_WEEK;
-    case WidgetKind::Streak: return BOOKSYNC_WIDGET_STREAK;
-    case WidgetKind::Year: return BOOKSYNC_WIDGET_YEAR;
-    case WidgetKind::Monthly: return BOOKSYNC_WIDGET_MONTHLY;
-    case WidgetKind::Today: return BOOKSYNC_WIDGET_TODAY;
-    case WidgetKind::Pages: return BOOKSYNC_WIDGET_PAGES;
-    case WidgetKind::When: return BOOKSYNC_WIDGET_WHEN;
-    case WidgetKind::Records: return BOOKSYNC_WIDGET_RECORDS;
-    case WidgetKind::Goal: return BOOKSYNC_WIDGET_GOAL;
-    case WidgetKind::Forecast: return BOOKSYNC_WIDGET_FORECAST;
-    case WidgetKind::Clock: return BOOKSYNC_WIDGET_CLOCK;
-    case WidgetKind::Moon: return BOOKSYNC_WIDGET_MOON;
-    case WidgetKind::Battery: return BOOKSYNC_WIDGET_BATTERY;
-    case WidgetKind::YearAgo: return BOOKSYNC_WIDGET_YEAR_AGO;
-    case WidgetKind::Achievements: return BOOKSYNC_WIDGET_ACHIEVEMENTS;
-    case WidgetKind::Dust: return BOOKSYNC_WIDGET_DUST;
-    case WidgetKind::Glyph: return BOOKSYNC_WIDGET_GLYPH;
-    case WidgetKind::Word: return BOOKSYNC_WIDGET_WORD;
-    case WidgetKind::Buddy: return BOOKSYNC_WIDGET_BUDDY;
-    case WidgetKind::Highlight: return BOOKSYNC_WIDGET_HIGHLIGHT;
-    case WidgetKind::Sync: return BOOKSYNC_WIDGET_SYNC;
-    case WidgetKind::Light: return BOOKSYNC_WIDGET_LIGHT;
-    case WidgetKind::QuickControls: return BOOKSYNC_WIDGET_QUICK_CONTROLS;
-    case WidgetKind::NextStop: return BOOKSYNC_WIDGET_NEXT_STOP;
-    case WidgetKind::Library: return BOOKSYNC_WIDGET_LIBRARY;
-    case WidgetKind::Lists: return BOOKSYNC_WIDGET_LISTS;
-    case WidgetKind::Discover: return BOOKSYNC_WIDGET_DISCOVER;
-    case WidgetKind::Recommended: return BOOKSYNC_WIDGET_RECOMMENDED;
-    default: return false;
+    case WidgetKind::Continue:
+      return BOOKSYNC_WIDGET_CONTINUE;
+    case WidgetKind::Shelf:
+      return BOOKSYNC_WIDGET_SHELF;
+    case WidgetKind::Browse:
+      return BOOKSYNC_WIDGET_BROWSE;
+    case WidgetKind::Week:
+      return BOOKSYNC_WIDGET_WEEK;
+    case WidgetKind::Streak:
+      return BOOKSYNC_WIDGET_STREAK;
+    case WidgetKind::Year:
+      return BOOKSYNC_WIDGET_YEAR;
+    case WidgetKind::Monthly:
+      return BOOKSYNC_WIDGET_MONTHLY;
+    case WidgetKind::Today:
+      return BOOKSYNC_WIDGET_TODAY;
+    case WidgetKind::Pages:
+      return BOOKSYNC_WIDGET_PAGES;
+    case WidgetKind::When:
+      return BOOKSYNC_WIDGET_WHEN;
+    case WidgetKind::Records:
+      return BOOKSYNC_WIDGET_RECORDS;
+    case WidgetKind::Goal:
+      return BOOKSYNC_WIDGET_GOAL;
+    case WidgetKind::Forecast:
+      return BOOKSYNC_WIDGET_FORECAST;
+    case WidgetKind::Clock:
+      return BOOKSYNC_WIDGET_CLOCK;
+    case WidgetKind::Moon:
+      return BOOKSYNC_WIDGET_MOON;
+    case WidgetKind::Battery:
+      return BOOKSYNC_WIDGET_BATTERY;
+    case WidgetKind::YearAgo:
+      return BOOKSYNC_WIDGET_YEAR_AGO;
+    case WidgetKind::Achievements:
+      return BOOKSYNC_WIDGET_ACHIEVEMENTS;
+    case WidgetKind::Dust:
+      return BOOKSYNC_WIDGET_DUST;
+    case WidgetKind::Glyph:
+      return BOOKSYNC_WIDGET_GLYPH;
+    case WidgetKind::Word:
+      return BOOKSYNC_WIDGET_WORD;
+    case WidgetKind::Buddy:
+      return BOOKSYNC_WIDGET_BUDDY;
+    case WidgetKind::Highlight:
+      return BOOKSYNC_WIDGET_HIGHLIGHT;
+    case WidgetKind::Sync:
+      return BOOKSYNC_WIDGET_SYNC;
+    case WidgetKind::Light:
+      return BOOKSYNC_WIDGET_LIGHT;
+    case WidgetKind::QuickControls:
+      return BOOKSYNC_WIDGET_QUICK_CONTROLS;
+    case WidgetKind::NextStop:
+      return BOOKSYNC_WIDGET_NEXT_STOP;
+    case WidgetKind::Library:
+      return BOOKSYNC_WIDGET_LIBRARY;
+    case WidgetKind::Lists:
+      return BOOKSYNC_WIDGET_LISTS;
+    case WidgetKind::Discover:
+      return BOOKSYNC_WIDGET_DISCOVER;
+    case WidgetKind::Recommended:
+      return BOOKSYNC_WIDGET_RECOMMENDED;
+    default:
+      return false;
   }
 }
 constexpr bool isStatsWidget(WidgetKind kind) {
@@ -93,7 +125,9 @@ constexpr StatsWidget statsWidgetKind(WidgetKind kind) {
          : kind == WidgetKind::Goal    ? StatsWidget::Goal
                                        : StatsWidget::Forecast;
 }
-inline bool isTimeWidget(WidgetKind kind) { return kind == WidgetKind::Clock || kind == WidgetKind::Moon || kind == WidgetKind::Glyph; }
+inline bool isTimeWidget(WidgetKind kind) {
+  return kind == WidgetKind::Clock || kind == WidgetKind::Moon || kind == WidgetKind::Glyph;
+}
 struct WidgetPlacement {
   WidgetKind kind = WidgetKind::Continue;
   WindowSource source = WindowSource::Recent;

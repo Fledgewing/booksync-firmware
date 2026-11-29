@@ -1,6 +1,4 @@
-#include <Utf8.h>
 #include "Bootstrap.h"
-#include "NativeWord.h"
 
 #include <FreeInkUIGfxRenderer.h>
 #include <HalStorage.h>
@@ -8,7 +6,6 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <ScalableBuiltins.h>
-#include <Utf8.h>
 #include <Utf8.h>
 
 #include <algorithm>
@@ -18,15 +15,16 @@
 #include <cstring>
 
 #include "CrossPointState.h"
+#include "NativeWord.h"
 #include "booksync/import/Activation.h"
 #include "booksync/services/ServerAdapter.h"
 #ifndef SIMULATOR
 #include <esp_mac.h>
 #endif
-#include "DeviceRuntime.h"
 #include "ArtworkCache.h"
 #include "BatteryRuntime.h"
 #include "CatalogScreen.h"
+#include "DeviceRuntime.h"
 #include "NetworkPhase.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "booksync/services/Layout.h"
@@ -34,50 +32,48 @@
 #include <WiFi.h>
 #endif
 #include "ReadingGate.h"
-#include "ReminderSettingsScreen.h"
 #include "RecentBooksStore.h"
+#include "ReminderSettingsScreen.h"
 #include "activities/Activity.h"
-#include "booksync/services/LocalLibrary.h"
 #include "booksync/services/Layout.h"
+#include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/system/CatalogScreen.h"
+#include "booksync/ui/CompactGrid.h"
 #include "booksync/ui/EditorAddRemove.h"
 #include "booksync/ui/Home.h"
 #include "booksync/ui/WidgetHost.h"
-#include "booksync/ui/CompactGrid.h"
-#include "booksync/ui/widgets/Continue.h"
-#include "booksync/ui/widgets/Clock.h"
 #include "booksync/ui/widgets/Achievements.h"
-#include "booksync/ui/widgets/Dust.h"
-#include "booksync/ui/widgets/Dust.h"
+#include "booksync/ui/widgets/Battery.h"
+#include "booksync/ui/widgets/Buddy.h"
+#include "booksync/ui/widgets/Clock.h"
+#include "booksync/ui/widgets/Continue.h"
 #include "booksync/ui/widgets/Discover.h"
+#include "booksync/ui/widgets/Dust.h"
 #include "booksync/ui/widgets/Forecast.h"
-#include "booksync/ui/widgets/YearAgo.h"
+#include "booksync/ui/widgets/Glyph.h"
 #include "booksync/ui/widgets/Goal.h"
+#include "booksync/ui/widgets/Highlight.h"
 #include "booksync/ui/widgets/Library.h"
+#include "booksync/ui/widgets/Light.h"
 #include "booksync/ui/widgets/Lists.h"
 #include "booksync/ui/widgets/Monthly.h"
+#include "booksync/ui/widgets/Moon.h"
+#include "booksync/ui/widgets/NextStop.h"
 #include "booksync/ui/widgets/Pages.h"
+#include "booksync/ui/widgets/QuickControls.h"
 #include "booksync/ui/widgets/Recommended.h"
 #include "booksync/ui/widgets/Records.h"
 #include "booksync/ui/widgets/Shelf.h"
 #include "booksync/ui/widgets/Streak.h"
+#include "booksync/ui/widgets/Sync.h"
 #include "booksync/ui/widgets/Today.h"
 #include "booksync/ui/widgets/Week.h"
-#include "booksync/ui/widgets/Battery.h"
 #include "booksync/ui/widgets/When.h"
 #include "booksync/ui/widgets/Word.h"
-#include "booksync/ui/widgets/Buddy.h"
 #include "booksync/ui/widgets/Year.h"
-#include "booksync/ui/widgets/Clock.h"
-#include "booksync/ui/widgets/Moon.h"
-#include "booksync/ui/widgets/Highlight.h"
-#include "booksync/ui/widgets/Sync.h"
-#include "booksync/ui/widgets/Light.h"
-#include "booksync/ui/widgets/QuickControls.h"
+#include "booksync/ui/widgets/YearAgo.h"
 #include "components/BookSyncPresentation.h"
-#include "booksync/ui/widgets/Glyph.h"
-#include "booksync/ui/widgets/NextStop.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -126,9 +122,12 @@ class HomeSettingsActivity final : public Activity {
   uint8_t focus = 0;
   const bool returnEditor;
   void leaveSettings() {
-    if (returnEditor) finish();
-    else activityManager.goHome();
+    if (returnEditor)
+      finish();
+    else
+      activityManager.goHome();
   }
+
  public:
   HomeSettingsActivity(GfxRenderer& renderer, MappedInputManager& input, bool returnEditor = false)
       : Activity("Settings", renderer, input), returnEditor(returnEditor) {}
@@ -151,20 +150,28 @@ class HomeSettingsActivity final : public Activity {
       leaveSettings();
     } else {
       if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down)) ||
-          mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) { focus ^= 1; requestUpdate(); }
+          mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) {
+        focus ^= 1;
+        requestUpdate();
+      }
       int x = 0, y = 0;
       bool activate = mappedInput.wasReleased(MappedInputManager::Button::Confirm);
       if (mappedInput.wasScreenTapped(x, y)) {
         const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
         const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
         const int top = header.y + header.height + renderer.getLineHeight(UI_10_FONT_ID) + 32;
-        if (x < safe.x + 100 && y < safe.y + 40) { leaveSettings(); return; }
+        if (x < safe.x + 100 && y < safe.y + 40) {
+          leaveSettings();
+          return;
+        }
         if (x >= safe.x + 24 && x < safe.x + safe.width - 24 && y >= top && y < top + 112) {
-          focus = (y - top) / 56; activate = true;
+          focus = (y - top) / 56;
+          activate = true;
         }
       }
       if (activate) {
-        if (focus == 1) selectRemindersEntry();
+        if (focus == 1)
+          selectRemindersEntry();
         else if (returnEditor) {
           setResult(OptionSelectionResult{0});
           finish();
@@ -192,7 +199,8 @@ class HomeSettingsActivity final : public Activity {
         char numbered[96]{};
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
         renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + i * 56 + 8, numbered);
-      } else renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + i * 56 + 8, label);
+      } else
+        renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + i * 56 + 8, label);
     }
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_HOME_PREV), tr(STR_HOME_NEXT));
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
@@ -219,10 +227,10 @@ class ShellActivity final : public Activity {
   mutable char defaultPageName[24]{};
 #endif
   mutable widgets::TimeDrawing timeDrawing;  // Reused geometry keeps the renderer task frame small.
-  mutable char batteryTextBuffer[96]{},batteryCaptionBuffer[128]{};
+  mutable char batteryTextBuffer[96]{}, batteryCaptionBuffer[128]{};
   mutable widgets::BatteryDrawing batteryDrawing;  // Reused 244-byte geometry, not task-stack storage.
-  mutable widgets::WordDrawing wordDrawing;  // Reused 168-byte geometry outside the task stack.
-  mutable widgets::BuddyDrawing buddyDrawing;  // Reused 144-byte geometry keeps paint scratch off task stacks.
+  mutable widgets::WordDrawing wordDrawing;        // Reused 168-byte geometry outside the task stack.
+  mutable widgets::BuddyDrawing buddyDrawing;      // Reused 144-byte geometry keeps paint scratch off task stacks.
   std::string bookPath;
   // One fallible Home-lifetime allocation; WidgetHost enforces its combined bound.
   // page is too large for the task stack and must be freed before reader entry.
@@ -288,10 +296,14 @@ class ShellActivity final : public Activity {
   Rect homeSafeArea() const {
     // The approved footer is reserved once by tileRect, not again by native
     // button-hint metrics. Bezel-safe bounds still come from the native theme.
-    return UITheme::getInstance().getScreenSafeArea(renderer, !compactHome() || editor.panel() != EditorAddRemove::Panel::Closed, false);
+    return UITheme::getInstance().getScreenSafeArea(
+        renderer, !compactHome() || editor.panel() != EditorAddRemove::Panel::Closed, false);
   }
   Rect homeHeader(Rect safe) const {
-    return UITheme::getHeaderRect(renderer, compactHome() && editor.panel() == EditorAddRemove::Panel::Closed ? 64 : UITheme::getInstance().getMetrics().headerHeight,
+    return UITheme::getHeaderRect(renderer,
+                                  compactHome() && editor.panel() == EditorAddRemove::Panel::Closed
+                                      ? 64
+                                      : UITheme::getInstance().getMetrics().headerHeight,
                                   safe);
   }
   Rect tileRect(uint8_t index) const {
@@ -307,8 +319,10 @@ class ShellActivity final : public Activity {
       int topInset, rightInset, bottomInset, leftInset;
       renderer.getOrientedViewableTRBL(&topInset, &rightInset, &bottomInset, &leftInset);
       const CompactGrid compactGrid;
-      const auto tile = compactGrid.forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset,
-                                                  rightInset, bottomInset, leftInset, pg.cols, pg.rows).compactTile(p);
+      const auto tile = compactGrid
+                            .forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset, rightInset,
+                                          bottomInset, leftInset, pg.cols, pg.rows)
+                            .compactTile(p);
       return Rect{tile.x, tile.y, tile.width, tile.height};
     }
     const int top = header.y + header.height + 16;
@@ -342,8 +356,10 @@ class ShellActivity final : public Activity {
         return tr(STR_HOME_DUST);
       case WidgetKind::Sync:
         return tr(STR_HOME_SYNC_NOW);
-      case WidgetKind::Light: return tr(STR_LIGHT);
-      case WidgetKind::QuickControls: return tr(STR_HOME_QUICK_CONTROLS);
+      case WidgetKind::Light:
+        return tr(STR_LIGHT);
+      case WidgetKind::QuickControls:
+        return tr(STR_HOME_QUICK_CONTROLS);
       case WidgetKind::Clock:
         return tr(STR_HOME_CLOCK);
       case WidgetKind::Moon:
@@ -400,7 +416,8 @@ class ShellActivity final : public Activity {
     }
     renderer.endTextClip();
   }
-  void highlightExcerpt(Rect rect, WidgetCell cell, const char* text, int font = BITTER_14_FONT_ID, int scale = 155) const {
+  void highlightExcerpt(Rect rect, WidgetCell cell, const char* text, int font = BITTER_14_FONT_ID,
+                        int scale = 155) const {
     if (!cell.width || !cell.height) return;
     // Bounded display scratch; the complete 901-byte saved passage stays in the
     // cached value. Native font metrics determine both lines outside any I/O.
@@ -450,9 +467,11 @@ class ShellActivity final : public Activity {
   void highlightAttribution(Rect rect, WidgetCell cell, const HighlightWidget& value) const {
     char caption[192];
     if (value.source[0])
-      std::snprintf(caption, sizeof(caption), tr(STR_HOME_HIGHLIGHT_ATTRIBUTION_SOURCE_FORMAT), value.book.title.data(), value.source.data(), tr(STR_HOME_HIGHLIGHT_SAVED));
+      std::snprintf(caption, sizeof(caption), tr(STR_HOME_HIGHLIGHT_ATTRIBUTION_SOURCE_FORMAT), value.book.title.data(),
+                    value.source.data(), tr(STR_HOME_HIGHLIGHT_SAVED));
     else
-      std::snprintf(caption, sizeof(caption), tr(STR_HOME_HIGHLIGHT_ATTRIBUTION_FORMAT), value.book.title.data(), tr(STR_HOME_HIGHLIGHT_SAVED));
+      std::snprintf(caption, sizeof(caption), tr(STR_HOME_HIGHLIGHT_ATTRIBUTION_FORMAT), value.book.title.data(),
+                    tr(STR_HOME_HIGHLIGHT_SAVED));
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
     highlightLine(rect, cell, caption, false, SMALL_FONT_ID, false, 160);
   }
@@ -489,8 +508,8 @@ class ShellActivity final : public Activity {
     highlightAttribution(rect, drawing.attribution, *value);
     const auto& target = drawing.openTarget;
     if (target.width) {
-      highlightLine(rect, {target.x + 4, drawing.attribution.y, target.width - 8, 14}, tr(STR_HOME_HIGHLIGHT_OPEN_LINK), false,
-                    SMALL_FONT_ID, false, 160);
+      highlightLine(rect, {target.x + 4, drawing.attribution.y, target.width - 8, 14}, tr(STR_HOME_HIGHLIGHT_OPEN_LINK),
+                    false, SMALL_FONT_ID, false, 160);
     }
     if (drawing.stale.width) {
       char caption[64];
@@ -518,13 +537,23 @@ class ShellActivity final : public Activity {
                                       StrId::STR_HOME_MOON_LAST_QUARTER,  StrId::STR_HOME_MOON_WANING_CRESCENT};
     return I18N.get(names[phase < 8 ? phase : 0]);
   }
-  void paintTimeText(Rect rect,WidgetCell cell,const char* text,int font=SMALL_FONT_ID,int scale=192,bool bold=false)const{
-    const auto style=bold?EpdFontFamily::BOLD:EpdFontFamily::REGULAR;
-    int x=rect.x+cell.x;const int right=x+cell.width;
-    const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(font)*scale/256;
-    const auto* cursor=reinterpret_cast<const unsigned char*>(text);
-    renderer.beginTextClip(x,rect.y+cell.y,cell.width,cell.height);
-    while(*cursor){const auto cp=utf8NextCodepoint(&cursor);int32_t advance=0;int top=0;if(!renderer.getCodepointMetrics(font,cp,style,advance,top))continue;const int pixels=(advance*scale/256+8)/16;if(x+pixels>right)break;x+=renderer.drawScaledCodepoint(font,cp,style,x,baseline,scale);}
+  void paintTimeText(Rect rect, WidgetCell cell, const char* text, int font = SMALL_FONT_ID, int scale = 192,
+                     bool bold = false) const {
+    const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    int x = rect.x + cell.x;
+    const int right = x + cell.width;
+    const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
+    const auto* cursor = reinterpret_cast<const unsigned char*>(text);
+    renderer.beginTextClip(x, rect.y + cell.y, cell.width, cell.height);
+    while (*cursor) {
+      const auto cp = utf8NextCodepoint(&cursor);
+      int32_t advance = 0;
+      int top = 0;
+      if (!renderer.getCodepointMetrics(font, cp, style, advance, top)) continue;
+      const int pixels = (advance * scale / 256 + 8) / 16;
+      if (x + pixels > right) break;
+      x += renderer.drawScaledCodepoint(font, cp, style, x, baseline, scale);
+    }
     renderer.endTextClip();
   }
   void awardText(Rect rect, WidgetCell cell, const char* text, int scale = 128, bool bold = false) const {
@@ -876,7 +905,7 @@ class ShellActivity final : public Activity {
     if (recovery != fonts.end() && actual == recovery->second.getData(EpdFontFamily::REGULAR)) return false;
     const auto found = serif->second.findGlyphData(cp, EpdFontFamily::REGULAR);
     return found.glyph && found.fontData == actual && self.renderer.getGlyphBitmap(found.fontData, found.glyph);
-}
+  }
   void paintSyncWidget(uint8_t index, Rect rect, bool selected) const {
     if constexpr (!BOOKSYNC_WIDGET_SYNC) return;
     const auto* value = widgets->syncCard(index);
@@ -885,7 +914,7 @@ class ShellActivity final : public Activity {
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
     if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
     if (!fitted) {
-      paintTimeText(rect,{10,6,rect.width-42,18},tr(STR_HOME_SYNC_NOW),UI_10_FONT_ID,192,true);
+      paintTimeText(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_SYNC_NOW), UI_10_FONT_ID, 192, true);
       paintFittedText(SMALL_FONT_ID, rect.x + 10, rect.y + 32,
                       value ? tr(STR_HOME_WIDGET_SMALL_TILE) : stateText(widgets->view(index).viewState),
                       rect.width - 20);
@@ -976,36 +1005,46 @@ class ShellActivity final : public Activity {
         if (caption[split] && lastSpace) split = lastSpace;
         const bool wrapped = caption[split] != 0 && lastSpace != 0;
         if (wrapped) caption[split] = 0;
-        paintTimeText(rect,{c.x,c.y,c.width,20},caption,SMALL_FONT_ID,224);
+        paintTimeText(rect, {c.x, c.y, c.width, 20}, caption, SMALL_FONT_ID, 224);
         if (wrapped) {
           const auto* second = caption + split + 1;
-          paintTimeText(rect,{c.x,c.y+20,c.width,20},second,SMALL_FONT_ID,224);
+          paintTimeText(rect, {c.x, c.y + 20, c.width, 20}, second, SMALL_FONT_ID, 224);
         }
         continue;
       }
       if (mark.line == widgets::SyncLine::Age && value->ageKnown && value->ageSeconds >= 60) {
-        constexpr int scale = 331; // 31 px from the native 24 px sans family.
-        const int width = renderer.getTextWidth(UI_12_FONT_ID,text,EpdFontFamily::BOLD)*scale/256;
-        paintTimeText(rect,c,text,UI_12_FONT_ID,scale,true);
-        paintTimeText(rect,{c.x+width+5,c.y+16,c.width-width-5,18},tr(STR_HOME_SYNC_AGO),SMALL_FONT_ID,224);
+        constexpr int scale = 331;  // 31 px from the native 24 px sans family.
+        const int width = renderer.getTextWidth(UI_12_FONT_ID, text, EpdFontFamily::BOLD) * scale / 256;
+        paintTimeText(rect, c, text, UI_12_FONT_ID, scale, true);
+        paintTimeText(rect, {c.x + width + 5, c.y + 16, c.width - width - 5, 18}, tr(STR_HOME_SYNC_AGO), SMALL_FONT_ID,
+                      224);
       } else {
-        const int scale = mark.line == widgets::SyncLine::Title ? 192 :
-            mark.line == widgets::SyncLine::Action ? 154 :
-            mark.line == widgets::SyncLine::Age ? 154 : 160;
-        paintTimeText(rect,c,text,font,scale,emphasized || mark.line == widgets::SyncLine::Age);
+        const int scale = mark.line == widgets::SyncLine::Title    ? 192
+                          : mark.line == widgets::SyncLine::Action ? 154
+                          : mark.line == widgets::SyncLine::Age    ? 154
+                                                                   : 160;
+        paintTimeText(rect, c, text, font, scale, emphasized || mark.line == widgets::SyncLine::Age);
       }
-}
-}
+    }
+  }
   void deviceText(Rect rect, WidgetCell cell, const char* text, int font = SMALL_FONT_ID,
-                  EpdFontFamily::Style style = EpdFontFamily::REGULAR, bool centered = false, int scale=160) const {
+                  EpdFontFamily::Style style = EpdFontFamily::REGULAR, bool centered = false, int scale = 160) const {
     if (!cell.width || !cell.height) return;
-    const int width=renderer.getTextWidth(font,text,style)*scale/256;
-    int x=rect.x+cell.x+(centered?std::max(0,(cell.width-width)/2):0);
-    const int right=rect.x+cell.x+cell.width;
-    const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(font)*scale/256;
-    const auto* cursor=reinterpret_cast<const unsigned char*>(text);
-    renderer.beginTextClip(rect.x+cell.x,rect.y+cell.y,cell.width,cell.height);
-    while(*cursor){const auto cp=utf8NextCodepoint(&cursor);int32_t advance=0;int top=0;if(!renderer.getCodepointMetrics(font,cp,style,advance,top))continue;const int pixels=(advance*scale/256+8)/16;if(x+pixels>right)break;x+=renderer.drawScaledCodepoint(font,cp,style,x,baseline,scale);}
+    const int width = renderer.getTextWidth(font, text, style) * scale / 256;
+    int x = rect.x + cell.x + (centered ? std::max(0, (cell.width - width) / 2) : 0);
+    const int right = rect.x + cell.x + cell.width;
+    const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
+    const auto* cursor = reinterpret_cast<const unsigned char*>(text);
+    renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
+    while (*cursor) {
+      const auto cp = utf8NextCodepoint(&cursor);
+      int32_t advance = 0;
+      int top = 0;
+      if (!renderer.getCodepointMetrics(font, cp, style, advance, top)) continue;
+      const int pixels = (advance * scale / 256 + 8) / 16;
+      if (x + pixels > right) break;
+      x += renderer.drawScaledCodepoint(font, cp, style, x, baseline, scale);
+    }
     renderer.endTextClip();
   }
   void deviceMessage(Rect rect, WidgetCell cell, const char* text) const {
@@ -1020,7 +1059,7 @@ class ShellActivity final : public Activity {
       }
       const char held = caption[split + 1];
       caption[split + 1] = 0;
-      const bool fits = renderer.getTextWidth(SMALL_FONT_ID, caption)*224/256 <= cell.width;
+      const bool fits = renderer.getTextWidth(SMALL_FONT_ID, caption) * 224 / 256 <= cell.width;
       caption[split + 1] = held;
       if (!fits) break;
       ++split;
@@ -1028,8 +1067,10 @@ class ShellActivity final : public Activity {
     if (caption[split] && lastSpace) split = lastSpace;
     const bool wrapped = caption[split] && lastSpace;
     if (wrapped) caption[split] = 0;
-    deviceText(rect, {cell.x, cell.y, cell.width, 20}, caption, SMALL_FONT_ID,EpdFontFamily::REGULAR,false,224);
-    if (wrapped) deviceText(rect, {cell.x, cell.y + 20, cell.width, 20}, caption + split + 1,SMALL_FONT_ID,EpdFontFamily::REGULAR,false,224);
+    deviceText(rect, {cell.x, cell.y, cell.width, 20}, caption, SMALL_FONT_ID, EpdFontFamily::REGULAR, false, 224);
+    if (wrapped)
+      deviceText(rect, {cell.x, cell.y + 20, cell.width, 20}, caption + split + 1, SMALL_FONT_ID,
+                 EpdFontFamily::REGULAR, false, 224);
   }
   const char* controlLabel(uint8_t index) const {
     static constexpr StrId labels[] = {StrId::STR_HOME_CONTROL_WIFI, StrId::STR_HOME_CONTROL_NIGHT,
@@ -1078,12 +1119,13 @@ class ShellActivity final : public Activity {
     const bool fitted = value ? widgets::QuickControls::layoutControls(*value, widgetBox(index), drawing) : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
     if (!fitted) {
-      deviceText(rect, {10, 6, rect.width - 20, 18}, tr(STR_HOME_QUICK_CONTROLS), UI_10_FONT_ID, EpdFontFamily::BOLD,false,192);
+      deviceText(rect, {10, 6, rect.width - 20, 18}, tr(STR_HOME_QUICK_CONTROLS), UI_10_FONT_ID, EpdFontFamily::BOLD,
+                 false, 192);
       deviceMessage(rect, {10, 30, rect.width - 20, 40},
                     value ? tr(STR_HOME_WIDGET_SMALL_TILE) : stateText(widgets->view(index).viewState));
       return;
     }
-    deviceText(rect, drawing.title, tr(STR_HOME_QUICK_CONTROLS), UI_10_FONT_ID, EpdFontFamily::BOLD,false,192);
+    deviceText(rect, drawing.title, tr(STR_HOME_QUICK_CONTROLS), UI_10_FONT_ID, EpdFontFamily::BOLD, false, 192);
     const int ix = rect.x + rect.width - 26, iy = rect.y + 8;
     for (int n = 0; n < 3; ++n) {
       renderer.drawLine(ix, iy + n * 6, ix + 16, iy + n * 6);
@@ -1103,8 +1145,8 @@ class ShellActivity final : public Activity {
         renderer.drawRect(rect.x + c.x - 3, rect.y + c.y - 3, c.width + 6, c.height + 6, 2, true);
       controlSymbol(i, rect.x + c.x + c.width - 17, rect.y + c.y + 4);
       const int top = c.height < 60 ? 8 : 18;
-      deviceText(rect, {c.x + 4, c.y + top, c.width - 8, 18}, controlLabel(i), UI_10_FONT_ID, EpdFontFamily::BOLD,
-                 true,166);
+      deviceText(rect, {c.x + 4, c.y + top, c.width - 8, 18}, controlLabel(i), UI_10_FONT_ID, EpdFontFamily::BOLD, true,
+                 166);
       const char* label =
           i == 0   ? ((value->enabled & 1) ? (value->wifi ? tr(STR_HOME_CONTROL_ON) : tr(STR_HOME_CONTROL_OFF))
                                            : tr(STR_HOME_CONTROL_BUSY))
@@ -1131,12 +1173,12 @@ class ShellActivity final : public Activity {
     const bool fitted = value ? widgets::Light::layoutLight(*value, widgetBox(index), drawing) : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
     if (!fitted) {
-      deviceText(rect, {10, 6, rect.width - 20, 18}, tr(STR_LIGHT), UI_10_FONT_ID, EpdFontFamily::BOLD,false,192);
+      deviceText(rect, {10, 6, rect.width - 20, 18}, tr(STR_LIGHT), UI_10_FONT_ID, EpdFontFamily::BOLD, false, 192);
       deviceMessage(rect, {10, 30, rect.width - 20, 40},
                     value ? tr(STR_HOME_WIDGET_SMALL_TILE) : stateText(widgets->view(index).viewState));
       return;
     }
-    deviceText(rect, drawing.title, tr(STR_LIGHT), UI_10_FONT_ID, EpdFontFamily::BOLD,false,192);
+    deviceText(rect, drawing.title, tr(STR_LIGHT), UI_10_FONT_ID, EpdFontFamily::BOLD, false, 192);
     const int ix = rect.x + rect.width - 23, iy = rect.y + 8;
     static constexpr int8_t bulb[][2] = {{3, 0},  {8, 0},  {11, 3}, {11, 7}, {8, 10}, {8, 13},
                                          {3, 13}, {3, 10}, {0, 7},  {0, 3},  {3, 0}};
@@ -1147,9 +1189,12 @@ class ShellActivity final : public Activity {
     if (state != TimeCardState::Ready && state != TimeCardState::Off) {
       if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
       if (state == TimeCardState::Unsupported && value->hardwareAbsent) {
-        deviceText(rect,{10,37,rect.width-20,25},tr(STR_HOME_LIGHT_NONE),UI_10_FONT_ID,EpdFontFamily::BOLD,false,256);
-        deviceText(rect,{10,68,rect.width-20,17},tr(STR_HOME_LIGHT_READER),SMALL_FONT_ID,EpdFontFamily::REGULAR,false,192);
-      } else deviceMessage(rect,drawing.message,deviceStateText(state,true));
+        deviceText(rect, {10, 37, rect.width - 20, 25}, tr(STR_HOME_LIGHT_NONE), UI_10_FONT_ID, EpdFontFamily::BOLD,
+                   false, 256);
+        deviceText(rect, {10, 68, rect.width - 20, 17}, tr(STR_HOME_LIGHT_READER), SMALL_FONT_ID,
+                   EpdFontFamily::REGULAR, false, 192);
+      } else
+        deviceMessage(rect, drawing.message, deviceStateText(state, true));
       deviceText(rect, drawing.retryTarget, tr(STR_RETRY));
       return;
     }
@@ -1164,16 +1209,24 @@ class ShellActivity final : public Activity {
     }
     char caption[64];
     std::snprintf(caption, sizeof(caption), "%u", unsigned(value->level));
-    auto textWidth = [this](int font,const char* text,int scale) {
-      int width=0;for(const auto* p=text;*p;++p){int32_t advance=0;int top=0;if(renderer.getCodepointMetrics(font,static_cast<unsigned char>(*p),EpdFontFamily::BOLD,advance,top))width+=(advance*scale/256+8)/16;}
-      return width+2;
+    auto textWidth = [this](int font, const char* text, int scale) {
+      int width = 0;
+      for (const auto* p = text; *p; ++p) {
+        int32_t advance = 0;
+        int top = 0;
+        if (renderer.getCodepointMetrics(font, static_cast<unsigned char>(*p), EpdFontFamily::BOLD, advance, top))
+          width += (advance * scale / 256 + 8) / 16;
+      }
+      return width + 2;
     };
-    const int numberWidth=textWidth(UI_12_FONT_ID,caption,320);
-    const int suffixWidth=textWidth(UI_10_FONT_ID,"%",230);
-    const auto cell=drawing.value;
-    const int offset=std::max(0,(cell.width-numberWidth-suffixWidth)/2);
-    deviceText(rect,{cell.x+offset,cell.y+5,numberWidth,40},caption,UI_12_FONT_ID,EpdFontFamily::BOLD,false,320);
-    deviceText(rect,{cell.x+offset+numberWidth,cell.y+17,suffixWidth,24},"%",UI_10_FONT_ID,EpdFontFamily::BOLD,false,230);
+    const int numberWidth = textWidth(UI_12_FONT_ID, caption, 320);
+    const int suffixWidth = textWidth(UI_10_FONT_ID, "%", 230);
+    const auto cell = drawing.value;
+    const int offset = std::max(0, (cell.width - numberWidth - suffixWidth) / 2);
+    deviceText(rect, {cell.x + offset, cell.y + 5, numberWidth, 40}, caption, UI_12_FONT_ID, EpdFontFamily::BOLD, false,
+               320);
+    deviceText(rect, {cell.x + offset + numberWidth, cell.y + 17, suffixWidth, 24}, "%", UI_10_FONT_ID,
+               EpdFontFamily::BOLD, false, 230);
     const auto& meter = drawing.meter;
     renderer.drawRect(rect.x + meter.x, rect.y + meter.y, meter.width, meter.height, 1, true);
     const int fill = (meter.width - 2) * value->level / 100;
@@ -1193,15 +1246,18 @@ class ShellActivity final : public Activity {
     const auto* glyph = widgets->glyphCard(index);
     // Geometry scratch is bounded below 256 bytes; captions are reused per line
     // on the dedicated render stack. No per-paint allocation or source work.
-    auto& drawing=timeDrawing;
-    const bool laidOut = clock  ? widgets::Clock::layoutTime(*clock, widgetBox(index), drawing)
-                         : moon ? widgets::Moon::layoutTime(*moon, widgetBox(index), drawing)
-                         : glyph ? widgets::Glyph::layoutTime(*glyph, widgetBox(index), drawing) : false;
+    auto& drawing = timeDrawing;
+    const bool laidOut = clock   ? widgets::Clock::layoutTime(*clock, widgetBox(index), drawing)
+                         : moon  ? widgets::Moon::layoutTime(*moon, widgetBox(index), drawing)
+                         : glyph ? widgets::Glyph::layoutTime(*glyph, widgetBox(index), drawing)
+                                 : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
     if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
     if (!laidOut) {
-      paintTimeText(rect,{10,6,rect.width-20,18},kindTitle(kind),UI_10_FONT_ID,192,true);
-      paintFittedText(SMALL_FONT_ID, rect.x + 10, rect.y + 32, clock || moon || glyph ? tr(STR_HOME_WIDGET_SMALL_TILE) : stateText(view.viewState), rect.width - 20);
+      paintTimeText(rect, {10, 6, rect.width - 20, 18}, kindTitle(kind), UI_10_FONT_ID, 192, true);
+      paintFittedText(SMALL_FONT_ID, rect.x + 10, rect.y + 32,
+                      clock || moon || glyph ? tr(STR_HOME_WIDGET_SMALL_TILE) : stateText(view.viewState),
+                      rect.width - 20);
       return;
     }
     // Small header symbols use fixed native primitives; no asset/source work.
@@ -1216,9 +1272,9 @@ class ShellActivity final : public Activity {
       renderer.drawLine(iconX + outline[n - 1][0], iconY + outline[n - 1][1], iconX + outline[n][0],
                         iconY + outline[n][1]);
     if (glyph) {
-      renderer.drawLine(iconX,iconY+15,iconX+7,iconY);
-      renderer.drawLine(iconX+7,iconY,iconX+15,iconY+15);
-      renderer.drawLine(iconX+3,iconY+10,iconX+12,iconY+10);
+      renderer.drawLine(iconX, iconY + 15, iconX + 7, iconY);
+      renderer.drawLine(iconX + 7, iconY, iconX + 15, iconY + 15);
+      renderer.drawLine(iconX + 3, iconY + 10, iconX + 12, iconY + 10);
     }
     if (clock) {
       renderer.drawLine(iconX + 8, iconY + 3, iconX + 8, iconY + 8);
@@ -1243,15 +1299,17 @@ class ShellActivity final : public Activity {
       const auto ink = renderer.getTextVerticalBounds(BITTER_16_FONT_ID, sample);
       const int height = ink.bottom - ink.top;
       if (height > 0) {
-        int32_t advance = 0; int top = 0;
+        int32_t advance = 0;
+        int top = 0;
         if (renderer.getCodepointMetrics(BITTER_16_FONT_ID, glyph->codepoint, EpdFontFamily::REGULAR, advance, top)) {
-          const int scale = std::min(44 * 256 / height, advance > 0 ? static_cast<int>((cell.width - 4) * 16 * 256 / advance) : 256);
+          const int scale =
+              std::min(44 * 256 / height, advance > 0 ? static_cast<int>((cell.width - 4) * 16 * 256 / advance) : 256);
           const int width = static_cast<int>(int64_t(advance) * scale / (16 * 256));
           const int baseline = rect.y + cell.y + (cell.height - height * scale / 256) / 2 +
-            (renderer.getFontAscenderSize(BITTER_16_FONT_ID) - ink.top) * scale / 256;
+                               (renderer.getFontAscenderSize(BITTER_16_FONT_ID) - ink.top) * scale / 256;
           renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
           renderer.drawScaledCodepoint(BITTER_16_FONT_ID, glyph->codepoint, EpdFontFamily::REGULAR,
-            rect.x + cell.x + std::max(0,(cell.width-width)/2), baseline, scale);
+                                       rect.x + cell.x + std::max(0, (cell.width - width) / 2), baseline, scale);
           renderer.endTextClip();
         }
       }
@@ -1293,10 +1351,15 @@ class ShellActivity final : public Activity {
           break;
         }
         case widgets::TimeLine::GlyphCode:
-          std::snprintf(caption,sizeof(caption),tr(STR_HOME_GLYPH_CODE_FORMAT),static_cast<unsigned long>(glyph->codepoint)); break;
+          std::snprintf(caption, sizeof(caption), tr(STR_HOME_GLYPH_CODE_FORMAT),
+                        static_cast<unsigned long>(glyph->codepoint));
+          break;
         case widgets::TimeLine::GlyphName:
-          std::snprintf(caption,sizeof(caption),tr(STR_HOME_GLYPH_NAME_FORMAT),static_cast<char>(glyph->codepoint)); break;
-        case widgets::TimeLine::GlyphSource: text = tr(STR_HOME_GLYPH_SERIF); break;
+          std::snprintf(caption, sizeof(caption), tr(STR_HOME_GLYPH_NAME_FORMAT), static_cast<char>(glyph->codepoint));
+          break;
+        case widgets::TimeLine::GlyphSource:
+          text = tr(STR_HOME_GLYPH_SERIF);
+          break;
         case widgets::TimeLine::TimeSource:
           text = tr(STR_HOME_CLOCK_ESTABLISHED);
           break;
@@ -1312,7 +1375,9 @@ class ShellActivity final : public Activity {
           break;
         case widgets::TimeLine::Stale:
           std::snprintf(caption, sizeof(caption), tr(STR_HOME_SAVED_DAYS_FORMAT),
-                        static_cast<unsigned long>(clock ? clock->status.ageDays : moon ? moon->status.ageDays : glyph->status.ageDays));
+                        static_cast<unsigned long>(clock  ? clock->status.ageDays
+                                                   : moon ? moon->status.ageDays
+                                                          : glyph->status.ageDays));
           break;
         case widgets::TimeLine::Retry:
           text = tr(STR_RETRY);
@@ -1321,12 +1386,14 @@ class ShellActivity final : public Activity {
           text = view.viewState == WidgetState::Off        ? tr(STR_HOME_SOURCE_OFF)
                  : view.viewState == WidgetState::NotSaved ? tr(STR_HOME_NOT_SAVED)
                  : view.viewState == WidgetState::Unsupported
-                     ? (kind == WidgetKind::Clock ? tr(STR_HOME_CLOCK_UNSUPPORTED)
-                     : kind == WidgetKind::Moon ? tr(STR_HOME_MOON_UNSUPPORTED)
-                     : glyph && glyph->issue == GlyphIssue::FaceUnavailable ? tr(STR_HOME_GLYPH_FACE_UNAVAILABLE)
-                     : tr(STR_HOME_MOON_UNSUPPORTED))
+                     ? (kind == WidgetKind::Clock                              ? tr(STR_HOME_CLOCK_UNSUPPORTED)
+                        : kind == WidgetKind::Moon                             ? tr(STR_HOME_MOON_UNSUPPORTED)
+                        : glyph && glyph->issue == GlyphIssue::FaceUnavailable ? tr(STR_HOME_GLYPH_FACE_UNAVAILABLE)
+                                                                               : tr(STR_HOME_MOON_UNSUPPORTED))
                  : view.viewState == WidgetState::Empty || view.viewState == WidgetState::Known
-                     ? (kind == WidgetKind::Clock ? tr(STR_HOME_CLOCK_EMPTY) : kind == WidgetKind::Moon ? tr(STR_HOME_MOON_EMPTY) : tr(STR_HOME_GLYPH_EMPTY))
+                     ? (kind == WidgetKind::Clock  ? tr(STR_HOME_CLOCK_EMPTY)
+                        : kind == WidgetKind::Moon ? tr(STR_HOME_MOON_EMPTY)
+                                                   : tr(STR_HOME_GLYPH_EMPTY))
                      : stateText(view.viewState);
           break;
       }
@@ -1361,26 +1428,33 @@ class ShellActivity final : public Activity {
         renderer.endTextClip();
         continue;
       }
-      if(glyph){
-        const bool title=mark.line==widgets::TimeLine::Title;
-        const bool code=mark.line==widgets::TimeLine::GlyphCode;
-        const int size=title?192:code?166:mark.line==widgets::TimeLine::Stale?144:160;
-        paintTimeText(rect,c,text,title||code?UI_10_FONT_ID:SMALL_FONT_ID,size,title||code);
+      if (glyph) {
+        const bool title = mark.line == widgets::TimeLine::Title;
+        const bool code = mark.line == widgets::TimeLine::GlyphCode;
+        const int size = title ? 192 : code ? 166 : mark.line == widgets::TimeLine::Stale ? 144 : 160;
+        paintTimeText(rect, c, text, title || code ? UI_10_FONT_ID : SMALL_FONT_ID, size, title || code);
         continue;
       }
-      if(mark.line==widgets::TimeLine::Illumination){
-        char number[4];std::snprintf(number,sizeof(number),"%u",unsigned(moon->illumination));
-        paintTimeText(rect,c,number,UI_12_FONT_ID,267,true);
-        const int width=renderer.getTextWidth(UI_12_FONT_ID,number,EpdFontFamily::BOLD)*267/256;
-        paintTimeText(rect,{c.x+width+3,c.y+11,c.width-width-3,16},tr(STR_HOME_MOON_LIT_UNIT),SMALL_FONT_ID,192);
-      }else{
-        const bool title=mark.line==widgets::TimeLine::Title;
-        const bool date=mark.line==widgets::TimeLine::Date;
+      if (mark.line == widgets::TimeLine::Illumination) {
+        char number[4];
+        std::snprintf(number, sizeof(number), "%u", unsigned(moon->illumination));
+        paintTimeText(rect, c, number, UI_12_FONT_ID, 267, true);
+        const int width = renderer.getTextWidth(UI_12_FONT_ID, number, EpdFontFamily::BOLD) * 267 / 256;
+        paintTimeText(rect, {c.x + width + 3, c.y + 11, c.width - width - 3, 16}, tr(STR_HOME_MOON_LIT_UNIT),
+                      SMALL_FONT_ID, 192);
+      } else {
+        const bool title = mark.line == widgets::TimeLine::Title;
+        const bool date = mark.line == widgets::TimeLine::Date;
         const bool value = mark.line == widgets::TimeLine::Value;
         const bool phase = mark.line == widgets::TimeLine::TimePhase;
         const int font = value ? UI_12_FONT_ID : title || date || phase ? UI_10_FONT_ID : SMALL_FONT_ID;
-        const int scale = title ? 192 : value ? 363 : date || phase ? 154 : mark.line == widgets::TimeLine::Next ? 160 : mark.line == widgets::TimeLine::TimeSource || mark.line == widgets::TimeLine::Stale ? 144 : 192;
-        paintTimeText(rect,c,text,font,scale,title || date || value || phase);
+        const int scale = title                                                                                 ? 192
+                          : value                                                                               ? 363
+                          : date || phase                                                                       ? 154
+                          : mark.line == widgets::TimeLine::Next                                                ? 160
+                          : mark.line == widgets::TimeLine::TimeSource || mark.line == widgets::TimeLine::Stale ? 144
+                                                                                                                : 192;
+        paintTimeText(rect, c, text, font, scale, title || date || value || phase);
       }
     }
   }
@@ -1409,13 +1483,13 @@ class ShellActivity final : public Activity {
     }
   }
   const char* widgetTitle(WidgetKind kind) const {
-    if(kind==WidgetKind::YearAgo)return tr(STR_HOME_YEAR_AGO);
+    if (kind == WidgetKind::YearAgo) return tr(STR_HOME_YEAR_AGO);
     if (kind == WidgetKind::Goal) return tr(STR_HOME_STATS_GOAL);
     if (kind == WidgetKind::Forecast) return tr(STR_HOME_STATS_FORECAST);
     if (kind == WidgetKind::When) return tr(STR_HOME_STATS_WHEN);
     if (kind == WidgetKind::Records) return tr(STR_HOME_STATS_RECORDS);
-    if(kind==WidgetKind::Battery)return tr(STR_HOME_BATTERY);
-    if(kind==WidgetKind::Word)return tr(STR_HOME_WORD);
+    if (kind == WidgetKind::Battery) return tr(STR_HOME_BATTERY);
+    if (kind == WidgetKind::Word) return tr(STR_HOME_WORD);
     if (kind == WidgetKind::Buddy) return tr(STR_HOME_BUDDY);
     if (kind == WidgetKind::Discover) return tr(STR_HOME_DISCOVER);
     if (kind == WidgetKind::Recommended) return tr(STR_HOME_RECOMMENDED);
@@ -2233,7 +2307,8 @@ class ShellActivity final : public Activity {
       std::snprintf(text, sizeof(text), "?");
     paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 28 * unit / 108, text, r.width / 3, 224 * unit / 108);
     std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_AFTER18_FORMAT), unsigned(hours->after18));
-    paintStatText(UI_10_FONT_ID, r.x + r.width / 3, r.y + 32 * unit / 108, text, r.width * 2 / 3 - 10, datedCaptionCell);
+    paintStatText(UI_10_FONT_ID, r.x + r.width / 3, r.y + 32 * unit / 108, text, r.width * 2 / 3 - 10,
+                  datedCaptionCell);
     widgets::StatsMark mark;
     for (unsigned hour = 0; hour < 24; ++hour) {
       if (!widgets::When::hourColumn(card, *hours, widgetBox(index), hour, mark)) continue;
@@ -2249,7 +2324,8 @@ class ShellActivity final : public Activity {
         renderer.drawLine(x, y, x + mark.width, y);
       if (hour % 6 == 0) {
         std::snprintf(text, sizeof(text), "%02u", hour);
-        paintStatText(UI_10_FONT_ID, x, r.y + (card.stale ? 73 : 90) * unit / 108, text, 24 * unit / 108, datedCaptionCell);
+        paintStatText(UI_10_FONT_ID, x, r.y + (card.stale ? 73 : 90) * unit / 108, text, 24 * unit / 108,
+                      datedCaptionCell);
       }
     }
     if (card.stale) {
@@ -2282,7 +2358,8 @@ class ShellActivity final : public Activity {
         std::snprintf(text, sizeof(text), "%s", number);
       }
       paintStatText(UI_10_FONT_ID, r.x + cell.x, r.y + cell.y, text, cell.width, 224 * unit / 108);
-      paintStatText(UI_10_FONT_ID, r.x + cell.x, r.y + 54 * unit / 108, I18N.get(labels[column]), cell.width, datedCaptionCell);
+      paintStatText(UI_10_FONT_ID, r.x + cell.x, r.y + 54 * unit / 108, I18N.get(labels[column]), cell.width,
+                    datedCaptionCell);
     }
     renderer.drawLine(r.x + 10, r.y + 74 * unit / 108, r.x + r.width - 10, r.y + 74 * unit / 108);
     paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 84 * unit / 108,
@@ -2361,75 +2438,149 @@ class ShellActivity final : public Activity {
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + positions.footerY, text, r.width - 20, 144 * unit / 108);
     }
   }
-  void datedText(Rect rect,WidgetCell cell,const char* text,int font=SMALL_FONT_ID,int scale=192,bool bold=false)const{
-    auto& caption=datedCaption;
-    const int written=std::snprintf(caption,sizeof(caption),"%s",text);
-    size_t size=utf8SafeTruncateBuffer(caption,static_cast<int>(std::strlen(caption)));caption[size]=0;
-    const auto style=bold?EpdFontFamily::BOLD:EpdFontFamily::REGULAR;
-    const int logical=cell.width*256/scale;
-    if(written>=static_cast<int>(sizeof(caption))||renderer.getTextWidth(font,caption,style)>logical){
-      const int dots=renderer.getTextWidth(font,"...",style);
-      while(size&&(size+3>=sizeof(caption)||renderer.getTextWidth(font,caption,style)+dots>logical)){do{--size;}while(size&&(static_cast<unsigned char>(caption[size])&0xc0)==0x80);caption[size]=0;}
-      if(dots<=logical)std::memcpy(caption+size,"...",4);
+  void datedText(Rect rect, WidgetCell cell, const char* text, int font = SMALL_FONT_ID, int scale = 192,
+                 bool bold = false) const {
+    auto& caption = datedCaption;
+    const int written = std::snprintf(caption, sizeof(caption), "%s", text);
+    size_t size = utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)));
+    caption[size] = 0;
+    const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    const int logical = cell.width * 256 / scale;
+    if (written >= static_cast<int>(sizeof(caption)) || renderer.getTextWidth(font, caption, style) > logical) {
+      const int dots = renderer.getTextWidth(font, "...", style);
+      while (size && (size + 3 >= sizeof(caption) || renderer.getTextWidth(font, caption, style) + dots > logical)) {
+        do {
+          --size;
+        } while (size && (static_cast<unsigned char>(caption[size]) & 0xc0) == 0x80);
+        caption[size] = 0;
+      }
+      if (dots <= logical) std::memcpy(caption + size, "...", 4);
     }
-    text=caption;
-    int x=rect.x+cell.x;const int right=x+cell.width;
-    const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(font)*scale/256;
-    const auto* cursor=reinterpret_cast<const unsigned char*>(text);
-    renderer.beginTextClip(x,rect.y+cell.y,cell.width,cell.height);
-    while(*cursor){const auto cp=utf8NextCodepoint(&cursor);int32_t advance=0;int top=0;if(!renderer.getCodepointMetrics(font,cp,style,advance,top))continue;const int pixels=(advance*scale/256+8)/16;if(x+pixels>right)break;x+=renderer.drawScaledCodepoint(font,cp,style,x,baseline,scale);}
+    text = caption;
+    int x = rect.x + cell.x;
+    const int right = x + cell.width;
+    const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
+    const auto* cursor = reinterpret_cast<const unsigned char*>(text);
+    renderer.beginTextClip(x, rect.y + cell.y, cell.width, cell.height);
+    while (*cursor) {
+      const auto cp = utf8NextCodepoint(&cursor);
+      int32_t advance = 0;
+      int top = 0;
+      if (!renderer.getCodepointMetrics(font, cp, style, advance, top)) continue;
+      const int pixels = (advance * scale / 256 + 8) / 16;
+      if (x + pixels > right) break;
+      x += renderer.drawScaledCodepoint(font, cp, style, x, baseline, scale);
+    }
     renderer.endTextClip();
   }
-  void paintYearAgoWidget(uint8_t index,Rect rect,bool selected)const {
+  void paintYearAgoWidget(uint8_t index, Rect rect, bool selected) const {
     if constexpr (!BOOKSYNC_WIDGET_YEAR_AGO) return;
-    const auto* value=widgets->yearAgoCard(index);auto& d=datedDrawing;
-    const bool fitted=value?widgets::YearAgo::layoutDated(*value,widgetBox(index),d):false;
-    renderer.drawRoundedRect(rect.x,rect.y,rect.width,rect.height,1,8,true);
-    if(selected)renderer.drawRect(rect.x+3,rect.y+3,rect.width-6,rect.height-6,2,true);
-    datedText(rect,{10,6,rect.width-42,18},tr(STR_HOME_YEAR_AGO),UI_10_FONT_ID,192,true);
-    const int ix=rect.x+rect.width-25,iy=rect.y+8;
-    renderer.drawRect(ix,iy+2,17,16,1,true);renderer.drawLine(ix,iy+7,ix+17,iy+7);
-    renderer.drawLine(ix+4,iy,ix+4,iy+5);renderer.drawLine(ix+12,iy,ix+12,iy+5);
-    if(!fitted){datedText(rect,{10,32,rect.width-20,40},tr(STR_HOME_YEAR_AGO_SMALL),SMALL_FONT_ID,224);return;}
-    const auto state=value?widgets::YearAgo::datedState(*value):PersonalCardState::Unavailable;
-    if(state!=PersonalCardState::Ready){
-      const char* message=state==PersonalCardState::Empty?tr(STR_HOME_YEAR_AGO_EMPTY):state==PersonalCardState::NotSaved?tr(STR_HOME_NOT_SAVED):state==PersonalCardState::Off?tr(STR_HOME_STATS_OFF):state==PersonalCardState::Unsupported?tr(STR_HOME_YEAR_AGO_UNSUPPORTED):state==PersonalCardState::Oversize?tr(STR_HOME_STATS_OVERSIZE):tr(STR_HOME_YEAR_AGO_UNAVAILABLE);
-      // At most two clipped lines; complete source values remain cached.
-      char copy[96];std::snprintf(copy,sizeof(copy),"%s",message);size_t split=0,last=0;
-      const int width=d.message.width*256/224;
-      while(copy[split]){if(copy[split]==' ')last=split;const char held=copy[split+1];copy[split+1]=0;const bool fits=renderer.getTextWidth(SMALL_FONT_ID,copy)<=width;copy[split+1]=held;if(!fits)break;++split;}
-      if(copy[split]&&last){copy[last]=0;datedText(rect,{d.message.x,d.message.y,d.message.width,20},copy,SMALL_FONT_ID,224);datedText(rect,{d.message.x,d.message.y+20,d.message.width,20},copy+last+1,SMALL_FONT_ID,224);}else datedText(rect,d.message,copy,SMALL_FONT_ID,224);
-      if(d.retryTarget.width){renderer.drawRoundedRect(rect.x+d.retryTarget.x,rect.y+d.retryTarget.y,d.retryTarget.width,d.retryTarget.height,1,6,true);datedText(rect,{d.retryTarget.x+6,d.retryTarget.y+17,d.retryTarget.width-12,18},tr(STR_RETRY),SMALL_FONT_ID,192);}
+    const auto* value = widgets->yearAgoCard(index);
+    auto& d = datedDrawing;
+    const bool fitted = value ? widgets::YearAgo::layoutDated(*value, widgetBox(index), d) : false;
+    renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
+    if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
+    datedText(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_YEAR_AGO), UI_10_FONT_ID, 192, true);
+    const int ix = rect.x + rect.width - 25, iy = rect.y + 8;
+    renderer.drawRect(ix, iy + 2, 17, 16, 1, true);
+    renderer.drawLine(ix, iy + 7, ix + 17, iy + 7);
+    renderer.drawLine(ix + 4, iy, ix + 4, iy + 5);
+    renderer.drawLine(ix + 12, iy, ix + 12, iy + 5);
+    if (!fitted) {
+      datedText(rect, {10, 32, rect.width - 20, 40}, tr(STR_HOME_YEAR_AGO_SMALL), SMALL_FONT_ID, 224);
       return;
     }
-    datedText(rect,d.book,value->book.title.data(),UI_10_FONT_ID,166,true);
+    const auto state = value ? widgets::YearAgo::datedState(*value) : PersonalCardState::Unavailable;
+    if (state != PersonalCardState::Ready) {
+      const char* message = state == PersonalCardState::Empty         ? tr(STR_HOME_YEAR_AGO_EMPTY)
+                            : state == PersonalCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
+                            : state == PersonalCardState::Off         ? tr(STR_HOME_STATS_OFF)
+                            : state == PersonalCardState::Unsupported ? tr(STR_HOME_YEAR_AGO_UNSUPPORTED)
+                            : state == PersonalCardState::Oversize    ? tr(STR_HOME_STATS_OVERSIZE)
+                                                                      : tr(STR_HOME_YEAR_AGO_UNAVAILABLE);
+      // At most two clipped lines; complete source values remain cached.
+      char copy[96];
+      std::snprintf(copy, sizeof(copy), "%s", message);
+      size_t split = 0, last = 0;
+      const int width = d.message.width * 256 / 224;
+      while (copy[split]) {
+        if (copy[split] == ' ') last = split;
+        const char held = copy[split + 1];
+        copy[split + 1] = 0;
+        const bool fits = renderer.getTextWidth(SMALL_FONT_ID, copy) <= width;
+        copy[split + 1] = held;
+        if (!fits) break;
+        ++split;
+      }
+      if (copy[split] && last) {
+        copy[last] = 0;
+        datedText(rect, {d.message.x, d.message.y, d.message.width, 20}, copy, SMALL_FONT_ID, 224);
+        datedText(rect, {d.message.x, d.message.y + 20, d.message.width, 20}, copy + last + 1, SMALL_FONT_ID, 224);
+      } else
+        datedText(rect, d.message, copy, SMALL_FONT_ID, 224);
+      if (d.retryTarget.width) {
+        renderer.drawRoundedRect(rect.x + d.retryTarget.x, rect.y + d.retryTarget.y, d.retryTarget.width,
+                                 d.retryTarget.height, 1, 6, true);
+        datedText(rect, {d.retryTarget.x + 6, d.retryTarget.y + 17, d.retryTarget.width - 12, 18}, tr(STR_RETRY),
+                  SMALL_FONT_ID, 192);
+      }
+      return;
+    }
+    datedText(rect, d.book, value->book.title.data(), UI_10_FONT_ID, 166, true);
     char caption[96];
-    auto metric=[&](WidgetCell c,const char* number,const char* unit,int gap=4){
-      int width=0;const auto* cursor=reinterpret_cast<const unsigned char*>(number);
-      while(*cursor){const auto cp=utf8NextCodepoint(&cursor);int32_t advance=0;int top=0;if(renderer.getCodepointMetrics(UI_10_FONT_ID,cp,EpdFontFamily::BOLD,advance,top))width+=(advance*230/256+8)/16;}
-      datedText(rect,c,number,UI_10_FONT_ID,230,true);
-      if(unit[0])datedText(rect,{c.x+width+gap,c.y+7,c.width-width-gap,15},unit,SMALL_FONT_ID,160);
+    auto metric = [&](WidgetCell c, const char* number, const char* unit, int gap = 4) {
+      int width = 0;
+      const auto* cursor = reinterpret_cast<const unsigned char*>(number);
+      while (*cursor) {
+        const auto cp = utf8NextCodepoint(&cursor);
+        int32_t advance = 0;
+        int top = 0;
+        if (renderer.getCodepointMetrics(UI_10_FONT_ID, cp, EpdFontFamily::BOLD, advance, top))
+          width += (advance * 230 / 256 + 8) / 16;
+      }
+      datedText(rect, c, number, UI_10_FONT_ID, 230, true);
+      if (unit[0]) datedText(rect, {c.x + width + gap, c.y + 7, c.width - width - gap, 15}, unit, SMALL_FONT_ID, 160);
     };
-    if(!value->secondsKnown)std::snprintf(caption,sizeof(caption),"%s",tr(STR_HOME_YEAR_AGO_UNKNOWN));
-    else if(value->seconds&&value->seconds<60)std::snprintf(caption,sizeof(caption),"%s",tr(STR_HOME_YEAR_AGO_SUBMINUTE));
-    else std::snprintf(caption,sizeof(caption),"%llu",static_cast<unsigned long long>(value->seconds/60));
-    metric(d.minutes,caption,tr(STR_HOME_YEAR_AGO_MIN));
-    if(value->daysKnown)std::snprintf(caption,sizeof(caption),"%lu",static_cast<unsigned long>(value->days));else std::snprintf(caption,sizeof(caption),"%s",tr(STR_HOME_YEAR_AGO_UNKNOWN));
-    metric(d.days,caption,tr(STR_HOME_YEAR_AGO_DAYS));
-    const auto percentage=value?widgets::YearAgo::historicalPercent(*value):255;
-    if(percentage==255)std::snprintf(caption,sizeof(caption),"%s",tr(STR_HOME_YEAR_AGO_UNKNOWN));else std::snprintf(caption,sizeof(caption),"%u",unsigned(percentage));
-    metric(d.percent,caption,tr(STR_HOME_YEAR_AGO_PERCENT),0);
-    static constexpr StrId months[]={StrId::STR_MONTH_JAN_SHORT,StrId::STR_MONTH_FEB_SHORT,StrId::STR_MONTH_MAR_SHORT,StrId::STR_MONTH_APR_SHORT,StrId::STR_MONTH_MAY_SHORT,StrId::STR_MONTH_JUN_SHORT,StrId::STR_MONTH_JUL_SHORT,StrId::STR_MONTH_AUG_SHORT,StrId::STR_MONTH_SEP_SHORT,StrId::STR_MONTH_OCT_SHORT,StrId::STR_MONTH_NOV_SHORT,StrId::STR_MONTH_DEC_SHORT};
-    if(value->stopKnown)std::snprintf(caption,sizeof(caption),tr(STR_HOME_YEAR_AGO_DATE_STOP_FORMAT),unsigned(value->day),I18N.get(months[value->month-1]),int(value->year),static_cast<unsigned long>(value->stop));
-    else std::snprintf(caption,sizeof(caption),tr(STR_HOME_YEAR_AGO_DATE_FORMAT),unsigned(value->day),I18N.get(months[value->month-1]),int(value->year));
-    datedText(rect,d.datedCaptionCell,caption,SMALL_FONT_ID,160);
-    if(value->status.stale){
-      if(value->status.ageKnown)std::snprintf(caption,sizeof(caption),tr(STR_HOME_YEAR_AGO_SAVED_DAYS_FORMAT),static_cast<unsigned long>(value->status.ageDays));
-      else std::snprintf(caption,sizeof(caption),"%s",tr(STR_HOME_YEAR_AGO_SAVED));
-      datedText(rect,d.stale,caption,SMALL_FONT_ID,144);
+    if (!value->secondsKnown)
+      std::snprintf(caption, sizeof(caption), "%s", tr(STR_HOME_YEAR_AGO_UNKNOWN));
+    else if (value->seconds && value->seconds < 60)
+      std::snprintf(caption, sizeof(caption), "%s", tr(STR_HOME_YEAR_AGO_SUBMINUTE));
+    else
+      std::snprintf(caption, sizeof(caption), "%llu", static_cast<unsigned long long>(value->seconds / 60));
+    metric(d.minutes, caption, tr(STR_HOME_YEAR_AGO_MIN));
+    if (value->daysKnown)
+      std::snprintf(caption, sizeof(caption), "%lu", static_cast<unsigned long>(value->days));
+    else
+      std::snprintf(caption, sizeof(caption), "%s", tr(STR_HOME_YEAR_AGO_UNKNOWN));
+    metric(d.days, caption, tr(STR_HOME_YEAR_AGO_DAYS));
+    const auto percentage = value ? widgets::YearAgo::historicalPercent(*value) : 255;
+    if (percentage == 255)
+      std::snprintf(caption, sizeof(caption), "%s", tr(STR_HOME_YEAR_AGO_UNKNOWN));
+    else
+      std::snprintf(caption, sizeof(caption), "%u", unsigned(percentage));
+    metric(d.percent, caption, tr(STR_HOME_YEAR_AGO_PERCENT), 0);
+    static constexpr StrId months[] = {
+        StrId::STR_MONTH_JAN_SHORT, StrId::STR_MONTH_FEB_SHORT, StrId::STR_MONTH_MAR_SHORT, StrId::STR_MONTH_APR_SHORT,
+        StrId::STR_MONTH_MAY_SHORT, StrId::STR_MONTH_JUN_SHORT, StrId::STR_MONTH_JUL_SHORT, StrId::STR_MONTH_AUG_SHORT,
+        StrId::STR_MONTH_SEP_SHORT, StrId::STR_MONTH_OCT_SHORT, StrId::STR_MONTH_NOV_SHORT, StrId::STR_MONTH_DEC_SHORT};
+    if (value->stopKnown)
+      std::snprintf(caption, sizeof(caption), tr(STR_HOME_YEAR_AGO_DATE_STOP_FORMAT), unsigned(value->day),
+                    I18N.get(months[value->month - 1]), int(value->year), static_cast<unsigned long>(value->stop));
+    else
+      std::snprintf(caption, sizeof(caption), tr(STR_HOME_YEAR_AGO_DATE_FORMAT), unsigned(value->day),
+                    I18N.get(months[value->month - 1]), int(value->year));
+    datedText(rect, d.datedCaptionCell, caption, SMALL_FONT_ID, 160);
+    if (value->status.stale) {
+      if (value->status.ageKnown)
+        std::snprintf(caption, sizeof(caption), tr(STR_HOME_YEAR_AGO_SAVED_DAYS_FORMAT),
+                      static_cast<unsigned long>(value->status.ageDays));
+      else
+        std::snprintf(caption, sizeof(caption), "%s", tr(STR_HOME_YEAR_AGO_SAVED));
+      datedText(rect, d.stale, caption, SMALL_FONT_ID, 144);
     }
   }
-  void routeText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
+  void routeText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
+                 int font = SMALL_FONT_ID) const {
     if (!cell.width || !cell.height) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     char caption[128];
@@ -2448,12 +2599,13 @@ class ShellActivity final : public Activity {
       if (dots <= width) std::memcpy(caption + bytes, "...", 4);
     }
     renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-    if (!bold) paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
+    if (!bold)
+      paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
     else {
-      const auto* cursor=reinterpret_cast<const unsigned char*>(caption);
-      int x=rect.x+cell.x;
-      const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(font)*scale/256;
-      while(*cursor)x+=renderer.drawScaledCodepoint(font,utf8NextCodepoint(&cursor),style,x,baseline,scale);
+      const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
+      int x = rect.x + cell.x;
+      const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
+      while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
     }
     renderer.endTextClip();
   }
@@ -2471,13 +2623,14 @@ class ShellActivity final : public Activity {
       }
       const char held = caption[split + 1];
       caption[split + 1] = 0;
-      const bool fits = renderer.getTextWidth(UI_10_FONT_ID, caption,bold?EpdFontFamily::BOLD:EpdFontFamily::REGULAR) <= width;
+      const bool fits =
+          renderer.getTextWidth(UI_10_FONT_ID, caption, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR) <= width;
       caption[split + 1] = held;
       if (!fits) break;
       ++split;
     }
     if (!caption[split]) {
-      routeText(rect, cell, caption,179,bold,UI_10_FONT_ID);
+      routeText(rect, cell, caption, 179, bold, UI_10_FONT_ID);
       return;
     }
     if (lastSpace)
@@ -2485,15 +2638,15 @@ class ShellActivity final : public Activity {
     else
       split = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(split)));
     if (!split) {
-      routeText(rect, cell, caption,179,bold,UI_10_FONT_ID);
+      routeText(rect, cell, caption, 179, bold, UI_10_FONT_ID);
       return;
     }
     const bool space = caption[split] == ' ';
     const char held = caption[split];
     caption[split] = 0;
-    routeText(rect, {cell.x, cell.y, cell.width, 16}, caption,179,bold,UI_10_FONT_ID);
+    routeText(rect, {cell.x, cell.y, cell.width, 16}, caption, 179, bold, UI_10_FONT_ID);
     caption[split] = held;
-    routeText(rect, {cell.x, cell.y + 17, cell.width, 17}, caption + split + (space ? 1 : 0),179,bold,UI_10_FONT_ID);
+    routeText(rect, {cell.x, cell.y + 17, cell.width, 17}, caption + split + (space ? 1 : 0), 179, bold, UI_10_FONT_ID);
   }
   bool routeRetryVisible(uint8_t index) const {
     if (widgets->page().widgets[index].kind != WidgetKind::NextStop) return true;
@@ -2508,7 +2661,7 @@ class ShellActivity final : public Activity {
     const auto* routeValue = widgets->nextStopCard(index);
     auto& drawing = routeDrawing;
     const bool fitted = routeValue ? widgets::NextStop::layoutNextStop(*routeValue, widgetBox(index), drawing) : false;
-    routeText(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_NEXT_STOP), 192, true,UI_10_FONT_ID);
+    routeText(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_NEXT_STOP), 192, true, UI_10_FONT_ID);
     const int iconX = rect.x + rect.width - 25, iconY = rect.y + 5;
     renderer.drawLine(iconX, iconY, iconX, iconY + 19);
     for (int y : {1, 10, 19}) renderer.drawLine(iconX, iconY + y, iconX + 15, iconY + y);
@@ -2526,7 +2679,7 @@ class ShellActivity final : public Activity {
                             : state == RouteCardState::Unsupported ? tr(STR_HOME_ROUTE_UNSUPPORTED)
                             : state == RouteCardState::Oversize    ? tr(STR_HOME_STATS_OVERSIZE)
                                                                    : tr(STR_HOME_ROUTE_UNAVAILABLE);
-      routeCaption(rect, drawing.message, message,false);
+      routeCaption(rect, drawing.message, message, false);
       if (drawing.retryTarget.width) {
         renderer.drawRoundedRect(rect.x + drawing.retryTarget.x, rect.y + drawing.retryTarget.y,
                                  drawing.retryTarget.width, drawing.retryTarget.height, 1, 6, true);
@@ -2556,13 +2709,18 @@ class ShellActivity final : public Activity {
     routeCaption(rect, drawing.next, caption);
     if (routeValue->endKnown) {
       const uint32_t minutes = (routeValue->endSeconds + 59) / 60;
-      if (!minutes || minutes < 60) std::snprintf(caption,sizeof(caption),tr(STR_HOME_ROUTE_ABOUT_MINUTES_FORMAT),static_cast<unsigned long>(minutes));
-      else if (!(minutes % 60)) std::snprintf(caption,sizeof(caption),tr(STR_HOME_ROUTE_ABOUT_HOURS_FORMAT),static_cast<unsigned long>(minutes/60));
-      else std::snprintf(caption, sizeof(caption), tr(STR_HOME_ROUTE_ABOUT_FORMAT), static_cast<unsigned long>(minutes / 60),
-                    static_cast<unsigned long>(minutes % 60));
-      routeText(rect, drawing.endCaption, caption,179,true,UI_10_FONT_ID);
+      if (!minutes || minutes < 60)
+        std::snprintf(caption, sizeof(caption), tr(STR_HOME_ROUTE_ABOUT_MINUTES_FORMAT),
+                      static_cast<unsigned long>(minutes));
+      else if (!(minutes % 60))
+        std::snprintf(caption, sizeof(caption), tr(STR_HOME_ROUTE_ABOUT_HOURS_FORMAT),
+                      static_cast<unsigned long>(minutes / 60));
+      else
+        std::snprintf(caption, sizeof(caption), tr(STR_HOME_ROUTE_ABOUT_FORMAT),
+                      static_cast<unsigned long>(minutes / 60), static_cast<unsigned long>(minutes % 60));
+      routeText(rect, drawing.endCaption, caption, 179, true, UI_10_FONT_ID);
     } else
-      routeText(rect, drawing.endCaption, tr(STR_HOME_ROUTE_PACE_UNKNOWN),179,true,UI_10_FONT_ID);
+      routeText(rect, drawing.endCaption, tr(STR_HOME_ROUTE_PACE_UNKNOWN), 179, true, UI_10_FONT_ID);
     for (int x : {drawing.firstArrowX, drawing.secondArrowX}) {
       renderer.drawLine(rect.x + x, rect.y + 56, rect.x + x + 5, rect.y + 61);
       renderer.drawLine(rect.x + x + 5, rect.y + 61, rect.x + x, rect.y + 66);
@@ -2709,7 +2867,8 @@ class ShellActivity final : public Activity {
     }
     renderer.endTextClip();
   }
-  void batteryText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
+  void batteryText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
+                   int font = SMALL_FONT_ID) const {
     if (!cell.width || !cell.height) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     char caption[128];
@@ -2728,16 +2887,18 @@ class ShellActivity final : public Activity {
       if (dots <= width) std::memcpy(caption + bytes, "...", 4);
     }
     renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-    if (!bold) paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
+    if (!bold)
+      paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
     else {
-      const auto* cursor=reinterpret_cast<const unsigned char*>(caption);
-      int x=rect.x+cell.x;
-      const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(font)*scale/256;
-      while(*cursor)x+=renderer.drawScaledCodepoint(font,utf8NextCodepoint(&cursor),style,x,baseline,scale);
+      const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
+      int x = rect.x + cell.x;
+      const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
+      while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
     }
     renderer.endTextClip();
   }
-  void batteryCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
+  void batteryCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
+                      int font = SMALL_FONT_ID) const {
     char caption[128];
     std::snprintf(caption, sizeof(caption), "%s", text);
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
@@ -2751,7 +2912,8 @@ class ShellActivity final : public Activity {
       }
       const char held = caption[split + 1];
       caption[split + 1] = 0;
-      const bool fits = renderer.getTextWidth(font, caption, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR) <= width;
+      const bool fits =
+          renderer.getTextWidth(font, caption, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR) <= width;
       caption[split + 1] = held;
       if (!fits) break;
       ++split;
@@ -2773,65 +2935,134 @@ class ShellActivity final : public Activity {
     caption[split] = 0;
     batteryText(rect, {cell.x, cell.y, cell.width, 16}, caption, scale, bold, font);
     caption[split] = held;
-    batteryText(rect, {cell.x, cell.y + (scale <= 160 ? 11 : 17), cell.width, 17}, caption + split + (space ? 1 : 0), scale, bold, font);
+    batteryText(rect, {cell.x, cell.y + (scale <= 160 ? 11 : 17), cell.width, 17}, caption + split + (space ? 1 : 0),
+                scale, bold, font);
   }
-  bool batteryRetryVisible(uint8_t index)const{
-    if(widgets->page().widgets[index].kind!=WidgetKind::Battery)return true;
-    return widgets::Battery::batteryBoxFits(widgetBox(index))?true:false;
+  bool batteryRetryVisible(uint8_t index) const {
+    if (widgets->page().widgets[index].kind != WidgetKind::Battery) return true;
+    return widgets::Battery::batteryBoxFits(widgetBox(index)) ? true : false;
   }
-  void paintBattery(uint8_t index)const{
+  void paintBattery(uint8_t index) const {
     if constexpr (!BOOKSYNC_WIDGET_BATTERY) return;
-    const auto r=tileRect(index);
-    renderer.drawRoundedRect(r.x,r.y,r.width,r.height,1,9,true);
-    if(widgetSelected(index))renderer.drawRoundedRect(r.x+2,r.y+2,r.width-4,r.height-4,3,8,true);
-    const auto* batteryValue=widgets->batteryCard(index);if(!batteryValue)return;
-    auto& drawing=batteryDrawing;
-    if(!widgets::Battery::layoutBattery(*batteryValue,widgetBox(index),drawing))return;
-    batteryText(r,drawing.title,tr(STR_HOME_BATTERY),192,true,UI_10_FONT_ID);
-    const int iconX=r.x+r.width-29,iconY=r.y+6;
-    renderer.drawRect(iconX+2,iconY+5,16,11);renderer.drawLine(iconX+20,iconY+8,iconX+20,iconY+12);renderer.fillRect(iconX+5,iconY+8,9,5);
-    const auto state=batteryValue?widgets::Battery::batteryCardState(*batteryValue):StatsCardState::NotSaved;
-    if(state!=StatsCardState::Ready){
-      const char* message=state==StatsCardState::Empty?tr(STR_HOME_BATTERY_EMPTY):state==StatsCardState::NotSaved?tr(STR_HOME_NOT_SAVED):state==StatsCardState::Off?tr(STR_HOME_STATS_OFF):state==StatsCardState::Unsupported?tr(STR_HOME_UNAVAILABLE):tr(STR_HOME_STATS_OVERSIZE);
-      batteryCaption(r,drawing.message,message);
-      if(drawing.retryTarget.width){const auto cell=drawing.retryTarget;renderer.drawRoundedRect(r.x+cell.x,r.y+cell.y,cell.width,cell.height,1,9,true);batteryText(r,{cell.x+7,cell.y+17,cell.width-14,20},tr(STR_RETRY),192);}return;
-    }
-    const auto gauge=drawing.gauge;
-    renderer.drawRoundedRect(r.x+gauge.x,r.y+gauge.y,gauge.width-5,gauge.height,1,3,true);
-    renderer.fillRect(r.x+gauge.x+gauge.width-5,r.y+gauge.y+gauge.height/3,4,gauge.height/3);
-    const int fill=(gauge.width-11)*batteryValue->percentage/100;
-    if(fill)renderer.fillRect(r.x+gauge.x+3,r.y+gauge.y+3,fill,gauge.height-6);
-    auto& text=batteryTextBuffer;std::snprintf(text,sizeof(text),"%u",unsigned(batteryValue->percentage));
-    batteryText(r,drawing.percentageCell,text,331,true,UI_12_FONT_ID);
-    const int numberWidth=renderer.getTextWidth(UI_12_FONT_ID,text,EpdFontFamily::BOLD)*331/256;
-    batteryText(r,{drawing.percentageCell.x+numberWidth+2,drawing.percentageCell.y+12,drawing.percentageCell.width-numberWidth-2,22},"%",288);
-    if(batteryValue->charging)std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_BATTERY_EXTERNAL));
-    else if(!batteryValue->usualSeconds.known)std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_BATTERY_NEEDS_DATA));
-    else{const auto seconds=batteryValue->usualSeconds.value;if(seconds>=86400)std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_USUAL_DAYS_FORMAT),static_cast<unsigned long>(seconds/86400),static_cast<unsigned long>(seconds%86400/3600));else if(seconds>=3600)std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_USUAL_HOURS_FORMAT),static_cast<unsigned long>(seconds/3600));else std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_USUAL_MINUTES_FORMAT),static_cast<unsigned long>(seconds/60));}
-    batteryCaption(r,drawing.estimate,text,160);
-    if(drawing.source.width)batteryText(r,drawing.source,batteryValue->usualSeconds.known?tr(STR_HOME_BATTERY_MEASURED):"",160);
-    if(drawing.expanded){
-      static constexpr StrId labels[]={StrId::STR_HOME_BATTERY_READING,StrId::STR_HOME_BATTERY_STANDBY,StrId::STR_HOME_BATTERY_READING_RATE,StrId::STR_HOME_BATTERY_STANDBY_RATE,StrId::STR_HOME_BATTERY_WEEK_USED};
-      const StatsMetric* values[]={&batteryValue->readingRemaining,&batteryValue->standbyRemaining,&batteryValue->readingRate,&batteryValue->standbyRate,&batteryValue->weekUsed};
-      const auto details=drawing.details;const int half=details.width/2;
-      for(unsigned row=0;row<5;++row){
-        const int y=details.y+int(row)*28;
-        batteryText(r,{details.x,y,half,20},I18N.get(labels[row]),192);
-        const auto metric=*values[row];
-        if(!metric.known)std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_NOT_SAVED));
-        else if(row<2){if(metric.value>=86400)std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_DURATION_DAYS_FORMAT),static_cast<unsigned long>(metric.value/86400));else if(metric.value>=3600)std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_DURATION_HOURS_FORMAT),static_cast<unsigned long>(metric.value/3600),static_cast<unsigned long>(metric.value%3600/60));else std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_DURATION_MINUTES_FORMAT),static_cast<unsigned long>(metric.value/60));}
-        else if(row<4){const auto tenths=(metric.value+5)/10;std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_RATE_FORMAT),static_cast<unsigned long>(tenths/10),static_cast<unsigned long>(tenths%10));}
-        else std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_USED_FORMAT),static_cast<unsigned long>((metric.value+50)/100));
-        batteryText(r,{details.x+half,y,details.width-half,20},text,192,true);
-        renderer.drawLine(r.x+details.x,r.y+y+23,r.x+details.x+details.width,r.y+y+23);
+    const auto r = tileRect(index);
+    renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, 9, true);
+    if (widgetSelected(index)) renderer.drawRoundedRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 3, 8, true);
+    const auto* batteryValue = widgets->batteryCard(index);
+    if (!batteryValue) return;
+    auto& drawing = batteryDrawing;
+    if (!widgets::Battery::layoutBattery(*batteryValue, widgetBox(index), drawing)) return;
+    batteryText(r, drawing.title, tr(STR_HOME_BATTERY), 192, true, UI_10_FONT_ID);
+    const int iconX = r.x + r.width - 29, iconY = r.y + 6;
+    renderer.drawRect(iconX + 2, iconY + 5, 16, 11);
+    renderer.drawLine(iconX + 20, iconY + 8, iconX + 20, iconY + 12);
+    renderer.fillRect(iconX + 5, iconY + 8, 9, 5);
+    const auto state = batteryValue ? widgets::Battery::batteryCardState(*batteryValue) : StatsCardState::NotSaved;
+    if (state != StatsCardState::Ready) {
+      const char* message = state == StatsCardState::Empty         ? tr(STR_HOME_BATTERY_EMPTY)
+                            : state == StatsCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
+                            : state == StatsCardState::Off         ? tr(STR_HOME_STATS_OFF)
+                            : state == StatsCardState::Unsupported ? tr(STR_HOME_UNAVAILABLE)
+                                                                   : tr(STR_HOME_STATS_OVERSIZE);
+      batteryCaption(r, drawing.message, message);
+      if (drawing.retryTarget.width) {
+        const auto cell = drawing.retryTarget;
+        renderer.drawRoundedRect(r.x + cell.x, r.y + cell.y, cell.width, cell.height, 1, 9, true);
+        batteryText(r, {cell.x + 7, cell.y + 17, cell.width - 14, 20}, tr(STR_RETRY), 192);
       }
-      if(batteryValue->lastChargeLocalKnown){static constexpr StrId days[]={StrId::STR_HOME_BATTERY_SUN,StrId::STR_HOME_BATTERY_MON,StrId::STR_HOME_BATTERY_TUE,StrId::STR_HOME_BATTERY_WED,StrId::STR_HOME_BATTERY_THU,StrId::STR_HOME_BATTERY_FRI,StrId::STR_HOME_BATTERY_SAT};std::snprintf(text,sizeof(text),tr(STR_HOME_BATTERY_CHARGE_TIME_FORMAT),I18N.get(days[batteryValue->lastChargeWeekday]),unsigned(batteryValue->lastChargeHour),unsigned(batteryValue->lastChargeMinute));}
-      else std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_NOT_SAVED));
-      auto& caption=batteryCaptionBuffer;std::snprintf(caption,sizeof(caption),tr(STR_HOME_BATTERY_LAST_CHARGE_FORMAT),text);batteryText(r,drawing.lastCharge,caption,160);
+      return;
     }
-    if(batteryValue->stale){if(batteryValue->ageKnown)std::snprintf(text,sizeof(text),tr(STR_HOME_STATS_SAVED_AGE_FORMAT),static_cast<unsigned long long>(batteryValue->ageDays));else std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_STATS_SAVED_HISTORY));batteryText(r,drawing.saved,text,144);}
+    const auto gauge = drawing.gauge;
+    renderer.drawRoundedRect(r.x + gauge.x, r.y + gauge.y, gauge.width - 5, gauge.height, 1, 3, true);
+    renderer.fillRect(r.x + gauge.x + gauge.width - 5, r.y + gauge.y + gauge.height / 3, 4, gauge.height / 3);
+    const int fill = (gauge.width - 11) * batteryValue->percentage / 100;
+    if (fill) renderer.fillRect(r.x + gauge.x + 3, r.y + gauge.y + 3, fill, gauge.height - 6);
+    auto& text = batteryTextBuffer;
+    std::snprintf(text, sizeof(text), "%u", unsigned(batteryValue->percentage));
+    batteryText(r, drawing.percentageCell, text, 331, true, UI_12_FONT_ID);
+    const int numberWidth = renderer.getTextWidth(UI_12_FONT_ID, text, EpdFontFamily::BOLD) * 331 / 256;
+    batteryText(r,
+                {drawing.percentageCell.x + numberWidth + 2, drawing.percentageCell.y + 12,
+                 drawing.percentageCell.width - numberWidth - 2, 22},
+                "%", 288);
+    if (batteryValue->charging)
+      std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_BATTERY_EXTERNAL));
+    else if (!batteryValue->usualSeconds.known)
+      std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_BATTERY_NEEDS_DATA));
+    else {
+      const auto seconds = batteryValue->usualSeconds.value;
+      if (seconds >= 86400)
+        std::snprintf(text, sizeof(text), tr(STR_HOME_BATTERY_USUAL_DAYS_FORMAT),
+                      static_cast<unsigned long>(seconds / 86400), static_cast<unsigned long>(seconds % 86400 / 3600));
+      else if (seconds >= 3600)
+        std::snprintf(text, sizeof(text), tr(STR_HOME_BATTERY_USUAL_HOURS_FORMAT),
+                      static_cast<unsigned long>(seconds / 3600));
+      else
+        std::snprintf(text, sizeof(text), tr(STR_HOME_BATTERY_USUAL_MINUTES_FORMAT),
+                      static_cast<unsigned long>(seconds / 60));
+    }
+    batteryCaption(r, drawing.estimate, text, 160);
+    if (drawing.source.width)
+      batteryText(r, drawing.source, batteryValue->usualSeconds.known ? tr(STR_HOME_BATTERY_MEASURED) : "", 160);
+    if (drawing.expanded) {
+      static constexpr StrId labels[] = {StrId::STR_HOME_BATTERY_READING, StrId::STR_HOME_BATTERY_STANDBY,
+                                         StrId::STR_HOME_BATTERY_READING_RATE, StrId::STR_HOME_BATTERY_STANDBY_RATE,
+                                         StrId::STR_HOME_BATTERY_WEEK_USED};
+      const StatsMetric* values[] = {&batteryValue->readingRemaining, &batteryValue->standbyRemaining,
+                                     &batteryValue->readingRate, &batteryValue->standbyRate, &batteryValue->weekUsed};
+      const auto details = drawing.details;
+      const int half = details.width / 2;
+      for (unsigned row = 0; row < 5; ++row) {
+        const int y = details.y + int(row) * 28;
+        batteryText(r, {details.x, y, half, 20}, I18N.get(labels[row]), 192);
+        const auto metric = *values[row];
+        if (!metric.known)
+          std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_NOT_SAVED));
+        else if (row < 2) {
+          if (metric.value >= 86400)
+            std::snprintf(text, sizeof(text), tr(STR_HOME_BATTERY_DURATION_DAYS_FORMAT),
+                          static_cast<unsigned long>(metric.value / 86400));
+          else if (metric.value >= 3600)
+            std::snprintf(text, sizeof(text), tr(STR_HOME_BATTERY_DURATION_HOURS_FORMAT),
+                          static_cast<unsigned long>(metric.value / 3600),
+                          static_cast<unsigned long>(metric.value % 3600 / 60));
+          else
+            std::snprintf(text, sizeof(text), tr(STR_HOME_BATTERY_DURATION_MINUTES_FORMAT),
+                          static_cast<unsigned long>(metric.value / 60));
+        } else if (row < 4) {
+          const auto tenths = (metric.value + 5) / 10;
+          std::snprintf(text, sizeof(text), tr(STR_HOME_BATTERY_RATE_FORMAT), static_cast<unsigned long>(tenths / 10),
+                        static_cast<unsigned long>(tenths % 10));
+        } else
+          std::snprintf(text, sizeof(text), tr(STR_HOME_BATTERY_USED_FORMAT),
+                        static_cast<unsigned long>((metric.value + 50) / 100));
+        batteryText(r, {details.x + half, y, details.width - half, 20}, text, 192, true);
+        renderer.drawLine(r.x + details.x, r.y + y + 23, r.x + details.x + details.width, r.y + y + 23);
+      }
+      if (batteryValue->lastChargeLocalKnown) {
+        static constexpr StrId days[] = {StrId::STR_HOME_BATTERY_SUN, StrId::STR_HOME_BATTERY_MON,
+                                         StrId::STR_HOME_BATTERY_TUE, StrId::STR_HOME_BATTERY_WED,
+                                         StrId::STR_HOME_BATTERY_THU, StrId::STR_HOME_BATTERY_FRI,
+                                         StrId::STR_HOME_BATTERY_SAT};
+        std::snprintf(text, sizeof(text), tr(STR_HOME_BATTERY_CHARGE_TIME_FORMAT),
+                      I18N.get(days[batteryValue->lastChargeWeekday]), unsigned(batteryValue->lastChargeHour),
+                      unsigned(batteryValue->lastChargeMinute));
+      } else
+        std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_NOT_SAVED));
+      auto& caption = batteryCaptionBuffer;
+      std::snprintf(caption, sizeof(caption), tr(STR_HOME_BATTERY_LAST_CHARGE_FORMAT), text);
+      batteryText(r, drawing.lastCharge, caption, 160);
+    }
+    if (batteryValue->stale) {
+      if (batteryValue->ageKnown)
+        std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT),
+                      static_cast<unsigned long long>(batteryValue->ageDays));
+      else
+        std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_SAVED_HISTORY));
+      batteryText(r, drawing.saved, text, 144);
+    }
   }
-  void wordText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
+  void wordText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
+                int font = SMALL_FONT_ID) const {
     if (!cell.width || !cell.height) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     char caption[128];
@@ -2850,16 +3081,18 @@ class ShellActivity final : public Activity {
       if (dots <= width) std::memcpy(caption + bytes, "...", 4);
     }
     renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-    if (!bold) paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
+    if (!bold)
+      paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
     else {
-      const auto* cursor=reinterpret_cast<const unsigned char*>(caption);
-      int x=rect.x+cell.x;
-      const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(font)*scale/256;
-      while(*cursor)x+=renderer.drawScaledCodepoint(font,utf8NextCodepoint(&cursor),style,x,baseline,scale);
+      const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
+      int x = rect.x + cell.x;
+      const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
+      while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
     }
     renderer.endTextClip();
   }
-  void wordCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
+  void wordCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
+                   int font = SMALL_FONT_ID) const {
     char caption[128];
     std::snprintf(caption, sizeof(caption), "%s", text);
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
@@ -2873,7 +3106,8 @@ class ShellActivity final : public Activity {
       }
       const char held = caption[split + 1];
       caption[split + 1] = 0;
-      const bool fits = renderer.getTextWidth(font, caption, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR) <= width;
+      const bool fits =
+          renderer.getTextWidth(font, caption, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR) <= width;
       caption[split + 1] = held;
       if (!fits) break;
       ++split;
@@ -2895,38 +3129,65 @@ class ShellActivity final : public Activity {
     caption[split] = 0;
     wordText(rect, {cell.x, cell.y, cell.width, 16}, caption, scale, bold, font);
     caption[split] = held;
-    wordText(rect, {cell.x, cell.y + (scale <= 160 ? 11 : 17), cell.width, 17}, caption + split + (space ? 1 : 0), scale, bold, font);
+    wordText(rect, {cell.x, cell.y + (scale <= 160 ? 11 : 17), cell.width, 17}, caption + split + (space ? 1 : 0),
+             scale, bold, font);
   }
   bool wordRetryVisible(uint8_t index) const {
-    if(widgets->page().widgets[index].kind!=WidgetKind::Word)return true;
+    if (widgets->page().widgets[index].kind != WidgetKind::Word) return true;
     return widgets::Word::wordBoxFits(widgetBox(index)) ? true : false;
   }
-  void paintWord(uint8_t index)const{
+  void paintWord(uint8_t index) const {
     if constexpr (!BOOKSYNC_WIDGET_WORD) return;
-    const auto r=tileRect(index);
-    renderer.drawRoundedRect(r.x,r.y,r.width,r.height,1,9,true);
-    if(widgetSelected(index))renderer.drawRoundedRect(r.x+2,r.y+2,r.width-4,r.height-4,3,8,true);
-    const auto* wordValue=widgets->wordCard(index);if(!wordValue)return;
-    auto& drawing=wordDrawing;
-    if(!widgets::Word::layoutWord(*wordValue,widgetBox(index),drawing))return;
-    wordText(r,drawing.title,tr(STR_HOME_WORD),192,true,UI_10_FONT_ID);
-    const int iconX=r.x+r.width-29,iconY=r.y+5;
-    auto iconStroke=[&](int ax,int ay,int bx,int by){renderer.drawLine(iconX+ax*21/24,iconY+ay*21/24,iconX+bx*21/24,iconY+by*21/24);};
-    renderer.drawRect(iconX+3*21/24,iconY+5*21/24,18*21/24,14*21/24);
-    iconStroke(7,16,11,7);iconStroke(11,7,15,16);iconStroke(9,13,13,13);iconStroke(17,8,17,16);
-    const auto state=wordValue ? widgets::Word::wordCardState(*wordValue) : StatsCardState::NotSaved;
-    if(state==StatsCardState::Ready){
-      wordText(r,drawing.word,wordValue->word.data(),219,false,BITTER_14_FONT_ID);
-      wordCaption(r,drawing.source,tr(STR_HOME_WORD_SOURCE),160);
-      if(drawing.lookup.width){const auto cell=drawing.lookup;wordText(r,{cell.x+5,drawing.source.y,cell.width-10,14},tr(STR_HOME_WORD_LOOKUP_LINK),160);}
-      if(wordValue->stale){char text[64];if(wordValue->ageKnown)std::snprintf(text,sizeof(text),tr(STR_HOME_STATS_SAVED_AGE_FORMAT),static_cast<unsigned long long>(wordValue->ageDays));else std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_STATS_SAVED_HISTORY));wordText(r,drawing.saved,text,144);}
-    }else{
-      const char* message=state==StatsCardState::Empty?tr(STR_HOME_WORD_EMPTY):state==StatsCardState::NotSaved?tr(STR_HOME_NOT_SAVED):state==StatsCardState::Off?tr(STR_HOME_STATS_OFF):state==StatsCardState::Unsupported?tr(STR_HOME_UNAVAILABLE):tr(STR_HOME_STATS_OVERSIZE);
-      wordCaption(r,drawing.message,message);
-      if(drawing.retryTarget.width){const auto cell=drawing.retryTarget;renderer.drawRoundedRect(r.x+cell.x,r.y+cell.y,cell.width,cell.height,1,9,true);wordText(r,{cell.x+7,cell.y+17,cell.width-14,20},tr(STR_RETRY),192);}
+    const auto r = tileRect(index);
+    renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, 9, true);
+    if (widgetSelected(index)) renderer.drawRoundedRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 3, 8, true);
+    const auto* wordValue = widgets->wordCard(index);
+    if (!wordValue) return;
+    auto& drawing = wordDrawing;
+    if (!widgets::Word::layoutWord(*wordValue, widgetBox(index), drawing)) return;
+    wordText(r, drawing.title, tr(STR_HOME_WORD), 192, true, UI_10_FONT_ID);
+    const int iconX = r.x + r.width - 29, iconY = r.y + 5;
+    auto iconStroke = [&](int ax, int ay, int bx, int by) {
+      renderer.drawLine(iconX + ax * 21 / 24, iconY + ay * 21 / 24, iconX + bx * 21 / 24, iconY + by * 21 / 24);
+    };
+    renderer.drawRect(iconX + 3 * 21 / 24, iconY + 5 * 21 / 24, 18 * 21 / 24, 14 * 21 / 24);
+    iconStroke(7, 16, 11, 7);
+    iconStroke(11, 7, 15, 16);
+    iconStroke(9, 13, 13, 13);
+    iconStroke(17, 8, 17, 16);
+    const auto state = wordValue ? widgets::Word::wordCardState(*wordValue) : StatsCardState::NotSaved;
+    if (state == StatsCardState::Ready) {
+      wordText(r, drawing.word, wordValue->word.data(), 219, false, BITTER_14_FONT_ID);
+      wordCaption(r, drawing.source, tr(STR_HOME_WORD_SOURCE), 160);
+      if (drawing.lookup.width) {
+        const auto cell = drawing.lookup;
+        wordText(r, {cell.x + 5, drawing.source.y, cell.width - 10, 14}, tr(STR_HOME_WORD_LOOKUP_LINK), 160);
+      }
+      if (wordValue->stale) {
+        char text[64];
+        if (wordValue->ageKnown)
+          std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT),
+                        static_cast<unsigned long long>(wordValue->ageDays));
+        else
+          std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_SAVED_HISTORY));
+        wordText(r, drawing.saved, text, 144);
+      }
+    } else {
+      const char* message = state == StatsCardState::Empty         ? tr(STR_HOME_WORD_EMPTY)
+                            : state == StatsCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
+                            : state == StatsCardState::Off         ? tr(STR_HOME_STATS_OFF)
+                            : state == StatsCardState::Unsupported ? tr(STR_HOME_UNAVAILABLE)
+                                                                   : tr(STR_HOME_STATS_OVERSIZE);
+      wordCaption(r, drawing.message, message);
+      if (drawing.retryTarget.width) {
+        const auto cell = drawing.retryTarget;
+        renderer.drawRoundedRect(r.x + cell.x, r.y + cell.y, cell.width, cell.height, 1, 9, true);
+        wordText(r, {cell.x + 7, cell.y + 17, cell.width - 14, 20}, tr(STR_RETRY), 192);
+      }
     }
   }
-  void buddyText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
+  void buddyText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
+                 int font = SMALL_FONT_ID) const {
     if (!cell.width || !cell.height) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     char caption[128];
@@ -2945,16 +3206,18 @@ class ShellActivity final : public Activity {
       if (dots <= width) std::memcpy(caption + bytes, "...", 4);
     }
     renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-    if (!bold) paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
+    if (!bold)
+      paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
     else {
-      const auto* cursor=reinterpret_cast<const unsigned char*>(caption);
-      int x=rect.x+cell.x;
-      const int baseline=rect.y+cell.y+renderer.getFontAscenderSize(font)*scale/256;
-      while(*cursor)x+=renderer.drawScaledCodepoint(font,utf8NextCodepoint(&cursor),style,x,baseline,scale);
+      const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
+      int x = rect.x + cell.x;
+      const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
+      while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
     }
     renderer.endTextClip();
   }
-  void buddyCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false, int font = SMALL_FONT_ID) const {
+  void buddyCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
+                    int font = SMALL_FONT_ID) const {
     char caption[128];
     std::snprintf(caption, sizeof(caption), "%s", text);
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
@@ -2968,7 +3231,8 @@ class ShellActivity final : public Activity {
       }
       const char held = caption[split + 1];
       caption[split + 1] = 0;
-      const bool fits = renderer.getTextWidth(font, caption, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR) <= width;
+      const bool fits =
+          renderer.getTextWidth(font, caption, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR) <= width;
       caption[split + 1] = held;
       if (!fits) break;
       ++split;
@@ -2990,61 +3254,98 @@ class ShellActivity final : public Activity {
     caption[split] = 0;
     buddyText(rect, {cell.x, cell.y, cell.width, 16}, caption, scale, bold, font);
     caption[split] = held;
-    buddyText(rect, {cell.x, cell.y + (scale <= 160 ? 11 : 17), cell.width, 17}, caption + split + (space ? 1 : 0), scale, bold, font);
+    buddyText(rect, {cell.x, cell.y + (scale <= 160 ? 11 : 17), cell.width, 17}, caption + split + (space ? 1 : 0),
+              scale, bold, font);
   }
   bool buddyRetryVisible(uint8_t index) const {
     if (widgets->page().widgets[index].kind != WidgetKind::Buddy) return true;
     return widgets::Buddy::buddyBoxFits(widgetBox(index)) ? true : false;
   }
   void buddyOwl(Rect r, WidgetCell owl) const {
-    const int stroke=owl.width>24?2:1;
-      static constexpr int8_t outline[][2]={{4,7},{3,2},{9,5},{10,5},{10,4},{11,4},{12,4},{13,4},{14,4},{14,5},{15,5},{21,2},{20,7},{21,10},{21,13},{20,15},{20,17},{18,19},{17,20},{15,21},{12,21},{9,21},{7,20},{6,19},{4,17},{4,15},{3,13},{3,10},{4,7}};
-      const int x=r.x+owl.x,y=r.y+owl.y;
-      for (unsigned i=1;i<sizeof(outline)/sizeof(outline[0]);++i)
-        renderer.drawLine(x+outline[i-1][0]*owl.width/24,y+outline[i-1][1]*owl.height/24,x+outline[i][0]*owl.width/24,y+outline[i][1]*owl.height/24,stroke,true);
-      renderer.drawLine(x+6*owl.width/24,y+10*owl.height/24,x+9*owl.width/24,y+10*owl.height/24,stroke,true);
-      renderer.drawLine(x+15*owl.width/24,y+10*owl.height/24,x+18*owl.width/24,y+10*owl.height/24,stroke,true);
-      renderer.drawLine(x+10*owl.width/24,y+14*owl.height/24,x+12*owl.width/24,y+16*owl.height/24,stroke,true);
-      renderer.drawLine(x+12*owl.width/24,y+16*owl.height/24,x+14*owl.width/24,y+14*owl.height/24,stroke,true);
+    const int stroke = owl.width > 24 ? 2 : 1;
+    static constexpr int8_t outline[][2] = {
+        {4, 7},   {3, 2},  {9, 5},  {10, 5},  {10, 4},  {11, 4},  {12, 4},  {13, 4},  {14, 4},  {14, 5},
+        {15, 5},  {21, 2}, {20, 7}, {21, 10}, {21, 13}, {20, 15}, {20, 17}, {18, 19}, {17, 20}, {15, 21},
+        {12, 21}, {9, 21}, {7, 20}, {6, 19},  {4, 17},  {4, 15},  {3, 13},  {3, 10},  {4, 7}};
+    const int x = r.x + owl.x, y = r.y + owl.y;
+    for (unsigned i = 1; i < sizeof(outline) / sizeof(outline[0]); ++i)
+      renderer.drawLine(x + outline[i - 1][0] * owl.width / 24, y + outline[i - 1][1] * owl.height / 24,
+                        x + outline[i][0] * owl.width / 24, y + outline[i][1] * owl.height / 24, stroke, true);
+    renderer.drawLine(x + 6 * owl.width / 24, y + 10 * owl.height / 24, x + 9 * owl.width / 24,
+                      y + 10 * owl.height / 24, stroke, true);
+    renderer.drawLine(x + 15 * owl.width / 24, y + 10 * owl.height / 24, x + 18 * owl.width / 24,
+                      y + 10 * owl.height / 24, stroke, true);
+    renderer.drawLine(x + 10 * owl.width / 24, y + 14 * owl.height / 24, x + 12 * owl.width / 24,
+                      y + 16 * owl.height / 24, stroke, true);
+    renderer.drawLine(x + 12 * owl.width / 24, y + 16 * owl.height / 24, x + 14 * owl.width / 24,
+                      y + 14 * owl.height / 24, stroke, true);
   }
   void paintBuddy(uint8_t index) const {
     if constexpr (!BOOKSYNC_WIDGET_BUDDY) return;
     const auto r = tileRect(index);
-    renderer.drawRoundedRect(r.x,r.y,r.width,r.height,1,9,true);
-    if (widgetSelected(index)) renderer.drawRoundedRect(r.x+2,r.y+2,r.width-4,r.height-4,3,8,true);
-    const auto* buddyValue=widgets->buddyCard(index);
+    renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, 9, true);
+    if (widgetSelected(index)) renderer.drawRoundedRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 3, 8, true);
+    const auto* buddyValue = widgets->buddyCard(index);
     if (!buddyValue) return;
-    auto& drawing=buddyDrawing;
-    if (!widgets::Buddy::layoutBuddy(*buddyValue,widgetBox(index),drawing)) return;
-    buddyText(r,drawing.title,tr(STR_HOME_BUDDY),192,true,UI_10_FONT_ID);
-    buddyOwl(r,{r.width-31,6,21,21});
-    const auto state=buddyValue ? widgets::Buddy::buddyState(*buddyValue) : StatsCardState::Unavailable;
-    if (state==StatsCardState::Ready) {
-      buddyOwl(r,drawing.owl);
-      buddyText(r,drawing.message,tr(STR_HOME_BUDDY_MESSAGE),128,true,BITTER_14_FONT_ID);
+    auto& drawing = buddyDrawing;
+    if (!widgets::Buddy::layoutBuddy(*buddyValue, widgetBox(index), drawing)) return;
+    buddyText(r, drawing.title, tr(STR_HOME_BUDDY), 192, true, UI_10_FONT_ID);
+    buddyOwl(r, {r.width - 31, 6, 21, 21});
+    const auto state = buddyValue ? widgets::Buddy::buddyState(*buddyValue) : StatsCardState::Unavailable;
+    if (state == StatsCardState::Ready) {
+      buddyOwl(r, drawing.owl);
+      buddyText(r, drawing.message, tr(STR_HOME_BUDDY_MESSAGE), 128, true, BITTER_14_FONT_ID);
       char text[96];
-      if (buddyValue->seconds<60) std::snprintf(text,sizeof(text),"%s",buddyValue->stale?tr(STR_HOME_BUDDY_SAVED_SUBMINUTE):tr(STR_HOME_BUDDY_SUBMINUTE));
-      else std::snprintf(text,sizeof(text),buddyValue->stale?tr(STR_HOME_BUDDY_SAVED_FORMAT):tr(STR_HOME_BUDDY_MINUTES_FORMAT),static_cast<unsigned long>(buddyValue->seconds/60));
-      buddyCaption(r,drawing.time,text,160);
+      if (buddyValue->seconds < 60)
+        std::snprintf(text, sizeof(text), "%s",
+                      buddyValue->stale ? tr(STR_HOME_BUDDY_SAVED_SUBMINUTE) : tr(STR_HOME_BUDDY_SUBMINUTE));
+      else
+        std::snprintf(text, sizeof(text),
+                      buddyValue->stale ? tr(STR_HOME_BUDDY_SAVED_FORMAT) : tr(STR_HOME_BUDDY_MINUTES_FORMAT),
+                      static_cast<unsigned long>(buddyValue->seconds / 60));
+      buddyCaption(r, drawing.time, text, 160);
       if (buddyValue->stale) {
-        if (buddyValue->ageKnown) std::snprintf(text,sizeof(text),tr(STR_HOME_STATS_SAVED_AGE_FORMAT),static_cast<unsigned long long>(buddyValue->ageDays));
-        else std::snprintf(text,sizeof(text),"%s",tr(STR_HOME_STATS_SAVED_HISTORY));
-        buddyText(r,drawing.stale,text,144);
+        if (buddyValue->ageKnown)
+          std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT),
+                        static_cast<unsigned long long>(buddyValue->ageDays));
+        else
+          std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_SAVED_HISTORY));
+        buddyText(r, drawing.stale, text, 144);
       }
     } else {
-      const char* message=state==StatsCardState::Empty?tr(STR_HOME_BUDDY_EMPTY):state==StatsCardState::Off?tr(STR_HOME_STATS_OFF):state==StatsCardState::Unsupported?tr(STR_HOME_UNAVAILABLE):state==StatsCardState::NotSaved?tr(STR_HOME_NOT_SAVED):tr(STR_HOME_WIDGET_ERROR);
-      buddyCaption(r,drawing.message,message);
-      if (drawing.retryTarget.width) { const auto cell=drawing.retryTarget; renderer.drawRoundedRect(r.x+cell.x,r.y+cell.y,cell.width,cell.height,1,9,true);buddyText(r,{cell.x+7,cell.y+17,cell.width-14,20},tr(STR_RETRY),192); }
+      const char* message = state == StatsCardState::Empty         ? tr(STR_HOME_BUDDY_EMPTY)
+                            : state == StatsCardState::Off         ? tr(STR_HOME_STATS_OFF)
+                            : state == StatsCardState::Unsupported ? tr(STR_HOME_UNAVAILABLE)
+                            : state == StatsCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
+                                                                   : tr(STR_HOME_WIDGET_ERROR);
+      buddyCaption(r, drawing.message, message);
+      if (drawing.retryTarget.width) {
+        const auto cell = drawing.retryTarget;
+        renderer.drawRoundedRect(r.x + cell.x, r.y + cell.y, cell.width, cell.height, 1, 9, true);
+        buddyText(r, {cell.x + 7, cell.y + 17, cell.width - 14, 20}, tr(STR_RETRY), 192);
+      }
     }
   }
   void paintWidget(uint8_t index) const {
     const auto r = tileRect(index);
     if (r.width < 24 || r.height < 24) return;
     const auto& p = widgets->page().widgets[index];
-    if(p.kind==WidgetKind::Battery){paintBattery(index);return;}
-    if(p.kind==WidgetKind::YearAgo){paintYearAgoWidget(index,r,focus==index && !mappedInput.hasTouch());return;}
-    if (p.kind == WidgetKind::Buddy) { paintBuddy(index); return; }
-    if (p.kind == WidgetKind::NextStop) { paintRouteWidget(index); return; }
+    if (p.kind == WidgetKind::Battery) {
+      paintBattery(index);
+      return;
+    }
+    if (p.kind == WidgetKind::YearAgo) {
+      paintYearAgoWidget(index, r, focus == index && !mappedInput.hasTouch());
+      return;
+    }
+    if (p.kind == WidgetKind::Buddy) {
+      paintBuddy(index);
+      return;
+    }
+    if (p.kind == WidgetKind::NextStop) {
+      paintRouteWidget(index);
+      return;
+    }
     if (isStatsWidget(p.kind)) {
       paintStatsWidget(index);
       return;
@@ -3060,12 +3361,30 @@ class ShellActivity final : public Activity {
 #else
     const bool selected = focus == index && !mappedInput.hasTouch();
 #endif
-    if (p.kind == WidgetKind::Achievements) { paintAchievements(index,r,selected); return; }
-    if (p.kind == WidgetKind::Dust) { paintDust(index,r,selected); return; }
-    if (p.kind == WidgetKind::Highlight) { paintHighlightWidget(index,r,selected); return; }
-    if (p.kind == WidgetKind::Sync) { paintSyncWidget(index,r,selected); return; }
-    if (p.kind==WidgetKind::QuickControls) {paintControlsWidget(index,r,selected);return;}
-    if (p.kind==WidgetKind::Light) {paintLightWidget(index,r,selected);return;}
+    if (p.kind == WidgetKind::Achievements) {
+      paintAchievements(index, r, selected);
+      return;
+    }
+    if (p.kind == WidgetKind::Dust) {
+      paintDust(index, r, selected);
+      return;
+    }
+    if (p.kind == WidgetKind::Highlight) {
+      paintHighlightWidget(index, r, selected);
+      return;
+    }
+    if (p.kind == WidgetKind::Sync) {
+      paintSyncWidget(index, r, selected);
+      return;
+    }
+    if (p.kind == WidgetKind::QuickControls) {
+      paintControlsWidget(index, r, selected);
+      return;
+    }
+    if (p.kind == WidgetKind::Light) {
+      paintLightWidget(index, r, selected);
+      return;
+    }
     if (isTimeWidget(p.kind)) {
       paintTimeWidget(index, r, selected);
       return;
@@ -3658,7 +3977,8 @@ class ShellActivity final : public Activity {
       const auto safe = homeSafeArea();
       const auto header = homeHeader(safe);
       if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Right)) ||
-          (tapped && x >= header.x + header.width - homeSettingsActionWidth() && y >= header.y && y < header.y + header.height)) {
+          (tapped && x >= header.x + header.width - homeSettingsActionWidth() && y >= header.y &&
+           y < header.y + header.height)) {
 #if CROSSINK_APP_CAP_REMINDERS || CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
         if (widgets->page().textOnly) {
           showHomeSettings(renderer, mappedInput);
@@ -3862,7 +4182,7 @@ class ShellActivity final : public Activity {
         title = book.title.c_str();
         break;
       }
-    bindWordLookup(std::string_view(Layout::deviceClass())!="x3");
+    bindWordLookup(std::string_view(Layout::deviceClass()) != "x3");
     publishHomeBook(lastAvailable, title);
 
     widgets = makeUniqueNoThrow<WidgetHost>(library);
@@ -3993,9 +4313,11 @@ class ShellActivity final : public Activity {
           requestUpdate();
         }
         if (count && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-          if (widgets->page().widgets[focus].kind==WidgetKind::YearAgo &&
-              (widgetBox(focus).width<180 || widgetBox(focus).height<104))return;
-          const bool retried = retryVisible(focus) && batteryRetryVisible(focus) && wordRetryVisible(focus) && buddyRetryVisible(focus) && routeRetryVisible(focus) && widgets->retryWidget(focus);
+          if (widgets->page().widgets[focus].kind == WidgetKind::YearAgo &&
+              (widgetBox(focus).width < 180 || widgetBox(focus).height < 104))
+            return;
+          const bool retried = retryVisible(focus) && batteryRetryVisible(focus) && wordRetryVisible(focus) &&
+                               buddyRetryVisible(focus) && routeRetryVisible(focus) && widgets->retryWidget(focus);
           if (!retried && focusRow < widgets->widgetRows(focus, widgetBox(focus)))
             widgets->dispatchWidget(focus, focusRow);
         }
@@ -4004,8 +4326,8 @@ class ShellActivity final : public Activity {
           for (uint8_t i = 0; i < count; ++i) {
             const auto r = tileRect(i);
             if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) {
-              if (widgets->page().widgets[i].kind==WidgetKind::YearAgo) {
-                if (widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y)!=255) widgets->retryWidget(i);
+              if (widgets->page().widgets[i].kind == WidgetKind::YearAgo) {
+                if (widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) != 255) widgets->retryWidget(i);
                 continue;
               }
               if ((isTimeWidget(widgets->page().widgets[i].kind) ||
@@ -4017,14 +4339,18 @@ class ShellActivity final : public Activity {
                    widgets->page().widgets[i].kind == WidgetKind::QuickControls) &&
                   widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) == 255)
                 continue;
-              if (widgets->page().widgets[i].kind==WidgetKind::Battery) {
-                if (widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y)!=255) widgets->retryWidget(i);
+              if (widgets->page().widgets[i].kind == WidgetKind::Battery) {
+                if (widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) != 255) widgets->retryWidget(i);
                 continue;
               }
-              if (widgets->page().widgets[i].kind==WidgetKind::Word && widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y)==255)continue;
-              if (widgets->page().widgets[i].kind==WidgetKind::Buddy && widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y)==255)continue;
+              if (widgets->page().widgets[i].kind == WidgetKind::Word &&
+                  widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) == 255)
+                continue;
+              if (widgets->page().widgets[i].kind == WidgetKind::Buddy &&
+                  widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y) == 255)
+                continue;
               if (widgets->page().widgets[i].kind == WidgetKind::NextStop) {
-                const auto row = widgets->hitWidgetRow(i,widgetBox(i),x-r.x,y-r.y);
+                const auto row = widgets->hitWidgetRow(i, widgetBox(i), x - r.x, y - r.y);
                 if (row != 255) widgets->retryWidget(i);
                 continue;
               }
@@ -4085,12 +4411,14 @@ class ShellActivity final : public Activity {
       return;
     }
     std::string indexedPath;
-    if (wordLookupRequested()) {
-      auto request=makeUniqueNoThrow<NativeWordRequest>();
-      if(!request){cancelWordLookupRequest();LOG_ERR("BSW","Cannot allocate native word target (%u bytes)",unsigned(sizeof(NativeWordRequest)));}
-      else if(takeWordLookupRequest(*request)){
-        auto lookup=createNativeWordLookup(renderer,mappedInput,std::move(request));
-        if(lookup)activityManager.pushActivity(std::move(lookup));
+    if (BOOKSYNC_WIDGET_WORD && wordLookupRequested()) {
+      auto request = makeUniqueNoThrow<NativeWordRequest>();
+      if (!request) {
+        cancelWordLookupRequest();
+        LOG_ERR("BSW", "Cannot allocate native word target (%u bytes)", unsigned(sizeof(NativeWordRequest)));
+      } else if (takeWordLookupRequest(*request)) {
+        auto lookup = createNativeWordLookup(renderer, mappedInput, std::move(request));
+        if (lookup) activityManager.pushActivity(std::move(lookup));
       }
     }
     if (takeIndexedOpenRequest(indexedPath)) activityManager.goToReader(indexedPath);
@@ -4137,9 +4465,9 @@ class ShellActivity final : public Activity {
     renderer.beginTextClip(header.x + 12, header.y, titleWidth, header.height);
     renderer.drawText(BITTER_14_FONT_ID, header.x + 12, header.y + 4, title, true, EpdFontFamily::BOLD);
     const CompactGrid headerGridLayout;
-    const int offlineY = compactHome()
-                             ? headerGridLayout.statusTextTop(header.y + 42, renderer.getLineHeight(SMALL_FONT_ID), safe.y)
-                             : header.y + renderer.getLineHeight(BITTER_14_FONT_ID) + 6;
+    const int offlineY =
+        compactHome() ? headerGridLayout.statusTextTop(header.y + 42, renderer.getLineHeight(SMALL_FONT_ID), safe.y)
+                      : header.y + renderer.getLineHeight(BITTER_14_FONT_ID) + 6;
     renderer.drawText(compactHome() ? SMALL_FONT_ID : UI_10_FONT_ID, header.x + 12, offlineY,
                       editing ? "" : tr(STR_HOME_OFFLINE));
     renderer.endTextClip();
@@ -4170,16 +4498,19 @@ class ShellActivity final : public Activity {
       if (light && focusedAction && focusRow < 2 && (light->enabled & (1u << focusRow)) &&
           (state == WidgetState::Known || state == WidgetState::Off))
         action = focusRow ? tr(STR_HOME_LIGHT_INCREASE) : tr(STR_HOME_LIGHT_DECREASE);
-      else if (controls && focusedAction && focusRow < 4 && (controls->enabled & (1u << focusRow)) && state == WidgetState::Known)
+      else if (controls && focusedAction && focusRow < 4 && (controls->enabled & (1u << focusRow)) &&
+               state == WidgetState::Known)
         action = controlLabel(focusRow);
       else if (kind == WidgetKind::Sync && focusedAction)
         action = tr(STR_HOME_SYNC_NOW);
       else if (!isStatsWidget(kind) && state == WidgetState::Known && !light && !controls && focusedAction)
-        action = kind == WidgetKind::Highlight ? tr(STR_HOME_OPEN_BOOK) :
-                 kind == WidgetKind::Word ? tr(STR_HOME_WORD_LOOKUP) :
-                 kind == WidgetKind::Browse ? tr(STR_HOME_BROWSE) : tr(STR_OPEN);
+        action = kind == WidgetKind::Highlight ? tr(STR_HOME_OPEN_BOOK)
+                 : kind == WidgetKind::Word    ? tr(STR_HOME_WORD_LOOKUP)
+                 : kind == WidgetKind::Browse  ? tr(STR_HOME_BROWSE)
+                                               : tr(STR_OPEN);
       else if ((state == WidgetState::Error || state == WidgetState::Oversize) && retryVisible(focus) &&
-               batteryRetryVisible(focus) && wordRetryVisible(focus) && buddyRetryVisible(focus) && routeRetryVisible(focus))
+               batteryRetryVisible(focus) && wordRetryVisible(focus) && buddyRetryVisible(focus) &&
+               routeRetryVisible(focus))
         action = tr(STR_RETRY);
     }
 #if CROSSINK_APP_CAP_HOME_EDITOR

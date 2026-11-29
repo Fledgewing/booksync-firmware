@@ -12,6 +12,22 @@ from measure import validate_partitions, validate_partition_binary
 CONFIG = {'app_slot_bytes': 6553600}
 
 class HarnessTests(unittest.TestCase):
+    def test_reading_stack_middleware_has_one_builder_per_source(self):
+        import fnmatch
+        root = Path(__file__).resolve().parents[2]
+        class Collector:
+            def __init__(self):
+                self.patterns = []
+            def AddBuildMiddleware(self, callback, pattern):
+                self.patterns.append(pattern)
+        collector = Collector()
+        exec(compile((root / 'tools/ci/reading_stack.py').read_text(), 'reading_stack.py', 'exec'),
+             {'env': collector, 'Import': lambda name: None})
+        for directory in ('src', 'lib'):
+            for source in (root / directory).rglob('*.cpp'):
+                matches = [pattern for pattern in collector.patterns if fnmatch.fnmatch(str(source), pattern)]
+                self.assertLessEqual(len(matches), 1, f'{source.relative_to(root)}: {matches}')
+
     def test_simulator_scenarios_are_reachable(self):
         script = Path(__file__).resolve().parents[2] / 'test/simulator/boot.py'
         terminated = False

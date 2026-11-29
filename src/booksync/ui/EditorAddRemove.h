@@ -41,25 +41,25 @@ class EditorAddRemove {
   uint8_t rows() const;
   uint8_t firstVisibleRow(uint8_t capacity) const;
   uint8_t editorAddCount() const {
-    uint8_t count=0;
-    for (unsigned i=0;i<unsigned(WidgetKind::Count);++i) {
-      auto kind=WidgetKind(i);
+    uint8_t count = 0;
+    for (unsigned i = 0; i < unsigned(WidgetKind::Count); ++i) {
+      auto kind = WidgetKind(i);
       if (editorOffers(kind)) ++count;
     }
     return count;
   }
   WidgetKind editorAddKind(uint8_t index) const {
-    for (unsigned i=0;i<unsigned(WidgetKind::Count);++i) {
-      auto kind=WidgetKind(i);
-      if (editorOffers(kind) && index--==0) return kind;
+    for (unsigned i = 0; i < unsigned(WidgetKind::Count); ++i) {
+      auto kind = WidgetKind(i);
+      if (editorOffers(kind) && index-- == 0) return kind;
     }
     return WidgetKind::Count;
   }
   bool editorOffers(WidgetKind kind) const {
     if (!widgetBuilt(kind)) return false;
     if (library_.homePage().textOnly)
-      return kind==WidgetKind::Continue || kind==WidgetKind::Shelf || kind==WidgetKind::Browse;
-    return kind!=WidgetKind::Browse;
+      return kind == WidgetKind::Continue || kind == WidgetKind::Shelf || kind == WidgetKind::Browse;
+    return kind != WidgetKind::Browse;
   }
   char* nameBuffer() { return name_.data(); }
   const char* pageName() const { return name_.data(); }

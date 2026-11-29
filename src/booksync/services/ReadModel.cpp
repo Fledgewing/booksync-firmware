@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ReadModel.h"
-#include "booksync/interface/WidgetBuild.h"
-#include "booksync/interface/Dust.h"
-#include "booksync/interface/SyncWidget.h"
-#include "booksync/interface/DeviceWidgets.h"
 
 #include <Logging.h>
 
-#include "booksync/interface/PersonalWidgets.h"
-#include "booksync/interface/NextStop.h"
-#include "booksync/interface/StatsWidgets.h"
-#include "booksync/interface/TimeWidgets.h"
-#include "widgets/Continue.h"
-#include "booksync/interface/BatteryWidget.h"
 #include "booksync/interface/Achievements.h"
-#include "booksync/interface/Word.h"
+#include "booksync/interface/BatteryWidget.h"
 #include "booksync/interface/Buddy.h"
+#include "booksync/interface/DeviceWidgets.h"
+#include "booksync/interface/Dust.h"
+#include "booksync/interface/NextStop.h"
+#include "booksync/interface/PersonalWidgets.h"
+#include "booksync/interface/StatsWidgets.h"
+#include "booksync/interface/SyncWidget.h"
+#include "booksync/interface/TimeWidgets.h"
+#include "booksync/interface/WidgetBuild.h"
+#include "booksync/interface/Word.h"
+#include "widgets/Continue.h"
 namespace booksync {
 void ReadModel::setContinue(const BookRow& row, bool available, const PersonalCard* resolved) {
   continue_ = row;
@@ -37,12 +37,13 @@ uint32_t homeProjectionBytes(const WindowBatchRequest& batch) {
          (batch.syncWidget ? sizeof(SyncWidget) : 0) + (batch.nextStop ? sizeof(NextStopWidget) : 0) +
          personalWidgetBytes(batch.personalWidgets);
 }
-}
+}  // namespace
 bool ReadModel::accepts(const WindowBatchRequest& batch) {
   constexpr uint32_t Metadata = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows;
-  if ((!batch.count && !batch.personalWidgets && !batch.statsWidgets && !batch.timeWidgets && !batch.achievements && !batch.dust && !batch.syncWidget) || batch.personalWidgets > 15 || batch.personalPick > 1000000000 ||
-      batch.count > LibraryBatchRequests || !batch.rows || batch.rows > LibraryRows || batch.bytes > LibraryBytes ||
-      batch.bytes < Metadata)
+  if ((!batch.count && !batch.personalWidgets && !batch.statsWidgets && !batch.timeWidgets && !batch.achievements &&
+       !batch.dust && !batch.syncWidget) ||
+      batch.personalWidgets > 15 || batch.personalPick > 1000000000 || batch.count > LibraryBatchRequests ||
+      !batch.rows || batch.rows > LibraryRows || batch.bytes > LibraryBytes || batch.bytes < Metadata)
     return false;
   constexpr uint16_t StatsMask = (1u << StatsWidgetCount) - 1;
   if (batch.statsWidgets & ~StatsMask) return false;
@@ -61,9 +62,9 @@ bool ReadModel::accepts(const WindowBatchRequest& batch) {
       return false;
     rows += request.limit;
   }
-  return rows <= batch.rows && Metadata + (rows - personalWidgetRows(batch.personalWidgets)) * sizeof(BookRow) +
-                                       projectionBytes <=
-                                   batch.bytes;
+  return rows <= batch.rows &&
+         Metadata + (rows - personalWidgetRows(batch.personalWidgets)) * sizeof(BookRow) + projectionBytes <=
+             batch.bytes;
 }
 bool ReadModel::materialize(WindowRequest request) {
   WindowBatchRequest

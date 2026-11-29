@@ -533,7 +533,7 @@ bool Layout::project(LayoutInput input, const char* device, uint8_t page, HomePa
         WidgetKind kind{};
         bool installed = n == 1 && !g.hidden && installedKind(widgetId, output.textOnly, kind);
         if (isTimeWidget(kind) && (g.w != 1 || g.h != 1)) installed = false;
-        if(kind == WidgetKind::Achievements && (g.w != 2 || g.h != 1))installed=false;
+        if (kind == WidgetKind::Achievements && (g.w != 2 || g.h != 1)) installed = false;
         if (kind == WidgetKind::Highlight && (g.w != 2 || g.h != 1)) installed = false;
         if ((isTimeWidget(kind) || kind == WidgetKind::Sync) && (g.w != 1 || g.h != 1)) installed = false;
         if ((isTimeWidget(kind) || kind == WidgetKind::Light) && (g.w != 1 || g.h != 1)) installed = false;

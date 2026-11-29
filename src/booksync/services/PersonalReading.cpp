@@ -2,7 +2,6 @@
 // Selection semantics follow BookSync companion PersonalReading.kt. Provider
 // arrays are replaced by bounded cooperative cursors for C3 memory constraints.
 #include "PersonalReading.h"
-#include "booksync/interface/WidgetBuild.h"
 
 #include <Logging.h>
 
@@ -10,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "booksync/interface/WidgetBuild.h"
 #include "widgets/BookList.h"
 #include "widgets/Collections.h"
 #include "widgets/PersonalWidgets.h"

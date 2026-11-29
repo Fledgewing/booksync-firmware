@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include <string>
-
-#include "booksync/interface/Models.h"
-#include "booksync/services/widgets/BookList.h"
-#include <string_view>
 #include <cstdint>
+#include <string>
+#include <string_view>
+
 #include "booksync/interface/Commands.h"
 #include "booksync/interface/Models.h"
 #include "booksync/interface/PersonalWidgets.h"

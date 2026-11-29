@@ -724,8 +724,18 @@ TEST(ReadModel, CombinedStatsAndPersonalChargeBothConcretePayloads) {
 }
 
 TEST(ReadModel, TimeChargesItsPayloadAlongsidePersonalAndStats) {
- WindowBatchRequest batch;batch.count=1;batch.rows=3;batch.windows[0].limit=1;batch.personalWidgets=personalWidgetBit(PersonalWidget::Highlight);batch.statsWidgets=statsWidgetBit(StatsWidget::Week);batch.timeWidgets=timeWidgetBit(TimeWidget::Clock);
- batch.bytes=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows+sizeof(BookRow)+personalWidgetBytes(batch.personalWidgets)+sizeof(StatsWidgetBatch);EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(TimeWidgetBatch);EXPECT_TRUE(ReadModel::accepts(batch));
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.rows = 3;
+  batch.windows[0].limit = 1;
+  batch.personalWidgets = personalWidgetBit(PersonalWidget::Highlight);
+  batch.statsWidgets = statsWidgetBit(StatsWidget::Week);
+  batch.timeWidgets = timeWidgetBit(TimeWidget::Clock);
+  batch.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + sizeof(BookRow) +
+                personalWidgetBytes(batch.personalWidgets) + sizeof(StatsWidgetBatch);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(TimeWidgetBatch);
+  EXPECT_TRUE(ReadModel::accepts(batch));
 }
 
 TEST(ContinueBudget, SummaryAndContextAreChargedToCaller) {
@@ -776,63 +786,169 @@ TEST_F(IndexTest, FailedPreviewWorkspaceLeavesContinueSiblingUsable) {
   EXPECT_EQ(result.windows[1].count, 0);
 }
 
-#include "booksync/services/Layout.h"
-#include "booksync/services/DeviceBridge.h"
 #include "booksync/services/Clock.h"
+#include "booksync/services/DeviceBridge.h"
+#include "booksync/services/Layout.h"
 TEST(ReadModel, BatteryAndStatsShareTheFixedByteBudget) {
- WindowBatchRequest request;request.count=1;request.rows=1;request.windows[0].limit=1;request.battery=true;request.statsWidgets=statsWidgetBit(StatsWidget::Week);
- const uint32_t bytes=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows+sizeof(BookRow)+sizeof(StatsWidgetBatch)+sizeof(BatteryWidgetValue);
- request.bytes=bytes-1;EXPECT_FALSE(ReadModel::accepts(request));request.bytes=bytes;EXPECT_TRUE(ReadModel::accepts(request));
+  WindowBatchRequest request;
+  request.count = 1;
+  request.rows = 1;
+  request.windows[0].limit = 1;
+  request.battery = true;
+  request.statsWidgets = statsWidgetBit(StatsWidget::Week);
+  const uint32_t bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + sizeof(BookRow) +
+                         sizeof(StatsWidgetBatch) + sizeof(BatteryWidgetValue);
+  request.bytes = bytes - 1;
+  EXPECT_FALSE(ReadModel::accepts(request));
+  request.bytes = bytes;
+  EXPECT_TRUE(ReadModel::accepts(request));
 }
 TEST_F(IndexTest, X3RejectsRawBatteryBatchesWithoutSourceReads) {
- Index runtime{{"/.booksync/device.index","/.booksync/device.index.tmp","/.booksync/device.index.bak"},"/.booksync/device.a","/.booksync/device.b"};ASSERT_TRUE(runtime.begin({1,1,0,0}));ASSERT_TRUE(runtime.commit());enterLocalLibrary();workLocalLibrary();auto& library=offlineLibrary();EXPECT_TRUE(library.homePage().textOnly);
- WindowBatchRequest request;request.count=1;request.windows[0]={0,1,LibraryBytes,WindowSource::Unknown};request.battery=true;
- card.events.clear();EXPECT_FALSE(library.requestBatch(request));BatteryWidgetValue out;library.readBatteryWidget(out);EXPECT_EQ(out.state,StatsCardState::NotSaved);EXPECT_TRUE(card.events.empty());leaveLocalLibrary();
+  Index runtime{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
+                "/.booksync/device.a",
+                "/.booksync/device.b"};
+  ASSERT_TRUE(runtime.begin({1, 1, 0, 0}));
+  ASSERT_TRUE(runtime.commit());
+  enterLocalLibrary();
+  workLocalLibrary();
+  auto& library = offlineLibrary();
+  EXPECT_TRUE(library.homePage().textOnly);
+  WindowBatchRequest request;
+  request.count = 1;
+  request.windows[0] = {0, 1, LibraryBytes, WindowSource::Unknown};
+  request.battery = true;
+  card.events.clear();
+  EXPECT_FALSE(library.requestBatch(request));
+  BatteryWidgetValue out;
+  library.readBatteryWidget(out);
+  EXPECT_EQ(out.state, StatsCardState::NotSaved);
+  EXPECT_TRUE(card.events.empty());
+  leaveLocalLibrary();
 }
 #include "booksync/interface/Achievements.h"
 TEST(ReadModel, AccountAwardsChargeTheirOwnPayloadAlongsideStatistics) {
- WindowBatchRequest batch;batch.count=1;batch.windows[0].limit=1;batch.rows=1;batch.achievements=true;
- constexpr auto metadata=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows;
- batch.bytes=metadata+sizeof(BookRow)+sizeof(AchievementWidget)-1;EXPECT_FALSE(ReadModel::accepts(batch));++batch.bytes;EXPECT_TRUE(ReadModel::accepts(batch));
- batch.statsWidgets=statsWidgetBit(StatsWidget::Week);EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(StatsWidgetBatch);EXPECT_TRUE(ReadModel::accepts(batch));
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.windows[0].limit = 1;
+  batch.rows = 1;
+  batch.achievements = true;
+  constexpr auto metadata = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows;
+  batch.bytes = metadata + sizeof(BookRow) + sizeof(AchievementWidget) - 1;
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  ++batch.bytes;
+  EXPECT_TRUE(ReadModel::accepts(batch));
+  batch.statsWidgets = statsWidgetBit(StatsWidget::Week);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(StatsWidgetBatch);
+  EXPECT_TRUE(ReadModel::accepts(batch));
 }
 TEST(ReadModel, LocalEligibilityChargesItsOwnBytesAlongsideEveryOtherPayload) {
- WindowBatchRequest batch;batch.count=1;batch.windows[0].limit=1;batch.rows=3;
- batch.personalWidgets=personalWidgetBit(PersonalWidget::Highlight);batch.statsWidgets=statsWidgetBit(StatsWidget::Week);batch.timeWidgets=timeWidgetBit(TimeWidget::Clock);batch.dust=true;
- batch.bytes=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows+sizeof(BookRow)+personalWidgetBytes(batch.personalWidgets)+sizeof(StatsWidgetBatch)+sizeof(TimeWidgetBatch);
- EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(DustWidget);EXPECT_TRUE(ReadModel::accepts(batch));--batch.bytes;EXPECT_FALSE(ReadModel::accepts(batch));
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.windows[0].limit = 1;
+  batch.rows = 3;
+  batch.personalWidgets = personalWidgetBit(PersonalWidget::Highlight);
+  batch.statsWidgets = statsWidgetBit(StatsWidget::Week);
+  batch.timeWidgets = timeWidgetBit(TimeWidget::Clock);
+  batch.dust = true;
+  batch.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + sizeof(BookRow) +
+                personalWidgetBytes(batch.personalWidgets) + sizeof(StatsWidgetBatch) + sizeof(TimeWidgetBatch);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(DustWidget);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+  --batch.bytes;
+  EXPECT_FALSE(ReadModel::accepts(batch));
 }
-TEST_F(IndexTest, LocalEligibilityRequestIsRejectedOnX3BeforeAnyStorageWork){
- leaveLocalLibrary();enterLocalLibrary();WindowBatchRequest batch;batch.count=1;batch.windows[0].limit=1;batch.dust=true;
- const auto events=card.events.size();EXPECT_FALSE(offlineLibrary().requestBatch(batch));EXPECT_EQ(card.events.size(),events);leaveLocalLibrary();
+TEST_F(IndexTest, LocalEligibilityRequestIsRejectedOnX3BeforeAnyStorageWork) {
+  leaveLocalLibrary();
+  enterLocalLibrary();
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.windows[0].limit = 1;
+  batch.dust = true;
+  const auto events = card.events.size();
+  EXPECT_FALSE(offlineLibrary().requestBatch(batch));
+  EXPECT_EQ(card.events.size(), events);
+  leaveLocalLibrary();
 }
 TEST(ReadModel, WordChargesItsFixedPayloadAlongsideStats) {
- WindowBatchRequest batch;batch.count=1;batch.rows=1;batch.windows[0].limit=1;batch.word=true;
- batch.bytes=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows+sizeof(BookRow);
- EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(WordWidget);EXPECT_TRUE(ReadModel::accepts(batch));
- batch.statsWidgets=statsWidgetBit(StatsWidget::Today);EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(StatsWidgetBatch);EXPECT_TRUE(ReadModel::accepts(batch));
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.rows = 1;
+  batch.windows[0].limit = 1;
+  batch.word = true;
+  batch.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + sizeof(BookRow);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(WordWidget);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+  batch.statsWidgets = statsWidgetBit(StatsWidget::Today);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(StatsWidgetBatch);
+  EXPECT_TRUE(ReadModel::accepts(batch));
 }
 TEST(WordLibrary, MissingAndRetiredPublicationHasNoPaintIOOrLookupAuthority) {
- card={};enterLocalLibrary();auto& library=offlineLibrary();WordWidget out;card.events.clear();
- for(unsigned i=0;i<50;++i){library.readWordWidget(out);EXPECT_EQ(out.state,StatsCardState::NotSaved);EXPECT_EQ(library.lookupWord(7),CommandStatus::Unavailable);}
- EXPECT_TRUE(card.events.empty());leaveLocalLibrary();card.events.clear();library.readWordWidget(out);EXPECT_EQ(out.state,StatsCardState::NotSaved);EXPECT_TRUE(card.events.empty());
+  card = {};
+  enterLocalLibrary();
+  auto& library = offlineLibrary();
+  WordWidget out;
+  card.events.clear();
+  for (unsigned i = 0; i < 50; ++i) {
+    library.readWordWidget(out);
+    EXPECT_EQ(out.state, StatsCardState::NotSaved);
+    EXPECT_EQ(library.lookupWord(7), CommandStatus::Unavailable);
+  }
+  EXPECT_TRUE(card.events.empty());
+  leaveLocalLibrary();
+  card.events.clear();
+  library.readWordWidget(out);
+  EXPECT_EQ(out.state, StatsCardState::NotSaved);
+  EXPECT_TRUE(card.events.empty());
 }
 
 TEST(WordLibrary, X3RefusesNewWidgetRequests) {
- card={};enterLocalLibrary();workLocalLibrary();auto& library=offlineLibrary();ASSERT_TRUE(library.homePage().textOnly);WindowBatchRequest batch;batch.count=1;batch.windows[0].limit=1;batch.word=true;EXPECT_FALSE(library.requestBatch(batch));leaveLocalLibrary();
+  card = {};
+  enterLocalLibrary();
+  workLocalLibrary();
+  auto& library = offlineLibrary();
+  ASSERT_TRUE(library.homePage().textOnly);
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.windows[0].limit = 1;
+  batch.word = true;
+  EXPECT_FALSE(library.requestBatch(batch));
+  leaveLocalLibrary();
 }
 TEST(ReadModel, BuddyChargesItsFixedPayloadAlongsideTheStatsBatch) {
- WindowBatchRequest batch;batch.count=1;batch.rows=1;batch.windows[0].limit=1;batch.buddy=true;
- batch.bytes=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows+sizeof(BookRow);
- EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(BuddyWidget);EXPECT_TRUE(ReadModel::accepts(batch));
- batch.statsWidgets=statsWidgetBit(StatsWidget::Today);EXPECT_FALSE(ReadModel::accepts(batch));batch.bytes+=sizeof(StatsWidgetBatch);EXPECT_TRUE(ReadModel::accepts(batch));
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.rows = 1;
+  batch.windows[0].limit = 1;
+  batch.buddy = true;
+  batch.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + sizeof(BookRow);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(BuddyWidget);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+  batch.statsWidgets = statsWidgetBit(StatsWidget::Today);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(StatsWidgetBatch);
+  EXPECT_TRUE(ReadModel::accepts(batch));
 }
 TEST(ReadModel, ChapterSummaryChargesItsOwnFixedPayloadAlongsideStatistics) {
- WindowBatchRequest batch;batch.count=1;batch.windows[0].limit=1;batch.rows=1;batch.nextStop=true;
- constexpr uint32_t metadata=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows;
- batch.bytes=metadata+sizeof(BookRow)+sizeof(NextStopWidget);EXPECT_TRUE(ReadModel::accepts(batch));
- --batch.bytes;EXPECT_FALSE(ReadModel::accepts(batch));++batch.bytes;batch.statsWidgets=statsWidgetBit(StatsWidget::Week);EXPECT_FALSE(ReadModel::accepts(batch));
- batch.bytes+=sizeof(StatsWidgetBatch);EXPECT_TRUE(ReadModel::accepts(batch));
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.windows[0].limit = 1;
+  batch.rows = 1;
+  batch.nextStop = true;
+  constexpr uint32_t metadata = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows;
+  batch.bytes = metadata + sizeof(BookRow) + sizeof(NextStopWidget);
+  EXPECT_TRUE(ReadModel::accepts(batch));
+  --batch.bytes;
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  ++batch.bytes;
+  batch.statsWidgets = statsWidgetBit(StatsWidget::Week);
+  EXPECT_FALSE(ReadModel::accepts(batch));
+  batch.bytes += sizeof(StatsWidgetBatch);
+  EXPECT_TRUE(ReadModel::accepts(batch));
 }
 TEST_F(IndexTest, PersonalWidgetBatchKeepsOversizeSiblingAndOwnerRetirementIndependent) {
   publish(2);
@@ -930,9 +1046,16 @@ TEST_F(IndexTest, SavedListMembershipCannotQueryAnUnrelatedIndexAccount) {
 }
 
 TEST(ReadModel, IntegratedDeviceSyncAndBatteryChargeEveryPayload) {
-  WindowBatchRequest batch; batch.count=1; batch.windows[0].limit=1; batch.rows=1;
-  batch.battery=true; batch.syncWidget=true; batch.deviceWidgets=3;
-  batch.bytes=sizeof(LibraryWindow)-sizeof(BookRow)*LibraryRows+sizeof(BookRow)+sizeof(BatteryWidgetValue)+sizeof(SyncWidget)+sizeof(DeviceWidgetBatch);
+  WindowBatchRequest batch;
+  batch.count = 1;
+  batch.windows[0].limit = 1;
+  batch.rows = 1;
+  batch.battery = true;
+  batch.syncWidget = true;
+  batch.deviceWidgets = 3;
+  batch.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + sizeof(BookRow) + sizeof(BatteryWidgetValue) +
+                sizeof(SyncWidget) + sizeof(DeviceWidgetBatch);
   EXPECT_TRUE(ReadModel::accepts(batch));
-  --batch.bytes; EXPECT_FALSE(ReadModel::accepts(batch));
+  --batch.bytes;
+  EXPECT_FALSE(ReadModel::accepts(batch));
 }
