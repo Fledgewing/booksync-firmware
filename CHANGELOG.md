@@ -14,6 +14,8 @@
 
 ### Changed
 
+- Language metadata uses compact flash records and shares identical English text, keeping the complete Settings, recovery and Updates vocabulary within the C3 firmware reserve without changing saved language caches.
+
 - SD language installation shares repeated translation-key prefixes and derives metadata hashes only when opening/installing languages, reducing firmware tables while preserving existing files, exact key validation and cached translations.
 - Storage uses the shared READY / NEEDS ATTENTION status captions and decimal free/total GB sizes. Missing, unreadable and nearly full cards need attention.
 

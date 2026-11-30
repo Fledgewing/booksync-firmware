@@ -33,10 +33,10 @@ int main(int argc, char** argv) {
     if (argc < 5) return 2;
     for (size_t i = 0; i < static_cast<size_t>(StrId::_COUNT); ++i) {
       const auto& entry = TRANSLATION_KEYS[i];
-      const char* prefix = TRANSLATION_KEY_PREFIXES[entry.prefix];
+      const char* prefix = TRANSLATION_KEY_PREFIXES[entry.prefix()];
       const size_t prefixSize = std::strlen(prefix);
-      if (std::strncmp(prefix, argv[4], prefixSize) == 0 && std::strcmp(entry.name, argv[4] + prefixSize) == 0) {
-        std::printf("%s", I18N.get(static_cast<StrId>(TRANSLATION_KEYS[i].id)));
+      if (std::strncmp(prefix, argv[4], prefixSize) == 0 && std::strcmp(entry.name(), argv[4] + prefixSize) == 0) {
+        std::printf("%s", I18N.get(static_cast<StrId>(TRANSLATION_KEYS[i].id())));
         return 0;
       }
     }
