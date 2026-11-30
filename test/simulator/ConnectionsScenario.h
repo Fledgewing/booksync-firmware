@@ -3,6 +3,7 @@
 #ifdef SIMULATOR
 #include <Logging.h>
 #include <Memory.h>
+#include <WiFi.h>
 #include <WifiCredentialStore.h>
 
 #include <atomic>
@@ -375,6 +376,9 @@ inline bool tick() {
   if (target == S::WifiCaptive && view.scene == S::WifiCaptive)
     require(credentialBorrowChecked, "live health request exercised credential retirement protection");
   if (view.scene == target && networkDisplayReady()) {
+    if (target == S::WifiReady || target == S::WifiSave || target == S::WifiCaptive)
+      require(WiFi.status() == WL_CONNECTED && foregroundNetworkActive(),
+              "published Wi-Fi result retains its actual foreground station lease");
     capture(directory, names[state]);
     stage = 10;
     wait = 2;
