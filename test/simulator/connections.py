@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Connections live Library/admission/worker regression with synthetic hardware."""
+from pathlib import Path
+import os
+import subprocess
+import sys
+import struct
+import zlib
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+profile, output = sys.argv[1:3]
+assert profile in ('x4-pro-simulator', 'x4-classic-simulator', 'simulator-X3')
+output = Path(output).resolve()
+output.mkdir(parents=True, exist_ok=True)
+with tempfile.TemporaryDirectory(prefix='booksync-connections-') as directory:
+    sd = Path(directory) / 'fs_'
+    sd.mkdir()
+    env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
+               CROSSPOINT_SIM_SD=str(sd), BOOKSYNC_CONNECTIONS=str(output))
+    result = subprocess.run([str(root / '.pio/build' / profile / 'program')],
+                            cwd=directory, env=env, capture_output=True, text=True, timeout=120)
+    log = result.stdout + result.stderr
+    (output / 'scenario.log').write_text(log)
+    # The firmware captures its actual 1-bit framebuffer as PGM. Package those
+    # same pixels as portable PNGs using only the Python standard library.
+    for pgm in output.glob('*.pgm'):
+        magic, dimensions, maximum, pixels = pgm.read_bytes().split(b'\n', 3)
+        assert magic == b'P5' and maximum == b'255'
+        width, height = map(int, dimensions.split())
+        assert len(pixels) == width * height
+        def chunk(kind, data):
+            return (struct.pack('>I', len(data)) + kind + data +
+                    struct.pack('>I', zlib.crc32(kind + data)))
+        rows = b''.join(b'\0' + pixels[y*width:(y+1)*width] for y in range(height))
+        pgm.with_suffix('.png').write_bytes(
+            b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 0, 0, 0, 0)) +
+            chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
+    if result.returncode or 'Connections PASS:' not in log:
+        raise SystemExit(f'{profile} failed ({result.returncode}): {output}/scenario.log')
+    for name in 'wifi-list wifi-empty wifi-scan wifi-hidden wifi-password wifi-joining wifi-save wifi-ready wifi-failed wifi-captive wifi-forget private-off pair-loading pair-scan pair-connected pair-failed pair-expired relay relay-regions relay-empty private-logout private-repair network-wait network-refused network-recover pair-checking pair-unapproved pair-no-wifi'.split():
+        assert (output / (name + '.png')).is_file(), name
+print(f'{profile}: Connections PASS')

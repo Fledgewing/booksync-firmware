@@ -2,6 +2,8 @@
 
 ### Added
 
+- BookSync Settings offers Wi-Fi, private-network pairing and relay-region screens with keyboard entry, explicit credential saving, manual approval checks and safe Back/cancel behavior.
+
 - BookSync Connections has a bounded service contract for Wi-Fi, private pairing and relay choices; retired screens reject late commands and results.
 
 - BookSync sync checks verified local EPUB copies for same-edition updates while reading is closed. Replacement keeps native progress, bookmarks, highlights and settings at the original path, with offline rollback recovery after interruption.

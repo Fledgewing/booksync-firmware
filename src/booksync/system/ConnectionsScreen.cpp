@@ -1,0 +1,572 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "ConnectionsScreen.h"
+
+#include <I18n.h>
+#include <Logging.h>
+#include <Memory.h>
+#include <components/keyboard/keyboard.h>
+#include <qrcode.h>
+
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+
+#include "Bootstrap.h"
+#include "ConnectionsText.h"
+#include "activities/Activity.h"
+#include "components/BookSyncPresentation.h"
+namespace booksync {
+namespace {
+namespace kit = BookSyncPresentation;
+namespace fui = freeink::ui;
+using S = ConnectionScene;
+using A = ConnectionAction;
+#ifdef SIMULATOR
+Rect targets[64];
+#endif
+class ConnectionsActivity final : public Activity {
+  Library& library;
+  ConnectionView view{};
+  ConnectionEntry entry{};
+  // One screen-lifetime allocation holds the bounded cache, entry and 512-byte
+  // QR workspace (~1.5 KiB including Activity). Too large for a task-local frame;
+  // released on exit, and never allocated during drawing.
+  uint8_t qrBytes[512]{};
+  QRCode qr{};
+  std::atomic<bool> painted{false};
+  uint8_t focus = 0, selected = 0;
+  bool privateConnection, shifted = false, symbols = false, qrReady = false, passwordVisible = false;
+  kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  const ConnectionText& copy() const { return connectionText[unsigned(view.scene)]; }
+  bool editing() const { return view.scene == S::WifiHidden || view.scene == S::WifiPassword; }
+  const char* body() const {
+    return view.scene == S::WifiPassword || view.scene == S::WifiJoining ? view.network.data() : I18N.get(copy().body);
+  }
+  int detailsTop() const {
+    const auto f = frame();
+    int y = f.content().y;
+    y += kit::paragraphHeight(renderer, f, f.content().width, I18N.get(copy().cap), kit::Type::Caption) + f.unit(8);
+    y += kit::paragraphHeight(renderer, f, f.content().width, I18N.get(copy().title), kit::Type::Title) + f.unit(16);
+    // Dynamic network sentences have at most one bounded SSID. Measure and draw
+    // share the same 192-byte scratch, smaller than the embedded stack limit.
+    char text[192];
+    formatBody(text, sizeof(text));
+    y += kit::paragraphHeight(renderer, f, f.content().width, text) + f.unit(22);
+    return y;
+  }
+  void formatBody(char* out, size_t size) const {
+    if (view.scene == S::WifiSave || view.scene == S::WifiReady || view.scene == S::WifiForget)
+      std::snprintf(out, size, I18N.get(copy().body), view.network.data());
+    else
+      std::snprintf(out, size, "%s", body());
+  }
+  unsigned rows() const {
+    if (view.scene == S::WifiList) return view.networkCount + 1 + (view.more ? 1 : 0);
+    if (view.scene == S::Relay) return 3;
+    if (view.scene == S::RelayRegions) return 1 + view.regionCount + (view.more ? 1 : 0);
+    if (view.scene == S::PrivateOff || view.scene == S::PairConnected) return 2;
+    if (view.scene == S::PairScan) return 1;
+    return 0;
+  }
+  int approvalDetails() const {
+    const auto f = frame();
+    return qrReady && view.scene == S::PairScan
+               ? (qr.size + 8) * 3 + f.unit(12) +
+                     kit::paragraphHeight(renderer, f, f.content().width, view.link.data(), kit::Type::Caption) +
+                     f.unit(22)
+               : 0;
+  }
+  Rect row(unsigned i) const {
+    return frame().row(detailsTop() + approvalDetails() + static_cast<int>(i) * frame().unit(62));
+  }
+  Rect keyboardBounds() const {
+    const auto f = frame();
+    return Rect{f.content().x, (f.touch ? f.area.y + f.area.height : f.footer().y) - f.unit(184), f.content().width,
+                f.unit(172)};
+  }
+  Rect field() const { return frame().row(detailsTop()); }
+  int actionTop() const {
+    const auto f = frame();
+    int y = detailsTop() + static_cast<int>(rows()) * f.unit(62);
+    if (rows()) y += f.unit(22);
+    if (editing()) y += f.unit(view.scene == S::WifiPassword ? 140 : 78);
+    y += approvalDetails();
+    return y;
+  }
+  TouchActionButtons::Layout connectionActions() const { return frame().actions(actionTop(), copy().count); }
+  bool extra() const { return view.scene == S::WifiPassword; }
+  Rect extraBounds() const {
+    return view.scene == S::WifiPassword ? frame().row(detailsTop() + frame().unit(62))
+                                         : frame().row(frame().footer().y - frame().unit(54), 44);
+  }
+  unsigned keyboardStart() const { return rows() + copy().count + (view.scene == S::WifiPassword ? 1 : 0); }
+  const fui::KeyboardLayout& keys() const {
+    return fui::builtinKeyboardLayout(fui::KeyboardLayoutId::QwertyEn, shifted, symbols, false);
+  }
+  unsigned keyCount() const {
+    unsigned n = 0;
+    for (unsigned r = 0; r < keys().rowCount; ++r) n += keys().rows[r].count;
+    return n;
+  }
+  const fui::KeyboardKey* keyAt(unsigned index) const {
+    for (unsigned r = 0; r < keys().rowCount; ++r) {
+      const auto& line = keys().rows[r];
+      if (index < line.count) return &line.keys[index];
+      index -= line.count;
+    }
+    return nullptr;
+  }
+  Rect keyBounds(unsigned index) const {
+    const auto b = keyboardBounds();
+    const int height = b.height / keys().rowCount;
+    for (unsigned r = 0; r < keys().rowCount; ++r) {
+      const auto& line = keys().rows[r];
+      int units = line.insetUnits * 2;
+      for (unsigned c = 0; c < line.count; ++c) units += line.keys[c].widthUnits;
+      if (index < line.count) {
+        int before = line.insetUnits;
+        for (unsigned c = 0; c < index; ++c) before += line.keys[c].widthUnits;
+        return Rect{b.x + b.width * before / units, b.y + static_cast<int>(r) * height,
+                    b.width * line.keys[index].widthUnits / units - 3, height - 4};
+      }
+      index -= line.count;
+    }
+    return Rect{};
+  }
+  static bool inside(Rect r, int x, int y) { return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height; }
+  void prepareQr() {
+    qrReady = false;
+    if (view.scene == S::PairScan && view.link[0]) {
+      qrReady = qrcode_getBufferSize(10) <= sizeof(qrBytes) &&
+                qrcode_initText(&qr, qrBytes, 10, ECC_LOW, view.link.data()) == 0;
+      if (!qrReady) LOG_ERR("BSC", "Approval picture encoding failed");
+    }
+  }
+  void connectionRefresh() {
+    painted.store(false);
+    library.readConnections(view);
+    passwordVisible = false;
+    focus = 0;
+    selected = view.scene == S::Relay ? uint8_t(view.route) : 0;
+    if (view.scene == S::RelayRegions) {
+      for (unsigned i = 0; i < view.regionCount; ++i)
+        if (view.regions[i].id == view.fixedRegion) selected = i + 1;
+    }
+    prepareQr();
+    requestUpdate();
+  }
+  void connectionSend(A action, uint16_t choice = 0) {
+    if (library.connectionCommand({view.epoch, view.revision, action, choice}, entry) == CommandStatus::Accepted)
+      connectionRefresh();
+  }
+  void leave() {
+    library.retireConnections(view.epoch);
+    entry.clear();
+    finish();
+  }
+  void connectionBack() {
+    const auto before = view.revision;
+    connectionSend(A::Back);
+    if (view.revision == before) leave();
+  }
+  void primary(unsigned index) {
+    const bool second = index != 0;
+    switch (view.scene) {
+      case S::WifiList:
+        if (second)
+          connectionSend(A::Scan);
+        else if (selected < view.networkCount) {
+          const bool immediate = view.networks[selected].saved || !view.networks[selected].secured;
+          connectionSend(A::Choose, selected);
+          if (immediate) connectionSend(A::Join);
+        } else if (selected == view.networkCount)
+          connectionSend(A::Hidden);
+        else
+          connectionSend(A::Next);
+        break;
+      case S::WifiEmpty:
+        if (second)
+          leave();
+        else
+          connectionSend(A::Scan);
+        break;
+      case S::WifiHidden:
+        if (second)
+          connectionBack();
+        else
+          connectionSend(A::Name);
+        break;
+      case S::WifiPassword:
+        if (second)
+          connectionBack();
+        else
+          connectionSend(A::Join);
+        break;
+      case S::WifiSave:
+        connectionSend(second ? A::SkipSave : A::Save);
+        break;
+      case S::WifiReady:
+        if (second)
+          connectionSend(A::Scan);
+        else
+          leave();
+        break;
+      case S::WifiFailed:
+        connectionSend(second || !view.network[0] ? A::Scan : A::EditPassword);
+        break;
+      case S::WifiCaptive:
+        if (second)
+          leave();
+        else
+          connectionSend(A::Scan);
+        break;
+      case S::WifiForget:
+        if (second)
+          connectionSend(A::Forget);
+        else
+          connectionBack();
+        break;
+      case S::PrivateOff:
+        if (second)
+          leave();
+        else
+          connectionSend(A::Pair);
+        break;
+      case S::PairScan:
+      case S::PairUnapproved:
+        if (second)
+          leave();
+        else
+          connectionSend(A::Check);
+        break;
+      case S::PairConnected:
+        if (second)
+          connectionSend(A::Route);
+        else
+          leave();
+        break;
+      case S::PairFailed:
+      case S::PairExpired:
+      case S::PrivateRepair:
+        if (second)
+          leave();
+        else
+          connectionSend(A::Pair);
+        break;
+      case S::Relay:
+        if (second)
+          connectionBack();
+        else if (selected == 2)
+          connectionSend(A::Regions);
+        else
+          connectionSend(A::Region, selected);
+        break;
+      case S::RelayRegions:
+        if (second)
+          connectionBack();
+        else if (selected == 0)
+          connectionSend(A::Region, 0);
+        else if (selected <= view.regionCount)
+          connectionSend(A::Region, view.regions[selected - 1].id);
+        else
+          connectionSend(A::Next);
+        break;
+      case S::RelayEmpty:
+        if (second)
+          connectionBack();
+        else
+          connectionSend(A::Region, 0);
+        break;
+      case S::PrivateLogout:
+        if (second)
+          connectionSend(A::Unpair);
+        else
+          connectionBack();
+        break;
+      case S::NetworkRecover:
+        if (second)
+          leave();
+        else
+          connectionSend(privateConnection ? A::Pair : A::Scan);
+        break;
+      case S::PairNoWifi:
+        if (second)
+          leave();
+        else {
+          library.retireConnections(view.epoch);
+          library.openConnections(false);
+          privateConnection = false;
+          connectionRefresh();
+          connectionSend(A::Scan);
+        }
+        break;
+      default:
+        leave();
+        break;
+    }
+  }
+  void type(unsigned index) {
+    const auto* key = keyAt(index);
+    if (!key) return;
+    if (key->kind == fui::KeyKind::Shift)
+      shifted = !shifted;
+    else if (key->kind == fui::KeyKind::Mode)
+      symbols = !symbols;
+    else if (key->value == fui::QWERTY_KEY_ENTER)
+      primary(0);
+    else {
+      char* text = view.scene == S::WifiHidden ? entry.name.data() : entry.password.data();
+      const size_t capacity = view.scene == S::WifiHidden ? entry.name.size() : entry.password.size();
+      size_t used = std::strlen(text);
+      if (key->value == fui::QWERTY_KEY_BACKSPACE) {
+        if (used) text[used - 1] = 0;
+      } else {
+        const char* output = key->output ? key->output : key->value == fui::QWERTY_KEY_SPACE ? " " : "";
+        const size_t n = std::strlen(output);
+        if (used + n < capacity) std::memcpy(text + used, output, n + 1);
+      }
+    }
+    requestUpdate();
+  }
+  unsigned controls() const { return keyboardStart() + (editing() ? keyCount() : extra() ? 1 : 0); }
+  void activate(unsigned control) {
+    if (control < rows()) {
+      selected = control;
+      if (view.scene == S::Relay && selected == 2)
+        connectionSend(A::Regions);
+      else if (view.scene == S::PairConnected)
+        connectionSend(selected == 0 ? A::UnpairPrompt : A::Route);
+      else if (view.scene == S::PrivateOff || view.scene == S::PairScan)
+        primary(0);
+    } else if (control < rows() + copy().count)
+      primary(control - rows());
+    else if (view.scene == S::WifiPassword && control == keyboardStart() - 1)
+      passwordVisible = !passwordVisible;
+    else if (editing())
+      type(control - keyboardStart());
+    else if (extra())
+      connectionSend(A::ForgetPrompt);
+    requestUpdate();
+  }
+
+ public:
+  ConnectionsActivity(GfxRenderer& r, MappedInputManager& i, Library& l, bool p)
+      : Activity("Connections", r, i), library(l), privateConnection(p) {}
+  void onEnter() override {
+    Activity::onEnter();
+    if (!library.openConnections(privateConnection)) {
+      LOG_ERR("BSC", "Connection service unavailable");
+      finish();
+      return;
+    }
+    connectionRefresh();
+    connectionSend(privateConnection ? A::Private : A::Scan);
+  }
+  void onExit() override {
+    library.retireConnections(view.epoch);
+    entry.clear();
+    std::memset(qrBytes, 0, sizeof(qrBytes));
+#ifdef SIMULATOR
+    for (auto& r : targets) r = Rect{};
+#endif
+    Activity::onExit();
+  }
+  void loop() override {
+    RenderLock lock;
+    if (painted.load()) library.connectionsPainted(view.epoch, view.revision);
+    if (library.connectionsRevision() != view.revision) {
+      const auto epoch = view.epoch;
+      connectionRefresh();
+      if (view.epoch != epoch) {
+        leave();
+        return;
+      }
+    }
+    int x = 0, y = 0;
+    const bool tap = mappedInput.wasScreenTapped(x, y);
+    if (view.scene == S::WifiList) {
+      int holdX = 0, holdY = 0;
+      if (mappedInput.wasScreenLongPress(holdX, holdY)) {
+        for (unsigned i = 0; i < view.networkCount; ++i) {
+          if (view.networks[i].saved && inside(row(i), holdX, holdY)) {
+            connectionSend(A::ForgetPrompt, i);
+            return;
+          }
+        }
+      }
+      if (mappedInput.wasPressed(MappedInputManager::Button::Left) && selected < view.networkCount &&
+          view.networks[selected].saved) {
+        connectionSend(A::ForgetPrompt, selected);
+        return;
+      }
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back) || (tap && inside(frame().back(), x, y)))
+      connectionBack();
+    else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down))) {
+      focus = (focus + 1) % controls();
+      if (focus < rows()) selected = focus;
+      requestUpdate();
+    } else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) {
+      focus = (focus + controls() - 1) % controls();
+      if (focus < rows()) selected = focus;
+      requestUpdate();
+    } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm))
+      activate(focus);
+    else if (tap) {
+      for (unsigned i = 0; i < rows(); ++i)
+        if (inside(row(i), x, y)) {
+          focus = i;
+          activate(i);
+          return;
+        }
+      const auto a = connectionActions();
+      for (unsigned i = 0; i < copy().count; ++i)
+        if (inside(a.buttons[i], x, y)) {
+          primary(i);
+          return;
+        }
+      if (extra() && inside(extraBounds(), x, y)) {
+        activate(rows() + copy().count);
+        return;
+      }
+      if (editing())
+        for (unsigned i = 0; i < keyCount(); ++i)
+          if (inside(keyBounds(i), x, y)) {
+            type(i);
+            return;
+          }
+    }
+  }
+  void render(RenderLock&&) override {
+    renderer.clearScreen();
+    const auto f = frame();
+    kit::header(renderer, f, tr(STR_CONNECTIONS));
+    int y = f.content().y;
+    y = kit::paragraph(renderer, f, Rect{f.content().x, y, f.content().width, f.unit(60)}, I18N.get(copy().cap),
+                       kit::Type::Caption) +
+        f.unit(8);
+    y = kit::paragraph(renderer, f, Rect{f.content().x, y, f.content().width, f.unit(120)}, I18N.get(copy().title),
+                       kit::Type::Title) +
+        f.unit(16);
+    char text[192];
+    formatBody(text, sizeof(text));
+    kit::paragraph(renderer, f, Rect{f.content().x, y, f.content().width, f.unit(160)}, text);
+    for (unsigned i = 0; i < rows(); ++i) {
+      const char* label = "";
+      const char* value = "";
+      if (view.scene == S::WifiList) {
+        label = i < view.networkCount    ? view.networks[i].name.data()
+                : i == view.networkCount ? tr(STR_CONNECTION_OTHER)
+                                         : tr(STR_CONNECTION_MORE);
+        if (i == view.networkCount) value = tr(STR_CONNECTION_ENTER_NAME);
+        if (i < view.networkCount)
+          value = view.networks[i].saved     ? tr(STR_CONNECTION_SAVED)
+                  : view.networks[i].secured ? tr(STR_CONNECTION_PASSWORD)
+                                             : "";
+      } else if (view.scene == S::Relay) {
+        label = i == 0 ? tr(STR_CONNECTION_AUTO) : i == 1 ? tr(STR_CONNECTION_LIBRARY) : tr(STR_CONNECTION_FIXED);
+        if (i == selected) value = tr(STR_SELECTED);
+      } else if (view.scene == S::PrivateOff) {
+        label = i == 0 ? tr(STR_CONNECTION_STATUS) : tr(STR_CONNECTION_PAIRING);
+        value = i == 0 ? tr(STR_CONNECTION_OFF) : tr(STR_CONNECTION_NOT_PAIRED);
+      } else if (view.scene == S::PairConnected) {
+        label = i == 0 ? tr(STR_CONNECTION_STATUS) : tr(STR_CONNECTION_ROUTE);
+        value = i == 0                                        ? tr(STR_CONNECTION_ON)
+                : view.route == ConnectionRoute::Automatic    ? tr(STR_CONNECTION_AUTO)
+                : view.route == ConnectionRoute::MatchLibrary ? tr(STR_CONNECTION_LIBRARY)
+                                                              : tr(STR_CONNECTION_FIXED);
+      } else if (view.scene == S::PairScan) {
+        label = tr(STR_CONNECTION_APPROVAL);
+        value = tr(STR_CONNECTION_WAITING);
+      } else
+        label = i == 0                  ? tr(STR_CONNECTION_NEAREST)
+                : i <= view.regionCount ? view.regions[i - 1].code.data()
+                                        : tr(STR_CONNECTION_MORE);
+      if (f.textDevice) {
+        std::snprintf(text, sizeof(text), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
+        label = text;
+      }
+      kit::row(renderer, f, row(i), label, value, !f.touch && focus == i, false, false);
+#ifdef SIMULATOR
+      targets[i + 2] = row(i);
+#endif
+    }
+    if (editing()) {
+      kit::row(renderer, f, field(),
+               view.scene == S::WifiHidden ? tr(STR_CONNECTION_NETWORK_NAME) : tr(STR_ACCOUNT_PASSWORD),
+               view.scene == S::WifiHidden ? entry.name.data()
+               : entry.password[0]         ? tr(STR_ACCOUNT_MASKED)
+                                           : tr(STR_ACCOUNT_NOT_ENTERED));
+      for (unsigned i = 0; i < keyCount(); ++i) {
+        const auto* key = keyAt(i);
+        const auto r = keyBounds(i);
+        const char* label = key->label                                ? key->label
+                            : key->kind == fui::KeyKind::Shift        ? tr(STR_ACCOUNT_SHIFT)
+                            : key->value == fui::QWERTY_KEY_BACKSPACE ? tr(STR_ACCOUNT_DELETE)
+                            : key->value == fui::QWERTY_KEY_ENTER     ? tr(STR_SELECT)
+                                                                      : " ";
+        kit::outline(renderer, f, r, !f.touch && focus == keyboardStart() + i);
+        kit::text(renderer, f, r, label, kit::Type::Caption, true);
+#ifdef SIMULATOR
+        targets[i + 10] = r;
+#endif
+      }
+    }
+    if (qrReady && view.scene == S::PairScan) {
+      const int size = (qr.size + 8) * 3;
+      const int left = f.content().x + (f.content().width - size) / 2 + 12;
+      const int top = detailsTop() + 12;
+      for (uint8_t r = 0; r < qr.size; ++r)
+        for (uint8_t c = 0; c < qr.size; ++c)
+          if (qrcode_getModule(&qr, c, r)) renderer.fillRect(left + c * 3, top + r * 3, 3, 3);
+      kit::paragraph(renderer, f, Rect{f.content().x, detailsTop() + size + f.unit(12), f.content().width, f.unit(120)},
+                     view.link.data(), kit::Type::Caption);
+    }
+    const char* labels[] = {I18N.get(copy().primary), I18N.get(copy().secondary)};
+    const auto a = connectionActions();
+    kit::drawActions(renderer, f, a, labels, 0,
+                     !f.touch && focus >= rows() && focus < rows() + copy().count ? focus - rows() : -1);
+    if (view.scene == S::WifiPassword)
+      kit::row(renderer, f, extraBounds(), tr(STR_CONNECTION_SHOW_PASSWORD),
+               passwordVisible ? tr(STR_CONNECTION_ON) : tr(STR_CONNECTION_OFF),
+               !f.touch && focus == keyboardStart() - 1);
+    else if (extra())
+      kit::pill(renderer, f, extraBounds(), tr(STR_CONNECTION_FORGET));
+    if (editing() && f.touch) {
+      const int top = keyboardBounds().y - f.unit(44);
+      renderer.drawLine(f.area.x, top, f.area.x + f.area.width - 1, top);
+      kit::text(renderer, f, Rect{f.content().x, top + f.unit(8), f.content().width / 2, f.unit(28)},
+                tr(STR_BOOKSYNC_FOOTER_HINT), kit::Type::Caption);
+      kit::text(renderer, f, Rect{f.area.x + f.area.width - f.unit(120), top + f.unit(8), f.unit(102), f.unit(28)},
+                tr(STR_BOOKSYNC_FOOTER_BRAND), kit::Type::Caption);
+    } else
+      kit::footer(renderer, f, tr(STR_CONNECTIONS), f.touch ? nullptr : tr(STR_SERIES_BUTTON_HINT));
+#ifdef SIMULATOR
+    targets[0] = a.buttons[0];
+    targets[1] = copy().count > 1 ? a.buttons[1] : Rect{};
+    targets[8] = extraBounds();
+    targets[9] = f.back();
+#endif
+    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    painted.store(true);
+  }
+};
+static_assert(sizeof(ConnectionsActivity) <= 1800);
+}  // namespace
+void showConnections(GfxRenderer& renderer, MappedInputManager& input, bool privateConnection) {
+  auto screen = makeUniqueNoThrow<ConnectionsActivity>(renderer, input, homeLibrary(), privateConnection);
+  if (!screen) {
+    LOG_ERR("BSC", "Connection screen allocation failed");
+    return;
+  }
+  activityManager.pushActivity(std::move(screen));
+}
+#ifdef SIMULATOR
+bool connectionControl(unsigned i, int& x, int& y) {
+  if (i >= 64 || targets[i].width <= 0) return false;
+  x = targets[i].x + targets[i].width / 2;
+  y = targets[i].y + targets[i].height / 2;
+  return true;
+}
+#endif
+}  // namespace booksync

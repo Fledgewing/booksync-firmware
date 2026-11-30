@@ -131,6 +131,7 @@
 #include <vector>
 
 #include "../../test/simulator/HomeMenuScenario.h"
+#include "../../test/simulator/ConnectionsScenario.h"
 #include "../../test/simulator/ReminderUiScenario.h"
 #include "../../test/simulator/WifiServiceLeaseScenario.h"
 #include "ClippingStore.h"
@@ -12222,6 +12223,7 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  if (connectionsScenario::tick()) return;
   if (WifiServiceLeaseScenario::tick()) return;
   if (homeMenuScenario::tick()) return;
   if (compactViewportScenario::tick()) return;

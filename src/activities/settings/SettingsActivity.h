@@ -51,6 +51,7 @@ enum class SettingAction {
   SystemReadingStats,
   SystemGlobalStats,
   Network,
+  PrivateConnection,
   BackupStats,
   ResetGlobalStats,
   ClearCache,

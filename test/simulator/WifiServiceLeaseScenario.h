@@ -8,6 +8,7 @@
 #include "activities/Activity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/settings/SettingsActivity.h"
+#include "booksync/services/OfflineLibrary.h"
 #include "booksync/system/NetworkPhase.h"
 #include "booksync/system/ReminderSettingsScreen.h"
 
@@ -56,6 +57,34 @@ struct WifiServiceLeaseScenario {
     }
     require(found, "Settings Wi-Fi row");
   }
+  static bool selectConnections() {
+    require(activityManager.isCurrentActivityNamed("Connections"), "Settings opens owned Connections");
+    auto& library = booksync::offlineLibrary();
+    booksync::ConnectionView view;
+    library.readConnections(view);
+    if (view.scene != booksync::ConnectionScene::WifiList) return false;
+    require(view.networkCount > 0, "Connections scan returns synthetic APs");
+    require(tailnet_service_permitted(), "Connections scan lease");
+    require(!tailnet_display_park(), "foreground Wi-Fi keeps the framebuffer");
+    booksync::ConnectionEntry entry;
+    require(library.connectionCommand({view.epoch, view.revision, booksync::ConnectionAction::Choose, 0}, entry) ==
+                booksync::CommandStatus::Accepted,
+            "choose AP");
+    library.readConnections(view);
+    require(library.connectionCommand({view.epoch, view.revision, booksync::ConnectionAction::Join}, entry) ==
+                booksync::CommandStatus::Accepted,
+            "join AP");
+    return true;
+  }
+  static bool finishConnections() {
+    booksync::ConnectionView view;
+    booksync::offlineLibrary().readConnections(view);
+    require(view.scene != booksync::ConnectionScene::WifiFailed, "synthetic join succeeds");
+    if (view.scene != booksync::ConnectionScene::WifiReady) return false;
+    require(WiFi.status() == WL_CONNECTED, "Settings connection confirmation");
+    activityManager.popActivity();
+    return true;
+  }
   static bool tick() {
     if (!std::getenv("BOOKSYNC_WIFI_LEASE")) return false;
     static unsigned frame = 0;
@@ -69,11 +98,10 @@ struct WifiServiceLeaseScenario {
         openSettingsWifi();
         break;
       case 8:
-        select(TAILNET_JOB_PAIRING);
+        if (!selectConnections()) --frame;
         break;
       case 12:
-        require(WiFi.status() == WL_CONNECTED, "Settings connection confirmation");
-        picker(TAILNET_JOB_PAIRING).onComplete(true);
+        if (!finishConnections()) --frame;
         break;
       case 16:
         require(activityManager.isCurrentActivityNamed("Settings"), "return to Settings");
@@ -115,10 +143,10 @@ struct WifiServiceLeaseScenario {
         openSettingsWifi();
         break;
       case 52:
-        select(TAILNET_JOB_PAIRING);
+        if (!selectConnections()) --frame;
         break;
       case 56:
-        picker(TAILNET_JOB_PAIRING).onComplete(true);
+        if (!finishConnections()) --frame;
         break;
       case 60:
         require(activityManager.isCurrentActivityNamed("Settings"), "return after reader closes");
