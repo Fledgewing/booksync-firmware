@@ -14,6 +14,11 @@ inline Size fit(uint32_t width, uint32_t height, uint16_t maxWidth, uint16_t max
     return {maxWidth, uint16_t(std::max<uint32_t>(1, height * maxWidth / width))};
   return {uint16_t(std::max<uint32_t>(1, width * maxHeight / height)), maxHeight};
 }
+inline bool valid(const CoverBitmap& bitmap) {
+  return bitmap.width && bitmap.height && bitmap.width <= CoverWidth && bitmap.height <= CoverHeight &&
+         (bitmap.bitsPerPixel == 1 || bitmap.bitsPerPixel == 2) &&
+         ((uint32_t(bitmap.width) * bitmap.bitsPerPixel + 7) / 8) * bitmap.height <= bitmap.pixels.size();
+}
 // Area weights use destination-pixel units: no float, temporary image or heap.
 inline uint32_t overlap(uint32_t start, uint32_t end, uint32_t pixel, uint32_t scale) {
   return std::min(end, (pixel + 1) * scale) - std::max(start, pixel * scale);

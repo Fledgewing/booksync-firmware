@@ -372,8 +372,7 @@ class CatalogActivity final : public Activity {
     }
     renderer.drawRect(r.x, r.y, r.width, r.height);
     const CoverBitmap* bitmap = bitmaps_ && index < loaded_.size() && loaded_[index].id ? &bitmaps_[index] : nullptr;
-    if (placeholder || !bitmap || !bitmap->width || !bitmap->height || bitmap->width > CoverWidth ||
-        bitmap->height > CoverHeight) {
+    if (placeholder || !bitmap || !cover::valid(*bitmap)) {
       const unsigned pattern = index % 4;
       if (pattern == 1 && !placeholder) {
         for (int y = r.y + 1; y + 1 < r.y + r.height; ++y)

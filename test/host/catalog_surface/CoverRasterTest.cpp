@@ -69,3 +69,18 @@ TEST(CoverRaster, FourLevelTileRetainsGraysAndToneCurveProtectsEndpoints) {
       EXPECT_EQ(cover::four(255, x, y), 3);
     }
 }
+
+TEST(CoverRaster, RejectsOversizedTwoBitPayloadWithoutGrowingStorage) {
+  CoverBitmap bitmap;
+  bitmap.width = CoverWidth;
+  bitmap.height = CoverHeight;
+  EXPECT_TRUE(cover::valid(bitmap));
+  bitmap.bitsPerPixel = 2;
+  EXPECT_FALSE(cover::valid(bitmap));
+  bitmap.width = CoverTileWidth;
+  bitmap.height = CoverTileHeight;
+  EXPECT_TRUE(cover::valid(bitmap));
+  EXPECT_EQ(bitmap.pixels.size(), 3072u);
+  bitmap.bitsPerPixel = 4;
+  EXPECT_FALSE(cover::valid(bitmap));
+}
