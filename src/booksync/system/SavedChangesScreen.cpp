@@ -216,7 +216,7 @@ class SavedChangesActivity final : public Activity {
     const char* labels[] = {I18N.get(label(scene, 0)), I18N.get(label(scene, 1))};
     const auto controls = actionLayout();
     kit::drawActions(renderer, f, controls, labels, 0, mappedInput.hasTouch() ? -1 : focus);
-    kit::footer(renderer, f, tr(STR_SAVED_CHANGES));
+    kit::footer(renderer, f, tr(STR_SAVED_CHANGES), f.touch ? nullptr : tr(STR_SAVED_BUTTON_HINT));
 #ifdef SIMULATOR
     ++paints;
     paintedScene = scene;
