@@ -257,4 +257,4 @@ firmware, or replacing the SD card may require reinstalling them.
 
 ### Firmware key-name storage
 
-Generated translation metadata shares repeated key-name prefixes in flash. The installer compares both the prefix and suffix after looking up the complete stable key hash; a hash match alone never admits a key. English hashes, string IDs and the on-card language-cache encoding remain unchanged. Existing installed languages need no cache reset. Rendering still reads the same cached strings and performs no key-name reconstruction.
+Generated translation metadata shares repeated key-name prefixes in flash. The installer compares both the prefix and suffix after looking up the complete stable key hash; a hash match alone never admits a key. English hashes, string IDs and the on-card language-cache encoding remain unchanged. Existing installed languages need no cache reset. Both stable hashes are derived from the shared name and immutable English text only during language installation/opening, saving 16 flash bytes per key. This adds cold hashing work; rendering still reads the same cached strings and performs no key-name reconstruction or hashing.
