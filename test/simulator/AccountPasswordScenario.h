@@ -141,6 +141,11 @@ inline bool tick() {
       check(view.scene == AccountScene::Failed);
     else
       check(view.scene == AccountScene::In && library.accountView().signedIn && KOREADER_STORE.getAccountSession());
+    if (view.scene == AccountScene::In) {
+      const auto account = library.accountView();
+      check(account.syncSupported && account.catalogSupported);
+      check(account.syncReady && account.catalogReady && view.account.syncReady && view.account.catalogReady);
+    }
     settled = f;
     stage = 4;
   }

@@ -15,6 +15,11 @@ struct AccountSnapshot {
   uint32_t syncOwner = 0;
   uint32_t acquisitionOwner = 0;
   AuthCapabilities capabilities{};
+  // Account-screen availability includes services supported by a verified
+  // account session. Connector readiness above still proves separate usable
+  // credentials for sync/catalog workers; capabilities never mint a login.
+  bool syncAvailable() const { return syncReady || (signedIn && capabilities.sync); }
+  bool acquisitionAvailable() const { return acquisitionReady || (signedIn && capabilities.acquisition); }
 };
 // One instance on the serial worker, never shared with paint/main-loop callers.
 // Requests carry the epoch captured when submitted. Publish copies of snapshot()

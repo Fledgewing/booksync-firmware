@@ -233,9 +233,11 @@ void AccountPassword::project(AccountView& out) const {
   const auto state = authority_.snapshot();
   out.ticket = state.ticket;
   out.signedIn = state.signedIn;
-  out.accountSupported = true;
-  out.syncReady = state.syncReady;
-  out.catalogReady = state.acquisitionReady;
+  out.accountSupported = state.capabilities.account;
+  out.syncSupported = state.capabilities.sync;
+  out.catalogSupported = state.capabilities.acquisition;
+  out.syncReady = state.syncAvailable();
+  out.catalogReady = state.acquisitionAvailable();
 }
 bool AccountPassword::adopt(DeliveryTicket expected, AccountView& out) {
   const auto state = authority_.snapshot();

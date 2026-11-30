@@ -7,7 +7,8 @@ using namespace booksync;
 using namespace booksync::server;
 namespace {
 struct Authority : AuthAdapter {
-  AuthCapabilities authCapabilities() const override { return {true, true, true}; }
+  AuthCapabilities caps{true, true, true};
+  AuthCapabilities authCapabilities() const override { return caps; }
 };
 struct Store : AccountSessionStore {
   std::unique_ptr<AccountSession> saved;
@@ -75,6 +76,10 @@ TEST_F(PasswordTest, NativePasswordRouteStagesOnlyAndUsesExistingStoreOnAdoption
   EXPECT_STREQ(store.saved->access.data(), "test-access");
   EXPECT_TRUE(authority.snapshot().signedIn);
   EXPECT_TRUE(view.signedIn);
+  EXPECT_TRUE(view.syncReady);
+  EXPECT_TRUE(view.catalogReady);
+  EXPECT_FALSE(authority.snapshot().syncReady);
+  EXPECT_FALSE(authority.snapshot().acquisitionReady);
   EXPECT_EQ(view.ticket.epoch, 1u);
 }
 TEST_F(PasswordTest, FailedCheckpointOrStaleOwnerDoesNotAdopt) {
@@ -130,6 +135,24 @@ TEST_F(PasswordTest, ChecksStoredTokenAgainstNativeMeWithoutPublishingSecrets) {
   EXPECT_TRUE(http.body.empty());
   EXPECT_TRUE(adapter.adopt(authority.snapshot().ticket, view));
   EXPECT_EQ(store.writes, 1u);
+}
+TEST_F(PasswordTest, DisplayAvailabilityFollowsAdapterCapabilitiesWithoutMintingConnectorCredentials) {
+  for (const auto caps : {AuthCapabilities{true, false, false}, AuthCapabilities{true, true, false},
+                          AuthCapabilities{true, false, true}}) {
+    auth.caps = caps;
+    login();
+    AccountView view;
+    ASSERT_TRUE(adapter.adopt(authority.snapshot().ticket, view));
+    EXPECT_EQ(view.syncSupported, caps.sync);
+    EXPECT_EQ(view.catalogSupported, caps.acquisition);
+    EXPECT_EQ(view.syncReady, caps.sync);
+    EXPECT_EQ(view.catalogReady, caps.acquisition);
+    EXPECT_EQ(authority.snapshot().syncOwner, 0u);
+    EXPECT_EQ(authority.snapshot().acquisitionOwner, 0u);
+    ASSERT_TRUE(adapter.expire(authority.snapshot().ticket, view));
+    EXPECT_FALSE(view.syncReady);
+    EXPECT_FALSE(view.catalogReady);
+  }
 }
 TEST(AccountBody, EscapesAndReplaysChunkedInputWithoutAllocatingPayload) {
   AccountBody body{"quoted\"user", "slash\\and\ncontrol", false};
