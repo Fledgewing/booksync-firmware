@@ -12808,12 +12808,13 @@
         "activities/Activity.h",
         "booksync/services/OfflineLibrary.h",
         "booksync/ui/reminders/Settings.h",
+        "components/BookSyncPresentation.h",
         "components/UITheme.h",
         "cstdio",
         "cstring",
         "fontIds.h"
       ],
-      "rationale": "R1 Settings lifecycle snapshot and bounded unsaved draft, explicit Library-only mutations; native drawing/input adapter has no storage, protocol, timer or scheduler access.",
+      "rationale": "R1 Settings lifecycle snapshot and bounded unsaved draft, explicit Library-only mutations and the shared presentation kit; native drawing/input adapter has no storage, protocol, timer or scheduler access.",
       "role": "system"
     },
     "src/booksync/system/ReminderSettingsScreen.h": {
