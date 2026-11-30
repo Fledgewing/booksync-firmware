@@ -28,6 +28,11 @@ class StackContract(unittest.TestCase):
         wrapper = source[source.index('esp_err_t __wrap_esp_wifi_init('):]
         self.assertLess(wrapper.index('!tailnet_service_permitted()'), wrapper.index('__real_esp_wifi_init('))
         self.assertIn('return ESP_ERR_INVALID_STATE;', wrapper)
+    def test_large_radio_tier_requires_actual_framebuffer_release(self):
+        source = (ROOT/'tailnet/shim/TailnetWifiMem.c').read_text()
+        tier = source.split('static wifi_tier_t tierForJob(', 1)[1].split('return tier;', 1)[0]
+        self.assertIn('job != TAILNET_JOB_NONE && tailnet_display_park()', tier)
+
     def test_logout_cannot_spawn_a_worker_while_reading(self):
         source = (ROOT/'tailnet/shim/Tailnet.cpp').read_text()
         begin = source.index('bool workerWanted(Request r)')

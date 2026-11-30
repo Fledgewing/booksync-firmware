@@ -3,16 +3,16 @@
 
 #include <HalDisplay.h>
 #include <Logging.h>
+#include <WiFi.h>
 
 #include "Worker.h"
 #include "activities/Activity.h"
 #ifndef SIMULATOR
-#include <WiFi.h>
-
 #include "Tailnet.h"
 #endif
 namespace booksync {
 namespace {
+unsigned foregroundOwners = 0;
 MemorySnapshot memory(void*) { return memorySnapshot(); }
 bool park(void*) {
   RenderLock lock;
@@ -42,13 +42,13 @@ bool stop(void*) {
   if (!pollNetworkWorker()) return false;
 #ifndef SIMULATOR
   if (!tailnet_service_stop_and_wait(100)) return false;
+#endif
   // No Wi-Fi teardown under live MicroLink tasks. The esp_wifi_stop wrap also
   // checks transport shutdown; false leaves phase/display ownership intact.
   if (!WiFi.mode(WIFI_OFF)) {
     LOG_ERR("ADMISSION", "Wi-Fi teardown incomplete");
     return false;
   }
-#endif
   return true;
 }
 }  // namespace
@@ -61,6 +61,27 @@ Admission& networkAdmission() {
   static Admission admission({nullptr, memory, park, restore, stop}, needsDisplay);
   return admission;
 }
+bool acquireForegroundNetwork(tailnet_service_job_t job) {
+  auto& admission = networkAdmission();
+  if (foregroundOwners) {
+    if (!admission.permitted() || admission.finishing()) {
+      LOG_ERR("ADMISSION", "Foreground service %u cannot share a revoked/draining lease", unsigned(job));
+      return false;
+    }
+  } else {
+    const auto result = admission.begin(job, false);
+    if (result != AdmissionResult::Admitted) {
+      LOG_ERR("ADMISSION", "Foreground service %u refused: %u", unsigned(job), unsigned(result));
+      return false;
+    }
+  }
+  ++foregroundOwners;
+  return true;
+}
+void releaseForegroundNetwork() {
+  if (foregroundOwners && --foregroundOwners == 0) networkAdmission().finish();
+}
+bool foregroundNetworkActive() { return foregroundOwners != 0; }
 void setNetworkReading(bool reading) { networkAdmission().setReading(reading); }
 bool networkDisplayReady() { return networkAdmission().displayReady(); }
 void networkAdmissionTick() {

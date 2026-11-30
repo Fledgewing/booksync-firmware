@@ -53,6 +53,9 @@ enum class WifiSelectionState {
  * The onComplete callback receives true if connected successfully, false if cancelled.
  */
 class WifiSelectionActivity final : public Activity {
+#ifdef SIMULATOR
+  friend struct WifiServiceLeaseScenario;
+#endif
   ButtonNavigator buttonNavigator;
 
   WifiSelectionState state = WifiSelectionState::SCANNING;
@@ -158,6 +161,7 @@ class WifiSelectionActivity final : public Activity {
   void onComplete(bool connected);
 
  public:
+  tailnet_service_job_t networkJob() const override { return TAILNET_JOB_PAIRING; }
   explicit WifiSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool autoConnect = true,
                                  bool useReaderButtonHints = false);
   void onEnter() override;
