@@ -8,7 +8,7 @@ rows={
  'crash-summary':('summary','crash-summary'), 'crash-empty':('empty','crash-empty'),
  'diagnostics':('export','diagnostics'), 'export-confirm':('export','export-confirm'),
  'export-progress':('export','export-progress'), 'export-done':('export','export-done'),
- 'export-failed':('failed','export-failed'), 'recovery-start':('basic','recovery-start'),
+ 'export-failed':('storage','export-failed'), 'recovery-start':('basic','recovery-start'),
  'report-clear':('clear','report-clear'), 'first-run':('first','first-run'),
  'upgrade-news':('news','upgrade-news'), 'recovery-active':('basic','recovery-active')}
 def png(pgm,target):
@@ -21,8 +21,8 @@ def png(pgm,target):
 for p in root.glob('live/**/*.pgm'):png(p,p.with_suffix('.png'))
 (root/'mockup').mkdir(exist_ok=True);(root/'before').mkdir(exist_ok=True)
 manifest={'baseline':'origin/main 06e66e2fd95ea2be5d3dc6e419067233e1431135','source':'Orbify origin/feature/0.12.1 c8c514c5feb7a77d5e68748cb1677024d670465d','rows':{}}
-body=['<!doctype html><meta charset="utf-8"><title>C5 restart reports and getting started</title><style>body{font:16px system-ui;margin:24px}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:10px;vertical-align:top}img{max-width:360px;width:100%;height:auto}p{max-width:1000px}.note{background:#fff5d1;padding:14px}</style><h1>C5 — restart reports and getting started</h1><p>Unretouched source mockups and simulator framebuffers. No devices accessed. Source mockup review/provenance stamps are not product UI. The before frame is the actual baseline Settings screen: all C5 routes were absent, so it is intentionally repeated rather than fabricating a baseline state. New UI remains subject to maintainer visual review.</p>']
-body.append('<p class="note">11 C5 rows close implementation parity; capture approval is pending. The export-failed Storage destination needs a maintainer decision. Failure, source retention, tested retry and Back are implemented; unavailable Storage navigation stays on the failure screen. <a href="https://github.com/Fledgewing/booksync-firmware/pull/116">Service #116</a> · <a href="https://github.com/Fledgewing/booksync-firmware/pull/122">UI #122</a>.</p>')
+body=['<!doctype html><meta charset="utf-8"><title>C5 restart reports and getting started</title><style>body{font:16px system-ui;margin:24px}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:10px;vertical-align:top}img{max-width:360px;width:100%;height:auto}p{max-width:1000px}.note{background:#fff5d1;padding:14px}</style><h1>C5 — restart reports and getting started</h1><p>Unretouched source mockups and simulator framebuffers. No devices accessed. Source mockup review/provenance stamps are not product UI. The before frame is the actual baseline Settings screen: all C5 routes were absent, so it is intentionally repeated rather than fabricating a baseline state. The coordinator approved the original Pro and Classic comparisons; follow-up Storage views and X3 are supplied for review.</p>']
+body.append('<p class="note">12 C5 rows close implementation parity. Coordinator approved the Pro and Classic mockup comparisons and settled Storage as the device Storage screen. The added live Storage / Back / successful retry captures below cover all three profiles. X3 and added Storage views remain available for review. <a href="https://github.com/Fledgewing/booksync-firmware/pull/116">Service #116</a> · <a href="https://github.com/Fledgewing/booksync-firmware/pull/122">UI #122</a>.</p>')
 for state,(mode,label) in rows.items():
  shutil.copyfile(audit/'mockup'/f'{state}.png',root/'mockup'/f'{state}.png')
  shutil.copyfile(root.parents[2]/'HOMEMENU012/x4-pro-simulator/before/menu.png',root/'before'/f'{state}.png')
@@ -50,6 +50,15 @@ for profile in ('x4-classic-simulator','simulator-X3'):
   body += [f'<td><a href="{p.relative_to(root)}"><img loading="lazy" src="{p.relative_to(root)}"></a></td>' for p in paths]
   body += ['</tr></table>']
  body.append('</details>')
+body.append('<h2 id="storage-follow-up">Settled Storage navigation — live follow-up</h2><p>The same read-only Storage screen opens from failed export and Settings. Back restores the exact failed report; Try again succeeds after repairing the simulated card path. The scenario compares original report-ledger bytes and preserves reading/pending data.</p>')
+manifest['storage_follow_up']={}
+for profile in ('x4-pro-simulator','x4-classic-simulator','simulator-X3'):
+ paths=[root/'live'/profile/'storage'/f'{label}.png' for label in ('export-failed','storage','storage-back','retry-done','settings-storage-entry','settings-storage','back')]
+ assert all(p.is_file() for p in paths),profile
+ manifest['storage_follow_up'][profile]=[str(p.relative_to(root)) for p in paths]
+ body.append(f'<h3>{profile}</h3><table><tr>')
+ body += [f'<td>{p.stem}<br><a href="{p.relative_to(root)}"><img loading="lazy" src="{p.relative_to(root)}"></a></td>' for p in paths]
+ body.append('</tr></table>')
 body+=['<p>Each live mode directory also contains its scenario.log, geometry.txt, real service transitions and a Back capture. No fixture Library supplies screen states. Export failure uses an actual unusable simulated-card directory. A simulated reset evidence port supplies panic/no-panic at boot.</p>']
 (root/'index.html').write_text('\n'.join(body))
 (root/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')

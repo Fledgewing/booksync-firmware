@@ -58,8 +58,12 @@ reuses the existing B2 presentation and sync intent.
 
 Captures are outside the repository under the requested `captures/sl-C5/` root.
 The index presents all twelve approved mockups, an actual baseline Settings
-frame (the C5 routes did not exist), and each live after state. The export-failed Storage destination remains a precise maintainer decision: the approved C5 gallery labels the action but defines no destination screen or entry contract. Retry and Back are implemented; no unsupported destination is presented as working. Scenario logs
-and measured text geometry accompany the original PGM/PNG framebuffers.
+frame (the C5 routes did not exist), and each live after state. The coordinator
+approved Pro and Classic captures and settled the export-failed Storage action:
+it opens the device Storage screen, also available at Settings → Storage.
+The inspected C4 branch has card services but no Storage screen, so this slice
+supplies the approved minimal read-only view. Scenario logs and measured text
+geometry accompany the original PGM/PNG framebuffers.
 Simulator reset evidence and card failure are synthetic; the Library, recovery
 service, store, input routing, rendering and Back behavior are production code.
 No fixture Library supplies a scene or fabricates a successful operation.
@@ -67,34 +71,42 @@ No fixture Library supplies a scene or fabricates a successful operation.
 Focused tests cover retention, dedup, deletion, corrupt/full storage, every
 publication cut, stale/duplicate/closed commands, export failure/retry and the
 basic verifier. The service/store uses bounded static control/codec data and no
-new task, payload heap allocation or framebuffer. The activity has one fallible
-ActivityManager-owned allocation, bounded at 512 bytes, because its lifetime
-spans loop calls. Compiler/linked size gates do not measure hardware heap or
+new task, payload heap allocation or framebuffer. Recovery has one fallible
+ActivityManager-owned allocation, bounded at 512 bytes, and the optional Storage
+child is separately bounded at 256 bytes, because their lifetimes span loop calls. Compiler/linked size gates do not measure hardware heap or
 whole-call-chain stack watermarks.
 
 ## Parity and validation receipt
 
-The shared external gap table now closes eleven C5 implementation rows. All
-actual presentations still need maintainer capture review. `export-failed`
-retains one decision: its approved **Storage** destination/entry contract.
-Actual card failure, source retention, retry service behavior and Back are
-implemented; unavailable Storage navigation remains on the failure screen.
+The shared external gap table closes all twelve C5 implementation rows. The
+coordinator approved Pro and Classic captures and specified the Storage
+navigation. The failed report remains live underneath a read-only Storage
+child; Back restores the same owner/revision/report and Try again focus.
+Settings opens the same screen. There are no remaining C5 destination decisions.
+X3 and the added Storage captures are supplied for review.
 
 | States | Result |
 | --- | --- |
 | `crash-summary`, `crash-empty`, `diagnostics` | Live Library views and Back verified. |
 | `export-confirm`, `export-progress`, `export-done` | Actual local publication and modal Back verified. |
-| `export-failed` | Live failure/Back and tested retry; Storage destination decision remains. |
+| `export-failed` | Actual failure → shared Storage → exact failed report → successful Try again; Settings Storage and Back verified. |
 | `recovery-start`, `recovery-active` | Verified volatile policy, cancellation and normal next start. |
 | `report-clear` | Real deletion, preserved pending/book data, Back and restart verified. |
 | `first-run`, `upgrade-news` | Home gating, checkpoint, setup/review destinations and Back verified. |
 
-- Sixteen focused recovery/store host tests pass, including every publication
+- Seventeen focused recovery/store host tests pass, including every publication
   and deletion-cleanup cut, five-report retention, source identity from multiple
   software builds, failed checkpoints, duplicate/stale/closed commands and the
-  basic verifier.
-- Pro, Classic and X3 each pass sixteen live scenarios plus five normal-reboot
-  checks. The additional affected export scenario refreshes the real catalog,
+  basic verifier. The pinned SDK's production storage/stream host test also
+  passes its checked empty/error/cache-retry geometry cases.
+- The initial Pro, Classic and X3 receipt has sixteen live scenarios plus five
+  normal-reboot checks per profile. The affected `failed` scenario and new live
+  `storage` scenario are rerun on all three profiles for the coordinator follow-up.
+  The new scenario verifies the ledger is byte-identical during/after Storage
+  and Back restores identical failed-report framebuffer pixels on each profile,
+  repairs the synthetic card failure and retries successfully, then checks the
+  shared Settings entry and Back. The additional affected export scenario
+  refreshes the real catalog,
   proves its generation advances and counts the preserved TXT without counting
   the owned recovery export. No fixture Library supplies a state or success.
 - UI/server boundaries pass, including 22 rejection tests, isolated UI
@@ -104,15 +116,16 @@ implemented; unavailable Storage navigation remains on the failure screen.
   absent before-state screens are not fabricated. Source screenshots retain
   original device/gallery dimensions and usable-area differences.
 
-The unchanged required free app-slot reserve is **131,072 bytes**. The latest
+The unchanged required free app-slot reserve is **131,072 bytes**; C3 retains
+**3,200 additional bytes**. The latest
 physical builds and `tools/ci/measure.py` include partition, map, retired-writer
 and emitted C5 stack-frame checks. These measurements cover this slice; combined
 parallel-slice images still need their own unchanged reserve gate.
 
 | Image | Bytes | Free slot bytes | Linked static RAM |
 | --- | ---: | ---: | ---: |
-| C3 / X3–X4 | 6,417,136 | 136,464 | 92,828 |
-| X4 Pro | 6,222,288 | 331,312 | 154,072 |
+| C3 / X3–X4 | 6,419,328 | 134,272 | 92,868 |
+| X4 Pro | 6,224,512 | 329,088 | 154,112 |
 
 | Maximum emitted C5 frame | C3 | X4 Pro | Gate |
 | --- | ---: | ---: | ---: |
@@ -120,12 +133,13 @@ parallel-slice images still need their own unchanged reserve gate.
 | Runtime | 192 | 96 | 256 |
 | Store | 256 | 256 | 512 |
 | Screen | 256 | 352 | 1,024 |
+| Read-only Storage screen | 192 | 208 | 1,024 |
 
 C3 frame evidence comes from final LTO output; Pro's ordinary emitted frames
 are collected when those sources are not in LTO. These are per-function frames,
 not whole-call-chain stack high-water marks. No hardware heap, largest-block or
 PSRAM measurements are claimed. Hardware images embed committed source
-`0f37e488`; subsequent receipt/documentation changes do not alter firmware code.
+`cc429cd7`; subsequent receipt/documentation changes do not alter firmware code.
 Local test builds intentionally use the repository's 0.0.0 test identity; each
 report also records the compiled source prefix and C3/S3 profile.
 
@@ -147,3 +161,27 @@ with a book open versus Home. Repeat with X3 buttons, expecting the bounded
 summary and no full core dump, and Classic button focus. Inspect internal heap,
 largest allocatable block and task stack high-water marks. No EPUB cache reset
 is required. No device has been accessed by this slice.
+
+## Settled Storage destination — coordinator follow-up
+
+The UI talks only to `Library::submit(OpenStorage)` and its `storageStatus()`
+value. A pure tested service projects mounted/missing/unknown card facts and
+free bytes; it distinguishes unavailable geometry from a full card. The runtime
+reads `HalStorage::ready/startupError/totalBytes` and the checked `usedBytes(out)`
+once per foreground visit. The thin checked overload forwards the pinned SDK's
+existing checked count under the HAL lock, so an I/O failure never looks like an
+empty card. Native HAL uses its existing UINT64_MAX failure sentinel instead.
+The snapshot is guarded against reader, USB and network ownership. It does
+not mount, format, eject, enumerate or write to the card. Card status describes
+the HAL's mounted/startup evidence, not a new hot-plug detector.
+
+The Library retains at most a 24-byte snapshot and one callback pointer. One
+fallible ActivityManager-owned Storage activity is bounded at 256 bytes, because
+it must survive across loops; it reuses the existing renderer/framebuffer and
+allocates no task, payload or file handle. Paint uses only its cached snapshot.
+
+Hardware follow-up (no devices accessed here): on Pro and Classic/X3, cause a
+local export failure, open Storage, inspect card/free space, press Back and
+confirm the original failure and Try again remain. Restore the card condition,
+retry successfully, and confirm Settings → Storage returns to Settings on Back.
+No EPUB cache reset is needed.
