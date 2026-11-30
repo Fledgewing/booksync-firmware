@@ -12,6 +12,7 @@
 #include <cstdlib>
 
 #include "AccountScreen.h"
+#include "SeriesScreen.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "booksync/services/LocalLibrary.h"
@@ -19,11 +20,6 @@
 #include "booksync/ui/Catalog.h"
 #include "components/BookSyncPresentation.h"
 #include "components/UITheme.h"
-#ifdef SIMULATOR
-#include <cstdlib>
-
-#include "SeriesScreen.h"
-#endif
 #include "fontIds.h"
 namespace booksync {
 namespace {
@@ -121,6 +117,7 @@ const char* errorTitle(DownloadError error) {
 }
 class CatalogActivity final : public Activity {
   Library& library_;
+  SeriesHeaderStatus headerStatus_{};
   CatalogRoute entry_{};
   std::unique_ptr<CatalogSurface> catalog_;
   // S3-only optional decoded thumbnails: <=24.1 KiB, once per foreground
@@ -528,6 +525,7 @@ class CatalogActivity final : public Activity {
       }
     }
 #endif
+    drawSeriesHeaderStatus(renderer, bounds.x, bounds.y, bounds.width, headerStatus_);
     const int backX = bounds.x + f.unit(16), backY = back.y + back.height / 2;
     renderer.drawLine(backX + f.unit(7), backY - f.unit(9), backX, backY);
     renderer.drawLine(backX, backY, backX + f.unit(7), backY + f.unit(9));
@@ -968,6 +966,7 @@ class CatalogActivity final : public Activity {
       : Activity("Library", renderer, input), library_(library), entry_(entry) {}
   void onEnter() override {
     Activity::onEnter();
+    headerStatus_ = readSeriesHeaderStatus(library_);
     ownsLocal_ = !localLibraryActive();
     enterLocalLibrary();
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
@@ -1036,6 +1035,11 @@ class CatalogActivity final : public Activity {
     {
       RenderLock lock;
       bool update = catalog_->pollCatalog();
+      if (catalog_->catalogSeriesGroups()) {
+        const auto status = readSeriesHeaderStatus(library_);
+        update = (status != headerStatus_) || update;
+        headerStatus_ = status;
+      }
       if (!catalog_->catalogLive()) {
         finish();
         return;

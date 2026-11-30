@@ -35,6 +35,8 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
         raise SystemExit(f'F36c surfaces failed: {profile}\n{log[-4000:]}')
     if log.count('Series Back PASS:') != 31:
         raise SystemExit('missing per-state Series Back proof')
+    unknown = json.loads((out/'status-unknown.json').read_text())
+    assert unknown and not any(b['text'] in ('22:00', '100%') for b in unknown)
     if log.count('Series text geometry PASS:') != 32:
         raise SystemExit('missing geometry proof for one or more Series states')
     geometry_files = sorted(out.glob('*.geometry.json'))

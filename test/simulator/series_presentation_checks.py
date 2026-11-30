@@ -35,6 +35,9 @@ def check_header(capture, boxes):
              and b['y'] < title['y'] + title['height']]
     assert len(links) == 1, (capture.stem, 'plain Back link missing')
     back = links[0]
+    for label in ('22:00', '100%'):
+        values = [b for b in boxes if b['text'] == label]
+        assert len(values) == 1 and values[0]['y'] + values[0]['height'] < back['y'], (capture.stem, label)
     width, height, pixels = read_pixels(capture)
     assert back['x'] + back['width'] < title['x']
     # Only the link's measured glyph ink belongs in this part of the header.

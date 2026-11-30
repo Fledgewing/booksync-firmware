@@ -103,7 +103,7 @@ not establish which Library publication was available.
    and a “Not in a series” group. F36c `series-group-context` specifies two
    four-cover cards at the same entry. The merged #74 implementation routes
    every Series group location through the latter (`Catalog.h:62`,
-   `CatalogScreen.cpp:1129`). Maintainer must choose precedence or approve
+   `CatalogScreen.cpp:1131`). Maintainer must choose precedence or approve
    distinct entry routes. This PR retains the existing F36c route while the
    decision is pending; it does not call those two F36a states matched.
 2. **Ready presentation is not live provider proof.** The native facade
@@ -129,8 +129,10 @@ now draws `No books here yet.`; unavailable collection metadata no longer prints
 `0 collections`. Saved-list rows use the mockup’s small rounded corners. Series
 Review/Start actions stay outlined; invalid count submissions retain the ordinary
 Review action and stay in the editor. File/queue choices use compact rounded
-rectangles, and page error/Retry spacing follows F36c. There are no new runtime
-allocations, persistent fields, network calls or second framebuffers.
+rectangles, and page error/Retry spacing follows F36c. The F36c status strip now shows known clock/battery values through the existing
+Library interface. Each foreground activity caches at most eight bytes so paint
+never reads the provider; unknown values leave the strip blank. There are no new
+runtime allocations, persistent fields, network calls or second framebuffers.
 
 Maintainer-only hardware follow-up (agents have not touched any device): on
 X4 Pro open Library with a saved catalog, then Authors, On card, saved lists and

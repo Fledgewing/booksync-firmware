@@ -50,6 +50,25 @@ inline constexpr const char* Names[] = {"series-ready",
                                         "series-canceled",
                                         "series-complete"};
 struct Fixture : Library {
+  bool headerStatusKnown = true;
+  ClockStatus clockStatus() const override {
+    ++reads;
+    if (!headerStatusKnown) return {};
+    ClockStatus value;
+    value.evidence = ClockEvidence::Retained;
+    value.utcSeconds = 1;
+    value.local.year = 2026;
+    value.local.hour = 22;
+    return value;
+  }
+  DeviceSnapshot deviceStatus() const override {
+    ++reads;
+    if (!headerStatusKnown) return {};
+    DeviceSnapshot value;
+    value.battery.supported = value.battery.percentKnown = true;
+    value.battery.percent = 100;
+    return value;
+  }
   uint8_t scene = 0;
   mutable uint32_t reads = 0;
   uint32_t writes = 0, opens = 0;
@@ -468,6 +487,13 @@ inline bool tick() {
     if (!parent || !parent->catalogSeriesGroups() || parent->catalogFocus() != 0 ||
         parent->catalogGroupPreviewCount(0) != 4 || fixture.opens || groups.opens || groups.connects)
       std::_Exit(41);
+    groups.headerStatusKnown = false;
+  }
+  if (f == contextFrame + 44) {
+    if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(44);
+    RenderLock lock;
+    const auto unknown = std::filesystem::path(directory) / "status-unknown.json";
+    seriesScenarioGeometry(unknown.c_str());
     LOG_INF("BSS",
             "BookSync F36c surfaces PASS: 31 approved Series captures; full Library group context; header entry/Back "
             "PASS; paint reads=0; implicit opens=0");

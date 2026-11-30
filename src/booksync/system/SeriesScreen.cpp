@@ -65,6 +65,7 @@ bool textGeometryInvariant() {
 #endif
 class SeriesActivity final : public Activity {
   Library& library_;
+  SeriesHeaderStatus headerStatus_{};
   Series series_;
   SeriesRequest initial_{};
   uint8_t focus_ = 0, scroll_ = 0;
@@ -371,6 +372,7 @@ class SeriesActivity final : public Activity {
   Rect headerSearchTarget() const { return chrome().icon(); }
   void header() const {
     auto s = safe();
+    drawSeriesHeaderStatus(renderer, s.x, s.y, s.width, headerStatus_);
     s.y += seriesScale(16);
     const auto target = headerSearchTarget();
     const int cy = target.y + target.height / 2;
@@ -977,6 +979,7 @@ class SeriesActivity final : public Activity {
     scenarioActivity = this;
 #endif
     Activity::onEnter();
+    headerStatus_ = readSeriesHeaderStatus(library_);
     // Nominal advance can omit a descender pixel; reserve the measured glyph band.
     const auto measuredLine = [&](int font) {
       GfxRenderer::TextVerticalBounds body, extent;
@@ -1004,14 +1007,16 @@ class SeriesActivity final : public Activity {
   }
   void loop() override {
     RenderLock lock;
-    bool changed = false;
+    const auto status = readSeriesHeaderStatus(library_);
+    bool changed = status != headerStatus_;
+    headerStatus_ = status;
     const auto previous = series_.scene();
     const auto previousFile = series_.flow().fileRow;
     const auto previousMembers = series_.members().count;
     const auto now = millis();
     if (now - lastPoll_ >= 1000 || series_.pending() || series_.loading()) {
       lastPoll_ = now;
-      changed = series_.pollSeries();
+      changed = series_.pollSeries() || changed;
     }
     changed = prepareCovers() || changed;
     int x = 0, y = 0;
@@ -1272,6 +1277,41 @@ class SeriesActivity final : public Activity {
 };
 static_assert(sizeof(SeriesActivity) <= 56 * 1024);
 }  // namespace
+SeriesHeaderStatus readSeriesHeaderStatus(const Library& library) {
+  SeriesHeaderStatus value;
+  const auto clock = library.clockStatus();
+  if (clock.hasDateTime() && clock.local.hour < 24 && clock.local.minute < 60) {
+    value.timeKnown = true;
+    value.hour = clock.local.hour;
+    value.minute = clock.local.minute;
+  }
+  const auto battery = library.deviceStatus().battery;
+  if (battery.supported && battery.percentKnown && battery.percent <= 100) {
+    value.batteryKnown = true;
+    value.percent = uint8_t(battery.percent);
+  }
+  return value;
+}
+void drawSeriesHeaderStatus(GfxRenderer& renderer, int x, int y, int width, const SeriesHeaderStatus& status) {
+  namespace kit = BookSyncPresentation;
+  const kit::Frame frame{Rect{x, y, width, 16}, false, false};
+  char label[12];
+  if (status.timeKnown) {
+    std::snprintf(label, sizeof(label), tr(STR_HOME_CLOCK_TIME_FORMAT), unsigned(status.hour), unsigned(status.minute));
+    kit::text(renderer, frame, Rect{x + frame.unit(14), y, frame.unit(60), frame.unit(16)}, label, kit::Type::Caption);
+  }
+  if (status.batteryKnown) {
+    std::snprintf(label, sizeof(label), tr(STR_SERIES_PERCENT_FORMAT), unsigned(status.percent));
+    const int gx = x + width - frame.unit(30), gy = y + frame.unit(4), gw = frame.unit(15), gh = frame.unit(8);
+    const int labelWidth = renderer.getTextWidth(kit::font(kit::Type::Caption), label);
+    kit::text(renderer, frame, Rect{gx - frame.unit(6) - labelWidth, y, labelWidth, frame.unit(16)}, label,
+              kit::Type::Caption);
+    renderer.drawRect(gx, gy, gw, gh);
+    renderer.fillRect(gx + gw, gy + 2, 2, std::max(1, gh - 4));
+    const int fill = (gw - 4) * status.percent / 100;
+    if (fill) renderer.fillRect(gx + 2, gy + 2, fill, std::max(1, gh - 4));
+  }
+}
 void showSeries(GfxRenderer& renderer, MappedInputManager& input, Library& library, const char* key, BookKey current,
                 bool known) {
   // The bounded cached windows/flow/cover workspace is too large for a task
