@@ -30,6 +30,9 @@ class UpdateFetch final {
   ~UpdateFetch() { io_.close(io_.context); }
   Transfer check(Feed::Release& out);
   Transfer download(const Feed::Release&);
+  bool spaceFor(size_t bytes) {
+    return bytes && bytes <= config_.device.slotBytes && io_.freeBytes(io_.context) >= uint64_t(bytes) + 64 * 1024;
+  }
   bool stored(Feed::Release& out) { return stage_.loadRelease(out); }
 
  private:

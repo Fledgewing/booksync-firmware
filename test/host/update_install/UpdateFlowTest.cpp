@@ -342,8 +342,8 @@ TEST(UpdateFlow, RestoredSelectionsMustPassFreshPreflightBeforeConfirmation) {
   EXPECT_FALSE(valid.flow.restore(valid.fake.release));
   FlowFixture changed;
   changed.fake.image.digest[0] ^= 1;
-  EXPECT_FALSE(changed.flow.restore(changed.fake.release));
-  EXPECT_EQ(changed.flow.updateValue().screen, UpdateScreen::Unavailable);
+  EXPECT_TRUE(changed.flow.restore(changed.fake.release));
+  EXPECT_EQ(changed.flow.updateValue().screen, UpdateScreen::Signature);
   FlowFixture reading;
   reading.fake.state.presentation.reading = true;
   EXPECT_FALSE(reading.flow.restore(reading.fake.release));

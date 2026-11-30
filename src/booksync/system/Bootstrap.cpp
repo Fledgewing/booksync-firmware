@@ -4293,6 +4293,7 @@ class ShellActivity final : public Activity {
       }
     bindWordLookup(std::string_view(Layout::deviceClass()) != "x3");
     publishHomeBook(lastAvailable, title);
+    resumeSavedReadingAfterHomeEntry();
 
     widgets = makeUniqueNoThrow<WidgetHost>(library);
     if (widgets)

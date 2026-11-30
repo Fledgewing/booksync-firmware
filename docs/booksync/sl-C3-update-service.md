@@ -184,3 +184,43 @@ including actual image/proof reads and admitted source worker. They prove stale
 owner/frame refusal, write-before-paint refusal, one-shot restart, uncertain-write
 retirement, exact next-boot result and verified return without rewriting flash.
 They do not qualify a physical device, TLS heap margin or on-device watchdog.
+
+## Owned B3 presentation
+
+`ui/updates/Panel` uses only Library update values and revision-bound commands.
+`system/UpdateScreen` owns the foreground activity, paints with the shared
+BookSync presentation kit and acknowledges only the completed real frame.
+Install, restart and return progress have no actions and refuse Back/Home/sleep.
+The update menu is reached from the owned Settings hub; retained OTA/SD update
+entries on these profiles route here too, so filenames cannot bypass trust.
+
+Storage retires the full update session and worker before opening the child.
+Only a fallible <=1 KiB authenticated offer survives that visit; returning
+rechecks its signature and current free space. Result/news returns reconcile
+actual running bytes again. Details stays local to the same bounded activity.
+Back to book queues a Library intent; Home validates its saved path and consumes
+that intent once before opening the existing reader.
+
+The combined translated vocabulary requires a 2,176-key LanguageCache ceiling.
+Its validation bitsets each grow by 16 bytes, with no cache layout change.
+The screen keeps its <=192-byte formatting buffers in its single <=1 KiB
+fallible Activity allocation. It allocates no framebuffer or payload buffer.
+
+`test/simulator/update_ui.py` drives Settings, real Library commands, the sole
+admitted network worker, Root-signed synthetic feed/artifacts, byte inspection,
+slot writes/readback and the production renderer. Only hardware and transport
+are replaced through SIMULATOR-only private ports. Install/return restart exits
+the process; the next process inspects persistent slots/receipts. An uncertain
+write never produces interrupted/success in the same boot. These scenarios are
+not ESP32 heap, task-watermark or physical-panel evidence.
+
+Hardware verification (maintainer only; this task never accesses devices): on an
+X4 Pro, Classic and X3 use Settings > Updates with the existing saved Wi-Fi
+credentials. Check Preview, cancel during download, retry a failed transfer,
+open Storage and return, choose Later and Back to book, then use an independently
+signed board/layout-correct test artifact for install and next-boot recovery.
+Confirm serial logs contain no credentials, receipts reflect actual running
+hashes, and failed board/layout/signature checks leave the active slot unchanged.
+Measure internal heap/largest block and worker stack watermark; on Pro/Classic
+also check PSRAM without treating it as DMA/internal capacity. No EPUB cache
+reset is needed. Do not publish a release or sign an artifact as part of UI QA.

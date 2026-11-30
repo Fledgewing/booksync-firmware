@@ -2,6 +2,8 @@
 
 ### Added
 
+- BookSync Updates checks the Preview feed, verifies downloads for this reader, installs with visible progress, and reports the next boot. Compatible signed previous versions can be selected without removing saved books. X4 Pro, Classic and X3 use the owned Settings flow.
+
 - BookSync adds owned device controls, a settings code, card/USB ownership screens, saved-font selection and reader dictionary tools. TXT search runs in bounded steps, preserves the reading place on cancel and opens exact matches; unsupported formats explain their limitation.
 - BookSync Settings adds restart reports, recovery export and one-start basic settings, plus optional getting started and Home-only upgrade news. Reports stay local and exclude sign-in secrets; saved reading and settings remain intact.
 
@@ -28,11 +30,11 @@
 - Exported recovery reports stay out of the saved-book catalog.
 
 - A panic restart returns to Home without reopening the failing reader/font path or replacing reading with a crash overlay. The saved book target is preserved, and restart reports open from Settings.
-- BookSync update downloads authenticate the complete feed and staged image, retain validated downloads for later installation, and drain their existing worker on cancellation. Screen integration remains in progress.
+- BookSync update downloads authenticate the complete feed and staged image, retain validated downloads for later installation, and drain their existing worker on cancellation. The owned Settings screens use these verified results.
 
-- BookSync update prerequisites validate signed board/layout metadata and read back the inactive firmware slot before boot selection. Return requires an exact signed compatibility authorization; live screens remain in progress.
+- BookSync update prerequisites validate signed board/layout metadata and read back the inactive firmware slot before boot selection. Return requires an exact signed compatibility authorization; the owned update flow displays the verified results.
 
-- BookSync update preflight distinguishes a missing trust root and rechecks staged bytes before confirmation and installation. The update service contract is tested; live update screens and hardware source registration remain pending.
+- BookSync update preflight distinguishes a missing trust root and rechecks staged bytes before confirmation and installation. The service and hardware port feed the owned update screens.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.

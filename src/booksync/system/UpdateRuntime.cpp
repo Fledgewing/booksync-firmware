@@ -19,6 +19,8 @@ namespace {
 using namespace update;
 uint32_t nextOwner = 0;
 bool attemptedThisBoot = false, reconciledThisBoot = false;
+bool childPrepared = false, revisitResult = false;
+std::unique_ptr<Feed::Release> childOffer;
 #ifdef SIMULATOR
 UpdateScenarioPorts scenario{};
 #endif
@@ -89,6 +91,7 @@ class UpdateSession final {
   UpdateView value() const {
     auto value = flow.updateValue();
     value.revision = cookie();
+    value.canCheck = !attemptedThisBoot;
     return value;
   }
   bool command(UpdateRequest request) {
@@ -124,7 +127,9 @@ static_assert(sizeof(UpdateSession) <= 20 * 1024);
 std::unique_ptr<UpdateSession> session;
 }  // namespace
 bool beginUpdates() {
-  if (session || nextOwner == UINT32_MAX || networkAdmission().isReading()) return false;
+  if (session || nextOwner == UINT32_MAX || networkAdmission().isReading() || networkAdmission().busy() ||
+      networkWorkerRunning())
+    return false;
   Descriptor build;
   bool metadata = embeddedDescriptor(build);
   HalUpdateIo* io = &deviceUpdateIo();
@@ -148,10 +153,21 @@ bool beginUpdates() {
   bindUpdates({session.get(), [](void* p) { return static_cast<UpdateSession*>(p)->value(); },
                [](void* p, UpdateRequest r) { return static_cast<UpdateSession*>(p)->command(r); }});
   bool recovered = false;
-  if (!attemptedThisBoot && !reconciledThisBoot) {
+  if (!attemptedThisBoot && (!reconciledThisBoot || revisitResult)) {
     recovered = session->flow.recover();
     reconciledThisBoot = true;
+    revisitResult = false;
   }
+  if (!recovered && !attemptedThisBoot && childOffer) {
+    const auto device = session->native.device();
+    const auto& offer = *childOffer;
+    if (update_signature::checkDownload(device.root, update_signature::kMinSerial, offer.tagName, offer.firmwareUrl,
+                                        offer.firmwareSha256, offer.firmwareSigned ? offer.firmwareSignature : nullptr,
+                                        device.stem) == update_signature::Result::Ok)
+      recovered = session->flow.resumeOffer(offer, !session->source.spaceFor(offer.firmwareSize));
+  }
+  childOffer.reset();
+  childPrepared = false;
   if (!recovered && !attemptedThisBoot) {
     // Selection workspace already belongs to the serial source. A cached record
     // remains provisional until NativePort/F32 re-inspect the actual image.
@@ -160,12 +176,28 @@ bool beginUpdates() {
       session->native.selectRelease(source);
       recovered = session->flow.restore(source);
     }
-    if (!recovered) session->flow.submit({UpdateAction::Check, session->flow.updateValue().revision});
+    // An explicit Check now action starts the first network request.
   }
   return true;
 }
+void prepareUpdateChild() {
+  if (!session || !session->flow.updateValue().canLeave || networkAdmission().busy()) return;
+  const auto screen = session->flow.updateValue().screen;
+  revisitResult = screen == UpdateScreen::Success || screen == UpdateScreen::Interrupted;
+  if (screen == UpdateScreen::Space && session->flow.childSelection()) {
+    // <=1 KiB persists only across a read-only child. It cannot live on a task
+    // stack; keep the large session/workspaces out of the child's lifetime.
+    childOffer = makeUniqueNoThrow<Feed::Release>(*session->flow.childSelection());
+    if (!childOffer) LOG_ERR("UPDATE", "Cannot preserve child return offer");
+  }
+  childPrepared = true;
+}
 void endUpdates() {
   bindUpdates({});
+  if (!session || !childPrepared) {
+    childOffer.reset();
+    revisitResult = false;
+  }
   session.reset();  // UpdateFlow drains source before its borrowed ports disappear.
 }
 void workUpdates(bool visible) {
@@ -185,6 +217,8 @@ bool updateAwaitingBoot() { return attemptedThisBoot; }
 bool updateScenarioBoot() {
   if (session) return false;
   attemptedThisBoot = reconciledThisBoot = false;
+  childOffer.reset();
+  childPrepared = revisitResult = false;
   return true;
 }
 bool updateScenarioPorts(UpdateScenarioPorts ports) {

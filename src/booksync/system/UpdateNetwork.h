@@ -16,6 +16,7 @@ class UpdateNetwork final {
   );
   ~UpdateNetwork() { cancel(); }
   FlowPorts ports();
+  bool spaceFor(size_t bytes) { return fetch_.spaceFor(bytes); }
   bool restoreSelection() { return fetch_.stored(selection_); }
   const Feed::Release& selection() const { return selection_; }
 #ifdef SIMULATOR

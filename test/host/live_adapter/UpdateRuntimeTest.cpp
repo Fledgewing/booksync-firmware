@@ -45,6 +45,7 @@ struct RuntimeFixture {
   std::string feed, detached, payload, empty;
   const std::string* response = nullptr;
   size_t offset = 0;
+  uint64_t freeBytes = 16 * 1024 * 1024;
   FetchIo transport() {
     return {this,
             [](void* p, const char* url, const char* spool, size_t maximum, bool firmware) {
@@ -69,7 +70,7 @@ struct RuntimeFixture {
             },
             [](void* p) { static_cast<RuntimeFixture*>(p)->response = nullptr; },
             [](void*) { return true; },
-            [](void*) -> uint64_t { return 16 * 1024 * 1024; }};
+            [](void* p) -> uint64_t { return static_cast<RuntimeFixture*>(p)->freeBytes; }};
   }
   void serve() {
     auto selected = update_test::release(signer, target, "0.12.0-preview.2");
@@ -246,7 +247,9 @@ TEST(UpdateRuntime, FreshAuthenticatedSourceReachesPreflightThroughTheRealWorker
   RuntimeFixture f;
   f.serve();
   ASSERT_TRUE(beginUpdates());
-  workUpdates(true);  // queued initial check, no forced public view.
+  f.paint();
+  ASSERT_TRUE(f.command(UpdateAction::Check));
+  workUpdates(true);  // explicit rendered menu command, no forced public view.
   const auto wait = [&](UpdateScreen wanted) {
     const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
     while (f.library.updateView().screen != wanted && std::chrono::steady_clock::now() < until) {
@@ -264,4 +267,58 @@ TEST(UpdateRuntime, FreshAuthenticatedSourceReachesPreflightThroughTheRealWorker
   EXPECT_EQ(f.io.erases, 0u);
   EXPECT_EQ(f.io.selects, 0u);
   EXPECT_LE(card.maxReaders, 1);
+}
+
+TEST(UpdateRuntime, StorageChildRevalidatesThePinnedOfferAndFreshCardCapacity) {
+  RuntimeFixture f;
+  f.serve();
+  ASSERT_TRUE(beginUpdates());
+  f.paint();
+  ASSERT_TRUE(f.command(UpdateAction::Check));
+  const auto wait = [&](UpdateScreen wanted) {
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (f.library.updateView().screen != wanted && std::chrono::steady_clock::now() < until) {
+      f.paint();
+      workUpdates(true);
+      std::this_thread::yield();
+    }
+    EXPECT_EQ(f.library.updateView().screen, wanted);
+  };
+  wait(UpdateScreen::Ready);
+  f.freeBytes = 0;
+  f.paint();
+  ASSERT_TRUE(f.command(UpdateAction::Download));
+  wait(UpdateScreen::Space);
+  prepareUpdateChild();
+  endUpdates();
+  ASSERT_TRUE(beginUpdates());
+  EXPECT_EQ(f.library.updateView().screen, UpdateScreen::Space);
+  prepareUpdateChild();
+  endUpdates();
+  f.freeBytes = 16 * 1024 * 1024;
+  ASSERT_TRUE(beginUpdates());
+  EXPECT_EQ(f.library.updateView().screen, UpdateScreen::Ready);
+  EXPECT_EQ(f.io.erases, 0u);
+  EXPECT_FALSE(networkAdmission().busy());
+}
+TEST(UpdateRuntime, NewsChildReconcilesTheActualRunningVersionAgain) {
+  RuntimeFixture f;
+  f.stage();
+  ASSERT_TRUE(beginUpdates());
+  f.install();
+  f.paint();
+  workUpdates(true);
+  endUpdates();
+  f.io.bootSelected();
+  f.configure(true);
+  ASSERT_TRUE(updateScenarioBoot());
+  ASSERT_TRUE(beginUpdates());
+  ASSERT_EQ(f.library.updateView().screen, UpdateScreen::Success);
+  const auto writes = f.io.writes;
+  prepareUpdateChild();
+  endUpdates();
+  ASSERT_TRUE(beginUpdates());
+  EXPECT_EQ(f.library.updateView().screen, UpdateScreen::Success);
+  EXPECT_EQ(f.io.writes, writes);
+  EXPECT_EQ(f.io.restarts, 1u);
 }

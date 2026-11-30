@@ -32,6 +32,10 @@ class UpdateFlow final {
   bool recover();
   // Cached selection is provisional until F32 re-inspects the actual bytes.
   bool restore(const Feed::Release&);
+  // Only the private owner may resume a still-pinned authenticated offer, after
+  // rechecking its signature and mutable card capacity on return from a child.
+  bool resumeOffer(const Feed::Release&, bool noSpace);
+  const Feed::Release* childSelection() const { return offered_ ? &release_ : nullptr; }
 
  private:
   void show(UpdateScreen);
