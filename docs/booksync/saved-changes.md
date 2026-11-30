@@ -33,8 +33,8 @@ Failure and unknown outcomes retain their journal bytes.
 
 The settings-reset port is separate from queue operations. It may report success
 only after durable publication, and may never remove books, native reading files,
-upgrade records, credentials, pairing or saved changes. The runtime deliberately
-leaves this port unregistered pending the exact reset scope: device/reading
+upgrade records, credentials, pairing, PIN/security state or saved changes. The runtime deliberately
+leaves this port unregistered pending the exact reset scope: native nonsecurity device/reading
 preferences plus Home layout/reminders, or only BookSync-owned Home/reminders.
 These stores currently publish independently; an all-settings reset needs a
 transaction or generation selector before its Done/Failed claims can be truthful.
@@ -59,7 +59,8 @@ Settings -> Saved changes on X4 Pro, X4 Classic and X3. With offline captured wo
 check counts, Connect/Sync, Back during reconciliation and return after sync. At
 capacity, saved books must still open and existing journal bytes must remain.
 Check internal heap/largest block and sync worker stack margin on C3. No EPUB
-cache reset is required. Reset is unavailable until its durable scope is agreed.
+cache reset is required. Reset is unavailable until its durable scope is agreed; forgotten-code recovery
+remains a separate verified operation.
 
 Resource mechanism: one fallible ActivityManager-owned screen allocation is
 bounded to 384 bytes; its lifetime spans input/render frames, so task-local
@@ -71,3 +72,29 @@ Compile gates are 256 bytes for service/controller, 512 for runtime/scan, and
 1,024 for the screen. The existing journal stays in LTO; its new usage() frame is
 checked at final link. These are individual compiler frames, not total task
 high-water measurements or hardware heap claims.
+
+Validated code revision: `9472e776d` (subsequent documentation-only changes do not
+change these binaries). The 22 affected host cases (10 saved-change and 12 owner),
+10 CI harness cases, UI/server boundaries and UI-only link/offline boots pass.
+All six states pass production-runtime reachability, Back and per-state geometry
+on `simulator-X3`, `x4-pro-simulator` and `x4-classic-simulator`. Final screenshots
+were inspected on all three profiles. Maintainer visual approval remains pending.
+
+| Firmware environment | Image bytes | Free app-slot bytes | Linked static RAM bytes | Reserve/map/frame gates |
+| --- | ---: | ---: | ---: | --- |
+| `default` | 6,415,584 | 138,016 | 92,948 | PASS |
+| `x4-pro` | 6,220,112 | 333,488 | 154,208 | PASS |
+| `x4-classic` | 5,933,856 | 619,744 | 150,496 | PASS |
+
+The minimum free app-slot reserve remains 131,072 bytes. C3 has only 6,944 bytes
+above that minimum; combined parallel-slice integration must rerun this gate.
+No budgets were relaxed. The C3 journal-usage frame is 128 bytes; the largest
+saved-change render frame is 368 bytes. These individual compiler frames do not
+replace hardware task high-water checks.
+
+Capture index, exact program/scenario hashes, per-state geometry, test logs and
+compiler/link reports are outside the repository under the task's
+`fx/X4-012-UI/captures/sl-C2/` directory. Its `index.html` compares all nine approved
+states: six implemented after frames per profile, and three labeled reset-scope
+decisions without fabricated after frames. Baseline menus show that these routes
+were absent on main. No device, Orbify pin or upstream issue/PR/comment was touched.
