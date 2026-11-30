@@ -81,8 +81,9 @@ class DeviceHttp final : public HttpPort {
     }
     if (!payload.empty() || upload.read) headers[count++] = {"Content-Type", "application/json"};
     binary_ = binary;
-    const auto status = http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
-                                   trust_.selectedRoots(), upload);
+    const auto status =
+        http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
+                   trust_.selectedRoots(), upload, path == "/koreader/plugin/catalog/dashboard" ? 45000 : 15000);
     started_ = http_.requestStarted();
     return status;
   }

@@ -27,7 +27,7 @@ class HalHttp final {
   ~HalHttp() { reset(); }
   int open(const std::string& url, const char* method, std::string_view payload, const HalHttpHeader* headers,
            size_t count, const char* spool, size_t maximum, Permitted permitted, const char* trustedRoots,
-           HalHttpUpload upload = {}) {
+           HalHttpUpload upload = {}, uint16_t timeoutMs = 15000) {
     close();
     requestStarted_ = false;
     if (!permitted || !permitted() || !spool || !maximum || maximum > 512ull * 1024 * 1024 || count > 8) return 0;
@@ -53,7 +53,7 @@ class HalHttp final {
       LOG_ERR("HTTP", "Rejected request origin");
       return 0;
     }
-    http_->setTimeout(15000);
+    http_->setTimeout(timeoutMs);
     http_->setFollowRedirects(0);
     http_->setReuse(false);
     http_->setCACert(trustedRoots);

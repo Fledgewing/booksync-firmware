@@ -24,6 +24,8 @@
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+- BookSync Library publishes synced server-wide author, series and collection totals and verified linked-copy counts, retaining saved totals offline. Primary-series groups show honest partial labels.
+
 - BookSync Library shows an explicit empty shelf for a complete zero result and omits unverified collection counts. Simulator checks exercise Back from every Library state.
 - BookSync Series and its grouped Library entry show known clock and battery values in the approved status strip without inventing unknown values.
 - BookSync Series keeps Review/Start actions outlined, keeps the ordinary Review action visible for invalid counts, uses compact file-choice rows, and aligns error/Retry spacing with the approved screens.

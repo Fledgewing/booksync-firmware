@@ -12,12 +12,12 @@ struct QueryFixture : testing::Test {
   QueryRequest request{};
   uint32_t generation = 1, books = 80, reads = 0;
   QueryFields fields = QueryAllFields;
-  bool fail = false, missingAuthors = false;
+  bool fail = false, missingAuthors = false, primarySeries = false, missingPrimarySeries = false;
   QuerySource source() {
     return {this,
             [](void* p) {
               auto& f = *static_cast<QueryFixture*>(p);
-              return QueryState{{f.generation, 1, 7, 0}, f.books, f.fields, true};
+              return QueryState{{f.generation, 1, 7, 0}, f.books, f.fields, true, f.primarySeries};
             },
             [](void* p, BookKey key, QueryRecord& row) {
               auto& f = *static_cast<QueryFixture*>(p);
@@ -30,7 +30,7 @@ struct QueryFixture : testing::Test {
               row.authorCount = f.missingAuthors && key.ordinal % 3 == 0 ? 0 : 1;
               std::strcpy(row.series[0].data(), "Primary");
               std::strcpy(row.series[1].data(), "Secondary");
-              row.seriesCount = 2;
+              row.seriesCount = f.missingPrimarySeries ? 0 : 2;
               std::strcpy(row.seriesKeys[0].data(), "series-primary");
               std::strcpy(row.seriesKeys[1].data(), "series-secondary");
               row.seriesPositions[1] = double(80 - key.ordinal) / 2;
@@ -542,4 +542,29 @@ TEST(StoredQueries, OlderCatalogRetainsRowsWithoutClaimingExactStatusEvidence) {
   ASSERT_TRUE(query.start(request));
   query.copyResult(result);
   EXPECT_EQ(result.availability, Availability::Unsupported);
+}
+
+TEST_F(QueryFixture, PrimarySeriesGroupsAreExplicitlyPartialButPredicatesStillRequireCompleteMetadata) {
+  primarySeries = true;
+  fields &= ~(queryField(QueryField::Series) | queryField(QueryField::SeriesIdentity));
+  request.kind = QueryKind::Groups;
+  request.filter.group = QueryGroup::Series;
+  run();
+  EXPECT_EQ(result.availability, Availability::Ready);
+  EXPECT_FALSE(result.membershipComplete);
+  EXPECT_GT(result.count, 0);
+  request.filter.withoutSeries = true;
+  run();
+  EXPECT_EQ(result.availability, Availability::Unsupported);
+}
+
+TEST_F(QueryFixture, AbsentPrimaryDoesNotInventAnUnseriesedGroupWhenMembershipIsPartial) {
+  primarySeries = missingPrimarySeries = true;
+  fields &= ~(queryField(QueryField::Series) | queryField(QueryField::SeriesIdentity));
+  request.kind = QueryKind::Groups;
+  request.filter.group = QueryGroup::Series;
+  run();
+  EXPECT_EQ(result.availability, Availability::Ready);
+  EXPECT_FALSE(result.membershipComplete);
+  EXPECT_EQ(result.count, 0);
 }

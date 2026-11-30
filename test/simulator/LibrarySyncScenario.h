@@ -9,6 +9,7 @@
 #include <cstring>
 #include <thread>
 
+#include "LiveCatalogScenario.h"
 #include "activities/RenderLock.h"
 #include "activities/reader/ReadingStatsUtils.h"
 #include "booksync/reader/Bridge.h"
@@ -45,6 +46,7 @@ inline void runLibrarySyncScenario() {
   view.ticket = account.snapshot().ticket;
   view.service = 1;
   view.available = view.syncSupported = view.syncReady = true;
+  std::snprintf(view.serviceLabel.data(), view.serviceLabel.size(), "%s", defaultServerAdapter().serviceLabel());
   publishAccountView(view);
   initializeLibrarySync(account, defaultServerAdapter());
   enterLocalLibrary();
@@ -57,7 +59,8 @@ inline void runLibrarySyncScenario() {
   setNetworkReading(false);
   bool started = false, settled = false;
   const auto before = std::chrono::steady_clock::now();
-  while (ok && std::chrono::steady_clock::now() - before < std::chrono::seconds(90)) {
+  const bool totalsMode = !std::strcmp(mode, "totals");
+  while (ok && std::chrono::steady_clock::now() - before < std::chrono::seconds(totalsMode ? 180 : 90)) {
     networkAdmissionTick();
     librarySyncTick();
     started = started || networkAdmission().busy();
@@ -71,8 +74,8 @@ inline void runLibrarySyncScenario() {
   const bool unknownClock = !std::strcmp(mode, "read-unknown-clock");
   const bool read = unknownClock || !std::strcmp(mode, "read");
   const bool cachedCopy = !std::strcmp(mode, "copy");
-  const bool success = read || cachedCopy || !std::strcmp(mode, "success");
-  ok = ok && started && settled && (cachedCopy || summary.online == success);
+  const bool success = totalsMode || read || cachedCopy || !std::strcmp(mode, "success");
+  ok = ok && started && settled && (totalsMode || cachedCopy || summary.online == success);
   if (success) ok = ok && summary.books.availability == Availability::Ready && summary.books.value > 0;
   if (std::getenv("BOOKSYNC_LIBRARY_SYNC_SAVED"))
     ok = ok && summary.books.availability == Availability::Ready && summary.books.value > 0;
@@ -143,6 +146,31 @@ inline void runLibrarySyncScenario() {
       std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
     ok = ok && started && settled && library.catalogSummary().online;
+  }
+  if (totalsMode && ok) {
+    for (unsigned n = 0; n < 10000 && library.catalogSummary().linked.availability != Availability::Ready; ++n)
+      workLocalLibrary();
+    const auto counts = library.catalogSummary();
+    const CatalogCount values[] = {counts.books, counts.authors, counts.series, counts.collections, counts.linked};
+    const char* expected[] = {"BOOKSYNC_EXPECT_BOOKS", "BOOKSYNC_EXPECT_AUTHORS", "BOOKSYNC_EXPECT_SERIES",
+                              "BOOKSYNC_EXPECT_COLLECTIONS", "BOOKSYNC_EXPECT_LINKED"};
+    for (unsigned n = 0; n < 5; ++n) {
+      const auto* value = std::getenv(expected[n]);
+      ok = ok && value && values[n].availability == Availability::Ready &&
+           values[n].value == std::strtoul(value, nullptr, 10);
+    }
+    LOG_INF("BSC", "Live catalog totals: books=%u authors=%u series=%u collections=%u linked=%u", counts.books.value,
+            counts.authors.value, counts.series.value, counts.collections.value, counts.linked.value);
+    // Recovery must publish the same counts without a second network operation.
+    leaveLocalLibrary();
+    enterLocalLibrary(&defaultServerAdapter());
+    const auto recovered = library.catalogSummary();
+    ok = ok && recovered.authors.value == counts.authors.value &&
+         recovered.collections.value == counts.collections.value;
+    if (ok) {
+      liveCatalogScenario::active = true;
+      return;
+    }
   }
   LOG_INF("BSS", "BookSync Library sync scenario %s; started=%u settled=%u online=%u books=%u", ok ? "PASS" : "FAIL",
           started, settled, summary.online, summary.books.value);

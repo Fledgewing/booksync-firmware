@@ -35,9 +35,12 @@ class Catalog final : public CatalogSource {
   CatalogStep next(CatalogRow&) override;
   CatalogError error() const override { return error_; }
   void cancel() override;
+  CatalogTotals totals() const override { return totals_; }
 
  private:
   CatalogTransport& transport_;
+  CatalogTotals totals_{};
+  bool dashboardTotals();
   std::array<char, 129> device_{};
   std::array<char, 32> variant_{};
   std::array<char, 1025> cursor_{}, nextCursor_{};

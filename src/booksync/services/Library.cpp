@@ -39,6 +39,13 @@ struct LocalQueryState {
   explicit LocalQueryState(storage::ProjectionStore& store) : source(store), worker(source.source()) {}
 };
 static_assert(sizeof(LocalQueryState) <= 48 * 1024);
+struct CatalogShelves {
+  LibraryWindow window{};
+  QueryRequest request{};
+  QueryResult result{};
+  uint8_t stage = 0;
+};
+static_assert(sizeof(CatalogShelves) <= 24 * 1024);
 struct LocalWordState {
   SavedLookupPoolSource source;
   WordWorker worker;
@@ -76,12 +83,15 @@ struct LocalState {
   BookKey openKey{};
   std::unique_ptr<BookListProjection> bookListScratch;  // <=1 KiB, allocated once for an X4 preview only.
   std::unique_ptr<LocalQueryState> query;
+  std::unique_ptr<CatalogShelves> shelves;
   std::unique_ptr<SavedListsPage> listPage;  // <=1.5 KiB, only while the Lists destination is used.
   CatalogSourceRequest pendingCatalogSources{};
   CatalogSources catalogSources{};
   bool catalogSourcesPending = false;
 
   std::unique_ptr<storage::ProjectionStore> remote;
+  uint32_t linkedOrdinal = 0, linkedCount = 0;
+  bool linkedReady = false, linkedFailed = false;
   std::unique_ptr<StatsWorker> stats;
   std::unique_ptr<BatteryWorker> battery;
   BatteryWidgetValue batteryValue{};
@@ -139,6 +149,9 @@ void recoverRemote() {
                         accountPresentation.ticket.owner == savedCatalogOwner.owner &&
                         accountPresentation.ticket.epoch == savedCatalogOwner.epoch;
   if (!eligible && !local->remote) return;
+  local->linkedOrdinal = local->linkedCount = 0;
+  local->linkedReady = local->linkedFailed = false;
+  local->shelves.reset();
   local->query.reset();
   local->queryChanged = true;
   local->remote.reset();
@@ -352,6 +365,16 @@ class OfflineLibrary final : public Library {
       const auto& index = local->remote->index();
       value.provenance = index.provenance();
       value.books = {index.count(), index.ready() ? Availability::Ready : Availability::NotSaved};
+      const auto totals = local->remote->totals();
+      if (totals.known) {
+        value.authors = {totals.authors, Availability::Ready};
+        value.series = {totals.series, Availability::Ready};
+        value.collections = {totals.collections, Availability::Ready};
+        value.libraries = {totals.libraries, Availability::Ready};
+        value.lists = {totals.lists, Availability::Ready};
+        value.reading = {totals.reading, Availability::Ready};
+      }
+      if (local->linkedReady) value.linked = {local->linkedCount, Availability::Ready};
       value.online = savedCatalogOnline;
       value.stale = !savedCatalogOnline;
       value.sourceLabel = accountPresentation.serviceLabel;
@@ -378,6 +401,34 @@ class OfflineLibrary final : public Library {
       deviceWanted = true;
       if (devices) devices->acknowledgeResult();
     }
+    // The Library dashboard owns these two saved-catalog selections. Home's
+    // registered widget providers and native windows keep their existing path.
+    const bool dashboard =
+        selectedRemote() && local->remote->index().ready() && batch.count == 2 &&
+        batch.windows[0].source == WindowSource::Random && batch.windows[1].source == WindowSource::Recent &&
+        batch.windows[0].presentation == WindowPresentation::Full &&
+        batch.windows[1].presentation == WindowPresentation::Full && !batch.personalWidgets && !batch.statsWidgets &&
+        !batch.timeWidgets && !batch.battery && !batch.achievements && !batch.dust && !batch.word && !batch.buddy &&
+        !batch.syncWidget && !batch.deviceWidgets && !batch.nextStop;
+    if (local->shelves) {
+      local->shelves.reset();
+      local->query.reset();
+    }
+    if (dashboard) {
+      // <=24 KiB of cached window/query scratch cannot fit on the task stack.
+      // One allocation per dashboard owner; released on navigation/account exit.
+      local->shelves = makeUniqueNoThrow<CatalogShelves>();
+      local->query = makeUniqueNoThrow<LocalQueryState>(*local->remote);
+      if (!local->shelves || !local->query) {
+        LOG_ERR("BSC", "Cannot allocate saved catalog shelf workspace");
+        local->shelves.reset();
+        local->query.reset();
+        return false;
+      }
+      local->pending = batch;
+      local->requested = false;
+      return true;
+    }
     for (uint8_t i = 0; i < batch.count; ++i) {
       const auto source = batch.windows[i].source;
       if (batch.windows[i].presentation != WindowPresentation::Preview || source == WindowSource::Random ||
@@ -396,6 +447,7 @@ class OfflineLibrary final : public Library {
   }
   bool requestQuery(const QueryRequest& request) override {
     if (!local) return false;
+    local->shelves.reset();
     if (!local->query) {
       // Optional query-lifetime workspace <=48 KiB, too large for the worker
       // stack. No allocation on ordinary Home entry or per scanned record.
@@ -582,12 +634,20 @@ class OfflineLibrary final : public Library {
   }
   LayoutEditResult layoutEditResult() const override { return local ? local->editResult : LayoutEditResult{}; }
   void readWindow(LibraryWindow& out) const override {
-    if (local)
+    if (local && local->shelves) {
+      if (local->shelves->stage == 2)
+        out = local->shelves->window;
+      else
+        out = {};
+    } else if (local)
       local->model.copyWindow(out);
     else
       out = {};
   }
-  LibraryWindow window() const override { return local ? local->model.window() : LibraryWindow{}; }
+  LibraryWindow window() const override {
+    if (local && local->shelves) return local->shelves->stage == 2 ? local->shelves->window : LibraryWindow{};
+    return local ? local->model.window() : LibraryWindow{};
+  }
   Subscription subscribe() const override { return local ? local->model.subscribe() : Subscription{}; }
   bool changed(Subscription value) const override { return local && local->model.changed(value); }
   void readDeviceWidgets(DeviceWidgetBatch& out) const override {
@@ -1015,6 +1075,24 @@ void workLocalLibrary() {
     state.requested =
         state.pending.count != 0 || state.pending.personalWidgets || (BOOKSYNC_WIDGET_DUST && state.pending.dust);
   }
+  if (selectedRemote() && state.remote->index().ready() && !scanning && !state.openReady && !state.linkedReady &&
+      !state.linkedFailed) {
+    auto& index = state.remote->index();
+    for (unsigned n = 0; n < 16 && state.linkedOrdinal < index.count(); ++n, ++state.linkedOrdinal) {
+      if (!index.read({index.provenance(), state.linkedOrdinal}, state.openRecord)) {
+        LOG_ERR("BSC", "Linked catalog count interrupted");
+        state.linkedFailed = true;
+        break;
+      }
+      if (storage::valid(state.openRecord.source) && state.openRecord.path[0] &&
+          Storage.exists(state.openRecord.path.data()))
+        ++state.linkedCount;
+    }
+    if (!state.linkedFailed && state.linkedOrdinal == index.count()) {
+      state.linkedReady = true;
+      state.model.notifyQueryPublication();
+    }
+  }
   if (state.requested) {
     state.requested = false;
     state.routeWanted = (BOOKSYNC_WIDGET_NEXT_STOP && state.pending.nextStop) && !state.page.textOnly;
@@ -1186,13 +1264,85 @@ void workLocalLibrary() {
   }
   if (BOOKSYNC_WIDGET_DUST && !state.worker.busy() && state.dust && state.dust->tick(currentClock))
     state.model.notifyQueryPublication();
+  if (state.shelves && state.shelves->stage == 0 && state.query && selectedRemote() && !state.openReady) {
+    auto& shelf = *state.shelves;
+    auto& out = shelf.window;
+    auto& index = state.remote->index();
+    out.provenance = index.provenance();
+    out.total = index.count();
+    out.availability = Availability::Ready;
+    out.stale = !savedCatalogOnline;
+    out.windowCount = 2;
+    out.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows;
+    for (unsigned n = 0; n < 2; ++n) {
+      out.windows[n].request = state.pending.windows[n];
+      out.windows[n].total = index.count();
+      out.windows[n].bytes = sizeof(WindowSpan);
+      out.windows[n].availability = Availability::Ready;
+      out.windows[n].stale = out.stale;
+    }
+    // A frozen, evenly spread catalog sample, salted by the published generation.
+    // It is discovery, never a fabricated recommendation or server ranking.
+    auto& discover = out.windows[0];
+    const uint32_t count = std::min<uint32_t>(index.count(), std::min<uint16_t>(4, discover.request.limit));
+    const uint32_t seed = index.provenance().generation * 2654435761u ^ uint32_t(index.provenance().owner);
+    for (uint32_t i = 0; i < count; ++i) {
+      const auto rank = (seed % index.count() + i * index.count() / count) % index.count();
+      const BookKey key{index.provenance(), rank};
+      if (!index.summary(key, out.rows[out.count]) || !index.read(key, state.openRecord)) {
+        out.availability = discover.availability = Availability::Unavailable;
+        break;
+      }
+      out.fileAvailability[out.count] = storage::valid(state.openRecord.source) && state.openRecord.path[0] &&
+                                                Storage.exists(state.openRecord.path.data())
+                                            ? FileAvailability::OnCard
+                                            : FileAvailability::ServerOnly;
+      ++out.count;
+      ++discover.count;
+      discover.bytes += sizeof(BookRow);
+      out.bytes += sizeof(BookRow);
+    }
+    shelf.request.requestId = ++state.queryRequestId;
+    shelf.request.limit = std::min<uint16_t>(4, out.windows[1].request.limit);
+    shelf.request.filter.sort = QuerySort::Added;
+    shelf.request.filter.descending = true;
+    state.query->worker.start(shelf.request);
+    shelf.stage = 1;
+  }
   if (state.query && state.query->worker.busy()) {
     state.query->worker.tick();
     if (!state.query->worker.busy()) state.queryChanged = true;
   }
+  if (state.shelves && state.shelves->stage == 1 && state.query && !state.query->worker.busy()) {
+    auto& shelf = *state.shelves;
+    auto& out = shelf.window;
+    state.query->worker.copyResult(shelf.result);
+    const auto& result = shelf.result;
+    auto& recent = out.windows[1];
+    recent.first = out.count;
+    recent.availability = result.availability;
+    if (result.availability == Availability::Ready && result.provenance == out.provenance) {
+      for (uint16_t i = 0; i < result.count && i < 4 && out.count < LibraryRows; ++i) {
+        out.rows[out.count] = result.entries[i].book;
+        out.fileAvailability[out.count] =
+            result.entries[i].onDevice == QueryTruth::Yes ? FileAvailability::OnCard : FileAvailability::ServerOnly;
+        ++out.count;
+        ++recent.count;
+        recent.bytes += sizeof(BookRow);
+        out.bytes += sizeof(BookRow);
+      }
+    } else {
+      out.availability = recent.availability = Availability::Unavailable;
+    }
+    shelf.stage = 2;
+    state.query.reset();  // Release the <=48 KiB scan workspace before the dashboard rests.
+    state.queryChanged = true;
+  }
   if (state.queryChanged) {
     state.queryChanged = false;
     state.model.notifyQueryPublication();
+    if (state.shelves && state.shelves->stage == 2)
+      state.shelves->window.publication = state.model.subscribe().sequence;
   }
 }
 bool takeIndexedOpenRequest(std::string& path) {

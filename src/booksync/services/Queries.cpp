@@ -84,7 +84,8 @@ QueryFields Queries::required() const {
   need(f.withoutAuthor || f.authors.count || (grouped && f.group == QueryGroup::Author) ||
            (ordered && f.sort == QuerySort::Author),
        QueryField::Author);
-  need(f.series.count || f.withoutSeries || (grouped && f.group == QueryGroup::Series), QueryField::Series);
+  need(f.series.count || f.withoutSeries || (grouped && f.group == QueryGroup::Series && !state_.primarySeries),
+       QueryField::Series);
   need(f.tags.count, QueryField::Tags);
   need(f.pages.hasMin || f.pages.hasMax, QueryField::Pages);
   need(f.rating.hasMin || f.rating.hasMax || (ordered && f.sort == QuerySort::Rating), QueryField::Rating);
@@ -94,8 +95,9 @@ QueryFields Queries::required() const {
   need(ordered && f.sort == QuerySort::Match, QueryField::Match);
   need(ordered && f.sort == QuerySort::Title, QueryField::Title);
   need(request_.scope[0], QueryField::Scope);
-  need(request_.seriesKey[0], QueryField::Series);
-  need(request_.seriesKey[0] || (request_.kind == QueryKind::Groups && f.group == QueryGroup::Series),
+  need(request_.seriesKey[0] && !state_.primarySeries, QueryField::Series);
+  need(!state_.primarySeries &&
+           (request_.seriesKey[0] || (request_.kind == QueryKind::Groups && f.group == QueryGroup::Series)),
        QueryField::SeriesIdentity);
   if (f.text[0])
     bits |= queryField(QueryField::Title) | queryField(QueryField::Author) | queryField(QueryField::Series);
@@ -143,6 +145,8 @@ bool Queries::start(const QueryRequest& request) {
   state_ = source_.state(source_.context);
   result_.provenance = state_.provenance;
   result_.requestId = request_.requestId;
+  result_.membershipComplete =
+      !(state_.primarySeries && (request_.seriesKey[0] || request_.filter.group == QueryGroup::Series));
   const auto& f = request_.filter;
   if (unsigned(request.kind) > unsigned(QueryKind::Groups) || unsigned(request.field) > unsigned(QueryFacet::Added) ||
       unsigned(f.show) > unsigned(QueryShow::Unknown) || unsigned(f.where) > unsigned(QueryWhere::ServerOnly) ||
@@ -375,6 +379,8 @@ void Queries::projectLabels() {
   // available through contextual series queries, without duplicating groups.
   const bool series = request_.filter.group == QueryGroup::Series;
   const bool missing = series ? !row_.seriesCount : !row_.authorCount;
+  // An absent primary is not proof that no secondary series exists.
+  if (series && missing && state_.primarySeries) return;
   const char* label = missing  ? (series ? "No series" : "Unknown author")
                       : series ? row_.series[0].data()
                                : row_.authors[0].data();
@@ -551,7 +557,7 @@ QueryState StoredQuerySource::state(void* context) {
     if (self.catalog_->exactStatus()) fields |= queryField(QueryField::Status) | queryField(QueryField::WantToRead);
   } else
     fields |= queryField(QueryField::Device);
-  return {self.index_.provenance(), self.index_.count(), fields, self.index_.ready()};
+  return {self.index_.provenance(), self.index_.count(), fields, self.index_.ready(), self.catalog_ != nullptr};
 }
 bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
   auto& self = *static_cast<StoredQuerySource*>(context);
@@ -603,6 +609,7 @@ bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
   // Preserve primary information without claiming complete series coverage.
   if (row.series[0]) {
     out.series[0] = row.series;
+    out.seriesKeys[0] = row.seriesAlias;
     out.seriesCount = 1;
   }
   return true;

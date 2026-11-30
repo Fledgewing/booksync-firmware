@@ -544,6 +544,9 @@ class CatalogActivity final : public Activity {
               tr(STR_CATALOG_GROUPED_SERIES), kit::Type::Caption);
     const auto& result = catalog_->catalogResult();
     int top = bounds.y + f.unit(158);
+    if (!result.count && !result.membershipComplete)
+      kit::text(renderer, f, Rect{bounds.x + f.unit(16), top, bounds.width - f.unit(32), f.unit(48)},
+                tr(STR_CATALOG_PARTIAL_SAVED), kit::Type::Value);
     const int cardWidth = bounds.width - f.unit(32), inner = cardWidth - f.unit(24), gap = f.unit(10);
     const int coverWidth = (inner - 3 * gap) / 4, coverHeight = coverWidth * 3 / 2;
     for (uint8_t group = 0; group < result.count && group < 2; ++group) {
@@ -559,7 +562,18 @@ class CatalogActivity final : public Activity {
       if (result.membershipComplete)
         std::snprintf(all, sizeof(all), tr(STR_CATALOG_ALL_FORMAT), unsigned(entry.books));
       else
-        std::snprintf(all, sizeof(all), "%s", tr(STR_CATALOG_ALL_UNKNOWN));
+        std::snprintf(all, sizeof(all), tr(STR_CATALOG_PARTIAL_BOOKS_FORMAT), unsigned(entry.books));
+#ifdef SIMULATOR
+      // Record the actual draw wording alongside the kit's measured ink boxes.
+      if (!result.membershipComplete) {
+        if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
+          if (FILE* trace = std::fopen(path, "a")) {
+            std::fprintf(trace, "partial-count %s\npartial-state %s\n", all, tr(STR_CATALOG_PARTIAL_SAVED));
+            std::fclose(trace);
+          }
+        }
+      }
+#endif
       const int labelWidth = renderer.getTextWidth(kit::font(kit::Type::Label), all, EpdFontFamily::BOLD);
       const int allWidth = std::max(f.unit(82), labelWidth);
       const Rect title{header.x, header.y, header.width - allWidth - f.unit(8), header.height};
@@ -606,7 +620,7 @@ class CatalogActivity final : public Activity {
         }
       }
       if (!catalog_->catalogGroupPreviewCount(group))
-        kit::text(renderer, f, Rect{header.x, previewTop, inner, f.unit(24)}, tr(STR_HOME_NOT_SAVED),
+        kit::text(renderer, f, Rect{header.x, previewTop, inner, f.unit(24)}, tr(STR_CATALOG_PARTIAL_SAVED),
                   kit::Type::Caption);
       top += cardHeight + f.unit(12);
     }

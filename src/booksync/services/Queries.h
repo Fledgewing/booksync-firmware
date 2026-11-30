@@ -61,6 +61,7 @@ struct QueryState {
   uint32_t count = 0;
   QueryFields fields = 0;  // A set bit promises COMPLETE metadata, including secondary memberships.
   bool ready = false;
+  bool primarySeries = false;  // Only explicit primary-series browsing may use this incomplete evidence.
 };
 // state() is a cheap in-memory snapshot; read() is worker-only I/O.
 struct QuerySource {
