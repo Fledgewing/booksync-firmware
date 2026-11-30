@@ -254,3 +254,7 @@ This resets both kinds of installed packs without removing your books.
 
 Normal firmware updates preserve installed packs. A full device erase, switching
 firmware, or replacing the SD card may require reinstalling them.
+
+### Firmware key-name storage
+
+Generated translation metadata shares repeated key-name prefixes in flash. The installer compares both the prefix and suffix after looking up the complete stable key hash; a hash match alone never admits a key. English hashes, string IDs and the on-card language-cache encoding remain unchanged. Existing installed languages need no cache reset. Rendering still reads the same cached strings and performs no key-name reconstruction.
