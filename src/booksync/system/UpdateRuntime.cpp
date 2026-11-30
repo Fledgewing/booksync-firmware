@@ -76,7 +76,7 @@ class UpdateSession final {
   __attribute__((noinline)) UpdateSession(uint32_t id, HalUpdateIo& io, const Descriptor& build)
       : owner(id),
         native(io, configuration(build, this)),
-        source({initialize(native, ready), update_pick::Channel::Preview}
+        source(initialize(native, ready), update_pick::Channel::Preview
 #ifdef SIMULATOR
                ,
                scenario.transport

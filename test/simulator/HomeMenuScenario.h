@@ -94,8 +94,11 @@ inline bool tick() {
     adapter.calls.store(0);
     adapter.release.store(false);
     check(offlineLibrary().selectService({account.snapshot().ticket, 1}) == CommandStatus::Accepted, "same service");
+    // The combined recovery slice offers optional setup on fresh cards. Close
+    // it through real Back before opening the Home menu.
+    if (activityManager.isCurrentActivityNamed("Recovery")) release(Button::Back);
   }
-  if (f == 5) release(mappedInputManager.menuButton(Button::Right));
+  if (f == 8) release(mappedInputManager.menuButton(Button::Right));
   if (f == 10) {
     capture(directory, "menu");
     if (std::getenv("BOOKSYNC_HOME_MENU_BEFORE")) {
@@ -112,7 +115,7 @@ inline bool tick() {
   if (f == 22) mappedInputManager.simulatorInjectPress(Button::Back);
   if (f == 23) release(Button::Back);
   if (f == 26) {
-    check(activityManager.isCurrentActivityNamed("Settings"), "owned Settings Back returns Home menu");
+    check(activityManager.isCurrentActivityNamed("Home menu"), "owned Settings Back returns Home menu");
     check(adapter.calls.load() == 0, "no sync before user request");
     release(Button::Back);
   }

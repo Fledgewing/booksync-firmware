@@ -23,6 +23,19 @@ UpdateNetwork::UpdateNetwork(const FetchConfig& config
 #endif
       fetch_(config, transport()) {
 }
+UpdateNetwork::UpdateNetwork(const Device& device, update_pick::Channel channel
+#ifdef SIMULATOR
+                             ,
+                             FetchIo scripted
+#endif
+                             )
+    : UpdateNetwork(FetchConfig{device, channel}
+#ifdef SIMULATOR
+                    ,
+                    scripted
+#endif
+      ) {
+}
 bool UpdateNetwork::permitted() {
   if (!active_ || active_->cancelled_.load() || !networkAdmission().permitted()) return false;
 #ifdef SIMULATOR

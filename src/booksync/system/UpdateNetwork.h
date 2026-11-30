@@ -14,6 +14,13 @@ class UpdateNetwork final {
                          FetchIo scripted = {}
 #endif
   );
+  // Keep feed-configuration assembly out of the C3 session initializer frame.
+  __attribute__((noinline)) UpdateNetwork(const Device&, update_pick::Channel
+#ifdef SIMULATOR
+                                          ,
+                                          FetchIo scripted = {}
+#endif
+  );
   ~UpdateNetwork() { cancel(); }
   FlowPorts ports();
   bool spaceFor(size_t bytes) { return fetch_.spaceFor(bytes); }
