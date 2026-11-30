@@ -17,7 +17,7 @@ coalesce, reject stale revisions and cannot revive a closed view. The serialized
 main loop runs the tiny local store outside paint and outside readers or USB
 storage ownership. A synchronous progress paint precedes the export operation.
 
-Boot capture uses a fresh hardware nonce and a bounded reset category. Calling
+Boot capture uses a fresh hardware nonce, a bounded reset category and allowlisted compiled firmware/source/profile identity. Software identity is captured with each restart, not taken from a later exporting firmware. Calling
 boot twice cannot recapture the same restart, even after deletion. Reports never
 automatically open over a book. The existing native crash text/core-dump file is
 not an input to this service or its export. The last five allowlisted summaries
@@ -25,7 +25,7 @@ are retained. Export writes `/BookSync/recovery/reports.txt` only on consent;
 there is no upload path. Deleting the newest report exposes the preceding one;
 repeating removal can delete all five. Report mutations invalidate stale exports; welcome/news checkpoints preserve unchanged exports. Restart reconciles an interrupted cleanup before publishing readiness.
 
-See `docs/file-formats.md` for v1 storage details. A corrupt current ledger or
+See `docs/file-formats.md` for v2 storage details. A corrupt current ledger or
 torn first publication is preserved and fails closed. A complete current record
 may be visible after an uncertain final barrier; no UI claims a successful
 write until the transaction and cleanup confirm. An older backup never revives
