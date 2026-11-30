@@ -153,10 +153,7 @@ inline bool tick() {
     RenderLock lock;
     Storage.mkdir("/.booksync");
     runtime.fill(20);
-    auto book = Storage.open("/saved.txt", O_WRONLY | O_CREAT | O_TRUNC);
-    constexpr char text[] = "Saved books remain readable.\nThis page is stored on the synthetic card.\n";
-    require(book && book.write(text, sizeof(text) - 1) == sizeof(text) - 1, "seed saved book");
-    require(book.close(), "saved book close");
+    require(Storage.exists("/saved.txt"), "saved book seeded before boot indexing");
     require(runtime.journal.attempt(1, LifecyclePhase::Match) == JournalResult::Ok, "uncertain one");
     require(runtime.journal.attempt(2, LifecyclePhase::Match) == JournalResult::Ok, "uncertain two");
   }

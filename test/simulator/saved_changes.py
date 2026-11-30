@@ -16,6 +16,7 @@ geometry.write_text('')
 with tempfile.TemporaryDirectory(prefix='booksync-c2-') as temporary:
     sd = Path(temporary) / 'fs_'
     sd.mkdir()
+    (sd / 'saved.txt').write_text('Saved books remain readable.\nThis page is stored on the synthetic card.\n')
     env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
                CROSSPOINT_SIM_SD=str(sd), BOOKSYNC_SAVED_CHANGES=str(out), BOOKSYNC_KIT_GEOMETRY=str(geometry))
     run = subprocess.run([str(Path(os.environ.get('PLATFORMIO_BUILD_DIR', root / '.pio/build')) / profile / 'program')], cwd=temporary,
