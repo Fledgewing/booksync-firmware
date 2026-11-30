@@ -49,7 +49,8 @@ URLs are added to logs. Raw MicroLink control/crypto diagnostics are suppressed
 because anonymous JSON fields and map snippets can contain keys or approval
 links; the shim retains its bounded state/heap/error messages. Constrained
 ISR/cache-disabled log calls return in IRAM before inspecting strings or taking
-a log lock.
+a log lock. Dependency logs are also compiled out; owned shim diagnostics keep
+their independent INFO level.
 
 The service/runtime use fixed bounded mailboxes instead of per-frame allocation;
 the UI allocates its cache and QR workspace once for its foreground lifetime.
@@ -59,6 +60,14 @@ service frames at 16–48 bytes; full image gates remain required.
 Actual image size, compiler stack frames and the unchanged 131,072-byte reserve
 must be measured for each physical image. Simulator heap numbers do not qualify
 ESP32 internal RAM, largest-block or task watermark budgets.
+
+On C3, restoring the full Settings entry makes native configuration and its
+foreground control factories reachable. Those activity/component objects join
+the existing application LTO cohort so shared implementations and unused
+branches can be removed. They have no ISR/IRAM entries. Native reader, HAL/SDK
+and every strict frame-gated product object retain their prior policies; crypto
+hot-path optimization is unchanged. Shared translation-prefix storage is reused
+from C4 without changing language cache identity. The reserve stays 131,072 bytes.
 
 ## Verification
 
