@@ -268,8 +268,23 @@ class SettingsSecurityActivity final : public Activity {
       if (f.touch)
         for (uint8_t i = 0; i < 12; ++i) {
           char digit[2] = {char('1' + i), 0};
-          const char* label = i < 9 ? digit : i == 9 ? tr(STR_C4_ERASE) : i == 10 ? "0" : tr(STR_C4_ACCEPT);
-          kit::pill(renderer, f, securityControl(i + 2), label, !f.touch && focus == i + 2);
+          const auto key = securityControl(i + 2);
+          kit::pill(renderer, f, key, i < 9 ? digit : i == 10 ? "0" : "");
+          // These approved keypad symbols are not in the bundled text font.
+          // Draw their strokes rather than rendering a missing-glyph marker.
+          const int x = key.x + key.width / 2, y = key.y + key.height / 2;
+          if (i == 9) {
+            renderer.drawLine(x - f.unit(9), y, x - f.unit(3), y - f.unit(6));
+            renderer.drawLine(x - f.unit(3), y - f.unit(6), x + f.unit(9), y - f.unit(6));
+            renderer.drawLine(x + f.unit(9), y - f.unit(6), x + f.unit(9), y + f.unit(6));
+            renderer.drawLine(x + f.unit(9), y + f.unit(6), x - f.unit(3), y + f.unit(6));
+            renderer.drawLine(x - f.unit(3), y + f.unit(6), x - f.unit(9), y);
+            renderer.drawLine(x, y - f.unit(3), x + f.unit(6), y + f.unit(3));
+            renderer.drawLine(x, y + f.unit(3), x + f.unit(6), y - f.unit(3));
+          } else if (i == 11) {
+            renderer.drawLine(x - f.unit(7), y, x - f.unit(2), y + f.unit(5));
+            renderer.drawLine(x - f.unit(2), y + f.unit(5), x + f.unit(8), y - f.unit(6));
+          }
         }
       if (!f.touch) {
         const int top = securityRowsTop();
