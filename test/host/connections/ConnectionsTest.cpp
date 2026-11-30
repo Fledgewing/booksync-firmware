@@ -248,4 +248,20 @@ TEST(Connections, NearestRegionIsAnExplicitAutomaticChoice) {
   EXPECT_EQ(h.work.command.choice, 0);
   EXPECT_EQ(h.work.scene, S::RelayRegions);
 }
+TEST(Connections, ForgetListShortcutReturnsToItsOriginWithoutJoining) {
+  Harness h;
+  h.scanned();
+  h.view.networks[0].saved = true;
+  // Publish a second scan with a real saved-network projection.
+  h.send(A::Scan);
+  ASSERT_TRUE(h.service.take(h.work));
+  h.service.read(h.view);
+  h.view.scene = S::WifiList;
+  h.view.networks[0].saved = true;
+  ASSERT_TRUE(h.service.publish(h.work.command, h.view));
+  ASSERT_EQ(h.send(A::ForgetPrompt, 0), CommandStatus::Accepted);
+  EXPECT_EQ(h.send(A::Back), CommandStatus::Accepted);
+  h.service.read(h.view);
+  EXPECT_EQ(h.view.scene, S::WifiList);
+}
 }  // namespace
