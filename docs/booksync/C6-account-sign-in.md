@@ -138,3 +138,48 @@ changes. Repeat with Classic/X3 buttons. Offline saved books must remain usable.
 Inspect internal free/largest RAM and worker high-water marks on C3; verify its
 single framebuffer restores after admission. Existing saved Wi-Fi credentials
 must be reused, with no secrets in logs. No EPUB/cache reset is needed.
+
+## Final local receipts
+
+- 44 account tests, 19 existing account controller tests, 52 Library/index tests,
+  and 8 retired-writer/final-frame guard tests pass. The new concurrency case
+  retires the form while the adapter callback is actually executing, observes
+  permit revocation, then rejects its late Ready reply without adopting a login.
+- UI/server source boundaries and 22 rejection cases pass. The final isolated
+  UI compile/link and both retained-only offline stub boots pass.
+- All three final simulator builds and all nine affected scenarios pass. Each
+  profile has 10 command-driven C6 frames, 14 existing form frames and 5 existing
+  picker frames, with geometry, epoch, Back and closed-view checks. Pro uses
+  touch on the header Back link; Classic/X3 use logical Back. After captures use
+  runtime `59fd758f`; they remain synthetic plugin evidence, not live HTTP auth.
+- The capture index has 50 PNGs (10 mockups, 10 before fixtures, 30 service after
+  frames). PNG chunk CRCs, lossless framebuffer conversion, image hashes and all
+  local gallery links were checked. Manual and phone frames were visually checked.
+
+| Build profile | Image bytes | Free app-slot bytes | Linked static RAM | Embedded source |
+| --- | ---: | ---: | ---: | --- |
+| default (C3, X3/C3 X4) | 6,408,544 | 145,056 | 92,476 | a1270a05 |
+| x4-pro | 6,213,504 | 340,096 | 153,720 | 59fd758f |
+| x4-classic (configured S3 button profile) | 5,927,456 | 626,144 | 150,024 | bb0fa117 |
+
+All three images pass the unchanged 131,072-byte reserve, partition/map,
+retired-writer and final-frame gates. `x4-classic` uses the S3 board configured in
+`platformio.ini:679–680`; it is not evidence of flashing a C3 Classic device.
+The application implementation is unchanged after `a1270a05`; subsequent runtime
+commits add simulator touch Back and the host in-flight cancellation test. The
+final documentation commit does not change application behavior. No hardware
+heap, largest-block, PSRAM or task high-water mark is claimed.
+
+Builds used the isolated `/private/tmp/booksync-sl-c6-pio-core`; final native
+validation used `/private/tmp/booksync-sl-c6-native`. The first same-checkout
+native build lost temporary objects during overlapping build configuration;
+final profiles were built serially in the isolated checkout. An initial C3 tool
+startup failed to import SCons FortranCommon; its source matched the installed
+package and imported successfully, and the unchanged-toolchain retry passed.
+Initial failure logs and final receipts are retained with the captures. No
+failing scenario was hidden or converted into a live-parity match.
+
+On the current shipping adapter, a maintainer's hardware check should still see
+Library → Account → Limited, with Back returning normally and saved books usable.
+The full live sign-in checks above await the supported adapter contract. **C6
+remains 0/10 live rows closed and 10/10 pending.**
