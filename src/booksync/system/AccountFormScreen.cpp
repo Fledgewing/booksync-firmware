@@ -92,8 +92,10 @@ class AccountFormActivity final : public Activity {
     if (!expandedKeys) {
       const auto f = presentation();
       const int gap = f.unit(5), height = f.unit(36);
-      const int step = (b.width + gap) / 10;
-      return Rect{b.x + (index % 10) * step, b.y + (index / 10) * (height + gap), step - gap, height};
+      const int column = index % 10;
+      const int left = (b.width + gap) * column / 10;
+      const int right = (b.width + gap) * (column + 1) / 10 - gap;
+      return Rect{b.x + left, b.y + (index / 10) * (height + gap), right - left, height};
     }
     const auto& l = formKeyboardLayout();
     const int height = b.height / l.rowCount;
@@ -416,7 +418,8 @@ class AccountFormActivity final : public Activity {
                   : key->value == fui::QWERTY_KEY_BACKSPACE ? tr(STR_ACCOUNT_DELETE)
                   : key->value == fui::QWERTY_KEY_ENTER     ? tr(STR_ACCOUNT_NEXT_FIELD)
                                                             : tr(STR_ACCOUNT_SPACE);
-        kit::text(renderer, f, Rect{r.x + 3, r.y + 2, r.width - 6, r.height - 4}, label, kit::Type::Body, true);
+        kit::text(renderer, f, Rect{r.x + 3, r.y + 2, r.width - 6, r.height - 4}, label,
+                  expandedKeys ? kit::Type::Body : kit::Type::Value, true);
       }
     }
     if (scene == AccountScene::Phone && form.view().link[0]) {
