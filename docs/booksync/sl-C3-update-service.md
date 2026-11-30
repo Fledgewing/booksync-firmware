@@ -1,7 +1,7 @@
 # C3 update service prerequisite (B3 / F30–F32)
 
 Status: service prerequisite implemented; **0 of 18 presentation rows closed**.
-There is no registered live transfer/flash port, activity or renderer. The Library
+There is no registered live activity or renderer yet. The admitted transfer and flash ports are separately tested. The Library
 methods default to unavailable. This is not an update release and does not enable
 installation on a device. Do not promote synthetic service state into production
 presentation evidence.
@@ -123,3 +123,64 @@ write and boot-selection checkpoints and verify recovery against the actual
 boot digest. Revoke compatibility after a return offer and confirm refusal.
 Measure internal free heap, largest block and task watermark (also PSRAM on S3).
 No EPUB cache reset is needed. This slice does not access devices.
+
+
+## Admitted source continuation
+
+`UpdateFetch` authenticates the complete bounded feed plus its existing detached
+signature before publishing a selection. It streams firmware to the temporary
+image, requires exact length/hash/root/signature, and atomically publishes only
+validated bytes. It retains a bounded selection for later visits; CRC is not
+trust, and `UpdateFlow::restore()` requires a fresh F32 inspection before showing
+confirmation. Corrupt current selections never resurrect an older backup.
+
+`UpdateNetwork` reuses the sole F11 worker and foreground UPDATE admission from
+PR #114. C3 retains its existing framebuffer and small radio tier; no second
+framebuffer, task or credential store is introduced. Source workspaces are reused
+session members (fetch <=10 KiB; worker/source wrapper <=12 KiB), too large for
+the 6 KiB internal worker stack. Runtime must allocate the session fallibly once
+on entry and free it only after synchronous cancellation/join. Worker callback
+frames use the existing 512-byte network budget; pure fetch/codec frames use 256.
+Admission can continue draining failed radio shutdown after callbacks are joined;
+Back never spins forever waiting for a radio stop that cannot yet succeed.
+
+The existing saved-network join logic is extracted from LibrarySync into
+`SavedWifi`, preserving its credential store, preferred network and fallback
+order. It never logs credentials. No API/account credentials are added to update
+requests. `HalHttp` adds opt-in bounded redirects and a borrowed progress callback;
+all existing callers keep zero redirects. HTTPS downgrade is always refused.
+Public update trust roots come from the pinned ESP-IDF Mozilla bundle (ISRG X1
+and Sectigo E46); there is no insecure fallback or leaf-certificate pin. The SDK
+requires one bounded URL string per request; there is no per-chunk string churn.
+
+Waiting/check/progress values now require actual render acknowledgement before
+the service advances, so a fast response cannot skip a state before it paints.
+The native owner still must mint session-scoped UI revisions and acknowledge
+only its own successful foreground draw. UI/runtime registration remains pending.
+
+
+## Foreground owner continuation
+
+`UpdateRuntime` binds only bounded Library update values/commands while its
+foreground session exists. Commands and draw acknowledgements carry a unique
+visit cookie plus the flow revision. Hidden, stale, unpainted and retired
+confirmations cannot authorize work. No acknowledgement comes from the public
+UI interface. The native activity must call `acknowledgeUpdateFrame()` only after
+its own real foreground display submission; the 18 presentation rows remain open
+until that wiring and screenshots are verified.
+
+A <=20 KiB fallible session allocation owns the source, native port, policy and
+flow; it is allocated once per visit because these reusable workspaces cannot
+fit the ESP task stack. Destruction clears Library binding and joins the source
+before any borrowed callback owner is freed. Actual writer entry marks the
+current boot as having attempted an update: closing/reopening cannot manufacture
+an Interrupted/Success result or admit another install after an uncertain write.
+Only a new boot can reconcile the receipt. A successful simulated restart is
+issued once per session; authorized return retains its own progress copy rather
+than displaying the ordinary new-install restart message.
+
+The additional owner checks use the real F32 policy and simulated raw slots,
+including actual image/proof reads and admitted source worker. They prove stale
+owner/frame refusal, write-before-paint refusal, one-shot restart, uncertain-write
+retirement, exact next-boot result and verified return without rewriting flash.
+They do not qualify a physical device, TLS heap margin or on-device watchdog.

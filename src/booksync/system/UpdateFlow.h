@@ -7,7 +7,7 @@ namespace booksync::update {
 // Private service port, never exposed to UI. VerifiedFeed means the complete
 // response, transport policy, feed signature and withdrawals all passed F30.
 // Download completion proves byte count only; F32 inspects the locked image.
-enum class Transfer : uint8_t { Pending, VerifiedFeed, Downloaded, Network, Space, Signature, Root, Cancelled };
+enum class Transfer : uint8_t { Pending, VerifiedFeed, Downloaded, Network, Space, Layout, Signature, Root, Cancelled };
 struct FlowPorts {
   void* context;
   bool (*check)(void*);
@@ -30,6 +30,8 @@ class UpdateFlow final {
   // render. UI has no access to this executor or its presentation proof.
   __attribute__((used, noinline)) void tick(uint64_t presentedRevision = 0);
   bool recover();
+  // Cached selection is provisional until F32 re-inspects the actual bytes.
+  bool restore(const Feed::Release&);
 
  private:
   void show(UpdateScreen);
@@ -44,7 +46,7 @@ class UpdateFlow final {
   UpdateView view_{};
   UpdateAction pending_ = UpdateAction::Back;
   bool queued_ = false, transfer_ = false, downloading_ = false, staged_ = false, offered_ = false,
-       writeAttempted_ = false;
+       writeAttempted_ = false, returnSelected_ = false;
 };
 static_assert(sizeof(UpdateFlow) <= 1280, "Keep the reused update selection bounded on C3");
 }  // namespace booksync::update

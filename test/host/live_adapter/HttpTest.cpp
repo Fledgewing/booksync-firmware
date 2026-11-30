@@ -360,3 +360,33 @@ TEST_F(HttpTest, BinaryIncompleteAndReadingRevocationNeverPublishASpoolCursor) {
   EXPECT_EQ(FakeNet::requests().size(), requests);
   networkAdmission().setReading(false);
 }
+
+TEST_F(HttpTest, UpdateRedirectsCannotDowngradeVerifiedTransport) {
+  HalHttp cursor;
+  FakeNet::replies().push_back("HTTP/1.1 302 Found\r\nLocation: http://other/image\r\nContent-Length: 0\r\n\r\n");
+  response("should not be requested");
+  const auto status = cursor.open("https://synthetic/image", "GET", {}, nullptr, 0, "/update-spool", 1024,
+                                  [] { return networkAdmission().permitted(); }, defaultTransportRoots(), {}, {3});
+  EXPECT_NE(status, 200);
+  EXPECT_EQ(FakeNet::requests().size(), 1u);
+  EXPECT_EQ(insecureCalls, 0u);
+}
+TEST_F(HttpTest, UpdateProgressIsDeliveredOnlyForFinalBodyAndCanCancel) {
+  HalHttp cursor;
+  FakeNet::replies().push_back("HTTP/1.1 302 Found\r\nLocation: https://other/image\r\nContent-Length: 3\r\n\r\nold");
+  response("new-body");
+  size_t progress = 0;
+  HalHttpOptions options{3, &progress, [](void* p, size_t bytes) {
+                           *static_cast<size_t*>(p) = bytes;
+                           return false;
+                         }};
+  EXPECT_EQ(cursor.open(
+                "https://synthetic/image", "GET", {}, nullptr, 0, "/update-spool", 1024,
+                [] { return networkAdmission().permitted(); }, defaultTransportRoots(), {}, options),
+            0);
+  EXPECT_EQ(progress, 8u);
+  EXPECT_EQ(FakeNet::requests().size(), 2u);
+  EXPECT_EQ(insecureCalls, 0u);
+  char out[16];
+  EXPECT_EQ(cursor.read(out, sizeof(out)), -1);
+}

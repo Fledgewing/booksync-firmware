@@ -5,13 +5,13 @@
 #include <Logging.h>
 #include <StatsIdentity.h>
 #include <TrustedTime.h>
-#include <WifiCredentialStore.h>
 
 #include <atomic>
 #include <ctime>
 
 #include "../../../lib/hal/HalSyncNetwork.h"
 #include "NetworkPhase.h"
+#include "SavedWifi.h"
 #include "SyncRuntime.h"
 #include "Upgrade.h"
 #include "Worker.h"
@@ -39,18 +39,7 @@ std::array<char, 32> device{};
 bool active = false;
 SyncStatus status = SyncStatus::Idle;
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
-bool connect() {
-  if (HalSyncNetwork::connected()) return true;
-  const auto last = WIFI_STORE.getLastConnectedSsid();
-  const auto preferred = WIFI_STORE.findCredential(last);
-  if (preferred && HalSyncNetwork::join(preferred->ssid.c_str(), preferred->password.c_str(), permit)) return true;
-  for (size_t i = 0; permit() && i < WIFI_STORE.getCredentialCount(); ++i) {
-    const auto saved = WIFI_STORE.getCredentialAt(i);
-    if (saved && saved->ssid != last && HalSyncNetwork::join(saved->ssid.c_str(), saved->password.c_str(), permit))
-      return true;
-  }
-  return false;
-}
+bool connect() { return connectSavedWifi(permit); }
 void run(void*) {
   result = SyncWorkResult::Unavailable;
   publication = {};
