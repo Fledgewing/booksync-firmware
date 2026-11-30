@@ -10406,6 +10406,13 @@
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
       "role": "interface"
     },
+    "src/booksync/interface/Updates.h": {
+      "includes": [
+        "cstdint"
+      ],
+      "rationale": "Bounded neutral update view and revision-bound user commands; no trust assertions, paths, feed or hardware dependencies.",
+      "role": "interface"
+    },
     "src/booksync/interface/WidgetBuild.h": {
       "rationale": "Compile-time per-profile Home widget availability; shared registry gates Library-facing editor and projections without I/O or runtime allocation.",
       "role": "interface"
@@ -12399,6 +12406,25 @@
         "UpdateVerify.h"
       ],
       "rationale": "F32 serial install/return admission and bounded local boot receipts; F30 trust, F31 version, F11 ownership and F12/F29 readiness. No live feed, UI, transport or library writer.",
+      "role": "system"
+    },
+    "src/booksync/system/UpdateFlow.cpp": {
+      "includes": [
+        "Logging.h",
+        "UpdateFlow.h",
+        "cstdio",
+        "cstring",
+        "limits"
+      ],
+      "rationale": "C3 serial update service command queue and transfer port; no automatic UI, network client, hardware writer or reboot, and no false boot recovery from uncertain results.",
+      "role": "system"
+    },
+    "src/booksync/system/UpdateFlow.h": {
+      "includes": [
+        "Update.h",
+        "booksync/interface/Updates.h"
+      ],
+      "rationale": "C3 serial update service command queue and transfer port; reuses F30/F31/F32 proofs before confirmation and writing; production source registration remains unavailable.",
       "role": "system"
     },
     "src/booksync/system/UpdatePick.cpp": {
@@ -14967,6 +14993,7 @@
         "../../test/simulator/SyncOwnerScenario.h",
         "../../test/simulator/SyncWidgetScenario.h",
         "../../test/simulator/TimeWidgetScenario.h",
+        "../../test/simulator/UpdateFlowScenario.h",
         "../../test/simulator/UpdateInstallScenario.h",
         "../../test/simulator/UpdateScenario.h",
         "../../test/simulator/UpgradeNoticeScenario.h",
