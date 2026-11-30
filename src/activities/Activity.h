@@ -13,8 +13,9 @@
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
 #include "RenderLock.h"
-#include "util/QuickLockTrigger.h"
+#include "TailnetNetPhase.h"
 #include "booksync/system/ReminderFrame.h"
+#include "util/QuickLockTrigger.h"
 #include "util/ScreenshotInfo.h"
 
 struct PendingOverlayResume;
@@ -27,6 +28,8 @@ class Activity {
   GfxRenderer& renderer;
   MappedInputManager& mappedInput;
 
+  bool networkEntryRefused = false;
+  bool foregroundNetworkHeld = false;
   ActivityResultHandler resultHandler;
   ActivityResult result;
   // Renderer publishes a scalar after a real foreground frame. Main-loop
@@ -43,7 +46,9 @@ class Activity {
  public:
   explicit Activity(std::string name, GfxRenderer& renderer, MappedInputManager& mappedInput)
       : name(std::move(name)), renderer(renderer), mappedInput(mappedInput) {}
-  virtual ~Activity() = default;
+  virtual ~Activity();
+  // Network parents own the phase while their Wi-Fi/keyboard child is active.
+  virtual tailnet_service_job_t networkJob() const { return TAILNET_JOB_NONE; }
   virtual void onEnter();
   virtual void onExit();
   virtual void prepareForSleep() {}
