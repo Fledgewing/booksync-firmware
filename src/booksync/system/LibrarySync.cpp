@@ -11,6 +11,7 @@
 #include <ctime>
 
 #include "../../../lib/hal/HalSyncNetwork.h"
+#include "ConnectionsRuntime.h"
 #include "NetworkPhase.h"
 #include "SyncRuntime.h"
 #include "Upgrade.h"
@@ -174,6 +175,7 @@ ConnectionHealth probeLibraryConnection(uint32_t owner) {
 }
 bool librarySyncBusy() { return active || runtime.running(); }
 bool drainLibrarySync() {
+  if (connectionsBorrowingLogin()) return false;
   if (!active) return true;
   canceled.store(true);
   return false;  // Normal main-loop polling performs the join and teardown.
