@@ -67,6 +67,7 @@ class Library {
   virtual DeviceSnapshot deviceStatus() const { return {}; }
   virtual DeviceResult deviceResult() const { return {}; }
   virtual CommandStatus deviceCommand(DeviceCommand) { return CommandStatus::Unavailable; }
+  virtual SyncStatus syncStatus() const { return SyncStatus::Idle; }
   virtual SyncWidget syncWidget() const { return {}; }
   virtual void readTimeWidgets(TimeWidgetBatch& out) const { out = {}; }
   virtual AccountView accountView() const { return {}; }

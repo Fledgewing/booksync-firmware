@@ -15082,6 +15082,7 @@
         "../../test/simulator/GlyphWidgetScenario.h",
         "../../test/simulator/GoalWidgetScenario.h",
         "../../test/simulator/HighlightWidgetScenario.h",
+        "../../test/simulator/HomeMenuScenario.h",
         "../../test/simulator/LayoutScenario.h",
         "../../test/simulator/LibrarySyncScenario.h",
         "../../test/simulator/LifecycleAnnotationsScenario.h",
