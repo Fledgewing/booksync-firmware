@@ -89,6 +89,7 @@
 #include "../../test/simulator/SyncWidgetScenario.h"
 #include "../../test/simulator/TimeWidgetScenario.h"
 #include "../../test/simulator/UpdateInstallScenario.h"
+#include "../../test/simulator/UpdateFlowScenario.h"
 #include "../../test/simulator/UpdateScenario.h"
 #include "../../test/simulator/UpgradeNoticeScenario.h"
 #include "../../test/simulator/VersionScenario.h"
@@ -12322,6 +12323,7 @@ void prepareSimulatorSmokeState() {
   runCredentialsScenario();
   runDeviceIndexScenario();
   runLayoutScenario();
+  runUpdateFlowScenario();
   runUpdateInstallScenario();
   runClockProvenanceScenario();
   runDeviceBridgeScenario();

@@ -150,7 +150,7 @@ TEST(UpdateInstall, MissingRootUnsignedAndInvalidVersionFailClosed) {
   device.root = "";
   booksync::update::Update noRoot(f.ports, device, f.diagnostics);
   EXPECT_EQ(noRoot.install(f.release, {"0.11.4", ""}, booksync::update_pick::Channel::Stable),
-            booksync::update::Result::Trust);
+            booksync::update::Result::Root);
   strcpy(f.release.booksyncVersion, "0.12.0-0.test.1");
   EXPECT_EQ(f.install(), booksync::update::Result::Version);
   EXPECT_EQ(f.writes, 0u);

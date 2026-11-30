@@ -1,0 +1,115 @@
+# C3 update service prerequisite (B3 / F30–F32)
+
+Status: service prerequisite implemented; **0 of 18 presentation rows closed**.
+There is no registered live transfer/flash port, activity or renderer. The Library
+methods default to unavailable. This is not an update release and does not enable
+installation on a device. Do not promote synthetic service state into production
+presentation evidence.
+
+## Reuse and contract
+
+`origin/main` already includes `feat/f32-update-admission` (`adf5c1829`), F30 feed
+verification, F31 version ordering and F32 receipt recovery. PRs #112/#113/#114
+were read before this work; their Home, reminder, Settings and Wi-Fi changes are
+not copied or replaced. The pinned SDK remains
+`f7fa9b6871192ea27d8aa37a03beaa749462c3ab`.
+
+`interface/Updates.h` is the neutral bounded view/command vocabulary for the
+18 approved B3 states. `Library::updateView()` and `updateCommand()` expose no
+feed records, URLs, signing input or hardware references. No UI is implemented.
+
+`system/UpdateFlow.*` is a single serial owner. `submit()` only queues a command
+bound to the current revision; `tick()` executes outside paint. The future
+runtime must serialize snapshots with the render lock and actually present the
+Install/Return-progress frame before passing that exact rendered revision to the next tick. A missing or stale
+render proof prevents flash/return/restart execution. Revision changes
+invalidate old confirmations; duplicate pending submissions coalesce by refusal.
+The service allocates no heap, task, payload buffer or framebuffer. One bounded
+member `Feed::Release` is reused; a 1,280-byte class ceiling prevents silent
+workspace growth. The exact native class size is recorded by the simulator;
+hardware stack frames are separate compiler evidence.
+
+The private transfer port must acquire the existing F11/F14 worker admission,
+verify complete transport and detached feed trust/withdrawal before reporting
+`VerifiedFeed`, and synchronously drain its producer on cancellation. Its poll
+receives candidate storage only during feed selection; downloading cannot replace
+the pinned release. A failed or cancelled feed cannot become a download offer by
+pressing Back. Progress is monotonic, length-bounded and overflow-safe, including
+native `SIZE_MAX`; 100% never authorizes installation. Producer lifetime must
+outlive the service; service destruction drains an outstanding transfer.
+
+F32 `inspect()` is read-only preflight: lock the actual staged bytes; recheck
+board, partition map, size, complete-image proof, SHA-256, root and signature;
+release the lock; repeat current admission before allowing confirmation. It
+writes no receipt. `install()` repeats validation under a fresh lock and repeats
+ReadingGate/F11/F29 admission before the existing durable receipt and writer.
+A missing root is distinguished from an invalid signature without weakening
+F32's mandatory verification or F30's existing rollout behavior.
+
+Only `recover()` can publish Interrupted or Success, using the verified image
+that actually booted. Short downloads show a download failure; a failed/uncertain
+writer cannot claim that the previous working image booted. Its receipt remains
+for next-boot reconciliation and its owner cannot start another transfer. No
+same-boot success is fabricated. Return offers use F32's current digest-bound
+compatibility proof, rechecked at execution. Restart remains separately queued
+and performs another fresh F32 admission check.
+
+## Decisions and integration still required
+
+The release signature currently authenticates `tag + asset name + SHA-256`;
+it does not carry the exact candidate partition-map digest or the positive
+compatibility proof required by F32/Q5. The retained `FirmwareFlasher` checks
+image structure/checksum/chip/board, but an application binary does not describe
+the installed partition table or establish current durable-data compatibility.
+Assigning the running device's layout digest to a candidate would invent proof.
+A filename, age, matching chip or previous successful boot is insufficient.
+
+Maintainer decision needed: identify the existing authenticated authority for
+these proofs, or approve a new authenticated metadata format (for example an
+embedded descriptor covered by the image signature, or a separately signed
+manifest) containing board identity, partition-table SHA-256 and an explicit
+current durable-schema compatibility declaration. No release publication is
+requested; X4 stays preview. Unknown evidence must remain refused.
+
+After that decision, implement and test the concrete HAL port and admitted feed
+source, register them through Library and the main-loop owner, then implement
+screens with real render acknowledgements. Do not reuse the retired native OTA
+activity/writer outside F32. Also handle the uncertain-write result without
+using the approved interrupted-state sentence until boot proof exists. That
+result currently stays internal/unavailable; there is no new unapproved screen.
+
+The Storage, View details and What changed screen actions still require their
+real Library navigation/result contracts. They are not claimed as implemented
+or replaced with dead controls.
+
+## Verification
+
+Run only the touched target and affected scenarios:
+
+```
+cmake -S test -B <host-build>
+cmake --build <host-build> --target BookSyncUpdateInstallTest -j 8
+<host-build>/host/update_install/BookSyncUpdateInstallTest
+python3 tools/test/test-ui-boundary.py
+python3 tools/ci/test_size.py
+pio run -e <profile>
+python3 test/simulator/update_install.py <simulator-profile>
+python3 test/simulator/update.py <simulator-profile>
+python3 test/simulator/update_flow.py <simulator-profile> <external-evidence-dir>
+python3 tools/ci/measure.py <physical-profile>
+```
+
+The simulator uses production service/policy/receipt publication with synthetic
+transfer and flash ports, not a live feed or physical OTA. It is not UI/capture
+parity or hardware heap evidence. The full service graph is retained and required
+by the physical map/size gate even before production registration. The existing
+131,072-byte application-slot reserve is unchanged.
+
+Maintainer-only hardware verification after the concrete port is implemented:
+on X4 Pro, Classic and X3, reject staged wrong-board/map, incomplete and untrusted
+images without writes; keep an EPUB open and verify install/return/restart defer;
+return Home, drain ownership and require a new confirmation. Interrupt receipt,
+write and boot-selection checkpoints and verify recovery against the actual
+boot digest. Revoke compatibility after a return offer and confirm refusal.
+Measure internal free heap, largest block and task watermark (also PSRAM on S3).
+No EPUB cache reset is needed. This slice does not access devices.
