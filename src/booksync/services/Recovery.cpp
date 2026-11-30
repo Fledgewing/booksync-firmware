@@ -20,7 +20,8 @@ bool Recovery::checkpoint(const RecoveryLedger& next) {
   view_.writable = true;
   return true;
 }
-bool Recovery::boot(bool panic, uint32_t bootId, uint8_t reason, bool limited, bool upgrading) {
+bool Recovery::boot(bool panic, uint32_t bootId, uint8_t reason, bool limited, bool upgrading,
+                    RecoverySoftware software) {
   if (ready_) return true;  // Boot admission/capture is idempotent, including a deleted report.
   view_.limited = limited;
   upgrading_ = upgrading;
@@ -36,10 +37,12 @@ bool Recovery::boot(bool panic, uint32_t bootId, uint8_t reason, bool limited, b
   if (!panic) return true;
   for (const auto& report : ledger_.reports)
     if (report.id && report.boot == bootId) return true;
-  if (!bootId || !ledger_.nextId || ledger_.nextId == UINT32_MAX || reason > 31) return false;
+  if (!bootId || !ledger_.nextId || ledger_.nextId == UINT32_MAX || reason > 31 || software.profile > 2) return false;
   auto next = ledger_;
   for (unsigned i = 4; i; --i) next.reports[i] = next.reports[i - 1];
-  next.reports[0] = {next.nextId++, bootId, reason};
+  next.reports[0] = {next.nextId++,  bootId,         static_cast<uint8_t>(reason | (software.profile << 5)),
+                     software.major, software.minor, software.patch,
+                     software.source};
   return checkpoint(next);
 }
 RecoveryView Recovery::open(RecoveryScene requested) {
