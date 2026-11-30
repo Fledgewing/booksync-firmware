@@ -376,3 +376,4 @@ add_subdirectory(host/service_choice)
 add_subdirectory(host/sync_check)
 
 add_subdirectory(host/connections)
+add_subdirectory(host/settings_controls)

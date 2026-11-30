@@ -10791,6 +10791,14 @@
       "rationale": "F36c immutable scoped download flow and bounded opaque choices; descriptors and acquisition locators remain worker-private.",
       "role": "interface"
     },
+    "src/booksync/interface/SettingsControls.h": {
+      "includes": [
+        "array",
+        "cstdint"
+      ],
+      "rationale": "C4 bounded settings transaction contract; service owns validation and defers storage to a checked main-loop port.",
+      "role": "interface"
+    },
     "src/booksync/interface/Sleep.h": {
       "rationale": "F42 bounded main-loop sleep pass, immutable Library-only cached presentation and safe ownership retirement; no transport, extra framebuffer or new artwork.",
       "role": "interface"
@@ -11923,6 +11931,22 @@
         "booksync/storage/LifecycleJournal.h"
       ],
       "rationale": "Private policy contracts; only SyncOwner may mint the serial writer token. F18a adds a borrowed bounded confirmed checkpoint, atomically acknowledged by the sole owner. C1 adds a worker-only neutral health result for an exact configured connector; no URL, response or credential crosses the boundary.",
+      "role": "services"
+    },
+    "src/booksync/services/SettingsControls.cpp": {
+      "includes": [
+        "Logging.h",
+        "SettingsControls.h"
+      ],
+      "rationale": "C4 bounded settings transaction contract; service owns validation and defers storage to a checked main-loop port.",
+      "role": "services"
+    },
+    "src/booksync/services/SettingsControls.h": {
+      "includes": [
+        "booksync/interface/Commands.h",
+        "booksync/interface/SettingsControls.h"
+      ],
+      "rationale": "C4 bounded settings transaction contract; service owns validation and defers storage to a checked main-loop port.",
       "role": "services"
     },
     "src/booksync/services/Sleep.cpp": {
