@@ -76,6 +76,7 @@ void AccountSignIn::observe(const AccountView& account, uint32_t now) {
 CommandStatus AccountSignIn::queue(Work work) {
   if (busy()) return CommandStatus::Unavailable;
   revoked_.store(false);
+  view_.origin = view_.account.ticket;
   work_ = work;
   queued_ = true;
   scene(AccountScene::Busy);
@@ -91,6 +92,8 @@ CommandStatus AccountSignIn::action(AccountFormRequest request, const AccountVie
     view_.form = ++nextForm_;
     retired_ = false;
     const auto caps = adapter_.signInCapabilities();
+    view_.phoneSupported = caps.phone;
+    if (account.available && account.selectedService && adapter_.hasSession()) return queue(Work::Session);
     scene((!caps.manual && !caps.phone) || !account.available || !account.selectedService ? AccountScene::Limited
           : account.signedIn                                                              ? AccountScene::In
                                                                                           : AccountScene::Out);
@@ -172,6 +175,9 @@ void AccountSignIn::run(bool (*networkPermitted)()) {
     case Work::Check:
       adapter_.checkApproval(reply_, permit);
       break;
+    case Work::Session:
+      adapter_.checkSession(reply_, permit);
+      break;
     case Work::Manual:
       adapter_.manualSignIn(credential_, reply_, permit);
       break;
@@ -229,6 +235,16 @@ bool AccountSignIn::settle(const AccountView& account, uint32_t now) {
       }
       break;
     case SignInOutcome::Expired:
+      if (completed == Work::Session) {
+        AccountView expired = view_.account;
+        if (!adapter_.expire(account.ticket, expired)) {
+          scene(AccountScene::Failed);
+          adapter_.discard();
+          break;
+        }
+        view_.account = expired;
+        adopted = true;
+      }
       scene(AccountScene::Expired);
       adapter_.discard();
       break;

@@ -145,7 +145,8 @@ class C6FinalFrames(unittest.TestCase):
             evidence = build / 'firmware.elf.ltrans0.su'
             providers = ''.join(f'/repo/src/booksync/server/bookorbit/{name}:1:1:provider\t128\tstatic\n'
                                 for name in ('AnnotationNativeSD.cpp', 'AnnotationWorkspaceSD.cpp'))
-            for source in ('services/Account.cpp', 'services/AccountSignIn.cpp', 'system/LibraryAccount.cpp'):
+            for source in ('services/Account.cpp', 'services/AccountSignIn.cpp', 'system/LibraryAccount.cpp',
+                           'server/bookorbit/AccountPassword.cpp', 'server/bookorbit/AccountHttp.cpp'):
                 with self.subTest(source=source):
                     record = f'/repo/src/booksync/{source}:1:1:account\t{{size}}\tstatic\n'
                     evidence.write_text(providers + record.format(size=512))

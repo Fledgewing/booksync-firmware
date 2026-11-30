@@ -1,4 +1,4 @@
-add_executable(BookSyncLiveAdapterTest LiveAdapterTest.cpp
+add_executable(BookSyncLiveAdapterTest LiveAdapterTest.cpp OfflineAccount.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/LiveAdapter.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/AchievementSummary.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/AchievementCache.cpp

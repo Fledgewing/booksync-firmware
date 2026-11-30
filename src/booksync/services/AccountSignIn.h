@@ -18,7 +18,8 @@ struct SignInCapabilities {
 };
 // Serialized plugin/server boundary. Network operations stage candidates only.
 // Transports must use bounded timeouts and check SignInPermit between I/O.
-// adopt/discard are local, bounded, nonblocking and called after worker join.
+// adopt/expire checkpoint only the existing local credential store after join;
+// no network is allowed in adoption, expiry or discard.
 // adopt must check the expected account ticket, advance its epoch, preserve
 // independent connectors and update the real account authority atomically.
 // A false return leaves the previous account untouched. discard erases both
@@ -32,6 +33,9 @@ class AccountSignInAdapter {
  public:
   virtual ~AccountSignInAdapter() = default;
   virtual SignInCapabilities signInCapabilities() const = 0;
+  virtual bool hasSession() const { return false; }
+  virtual void checkSession(SignInReply& out, SignInPermit) { out.outcome = SignInOutcome::Unsupported; }
+  virtual bool expire(DeliveryTicket, AccountView&) { return false; }
   virtual void beginApproval(SignInReply&, SignInPermit) = 0;
   virtual void checkApproval(SignInReply&, SignInPermit) = 0;
   virtual void manualSignIn(const CredentialCapture&, SignInReply&, SignInPermit) = 0;
@@ -53,7 +57,7 @@ class AccountSignIn final {
   void read(AccountFormView& out) const { out = view_; }
   bool takeWork();
   void run(bool (*networkPermitted)() = nullptr);
-  // True only when the real account authority was adopted; caller publishes
+  // True when the real account authority was adopted or expired; caller publishes
   // signInView().account to Library under its normal main-loop RenderLock contract.
   bool settle(const AccountView& current, uint32_t now);
   void launchFailed(const AccountView& current, uint32_t now);
@@ -62,7 +66,7 @@ class AccountSignIn final {
   const AccountFormView& signInView() const { return view_; }
 
  private:
-  enum class Work : uint8_t { None, Begin, Check, Manual };
+  enum class Work : uint8_t { None, Begin, Check, Manual, Session };
   AccountSignInAdapter& adapter_;
   AccountFormView view_{};
   CredentialCapture credential_;

@@ -8,6 +8,8 @@
 #include <cstring>
 
 #include "AccountScreen.h"
+#include "Memory.h"
+#include "NetworkPhase.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "booksync/ui/account/AccountForm.h"
@@ -157,7 +159,7 @@ class AccountFormActivity final : public Activity {
       case AccountScene::Wait:
         return tr(STR_ACCOUNT_WAIT_BODY);
       case AccountScene::Expired:
-        return tr(STR_ACCOUNT_EXPIRED_BODY);
+        return form.view().phoneSupported ? tr(STR_ACCOUNT_EXPIRED_BODY) : tr(STR_ACCOUNT_SESSION_EXPIRED_BODY);
       case AccountScene::Failed:
         return tr(STR_ACCOUNT_FAILED_BODY);
       case AccountScene::TwoStep:
@@ -218,12 +220,14 @@ class AccountFormActivity final : public Activity {
       : Activity("AccountForm", renderer, input), form(library) {}
   void onEnter() override {
     Activity::onEnter();
+    setNetworkReading(!installNetworkMemory());
     form.enterForm();
     prepareQr();
     requestUpdate();
   }
   void onExit() override {
     form.retireForm();
+    setNetworkReading(true);
 #ifdef SIMULATOR
     for (auto& target : formTargets) target = Rect{};
 #endif

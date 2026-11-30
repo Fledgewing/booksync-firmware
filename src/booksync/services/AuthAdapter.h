@@ -98,5 +98,9 @@ class AuthAdapter {
   // Erase account tokens/candidates and account-derived connector secrets.
   // Explicit user logins remain independent; removeLogin erases those separately.
   virtual void clearAuth() {}
+  virtual bool revokeAccount() {
+    clearAuth();
+    return true;
+  }
 };
 }  // namespace booksync

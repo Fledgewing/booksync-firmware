@@ -113,7 +113,7 @@ AuthError Account::adoptStagedAccount(AuthResult verified, DeliveryTicket expect
 AuthError Account::signOut(DeliveryTicket expected) {
   if (!current(expected)) return AuthError::Stale;
   // Clear locally even at epoch exhaustion. Admission then remains closed forever.
-  adapter.clearAuth();
+  if (!adapter.revokeAccount()) return AuthError::Unavailable;
   state.signedIn = false;
   state.accountOwner = 0;
   if (state.syncOrigin == LoginOrigin::Account) setConnector(LoginKind::Sync, 0, LoginOrigin::None);

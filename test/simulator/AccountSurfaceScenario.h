@@ -29,6 +29,7 @@ class Fixture final : public Library {
     ++writes;
     if (request.action == AccountAction::Begin) {
       formClosed = false;
+      formValue.phoneSupported = true;
       formValue.form++;
       formValue.account = value;
       formValue.origin = value.ticket;
