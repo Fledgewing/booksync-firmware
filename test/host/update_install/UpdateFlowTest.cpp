@@ -143,7 +143,8 @@ TEST(UpdateFlow, ProgressIsMonotonicAndNeverAuthorizesInstall) {
   EXPECT_EQ(f.fake.writes, 0u);
 }
 TEST(UpdateFlow, TransferFailuresAndIncompleteDownloadsAreDistinct) {
-  for (auto status : {Transfer::Network, Transfer::Space, Transfer::Root, Transfer::Signature, Transfer::Downloaded}) {
+  for (auto status : {Transfer::Network, Transfer::Space, Transfer::Layout, Transfer::Root, Transfer::Signature,
+                      Transfer::Downloaded}) {
     FlowFixture f;
     f.offer();
     ASSERT_TRUE(f.command(UpdateAction::Download));
@@ -154,6 +155,7 @@ TEST(UpdateFlow, TransferFailuresAndIncompleteDownloadsAreDistinct) {
     f.flow.tick(f.flow.updateValue().revision);
     const auto expected = status == Transfer::Network     ? UpdateScreen::Network
                           : status == Transfer::Space     ? UpdateScreen::Space
+                          : status == Transfer::Layout    ? UpdateScreen::Layout
                           : status == Transfer::Root      ? UpdateScreen::Root
                           : status == Transfer::Signature ? UpdateScreen::Signature
                                                           : UpdateScreen::Network;
@@ -291,6 +293,8 @@ TEST(UpdateFlow, EmptyVerifiedFeedDoesNotInventAnUpdateOrTrustError) {
   f.flow.tick();
   f.status = Transfer::VerifiedFeed;
   f.flow.tick();
+  EXPECT_EQ(f.flow.updateValue().screen, UpdateScreen::Check);
+  f.flow.tick(f.flow.updateValue().revision);
   EXPECT_EQ(f.flow.updateValue().screen, UpdateScreen::Unavailable);
   EXPECT_FALSE(f.command(UpdateAction::Download));
   EXPECT_EQ(f.fake.writes, 0u);
@@ -328,4 +332,20 @@ TEST(UpdateFlow, DeferredReturnNeverBecomesAnInstallOffer) {
   EXPECT_EQ(f.fake.writes, 1u);
   EXPECT_EQ(recovery.updateValue().screen, UpdateScreen::Rollback);
   EXPECT_FALSE(recovery.submit({UpdateAction::Install, recovery.updateValue().revision}));
+}
+
+TEST(UpdateFlow, RestoredSelectionsMustPassFreshPreflightBeforeConfirmation) {
+  FlowFixture valid;
+  ASSERT_TRUE(valid.flow.restore(valid.fake.release));
+  EXPECT_EQ(valid.flow.updateValue().screen, UpdateScreen::Confirm);
+  EXPECT_EQ(valid.fake.writes, 0u);
+  EXPECT_FALSE(valid.flow.restore(valid.fake.release));
+  FlowFixture changed;
+  changed.fake.image.digest[0] ^= 1;
+  EXPECT_FALSE(changed.flow.restore(changed.fake.release));
+  EXPECT_EQ(changed.flow.updateValue().screen, UpdateScreen::Unavailable);
+  FlowFixture reading;
+  reading.fake.state.presentation.reading = true;
+  EXPECT_FALSE(reading.flow.restore(reading.fake.release));
+  EXPECT_EQ(reading.fake.writes, 0u);
 }

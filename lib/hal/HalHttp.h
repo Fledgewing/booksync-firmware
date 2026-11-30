@@ -12,6 +12,11 @@
 struct HalHttpHeader {
   std::string_view name, value;
 };
+struct HalHttpOptions {
+  uint8_t redirects = 0;
+  void* context = nullptr;
+  bool (*progress)(void*, size_t bytes) = nullptr;
+};
 struct HalHttpUpload {
   size_t size = 0;
   size_t (*read)(void*, size_t offset, uint8_t*, size_t capacity) = nullptr;
@@ -27,7 +32,7 @@ class HalHttp final {
   ~HalHttp() { reset(); }
   int open(const std::string& url, const char* method, std::string_view payload, const HalHttpHeader* headers,
            size_t count, const char* spool, size_t maximum, Permitted permitted, const char* trustedRoots,
-           HalHttpUpload upload = {}) {
+           HalHttpUpload upload = {}, HalHttpOptions options = {}) {
     close();
     requestStarted_ = false;
     if (!permitted || !permitted() || !spool || !maximum || maximum > 512ull * 1024 * 1024 || count > 8) return 0;
@@ -54,7 +59,8 @@ class HalHttp final {
       return 0;
     }
     http_->setTimeout(15000);
-    http_->setFollowRedirects(0);
+    http_->setFollowRedirects(options.redirects <= 3 ? options.redirects : 3);
+    http_->setAllowRedirectDowngrade(false);
     http_->setReuse(false);
     http_->setCACert(trustedRoots);
     http_->setUserAgent("BookSync");
@@ -74,7 +80,7 @@ class HalHttp final {
         return false;
       }
       bytes += size;
-      return true;
+      return !options.progress || options.progress(options.context, bytes);
     };
     const auto abort = [permitted] { return !permitted(); };
     requestStarted_ = true;  // Conservative: the SDK may have sent bytes even on failure.

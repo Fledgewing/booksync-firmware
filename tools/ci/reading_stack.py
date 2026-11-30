@@ -128,3 +128,10 @@ env.AddBuildMiddleware(finish_frames, "*/system/Update.cpp")
 # Update image/slot workspaces remain members; SDK bounce buffers are <=128B.
 for source in ("UpdateDescriptor.cpp", "UpdateImage.cpp", "UpdateNative.cpp", "UpdateProof.cpp", "HalUpdateIo.cpp"):
     env.AddBuildMiddleware(bounded_reading_frame, "*/" + source)
+
+for source in ("UpdateFetch.cpp", "UpdateStage.cpp", "SavedWifi.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, "*/" + source)
+# SDK HTTP callback/control objects follow the existing network 512-byte budget.
+env.AddBuildMiddleware(bounded_native_application_frame, "*/UpdateNetwork.cpp")
+
+env.AddBuildMiddleware(bounded_reading_frame, "*/UpdateRuntime.cpp")

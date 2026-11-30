@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- BookSync update downloads authenticate the complete feed and staged image, retain validated downloads for later installation, and drain their existing worker on cancellation. Screen integration remains in progress.
+
 - BookSync update prerequisites validate signed board/layout metadata and read back the inactive firmware slot before boot selection. Return requires an exact signed compatibility authorization; live screens remain in progress.
 
 - BookSync update preflight distinguishes a missing trust root and rechecks staged bytes before confirmation and installation. The update service contract is tested; live update screens and hardware source registration remain pending.
