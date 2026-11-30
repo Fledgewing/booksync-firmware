@@ -77,7 +77,7 @@ void UpdateFlow::result(Result value, UpdateScreen success, bool returning) {
     case Result::Deferred:
     case Result::Activation:
     case Result::Busy:
-      show(UpdateScreen::Deferred);
+      show(returning ? UpdateScreen::Rollback : UpdateScreen::Deferred);
       break;
     case Result::Board:
       show(UpdateScreen::Board);
@@ -160,9 +160,14 @@ void UpdateFlow::tick(uint64_t presentedRevision) {
       case UpdateAction::ConfirmReturn:
         show(UpdateScreen::RollbackProgress);
         return;
-      case UpdateAction::Restart:
-        result(policy_.restart(), UpdateScreen::Restart);
+      case UpdateAction::Restart: {
+        const auto permission = policy_.restart();
+        // Installation has already selected a target. Keep the restart value
+        // pending while hidden/reading/busy; never describe it as uninstalled.
+        if (permission != Result::Deferred && permission != Result::Activation && permission != Result::Busy)
+          result(permission, UpdateScreen::Restart);
         return;
+      }
     }
   }
   if (view_.screen == UpdateScreen::Install) {

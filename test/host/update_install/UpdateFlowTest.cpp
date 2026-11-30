@@ -295,3 +295,37 @@ TEST(UpdateFlow, EmptyVerifiedFeedDoesNotInventAnUpdateOrTrustError) {
   EXPECT_FALSE(f.command(UpdateAction::Download));
   EXPECT_EQ(f.fake.writes, 0u);
 }
+TEST(UpdateFlow, DeferredRestartKeepsSelectedTargetPending) {
+  FlowFixture f;
+  f.stage();
+  ASSERT_TRUE(f.command(UpdateAction::Confirm));
+  f.flow.tick();
+  f.flow.tick(f.flow.updateValue().revision);
+  ASSERT_EQ(f.flow.updateValue().screen, UpdateScreen::Restart);
+  f.fake.state.presentation.reading = true;
+  ASSERT_TRUE(f.command(UpdateAction::Restart));
+  f.flow.tick(f.flow.updateValue().revision);
+  EXPECT_EQ(f.fake.restarts, 0u);
+  EXPECT_EQ(f.flow.updateValue().screen, UpdateScreen::Restart);
+  f.fake.state.presentation.reading = false;
+  ASSERT_TRUE(f.command(UpdateAction::Restart));
+  f.flow.tick(f.flow.updateValue().revision);
+  EXPECT_EQ(f.fake.restarts, 1u);
+}
+TEST(UpdateFlow, DeferredReturnNeverBecomesAnInstallOffer) {
+  FlowFixture f;
+  ASSERT_EQ(f.fake.install(), Result::Started);
+  Update next(f.fake.ports, f.fake.device, f.fake.diagnostics);
+  UpdateFlow recovery(next, f.ports, {"0.11.4", ""}, update_pick::Channel::Stable);
+  ASSERT_TRUE(recovery.recover());
+  f.fake.compatible = true;
+  ASSERT_TRUE(recovery.submit({UpdateAction::Return, recovery.updateValue().revision}));
+  recovery.tick();
+  ASSERT_TRUE(recovery.submit({UpdateAction::ConfirmReturn, recovery.updateValue().revision}));
+  recovery.tick();
+  f.fake.state.presentation.reading = true;
+  recovery.tick(recovery.updateValue().revision);
+  EXPECT_EQ(f.fake.writes, 1u);
+  EXPECT_EQ(recovery.updateValue().screen, UpdateScreen::Rollback);
+  EXPECT_FALSE(recovery.submit({UpdateAction::Install, recovery.updateValue().revision}));
+}
