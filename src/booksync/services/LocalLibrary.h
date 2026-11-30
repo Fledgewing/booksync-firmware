@@ -23,6 +23,8 @@ void bindLibrarySync(LibrarySyncPorts);
 // Main-loop adoption only after worker join, with rendering excluded. This
 // recovers a stable scoped projection; paint reads cached values only.
 void publishSyncCatalog(storage::ScopeView, DeliveryTicket, bool online, uint64_t lastCheckUtc = 0);
+class Connections;
+void bindConnections(Connections*);
 class RemindersFacade;
 void publishBatteryHistoryDirectory(std::string_view);
 struct NativeWordRequest;

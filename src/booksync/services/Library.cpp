@@ -7,6 +7,7 @@
 #include "BatteryWorker.h"
 #include "Clock.h"
 #include "DeviceBridge.h"
+#include "Connections.h"
 #include "DustWorker.h"
 #include "LayoutGeometry.h"
 #include "LocalLibrary.h"
@@ -111,6 +112,7 @@ static_assert(sizeof(LocalState) <= 30 * 1024);
 // buffers out of the reader lifetime. HAL owns its bounded directory-handle allocations.
 std::unique_ptr<LocalState> local;
 SleepView currentSleep{};
+Connections* connections = nullptr;
 DeviceBridge* devices = nullptr;
 bool deviceWanted = false;
 DustCapture* (*dustSource)() = nullptr;
@@ -222,6 +224,14 @@ void publishBuddy(LocalState& state) {
 }
 class OfflineLibrary final : public Library {
  public:
+  uint64_t openConnections(bool privateConnection) override { return connections ? connections->open(privateConnection) : 0; }
+  void readConnections(ConnectionView& out) const override { if (connections) connections->read(out); else out = {}; }
+  CommandStatus connectionCommand(ConnectionCommand command, ConnectionEntry& entry) override {
+    if (connections) return connections->submit(command, entry);
+    entry.clear();
+    return CommandStatus::Unavailable;
+  }
+  void retireConnections(uint64_t epoch) override { if (connections) connections->retire(epoch); }
   bool available = false;
   bool openRequested = false;
   BookRow lastBook{};
@@ -879,6 +889,7 @@ void bindDustSource(DustCapture* (*source)(), void (*changed)()) {
   dustSource = source;
   dustChanged = changed;
 }
+void bindConnections(Connections* service) { connections = service; }
 void bindDeviceBridge(DeviceBridge* bridge) {
   devices = bridge;
   deviceWanted = false;
