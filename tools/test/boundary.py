@@ -114,12 +114,12 @@ def ui_source_errors(name, source):
         bare = TOKENS.sub(' ', code)
         # A caller-owned concrete window is a value-copy destination, never an
         # opaque handle. Pointer/other reference types remain forbidden.
-        bare = re.sub(r'([,(]\s*)(LibraryWindow|QueryResult|CoverBitmap|AccountFormView|ReminderList|ReminderDue|StatsWidgetBatch|PersonalWidgetBatch|TimeWidgetBatch|BatteryWidgetValue|AchievementWidget|DustWidget|WordWidget|BuddyWidget|DeviceWidgetBatch|NextStopWidget|SeriesPlanView|SeriesFlowView|CatalogSources|DownloadChoices)\s*&(?=\s+out\s*\))', r'\1\2', bare)
+        bare = re.sub(r'([,(]\s*)(ConnectionView|LibraryWindow|QueryResult|CoverBitmap|AccountFormView|ReminderList|ReminderDue|StatsWidgetBatch|PersonalWidgetBatch|TimeWidgetBatch|BatteryWidgetValue|AchievementWidget|DustWidget|WordWidget|BuddyWidget|DeviceWidgetBatch|NextStopWidget|SeriesPlanView|SeriesFlowView|CatalogSources|DownloadChoices)\s*&(?=\s+out\s*\))', r'\1\2', bare)
         # Large concrete immutable request values remain caller-owned during
         # dispatch; copying the 3 KiB filter onto a C3 task stack is unsafe.
         bare = re.sub(r'(\(\s*)const\s+(QueryRequest|SeriesFlowRequest|ReminderMutation|ReminderDue)\s*&(?=\s*[,\)])', r'\1\2', bare)
-        # F37b concrete write-only credential intent; no pointer/handle escapes.
-        bare = re.sub(r'AccountEntry\s*&(?=\s+entry\s*\))', 'AccountEntry', bare)
+        # Concrete write-only account/Wi-Fi inputs; no pointer/handle escapes.
+        bare = re.sub(r'(?:AccountEntry|ConnectionEntry)\s*&(?=\s+entry\s*\))', 'AccountEntry', bare)
         if re.search(r'\b(?:class|struct)\s+\w+\s*;', bare) or re.search(r'[&*]', bare):
             errors.append(f'{name}: public values cannot expose opaque pointers/references or forward handles')
     if name.startswith(('src/booksync/ui/', 'src/booksync/interface/')):

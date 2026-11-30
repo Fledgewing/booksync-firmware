@@ -88,8 +88,9 @@ void tailnet_get_diag(tailnet_diag_t* out);
 typedef enum { TAILNET_RELAY_AUTO = 0, TAILNET_RELAY_MATCH_SERVER = 1, TAILNET_RELAY_FIXED = 2 } tailnet_relay_mode_t;
 tailnet_relay_mode_t tailnet_relay_mode(void);
 uint16_t tailnet_relay_fixed_region(void);
-void tailnet_set_relay(tailnet_relay_mode_t mode, uint16_t region);
-// Regions from the last relay map (empty until first connected); codes like "sea".
+bool tailnet_set_relay(tailnet_relay_mode_t mode, uint16_t region);
+// Durable public regions from the last stopped relay map (empty until first
+// connected); codes like "sea". Read only while the service is idle.
 int tailnet_relay_regions(uint16_t* ids, char (*codes)[8], int max);
 // Region code for an id ("" if unknown); our current home region code.
 void tailnet_relay_code(uint16_t id, char* out, size_t len);

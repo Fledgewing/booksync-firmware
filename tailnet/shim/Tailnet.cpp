@@ -2,6 +2,7 @@
 // callbacks only post requests to it, because microlink_stop() can block for
 // up to CONFIG_ML_STOP_TIMEOUT_MS and must not run on Arduino's event task.
 #include "Tailnet.h"
+#include "RelayRegionCache.h"
 #include "booksync/system/Upgrade.h"
 
 #include <WiFi.h>
@@ -115,7 +116,7 @@ const char* NVS_KEY_LOGIN_URL = "login_url";  // the last login URL, for the log
 #endif
 
 uint8_t loadFlag(const char* key, std::atomic<int>& cache);
-void storeFlag(const char* key, std::atomic<int>& cache, bool value);
+bool storeFlag(const char* key, std::atomic<int>& cache, bool value);
 
 void setStatus(tailnet_status_t st) {
   if (s_status.exchange(st) != st) s_generation.fetch_add(1);
@@ -253,29 +254,65 @@ uint8_t loadFlag(const char* key, std::atomic<int>& cache) {
   return v ? 1 : 0;
 }
 
-void storeFlag(const char* key, std::atomic<int>& cache, bool value) {
-  if (loadFlag(key, cache) == (value ? 1 : 0)) return;
+bool storeFlag(const char* key, std::atomic<int>& cache, bool value) {
+  if (loadFlag(key, cache) == (value ? 1 : 0)) return true;
   nvs_handle_t h;
-  if (nvs_open(NVS_NS, NVS_READWRITE, &h) == ESP_OK) {
-    nvs_set_u8(h, key, value ? 1 : 0);
-    nvs_commit(h);
-    nvs_close(h);
-  }
+  if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) { TLOGE("Private setting unavailable"); return false; }
+  const bool ok = nvs_set_u8(h, key, value ? 1 : 0) == ESP_OK && nvs_commit(h) == ESP_OK;
+  nvs_close(h);
+  if (!ok) { TLOGE("Private setting save failed"); return false; }
   cache.store(value ? 1 : 0);
   s_generation.fetch_add(1);
+  return true;
 }
 
 // Off until turned on in Settings > Tailscale.
 bool loadEnabled() { return loadFlag(NVS_KEY_ENABLED, s_enabled) != 0; }
 
+// Owned by the shim worker while stopping, and read only by an admitted idle
+// Connections request. Fixed metadata workspaces avoid large stack frames.
+tailnet::RelayRegionCache savedRegions, regionScratch;
+bool regionsLoaded = false;
+void loadRegions() {
+  if (regionsLoaded) return;
+  regionsLoaded = true;
+  nvs_handle_t h;
+  size_t size = savedRegions.encoded.size();
+  if (nvs_open(NVS_NS, NVS_READONLY, &h) == ESP_OK) {
+    if (nvs_get_blob(h, "relay_regions", savedRegions.encoded.data(), &size) != ESP_OK ||
+        size != savedRegions.encoded.size() || !savedRegions.valid()) savedRegions.encoded.fill(0);
+    nvs_close(h);
+  }
+}
+void rememberRegions() {
+  static uint16_t ids[tailnet::RelayRegionCache::capacity];
+  static char codes[tailnet::RelayRegionCache::capacity][8];
+  const int count = tailnet_ml_regions(s_ml, ids, codes, tailnet::RelayRegionCache::capacity);
+  if (count <= 0 || !regionScratch.assign(ids, codes, unsigned(count))) return;
+  loadRegions();
+  if (savedRegions.encoded == regionScratch.encoded) return;
+  nvs_handle_t h;
+  if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) { TLOGE("Region cache unavailable"); return; }
+  const bool ok = nvs_set_blob(h, "relay_regions", regionScratch.encoded.data(), regionScratch.encoded.size()) == ESP_OK &&
+                  nvs_commit(h) == ESP_OK;
+  nvs_close(h);
+  if (ok) savedRegions = regionScratch;
+  else TLOGE("Region cache save failed");
+}
 void stopMl() {
   if (!s_running) return;
   // Retry: stop returns ESP_ERR_TIMEOUT (and frees nothing) if a task is
   // stuck in a blocking call; a later call resumes the wait.
+  bool stopped = false;
   for (int i = 0; i < 4; i++) {
-    if (microlink_stop(s_ml) == ESP_OK) break;
+    if (microlink_stop(s_ml) == ESP_OK) { stopped = true; break; }
     TLOGW("microlink_stop timed out; retrying");
   }
+  if (!stopped) {
+    TLOGE("MicroLink teardown incomplete; retaining service ownership");
+    return;
+  }
+  rememberRegions();
   s_running = false;
   s_ml_live = false;
   s_ip.store(0);
@@ -563,12 +600,13 @@ void workerTask(void*) {
           break;
         case REQ_LOGOUT:
           stopMl();
+          if (s_running) { TLOGE("Unpair deferred until transport stops"); break; }
           if (s_ml) {
             microlink_destroy(s_ml);
             s_ml = nullptr;
           }
-          microlink_factory_reset();
-          storeFlag(NVS_KEY_JOINED, s_joined, false);
+          if (microlink_factory_reset() != ESP_OK) { TLOGE("Unpair reset failed"); break; }
+          if (!storeFlag(NVS_KEY_JOINED, s_joined, false)) break;
           TLOGW("Tailnet identity erased");
           break;
         case REQ_REPIN:
@@ -973,21 +1011,26 @@ extern "C" uint16_t tailnet_relay_fixed_region(void) {
   return (uint16_t)s_relay_fixed.load();
 }
 
-extern "C" void tailnet_set_relay(tailnet_relay_mode_t mode, uint16_t region) {
+extern "C" bool tailnet_set_relay(tailnet_relay_mode_t mode, uint16_t region) {
+  if (mode < TAILNET_RELAY_AUTO || mode > TAILNET_RELAY_FIXED || (mode == TAILNET_RELAY_FIXED && !region)) return false;
   loadRelay();
-  if (mode == TAILNET_RELAY_FIXED) {
-    if (!region) return;
-    nvsSetU32(NVS_KEY_RELAY_FIXED, region);
-    s_relay_fixed.store(region);
-  }
-  nvsSetU32(NVS_KEY_RELAY_MODE, mode);
+  nvs_handle_t h;
+  if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) { TLOGE("Relay setting unavailable"); return false; }
+  bool ok = mode != TAILNET_RELAY_FIXED || nvs_set_u32(h, NVS_KEY_RELAY_FIXED, region) == ESP_OK;
+  ok = ok && nvs_set_u32(h, NVS_KEY_RELAY_MODE, mode) == ESP_OK && nvs_commit(h) == ESP_OK;
+  nvs_close(h);
+  if (!ok) { TLOGE("Relay setting save failed"); return false; }
+  if (mode == TAILNET_RELAY_FIXED) s_relay_fixed.store(region);
   s_relay_mode.store(mode);
   s_generation.fetch_add(1);
   post(REQ_RELAY);
+  return true;
 }
 
 extern "C" int tailnet_relay_regions(uint16_t* ids, char (*codes)[8], int max) {
-  return s_ml ? tailnet_ml_regions(s_ml, ids, codes, max) : 0;
+  if (!ids || !codes || max <= 0 || !tailnet_service_idle()) return 0;
+  loadRegions();
+  return int(savedRegions.copy(ids, codes, unsigned(max)));
 }
 
 extern "C" void tailnet_relay_code(uint16_t id, char* out, size_t len) {

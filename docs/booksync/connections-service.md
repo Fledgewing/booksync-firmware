@@ -1,0 +1,74 @@
+# Connections service (C1)
+
+`interface/Connections.h` exposes bounded cached values, a screen epoch and a
+publication revision through Library. A screen must retire its epoch on exit.
+One pending command coalesces repeated input; a result must match epoch,
+revision, action and selected ID. Late results never reopen a retired screen.
+The main-loop facade owns policy; no UI accesses radio, identity or server APIs.
+
+The independent `services/Connections` state machine is host-tested before its
+presentation. `system/ConnectionsRuntime` composes the existing Wi-Fi credential
+store, radio HAL, retained Tailnet shim, #114 service leases and the single
+network worker. No competing transport owner or framebuffer is added. Cached
+reads and command submission do no I/O. Storage operations run outside paint;
+network operations use the existing admitted worker. Reading refuses admission.
+A current-epoch paint acknowledgment precedes admission, including the C3
+framebuffer loan. Cancellation retires delivery first and joins the worker before
+reusing its mailboxes. Failed transport drain keeps ownership for retry.
+
+Wi-Fi passwords enter a write-only 98-byte input, are removed from the caller
+on acceptance or refusal, and never enter a published view. A new password is
+held in one runtime slot only until explicit Save/Not now or retirement. Save
+uses the existing `WifiCredentialStore`; it does not introduce another secret
+store. Foreground scans/joins keep the small-tier radio and the one framebuffer.
+
+Pair/Check/Unpair use PAIRING admission. C3 pairs through the parked worker;
+the screen receives the public approval URL only after join and display restore.
+Only HTTPS links on the retained Tailscale login authority are accepted. Manual
+Check remains explicit; the local sign-in presentation expires after ten minutes
+and requires a fresh session. This is a local presentation deadline, not a claim
+about the control server's token lifetime. Unpair waits for the retained joined
+flag to clear and reports failure if reset or teardown is incomplete.
+
+Region views contain at most four public region records per page, selected by
+ID, with enum checks for automatic/match-library/fixed. The shim stores the last
+stopped map in its existing NVS namespace as `relay_regions`: version byte 1,
+count byte (0–32), followed by 32 ten-byte entries (little-endian uint16 ID and
+an eight-byte NUL-terminated ASCII region code). Exact length, version, count,
+IDs, duplicate IDs and labels are validated. Invalid originals are retained;
+only a valid changed map replaces them. Persistence happens after MicroLink
+stops, before C3 frees its context. This is public routing metadata, not identity.
+Relay mode/fixed ID commit together before the cached choice is published.
+
+Sensitive log formats are dropped before formatting or forwarding to serial or
+the retained ring. The old approval-URL log is removed, and the ring's magic is
+advanced so pre-fix entries are not exposed. No private keys/passwords/approval
+URLs are added to logs.
+
+The service/runtime use fixed bounded mailboxes instead of per-frame allocation;
+the UI allocates its cache and QR workspace once for its foreground lifetime.
+Actual image size, compiler stack frames and the unchanged 131,072-byte reserve
+must be measured for each physical image. Simulator heap numbers do not qualify
+ESP32 internal RAM, largest-block or task watermark budgets.
+
+## Verification
+
+Build/run `BookSyncConnectionsTest`, `AdmissionTest` and `AdmissionWorkerTest`,
+plus `test/host/admission/stack_contract.py`. Run the affected Connections and
+Wi-Fi lease scenarios on Pro, Classic and X3. The synthetic Tailnet port is
+compiled only for the simulator and still passes results through Library,
+admission, worker join, epoch checks and the real screen. It cannot qualify live
+Tailscale control-plane authentication. Captive-portal presentation is covered
+with an injected typed response; production automatic detection still needs an
+approved probe endpoint/response contract or a Library-reported portal signal.
+
+Maintainer-only hardware follow-up (no device is used by this change): from
+Home → Settings, scan/join on X4 Pro, Classic and X3; test hidden SSID, wrong
+password, Save/Not now, cancellation and forgetting. Reboot after Save and verify
+the existing store reconnects. Pair with the displayed QR/live link, manually
+Check before and after approval, then test expiry, Unpair and re-pair. After a
+normal private Library sync, choose automatic/match-library/a fixed region,
+reboot, and confirm the choice and saved regions. Back must return to its
+origin, reading must refuse radio work, and failed teardown must not restore the
+C3 framebuffer early. Inspect internal free/largest heap and task stack margins;
+on S3 inspect PSRAM separately. No EPUB cache reset is needed.

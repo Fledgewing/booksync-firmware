@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Capabilities.h"
-#include "Connections.h"
+#include "booksync/interface/Connections.h"
 #include "Commands.h"
 #include "Models.h"
 #include "booksync/interface/AccountForm.h"
@@ -54,12 +54,14 @@ class Library {
   virtual void remindersActivity(ReminderActivity) {}
   virtual ReminderAuthorization remindersAuthorize(ReminderClaim) { return {}; }
   virtual uint64_t openConnections(bool = false) { return 0; }
+  virtual uint64_t connectionsRevision() const { return 0; }
   virtual void readConnections(ConnectionView& out) const { out = {}; }
   virtual CommandStatus connectionCommand(ConnectionCommand, ConnectionEntry& entry) {
     entry.clear();
     return CommandStatus::Unavailable;
   }
   virtual void retireConnections(uint64_t) {}
+  virtual void connectionsPainted(uint64_t, uint64_t) {}
   virtual Snapshot snapshot() const = 0;
   virtual SleepView sleepView() const { return {}; }
   virtual void readPersonalWidgets(PersonalWidgetBatch& out) const { out.clear(); }
