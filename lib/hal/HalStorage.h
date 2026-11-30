@@ -42,6 +42,8 @@ class HalStorage {
   bool syncFilesystem();
   uint64_t totalBytes() const;
   uint64_t usedBytes();
+  // Checked geometry: false keeps an unreadable card distinct from empty.
+  bool usedBytes(uint64_t& out);
   std::vector<String> listFiles(const char* path = "/", int maxFiles = 200);
   // Read the entire file at `path` into a String. Returns empty string on failure.
   String readFile(const char* path);

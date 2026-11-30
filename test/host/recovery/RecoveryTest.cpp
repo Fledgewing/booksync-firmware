@@ -325,6 +325,10 @@ TEST(RecoveryStorage, CardAndFreeSpaceDoNotConfuseUnavailableWithFull) {
   EXPECT_TRUE(ready.spaceKnown);
   EXPECT_EQ(ready.freeBytes, 768u);
   EXPECT_EQ(ready.totalBytes, 1024u);
+  const auto empty = projectStorageStatus(StorageCard::Ready, 1024, 0);
+  EXPECT_TRUE(empty.spaceKnown);
+  EXPECT_EQ(empty.freeBytes, 1024u);
+  EXPECT_FALSE(projectStorageStatus(StorageCard::Ready, 1024, UINT64_MAX).spaceKnown);
   EXPECT_TRUE(projectStorageStatus(StorageCard::Ready, 1024, 1024).spaceKnown);
   EXPECT_EQ(projectStorageStatus(StorageCard::Ready, 1024, 1024).freeBytes, 0u);
   EXPECT_FALSE(projectStorageStatus(StorageCard::Ready, 0, 0).spaceKnown);

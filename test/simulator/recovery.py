@@ -42,6 +42,7 @@ for mode in selected:
             (target/'export.txt').write_text(text)
         if mode=='storage':
             assert all((target/(label+'.pgm')).is_file() for label in ('storage','storage-back','retry-done','settings-storage','back'))
+            assert (target/'export-failed.pgm').read_bytes()==(target/'storage-back.pgm').read_bytes(), 'Back restores exact failed-report pixels'
         if mode in ('clear','confirm-back','progress-back'):assert not exported.exists()
         assert (sd/'books/preserved.txt').read_text()=='Saved reading remains here.\n'
         assert (sd/'.booksync/preserved.pending').read_bytes()==b'pending preservation proof'
