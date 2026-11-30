@@ -32,7 +32,7 @@ ConnectionEntry unsaved;
 Admission::Token probeTls;
 uint32_t probeOwner = 0;
 std::atomic<bool> canceled{false};
-bool active = false, foreground = false, parked = false, draining = false;
+bool active = false, foreground = false, parked = false, draining = false, restoringStation = false;
 uint32_t requestedAt = 0, approvalAt = 0;
 #ifdef SIMULATOR
 bool (*scenarioPort)(const ConnectionWork&, ConnectionView&) = nullptr;
@@ -134,7 +134,6 @@ void run(void*) {
       }
       if (probeOwner && HalConnections::hasIp() && permit() &&
           probeLibraryConnection(probeOwner) == ConnectionHealth::Captive) {
-        unsaved.clear();
         result.scene = S::WifiCaptive;
       }
       break;
@@ -234,6 +233,19 @@ void run(void*) {
   }
   work.entry.clear();
 }
+void restoreStation(void*) {
+  // Parked TLS teardown releases the radio before restoring the one framebuffer.
+  // Rejoin under the existing small foreground lease before claiming Ready/Save.
+  // The unsaved slot survives only this command, never a new credential store.
+  const auto saved = WIFI_STORE.findCredential(work.network.data());
+  const char* password = unsaved.name[0] ? unsaved.password.data() : saved ? saved->password.c_str() : "";
+  result.wifi = HalConnections::join(work.network.data(), password, permit);
+  if (!result.wifi) {
+    if (permit()) LOG_ERR("BSC", "Foreground Wi-Fi restore did not complete");
+    result.scene = S::WifiFailed;
+  }
+  if (result.scene != S::WifiSave) unsaved.clear();
+}
 bool cachedAction() {
   return work.command.action == A::Private || work.command.action == A::Route || work.command.action == A::Regions ||
          work.command.action == A::Region || work.command.action == A::Save || work.command.action == A::SkipSave ||
@@ -263,7 +275,25 @@ void connectionsTick() {
       if (!networkAdmission().finish()) return;
       parked = false;
     }
+    if (!restoringStation && probeOwner && work.command.action == A::Join && !canceled.load() &&
+        (result.scene == S::WifiSave || result.scene == S::WifiReady || result.scene == S::WifiCaptive)) {
+      // No TLS/client borrows remain. Re-enter the proven foreground Wi-Fi
+      // policy rather than keeping the parked transport's larger radio pools.
+      foreground = acquireForegroundNetwork(TAILNET_JOB_PAIRING);
+      if (foreground && HalConnections::start() && startNetworkWorker(restoreStation, nullptr)) {
+        restoringStation = true;
+        return;
+      }
+      LOG_ERR("BSC", "Foreground Wi-Fi restore could not start");
+      result.wifi = false;
+      result.scene = S::NetworkRecover;
+      unsaved.clear();
+      if (foreground) releaseForegroundNetwork();
+      foreground = false;
+      draining = true;
+    }
     active = false;
+    restoringStation = false;
     if (canceled.load()) {
       unsaved.clear();
       work.entry.clear();
