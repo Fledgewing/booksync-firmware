@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstring>
+#include <thread>
 
 #include "booksync/services/Account.h"
 #include "booksync/services/AccountSignIn.h"
@@ -12,6 +14,9 @@ struct Plugin : AccountSignInAdapter {
   const char* link = "https://approval.example/approve/public-code";
   unsigned calls = 0, adoptions = 0, discards = 0;
   bool allowAdopt = true, malformed = false;
+  std::atomic<bool>* entered = nullptr;
+  std::atomic<bool>* release = nullptr;
+  bool sawRevocation = false;
   SignInCapabilities signInCapabilities() const override { return caps; }
   void reply(SignInReply& out) {
     ++calls;
@@ -20,7 +25,16 @@ struct Plugin : AccountSignInAdapter {
     out.lifetimeMs = 1000;
   }
   void beginApproval(SignInReply& out, SignInPermit) override { reply(out); }
-  void checkApproval(SignInReply& out, SignInPermit) override { reply(out); }
+  void checkApproval(SignInReply& out, SignInPermit permit) override {
+    if (entered) {
+      entered->store(true);
+      const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+      while (!release->load() && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      sawRevocation = !permit.permitted();
+    }
+    reply(out);
+  }
   void manualSignIn(const CredentialCapture& input, SignInReply& out, SignInPermit) override {
     EXPECT_EQ(input.kind(), LoginKind::Account);
     EXPECT_EQ(input.origin(), "https://library.example");
@@ -107,6 +121,27 @@ TEST_F(SignInTest, CancelRunningNeverAdoptsOrRepaintsAndCannotReuseMailbox) {
   EXPECT_EQ(plugin.adoptions, 0u);
   EXPECT_EQ(flow.signInView().form, 0u);
   EXPECT_FALSE(flow.busy());
+}
+TEST_F(SignInTest, BackRevokesAnAlreadyExecutingAdapterAndRejectsItsLateReadyReply) {
+  phone();
+  plugin.result = SignInOutcome::Ready;
+  std::atomic<bool> entered{false}, release{false};
+  plugin.entered = &entered;
+  plugin.release = &release;
+  ASSERT_EQ(action(AccountAction::Check), CommandStatus::Accepted);
+  ASSERT_TRUE(flow.takeWork());
+  std::thread worker([&] { flow.run(); });
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+  while (!entered.load() && std::chrono::steady_clock::now() < deadline)
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  EXPECT_TRUE(entered.load());
+  EXPECT_EQ(action(AccountAction::Cancel), CommandStatus::Accepted);
+  release.store(true);
+  worker.join();
+  EXPECT_TRUE(plugin.sawRevocation);
+  EXPECT_FALSE(flow.settle(account, 100));
+  EXPECT_EQ(plugin.adoptions, 0u);
+  EXPECT_EQ(flow.signInView().form, 0u);
 }
 TEST_F(SignInTest, OwnerAndServiceChangesRetireEvenAfterReady) {
   phone();
