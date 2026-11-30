@@ -70,6 +70,12 @@ class StorageActivity final : public Activity {
                     static_cast<unsigned long long>(cached.totalBytes / gb),
                     static_cast<unsigned long long>(cached.totalBytes % gb / (gb / 10)));
       value = space;
+    } else if (cached.totalBytes) {
+      constexpr uint64_t gb = 1000000000;
+      std::snprintf(space, sizeof(space), tr(STR_STORAGE_UNKNOWN_FREE_OF_TOTAL_FORMAT), tr(STR_HOME_STORAGE_UNKNOWN),
+                    static_cast<unsigned long long>(cached.totalBytes / gb),
+                    static_cast<unsigned long long>(cached.totalBytes % gb / (gb / 10)));
+      value = space;
     }
     // Give the complete free/total sentence the row width rather than the
     // usual half-width value column, which would truncate it on Classic.
