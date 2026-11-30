@@ -13015,6 +13015,7 @@
         "NetworkPhase.h",
         "SdCardFontSystem.h",
         "activities/Activity.h",
+        "algorithm",
         "booksync/services/FontAssets.h",
         "booksync/services/LocalLibrary.h",
         "components/BookSyncPresentation.h",

@@ -250,7 +250,8 @@ class ReaderToolsActivity final : public Activity {
       case S::SearchProgress:
         return tr(STR_C4_RT_SEARCH_PROGRESS_BODY);
       case S::SearchEmpty:
-        return tr(STR_C4_RT_SEARCH_EMPTY_BODY);
+        std::snprintf(bodyText, sizeof(bodyText), tr(STR_C4_RT_SEARCH_EMPTY_BODY_FORMAT), memo.text.data());
+        return bodyText;
       case S::SearchError:
         return tr(STR_C4_RT_SEARCH_ERROR_BODY);
       case S::SearchUnsupported:
@@ -539,7 +540,7 @@ class ReaderToolsActivity final : public Activity {
       } else if (memo.scene == S::SearchMatches) {
         std::snprintf(rowLabel, sizeof(rowLabel),
                       memo.matches[i].page ? tr(STR_C4_RT_PAGE_FORMAT) : tr(STR_C4_RT_MATCH_FORMAT),
-                      memo.matches[i].page ? memo.matches[i].page : memo.matches[i].key + 1);
+                      static_cast<unsigned>(memo.matches[i].page ? memo.matches[i].page : memo.matches[i].key + 1));
         label = rowLabel;
         value = memo.matches[i].snippet.data();
       } else if (toolEntry()) {
@@ -549,7 +550,7 @@ class ReaderToolsActivity final : public Activity {
         label = memo.dictionaryName.data();
       char numbered[128];
       if (f.textDevice) {
-        std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
+        std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), unsigned(i + 1), label);
         label = numbered;
       }
       kit::row(renderer, f, toolControl(i), label, value, !f.touch && focus == i, false,
