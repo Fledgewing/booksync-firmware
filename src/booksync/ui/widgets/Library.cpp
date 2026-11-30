@@ -38,7 +38,7 @@ void LibraryCard::paint(Canvas& canvas, const LibraryWidgetValues& summaryValue,
   canvas.text({12, 10, summaryValue.stale ? box.width - 152 : box.width - 24, 20}, Label::LibraryTitle, true, true);
   const bool hasCounts = paintState == CollectionWidgetState::Ready || paintState == CollectionWidgetState::Empty;
   if (!hasCounts) {
-    Label message = Label::NotSaved;
+    Label message = Label::LibraryNotSaved;
     if (paintState == CollectionWidgetState::Off) message = Label::Off;
     if (paintState == CollectionWidgetState::Unsupported) message = Label::Unsupported;
     if (paintState == CollectionWidgetState::Error) message = Label::Error;
@@ -53,22 +53,39 @@ void LibraryCard::paint(Canvas& canvas, const LibraryWidgetValues& summaryValue,
   const int half = (box.width - 32) / 2;
   const int numberY = expanded ? 42 : 31;
   const int numberHeight = expanded ? 44 : 32;
-  canvas.text({12, numberY, half, numberHeight}, Label::LibraryBooksNumber, true, true, summaryValue.books,
-              summaryValue.booksKnown);
-  canvas.text({32 + half, numberY, half - 12, numberHeight}, Label::OnCardNumber, true, true, summaryValue.onCard,
-              summaryValue.onCardKnown);
-  canvas.commands[canvas.count - 1].scale = expanded ? 384 : 256;
-  canvas.commands[canvas.count - 2].scale = expanded ? 384 : 256;
-  canvas.fill({box.width / 2 + 5, expanded ? 44 : 32, 1, expanded ? 64 : 44}, true);
-  canvas.microText({12, expanded ? 90 : 63, half, 17}, Label::LibraryBooksCaption, true);
-  canvas.microText({32 + half, expanded ? 90 : 63, half - 12, 17}, Label::OnCardCaption, true);
+  if (paintState == CollectionWidgetState::Empty) {
+    canvas.text({12, numberY, box.width - 24, 44}, Label::LibraryEmpty, true);
+  } else if (!summaryValue.booksKnown && !summaryValue.onCardKnown) {
+    canvas.text({12, numberY, box.width - 24, 44}, Label::LibraryNotSaved, true);
+  } else {
+    const bool bothCounts = summaryValue.booksKnown && summaryValue.onCardKnown;
+    if (summaryValue.booksKnown) {
+      canvas.text({12, numberY, half, numberHeight}, Label::LibraryBooksNumber, true, true, summaryValue.books, true);
+      canvas.commands[canvas.count - 1].scale = expanded ? 384 : 256;
+      canvas.microText({12, expanded ? 90 : 63, half, 17}, Label::LibraryBooksCaption, true);
+    }
+    if (summaryValue.onCardKnown) {
+      const int x = bothCounts ? 32 + half : 12;
+      canvas.text({x, numberY, bothCounts ? half - 12 : box.width - 24, numberHeight}, Label::OnCardNumber, true, true,
+                  summaryValue.onCard, true);
+      canvas.commands[canvas.count - 1].scale = expanded ? 384 : 256;
+      canvas.microText({x, expanded ? 90 : 63, bothCounts ? half - 12 : box.width - 24, 17}, Label::OnCardCaption,
+                       true);
+    }
+    if (bothCounts) canvas.fill({box.width / 2 + 5, expanded ? 44 : 32, 1, expanded ? 64 : 44}, true);
+  }
   const int storageY = expanded ? 113 : box.height - 26;
-  const int barWidth = box.width - 75;
-  canvas.border({12, storageY + (expanded ? 5 : 4), barWidth, 5}, true);
-  if (summaryValue.storageKnown)
-    canvas.fill({12, storageY + (expanded ? 5 : 4), barWidth * summaryValue.storageUsedPercent / 100, 5}, true);
-  canvas.microText({box.width - 56, storageY, 50, 22}, Label::StorageFree, true, summaryValue.freeBytes,
-                   summaryValue.storageKnown);
+  // Reserve the complete storage caption before allocating the progress track.
+  // Unknown storage has no track: an empty track would imply known free space.
+  const int captionWidth =
+      summaryValue.storageKnown ? (summaryValue.freeBytes < 1000000000000ULL ? 50 : 88) : box.width - 24;
+  if (summaryValue.storageKnown) {
+    const int barWidth = box.width - captionWidth - 32;
+    canvas.border({12, storageY + 5, barWidth, 5}, true);
+    canvas.fill({12, storageY + 5, barWidth * summaryValue.storageUsedPercent / 100, 5}, true);
+  }
+  canvas.microText({box.width - captionWidth - 12, storageY, captionWidth, 22}, Label::StorageFree, true,
+                   summaryValue.freeBytes, summaryValue.storageKnown);
   if (summaryValue.stale)
     canvas.microText({box.width - 134, 11, 122, 20}, summaryValue.ageKnown ? Label::SavedAge : Label::SavedUnknown,
                      true, summaryValue.ageDays);

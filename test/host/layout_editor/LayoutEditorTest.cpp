@@ -225,6 +225,22 @@ class EditorFixture final : public Library {
   LayoutEditResult layoutEditResult() const override { return result; }
 };
 }  // namespace
+TEST(EditorAddRemove, SpatialFocusStopsAtTheLastVisiblePageAction) {
+  EditorFixture lib;
+  lib.page.revision = 1;
+  lib.page.count = 3;
+  lib.page.pages = 2;
+  EditorAddRemove ui(lib);
+  ui.enter();
+  // Three placements, Add/Reset/Done and six real page controls.
+  ASSERT_EQ(ui.rows(), 12);
+  for (unsigned i = 0; i < 30; ++i) ui.stepEditor(1);
+  EXPECT_EQ(ui.focus(), 11);
+  ui.activateEditor();
+  ASSERT_EQ(lib.writes, 1u);
+  EXPECT_EQ(lib.captured.kind, LayoutEditKind::MovePage);
+  EXPECT_EQ(lib.captured.index, 1);
+}
 TEST(EditorAddRemove, SelectionResetCancelAndBackDoNotWrite) {
   EditorFixture lib;
   lib.page.revision = 7;
@@ -267,6 +283,9 @@ TEST(EditorAddRemove, AddRemoveCompletionFocusAndStaleSelection) {
   EXPECT_LT(ui.focus(), ui.rows());
   ui.chooseEditor(3);
   ui.chooseEditor(0);
+  ASSERT_EQ(ui.panel(), EditorAddRemove::Panel::Options);
+  EXPECT_EQ(lib.writes, 1u);  // Only the earlier Add has written.
+  ui.chooseEditor(1);
   EXPECT_EQ(lib.captured.kind, LayoutEditKind::Remove);
   EXPECT_EQ(lib.captured.index, 3);
   lib.page.count = 3;
@@ -284,6 +303,30 @@ TEST(EditorAddRemove, AddRemoveCompletionFocusAndStaleSelection) {
   ui.chooseEditor(2);
   EXPECT_EQ(lib.captured.revision, 4u);
   EXPECT_EQ(lib.writes, 3u);
+}
+TEST(EditorAddRemove, SpatialRemovalFocusesKeepAndBackDoesNotWrite) {
+  EditorFixture lib;
+  lib.page.revision = 1;
+  lib.page.count = 3;
+  EditorAddRemove ui(lib, true);
+  ui.enter();
+  ui.chooseEditor(1);
+  ui.chooseEditor(0);
+  ASSERT_EQ(ui.panel(), EditorAddRemove::Panel::Options);
+  EXPECT_EQ(ui.focus(), 0);
+  ui.activateEditor();  // Keep.
+  EXPECT_EQ(ui.panel(), EditorAddRemove::Panel::Select);
+  EXPECT_EQ(lib.writes, 0u);
+  ui.chooseEditor(1);
+  ui.chooseEditor(0);
+  ui.back();
+  EXPECT_EQ(lib.writes, 0u);
+  ui.chooseEditor(1);
+  ui.chooseEditor(0);
+  ui.chooseEditor(1);
+  EXPECT_EQ(lib.writes, 1u);
+  EXPECT_EQ(lib.captured.kind, LayoutEditKind::Remove);
+  EXPECT_EQ(lib.captured.index, 1);
 }
 TEST(EditorAddRemove, X3KeepWidgetIsFocusedBeforeRemove) {
   EditorFixture lib;

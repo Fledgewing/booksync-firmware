@@ -21,9 +21,15 @@ with tempfile.TemporaryDirectory(prefix='booksync-editor-') as temporary:
     (out / 'scenario.log').write_text(result.stdout + result.stderr)
     if result.returncode or 'BookSync F35a PASS' not in result.stdout + result.stderr:
         raise SystemExit(f'F35a failed; see reports/{profile}/editor/scenario.log')
-    expected = 10 if profile == 'simulator-X3' else 6
+    expected = 10 if profile == 'simulator-X3' else 7 if profile == 'x4-pro-simulator' else 6
     assert len([p for p in out.glob('*.pgm') if p.stem not in ('x3-settings-entry', 'x3-settings-menu')]) == expected
 print(f'BookSync F35a {profile}: add/remove/reset/restart/stale/keep PASS; {expected} captures')
+
+if profile == 'x4-pro-simulator':
+    # Independent physical-pixel gap between the 50px toolbar and placement grid.
+    magic, dimensions, maximum, pixels = (out / 'edit-grid.pgm').read_bytes().split(b'\n', 3)
+    assert magic == b'P5' and dimensions == b'480 800' and maximum == b'255'
+    assert all(pixels[y * 480 + x] == 255 for y in range(105, 111) for x in range(16, 462)), 'Editor header overlaps its first placement'
 
 if profile == 'simulator-X3':
     with tempfile.TemporaryDirectory(prefix='booksync-settings-editor-') as temporary:

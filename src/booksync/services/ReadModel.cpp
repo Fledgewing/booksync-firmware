@@ -123,13 +123,22 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
       uint32_t payload = 0;
       if (span.request.source == WindowSource::LibrarySummary) {
         LibraryWidgetInput native;
-        native.provenance = index_.provenance();
-        native.state = index_.ready() ? PersonalState::Ready : PersonalState::NotSaved;
-        native.onCard = {index_.count(), index_.ready()};
-        // Native file evidence cannot stand in for the account/library total or
-        // storage/group figures. These remain unknown without their saved source.
+        if (libraryInput_ && libraryInput_->state != PersonalState::NotSaved)
+          native = *libraryInput_;
+        else {
+          native.provenance = index_.provenance();
+          native.state = index_.ready() || storageKnown_ ? PersonalState::Ready : PersonalState::NotSaved;
+        }
+        // Native file/capacity evidence is independent of a missing account
+        // catalog. It must never substitute for the account's book/group totals.
+        if (index_.ready()) native.onCard = {index_.count(), true};
+        if (storageKnown_) {
+          native.storageKnown = true;
+          native.totalBytes = storageTotal_;
+          native.freeBytes = storageFree_;
+        }
         valid =
-            projectLibraryWidget(libraryInput_ ? *libraryInput_ : native, collectionScope_,
+            projectLibraryWidget(native, collectionScope_,
                                  {static_cast<uint32_t>(span.request.bytes - sizeof(WindowSpan)), span.request.limit},
                                  window_.librarySummary);
         const auto& value = window_.librarySummary;

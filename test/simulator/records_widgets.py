@@ -33,3 +33,9 @@ if profile != 'simulator-X3':
             assert all(pixels[y*480+x] == 255 for y in range(240, 254)
                        for x in range(left, left+4)), 'Reading record labels invade a column gutter'
 print(f'BookSync F40w {profile}: twelve states PASS')
+
+if profile == 'x4-pro-simulator':
+    # The approved hour summary has a clear gutter between peak time and share.
+    magic, dimensions, maximum, pixels = (out / 'known.pgm').read_bytes().split(b'\n', 3)
+    assert magic == b'P5' and dimensions == b'480 800' and maximum == b'255'
+    assert all(pixels[y * 480 + x] == 255 for y in range(104, 123) for x in range(105, 122)), 'Peak time and evening share overlap'

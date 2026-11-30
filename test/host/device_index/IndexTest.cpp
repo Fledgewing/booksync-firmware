@@ -1089,3 +1089,72 @@ TEST(LibrarySync, IntentUsesRegisteredSchedulerAndPersistsChoiceBeforePublicatio
   bindLibrarySync({});
   publishAccountView({});
 }
+
+TEST_F(IndexTest, LibraryNativeCapacityAndCountDoNotInventAnAccountTotal) {
+  publish(3);
+  ReadModel model{index};
+  model.setLibraryWidgetSource(nullptr, {7, 1});
+  model.setLocalStorage(32000000000ULL, 27800000000ULL);
+  WindowBatchRequest batch{};
+  batch.count = 1;
+  batch.windows[0] = {0, 2, LibraryBytes, WindowSource::LibrarySummary};
+  ASSERT_TRUE(model.materializeBatch(batch));
+  const auto value = model.window().librarySummary;
+  EXPECT_EQ(value.state, CollectionWidgetState::Ready);
+  EXPECT_FALSE(value.booksKnown);
+  EXPECT_TRUE(value.onCardKnown);
+  EXPECT_EQ(value.onCard, 3u);
+  EXPECT_TRUE(value.storageKnown);
+  EXPECT_EQ(value.freeBytes, 4200000000ULL);
+  const auto events = card.events.size();
+  for (unsigned i = 0; i < 20; ++i) EXPECT_EQ(model.window().librarySummary.freeBytes, value.freeBytes);
+  EXPECT_EQ(card.events.size(), events);
+}
+TEST_F(IndexTest, LibraryCapacityFailureStaysUnknownAndCannotReviveMissingAccountFields) {
+  publish(3);
+  ReadModel model{index};
+  LibraryWidgetInput source{};
+  source.provenance = index.provenance();
+  source.state = PersonalState::NotSaved;
+  source.books = {999, true};  // NotSaved must suppress even a malformed saved count.
+  model.setLibraryWidgetSource(&source, {7, 1});
+  model.setLocalStorage(32000000000ULL, UINT64_MAX);
+  WindowBatchRequest batch{};
+  batch.count = 1;
+  batch.windows[0] = {0, 2, LibraryBytes, WindowSource::LibrarySummary};
+  ASSERT_TRUE(model.materializeBatch(batch));
+  auto value = model.window().librarySummary;
+  EXPECT_FALSE(value.booksKnown);
+  EXPECT_FALSE(value.storageKnown);
+  EXPECT_EQ(value.onCard, 3u);
+  model.setLocalStorage(32000000000ULL, 0);
+  ASSERT_TRUE(model.materializeBatch(batch));
+  value = model.window().librarySummary;
+  EXPECT_TRUE(value.storageKnown);
+  EXPECT_EQ(value.freeBytes, 32000000000ULL);  // A successful zero-used sample is real.
+  EXPECT_FALSE(value.booksKnown);
+}
+
+TEST_F(IndexTest, LibraryKeepsResolvedFieldsUntilLocalEvidenceExistsAndHonorsOff) {
+  ReadModel model{index};
+  LibraryWidgetInput source{};
+  source.state = PersonalState::Ready;
+  source.books = {2418, true};
+  source.onCard = {312, true};
+  source.storageKnown = true;
+  source.totalBytes = 32000000000ULL;
+  source.freeBytes = 4200000000ULL;
+  model.setLibraryWidgetSource(&source, {});
+  WindowBatchRequest batch{};
+  batch.count = 1;
+  batch.windows[0] = {0, 2, LibraryBytes, WindowSource::LibrarySummary};
+  ASSERT_TRUE(model.materializeBatch(batch));
+  EXPECT_EQ(model.window().librarySummary.onCard, 312u);
+  EXPECT_EQ(model.window().librarySummary.freeBytes, 4200000000ULL);
+  source.state = PersonalState::Off;
+  model.setLocalStorage(32000000000ULL, 0);
+  ASSERT_TRUE(model.materializeBatch(batch));
+  EXPECT_EQ(model.window().librarySummary.state, CollectionWidgetState::Off);
+  EXPECT_FALSE(model.window().librarySummary.storageKnown);
+  EXPECT_FALSE(model.window().librarySummary.booksKnown);
+}

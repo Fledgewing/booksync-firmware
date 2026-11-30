@@ -26,6 +26,8 @@ enum class Label : uint8_t {
   EmptyShelf,
   BookProgress,
   LibraryTitle,
+  LibraryEmpty,
+  LibraryNotSaved,
   LibraryBooksNumber,
   OnCardNumber,
   LibraryBooksCaption,

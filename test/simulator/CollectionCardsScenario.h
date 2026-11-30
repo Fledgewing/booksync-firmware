@@ -29,8 +29,8 @@ struct Fixture final : Library {
   ListsWidgetMeta listMeta{};
   LibraryWidgetInput summary{};
   CatalogRoute route{};
-  unsigned scene = 0, batches = 0, copies = 0, queryRequests = 0, listRequests = 0, queryCopies = 0, listCopies = 0,
-           listRows = 0, resumes = 0, covers = 0, coverIntents = 0, newWidgetRequests = 0;
+  unsigned scene = 0, coverage = 0, batches = 0, copies = 0, queryRequests = 0, listRequests = 0, queryCopies = 0,
+           listCopies = 0, listRows = 0, resumes = 0, covers = 0, coverIntents = 0, newWidgetRequests = 0;
   unsigned seriesGroups = 0, seriesPreviews = 0;
   uint64_t sequence = 0;
   inline static uint64_t nextSequence = 0;
@@ -103,7 +103,11 @@ struct Fixture final : Library {
     summary.authors = {scene == 1 ? 0u : 410u, true};
     summary.series = {scene == 1 ? 0u : 92u, true};
     summary.collections = {scene == 1 ? 0u : 9u, true};
-    summary.storageKnown = true;
+    // Real first-run coverage: native files can be known before a server catalog
+    // or a storage measurement. Neither unknown field is a zero/dash count.
+    if (coverage == 1 || coverage == 3) summary.books = {};
+    if (coverage == 3) summary.onCard = {};
+    summary.storageKnown = coverage == 0 || coverage == 3;
     summary.freeBytes = 4200000000;
     summary.totalBytes = 32000000000;
     summary.bytes = scene == 6 ? LibraryBytes + 1 : 0;
@@ -331,14 +335,16 @@ inline bool tick() {
   if (!output) return false;
   mappedInputManager.simulatorClearInputFrame();
   static Fixture fixtures[2];
-  static unsigned frame = 0, cycle = 0;
+  const bool capacityOnly = std::getenv("BOOKSYNC_COLLECTION_CAPACITY_ONLY") != nullptr;
+  static unsigned frame = 0, cycle = capacityOnly ? 37 : 0;
   const bool text = !std::strcmp(Layout::deviceClass(), "x3");
   const bool extra = cycle >= 32;
   const unsigned extraIndex = extra ? cycle - 32 : 0;
-  const unsigned kind = extra ? (extraIndex < 3 ? 0 : 1) : cycle / 16;
-  const unsigned expanded = extra ? (extraIndex == 3 ? 0 : 1) : cycle % 16 / 8;
+  const bool partial = cycle >= 37;
+  const unsigned kind = partial ? 0 : extra ? (extraIndex < 3 ? 0 : 1) : cycle / 16;
+  const unsigned expanded = partial ? 0 : extra ? (extraIndex == 3 ? 0 : 1) : cycle % 16 / 8;
   const unsigned state = extra ? 0 : cycle % 8;
-  const uint8_t target = extra ? (extraIndex < 3 ? extraIndex + 1 : extraIndex == 3 ? 1 : 3) : 0;
+  const uint8_t target = partial ? 0 : extra ? (extraIndex < 3 ? extraIndex + 1 : extraIndex == 3 ? 1 : 3) : 0;
   auto& fixture = fixtures[cycle % 2];
   if (frame++ == 0) {
     fixture.page = {};
@@ -347,6 +353,7 @@ inline bool tick() {
     fixture.page.rows = text ? 7 : 6;
     fixture.page.textOnly = text;
     fixture.scene = state;
+    fixture.coverage = capacityOnly ? 3 : partial ? cycle - 36 : 0;
     fixture.page.widgets[0] = {kind ? WidgetKind::Lists : WidgetKind::Library,
                                WindowSource::OnDevice,
                                0,
@@ -364,7 +371,9 @@ inline bool tick() {
     showHomeScene(renderer, mappedInputManager, fixture);
   }
   const std::string name =
-      text    ? "new-widgets-off"
+      text           ? "new-widgets-off"
+      : capacityOnly ? "library-capacity-only"
+      : partial      ? (cycle == 37 ? "library-local-only" : "library-storage-unknown")
       : extra ? "destination-" + std::to_string(extraIndex)
               : std::string(kind ? "lists" : "library") + (expanded ? "-optional-" : "-main-") + StateNames[state];
   if (frame == 28) capture(fixture, output, name);
@@ -421,12 +430,12 @@ inline bool tick() {
   }
   if (navigate) capture(fixture, output, name + "-back");
   frame = 0;
-  if (++cycle == (text ? 1u : 37u)) {
+  if (++cycle == (text ? 1u : capacityOnly ? 38u : 39u)) {
     captionReference(output);
     LOG_INF(
         "BSWC",
         "BookSync collection cards PASS: %u scenes, both sizes, eight states, source destinations and sibling Resume",
-        cycle);
+        capacityOnly ? 1 : cycle);
     std::fflush(nullptr);
     std::_Exit(0);
   }

@@ -115,8 +115,10 @@ TEST(CollectionRenderers, MissingCountsRemainUnknownRatherThanBecomingZero) {
   value.booksKnown = false;
   LibraryCard library;
   library.paint(canvas, value, {224, 108, 20, false, false}, 0);
-  ASSERT_NE(label(canvas, Label::LibraryBooksNumber), nullptr);
-  EXPECT_EQ(label(canvas, Label::LibraryBooksNumber)->second, 0);
+  EXPECT_EQ(label(canvas, Label::LibraryBooksNumber), nullptr);
+  ASSERT_NE(label(canvas, Label::OnCardNumber), nullptr);
+  EXPECT_EQ(label(canvas, Label::OnCardNumber)->first, 312);
+  EXPECT_EQ(label(canvas, Label::OnCardNumber)->box.x, 12);
   auto lists = listsData();
   lists.countKnown = false;
   ListsCard renderer;
@@ -130,6 +132,10 @@ TEST(CollectionRenderers, KnownZeroAndEmptyAreDistinctFromMissing) {
   value.books = value.onCard = 0;
   value.state = CollectionWidgetState::Empty;
   LibraryCard library;
+  library.paint(canvas, value, {224, 108, 20, false, false}, 0);
+  EXPECT_NE(label(canvas, Label::LibraryEmpty), nullptr);
+  EXPECT_EQ(label(canvas, Label::LibraryBooksNumber), nullptr);
+  value.state = CollectionWidgetState::Ready;
   library.paint(canvas, value, {224, 108, 20, false, false}, 0);
   ASSERT_NE(label(canvas, Label::LibraryBooksNumber), nullptr);
   EXPECT_EQ(label(canvas, Label::LibraryBooksNumber)->first, 0);
@@ -173,7 +179,9 @@ TEST_P(CollectionStates, LibraryMainAndOptionalRetainEachState) {
   value.state = GetParam().first;
   for (auto box : {WidgetBox{224, 108, 20, false, true}, WidgetBox{456, 224, 20, false, true}}) {
     renderer.paint(canvas, value, box, 0);
-    EXPECT_NE(label(canvas, GetParam().second), nullptr);
+    const auto expected =
+        GetParam().first == CollectionWidgetState::NotSaved ? Label::LibraryNotSaved : GetParam().second;
+    EXPECT_NE(label(canvas, expected), nullptr);
     EXPECT_EQ(label(canvas, Label::LibraryBooksNumber), nullptr);
   }
 }
@@ -294,4 +302,16 @@ TEST(CollectionGeometry, ApprovedColumnsButtonsAndListRowsStayAtTheirCropCoordin
     EXPECT_EQ(cell.y, i == 1 ? 51 : i == 2 ? 101 : 151);
     EXPECT_EQ(cell.height, 50);
   }
+}
+
+TEST(CollectionRenderers, CapacityWithoutCountsExplainsMissingCatalogAndRetainsMeasurement) {
+  auto value = libraryData();
+  value.booksKnown = value.onCardKnown = false;
+  Canvas canvas;
+  LibraryCard{}.paint(canvas, value, {224, 108, 20, false, true}, 255);
+  EXPECT_NE(label(canvas, Label::LibraryNotSaved), nullptr);
+  EXPECT_EQ(label(canvas, Label::LibraryBooksNumber), nullptr);
+  EXPECT_EQ(label(canvas, Label::OnCardNumber), nullptr);
+  ASSERT_NE(label(canvas, Label::StorageFree), nullptr);
+  EXPECT_EQ(label(canvas, Label::StorageFree)->first, value.freeBytes);
 }

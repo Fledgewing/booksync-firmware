@@ -35,3 +35,13 @@ with tempfile.TemporaryDirectory(prefix='booksync-word-', dir=out) as directory:
         'projection_requested_allocation_bytes': 0, 'esp32_internal_free_bytes': None,
         'esp32_largest_block_bytes': None, 'esp32_stack_high_water_bytes': None}, indent=2))
 print(f'BookSync Word {profile}: {len(scenes)} scenes PASS')
+
+if profile == 'x4-pro-simulator':
+    # A published Word value must reach its actual renderer, not the Browse fallback.
+    def black_pixels(scene, box):
+        _, dimensions, _, pixels = (out / f'{scene}.pgm').read_bytes().split(b'\n', 3)
+        assert dimensions == b'480 800'
+        x0, y0, x1, y1 = box
+        return sum(pixels[y * 480 + x] == 0 for y in range(y0, y1) for x in range(x0, x1))
+    assert black_pixels('known', (22, 100, 220, 128)) > 120, 'Word body was not painted'
+    assert black_pixels('known', (215, 78, 233, 95)) > 15, 'Word icon was not painted'

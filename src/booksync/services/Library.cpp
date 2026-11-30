@@ -1084,6 +1084,16 @@ void workLocalLibrary() {
       state.word.reset();
     publishBuddy(state);
     state.model.setContinue(shellLibrary().lastBook, shellLibrary().available);
+    if constexpr (BOOKSYNC_WIDGET_LIBRARY) {
+      for (uint8_t i = 0; i < state.pending.count; ++i)
+        if (state.pending.windows[i].source == WindowSource::LibrarySummary) {
+          // Only a visible Library card requests capacity. HAL serializes access;
+          // the SDK caches the cluster count for 20 seconds. Never query in paint.
+          const auto total = Storage.totalBytes();
+          state.model.setLocalStorage(total, total ? Storage.usedBytes() : UINT64_MAX);
+          break;
+        }
+    }
     state.model.materializeBatch(state.pending);
     // One failed widget must not suppress the native position overlay for its
     // ready siblings. beginHistory still checks exact native scope/identity.

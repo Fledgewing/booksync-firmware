@@ -39,6 +39,6 @@ with tempfile.TemporaryDirectory(prefix='booksync-collection-cards-') as directo
     log=result.stdout+result.stderr;(out/'cards.log').write_text(log)
     assert not result.returncode and 'BookSync collection cards PASS:' in log, f'Collection cards {profile} failed: {out}/cards.log'
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
-    assert len(list(out.glob('*.pgm')))==(1 if profile=='simulator-X3' else 71)
+    assert len(list(out.glob('*.pgm')))==(1 if profile=='simulator-X3' else 77)
 check_caption(out, profile)
 print(f'BookSync collection cards {profile}: both sizes, independent states and destinations PASS')

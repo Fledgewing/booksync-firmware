@@ -74,9 +74,9 @@ inline void capture(const char* directory, const char* name) {
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
     const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
     const int line = renderer.getLineHeight(UI_10_FONT_ID);
-    const int x = safe.x + 25, y = header.y + header.height + line * 3 + 30;
-    // Keep has a three-pixel focus border; Reset has a one-pixel outline.
-    if (!renderer.isPixelBlack(x, y) || renderer.isPixelBlack(x, y + line + 26)) std::_Exit(20);
+    const int x = safe.x + 30, y = header.y + header.height + line * 6 + line / 2;
+    // Keep has the approved filled focus; probe inside both rows, away from their borders.
+    if (!renderer.isPixelBlack(x, y) || renderer.isPixelBlack(x, y + line + 18)) std::_Exit(20);
   }
   std::filesystem::create_directories(directory);
   auto path = std::filesystem::path(directory) / (std::string(name) + ".pgm");
@@ -254,7 +254,9 @@ inline bool pagesTick() {
     mappedInputManager.simulatorInjectTouchDown(x, y);
     mappedInputManager.simulatorInjectTouchRelease(x, y);
   };
-  auto footer = [&](int i) { tap(safe.x + 12 + i * ((safe.width - 16) / 6), safe.y + safe.height - 28); };
+  auto footer = [&](int i) {
+    tap(safe.x + 20 + (i % 3) * ((safe.width - 16) / 3), safe.y + safe.height - 116 + (i / 3) * 58 + 25);
+  };
 #endif
   if (fixture.page.textOnly) {
     if (f == 10) key(mappedInputManager.menuButton(MappedInputManager::Button::Right));
@@ -369,7 +371,69 @@ inline bool pagesTick() {
   }
   return true;
 }
+// The touch equivalent of all six F35a states, including real failed writes.
+inline bool errorFormsTick(const char* directory) {
+#if CROSSINK_APP_CAP_TOUCH
+  static Fixture fixture;
+  static unsigned frame = 0;
+  const auto f = frame++;
+  mappedInputManager.simulatorClearInputFrame();
+  if (f == 0) {
+    fixture.store.load();
+    if (!fixture.store.project(0, fixture.page)) std::_Exit(61);
+    showHomeScene(renderer, mappedInputManager, fixture);
+  }
+  {
+    RenderLock lock;
+    fixture.work();
+  }
+  enterSettingsEditor(f, false);
+  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
+  auto tap = [&](int x, int y) {
+    mappedInputManager.simulatorInjectTouchDown(x, y);
+    mappedInputManager.simulatorInjectTouchRelease(x, y);
+  };
+  auto add = [&] { tap(header.x + 30, header.y + renderer.getLineHeight(BITTER_14_FONT_ID) + 18); };
+  auto row = [&] { tap(safe.x + 50, header.y + header.height + renderer.getLineHeight(UI_10_FONT_ID) * 3 + 40); };
+  if (f == 10) tap(header.x + header.width - 40, header.y + 10);
+  if (f == 22 || f == 40) add();
+  if (f == 24) capture(directory, "add-widget");
+  if (f == 26) {
+    fixture.forced = LayoutEditStatus::NoSpace;
+    row();
+  }
+  if (f == 34) {
+    if (fixture.reply.status != LayoutEditStatus::NoSpace || fixture.page.revision != 1) std::_Exit(62);
+    capture(directory, "no-space");
+  }
+  if (f == 36 || f == 54 || f == 68 || f == 72 || f == 76)
+    mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+  if (f == 44) {
+    fixture.forced = LayoutEditStatus::StorageError;
+    row();
+  }
+  if (f == 52) {
+    if (fixture.reply.status != LayoutEditStatus::StorageError || fixture.page.revision != 1) std::_Exit(63);
+    capture(directory, "layout-not-saved");
+  }
+  if (f == 58) tap(safe.x + 40, 340);
+  if (f == 62) capture(directory, "selected-shelf");
+  if (f == 64) tap(header.x + 30, header.y + renderer.getLineHeight(BITTER_14_FONT_ID) + 18);
+  if (f == 66) capture(directory, "remove-shelf");
+  if (f == 82) {
+    if (!activityManager.isHomeActivity() || fixture.writes != 2 || fixture.page.revision != 1) std::_Exit(64);
+    LOG_INF("BSE", "BookSync touch editor forms PASS: no space, storage failure, retained layout and Back");
+    std::fflush(nullptr);
+    std::_Exit(0);
+  }
+  return true;
+#else
+  return false;
+#endif
+}
 inline bool tick() {
+  if (const char* output = std::getenv("BOOKSYNC_EDITOR_ERROR_CAPTURES")) return errorFormsTick(output);
   if (pagesTick()) return true;
   if (geometryTick()) return true;
   const char* directory = std::getenv("BOOKSYNC_EDITOR_CAPTURES");
@@ -423,15 +487,20 @@ inline bool tick() {
         tap(header.x + 18 + i * (header.width - 24) / 3, header.y + renderer.getLineHeight(BITTER_14_FONT_ID) + 18);
       };
       auto row = [&](unsigned i) {
-        tap(safe.x + 50, header.y + header.height + renderer.getLineHeight(UI_10_FONT_ID) * 3 + 40 +
-                             i * (renderer.getLineHeight(UI_10_FONT_ID) + 26));
+        const int line = renderer.getLineHeight(UI_10_FONT_ID);
+        if (f == 64 || f == 92 || f == 108)
+          tap(safe.x + 50, header.y + header.height + 6 * line + (line + 18) / 2 + i * (line + 18));
+        else
+          tap(safe.x + 50, header.y + header.height + line * 3 + 40 + i * (line + 26));
       };
       if (f == 10) tap(header.x + header.width - 40, header.y + 10);
       if (f == 30 || f == 34) toolbar(0);
       if (f == 33) tap(header.x + header.width - 40, header.y + 10);
       if (f == 38) row(2);
-      if (f == 54) tap(safe.x + 40, header.y + header.height + 50);
+      if (f == 54) tap(safe.x + 40, header.y + header.height + 100);
       if (f == 60) toolbar(0);
+      if (f == 62) capture(directory, "remove-confirm");
+      if (f == 64) row(1);
       if (f == 84 || f == 104) toolbar(1);
       if (f == 92) row(0);
       if (f == 108) row(1);
@@ -439,8 +508,8 @@ inline bool tick() {
 #endif
     {
       if (f == 10) key(mappedInputManager.menuButton(MappedInputManager::Button::Right));
-      if (f == 24 || f == 26 || f == 28 || f == 34 || f == 36 || f == 76 || f == 78 || f == 80 || f == 82 || f == 96 ||
-          f == 98 || f == 100 || f == 102 || f == 106)
+      if (f == 24 || f == 26 || f == 28 || f == 34 || f == 36 || f == 58 || f == 76 || f == 78 || f == 80 || f == 82 ||
+          f == 96 || f == 98 || f == 100 || f == 102 || f == 106)
         down();
       if (f == 54) key(mappedInputManager.menuButton(MappedInputManager::Button::Right));
       if (f == 30 || f == 38 || f == 60 || f == 84 || f == 92 || f == 104 || f == 108)

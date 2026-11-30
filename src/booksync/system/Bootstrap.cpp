@@ -293,6 +293,18 @@ class ShellActivity final : public Activity {
     return 80;
 #endif
   }
+  static void compactTextFace(int& font, int& scale, bool bold) {
+    if ((font != UI_10_FONT_ID && font != SMALL_FONT_ID) || scale > 256) return;
+    // Tiny captions need the higher-resolution source bitmap: shrinking the
+    // thin 12 px role face drops strokes. Retain their established footprint.
+    if (scale <= 160) return;
+    const bool small = font == SMALL_FONT_ID;
+    font = scale <= 210 ? (bold    ? BOOKSYNC_LABEL_FONT_ID
+                           : small ? BOOKSYNC_CAPTION_FONT_ID
+                                   : BOOKSYNC_VALUE_FONT_ID)
+                        : BOOKSYNC_BODY_FONT_ID;
+    scale = 256;
+  }
   bool compactHome() const {
     return widgets && widgets->page().revision ? !widgets->page().textOnly
                                                : std::string_view(Layout::deviceClass()) != "x3";
@@ -326,10 +338,17 @@ class ShellActivity final : public Activity {
       int topInset, rightInset, bottomInset, leftInset;
       renderer.getOrientedViewableTRBL(&topInset, &rightInset, &bottomInset, &leftInset);
       const CompactGrid compactGrid;
-      const auto tile = compactGrid
-                            .forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset, rightInset,
-                                          bottomInset, leftInset, pg.cols, pg.rows)
-                            .compactTile(p);
+      auto grid = compactGrid.forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset, rightInset,
+                                           bottomInset, leftInset, pg.cols, pg.rows);
+#if CROSSINK_APP_CAP_HOME_EDITOR
+      if (!homeEditorClosed()) {
+        // Editor controls own separate bands; saved grid coordinates do not change.
+        const auto toolbar = editorHeaderButton(0);
+        grid.gridTop = toolbar.y + toolbar.height + 10;
+        grid.gridEdge = editorPageButton(0).y - 10;
+      }
+#endif
+      const auto tile = grid.compactTile(p);
       return Rect{tile.x, tile.y, tile.width, tile.height};
     }
     const int top = header.y + header.height + 16;
@@ -385,6 +404,7 @@ class ShellActivity final : public Activity {
   }
   void highlightLine(Rect rect, WidgetCell cell, const char* text, bool bold = false, int font = SMALL_FONT_ID,
                      bool forceEllipsis = false, int scale = 256) const {
+    compactTextFace(font, scale, bold);
     if (!cell.width || !cell.height) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     char caption[96]{};
@@ -554,6 +574,7 @@ class ShellActivity final : public Activity {
   void paintTimeText(Rect rect, WidgetCell cell, const char* text, int font = SMALL_FONT_ID, int scale = 192,
                      bool bold = false) const {
     BookSyncPresentation::nativeSmallText(font, scale, bold);
+    if (cell.height >= 15) compactTextFace(font, scale, bold);
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     int x = rect.x + cell.x;
     const int right = x + cell.width;
@@ -1051,6 +1072,7 @@ class ShellActivity final : public Activity {
   }
   void deviceText(Rect rect, WidgetCell cell, const char* text, int font = SMALL_FONT_ID,
                   EpdFontFamily::Style style = EpdFontFamily::REGULAR, bool centered = false, int scale = 160) const {
+    compactTextFace(font, scale, style == EpdFontFamily::BOLD);
     if (!cell.width || !cell.height) return;
     const int width = renderer.getTextWidth(font, text, style) * scale / 256;
     int x = rect.x + cell.x + (centered ? std::max(0, (cell.width - width) / 2) : 0);
@@ -1766,11 +1788,16 @@ class ShellActivity final : public Activity {
         continue;
       }
       if (command.kind == widgets::Drawing::Title || command.kind == widgets::Drawing::SerifTitle) {
-        const int face = command.kind == widgets::Drawing::SerifTitle ? BITTER_10_FONT_ID
-                         : command.bold                               ? (command.scale ? UI_10_FONT_ID : BookSyncPresentation::font(BookSyncPresentation::Type::WidgetTitle))
-                                                                      : SMALL_FONT_ID;
-        if (command.scale)
-          paintWidgetText(x, y, b.w, b.h, command.caption, black, face, command.scale, command.bold);
+        int face = command.kind == widgets::Drawing::SerifTitle ? BITTER_10_FONT_ID
+                   : command.bold ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetTitle)
+                                  : BOOKSYNC_VALUE_FONT_ID;
+        int scale = command.scale;
+        if (command.kind != widgets::Drawing::SerifTitle && scale) {
+          face = command.bold ? UI_10_FONT_ID : SMALL_FONT_ID;
+          compactTextFace(face, scale, command.bold);
+        }
+        if (scale)
+          paintWidgetText(x, y, b.w, b.h, command.caption, black, face, scale, command.bold);
         else {
           renderer.beginTextClip(x, y, b.w, b.h);
           paintTitleLines(face, x, y, b.w, b.h, command.caption, black, command.bold);
@@ -1809,6 +1836,12 @@ class ShellActivity final : public Activity {
       const char* value = tr(STR_HOME_NOT_SAVED);
       char formatted[96]{};
       switch (command.label) {
+        case widgets::Label::LibraryEmpty:
+          value = tr(STR_HOME_LIBRARY_EMPTY);
+          break;
+        case widgets::Label::LibraryNotSaved:
+          value = tr(STR_HOME_LIBRARY_NOT_SAVED);
+          break;
         case widgets::Label::LibraryTitle:
           value = tr(STR_LIBRARY);
           break;
@@ -2073,6 +2106,7 @@ class ShellActivity final : public Activity {
       const bool numberValue = command.label == widgets::Label::LibraryBooksNumber ||
                                command.label == widgets::Label::OnCardNumber ||
                                command.label == widgets::Label::ListBooksNumber;
+      if (!numberValue && command.label != widgets::Label::Progress) compactTextFace(font, scale, command.bold);
       if (numberValue || rightAligned) {
         const int measured =
             renderer.getTextWidth(font, value, command.bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
@@ -2095,9 +2129,11 @@ class ShellActivity final : public Activity {
     }
   }
 #endif
-  void paintStatText(int font, int x, int y, const char* text, int width, int scale = 224) const {
-    BookSyncPresentation::nativeSmallText(font, scale);
-    // Native small roles and retained large values share the existing draw path.
+  void paintStatText(int font, int x, int y, const char* text, int width, int scale = 224, bool bold = false) const {
+    if (font == UI_12_FONT_ID) bold = true;
+    BookSyncPresentation::nativeSmallText(font, scale, bold);
+    compactTextFace(font, scale, bold);
+    const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const auto* cursor = reinterpret_cast<const unsigned char*>(text);
     const int right = x + width;
     const int baseline = y + renderer.getFontAscenderSize(font) * scale / 256;
@@ -2105,10 +2141,10 @@ class ShellActivity final : public Activity {
       const auto cp = utf8NextCodepoint(&cursor);
       int32_t advance = 0;
       int top = 0;
-      if (!renderer.getCodepointMetrics(font, cp, EpdFontFamily::REGULAR, advance, top)) continue;
+      if (!renderer.getCodepointMetrics(font, cp, style, advance, top)) continue;
       const int pixels = (advance * scale / 256 + 8) / 16;
       if (x + pixels > right) break;
-      x += renderer.drawScaledCodepoint(font, cp, EpdFontFamily::REGULAR, x, baseline, scale);
+      x += renderer.drawScaledCodepoint(font, cp, style, x, baseline, scale);
     }
   }
   bool widgetSelected(uint8_t index) const {
@@ -2128,7 +2164,7 @@ class ShellActivity final : public Activity {
     std::snprintf(text, sizeof(text),
                   yearTile ? (expandedYear ? tr(STR_HOME_STATS_DAYS_FORMAT) : "%llu") : tr(STR_HOME_STATS_HOURS_FORMAT),
                   (unsigned long long)(yearTile ? statsValue.best.value : statsValue.hours));
-    paintStatText(BITTER_14_FONT_ID, r.x + 10, r.y + line + 2, text, summaryWidth, 288 * std::min(r.height, 108) / 108);
+    paintStatText(UI_12_FONT_ID, r.x + 10, r.y + line + 2, text, summaryWidth, 288 * std::min(r.height, 108) / 108);
     if (!expandedYear)
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 52 * std::min(r.height, 108) / 108,
                     yearTile ? tr(STR_HOME_STATS_DAYS_READ) : tr(STR_HOME_STATS_KNOWN_TOTAL), summaryWidth,
@@ -2227,8 +2263,13 @@ class ShellActivity final : public Activity {
     auto stroke = [&](int x1, int y1, int x2, int y2) {
       renderer.drawLine(left + x1 * edge / 24, top + y1 * edge / 24, left + x2 * edge / 24, top + y2 * edge / 24);
     };
-    if (widgets->page().widgets[index].kind == WidgetKind::Today ||
-        widgets->page().widgets[index].kind == WidgetKind::When) {
+    if (widgets->page().widgets[index].kind == WidgetKind::Today) {
+      renderer.drawRoundedRect(left + 7 * edge / 24, top + 7 * edge / 24, 10 * edge / 24, 10 * edge / 24, 1,
+                               5 * edge / 24, true);
+      static constexpr int8_t rays[][4] = {{12, 0, 12, 4}, {12, 20, 12, 24}, {0, 12, 4, 12}, {20, 12, 24, 12},
+                                           {3, 3, 6, 6},   {18, 18, 21, 21}, {3, 21, 6, 18}, {18, 6, 21, 3}};
+      for (const auto& ray : rays) stroke(ray[0], ray[1], ray[2], ray[3]);
+    } else if (widgets->page().widgets[index].kind == WidgetKind::When) {
       renderer.drawRoundedRect(left + 2, top + 2, edge - 4, edge - 4, 1, (edge - 4) / 2, true);
       stroke(12, 6, 12, 12);
       stroke(12, 12, 16, 15);
@@ -2251,17 +2292,15 @@ class ShellActivity final : public Activity {
       stroke(12, 16, 12, 21);
       stroke(7, 22, 17, 22);
     } else if (widgets->page().widgets[index].kind == WidgetKind::Pages) {
-      stroke(4, 4, 10, 4);
-      stroke(10, 4, 12, 6);
-      stroke(12, 6, 14, 4);
-      stroke(14, 4, 20, 4);
-      stroke(20, 4, 20, 19);
-      stroke(20, 19, 14, 19);
-      stroke(14, 19, 12, 21);
-      stroke(12, 21, 10, 19);
-      stroke(10, 19, 4, 19);
-      stroke(4, 19, 4, 4);
-      stroke(12, 6, 12, 21);
+      stroke(6, 2, 20, 2);
+      stroke(20, 2, 20, 22);
+      stroke(20, 22, 4, 22);
+      stroke(4, 22, 4, 5);
+      stroke(6, 2, 6, 22);
+      stroke(9, 6, 17, 6);
+      stroke(9, 10, 17, 10);
+      stroke(9, 14, 17, 14);
+      stroke(9, 18, 17, 18);
     } else if ((widgets->page().widgets[index].kind == WidgetKind::Year ||
                 widgets->page().widgets[index].kind == WidgetKind::Forecast)) {
       stroke(3, 5, 21, 5);
@@ -2310,15 +2349,42 @@ class ShellActivity final : public Activity {
     if (!(todayTile ? todayRenderer.summaryPositions(statsValue, box, positions)
                     : pagesRenderer.summaryPositions(statsValue, box, positions)))
       return;
+    if (!todayTile) {
+      const int unit = std::min(r.height, 108);
+      const int half = (r.width - 30) / 2;
+      char number[32], age[64];
+      if (statsValue.value.known) {
+        formatStatsCount(statsValue.value.value, number);
+        paintStatText(UI_12_FONT_ID, r.x + 10, r.y + 31 * unit / 108, number, half, 288 * unit / 108, true);
+      }
+      if (statsValue.best.known) {
+        formatStatsCount(statsValue.best.value, number);
+        paintStatText(UI_12_FONT_ID, r.x + r.width / 2 + 10, r.y + 31 * unit / 108, number, half, 288 * unit / 108,
+                      true);
+      }
+      renderer.drawLine(r.x + r.width / 2, r.y + 32 * unit / 108, r.x + r.width / 2, r.y + 76 * unit / 108);
+      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 64 * unit / 108, tr(STR_HOME_STATS_TODAY_LABEL), half,
+                    128 * unit / 108);
+      paintStatText(UI_10_FONT_ID, r.x + r.width / 2 + 10, r.y + 64 * unit / 108, tr(STR_HOME_STATS_SAVED_HISTORY),
+                    half, 128 * unit / 108);
+      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + (statsValue.stale ? 78 : 89) * unit / 108,
+                    tr(STR_HOME_STATS_PAGE_VISITS_READER), r.width - 20, 128 * unit / 108);
+      if (statsValue.stale) {
+        std::snprintf(age, sizeof(age), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
+        paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 92 * unit / 108, age, r.width - 20, 128 * unit / 108);
+      }
+      return;
+    }
     char text[64], number[32];
     if (statsValue.value.known)
       formatStatsCount(statsValue.value.value, number);
     else
       std::snprintf(number, sizeof(number), "?");
-    const int unit = std::min(r.height, 108), numberScale = 256 * unit / 108;
+    const int unit = std::min(r.height, 108), numberScale = 320 * unit / 108;
     const int metadataScale = scale * 5 / 7;
-    const int numberWidth = std::min(r.width * 2 / 3, renderer.getTextWidth(BITTER_14_FONT_ID, number) * unit / 108);
-    paintStatText(BITTER_14_FONT_ID, r.x + 10, r.y + positions.numberY, number, r.width * 2 / 3, numberScale);
+    const int numberWidth = std::min(
+        r.width * 2 / 3, renderer.getTextWidth(UI_12_FONT_ID, number, EpdFontFamily::BOLD) * numberScale / 256);
+    paintStatText(UI_12_FONT_ID, r.x + 10, r.y + positions.numberY, number, r.width * 2 / 3, numberScale);
     paintStatText(UI_10_FONT_ID, r.x + 16 + numberWidth, r.y + positions.numberY + 10 * unit / 108,
                   todayTile ? tr(STR_HOME_STATS_MIN) : tr(STR_HOME_STATS_TODAY_LABEL), r.width - numberWidth - 26,
                   scale);
@@ -2367,10 +2433,9 @@ class ShellActivity final : public Activity {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_HOUR_FORMAT), unsigned(hours->peakHour));
     else
       std::snprintf(text, sizeof(text), "?");
-    paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 28 * unit / 108, text, r.width / 3, 224 * unit / 108);
+    paintStatText(UI_12_FONT_ID, r.x + 10, r.y + 28 * unit / 108, text, r.width / 2 - 16, 224 * unit / 108, true);
     std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_AFTER18_FORMAT), unsigned(hours->after18));
-    paintStatText(UI_10_FONT_ID, r.x + r.width / 3, r.y + 32 * unit / 108, text, r.width * 2 / 3 - 10,
-                  datedCaptionCell);
+    paintStatText(UI_10_FONT_ID, r.x + r.width / 2, r.y + 38 * unit / 108, text, r.width / 2 - 10, 128 * unit / 108);
     widgets::StatsMark mark;
     for (unsigned hour = 0; hour < 24; ++hour) {
       if (!widgets::When::hourColumn(card, *hours, widgetBox(index), hour, mark)) continue;
@@ -2419,7 +2484,7 @@ class ShellActivity final : public Activity {
         formatStatsCount(value.value, number);
         std::snprintf(text, sizeof(text), "%s", number);
       }
-      paintStatText(UI_10_FONT_ID, r.x + cell.x, r.y + cell.y, text, cell.width, 224 * unit / 108);
+      paintStatText(UI_12_FONT_ID, r.x + cell.x, r.y + cell.y, text, cell.width, 224 * unit / 108, true);
       paintStatText(UI_10_FONT_ID, r.x + cell.x, r.y + 54 * unit / 108, I18N.get(labels[column]), cell.width,
                     datedCaptionCell);
     }
@@ -2440,8 +2505,8 @@ class ShellActivity final : public Activity {
     const int unit = std::min(r.height, 108);
     char number[32], text[80];
     formatStatsCount(card.value.value, number);
-    const int width = std::min(r.width * 2 / 3, renderer.getTextWidth(BITTER_14_FONT_ID, number) * unit / 108);
-    paintStatText(BITTER_14_FONT_ID, r.x + 10, r.y + 21 * unit / 108, number, r.width * 2 / 3, 256 * unit / 108);
+    const int width = std::min(r.width * 2 / 3, renderer.getTextWidth(UI_12_FONT_ID, number) * unit / 108);
+    paintStatText(UI_12_FONT_ID, r.x + 10, r.y + 21 * unit / 108, number, r.width * 2 / 3, 256 * unit / 108);
     std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_GOAL_TARGET_FORMAT), (unsigned long long)card.best.value);
     paintStatText(UI_10_FONT_ID, r.x + 16 + width, r.y + 31 * unit / 108, text, r.width - width - 26, 192 * unit / 108);
     widgets::StatsMark bar;
@@ -2453,7 +2518,7 @@ class ShellActivity final : public Activity {
                   goal->ahead ? tr(STR_HOME_STATS_GOAL_AHEAD_FORMAT) : tr(STR_HOME_STATS_GOAL_BEHIND_FORMAT),
                   unsigned(goal->year), unsigned(goal->paceTenths / 10), unsigned(goal->paceTenths % 10),
                   (unsigned long long)goal->difference);
-    paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 76 * unit / 108, text, r.width - 20, 144 * unit / 108);
+    paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + 10, r.y + 76 * unit / 108, text, r.width - 20, 224 * unit / 108);
     if (card.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)card.ageDays);
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 90 * unit / 108, text, r.width - 20, 144 * unit / 108);
@@ -2471,8 +2536,8 @@ class ShellActivity final : public Activity {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_FORECAST_HOURS_FORMAT), (unsigned long long)card.hours);
     else
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_FORECAST_MINUTES_FORMAT), unsigned(card.minutes));
-    const int numberWidth = std::min(r.width * 2 / 3, renderer.getTextWidth(BITTER_14_FONT_ID, text) * unit / 108);
-    paintStatText(BITTER_14_FONT_ID, r.x + 10, r.y + positions.numberY, text, r.width * 2 / 3, 256 * unit / 108);
+    const int numberWidth = std::min(r.width * 2 / 3, renderer.getTextWidth(UI_12_FONT_ID, text) * unit / 108);
+    paintStatText(UI_12_FONT_ID, r.x + 10, r.y + positions.numberY, text, r.width * 2 / 3, 256 * unit / 108);
     paintStatText(UI_10_FONT_ID, r.x + 16 + numberWidth, r.y + positions.numberY + 10 * unit / 108,
                   tr(STR_HOME_STATS_LEFT), r.width - numberWidth - 26, 224 * unit / 108);
     if (detail->dateKnown && detail->month >= 1 && detail->month <= 12 && detail->day >= 1 && detail->day <= 31) {
@@ -2502,6 +2567,7 @@ class ShellActivity final : public Activity {
   }
   void datedText(Rect rect, WidgetCell cell, const char* text, int font = SMALL_FONT_ID, int scale = 192,
                  bool bold = false) const {
+    compactTextFace(font, scale, bold);
     auto& caption = datedCaption;
     const int written = std::snprintf(caption, sizeof(caption), "%s", text);
     size_t size = utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)));
@@ -2643,6 +2709,7 @@ class ShellActivity final : public Activity {
   }
   void routeText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
                  int font = SMALL_FONT_ID) const {
+    compactTextFace(font, scale, bold);
     if (!cell.width || !cell.height) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     char caption[128];
@@ -2813,7 +2880,8 @@ class ShellActivity final : public Activity {
     renderer.beginTextClip(r.x + 8, r.y + 4, r.width - 16, r.height - 8);
     const bool calendarAge =
         card && card->stale && r.height < 180 && (kind == WidgetKind::Year || kind == WidgetKind::Monthly);
-    paintStatText(font, r.x + 10, r.y + 5, widgetTitle(kind), r.width - (calendarAge ? 228 : 48), smallScale);
+    paintStatText(BOOKSYNC_LABEL_FONT_ID, r.x + 10, r.y + 5, widgetTitle(kind), r.width - (calendarAge ? 228 : 48), 256,
+                  true);
     paintStatsHeaderIcon(index);
     if (view.viewState != WidgetState::Known || !card) {
       const char* message = view.viewState == WidgetState::Empty
@@ -2857,13 +2925,13 @@ class ShellActivity final : public Activity {
       if (kind == WidgetKind::Week) {
         std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_TIME_FORMAT), (unsigned long long)card->hours,
                       (unsigned long long)card->minutes);
-        paintStatText(font, r.x + 10, r.y + 28 * unit / MainHeight, text, r.width - 20, smallScale);
+        paintStatText(BOOKSYNC_BODY_FONT_ID, r.x + 10, r.y + 28 * unit / MainHeight, text, r.width - 20, 256, true);
       } else {
         std::snprintf(text, sizeof(text), "%llu", (unsigned long long)card->value.value);
         const int numberY = (card->stale ? 24 : 28) * unit / MainHeight;
         const int numberWidth =
-            std::min(r.width * 2 / 3, renderer.getTextWidth(BITTER_14_FONT_ID, text) * unit / MainHeight);
-        paintStatText(BITTER_14_FONT_ID, r.x + 10, r.y + numberY, text, r.width * 2 / 3, 256 * unit / MainHeight);
+            std::min(r.width * 2 / 3, renderer.getTextWidth(UI_12_FONT_ID, text) * unit / MainHeight);
+        paintStatText(UI_12_FONT_ID, r.x + 10, r.y + numberY, text, r.width * 2 / 3, 256 * unit / MainHeight);
         paintStatText(font, r.x + 16 + numberWidth, r.y + numberY + 10 * unit / MainHeight,
                       card->value.value == 1 ? tr(STR_STATS_DAY) : tr(STR_STATS_DAYS), r.width - numberWidth - 26,
                       smallScale);
@@ -2932,6 +3000,7 @@ class ShellActivity final : public Activity {
   }
   void batteryText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
                    int font = SMALL_FONT_ID) const {
+    compactTextFace(font, scale, bold);
     if (!cell.width || !cell.height) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     char caption[128];
@@ -3127,6 +3196,7 @@ class ShellActivity final : public Activity {
   }
   void wordText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
                 int font = SMALL_FONT_ID) const {
+    compactTextFace(font, scale, bold);
     if (!cell.width || !cell.height) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     char caption[128];
@@ -3255,6 +3325,7 @@ class ShellActivity final : public Activity {
   }
   void buddyText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
                  int font = SMALL_FONT_ID) const {
+    compactTextFace(font, scale, bold);
     if (!cell.width || !cell.height) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     char caption[128];
@@ -3362,7 +3433,7 @@ class ShellActivity final : public Activity {
     const auto state = buddyValue ? widgets::Buddy::buddyState(*buddyValue) : StatsCardState::Unavailable;
     if (state == StatsCardState::Ready) {
       buddyOwl(r, drawing.owl);
-      buddyText(r, drawing.message, tr(STR_HOME_BUDDY_MESSAGE), 128, true, BITTER_14_FONT_ID);
+      buddyText(r, drawing.message, tr(STR_HOME_BUDDY_MESSAGE), 128, true, UI_12_FONT_ID);
       char text[96];
       if (buddyValue->seconds < 60)
         std::snprintf(text, sizeof(text), "%s",
@@ -3404,6 +3475,10 @@ class ShellActivity final : public Activity {
     }
     if (p.kind == WidgetKind::YearAgo) {
       paintYearAgoWidget(index, r, focus == index && !mappedInput.hasTouch());
+      return;
+    }
+    if (p.kind == WidgetKind::Word) {
+      paintWord(index);
       return;
     }
     if (p.kind == WidgetKind::Buddy) {
@@ -3685,43 +3760,49 @@ class ShellActivity final : public Activity {
     const auto safe = homeSafeArea();
     const auto header = homeHeader(safe);
     const int line = renderer.getLineHeight(UI_10_FONT_ID);
-    const int top = header.y + header.height + (editor.panel() == EditorAddRemove::Panel::Select ? 12 : 6 * line);
+    const int top = header.y + header.height +
+                    ((editor.panel() == EditorAddRemove::Panel::Select || editor.panel() == EditorAddRemove::Panel::Add)
+                         ? 12
+                         : 6 * line);
     const int height = line + 18;
     const int capacity = std::max(1, (safe.y + safe.height - 48 - top) / height);
     const int first = editor.focus() >= capacity ? editor.focus() - capacity + 1 : 0;
     return Rect{safe.x + 24, top + (row - first) * height, safe.width - 48, height};
+  }
+  const char* textEditorTitle(char (&caption)[96]) const {
+    using Panel = EditorAddRemove::Panel;
+    const auto panel = editor.panel();
+    if (panel == Panel::Selected || panel == Panel::Options) {
+      std::snprintf(caption, sizeof(caption), tr(STR_HOME_REMOVE_CONFIRM_FORMAT),
+                    widgetTitle(widgets->page().widgets[editor.selected()].kind));
+      caption[utf8SafeTruncateBuffer(caption, std::strlen(caption))] = 0;
+      return caption;
+    }
+    if (panel == Panel::Add) return tr(STR_HOME_ADD_WIDGET);
+    if (panel == Panel::Reset) return tr(STR_HOME_RESET_TITLE);
+    if (panel == Panel::Error)
+      return editor.editorFailure() == LayoutEditStatus::NoSpace ? tr(STR_HOME_ADD_FAILED)
+                                                                 : tr(STR_HOME_LAYOUT_NOT_SAVED);
+    if (panel == Panel::Waiting) return tr(STR_HOME_EDIT_SAVING);
+    return tr(STR_HOME_WIDGETS);
   }
   void paintTextEditor() const {
     using Panel = EditorAddRemove::Panel;
     const auto panel = editor.panel();
     const auto safe = homeSafeArea();
     const auto header = homeHeader(safe);
-    const char* title = nullptr;
-    const char* body = nullptr;
-    char selectedTitle[96]{};
-    if (panel == Panel::Selected) {
-      const auto kind = widgets->page().widgets[editor.selected()].kind;
-      std::snprintf(selectedTitle, sizeof(selectedTitle), tr(STR_HOME_REMOVE_CONFIRM_FORMAT), widgetTitle(kind));
-      title = selectedTitle;
-      body = tr(STR_HOME_REMOVE_EXPLAIN);
-    } else if (panel == Panel::Add) {
-      title = tr(STR_HOME_ADD_WIDGET);
-      body = tr(STR_HOME_ADD_EXPLAIN);
-    } else if (panel == Panel::Reset) {
-      title = tr(STR_HOME_RESET_TITLE);
-      body = tr(STR_HOME_RESET_EXPLAIN);
-    } else if (panel == Panel::Error) {
-      const bool noSpace = editor.editorFailure() == LayoutEditStatus::NoSpace;
-      title = noSpace ? tr(STR_HOME_ADD_FAILED) : tr(STR_HOME_LAYOUT_NOT_SAVED);
-      body = noSpace ? tr(STR_HOME_NO_SPACE_EXPLAIN) : tr(STR_HOME_NOT_SAVED_EXPLAIN);
-    } else if (panel == Panel::Waiting)
-      title = tr(STR_HOME_EDIT_SAVING);
-    int y = header.y + header.height + 12;
-    if (title) y = paragraph(title, safe.x + 24, y, safe.width - 48, 2, true);
-    if (body) paragraph(body, safe.x + 24, y + 8, safe.width - 48, 3);
+    const char* body = panel == Panel::Selected || panel == Panel::Options ? tr(STR_HOME_REMOVE_EXPLAIN)
+                       : panel == Panel::Reset                             ? tr(STR_HOME_RESET_EXPLAIN)
+                       : panel == Panel::Error
+                           ? (editor.editorFailure() == LayoutEditStatus::NoSpace ? tr(STR_HOME_NO_SPACE_EXPLAIN)
+                              : editor.editorFailure() == LayoutEditStatus::Stale ? tr(STR_HOME_EDIT_STALE)
+                                                                                  : tr(STR_HOME_NOT_SAVED_EXPLAIN))
+                           : nullptr;
+    if (body) paragraph(body, safe.x + 24, header.y + header.height + 12, safe.width - 48, 3);
     if (panel == Panel::Waiting) return;
-    const int minY = panel == Panel::Select ? header.y + header.height + 12
-                                            : header.y + header.height + 6 * renderer.getLineHeight(UI_10_FONT_ID);
+    const int minY = panel == Panel::Select || panel == Panel::Add
+                         ? header.y + header.height + 12
+                         : header.y + header.height + 6 * renderer.getLineHeight(UI_10_FONT_ID);
     for (uint8_t i = 0; i < editor.rows(); ++i) {
       const auto r = textEditorRow(i);
       if (r.y < minY || r.y + r.height > safe.y + safe.height - 48) continue;
@@ -3741,6 +3822,10 @@ class ShellActivity final : public Activity {
       }
       paintFittedText(UI_10_FONT_ID, r.x + 12, r.y + 8, text, r.width - 24, !selected);
     }
+    if (panel == Panel::Add && editor.rows()) {
+      const auto last = textEditorRow(editor.rows() - 1);
+      paragraph(tr(STR_HOME_ADD_EXPLAIN), safe.x + 24, last.y + last.height + 16, safe.width - 48, 2);
+    }
   }
 
 #endif
@@ -3752,7 +3837,8 @@ class ShellActivity final : public Activity {
     using Panel = EditorAddRemove::Panel;
     const auto panel = editor.panel();
     if (panel == Panel::Selected || panel == Panel::Options) {
-      if (widgets->page().textOnly) return row == 0 ? tr(STR_HOME_KEEP_WIDGET) : tr(STR_HOME_REMOVE_WIDGET);
+      if (widgets->page().textOnly || panel == Panel::Options)
+        return row == 0 ? tr(STR_HOME_KEEP_WIDGET) : tr(STR_HOME_REMOVE_WIDGET);
       return row == 0 ? tr(STR_HOME_REMOVE_WIDGET) : tr(STR_DONE);
     }
     if (panel == Panel::Name) {
@@ -3784,6 +3870,9 @@ class ShellActivity final : public Activity {
                 height < 50 ? 50 : height};
   }
   Rect editorRow(uint8_t index) const {
+    if (editor.panel() == EditorAddRemove::Panel::Reset || editor.panel() == EditorAddRemove::Panel::Error ||
+        editor.panel() == EditorAddRemove::Panel::Options)
+      return textEditorRow(index);
     const auto safe = homeSafeArea();
     const auto header = homeHeader(safe);
     const int line = renderer.getLineHeight(UI_10_FONT_ID);
@@ -3816,10 +3905,12 @@ class ShellActivity final : public Activity {
   }
   Rect editorPageButton(uint8_t index) const {
     const auto safe = homeSafeArea();
-    const int width = (safe.width - 16) / 6;
-    // Compact button labels fit above Classic's guides without shrinking tiles.
-    const int height = mappedInput.hasTouch() ? 52 : renderer.getLineHeight(SMALL_FONT_ID) + 8;
-    return Rect{safe.x + 8 + index * width, safe.y + safe.height - 54, width - 2, height};
+    const int columns = mappedInput.hasTouch() ? 3 : 6;
+    const int width = (safe.width - 16) / columns;
+    const int height = mappedInput.hasTouch() ? 50 : renderer.getLineHeight(SMALL_FONT_ID) + 8;
+    const int rows = mappedInput.hasTouch() ? 2 : 1;
+    const int top = safe.y + safe.height - rows * (height + 8);
+    return Rect{safe.x + 8 + (index % columns) * width, top + (index / columns) * (height + 8), width - 8, height};
   }
   bool pageActionEnabled(uint8_t index) const {
     const auto& page = widgets->page();
@@ -3929,13 +4020,26 @@ class ShellActivity final : public Activity {
     using Panel = EditorAddRemove::Panel;
     const auto panel = editor.panel();
     if (!widgets->page().textOnly && (panel == Panel::Select || panel == Panel::Selected)) {
-      // Reuse the Home tiles and snapped grid; no second framebuffer.
-      for (uint8_t i = 0; i < widgets->page().count; ++i) paintWidget(i);
+      // A labelled placement preview keeps all six grid rows visible between
+      // control bands. It needs neither a scaled framebuffer nor hidden hit boxes.
+      for (uint8_t i = 0; i < widgets->page().count; ++i) {
+        const auto box = tileRect(i);
+        const bool selected = panel == Panel::Selected ? editor.selected() == i : editor.focus() == i;
+        renderer.drawRoundedRect(box.x, box.y, box.width, box.height, selected ? 3 : 1, 9, true);
+        paintFittedText(BOOKSYNC_LABEL_FONT_ID, box.x + 10, box.y + 10, widgetTitle(widgets->page().widgets[i].kind),
+                        box.width - 20);
+        const auto& placement = editor.draftPage() ? editor.draftPage()->widgets[i] : widgets->page().widgets[i];
+        char size[32];
+        std::snprintf(size, sizeof(size), tr(STR_HOME_EDIT_SIZE_FORMAT), placement.w, placement.h);
+        paintFittedText(BOOKSYNC_VALUE_FONT_ID, box.x + 10, box.y + box.height - 26, size, box.width - 20);
+      }
       for (uint8_t i = 0; i < (panel == Panel::Selected ? 2 : 3); ++i) {
         const auto r = editorHeaderButton(i);
         const auto row = panel == Panel::Selected ? i : widgets->page().count + i;
         renderer.drawRect(r.x, r.y, r.width, r.height, panel == Panel::Select && editor.focus() == row ? 3 : 1, true);
-        paintFittedText(UI_10_FONT_ID, r.x + 5, r.y + 4, editorLabel(row), r.width - 10);
+        const int font = BOOKSYNC_VALUE_FONT_ID;
+        paintFittedText(font, r.x + 8, r.y + (r.height - renderer.getTextHeight(font)) / 2, editorLabel(row),
+                        r.width - 16);
       }
       if (panel == Panel::Select) {
         const auto safe = homeSafeArea();
@@ -3948,7 +4052,7 @@ class ShellActivity final : public Activity {
           const auto r = editorPageButton(i);
           const auto row = widgets->page().count + 3 + i;
           renderer.drawRect(r.x, r.y, r.width, r.height, editor.focus() == row ? 3 : 1, true);
-          const int font = SMALL_FONT_ID;
+          const int font = BOOKSYNC_VALUE_FONT_ID;
           const int labelY = r.y + (r.height - renderer.getTextHeight(font)) / 2;
           paintFittedText(font, r.x + 4, labelY, editorLabel(row), r.width - 8);
           if (!pageActionEnabled(i))
@@ -3971,7 +4075,7 @@ class ShellActivity final : public Activity {
       }
       return;
     }
-    if (widgets->page().textOnly) {
+    if (widgets->page().textOnly || panel == Panel::Reset || panel == Panel::Error || panel == Panel::Options) {
       paintTextEditor();
       return;
     }
@@ -3979,7 +4083,7 @@ class ShellActivity final : public Activity {
     const auto header = homeHeader(safe);
     const char* title = panel == Panel::Name                                  ? tr(STR_HOME_PAGE_RENAME)
                         : panel == Panel::Paging                              ? tr(STR_HOME_EDIT_SAVING)
-                        : panel == Panel::Add                                 ? tr(STR_HOME_ADD_WIDGET)
+                        : panel == Panel::Add                                 ? ""
                         : panel == Panel::Reset                               ? tr(STR_HOME_RESET_CONFIRM)
                         : panel == Panel::Waiting                             ? tr(STR_HOME_EDIT_SAVING)
                         : panel == Panel::Options                             ? tr(STR_HOME_REMOVE_WIDGET)
@@ -4013,6 +4117,9 @@ class ShellActivity final : public Activity {
       while (title[offset] == ' ') ++offset;
     }
     if (panel == Panel::Waiting || panel == Panel::Paging) return;
+    if (panel == Panel::Add)
+      paragraph(tr(STR_HOME_ADD_EXPLAIN), safe.x + 24, header.y + header.height + lineHeight + 16, safe.width - 48, 2,
+                false, BOOKSYNC_CAPTION_FONT_ID);
     for (uint8_t i = 0; i < editor.rows(); ++i) {
       if (panel == Panel::Name && !mappedInput.hasTouch() && i >= 1 && i <= 10) {
         const uint8_t start = editor.focus() >= 8 ? 4 : 1;
@@ -4515,6 +4622,9 @@ class ShellActivity final : public Activity {
 #else
     constexpr bool editing = false;
 #endif
+#if CROSSINK_APP_CAP_HOME_EDITOR
+    char editorCaption[96]{};
+#endif
     const char* title = editing && widgets->page().textOnly   ? tr(STR_HOME_WIDGETS)
                         : widgets && widgets->page().title[0] ? widgets->page().title.data()
                                                               : tr(STR_HOME);
@@ -4525,13 +4635,25 @@ class ShellActivity final : public Activity {
       const auto kind = editor.draftPage()->widgets[editor.selected()].kind;
       title = widgetTitle(kind);
     }
+    if (editing && (widgets->page().textOnly || editor.panel() == EditorAddRemove::Panel::Reset ||
+                    editor.panel() == EditorAddRemove::Panel::Error || editor.panel() == EditorAddRemove::Panel::Add ||
+                    editor.panel() == EditorAddRemove::Panel::Options))
+      title = textEditorTitle(editorCaption);
 #endif
     int titleWidth = header.width - 24;
 #if CROSSINK_APP_CAP_HOME_EDITOR
     if (canEdit()) titleWidth -= editing ? 80 : homeSettingsActionWidth();
 #endif
     renderer.beginTextClip(header.x + 12, header.y, titleWidth, header.height);
-    renderer.drawText(BITTER_14_FONT_ID, header.x + 12, header.y + 4, title, true, EpdFontFamily::BOLD);
+    bool textFormTitle = editing && widgets->page().textOnly;
+#if CROSSINK_APP_CAP_HOME_EDITOR
+    textFormTitle =
+        editing && (widgets->page().textOnly || editor.panel() == EditorAddRemove::Panel::Reset ||
+                    editor.panel() == EditorAddRemove::Panel::Error || editor.panel() == EditorAddRemove::Panel::Add ||
+                    editor.panel() == EditorAddRemove::Panel::Options);
+#endif
+    const int titleFont = textFormTitle ? UI_12_FONT_ID : BITTER_14_FONT_ID;
+    renderer.drawText(titleFont, header.x + 12, header.y + 4, title, true, EpdFontFamily::BOLD);
     const CompactGrid headerGridLayout;
     const int offlineY =
         compactHome() ? headerGridLayout.statusTextTop(header.y + 42, renderer.getLineHeight(SMALL_FONT_ID), safe.y)

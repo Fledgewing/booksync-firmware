@@ -25,6 +25,8 @@
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
 
+- BookSync Home separates editor controls from the placement grid and gives touch page actions two readable rows. Compact widgets use the existing compact BookSync text faces; Library keeps local counts useful before catalog data arrives, publishes card capacity outside rendering, names unavailable storage, and retains complete storage captions. Removal asks for confirmation with Keep focused first; Word of the day now paints its word instead of a Browse fallback.
+
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.
 
