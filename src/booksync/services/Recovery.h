@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include "booksync/interface/Recovery.h"
+namespace booksync {
+// Allowlisted scalar evidence only. Never accepts logs, paths, URLs or secrets.
+struct RestartReport {
+  uint32_t id = 0;
+  uint32_t boot = 0;
+  uint8_t reason = 0;
+};
+struct RecoveryLedger {
+  RestartReport reports[5]{};
+  uint32_t nextId = 1;
+  bool welcomed = false;
+  bool newsSeen = false;
+};
+struct RecoveryPorts {
+  void* context = nullptr;
+  bool (*load)(void*, RecoveryLedger&) = nullptr;
+  bool (*save)(void*, const RecoveryLedger&) = nullptr;
+  bool (*exportReports)(void*, const RecoveryLedger&) = nullptr;
+  // Validates foreground ownership, including any settings lock; no reset/bypass.
+  bool (*basicAllowed)(void*) = nullptr;
+};
+class Recovery final {
+ public:
+  explicit Recovery(RecoveryPorts ports) : ports_(ports) {}
+  bool boot(bool panic, uint32_t bootId, uint8_t reason, bool limited, bool upgrading);
+  RecoveryView open(RecoveryScene scene);
+  bool submit(RecoveryRequest request);
+  void retire(uint32_t owner);
+  // Serialized non-reading main-loop work; never called by paint.
+  void work();
+  RecoveryView view() const { return view_; }
+  bool basic() const { return view_.basic; }
+  bool firstRunPending() const { return ready_ && !upgrading_ && !ledger_.welcomed; }
+  bool newsPending() const { return ready_ && upgrading_ && !ledger_.newsSeen; }
+  const RecoveryLedger& ledger() const { return ledger_; }
+
+ private:
+  RecoveryPorts ports_;
+  RecoveryLedger ledger_{};
+  RecoveryView view_{};
+  RecoveryRequest pending_{};
+  uint32_t nextOwner_ = 0;
+  bool ready_ = false, queued_ = false, exporting_ = false, upgrading_ = false;
+  void scene(RecoveryScene next);
+  bool checkpoint(const RecoveryLedger& next);
+};
+static_assert(sizeof(Recovery) <= 192);
+}  // namespace booksync

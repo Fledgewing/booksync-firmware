@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "RecoveryStore.h"
+
+#include <Logging.h>
+
+#include <cstdio>
+#include <cstring>
+namespace booksync::storage {
+namespace {
+constexpr PublishPaths paths{"/.booksync/recovery.v1", "/.booksync/recovery.v1.tmp", "/.booksync/recovery.v1.bak"};
+constexpr PublishPaths exported{"/BookSync/recovery/reports.txt", "/BookSync/recovery/reports.txt.tmp",
+                                "/BookSync/recovery/reports.txt.bak"};
+constexpr char heading[] = "BookSync recovery format 1\nLocal only; sign-in secrets excluded\n";
+uint32_t get32(const uint8_t* p) {
+  uint32_t n = 0;
+  for (unsigned i = 0; i < 4; ++i) n |= uint32_t(p[i]) << (8 * i);
+  return n;
+}
+void put32(uint8_t* p, uint32_t n) {
+  for (unsigned i = 0; i < 4; ++i) p[i] = uint8_t(n >> (8 * i));
+}
+uint32_t sum(const uint8_t* p) {
+  uint32_t n = 2166136261u;
+  for (unsigned i = 0; i < 92; ++i) n = (n ^ p[i]) * 16777619u;
+  return n;
+}
+bool removeIfPresent(const char* path) { return !Storage.exists(path) || Storage.remove(path); }
+int line(char* out, size_t size, const RestartReport& report) {
+  return std::snprintf(out, size, "Report %lu; boot %lu; reset category %u\n", static_cast<unsigned long>(report.id),
+                       static_cast<unsigned long>(report.boot), report.reason);
+}
+}  // namespace
+bool RecoveryStore::valid(FsFile& file, void* context) {
+  uint8_t bytes[96];
+  if (file.fileSize() != sizeof(bytes) || file.read(bytes, sizeof(bytes)) != sizeof(bytes) ||
+      std::memcmp(bytes, "BSR1", 4) || get32(bytes + 92) != sum(bytes) || bytes[8] > 1 || bytes[9] > 1 ||
+      !get32(bytes + 4))
+    return false;
+  RecoveryLedger* out = static_cast<RecoveryLedger*>(context);
+  if (out) {
+    *out = {};
+    out->nextId = get32(bytes + 4);
+    out->welcomed = bytes[8];
+    out->newsSeen = bytes[9];
+  }
+  uint32_t previous = get32(bytes + 4);
+  for (unsigned i = 0; i < 5; ++i) {
+    const auto* p = bytes + 12 + i * 16;
+    const uint32_t id = get32(p), boot = get32(p + 4);
+    if (p[8] > 31 || p[9] || p[10] || p[11] || get32(p + 12) || (id && (!boot || id >= previous)) || (!id && boot))
+      return false;
+    if (id)
+      previous = id;
+    else
+      previous = 0;
+    if (out) out->reports[i] = {id, boot, p[8]};
+  }
+  return !bytes[10] && !bytes[11];
+}
+bool RecoveryStore::load(RecoveryLedger& out) {
+  out = {};
+  if (!Storage.ready()) return false;
+  if (!Storage.exists(paths.current)) {
+    // A torn first publication or damaged/deleted current is not a fresh install.
+    return !Storage.exists(paths.staging) && !Storage.exists(paths.backup);
+  }
+  return FilePublish::validateCurrent(paths, valid, &out);
+}
+bool RecoveryStore::save(const RecoveryLedger& value) {
+  if (!Storage.ensureDirectoryExists("/.booksync")) {
+    LOG_ERR("BSR", "Cannot create recovery directory");
+    return false;
+  }
+  std::memset(bytes_, 0, sizeof(bytes_));
+  std::memcpy(bytes_, "BSR1", 4);
+  put32(bytes_ + 4, value.nextId);
+  bytes_[8] = value.welcomed;
+  bytes_[9] = value.newsSeen;
+  for (unsigned i = 0; i < 5; ++i) {
+    auto* p = bytes_ + 12 + i * 16;
+    put32(p, value.reports[i].id);
+    put32(p + 4, value.reports[i].boot);
+    p[8] = value.reports[i].reason;
+  }
+  put32(bytes_ + 92, sum(bytes_));
+  FilePublish tx(paths, valid);
+  if (!tx.begin(sizeof(bytes_)) || !tx.write(bytes_, sizeof(bytes_)) || (!tx.finish() && !tx.confirm())) return false;
+  // A report removed/evicted from the ledger must not remain in a stale export.
+  // These are our three reserved export paths only; never touch books or logs.
+  const bool hadExport =
+      Storage.exists(exported.current) || Storage.exists(exported.staging) || Storage.exists(exported.backup);
+  if (!removeIfPresent(exported.current) || !removeIfPresent(exported.staging) || !removeIfPresent(exported.backup) ||
+      !removeIfPresent(paths.backup) || (hadExport && !FilePublish::syncParent(exported.current)) ||
+      !FilePublish::syncParent(paths.current)) {
+    LOG_ERR("BSR", "Recovery cleanup incomplete");
+    return false;
+  }
+  return true;
+}
+bool RecoveryStore::validExport(FsFile& file, void* context) {
+  const auto* ledger = static_cast<const RecoveryLedger*>(context);
+  if (!ledger) return false;
+  char text[96], actual[96];
+  if (file.read(actual, sizeof(heading) - 1) != sizeof(heading) - 1 ||
+      std::memcmp(actual, heading, sizeof(heading) - 1))
+    return false;
+  size_t total = sizeof(heading) - 1;
+  for (const auto& report : ledger->reports)
+    if (report.id) {
+      const int size = line(text, sizeof(text), report);
+      if (size <= 0 || size >= int(sizeof(text)) || file.read(actual, size) != size || std::memcmp(text, actual, size))
+        return false;
+      total += size;
+    }
+  return file.fileSize() == total;
+}
+bool RecoveryStore::exportReports(const RecoveryLedger& value) {
+  if (!Storage.ensureDirectoryExists("/BookSync/recovery")) {
+    LOG_ERR("BSR", "Cannot create recovery export directory");
+    return false;
+  }
+  char text[96];
+  size_t total = sizeof(heading) - 1;
+  for (const auto& report : value.reports)
+    if (report.id) total += line(text, sizeof(text), report);
+  FilePublish tx(exported, validExport, const_cast<RecoveryLedger*>(&value));
+  if (!tx.begin(total) || !tx.write(heading, sizeof(heading) - 1)) return false;
+  for (const auto& report : value.reports)
+    if (report.id) {
+      const int size = line(text, sizeof(text), report);
+      if (!tx.write(text, size)) return false;
+    }
+  return (tx.finish() || tx.confirm()) && removeIfPresent(exported.backup) && FilePublish::syncParent(exported.current);
+}
+}  // namespace booksync::storage
