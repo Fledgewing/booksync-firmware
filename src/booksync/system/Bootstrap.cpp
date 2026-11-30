@@ -18,6 +18,7 @@
 #include "NativeWord.h"
 #include "booksync/import/Activation.h"
 #include "booksync/services/ServerAdapter.h"
+#include "booksync/ui/WidgetText.h"
 #ifndef SIMULATOR
 #include <esp_mac.h>
 #endif
@@ -451,6 +452,8 @@ class ShellActivity final : public Activity {
       ++bytes;
     }
     const bool clipped = text[bytes] || forceEllipsis;
+    const auto fitted = widgets::fitTextLine(renderer, font, caption, style, scale, cell.height);
+    scale = fitted.scale;
     const int logicalWidth = cell.width * 256 / scale;
     bytes = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(bytes)));
     caption[bytes] = 0;
@@ -468,16 +471,10 @@ class ShellActivity final : public Activity {
       }
     }
     renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-    const auto ink = renderer.getTextVerticalBounds(font, caption, style);
-    if (scale == 256)
-      renderer.drawText(font, rect.x + cell.x, rect.y + cell.y - ink.top, caption, true, style);
-    else {
-      // Reuse the loaded native glyphs for the compact action caption.
-      const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
-      int x = rect.x + cell.x;
-      const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
-      while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
-    }
+    const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
+    int x = rect.x + cell.x;
+    const int baseline = rect.y + cell.y + fitted.baseline;
+    while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
     renderer.endTextClip();
   }
   void highlightExcerpt(Rect rect, WidgetCell cell, const char* text, int font = BITTER_14_FONT_ID,
@@ -613,9 +610,11 @@ class ShellActivity final : public Activity {
     BookSyncPresentation::nativeSmallText(font, scale, bold);
     compactTextFace(font, scale, bold);
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    const auto fitted = widgets::fitTextLine(renderer, font, text, style, scale, cell.height);
+    scale = fitted.scale;
     int x = rect.x + cell.x;
     const int right = x + cell.width;
-    const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
+    const int baseline = rect.y + cell.y + fitted.baseline;
     const auto* cursor = reinterpret_cast<const unsigned char*>(text);
     renderer.beginTextClip(x, rect.y + cell.y, cell.width, cell.height);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
@@ -1111,10 +1110,12 @@ class ShellActivity final : public Activity {
                   EpdFontFamily::Style style = EpdFontFamily::REGULAR, bool centered = false, int scale = 160) const {
     compactTextFace(font, scale, style == EpdFontFamily::BOLD);
     if (!cell.width || !cell.height) return;
+    const auto fitted = widgets::fitTextLine(renderer, font, text, style, scale, cell.height);
+    scale = fitted.scale;
     const int width = renderer.getTextWidth(font, text, style) * scale / 256;
     int x = rect.x + cell.x + (centered ? std::max(0, (cell.width - width) / 2) : 0);
     const int right = rect.x + cell.x + cell.width;
-    const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
+    const int baseline = rect.y + cell.y + fitted.baseline;
     const auto* cursor = reinterpret_cast<const unsigned char*>(text);
     renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
     while (*cursor) {
@@ -1624,6 +1625,19 @@ class ShellActivity final : public Activity {
         return tr(STR_HOME_WIDGET_ERROR);
     }
   }
+  void paintNativeLine(int font, int x, int y, const char* text, bool black = true,
+                       EpdFontFamily::Style style = EpdFontFamily::REGULAR) const {
+    const int height = std::min(renderer.getLineHeight(font), renderer.getTextClipBottom() - y);
+    if (height <= 0) return;
+    const auto fitted = widgets::fitTextLine(renderer, font, text, style, 256, height);
+    if (fitted.scale == 256)
+      renderer.drawText(font, x, y + fitted.baseline - renderer.getFontAscenderSize(font), text, black, style);
+    else {
+      const auto* cursor = reinterpret_cast<const uint8_t*>(text);
+      while (const auto cp = utf8NextCodepoint(&cursor))
+        x += renderer.drawScaledCodepoint(font, cp, style, x, y + fitted.baseline, fitted.scale, black);
+    }
+  }
   void paintFittedText(int font, int x, int y, const char* text, int width, bool black = true,
                        EpdFontFamily::Style style = EpdFontFamily::REGULAR) const {
     char caption[96]{};
@@ -1640,7 +1654,7 @@ class ShellActivity final : public Activity {
         break;
       }
     }
-    renderer.drawText(font, x, y, caption, black, style);
+    paintNativeLine(font, x, y, caption, black, style);
   }
 #if CROSSINK_APP_CAP_HOME_EDITOR && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
   mutable widgets::Canvas continueDrawing;  // <=1536 B, activity-owned reusable paint scratch.
@@ -1754,11 +1768,12 @@ class ShellActivity final : public Activity {
       const auto* cursor = reinterpret_cast<const uint8_t*>(captionLine);
       int pen =
           x + (alignRight ? std::max(0, textWidth - renderer.getTextWidth(font, captionLine, style) * scale / 256) : 0);
-      const int baseline = y + top + renderer.getFontAscenderSize(font) * scale / 256;
+      const auto fitted = widgets::fitTextLine(renderer, font, captionLine, style, scale, std::min(line, height - top));
+      const int baseline = y + top + fitted.baseline;
       uint32_t prior = 0;
       while (const uint32_t codepoint = utf8NextCodepoint(&cursor)) {
         if (prior) pen += renderer.getKerning(font, prior, codepoint, style) * scale / 256;
-        pen += renderer.drawScaledCodepoint(font, codepoint, style, pen, baseline, scale, black);
+        pen += renderer.drawScaledCodepoint(font, codepoint, style, pen, baseline, fitted.scale, black);
         prior = codepoint;
       }
       start += bytes;
@@ -2181,9 +2196,11 @@ class ShellActivity final : public Activity {
     BookSyncPresentation::nativeSmallText(font, scale, bold);
     compactTextFace(font, scale, bold);
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    const auto fitted = widgets::fitTextLine(renderer, font, text, style, scale, renderer.getTextClipBottom() - y);
+    scale = fitted.scale;
     const auto* cursor = reinterpret_cast<const unsigned char*>(text);
     const int right = x + width;
-    const int baseline = y + renderer.getFontAscenderSize(font) * scale / 256;
+    const int baseline = y + fitted.baseline;
     while (*cursor) {
       const auto cp = utf8NextCodepoint(&cursor);
       int32_t advance = 0;
@@ -2665,9 +2682,11 @@ class ShellActivity final : public Activity {
       if (dots <= logical) std::memcpy(caption + size, "...", 4);
     }
     text = caption;
+    const auto fitted = widgets::fitTextLine(renderer, font, text, style, scale, cell.height);
+    scale = fitted.scale;
     int x = rect.x + cell.x;
     const int right = x + cell.width;
-    const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
+    const int baseline = rect.y + cell.y + fitted.baseline;
     const auto* cursor = reinterpret_cast<const unsigned char*>(text);
     renderer.beginTextClip(x, rect.y + cell.y, cell.width, cell.height);
     while (*cursor) {
@@ -2796,6 +2815,8 @@ class ShellActivity final : public Activity {
     const int written = std::snprintf(caption, sizeof(caption), "%s", text);
     size_t bytes = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption))));
     caption[bytes] = 0;
+    const auto fitted = widgets::fitTextLine(renderer, font, caption, style, scale, cell.height);
+    scale = fitted.scale;
     const int width = cell.width * 256 / scale;
     if (written >= static_cast<int>(sizeof(caption)) || renderer.getTextWidth(font, caption, style) > width) {
       const int dots = renderer.getTextWidth(font, "...", style);
@@ -2808,14 +2829,10 @@ class ShellActivity final : public Activity {
       if (dots <= width) std::memcpy(caption + bytes, "...", 4);
     }
     renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-    if (!bold)
-      paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
-    else {
-      const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
-      int x = rect.x + cell.x;
-      const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
-      while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
-    }
+    const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
+    int x = rect.x + cell.x;
+    const int baseline = rect.y + cell.y + fitted.baseline;
+    while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
     renderer.endTextClip();
   }
   void routeCaption(Rect rect, WidgetCell cell, const char* text, bool bold = true) const {
@@ -2987,7 +3004,7 @@ class ShellActivity final : public Activity {
         paintStatText(font, r.x + 10, r.y + r.height - line - 5, age, r.width - 20, smallScale);
       }
       if (view.viewState == WidgetState::Oversize || view.viewState == WidgetState::Error)
-        renderer.drawText(font, r.x + 10, r.y + r.height - line - 6, tr(STR_RETRY));
+        paintNativeLine(font, r.x + 10, r.y + r.height - line - 6, tr(STR_RETRY));
     } else if (kind == WidgetKind::Goal) {
       paintGoalStats(index, *card);
     } else if (kind == WidgetKind::Forecast) {
@@ -3087,6 +3104,8 @@ class ShellActivity final : public Activity {
     const int written = std::snprintf(caption, sizeof(caption), "%s", text);
     size_t bytes = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption))));
     caption[bytes] = 0;
+    const auto fitted = widgets::fitTextLine(renderer, font, caption, style, scale, cell.height);
+    scale = fitted.scale;
     const int width = cell.width * 256 / scale;
     if (written >= static_cast<int>(sizeof(caption)) || renderer.getTextWidth(font, caption, style) > width) {
       const int dots = renderer.getTextWidth(font, "...", style);
@@ -3099,18 +3118,15 @@ class ShellActivity final : public Activity {
       if (dots <= width) std::memcpy(caption + bytes, "...", 4);
     }
     renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-    if (!bold)
-      paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
-    else {
-      const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
-      int x = rect.x + cell.x;
-      const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
-      while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
-    }
+    const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
+    int x = rect.x + cell.x;
+    const int baseline = rect.y + cell.y + fitted.baseline;
+    while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
     renderer.endTextClip();
   }
   void batteryCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
                       int font = SMALL_FONT_ID) const {
+    compactTextFace(font, scale, bold);
     char caption[128];
     std::snprintf(caption, sizeof(caption), "%s", text);
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
@@ -3283,6 +3299,8 @@ class ShellActivity final : public Activity {
     const int written = std::snprintf(caption, sizeof(caption), "%s", text);
     size_t bytes = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption))));
     caption[bytes] = 0;
+    const auto fitted = widgets::fitTextLine(renderer, font, caption, style, scale, cell.height);
+    scale = fitted.scale;
     const int width = cell.width * 256 / scale;
     if (written >= static_cast<int>(sizeof(caption)) || renderer.getTextWidth(font, caption, style) > width) {
       const int dots = renderer.getTextWidth(font, "...", style);
@@ -3295,18 +3313,15 @@ class ShellActivity final : public Activity {
       if (dots <= width) std::memcpy(caption + bytes, "...", 4);
     }
     renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-    if (!bold)
-      paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
-    else {
-      const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
-      int x = rect.x + cell.x;
-      const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
-      while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
-    }
+    const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
+    int x = rect.x + cell.x;
+    const int baseline = rect.y + cell.y + fitted.baseline;
+    while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
     renderer.endTextClip();
   }
   void wordCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
                    int font = SMALL_FONT_ID) const {
+    compactTextFace(font, scale, bold);
     char caption[128];
     std::snprintf(caption, sizeof(caption), "%s", text);
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
@@ -3418,6 +3433,8 @@ class ShellActivity final : public Activity {
     const int written = std::snprintf(caption, sizeof(caption), "%s", text);
     size_t bytes = static_cast<size_t>(utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption))));
     caption[bytes] = 0;
+    const auto fitted = widgets::fitTextLine(renderer, font, caption, style, scale, cell.height);
+    scale = fitted.scale;
     const int width = cell.width * 256 / scale;
     if (written >= static_cast<int>(sizeof(caption)) || renderer.getTextWidth(font, caption, style) > width) {
       const int dots = renderer.getTextWidth(font, "...", style);
@@ -3430,18 +3447,15 @@ class ShellActivity final : public Activity {
       if (dots <= width) std::memcpy(caption + bytes, "...", 4);
     }
     renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-    if (!bold)
-      paintStatText(font, rect.x + cell.x, rect.y + cell.y, caption, cell.width, scale);
-    else {
-      const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
-      int x = rect.x + cell.x;
-      const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
-      while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
-    }
+    const auto* cursor = reinterpret_cast<const unsigned char*>(caption);
+    int x = rect.x + cell.x;
+    const int baseline = rect.y + cell.y + fitted.baseline;
+    while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
     renderer.endTextClip();
   }
   void buddyCaption(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
                     int font = SMALL_FONT_ID) const {
+    compactTextFace(font, scale, bold);
     char caption[128];
     std::snprintf(caption, sizeof(caption), "%s", text);
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
@@ -3660,24 +3674,28 @@ class ShellActivity final : public Activity {
       renderer.drawRect(r.x + 3, r.y + 3, r.width - 6, r.height - 6, 3, !hero);
       renderer.drawRect(r.x + 8, r.y + 8, r.width - 16, r.height - 16, 1, !hero);
     }
+    auto boundedNativeText = [&](int face, int x, int y, const char* text, bool black = true,
+                                 EpdFontFamily::Style style = EpdFontFamily::REGULAR) {
+      paintNativeLine(face, x, y, text, black, style);
+    };
     renderer.beginTextClip(r.x + 10, r.y + 8, r.width - 20, r.height - 16);
     const char* title = p.kind == WidgetKind::Continue ? tr(STR_CONTINUE_READING)
                         : p.kind == WidgetKind::Shelf  ? shelfTitle(p.source)
                                                        : tr(STR_HOME_BROWSE);
-    renderer.drawText(font, r.x + 12, r.y + 10, title, !hero, EpdFontFamily::BOLD);
+    boundedNativeText(font, r.x + 12, r.y + 10, title, !hero, EpdFontFamily::BOLD);
     int y = r.y + line + 22;
     if (view.viewState != WidgetState::Known) {
-      renderer.drawText(font, r.x + 12, y, stateText(view.viewState), !hero);
+      boundedNativeText(font, r.x + 12, y, stateText(view.viewState), !hero);
       if ((view.viewState == WidgetState::Error || view.viewState == WidgetState::Oversize) &&
           y + 2 * line < r.y + r.height)
-        renderer.drawText(font, r.x + 12, y + line + 8, tr(STR_RETRY), !hero);
+        boundedNativeText(font, r.x + 12, y + line + 8, tr(STR_RETRY), !hero);
     } else if (p.kind == WidgetKind::Browse) {
       char text[80];
       std::snprintf(text, sizeof(text), tr(STR_HOME_BOOK_COUNT_FORMAT), static_cast<unsigned long>(view.total));
-      renderer.drawText(font, r.x + 12, y, text);
+      boundedNativeText(font, r.x + 12, y, text);
       // Root links use named Library intents; their surfaces land in F36.
       y += line + 8;
-      renderer.drawText(font, r.x + 12, y, tr(STR_HOME_ON_DEVICE));
+      boundedNativeText(font, r.x + 12, y, tr(STR_HOME_ON_DEVICE));
     } else if (p.kind == WidgetKind::Shelf) {
       WidgetCell cell;
       for (uint8_t row = 0; row < view.count && widgets->widgetCell(index, widgetBox(index), row, cell); ++row) {
@@ -3690,7 +3708,7 @@ class ShellActivity final : public Activity {
           const int coverWidth = coverHeight * 2 / 3;
           renderer.drawRect(x, cellY, coverWidth < cell.width ? coverWidth : cell.width, coverHeight);
           char initial[2] = {book.title[0] >= 32 && book.title[0] < 127 ? book.title[0] : '?', 0};
-          renderer.drawText(BITTER_12_FONT_ID, x + 8, cellY + 8, initial);
+          boundedNativeText(BITTER_12_FONT_ID, x + 8, cellY + 8, initial);
           paintFittedText(font, x, cellY + coverHeight + 6, book.title.data(), cell.width - 8);
         } else {
           int titleWidth = cell.width;
@@ -3701,9 +3719,9 @@ class ShellActivity final : public Activity {
             if (textOnly) {
               const int width = renderer.getTextWidth(font, text);
               titleWidth -= width + 12;
-              renderer.drawText(font, x + cell.width - width, cellY, text);
+              boundedNativeText(font, x + cell.width - width, cellY, text);
             } else
-              renderer.drawText(font, x, cellY + line + 12, text);
+              boundedNativeText(font, x, cellY + line + 12, text);
           }
           paintFittedText(font, x, cellY, book.title.data(), titleWidth);
         }
@@ -3716,23 +3734,23 @@ class ShellActivity final : public Activity {
         // is drawn from immutable title bytes, never acquired during paint.
         renderer.drawRect(r.x + 12, y, coverWidth, r.height - (y - r.y) - 18, 2, !hero);
         char initial[2] = {view.rows[0].title[0] ? view.rows[0].title[0] : '?', 0};
-        renderer.drawText(BITTER_16_FONT_ID, r.x + 30, y + 18, initial, !hero);
+        boundedNativeText(BITTER_16_FONT_ID, r.x + 30, y + 18, initial, !hero);
       }
       for (uint8_t row = 0; row < view.count && y + line < r.y + r.height - 8; ++row) {
         const auto& book = view.rows[row];
-        renderer.drawText(heroTile ? BITTER_14_FONT_ID : font, textX, y,
+        boundedNativeText(heroTile ? BITTER_14_FONT_ID : font, textX, y,
                           book.title[0] ? book.title.data() : tr(STR_CONTINUE_READING), !hero);
         y += line + 12;
         if (book.readingKnown && book.pages && y + line < r.y + r.height - 8) {
           char text[48];
           std::snprintf(text, sizeof(text), tr(STR_HOME_PROGRESS_FORMAT), static_cast<unsigned long>(book.page),
                         static_cast<unsigned long>(book.pages));
-          renderer.drawText(font, textX, y, text, !hero);
+          boundedNativeText(font, textX, y, text, !hero);
           y += line + 8;
         }
       }
       if (heroTile && r.height > 100)
-        renderer.drawText(font, textX, r.y + r.height - line - 14, tr(STR_OPEN), !hero, EpdFontFamily::BOLD);
+        boundedNativeText(font, textX, r.y + r.height - line - 14, tr(STR_OPEN), !hero, EpdFontFamily::BOLD);
     }
     renderer.endTextClip();
   }
@@ -3761,7 +3779,7 @@ class ShellActivity final : public Activity {
       }
       if (!n) break;
       line[n] = 0;
-      renderer.drawText(font, x, y, line, true, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
+      paintNativeLine(font, x, y, line, true, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
       y += height;
       offset += n;
       while (text[offset] == ' ') ++offset;
@@ -4731,6 +4749,15 @@ class ShellActivity final : public Activity {
     if (takeHomeOpenRequest()) activityManager.goToReader(bookPath);
   }
   void render(RenderLock&&) override {
+#ifdef SIMULATOR
+    struct AuditScope {
+      GfxRenderer& renderer;
+      explicit AuditScope(GfxRenderer& value) : renderer(value) {
+        renderer.setWidgetTextAudit(std::getenv("BOOKSYNC_TEXT_CLIP_AUDIT") != nullptr);
+      }
+      ~AuditScope() { renderer.setWidgetTextAudit(false); }
+    } audit(renderer);
+#endif
     // Keep Settings visible until its child has a complete editor projection.
 #if CROSSINK_APP_CAP_HOME_EDITOR
     if (editorOnly && (!editorStarted || editor.panel() == EditorAddRemove::Panel::Closed)) return;

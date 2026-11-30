@@ -58,3 +58,10 @@ if profile != 'simulator-X3':
     expected = caption_shape(out / 'definition.reference', (0, 0, 240, 18))
     for scene in ('known', 'stale'):
         assert caption_shape(out / (scene + '.pgm'), (22, 129, 226, 144)) == expected, 'definition must be complete and unclipped'
+
+if profile != 'simulator-X3':
+    title = caption_shape(out / 'title.reference', (0, 0, 240, 64))
+    for scene in ('known','long-word','empty','not-saved','off','unsupported','oversize','unavailable','stale'):
+        assert caption_shape(out / (scene + '.pgm'), (22, 76, 204, 94)) == title, scene + ': complete title descenders'
+    for reference, box in [('empty-first.reference',(22,101,226,117)),('empty-second.reference',(22,118,226,135))]:
+        assert caption_shape(out / 'empty.pgm', box) == caption_shape(out / reference,(0,0,240,64)), 'complete empty-state letters'

@@ -27,6 +27,8 @@
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
 
+- BookSync widget text retains complete ascenders and descenders in large titles, values and wrapped messages on Pro, Classic and the retained X3 text paths. Shared font metrics place text inside its existing clip instead of cutting letter bottoms.
+
 - Home captions retain small letter strokes and correct fallback glyphs, stale Continue reading keeps its cover, and overview pages retain their clock, battery and navigation hints. Monthly charts outline past months and fill the current month; year charts use the compact dot style.
 
 - BookSync Home separates editor controls from the placement grid and gives touch page actions two readable rows. Compact widgets use the existing compact BookSync text faces; Library keeps local counts useful before catalog data arrives, publishes card capacity outside rendering, names unavailable storage, and retains complete storage captions. Removal asks for confirmation with Keep focused first; Word of the day now paints its word instead of a Browse fallback.

@@ -58,6 +58,7 @@
 #include "../../test/simulator/GoalWidgetScenario.h"
 #include "../../test/simulator/HighlightWidgetScenario.h"
 #include "../../test/simulator/HomeParityScenario.h"
+#include "../../test/simulator/LargeTextScenario.h"
 #include "../../test/simulator/LayoutScenario.h"
 #include "../../test/simulator/LibrarySyncScenario.h"
 #include "../../test/simulator/LifecycleAnnotationsScenario.h"
@@ -12223,6 +12224,7 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  if (largeTextScenario::tick()) return;
   if (smallTextScenario::tick()) return;
   if (smartScopeScenario::tick()) return;
   if (homeParityScenario::tick()) return;

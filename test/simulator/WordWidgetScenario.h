@@ -15,6 +15,7 @@
 #include "booksync/system/Bootstrap.h"
 #include "booksync/system/NativeWord.h"
 #include "booksync/ui/WidgetHost.h"
+#include "booksync/ui/WidgetText.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 namespace wordWidgetScenario {
@@ -152,6 +153,19 @@ inline bool tick() {
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
+#if BOOKSYNC_WIDGET_WORD
+    if (!fixture.page.textOnly && scene == 0)
+      captureTextReference(output, "title.reference", "Word of the day", BOOKSYNC_LABEL_FONT_ID, 256, false,
+                           EpdFontFamily::BOLD);
+    if (!fixture.page.textOnly && scene == 2) {
+      const auto first = widgets::fitTextLine(renderer, BOOKSYNC_BODY_FONT_ID, "Look up a word while",
+                                               EpdFontFamily::REGULAR, 256, 16);
+      const auto second = widgets::fitTextLine(renderer, BOOKSYNC_BODY_FONT_ID, "reading.",
+                                                EpdFontFamily::REGULAR, 256, 17);
+      captureTextReference(output, "empty-first.reference", "Look up a word while", BOOKSYNC_BODY_FONT_ID, first.scale, false);
+      captureTextReference(output, "empty-second.reference", "reading.", BOOKSYNC_BODY_FONT_ID, second.scale, false);
+    }
+#endif
 #if BOOKSYNC_WIDGET_WORD
     if (!fixture.page.textOnly && scene == 0 && fixture.wordValue.definition[0])
       captureTextReference(output, "definition.reference", fixture.wordValue.definition.data(),
