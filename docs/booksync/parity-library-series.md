@@ -4,7 +4,7 @@ Base: `origin/main` = `06e66e2fd`. Approved source: Orbify
 `origin/feature/0.12.1:docs/design/booksync-firmware/f36{a-library,c-series}.html`.
 All 30 F36a and 32 F36c articles were read before building; the initial gap
 table was committed as `59bbd7dd3` before any build or implementation.
-**60 presentation matches; 2 F36a states superseded by F36c.** A match means the
+**Visual re-review pending for the parity corrections below.** A match means the
 production renderer presents the normalized Library fixture with the approved
 content, controls and layout within device-safe bounds. Live-provider captures additionally prove synced dashboard/author/Series/on-card
 publication; capture approval remains with the maintainer.
@@ -40,7 +40,7 @@ not establish which Library publication was available.
 | `library-loading` | `src/booksync/system/CatalogScreen.cpp:461` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
 | `library-error` | `src/booksync/system/CatalogScreen.cpp:461` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
 | `authors` | `src/booksync/system/CatalogScreen.cpp:725` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `series-groups` | `src/booksync/system/CatalogScreen.cpp:589` | superseded by F36c (coordinator decision on PR #117; retain two cover-card entry) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-groups` | `src/booksync/system/CatalogScreen.cpp:589` | compact grouping restored; current image review recorded below | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
 | `on-card` | `src/booksync/system/CatalogScreen.cpp:725` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
 | `lists` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
 | `scope` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |
@@ -48,7 +48,7 @@ not establish which Library publication was available.
 | `list-back` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |
 | `list-empty` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
 | `list-missing` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `list-incomplete` | `src/booksync/system/CatalogScreen.cpp:589` | superseded by F36c (coordinator decision on PR #117; retain two cover-card entry) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `list-incomplete` | `src/booksync/system/CatalogScreen.cpp:589` | compact grouping restored; current image review recorded below | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
 | `list-error` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
 | `lists-unsupported` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
 | `download-options` | `src/booksync/system/CatalogScreen.cpp:920` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
@@ -98,9 +98,10 @@ not establish which Library publication was available.
 
 ## Coordinator decisions and acceptance
 
-1. **Resolved: Series entry precedence.** Coordinator decision on PR #117:
-   F36c (11-28 00:19) supersedes the F36a compact groups and incomplete list.
-   Keep the existing F36c route; the two earlier rows are explicitly superseded.
+1. **Series entry and compact grouping are separate routes.** The Library Series
+   tile and Series widget retain F36c cover cards. Browse → Series retains F36a
+   compact groups, including count-unknown incomplete membership. The earlier
+   coordinator-only supersession did not document user approval and is withdrawn.
 2. **Live counts implemented.** The adapter normalizes catalog-wide server totals
    after metadata enumeration. It accepts only a complete, bounded summary whose
    book total matches the synced enumeration. Projection v4 publishes its checksummed
@@ -380,3 +381,35 @@ known/unknown status proof, build/size receipts, host logs and X3 PNGs are under
 `evidence/`. Four approved after rows now use the live provider, plus a supplemental live All books capture; remaining state variants use
 normalized fixtures. Before captures use base runtime sources, with only the initial gap
 document committed. All evidence remains outside the repository.
+
+
+## PR #117 parity correction review (2026-11-30)
+
+- Fresh branch checkout: `~/booksync-review/wt/fix117-review`.
+- Mockup source: Orbify `c8c514c5feb7a77d5e68748cb1677024d670465d`,
+  `docs/design/booksync-firmware/mockups.html` and its F36a/F36c galleries.
+- Gallery tool: draft PR #129, `ab56eca3f75e9fea8970969e069369e2350bcf36`,
+  separate checkout `~/booksync-review/wt/fix117-gallery`.
+- Tool mapping bug: `tools/parity/specs/pr117.json` mapped both `series-groups`
+  and `list-incomplete` to `series-surfaces/series-group-context.pgm`. In the
+  isolated tool checkout, each now maps to `catalog-surface/<row-id>.pgm` on
+  all three profiles. The tool implementation is unchanged. Both the modified
+  spec hash and exact tool hash are recorded by the generated provenance.
+- New Gallery: `~/booksync-review/captures/all/pr117/index.html`. Final statuses
+  come from direct image review; simulator geometry assertions supplement it.
+- `series-no-eligible` heading metrics are deliberately left for the separate
+  shared worker requested by the user. No user-approved deviations are claimed.
+
+The notice panel now measures its actual word wrapping with the same bounded
+96-byte scratch buffer and line pitch used for painting. It does not allocate
+heap storage. The filename notice uses a 160-byte stack format buffer matching
+its existing paint path. Compact grouping uses one location flag, retained with
+Back history; it reuses the existing three-row renderer and query storage.
+
+Maintainer hardware verification (not performed here): on X3, open Library →
+Browse → Series, verify three groups including “Not in a series”, enter a group
+and Back, and test incomplete saved membership with unknown counts. From a
+Series download attempt with incomplete membership, verify the complete refresh
+warning ends in “downloading” above Back. On Pro/Classic, check compact groups
+and ensure the Library Series tile still uses the F36c cover-card entry. No
+EPUB cache reset is needed. No devices, serial ports or flashing were accessed.

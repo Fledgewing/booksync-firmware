@@ -24,6 +24,8 @@
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+- BookSync Series retains compact three-group browsing and count-unknown saved membership, and shows the complete refresh-before-downloading warning on X3.
+
 - BookSync Library uses four-level gray for cover thumbnails, with small-size tone tuning and readable title captions.
 
 - BookSync Library preserves cover proportions and filters cached dithering before final-size rendering; grayscale cached covers retain midtones.

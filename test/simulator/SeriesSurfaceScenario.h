@@ -449,7 +449,7 @@ inline bool tick() {
     RenderLock lock;
     auto* catalog = catalogSceneController();
     if (!catalog) std::_Exit(37);
-    catalog->browseCatalog(CatalogRoot::Series);
+    catalog->browseCatalog(CatalogRoot::Series, true);
     catalog->pollCatalog();
   }
   if (f == contextFrame + 18) {

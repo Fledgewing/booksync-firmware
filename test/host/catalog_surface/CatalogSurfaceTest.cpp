@@ -752,7 +752,7 @@ TEST(SeriesGroupPreviews, CachesTwoFourBookWindowsAndProgressWithoutPaintReads) 
   SeriesGroupsFixture f;
   CatalogSurface ui(f);
   ui.enterCatalog();
-  ui.browseCatalog(CatalogRoot::Series);
+  ui.browseCatalog(CatalogRoot::Series, true);
   EXPECT_EQ(f.wanted.limit, 2);
   for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
   ASSERT_EQ(ui.catalogResult().count, 2);
@@ -780,7 +780,7 @@ TEST(SeriesGroupPreviews, FailedOrForeignPreviewDoesNotInventBooks) {
     f.foreignPreview = foreign;
     CatalogSurface ui(f);
     ui.enterCatalog();
-    ui.browseCatalog(CatalogRoot::Series);
+    ui.browseCatalog(CatalogRoot::Series, true);
     for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
     EXPECT_EQ(ui.catalogGroupPreviewCount(0), 0);
     EXPECT_EQ(ui.catalogGroupPreviewCount(1), 0);
@@ -793,7 +793,7 @@ TEST(SeriesGroupPreviews, PendingReplyAndDepartureRetireTheScopedRequest) {
   f.pendingPreview = true;
   CatalogSurface ui(f);
   ui.enterCatalog();
-  ui.browseCatalog(CatalogRoot::Series);
+  ui.browseCatalog(CatalogRoot::Series, true);
   ui.pollCatalog();
   ui.pollCatalog();
   EXPECT_EQ(ui.catalogGroupPreviewCount(0), 0);
@@ -808,7 +808,7 @@ TEST(SeriesGroupPreviews, ExplicitBookOpenAndAllRemainSeparateFromHeaderEntry) {
   SeriesGroupsFixture f;
   CatalogSurface ui(f);
   ui.enterCatalog();
-  ui.browseCatalog(CatalogRoot::Series);
+  ui.browseCatalog(CatalogRoot::Series, true);
   for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
   EXPECT_EQ(ui.activateCatalogGroupPreview(1, 3), CommandStatus::Accepted);
   EXPECT_EQ(f.opens, 1u);
@@ -821,7 +821,7 @@ TEST(SeriesGroupPreviews, ReturnFromSeriesRefreshesTheSameGroupAndFocus) {
   SeriesGroupsFixture f;
   CatalogSurface ui(f);
   ui.enterCatalog();
-  ui.browseCatalog(CatalogRoot::Series);
+  ui.browseCatalog(CatalogRoot::Series, true);
   for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
   ui.selectCatalogControl(1);
   EXPECT_EQ(ui.activateCatalog(), CommandStatus::Accepted);
@@ -838,7 +838,7 @@ TEST(SeriesGroupPreviews, CatalogGenerationChangeRebuildsTheScopedPreviews) {
   SeriesGroupsFixture f;
   CatalogSurface ui(f);
   ui.enterCatalog();
-  ui.browseCatalog(CatalogRoot::Series);
+  ui.browseCatalog(CatalogRoot::Series, true);
   for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
   ++f.owner.generation;
   f.summary.provenance.generation = f.owner.generation;
@@ -856,7 +856,7 @@ TEST(SeriesGroupPreviews, UnknownSnapshotGenerationDoesNotLoopOnSavedPreviews) {
   f.owner.generation = 0;
   CatalogSurface ui(f);
   ui.enterCatalog();
-  ui.browseCatalog(CatalogRoot::Series);
+  ui.browseCatalog(CatalogRoot::Series, true);
   for (unsigned i = 0; i < 8; ++i) ui.pollCatalog();
   EXPECT_EQ(f.queries, 3u);
   EXPECT_EQ(ui.catalogGroupPreviewCount(0), 4);
@@ -869,7 +869,7 @@ TEST(SeriesGroupPreviews, LateChildReplyCannotBecomeAParentGroupHeader) {
   SeriesGroupsFixture f;
   CatalogSurface ui(f);
   ui.enterCatalog();
-  ui.browseCatalog(CatalogRoot::Series);
+  ui.browseCatalog(CatalogRoot::Series, true);
   for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
   ui.activateCatalog();
   for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
@@ -1067,4 +1067,23 @@ TEST(CatalogSurface, ABookWithoutATitleStillOpensThroughItsVerifiedKey) {
   ui.pollCatalog();
   EXPECT_EQ(ui.activateCatalogRow(0), CommandStatus::Accepted);
   EXPECT_EQ(f.opens, 1u);
+}
+
+TEST(CatalogStateMachine, CompactSeriesRetainsThreeGroupsAndIncompleteCounts) {
+  for (unsigned scene : {7u, 15u}) {
+    catalogFixture::SceneLibrary library;
+    library.configureScene(scene);
+    CatalogSurface ui(library);
+    ui.enterCatalog();
+    catalogFixture::arrange(ui, library);
+    ASSERT_EQ(ui.catalogVisibleRows(), 3);
+    EXPECT_FALSE(ui.catalogSeriesGroups());
+    EXPECT_EQ(ui.catalogResult().membershipComplete, scene == 7);
+    EXPECT_STREQ(ui.catalogResult().entries[2].label.data(), "Not in a series");
+    EXPECT_EQ(library.queries, 1u);
+    ui.selectCatalogControl(ui.catalogVisibleRows() * 2 + 3);
+    EXPECT_EQ(ui.activateCatalog(), CommandStatus::Accepted);
+    EXPECT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Books);
+    EXPECT_EQ(ui.catalogRoot(), CatalogRoot::All);
+  }
 }

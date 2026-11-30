@@ -56,6 +56,9 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
                            b['y'] < a['y'] + a['height'])
                 assert not overlap, (geometry.name, a, b)
         assert not any(' bytes' in b['text'] for b in boxes if b['layer'] == 1), geometry.name
+    notice = json.loads((out/'series-incomplete-notice.geometry.json').read_text())
+    warning = ' '.join(b['text'] for b in notice if b['layer'] == 1 and b['text'] not in ('Back', '› Back'))
+    assert warning == 'Saved membership incomplete · Refresh the catalog before downloading', warning
     captures=list(out.glob('*.pgm'))
     if len(captures)!=32:raise SystemExit(f'expected 31 Series states and one Library context: {len(captures)}')
 (out/'metrics.json').write_text(json.dumps({'profile':profile,'commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),'program_sha256':hashlib.sha256((root/'.pio/build'/profile/'program').read_bytes()).hexdigest(),'series_captures':31,'library_group_context_captures':1,

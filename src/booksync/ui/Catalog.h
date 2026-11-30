@@ -12,7 +12,8 @@ class CatalogSurface {
   auto enterCatalog(bool textOnly = false, CatalogRoute entry = {}) -> void;
   auto retireCatalog() -> void;
   auto pollCatalog() -> bool;
-  auto browseCatalog(CatalogRoot root) -> void;
+  // Compact grouping is used by Browse; the Library tile keeps its F36c cover cards.
+  auto browseCatalog(CatalogRoot root, bool seriesCards = false) -> void;
   auto browseCatalogIndex() -> void;
   auto openCatalogShelf(uint8_t index) -> void;
   auto backCatalog() -> bool;
@@ -39,7 +40,7 @@ class CatalogSurface {
   auto catalogVisibleRows() const -> uint8_t;
   uint8_t catalogPageRows() const {
     return panel_ == Panel::Sources               ? 3
-           : panel_ == Panel::Groups              ? (current_.root == CatalogRoot::Series ? 2 : 3)
+           : panel_ == Panel::Groups              ? (catalogSeriesGroups() ? 2 : 3)
            : current_.root == CatalogRoot::OnCard ? 3
                                                   : 5;
   }
@@ -59,7 +60,9 @@ class CatalogSurface {
   const DownloadChoices& catalogChoices() const { return choices_; }
   const DownloadStatus& catalogTransferValue() const { return job_; }
   const BookRow& catalogSelectedBook() const { return selected_; }
-  bool catalogSeriesGroups() const { return panel_ == Panel::Groups && current_.root == CatalogRoot::Series; }
+  bool catalogSeriesGroups() const {
+    return panel_ == Panel::Groups && current_.root == CatalogRoot::Series && current_.seriesCards;
+  }
   uint8_t catalogGroupPreviewCount(uint8_t group) const { return group < 2 ? groupPreviewCounts_[group] : 0; }
   const BookRow& catalogGroupPreview(uint8_t group, uint8_t item) const {
     return group < 2 && item < groupPreviewCounts_[group] ? covers_.rows[group * 4 + item] : emptyPreview_;
@@ -87,7 +90,7 @@ class CatalogSurface {
     uint8_t focus = 0;
     std::array<char, 96> author{};
     std::array<char, 64> scope{}, series{}, title{};
-    bool withoutSeries = false, withoutAuthor = false;
+    bool withoutSeries = false, withoutAuthor = false, seriesCards = false;
   } current_{}, history_[4]{};
   // One last-good visible page (not a second catalog/result window). It keeps
   // local rows usable after a same-owner read failure without retaining 24 rows.

@@ -72,4 +72,13 @@ assert not any('Not saved' in x or '—' in x for x in labels), labels
 unknown = json.loads((out/'library-counts-unknown.geometry.json').read_text())
 assert not any('collections' in v['label'] for v in unknown['texts'])
 assert log.count('Catalog Back PASS:') == 32
+
+# The retained F36a Series specimens must stay distinct from the F36c cards.
+for name in ('series-groups', 'list-incomplete'):
+    scene = json.loads((out/f'{name}.geometry.json').read_text())
+    labels = [v['label'] for v in scene['texts']]
+    assert all(group in labels for group in ('Harbour sequence', 'Tide stories', 'Not in a series')), labels
+    if name == 'list-incomplete':
+        assert labels.count('Count unknown') == 3, labels
+        assert 'Saved membership incomplete' in labels, labels
 print(f'F36a {profile}: 30 approved states + 2 empty/count cases / every Back PASS')
