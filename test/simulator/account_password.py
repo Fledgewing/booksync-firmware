@@ -49,7 +49,11 @@ try:
    state['mode']=mode;state['trace']=[]
    sd=directory/mode/'fs_';(sd/'.crosspoint').mkdir(parents=True)
    credential=sd/'.crosspoint/koreader.json'
-   if mode in ('resume','refresh','corrupt','origin-tamper'):credential.write_bytes(successful)
+   if mode in ('resume','refresh','corrupt','origin-tamper'):
+    seed=json.loads(successful)
+    if mode=='corrupt':seed['accountSession']['version']=999
+    if mode=='origin-tamper':seed['accountSession']['server']='http://127.0.0.1:1'
+    credential.write_bytes(successful) if mode in ('resume','refresh') else credential.write_text(json.dumps(seed))
    else:credential.write_text(json.dumps({'cfgVersion':3,'username':'','password_obf':'','serverUrl':'https://unchanged.invalid','matchMethod':1,'sendMetadata':False,'serverType':2,'headers':[]}))
    state['signal']=sd/'started.flag'
    before=credential.read_bytes()
