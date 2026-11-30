@@ -64,3 +64,9 @@ Refer to https://freeink.org/llms.txt for guidance.
 - The sync worker can recover the native producer before the first reader opens.
   Install reader observation hooks independently of the producer's cached ready
   flag; recovery readiness does not prove hook registration.
+
+
+## Foreground service lifetimes
+
+- Activity pushes retain the parent without `onExit()` or re-entry on return. Retire foreground-only work explicitly before the push and restore it through `startActivityForResult()`; see the update screen's Storage/news flow.
+- Keep `LanguageCache::MAX_KEYS` and `generate_language_template.py`'s `maxKeys` limit in sync. Physical HTTP SDK frames are measured in the HAL separately from application workspace frames; see `docs/booksync/sl-C3-update-service.md`.

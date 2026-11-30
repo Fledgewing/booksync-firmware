@@ -257,3 +257,45 @@ out-of-line body against the faultable SDK. Native profiles use the exact same
 body inline while replacing the board HAL. This does not establish the combined
 runtime task high-water mark or eliminate the SDK buffer; hardware verification
 must still measure the worker's actual peak.
+
+
+## Validated C3 slice (2026-11-30)
+
+All 18 B3 states have mockup/before/after captures on Pro, Classic and X3.
+Each profile passes 14 live update scenarios, plus the affected owned Settings,
+Storage/news and Home-menu regressions. The original missing-route baseline is
+retained explicitly; no nonexistent old update screen was fabricated. The
+scenario assigns hardware/transport/test facts, never a UI screen enum.
+
+The physical artifact checkpoint is `test/sl-c3-evidence` (`0b78d7654`). Commit
+trailer normalization did not change its source tree. Native programs were built
+at `dcc445404`; only CI frame-evidence registration changed afterward. Reports,
+program/artifact hashes, source pins and the capture index are outside this repo
+under the task's `fx/X4-012-UI/captures/sl-C3/` directory.
+
+| Physical profile | Image bytes | Free app-slot bytes | Static application RAM |
+| --- | ---: | ---: | ---: |
+| default (C3 X3/X4) | 6,421,344 | 132,256 | 93,988 |
+| x4-pro | 6,234,512 | 319,088 | 155,240 |
+| x4-classic | 6,087,536 | 466,064 | 151,512 |
+
+The required reserve remains 131,072 bytes. Final live update UI/source/runtime frames
+max out at 224 bytes on C3 and 256 on Pro/Classic, under their respective gates. Image/slot port frames stay within 256 bytes.
+The separate SDK HTTP frame is 2,112 bytes on each target. These are compiler
+frame/static-RAM measurements, not hardware heap or combined task watermarks.
+All three artifacts contain exactly one CRC-valid descriptor with the correct
+board/layout and a nonzero code identity. These local test artifacts carry no
+return authorization and were not signed with a production key or published.
+
+100 affected service/runtime/presenter cases pass, including the shipping
+out-of-line HTTP body. Language/cache, generator, built-in matrix, template,
+packaging and UI/server boundary checks pass. For the live flow, build the chosen
+native profile and run `python3 test/simulator/update_ui.py <profile> <outside-output-dir>`.
+
+Two explicit product decisions remain outside the 18 approved states: more
+specific copy for an uncertain write before a real restart, and any broader
+signed compatibility attestation that permits returning across different source
+code. Until then, uncertain writes use the generic unavailable screen and block
+another install until reboot; different/unknown code compatibility uses Previous
+version unavailable. Neither condition fabricates a successful or interrupted
+boot result, resets guards, or infers trust from filenames.
