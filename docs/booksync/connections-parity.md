@@ -51,6 +51,23 @@ Round 2 keeps the encoded QR during pending approval on Pro, Classic and X3,
 reusing the existing 512-byte workspace (no additional QR buffer). Pro touch
 uses the approved thirty square keys below a separate footer, including drawn
 delete and confirm glyphs. The SDK's full letter/symbol sets remain available:
-hold delete for symbols and confirm for case. Button keyboard controls remain
-unchanged. Live input exercises deletion and confirmation with the existing
+hold delete for symbols and confirm for case. Classic and X3 use the same thirty-key grid inline before the actions.
+Button entry starts on the first key; Previous/Next moves focus, and the
+orientation-aware Left/Right controls select symbols/case. Live input exercises deletion and confirmation with the existing
 credential store, and every pending-approval capture asserts encoded QR geometry.
+
+
+Parity correction for PR #124 uses Orbify mockups at
+`c8c514c5feb7a77d5e68748cb1677024d670465d` and the gallery tool from PR #129
+at `ab56eca3`. Approval/Waiting now precedes the QR and readable approval link.
+X3 preparation, reading refusal and recovery use their own approved messages.
+The English source already specifies “Choose network”; fresh generated strings
+and simulator builds are required when checking ready/failed captures.
+
+Review artifacts: `~/booksync-review/captures/all/pr124/index.html`.
+These are simulator observations, not physical-display acceptance. On hardware,
+open Settings → Connections → Other network and a secured network: check the
+Pro dock and Classic/X3 inline grids, type/delete/confirm, and switch symbols and
+case. Open private pairing and check Approval/Waiting above the QR/link. Verify
+ready/failed say Choose network; on X3 exercise preparation, reading refusal and
+recovery and compare the full messages. No EPUB cache reset is needed.

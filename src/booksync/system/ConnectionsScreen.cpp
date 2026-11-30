@@ -41,6 +41,11 @@ class ConnectionsActivity final : public Activity {
   const ConnectionText& copy() const { return connectionText[unsigned(view.scene)]; }
   bool editing() const { return view.scene == S::WifiHidden || view.scene == S::WifiPassword; }
   const char* body() const {
+    if (frame().textDevice) {
+      if (view.scene == S::NetworkWait) return tr(STR_CONNECTION_NETWORK_WAIT_X3_BODY);
+      if (view.scene == S::NetworkRefused) return tr(STR_CONNECTION_NETWORK_REFUSED_X3_BODY);
+      if (view.scene == S::NetworkRecover) return tr(STR_CONNECTION_NETWORK_RECOVER_X3_BODY);
+    }
     return view.scene == S::WifiPassword || view.scene == S::WifiJoining ? view.network.data() : I18N.get(copy().body);
   }
   int detailsTop() const {
@@ -102,19 +107,22 @@ class ConnectionsActivity final : public Activity {
   Rect row(unsigned i) const {
     const auto f = frame();
     const int step = rowStep();
-    return Rect{f.content().x, detailsTop() + approvalDetails() + static_cast<int>(i) * step, f.content().width, step};
+    return Rect{f.content().x, detailsTop() + static_cast<int>(i) * step, f.content().width, step};
   }
   Rect keyboardBounds() const {
     const auto f = frame();
-    return f.touch ? Rect{f.content().x, f.area.y + f.area.height - f.unit(130), f.content().width, f.unit(118)}
-                   : Rect{f.content().x, f.footer().y - f.unit(184), f.content().width, f.unit(172)};
+    const int top = f.touch ? f.area.y + f.area.height - f.unit(130)
+                            : detailsTop() + f.unit(view.scene == S::WifiPassword ? 124 : 62) + f.unit(18);
+    return Rect{f.content().x, top, f.content().width, f.unit(118)};
   }
   Rect field() const { return frame().row(detailsTop()); }
   int actionTop() const {
     const auto f = frame();
     int y = detailsTop() + static_cast<int>(rows()) * rowStep();
     if (rows()) y += f.unit(22);
-    if (editing()) y += f.unit(view.scene == S::WifiPassword ? 140 : 78);
+    if (editing())
+      y = f.touch ? detailsTop() + f.unit(view.scene == S::WifiPassword ? 146 : 84)
+                  : keyboardBounds().y + keyboardBounds().height + f.unit(22);
     y += approvalDetails();
     return y;
   }
@@ -128,57 +136,38 @@ class ConnectionsActivity final : public Activity {
   const fui::KeyboardLayout& keys() const {
     return fui::builtinKeyboardLayout(fui::KeyboardLayoutId::QwertyEn, shifted, symbols, false);
   }
-  unsigned keyCount() const {
-    if (frame().touch) return 30;
-    unsigned n = 0;
-    for (unsigned r = 0; r < keys().rowCount; ++r) n += keys().rows[r].count;
-    return n;
-  }
+  unsigned keyCount() const { return 30; }
   const fui::KeyboardKey* keyAt(unsigned index) const {
-    if (frame().touch) {
-      static constexpr fui::KeyboardKey period{".", ".", fui::KeyKind::Normal, fui::StateNormal, '.'};
-      if (index == 28) return &period;
-      if (index < 19) return &keys().rows[index < 10 ? 0 : 1].keys[index < 10 ? index : index - 10];
-      if (index >= 20 && index < 27) {
-        unsigned normal = 0;
-        const auto& line = keys().rows[2];
-        for (unsigned i = 0; i < line.count; ++i)
-          if (line.keys[i].kind == fui::KeyKind::Normal && normal++ == index - 20) return &line.keys[i];
-      }
-      const auto kind = index == 19 ? fui::KeyKind::Delete : index == 27 ? fui::KeyKind::Space : fui::KeyKind::Ok;
-      for (unsigned r = 0; r < keys().rowCount; ++r)
-        for (unsigned c = 0; c < keys().rows[r].count; ++c)
-          if (keys().rows[r].keys[c].kind == kind) return &keys().rows[r].keys[c];
-      return nullptr;
+    static constexpr fui::KeyboardKey period{".", ".", fui::KeyKind::Normal, fui::StateNormal, '.'};
+    if (index == 28) return &period;
+    if (index < 19) {
+      const auto& line = keys().rows[index < 10 ? 0 : 1];
+      const unsigned column = index < 10 ? index : index - 10;
+      // The SDK's second symbol page has only six keys in its middle row.
+      static constexpr fui::KeyboardKey empty{"", "", fui::KeyKind::Normal, fui::StateNormal, 0};
+      return column < line.count ? &line.keys[column] : &empty;
     }
-    for (unsigned r = 0; r < keys().rowCount; ++r) {
-      const auto& line = keys().rows[r];
-      if (index < line.count) return &line.keys[index];
-      index -= line.count;
+    if (index >= 20 && index < 27) {
+      unsigned normal = 0;
+      const auto& line = keys().rows[2];
+      for (unsigned i = 0; i < line.count; ++i)
+        if (line.keys[i].kind == fui::KeyKind::Normal && normal++ == index - 20) return &line.keys[i];
     }
+    const auto kind = index == 19 ? fui::KeyKind::Delete : index == 27 ? fui::KeyKind::Space : fui::KeyKind::Ok;
+    for (unsigned r = 0; r < keys().rowCount; ++r)
+      for (unsigned c = 0; c < keys().rows[r].count; ++c)
+        if (keys().rows[r].keys[c].kind == kind) return &keys().rows[r].keys[c];
     return nullptr;
   }
+
   Rect keyBounds(unsigned index) const {
     const auto b = keyboardBounds();
-    if (frame().touch) {
-      const int gap = frame().unit(5), height = frame().unit(36);
-      const int width = (b.width - gap * 9) / 10;
-      return Rect{b.x + int(index % 10) * (width + gap), b.y + int(index / 10) * (height + gap), width, height};
-    }
-    const int height = b.height / keys().rowCount;
-    for (unsigned r = 0; r < keys().rowCount; ++r) {
-      const auto& line = keys().rows[r];
-      int units = line.insetUnits * 2;
-      for (unsigned c = 0; c < line.count; ++c) units += line.keys[c].widthUnits;
-      if (index < line.count) {
-        int before = line.insetUnits;
-        for (unsigned c = 0; c < index; ++c) before += line.keys[c].widthUnits;
-        return Rect{b.x + b.width * before / units, b.y + static_cast<int>(r) * height,
-                    b.width * line.keys[index].widthUnits / units - 3, height - 4};
-      }
-      index -= line.count;
-    }
-    return Rect{};
+    const int gap = frame().unit(5), height = frame().unit(36);
+    // Divide edges, rather than each width, so the last key reaches the grid edge.
+    const int pitch = b.width + gap;
+    const int left = pitch * int(index % 10) / 10;
+    const int right = pitch * int(index % 10 + 1) / 10 - gap;
+    return Rect{b.x + left, b.y + int(index / 10) * (height + gap), right - left, height};
   }
   static bool inside(Rect r, int x, int y) { return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height; }
   void prepareQr() {
@@ -193,7 +182,7 @@ class ConnectionsActivity final : public Activity {
     painted.store(false);
     library.readConnections(view);
     passwordVisible = false;
-    focus = 0;
+    focus = editing() ? keyboardStart() : view.scene == S::PairScan ? rows() : 0;
     selected = view.scene == S::Relay ? uint8_t(view.route) : 0;
     if (view.scene == S::RelayRegions) {
       for (unsigned i = 0; i < view.regionCount; ++i)
@@ -431,6 +420,19 @@ class ConnectionsActivity final : public Activity {
     }
     int x = 0, y = 0;
     const bool tap = mappedInput.wasScreenTapped(x, y);
+    if (editing() && !frame().touch) {
+      // The compact grid keeps the SDK's remaining input sets on button devices.
+      if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Left))) {
+        symbols = !symbols;
+        requestUpdate();
+        return;
+      }
+      if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Right))) {
+        shifted = !shifted;
+        requestUpdate();
+        return;
+      }
+    }
     if (editing() && frame().touch) {
       int holdX = 0, holdY = 0;
       if (mappedInput.wasScreenLongPress(holdX, holdY)) {
@@ -555,8 +557,12 @@ class ConnectionsActivity final : public Activity {
 #endif
     }
     if (editing()) {
-      kit::row(renderer, f, field(),
-               view.scene == S::WifiHidden ? tr(STR_CONNECTION_NETWORK_NAME) : tr(STR_ACCOUNT_PASSWORD),
+      const char* fieldLabel = view.scene == S::WifiHidden ? tr(STR_CONNECTION_NETWORK_NAME) : tr(STR_ACCOUNT_PASSWORD);
+      if (f.textDevice) {
+        std::snprintf(text, sizeof(text), tr(STR_REMINDER_NUMBERED_FORMAT), 1, fieldLabel);
+        fieldLabel = text;
+      }
+      kit::row(renderer, f, field(), fieldLabel,
                view.scene == S::WifiHidden ? entry.name.data()
                : entry.password[0]         ? (passwordVisible ? entry.password.data() : tr(STR_ACCOUNT_MASKED))
                                            : tr(STR_ACCOUNT_NOT_ENTERED));
@@ -568,8 +574,12 @@ class ConnectionsActivity final : public Activity {
                             : key->value == fui::QWERTY_KEY_BACKSPACE ? tr(STR_ACCOUNT_DELETE)
                             : key->value == fui::QWERTY_KEY_ENTER     ? tr(STR_SELECT)
                                                                       : " ";
-        kit::outline(renderer, f, r, !f.touch && focus == keyboardStart() + i, !f.touch);
-        if (f.touch && (i == 19 || i == 29)) {
+        const bool keyFocus = !f.touch && focus == keyboardStart() + i;
+        renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, f.unit(5), true);
+        if (keyFocus)
+          renderer.drawRoundedRect(r.x - f.unit(3), r.y - f.unit(3), r.width + f.unit(6), r.height + f.unit(6), 2,
+                                   f.unit(5), true);
+        if (i == 19 || i == 29) {
           const int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
           if (i == 29) {
             renderer.drawLine(cx - 7, cy, cx - 2, cy + 5);
@@ -584,7 +594,7 @@ class ConnectionsActivity final : public Activity {
             renderer.drawLine(cx - 2, cy + 3, cx + 4, cy - 3);
           }
         } else
-          kit::text(renderer, f, r, f.touch && i == 27 ? " " : label, kit::Type::Caption, true);
+          kit::text(renderer, f, r, i == 27 ? " " : label, kit::Type::Caption, true);
 #ifdef SIMULATOR
         targets[i + 10] = r;
 #endif
@@ -594,25 +604,35 @@ class ConnectionsActivity final : public Activity {
       const int scale = qrScale();
       const int size = (qr.size + 8) * scale;
       const int left = f.content().x + (f.content().width - size) / 2 + 4 * scale;
-      const int top = detailsTop() + 4 * scale;
+      const int pictureTop = detailsTop() + static_cast<int>(rows()) * rowStep();
+      const int top = pictureTop + 4 * scale;
 #ifdef SIMULATOR
       targets[62] = Rect{left, top, qr.size * scale, qr.size * scale};
 #endif
       for (uint8_t r = 0; r < qr.size; ++r)
         for (uint8_t c = 0; c < qr.size; ++c)
           if (qrcode_getModule(&qr, c, r)) renderer.fillRect(left + c * scale, top + r * scale, scale, scale);
-      kit::paragraph(renderer, f, Rect{f.content().x, detailsTop() + size + f.unit(12), f.content().width, f.unit(120)},
+      kit::paragraph(renderer, f, Rect{f.content().x, pictureTop + size + f.unit(12), f.content().width, f.unit(120)},
                      view.link.data(), kit::Type::Caption);
     }
     const char* labels[] = {I18N.get(copy().primary), I18N.get(copy().secondary)};
+    if (editing() && f.textDevice && focus != 0) {
+      // X3 marks the primary action even while keyboard entry owns focus.
+      std::snprintf(text, sizeof(text), "› %s", labels[0]);
+      labels[0] = text;
+    }
     const auto a = connectionActions();
     kit::drawActions(renderer, f, a, labels, 0,
                      !f.touch && focus >= rows() && focus < rows() + copy().count ? focus - rows() : -1);
-    if (view.scene == S::WifiPassword)
-      kit::row(renderer, f, extraBounds(), tr(STR_CONNECTION_SHOW_PASSWORD),
-               passwordVisible ? tr(STR_CONNECTION_ON) : tr(STR_CONNECTION_OFF),
+    if (view.scene == S::WifiPassword) {
+      const char* showLabel = tr(STR_CONNECTION_SHOW_PASSWORD);
+      if (f.textDevice) {
+        std::snprintf(text, sizeof(text), tr(STR_REMINDER_NUMBERED_FORMAT), 2, showLabel);
+        showLabel = text;
+      }
+      kit::row(renderer, f, extraBounds(), showLabel, passwordVisible ? tr(STR_CONNECTION_ON) : tr(STR_CONNECTION_OFF),
                !f.touch && focus == keyboardStart() - 1);
-    else if (extra())
+    } else if (extra())
       kit::pill(renderer, f, extraBounds(), tr(STR_CONNECTION_FORGET));
     if (editing() && f.touch) {
       const int top = keyboardBounds().y - f.unit(62);
@@ -629,9 +649,9 @@ class ConnectionsActivity final : public Activity {
     controlsFit =
         lastAction.y + lastAction.height <= (editing() && f.touch ? keyboardBounds().y - f.unit(62) : f.footer().y) &&
         (!rows() || row(rows() - 1).y + row(rows() - 1).height <= a.buttons[0].y);
-    if (editing() && f.touch)
-      controlsFit = controlsFit && keyBounds(0).y >= keyboardBounds().y - f.unit(12) &&
-                    keyBounds(29).y + keyBounds(29).height <= f.area.y + f.area.height;
+    if (editing())
+      controlsFit = controlsFit && keyBounds(0).y >= field().y + field().height &&
+                    keyBounds(29).y + keyBounds(29).height <= (f.touch ? f.area.y + f.area.height : a.buttons[0].y);
     targets[0] = a.buttons[0];
     targets[1] = copy().count > 1 ? a.buttons[1] : Rect{};
     targets[8] = extraBounds();

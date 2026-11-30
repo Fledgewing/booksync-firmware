@@ -138,6 +138,16 @@ inline void capture(const char* directory, const char* name) {
   if (std::strcmp(name, "pair-scan") == 0 || std::strcmp(name, "pair-unapproved") == 0) {
     int x = 0, y = 0;
     require(connectionControl(62, x, y), "pending approval retains an encoded sign-in QR on this profile");
+    if (std::strcmp(name, "pair-scan") == 0) {
+      int rowX = 0, rowY = 0;
+      require(connectionControl(2, rowX, rowY) && rowY < y, "approval status appears above phone sign-in");
+    }
+  }
+  if (std::strcmp(name, "wifi-hidden") == 0 || std::strcmp(name, "wifi-password") == 0) {
+    int keyX = 0, keyY = 0, actionX = 0, actionY = 0;
+    require(connectionControl(10, keyX, keyY) && connectionControl(0, actionX, actionY), "entry grid controls exist");
+    require(mappedInputManager.hasTouch() ? keyY > actionY : keyY < actionY,
+            "touch keyboard docks below actions; button keyboard stays inline above them");
   }
   std::filesystem::create_directories(directory);
   const auto path = std::filesystem::path(directory) / (std::string(name) + ".pgm");
@@ -195,14 +205,29 @@ inline bool tick() {
       require(library.connectionCommand({view.epoch, view.revision, A::Choose, 1}, entry) == CommandStatus::Accepted,
               "keyboard flow chooses secured AP");
       phase = 2;
+      buttonFocus = 3;  // Entry starts at the first inline key.
       wait = 2;
     } else if (phase == 2 && view.scene == S::WifiPassword) {
+      if (!mappedInputManager.hasTouch()) {
+        static unsigned layerStep = 0;
+        if (layerStep < 5) {
+          if (layerStep == 2)
+            capture(directory, "wifi-password-symbols-page-two");
+          else
+            release(mappedInputManager.menuButton(layerStep == 0 || layerStep == 4
+                                                      ? MappedInputManager::Button::Left
+                                                      : MappedInputManager::Button::Right));
+          ++layerStep;
+          wait = 1;
+          return true;
+        }
+      }
       if (mappedInputManager.hasTouch()) {
         if (letter < 8) {
           tap(10 + letter++);
           wait = 1;
         } else if (letter == 8) {
-          tap(18);  // Add one extra character, then exercise the dock's delete.
+          tap(18);  // Add one extra character, then exercise the grid's delete.
           ++letter;
           wait = 1;
         } else if (letter == 9) {
@@ -220,6 +245,9 @@ inline bool tick() {
           wait = 1;
         } else {
           capture(directory, "wifi-password-entered");
+          // The gallery's password specimen shows entered, masked input.
+          // Retain the real input frame after the live typing/delete checks.
+          capture(directory, "wifi-password");
           phase = 3;
         }
       } else {
@@ -232,15 +260,19 @@ inline bool tick() {
           ++letter;
         } else {
           capture(directory, "wifi-password-entered");
+          // The gallery's password specimen shows entered, masked input.
+          // Retain the real input frame after the live typing/delete checks.
+          capture(directory, "wifi-password");
           phase = 3;
         }
         wait = 1;
       }
     } else if (phase == 3) {
       if (mappedInputManager.hasTouch()) {
-        tap(39);  // Dock's checkmark submits the same write-only input.
+        tap(39);  // Grid's checkmark submits the same write-only input.
         phase = 4;
       } else if (buttonFocus) {
+        if (buttonFocus == 3) capture(directory, "wifi-password");  // Masked entry, first grid key focused.
         release(mappedInputManager.menuButton(MappedInputManager::Button::Up));
         --buttonFocus;
       } else {

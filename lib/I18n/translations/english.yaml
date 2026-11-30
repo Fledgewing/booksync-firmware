@@ -1941,3 +1941,7 @@ STR_CONNECTION_NEAREST: "Nearest available"
 STR_CONNECTION_ON: "On"
 STR_CONNECTION_OFF: "Off"
 STR_CONNECTION_SHOW_PASSWORD: "Show password"
+
+STR_CONNECTION_NETWORK_WAIT_X3_BODY: "Please wait while the connection is prepared. You can cancel and use saved books."
+STR_CONNECTION_NETWORK_REFUSED_X3_BODY: "Finish reading and return Home to connect. Your place stays saved on this reader."
+STR_CONNECTION_NETWORK_RECOVER_X3_BODY: "Saved books are ready. Try again from Home when you are ready."
