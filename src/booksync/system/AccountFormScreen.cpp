@@ -30,7 +30,7 @@ class AccountFormActivity final : public Activity {
   uint8_t qrBytes[512]{};
   QRCode qr{};
   uint64_t qrRevision = 0;
-  bool qrReady = false, shifted = false, symbols = false;
+  bool qrReady = false, shifted = false, symbols = false, expandedKeys = false;
   uint8_t control = 0;
   kit::Frame presentation() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   int formContentTop() const {
@@ -48,7 +48,10 @@ class AccountFormActivity final : public Activity {
   }
   Rect keyboardBounds() const {
     const auto f = presentation();
-    return Rect{f.content().x, f.footer().y - f.unit(144), f.content().width, f.unit(132)};
+    const int height = f.unit(expandedKeys ? 172 : 118);
+    const int top =
+        f.touch ? f.footer().y - height - f.unit(12) : actionTop() + f.unit(2 * (f.textDevice ? 44 : 50) + 14 + 18);
+    return Rect{f.content().x, top, f.content().width, height};
   }
   Rect fieldBounds(uint8_t index) const {
     const auto f = presentation();
@@ -77,6 +80,7 @@ class AccountFormActivity final : public Activity {
     return fui::builtinKeyboardLayout(fui::KeyboardLayoutId::QwertyEn, shifted, symbols, false);
   }
   uint8_t keyCount() const {
+    if (!expandedKeys) return 30;
     uint8_t count = 0;
     for (uint8_t r = 0; r < formKeyboardLayout().rowCount; ++r) count += formKeyboardLayout().rows[r].count;
     return count;
@@ -85,6 +89,12 @@ class AccountFormActivity final : public Activity {
   // shared by touch hit testing and drawing on every profile.
   Rect keyBounds(uint8_t index) const {
     const auto b = keyboardBounds();
+    if (!expandedKeys) {
+      const auto f = presentation();
+      const int gap = f.unit(5), height = f.unit(36);
+      const int step = (b.width + gap) / 10;
+      return Rect{b.x + (index % 10) * step, b.y + (index / 10) * (height + gap), step - gap, height};
+    }
     const auto& l = formKeyboardLayout();
     const int height = b.height / l.rowCount;
     for (uint8_t r = 0; r < l.rowCount; ++r) {
@@ -102,6 +112,23 @@ class AccountFormActivity final : public Activity {
     return Rect{};
   }
   const fui::KeyboardKey* keyAt(uint8_t index) const {
+    if (!expandedKeys) {
+      static constexpr fui::KeyboardKey period{".", ".", fui::KeyKind::Normal, fui::StateNormal, '.'};
+      if (index == 28) return &period;
+      const auto& layout = formKeyboardLayout();
+      if (index < 19) return &layout.rows[index < 10 ? 0 : 1].keys[index < 10 ? index : index - 10];
+      if (index >= 20 && index < 27) {
+        uint8_t normal = 0;
+        const auto& row = layout.rows[2];
+        for (uint8_t i = 0; i < row.count; ++i)
+          if (row.keys[i].kind == fui::KeyKind::Normal && normal++ == index - 20) return &row.keys[i];
+      }
+      const auto kind = index == 19 ? fui::KeyKind::Delete : index == 27 ? fui::KeyKind::Space : fui::KeyKind::Ok;
+      for (uint8_t r = 0; r < layout.rowCount; ++r)
+        for (uint8_t c = 0; c < layout.rows[r].count; ++c)
+          if (layout.rows[r].keys[c].kind == kind) return &layout.rows[r].keys[c];
+      return nullptr;
+    }
     for (uint8_t r = 0; r < formKeyboardLayout().rowCount; ++r) {
       const auto& row = formKeyboardLayout().rows[r];
       if (index < row.count) return &row.keys[index];
@@ -159,7 +186,7 @@ class AccountFormActivity final : public Activity {
       case AccountScene::Wait:
         return tr(STR_ACCOUNT_WAIT_BODY);
       case AccountScene::Expired:
-        return form.view().phoneSupported ? tr(STR_ACCOUNT_EXPIRED_BODY) : tr(STR_ACCOUNT_SESSION_EXPIRED_BODY);
+        return tr(STR_ACCOUNT_EXPIRED_BODY);
       case AccountScene::Failed:
         return tr(STR_ACCOUNT_FAILED_BODY);
       case AccountScene::TwoStep:
@@ -193,7 +220,14 @@ class AccountFormActivity final : public Activity {
         return index == 0 ? tr(STR_ACCOUNT_FROM_PHONE) : tr(STR_CANCEL);
     }
   }
-  void activateControl() {
+  void activateControl(bool held = false) {
+    // The approved compact grid opens the complete SDK keyboard by holding '.'.
+    // This keeps punctuation, numbers and case available for real credentials.
+    if (held && !expandedKeys && control == 33) {
+      expandedKeys = true;
+      control = 5;
+      return;
+    }
     if (control < 2)
       form.chooseForm(control);
     else if (control < 5) {
@@ -243,7 +277,8 @@ class AccountFormActivity final : public Activity {
     }
     if (changed) control = 0;
     int x = 0, y = 0;
-    const bool tapped = mappedInput.wasScreenTapped(x, y);
+    unsigned long heldMs = 0;
+    const bool tapped = mappedInput.wasScreenTapped(x, y, heldMs);
     if (mappedInput.wasReleased(MappedInputManager::Button::Back) || (tapped && inside(presentation().back(), x, y)))
       form.retireForm();
     else if (form.view().scene == AccountScene::Manual) {
@@ -254,7 +289,7 @@ class AccountFormActivity final : public Activity {
         if (control) --control;
         changed = true;
       } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-        activateControl();
+        activateControl(mappedInput.getHeldTime() >= 600);
         changed = true;
       } else if (tapped) {
         for (uint8_t i = 0; i < 2; ++i)
@@ -272,7 +307,7 @@ class AccountFormActivity final : public Activity {
         for (uint8_t i = 0; i < keyCount(); ++i)
           if (inside(keyBounds(i), x, y)) {
             control = i + 5;
-            activateControl();
+            activateControl(heldMs >= 600);
             changed = true;
             break;
           }
@@ -340,11 +375,42 @@ class AccountFormActivity final : public Activity {
         kit::row(renderer, f, r, labels[i], values[i][0] ? values[i] : tr(STR_ACCOUNT_NOT_ENTERED), control == i + 2,
                  false, control >= 5 && form.field() == i);
       }
+      if (f.touch) {
+        const int y = keyboardBounds().y - f.unit(12);
+        renderer.drawLine(f.area.x, y, f.area.x + f.area.width - 1, y);
+      }
       for (uint8_t i = 0; i < keyCount(); ++i) {
         const auto r = keyBounds(i);
         const auto* key = keyAt(i);
-        renderer.drawRoundedRect(r.x, r.y, r.width, r.height, control == i + 5 ? 2 : 1, f.unit(4), true);
+        renderer.drawRoundedRect(r.x, r.y, r.width, r.height, control == i + 5 ? 2 : 1, f.unit(5), true);
+        if (!f.touch && !expandedKeys && i == 0 && control == 0)
+          renderer.drawRoundedRect(r.x - f.unit(3), r.y - f.unit(3), r.width + f.unit(6), r.height + f.unit(6), 2,
+                                   f.unit(5), true);
+        if (!expandedKeys && (i == 19 || i == 29)) {
+          const int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+          if (i == 29) {
+            renderer.drawLine(cx - 7, cy, cx - 2, cy + 5);
+            renderer.drawLine(cx - 2, cy + 5, cx + 8, cy - 6);
+          } else {
+            renderer.drawLine(cx - 10, cy, cx - 4, cy - 7);
+            renderer.drawLine(cx - 4, cy - 7, cx + 9, cy - 7);
+            renderer.drawLine(cx + 9, cy - 7, cx + 9, cy + 7);
+            renderer.drawLine(cx + 9, cy + 7, cx - 4, cy + 7);
+            renderer.drawLine(cx - 4, cy + 7, cx - 10, cy);
+            renderer.drawLine(cx - 2, cy - 3, cx + 4, cy + 3);
+            renderer.drawLine(cx - 2, cy + 3, cx + 4, cy - 3);
+          }
+          continue;
+        }
+        char letter[2]{};
         const char* label = key->label;
+        if (!expandedKeys) {
+          if (key->output && key->output[0] >= 'a' && key->output[0] <= 'z') {
+            letter[0] = key->output[0] - 'a' + 'A';
+            label = letter;
+          } else if (i == 27)
+            label = " ";
+        }
         if (!label)
           label = key->kind == fui::KeyKind::Shift          ? tr(STR_ACCOUNT_SHIFT)
                   : key->value == fui::QWERTY_KEY_BACKSPACE ? tr(STR_ACCOUNT_DELETE)
@@ -369,7 +435,7 @@ class AccountFormActivity final : public Activity {
     for (uint8_t i = 0; i < form.actions(); ++i) labels[i] = actionLabel(i);
     kit::drawActions(renderer, f, actionLayout(), labels, 0,
                      scene == AccountScene::Manual ? control < 2 ? control : -1 : form.focus());
-    kit::footer(renderer, f, title());
+    kit::footer(renderer, f, title(), f.touch ? nullptr : tr(STR_SERIES_BUTTON_HINT));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   }
 };

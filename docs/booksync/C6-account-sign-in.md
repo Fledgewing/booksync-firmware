@@ -223,3 +223,35 @@ hardware check: Library → Your server → manual sign-in on Pro/Classic/X3; ex
 Sync/Catalog Available only for supported adapter services, and confirm expiry
 removes account-derived availability while independent logins remain intact.
 No cache reset is needed.
+
+## PR #119 parity correction
+
+The prior Round 3 parity claim was incomplete. Classic and X3 are both button
+profiles: account screens now explicitly request `Back · Select · Previous · Next`
+and the shared footer gives that label the space left by the brand. The account
+manual keyboard follows the approved three-row, ten-column grid. Pro docks it
+above the footer; button profiles place it after the actions. Holding the period
+key opens the complete SDK keyboard for numbers, punctuation and case; it uses
+the existing SDK key tables and shared drawing/hit-test geometry without another
+allocation or framebuffer. The initial uppercase key legends retain the SDK's
+lowercase output, as before.
+
+The live busy scenario now waits for the published Busy scene and eight activity
+loops before requesting its capture; worker startup alone did not establish that
+the foreground activity had polled that scene. No synthetic Busy state is used.
+The expired presentation restores the approved QR/link copy. This is visual
+parity only: production issuance of that QR/link remains part of the unresolved
+phone approval contract above, and Start again still falls back to manual entry
+when phone approval is unsupported. This limitation is not user approval of a
+deviation or evidence that phone approval works.
+
+Reproduce the comparison with the parity-gallery tool at `ab56eca3`, Orbify
+`c8c514c5feb7a77d5e68748cb1677024d670465d`, and its `specs/pr119.json`.
+Review all ten rows on Pro, Classic and X3; keep `account-phone`, `account-wait`
+and `account-two-step` blocked, regardless of renderer fixture appearance.
+Artifacts live outside Git at `~/booksync-review/captures/all/pr119/`.
+
+Later hardware verification (not performed in this work): Library → Your server,
+exercise every non-phone state on X3/Classic/Pro; confirm button hints, compact
+keyboard entry and held-period access to all SDK keys, masking, the visible
+Signing in screen and Back during a delayed request. No cache reset is needed.

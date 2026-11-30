@@ -116,7 +116,7 @@ inline bool tick() {
     settled = f;
     return true;
   }
-  if (stage == 2 && networkWorkerRunning() &&
+  if (stage == 2 && view.scene == AccountScene::Busy && f >= settled + 8 && networkWorkerRunning() &&
       ((!cancel && std::strcmp(mode, "busy")) || Storage.exists("/started.flag"))) {
     if (!std::strcmp(mode, "busy") && !captured) {
       capture("account-busy");

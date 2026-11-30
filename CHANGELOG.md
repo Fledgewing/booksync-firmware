@@ -26,6 +26,8 @@
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+- Account screens use button navigation hints on Classic/X3, the approved manual keyboard grid, and the approved expiration copy. Busy-state review captures wait for the live signing-in screen.
+
 - Signed-in Library accounts show Sync and Catalog as available when the server adapter supports them, while preserving separate connector authorization.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
