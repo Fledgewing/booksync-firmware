@@ -106,24 +106,25 @@ inline bool tick() {
     if (scene && (!c || c->catalogPanel() != CatalogSurface::Panel::Dashboard)) std::_Exit(27);
     if (!scene && c && c->catalogLive()) std::_Exit(28);
     if (scene && std::getenv("BOOKSYNC_ALL_COVERS_PRESENT")) {
-      static unsigned wait = 0;
+      static uint32_t waitingSince = 0;
       bool ready = c->catalogCoverCount() == 8;
       for (uint8_t i = 0; ready && i < c->catalogCoverCount(); ++i) ready = bool(c->catalogCover(i).id);
+      if (ready)
+        ready = activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered &&
+                catalogSceneGrayCovers() == c->catalogCoverCount();
       if (!ready) {
-        if (++wait > 1400) {
+        if (!waitingSince) waitingSince = millis();
+        if (uint32_t(millis() - waitingSince) > 90000) {
           unsigned readyRefs = 0;
           for (uint8_t i = 0; i < c->catalogCoverCount(); ++i) readyRefs += bool(c->catalogCover(i).id);
-          LOG_ERR("BSC", "Gray Back timeout: scene=%u count=%u references=%u", scene, c->catalogCoverCount(),
-                  readyRefs);
+          LOG_ERR("BSC", "Gray Back timeout: scene=%u count=%u references=%u rendered=%u dialog=%u", scene,
+                  c->catalogCoverCount(), readyRefs, catalogSceneGrayCovers(), unsigned(c->catalogDialog()));
           std::_Exit(46);
         }
-        frame = 10004;  // Let the bounded native cache worker finish after Home retired it.
+        frame = 10004;
         return true;
       }
-      wait = 0;
-      if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered ||
-          catalogSceneGrayCovers() != c->catalogCoverCount())
-        std::_Exit(46);
+      waitingSince = 0;
       LOG_INF("BSC", "Live catalog gray Back PASS: %u", scene);
     }
     LOG_INF("BSC", "Live catalog Back PASS: %u", scene);

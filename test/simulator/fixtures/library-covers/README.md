@@ -11,7 +11,7 @@ mountains, a round sun, a continuous sky gradient and book typography.
 covers without calibration bars, checkerboards or stripe patterns.
 
 `cover_catalog.py` embeds all three in six EPUBs, uploads an isolated owned
-catalog and uses `Epub::generateCoverBmp(false)` with real JPEG/PNG decoders.
+catalog and uses `Epub::generateCoverBmp(false, ..., ImageToneProfile::Even)` with real JPEG/PNG decoders.
 The regular owned-server review also replaces seed cover patterns with these
 images in temporary EPUB copies, preserving the original shared E2E library.
 Captures read the actual SDL HAL grayscale compositor at 1x, including the
