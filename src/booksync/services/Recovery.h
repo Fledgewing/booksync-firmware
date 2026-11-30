@@ -44,7 +44,7 @@ class Recovery final {
   RecoveryRequest pending_{};
   uint32_t nextOwner_ = 0;
   bool ready_ = false, queued_ = false, exporting_ = false, upgrading_ = false;
-  bool welcomeRetired_ = false, newsRetired_ = false;
+  bool welcomeRetired_ = false, newsRetired_ = false, exportArmed_ = false;
   void scene(RecoveryScene next);
   bool checkpoint(const RecoveryLedger& next);
 };
