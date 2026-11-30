@@ -369,7 +369,10 @@ class SettingsControlActivity final : public Activity {
                  I18N.get(error                                      ? StrId::STR_C4_ATTENTION
                           : panel.scene() == Scene::CalibrationReset ? StrId::STR_C4_CHOICE
                           : panel.scene() == Scene::LightClock       ? StrId::STR_C4_NEXT_STEPS
-                                                                     : StrId::STR_C4_READY));
+                          : panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ||
+                                  panel.scene() == Scene::LightTime
+                              ? StrId::STR_C4_ENTER_DETAILS
+                              : StrId::STR_C4_READY));
     kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(26), c.width, f.unit(100)}, title(), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(100)},
                    I18N.get(copy[unsigned(panel.scene())].body));

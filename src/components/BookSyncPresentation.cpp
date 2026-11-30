@@ -210,7 +210,7 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
     if (backEnabled) r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
     char backLabel[128];
     std::snprintf(backLabel, sizeof(backLabel), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-    text(r, f, b, backOverride ? backOverride : backLabel, Type::Label, true);
+    text(r, f, b, backOverride ? backOverride : backLabel, backEnabled ? Type::Label : Type::Caption, true);
     const int x = b.x + b.width + f.unit(14);
     text(r, f, Rect{x, h.y + f.unit(3), right - x, f.unit(28)}, tr(STR_BOOKSYNC_NAME), Type::Brand);
     text(r, f, Rect{x, h.y + f.unit(29), right - x, f.unit(24)}, subtitle, Type::Caption);

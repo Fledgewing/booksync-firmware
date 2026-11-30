@@ -249,7 +249,9 @@ class SettingsSecurityActivity final : public Activity {
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE));
     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
-                 I18N.get(entry()                         ? StrId::STR_C4_ENTER_DETAILS
+                 I18N.get(memo.scene == Scene::Repeat     ? StrId::STR_C4_CHOICE
+                          : memo.scene == Scene::Forgot   ? StrId::STR_C4_NEXT_STEPS
+                          : entry()                       ? StrId::STR_C4_ENTER_DETAILS
                           : memo.scene == Scene::Remove   ? StrId::STR_C4_CHOICE
                           : memo.scene == Scene::Settings ? StrId::STR_C4_READY
                                                           : StrId::STR_C4_ATTENTION));

@@ -44,7 +44,8 @@ CommandStatus CardControls::submitCard(CardRequest r) {
       stopPending_ = true;
       break;
     case CardAction::PowerOff:
-      if (view_.owned || view_.scene != CardScene::Missing) return CommandStatus::Unavailable;
+      if (view_.owned || (view_.scene != CardScene::Missing && view_.scene != CardScene::Available))
+        return CommandStatus::Unavailable;
       view_.exit = CardExit::PowerOff;
       view_.open = false;
       break;
