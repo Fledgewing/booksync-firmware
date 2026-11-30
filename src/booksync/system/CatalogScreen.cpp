@@ -2,6 +2,7 @@
 #include "CatalogScreen.h"
 
 #include <AppCapabilities.h>
+#include <BitmapHelpers.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -127,6 +128,13 @@ class CatalogActivity final : public Activity {
   // activity, too large for the task stack. X3 never allocates this workspace.
   std::unique_ptr<CoverBitmap[]> bitmaps_;
   std::array<CoverReference, 8> loaded_{};
+  // Reuse eight tiny replay descriptors across gray passes; no extra framebuffer.
+  struct GrayTile {
+    Rect box{};
+    uint8_t index = 0;
+  };
+  mutable std::array<GrayTile, 8> grayTiles_{};
+  mutable uint8_t grayTileCount_ = 0;
   struct Hit {
     Rect box{};
     uint8_t index = 0, action = 0;
@@ -389,20 +397,46 @@ class CatalogActivity final : public Activity {
       }
       return;
     }
-    // Contain the whole cover; filter its dither pattern before quantizing
-    // at the final display size, rather than stretching / point-sampling it.
-    const auto size = cover::fit(bitmap->width, bitmap->height, r.width - 2, r.height - 2);
+    if (bitmap->bitsPerPixel == 2 && grayAllowed() && grayTileCount_ < grayTiles_.size())
+      grayTiles_[grayTileCount_++] = {r, index};
+    paintCachedImage(r, index);
+  }
+  bool grayAllowed() const {
+    return !textOnly_ && catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard &&
+           catalog_->catalogDialog() == CatalogSurface::Dialog::None;
+  }
+  void paintCachedImage(Rect r, uint8_t index) const {
+    const auto& bitmap = bitmaps_[index];
+    const auto size = cover::fit(bitmap.width, bitmap.height, r.width - 2, r.height - 2);
     const int left = r.x + (r.width - size.width) / 2, top = r.y + (r.height - size.height) / 2;
+    const auto mode = renderer.getRenderMode();
     for (unsigned y = 0; y < size.height; ++y)
-      for (unsigned x = 0; x < size.width; ++x)
-        if (cover::black(cover::gray(*bitmap, x, y, size), x, y)) renderer.drawPixel(left + x, top + y);
-#ifdef SIMULATOR
-    if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY"))
-      if (FILE* trace = std::fopen(path, "a")) {
-        std::fprintf(trace, "cover-image %llu %u %u %d %d %u %u\n", static_cast<unsigned long long>(loaded_[index].id),
-                     bitmap->width, bitmap->height, left, top, size.width, size.height);
-        std::fclose(trace);
+      for (unsigned x = 0; x < size.width; ++x) {
+        const auto gray = cover::gray(bitmap, x, y, size);
+        if (bitmap.bitsPerPixel != 2 || !grayAllowed()) {
+          if (mode == GfxRenderer::BW && cover::black(gray, x, y)) renderer.drawPixel(left + x, top + y);
+          continue;
+        }
+        const auto level =
+            bitmap.width == size.width && bitmap.height == size.height ? uint8_t(gray / 85) : cover::four(gray, x, y);
+        if (mode == GfxRenderer::BW) {
+          if (level < 3) renderer.drawPixel(left + x, top + y);
+        } else {
+          const auto pixel =
+              grayPlanePixel(level, mode == GfxRenderer::GRAYSCALE_MSB, renderer.grayPlanesAreAbsolute());
+          if (pixel.write) renderer.drawPixel(left + x, top + y, pixel.black);
+        }
       }
+#ifdef SIMULATOR
+    if (mode == GfxRenderer::BW)
+      if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY"))
+        if (FILE* trace = std::fopen(path, "a")) {
+          std::fprintf(trace, "cover-image %llu %u %u %d %d %u %u\ncover-format %llu %u\n",
+                       static_cast<unsigned long long>(loaded_[index].id), bitmap.width, bitmap.height, left, top,
+                       size.width, size.height, static_cast<unsigned long long>(loaded_[index].id),
+                       bitmap.bitsPerPixel);
+          std::fclose(trace);
+        }
 #endif
   }
 
@@ -1144,7 +1178,12 @@ class CatalogActivity final : public Activity {
           bitmaps_[i].width = bitmaps_[i].height = 0;
           // References are immutable. A rejected reference remains a placeholder
           // until a new publication, rather than redrawing/retrying every loop.
-          if (ref.id) library_.readCover(ref, bitmaps_[i]);
+          if (ref.id) {
+            if (catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard)
+              library_.readGrayscaleCover(ref, bitmaps_[i]);
+            else
+              library_.readCover(ref, bitmaps_[i]);
+          }
           update = true;
         }
       }
@@ -1233,7 +1272,8 @@ class CatalogActivity final : public Activity {
     if (takeIndexedOpenRequest(path)) activityManager.goToReader(path);
   }
   void paintFrame() {
-    hitCount_ = 0;
+    if (!catalog_ || !catalog_->catalogLive()) return;
+    hitCount_ = grayTileCount_ = 0;
     placeholderCount_ = 0;
     renderer.clearScreen();
     const auto s = safe();
@@ -1281,16 +1321,19 @@ class CatalogActivity final : public Activity {
 #endif
     renderer.setRenderMode(GfxRenderer::BW);
     paintFrame();
-    if (!placeholderCount_) {
+    if (!grayTileCount_ && !placeholderCount_) {
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
       return;
     }
+    // Same base + LSB/MSB overlay contract as reader images. Repaint the cheap
+    // cached BW scene afterwards instead of allocating a full-screen backup.
     renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
     for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
       renderer.clearScreen(0x00);
       renderer.setRenderMode(mode);
       for (uint8_t i = 0; i < placeholderCount_; ++i)
         paintPlaceholder(placeholders_[i].box, placeholders_[i].number, true);
+      for (uint8_t i = 0; i < grayTileCount_; ++i) paintCachedImage(grayTiles_[i].box, grayTiles_[i].index);
       if (mode == GfxRenderer::GRAYSCALE_LSB)
         renderer.copyGrayscaleLsbBuffers();
       else

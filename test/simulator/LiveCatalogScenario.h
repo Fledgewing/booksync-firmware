@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <SDL.h>
+
 #include <filesystem>
 
 #include "booksync/services/OfflineLibrary.h"
@@ -30,8 +32,11 @@ inline bool tick() {
     if (!c || c->catalogState() == CatalogSurface::State::Loading) return true;
     if (c->catalogState() == CatalogSurface::State::Error || c->catalogState() == CatalogSurface::State::Unsupported)
       std::_Exit(22);
-    if (!scene && c->catalogCoverCount() && frame < (std::getenv("BOOKSYNC_REALISTIC_COVERS") ? 1400 : 250))
-      return true;
+    if (!scene && c->catalogCoverCount() && frame < (std::getenv("BOOKSYNC_REALISTIC_COVERS") ? 1400 : 250)) {
+      bool ready = std::getenv("BOOKSYNC_ALL_COVERS_PRESENT");
+      for (uint8_t i = 0; ready && i < c->catalogCoverCount(); ++i) ready = bool(c->catalogCover(i).id);
+      if (!ready) return true;
+    }
     if (scene == 4 && (c->catalogPanel() != CatalogSurface::Panel::Books || c->catalogRoot() != CatalogRoot::All))
       std::_Exit(30);
     if (scene == 2 && c->catalogResult().membershipComplete) std::_Exit(23);
@@ -51,9 +56,43 @@ inline bool tick() {
       const auto path = dir / (std::string(names[scene]) + ".pgm");
       FILE* file = std::fopen(path.c_str(), "wb");
       if (!file) std::_Exit(25);
-      std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
-      for (int y = 0; y < renderer.getScreenHeight(); ++y)
-        for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
+      const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
+      std::fprintf(file, "P5\n%d %d\n255\n", width, height);
+      if (std::getenv("BOOKSYNC_REALISTIC_COVERS")) {
+        // Read the actual HAL gray compositor via SDL, not the restored 1-bit
+        // working framebuffer. Host-only row scratch; never built for ESP32.
+        display.presentIfNeeded();
+        SDL_Renderer* output = nullptr;
+        // SDL2-compat may reserve ID 1 for its HiDPI helper window.
+        for (uint32_t id = 1; id < 32; ++id)
+          if (auto* window = SDL_GetWindowFromID(id))
+            if (auto* candidate = SDL_GetRenderer(window)) output = candidate;
+        int w = 0, h = 0;
+        const auto result = output ? SDL_GetRendererOutputSize(output, &w, &h) : -1;
+        if (result || w != width - 4 || h != height - 4) {
+          LOG_ERR("BSC", "SDL capture unavailable: renderer=%u viewport=%dx%d expected=%dx%d", bool(output), w, h,
+                  width - 4, height - 4);
+          std::_Exit(43);
+        }
+        std::array<uint32_t, 1024> row{};
+        unsigned grayPixels = 0;
+        for (int y = 0; y < height; ++y) {
+          if (y >= 2 && y < height - 2) {
+            SDL_Rect rect{0, y - 2, w, 1};
+            if (SDL_RenderReadPixels(output, &rect, SDL_PIXELFORMAT_ARGB8888, row.data(), w * 4)) std::_Exit(44);
+          }
+          for (int x = 0; x < width; ++x) {
+            const uint8_t value = x < 2 || x >= width - 2 || y < 2 || y >= height - 2 ? 255 : row[x - 2] & 255;
+            if (value > 0 && value < 255) ++grayPixels;
+            std::fputc(value, file);
+          }
+        }
+        if (!scene && !grayPixels) std::_Exit(45);
+        LOG_INF("BSC", "SDL native panel capture %s: %u gray pixels at 1x", names[scene], grayPixels);
+      } else {
+        for (int y = 0; y < height; ++y)
+          for (int x = 0; x < width; ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
+      }
       std::fclose(file);
       if (!writeCatalogGeometry((dir / (std::string(names[scene]) + ".geometry.json")).c_str())) std::_Exit(26);
       std::filesystem::copy_file(std::getenv("BOOKSYNC_KIT_GEOMETRY"), dir / (std::string(names[scene]) + ".kit.txt"),

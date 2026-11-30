@@ -76,6 +76,7 @@ with tempfile.TemporaryDirectory(prefix="booksync-live-catalog-") as directory:
         os.environ,
         SDL_VIDEODRIVER="dummy",
         SDL_AUDIODRIVER="dummy",
+        SDL_RENDER_DRIVER="software",
         CROSSPOINT_SIM_SD="sd",
         CROSSINK_SIMULATOR_SMOKE_TEST="1",
         BOOKSYNC_LIBRARY_SYNC_SCENARIO="totals",

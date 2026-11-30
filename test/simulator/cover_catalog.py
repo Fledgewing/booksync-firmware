@@ -20,15 +20,16 @@ with tempfile.TemporaryDirectory(prefix="booksync-real-covers-") as tmp:
     catalog = Path(tmp)
     (catalog / "library").mkdir()
     books = []
-    for i in range(4):
-        photo = i % 2 == 0
-        title = ("Earth Portrait" if photo else "Wild Horizons") + (
-            " II" if i >= 2 else ""
+    for i in range(6):
+        kind = i % 3
+        photo = kind == 0
+        title = ["Earth Portrait", "Wild Horizons", "The Quiet Hour"][kind] + (
+            " II" if i >= 3 else ""
         )
         image = (
             root
             / "test/simulator/fixtures/library-covers"
-            / ("earth.jpg" if photo else "horizons.png")
+            / ["earth.jpg", "horizons.png", "quiet.png"][kind]
         )
         ext = image.suffix[1:]
         filename = f"review-{i}.epub"
@@ -54,7 +55,10 @@ with tempfile.TemporaryDirectory(prefix="booksync-real-covers-") as tmp:
             epub.writestr("OEBPS/cover." + ext, image.read_bytes())
     (catalog / "manifest.json").write_text(json.dumps({"books": books}))
     env = dict(
-        os.environ, BOOKSYNC_REVIEW_CATALOG=str(catalog), BOOKSYNC_REALISTIC_COVERS="1"
+        os.environ,
+        BOOKSYNC_REVIEW_CATALOG=str(catalog),
+        BOOKSYNC_REALISTIC_COVERS="1",
+        BOOKSYNC_ALL_COVERS_PRESENT="1",
     )
     subprocess.run(
         [sys.executable, str(root / "test/simulator/live_catalog.py"), profile],
@@ -66,7 +70,7 @@ with tempfile.TemporaryDirectory(prefix="booksync-real-covers-") as tmp:
         json.dumps(
             {
                 "native_generation": "Epub::generateCoverBmp(false)",
-                "source_images": ["earth.jpg", "horizons.png"],
+                "source_images": ["earth.jpg", "horizons.png", "quiet.png"],
                 "formats": ["JPEG", "RGB PNG"],
                 "books": books,
             },

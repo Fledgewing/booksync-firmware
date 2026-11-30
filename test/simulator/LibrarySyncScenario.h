@@ -25,6 +25,8 @@ inline void runLibrarySyncScenario() {
   const auto* mode = std::getenv("BOOKSYNC_LIBRARY_SYNC_SCENARIO");
   if (!mode) return;
   using namespace booksync;
+  // Smoke setup intentionally skips SDL; gray proof needs its real compositor.
+  if (std::getenv("BOOKSYNC_REALISTIC_COVERS")) display.begin();
   const auto* origin = std::getenv("BOOKSYNC_LIVE_ORIGIN");
   const auto* user = std::getenv("BOOKSYNC_LIVE_USER");
   const auto* key = std::getenv("BOOKSYNC_LIVE_KEY");
@@ -121,8 +123,8 @@ inline void runLibrarySyncScenario() {
       const auto key = result.entries[0].book.key;
       ok = library.requestCover(key) == CommandStatus::Accepted;
       for (unsigned n = 0; n < 2048 && !library.coverReference(key).id; ++n) workLocalLibrary();
-      ok = ok && library.readCover(library.coverReference(key), bitmap) && bitmap.width && bitmap.width <= CoverWidth &&
-           bitmap.height && bitmap.height <= CoverHeight;
+      ok = ok && library.readGrayscaleCover(library.coverReference(key), bitmap) && bitmap.bitsPerPixel == 2 &&
+           bitmap.width && bitmap.width <= CoverTileWidth && bitmap.height && bitmap.height <= CoverTileHeight;
       LOG_INF("BSC", "Live native cached cover %s", ok ? "PASS" : "FAIL");
     }
     if (ok) {

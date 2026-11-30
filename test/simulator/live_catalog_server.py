@@ -8,6 +8,7 @@ new user to it, run the requested profiles, then remove only our test resources.
 
 from pathlib import Path
 import os, sys, json, uuid, secrets, subprocess, time, hashlib, urllib.parse
+import tempfile, zipfile, shutil, re
 
 kitroot = Path(os.environ["BOOKSYNC_E2E_KIT"])
 sys.path.insert(0, str(kitroot))
@@ -18,6 +19,55 @@ ports = json.loads((state / "ports.json").read_text())
 base = "http://127.0.0.1:" + str(ports["app"])
 catalog = Path(os.environ.get("BOOKSYNC_REVIEW_CATALOG", str(state)))
 manifest = json.loads((catalog / "manifest.json").read_text())
+# All owned review seed covers are real artwork. Do not mutate Orbify's shared
+# seed library or persist its manifest credentials into a temporary catalog.
+review_catalog = None
+if "BOOKSYNC_REVIEW_CATALOG" not in os.environ:
+    review_catalog = tempfile.TemporaryDirectory(prefix="booksync-review-art-")
+    output = Path(review_catalog.name)
+    (output / "library").mkdir()
+    art = Path(__file__).parent / "fixtures/library-covers"
+    source_catalog = catalog
+    manifest = {
+        "books": [
+            {k: book[k] for k in ("file", "title", "cover")}
+            for book in manifest["books"]
+        ]
+    }
+    for i, book in enumerate(manifest["books"]):
+        source = source_catalog / "library" / book["file"]
+        target = output / "library" / book["file"]
+        if not book["cover"]:
+            shutil.copyfile(source, target)
+            continue
+        image = art / ["earth.jpg", "horizons.png", "quiet.png"][i % 3]
+        photo = image.suffix == ".jpg"
+        book["title"] = ["Earth Portrait", "Wild Horizons", "The Quiet Hour"][
+            i % 3
+        ] + f" {i + 1:02}"
+        with zipfile.ZipFile(source) as old, zipfile.ZipFile(target, "w") as new:
+            for entry in old.infolist():
+                data = old.read(entry.filename)
+                if entry.filename == "OEBPS/cover.png":
+                    if photo:
+                        entry.filename = "OEBPS/cover.jpg"
+                    data = image.read_bytes()
+                elif entry.filename == "OEBPS/content.opf":
+                    data = re.sub(
+                        rb"<dc:title>.*?</dc:title>",
+                        b"<dc:title>" + book["title"].encode() + b"</dc:title>",
+                        data,
+                        count=1,
+                    )
+                    before = b'href="cover.png" media-type="image/png"'
+                    if photo:
+                        assert before in data
+                        data = data.replace(
+                            before, b'href="cover.jpg" media-type="image/jpeg"'
+                        )
+                new.writestr(entry, data)
+    (output / "manifest.json").write_text(json.dumps(manifest))
+    catalog = output
 admin = kit.Admin(base=base, token=(state / "admin-token").read_text().strip())
 # A retained token can expire between review rounds. Renew only in memory;
 # Admin.sign_in() would persist it, which this review helper must never do.
@@ -124,6 +174,7 @@ try:
     env = dict(
         os.environ,
         BOOKSYNC_E2E_STATE=str(state),
+        BOOKSYNC_REVIEW_CATALOG=str(catalog),
         BOOKSYNC_REVIEW_USER=syncuser,
         BOOKSYNC_REVIEW_KEY=hashlib.md5(syncpass.encode()).hexdigest(),
         BOOKSYNC_REVIEW_CLEAN="1",
@@ -150,3 +201,6 @@ finally:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
+
+if review_catalog:
+    review_catalog.cleanup()

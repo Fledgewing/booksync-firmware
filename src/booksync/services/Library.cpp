@@ -419,6 +419,23 @@ class OfflineLibrary final : public Library {
     return {};
   }
   bool readCover(CoverReference ref, CoverBitmap& out) const override {
+    if (!readGrayscaleCover(ref, out)) return false;
+    if (out.bitsPerPixel == 2) {
+      // Forward in-place compaction is safe: each output byte follows reads
+      // of its two source bytes. Preserve the legacy 1-bit API without a copy.
+      const unsigned stride = (out.width + 7) / 8;
+      for (unsigned y = 0; y < out.height; ++y)
+        for (unsigned byte = 0; byte < stride; ++byte) {
+          uint8_t value = 255;
+          for (unsigned n = 0; n < 8 && byte * 8 + n < out.width; ++n)
+            if (cover::black(cover::pixel(out, byte * 8 + n, y), byte * 8 + n, y)) value &= ~(0x80 >> n);
+          out.pixels[y * stride + byte] = value;
+        }
+      out.bitsPerPixel = 1;
+    }
+    return true;
+  }
+  bool readGrayscaleCover(CoverReference ref, CoverBitmap& out) const override {
     if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) {
       out.width = out.height = 0;
       return false;
@@ -1118,7 +1135,7 @@ void workCachedCover(LocalState& state) {
     // bounded path strings are cold intent setup, never a row/paint hot path.
     const auto root = Epub::resolveCachePathForFilePath(state.openRecord.path.data(), "/.crosspoint");
     FsFile file;
-    for (const char* suffix : {"/thumb_128x192_v2.bmp", "/cover_v2.bmp", "/cover_absolute_v2.bmp"}) {
+    for (const char* suffix : {"/cover_v2.bmp", "/cover_absolute_v2.bmp", "/thumb_128x192_v2.bmp"}) {
       std::snprintf(cache.path.data(), cache.path.size(), "%s%s", root.c_str(), suffix);
       if (Storage.exists(cache.path.data())) {
         file = Storage.open(cache.path.data(), O_RDONLY);
@@ -1156,7 +1173,8 @@ void workCachedCover(LocalState& state) {
       return;
     }
     entry.bitmap.pixels.fill(255);
-    const auto size = cover::fit(cache.width, cache.height, CoverWidth, CoverHeight);
+    const auto size = cover::fit(cache.width, cache.height, CoverTileWidth, CoverTileHeight);
+    entry.bitmap.bitsPerPixel = 2;
     entry.bitmap.width = size.width;
     entry.bitmap.height = size.height;
     cache.line = cache.sampleLine = 0;
@@ -1187,9 +1205,12 @@ void workCachedCover(LocalState& state) {
     }
     if (++cache.sampleLine == (y1 + height - 1) / height) {
       const auto area = cache.width * cache.height;
-      for (unsigned x = 0; x < width; ++x)
-        if (cover::black(uint8_t((cache.sums[x] + area / 2) / area), x, cache.line))
-          entry.bitmap.pixels[cache.line * ((width + 7) / 8) + x / 8] &= ~(0x80 >> (x % 8));
+      for (unsigned x = 0; x < width; ++x) {
+        const auto level = cover::four(cover::lift(uint8_t((cache.sums[x] + area / 2) / area)), x, cache.line);
+        const auto at = cache.line * ((width + 3) / 4) + x / 4;
+        const auto shift = 6 - (x % 4) * 2;
+        entry.bitmap.pixels[at] = (entry.bitmap.pixels[at] & ~(3 << shift)) | (level << shift);
+      }
       ++cache.line;
       cache.sampleLine = uint32_t(cache.line) * cache.height / height;
       cache.sums.fill(0);

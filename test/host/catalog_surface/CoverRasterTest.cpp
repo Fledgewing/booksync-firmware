@@ -49,3 +49,23 @@ TEST(CoverRaster, IdentityAndNonIntegerScalePreserveBlackWhiteAndTone) {
   EXPECT_EQ(cover::gray(bitmap, 0, 0, {2, 1}), 128);
   EXPECT_EQ(cover::gray(bitmap, 1, 0, {2, 1}), 128);
 }
+
+TEST(CoverRaster, FourLevelTileRetainsGraysAndToneCurveProtectsEndpoints) {
+  CoverBitmap bitmap;
+  bitmap.width = 4;
+  bitmap.height = 1;
+  bitmap.bitsPerPixel = 2;
+  bitmap.pixels[0] = 0x1b;
+  for (unsigned x = 0; x < 4; ++x) EXPECT_EQ(cover::gray(bitmap, x, 0, {4, 1}), x * 85);
+  EXPECT_EQ(cover::lift(0), 0);
+  EXPECT_EQ(cover::lift(255), 255);
+  EXPECT_GT(cover::lift(100), 100);
+  for (unsigned value = 0; value < 255; ++value) EXPECT_LE(cover::lift(value), cover::lift(value + 1));
+  for (unsigned x = 0; x < 4; ++x)
+    for (unsigned y = 0; y < 4; ++y) {
+      EXPECT_EQ(cover::four(85, x, y), 1);
+      EXPECT_EQ(cover::four(170, x, y), 2);
+      EXPECT_EQ(cover::four(0, x, y), 0);
+      EXPECT_EQ(cover::four(255, x, y), 3);
+    }
+}

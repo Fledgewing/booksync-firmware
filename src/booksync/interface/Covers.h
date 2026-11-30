@@ -5,6 +5,8 @@
 namespace booksync {
 constexpr uint16_t CoverWidth = 128, CoverHeight = 192;
 constexpr uint32_t CoverBytes = 3072;
+constexpr uint16_t CoverTileWidth = 96, CoverTileHeight = 108;
+static_assert(((CoverTileWidth + 3) / 4) * CoverTileHeight <= CoverBytes);
 // Opaque, process-lifetime reference. No path, adapter ID or job pointer reaches UI.
 struct CoverReference {
   uint64_t id = 0;
@@ -13,9 +15,11 @@ struct CoverReference {
     return id == other.id ? (width == other.width ? height == other.height : false) : false;
   }
 };
-// Packed rows, MSB first, 1=white; stride is (width+7)/8. Cached copies only.
+// Packed rows, MSB first: 1-bit white=1, or 2-bit black/dark/light/white=0..3.
+// The optional gray API uses tile-size 2-bit pixels within the same 3072 bytes.
 struct CoverBitmap {
   std::array<uint8_t, CoverBytes> pixels{};
   uint16_t width = 0, height = 0;
+  uint8_t bitsPerPixel = 1;
 };
 }  // namespace booksync
