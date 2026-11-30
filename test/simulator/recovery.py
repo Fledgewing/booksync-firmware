@@ -7,7 +7,10 @@ root=Path(__file__).resolve().parents[2]
 profile=sys.argv[1]
 assert profile in ('x4-pro-simulator','x4-classic-simulator','simulator-X3')
 out=Path(sys.argv[2]).resolve()
-for mode in ('empty','summary','export','failed','basic','clear','first','news','setup','review','upgrader','confirm-back','progress-back','basic-back','clear-back','active-back'):
+MODES=('empty','summary','export','failed','basic','clear','first','news','setup','review','upgrader','confirm-back','progress-back','basic-back','clear-back','active-back')
+selected=sys.argv[3:] or MODES
+assert all(mode in MODES for mode in selected)
+for mode in selected:
     target=out/mode
     target.mkdir(parents=True,exist_ok=True)
     for pattern in ('*.pgm','*.png','scenario.log','export.txt'):
@@ -47,4 +50,4 @@ for mode in ('empty','summary','export','failed','basic','clear','first','news',
             again=subprocess.run([str(Path(os.environ.get('PLATFORMIO_BUILD_DIR', str(root/'.pio/build')))/profile/'program')],cwd=tmp,env=env,capture_output=True,text=True,timeout=120)
             (restart/'scenario.log').write_text(again.stdout+again.stderr)
             assert again.returncode==0 and 'BookSync C5 PASS' in again.stdout+again.stderr,(mode,restart/'scenario.log')
-print(f'C5 {profile}: sixteen live scenarios PASS')
+print(f'C5 {profile}: {len(selected)} live scenarios PASS')

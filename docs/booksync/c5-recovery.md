@@ -22,7 +22,7 @@ boot twice cannot recapture the same restart, even after deletion. Reports never
 automatically open over a book. The existing native crash text/core-dump file is
 not an input to this service or its export. The last five allowlisted summaries
 are retained. Export writes `/BookSync/recovery/reports.txt` only on consent;
-there is no upload path. Deleting the newest report exposes the preceding one;
+there is no upload path. The owned export filename is excluded from the saved-book catalog; other files in that folder remain eligible. Deleting the newest report exposes the preceding one;
 repeating removal can delete all five. Report mutations invalidate stale exports; welcome/news checkpoints preserve unchanged exports. Restart reconciles an interrupted cleanup before publishing readiness.
 
 See `docs/file-formats.md` for v2 storage details. A corrupt current ledger or
