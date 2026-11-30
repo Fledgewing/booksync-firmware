@@ -82,13 +82,24 @@ def main():
         for path in paths:
             reminder_frames.append(path.read_text())
     (out / 'reminders-stack-usage.txt').write_text(''.join(reminder_frames))
-    recovery_frames = []
-    for area, name in (('services', 'Recovery'), ('storage', 'RecoveryStore'),
-                       ('system', 'RecoveryRuntime'), ('system', 'RecoveryScreen')):
-        paths = list((build / 'src/booksync' / area).glob(name + '*.su'))
-        if not paths:
-            raise SystemExit(f'missing recovery stack evidence: {name}')
-        recovery_frames.extend(path.read_text() for path in paths)
+    # C5 is optimized with LTO. Read final emitted frames, not absent/empty
+    # bytecode-pass .su files; compiler inlining is reflected in these records.
+    recovery_bounds = {'Recovery.cpp': 256, 'RecoveryStore.cpp': 512,
+                       'RecoveryRuntime.cpp': 256, 'RecoveryScreen.cpp': 1024}
+    recovery_frames, recovery_seen = [], set()
+    for path in sorted(build.glob('firmware.elf.ltrans*.su')):
+        for line in path.read_text().splitlines():
+            fields = line.split('\t')
+            source = fields[0].split(':', 1)[0].replace('\\', '/')
+            name = source.rsplit('/', 1)[-1]
+            if name not in recovery_bounds or '/booksync/' not in '/' + source:
+                continue
+            if len(fields) != 3 or not fields[1].isdigit() or fields[2] != 'static' or int(fields[1]) > recovery_bounds[name]:
+                raise SystemExit('recovery frame exceeds its static gate: ' + line)
+            recovery_seen.add(name)
+            recovery_frames.append(line + '\n')
+    if recovery_seen != set(recovery_bounds):
+        raise SystemExit('missing final recovery stack evidence: ' + ', '.join(sorted(set(recovery_bounds) - recovery_seen)))
     (out / 'recovery-stack-usage.txt').write_text(''.join(recovery_frames))
     validate_partition_binary(build / 'partitions.bin', config)
     subprocess.run([sys.executable, str(root / 'tools/test/test-home-map.py'),
