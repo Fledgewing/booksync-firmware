@@ -115,6 +115,7 @@ inline bool tick() {
     seen = view.revision;
     capture(directory, name(view.scene));
     ++captures;
+    if (!std::strcmp(mode, "progress-back") && view.scene == RecoveryScene::ExportProgress) press(2);
   }
   if (f == 10) require(view.live && view.scene == RecoveryScene::FirstRun, "fresh Home offers optional setup");
   if (f == 12) press(2);
@@ -122,8 +123,13 @@ inline bool tick() {
     require(activityManager.isHomeActivity(), "welcome Back returns Home");
     showHomeSettings(renderer, mappedInputManager);
   }
-  const unsigned entry = !std::strcmp(mode, "basic")                                    ? 4
-                         : !std::strcmp(mode, "clear")                                  ? 5
+  const bool basicBack = !std::strcmp(mode, "basic-back");
+  const bool activeBack = !std::strcmp(mode, "active-back");
+  const bool clearBack = !std::strcmp(mode, "clear-back");
+  const bool confirmBack = !std::strcmp(mode, "confirm-back");
+  const bool progressBack = !std::strcmp(mode, "progress-back");
+  const unsigned entry = (!std::strcmp(mode, "basic") || basicBack || activeBack)       ? 4
+                         : (!std::strcmp(mode, "clear") || clearBack)                   ? 5
                          : (!std::strcmp(mode, "first") || !std::strcmp(mode, "setup")) ? 6
                          : (!std::strcmp(mode, "news") || !std::strcmp(mode, "review")) ? 7
                          : !std::strcmp(mode, "summary") || !std::strcmp(mode, "empty") ? 2
@@ -133,45 +139,52 @@ inline bool tick() {
   if (f == 65) capture(directory, "settings-entry");
   if (f == 70) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
   if (f == 85) require(view.live, "Settings entry opens live Library recovery");
-  if (!std::strcmp(mode, "export") || !std::strcmp(mode, "failed")) {
+  if (!std::strcmp(mode, "export") || !std::strcmp(mode, "failed") || confirmBack || progressBack) {
     if (f == 90) {
       require(view.scene == RecoveryScene::Options, "export entry options");
       press(0);
     }
 #if !CROSSINK_APP_CAP_TOUCH
-    if (f == 96)
+    if (f == 96 && !confirmBack)
       mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
 #endif
     if (f == 100) {
       require(view.scene == RecoveryScene::ExportConfirm, "export consent");
-      press(1);
+      press(confirmBack ? 2 : 1);
     }
     if (f == 112)
-      require(view.scene == (!std::strcmp(mode, "failed") ? RecoveryScene::ExportFailed : RecoveryScene::ExportDone),
+      require(view.scene == (confirmBack || progressBack    ? RecoveryScene::Options
+                             : !std::strcmp(mode, "failed") ? RecoveryScene::ExportFailed
+                                                            : RecoveryScene::ExportDone),
               "real export outcome");
     if (f == 120) press(2);
-    if (f == 130) require(view.scene == RecoveryScene::Options, "export Back returns options");
-  } else if (!std::strcmp(mode, "basic")) {
+    if (f == 130)
+      require(confirmBack || progressBack ? !view.live : view.scene == RecoveryScene::Options,
+              "export Back returns to origin");
+  } else if (!std::strcmp(mode, "basic") || basicBack || activeBack) {
     if (f == 90) {
       require(view.scene == RecoveryScene::BasicConfirm, "basic confirmation");
-      press(0);
+      press(basicBack ? 2 : 0);
     }
-    if (f == 105) {
+    if (f == 105 && basicBack) require(!view.live && !view.basic, "basic confirmation Back cancels");
+    if (f == 105 && !basicBack) {
       require(view.scene == RecoveryScene::BasicActive && view.basic, "verified basic mode");
       require(basicRecoveryActive(), "volatile runtime policy");
-      press(0);
+      press(activeBack ? 2 : 0);
     }
-  } else if (!std::strcmp(mode, "clear")) {
+  } else if (!std::strcmp(mode, "clear") || clearBack) {
 #if !CROSSINK_APP_CAP_TOUCH
-    if (f == 90)
+    if (f == 90 && !clearBack)
       mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
 #endif
     if (f == 95) {
       require(view.scene == RecoveryScene::ClearConfirm, "delete confirmation");
-      press(1);
+      press(clearBack ? 2 : 1);
     }
-    if (f == 110) require(view.scene == RecoveryScene::Empty && view.reports == 0, "delete acknowledged by store");
-    if (f == 120) press(2);
+    if (f == 110)
+      require(clearBack ? !view.live && view.reports == 1 : view.scene == RecoveryScene::Empty && view.reports == 0,
+              "delete or Back preserves exact report count");
+    if (f == 120 && !clearBack) press(2);
   } else if (!std::strcmp(mode, "setup") || !std::strcmp(mode, "review")) {
 #if !CROSSINK_APP_CAP_TOUCH
     if (f == 90)

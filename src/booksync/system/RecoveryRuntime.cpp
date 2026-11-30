@@ -10,6 +10,7 @@
 #endif
 #include "NetworkPhase.h"
 #include "Upgrade.h"
+#include "Version.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "booksync/services/LocalLibrary.h"
@@ -45,7 +46,28 @@ void initializeRecovery(bool panic, uint8_t resetCategory) {
 #else
   constexpr bool limited = true;
 #endif
-  service.boot(panic, nonce, resetCategory, limited, priorReaderInstallation());
+  RecoverySoftware software;
+  const auto product = version::parseProduct(version::product());
+  const char* source = version::sourceCommit();
+  bool valid = product.valid && product.parts[0] <= 255 && product.parts[1] <= 255 && product.parts[2] <= 255;
+  if (valid)
+    for (unsigned i = 0; i < 40; ++i) {
+      const char ch = source[i];
+      const int digit = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : -1;
+      if (digit < 0) {
+        valid = false;
+        break;
+      }
+      if (i < 8) software.source = (software.source << 4) | unsigned(digit);
+    }
+  if (valid) {
+    software.major = product.parts[0];
+    software.minor = product.parts[1];
+    software.patch = product.parts[2];
+  } else
+    software = {};
+  software.profile = limited ? 1 : 2;
+  service.boot(panic, nonce, resetCategory, limited, priorReaderInstallation(), software);
   bindRecovery(&service);
 }
 void workRecovery() {
