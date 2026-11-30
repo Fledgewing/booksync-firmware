@@ -7,6 +7,7 @@
 #include "BatteryWorker.h"
 #include "Clock.h"
 #include "DeviceBridge.h"
+#include "Recovery.h"
 #include "DustWorker.h"
 #include "LayoutGeometry.h"
 #include "LocalLibrary.h"
@@ -112,6 +113,7 @@ static_assert(sizeof(LocalState) <= 30 * 1024);
 std::unique_ptr<LocalState> local;
 SleepView currentSleep{};
 DeviceBridge* devices = nullptr;
+Recovery* recoveryService = nullptr;
 bool deviceWanted = false;
 DustCapture* (*dustSource)() = nullptr;
 void (*dustChanged)() = nullptr;
@@ -229,6 +231,25 @@ void publishBuddy(LocalState& state) {
 }
 class OfflineLibrary final : public Library {
  public:
+  bool recoveryNoticePending() const override {
+    return recoveryService && (recoveryService->firstRunPending() || recoveryService->newsPending());
+  }
+  RecoveryScene recoveryNotice() const override {
+    return recoveryService && recoveryService->firstRunPending() ? RecoveryScene::FirstRun : RecoveryScene::News;
+  }
+  RecoveryView recoveryView() const override {
+    return recoveryService ? recoveryService->recoveryView() : RecoveryView{};
+  }
+  RecoveryView openRecovery(RecoveryScene scene) override {
+    return recoveryService ? recoveryService->open(scene) : RecoveryView{};
+  }
+  CommandStatus recoveryAction(RecoveryRequest request) override {
+    return recoveryService && recoveryService->submit(request) ? CommandStatus::Accepted : CommandStatus::Unavailable;
+  }
+  void retireRecovery(uint32_t owner) override {
+    if (recoveryService) recoveryService->retire(owner);
+  }
+
   bool available = false;
   bool openRequested = false;
   BookRow lastBook{};
@@ -583,6 +604,7 @@ class OfflineLibrary final : public Library {
   }
   CommandStatus editLayout(LayoutEdit edit) override {
     if (!settingsMutationAllowed()) return CommandStatus::Unavailable;
+    if ((recoveryService && recoveryService->basic())) return CommandStatus::Unavailable;
     if (!local || local->editResult.status == LayoutEditStatus::Pending) return CommandStatus::Unavailable;
     local->edit = edit;
     local->editResult = {LayoutEditStatus::Pending, edit.revision};
@@ -695,6 +717,7 @@ OfflineLibrary& shellLibrary() {
 }
 }  // namespace
 Library& offlineLibrary() { return shellLibrary(); }
+void bindRecovery(Recovery* value) { recoveryService = value; }
 void publishSleepView(SleepView value) { currentSleep = value; }
 void bindReminderConnect(void (*callback)()) { reminderConnectHook = callback; }
 void bindReminderActivity(void (*callback)(ReminderActivity)) { reminderActivityHook = callback; }
@@ -1037,11 +1060,16 @@ void workLocalLibrary() {
   }
   if (state.layoutPending) {
     state.layoutPending = false;
-    state.layout.load();
-    if (!state.layout.project(state.wantedPage, state.page)) {
-      LOG_ERR("BSL", "Cannot project selected Home page; retaining source and using default");
+    if ((recoveryService && recoveryService->basic())) {
       state.wantedPage = 0;
       state.layout.projectDefault(state.page);
+    } else {
+      state.layout.load();
+      if (!state.layout.project(state.wantedPage, state.page)) {
+        LOG_ERR("BSL", "Cannot project selected Home page; retaining source and using default");
+        state.wantedPage = 0;
+        state.layout.projectDefault(state.page);
+      }
     }
   }
   state.editResult.revision = state.page.revision;

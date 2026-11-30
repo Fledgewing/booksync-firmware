@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#ifdef SIMULATOR
+#include <Logging.h>
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+
+#include "activities/Activity.h"
+#include "booksync/system/Bootstrap.h"
+#include "booksync/system/RecoveryRuntime.h"
+#include "booksync/system/RecoveryScreen.h"
+extern GfxRenderer renderer;
+extern MappedInputManager mappedInputManager;
+namespace recoveryScenario {
+using namespace booksync;
+inline void require(bool ok, const char* why) {
+  if (!ok) {
+    LOG_ERR("C5", "%s", why);
+    std::fflush(nullptr);
+    std::_Exit(85);
+  }
+}
+inline const char* name(RecoveryScene scene) {
+  static constexpr const char* names[] = {"crash-summary",   "crash-empty", "diagnostics",   "export-confirm",
+                                          "export-progress", "export-done", "export-failed", "recovery-start",
+                                          "report-clear",    "first-run",   "upgrade-news",  "recovery-active"};
+  return names[unsigned(scene)];
+}
+inline void capture(const char* directory, const char* label) {
+  require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "capture render");
+  RenderLock lock;
+  std::filesystem::create_directories(directory);
+  const auto path = std::filesystem::path(directory) / (std::string(label) + ".pgm");
+  FILE* out = std::fopen(path.c_str(), "wb");
+  require(out, "capture file");
+  std::fprintf(out, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
+  for (int y = 0; y < renderer.getScreenHeight(); ++y)
+    for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, out);
+  std::fclose(out);
+}
+inline void press(unsigned control) {
+#if CROSSINK_APP_CAP_TOUCH
+  if (mappedInputManager.hasTouch()) {
+    int x = 0, y = 0;
+    require(recoveryControlCenter(control, x, y), "live action bounds");
+    mappedInputManager.simulatorInjectTouchDown(x, y);
+    mappedInputManager.simulatorInjectTouchRelease(x, y);
+    return;
+  }
+#endif
+  if (control == 1) {
+    // Focus is changed on its own frame by callers on button profiles.
+    mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+  } else
+    mappedInputManager.simulatorInjectRelease(control == 2 ? MappedInputManager::Button::Back
+                                                           : MappedInputManager::Button::Confirm);
+}
+inline bool tick() {
+  const char* directory = std::getenv("BOOKSYNC_RECOVERY_CAPTURES");
+  if (!directory) return false;
+  const char* mode = std::getenv("BOOKSYNC_RECOVERY_MODE");
+  require(mode, "mode");
+  static unsigned frame = 0;
+  const unsigned f = frame++;
+  mappedInputManager.simulatorClearInputFrame();
+  auto& library = homeLibrary();
+  const auto view = library.recoveryView();
+  if (!std::strcmp(mode, "upgrader")) {
+    if (f == 10) {
+      require(!view.live && activityManager.isHomeActivity(), "retained B2 notice precedes Home news");
+      int x = 0, y = 0;
+#if CROSSINK_APP_CAP_TOUCH
+      if (mappedInputManager.hasTouch()) {
+        require(noticeControlCenter(2, x, y), "retained notice Back target");
+        mappedInputManager.simulatorInjectTouchDown(x, y);
+        mappedInputManager.simulatorInjectTouchRelease(x, y);
+      } else
+#endif
+        mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+    }
+    if (f == 30) {
+      require(view.live && view.scene == RecoveryScene::News, "upgrade news appears only after returning to Home");
+      capture(directory, "upgrade-news");
+      press(2);
+    }
+    if (f == 50) {
+      require(activityManager.isHomeActivity() && !library.recoveryNoticePending(),
+              "news checkpoint returns Home once");
+      capture(directory, "back");
+      LOG_INF("C5", "BookSync C5 PASS: retained upgrade notice then Home-only news and durable dismissal");
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
+    return true;
+  }
+  if (!std::strcmp(mode, "persisted")) {
+    if (f == 10) {
+      require(!view.live && !library.recoveryNoticePending(), "normal reboot keeps setup/news checkpoint");
+      require(!basicRecoveryActive(), "basic policy expires on next normal boot");
+      require(activityManager.isHomeActivity(), "normal reboot reaches Home without recovery overlay");
+      capture(directory, "normal-reboot");
+      LOG_INF("C5", "BookSync C5 PASS: durable setup/news, report persistence and normal-font policy after reboot");
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
+    return true;
+  }
+  static uint32_t seen = 0;
+  static unsigned captures = 0;
+  // Observe real service transitions (including the synchronous progress paint).
+  if (view.live && view.revision != seen) {
+    seen = view.revision;
+    capture(directory, name(view.scene));
+    ++captures;
+  }
+  if (f == 10) require(view.live && view.scene == RecoveryScene::FirstRun, "fresh Home offers optional setup");
+  if (f == 12) press(2);
+  if (f == 25) {
+    require(activityManager.isHomeActivity(), "welcome Back returns Home");
+    showHomeSettings(renderer, mappedInputManager);
+  }
+  const unsigned entry = !std::strcmp(mode, "basic")                                    ? 4
+                         : !std::strcmp(mode, "clear")                                  ? 5
+                         : (!std::strcmp(mode, "first") || !std::strcmp(mode, "setup")) ? 6
+                         : (!std::strcmp(mode, "news") || !std::strcmp(mode, "review")) ? 7
+                         : !std::strcmp(mode, "summary") || !std::strcmp(mode, "empty") ? 2
+                                                                                        : 3;
+  if (f >= 35 && f < 35 + entry * 3 && (f - 35) % 3 == 0)
+    mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+  if (f == 65) capture(directory, "settings-entry");
+  if (f == 70) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+  if (f == 85) require(view.live, "Settings entry opens live Library recovery");
+  if (!std::strcmp(mode, "export") || !std::strcmp(mode, "failed")) {
+    if (f == 90) {
+      require(view.scene == RecoveryScene::Options, "export entry options");
+      press(0);
+    }
+#if !CROSSINK_APP_CAP_TOUCH
+    if (f == 96)
+      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+#endif
+    if (f == 100) {
+      require(view.scene == RecoveryScene::ExportConfirm, "export consent");
+      press(1);
+    }
+    if (f == 112)
+      require(view.scene == (!std::strcmp(mode, "failed") ? RecoveryScene::ExportFailed : RecoveryScene::ExportDone),
+              "real export outcome");
+    if (f == 120) press(2);
+    if (f == 130) require(view.scene == RecoveryScene::Options, "export Back returns options");
+  } else if (!std::strcmp(mode, "basic")) {
+    if (f == 90) {
+      require(view.scene == RecoveryScene::BasicConfirm, "basic confirmation");
+      press(0);
+    }
+    if (f == 105) {
+      require(view.scene == RecoveryScene::BasicActive && view.basic, "verified basic mode");
+      require(basicRecoveryActive(), "volatile runtime policy");
+      press(0);
+    }
+  } else if (!std::strcmp(mode, "clear")) {
+#if !CROSSINK_APP_CAP_TOUCH
+    if (f == 90)
+      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+#endif
+    if (f == 95) {
+      require(view.scene == RecoveryScene::ClearConfirm, "delete confirmation");
+      press(1);
+    }
+    if (f == 110) require(view.scene == RecoveryScene::Empty && view.reports == 0, "delete acknowledged by store");
+    if (f == 120) press(2);
+  } else if (!std::strcmp(mode, "setup") || !std::strcmp(mode, "review")) {
+#if !CROSSINK_APP_CAP_TOUCH
+    if (f == 90)
+      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+#endif
+    if (f == 95) press(1);
+    if (f == 115) {
+      require(!library.recoveryView().live, "checkpoint retires optional screen");
+      require(!std::strcmp(mode, "setup") ? activityManager.isCurrentActivityNamed("ServiceChoice")
+                                          : activityManager.isHomeActivity(),
+              "approved setup/review destination");
+      capture(directory, "destination");
+      mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+    }
+  } else {
+    if (f == 95) press(2);
+  }
+  if (f == 140 && library.recoveryView().live) press(2);
+  if (f == 155) {
+    require(!library.recoveryView().live, "Back retires recovery view");
+    if (view.basic || !std::strcmp(mode, "review"))
+      require(activityManager.isHomeActivity(), "basic/review goes Home");
+    else
+      require(activityManager.isCurrentActivityNamed("Settings"), "Back returns Settings");
+    capture(directory, "back");
+    const auto old = view;
+    require(library.recoveryAction({old.owner, old.revision, RecoveryAction::Primary}) != CommandStatus::Accepted,
+            "closed command refused");
+  }
+  if (f == 165) {
+    require(!library.recoveryNoticePending(), "optional notice does not reopen");
+    LOG_INF("C5", "BookSync C5 PASS: mode=%s transitions=%u live service, input, export and Back", mode, captures);
+    std::fflush(nullptr);
+    std::_Exit(0);
+  }
+  return true;
+}
+}  // namespace recoveryScenario
+#endif

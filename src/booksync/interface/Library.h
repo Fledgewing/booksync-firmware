@@ -45,6 +45,8 @@ class Library {
   virtual RecoveryView openRecovery(RecoveryScene) { return {}; }
   virtual CommandStatus recoveryAction(RecoveryRequest) { return CommandStatus::Unavailable; }
   virtual void retireRecovery(uint32_t) {}
+  virtual bool recoveryNoticePending() const { return false; }
+  virtual RecoveryScene recoveryNotice() const { return RecoveryScene::FirstRun; }
 
   virtual void remindersList(ReminderList& out) const { out.clear(); }
   virtual ReminderResult remindersMutate(const ReminderMutation&) { return {}; }
