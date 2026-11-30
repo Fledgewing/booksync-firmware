@@ -130,6 +130,7 @@
 #include <memory>
 #include <vector>
 
+#include "../../test/simulator/HomeMenuScenario.h"
 #include "../../test/simulator/ReminderUiScenario.h"
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
@@ -12220,6 +12221,7 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  if (homeMenuScenario::tick()) return;
   if (compactViewportScenario::tick()) return;
   if (batteryWidgetScenario::tick()) return;
   if (yearAgoWidgetScenario::tick()) return;
