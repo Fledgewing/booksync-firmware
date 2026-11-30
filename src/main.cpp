@@ -2084,7 +2084,7 @@ void loop() {
   booksync::networkAdmissionTick();
   booksync::workBatteryCapture();
   booksync::librarySyncTick();
-  booksync::savedChangesTick();
+  booksync::savedChangesTick(millis());
   if (quickLockWaitingForNetwork && booksync::networkDisplayReady() && !sleepWaitingForNetwork) {
     quickLockWaitingForNetwork = false;
     quickLockBadgeBackdrop.valid = false;

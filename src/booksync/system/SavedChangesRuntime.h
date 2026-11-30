@@ -2,6 +2,6 @@
 #pragma once
 #include <cstdint>
 namespace booksync {
-void savedChangesTick();
+void savedChangesTick(uint32_t now);
 void savedChangesSyncSettled(uint32_t confirmedChanges);
 }  // namespace booksync

@@ -172,3 +172,32 @@ TEST(SettingsGenerationTest, RepeatResetFailuresNeverActivateHalfOrFailedGenerat
     }
   }
 }
+
+TEST(SettingsGenerationTest, CardLossDuringUncertainCommitNeverBecomesFalseFailure) {
+  seed();
+  SettingsGeneration baseline;
+  ASSERT_EQ(baseline.reset(), SettingsResetState::Done);
+  const auto count = card.events.size();
+  unsigned pendingCases = 0;
+  for (size_t fault = 0; fault < count; ++fault) {
+    seed();
+    SettingsGeneration settings;
+    card.readOnlyAt = int(fault);
+    auto result = settings.reset();
+    if (result != SettingsResetState::Pending) continue;
+    ++pendingCases;
+    EXPECT_EQ(settings.generation(), 0u);
+    card.present = false;
+    EXPECT_EQ(settings.reset(), SettingsResetState::Pending);
+    EXPECT_EQ(settings.generation(), 0u);
+    card.present = true;
+    card.readOnly = false;
+    card.readOnlyAt = -1;
+    ASSERT_EQ(settings.reset(), SettingsResetState::Done);
+    card.restart();
+    SettingsGeneration reboot;
+    coherent(reboot);
+    EXPECT_EQ(reboot.generation(), 1u);
+  }
+  EXPECT_GT(pendingCases, 0u);
+}

@@ -10,6 +10,7 @@ class SettingsGeneration {
  public:
   bool paths(SettingsFile, PublishPaths&);
   SettingsResetState reset();
+  bool publishing() const { return publishing_; }
   uint32_t generation() const { return generation_; }
 
  private:

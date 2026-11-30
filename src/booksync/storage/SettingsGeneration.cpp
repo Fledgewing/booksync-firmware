@@ -63,7 +63,11 @@ void SettingsGeneration::format() {
   }
 }
 bool SettingsGeneration::load() {
-  if (loaded_) return Storage.ready();
+  if (loaded_) {
+    if (Storage.ready()) return true;
+    LOG_ERR("BSR", "Settings storage unavailable; bytes retained");
+    return false;
+  }
   if (!select(generation_)) {
     LOG_ERR("BSR", "Settings generation unavailable; bytes preserved");
     return false;
@@ -93,7 +97,7 @@ bool SettingsGeneration::fresh(uint32_t epoch) {
   return true;
 }
 SettingsResetState SettingsGeneration::reset() {
-  if (!load()) return SettingsResetState::Failed;
+  if (!load()) return publishing_ ? SettingsResetState::Pending : SettingsResetState::Failed;
   if (!publishing_) {
     if (Storage.exists(Selector.current) && !FilePublish::validateCurrent(Selector, validate)) {
       LOG_ERR("BSR", "Damaged settings selector retained; reset refused");
@@ -140,19 +144,20 @@ SettingsResetState SettingsGeneration::reset() {
     return SettingsResetState::Done;
   }
   if (selected == generation_) {
-    // Backup selection alone cannot disprove a visible new primary after a
-    // transient read failure. Positively inspect current before claiming Failed.
-    if (Storage.exists(Selector.current)) {
-      auto file = Storage.open(Selector.current, O_RDONLY);
-      uint32_t current = 0;
-      const bool old = file && decode(file, current) && current == generation_;
-      const bool closed = file.close();
-      if (!old || !closed) return SettingsResetState::Pending;
+    // Once publication was attempted, absence/read failure cannot prove it did
+    // not happen. Retry this same target rather than ever claiming Failed.
+    // A visible unknown primary is retained, never overwritten by recovery.
+    if (Storage.exists(Selector.current) && !FilePublish::validateCurrent(Selector, validate))
+      return SettingsResetState::Pending;
+    uint8_t bytes[16];
+    encode(bytes, target_);
+    FilePublish writer(Selector, validate);
+    if (writer.begin(sizeof(bytes)) && writer.write(bytes, sizeof(bytes)) && writer.finish()) {
+      generation_ = target_;
+      format();
+      publishing_ = false;
+      return SettingsResetState::Done;
     }
-    if (!FilePublish::syncParent(Selector.current)) return SettingsResetState::Pending;
-    publishing_ = false;
-    LOG_ERR("BSR", "Reset not published; previous settings unchanged");
-    return SettingsResetState::Failed;
   }
   return SettingsResetState::Pending;
 }

@@ -25,15 +25,22 @@ SettingsResetState resetSettings(void*) {
 }
 SavedChanges service{{nullptr, inspect, requestSavedSync, resetSettings}};
 }  // namespace
-void savedChangesTick() {
+void savedChangesTick(uint32_t now) {
+  static uint32_t retryAt = 0;
+  static bool retrying = false;
   static bool bound = false;
   if (!bound) {
     bindSavedChanges(&service);
     bound = true;
   }
   if (networkAdmission().isReading() || !networkAdmission().storageIdle() || librarySyncBusy()) return;
+  // A pending commit may need another selector write or directory barrier.
+  // Reconcile slowly while retaining the same command and old cached values.
+  if (retrying && static_cast<int32_t>(now - retryAt) < 0) return;
   RenderLock lock;
   service.work();
+  retrying = service.savedChanges().reset == SettingsResetState::Pending && storage::ownedSettings().publishing();
+  retryAt = now + 1000;
 }
 void savedChangesSyncSettled(uint32_t confirmedChanges) { service.settled(confirmedChanges); }
 }  // namespace booksync
