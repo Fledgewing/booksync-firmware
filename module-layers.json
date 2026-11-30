@@ -12645,6 +12645,7 @@
         "UpdateNetwork.h",
         "UpdateRuntime.h",
         "Upgrade.h",
+        "Worker.h",
         "activities/RenderLock.h",
         "atomic",
         "booksync/services/UpdateBinding.h",
