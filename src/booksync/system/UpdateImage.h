@@ -41,7 +41,7 @@ class UpdateHash final {
 // No heap, SDK I/O, paths, UI or callbacks that can replace the frozen bytes.
 class ImageInspector final {
  public:
-  ImageCheck inspect(ImageRead, uint16_t runningChip, InspectedImage&);
+  __attribute__((used, noinline)) ImageCheck inspect(ImageRead, uint16_t runningChip, InspectedImage&);
 
  private:
   bool read(ImageRead, size_t, size_t, bool checksum = false);

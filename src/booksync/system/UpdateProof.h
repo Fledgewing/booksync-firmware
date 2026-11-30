@@ -17,7 +17,7 @@ bool verifyArtifactProof(const ArtifactProof&, const Device&, const uint8_t actu
 class ProofStore final {
  public:
   bool saveProof(uint8_t slot, const ArtifactProof&);
-  bool loadProof(uint8_t slot, ArtifactProof&);
+  __attribute__((used, noinline)) bool loadProof(uint8_t slot, ArtifactProof&);
 
  private:
   static bool validProof(FsFile&, void*);
