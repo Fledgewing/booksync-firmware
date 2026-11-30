@@ -276,3 +276,17 @@ TEST(Recovery, FreshSetupDoesNotBecomeUpgradeNewsAtNextNormalBoot) {
   EXPECT_FALSE(next.firstRunPending());
   EXPECT_FALSE(next.newsPending());
 }
+
+TEST(Recovery, OptionsBackReturnsToItsSummaryOrBasicOrigin) {
+  Fixture f;
+  ASSERT_TRUE(f.service.boot(true, 1, 4, true, false));
+  f.service.open(RecoveryScene::Summary);
+  f.act(RecoveryAction::Secondary);
+  f.act(RecoveryAction::Back);
+  EXPECT_EQ(f.service.recoveryView().scene, RecoveryScene::Summary);
+  f.service.open(RecoveryScene::BasicConfirm);
+  f.act(RecoveryAction::Primary);
+  f.act(RecoveryAction::Secondary);
+  f.act(RecoveryAction::Secondary);
+  EXPECT_EQ(f.service.recoveryView().scene, RecoveryScene::BasicActive);
+}
