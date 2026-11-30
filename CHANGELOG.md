@@ -29,6 +29,8 @@
 
 - BookSync Home matches the approved page labels and markers, keeps widget failure reasons readable beside Retry, and uses separator rows and prose navigation in the text editor. Recommended keeps its complete title on both X4 profiles. Parity fixtures now exercise the requested widgets and unsaved states.
 
+- BookSync Home matches the approved page labels and markers, keeps widget failure reasons readable beside Retry, and scales the X3 text editor to the approved spacing, separator rows and prose navigation. Recommended keeps its complete title on both X4 profiles. Parity fixtures now exercise the requested widgets and unsaved states.
+
 - BookSync widget text retains complete ascenders and descenders in large titles, values and wrapped messages on Pro, Classic and the retained X3 text paths. Shared font metrics place text inside its existing clip instead of cutting letter bottoms.
 
 - Home captions retain small letter strokes and correct fallback glyphs, stale Continue reading keeps its cover, and overview pages retain their clock, battery and navigation hints. Monthly charts outline past months and fill the current month; year charts use the compact dot style.

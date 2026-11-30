@@ -349,7 +349,8 @@ class ShellActivity final : public Activity {
     const int top = safe.y + safe.height - 42;
     const int hintWidth = renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, tr(STR_HOME_TAP_CARD_COVER));
     const int homeWidth =
-        renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, widgets ? pageLabel(widgets->page()) : tr(STR_HOME));
+        std::min(safe.width / 3,
+                 renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, widgets ? pageLabel(widgets->page()) : tr(STR_HOME)));
     const int backWidth = renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, tr(STR_BACK));
     // Match the approved space-between footer captions.
     const int homeX = safe.x + 18 + hintWidth + (safe.width - 36 - hintWidth - homeWidth - backWidth) / 2;
@@ -1590,7 +1591,7 @@ class ShellActivity final : public Activity {
   // Draw prepared built-in glyphs at the approved UI density. The 96-byte
   // line scratch is reused; no string allocation, font loading or Library call.
   void paintWidgetText(int x, int y, int width, int height, const char* caption, bool black, int font, int scale,
-                       bool bold = false, bool alignRight = false, int rightReserve = 0) const {
+                       bool bold = false, bool alignRight = false, int rightReserve = 0, int linePitch = 0) const {
     if (font == UI_10_FONT_ID) {
       const int pixels = (22 * scale + 128) / 256;
       const auto face = BookSyncPresentation::sansFace(pixels, false, bold);
@@ -1598,7 +1599,7 @@ class ShellActivity final : public Activity {
       scale = pixels <= 14 ? 256 : pixels * 256 / face.sourcePixels;
     }
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    const int line = renderer.getLineHeight(font) * scale / 256;
+    const int line = linePitch > 0 ? linePitch : renderer.getLineHeight(font) * scale / 256;
     if (line <= 0 || width <= 0 || height <= 0 || !caption) return;
     const int textWidth = std::max(0, width - rightReserve);
     char captionLine[96]{};
@@ -3776,7 +3777,27 @@ class ShellActivity final : public Activity {
     return true;
   }
 #if CROSSINK_APP_CAP_HOME_EDITOR
+  // F35a's approved 356x517 specimen is a design coordinate system,
+  // scaled to the runtime bezel-safe viewport rather than a fixed device size.
+  int textEditorUnit(int value) const {
+    const auto area = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+    return std::min(value * area.width / 356, value * area.height / 517);
+  }
   Rect textEditorRow(uint8_t row) const {
+    if (widgets->page().textOnly) {
+      using Panel = EditorAddRemove::Panel;
+      const auto area = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+      const auto panel = editor.panel();
+      const int top =
+          area.y + textEditorUnit(panel == Panel::Select || panel == Panel::Add                                  ? 91
+                                  : panel == Panel::Error && editor.editorFailure() == LayoutEditStatus::NoSpace ? 181
+                                                                                                                 : 208);
+      const int height = textEditorUnit(54);
+      const int capacity = std::max(1, (area.y + area.height - textEditorUnit(86) - top) / height);
+      const int first = editor.focus() >= capacity ? editor.focus() - capacity + 1 : 0;
+      return Rect{area.x + textEditorUnit(23), top + (int(row) - first) * height, area.width - textEditorUnit(46),
+                  height};
+    }
     const auto safe = homeSafeArea();
     const auto header = homeHeader(safe);
     const int line = renderer.getLineHeight(UI_10_FONT_ID);
@@ -3818,6 +3839,43 @@ class ShellActivity final : public Activity {
                               : editor.editorFailure() == LayoutEditStatus::Stale ? tr(STR_HOME_EDIT_STALE)
                                                                                   : tr(STR_HOME_NOT_SAVED_EXPLAIN))
                            : nullptr;
+    if (widgets->page().textOnly) {
+      const auto area = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+      const int x = area.x + textEditorUnit(23), width = area.width - textEditorUnit(46);
+      const int scale = textEditorUnit(256);
+      if (body)
+        paintWidgetText(x, area.y + textEditorUnit(109), width, textEditorUnit(81), body, true, BOOKSYNC_BODY_FONT_ID,
+                        scale, false, false, 0, textEditorUnit(27));
+      if (panel == Panel::Waiting) return;
+      for (uint8_t i = 0; i < editor.rows(); ++i) {
+        const auto r = textEditorRow(i);
+        if (r.y < area.y + textEditorUnit(91) || r.y + r.height > area.y + area.height - textEditorUnit(86)) continue;
+        const bool selected = i == editor.focus();
+        if (selected)
+          renderer.fillRect(r.x, r.y, r.width, r.height, true);
+        else
+          renderer.drawLine(r.x, r.y + r.height - 1, r.x + r.width - 1, r.y + r.height - 1);
+        char label[96]{};
+        const char* text = editorLabel(i);
+        if (panel == Panel::Select && i < widgets->page().count &&
+            widgets->page().widgets[i].kind == WidgetKind::Shelf) {
+          std::snprintf(label, sizeof(label), tr(STR_HOME_SHELF_SOURCE_FORMAT),
+                        widgets->page().widgets[i].source == WindowSource::Recent
+                            ? tr(STR_HOME_EDITOR_RECENT)
+                            : shelfTitle(widgets->page().widgets[i].source));
+          text = label;
+        }
+        paintWidgetText(r.x + textEditorUnit(8), r.y + textEditorUnit(16), r.width - textEditorUnit(16),
+                        textEditorUnit(22), text, !selected, BOOKSYNC_BODY_FONT_ID, scale);
+      }
+      if (panel == Panel::Add && editor.rows()) {
+        const auto last = textEditorRow(editor.rows() - 1);
+        paintWidgetText(x, last.y + last.height + textEditorUnit(18), width, textEditorUnit(81),
+                        tr(STR_HOME_ADD_EXPLAIN), true, BOOKSYNC_BODY_FONT_ID, scale, false, false, 0,
+                        textEditorUnit(27));
+      }
+      return;
+    }
     if (body) paragraph(body, safe.x + 24, header.y + header.height + 12, safe.width - 48, 3);
     if (panel == Panel::Waiting) return;
     const int minY = panel == Panel::Select || panel == Panel::Add
@@ -3868,11 +3926,15 @@ class ShellActivity final : public Activity {
     }
     if (panel == Panel::Reset) return row == 0 ? tr(STR_HOME_KEEP_LAYOUT) : tr(STR_HOME_RESET_LAYOUT);
     if (panel == Panel::Error) return tr(STR_BACK);
-    if (panel == Panel::Add) return widgetTitle(editor.editorAddKind(row));
+    if (panel == Panel::Add)
+      return widgets->page().textOnly && editor.editorAddKind(row) == WidgetKind::Continue
+                 ? tr(STR_HOME_EDITOR_CONTINUE)
+                 : widgetTitle(editor.editorAddKind(row));
     const auto count = widgets->page().count;
     if (row < count) {
       const auto kind = widgets->page().widgets[row].kind;
-      return widgetTitle(kind);
+      return widgets->page().textOnly && kind == WidgetKind::Continue ? tr(STR_HOME_EDITOR_CONTINUE)
+                                                                      : widgetTitle(kind);
     }
     if (row >= count + 3) {
       const char* labels[] = {tr(STR_HOME_PAGE_PREVIOUS),    tr(STR_HOME_PAGE_NEXT), tr(STR_HOME_PAGE_ADD),
@@ -4765,7 +4827,13 @@ class ShellActivity final : public Activity {
       renderer.drawLine(header.x, header.y + 54, header.x + header.width, header.y + 54);
     } else
 #endif
-    {
+        if (editing && widgets->page().textOnly) {
+#if CROSSINK_APP_CAP_HOME_EDITOR
+      const auto area = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+      paintWidgetText(area.x + textEditorUnit(23), area.y + textEditorUnit(43), area.width - textEditorUnit(46),
+                      textEditorUnit(28), title, true, UI_12_FONT_ID, textEditorUnit(256), true);
+#endif
+    } else {
       renderer.beginTextClip(header.x + 12, header.y, titleWidth, header.height);
       bool textFormTitle = editing && widgets->page().textOnly;
 #if CROSSINK_APP_CAP_HOME_EDITOR
@@ -4870,7 +4938,12 @@ class ShellActivity final : public Activity {
                                ? tr(STR_HOME_EDITOR_KEEP_HINT)
                                : tr(STR_HOME_EDITOR_OPEN_HINT);
         const auto area = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-        paintWidgetText(area.x + 24, area.y + area.height - 60, area.width - 48, 52, hint, true, UI_10_FONT_ID, 192);
+        if (widgets->page().textOnly)
+          paintWidgetText(area.x + textEditorUnit(23), area.y + area.height - textEditorUnit(60),
+                          area.width - textEditorUnit(46), textEditorUnit(36), hint, true, BOOKSYNC_CAPTION_FONT_ID,
+                          textEditorUnit(320), false, false, 0, textEditorUnit(18));
+        else
+          paintWidgetText(area.x + 24, area.y + area.height - 60, area.width - 48, 52, hint, true, UI_10_FONT_ID, 192);
       } else
 #endif
         GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

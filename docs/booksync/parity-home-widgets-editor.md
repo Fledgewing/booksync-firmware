@@ -310,7 +310,10 @@ and make the visible indicators the touch paging targets. Recommended uses the s
 63 px title origin on Classic and Pro and fits its complete heading beside the star.
 Unsupported reasons and failure messages wrap with the same compact face that is
 actually drawn. Expanded Battery omits unapproved metric rules. Text editor forms
-use separator rows and prose navigation; X3 and Classic fixtures select Shelf for
+use separator rows and prose navigation. X3 scales the approved 356×517 design
+coordinates and its 24/18/15 px text roles into the runtime safe viewport (bounded
+by both width and height), including the title band and paragraph/row spacing.
+X3 and Classic fixtures select Shelf for
 the removal confirmation. Pro/Classic spatial editors remain labelled capability
 alternatives to the X3-only F35a specimen, not matches to its list geometry.
 
