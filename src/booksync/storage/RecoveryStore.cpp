@@ -25,7 +25,7 @@ uint32_t sum(const uint8_t* p) {
   return n;
 }
 bool removeIfPresent(const char* path) { return !Storage.exists(path) || Storage.remove(path); }
-int line(char* out, size_t size, const RestartReport& report) {
+int formatRecoveryLine(char* out, size_t size, const RestartReport& report) {
   return std::snprintf(out, size, "Report %lu; boot %lu; reset category %u\n", static_cast<unsigned long>(report.id),
                        static_cast<unsigned long>(report.boot), report.reason);
 }
@@ -107,7 +107,7 @@ bool RecoveryStore::validExport(FsFile& file, void* context) {
   size_t total = sizeof(heading) - 1;
   for (const auto& report : ledger->reports)
     if (report.id) {
-      const int size = line(text, sizeof(text), report);
+      const int size = formatRecoveryLine(text, sizeof(text), report);
       if (size <= 0 || size >= int(sizeof(text)) || file.read(actual, size) != size || std::memcmp(text, actual, size))
         return false;
       total += size;
@@ -122,12 +122,12 @@ bool RecoveryStore::exportReports(const RecoveryLedger& value) {
   char text[96];
   size_t total = sizeof(heading) - 1;
   for (const auto& report : value.reports)
-    if (report.id) total += line(text, sizeof(text), report);
+    if (report.id) total += formatRecoveryLine(text, sizeof(text), report);
   FilePublish tx(exported, validExport, const_cast<RecoveryLedger*>(&value));
   if (!tx.begin(total) || !tx.write(heading, sizeof(heading) - 1)) return false;
   for (const auto& report : value.reports)
     if (report.id) {
-      const int size = line(text, sizeof(text), report);
+      const int size = formatRecoveryLine(text, sizeof(text), report);
       if (!tx.write(text, size)) return false;
     }
   return (tx.finish() || tx.confirm()) && removeIfPresent(exported.backup) && FilePublish::syncParent(exported.current);

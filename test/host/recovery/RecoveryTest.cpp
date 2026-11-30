@@ -28,7 +28,7 @@ struct Fixture {
                       [](void* p) { return static_cast<Fixture*>(p)->allowed; }};
   Recovery service{ports};
   void act(RecoveryAction action) {
-    auto v = service.view();
+    auto v = service.recoveryView();
     ASSERT_TRUE(service.submit({v.owner, v.revision, action}));
     service.work();
   }
@@ -59,7 +59,7 @@ TEST(Recovery, EpochRevisionDuplicateAndClosedViewRejectCommands) {
   ASSERT_TRUE(f.service.submit({live.owner, live.revision, RecoveryAction::Back}));
   EXPECT_FALSE(f.service.submit({live.owner, live.revision, RecoveryAction::Back}));
   f.service.work();
-  EXPECT_FALSE(f.service.view().live);
+  EXPECT_FALSE(f.service.recoveryView().live);
   EXPECT_FALSE(f.service.submit({live.owner, live.revision, RecoveryAction::Primary}));
 }
 TEST(Recovery, ExportShowsProgressThenActualFailureAndRetryKeepsOriginal) {
@@ -69,16 +69,16 @@ TEST(Recovery, ExportShowsProgressThenActualFailureAndRetryKeepsOriginal) {
   f.service.open(RecoveryScene::Options);
   f.act(RecoveryAction::Primary);
   f.act(RecoveryAction::Secondary);
-  EXPECT_EQ(f.service.view().scene, RecoveryScene::ExportProgress);
+  EXPECT_EQ(f.service.recoveryView().scene, RecoveryScene::ExportProgress);
   EXPECT_EQ(f.exports, 0u);
   f.writable = false;
   f.service.work();
-  EXPECT_EQ(f.service.view().scene, RecoveryScene::ExportFailed);
+  EXPECT_EQ(f.service.recoveryView().scene, RecoveryScene::ExportFailed);
   EXPECT_EQ(f.disk.reports[0].id, original);
   f.writable = true;
   f.act(RecoveryAction::Primary);
   f.service.work();
-  EXPECT_EQ(f.service.view().scene, RecoveryScene::ExportDone);
+  EXPECT_EQ(f.service.recoveryView().scene, RecoveryScene::ExportDone);
 }
 TEST(Recovery, BasicSettingsRequireVerifierAndNeverWriteOrRemoveSecurity) {
   Fixture f;
@@ -103,7 +103,7 @@ TEST(Recovery, WelcomeNewsCheckpointFailureAndCorruptLedgerFailClosed) {
   f.service.open(RecoveryScene::FirstRun);
   f.writable = false;
   f.act(RecoveryAction::Primary);
-  EXPECT_TRUE(f.service.view().live);
+  EXPECT_TRUE(f.service.recoveryView().live);
   f.writable = true;
   f.act(RecoveryAction::Primary);
   EXPECT_FALSE(f.service.firstRunPending());
@@ -118,9 +118,10 @@ TEST(Recovery, WelcomeNewsCheckpointFailureAndCorruptLedgerFailClosed) {
 TEST(Recovery, BackDuringExportRetiresPendingWork) {
   Fixture f;
   ASSERT_TRUE(f.service.boot(false, 1, 0, true, false));
-  f.service.open(RecoveryScene::ExportConfirm);
+  f.service.open(RecoveryScene::Options);
+  f.act(RecoveryAction::Primary);
   f.act(RecoveryAction::Secondary);
-  f.service.retire(f.service.view().owner);
+  f.service.retire(f.service.recoveryView().owner);
   f.service.work();
   EXPECT_EQ(f.exports, 0u);
 }
@@ -199,4 +200,16 @@ TEST(RecoveryStore, CorruptCurrentNeverResurrectsBackupAndFullCardKeepsOriginal)
   ASSERT_TRUE(store.load(out));
   EXPECT_FALSE(out.welcomed);
   EXPECT_EQ(out.reports[0].id, 1u);
+}
+
+TEST(Recovery, BackFromOptionalWelcomeDoesNotReopenThisBoot) {
+  Fixture f;
+  ASSERT_TRUE(f.service.boot(false, 1, 0, true, false));
+  EXPECT_TRUE(f.service.firstRunPending());
+  f.service.open(RecoveryScene::FirstRun);
+  f.writable = false;
+  f.act(RecoveryAction::Back);
+  EXPECT_FALSE(f.service.recoveryView().live);
+  EXPECT_FALSE(f.service.firstRunPending());
+  EXPECT_FALSE(f.service.open(RecoveryScene::ExportDone).live);
 }
