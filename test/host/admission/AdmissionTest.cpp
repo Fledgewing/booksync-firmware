@@ -174,3 +174,21 @@ TEST(Admission, FailedDisplayReleaseNeverStartsTransport) {
   EXPECT_FALSE(a.busy());
   EXPECT_EQ(f.restores, 0);
 }
+
+TEST(Admission, ForegroundC3RetainsFramebufferWithoutParkProofAndStillRevokesOnReading) {
+  Fake f;
+  Admission a(f.ports(), true);
+  a.setReading(false);
+  ASSERT_EQ(a.begin(TAILNET_JOB_CLOCK, false), AdmissionResult::Admitted);
+  EXPECT_TRUE(a.displayReady());
+  EXPECT_TRUE(a.permitted());
+  EXPECT_FALSE(tailnet_display_park());
+  EXPECT_EQ(tailnet_service_job(), TAILNET_JOB_CLOCK);
+  EXPECT_EQ(f.parks, 0);
+  a.setReading(true);
+  EXPECT_FALSE(a.permitted());
+  EXPECT_TRUE(a.finish());
+  EXPECT_EQ(f.stops, 1);
+  EXPECT_EQ(f.restores, 0);
+  EXPECT_EQ(a.begin(TAILNET_JOB_PAIRING, false), AdmissionResult::Reading);
+}

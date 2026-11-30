@@ -4,7 +4,13 @@
 #include "CrossPointState.h"
 #include "FilenameFontSystem.h"
 #include "GlobalActions.h"
+#include "booksync/system/NetworkPhase.h"
 #include "reader/EpubReaderMenuModel.h"
+
+Activity::~Activity() {
+  // Derived resources have been destroyed before the final radio/lease release.
+  if (foregroundNetworkHeld) booksync::releaseForegroundNetwork();
+}
 
 void Activity::onEnter() {
   LOG_DBG("ACT", "Entering activity: %s", name.c_str());

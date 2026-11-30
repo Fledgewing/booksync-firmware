@@ -33,6 +33,7 @@ class OtaUpdateActivity : public Activity {
   void runUpdateInstall();
 
  public:
+  tailnet_service_job_t networkJob() const override { return TAILNET_JOB_UPDATE; }
   explicit OtaUpdateActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
       : Activity("OtaUpdate", renderer, mappedInput), updater() {}
   void onEnter() override;
