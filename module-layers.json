@@ -10342,6 +10342,10 @@
       "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
       "role": "interface"
     },
+    "src/booksync/interface/FinishRecovery.h": {
+      "role": "interface",
+      "rationale": "F20 neutral immutable recovery snapshot and scoped actions; simulator-only foreground presentation with no service, storage or transport access."
+    },
     "src/booksync/interface/HomeLayout.h": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O.",
       "role": "interface"
@@ -12193,6 +12197,14 @@
       ],
       "rationale": "F30: bounded OTA feed decoding and release trust verification; no Library writer, live feed, UI or installer.",
       "role": "system"
+    },
+    "src/booksync/system/FinishRecoveryScreen.cpp": {
+      "role": "system",
+      "rationale": "F20 simulator-gated foreground recovery renderer and ActivityManager bridge. Consumes only immutable Library values and neutral actions; no storage or server calls."
+    },
+    "src/booksync/system/FinishRecoveryScreen.h": {
+      "role": "system",
+      "rationale": "F20 simulator-gated foreground recovery renderer and ActivityManager bridge. Consumes only immutable Library values and neutral actions; no storage or server calls."
     },
     "src/booksync/system/LibrarySync.cpp": {
       "includes": [
@@ -14929,6 +14941,7 @@
         "../../test/simulator/DustWidgetScenario.h",
         "../../test/simulator/EditorScenario.h",
         "../../test/simulator/FilePublishScenario.h",
+        "../../test/simulator/FinishRecoveryScenario.h",
         "../../test/simulator/FinishScenario.h",
         "../../test/simulator/GlyphWidgetScenario.h",
         "../../test/simulator/GoalWidgetScenario.h",

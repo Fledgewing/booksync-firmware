@@ -54,6 +54,7 @@
 #include "../../test/simulator/EditorScenario.h"
 #include "../../test/simulator/FilePublishScenario.h"
 #include "../../test/simulator/FinishScenario.h"
+#include "../../test/simulator/FinishRecoveryScenario.h"
 #include "../../test/simulator/GlyphWidgetScenario.h"
 #include "../../test/simulator/GoalWidgetScenario.h"
 #include "../../test/simulator/HighlightWidgetScenario.h"
@@ -12225,6 +12226,7 @@ void runSimulatorSmokeTestTick() {
   if (yearAgoWidgetScenario::tick()) return;
   if (achievementsWidgetScenario::tick()) return;
   if (dustWidgetScenario::tick()) return;
+  if (finishRecoveryScenario::tick()) return;
   if (reminderUiScenario::tick()) return;
   if (presentationKitScenario::tick()) return;
   if (timeWidgetScenario::tick()) return;
