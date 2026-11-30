@@ -40,6 +40,7 @@ void scan() {
   result.networkCount = 0;
   result.more = false;
   if (count < 0) {
+    LOG_ERR("BSC", "Wi-Fi scan did not complete");
     result.scene = S::WifiFailed;
     return;
   }
@@ -115,6 +116,7 @@ void run(void*) {
       const char* password = work.entry.password.data();
       if (!*password && saved) password = saved->password.c_str();
       if (!HalConnections::join(work.network.data(), password, permit)) {
+        if (permit()) LOG_ERR("BSC", "Selected Wi-Fi network could not connect");
         result.scene = S::WifiFailed;
         break;
       }
@@ -163,6 +165,7 @@ void run(void*) {
     case A::Pair:
     case A::Check: {
       if (!savedJoin()) {
+        if (permit()) LOG_ERR("BSC", "Pairing needs an available saved Wi-Fi connection");
         result.scene = S::PairNoWifi;
         break;
       }
@@ -180,8 +183,10 @@ void run(void*) {
         result.link.fill(0);
       } else if (status == TAILNET_NEEDS_LOGIN && tailnet_login_url(result.link.data(), result.link.size()))
         result.scene = work.command.action == A::Check ? S::PairUnapproved : S::PairScan;
-      else
+      else {
+        LOG_ERR("BSC", "Private pairing did not complete: status=%u", unsigned(status));
         result.scene = S::PairFailed;
+      }
       break;
     }
     case A::Route:
@@ -210,6 +215,7 @@ void run(void*) {
       while (permit() && tailnet_joined() && uint32_t(millis() - began) < 5000) delay(20);
       result.paired = tailnet_joined();
       result.link.fill(0);
+      if (result.paired) LOG_ERR("BSC", "Unpair did not complete before its deadline");
       result.scene = result.paired ? S::PairFailed : S::PrivateRepair;
       break;
     }
