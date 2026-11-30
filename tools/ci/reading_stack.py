@@ -163,3 +163,6 @@ def bounded_http_sdk_frame(node_env, node):
         "-fstack-usage", "-Wstack-usage=2304", "-Werror=stack-usage=2304",
     ])
 env.AddBuildMiddleware(bounded_http_sdk_frame, "*/HalHttp.cpp")
+
+# Emit and enforce the owned update activity's presentation/control frames.
+env.AddBuildMiddleware(bounded_native_application_frame, "*/UpdateScreen.cpp")
