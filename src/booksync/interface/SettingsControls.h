@@ -8,6 +8,8 @@ enum class SettingsGroup : uint8_t { Display, Calibration, Lines, Shortcuts, Lig
 struct SettingsValues {
   std::array<uint8_t, 4> edges{};
   std::array<uint8_t, 2> corners{};
+  std::array<uint8_t, 4> defaultEdges{};
+  std::array<uint8_t, 2> defaultCorners{};
   uint16_t lightStart = 0xffff, lightEnd = 0xffff;
   uint8_t refresh = 0, lines = 0, backAction = 0;
   bool sunlight = false, schedule = false, restoreLight = false;
