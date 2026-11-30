@@ -1,5 +1,4 @@
 #include "Bootstrap.h"
-#include "RecoveryScreen.h"
 
 #include <FreeInkUIGfxRenderer.h>
 #include <HalStorage.h>
@@ -17,6 +16,7 @@
 
 #include "CrossPointState.h"
 #include "NativeWord.h"
+#include "RecoveryScreen.h"
 #include "booksync/import/Activation.h"
 #include "booksync/services/ServerAdapter.h"
 #ifndef SIMULATOR
@@ -40,6 +40,7 @@
 #include "ReadingGate.h"
 #include "RecentBooksStore.h"
 #include "ReminderSettingsScreen.h"
+#include "StorageScreen.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/LocalLibrary.h"
@@ -130,7 +131,7 @@ class HomeSettingsActivity final : public Activity {
   SyncStatus sync = SyncStatus::Idle;
   bool syncUnavailable = false, wasReading = true;
   const bool returnEditor;
-  static constexpr uint8_t entryCount = 10;
+  static constexpr uint8_t entryCount = 11;
   unsigned rowsPerPage(int top, int bottom) const {
     return std::max(1, std::min<int>(entryCount, (bottom - top - 40) / 56));
   }
@@ -144,7 +145,8 @@ class HomeSettingsActivity final : public Activity {
                                    StrId::STR_RECOVERY_RECOVERY_START_TITLE,
                                    StrId::STR_RECOVERY_REPORT_CLEAR_TITLE,
                                    StrId::STR_RECOVERY_FIRST_RUN_TITLE,
-                                   StrId::STR_RECOVERY_UPGRADE_NEWS_TITLE};
+                                   StrId::STR_RECOVERY_UPGRADE_NEWS_TITLE,
+                                   StrId::STR_RECOVERY_EXPORT_FAILED_ACTION_1};
     return labels[i];
   }
   void selectRecoveryEntry(unsigned i) {
@@ -161,7 +163,9 @@ class HomeSettingsActivity final : public Activity {
   }
 
   void performHomeSettingsAction() {
-    if (focus >= 4) {
+    if (focus == 10) {
+      showStorage(renderer,mappedInput,homeLibrary());
+    } else if (focus >= 4) {
       selectRecoveryEntry(focus);
     } else if (focus == 3) {
       // A child Home editor can retire admission before returning here.

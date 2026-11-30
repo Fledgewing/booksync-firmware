@@ -7,6 +7,7 @@
 
 #include <cstdio>
 
+#include "StorageScreen.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "booksync/system/AccountScreen.h"
@@ -107,9 +108,12 @@ class RecoveryActivity final : public Activity {
   }
   void dispatch(RecoveryAction action) {
     const auto previous = cached.scene;
-    if (previous == RecoveryScene::ExportFailed && action == RecoveryAction::Secondary &&
-        library.submit(Intent::OpenStorage) != CommandStatus::Accepted)
+    if (previous == RecoveryScene::ExportFailed && action == RecoveryAction::Secondary) {
+      // Keep the live owner, report, failure and Try again focus underneath the
+      // read-only child. Pop restores this exact view without retiring it.
+      if (showStorage(renderer, mappedInput, library)) focus = 0;
       return;
+    }
     if (library.recoveryAction({cached.owner, cached.revision, action}) != CommandStatus::Accepted) return;
     // Navigation is deferred until the service's durable checkpoint confirms retirement.
     destination = action == RecoveryAction::Secondary ? previous : RecoveryScene::Empty;
@@ -121,9 +125,6 @@ class RecoveryActivity final : public Activity {
       showServiceChoice(renderer, mappedInput, library);
     } else if (destination == RecoveryScene::News) {
       showUpgradeReview(renderer, mappedInput);
-    } else if (destination == RecoveryScene::ExportFailed) {
-      activityManager.popActivity();
-      // Storage navigation was admitted before the recovery view retired.
     } else if (cached.basic)
       activityManager.goHome();
     else

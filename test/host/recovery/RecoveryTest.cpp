@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "booksync/services/Recovery.h"
+#include "booksync/services/StorageStatus.h"
 using namespace booksync;
 namespace {
 struct Fixture {
@@ -316,4 +317,23 @@ TEST(RecoveryStore, PrototypeOrUnknownLedgerIsPreservedRatherThanFreshlyReplaced
   EXPECT_FALSE(store.save(value));
   EXPECT_EQ(card.files.at("/.booksync/recovery.v1"), "old prototype evidence");
   EXPECT_FALSE(Storage.exists("/.booksync/recovery.v2"));
+}
+
+TEST(RecoveryStorage, CardAndFreeSpaceDoNotConfuseUnavailableWithFull) {
+  const auto ready = projectStorageStatus(StorageCard::Ready, 1024, 256);
+  EXPECT_EQ(ready.card, StorageCard::Ready);
+  EXPECT_TRUE(ready.spaceKnown);
+  EXPECT_EQ(ready.freeBytes, 768u);
+  EXPECT_EQ(ready.totalBytes, 1024u);
+  EXPECT_TRUE(projectStorageStatus(StorageCard::Ready, 1024, 1024).spaceKnown);
+  EXPECT_EQ(projectStorageStatus(StorageCard::Ready, 1024, 1024).freeBytes, 0u);
+  EXPECT_FALSE(projectStorageStatus(StorageCard::Ready, 0, 0).spaceKnown);
+  EXPECT_FALSE(projectStorageStatus(StorageCard::Ready, 1024, 1025).spaceKnown);
+  for (auto card : {StorageCard::Missing, StorageCard::Unknown}) {
+    const auto absent = projectStorageStatus(card, 1024, 256);
+    EXPECT_EQ(absent.card, card);
+    EXPECT_FALSE(absent.spaceKnown);
+    EXPECT_EQ(absent.freeBytes, 0u);
+    EXPECT_EQ(absent.totalBytes, 0u);
+  }
 }

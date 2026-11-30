@@ -10596,6 +10596,10 @@
       "rationale": "F40w compact week/streak projections and immutable Home batch values; bounded worker-only F39 history, pure UI geometry, no transport or new writer.",
       "role": "interface"
     },
+    "src/booksync/interface/StorageStatus.h": {
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement.",
+      "role": "interface"
+    },
     "src/booksync/interface/SyncWidget.h": {
       "includes": [
         "booksync/interface/Delivery.h",
@@ -12238,6 +12242,14 @@
       "rationale": "F42 bounded main-loop sleep pass, immutable Library-only cached presentation and safe ownership retirement; no transport, extra framebuffer or new artwork.",
       "role": "services"
     },
+    "src/booksync/services/StorageStatus.cpp": {
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement.",
+      "role": "services"
+    },
+    "src/booksync/services/StorageStatus.h": {
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement.",
+      "role": "services"
+    },
     "src/booksync/services/SyncOwner.cpp": {
       "includes": [
         "Finish.h",
@@ -13401,6 +13413,14 @@
     },
     "src/booksync/system/SleepRuntime.h": {
       "rationale": "F42 bounded main-loop sleep pass, immutable Library-only cached presentation and safe ownership retirement; no transport, extra framebuffer or new artwork.",
+      "role": "system"
+    },
+    "src/booksync/system/StorageScreen.cpp": {
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement.",
+      "role": "system"
+    },
+    "src/booksync/system/StorageScreen.h": {
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement.",
       "role": "system"
     },
     "src/booksync/system/SyncRuntime.cpp": {

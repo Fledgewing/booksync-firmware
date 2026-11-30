@@ -7,7 +7,6 @@
 #include "BatteryWorker.h"
 #include "Clock.h"
 #include "DeviceBridge.h"
-#include "Recovery.h"
 #include "DustWorker.h"
 #include "LayoutGeometry.h"
 #include "LocalLibrary.h"
@@ -16,6 +15,7 @@
 #include "OfflineLibrary.h"
 #include "PersonalWorker.h"
 #include "Queries.h"
+#include "Recovery.h"
 #include "RemindersFacade.h"
 #include "SavedLookupPoolSource.h"
 #include "SdIndexSource.h"
@@ -114,6 +114,8 @@ std::unique_ptr<LocalState> local;
 SleepView currentSleep{};
 DeviceBridge* devices = nullptr;
 Recovery* recoveryService = nullptr;
+StorageStatus currentStorage{};
+StorageStatus (*readStorage)() = nullptr;
 bool deviceWanted = false;
 DustCapture* (*dustSource)() = nullptr;
 void (*dustChanged)() = nullptr;
@@ -676,7 +678,13 @@ class OfflineLibrary final : public Library {
   CommandStatus deviceCommand(DeviceCommand command) override {
     return devices ? devices->submit(command) : CommandStatus::Unavailable;
   }
+  StorageStatus storageStatus() const override { return currentStorage; }
   CommandStatus submit(Intent intent) override {
+    if (intent == Intent::OpenStorage) {
+      if (!readStorage) return CommandStatus::Unavailable;
+      currentStorage = readStorage();
+      return CommandStatus::Accepted;
+    }
     if (intent == Intent::Sync) {
       if (!accountPresentation.selectedService || !accountPresentation.syncReady || !syncPorts.request)
         return CommandStatus::Unavailable;
@@ -717,6 +725,7 @@ OfflineLibrary& shellLibrary() {
 }
 }  // namespace
 Library& offlineLibrary() { return shellLibrary(); }
+void bindStorageStatus(StorageStatus (*read)()) { readStorage = read; }
 void bindRecovery(Recovery* value) { recoveryService = value; }
 void publishSleepView(SleepView value) { currentSleep = value; }
 void bindReminderConnect(void (*callback)()) { reminderConnectHook = callback; }
