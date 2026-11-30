@@ -33,13 +33,7 @@ bool fakeStartFailure = false, fakeDrainHold = false, fakeReturnHold = false;
 Rect cardTargets[2];
 uint8_t cardScene = 255, cardFocus = 0;
 #endif
-bool cardTransferSupported() {
-#if (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) || defined(SIMULATOR_DEVICE_X4_PRO)
-  return CROSSINK_APP_CAP_USB_DRIVE;
-#else
-  return false;
-#endif
-}
+bool cardTransferSupported() { return CROSSINK_APP_CAP_USB_DRIVE; }
 void probeCardHealth() {
   cardFacts = {};
   cardFacts.usb = cardTransferSupported();
@@ -174,7 +168,7 @@ class CardControlActivity final : public Activity {
   uint8_t cardActions() const {
     return memo.scene == Scene::Returning ? 0
            : memo.scene == Scene::Confirm || memo.scene == Scene::Disconnect || memo.scene == Scene::Missing ||
-                   memo.scene == Scene::ReadOnly || memo.scene == Scene::Full
+                   memo.scene == Scene::ReadOnly || memo.scene == Scene::Full || memo.scene == Scene::Available
                ? 2
                : 1;
   }
@@ -185,8 +179,9 @@ class CardControlActivity final : public Activity {
       case Scene::Preparing:
       case Scene::Checking:
         return tr(STR_CANCEL);
-      case Scene::Waiting:
       case Scene::Available:
+        return I18N.get(i ? StrId::STR_C4_POWER_OFF : StrId::STR_BACK);
+      case Scene::Waiting:
       case Scene::Help:
         return tr(STR_BACK);
       case Scene::Active:
@@ -219,6 +214,9 @@ class CardControlActivity final : public Activity {
         break;
       case Scene::Disconnect:
         cardDispatch(i ? CardAction::ConfirmDisconnect : CardAction::KeepConnected);
+        break;
+      case Scene::Available:
+        cardDispatch(i ? CardAction::PowerOff : CardAction::Cancel);
         break;
       case Scene::Missing:
         if (i) {
@@ -351,10 +349,12 @@ class CardControlActivity final : public Activity {
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE), nullptr, false,
                 memo.scene == Scene::Returning ? tr(STR_C4_PLEASE_WAIT) : nullptr, memo.scene != Scene::Returning);
-    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
-                 I18N.get(memo.scene == Scene::Confirm || memo.scene == Scene::Disconnect    ? StrId::STR_C4_CHOICE
-                          : memo.scene == Scene::Preparing || memo.scene == Scene::Returning ? StrId::STR_C4_PLEASE_WAIT
-                                                                                             : StrId::STR_C4_READY));
+    static constexpr StrId tags[] = {StrId::STR_C4_CHOICE,     StrId::STR_C4_PLEASE_WAIT,     StrId::STR_C4_WAITING,
+                                     StrId::STR_C4_READY,      StrId::STR_C4_CHOICE,          StrId::STR_C4_ATTENTION,
+                                     StrId::STR_C4_NEXT_STEPS, StrId::STR_C4_ATTENTION,       StrId::STR_C4_ATTENTION,
+                                     StrId::STR_C4_NEXT_STEPS, StrId::STR_C4_UNAVAILABLE_CAP, StrId::STR_C4_PLEASE_WAIT,
+                                     StrId::STR_C4_NEXT_STEPS};
+    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, I18N.get(tags[unsigned(memo.scene)]));
     kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(26), c.width, f.unit(110)},
                    I18N.get(cardCopy[unsigned(memo.scene)].title), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, cardBodyTop(), c.width, f.unit(150)},
@@ -362,7 +362,10 @@ class CardControlActivity final : public Activity {
     const char* labels[] = {cardActionLabel(0), cardActionLabel(1)};
     if (cardActions()) kit::drawActions(renderer, f, f.actions(cardActionsTop(), cardActions()), labels, 0, focus);
     kit::footer(renderer, f, I18N.get(cardCopy[unsigned(memo.scene)].title),
-                f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT), tr(STR_C4_VERSION));
+                memo.scene == Scene::Returning ? tr(STR_C4_PAUSED)
+                : f.touch                      ? tr(STR_BOOKSYNC_FOOTER_HINT)
+                                               : tr(STR_SERIES_BUTTON_HINT),
+                tr(STR_C4_VERSION));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     painted = memo.revision;
   }

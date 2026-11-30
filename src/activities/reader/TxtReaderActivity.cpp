@@ -1462,9 +1462,9 @@ bool TxtReaderActivity::openReaderSettingsMenu() {
          self.requestUpdate();
          return true;
        },
-       [](void* c, uint64_t offset) {
+       [](void* c, uint64_t offset) -> uint32_t {
          auto& self = *static_cast<TxtReaderActivity*>(c);
-         if (self.pageOffsets.empty()) return 0u;
+         if (self.pageOffsets.empty()) return 0;
          const auto next = std::upper_bound(self.pageOffsets.begin(), self.pageOffsets.end(), offset);
          return uint32_t(std::max(0, int(next - self.pageOffsets.begin()) - 1) + 1);
        },
