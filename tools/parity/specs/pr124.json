@@ -1,0 +1,1094 @@
+{
+  "schema": 1,
+  "title": "PR #124 \u00b7 0.12 parity",
+  "after_runners": [
+    {
+      "name": "connections",
+      "script": "test/simulator/connections.py",
+      "profiles": [
+        "pro",
+        "x3",
+        "classic"
+      ]
+    }
+  ],
+  "before_runners": [
+    {
+      "name": "home",
+      "script": "test/simulator/home.py",
+      "profiles": [
+        "pro"
+      ],
+      "args": [
+        "{profile}"
+      ],
+      "collect": "reports/{profile}/home-captures"
+    }
+  ],
+  "rows": [
+    {
+      "id": "wifi-list",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state wifi-list",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-list .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-list .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-list .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/wifi-list.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/wifi-list.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/wifi-list.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "wifi-empty",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state wifi-empty",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-empty .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-empty .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-empty .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/wifi-empty.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/wifi-empty.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/wifi-empty.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "wifi-scan",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state wifi-scan",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-scan .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-scan .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-scan .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/wifi-scan.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/wifi-scan.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/wifi-scan.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "wifi-hidden",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state wifi-hidden",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-hidden .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-hidden .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-hidden .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/wifi-hidden.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/wifi-hidden.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/wifi-hidden.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "wifi-password",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state wifi-password",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-password .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-password .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-password .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/wifi-password.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/wifi-password.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/wifi-password.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "wifi-joining",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state wifi-joining",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-joining .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-joining .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-joining .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/wifi-joining.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/wifi-joining.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/wifi-joining.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "wifi-save",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state wifi-save",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-save .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-save .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-save .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/wifi-save.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/wifi-save.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/wifi-save.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "wifi-ready",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state wifi-ready",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-ready .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-ready .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-ready .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/wifi-ready.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/wifi-ready.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/wifi-ready.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "wifi-failed",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state wifi-failed",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-failed .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-failed .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-failed .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/wifi-failed.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/wifi-failed.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/wifi-failed.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "wifi-captive",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state wifi-captive",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-captive .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-captive .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-captive .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/wifi-captive.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/wifi-captive.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/wifi-captive.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "wifi-forget",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state wifi-forget",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-forget .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-forget .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#wifi-forget .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/wifi-forget.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/wifi-forget.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/wifi-forget.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "private-off",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state private-off",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#private-off .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#private-off .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#private-off .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/private-off.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/private-off.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/private-off.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pair-loading",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state pair-loading",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-loading .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-loading .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-loading .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/pair-loading.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/pair-loading.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/pair-loading.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pair-scan",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state pair-scan",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-scan .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-scan .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-scan .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/pair-scan.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/pair-scan.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/pair-scan.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pair-connected",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state pair-connected",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-connected .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-connected .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-connected .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/pair-connected.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/pair-connected.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/pair-connected.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pair-failed",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state pair-failed",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-failed .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-failed .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-failed .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/pair-failed.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/pair-failed.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/pair-failed.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pair-expired",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state pair-expired",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-expired .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-expired .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-expired .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/pair-expired.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/pair-expired.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/pair-expired.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "relay",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state relay",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#relay .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#relay .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#relay .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/relay.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/relay.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/relay.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "relay-regions",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state relay-regions",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#relay-regions .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#relay-regions .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#relay-regions .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/relay-regions.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/relay-regions.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/relay-regions.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "relay-empty",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state relay-empty",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#relay-empty .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#relay-empty .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#relay-empty .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/relay-empty.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/relay-empty.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/relay-empty.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "private-logout",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state private-logout",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#private-logout .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#private-logout .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#private-logout .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/private-logout.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/private-logout.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/private-logout.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "private-repair",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state private-repair",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#private-repair .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#private-repair .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#private-repair .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/private-repair.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/private-repair.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/private-repair.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "network-wait",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state network-wait",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#network-wait .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#network-wait .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#network-wait .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/network-wait.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/network-wait.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/network-wait.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "network-refused",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state network-refused",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#network-refused .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#network-refused .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#network-refused .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/network-refused.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/network-refused.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/network-refused.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "network-recover",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state network-recover",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#network-recover .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#network-recover .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#network-recover .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/network-recover.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/network-recover.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/network-recover.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pair-checking",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state pair-checking",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-checking .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-checking .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-checking .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/pair-checking.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/pair-checking.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/pair-checking.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pair-unapproved",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state pair-unapproved",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-unapproved .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-unapproved .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-unapproved .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/pair-unapproved.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/pair-unapproved.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/pair-unapproved.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pair-no-wifi",
+      "evidence": "docs/booksync/connections-parity.md:11-22; state pair-no-wifi",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-no-wifi .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-no-wifi .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pair-no-wifi .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/connections/pair-no-wifi.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/connections/pair-no-wifi.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/connections/pair-no-wifi.pgm",
+          "note": ""
+        }
+      }
+    }
+  ]
+}

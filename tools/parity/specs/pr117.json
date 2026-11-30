@@ -1,0 +1,2414 @@
+{
+  "schema": 1,
+  "title": "PR #117 \u00b7 0.12 parity",
+  "after_runners": [
+    {
+      "name": "catalog-surface",
+      "script": "test/simulator/catalog_surface.py",
+      "profiles": [
+        "pro",
+        "x3",
+        "classic"
+      ],
+      "args": [
+        "{profile}"
+      ],
+      "collect": "reports/{profile}/catalog-surface"
+    },
+    {
+      "name": "series-surfaces",
+      "script": "test/simulator/series_surfaces.py",
+      "profiles": [
+        "pro",
+        "x3",
+        "classic"
+      ],
+      "args": [
+        "{profile}"
+      ],
+      "collect": "reports/{profile}/series-surfaces"
+    }
+  ],
+  "before_runners": [
+    {
+      "name": "catalog-surface",
+      "script": "test/simulator/catalog_surface.py",
+      "profiles": [
+        "pro"
+      ],
+      "args": [
+        "{profile}"
+      ],
+      "collect": "reports/{profile}/catalog-surface"
+    },
+    {
+      "name": "series-surfaces",
+      "script": "test/simulator/series_surfaces.py",
+      "profiles": [
+        "pro"
+      ],
+      "args": [
+        "{profile}"
+      ],
+      "collect": "reports/{profile}/series-surfaces"
+    }
+  ],
+  "rows": [
+    {
+      "id": "library",
+      "evidence": "docs/booksync/parity-library-series.md: | `library` | `src/booksync/system/CatalogScreen.cpp:461` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/library.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/library.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/library.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/library.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "library-browse",
+      "evidence": "docs/booksync/parity-library-series.md: | `library-browse` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-browse .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-browse .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-browse .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/library-browse.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/library-browse.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/library-browse.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/library-browse.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "library-offline",
+      "evidence": "docs/booksync/parity-library-series.md: | `library-offline` | `src/booksync/system/CatalogScreen.cpp:461` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-offline .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-offline .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-offline .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/library-offline.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/library-offline.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/library-offline.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/library-offline.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "library-missing",
+      "evidence": "docs/booksync/parity-library-series.md: | `library-missing` | `src/booksync/system/CatalogScreen.cpp:461` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-missing .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-missing .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-missing .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/library-missing.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/library-missing.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/library-missing.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/library-missing.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "library-loading",
+      "evidence": "docs/booksync/parity-library-series.md: | `library-loading` | `src/booksync/system/CatalogScreen.cpp:461` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-loading .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-loading .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-loading .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/library-loading.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/library-loading.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/library-loading.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/library-loading.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "library-error",
+      "evidence": "docs/booksync/parity-library-series.md: | `library-error` | `src/booksync/system/CatalogScreen.cpp:461` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-error .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-error .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#library-error .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/library-error.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/library-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/library-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/library-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "authors",
+      "evidence": "docs/booksync/parity-library-series.md: | `authors` | `src/booksync/system/CatalogScreen.cpp:725` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#authors .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#authors .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#authors .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/authors.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/authors.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/authors.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/authors.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-groups",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-groups` | `src/booksync/system/CatalogScreen.cpp:589` | superseded by F36c (coordinator decision on PR #117; retain two cover-card entry) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#series-groups .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#series-groups .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#series-groups .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/series-groups.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-group-context.pgm",
+          "note": "Replaced by approved F36c Series entry; source specimen retained for visibility."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-group-context.pgm",
+          "note": "Replaced by approved F36c Series entry; source specimen retained for visibility."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-group-context.pgm",
+          "note": "Replaced by approved F36c Series entry; source specimen retained for visibility."
+        }
+      }
+    },
+    {
+      "id": "on-card",
+      "evidence": "docs/booksync/parity-library-series.md: | `on-card` | `src/booksync/system/CatalogScreen.cpp:725` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#on-card .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#on-card .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#on-card .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/on-card.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/on-card.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/on-card.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/on-card.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "lists",
+      "evidence": "docs/booksync/parity-library-series.md: | `lists` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#lists .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#lists .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#lists .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/lists.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/lists.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/lists.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/lists.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "scope",
+      "evidence": "docs/booksync/parity-library-series.md: | `scope` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#scope .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#scope .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#scope .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/scope.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/scope.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/scope.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/scope.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "list-page",
+      "evidence": "docs/booksync/parity-library-series.md: | `list-page` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-page .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-page .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-page .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/list-page.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/list-page.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/list-page.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/list-page.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "list-back",
+      "evidence": "docs/booksync/parity-library-series.md: | `list-back` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-back .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-back .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-back .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/list-back.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/list-back.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/list-back.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/list-back.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "list-empty",
+      "evidence": "docs/booksync/parity-library-series.md: | `list-empty` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-empty .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-empty .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-empty .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/list-empty.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/list-empty.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/list-empty.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/list-empty.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "list-missing",
+      "evidence": "docs/booksync/parity-library-series.md: | `list-missing` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-missing .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-missing .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-missing .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/list-missing.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/list-missing.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/list-missing.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/list-missing.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "list-incomplete",
+      "evidence": "docs/booksync/parity-library-series.md: | `list-incomplete` | `src/booksync/system/CatalogScreen.cpp:589` | superseded by F36c (coordinator decision on PR #117; retain two cover-card entry) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-incomplete .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-incomplete .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-incomplete .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/list-incomplete.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-group-context.pgm",
+          "note": "Replaced by approved F36c Series entry; source specimen retained for visibility."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-group-context.pgm",
+          "note": "Replaced by approved F36c Series entry; source specimen retained for visibility."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-group-context.pgm",
+          "note": "Replaced by approved F36c Series entry; source specimen retained for visibility."
+        }
+      }
+    },
+    {
+      "id": "list-error",
+      "evidence": "docs/booksync/parity-library-series.md: | `list-error` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-error .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-error .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-error .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/list-error.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/list-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/list-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/list-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "lists-unsupported",
+      "evidence": "docs/booksync/parity-library-series.md: | `lists-unsupported` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#lists-unsupported .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#lists-unsupported .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#lists-unsupported .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/lists-unsupported.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/lists-unsupported.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/lists-unsupported.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/lists-unsupported.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "download-options",
+      "evidence": "docs/booksync/parity-library-series.md: | `download-options` | `src/booksync/system/CatalogScreen.cpp:920` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-options .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-options .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-options .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/download-options.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/download-options.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/download-options.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/download-options.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "download-offline",
+      "evidence": "docs/booksync/parity-library-series.md: | `download-offline` | `src/booksync/system/CatalogScreen.cpp:920` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-offline .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-offline .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-offline .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/download-offline.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/download-offline.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/download-offline.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/download-offline.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "download-preparing",
+      "evidence": "docs/booksync/parity-library-series.md: | `download-preparing` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-preparing .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-preparing .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-preparing .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/download-preparing.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/download-preparing.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/download-preparing.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/download-preparing.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "download-progress",
+      "evidence": "docs/booksync/parity-library-series.md: | `download-progress` | `src/booksync/system/CatalogScreen.cpp:920` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-progress .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-progress .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-progress .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/download-progress.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/download-progress.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/download-progress.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/download-progress.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "download-unknown",
+      "evidence": "docs/booksync/parity-library-series.md: | `download-unknown` | `src/booksync/system/CatalogScreen.cpp:920` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-unknown .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-unknown .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-unknown .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/download-unknown.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/download-unknown.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/download-unknown.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/download-unknown.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "download-failed",
+      "evidence": "docs/booksync/parity-library-series.md: | `download-failed` | `src/booksync/system/CatalogScreen.cpp:920` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-failed .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-failed .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-failed .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/download-failed.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/download-failed.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/download-failed.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/download-failed.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "download-canceled",
+      "evidence": "docs/booksync/parity-library-series.md: | `download-canceled` | `src/booksync/system/CatalogScreen.cpp:920` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-canceled .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-canceled .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-canceled .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/download-canceled.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/download-canceled.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/download-canceled.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/download-canceled.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "download-unsupported",
+      "evidence": "docs/booksync/parity-library-series.md: | `download-unsupported` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-unsupported .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-unsupported .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-unsupported .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/download-unsupported.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/download-unsupported.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/download-unsupported.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/download-unsupported.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "download-login",
+      "evidence": "docs/booksync/parity-library-series.md: | `download-login` | `src/booksync/system/CatalogScreen.cpp:920` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-login .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-login .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-login .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/download-login.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/download-login.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/download-login.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/download-login.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "download-space",
+      "evidence": "docs/booksync/parity-library-series.md: | `download-space` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-space .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-space .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-space .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/download-space.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/download-space.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/download-space.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/download-space.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "download-access",
+      "evidence": "docs/booksync/parity-library-series.md: | `download-access` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-access .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-access .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#download-access .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/download-access.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/download-access.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/download-access.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/download-access.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "list-saved",
+      "evidence": "docs/booksync/parity-library-series.md: | `list-saved` | `src/booksync/system/CatalogScreen.cpp:725` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-saved .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-saved .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36a-library.html",
+          "selector": "#list-saved .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/catalog-surface/list-saved.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/catalog-surface/list-saved.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/catalog-surface/list-saved.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/catalog-surface/list-saved.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-group-context",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-group-context` | `src/booksync/system/CatalogScreen.cpp:589` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-group-context .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-group-context .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-group-context .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-group-context.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-group-context.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-group-context.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-group-context.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-ready",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-ready` | `src/booksync/system/SeriesScreen.cpp:440` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-ready .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-ready .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-ready .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-ready.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-ready.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-ready.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-ready.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-offline",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-offline` | `src/booksync/system/SeriesScreen.cpp:440` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-offline .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-offline .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-offline .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-offline.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-offline.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-offline.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-offline.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-incomplete",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-incomplete` | `src/booksync/system/SeriesScreen.cpp:440` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-incomplete .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-incomplete .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-incomplete .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-incomplete.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-incomplete.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-incomplete.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-incomplete.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-saved",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-saved` | `src/booksync/system/SeriesScreen.cpp:440` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-saved .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-saved .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-saved .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-saved.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-saved.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-saved.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-saved.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-unknown",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-unknown` | `src/booksync/system/SeriesScreen.cpp:440` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-unknown .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-unknown .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-unknown .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-unknown.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-unknown.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-unknown.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-unknown.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-loading",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-loading` | `src/booksync/system/SeriesScreen.cpp:440` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-loading .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-loading .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-loading .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-loading.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-loading.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-loading.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-loading.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-not-saved",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-not-saved` | `src/booksync/system/SeriesScreen.cpp:440` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-not-saved .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-not-saved .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-not-saved .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-not-saved.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-not-saved.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-not-saved.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-not-saved.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-empty",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-empty` | `src/booksync/system/SeriesScreen.cpp:440` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-empty .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-empty .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-empty .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-empty.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-empty.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-empty.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-empty.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-error",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-error` | `src/booksync/system/SeriesScreen.cpp:440` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-error .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-error .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-error .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-error.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-preview",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-preview` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-preview .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-preview .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-preview .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-preview.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-preview.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-preview.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-preview.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-offline-preview",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-offline-preview` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-offline-preview .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-offline-preview .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-offline-preview .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-offline-preview.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-offline-preview.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-offline-preview.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-offline-preview.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-gap",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-gap` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-gap .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-gap .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-gap .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-gap.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-gap.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-gap.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-gap.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-preview-ten",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-preview-ten` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-preview-ten .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-preview-ten .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-preview-ten .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-preview-ten.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-preview-ten.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-preview-ten.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-preview-ten.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-count",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-count` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-count .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-count .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-count .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-count.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-count.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-count.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-count.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-count-invalid",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-count-invalid` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-count-invalid .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-count-invalid .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-count-invalid .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-count-invalid.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-count-invalid.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-count-invalid.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-count-invalid.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-files",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-files` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-files .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-files .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-files .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-files.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-files.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-files.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-files.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-review",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-review` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-review .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-review .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-review .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-review.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-review.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-review.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-review.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-connect-failed",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-connect-failed` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-connect-failed .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-connect-failed .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-connect-failed .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-connect-failed.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-connect-failed.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-connect-failed.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-connect-failed.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-file-unavailable",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-file-unavailable` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-file-unavailable .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-file-unavailable .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-file-unavailable .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-file-unavailable.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-file-unavailable.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-file-unavailable.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-file-unavailable.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-preview-error",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-preview-error` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-preview-error .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-preview-error .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-preview-error .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-preview-error.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-preview-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-preview-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-preview-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-incomplete-notice",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-incomplete-notice` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-incomplete-notice .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-incomplete-notice .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-incomplete-notice .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-incomplete-notice.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-incomplete-notice.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-incomplete-notice.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-incomplete-notice.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-unavailable",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-unavailable` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-unavailable .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-unavailable .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-unavailable .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-unavailable.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-unavailable.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-unavailable.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-unavailable.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-no-eligible",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-no-eligible` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-no-eligible .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-no-eligible .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-no-eligible .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-no-eligible.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-no-eligible.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-no-eligible.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-no-eligible.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-queue",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-queue` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-queue .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-queue .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-queue .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-queue.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-queue.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-queue.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-queue.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-paused",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-paused` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-paused .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-paused .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-paused .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-paused.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-paused.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-paused.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-paused.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-auth",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-auth` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-auth .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-auth .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-auth .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-auth.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-auth.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-auth.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-auth.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-resume",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-resume` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-resume .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-resume .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-resume .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-resume.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-resume.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-resume.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-resume.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-file-error",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-file-error` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-file-error .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-file-error .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-file-error .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-file-error.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-file-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-file-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-file-error.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-row-canceled",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-row-canceled` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-row-canceled .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-row-canceled .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-row-canceled .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-row-canceled.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-row-canceled.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-row-canceled.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-row-canceled.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-canceled",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-canceled` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-canceled .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-canceled .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-canceled .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-canceled.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-canceled.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-canceled.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-canceled.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    },
+    {
+      "id": "series-complete",
+      "evidence": "docs/booksync/parity-library-series.md: | `series-complete` | `src/booksync/system/SeriesScreen.cpp:711` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-complete .devices > figure:nth-of-type(1) .screen"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-complete .devices > figure:nth-of-type(3) .screen"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/f36c-series.html",
+          "selector": "#series-complete .devices > figure:nth-of-type(2) .screen"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/series-surfaces/series-complete.pgm",
+          "note": "Actual base production-renderer fixture."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/series-surfaces/series-complete.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "x3": {
+          "path": "after/simulator-X3/series-surfaces/series-complete.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/series-surfaces/series-complete.pgm",
+          "note": "Normalized production renderer fixture; synthetic catalog values."
+        }
+      }
+    }
+  ]
+}

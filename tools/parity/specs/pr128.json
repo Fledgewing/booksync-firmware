@@ -1,0 +1,715 @@
+{
+  "schema": 1,
+  "title": "PR #128 \u00b7 0.12 parity",
+  "after_runners": [
+    {
+      "name": "updates",
+      "script": "test/simulator/update_ui.py",
+      "profiles": [
+        "pro",
+        "x3",
+        "classic"
+      ]
+    }
+  ],
+  "before_runners": [
+    {
+      "name": "settings",
+      "script": "test/simulator/settings_controls.py",
+      "profiles": [
+        "pro"
+      ],
+      "args": [
+        "{profile}",
+        "{out}",
+        "settings"
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "id": "update-ready",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-ready",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-ready .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-ready .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-ready .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/cancel/ready.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/cancel/ready.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/cancel/ready.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-download",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-download",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-download .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-download .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-download .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/cancel/download.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/cancel/download.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/cancel/download.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-check",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-check",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-check .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-check .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-check .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/cancel/check.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/cancel/check.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/cancel/check.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-space",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-space",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-space .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-space .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-space .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/space/space.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/space/space.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/space/space.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-network",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-network",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-network .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-network .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-network .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/network/network.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/network/network.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/network/network.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-deferred",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-deferred",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-deferred .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-deferred .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-deferred .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/deferred/deferred.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/deferred/deferred.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/deferred/deferred.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-confirm",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-confirm",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-confirm .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-confirm .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-confirm .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/install/confirm.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/install/confirm.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/install/confirm.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-install",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-install",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-install .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-install .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-install .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/install/install.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/install/install.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/install/install.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-restart",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-restart",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-restart .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-restart .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-restart .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/install/restart.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/install/restart.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/install/restart.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-signature",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-signature",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-signature .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-signature .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-signature .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/signature/signature.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/signature/signature.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/signature/signature.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-root",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-root",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-root .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-root .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-root .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/root/root.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/root/root.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/root/root.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-board",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-board",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-board .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-board .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-board .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/board/board.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/board/board.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/board/board.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-layout",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-layout",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-layout .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-layout .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-layout .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/layout/layout.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/layout/layout.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/layout/layout.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-interrupted",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-interrupted",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-interrupted .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-interrupted .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-interrupted .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/interrupted/interrupted.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/interrupted/interrupted.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/interrupted/interrupted.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-rollback",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-rollback",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-rollback .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-rollback .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-rollback .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/success/rollback.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/success/rollback.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/success/rollback.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-no-rollback",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-no-rollback",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-no-rollback .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-no-rollback .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-no-rollback .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/no-rollback/no-rollback.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/no-rollback/no-rollback.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/no-rollback/no-rollback.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-success",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-success",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-success .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-success .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-success .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/success/success.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/success/success.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/success/success.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "update-rollback-progress",
+      "evidence": "docs/booksync/parity-connections-settings.md:56-73; docs/booksync/sl-C3-update-service.md owned B3 presentation; state update-rollback-progress",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-rollback-progress .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-rollback-progress .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#update-rollback-progress .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/settings/hub.pgm",
+          "note": "Actual base Settings hub captured by the existing controls runner; this base has no owned Updates screen route."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/updates/success/rollback-progress.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/updates/success/rollback-progress.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/updates/success/rollback-progress.pgm",
+          "note": ""
+        }
+      }
+    }
+  ]
+}

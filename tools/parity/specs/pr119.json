@@ -1,0 +1,423 @@
+{
+  "schema": 1,
+  "title": "PR #119 \u00b7 0.12 parity",
+  "after_runners": [
+    {
+      "name": "account-password",
+      "script": "test/simulator/account_password.py",
+      "profiles": [
+        "pro",
+        "x3",
+        "classic"
+      ]
+    },
+    {
+      "name": "account-forms",
+      "script": "test/simulator/account_forms.py",
+      "profiles": [
+        "pro",
+        "x3",
+        "classic"
+      ],
+      "args": [
+        "{profile}"
+      ],
+      "collect": "reports/{profile}/account-forms"
+    }
+  ],
+  "before_runners": [
+    {
+      "name": "account-forms",
+      "script": "test/simulator/account_forms.py",
+      "profiles": [
+        "pro"
+      ],
+      "args": [
+        "{profile}"
+      ],
+      "collect": "reports/{profile}/account-forms"
+    }
+  ],
+  "rows": [
+    {
+      "id": "account-out",
+      "evidence": "docs/booksync/C6-account-sign-in.md:95-110; production manual HTTP fixture",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-out .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-out .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-out .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/account-forms/account-out.pgm",
+          "note": "Actual base renderer fixture, without the later live manual adapter."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/account-password/account-out.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/account-password/account-out.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/account-password/account-out.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "account-in",
+      "evidence": "docs/booksync/C6-account-sign-in.md:95-110; production manual HTTP fixture",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-in .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-in .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-in .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/account-forms/account-in.pgm",
+          "note": "Actual base renderer fixture, without the later live manual adapter."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/account-password/account-in.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/account-password/account-in.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/account-password/account-in.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "account-manual",
+      "evidence": "docs/booksync/C6-account-sign-in.md:95-110; production manual HTTP fixture",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-manual .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-manual .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-manual .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/account-forms/account-manual.pgm",
+          "note": "Actual base renderer fixture, without the later live manual adapter."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/account-password/account-manual.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/account-password/account-manual.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/account-password/account-manual.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "account-busy",
+      "evidence": "docs/booksync/C6-account-sign-in.md:95-110; production manual HTTP fixture",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-busy .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-busy .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-busy .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/account-forms/account-busy.pgm",
+          "note": "Actual base renderer fixture, without the later live manual adapter."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/account-password/account-busy.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/account-password/account-busy.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/account-password/account-busy.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "account-phone",
+      "evidence": "docs/booksync/C6-account-sign-in.md:95-110; phone flow unimplemented; inherited renderer fixture only",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-phone .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-phone .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-phone .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/account-forms/account-phone.pgm",
+          "note": "Actual base renderer fixture, without the later live manual adapter."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/account-forms/account-phone.pgm",
+          "note": "Renderer-only synthetic state; no production phone issuer/approval route."
+        },
+        "x3": {
+          "path": "after/simulator-X3/account-forms/account-phone.pgm",
+          "note": "Renderer-only synthetic state; no production phone issuer/approval route."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/account-forms/account-phone.pgm",
+          "note": "Renderer-only synthetic state; no production phone issuer/approval route."
+        }
+      }
+    },
+    {
+      "id": "account-wait",
+      "evidence": "docs/booksync/C6-account-sign-in.md:95-110; phone flow unimplemented; inherited renderer fixture only",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-wait .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-wait .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-wait .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/account-forms/account-wait.pgm",
+          "note": "Actual base renderer fixture, without the later live manual adapter."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/account-forms/account-wait.pgm",
+          "note": "Renderer-only synthetic state; no production phone issuer/approval route."
+        },
+        "x3": {
+          "path": "after/simulator-X3/account-forms/account-wait.pgm",
+          "note": "Renderer-only synthetic state; no production phone issuer/approval route."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/account-forms/account-wait.pgm",
+          "note": "Renderer-only synthetic state; no production phone issuer/approval route."
+        }
+      }
+    },
+    {
+      "id": "account-expired",
+      "evidence": "docs/booksync/C6-account-sign-in.md:95-110; production manual HTTP fixture",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-expired .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-expired .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-expired .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/account-forms/account-expired.pgm",
+          "note": "Actual base renderer fixture, without the later live manual adapter."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/account-password/account-expired.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/account-password/account-expired.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/account-password/account-expired.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "account-failed",
+      "evidence": "docs/booksync/C6-account-sign-in.md:95-110; production manual HTTP fixture",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-failed .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-failed .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-failed .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/account-forms/account-failed.pgm",
+          "note": "Actual base renderer fixture, without the later live manual adapter."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/account-password/account-failed.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/account-password/account-failed.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/account-password/account-failed.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "account-two-step",
+      "evidence": "docs/booksync/C6-account-sign-in.md:95-110; phone flow unimplemented; inherited renderer fixture only",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-two-step .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-two-step .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-two-step .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/account-forms/account-two-step.pgm",
+          "note": "Actual base renderer fixture, without the later live manual adapter."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/account-forms/account-two-step.pgm",
+          "note": "Renderer-only synthetic state; no production phone issuer/approval route."
+        },
+        "x3": {
+          "path": "after/simulator-X3/account-forms/account-two-step.pgm",
+          "note": "Renderer-only synthetic state; no production phone issuer/approval route."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/account-forms/account-two-step.pgm",
+          "note": "Renderer-only synthetic state; no production phone issuer/approval route."
+        }
+      }
+    },
+    {
+      "id": "account-old",
+      "evidence": "docs/booksync/C6-account-sign-in.md:95-110; production manual HTTP fixture",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-old .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-old .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#account-old .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/account-forms/account-old.pgm",
+          "note": "Actual base renderer fixture, without the later live manual adapter."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/account-password/account-old.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/account-password/account-old.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/account-password/account-old.pgm",
+          "note": ""
+        }
+      }
+    }
+  ]
+}
