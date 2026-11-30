@@ -13,6 +13,8 @@
 
 - BookSync Home offers full device Settings and Sync now on X4 Pro, X4 Classic and X3, with visible sync progress and results.
 - User-started Wi-Fi selection, clock sync, downloads and file transfers hold typed network service leases across nested screens. Foreground C3 Wi-Fi retains the display with small radio buffers; reading still refuses networking.
+- BookSync Reminders and Rest your eyes use separated headings, readable two-line rows, branded Back navigation and rounded actions on X4 Pro.
+- BookSync service choice uses the approved getting-started context and keeps touch rows free of button focus outlines.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.
