@@ -106,6 +106,21 @@ inline bool tick() {
     if (scene && (!c || c->catalogPanel() != CatalogSurface::Panel::Dashboard)) std::_Exit(27);
     if (!scene && c && c->catalogLive()) std::_Exit(28);
     if (scene && std::getenv("BOOKSYNC_ALL_COVERS_PRESENT")) {
+      static unsigned wait = 0;
+      bool ready = c->catalogCoverCount() == 8;
+      for (uint8_t i = 0; ready && i < c->catalogCoverCount(); ++i) ready = bool(c->catalogCover(i).id);
+      if (!ready) {
+        if (++wait > 1400) {
+          unsigned readyRefs = 0;
+          for (uint8_t i = 0; i < c->catalogCoverCount(); ++i) readyRefs += bool(c->catalogCover(i).id);
+          LOG_ERR("BSC", "Gray Back timeout: scene=%u count=%u references=%u", scene, c->catalogCoverCount(),
+                  readyRefs);
+          std::_Exit(46);
+        }
+        frame = 10004;  // Let the bounded native cache worker finish after Home retired it.
+        return true;
+      }
+      wait = 0;
       if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered ||
           catalogSceneGrayCovers() != c->catalogCoverCount())
         std::_Exit(46);

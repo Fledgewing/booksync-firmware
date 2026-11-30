@@ -57,6 +57,7 @@ struct CachedCovers {
     BookKey key{};
     CoverBitmap bitmap{};
     uint64_t id = 0;
+    uint32_t retryAt = 0;
     bool used = false, pending = false;
   };
   std::array<Entry, 8> entries{};
@@ -64,7 +65,7 @@ struct CachedCovers {
   std::array<uint8_t, 256> palette{};
   std::array<uint32_t, CoverWidth> sums{};
   std::array<char, 640> path{};
-  uint32_t offset = 0, stride = 0, width = 0, height = 0;
+  uint32_t offset = 0, stride = 0, width = 0, height = 0, tick = 0;
   uint16_t line = 0, sampleLine = 0;
   uint8_t bpp = 0, active = 0, victim = 0;
   bool decoding = false, topDown = false, legacyTone = false;
@@ -402,7 +403,10 @@ class OfflineLibrary final : public Library {
     }
     auto& cache = *local->covers;
     for (auto& entry : cache.entries)
-      if (entry.used && entry.key == key) return CommandStatus::Accepted;
+      if (entry.used && entry.key == key) {
+        if (!entry.id && (!cache.decoding || &entry != &cache.entries[cache.active])) entry.pending = true;
+        return CommandStatus::Accepted;
+      }
     if (cache.decoding && cache.victim == cache.active) cache.victim = (cache.victim + 1) % cache.entries.size();
     auto& entry = cache.entries[cache.victim];
     entry.key = key;
@@ -1121,17 +1125,28 @@ void workCachedCover(LocalState& state) {
   if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) return;
   if (!state.covers || state.openReady) return;
   auto& cache = *state.covers;
+  ++cache.tick;
   auto& index = selectedRemote() ? state.remote->index() : state.index;
   if (!cache.decoding) {
     unsigned slot = 0;
-    while (slot < cache.entries.size() && !cache.entries[slot].pending) ++slot;
+    while (slot < cache.entries.size()) {
+      const auto& entry = cache.entries[slot];
+      if (entry.pending || (entry.used && !entry.id && entry.retryAt && int32_t(cache.tick - entry.retryAt) >= 0))
+        break;
+      ++slot;
+    }
     if (slot == cache.entries.size()) return;
     cache.active = slot;
     auto& entry = cache.entries[slot];
     entry.pending = false;
+    entry.retryAt = 0;
     if (!index.read(entry.key, state.openRecord) || (selectedRemote() && !storage::valid(state.openRecord.source)) ||
-        !state.openRecord.path[0] || !FsHelpers::hasEpubExtension(std::string_view(state.openRecord.path.data())))
+        !state.openRecord.path[0] || !FsHelpers::hasEpubExtension(std::string_view(state.openRecord.path.data()))) {
+      // Local binding can arrive after the dashboard publication (e.g. after
+      // Home recreated the index). Retry at most once per 256 worker ticks.
+      entry.retryAt = (cache.tick + 256) | 1;
       return;
+    }
     // Reuse the native EPUB cache identity and legacy-path resolver. These
     // bounded path strings are cold intent setup, never a row/paint hot path.
     const auto root = Epub::resolveCachePathForFilePath(state.openRecord.path.data(), "/.crosspoint");
@@ -1146,7 +1161,10 @@ void workCachedCover(LocalState& state) {
         }
       }
     }
-    if (!file) return;  // An absent cached cover is the normal placeholder case.
+    if (!file) {
+      entry.retryAt = (cache.tick + 256) | 1;  // Native cache may be generated after this intent.
+      return;
+    }
     uint8_t header[54]{};
     bool ok = file.read(header, sizeof(header)) == sizeof(header) && header[0] == 'B' && header[1] == 'M' &&
               coverNumber(header + 14, 4) >= 40 && coverNumber(header + 14, 4) <= 124 &&
