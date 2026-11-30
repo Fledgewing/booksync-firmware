@@ -84,7 +84,7 @@ void initializeRecovery(bool panic, uint8_t resetCategory) {
       if (!std::strcmp(facts, "ready")) return projectStorageStatus(StorageCard::Ready, 59600000000ull, 24700000000ull);
       if (!std::strcmp(facts, "low")) return projectStorageStatus(StorageCard::Ready, 59600000000ull, 59000000000ull);
       if (!std::strcmp(facts, "missing")) return projectStorageStatus(StorageCard::Missing, 0, 0);
-      return StorageStatus{};
+      return projectStorageStatus(StorageCard::Unknown, 59600000000ull, UINT64_MAX);
     }
 #endif
     if (!Storage.ready()) {
@@ -103,9 +103,10 @@ void initializeRecovery(bool panic, uint8_t resetCategory) {
     // Native HAL returns UINT64_MAX for a failed query; the projector rejects it.
     used = Storage.usedBytes();
 #else
-    if (!Storage.usedBytes(used)) return StorageStatus{};
+    if (!Storage.usedBytes(used)) return projectStorageStatus(StorageCard::Unknown, Storage.totalBytes(), UINT64_MAX);
 #endif
-    return projectStorageStatus(StorageCard::Ready, Storage.totalBytes(), used);
+    const auto total = Storage.totalBytes();
+    return projectStorageStatus(used <= total ? StorageCard::Ready : StorageCard::Unknown, total, used);
   });
 }
 void workRecovery() {

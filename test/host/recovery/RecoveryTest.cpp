@@ -338,7 +338,7 @@ TEST(RecoveryStorage, CardAndFreeSpaceDoNotConfuseUnavailableWithFull) {
     EXPECT_EQ(absent.card, card);
     EXPECT_FALSE(absent.spaceKnown);
     EXPECT_EQ(absent.freeBytes, 0u);
-    EXPECT_EQ(absent.totalBytes, 0u);
+    EXPECT_EQ(absent.totalBytes, card == StorageCard::Missing ? 0u : 1024u);
   }
 }
 
@@ -352,4 +352,15 @@ TEST(RecoveryStorage, AttentionIncludesMissingUnknownAndTenPercentFreeWithoutOve
   EXPECT_FALSE(projectStorageStatus(StorageCard::Ready, 1000, 0).needsAttention);
   EXPECT_FALSE(projectStorageStatus(StorageCard::Ready, UINT64_MAX, 0).needsAttention);
   EXPECT_TRUE(projectStorageStatus(StorageCard::Ready, UINT64_MAX, UINT64_MAX - 1).needsAttention);
+}
+
+TEST(RecoveryStorage, KeepsKnownTotalWhenFreeSpaceIsUnavailable) {
+  for (auto card : {StorageCard::Ready, StorageCard::Unknown}) {
+    const auto status = projectStorageStatus(card, 59600000000ull, UINT64_MAX);
+    EXPECT_EQ(status.totalBytes, 59600000000ull);
+    EXPECT_FALSE(status.spaceKnown);
+    EXPECT_TRUE(status.needsAttention);
+    EXPECT_EQ(status.freeBytes, 0u);
+  }
+  EXPECT_EQ(projectStorageStatus(StorageCard::Missing, 59600000000ull, 0).totalBytes, 0u);
 }
