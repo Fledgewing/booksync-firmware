@@ -15,6 +15,7 @@
 #include "SeriesScreen.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "booksync/services/CoverRaster.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/system/NetworkPhase.h"
 #include "booksync/ui/Catalog.h"
@@ -388,17 +389,23 @@ class CatalogActivity final : public Activity {
       }
       return;
     }
-    // Scale the bounded cached 1-bit thumbnail directly into the sole renderer;
-    // no decoder, path lookup, temporary framebuffer or allocation during paint.
-    const int stride = (bitmap->width + 7) / 8;
-    for (int y = 1; y + 1 < r.height; ++y) {
-      const int sy = y * bitmap->height / r.height;
-      for (int x = 1; x + 1 < r.width; ++x) {
-        const int sx = x * bitmap->width / r.width;
-        if (!(bitmap->pixels[sy * stride + sx / 8] & (0x80 >> (sx % 8)))) renderer.drawPixel(r.x + x, r.y + y);
+    // Contain the whole cover; filter its dither pattern before quantizing
+    // at the final display size, rather than stretching / point-sampling it.
+    const auto size = cover::fit(bitmap->width, bitmap->height, r.width - 2, r.height - 2);
+    const int left = r.x + (r.width - size.width) / 2, top = r.y + (r.height - size.height) / 2;
+    for (unsigned y = 0; y < size.height; ++y)
+      for (unsigned x = 0; x < size.width; ++x)
+        if (cover::black(cover::gray(*bitmap, x, y, size), x, y)) renderer.drawPixel(left + x, top + y);
+#ifdef SIMULATOR
+    if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY"))
+      if (FILE* trace = std::fopen(path, "a")) {
+        std::fprintf(trace, "cover-image %llu %u %u %d %d %u %u\n", static_cast<unsigned long long>(loaded_[index].id),
+                     bitmap->width, bitmap->height, left, top, size.width, size.height);
+        std::fclose(trace);
       }
-    }
+#endif
   }
+
   void icon(Rect r, uint8_t kind) const {
     const int x = r.x + r.width - catalogPixels(33), y = r.y + catalogPixels(9);
     auto stroke = [&](int a, int b, int c, int d) {

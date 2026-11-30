@@ -9,6 +9,7 @@
 
 #include "BatteryWorker.h"
 #include "Clock.h"
+#include "CoverRaster.h"
 #include "DeviceBridge.h"
 #include "DustWorker.h"
 #include "LayoutGeometry.h"
@@ -60,9 +61,10 @@ struct CachedCovers {
   std::array<Entry, 8> entries{};
   std::array<uint8_t, 2048> row{};
   std::array<uint8_t, 256> palette{};
+  std::array<uint32_t, CoverWidth> sums{};
   std::array<char, 640> path{};
   uint32_t offset = 0, stride = 0, width = 0, height = 0;
-  uint16_t line = 0;
+  uint16_t line = 0, sampleLine = 0;
   uint8_t bpp = 0, active = 0, victim = 0;
   bool decoding = false, topDown = false;
 };
@@ -1154,27 +1156,47 @@ void workCachedCover(LocalState& state) {
       return;
     }
     entry.bitmap.pixels.fill(255);
-    entry.bitmap.width = CoverWidth;
-    entry.bitmap.height = CoverHeight;
-    cache.line = 0;
+    const auto size = cover::fit(cache.width, cache.height, CoverWidth, CoverHeight);
+    entry.bitmap.width = size.width;
+    entry.bitmap.height = size.height;
+    cache.line = cache.sampleLine = 0;
+    cache.sums.fill(0);
     cache.decoding = true;
   }
   auto& entry = cache.entries[cache.active];
   auto file = Storage.open(cache.path.data(), O_RDONLY);
   bool ok = bool(file);
-  for (unsigned n = 0; ok && n < 8 && cache.line < CoverHeight; ++n, ++cache.line) {
-    const auto sy = uint32_t(cache.line) * cache.height / CoverHeight;
+  // Eight source-row reads per tick, even for a full-size cached cover.
+  const auto width = entry.bitmap.width, height = entry.bitmap.height;
+  for (unsigned n = 0; ok && n < 8 && cache.line < height; ++n) {
+    const uint32_t y0 = uint32_t(cache.line) * cache.height, y1 = uint32_t(cache.line + 1) * cache.height;
+    const auto sy = cache.sampleLine;
     ok = file.seekSet(cache.offset + (cache.topDown ? sy : cache.height - 1 - sy) * cache.stride) &&
          file.read(cache.row.data(), cache.stride) == int(cache.stride);
     if (!ok) break;
-    for (unsigned x = 0; x < CoverWidth; ++x) {
-      const auto bit = (uint32_t(x) * cache.width / CoverWidth) * cache.bpp;
-      const auto color = (cache.row[bit / 8] >> (8 - cache.bpp - bit % 8)) & ((1u << cache.bpp) - 1);
-      if (cache.palette[color] < 128) entry.bitmap.pixels[cache.line * (CoverWidth / 8) + x / 8] &= ~(0x80 >> (x % 8));
+    const auto wy = cover::overlap(y0, y1, sy, height);
+    for (unsigned x = 0; x < width; ++x) {
+      const uint32_t x0 = x * cache.width, x1 = (x + 1) * cache.width;
+      uint32_t sum = 0;
+      for (auto sx = x0 / width; sx < (x1 + width - 1) / width; ++sx) {
+        const auto bit = sx * cache.bpp;
+        const auto color = (cache.row[bit / 8] >> (8 - cache.bpp - bit % 8)) & ((1u << cache.bpp) - 1);
+        sum += cache.palette[color] * cover::overlap(x0, x1, sx, width);
+      }
+      cache.sums[x] += sum * wy;
+    }
+    if (++cache.sampleLine == (y1 + height - 1) / height) {
+      const auto area = cache.width * cache.height;
+      for (unsigned x = 0; x < width; ++x)
+        if (cover::black(uint8_t((cache.sums[x] + area / 2) / area), x, cache.line))
+          entry.bitmap.pixels[cache.line * ((width + 7) / 8) + x / 8] &= ~(0x80 >> (x % 8));
+      ++cache.line;
+      cache.sampleLine = uint32_t(cache.line) * cache.height / height;
+      cache.sums.fill(0);
     }
   }
   ok = file.close() && ok;
-  if (!ok || cache.line == CoverHeight) {
+  if (!ok || cache.line == height) {
     cache.decoding = false;
     if (ok && nextCachedCover != UINT64_MAX)
       entry.id = ++nextCachedCover;

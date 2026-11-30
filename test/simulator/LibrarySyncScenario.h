@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <BookmarkStore.h>
+#include <Epub.h>
 #include <Logging.h>
 #include <TrustedTime.h>
 
@@ -35,6 +36,24 @@ inline void runLibrarySyncScenario() {
             recovered ? "PASS" : "FAIL");
     std::fflush(nullptr);
     std::_Exit(recovered ? 0 : 1);
+  }
+  if (const char* paths = std::getenv("BOOKSYNC_NATIVE_COVER_PATHS")) {
+    const auto output = std::filesystem::path(std::getenv("BOOKSYNC_LIVE_CATALOG_CAPTURES")) / "native-covers";
+    std::filesystem::create_directories(output);
+    unsigned n = 0;
+    for (std::string_view rest(paths); !rest.empty();) {
+      const auto end = rest.find('\n');
+      const std::string path(rest.substr(0, end));
+      Epub epub(path, "/.crosspoint");
+      // Exercise the actual JPEG/PNG decoder, scaler and ditherer used on device.
+      if (!epub.load(true, true, Epub::XLocationLoadMode::Skip) || !epub.generateCoverBmp(false)) std::_Exit(42);
+      std::filesystem::copy_file(std::string(std::getenv("CROSSPOINT_SIM_SD")) + epub.getCoverBmpPath(false),
+                                 output / (std::to_string(n++) + ".bmp"),
+                                 std::filesystem::copy_options::overwrite_existing);
+      if (end == rest.npos) break;
+      rest.remove_prefix(end + 1);
+    }
+    LOG_INF("BSC", "Native JPEG/PNG cover cache generation PASS: %u images", n);
   }
   static Account account(defaultServerAdapter());
   static CredentialCapture capture;
@@ -101,9 +120,9 @@ inline void runLibrarySyncScenario() {
       static CoverBitmap bitmap;
       const auto key = result.entries[0].book.key;
       ok = library.requestCover(key) == CommandStatus::Accepted;
-      for (unsigned n = 0; n < 256 && !library.coverReference(key).id; ++n) workLocalLibrary();
-      ok = ok && library.readCover(library.coverReference(key), bitmap) && bitmap.width == CoverWidth &&
-           bitmap.height == CoverHeight;
+      for (unsigned n = 0; n < 2048 && !library.coverReference(key).id; ++n) workLocalLibrary();
+      ok = ok && library.readCover(library.coverReference(key), bitmap) && bitmap.width && bitmap.width <= CoverWidth &&
+           bitmap.height && bitmap.height <= CoverHeight;
       LOG_INF("BSC", "Live native cached cover %s", ok ? "PASS" : "FAIL");
     }
     if (ok) {

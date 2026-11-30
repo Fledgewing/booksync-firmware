@@ -30,7 +30,8 @@ inline bool tick() {
     if (!c || c->catalogState() == CatalogSurface::State::Loading) return true;
     if (c->catalogState() == CatalogSurface::State::Error || c->catalogState() == CatalogSurface::State::Unsupported)
       std::_Exit(22);
-    if (!scene && c->catalogCoverCount() && frame < 250) return true;
+    if (!scene && c->catalogCoverCount() && frame < (std::getenv("BOOKSYNC_REALISTIC_COVERS") ? 1400 : 250))
+      return true;
     if (scene == 4 && (c->catalogPanel() != CatalogSurface::Panel::Books || c->catalogRoot() != CatalogRoot::All))
       std::_Exit(30);
     if (scene == 2 && c->catalogResult().membershipComplete) std::_Exit(23);

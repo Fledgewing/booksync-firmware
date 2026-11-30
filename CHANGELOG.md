@@ -24,6 +24,8 @@
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+- BookSync Library preserves cover proportions and filters cached dithering before final-size rendering; grayscale cached covers retain midtones.
+
 - BookSync Library uses cached native covers or titled serif placeholders, clean numbered row thumbnails, aligned Back/title baselines and known author page totals.
 - Missing book titles and hash identifiers use the neutral “Untitled” label.
 

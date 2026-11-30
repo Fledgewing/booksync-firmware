@@ -16,7 +16,8 @@ import kit
 state = Path(os.environ["BOOKSYNC_E2E_STATE"])
 ports = json.loads((state / "ports.json").read_text())
 base = "http://127.0.0.1:" + str(ports["app"])
-manifest = json.loads((state / "manifest.json").read_text())
+catalog = Path(os.environ.get("BOOKSYNC_REVIEW_CATALOG", str(state)))
+manifest = json.loads((catalog / "manifest.json").read_text())
 admin = kit.Admin(base=base, token=(state / "admin-token").read_text().strip())
 run_id = uuid.uuid4().hex[:10]
 folder = "/data/review-library-" + run_id
@@ -48,7 +49,7 @@ print("Isolated review library created", flush=True)
 user = None
 try:
     for book in manifest["books"]:
-        admin.upload(libid, state / "library" / book["file"])
+        admin.upload(libid, catalog / "library" / book["file"])
     print("Clean EPUB uploads completed", flush=True)
     deadline = time.monotonic() + 240
     while time.monotonic() < deadline:

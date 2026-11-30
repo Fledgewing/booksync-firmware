@@ -29,13 +29,15 @@ if "BOOKSYNC_REVIEW_USER" not in os.environ:
     )
     raise SystemExit(result.returncode)
 state = Path(os.environ["BOOKSYNC_E2E_STATE"])
-manifest = json.loads((state / "manifest.json").read_text())
+catalog = Path(os.environ.get("BOOKSYNC_REVIEW_CATALOG", str(state)))
+manifest = json.loads((catalog / "manifest.json").read_text())
 ports = json.loads((state / "ports.json").read_text())
 origin = "http://127.0.0.1:" + str(ports["app"])
-user = manifest["kosync"]["username"]
-key = hashlib.md5(manifest["kosync"]["password"].encode()).hexdigest()
-user = os.environ.get("BOOKSYNC_REVIEW_USER", user)
-key = os.environ.get("BOOKSYNC_REVIEW_KEY", key)
+user = os.environ.get("BOOKSYNC_REVIEW_USER")
+key = os.environ.get("BOOKSYNC_REVIEW_KEY")
+if not user:
+    user = manifest["kosync"]["username"]
+    key = hashlib.md5(manifest["kosync"]["password"].encode()).hexdigest()
 clean = os.environ.get("BOOKSYNC_REVIEW_CLEAN") == "1"
 request = urllib.request.Request(
     origin + "/api/v1/koreader/plugin/catalog/dashboard",
@@ -56,15 +58,15 @@ with tempfile.TemporaryDirectory(prefix="booksync-live-catalog-") as directory:
     sd = Path(directory) / "sd"
     sd.mkdir()
     shutil.copyfile(
-        state / "library" / manifest["books"][1]["file"], sd / "Synthetic.epub"
+        catalog / "library" / manifest["books"][1]["file"], sd / "Synthetic.epub"
     )
-    if clean:
+    if clean and not os.environ.get("BOOKSYNC_REALISTIC_COVERS"):
         import struct
 
         for i, book in enumerate(manifest["books"]):
             name = "/Synthetic.epub" if i == 1 else "/" + book["file"]
             if i != 1:
-                shutil.copyfile(state / "library" / book["file"], sd / name[1:])
+                shutil.copyfile(catalog / "library" / book["file"], sd / name[1:])
             # Native cover cache, produced as a small valid one-bit BMP fixture.
             h = 14695981039346656037
             for byte in name.encode():
@@ -76,7 +78,7 @@ with tempfile.TemporaryDirectory(prefix="booksync-live-catalog-") as directory:
             # PNG contract is 8-bit grayscale with filter zero.
             import zipfile, zlib
 
-            with zipfile.ZipFile(state / "library" / book["file"]) as epub:
+            with zipfile.ZipFile(catalog / "library" / book["file"]) as epub:
                 if "OEBPS/cover.png" not in epub.namelist():
                     continue
                 png = epub.read("OEBPS/cover.png")
@@ -133,6 +135,11 @@ with tempfile.TemporaryDirectory(prefix="booksync-live-catalog-") as directory:
         BOOKSYNC_LIVE_CATALOG_CAPTURES=str(out),
         BOOKSYNC_KIT_GEOMETRY=str(out / "kit-geometry.txt"),
     )
+    if os.environ.get("BOOKSYNC_REALISTIC_COVERS"):
+        env["BOOKSYNC_NATIVE_COVER_PATHS"] = "\n".join(
+            "/Synthetic.epub" if i == 1 else "/" + book["file"]
+            for i, book in enumerate(manifest["books"])
+        )
     env.update({"BOOKSYNC_EXPECT_" + k: str(v) for k, v in expected.items()})
     run = subprocess.run(
         [str(root / ".pio/build" / profile / "program")],
@@ -143,7 +150,12 @@ with tempfile.TemporaryDirectory(prefix="booksync-live-catalog-") as directory:
         timeout=300,
     )
     log = run.stdout + run.stderr
-    for value in (manifest["kosync"]["password"], key, origin, str(Path.home())):
+    for value in (
+        manifest.get("kosync", {}).get("password", "[absent]"),
+        key,
+        origin,
+        str(Path.home()),
+    ):
         log = log.replace(value, "[redacted]")
     (out / "live-catalog.log").write_text(log)
     if run.returncode or "BookSync live catalog PASS" not in log:
