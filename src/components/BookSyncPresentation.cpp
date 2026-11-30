@@ -9,6 +9,7 @@
 #ifdef SIMULATOR
 #include <cstdlib>
 #endif
+#include "AppCapabilities.h"
 #include "UITheme.h"
 #include "fontIds.h"
 namespace BookSyncPresentation {
@@ -93,8 +94,14 @@ Frame frame(const GfxRenderer& r, bool touch, bool textDevice) {
 int font(Type type, bool textDevice) {
   switch (type) {
     case Type::Title:
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+      // The bundled C3 image also serves X4, whose serif path must keep a
+      // registered face without retaining the S3-only title asset.
+      return textDevice ? UI_12_FONT_ID : BITTER_14_FONT_ID;
+#else
       // CSS .title is 28px. BITTER_14 is a 29.17px reader face at 150 DPI.
       return textDevice ? UI_12_FONT_ID : BOOKSYNC_TITLE_FONT_ID;
+#endif
     case Type::Label:
       return BOOKSYNC_LABEL_FONT_ID;
     case Type::SurfaceTitle:

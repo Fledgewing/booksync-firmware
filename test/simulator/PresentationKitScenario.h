@@ -16,6 +16,14 @@ inline bool tick() {
   RenderLock lock;
   const auto f = kit::frame(renderer, mappedInputManager.hasTouch(), gpio.deviceIsX3());
   const auto c = f.content();
+  if (f.textDevice) {
+    // The same C3 image can boot an older X4, which requests a serif title.
+    // A role excluded from C3 registration must not return a missing font.
+    const int id = kit::font(kit::Type::Title, false);
+    const int width = renderer.getTextWidth(id, "No room for more saved changes", EpdFontFamily::BOLD);
+    if (width <= 0 || renderer.getLineHeight(id) <= 0) std::_Exit(44);
+    std::printf("C3 X4 title fallback: width=%d, registered face PASS\n", width);
+  }
   // Pinned Orbify mockups.html c8c514c5: .title is bold 28px with no
   // tracking, inside 480 - 2*18 = 444px. Exercise production measurement
   // and wrapping; checking only clip bounds would accept the old two lines.

@@ -24,7 +24,10 @@ bezel-safe content can be slightly narrower. The mockup browser resolves its
 serif stack to Iowan Old Style; Bitter remains the existing firmware serif,
 so glyph shapes are not an exact face match. Do not label that as an approved
 deviation. Reader fonts and converter defaults are unchanged.
-X3 retains its installed sans title. Six compact Inter
+X3 retains its installed sans title. The older X4 in the bundled C3 image
+retains its existing Bitter reader title; the new title asset is S3-only.
+The component test checks that this non-X3 C3 role still resolves a registered
+font instead of returning an ID excluded from C3 startup. Six compact Inter
 role faces come from the retained TTF/converter (`--booksync-only`): body/brand
 18px, labels/actions about 17px, values 14px, and captions/sections 12px. An explicit 144-DPI
 conversion maps 9pt/6pt to the mockup's 18px/12px; labels use the retained 150-DPI
