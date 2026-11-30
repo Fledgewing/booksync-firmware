@@ -3,6 +3,7 @@
 #include "SettingsControlScenario.h"
 #include "booksync/system/SettingsSecurityRuntime.h"
 #include "booksync/system/SettingsSecurityScreen.h"
+#include "components/BookSyncPresentation.h"
 namespace settingsSecurityScenario {
 using namespace booksync;
 using settingsControlScenario::capture;
@@ -60,13 +61,26 @@ inline bool pressControl(unsigned index) {
   auto key = [](MappedInputManager::Button b) { mappedInputManager.simulatorInjectRelease(b); };
   if (index == 15) {
     static bool holding = false;
+    static unsigned long started = 0;
+#if CROSSINK_APP_CAP_TOUCH
+    const auto back = BookSyncPresentation::frame(renderer, true, false).back();
+#endif
     if (!holding) {
+#if CROSSINK_APP_CAP_TOUCH
+      mappedInputManager.simulatorInjectTouchDown(back.x + back.width / 2, back.y + back.height / 2);
+#else
       mappedInputManager.simulatorInjectPress(MappedInputManager::Button::Back);
+#endif
+      started = millis();
       holding = true;
       return false;
     }
-    if (mappedInputManager.getHeldTime() < 850) return false;
+    if (millis() - started < 850) return false;
+#if CROSSINK_APP_CAP_TOUCH
+    mappedInputManager.simulatorInjectTouchRelease(back.x + back.width / 2, back.y + back.height / 2);
+#else
     mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+#endif
     holding = false;
     return true;
   }
