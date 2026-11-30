@@ -36,13 +36,14 @@ inline void require(bool ok, const char* what) {
 class ConfirmingAdapter final : public ServerAdapter {
  public:
   std::atomic<unsigned> calls{0}, reconciled{0};
-  std::atomic<bool> prime{true}, release{false};
+  std::atomic<bool> prime{true}, release{false}, holdAdmission{true};
   std::array<char, SyncOwner::ScratchBytes> scratch{};  // Borrowed by the worker, never its task stack.
   Capabilities capabilities() const override { return {}; }
   Snapshot cachedSnapshot() const override { return {}; }
   AuthCapabilities authCapabilities() const override { return {true, true, true}; }
   AuthResult restoreLogin(const CredentialCapture&) override { return {AuthError::None, 1}; }
   CommandStatus deliver(const SyncWriterToken&, Intent) override { return CommandStatus::Unavailable; }
+  bool recoverSyncCopies(DeliveryTicket) override { return prime.load() || !holdAdmission.load(); }
   PhaseOutcome syncPhase(const SyncWriterToken&, const PhaseRequest& phase) override {
     if (phase.reconcile) ++reconciled;
     return PhaseOutcome::Confirmed;
@@ -167,7 +168,7 @@ inline bool tick() {
             "production runtime confirmed counts");
     capture(directory, "queue-status");
   }
-  if (f == 36 || f == 56 || f == 88 || f == 164) key(MappedInputManager::Button::Back);
+  if (f == 36 || f == 56 || f == 80 || f == 96 || f == 164) key(MappedInputManager::Button::Back);
   if (f == 40) {
     RenderLock lock;
     runtime.fill(52);
@@ -191,6 +192,11 @@ inline bool tick() {
   }
   if (f == 76 || f == 116) activate(0);
   if (f == 84) {
+    require(runtime.adapter.calls.load() == 0, "deferred sync has not launched a worker");
+    open();
+  }
+  if (f == 86) runtime.adapter.holdAdmission.store(false);
+  if (f == 92) {
     if (!librarySyncBusy() || runtime.adapter.calls.load() != 1) {
       --frame;
       return true;

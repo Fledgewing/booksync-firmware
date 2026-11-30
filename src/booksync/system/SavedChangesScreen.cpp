@@ -125,7 +125,12 @@ class SavedChangesActivity final : public Activity {
     wasReading = networkAdmission().isReading();
     setNetworkReading(activityManager.isReaderActivity() || !installNetworkMemory());
     controller.enterSaved(initial);
-    requestUpdate();
+    // A deferred request can already be Checking when the panel reopens.
+    // Finish that paint before the next main loop can readmit its worker.
+    if (controller.scene() == SavedChangesScene::Checking)
+      activityManager.requestUpdateAndWait();
+    else
+      requestUpdate();
   }
   void onExit() override {
     controller.back();
