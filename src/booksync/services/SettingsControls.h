@@ -7,15 +7,16 @@ struct SettingsControlPorts {
   void* context = nullptr;
   bool (*save)(void*, SettingsGroup, const SettingsValues&) = nullptr;
 };
-// Main-loop ownership. Submission and reads never touch storage. Only work()
+// Main-loop ownership. Submission and reads never touch storage. Only workControls()
 // writes; retirement invalidates commands from a closed screen. One fixed slot.
 class SettingsControls {
  public:
-  bool enter(SettingsValues);
-  void retire(uint64_t epoch);
-  SettingsControlView view() const { return view_; }
-  CommandStatus submit(const SettingsControlRequest&);
-  bool work(SettingsValues live, SettingsControlPorts);
+  bool enterControls(SettingsValues);
+  void retireControls(uint64_t epoch);
+  SettingsControlView controlView() const { return view_; }
+  CommandStatus submitControls(const SettingsControlRequest&);
+  bool workControls(SettingsValues live, SettingsControlPorts);
+
  private:
   SettingsControlView view_{};
   SettingsControlRequest pending_{};
