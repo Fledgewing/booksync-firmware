@@ -108,8 +108,28 @@ TEST(ControlPanel, ClosedViewCannotWriteOrRevive) {
   EXPECT_EQ(s.service.controlView().epoch, 0u);
 }
 TEST(ControlPanel, ShortcutsEditButtonUsesReadingMenuAction) {
- Source s; ControlPanel p(s); p.enterControlsPanel(); p.activateControlPanel(2);
- p.activateControlPanel(3); ASSERT_EQ(p.scene(), ControlScene::ShortcutChoice);
- p.activateControlPanel(1); p.activateControlPanel(3); s.work(); p.pollControlsPanel();
- EXPECT_EQ(s.service.controlView().saved.backAction, 30);
+  Source s;
+  ControlPanel p(s);
+  p.enterControlsPanel();
+  p.activateControlPanel(2);
+  p.activateControlPanel(3);
+  ASSERT_EQ(p.scene(), ControlScene::ShortcutChoice);
+  p.activateControlPanel(1);
+  p.activateControlPanel(3);
+  s.work();
+  p.pollControlsPanel();
+  EXPECT_EQ(s.service.controlView().saved.backAction, 30);
+}
+
+TEST(ControlPanel, UnsupportedSunlightLeavesDisplayOpenWithoutWriting) {
+  Source s;
+  ControlPanel p(s);
+  p.enterControlsPanel();
+  p.activateControlPanel(0);
+  p.activateControlPanel(1);
+  s.work();
+  p.pollControlsPanel();
+  EXPECT_EQ(p.scene(), ControlScene::Display);
+  EXPECT_FALSE(s.service.controlView().saved.sunlight);
+  EXPECT_EQ(s.service.controlView().write, SettingsWrite::None);
 }

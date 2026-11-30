@@ -78,9 +78,11 @@ void ControlPanel::activateControlPanel(uint8_t index) {
     case ControlScene::Display:
       if (index == 0)
         scene_ = ControlScene::Calibration;
-      else if (index == 1 && draft_.sunlightSupported) {
-        draft_.sunlight = !draft_.sunlight;
-        saveControlDraft(SettingsGroup::Display, scene_);
+      else if (index == 1) {
+        if (draft_.sunlightSupported) {
+          draft_.sunlight = !draft_.sunlight;
+          saveControlDraft(SettingsGroup::Display, scene_);
+        }
       } else if (index == 2) {
         draft_.refresh = (draft_.refresh + 1) % 6;
         saveControlDraft(SettingsGroup::Display, scene_);

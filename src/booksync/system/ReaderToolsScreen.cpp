@@ -441,6 +441,7 @@ class ReaderToolsActivity final : public Activity {
   }
   void onExit() override {
     tools.retireTools(memo.epoch, toolPorts());
+    if (source.retire) source.retire(source.context);
     bindReaderToolAccess({});
     definitionSource.reset();
     Activity::onExit();
@@ -529,6 +530,11 @@ class ReaderToolsActivity final : public Activity {
         value = memo.text.data();
       } else
         label = memo.dictionaryName.data();
+      char numbered[128];
+      if (f.textDevice) {
+        std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
+        label = numbered;
+      }
       kit::row(renderer, f, toolControl(i), label, value, !f.touch && focus == i, false,
                (memo.scene == S::DictionaryList || memo.scene == S::SearchMatches) && picked == i);
     }

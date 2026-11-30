@@ -17,6 +17,7 @@ inline bool press(unsigned i) {
     settingsControlScenario::injectTap(x, y);
     return true;
   }
+  require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "button focus fence");
   if (readerToolFocus() != i) {
     mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
     return false;

@@ -50,5 +50,5 @@ with tempfile.TemporaryDirectory(prefix='booksync-c4-') as temp:
                                             chunk(b'IDAT',zlib.compress(scan))+chunk(b'IEND',b''))
 frames,texts = check_geometry(geometry)
 (out/'metrics.json').write_text(json.dumps({'profile':profile,'frames':frames,'text_runs':texts,
-    'note':'Production Library, service, and stores; save failure injected at private port. No device or network access.'},indent=2)+'\n')
+    'note':'Production Library, services and retained stores; backend faults injected at private ports. No device or network access.'},indent=2)+'\n')
 print(f'C4 {profile}: real settings/Library/store transitions, Back and geometry PASS')
