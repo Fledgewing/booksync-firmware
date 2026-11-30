@@ -39,6 +39,8 @@ CommandStatus SavedChanges::request(SavedChangesRequest request) {
   return CommandStatus::Accepted;
 }
 void SavedChanges::inspect() {
+  const uint32_t confirmed = confirmed_;
+  confirmed_ = 0;  // One scan only, including failed scans; refresh cannot reuse delivery proof.
   SavedChangesSummary value;
   if (!ports_.inspect || !ports_.inspect(ports_.context, value) || !value.valid ||
       uint64_t(value.waiting) + value.review > UINT32_MAX) {
@@ -53,7 +55,9 @@ void SavedChanges::inspect() {
                   : value.near ? SavedChangesState::Near
                                : SavedChangesState::Ready;
     const uint64_t total = uint64_t(value.waiting) + value.review;
-    if (!value.full && !value.near && ((pressured_ && total < before_) || (wasRecovered && total == before_)))
+    if (!value.full && !value.near &&
+        ((confirmed && pressured_ && total < before_ && before_ - total <= confirmed) ||
+         (wasRecovered && total == before_)))
       view_.state = SavedChangesState::Recovered;
     pressured_ = value.full || value.near;
     before_ = value.waiting + value.review;
@@ -82,7 +86,8 @@ void SavedChanges::work() {
   } else
     inspect();
 }
-void SavedChanges::settled() {
+void SavedChanges::settled(uint32_t confirmedChanges) {
+  confirmed_ = confirmedChanges;
   syncing_ = false;
   pending_ = SavedChangesAction::Refresh;
   queued_ = true;

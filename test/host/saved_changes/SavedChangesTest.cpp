@@ -81,12 +81,12 @@ TEST_F(SavedChangesTest, FullNeverEvictsAndOnlyAcknowledgedFinishFreesCapacity) 
   for (unsigned p = 0; p < 5; ++p) ASSERT_EQ(journal.acknowledge(first, LifecyclePhase(p), "proof"), JournalResult::Ok);
   ASSERT_EQ(journal.finish(first), JournalResult::Ok);
   // Still near: no recovered claim until actual capacity pressure clears.
-  service.settled();
+  service.settled(1);
   service.work();
   EXPECT_EQ(service.savedChanges().state, SavedChangesState::Near);
   for (unsigned p = 0; p < 5; ++p) ASSERT_EQ(journal.acknowledge(2, LifecyclePhase(p), "proof"), JournalResult::Ok);
   ASSERT_EQ(journal.finish(2), JournalResult::Ok);
-  service.settled();
+  service.settled(1);
   service.work();
   EXPECT_EQ(service.savedChanges().state, SavedChangesState::Recovered);
   EXPECT_EQ(service.savedChanges().waiting, 3u);
@@ -213,4 +213,15 @@ TEST_F(SavedChangesTest, MissingConfiguredSyncOffersExistingAccountRouteOnce) {
   EXPECT_TRUE(controller.takeSavedAccount());
   EXPECT_FALSE(controller.takeSavedAccount());
   EXPECT_EQ(journal.pending(), 1);
+}
+
+TEST_F(SavedChangesTest, SmallerQueueWithoutOwnerRetirementNeverClaimsDelivery) {
+  for (unsigned i = 0; i < 5; ++i) append();
+  service.work();
+  ASSERT_EQ(service.savedChanges().state, SavedChangesState::Full);
+  // A changed card or external removal cannot establish remote delivery.
+  card.files.clear();
+  service.settled();
+  service.work();
+  EXPECT_NE(service.savedChanges().state, SavedChangesState::Recovered);
 }

@@ -3,8 +3,10 @@
 `SavedChanges` is the serialized policy service behind Library's cached
 `savedChanges()` and revision-bound `savedChangesAction()` methods. It has one
 command slot. UI acceptance never means delivery. `work()` must run with reading,
-network workers and paint excluded. `settled()` is called only after the existing
+network workers and paint excluded. `settled(confirmedChanges)` is called only after the existing
 sync worker has joined; the next inspection reads durable journal generations.
+Its bounded retirement count comes exclusively from SyncOwner Finished checkpoints
+after durable outgoing retirement, excluding inspection/preparation records.
 There is no second transport, queue writer or remote replay policy.
 
 Counts describe outgoing F07 records, not page turns or logical annotation totals.
@@ -22,8 +24,11 @@ Near means at least 80% of entry or byte capacity; full means no entry slot or n
 room for the smallest valid record plus its pre-reserved checkpoint (1051 bytes).
 Existing enqueue remains the authority for each concrete record's byte admission.
 No record is evicted. Saved-book opening remains independent of outgoing admission.
-Recovered requires pressure to clear and a lower validated outgoing count; it survives refresh until Done acknowledges the message. Owner
+Recovered requires pressure to clear and a lower validated outgoing count, with
+the reduction covered by that joined worker's confirmed retirements; it survives refresh until Done acknowledges the message. Owner
 retirement already requires phase acknowledgements plus adapter reconciliation.
+The proof is consumed by one inspection, including failure. Smaller queues after
+external file removal, card replacement or ordinary refresh do not establish delivery.
 Failure and unknown outcomes retain their journal bytes.
 
 The settings-reset port is separate from queue operations. It may report success

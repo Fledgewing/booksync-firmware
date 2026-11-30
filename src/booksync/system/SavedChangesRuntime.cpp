@@ -25,5 +25,5 @@ void savedChangesTick() {
   RenderLock lock;
   service.work();
 }
-void savedChangesSyncSettled() { service.settled(); }
+void savedChangesSyncSettled(uint32_t confirmedChanges) { service.settled(confirmedChanges); }
 }  // namespace booksync

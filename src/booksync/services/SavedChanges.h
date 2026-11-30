@@ -25,13 +25,13 @@ class SavedChanges final {
   SavedChangesView savedChanges() const { return view_; }
   CommandStatus request(SavedChangesRequest);
   void work();
-  void settled();  // Existing sync worker has joined; request fresh journal proof.
+  void settled(uint32_t confirmedChanges = 0);  // Joined owner supplies durable retirement proof.
  private:
   SavedChangesPorts ports_;
   SavedChangesView view_{};
   SavedChangesAction pending_ = SavedChangesAction::Refresh;
   bool queued_ = true, syncing_ = false, pressured_ = false;
-  uint32_t before_ = 0;
+  uint32_t before_ = 0, confirmed_ = 0;
   void inspect();
 };
 static_assert(sizeof(SavedChanges) <= 96);

@@ -48,14 +48,19 @@ class ConfirmingAdapter final : public ServerAdapter {
     if (phase.reconcile) ++reconciled;
     return PhaseOutcome::Confirmed;
   }
-  SyncWorkResult synchronize(Account&, const SyncWorkRequest& request, SyncPublication&) override {
+  SyncWorkResult synchronize(Account&, const SyncWorkRequest& request, SyncPublication& publication) override {
     ++calls;
     if (prime.load()) return SyncWorkResult::Complete;  // Empty automatic startup run, before seeding records.
     while (!release.load() && request.permitted()) std::this_thread::yield();
     if (!request.permitted()) return SyncWorkResult::Unavailable;
     LifecycleJournal journal(Paths);
     require(journal.recover() == JournalResult::Ok, "worker journal recovery");
-    SyncOwner owner(journal, *this, "synthetic", "account", scratch.data(), scratch.size());
+    SyncOwner owner(
+        journal, *this, "synthetic", "account", scratch.data(), scratch.size(),
+        [](SyncCheckpoint checkpoint, uint64_t, unsigned, void* context) {
+          if (checkpoint == SyncCheckpoint::Finished) ++*static_cast<uint32_t*>(context);
+        },
+        &publication.confirmedChanges);
     require(owner.activate() == SyncResult::Ready, "sole admitted owner");
     for (unsigned step = 0; step < 500 && journal.pending() > 2; ++step) {
       if (!request.permitted()) return SyncWorkResult::Unavailable;

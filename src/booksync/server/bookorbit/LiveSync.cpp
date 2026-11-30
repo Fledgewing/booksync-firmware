@@ -182,9 +182,12 @@ bool LiveSync::drain(bool inspection) {
     LOG_ERR("BSS", "Bounded queue walk unavailable");
     return false;
   }
-  SyncObserver observer = nullptr;
+  // Inspection records are local preparation, never outgoing delivery proof.
+  auto* confirmed = inspection ? nullptr : &publication_.confirmedChanges;
+  SyncObserver observer = [](SyncCheckpoint point, uint64_t, unsigned phase, void* context) {
+    auto* count = static_cast<uint32_t*>(context);
+    if (count && point == SyncCheckpoint::Finished && *count != UINT32_MAX) ++*count;
 #ifdef SIMULATOR
-  observer = [](SyncCheckpoint point, uint64_t, unsigned phase, void*) {
     const auto* requested = std::getenv("BOOKSYNC_LIBRARY_SYNC_PHASE_CUT");
     if (!requested) return;
     char actual[32];
@@ -196,10 +199,12 @@ bool LiveSync::drain(bool inspection) {
       std::fflush(nullptr);
       std::_Exit(86);
     }
-  };
+#else
+    (void)phase;
 #endif
+  };
   SyncOwner owner(*journal_, adapter_, scope_.server.data(), scope_.account.data(), journalScratch_.get(),
-                  SyncOwner::ScratchBytes, observer);
+                  SyncOwner::ScratchBytes, observer, confirmed);
   if (owner.activate() != SyncResult::Ready) return false;
   while (workerPermitted(this)) {
     uint64_t id = 0;
