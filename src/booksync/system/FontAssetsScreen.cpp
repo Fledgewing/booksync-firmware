@@ -18,6 +18,9 @@
 namespace booksync {
 namespace {
 namespace kit = BookSyncPresentation;
+// One <=216-byte process-lifetime transaction owner retains its epoch across
+// screen destruction. A later screen must reject requests from the old one.
+FontAssets activeFonts;
 #ifdef SIMULATOR
 Rect fontTargets[8];
 uint8_t fontScene = 255, fontFocus = 0;
@@ -86,7 +89,7 @@ bool applyFontAsset(void* context, uint16_t key, uint32_t catalog) {
   return false;
 }
 class FontAssetsActivity final : public Activity {
-  FontAssets fonts;
+  FontAssets& fonts;
   FontAssetsView memo{};
   uint64_t painted = 0;
   uint8_t focus = 0;
@@ -158,7 +161,7 @@ class FontAssetsActivity final : public Activity {
   }
 
  public:
-  FontAssetsActivity(GfxRenderer& r, MappedInputManager& i) : Activity("BookSync fonts", r, i) {}
+  FontAssetsActivity(GfxRenderer& r, MappedInputManager& i) : Activity("BookSync fonts", r, i), fonts(activeFonts) {}
   void onEnter() override {
     Activity::onEnter();
     RenderLock lock;
