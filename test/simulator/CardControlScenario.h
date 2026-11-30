@@ -42,7 +42,7 @@ inline bool tick() {
   const auto* out = std::getenv("BOOKSYNC_C4_CARD");
   if (!out) return false;
   static unsigned frame = 0, stage = 0, wait = 0;
-  static bool sent = false;
+  static bool sent = false, checkedExtra = false;
   mappedInputManager.simulatorClearInputFrame();
   auto key = [](MappedInputManager::Button b) { mappedInputManager.simulatorInjectRelease(b); };
   auto f = frame++;
@@ -133,6 +133,7 @@ inline bool tick() {
   }
   if (stage == 9) {
     require(cardControlScene() == uint8_t(CardScene::Help), "storage help");
+    capture(out, "storage-help");
     key(MappedInputManager::Button::Back);
     stage = 10;
     wait = 5;
@@ -160,7 +161,28 @@ inline bool tick() {
     wait = 5;
     return true;
   }
+  if (stage == 31) {
+    require(cardControlScene() == uint8_t(CardScene::Checking), "pending storage check");
+    capture(out, "card-checking");
+    key(MappedInputManager::Button::Back);
+    stage = 32;
+    wait = 5;
+    return true;
+  }
+  if (stage == 32) {
+    checkedExtra = true;
+    stage = 13;
+    return true;
+  }
   if (stage == 13) {
+    if (!checkedExtra) {
+      simulateCardHealth(4);
+      if (hubPress()) {
+        stage = 31;
+        wait = 8;
+      }
+      return true;
+    }
     simulateCardHealth(0);
     if (hubPress()) {
       stage = 14;

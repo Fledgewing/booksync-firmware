@@ -65,6 +65,7 @@ inline bool tick() {
   }
   if (stage == 3) {
     expect(S::Menu);
+    capture(out, "reader-tools-menu");
     if (press(0)) {
       stage = 4;
       wait = 6;
@@ -129,6 +130,7 @@ inline bool tick() {
       }
       return true;
     }
+    capture(out, "dictionary-entry");
     if (round == 0) simulateReaderToolFault(2);
     if (round == 2) simulateReaderToolFault(3);
     if (press(1)) {

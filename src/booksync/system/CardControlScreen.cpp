@@ -38,6 +38,9 @@ void probeCardHealth() {
   cardFacts = {};
   cardFacts.usb = cardTransferSupported();
   cardFacts.checked = false;
+#ifdef SIMULATOR
+  if (fakeHealth == 4) return;  // Pending backend probe; the service chooses Checking.
+#endif
   if (!networkAdmission().storageIdle() || librarySyncBusy()) return;
   cardFacts.checked = true;
   cardFacts.present = Storage.ready();
