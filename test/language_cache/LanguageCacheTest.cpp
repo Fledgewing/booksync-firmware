@@ -525,6 +525,10 @@ void compressedSchemaNames() {
   for (auto& key : keys) {
     key.name += 4;
     key.prefix = "STR_";
+    CHECK(hashParts(key.prefix,key.name)==key.hash);
+    CHECK(hash(english(key.id))==key.englishHash);
+    key.hash=hashParts(key.prefix,key.name);
+    key.englishHash=hash(english(key.id));
   }
   CHECK(put(compressed, document(), second) == Result::Ok);
   // The installed cache is byte-for-byte identical, including every checksum.

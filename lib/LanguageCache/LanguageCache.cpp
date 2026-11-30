@@ -437,11 +437,15 @@ bool formatSignature(const char* text, uint8_t* signature, size_t& count) {
 }
 }  // namespace
 
-uint64_t hash(const char* text) {
+uint64_t hashParts(const char* prefix, const char* suffix) {
   uint64_t value = 14695981039346656037ull;
-  for (const auto* p = reinterpret_cast<const uint8_t*>(text); *p; ++p) value = (value ^ *p) * 1099511628211ull;
+  for (const auto* part : {prefix, suffix}) {
+    if (!part) continue;
+    for (const auto* p = reinterpret_cast<const uint8_t*>(part); *p; ++p) value = (value ^ *p) * 1099511628211ull;
+  }
   return value;
 }
+uint64_t hash(const char* text) { return hashParts(nullptr, text); }
 bool validCode(const char* code) {
   const size_t n = std::strlen(code);
   if (!n || n >= CODE_SIZE || !letter(code[0])) return false;
