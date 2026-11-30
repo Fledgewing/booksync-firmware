@@ -384,3 +384,4 @@ add_subdirectory(host/card_controls)
 add_subdirectory(host/font_assets)
 
 add_subdirectory(host/reader_tools)
+add_subdirectory(host/recovery)
