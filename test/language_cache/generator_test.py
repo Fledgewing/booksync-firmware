@@ -54,3 +54,13 @@ with tempfile.TemporaryDirectory(prefix="crossink-language-generator-") as tempo
         assert len([n for n in names if n.startswith(".crossink/languages/")]) == 34
         assert json.loads(archive.read("manifest.json"))["firmware"] == "test"
 print("Generator and packaging passed: English-only dependency, legacy identities, and reproducible release archive")
+
+# Prefix selection is deterministic, bounded, and losslessly reconstructs names.
+keys = list(generator.parse_yaml_file(str(root / "lib/I18n/translations/english.yaml")))
+prefixes = generator.translation_key_prefixes(keys)
+assert prefixes == generator.translation_key_prefixes(keys) and len(prefixes) <= 128
+suffixes = [key[len(max((p for p in prefixes if key.startswith(p)), key=len)):] for key in keys]
+plain_bytes = sum(len(key) + 1 for key in set(keys))
+shared_bytes = sum(len(p) + 1 + 4 for p in prefixes) + sum(len(s) + 1 for s in set(suffixes))
+assert plain_bytes - shared_bytes > 10000
+print(f"Schema prefix storage: {plain_bytes - shared_bytes} fewer name bytes before linker suffix merging")

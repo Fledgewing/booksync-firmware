@@ -32,6 +32,7 @@ struct Key {
   const char* name;
   uint16_t id;
   bool formatted;
+  const char* prefix = nullptr;  // Optional flash prefix; name holds its suffix.
 };
 
 // All callbacks run on cold paths; no ownership is transferred.

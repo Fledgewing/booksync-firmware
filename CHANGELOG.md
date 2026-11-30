@@ -9,6 +9,8 @@
 
 ### Changed
 
+- SD language installation shares repeated translation-key prefixes in firmware while preserving existing language files and cached translations.
+
 - BookSync Home builds a profile-specific widget registry: X3 retains Continue reading, Book list and Browse within the unchanged firmware reserve; X4 keeps the approved compact widget set. The Home editor offers only built widgets.
 
 ### Security
