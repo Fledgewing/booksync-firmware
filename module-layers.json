@@ -16917,6 +16917,14 @@
       "includes": [],
       "rationale": "Native portal source; scanned alongside generated output for backend leakage.",
       "role": "retained-resource"
+    },
+    "src/booksync/services/AccountSignIn.h": {
+      "rationale": "C6 bounded staged account sign-in service; joined worker adoption, transient erasure, approval expiry and retired-form isolation; no vendor transport or UI.",
+      "role": "services"
+    },
+    "src/booksync/services/AccountSignIn.cpp": {
+      "rationale": "C6 bounded staged account sign-in service; joined worker adoption, transient erasure, approval expiry and retired-form isolation; no vendor transport or UI.",
+      "role": "services"
     }
   },
   "generators": {

@@ -1,4 +1,5 @@
-add_executable(booksync_account_test AccountTest.cpp
+add_executable(booksync_account_test AccountTest.cpp AccountSignInTest.cpp
+  ${REPO_ROOT}/src/booksync/services/AccountSignIn.cpp
   ${REPO_ROOT}/src/booksync/services/Account.cpp
   ${REPO_ROOT}/src/booksync/services/Delivery.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/Auth.cpp)
