@@ -44,6 +44,8 @@ uint32_t tailnet_generation(void);
 // it stopped; on starts it whenever WiFi is up.
 bool tailnet_enabled(void);
 void tailnet_set_enabled(bool enabled);
+// Fallible service seam; retained import/persistence helpers remain unchanged.
+bool tailnet_set_enabled_checked(bool enabled);
 
 // True once this reader has connected to a tailnet, until tailnet_logout().
 bool tailnet_joined(void);

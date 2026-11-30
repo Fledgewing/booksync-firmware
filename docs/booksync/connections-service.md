@@ -39,6 +39,8 @@ IDs, duplicate IDs and labels are validated. Invalid originals are retained;
 only a valid changed map replaces them. Persistence happens after MicroLink
 stops, before C3 frees its context. This is public routing metadata, not identity.
 Relay mode/fixed ID commit together before the cached choice is published.
+The frozen F03 identity helpers remain byte-identical; new UI writes use a
+separate fallible flag seam tested for open/set/commit failures.
 
 Sensitive log formats are dropped before formatting or forwarding to serial or
 the retained ring. The old approval-URL log is removed, and the ring's magic is
@@ -47,6 +49,9 @@ URLs are added to logs.
 
 The service/runtime use fixed bounded mailboxes instead of per-frame allocation;
 the UI allocates its cache and QR workspace once for its foreground lifetime.
+View resets clear caller-owned fields in place: embedded GCC otherwise creates
+a 544-byte aggregate temporary. Standalone pinned C3/S3 compilation measures
+service frames at 16–48 bytes; full image gates remain required.
 Actual image size, compiler stack frames and the unchanged 131,072-byte reserve
 must be measured for each physical image. Simulator heap numbers do not qualify
 ESP32 internal RAM, largest-block or task watermark budgets.

@@ -116,7 +116,8 @@ const char* NVS_KEY_LOGIN_URL = "login_url";  // the last login URL, for the log
 #endif
 
 uint8_t loadFlag(const char* key, std::atomic<int>& cache);
-bool storeFlag(const char* key, std::atomic<int>& cache, bool value);
+void storeFlag(const char* key, std::atomic<int>& cache, bool value);
+bool storeFlagChecked(const char* key, std::atomic<int>& cache, bool value);
 
 void setStatus(tailnet_status_t st) {
   if (s_status.exchange(st) != st) s_generation.fetch_add(1);
@@ -254,7 +255,19 @@ uint8_t loadFlag(const char* key, std::atomic<int>& cache) {
   return v ? 1 : 0;
 }
 
-bool storeFlag(const char* key, std::atomic<int>& cache, bool value) {
+void storeFlag(const char* key, std::atomic<int>& cache, bool value) {
+  if (loadFlag(key, cache) == (value ? 1 : 0)) return;
+  nvs_handle_t h;
+  if (nvs_open(NVS_NS, NVS_READWRITE, &h) == ESP_OK) {
+    nvs_set_u8(h, key, value ? 1 : 0);
+    nvs_commit(h);
+    nvs_close(h);
+  }
+  cache.store(value ? 1 : 0);
+  s_generation.fetch_add(1);
+}
+
+bool storeFlagChecked(const char* key, std::atomic<int>& cache, bool value) {
   if (loadFlag(key, cache) == (value ? 1 : 0)) return true;
   nvs_handle_t h;
   if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) { TLOGE("Private setting unavailable"); return false; }
@@ -271,6 +284,7 @@ bool loadEnabled() { return loadFlag(NVS_KEY_ENABLED, s_enabled) != 0; }
 
 // Owned by the shim worker while stopping, and read only by an admitted idle
 // Connections request. Fixed metadata workspaces avoid large stack frames.
+const char* NVS_KEY_RELAY_REGIONS = "relay_regions";
 tailnet::RelayRegionCache savedRegions, regionScratch;
 bool regionsLoaded = false;
 void loadRegions() {
@@ -279,7 +293,7 @@ void loadRegions() {
   nvs_handle_t h;
   size_t size = savedRegions.encoded.size();
   if (nvs_open(NVS_NS, NVS_READONLY, &h) == ESP_OK) {
-    if (nvs_get_blob(h, "relay_regions", savedRegions.encoded.data(), &size) != ESP_OK ||
+    if (nvs_get_blob(h, NVS_KEY_RELAY_REGIONS, savedRegions.encoded.data(), &size) != ESP_OK ||
         size != savedRegions.encoded.size() || !savedRegions.valid()) savedRegions.encoded.fill(0);
     nvs_close(h);
   }
@@ -293,7 +307,7 @@ void rememberRegions() {
   if (savedRegions.encoded == regionScratch.encoded) return;
   nvs_handle_t h;
   if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) { TLOGE("Region cache unavailable"); return; }
-  const bool ok = nvs_set_blob(h, "relay_regions", regionScratch.encoded.data(), regionScratch.encoded.size()) == ESP_OK &&
+  const bool ok = nvs_set_blob(h, NVS_KEY_RELAY_REGIONS, regionScratch.encoded.data(), regionScratch.encoded.size()) == ESP_OK &&
                   nvs_commit(h) == ESP_OK;
   nvs_close(h);
   if (ok) savedRegions = regionScratch;
@@ -606,7 +620,7 @@ void workerTask(void*) {
             s_ml = nullptr;
           }
           if (microlink_factory_reset() != ESP_OK) { TLOGE("Unpair reset failed"); break; }
-          if (!storeFlag(NVS_KEY_JOINED, s_joined, false)) break;
+          if (!storeFlagChecked(NVS_KEY_JOINED, s_joined, false)) break;
           TLOGW("Tailnet identity erased");
           break;
         case REQ_REPIN:
@@ -750,6 +764,12 @@ extern "C" uint32_t tailnet_ip(void) { return s_ip.load(); }
 extern "C" uint32_t tailnet_generation(void) { return s_generation.load(); }
 
 extern "C" bool tailnet_enabled(void) { return loadEnabled(); }
+
+extern "C" bool tailnet_set_enabled_checked(bool enabled) {
+  if (!storeFlagChecked(NVS_KEY_ENABLED, s_enabled, enabled)) return false;
+  post(REQ_RECHECK);
+  return true;
+}
 
 extern "C" void tailnet_set_enabled(bool enabled) {
   storeFlag(NVS_KEY_ENABLED, s_enabled, enabled);

@@ -232,7 +232,7 @@ class OfflineLibrary final : public Library {
     if (connections)
       connections->read(out);
     else
-      out = {};
+      out.clear();
   }
   CommandStatus connectionCommand(ConnectionCommand command, ConnectionEntry& entry) override {
     if (connections) return connections->submit(command, entry);

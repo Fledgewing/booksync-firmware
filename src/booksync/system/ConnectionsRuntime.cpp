@@ -167,8 +167,7 @@ void run(void*) {
         break;
       }
       result.wifi = true;
-      tailnet_set_enabled(true);
-      if (!tailnet_enabled()) {
+      if (!tailnet_set_enabled_checked(true)) {
         result.scene = S::PairFailed;
         break;
       }
