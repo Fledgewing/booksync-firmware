@@ -3,6 +3,8 @@
 #include "booksync/interface/Delivery.h"
 #include "booksync/interface/TimeWidgets.h"
 namespace booksync {
+// Main-loop published service state; acceptance alone is not completion.
+enum class SyncStatus : uint8_t { Idle, Waiting, Running, Complete, Failed };
 enum class SyncIssue : uint8_t { NoIssue, NotConnected, NoSavedResult, ClockUnknown, Unsupported };
 struct SyncWidget {
   TimeCardStatus status{sizeof(SyncWidget)};

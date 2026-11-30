@@ -17,6 +17,7 @@
 
 class NearbyBookTransferActivity final : public Activity {
  public:
+  tailnet_service_job_t networkJob() const override { return TAILNET_JOB_TRANSFER; }
   enum class Mode : uint8_t { Send, Receive };
 
   NearbyBookTransferActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, Mode mode,

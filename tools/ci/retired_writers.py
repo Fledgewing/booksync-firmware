@@ -93,12 +93,8 @@ def annotation_projection_symbols(symbols):
 def check(elf, nm='nm', map_path=None, environment=None):
     filt = str(nm).removesuffix('nm') + 'c++filt'
     symbols = demangle_symbols(subprocess.check_output([str(nm), '-C', str(elf)], text=True), filt)
-    # Full native Settings is retained for Pro touch recovery, but must not be
-    # rooted by BookSync's bounded button-profile Settings entry. Inspect live
-    # demangled ELF symbols: maps also list discarded input sections.
-    if environment in ('default', 'x4-classic') and re.search(
-            r'\bSettingsActivity\b|\bActivityManager::goToSettings\(', symbols):
-        raise RuntimeError('native Settings root linked into button image: ' + environment)
+    # Device Settings is intentionally reachable from Home on all reader profiles.
+    # The shared physical-image reserve gate still applies to its linked cost.
     if environment in ('default', 'x4-classic', 'x4-pro'):
         annotation = annotation_projection_symbols(symbols)
         if annotation:

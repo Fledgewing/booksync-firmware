@@ -18,6 +18,7 @@
 #include "RemindersFacade.h"
 #include "SavedLookupPoolSource.h"
 #include "SdIndexSource.h"
+#include "UpdateBinding.h"
 #include "WordWorker.h"
 #include "booksync/storage/LayoutStore.h"
 #include "widgets/AchievementsWorker.h"
@@ -125,6 +126,7 @@ bool personalHistoricDayKnown = false;
 bool wordLookupEnabled = false;
 AccountView accountPresentation{};
 LibrarySyncPorts syncPorts{};
+UpdateBinding updatePorts{};
 std::array<char, 129> savedServer{}, savedAccount{};
 DeliveryTicket savedCatalogOwner{};
 bool savedCatalogOnline = false;
@@ -258,6 +260,15 @@ class OfflineLibrary final : public Library {
     support.sleep = reminders && reminders->sleepAvailable();
     support.clockKnown = currentClock.known();
     return {true, true, false, support};
+  }
+  UpdateView updateView() const override {
+    return updatePorts.view ? updatePorts.view(updatePorts.context) : UpdateView{};
+  }
+  bool updateCommand(UpdateRequest r) override {
+    return updatePorts.command && updatePorts.command(updatePorts.context, r);
+  }
+  SyncStatus syncStatus() const override {
+    return syncPorts.status ? syncPorts.status(syncPorts.context) : SyncStatus::Idle;
   }
   SyncWidget syncWidget() const override { return local ? local->sync : SyncWidget{}; }
   void readTimeWidgets(TimeWidgetBatch& out) const override { out = local ? local->time : TimeWidgetBatch{}; }
@@ -643,6 +654,7 @@ OfflineLibrary& shellLibrary() {
 }
 }  // namespace
 Library& offlineLibrary() { return shellLibrary(); }
+void bindUpdates(UpdateBinding ports) { updatePorts = ports; }
 void publishSleepView(SleepView value) { currentSleep = value; }
 void bindReminderConnect(void (*callback)()) { reminderConnectHook = callback; }
 void bindReminderActivity(void (*callback)(ReminderActivity)) { reminderActivityHook = callback; }

@@ -163,7 +163,7 @@ def private_product_symbols(root):
         else:
             private.update(re.findall(r'\b(?:class|struct)\s+(\w+)', code))
             private.update(re.findall(r'(?<![.>])\b(\w+)\s*\([^;{}]*\)\s*(?:const\s*)?(?:override\s*)?[;{]', code))
-    keywords = {'if', 'for', 'while', 'switch', 'catch', 'sizeof', 'alignof', 'decltype', 'static_assert', 'return', 'new', 'delete', 'noexcept'}
+    keywords = {'if', 'for', 'while', 'switch', 'catch', 'sizeof', 'alignof', 'decltype', 'static_assert', 'return', 'new', 'delete', 'noexcept', 'int', 'unsigned', 'char', 'bool', 'long', 'short', 'float', 'double', 'void'}
     return private - public - keywords
 
 
