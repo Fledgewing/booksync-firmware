@@ -53,7 +53,10 @@ These must survive navigation and are fallibly allocated. Search buffers and
 projections are members, not repeated heap allocations or large stack arrays.
 C4 pure services stay outside C3 LTO and are compiled with the existing 256-byte stack-frame gate (measured C3 maximum: 96 bytes);
 native adapter frames are collected separately. Native simulator memory is not
-ESP32 heap/stack evidence.
+ESP32 heap/stack evidence. The measured C3 image is 6,409,632 bytes with 143,968
+bytes free, above the unchanged 131,072-byte reserve; linked static RAM is 93,172
+bytes. The report accepts only the verified resolved build directory for relocated
+objects; unrelated absolute paths and parent-directory escapes still fail.
 
 Focused host tests: 38 service/controller cases, plus 27 dictionary/DictZip cases.
 Language prefix generation, allocation and integration tests preserve schema

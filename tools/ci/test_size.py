@@ -81,6 +81,14 @@ class SizeTests(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     size.report('default')
 
+    def test_exact_resolved_build_root_keeps_absolute_path_guard(self):
+        def mapping(path):
+            return 'Linker script and memory map\n.flash.text\n 0x100 0x10 '+path+'\n'
+        root=Path('/tmp/c4-size-build/default').resolve()
+        self.assertEqual(map_objects(mapping(str(root/'src/reader.o')),root),{'src/reader.o':16})
+        for path in (str(root)+'-other/src/reader.o', str(root)+'/../outside.o', '/tmp/unknown/reader.o'):
+            with self.assertRaises(ValueError):map_objects(mapping(path),root)
+
     def test_allocated_map_objects_only(self):
         mapping = ('Discarded input sections\n .text 0x0 0x40 retired.o\n'
                    'Linker script and memory map\n.flash.text\n'
