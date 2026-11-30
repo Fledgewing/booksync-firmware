@@ -120,3 +120,12 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/WordWorker.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Buddy.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Highlight.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/NextStop.cpp")
+
+# C2 keeps journal payloads in storage and one small cached UI controller.
+# Collect the existing journal's frames without changing its historical budget.
+env.AddBuildMiddleware(finish_frames, "*/LifecycleJournal.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/services/SavedChanges.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/ui/saved_changes/Controller.cpp")
+env.AddBuildMiddleware(bounded_native_application_frame, "*/SavedChangesScan.cpp")
+env.AddBuildMiddleware(bounded_native_application_frame, "*/SavedChangesRuntime.cpp")
+env.AddBuildMiddleware(bounded_reminder_frame, "*/SavedChangesScreen.cpp")

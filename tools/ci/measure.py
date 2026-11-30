@@ -73,6 +73,16 @@ def main():
         for path in paths:
             reminder_frames.append(path.read_text())
     (out / 'reminders-stack-usage.txt').write_text(''.join(reminder_frames))
+    saved_change_frames = []
+    for area, name in (('services', 'SavedChanges'), ('storage', 'SavedChangesScan'),
+                       ('storage', 'LifecycleJournal'), ('system', 'SavedChangesRuntime'),
+                       ('system', 'SavedChangesScreen'), ('ui/saved_changes', 'Controller')):
+        paths = list((build / 'src/booksync' / area).glob(name + '*.su'))
+        if not paths:
+            raise SystemExit(f'missing saved-change stack evidence: {name}')
+        for path in paths:
+            saved_change_frames.append(path.read_text())
+    (out / 'saved-changes-stack-usage.txt').write_text(''.join(saved_change_frames))
     validate_partition_binary(build / 'partitions.bin', config)
     subprocess.run([sys.executable, str(root / 'tools/test/test-home-map.py'),
                     str(build / 'firmware.map')], check=True)
