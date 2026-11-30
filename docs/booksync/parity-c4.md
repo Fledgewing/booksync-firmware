@@ -60,7 +60,7 @@ bytes free, above the unchanged 131,072-byte reserve; linked static RAM is 93,17
 bytes. The report accepts only the verified resolved build directory for relocated
 objects; unrelated absolute paths and parent-directory escapes still fail.
 
-Focused host tests: 38 service/controller cases, plus 27 dictionary/DictZip cases.
+Focused host tests: 39 service/controller cases, plus 27 dictionary/DictZip cases.
 Language prefix generation, allocation and integration tests preserve schema
 hashes and byte-identical SD language caches. UI guard tests retain isolated
 compile/link and two offline boots; the only new public output-reference allowance
