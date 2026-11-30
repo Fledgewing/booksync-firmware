@@ -20,7 +20,7 @@ struct FlowPorts {
 // tick executes outside paint. No heap, tasks, URLs or signing input in UI values.
 class UpdateFlow final {
  public:
-  UpdateFlow(Update& policy, FlowPorts ports, version::Identity installed, update_pick::Channel channel);
+  UpdateFlow(Update& policy, const FlowPorts& ports, version::Identity installed, update_pick::Channel channel);
   ~UpdateFlow() { cancel(); }
   UpdateFlow(const UpdateFlow&) = delete;
   UpdateFlow& operator=(const UpdateFlow&) = delete;

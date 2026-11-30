@@ -68,3 +68,7 @@ target_sources(BookSyncHttpTest PRIVATE UpdateRuntimeTest.cpp
 # This target uses the shared in-memory card's faultable durability barrier;
 # the native firmware scenarios separately use actual POSIX directory barriers.
 set_property(SOURCE ${REPO_ROOT}/src/booksync/storage/FilePublish.cpp APPEND PROPERTY COMPILE_OPTIONS -USIMULATOR)
+
+# Exercise the shipping out-of-line HAL body with the faultable SDK transport.
+target_sources(BookSyncHttpTest PRIVATE ${REPO_ROOT}/lib/hal/HalHttp.cpp)
+target_compile_definitions(BookSyncHttpTest PRIVATE HAL_HTTP_OUT_OF_LINE)

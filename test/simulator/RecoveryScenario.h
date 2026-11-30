@@ -131,7 +131,7 @@ inline bool tick() {
       press(2);
     }
     if (f == 25) showHomeSettings(renderer, mappedInputManager);
-    if (f >= 35 && f <= 56 && (f - 35) % 3 == 0)
+    if (f >= 35 && f <= 62 && (f - 35) % 3 == 0)
       mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
     if (f == 65) capture(directory, "settings-entry");
     if (f == 70) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
@@ -251,12 +251,13 @@ inline bool tick() {
   const bool clearBack = !std::strcmp(mode, "clear-back");
   const bool confirmBack = !std::strcmp(mode, "confirm-back");
   const bool progressBack = !std::strcmp(mode, "progress-back");
-  const unsigned entry = (!std::strcmp(mode, "basic") || basicBack || activeBack)       ? 4
-                         : (!std::strcmp(mode, "clear") || clearBack)                   ? 5
-                         : (!std::strcmp(mode, "first") || !std::strcmp(mode, "setup")) ? 6
-                         : (!std::strcmp(mode, "news") || !std::strcmp(mode, "review")) ? 7
-                         : !std::strcmp(mode, "summary") || !std::strcmp(mode, "empty") ? 2
-                                                                                        : 3;
+  // Combined Home Settings preserves Widgets/Reminders/Settings/Sync first.
+  const unsigned entry = (!std::strcmp(mode, "basic") || basicBack || activeBack)       ? 6
+                         : (!std::strcmp(mode, "clear") || clearBack)                   ? 7
+                         : (!std::strcmp(mode, "first") || !std::strcmp(mode, "setup")) ? 8
+                         : (!std::strcmp(mode, "news") || !std::strcmp(mode, "review")) ? 9
+                         : !std::strcmp(mode, "summary") || !std::strcmp(mode, "empty") ? 4
+                                                                                        : 5;
   if (f >= 35 && f < 35 + entry * 3 && (f - 35) % 3 == 0)
     mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
   if (f == 65) capture(directory, "settings-entry");

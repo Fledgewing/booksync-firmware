@@ -11,7 +11,7 @@
 #include "Worker.h"
 namespace booksync::update {
 UpdateNetwork* UpdateNetwork::active_ = nullptr;
-UpdateNetwork::UpdateNetwork(FetchConfig config
+UpdateNetwork::UpdateNetwork(const FetchConfig& config
 #ifdef SIMULATOR
                              ,
                              FetchIo scripted

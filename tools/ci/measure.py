@@ -106,6 +106,42 @@ def main():
     if missing:
         raise SystemExit('missing final recovery stack evidence: ' + ', '.join(sorted(missing)))
     (out / 'recovery-stack-usage.txt').write_text(''.join(''.join(recovery_records[name]) for name in sorted(recovery_bounds)))
+    # C3 LTO defers some diagnostics. Recheck final frames as well as the
+    # compiler's per-TU gates; report the existing SDK chunk separately.
+    update_bounds = {'UpdateRuntime.cpp': 256, 'UpdateFlow.cpp': 256,
+                     'UpdateFetch.cpp': 256, 'UpdateStage.cpp': 256,
+                     'UpdateNetwork.cpp': 512, 'UpdateScreen.cpp': 512}
+    update_records = {}
+    def update_lines(paths, wanted):
+        for path in paths:
+            for line in path.read_text().splitlines():
+                fields = line.split('\t')
+                source = fields[0].split(':', 1)[0].replace('\\', '/')
+                name = source.rsplit('/', 1)[-1]
+                if name not in wanted or '/booksync/' not in '/' + source:
+                    continue
+                if len(fields) != 3 or not fields[1].isdigit() or fields[2] != 'static' or int(fields[1]) > update_bounds[name]:
+                    raise SystemExit('update application frame exceeds its unchanged gate: ' + line)
+                update_records.setdefault(name, []).append(line + '\n')
+    update_lines(sorted(build.glob('firmware.elf.ltrans*.su')), update_bounds)
+    update_lines(sorted((build / 'src/booksync').rglob('*.su')), set(update_bounds) - update_records.keys())
+    if set(update_bounds) - update_records.keys():
+        raise SystemExit('missing live update frame evidence: ' + ', '.join(sorted(set(update_bounds)-update_records.keys())))
+    (out / 'update-runtime-stack-usage.txt').write_text(''.join(''.join(update_records[name]) for name in sorted(update_bounds)))
+    sdk_records = []
+    sdk_paths = list(build.glob('firmware.elf.ltrans*.su')) + list(build.rglob('HalHttp.cpp.su'))
+    for path in sdk_paths:
+        for line in path.read_text().splitlines():
+            fields = line.split('\t')
+            source = fields[0].split(':', 1)[0].replace('\\', '/').rsplit('/', 1)[-1]
+            if source not in ('HalHttp.cpp', 'HalHttpOpen.h', 'SecureHttpClient.h'):
+                continue
+            if len(fields)!=3 or not fields[1].isdigit() or fields[2]!='static' or int(fields[1])>2304:
+                raise SystemExit('shared SDK HTTP frame exceeds its explicit 2304-byte gate: '+line)
+            sdk_records.append(line+'\n')
+    if not sdk_records:
+        raise SystemExit('missing shared SDK HTTP frame evidence')
+    (out / 'http-sdk-stack-usage.txt').write_text(''.join(sdk_records))
     validate_partition_binary(build / 'partitions.bin', config)
     subprocess.run([sys.executable, str(root / 'tools/test/test-home-map.py'),
                     str(build / 'firmware.map')], check=True)

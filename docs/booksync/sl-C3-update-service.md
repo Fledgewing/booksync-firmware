@@ -237,3 +237,23 @@ hashes, and failed board/layout/signature checks leave the active slot unchanged
 Measure internal heap/largest block and worker stack watermark; on Pro/Classic
 also check PSRAM without treating it as DMA/internal capacity. No EPUB cache
 reset is needed. Do not publish a release or sign an artifact as part of UI QA.
+
+
+## Application and SDK stack boundaries
+
+Session construction borrows configuration by const reference and keeps
+construction/recovery in separate non-inlined functions. Each owner still copies
+its small configuration into its existing heap workspace; no borrowed temporary
+outlives construction and no extra allocation was added. The live application
+frame gates stay at 256 bytes for Runtime/Flow/Fetch/Stage and 512 for the network
+callback/control boundary and presentation. Final LTO records are checked too.
+
+The SDK HTTP reader already uses a fixed 2,048-byte stack chunk. Physical builds
+now instantiate the unchanged HTTP body once in the HAL translation unit rather
+than a tightly gated application file. That SDK cost is visible in a separate
+2,304-byte compiler/final-frame gate and `http-sdk-stack-usage.txt`; the existing
+network worker remains 6,144 bytes. The transport tests compile the shipping
+out-of-line body against the faultable SDK. Native profiles use the exact same
+body inline while replacing the board HAL. This does not establish the combined
+runtime task high-water mark or eliminate the SDK buffer; hardware verification
+must still measure the worker's actual peak.
