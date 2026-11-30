@@ -155,8 +155,8 @@ inline bool tick() {
       storageBack();
     }
     if (f == 105) {
-      require(activityManager.isCurrentActivityNamed("Settings") && !view.live,
-              "Storage preview Back returns Settings");
+      require(activityManager.isCurrentActivityNamed("Home menu") && !view.live,
+              "Storage preview Back returns Home menu");
       capture(directory, "back");
       LOG_INF("C5", "BookSync C5 PASS: Storage presentation facts=%s; production Library/projector/screen and Back",
               facts);
@@ -230,7 +230,7 @@ inline bool tick() {
       storageBack();
     }
     if (f == 245) {
-      require(activityManager.isCurrentActivityNamed("Settings") && !view.live, "Storage Back returns Settings");
+      require(activityManager.isCurrentActivityNamed("Home menu") && !view.live, "Storage Back returns Home menu");
       capture(directory, "back");
       LOG_INF("C5",
               "BookSync C5 PASS: live failed export -> Storage -> exact failure -> successful Try again; Settings "
@@ -333,7 +333,7 @@ inline bool tick() {
     if (view.basic || !std::strcmp(mode, "review"))
       require(activityManager.isHomeActivity(), "basic/review goes Home");
     else
-      require(activityManager.isCurrentActivityNamed("Settings"), "Back returns Settings");
+      require(activityManager.isCurrentActivityNamed("Home menu"), "Back returns Home menu");
     capture(directory, "back");
     const auto old = view;
     require(library.recoveryAction({old.owner, old.revision, RecoveryAction::Primary}) != CommandStatus::Accepted,
