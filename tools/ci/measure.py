@@ -4,6 +4,7 @@ import argparse
 import csv
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 import struct
@@ -35,6 +36,20 @@ def validate_partition_binary(path, config):
                 (0x11, 0x650000, config['app_slot_bytes'])]
     if apps != expected:
         raise ValueError('built application partitions differ from the budgeted map')
+
+
+def saved_change_journal_stack(text):
+    # GCC LTO records use an unqualified name; non-LTO diagnostics may include
+    # the C++ signature. Require the new method's own final emitted frame.
+    records = [line for line in text.splitlines()
+               if re.search(r'LifecycleJournal\.cpp:[0-9]+:[0-9]+:(?:.*::)?usage(?:\t|\(|[.$])', line)]
+    if not records:
+        raise RuntimeError('missing final saved-change journal usage stack evidence')
+    for line in records:
+        fields = line.split('\t')
+        if len(fields) != 3 or not fields[1].isdigit() or int(fields[1]) > 512 or fields[2] != 'static':
+            raise RuntimeError('saved-change journal usage frame exceeds static 512-byte gate: ' + line)
+    return '\n'.join(records) + '\n'
 
 
 def main():
@@ -75,7 +90,7 @@ def main():
     (out / 'reminders-stack-usage.txt').write_text(''.join(reminder_frames))
     saved_change_frames = []
     for area, name in (('services', 'SavedChanges'), ('storage', 'SavedChangesScan'),
-                       ('storage', 'LifecycleJournal'), ('system', 'SavedChangesRuntime'),
+                       ('system', 'SavedChangesRuntime'),
                        ('system', 'SavedChangesScreen'), ('ui/saved_changes', 'Controller')):
         paths = list((build / 'src/booksync' / area).glob(name + '*.su'))
         if not paths:
@@ -111,7 +126,10 @@ def main():
         versions[tool] = subprocess.check_output([str(candidates[0]), '--version'], text=True).splitlines()[0]
     nm = sorted((core / 'packages').glob(f'*/bin/{prefix}-nm'))[0]
     check(build / 'firmware.elf', nm, build / 'firmware.map', args.environment)
-    (out / 'native-annotation-stack-usage.txt').write_text(annotation_stack_usage(build))
+    native_frames = annotation_stack_usage(build)
+    (out / 'native-annotation-stack-usage.txt').write_text(native_frames)
+    with (out / 'saved-changes-stack-usage.txt').open('a') as stream:
+        stream.write(saved_change_journal_stack(native_frames))
     receipt = {'commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
                'toolchain': versions,
                'submodules': subprocess.check_output(['git', 'submodule', 'status', '--recursive'], text=True).splitlines(),

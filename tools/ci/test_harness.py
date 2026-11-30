@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from measure import validate_partitions, validate_partition_binary
+from measure import validate_partitions, validate_partition_binary, saved_change_journal_stack
 
 CONFIG = {'app_slot_bytes': 6553600}
 
@@ -51,8 +51,18 @@ class HarnessTests(unittest.TestCase):
             if '/server/' in str(source): continue  # private/native cohort has its separate final-link gate
             strict=any(name in ('bounded_reading_frame','bounded_reminder_frame') and
                        fnmatch.fnmatch(str(source),pattern) for name,pattern in records)
+            strict = strict or source.name in ('SavedChangesScan.cpp', 'SavedChangesRuntime.cpp')
             if strict:
                 self.assertNotIn('-flto',generator(None,[str(source)],build,True),str(source.relative_to(root)))
+
+    def test_saved_change_journal_final_frame_is_required_and_bounded(self):
+        c3 = 'src/booksync/storage/LifecycleJournal.cpp:191:15:usage\t160\tstatic'
+        qualified = 'src/booksync/storage/LifecycleJournal.cpp:191:15:booksync::storage::LifecycleJournal::usage()\t160\tstatic'
+        self.assertIn(c3, saved_change_journal_stack(c3))
+        self.assertIn(qualified, saved_change_journal_stack(qualified))
+        for text in ('', c3.replace('usage', 'recover'), c3.replace('160', '513'), c3.replace('static', 'dynamic')):
+            with self.assertRaises(RuntimeError):
+                saved_change_journal_stack(text)
 
     def test_simulator_scenarios_are_reachable(self):
         script = Path(__file__).resolve().parents[2] / 'test/simulator/boot.py'
