@@ -265,3 +265,14 @@ TEST(Recovery, ProgressBackCancelsBeforeAnyExport) {
   EXPECT_EQ(f.exports, 0u);
   EXPECT_EQ(f.service.recoveryView().scene, RecoveryScene::Options);
 }
+
+TEST(Recovery, FreshSetupDoesNotBecomeUpgradeNewsAtNextNormalBoot) {
+  Fixture f;
+  ASSERT_TRUE(f.service.boot(false, 1, 0, true, false));
+  f.service.open(RecoveryScene::FirstRun);
+  f.act(RecoveryAction::Back);
+  Recovery next(f.ports);
+  ASSERT_TRUE(next.boot(false, 2, 0, true, true));
+  EXPECT_FALSE(next.firstRunPending());
+  EXPECT_FALSE(next.newsPending());
+}

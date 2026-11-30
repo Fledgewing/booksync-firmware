@@ -105,6 +105,7 @@ void Recovery::work() {
     auto next = ledger_;
     if (view_.scene == RecoveryScene::FirstRun) {
       next.welcomed = true;
+      if (!upgrading_) next.newsSeen = true;
       welcomeRetired_ = true;
     } else {
       next.newsSeen = true;
@@ -198,6 +199,7 @@ void Recovery::work() {
     case RecoveryScene::FirstRun: {
       auto next = ledger_;
       next.welcomed = true;
+      if (!upgrading_) next.newsSeen = true;
       if (checkpoint(next)) retire(view_.owner);
     } break;
     case RecoveryScene::News: {
