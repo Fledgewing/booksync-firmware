@@ -6,7 +6,7 @@ namespace booksync {
 namespace {
 struct ReminderRuntime {
   storage::RemindersStore store{{"/.booksync/reminders", "/.booksync/reminders.tmp", "/.booksync/reminders.bak"}};
-  Reminders service{store.port()};
+  Reminders service{store.ownedPort()};
   RemindersFacade facade{service};
 };
 // One fixed boot-lifetime workspace; never duplicated per Home/reader/account.

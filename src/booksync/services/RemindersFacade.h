@@ -22,6 +22,7 @@ class RemindersFacade {
   ReminderResult claim(const ReminderDue&, uint64_t);
   ReminderResult respond(uint64_t, uint64_t, ReminderAction);
   bool retry();
+  void reloadSettings();
   bool claimCommand() const { return pending_ == Pending::Claim; }
   bool storageCommand() const {
     return !initialized_ || pending_ == Pending::Mutation ||

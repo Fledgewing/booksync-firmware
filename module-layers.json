@@ -11590,25 +11590,26 @@
     },
     "src/booksync/services/Library.cpp": {
       "includes": [
+        "Logging.h",
+        "Memory.h",
+        "cstring",
         "BatteryWorker.h",
         "Clock.h",
         "DeviceBridge.h",
         "DustWorker.h",
         "LayoutGeometry.h",
         "LocalLibrary.h",
-        "Logging.h",
-        "Memory.h",
         "NativeHistory.h",
         "NativeYearAgo.h",
         "OfflineLibrary.h",
         "PersonalWorker.h",
         "Queries.h",
         "RemindersFacade.h",
+        "SavedChanges.h",
         "SavedLookupPoolSource.h",
         "SdIndexSource.h",
         "WordWorker.h",
         "booksync/storage/LayoutStore.h",
-        "cstring",
         "widgets/AchievementsWorker.h",
         "widgets/Buddy.h",
         "widgets/Clock.h",
@@ -11775,11 +11776,19 @@
     },
     "src/booksync/services/RemindersFacade.cpp": {
       "rationale": "R1 single coalesced main-loop command slot behind Library; storage is drained outside paint, with bounded due publication and no UI callbacks. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
-      "role": "services"
+      "role": "services",
+      "includes": [
+        "RemindersFacade.h"
+      ]
     },
     "src/booksync/services/RemindersFacade.h": {
       "rationale": "R1 single coalesced main-loop command slot behind Library; storage is drained outside paint, with bounded due publication and no UI callbacks. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
-      "role": "services"
+      "role": "services",
+      "includes": [
+        "optional",
+        "Delivery.h",
+        "Reminders.h"
+      ]
     },
     "src/booksync/services/RemindersFormat.cpp": {
       "rationale": "R1 bounded reminder presentation through Library; no data I/O, transport or native reader policy in UI.",
@@ -12183,11 +12192,21 @@
     },
     "src/booksync/storage/LayoutStore.cpp": {
       "rationale": "F33 bounded shared Home schema validation and exact-byte F06 publication; worker-only storage, no UI or transport edge.",
-      "role": "storage"
+      "role": "storage",
+      "includes": [
+        "LayoutStore.h",
+        "Logging.h",
+        "SettingsGeneration.h"
+      ]
     },
     "src/booksync/storage/LayoutStore.h": {
       "rationale": "F33 bounded shared Home schema validation and exact-byte F06 publication; worker-only storage, no UI or transport edge.",
-      "role": "storage"
+      "role": "storage",
+      "includes": [
+        "FilePublish.h",
+        "booksync/services/Layout.h",
+        "booksync/services/LayoutEditor.h"
+      ]
     },
     "src/booksync/storage/LifecycleJournal.cpp": {
       "includes": [
@@ -12265,11 +12284,21 @@
     },
     "src/booksync/storage/RemindersStore.cpp": {
       "rationale": "R1 bounded local reminder values, worker scheduling and validated atomic publication; no adapter, network or UI dependency. Fixed service and record scratch enforce C3 budgets.",
-      "role": "storage"
+      "role": "storage",
+      "includes": [
+        "RemindersStore.h",
+        "Logging.h",
+        "cstring",
+        "SettingsGeneration.h"
+      ]
     },
     "src/booksync/storage/RemindersStore.h": {
       "rationale": "R1 bounded local reminder values, worker scheduling and validated atomic publication; no adapter, network or UI dependency. Fixed service and record scratch enforce C3 budgets.",
-      "role": "storage"
+      "role": "storage",
+      "includes": [
+        "FilePublish.h",
+        "booksync/services/Reminders.h"
+      ]
     },
     "src/booksync/storage/SavedChangesScan.cpp": {
       "rationale": "C2 bounded saved-change journal projection and revision-bound command service; no paint I/O, credentials, eviction or competing sync writer.",
@@ -12718,7 +12747,11 @@
     },
     "src/booksync/system/RemindersRuntime.cpp": {
       "rationale": "R1 single boot-lifetime local reminder composition with <=4 KiB combined service/command/store state. Link anchor includes dormant policy/store in physical size measurements; activation follows clock/presenter tests.",
-      "role": "system"
+      "role": "system",
+      "includes": [
+        "RemindersRuntime.h",
+        "booksync/storage/RemindersStore.h"
+      ]
     },
     "src/booksync/system/RemindersRuntime.h": {
       "rationale": "R1 single boot-lifetime local reminder composition with <=4 KiB combined service/command/store state. Link anchor includes dormant policy/store in physical size measurements; activation follows clock/presenter tests.",
@@ -12726,7 +12759,19 @@
     },
     "src/booksync/system/SavedChangesRuntime.cpp": {
       "rationale": "C2 bounded saved-change journal projection and revision-bound command service; no paint I/O, credentials, eviction or competing sync writer.",
-      "role": "system"
+      "role": "system",
+      "includes": [
+        "SavedChangesRuntime.h",
+        "LibrarySync.h",
+        "NetworkPhase.h",
+        "RemindersRuntime.h",
+        "activities/RenderLock.h",
+        "booksync/services/LocalLibrary.h",
+        "booksync/services/OfflineLibrary.h",
+        "booksync/services/SavedChanges.h",
+        "booksync/storage/SavedChangesScan.h",
+        "booksync/storage/SettingsGeneration.h"
+      ]
     },
     "src/booksync/system/SavedChangesRuntime.h": {
       "rationale": "C2 bounded saved-change journal projection and revision-bound command service; no paint I/O, credentials, eviction or competing sync writer.",
@@ -16963,6 +17008,24 @@
       "includes": [],
       "rationale": "Native portal source; scanned alongside generated output for backend leakage.",
       "role": "retained-resource"
+    },
+    "src/booksync/storage/SettingsGeneration.h": {
+      "rationale": "BookSync-owned settings generation selector; atomic reset excludes native preferences, security, identity, imports and outgoing data.",
+      "role": "storage",
+      "includes": [
+        "FilePublish.h",
+        "booksync/interface/SavedChanges.h"
+      ]
+    },
+    "src/booksync/storage/SettingsGeneration.cpp": {
+      "rationale": "BookSync-owned settings generation selector; atomic reset excludes native preferences, security, identity, imports and outgoing data.",
+      "role": "storage",
+      "includes": [
+        "SettingsGeneration.h",
+        "Logging.h",
+        "cstdio",
+        "cstring"
+      ]
     }
   },
   "generators": {

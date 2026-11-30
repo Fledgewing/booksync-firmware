@@ -129,3 +129,5 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/ui/saved_changes/Controller.cpp
 env.AddBuildMiddleware(bounded_native_application_frame, "*/SavedChangesScan.cpp")
 env.AddBuildMiddleware(bounded_native_application_frame, "*/SavedChangesRuntime.cpp")
 env.AddBuildMiddleware(bounded_reminder_frame, "*/SavedChangesScreen.cpp")
+
+env.AddBuildMiddleware(bounded_reading_frame, "*/SettingsGeneration.cpp")

@@ -31,14 +31,26 @@ The proof is consumed by one inspection, including failure. Smaller queues after
 external file removal, card replacement or ordinary refresh do not establish delivery.
 Failure and unknown outcomes retain their journal bytes.
 
-The settings-reset port is separate from queue operations. It may report success
-only after durable publication, and may never remove books, native reading files,
-upgrade records, credentials, pairing, PIN/security state or saved changes. The runtime deliberately
-leaves this port unregistered pending the exact reset scope: native nonsecurity device/reading
-preferences plus Home layout/reminders, or only BookSync-owned Home/reminders.
-These stores currently publish independently; an all-settings reset needs a
-transaction or generation selector before its Done/Failed claims can be truthful.
-The nine-state task requests a maintainer scope choice through the active session. The three reset scenes and menu entry are not exposed before that service exists. Six queue/downgrade scenes are implemented; no reset success or error capture is fabricated.
+The settings-only reset allowlist is settled: Home layout/widgets (including
+widget-owned options) and reminders. These are the BookSync-owned settings stores
+currently present. Native CrossPoint device/reading preferences, PIN/security,
+reading files, original upgrade records, unsent changes, sign-ins, Wi-Fi and pairing
+remain outside the selector and untouched. Service/account selection is retained
+with sign-in state. New BookSync option stores must explicitly join this generation
+rather than silently expanding reset into native or user-data paths.
+
+`SettingsGeneration` publishes one 16-byte selector with the existing FilePublish
+barriers. Generation zero reads the legacy filenames. Each reset selects a fresh,
+previously absent pair of generation paths; both stores then read their existing
+missing-file defaults. Old files and backups are retained. No settings are deleted
+or overwritten to reset them. Subsequent edits write only the active generation.
+A pre-publication failure leaves the old generation active. An uncertain final
+barrier remains Pending until positively reconciled; it never reports Failed while
+a new selector might be active. On restart, one validated selector chooses both
+stores together. Unknown/corrupt primary selector bytes are never overwritten by
+reset. The selector and paths use a bounded boot workspace (at most 416 bytes),
+without a payload buffer, task, framebuffer or new heap allocation. Cached Home
+and reminder values are refreshed only after the whole reset is confirmed.
 
 Validation: build and run `SavedChangesTest` from the native test CMake project.
 It exercises production journal generations, restart, uncertain attempts, stale
@@ -59,8 +71,10 @@ Settings -> Saved changes on X4 Pro, X4 Classic and X3. With offline captured wo
 check counts, Connect/Sync, Back during reconciliation and return after sync. At
 capacity, saved books must still open and existing journal bytes must remain.
 Check internal heap/largest block and sync worker stack margin on C3. No EPUB
-cache reset is required. Reset is unavailable until its durable scope is agreed; forgotten-code recovery
-remains a separate verified operation.
+cache reset is required. For reset, first customize Home widgets/options and reminders. Cancel must keep
+them. Reset must restore both defaults together. With selector staging blocked,
+Try again/Cancel must keep both old settings, native preferences and preserved
+data. Reboot after success and failure. Forgotten-code recovery remains separate.
 
 Resource mechanism: one fallible ActivityManager-owned screen allocation is
 bounded to 384 bytes; its lifetime spans input/render frames, so task-local

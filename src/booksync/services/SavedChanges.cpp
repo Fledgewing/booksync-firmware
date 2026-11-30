@@ -71,7 +71,8 @@ void SavedChanges::work() {
     if (view_.state == SavedChangesState::Recovered) view_.state = SavedChangesState::Ready;
     ++view_.revision;
   } else if (pending_ == SavedChangesAction::ResetSettings) {
-    view_.reset = ports_.reset && ports_.reset(ports_.context) ? SettingsResetState::Done : SettingsResetState::Failed;
+    view_.reset = ports_.reset ? ports_.reset(ports_.context) : SettingsResetState::Failed;
+    if (view_.reset == SettingsResetState::Pending) queued_ = true;
     if (view_.reset == SettingsResetState::Failed) LOG_ERR("BSQ", "Settings reset not published");
     ++view_.revision;
   } else if (pending_ == SavedChangesAction::Sync || pending_ == SavedChangesAction::Review) {
@@ -89,7 +90,7 @@ void SavedChanges::work() {
 void SavedChanges::settled(uint32_t confirmedChanges) {
   confirmed_ = confirmedChanges;
   syncing_ = false;
-  pending_ = SavedChangesAction::Refresh;
+  if (!(queued_ && pending_ == SavedChangesAction::ResetSettings)) pending_ = SavedChangesAction::Refresh;
   queued_ = true;
 }
 }  // namespace booksync

@@ -89,7 +89,7 @@ def main():
             reminder_frames.append(path.read_text())
     (out / 'reminders-stack-usage.txt').write_text(''.join(reminder_frames))
     saved_change_frames = []
-    for area, name in (('services', 'SavedChanges'), ('storage', 'SavedChangesScan'),
+    for area, name in (('storage', 'SettingsGeneration'), ('services', 'SavedChanges'), ('storage', 'SavedChangesScan'),
                        ('system', 'SavedChangesRuntime'),
                        ('system', 'SavedChangesScreen'), ('ui/saved_changes', 'Controller')):
         paths = list((build / 'src/booksync' / area).glob(name + '*.su'))

@@ -14,8 +14,8 @@ struct SavedChangesSummary {
 struct SavedChangesPorts {
   void* context = nullptr;
   bool (*inspect)(void*, SavedChangesSummary&) = nullptr;
-  bool (*sync)(void*) = nullptr;   // Request existing sole sync owner; no new writer.
-  bool (*reset)(void*) = nullptr;  // True only after durable settings publication.
+  bool (*sync)(void*) = nullptr;                 // Request existing sole sync owner; no new writer.
+  SettingsResetState (*reset)(void*) = nullptr;  // True only after durable settings publication.
 };
 // One bounded command slot; UI methods never access storage. Work runs outside
 // paint, only after the composition root excludes reading/network/storage work.

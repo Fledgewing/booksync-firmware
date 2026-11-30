@@ -67,6 +67,7 @@ bool bindHomePersonalSources(PersonalHomeSources);
 bool bindHomeBookListSource(BookListSource, ReadingScope, uint16_t year);
 void leaveLocalLibrary();
 void workLocalLibrary();
+void reloadOwnedSettings();
 // Pure main-loop values; safe while a network lease owns storage. Never paint.
 using GlyphFaceProbe = bool (*)(uint32_t, void*);
 void workTimeWidgets(bool twelveHour = false, GlyphFaceProbe = nullptr, void* context = nullptr);

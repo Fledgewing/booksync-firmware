@@ -1,5 +1,6 @@
 add_executable(BookSyncIndexTest IndexTest.cpp
   ${REPO_ROOT}/src/booksync/storage/Index.cpp
+  ${REPO_ROOT}/src/booksync/storage/SettingsGeneration.cpp
   ${REPO_ROOT}/src/booksync/storage/FilePublish.cpp
   ${REPO_ROOT}/src/booksync/storage/Identity.cpp
   ${REPO_ROOT}/src/booksync/services/DeviceIndex.cpp

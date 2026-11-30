@@ -5,7 +5,6 @@
 #include <cstring>
 
 #include "BatteryWorker.h"
-#include "SavedChanges.h"
 #include "Clock.h"
 #include "DeviceBridge.h"
 #include "DustWorker.h"
@@ -17,6 +16,7 @@
 #include "PersonalWorker.h"
 #include "Queries.h"
 #include "RemindersFacade.h"
+#include "SavedChanges.h"
 #include "SavedLookupPoolSource.h"
 #include "SdIndexSource.h"
 #include "WordWorker.h"
@@ -52,7 +52,10 @@ struct LocalState {
                        "/.booksync/device.b"};
   storage::LayoutStore layout{
       {"/.booksync/home-layout.json", "/.booksync/home-layout.json.tmp", "/.booksync/home-layout.json.bak"},
-      Layout::deviceClass()};
+      Layout::deviceClass(),
+      nullptr,
+      nullptr,
+      true};
   LayoutEditor editor{};
   LayoutEdit edit{};
   LayoutEditResult editResult{};
@@ -224,7 +227,9 @@ void publishBuddy(LocalState& state) {
 }
 class OfflineLibrary final : public Library {
  public:
-  SavedChangesView savedChanges() const override { return savedChangeService ? savedChangeService->savedChanges() : SavedChangesView{}; }
+  SavedChangesView savedChanges() const override {
+    return savedChangeService ? savedChangeService->savedChanges() : SavedChangesView{};
+  }
   CommandStatus savedChangesAction(SavedChangesRequest request) override {
     return savedChangeService ? savedChangeService->request(request) : CommandStatus::Unavailable;
   }
@@ -1224,5 +1229,17 @@ void invalidateLocalCapture() {
     local->dustPending = local->pending.dust;
     local->requested = local->pending.count != 0 || local->pending.personalWidgets || local->pending.dust;
   }
+}
+}  // namespace booksync
+
+namespace booksync {
+void reloadOwnedSettings() {
+  if (!local) return;
+  local->wantedPage = 0;
+  local->layoutPending = true;
+  local->edit = {};
+  local->editResult = {};
+  local->layout.load();
+  local->layout.projectDefault(local->page);
 }
 }  // namespace booksync

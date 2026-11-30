@@ -22,10 +22,10 @@ struct SavedChangesTest : testing::Test {
     ++self.syncs;
     return self.syncOk;
   }
-  static bool reset(void* raw) {
+  static SettingsResetState reset(void* raw) {
     auto& self = *static_cast<SavedChangesTest*>(raw);
     ++self.resets;
-    return self.resetOk;
+    return self.resetOk ? SettingsResetState::Done : SettingsResetState::Failed;
   }
   void SetUp() override {
     card = {};
