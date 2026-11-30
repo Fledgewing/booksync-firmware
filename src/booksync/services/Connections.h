@@ -39,7 +39,7 @@ class Connections {
   ConnectionCommand command_{};
   ConnectionEntry entry_{};
   uint64_t epoch_ = 0;
-  ConnectionScene originScene_ = ConnectionScene::WifiList;
+  ConnectionScene originScene_ = ConnectionScene::WifiList, forgetOrigin_ = ConnectionScene::WifiList;
   bool pending_ = false, running_ = false, ready_ = false;
   void scene(ConnectionScene value) {
     view_.scene = value;

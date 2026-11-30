@@ -78,7 +78,13 @@ CommandStatus Connections::submit(ConnectionCommand command, ConnectionEntry& in
       work = true;
       break;
     case A::ForgetPrompt:
-      if (target != S::WifiReady || !view_.saved) return reject();
+      if (target == S::WifiList) {
+        if (command.choice >= view_.networkCount || !view_.networks[command.choice].saved) return reject();
+        view_.network = view_.networks[command.choice].name;
+        view_.saved = true;
+      } else if (target != S::WifiReady || !view_.saved)
+        return reject();
+      forgetOrigin_ = target;
       target = S::WifiForget;
       break;
     case A::Forget:
@@ -144,7 +150,7 @@ CommandStatus Connections::submit(ConnectionCommand command, ConnectionEntry& in
       break;
     case A::Back:
       if (target == S::WifiForget)
-        target = S::WifiReady;
+        target = forgetOrigin_;
       else if (target == S::PrivateLogout)
         target = S::PairConnected;
       else if (target == S::RelayRegions || target == S::RelayEmpty)
