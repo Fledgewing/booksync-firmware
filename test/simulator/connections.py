@@ -22,6 +22,10 @@ with tempfile.TemporaryDirectory(prefix='booksync-connections-') as directory:
                             cwd=directory, env=env, capture_output=True, text=True, timeout=120)
     log = result.stdout + result.stderr
     (output / 'scenario.log').write_text(log)
+    # Canary inputs and public approval material must never reach diagnostics.
+    if any(value in log for value in ('qwertyui', 'synthetic-not-a-secret',
+                                      'https://login.tailscale.com/a/synthetic-approval')):
+        raise SystemExit(f'{profile}: private input or approval material reached diagnostics')
     # The firmware captures its actual 1-bit framebuffer as PGM. Package those
     # same pixels as portable PNGs using only the Python standard library.
     for pgm in output.glob('*.pgm'):
