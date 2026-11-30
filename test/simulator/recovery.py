@@ -35,7 +35,7 @@ for mode in ('empty','summary','export','failed','basic','clear','first','news',
         check_geometry(geometry)
         exported=sd/'BookSync/recovery/reports.txt'
         if mode=='export':
-            text=exported.read_text(); assert text.startswith('BookSync recovery format 2\n') and text.count('Report ')==1 and 'Firmware 0.12.' in text and '; source ' in text
+            text=exported.read_text(); assert text.startswith('BookSync recovery format 2\n') and text.count('Report ')==1 and 'Firmware ' in text and 'identity unavailable' not in text and '; source ' in text
             (target/'export.txt').write_text(text)
         if mode in ('clear','confirm-back','progress-back'):assert not exported.exists()
         assert (sd/'books/preserved.txt').read_text()=='Saved reading remains here.\n'

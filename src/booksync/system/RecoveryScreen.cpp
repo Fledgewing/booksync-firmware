@@ -222,7 +222,7 @@ class RecoveryActivity final : public Activity {
     }
     const char* labels[] = {I18N.get(t.primary), I18N.get(t.secondary)};
     kit::drawActions(renderer, f, f.actions(actionTop(), t.actions), labels, 0, focus);
-    kit::footer(renderer, f, I18N.get(t.title));
+    kit::footer(renderer, f, I18N.get(t.title), f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT));
 #ifdef SIMULATOR
     ++paints;
     for (uint8_t i = 0; i < 2; ++i) targets[i] = i < t.actions ? f.actions(actionTop(), t.actions).buttons[i] : Rect{};
