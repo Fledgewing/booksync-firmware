@@ -150,10 +150,15 @@ inline bool tick() {
     static unsigned phase = 0, letter = 0, buttonFocus = 0;
     auto release = [](MappedInputManager::Button b) { mappedInputManager.simulatorInjectRelease(b); };
     auto tap = [&](unsigned control) {
+#if CROSSINK_APP_CAP_TOUCH
       int x = 0, y = 0;
       require(connectionControl(control, x, y), "keyboard control has live geometry");
       mappedInputManager.simulatorInjectTouchDown(x, y);
       mappedInputManager.simulatorInjectTouchRelease(x, y);
+#else
+      (void)control;
+      require(false, "touch input is unavailable on this profile");
+#endif
     };
     if (phase == 0) {
       if (networkAdmission().busy()) return true;
