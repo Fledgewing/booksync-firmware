@@ -59,6 +59,8 @@
 
 - BookSync Connections detects captive portals through the configured Library server without third-party probes.
 
+- Simulator touch injections retain their hold duration for settings-code recovery checks.
+
 - BookSync device controls restore the approved calibration spacing, PIN cells and instruction box, no-light and card-reader explanations, search keyboard placement, and chapter/page search destinations.
 
 - BookSync Home offers device Settings and Sync now on X4 Pro, X4 Classic and X3, with visible sync progress and results.
