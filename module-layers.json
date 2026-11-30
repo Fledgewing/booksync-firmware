@@ -4522,6 +4522,30 @@
       "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals.",
       "role": "hal-wrapper"
     },
+    "lib/hal/HalUpdateIo.cpp": {
+      "includes": [
+        "Arduino.h",
+        "HalUpdateIo.h",
+        "Logging.h",
+        "RecoveryBoot.h",
+        "algorithm",
+        "cstring",
+        "esp_flash.h",
+        "esp_ota_ops.h",
+        "esp_partition.h",
+        "sdkconfig.h"
+      ],
+      "rationale": "C3 signed-image service: bounded authenticated metadata, actual inactive-slot inspection/write/readback, and separate boot selection. No UI or runtime registration.",
+      "role": "hal-wrapper"
+    },
+    "lib/hal/HalUpdateIo.h": {
+      "includes": [
+        "cstddef",
+        "cstdint"
+      ],
+      "rationale": "C3 signed-image service: bounded authenticated metadata, actual inactive-slot inspection/write/readback, and separate boot selection. No UI or runtime registration.",
+      "role": "hal-wrapper"
+    },
     "lib/hal/HalWifi.cpp": {
       "includes": [
         "BoardConfig.h",
@@ -4710,6 +4734,11 @@
       "rationale": "F46 build-only dispatcher replays the manifest-declared sync compiler bridge after platform linker defaults. No runtime or direct private dependency; unchanged reserve, map and final native-frame guards remain authoritative.",
       "role": "build-tool"
     },
+    "scripts/booksync_update_descriptor.py": {
+      "includes": [],
+      "rationale": "C3 deterministic image descriptor generator; embeds public compatibility evidence under existing whole-image signatures; creates no keys, signatures or releases.",
+      "role": "retained-build-input"
+    },
     "scripts/booksync_version.py": {
       "includes": [],
       "rationale": "F31: shared product/source identity and pure update selection; no network, writer, UI or installer. F19 retains the complete dormant position-policy/store budget root in physical images. F46b1 retains the dormant native provider/source-authority budget root using linker-only flags; no startup activation. F46 dispatches the inventory-declared physical sync compiler bridge; private source selection stays with its owner.",
@@ -4718,6 +4747,11 @@
     "scripts/build_scalable_font_assets.py": {
       "includes": [],
       "rationale": "Retained build/generator input; inventoried and scanned alongside generated resources. Build dependency changes require review.",
+      "role": "retained-build-input"
+    },
+    "scripts/build_update_descriptor.py": {
+      "includes": [],
+      "rationale": "C3 deterministic image descriptor generator; embeds public compatibility evidence under existing whole-image signatures; creates no keys, signatures or releases.",
       "role": "retained-build-input"
     },
     "scripts/build_web.py": {
@@ -12408,6 +12442,38 @@
       "rationale": "F32 serial install/return admission and bounded local boot receipts; F30 trust, F31 version, F11 ownership and F12/F29 readiness. No live feed, UI, transport or library writer.",
       "role": "system"
     },
+    "src/booksync/system/UpdateDescriptor.cpp": {
+      "includes": [
+        "UpdateDescriptor.h",
+        "cstring"
+      ],
+      "rationale": "C3 signed-image service: bounded authenticated metadata, actual inactive-slot inspection/write/readback, and separate boot selection. No UI or runtime registration.",
+      "role": "system"
+    },
+    "src/booksync/system/UpdateDescriptor.h": {
+      "includes": [
+        "Update.h",
+        "cstddef",
+        "cstdint"
+      ],
+      "rationale": "C3 signed-image service: bounded authenticated metadata, actual inactive-slot inspection/write/readback, and separate boot selection. No UI or runtime registration.",
+      "role": "system"
+    },
+    "src/booksync/system/UpdateEmbedded.cpp": {
+      "includes": [
+        "UpdateDescriptorBytes.h",
+        "UpdateEmbedded.h"
+      ],
+      "rationale": "C3 signed-image service: bounded authenticated metadata, actual inactive-slot inspection/write/readback, and separate boot selection. No UI or runtime registration.",
+      "role": "system"
+    },
+    "src/booksync/system/UpdateEmbedded.h": {
+      "includes": [
+        "UpdateDescriptor.h"
+      ],
+      "rationale": "C3 signed-image service: bounded authenticated metadata, actual inactive-slot inspection/write/readback, and separate boot selection. No UI or runtime registration.",
+      "role": "system"
+    },
     "src/booksync/system/UpdateFlow.cpp": {
       "includes": [
         "Logging.h",
@@ -12427,6 +12493,45 @@
       "rationale": "C3 serial update service command queue and transfer port; reuses F30/F31/F32 proofs before confirmation and writing; production source registration remains unavailable.",
       "role": "system"
     },
+    "src/booksync/system/UpdateImage.cpp": {
+      "includes": [
+        "Logging.h",
+        "UpdateImage.h",
+        "algorithm",
+        "cstring",
+        "limits"
+      ],
+      "rationale": "C3 signed-image service: bounded authenticated metadata, actual inactive-slot inspection/write/readback, and separate boot selection. No UI or runtime registration.",
+      "role": "system"
+    },
+    "src/booksync/system/UpdateImage.h": {
+      "includes": [
+        "UpdateDescriptor.h",
+        "mbedtls/sha256.h",
+        "openssl/sha.h"
+      ],
+      "rationale": "C3 signed-image service: bounded authenticated metadata, actual inactive-slot inspection/write/readback, and separate boot selection. No UI or runtime registration.",
+      "role": "system"
+    },
+    "src/booksync/system/UpdateNative.cpp": {
+      "includes": [
+        "Logging.h",
+        "UpdateNative.h",
+        "algorithm",
+        "cstring"
+      ],
+      "rationale": "C3 signed-image service: bounded authenticated metadata, actual inactive-slot inspection/write/readback, and separate boot selection. No UI or runtime registration.",
+      "role": "system"
+    },
+    "src/booksync/system/UpdateNative.h": {
+      "includes": [
+        "../../../lib/hal/HalUpdateIo.h",
+        "UpdateImage.h",
+        "UpdateProof.h"
+      ],
+      "rationale": "C3 signed-image service: bounded authenticated metadata, actual inactive-slot inspection/write/readback, and separate boot selection. No UI or runtime registration.",
+      "role": "system"
+    },
     "src/booksync/system/UpdatePick.cpp": {
       "includes": [
         "UpdatePick.h",
@@ -12441,6 +12546,24 @@
         "Version.h"
       ],
       "rationale": "F31: shared product/source identity and pure update selection; no network, writer, UI or installer.",
+      "role": "system"
+    },
+    "src/booksync/system/UpdateProof.cpp": {
+      "includes": [
+        "Logging.h",
+        "UpdateProof.h",
+        "cstdio",
+        "cstring"
+      ],
+      "rationale": "C3 signed-image service: bounded authenticated metadata, actual inactive-slot inspection/write/readback, and separate boot selection. No UI or runtime registration.",
+      "role": "system"
+    },
+    "src/booksync/system/UpdateProof.h": {
+      "includes": [
+        "UpdateDescriptor.h",
+        "booksync/storage/FilePublish.h"
+      ],
+      "rationale": "C3 signed-image service: bounded authenticated metadata, actual inactive-slot inspection/write/readback, and separate boot selection. No UI or runtime registration.",
       "role": "system"
     },
     "src/booksync/system/UpdateVerify.cpp": {

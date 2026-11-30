@@ -1,4 +1,9 @@
-add_executable(BookSyncUpdateInstallTest UpdateInstallTest.cpp UpdateFlowTest.cpp
+add_executable(BookSyncUpdateInstallTest UpdateInstallTest.cpp UpdateFlowTest.cpp UpdateDescriptorTest.cpp UpdateImageTest.cpp UpdateNativeTest.cpp
+  ${REPO_ROOT}/lib/hal/HalUpdateIo.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateDescriptor.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateImage.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateProof.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateNative.cpp
   ${REPO_ROOT}/src/booksync/system/UpdateFlow.cpp
   ${REPO_ROOT}/src/booksync/system/Update.cpp
   ${REPO_ROOT}/src/booksync/system/Diagnostics.cpp
@@ -14,3 +19,6 @@ target_include_directories(BookSyncUpdateInstallTest PRIVATE ../file_publish/stu
   ${REPO_ROOT}/src ${REPO_ROOT}/lib/Memory ${REPO_ROOT}/freeink-sdk/libs/network/JsonSax/include)
 target_link_libraries(BookSyncUpdateInstallTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(BookSyncUpdateInstallTest)
+
+find_package(OpenSSL REQUIRED)
+target_link_libraries(BookSyncUpdateInstallTest PRIVATE OpenSSL::Crypto)
