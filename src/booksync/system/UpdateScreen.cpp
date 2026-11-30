@@ -99,12 +99,28 @@ class UpdateActivity final : public Activity {
       details = true;
       focus = 0;
       requestUpdate();
-    } else if (destination == UpdateRoute::StoragePage) {
-      prepareUpdateChild();
-      if (!showStorage(renderer, mappedInput, library)) requestUpdate();
-    } else if (destination == UpdateRoute::News) {
-      prepareUpdateChild();
-      showRecovery(renderer, mappedInput, library, RecoveryScene::News);
+    } else if (destination == UpdateRoute::StoragePage || destination == UpdateRoute::News) {
+      auto child = destination == UpdateRoute::StoragePage
+                       ? createStorageScreen(renderer, mappedInput, library)
+                       : createRecoveryScreen(renderer, mappedInput, library, RecoveryScene::News);
+      if (!child) {
+        requestUpdate();
+        return;
+      }
+      {
+        RenderLock lock;
+        prepareUpdateChild();
+        endUpdates();
+      }
+      // Push retains the parent's Activity object. Explicitly retire the large
+      // session, then use the manager's normal result callback on return.
+      startActivityForResult(std::move(child), [this](const ActivityResult&) {
+        RenderLock lock;
+        if (!beginUpdates()) LOG_ERR("UPDATE", "Cannot resume update session after child");
+        panel.enterUpdates();
+        focus = 0;
+        details = false;
+      });
     }
   }
 
@@ -131,6 +147,8 @@ class UpdateActivity final : public Activity {
   bool allowGlobalHomeGesture() const override { return panel.memo().canLeave; }
   bool allowGlobalHomeSwipeGesture() const override { return false; }
   void loop() override {
+    const auto inputScreen = panel.memo().screen;
+    const bool inputMenu = panel.updateMenu();
     workUpdates(activityManager.isCurrentActivity(this));
     UpdateRoute destination = UpdateRoute::None;
     {
@@ -139,6 +157,9 @@ class UpdateActivity final : public Activity {
         focus = 0;
         details = false;
         requestUpdate();
+        // Input was sampled for the prior screen. A synchronous writer/result
+        // transition must not reinterpret its Back/Confirm on the new screen.
+        if (inputMenu != panel.updateMenu() || (!inputMenu && inputScreen != panel.memo().screen)) return;
       }
       composeUpdate();
       const unsigned count = details ? 1 : panel.updateChoices();

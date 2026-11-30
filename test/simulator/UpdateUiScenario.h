@@ -244,12 +244,14 @@ inline bool tick() {
     return true;
   }
   if (step == 30 && activityManager.isCurrentActivityNamed("Storage")) {
+    require(!homeLibrary().updateView().revision, "Storage child retires update session");
     recoveryScenario::capture(directory, "storage-child");
     recoveryScenario::storageBack();
     step = 31;
     return true;
   }
   if (step == 50 && activityManager.isCurrentActivityNamed("Recovery")) {
+    require(!homeLibrary().updateView().revision, "news child retires update session");
     require(homeLibrary().recoveryView().scene == RecoveryScene::News, "actual What changed child");
     recoveryScenario::capture(directory, "what-changed");
     recoveryScenario::press(2);

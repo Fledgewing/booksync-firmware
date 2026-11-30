@@ -13583,12 +13583,29 @@
       "role": "system"
     },
     "src/booksync/system/RecoveryScreen.cpp": {
-      "rationale": "C5 main-loop Library-only foreground presentation and volatile recovery policy over the bounded tested restart service; no paint I/O, raw logs, credentials, reader interruption or transport.",
-      "role": "system"
+      "rationale": "C5 main-loop Library-only foreground presentation and volatile recovery policy over the bounded tested restart service; no paint I/O, raw logs, credentials, reader interruption or transport. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
+      "role": "system",
+      "includes": [
+        "I18n.h",
+        "Logging.h",
+        "Memory.h",
+        "RecoveryScreen.h",
+        "StorageScreen.h",
+        "activities/Activity.h",
+        "activities/ActivityManager.h",
+        "booksync/system/AccountScreen.h",
+        "booksync/system/Bootstrap.h",
+        "components/BookSyncPresentation.h",
+        "cstdio"
+      ]
     },
     "src/booksync/system/RecoveryScreen.h": {
-      "rationale": "C5 main-loop Library-only foreground presentation and volatile recovery policy over the bounded tested restart service; no paint I/O, raw logs, credentials, reader interruption or transport.",
-      "role": "system"
+      "rationale": "C5 main-loop Library-only foreground presentation and volatile recovery policy over the bounded tested restart service; no paint I/O, raw logs, credentials, reader interruption or transport. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
+      "role": "system",
+      "includes": [
+        "booksync/interface/Library.h",
+        "memory"
+      ]
     },
     "src/booksync/system/ReminderClaimRetry.h": {
       "rationale": "R1 bounded occurrence-identity retry admission prevents repeated failed durable claims at input-loop frequency; no storage, scheduler task, UI, protocol or heap.",
@@ -13836,12 +13853,26 @@
       "role": "system"
     },
     "src/booksync/system/StorageScreen.cpp": {
-      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement.",
-      "role": "system"
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
+      "role": "system",
+      "includes": [
+        "I18n.h",
+        "Logging.h",
+        "Memory.h",
+        "StorageScreen.h",
+        "activities/Activity.h",
+        "activities/ActivityManager.h",
+        "booksync/interface/Library.h",
+        "components/BookSyncPresentation.h",
+        "cstdio"
+      ]
     },
     "src/booksync/system/StorageScreen.h": {
-      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement.",
-      "role": "system"
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
+      "role": "system",
+      "includes": [
+        "memory"
+      ]
     },
     "src/booksync/system/SyncRuntime.cpp": {
       "includes": [
@@ -14104,7 +14135,7 @@
         "cstdio"
       ],
       "role": "system",
-      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement."
+      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return."
     },
     "src/booksync/system/UpdateScreen.h": {
       "includes": [

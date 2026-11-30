@@ -747,7 +747,7 @@ def generate_strings_cpp(
                     current_offset += len(text.encode("utf-8")) + 1
                 offsets.append(seen[text])
             if current_offset > ENGLISH_FALLBACK_OFFSET:
-                raise ValueError(f"Language {code}: blob exceeds 16-bit offsets")
+                raise ValueError(f"Language {code}: blob size ({current_offset} bytes) exceeds 16-bit blob limit (65535)")
         else:
             offsets = []
             current_offset = 0
