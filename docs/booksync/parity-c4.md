@@ -100,7 +100,10 @@ host health; they do not assign projected scenes. Real dictionary and TXT files
 exercise discovery, the lookup worker, cancellation, pagination and exact match
 navigation. All seven modes pass on Pro, Classic and X3 (21 runs). The strengthened exact
 match-page check also passes on all three profiles. Measured pre-clip text bounds
-reject overflow and overlapping text.
+reject overflow and overlapping text. The inherited Home-menu Settings/Back and
+Library Sync worker regression also passes on all three profiles, with its route
+expectation updated for the owned hub and its runner accepting an isolated build
+directory.
 
 Capture directory (outside the repo):
 `/private/tmp/claude-501/-Users-temporalis/c9178628-fdf5-46d3-a4c3-904de2daad4d/scratchpad/fx/X4-012-UI/captures/sl-C4/`.
