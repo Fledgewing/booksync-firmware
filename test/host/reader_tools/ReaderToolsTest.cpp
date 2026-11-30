@@ -194,3 +194,25 @@ TEST(ReaderTools, ChapterDestinationsSurviveChunkBoundariesAndPagination) {
   s.workTools(ports);
   EXPECT_EQ(p.opened, p.text.find("lantern", p.text.find("lantern") + 1));
 }
+
+TEST(ReaderTools, HeadingMatchesUseTheirOwnChapterAndUnknownAtEarlyLimit) {
+  ReaderTools s;
+  Port p;
+  p.text = "Chapter 2\nChapter 5\nChapter 9\n";
+  s.enterTools(1, "Book", true, ReaderToolScene::SearchEntry);
+  send(s, ReaderToolAction::SetText, 0, "Chapter");
+  send(s, ReaderToolAction::RunSearch);
+  run(s, p);
+  ASSERT_EQ(view(s).matchCount, 3);
+  EXPECT_EQ(view(s).matches[0].chapter, 2u);
+  EXPECT_EQ(view(s).matches[1].chapter, 5u);
+  EXPECT_EQ(view(s).matches[2].chapter, 9u);
+  send(s, ReaderToolAction::Search);
+  p.text += "Chapter 11\nChapter 12\nChapter 13\n";
+  send(s, ReaderToolAction::RunSearch);
+  run(s, p);
+  send(s, ReaderToolAction::SearchPage, 1);
+  EXPECT_EQ(view(s).matches[0].chapter, 11u);
+  EXPECT_EQ(view(s).matches[1].chapter, 12u);
+  EXPECT_EQ(view(s).matches[2].chapter, 0u);
+}

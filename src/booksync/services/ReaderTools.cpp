@@ -252,7 +252,12 @@ bool ReaderTools::workTools(ReaderToolPorts p) {
               if (number > 99999) break;
               number = number * 10 + unsigned(heading_[i] - '0');
             }
-            if (number && (i == headingLength_ || (i + 1 == headingLength_ && heading_[i] == '\r'))) chapter_ = number;
+            if (number && (i == headingLength_ || (i + 1 == headingLength_ && heading_[i] == '\r'))) {
+              chapter_ = number;
+              // A query may match the heading itself before its newline arrives.
+              for (unsigned h = 0; h < hitCount_; ++h)
+                if (hits_[h].offset >= cursor_ - headingLength_) hits_[h].chapter = number;
+            }
           }
           headingLength_ = 0;
         } else if (headingLength_ < heading_.size())
@@ -278,6 +283,10 @@ bool ReaderTools::workTools(ReaderToolPorts p) {
           hit.offset = cursor_ - needleLength_;
           hit.page = p.pageAt ? p.pageAt(p.context, hit.offset) : 0;
           hit.chapter = chapter_;
+          // Until a possible heading is complete, prefer an unknown section to
+          // the preceding chapter (also safe when the six-hit limit stops here).
+          const unsigned prefixLength = headingLength_ < 8 ? headingLength_ : 8;
+          if (prefixLength && std::memcmp(heading_.data(), "Chapter ", prefixLength) == 0) hit.chapter = 0;
           const unsigned count = historyCount_ < 48 ? historyCount_ : 48;
           for (unsigned i = 0; i < count; ++i)
             hit.snippet[i] = history_[(historyNext_ + history_.size() - count + i) % history_.size()];
