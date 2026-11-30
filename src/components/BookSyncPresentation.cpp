@@ -341,6 +341,21 @@ int paragraphHeight(const GfxRenderer& r, const Frame& f, int width, const char*
   return layoutParagraph(r, f, Rect{0, 0, width, 4096}, label, type, false);
 }
 
+void keySymbol(const GfxRenderer& r, const Frame& f, Rect key, bool accept) {
+  const int x = key.x + key.width / 2, y = key.y + key.height / 2;
+  if (accept) {
+    r.drawLine(x - f.unit(7), y, x - f.unit(2), y + f.unit(5));
+    r.drawLine(x - f.unit(2), y + f.unit(5), x + f.unit(8), y - f.unit(6));
+  } else {
+    r.drawLine(x - f.unit(9), y, x - f.unit(3), y - f.unit(6));
+    r.drawLine(x - f.unit(3), y - f.unit(6), x + f.unit(9), y - f.unit(6));
+    r.drawLine(x + f.unit(9), y - f.unit(6), x + f.unit(9), y + f.unit(6));
+    r.drawLine(x + f.unit(9), y + f.unit(6), x - f.unit(3), y + f.unit(6));
+    r.drawLine(x - f.unit(3), y + f.unit(6), x - f.unit(9), y);
+    r.drawLine(x, y - f.unit(3), x + f.unit(6), y + f.unit(3));
+    r.drawLine(x, y + f.unit(3), x + f.unit(6), y - f.unit(3));
+  }
+}
 void backCapsule(const GfxRenderer& r, const Frame& f) {
   const auto b = f.back();
   r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);

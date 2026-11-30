@@ -566,11 +566,10 @@ class ReaderToolsActivity final : public Activity {
     if (toolEntry())
       for (uint8_t k = 0; k < 30; ++k) {
         char key[2] = {k == 27 ? ' ' : k == 28 ? '.' : "qwertyuiopasdfghjkl zxcvbnm"[std::min<unsigned>(k, 26)], 0};
-        kit::pill(renderer, f, toolControl(toolRows() + toolActionCount() + k),
-                  k == 19   ? "⌫"
-                  : k == 29 ? "✓"
-                            : key,
+        const auto bounds = toolControl(toolRows() + toolActionCount() + k);
+        kit::pill(renderer, f, bounds, k == 19 || k == 29 ? "" : key,
                   !f.touch && focus == toolRows() + toolActionCount() + k);
+        if (k == 19 || k == 29) kit::keySymbol(renderer, f, bounds, k == 29);
       }
     else if (toolPages()) {
       const char* pages[] = {tr(STR_HOME_PREV), tr(STR_HOME_NEXT)};
