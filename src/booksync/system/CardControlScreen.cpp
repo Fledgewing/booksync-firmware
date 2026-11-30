@@ -351,7 +351,7 @@ class CardControlActivity final : public Activity {
       cardTargets[i] = i < cardActions() ? f.actions(cardActionsTop(), cardActions()).buttons[i] : Rect{};
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE), nullptr, false,
-                memo.scene == Scene::Returning ? tr(STR_C4_PLEASE_WAIT) : nullptr, memo.scene != Scene::Returning);
+                memo.scene == Scene::Returning ? tr(STR_C4_WAIT_HEADER) : nullptr, memo.scene != Scene::Returning);
     static constexpr StrId tags[] = {StrId::STR_C4_CHOICE,     StrId::STR_C4_PLEASE_WAIT,     StrId::STR_C4_WAITING,
                                      StrId::STR_C4_READY,      StrId::STR_C4_CHOICE,          StrId::STR_C4_ATTENTION,
                                      StrId::STR_C4_NEXT_STEPS, StrId::STR_C4_ATTENTION,       StrId::STR_C4_ATTENTION,

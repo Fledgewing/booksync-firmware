@@ -6,6 +6,7 @@
 #include <Memory.h>
 #include <SdCardFontSystem.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -44,7 +45,10 @@ bool fontCatalog(void*, uint16_t page, FontAssetsView& v) {
     const char* name = i == 0   ? tr(STR_C4_BUILTIN_SERIF)
                        : i == 1 ? tr(STR_C4_BUILTIN_SANS)
                                 : families[i - 2].name.c_str();
-    std::snprintf(row.name.data(), row.name.size(), "%s", name);
+    size_t length = std::min(std::strlen(name), row.name.size() - 1);
+    while (length && (static_cast<unsigned char>(name[length]) & 0xc0) == 0x80) --length;
+    std::memcpy(row.name.data(), name, length);
+    row.name[length] = 0;
     row.selected =
         SETTINGS.sdFontFamilyName[0]
             ? i >= 2 && families[i - 2].name == SETTINGS.sdFontFamilyName
@@ -243,13 +247,13 @@ class FontAssetsActivity final : public Activity {
         char numbered[128];
         const char* label = memo.rows[i].name.data();
         if (f.textDevice) {
-          std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
+          std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), unsigned(i + 1), label);
           label = numbered;
         }
         kit::row(renderer, f, fontControl(i), label, "", !f.touch && focus == i, false, memo.picked == i);
       }
       char bookFontsLabel[128];
-      std::snprintf(bookFontsLabel, sizeof(bookFontsLabel), tr(STR_REMINDER_NUMBERED_FORMAT), memo.count + 1,
+      std::snprintf(bookFontsLabel, sizeof(bookFontsLabel), tr(STR_REMINDER_NUMBERED_FORMAT), unsigned(memo.count + 1),
                     tr(STR_C4_BOOK_FONTS));
       kit::row(renderer, f, f.row(fontRowsTop() + memo.count * f.unit(62)),
                f.textDevice ? bookFontsLabel : tr(STR_C4_BOOK_FONTS),
