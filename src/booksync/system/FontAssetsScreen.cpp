@@ -236,10 +236,20 @@ class FontAssetsActivity final : public Activity {
     kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(26), c.width, f.unit(110)}, fontTitle(), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, fontBodyTop(), c.width, f.unit(120)}, fontBody());
     if (memo.scene == FontAssetScene::List) {
-      for (uint8_t i = 0; i < memo.count; ++i)
-        kit::row(renderer, f, fontControl(i), memo.rows[i].name.data(), "", !f.touch && focus == i, false,
-                 memo.picked == i);
-      kit::row(renderer, f, f.row(fontRowsTop() + memo.count * f.unit(62)), tr(STR_C4_BOOK_FONTS),
+      for (uint8_t i = 0; i < memo.count; ++i) {
+        char numbered[128];
+        const char* label = memo.rows[i].name.data();
+        if (f.textDevice) {
+          std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
+          label = numbered;
+        }
+        kit::row(renderer, f, fontControl(i), label, "", !f.touch && focus == i, false, memo.picked == i);
+      }
+      char bookFontsLabel[128];
+      std::snprintf(bookFontsLabel, sizeof(bookFontsLabel), tr(STR_REMINDER_NUMBERED_FORMAT), memo.count + 1,
+                    tr(STR_C4_BOOK_FONTS));
+      kit::row(renderer, f, f.row(fontRowsTop() + memo.count * f.unit(62)),
+               f.textDevice ? bookFontsLabel : tr(STR_C4_BOOK_FONTS),
                I18N.get(memo.bookFonts == 0   ? StrId::STR_OFF
                         : memo.bookFonts == 1 ? StrId::STR_PUBLISHER_FONTS_ACCENTS
                                               : StrId::STR_PUBLISHER_FONTS_ALL));

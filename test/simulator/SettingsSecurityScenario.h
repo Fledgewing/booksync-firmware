@@ -64,6 +64,7 @@ inline bool pressControl(unsigned index) {
     settingsControlScenario::injectTap(x, y);
     return true;
   }
+  require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "button focus fence");
   const auto scene = SecurityScene(settingsSecurityScene());
   if (index >= 2 && index <= 12 &&
       (scene == SecurityScene::Choose || scene == SecurityScene::Repeat || scene == SecurityScene::Unlock)) {

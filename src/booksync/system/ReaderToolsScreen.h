@@ -16,6 +16,7 @@ struct ReaderToolSource {
   int (*read)(void*, uint64_t, char*, size_t) = nullptr;
   bool (*navigate)(void*, uint64_t) = nullptr;
   uint32_t (*pageAt)(void*, uint64_t) = nullptr;
+  void (*retire)(void*) = nullptr;
 };
 void showReaderTools(GfxRenderer&, MappedInputManager&, ReaderToolsOwner&, const char* title, const char* cachePath,
                      ReaderToolSource = {});
