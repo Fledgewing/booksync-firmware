@@ -11,6 +11,8 @@
 
 ### Changed
 
+- Storage uses the shared READY / NEEDS ATTENTION status captions and decimal free/total GB sizes. Missing, unreadable and nearly full cards need attention.
+
 - BookSync Home builds a profile-specific widget registry: X3 retains Continue reading, Book list and Browse within the unchanged firmware reserve; X4 keeps the approved compact widget set. The Home editor offers only built widgets.
 
 ### Fixed

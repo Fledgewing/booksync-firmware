@@ -8,6 +8,7 @@
 #ifdef SIMULATOR
 #include <chrono>
 #include <cstdlib>
+#include <cstring>
 #endif
 #include "NetworkPhase.h"
 #include "Upgrade.h"
@@ -76,6 +77,16 @@ void initializeRecovery(bool panic, uint8_t resetCategory) {
     // lease owns storage; unknown remains distinct from missing or full.
     if (activityManager.isReaderActivity() || activityManager.requiresExclusiveStorageLoop() || !networkDisplayReady())
       return StorageStatus{};
+#ifdef SIMULATOR
+    // Hardware-facts seam for live Storage presentation checks only. The real
+    // Library, projector, screen, navigation and report store remain in use.
+    if (const char* facts = std::getenv("BOOKSYNC_RECOVERY_STORAGE_FACTS")) {
+      if (!std::strcmp(facts, "ready")) return projectStorageStatus(StorageCard::Ready, 59600000000ull, 24700000000ull);
+      if (!std::strcmp(facts, "low")) return projectStorageStatus(StorageCard::Ready, 59600000000ull, 59000000000ull);
+      if (!std::strcmp(facts, "missing")) return projectStorageStatus(StorageCard::Missing, 0, 0);
+      return StorageStatus{};
+    }
+#endif
     if (!Storage.ready()) {
 #ifdef SIMULATOR
       // Native HAL has no startupError evidence; keep absence unknown.

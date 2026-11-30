@@ -123,6 +123,46 @@ inline bool tick() {
     }
     return true;
   }
+  if (!std::strcmp(mode, "storage-preview")) {
+    const char* facts = std::getenv("BOOKSYNC_RECOVERY_STORAGE_FACTS");
+    require(facts, "Storage preview has synthetic hardware facts");
+    if (f == 10) {
+      require(view.live && view.scene == RecoveryScene::FirstRun, "preview starts with real first-run service");
+      press(2);
+    }
+    if (f == 25) showHomeSettings(renderer, mappedInputManager);
+    if (f >= 35 && f <= 56 && (f - 35) % 3 == 0)
+      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+    if (f == 65) capture(directory, "settings-entry");
+    if (f == 70) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+    if (f == 85) {
+      require(activityManager.isCurrentActivityNamed("Storage"), "preview opens production Settings Storage");
+      const auto status = library.storageStatus();
+      const bool ready = !std::strcmp(facts, "ready");
+      const bool low = !std::strcmp(facts, "low");
+      require(status.needsAttention == !ready && status.spaceKnown == (ready || low),
+              "projected attention and size certainty");
+      require(ready || low                     ? status.card == StorageCard::Ready
+              : !std::strcmp(facts, "missing") ? status.card == StorageCard::Missing
+                                               : status.card == StorageCard::Unknown,
+              "projected card evidence");
+      if (ready || low)
+        require(status.totalBytes == 59600000000ull && status.freeBytes == (ready ? 34900000000ull : 600000000ull),
+                "decimal fixture facts preserved");
+      capture(directory, "storage");
+      storageBack();
+    }
+    if (f == 105) {
+      require(activityManager.isCurrentActivityNamed("Settings") && !view.live,
+              "Storage preview Back returns Settings");
+      capture(directory, "back");
+      LOG_INF("C5", "BookSync C5 PASS: Storage presentation facts=%s; production Library/projector/screen and Back",
+              facts);
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
+    return true;
+  }
   static uint32_t seen = 0;
   static unsigned captures = 0;
   // Observe real service transitions (including the synchronous progress paint).
