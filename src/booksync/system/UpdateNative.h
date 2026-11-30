@@ -9,6 +9,7 @@ struct NativeConfig {
   const char* root = update_signature::kRootHex;
   void* context = nullptr;
   Context (*state)(void*) = nullptr;
+  void (*attempt)(void*) = nullptr;
 };
 // Owns one frozen staged file or inactive-slot image. No networking or UI here.
 // Network producer must be joined before F32 calls this serial owner.

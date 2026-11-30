@@ -1,5 +1,7 @@
-add_executable(BookSyncUpdateInstallTest UpdateInstallTest.cpp UpdateFlowTest.cpp UpdateDescriptorTest.cpp UpdateImageTest.cpp UpdateNativeTest.cpp
+add_executable(BookSyncUpdateInstallTest UpdateInstallTest.cpp UpdateFlowTest.cpp UpdateDescriptorTest.cpp UpdateImageTest.cpp UpdateNativeTest.cpp UpdateFetchTest.cpp
   ${REPO_ROOT}/lib/hal/HalUpdateIo.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateStage.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateFetch.cpp
   ${REPO_ROOT}/src/booksync/system/UpdateDescriptor.cpp
   ${REPO_ROOT}/src/booksync/system/UpdateImage.cpp
   ${REPO_ROOT}/src/booksync/system/UpdateProof.cpp

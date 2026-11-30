@@ -3435,3 +3435,29 @@ The proof is committed for the inactive slot before its first erase. Every use
 rechecks root/signature policy against the actual slot's complete image bytes;
 CRC is never treated as authentication. A stale/missing proof disables return.
 BSU1 boot receipts retain their existing format and next-boot reconciliation.
+
+
+## BookSync staged update selection (BUSTG1)
+
+`/.booksync/update.selection` uses same-volume atomic `.tmp`/`.bak` siblings and
+936 bytes. It is a provisional cache, never install/return authority. Loading
+uses only a complete current file. Every reopened offer must recheck the actual
+staged image through F32, including its root signature, board/layout and current
+admission; no checksum, URL or filename can grant trust.
+
+| Offset | Bytes | Meaning |
+|---:|---:|---|
+| 0 | 8 | `BUSTG1` followed by CR LF |
+| 8 | 128 | NUL-terminated release tag |
+| 136 | 48 | NUL-terminated product version |
+| 184 | 512 | NUL-terminated public HTTPS artifact URL; no credentials |
+| 696 | 65 | NUL-terminated artifact SHA-256 hex |
+| 761 | 164 | Existing delegated certificate and artifact signature |
+| 925 | 4 | Little-endian expected artifact length |
+| 929 | 1 | Prerelease flag (0/1) |
+| 930 | 2 | Reserved zero |
+| 932 | 4 | Little-endian CRC32 over bytes 0–931 |
+
+The selection is saved only after complete artifact verification/publication.
+If a cut leaves a new image beside an old selection, their hashes will differ
+and confirmation stays unavailable. No saved book or credential is modified.

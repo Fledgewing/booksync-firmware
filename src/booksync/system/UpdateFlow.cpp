@@ -36,7 +36,8 @@ bool UpdateFlow::submit(UpdateRequest request) {
   switch (request.action) {
     case UpdateAction::Check:
       allowed = s == UpdateScreen::Unavailable || s == UpdateScreen::Success || s == UpdateScreen::Root ||
-                s == UpdateScreen::Board || s == UpdateScreen::Signature || s == UpdateScreen::NoRollback;
+                s == UpdateScreen::Board || s == UpdateScreen::Signature || s == UpdateScreen::NoRollback ||
+                s == UpdateScreen::Interrupted;
       break;
     case UpdateAction::Download:
       allowed = offered_ && (s == UpdateScreen::Ready || s == UpdateScreen::Signature);
@@ -57,7 +58,7 @@ bool UpdateFlow::submit(UpdateRequest request) {
       allowed = s == UpdateScreen::Rollback;
       break;
     case UpdateAction::Restart:
-      allowed = s == UpdateScreen::Restart;
+      allowed = s == UpdateScreen::Restart || (s == UpdateScreen::RollbackProgress && returnSelected_);
       break;
     case UpdateAction::Back:
     case UpdateAction::Later:
@@ -72,7 +73,11 @@ bool UpdateFlow::submit(UpdateRequest request) {
 void UpdateFlow::result(Result value, UpdateScreen success, bool returning) {
   switch (value) {
     case Result::Started:
-      show(success);
+      if (returning && success == UpdateScreen::Restart) {
+        returnSelected_ = true;
+        show(UpdateScreen::RollbackProgress);
+      } else
+        show(success);
       break;
     case Result::Deferred:
     case Result::Activation:
@@ -165,7 +170,7 @@ void UpdateFlow::tick(uint64_t presentedRevision) {
         // Installation has already selected a target. Keep the restart value
         // pending while hidden/reading/busy; never describe it as uninstalled.
         if (permission != Result::Deferred && permission != Result::Activation && permission != Result::Busy)
-          result(permission, UpdateScreen::Restart);
+          result(permission, returnSelected_ ? UpdateScreen::RollbackProgress : UpdateScreen::Restart, returnSelected_);
         return;
       }
     }
@@ -178,6 +183,7 @@ void UpdateFlow::tick(uint64_t presentedRevision) {
     return;
   }
   if (view_.screen == UpdateScreen::RollbackProgress) {
+    if (returnSelected_) return;
     if (presentedRevision != view_.revision) return;
     const auto returned = policy_.returnPrevious();
     writeAttempted_ = policy_.receipt().phase == Phase::Writing || policy_.receipt().phase == Phase::AwaitBoot;
@@ -185,10 +191,12 @@ void UpdateFlow::tick(uint64_t presentedRevision) {
     return;
   }
   if (!transfer_) {
-    if (staged_ && view_.screen == UpdateScreen::Check)
+    if (staged_ && view_.screen == UpdateScreen::Check && presentedRevision == view_.revision)
       result(policy_.inspect(release_, installed_, channel_), UpdateScreen::Confirm);
     return;
   }
+  // Fast local/error responses must not skip the actual waiting/progress frame.
+  if (presentedRevision != view_.revision) return;
   size_t done = 0, total = 0;
   // The port owns candidate storage while downloading and must not modify the
   // pinned selection. No second ~1 KiB Release local on the main-loop stack.
@@ -244,6 +252,9 @@ void UpdateFlow::tick(uint64_t presentedRevision) {
     case Transfer::Space:
       show(UpdateScreen::Space);
       return;
+    case Transfer::Layout:
+      show(UpdateScreen::Layout);
+      return;
     case Transfer::Root:
       show(UpdateScreen::Root);
       return;
@@ -259,6 +270,16 @@ void UpdateFlow::tick(uint64_t presentedRevision) {
     case Transfer::Pending:
       return;
   }
+}
+bool UpdateFlow::restore(const Feed::Release& cached) {
+  if (transfer_ || queued_ || writeAttempted_ || view_.screen != UpdateScreen::Unavailable) return false;
+  const auto checked = policy_.inspect(cached, installed_, channel_);
+  if (checked != Result::Started) return false;
+  release_ = cached;
+  staged_ = offered_ = true;
+  snprintf(view_.available, sizeof(view_.available), "%s", cached.booksyncVersion);
+  result(checked, UpdateScreen::Confirm);
+  return true;
 }
 bool UpdateFlow::recover() {
   if (transfer_ || queued_ || !policy_.recover()) return false;

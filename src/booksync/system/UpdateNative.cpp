@@ -174,6 +174,7 @@ bool NativePort::write(bool previous, const Image& image) {
   if (!ready_ || !held_ || previous != previous_ || image.size != locked_.bytes ||
       memcmp(image.digest, locked_.digest, 32))
     return false;
+  if (config_.attempt) config_.attempt(config_.context);
   if (previous) {
     if (!compatible(image.digest) || !inspectSlot(uint8_t(1 - slots_.running), boot_) || boot_.bytes != image.size ||
         memcmp(boot_.digest, image.digest, 32))

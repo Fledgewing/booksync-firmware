@@ -19,6 +19,7 @@
 #include "RemindersFacade.h"
 #include "SavedLookupPoolSource.h"
 #include "SdIndexSource.h"
+#include "UpdateBinding.h"
 #include "WordWorker.h"
 #include "booksync/storage/LayoutStore.h"
 #include "widgets/AchievementsWorker.h"
@@ -136,6 +137,7 @@ FontAssetAccess fontAssets{};
 ReaderToolAccess readerTools{};
 bool (*settingsAuthorization)() = nullptr;
 bool settingsMutationAllowed() { return !settingsAuthorization || settingsAuthorization(); }
+UpdateBinding updatePorts{};
 std::array<char, 129> savedServer{}, savedAccount{};
 DeliveryTicket savedCatalogOwner{};
 bool savedCatalogOnline = false;
@@ -288,6 +290,12 @@ class OfflineLibrary final : public Library {
     support.sleep = reminders && reminders->sleepAvailable();
     support.clockKnown = currentClock.known();
     return {true, true, false, support};
+  }
+  UpdateView updateView() const override {
+    return updatePorts.view ? updatePorts.view(updatePorts.context) : UpdateView{};
+  }
+  bool updateCommand(UpdateRequest r) override {
+    return updatePorts.command && updatePorts.command(updatePorts.context, r);
   }
   SyncStatus syncStatus() const override {
     return syncPorts.status ? syncPorts.status(syncPorts.context) : SyncStatus::Idle;
@@ -727,6 +735,7 @@ OfflineLibrary& shellLibrary() {
 Library& offlineLibrary() { return shellLibrary(); }
 void bindStorageStatus(StorageStatus (*read)()) { readStorage = read; }
 void bindRecovery(Recovery* value) { recoveryService = value; }
+void bindUpdates(UpdateBinding ports) { updatePorts = ports; }
 void publishSleepView(SleepView value) { currentSleep = value; }
 void bindReminderConnect(void (*callback)()) { reminderConnectHook = callback; }
 void bindReminderActivity(void (*callback)(ReminderActivity)) { reminderActivityHook = callback; }
