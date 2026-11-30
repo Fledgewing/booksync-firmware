@@ -8,6 +8,9 @@ StorageStatus projectStorageStatus(StorageCard card, uint64_t total, uint64_t us
     out.totalBytes = total;
     out.freeBytes = total - used;
     out.spaceKnown = true;
+    // Ten percent free or less is nearly full. Division avoids overflow on
+    // large volumes; full/missing/unreadable storage also needs attention.
+    out.needsAttention = out.freeBytes <= total / 10;
   }
   return out;
 }

@@ -7,7 +7,7 @@ root=Path(__file__).resolve().parents[2]
 profile=sys.argv[1]
 assert profile in ('x4-pro-simulator','x4-classic-simulator','simulator-X3')
 out=Path(sys.argv[2]).resolve()
-MODES=('empty','summary','export','failed','basic','clear','first','news','setup','review','upgrader','confirm-back','progress-back','basic-back','clear-back','active-back','storage')
+MODES=('empty','summary','export','failed','basic','clear','first','news','setup','review','upgrader','confirm-back','progress-back','basic-back','clear-back','active-back','storage','storage-ready','storage-low','storage-missing','storage-unknown')
 selected=sys.argv[3:] or MODES
 assert all(mode in MODES for mode in selected)
 for mode in selected:
@@ -26,8 +26,10 @@ for mode in selected:
         if mode=='upgrader':(sd/'.crosspoint').mkdir()
         if mode in ('failed','storage'):
             (sd/'BookSync').mkdir(); (sd/'BookSync/recovery').write_text('storage failure: path is a file')
+        preview=mode.startswith('storage-')
         env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',CROSSPOINT_SIM_SD=str(sd),
-                 BOOKSYNC_RECOVERY_CAPTURES=str(target),BOOKSYNC_RECOVERY_MODE=mode,BOOKSYNC_KIT_GEOMETRY=str(geometry))
+                 BOOKSYNC_RECOVERY_CAPTURES=str(target),BOOKSYNC_RECOVERY_MODE='storage-preview' if preview else mode,BOOKSYNC_KIT_GEOMETRY=str(geometry))
+        if preview:env['BOOKSYNC_RECOVERY_STORAGE_FACTS']=mode.removeprefix('storage-')
         if mode in ('summary','export','failed','storage','clear','clear-back'):env['BOOKSYNC_RECOVERY_TEST_PANIC']='1'
         run=subprocess.run([str(Path(os.environ.get('PLATFORMIO_BUILD_DIR', str(root/'.pio/build')))/profile/'program')],cwd=tmp,env=env,capture_output=True,text=True,timeout=120)
         (target/'scenario.log').write_text(run.stdout+run.stderr)
@@ -36,6 +38,7 @@ for mode in selected:
                   'basic-back':'recovery-start','active-back':'recovery-active','clear-back':'report-clear'}
         if mode in required:assert (target/(required[mode]+'.pgm')).is_file(),('missing live modal',mode)
         check_geometry(geometry)
+        if preview:assert all((target/(label+'.pgm')).is_file() for label in ('settings-entry','storage','back'))
         exported=sd/'BookSync/recovery/reports.txt'
         if mode in ('export','storage'):
             text=exported.read_text(); assert text.startswith('BookSync recovery format 2\n') and text.count('Report ')==1 and 'Firmware ' in text and 'identity unavailable' not in text and '; source ' in text

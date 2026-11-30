@@ -51,21 +51,35 @@ class StorageActivity final : public Activity {
     const auto f = kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
     const auto c = f.content();
     kit::header(renderer, f, tr(STR_SETTINGS_TITLE));
-    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, tr(STR_STORAGE_READ_ONLY));
+    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
+                 I18N.get(cached.needsAttention ? StrId::STR_RECOVERY_EXPORT_FAILED_CAP : StrId::STR_ACCOUNT_READY));
     kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(26), c.width, f.unit(60)},
                    tr(STR_RECOVERY_EXPORT_FAILED_ACTION_1), kit::Type::Title);
     const auto card = cached.card == StorageCard::Ready     ? StrId::STR_STORAGE_CARD_READY
                       : cached.card == StorageCard::Missing ? StrId::STR_STORAGE_CARD_MISSING
                                                             : StrId::STR_RECOVERY_UNAVAILABLE;
     kit::row(renderer, f, f.row(c.y + f.unit(120)), tr(STR_STORAGE_CARD), I18N.get(card));
-    char space[48];
+    char space[64];
     const char* value = tr(STR_HOME_STORAGE_UNKNOWN);
     if (cached.spaceKnown) {
-      std::snprintf(space, sizeof(space), tr(STR_STORAGE_MIB_FORMAT),
-                    static_cast<unsigned long long>(cached.freeBytes / (1024 * 1024)));
+      // Decimal GB, one fractional digit, without float printf or allocations.
+      constexpr uint64_t gb = 1000000000;
+      std::snprintf(space, sizeof(space), tr(STR_STORAGE_FREE_OF_TOTAL_FORMAT),
+                    static_cast<unsigned long long>(cached.freeBytes / gb),
+                    static_cast<unsigned long long>(cached.freeBytes % gb / (gb / 10)),
+                    static_cast<unsigned long long>(cached.totalBytes / gb),
+                    static_cast<unsigned long long>(cached.totalBytes % gb / (gb / 10)));
       value = space;
     }
-    kit::row(renderer, f, f.row(c.y + f.unit(182)), tr(STR_STORAGE_FREE), value);
+    // Give the complete free/total sentence the row width rather than the
+    // usual half-width value column, which would truncate it on Classic.
+    const auto capacity = f.row(c.y + f.unit(182));
+    const int pad = f.unit(10);
+    kit::row(renderer, f, capacity, "", "");
+    kit::text(renderer, f, Rect{capacity.x + pad, capacity.y + f.unit(4), capacity.width - 2 * pad, f.unit(24)},
+              tr(STR_STORAGE_FREE), kit::Type::Label);
+    kit::text(renderer, f, Rect{capacity.x + pad, capacity.y + f.unit(30), capacity.width - 2 * pad, f.unit(28)}, value,
+              kit::Type::Value);
     kit::footer(renderer, f, tr(STR_RECOVERY_EXPORT_FAILED_ACTION_1), tr(STR_BACK));
 #ifdef SIMULATOR
     backTarget = f.back();
