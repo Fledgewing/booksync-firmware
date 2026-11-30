@@ -14,6 +14,7 @@
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/system/AccountScreen.h"
 #include "booksync/system/Bootstrap.h"
+#include "components/BookSyncPresentation.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 namespace accountSignInScenario {
@@ -141,7 +142,17 @@ inline bool tick() {
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, out);
     std::fclose(out);
   }
-  if (step == 32) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+  if (step == 32) {
+#if CROSSINK_APP_CAP_TOUCH
+    if (mappedInputManager.hasTouch()) {
+      const auto back = BookSyncPresentation::frame(renderer, true, false).back();
+      const int x = back.x + back.width / 2, y = back.y + back.height / 2;
+      mappedInputManager.simulatorInjectTouchDown(x, y);
+      mappedInputManager.simulatorInjectTouchRelease(x, y);
+    } else
+#endif
+      mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+  }
   if (step == 40) {
     check(flow.signInView().form == 0);
     check(!flow.busy());
