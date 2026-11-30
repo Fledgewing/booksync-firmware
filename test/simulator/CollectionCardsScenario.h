@@ -315,11 +315,11 @@ inline void captionReference(const char* output) {
   renderer.clearScreen();
   const auto* cursor = reinterpret_cast<const uint8_t*>(tr(STR_HOME_BOOKS_CAPTION));
   int pen = 2;
-  const int baseline = renderer.getFontAscenderSize(SMALL_FONT_ID) * 144 / 256;
+  const int baseline = renderer.getFontAscenderSize(BOOKSYNC_CAPTION_FONT_ID) * 224 / 256;
   uint32_t prior = 0;
   while (const uint32_t cp = utf8NextCodepoint(&cursor)) {
-    if (prior) pen += renderer.getKerning(SMALL_FONT_ID, prior, cp, EpdFontFamily::REGULAR) * 144 / 256;
-    pen += renderer.drawScaledCodepoint(SMALL_FONT_ID, cp, EpdFontFamily::REGULAR, pen, baseline, 144, true);
+    if (prior) pen += renderer.getKerning(BOOKSYNC_CAPTION_FONT_ID, prior, cp, EpdFontFamily::REGULAR) * 224 / 256;
+    pen += renderer.drawScaledCodepoint(BOOKSYNC_CAPTION_FONT_ID, cp, EpdFontFamily::REGULAR, pen, baseline, 224, true);
     prior = cp;
   }
   const auto path = std::filesystem::path(output) / "books-caption.reference";

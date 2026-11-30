@@ -12,10 +12,12 @@
 #include "StatsWidgetScenario.h"
 #include "SyncWidgetScenario.h"
 #include "TimeWidgetScenario.h"
+#include "booksync/services/Layout.h"
 
 // Composed approved examples use the same immutable Library boundary as real
 // Home. These fixtures never alter the persisted starter layout or use a server.
 namespace homeParityScenario {
+#if CROSSINK_APP_CAP_TOUCH
 using namespace booksync;
 class Fixture final : public Library {
  public:
@@ -28,7 +30,23 @@ class Fixture final : public Library {
   Snapshot snapshot() const override { return {}; }
   CommandStatus submit(Intent) override { return CommandStatus::Unavailable; }
   HomePage homePage() const override { return page; }
-  bool requestHomePage(uint8_t) override { return true; }
+  bool requestHomePage(uint8_t index) override {
+    Layout layout;
+    return layout.project(layout.defaults("x4"), "x4", index, page);
+  }
+  ClockStatus clockStatus() const override {
+    ClockStatus s;
+    s.evidence = ClockEvidence::Synchronized;
+    s.utcSeconds = 1795991520;
+    s.local = {2026, 11, 29, 0, 14, 32, 0};
+    return s;
+  }
+  DeviceSnapshot deviceStatus() const override {
+    DeviceSnapshot s;
+    s.battery.supported = s.battery.percentKnown = true;
+    s.battery.percent = 72;
+    return s;
+  }
   Subscription subscribe() const override { return {window.publication, 1, true}; }
   void readWindow(LibraryWindow& out) const override {
     ++reads;
@@ -140,40 +158,8 @@ class Fixture final : public Library {
   }
   void configure(unsigned scene) {
     sync.scene(0);  // Freeze the account before the host admits its first batch.
-    page = {};
-    page.revision = 1;
-    page.cols = 2;
-    page.rows = 6;
-    page.pages = 3;
-    page.page = 0;
-    std::snprintf(page.title.data(), page.title.size(), "%s", scene == 0 ? "Home" : scene == 1 ? "Library" : "Stats");
-    auto add = [&](WidgetKind kind, WindowSource source, uint8_t x, uint8_t y, uint8_t w, uint8_t h,
-                   uint8_t style = 0) { page.widgets[page.count++] = {kind, source, x, y, w, h, style}; };
-    if (scene == 0) {
-      add(WidgetKind::Continue, WindowSource::Continue, 0, 0, 2, 2);
-      add(WidgetKind::Streak, WindowSource::Unknown, 0, 2, 1, 1);
-      add(WidgetKind::Week, WindowSource::Unknown, 1, 2, 1, 1);
-      add(WidgetKind::Goal, WindowSource::Unknown, 0, 3, 1, 1);
-      add(WidgetKind::Sync, WindowSource::Unknown, 1, 3, 1, 1);
-      add(WidgetKind::Shelf, WindowSource::AlsoReading, 0, 4, 2, 2, 1);
-    } else if (scene == 1) {
-      add(WidgetKind::Discover, WindowSource::Random, 0, 0, 2, 2);
-      add(WidgetKind::Shelf, WindowSource::Recent, 0, 2, 2, 2);
-      add(WidgetKind::Library, WindowSource::LibrarySummary, 0, 4, 1, 1);
-      add(WidgetKind::Lists, WindowSource::ListsPreview, 1, 4, 1, 1);
-      add(WidgetKind::Battery, WindowSource::Unknown, 0, 5, 1, 1);
-      add(WidgetKind::Clock, WindowSource::Unknown, 1, 5, 1, 1);
-    } else {
-      add(WidgetKind::Year, WindowSource::Unknown, 0, 0, 2, 1);
-      add(WidgetKind::Records, WindowSource::Unknown, 0, 1, 2, 1);
-      add(WidgetKind::When, WindowSource::Unknown, 0, 2, 1, 1);
-      add(WidgetKind::Week, WindowSource::Unknown, 1, 2, 1, 1);
-      add(WidgetKind::Monthly, WindowSource::Unknown, 0, 3, 2, 1);
-      add(WidgetKind::Forecast, WindowSource::Unknown, 0, 4, 1, 1);
-      add(WidgetKind::Streak, WindowSource::Unknown, 1, 4, 1, 1);
-      add(WidgetKind::Pages, WindowSource::Unknown, 0, 5, 1, 1);
-      add(WidgetKind::Today, WindowSource::Unknown, 1, 5, 1, 1);
-    }
+    (void)scene;
+    if (!requestHomePage(0)) std::_Exit(75);
   }
 
  private:
@@ -206,11 +192,40 @@ inline bool tick() {
     fixture.batches = fixture.reads = 0;
     showHomeScene(renderer, mappedInputManager, fixture);
   }
-  if (frame < 35) return true;
+  const int bottom = renderer.getScreenHeight() - 22;
+  const int pager = renderer.getScreenWidth() * 3 / 4;
+  if (scene && (frame == 12 || (scene == 2 && frame == 22))) {
+    mappedInputManager.simulatorInjectTouchDown(pager + 18, bottom);
+    mappedInputManager.simulatorInjectTouchRelease(pager + 18, bottom);
+  }
+  if (frame < 45) return true;
+  if (frame == 46 && scene) {
+    mappedInputManager.simulatorInjectTouchDown(renderer.getScreenWidth() - 35, bottom);
+    mappedInputManager.simulatorInjectTouchRelease(renderer.getScreenWidth() - 35, bottom);
+    return true;
+  }
+  if (frame == 50 && scene == 2) {
+    mappedInputManager.simulatorInjectTouchDown(280, bottom);
+    mappedInputManager.simulatorInjectTouchRelease(280, bottom);
+    return true;
+  }
+  if (frame > 45 && frame < 55) return true;
+  if (frame == 55) {
+    if (fixture.page.page != 0) std::_Exit(76);
+  }
+  if (frame > 45) {
+    frame = 0;
+    if (++scene == 3) {
+      LOG_INF("BSW", "BookSync Home parity PASS: saved-free defaults, paging and Back");
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
+    return true;
+  }
   if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(72);
   {
     RenderLock lock;
-    if (fixture.batches != 1 || fixture.reads != 1) {
+    if (fixture.page.page != scene || fixture.batches != 1 + scene || fixture.reads != 1 + scene) {
       LOG_ERR("BSW", "Composed scene %u batch=%u reads=%u", scene, fixture.batches, fixture.reads);
       std::fflush(nullptr);
       std::_Exit(73);
@@ -225,6 +240,7 @@ inline bool tick() {
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
     std::fclose(file);
   }
+  if (scene) return true;
   frame = 0;
   if (++scene == 3) {
     LOG_INF("BSW", "BookSync Home parity PASS: three composed pages, one batch each");
@@ -233,4 +249,7 @@ inline bool tick() {
   }
   return true;
 }
+#else
+inline bool tick() { return false; }
+#endif
 }  // namespace homeParityScenario

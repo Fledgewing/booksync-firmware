@@ -2,6 +2,8 @@
 
 ### Added
 
+- New X4 Home layouts start with the approved Home, Library and Stats pages; existing saved layouts remain unchanged. Library plugins can provide named smart scopes and optional Word definitions and book origins.
+
 - BookSync sync checks verified local EPUB copies for same-edition updates while reading is closed. Replacement keeps native progress, bookmarks, highlights and settings at the original path, with offline rollback recovery after interruption.
 - BookSync Library sync runs on its network worker after choosing the service and saving credentials, with Wi-Fi, manual Sync and bounded periodic triggers. It retains the saved catalog offline and scopes new native statistics, annotations and state to their original account. Remote positions are retained pending reader integration; finish delivery remains disabled pending its native intent and apply ports.
 
@@ -24,6 +26,8 @@
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+
+- Home captions retain small letter strokes and correct fallback glyphs, stale Continue reading keeps its cover, and overview pages retain their clock, battery and navigation hints. Monthly charts outline past months and fill the current month; year charts use the compact dot style.
 
 - BookSync Home separates editor controls from the placement grid and gives touch page actions two readable rows. Compact widgets use the existing compact BookSync text faces; Library keeps local counts useful before catalog data arrives, publishes card capacity outside rendering, names unavailable storage, and retains complete storage captions. Removal asks for confirmation with Keep focused first; Word of the day now paints its word instead of a Browse fallback.
 

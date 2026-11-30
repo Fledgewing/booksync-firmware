@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Word.h"
+
+#include "booksync/interface/BoundedText.h"
 namespace booksync::widgets {
 StatsCardState Word::wordCardState(const WordWidget& wordValue) {
+#if BOOKSYNC_WIDGET_WORD
+  if (!validLibraryText(wordValue.definition.data(), wordValue.definition.size()) ||
+      !validLibraryText(wordValue.origin.data(), wordValue.origin.size()))
+    return StatsCardState::Unavailable;
+#endif
   if (wordValue.bytes > sizeof(wordValue)) return StatsCardState::Oversize;
   if (wordValue.bytes != sizeof(wordValue) || wordValue.state > StatsCardState::Oversize)
     return StatsCardState::Unavailable;
@@ -24,7 +31,13 @@ bool Word::layoutWord(const WordWidget& wordValue, WidgetBox box, WordDrawing& o
   const auto state = wordValue.bytes ? wordCardState(wordValue) : StatsCardState::Unavailable;
   if (state == StatsCardState::Ready) {
     out.word = {10, 29, box.width - 20, 28};
-    out.source = {10, 62, box.width - (wordValue.canLookup ? 100 : 20), 14};
+#if BOOKSYNC_WIDGET_WORD
+    const bool context = wordValue.definition[0] || wordValue.origin[0];
+#else
+    constexpr bool context = false;
+#endif
+    out.definition = {10, 59, box.width - 20, 15};
+    out.source = {10, context ? 78 : 62, box.width - (wordValue.canLookup ? 100 : 20), 14};
     if (wordValue.canLookup) out.lookup = wordLookupCell(box);
     if (wordValue.stale) out.saved = {10, box.height - 14, box.width - 100, 12};
   } else {

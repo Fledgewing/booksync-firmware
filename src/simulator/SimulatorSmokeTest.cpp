@@ -84,6 +84,8 @@
 #include "../../test/simulator/SeriesPlanScenario.h"
 #include "../../test/simulator/SeriesQueueScenario.h"
 #include "../../test/simulator/SeriesSurfaceScenario.h"
+#include "../../test/simulator/SmallTextScenario.h"
+#include "../../test/simulator/SmartScopeScenario.h"
 #include "../../test/simulator/StatsWidgetScenario.h"
 #include "../../test/simulator/SyncOwnerScenario.h"
 #include "../../test/simulator/SyncWidgetScenario.h"
@@ -12221,6 +12223,8 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  if (smallTextScenario::tick()) return;
+  if (smartScopeScenario::tick()) return;
   if (homeParityScenario::tick()) return;
   if (compactViewportScenario::tick()) return;
   if (batteryWidgetScenario::tick()) return;

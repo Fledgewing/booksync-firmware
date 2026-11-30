@@ -1158,3 +1158,42 @@ TEST_F(IndexTest, LibraryKeepsResolvedFieldsUntilLocalEvidenceExistsAndHonorsOff
   EXPECT_FALSE(model.window().librarySummary.storageKnown);
   EXPECT_FALSE(model.window().librarySummary.booksKnown);
 }
+
+TEST_F(IndexTest, SmartScopeOnlyProviderPreservesIdentityAcrossPreviewFullPageAndRetirement) {
+  publish(2);
+  ReadModel model{index};
+  SavedSelection saved;
+  saved.meta.scopeId = 0x0123456789abcdefULL;
+  std::snprintf(saved.meta.scopeCaption.data(), saved.meta.scopeCaption.size(), "Quiet paths");
+  BookListSource source{};
+  source.context = &saved;
+  source.scopePeek = [](void* p, uint64_t id) {
+    auto out = SavedSelection::peek(p, WindowSource::SmartScope);
+    if (id != out.scopeId) out.state = PersonalState::Unsupported;
+    return out;
+  };
+  source.scopeRead = [](void* p, uint64_t id, uint32_t rank, BookRow& out) {
+    return id == static_cast<SavedSelection*>(p)->meta.scopeId &&
+           SavedSelection::read(p, WindowSource::SmartScope, rank, out);
+  };
+  BookListProjection scratch;
+  model.setBookListScratch(&scratch);
+  model.setBookListSource(source, {17, 4}, 2026);
+  WindowRequest request{0, 3, LibraryBytes, WindowSource::SmartScope, WindowPresentation::Preview};
+  request.scopeId = saved.meta.scopeId;
+  ASSERT_TRUE(model.materialize(request));
+  EXPECT_EQ(model.window().count, 3);
+  EXPECT_STREQ(model.window().windows[0].scopeCaption.data(), "Quiet paths");
+  request.presentation = WindowPresentation::Full;
+  request.offset = 12;
+  request.limit = 12;
+  ASSERT_TRUE(model.materialize(request));
+  EXPECT_EQ(model.window().count, 3);
+  EXPECT_EQ(model.window().rows[0].key.ordinal, 12u);
+  EXPECT_EQ(model.window().windows[0].request.scopeId, saved.meta.scopeId);
+  EXPECT_STREQ(model.window().windows[0].scopeCaption.data(), "Quiet paths");
+  model.invalidate(Invalidation::Account);
+  ASSERT_TRUE(model.materialize(request));
+  EXPECT_EQ(model.window().count, 0);
+  EXPECT_EQ(model.window().windows[0].availability, Availability::Unsupported);
+}

@@ -10,13 +10,16 @@ bool Monthly::monthColumn(const StatsCard& statsValue, const StatsMonths& months
   uint64_t peak = 1;
   for (const auto& month : months.totals)
     if (month.known && month.value > peak) peak = month.value;
-  const int left = box.width * 110 / 456, pitch = (box.width - left - 12) / 12;
-  const int barHeight = box.height / 4, chartBottom = box.height - box.line * 2 - 8;
+  const int left = box.width * 114 / 456, pitch = (box.width - left - 12) / 12;
+  const int barHeight = box.height * 46 / 108, chartBottom = box.height * 85 / 108;
   const auto value = months.totals[index];
-  const int height = value.known ? int(value.value == peak ? barHeight : value.value / (peak / barHeight + 1)) : 0;
+  const int height = value.known && value.value == peak ? barHeight
+                     : !value.known                     ? barHeight
+                     : peak <= UINT64_MAX / barHeight   ? int(value.value * barHeight / peak)
+                                                        : int(value.value / (peak / barHeight + 1));
   out = {left + int(index) * (box.width - left - 12) / 12,
          chartBottom - (height ? height : 1),
-         pitch - 3,
+         pitch - 4,
          height ? height : 1,
          value.known,
          value.value != 0,

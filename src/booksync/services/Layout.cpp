@@ -316,6 +316,34 @@ bool Layout::text(Span s, char* out) {
   auto p = s.begin;
   return s.type == '"' && string(p, out, 81, &textLength_) && textLength_ > 0;
 }
+bool Layout::scopeIdentity(Span settings, Span changed, uint64_t& key) {
+  key = 0;
+#if BOOKSYNC_WIDGET_SMART_SCOPE
+  auto source = changed.type ? field(changed, "src") : Span{};
+  if (!source.type) source = field(settings, "src");
+  if (!source.type || !text(source, text_) || std::strcmp(text_, "scope")) return true;
+  auto identity = changed.type ? field(changed, "scopeId") : Span{};
+  if (!identity.type) identity = field(settings, "scopeId");
+  if (text(identity, text_) && textLength_ == 16) {
+    for (unsigned i = 0; i < 16; ++i) {
+      const char c = text_[i];
+      const unsigned digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : 16;
+      if (digit > 15) {
+        key = 0;
+        break;
+      }
+      key = (key << 4) | digit;
+    }
+    if (key) return true;
+  }
+  LOG_ERR("BSL", "Invalid Library smart-scope identity");
+  return false;
+#else
+  (void)settings;
+  (void)changed;
+  return true;
+#endif
+}
 bool Layout::geometry(Span obj, Geometry& g, bool partial) {
   static constexpr const char* keys[] = {"x", "y", "w", "h"};
   uint8_t* values[] = {&g.x, &g.y, &g.w, &g.h};
@@ -442,6 +470,7 @@ bool Layout::shape(Span root, const char* device) {
       Span o = over.type ? field(over, std::string_view(text_, instanceLength)) : Span{};
       if (!text(field(t, "widget"), text_) || !number(field(t, "version"), 1, 2147483647, n)) return false;
       const auto widgetLength = textLength_;
+      const bool scopedList = n == 1 && std::string_view(text_, widgetLength) == "booklist";
       Geometry g;
       if (!geometry(t, g, false) || (o.type && !geometry(o, g, true))) return false;
       if (!g.hidden) {
@@ -452,6 +481,10 @@ bool Layout::shape(Span root, const char* device) {
           if (occupied[y] & mask) return false;
           occupied[y] |= mask;
         }
+      }
+      if (scopedList) {
+        uint64_t identity = 0;
+        if (!scopeIdentity(field(t, "settings"), o.type ? field(o, "settings") : Span{}, identity)) return false;
       }
       space(q);
       if (at(q) == ',') {
@@ -516,6 +549,13 @@ bool Layout::project(LayoutInput input, const char* device, uint8_t page, HomePa
     nodes_ = 0;
     if (!value(position, pg)) return false;
     if (index == page) {
+      const auto preset = field(pg, "preset");
+      if (preset.type && text(preset, text_)) {
+        output.preset = !std::strcmp(text_, "home")      ? HomePreset::Home
+                        : !std::strcmp(text_, "library") ? HomePreset::Library
+                        : !std::strcmp(text_, "stats")   ? HomePreset::Stats
+                                                         : HomePreset::Custom;
+      }
       auto name = field(pg, "name");
       if (name.type && !text(name, output.title.data())) return false;
       auto placements = field(pg, "placements");
@@ -580,6 +620,13 @@ bool Layout::project(LayoutInput input, const char* device, uint8_t page, HomePa
             else if (std::strcmp(device, "x3") &&
                      (!std::strcmp(text_, "finished") || !std::strcmp(text_, "all-finished")))
               out.source = WindowSource::AllFinished;
+            else if (!std::strcmp(text_, "scope")) {
+              out.source = WindowSource::SmartScope;
+#if BOOKSYNC_WIDGET_SMART_SCOPE
+              if (!scopeIdentity(settings, changed, out.scopeId)) return false;
+#endif
+            }
+
             else if (!std::strcmp(text_, "recent") || !std::strcmp(text_, "recently-added"))
               out.source = WindowSource::Recent;
             else {
@@ -681,9 +728,15 @@ const char* Layout::deviceClass() {
   return "x3";
 #endif
 }
-LayoutInput Layout::defaults() {
-  static constexpr char raw[] =
+LayoutInput Layout::defaults(const char* device) {
+  if (!device) device = deviceClass();
+#if !BOOKSYNC_WIDGET_C3
+  static constexpr char presets[] =
+      R"({"schemaVersion":1,"revision":1,"grids":{"android-tablet":{"cols":4,"rows":8},"x4":{"cols":2,"rows":6},"x3":{"cols":2,"rows":7}},"pages":[{"id":"home","tab":"Home","preset":"home","placements":[{"instance":"home-resume","widget":"continue-reading","version":1,"x":0,"y":0,"w":4,"h":2,"settings":{}},{"instance":"home-streak","widget":"reading-streak","version":1,"x":0,"y":2,"w":2,"h":1,"settings":{}},{"instance":"home-week","widget":"this-week","version":1,"x":2,"y":2,"w":2,"h":1,"settings":{}},{"instance":"home-goal","widget":"reading-goal","version":1,"x":0,"y":3,"w":2,"h":1,"settings":{}},{"instance":"home-sync","widget":"sync","version":1,"x":2,"y":3,"w":2,"h":1,"settings":{}},{"instance":"home-reading","widget":"booklist","version":1,"x":0,"y":4,"w":4,"h":2,"settings":{"src":"also-reading","style":1}}]},{"id":"library","tab":"Library","preset":"library","placements":[{"instance":"library-discover","widget":"discover","version":1,"x":0,"y":0,"w":4,"h":2,"settings":{}},{"instance":"library-recent","widget":"booklist","version":1,"x":0,"y":2,"w":4,"h":2,"settings":{"src":"recent","style":0}},{"instance":"library-summary","widget":"library","version":1,"x":0,"y":4,"w":2,"h":1,"settings":{}},{"instance":"library-lists","widget":"lists","version":1,"x":2,"y":4,"w":2,"h":1,"settings":{}},{"instance":"library-battery","widget":"battery","version":1,"x":0,"y":5,"w":2,"h":1,"settings":{}},{"instance":"library-clock","widget":"clock","version":1,"x":2,"y":5,"w":2,"h":1,"settings":{}}]},{"id":"stats","tab":"Insights","preset":"stats","placements":[{"instance":"stats-year","widget":"year-in-reading","version":1,"x":0,"y":0,"w":4,"h":1,"settings":{}},{"instance":"stats-records","widget":"reading-records","version":1,"x":0,"y":1,"w":4,"h":1,"settings":{}},{"instance":"stats-when","widget":"when-you-read","version":1,"x":0,"y":2,"w":2,"h":1,"settings":{}},{"instance":"stats-week","widget":"this-week","version":1,"x":2,"y":2,"w":2,"h":1,"settings":{}},{"instance":"stats-monthly","widget":"monthly-reading","version":1,"x":0,"y":3,"w":4,"h":1,"settings":{}},{"instance":"stats-forecast","widget":"finish-forecast","version":1,"x":0,"y":4,"w":2,"h":1,"settings":{}},{"instance":"stats-streak","widget":"reading-streak","version":1,"x":2,"y":4,"w":2,"h":1,"settings":{}},{"instance":"stats-pages","widget":"pages-read","version":1,"x":0,"y":5,"w":2,"h":1,"settings":{}},{"instance":"stats-today","widget":"today","version":1,"x":2,"y":5,"w":2,"h":1,"settings":{}}]}],"overrides":{"x4":{"home-resume":{"x":0,"w":2},"home-streak":{"x":0,"w":1},"home-week":{"x":1,"w":1},"home-goal":{"x":0,"w":1},"home-sync":{"x":1,"w":1},"home-reading":{"x":0,"w":2},"library-discover":{"x":0,"w":2},"library-recent":{"x":0,"w":2},"library-summary":{"x":0,"w":1},"library-lists":{"x":1,"w":1},"library-battery":{"x":0,"w":1},"library-clock":{"x":1,"w":1},"stats-year":{"x":0,"w":2},"stats-records":{"x":0,"w":2},"stats-when":{"x":0,"w":1},"stats-week":{"x":1,"w":1},"stats-monthly":{"x":0,"w":2},"stats-forecast":{"x":0,"w":1},"stats-streak":{"x":1,"w":1},"stats-pages":{"x":0,"w":1},"stats-today":{"x":1,"w":1}},"x3":{"home-resume":{"x":0,"w":2},"home-streak":{"x":0,"w":1},"home-week":{"x":1,"w":1},"home-goal":{"x":0,"w":1},"home-sync":{"x":1,"w":1},"home-reading":{"x":0,"w":2},"library-discover":{"x":0,"w":2},"library-recent":{"x":0,"w":2},"library-summary":{"x":0,"w":1},"library-lists":{"x":1,"w":1},"library-battery":{"x":0,"w":1},"library-clock":{"x":1,"w":1},"stats-year":{"x":0,"w":2},"stats-records":{"x":0,"w":2},"stats-when":{"x":0,"w":1},"stats-week":{"x":1,"w":1},"stats-monthly":{"x":0,"w":2},"stats-forecast":{"x":0,"w":1},"stats-streak":{"x":1,"w":1},"stats-pages":{"x":0,"w":1},"stats-today":{"x":1,"w":1}}}})";
+  if (std::strcmp(device, "x3")) return LayoutInput::memory(presets, sizeof(presets) - 1);
+#endif
+  static constexpr char legacy[] =
       R"({"schemaVersion":1,"revision":1,"grids":{"android-tablet":{"cols":4,"rows":8},"x4":{"cols":2,"rows":6},"x3":{"cols":2,"rows":7}},"pages":[{"id":"home","tab":"Home","placements":[{"instance":"resume","widget":"continue-reading","version":1,"x":0,"y":0,"w":4,"h":3,"settings":{}},{"instance":"recent","widget":"booklist","version":1,"x":0,"y":3,"w":2,"h":2,"settings":{"src":"recent","style":0,"sort":0,"cap":1}},{"instance":"library","widget":"library","version":1,"x":2,"y":3,"w":2,"h":1,"settings":{}}]}],"overrides":{"x4":{"resume":{"w":2,"h":2},"recent":{"y":2},"library":{"x":0,"y":4,"w":1,"h":1}},"x3":{"resume":{"w":2,"h":2},"recent":{"y":2},"library":{"x":0,"y":4}}}})";
-  return LayoutInput::memory(raw, sizeof(raw) - 1);
+  return LayoutInput::memory(legacy, sizeof(legacy) - 1);
 }
 }  // namespace booksync

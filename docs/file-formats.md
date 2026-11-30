@@ -3365,3 +3365,31 @@ copy-link evidence, not a lifecycle phase acknowledgement. New position
 compatibility remains false until a fresh remote match. No binary layouts or
 native cache versions change. Completed descriptor retirement follows durable
 identity linking and verified backup retirement.
+
+
+### F40w Home preset and Library scope extensions (schema 1)
+
+Home JSON remains schema 1. Optional page `preset` values `home`, `library`,
+`stats` supply translated titles when `name` is absent. Unknown metadata remains
+opaque to edits. A new X4 installation with neither current nor backup layout gets
+the three approved pages; valid saved layouts are projected unchanged. Corrupt
+saved files are retained and use the old safe fallback, without first-run presets.
+An explicit Reset selects the device's current defaults. X3 keeps its text layout.
+
+A version-1 `booklist` placement may use
+`"settings":{"src":"scope","scopeId":"0123456789abcdef","style":1}`.
+The nonzero scope identity is exactly 16 lowercase hexadecimal digits, never a
+book/list ordinal, query, server endpoint or credential. The Library plugin owns
+membership, ordering and count. It must namespace stable identities to their
+service/account and reject unresolved identities, never retarget them to another
+account's scope. It returns the same identity and a bounded UTF-8
+caption with its frozen provenance. Preview and full-page requests carry this
+identity; unregistered scopes are unsupported rather than another built-in list.
+Edits preserve it. X3 retains the JSON but does not request rich scope widgets.
+
+Optional Word definition (160 bytes including NUL) and origin (64 including NUL)
+are transient Library projection fields for the same word/revision. They do not
+change the lookup pool's binary format. Empty fields mean unknown and retain the
+truthful lookup-source fallback. Invalid or unterminated UTF-8 is unavailable.
+These scope/context fields are excluded from the constrained X3 build. No EPUB,
+lookup or other binary cache version changes.

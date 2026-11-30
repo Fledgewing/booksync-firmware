@@ -4,7 +4,7 @@
 #include "booksync/ui/WidgetHost.h"
 namespace booksync::widgets {
 struct WordDrawing {
-  WidgetCell title{}, word{}, source{}, saved{}, lookup{}, message{}, retryTarget{};
+  WidgetCell title{}, word{}, definition{}, source{}, saved{}, lookup{}, message{}, retryTarget{};
 };
 struct Word {
   static StatsCardState wordCardState(const WordWidget&);

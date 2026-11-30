@@ -60,9 +60,10 @@ TEST(LayoutEditor, AddRemoveResetAndRestart) {
     ASSERT_EQ(editor.prepare(LayoutInput::memory(raw.data(), raw.size()), device, edit), LayoutEditStatus::Saved);
     ASSERT_TRUE(store.save(editor.output()));
     ASSERT_TRUE(store.project(0, page));
-    EXPECT_EQ(page.count, 3);
+    EXPECT_EQ(page.count, !std::strcmp(device, "x3") ? 3 : 6);
+    EXPECT_EQ(page.pages, !std::strcmp(device, "x3") ? 1 : 3);
     EXPECT_EQ(page.revision, 4u);
-    EXPECT_EQ(page.widgets[1].kind, WidgetKind::Shelf);
+    EXPECT_EQ(page.widgets[1].kind, !std::strcmp(device, "x3") ? WidgetKind::Shelf : WidgetKind::Streak);
     EXPECT_EQ(card.maxHandles, 1);
   }
 }
@@ -979,6 +980,8 @@ TEST(LayoutEditor, NewStatsAreHiddenOnX3) {
     card = {};
     storage::LayoutStore store(paths, "x4");
     ASSERT_EQ(store.load(), storage::LayoutSource::Default);
+    ASSERT_TRUE(store.save(Layout::defaults("x3")));  // An existing sparse user layout, not first-run presets.
+    ASSERT_EQ(store.load(), storage::LayoutSource::Current);
     HomePage before;
     ASSERT_TRUE(store.project(0, before));
     LayoutEdit edit;
@@ -1112,4 +1115,96 @@ TEST(LayoutEditor, IntegratedRegistryAddsEveryWidgetAtItsApprovedMainSize) {
     EXPECT_EQ(page.widgets[0].w, item.width);
     EXPECT_EQ(page.widgets[0].h, item.height);
   }
+}
+
+TEST(LayoutPresets, NewX4OnlyDefaultsHaveThreeApprovedPagesAndNeverRewriteSavedLayout) {
+  card = {};
+  storage::LayoutStore store(paths, "x4");
+  ASSERT_EQ(store.load(), storage::LayoutSource::Default);
+  HomePage page;
+  constexpr uint8_t counts[] = {6, 6, 9};
+  constexpr HomePreset names[] = {HomePreset::Home, HomePreset::Library, HomePreset::Stats};
+  for (uint8_t i = 0; i < 3; ++i) {
+    ASSERT_TRUE(store.project(i, page));
+    EXPECT_EQ(page.count, counts[i]);
+    EXPECT_EQ(page.pages, 3);
+    EXPECT_EQ(page.preset, names[i]);
+  }
+  EXPECT_TRUE(card.files.empty());
+  auto legacy = original();
+  ASSERT_TRUE(store.save(LayoutInput::memory(legacy.data(), legacy.size())));
+  const auto before = card.files;
+  storage::LayoutStore reloaded(paths, "x4");
+  ASSERT_EQ(reloaded.load(), storage::LayoutSource::Current);
+  ASSERT_TRUE(reloaded.project(0, page));
+  EXPECT_EQ(page.count, 3);
+  EXPECT_EQ(page.pages, 1);
+  EXPECT_EQ(card.files, before);
+  storage::LayoutStore x3({"/new3", "/new3.tmp", "/new3.bak"}, "x3");
+  ASSERT_EQ(x3.load(), storage::LayoutSource::Default);
+  ASSERT_TRUE(x3.project(0, page));
+  EXPECT_EQ(page.count, 3);
+  EXPECT_EQ(page.pages, 1);
+}
+TEST(LayoutScopes, OpaqueIdentitySurvivesSaveGeometryAndRestartAndMalformedValuesAreRejected) {
+  card = {};
+  auto raw = original();
+  const auto source = raw.find("\"src\":\"recent\"");
+  ASSERT_NE(source, std::string::npos);
+  raw.replace(source, strlen("\"src\":\"recent\""), "\"src\":\"scope\",\"scopeId\":\"0123456789abcdef\"");
+  storage::LayoutStore store(paths, "x4");
+  ASSERT_TRUE(store.save(LayoutInput::memory(raw.data(), raw.size())));
+  HomePage page;
+  ASSERT_TRUE(store.project(0, page));
+  EXPECT_EQ(page.widgets[1].source, WindowSource::SmartScope);
+  EXPECT_EQ(page.widgets[1].scopeId, 0x0123456789abcdefULL);
+  LayoutEditor editor;
+  auto edit = request(LayoutEditKind::Remove);
+  edit.index = 2;
+  ASSERT_EQ(store.edit(editor, edit), LayoutEditStatus::Saved);
+  storage::LayoutStore restart(paths, "x4");
+  ASSERT_EQ(restart.load(), storage::LayoutSource::Current);
+  ASSERT_TRUE(restart.project(0, page));
+  EXPECT_EQ(page.widgets[1].scopeId, 0x0123456789abcdefULL);
+  EXPECT_NE(card.files[paths.current].find("0123456789abcdef"), std::string::npos);
+  Layout parser;
+  for (const char* bad : {"0000000000000000", "0123456789abcdeg", "123", "-123456789abcdef"}) {
+    auto invalid = raw;
+    invalid.replace(invalid.find("0123456789abcdef"), 16, bad);
+    EXPECT_FALSE(parser.validate(LayoutInput::memory(invalid.data(), invalid.size()), "x4"));
+  }
+}
+
+TEST(LayoutPresets, CorruptSavedBytesAreRetainedAndDoNotTriggerFirstRunPresets) {
+  card = {};
+  card.files[paths.current] = "broken saved layout";
+  const auto before = card.files;
+  storage::LayoutStore store(paths, "x4");
+  ASSERT_EQ(store.load(), storage::LayoutSource::Default);
+  HomePage page;
+  ASSERT_TRUE(store.project(0, page));
+  EXPECT_EQ(page.count, 3);
+  EXPECT_EQ(page.pages, 1);
+  EXPECT_EQ(card.files, before);
+}
+
+TEST(LayoutScopes, PluginAddCarriesExplicitIdentityWithoutTurningAnOrdinaryShelfIntoAScope) {
+  const char* raw =
+      R"({"schemaVersion":1,"revision":1,"grids":{"android-tablet":{"cols":4,"rows":8},"x4":{"cols":2,"rows":6},"x3":{"cols":2,"rows":6}},"pages":[{"id":"home","tab":"Home","placements":[]}],"overrides":{}})";
+  LayoutEditor editor;
+  auto edit = request(LayoutEditKind::Add);
+  edit.widget = WidgetKind::Shelf;
+  edit.scopeId = 0x0123456789abcdefULL;
+  ASSERT_EQ(editor.prepare(LayoutInput::memory(raw, std::strlen(raw)), "x4", edit), LayoutEditStatus::Saved);
+  Layout parser;
+  HomePage page;
+  ASSERT_TRUE(parser.project(editor.output(), "x4", 0, page));
+  ASSERT_EQ(page.count, 1);
+  EXPECT_EQ(page.widgets[0].scopeId, edit.scopeId);
+  EXPECT_EQ(page.widgets[0].source, WindowSource::SmartScope);
+  EXPECT_EQ(page.widgets[0].style, 1);
+  edit.widget = WidgetKind::Clock;
+  EXPECT_EQ(editor.prepare(LayoutInput::memory(raw, std::strlen(raw)), "x4", edit), LayoutEditStatus::Invalid);
+  edit.widget = WidgetKind::Shelf;
+  EXPECT_EQ(editor.prepare(LayoutInput::memory(raw, std::strlen(raw)), "x3", edit), LayoutEditStatus::Invalid);
 }

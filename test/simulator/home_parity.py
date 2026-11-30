@@ -22,4 +22,4 @@ with tempfile.TemporaryDirectory(prefix='booksync-home-parity-') as temporary:
     assert result.returncode == 0 and 'BookSync Home parity PASS' in log, f'code={result.returncode}\n' + log[-3000:]
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
     assert len(list(out.glob('*.pgm'))) == 3
-print('BookSync Home parity: three composed pages / one batch each PASS')
+print('BookSync Home parity: three actual default pages / paging, Home and Back PASS')

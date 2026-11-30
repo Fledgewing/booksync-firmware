@@ -2,17 +2,18 @@
 #pragma once
 #include <Logging.h>
 #include <Memory.h>
-#include "booksync/system/NativeWord.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 
+#include "CaptureTextReference.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Word.h"
 #include "booksync/system/Bootstrap.h"
+#include "booksync/system/NativeWord.h"
 #include "booksync/ui/WidgetHost.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
@@ -84,6 +85,13 @@ class Fixture final : public Library {
     page.widgets[page.count - 1] = {WidgetKind::Browse, WindowSource::OnDevice, 0, 1, 2, 1};
     wordValue.clear();wordValue.revision=7;wordValue.total=3;wordValue.canLookup=true;wordValue.state=StatsCardState::Ready;
     std::snprintf(wordValue.word.data(),wordValue.word.size(),"luminous");
+#if BOOKSYNC_WIDGET_WORD
+    if ((index == 0 || index == 8) && !std::getenv("BOOKSYNC_WORD_NO_CONTEXT")) {
+      std::snprintf(wordValue.definition.data(), wordValue.definition.size(), "“A luminous path crossed the garden.”");
+      std::snprintf(wordValue.origin.data(), wordValue.origin.size(), "The Orchard Map");
+    }
+
+#endif
     if(index==1){std::memset(wordValue.word.data(),'x',96);wordValue.word[96]=0;}
     if(index==2)wordValue.state=StatsCardState::Empty;
     if(index==3)wordValue.state=StatsCardState::NotSaved;
@@ -144,6 +152,11 @@ inline bool tick() {
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
+#if BOOKSYNC_WIDGET_WORD
+    if (!fixture.page.textOnly && scene == 0 && fixture.wordValue.definition[0])
+      captureTextReference(output, "definition.reference", fixture.wordValue.definition.data(),
+                           BOOKSYNC_CAPTION_FONT_ID, 208, false);
+#endif
   }
   if (fixture.page.textOnly) {
     LOG_INF("BSN", "BookSync Word PASS: scenes=%u paint-io=0", fixture.page.textOnly ? 1 : 10);

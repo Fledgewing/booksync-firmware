@@ -37,3 +37,24 @@ with tempfile.TemporaryDirectory(prefix='booksync-widgets-') as directory:
         assert (out / f'{scene}.pgm').stat().st_size > 1000
 if profile != 'simulator-X3': check_known_pixels(out/'known.pgm', profile == 'x4-classic-simulator')
 print(f'BookSync Continue {profile}: nine scenes PASS')
+
+if profile != 'simulator-X3':
+    # A stale saved projection keeps the same cached jacket, rather than T.
+    def jacket(scene):
+        pixels = (out / (scene + '.pgm')).read_bytes().split(b'\n', 3)[3]
+        return bytes(pixels[y * 480 + x] for y in range(95, 268) for x in range(27, 140))
+    assert jacket('known') == jacket('stale'), 'stale Continue must retain its cached cover'
+
+if profile != 'simulator-X3':
+    def shape(path, box, inverse=False):
+        _, dimensions, _, pixels = path.read_bytes().split(b'\n', 3)
+        width, _ = map(int, dimensions.split())
+        x0, y0, x1, y1 = box
+        points = {(x, y) for y in range(y0, y1) for x in range(x0, x1)
+                  if (pixels[y * width + x] > 128) == inverse}
+        assert points
+        left, top = min(x for x, y in points), min(y for x, y in points)
+        return {(x-left, y-top) for x, y in points}
+    expected = shape(out / 'finish.reference', (0, 0, 240, 18))
+    for scene in ('known', 'stale'):
+        assert shape(out / (scene + '.pgm'), (276, 246, 460, 260), True) == expected, 'complete Finish caption glyphs'

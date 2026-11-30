@@ -89,6 +89,25 @@ class Fixture final : public Library {
     }
     projectYear(values, options, stats.cards[unsigned(StatsWidget::Year)], stats.year);
     projectMonthly(values, options, stats.cards[unsigned(StatsWidget::Monthly)], stats.months);
+    if (scene == 0 || scene == 5) {
+      auto& year = stats.cards[unsigned(StatsWidget::Year)];
+      year.best = {257, true};
+      year.hours = 186;
+      stats.year.unknown = 9;
+      stats.cards[unsigned(StatsWidget::Monthly)].hours = 36;
+      unsigned known = 0;
+      for (unsigned day = 0; day < stats.year.count; ++day) {
+        if (day >= 331)
+          stats.year.marks[day] = 6;
+        else if (day % 37 == 0)
+          stats.year.marks[day] = 0;
+        else
+          stats.year.marks[day] = known++ % 5 ? 2 : 1;
+      }
+      static constexpr uint8_t hours[] = {3, 4, 0, 2, 5, 3, 4, 2, 4, 6, 3, 0};
+      for (unsigned month = 0; month < 12; ++month)
+        stats.months.totals[month] = {uint64_t(hours[month]) * 3600, month != 2 && month != 11};
+    }
     if (scene == 6) ++stats.cards[unsigned(StatsWidget::Year)].bytes;  // Monthly sibling remains usable.
     return true;
   }

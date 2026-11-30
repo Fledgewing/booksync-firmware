@@ -60,14 +60,13 @@ class ArtworkCache {
     if (!entry) return false;
     const auto reference = library.coverReference(key);
     if (!reference.id) {
-      const bool changed = entry->ready;
-      entry->ready = false;
-      entry->reference = {};
+      // A missing refresh reference does not revoke exact-key cached artwork.
+      // Account/generation changes retire different keys at publication instead.
       if (!entry->requested) {
         library.requestCover(key);
         entry->requested = true;
       }
-      return changed;
+      return false;
     }
     if (reference == entry->reference) return false;
     const bool wasReady = entry->ready;

@@ -4,7 +4,10 @@ namespace booksync::widgets {
 WindowRequest Shelf::request(WindowSource source, bool textOnly) {
   WindowRequest request{0, 3, LibraryBytes, source};
   if (!textOnly) {
-    request.limit = source == WindowSource::AlsoReading || source == WindowSource::OnDevice ? 3 : 4;
+    request.limit =
+        source == WindowSource::AlsoReading || source == WindowSource::OnDevice || source == WindowSource::SmartScope
+            ? 3
+            : 4;
     request.presentation = WindowPresentation::Preview;
   }
   return request;
@@ -16,6 +19,13 @@ void Shelf::paint(Canvas& canvas, WidgetView viewValue, WindowSource source, uin
   canvas.border({0, 0, box.width, box.height}, true, 1, 9);
   canvas.text({12, 10, box.width - 156, 20}, Label::ShelfTitle, true, true, static_cast<uint64_t>(source),
               viewValue.year);
+  if (source == WindowSource::SmartScope) {
+    canvas.text({12, 32, box.width - (viewValue.stale ? 158 : 122), 18}, Label::SmartScope, true);
+    canvas.commands[canvas.count - 1].caption = viewValue.scopeCaption;
+    if (viewValue.stale)
+      canvas.text({box.width - 138, 32, 126, 18}, viewValue.ageKnown ? Label::SavedAge : Label::SavedUnknown, true,
+                  false, viewValue.ageDays);
+  }
   if (source == WindowSource::Unopened)
     canvas.text({12, 32, box.width - 110, 18},
                 viewValue.stale ? (viewValue.ageKnown ? Label::UnopenedSavedAge : Label::UnopenedSavedData)
@@ -38,10 +48,10 @@ void Shelf::paint(Canvas& canvas, WidgetView viewValue, WindowSource source, uin
     if (widgetDataFailure) canvas.text({12, box.height - 58, box.width - 24, 50}, Label::Retry, true, true);
     return;
   }
-  if (viewValue.stale && source != WindowSource::Unopened)
+  if (viewValue.stale && source != WindowSource::Unopened && source != WindowSource::SmartScope)
     canvas.text({12, 32, box.width - 110, 18}, viewValue.ageKnown ? Label::SavedAge : Label::SavedUnknown, true, false,
                 viewValue.ageDays);
-  const bool rows = style == 1 || box.width < 360;
+  const bool rows = style == 1 || box.width < 360 || source == WindowSource::SmartScope;
   const uint16_t limit = rows ? 3 : 4;
   for (uint16_t i = 0; i < viewValue.count && i < limit; ++i) {
     const auto& book = viewValue.rows[i];

@@ -19,6 +19,7 @@ enum class Label : uint8_t {
   SavedUnknown,
   OversizedData,
   ShelfTitle,
+  SmartScope,
   UnopenedMeaning,
   UnopenedSavedAge,
   UnopenedSavedData,

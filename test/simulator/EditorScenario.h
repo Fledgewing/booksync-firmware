@@ -28,6 +28,14 @@ class Fixture final : public Library {
   LayoutEditStatus forced = LayoutEditStatus::Idle;
   mutable unsigned paints = 0;
   unsigned writes = 0, batches = 0, opens = 0;
+  // Compatibility/editor scenarios start from an actually saved v1 layout.
+  // First-run presets are exercised separately by HomeParityScenario.
+  void loadLayout() {
+    if (store.load() == storage::LayoutSource::Default) {
+      if (!store.save(Layout::defaults("x3"))) std::_Exit(65);
+      store.load();
+    }
+  }
   Capabilities capabilities() const override { return {}; }
   Snapshot snapshot() const override { return {}; }
   HomePage homePage() const override { return page; }
@@ -112,7 +120,7 @@ inline bool geometryTick() {
   const auto f = frame++;
   enterSettingsEditor(f, fixture.page.textOnly);
   if (f == 0) {
-    fixture.store.load();
+    fixture.loadLayout();
     if (!fixture.store.project(0, fixture.page)) std::_Exit(30);
     showHomeScene(renderer, mappedInputManager, fixture, fixture.page.textOnly);
   }
@@ -187,7 +195,7 @@ inline bool geometryTick() {
     if (f == 84 || f == 88) key(MappedInputManager::Button::Back);
   }
   if (f == 96) {
-    fixture.store.load();
+    fixture.loadLayout();
     if (!fixture.store.project(0, fixture.page) || fixture.page.revision != (fixture.page.textOnly ? 1u : 2u))
       std::_Exit(35);
     LOG_INF("BSE",
@@ -237,7 +245,7 @@ inline bool pagesTick() {
   const auto f = frame++;
   enterSettingsEditor(f, fixture.page.textOnly);
   if (f == 0) {
-    fixture.store.load();
+    fixture.loadLayout();
     if (!fixture.store.project(0, fixture.page)) std::_Exit(40);
     showHomeScene(renderer, mappedInputManager, fixture);
   }
@@ -331,7 +339,7 @@ inline bool pagesTick() {
     if (f == 138 || f == 144) {
 #if CROSSINK_APP_CAP_TOUCH
       if (mappedInputManager.hasTouch())
-        tap(safe.x + (f == 138 ? safe.width - 32 : 32), safe.y + safe.height - 28);
+        tap(safe.x + safe.width * 3 / 4 + (f == 138 ? 18 : -18), safe.y + safe.height - 22);
       else
 #endif
         key(mappedInputManager.menuButton(f == 138 ? MappedInputManager::Button::Down
@@ -358,7 +366,7 @@ inline bool pagesTick() {
     if (f == 160 || f == 162) key(MappedInputManager::Button::Back);
   }
   if (f == 168) {
-    fixture.store.load();
+    fixture.loadLayout();
     if (!fixture.store.project(0, fixture.page) || fixture.page.revision != (fixture.page.textOnly ? 1u : 4u))
       std::_Exit(46);
     LOG_INF("BSE",
@@ -379,7 +387,7 @@ inline bool errorFormsTick(const char* directory) {
   const auto f = frame++;
   mappedInputManager.simulatorClearInputFrame();
   if (f == 0) {
-    fixture.store.load();
+    fixture.loadLayout();
     if (!fixture.store.project(0, fixture.page)) std::_Exit(61);
     showHomeScene(renderer, mappedInputManager, fixture);
   }
@@ -445,7 +453,7 @@ inline bool tick() {
   const auto f = frame++;
   enterSettingsEditor(f, fixture.page.textOnly);
   if (f == 0) {
-    fixture.store.load();
+    fixture.loadLayout();
     if (!fixture.store.project(0, fixture.page)) std::_Exit(14);
     showHomeScene(renderer, mappedInputManager, fixture, fixture.page.textOnly);
   }
@@ -533,7 +541,7 @@ inline bool tick() {
   }
   if (f == 50 || f == 72 || f == 120) {
     const unsigned revision = f == 50 ? 2 : f == 72 ? 3 : 4;
-    const unsigned count = f == 50 ? 4 : 3;
+    const unsigned count = f == 50 ? 4 : f == 120 && !fixture.page.textOnly ? 6 : 3;
     if (fixture.page.revision != revision || fixture.page.count != count ||
         fixture.reply.status != LayoutEditStatus::Saved) {
       LOG_ERR("BSE", "Editor scenario frame %u revision=%u count=%u status=%u", f, fixture.page.revision,
@@ -543,7 +551,7 @@ inline bool tick() {
     capture(directory, f == 50 ? "added" : f == 72 ? "removed" : "reset");
   }
   if (f == (fixture.page.textOnly ? 190u : 130u)) {
-    fixture.store.load();
+    fixture.loadLayout();
     if (!fixture.store.project(0, fixture.page) || fixture.page.revision != 4 ||
         fixture.writes != (fixture.page.textOnly ? 5u : 3u) || fixture.batches != 4)
       std::_Exit(18);

@@ -127,3 +127,22 @@ TEST(WordDrawing, X3AndTooSmallCardsHaveNoInvisibleCommands) {
   EXPECT_FALSE(widgets::Word::layoutWord(out, {224, 90, 16, false, false}, d));
   EXPECT_EQ(d.lookup.width, 0);
 }
+
+TEST(WordContext, OptionalPluginFieldsAreBoundedUtf8AndClearWithTheWord) {
+  WordWidget value;
+  value.state = StatsCardState::Ready;
+  value.revision = 1;
+  value.total = 1;
+  std::snprintf(value.word.data(), value.word.size(), "luminous");
+  std::snprintf(value.definition.data(), value.definition.size(), "A luminous path crossed the garden.");
+  std::snprintf(value.origin.data(), value.origin.size(), "The Orchard Map");
+  EXPECT_EQ(widgets::Word::wordCardState(value), StatsCardState::Ready);
+  value.origin.fill('x');
+  EXPECT_EQ(widgets::Word::wordCardState(value), StatsCardState::Unavailable);
+  value.origin.fill(0);
+  value.definition[0] = char(0xc0);
+  EXPECT_EQ(widgets::Word::wordCardState(value), StatsCardState::Unavailable);
+  value.clear();
+  EXPECT_FALSE(value.definition[0]);
+  EXPECT_FALSE(value.origin[0]);
+}

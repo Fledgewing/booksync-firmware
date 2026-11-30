@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/WidgetHost.h"
 
+#include <cstdio>
+
 #include "booksync/ui/widgets/Achievements.h"
 #include "booksync/ui/widgets/Battery.h"
 #include "booksync/ui/widgets/Browse.h"
@@ -73,6 +75,10 @@ bool WidgetHost::pollWidgets() {
         page_.widgets[retained++] = page_.widgets[i];
     }
     page_.count = retained;
+#if BOOKSYNC_WIDGET_SMART_SCOPE
+    for (uint8_t i = 0; i < page_.count; ++i)
+      if (page_.widgets[i].source == WindowSource::SmartScope) page_.widgets[i].style = 1;
+#endif
     statsAccount_ = accountTicket;
     batch_ = {};
     personal_.clear();
@@ -167,6 +173,11 @@ bool WidgetHost::pollWidgets() {
           : (widgetBuilt(WidgetKind::Shelf) && p.kind == WidgetKind::Shelf)
               ? widgets::Shelf::request(p.source, page_.textOnly)
               : widgets::Browse::request();
+#if BOOKSYNC_WIDGET_SMART_SCOPE
+      if (p.source == WindowSource::SmartScope && p.kind == WidgetKind::Shelf) batch_.windows[i].scopeId = p.scopeId;
+#else
+      if (p.source == WindowSource::SmartScope) batch_.windows[i].source = WindowSource::Unknown;
+#endif
       if ((widgetBuilt(WidgetKind::Library) && p.kind == WidgetKind::Library))
         batch_.windows[i] = {0, 2, LibraryBytes, WindowSource::LibrarySummary};
       if ((widgetBuilt(WidgetKind::Lists) && p.kind == WidgetKind::Lists))
@@ -430,6 +441,10 @@ WidgetView WidgetHost::view(uint8_t widget) const {
   }
   if (widget >= data_.windowCount) return {};
   auto viewValue = boundedWidget(data_, data_.windows[widget], batch_.windows[widget]);
+#if BOOKSYNC_WIDGET_SMART_SCOPE
+  if (batch_.windows[widget].source == WindowSource::SmartScope)
+    viewValue.scopeCaption = data_.windows[widget].scopeCaption.data();
+#endif
   if ((widgetBuilt(WidgetKind::Library) && page_.widgets[widget].kind == WidgetKind::Library) ||
       (widgetBuilt(WidgetKind::Lists) && page_.widgets[widget].kind == WidgetKind::Lists)) {
     const bool isLibrary = (widgetBuilt(WidgetKind::Library) && page_.widgets[widget].kind == WidgetKind::Library);
@@ -879,7 +894,19 @@ CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
     itemIndex -= 2;
   }
   if (kind == WidgetKind::Shelf && !page_.textOnly && saved) {
-    if (!itemIndex) return library_.browseSource(page_.widgets[widget].source);
+    if (!itemIndex) {
+#if BOOKSYNC_WIDGET_SMART_SCOPE
+      if (page_.widgets[widget].source == WindowSource::SmartScope) {
+        CatalogRoute route{CatalogDestination::BookList};
+        route.source = WindowSource::SmartScope;
+        route.scopeId = page_.widgets[widget].scopeId;
+        if (viewValue.scopeCaption)
+          std::snprintf(route.caption.data(), route.caption.size(), "%s", viewValue.scopeCaption);
+        return library_.browseCatalog(route);
+      }
+#endif
+      return library_.browseSource(page_.widgets[widget].source);
+    }
     --itemIndex;
     if (page_.widgets[widget].style == 1 && itemIndex >= 3) return CommandStatus::Unavailable;
   }

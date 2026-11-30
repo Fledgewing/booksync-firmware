@@ -5,6 +5,7 @@
 
 #include "booksync/interface/Achievements.h"
 #include "booksync/interface/BatteryWidget.h"
+#include "booksync/interface/BoundedText.h"
 #include "booksync/interface/Buddy.h"
 #include "booksync/interface/DeviceWidgets.h"
 #include "booksync/interface/Dust.h"
@@ -52,6 +53,11 @@ bool ReadModel::accepts(const WindowBatchRequest& batch) {
   uint32_t rows = personalWidgetRows(batch.personalWidgets);
   for (unsigned i = 0; i < batch.count; ++i) {
     const auto request = batch.windows[i];
+#if BOOKSYNC_WIDGET_SMART_SCOPE
+    if (batch.windows[i].source == WindowSource::SmartScope && !batch.windows[i].scopeId) return false;
+#else
+    if (batch.windows[i].source == WindowSource::SmartScope) return false;
+#endif
     if (!request.limit || request.limit > LibraryRows || request.bytes > LibraryBytes ||
         request.bytes < sizeof(WindowSpan) + request.limit * sizeof(BookRow))
       return false;
@@ -193,8 +199,8 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
       if (!materializePersonal(span)) ok = false;
       continue;
     }
-    if (bookListSource_.peek || span.request.source == WindowSource::Random ||
-        span.request.presentation == WindowPresentation::Preview) {
+    if (bookListSource_.available(span.request) || span.request.source == WindowSource::SmartScope ||
+        span.request.source == WindowSource::Random || span.request.presentation == WindowPresentation::Preview) {
       if (!materializeList(span)) ok = false;
       continue;
     }
@@ -290,7 +296,7 @@ bool ReadModel::materializePersonal(WindowSpan& span) {
 bool ReadModel::materializeList(WindowSpan& span) {
   const bool discoverPage = span.request.source == WindowSource::Random;
   const auto savedSource = discoverPage ? discoverListSource_ : bookListSource_;
-  const bool registered = savedSource.peek != nullptr && span.request.source != WindowSource::OnDevice;
+  const bool registered = savedSource.available(span.request) && span.request.source != WindowSource::OnDevice;
   const auto provenance = index_.provenance();
   const auto source = registered ? savedSource
                       : span.request.source == WindowSource::OnDevice
@@ -307,6 +313,9 @@ bool ReadModel::materializeList(WindowSpan& span) {
     }
     const bool projected = projectBookList(source, span.request, scope, bookListYear_, *bookListScratch_);
     const auto& preview = *bookListScratch_;
+#if BOOKSYNC_WIDGET_SMART_SCOPE
+    span.scopeCaption = preview.scopeCaption;
+#endif
     span.total = preview.total;
     span.stale = preview.stale;
     span.ageKnown = preview.ageKnown;
@@ -330,14 +339,25 @@ bool ReadModel::materializeList(WindowSpan& span) {
     }
     return true;
   }
-  if (!source.peek) {
-    span.availability = Availability::NotSaved;
+  if (!source.available(span.request)) {
+    span.availability =
+        span.request.source == WindowSource::SmartScope ? Availability::Unsupported : Availability::NotSaved;
     return true;
   }
-  const auto meta = source.peek(source.context, span.request.source);
+  const auto meta = source.metadata(span.request);
   span.availability = Availability::NotSaved;
   if (meta.provenance.owner && (meta.provenance.owner != scope.owner || meta.provenance.accountEpoch != scope.epoch))
     return true;
+#if BOOKSYNC_WIDGET_SMART_SCOPE
+  if (span.request.source == WindowSource::SmartScope) {
+    if (!span.request.scopeId || meta.scopeId != span.request.scopeId || !meta.scopeCaption[0] ||
+        !validLibraryText(meta.scopeCaption.data(), meta.scopeCaption.size())) {
+      span.availability = Availability::Unavailable;
+      return false;
+    }
+    span.scopeCaption = meta.scopeCaption;
+  }
+#endif
   if (meta.state != PersonalState::Ready && meta.state != PersonalState::Empty) {
     span.availability = meta.state == PersonalState::Off           ? Availability::Off
                         : meta.state == PersonalState::Unsupported ? Availability::Unsupported
@@ -358,15 +378,15 @@ bool ReadModel::materializeList(WindowSpan& span) {
   }
   if (!meta.saved && meta.total) return true;
   if (meta.saved > meta.total || (meta.state == PersonalState::Empty && (meta.saved || meta.total)) ||
-      (meta.saved && !source.read)) {
+      (meta.saved && !source.reader(span.request))) {
     LOG_ERR("BSBL", "Saved source page metadata invalid");
     span.availability = Availability::Unavailable;
     return false;
   }
   for (uint32_t rank = span.request.offset; rank < meta.saved && span.count < span.request.limit; ++rank) {
     auto& book = window_.rows[window_.count];
-    bool accepted = source.read(source.context, span.request.source, rank, book) && !book.title.back() &&
-                    book.key.provenance == meta.provenance;
+    bool accepted =
+        source.row(span.request, rank, book) && !book.title.back() && book.key.provenance == meta.provenance;
     for (uint16_t i = span.first; i < window_.count && accepted; ++i)
       if (window_.rows[i].key == book.key) accepted = false;
     if (!accepted) {
@@ -378,14 +398,13 @@ bool ReadModel::materializeList(WindowSpan& span) {
       span.availability = Availability::Unavailable;
       return false;
     }
-    window_.fileAvailability[window_.count] =
-        source.file ? source.file(source.context, span.request.source, rank) : FileAvailability::Unknown;
+    window_.fileAvailability[window_.count] = source.availability(span.request, rank);
     ++window_.count;
     ++span.count;
     span.bytes += sizeof(BookRow);
     window_.bytes += sizeof(BookRow);
   }
-  if (!(source.peek(source.context, span.request.source) == meta)) {
+  if (!(source.metadata(span.request) == meta)) {
     for (uint16_t i = span.first; i < window_.count; ++i) window_.rows[i] = {};
     window_.count = span.first;
     span.count = 0;

@@ -100,3 +100,26 @@ TEST(ArtworkCache, PositionOnlyPublicationsReusePixelsAndRetiredKeysCannotPaint)
   cache.beginArtworkPublication();cache.retainArtworkKey(key);cache.endArtworkPublication();
   EXPECT_EQ(cache.bitmapForArtwork(retired),nullptr);ASSERT_TRUE(cache.pollArtworkKey(library,key));EXPECT_EQ(library.copies,2);
 }
+
+TEST(ArtworkCache, UnavailableRefreshKeepsExactKeyPixelsUntilIdentityRetires) {
+  ArtworkLibrary library;
+  ArtworkCache cache;
+  ASSERT_TRUE(cache.initArtworkCache(MemoryPool::None));
+  BookKey key{{1, 2, 3, 0}, 4};
+  ASSERT_TRUE(cache.pollArtworkKey(library, key));
+  const auto* saved = cache.bitmapForArtwork(key);
+  library.reference = {};
+  EXPECT_FALSE(cache.pollArtworkKey(library, key));
+  EXPECT_EQ(cache.bitmapForArtwork(key), saved);
+  EXPECT_EQ(library.copies, 1);
+  EXPECT_EQ(library.requests, 1);
+  EXPECT_FALSE(cache.pollArtworkKey(library, key));
+  EXPECT_EQ(library.requests, 1);
+  auto other = key;
+  ++other.provenance.accountEpoch;
+  EXPECT_EQ(cache.bitmapForArtwork(other), nullptr);
+  cache.beginArtworkPublication();
+  cache.retainArtworkKey(other);
+  cache.endArtworkPublication();
+  EXPECT_EQ(cache.bitmapForArtwork(key), nullptr);
+}
