@@ -59,6 +59,8 @@ class GalleryMappingTest(unittest.TestCase):
         result = reviewed_rows([row], {row["id"]: review}, {row["id"]: ["before pro"]})
         self.assertEqual(result[0]["review"]["status"], "blocked")
         self.assertIn("before pro", result[0]["review"]["basis"])
+        self.assertIn("Reviewed", result[0]["review"]["basis"])
+        self.assertEqual(result[0]["review"]["method"], "visual")
 
     def test_manifest_keeps_one_row_per_state_and_profile_mapping(self):
         row = dict(self.row, before={"pro": {"path": "base.pgm"}}, images={},

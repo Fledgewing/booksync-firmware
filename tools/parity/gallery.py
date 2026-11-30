@@ -75,9 +75,7 @@ def reviewed_rows(rows, reviews, available):
     for row in rows:
         review = reviews.get(row["id"])
         missing = available[row["id"]]
-        if missing:
-            verdict = {"status": "blocked", "basis": "capture unavailable: " + "; ".join(missing), "method": "missing-evidence"}
-        elif review:
+        if review:
             if review.get("status") not in STATUSES or review.get("method") != "visual" or not review.get("basis", "").strip():
                 raise ValueError(f"A visual review needs status, method=visual and basis: {row['id']}")
             verdict = dict(review)
@@ -86,6 +84,14 @@ def reviewed_rows(rows, reviews, available):
                 raise ValueError(f"Visual review does not bind the current image hashes: {row['id']}")
         else:
             verdict = {"status": "blocked", "basis": "Awaiting human visual comparison of these exact images.", "method": "unreviewed"}
+        if missing:
+            # Keep the human observation of partial/failed-scenario evidence,
+            # while preventing it from approving an incomplete capture run.
+            basis = "capture unavailable: " + "; ".join(missing)
+            if review:
+                basis += ". Human visual observation: " + review["basis"]
+            verdict = {"status": "blocked", "basis": basis,
+                       "method": "visual" if review else "missing-evidence"}
         result.append(dict(row, review=verdict))
     return result
 
