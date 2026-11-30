@@ -14,6 +14,8 @@
 
 ### Changed
 
+- BookSync C4 provides a compact owned Settings hub on X3 within its firmware reserve; S3 profiles retain the full native Settings escape. This C3 scope choice awaits maintainer acceptance.
+
 - SD language installation shares repeated translation-key prefixes and derives metadata hashes only when opening/installing languages, reducing firmware tables while preserving existing files, exact key validation and cached translations.
 
 - BookSync Home builds a profile-specific widget registry: X3 retains Continue reading, Book list and Browse within the unchanged firmware reserve; X4 keeps the approved compact widget set. The Home editor offers only built widgets.
@@ -57,8 +59,8 @@
 
 - BookSync Connections detects captive portals through the configured Library server without third-party probes.
 
+- BookSync Home offers device Settings and Sync now on X4 Pro, X4 Classic and X3, with visible sync progress and results.
 - User-started Wi-Fi selection, clock sync, downloads and file transfers hold typed network service leases across nested screens. Foreground C3 Wi-Fi retains the display with small radio buffers; reading still refuses networking.
-- BookSync Home offers full device Settings and Sync now on X4 Pro, X4 Classic and X3, with visible sync progress and results.
 - BookSync Reminders and Rest your eyes use separated headings, readable two-line rows, branded Back navigation and rounded actions on X4 Pro.
 - BookSync service choice uses the approved getting-started context and keeps touch rows free of button focus outlines.
 

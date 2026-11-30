@@ -29,7 +29,7 @@ inline bool tick() {
   const auto* out = std::getenv("BOOKSYNC_C4_READER");
   if (!out) return false;
   static unsigned stage = 0, wait = 0, letter = 0, round = 0;
-  static uint32_t page = 0;
+  static uint32_t page = 0, matchPage = 0;
   static ReaderToolsView v;
   mappedInputManager.simulatorClearInputFrame();
   auto back = []() { mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back); };
@@ -277,6 +277,8 @@ inline bool tick() {
       }
       expect(S::SearchMatches);
       capture(out, "search-matches");
+      require(v.matchCount >= 2 && v.matches[1].page > page, "later exact match has a native page locator");
+      matchPage = v.matches[1].page;
       if (press(1)) {
         stage = 31;
         wait = 3;
@@ -312,7 +314,7 @@ inline bool tick() {
   if (stage == 24) {
     auto* reader = dynamic_cast<TxtReaderActivity*>(activityManager.simulatorCurrentActivity());
     require(reader, "explicit match returned to TXT reader");
-    require(reader->getScreenshotInfo().currentPage > page, "exact match opened later native page");
+    require(reader->getScreenshotInfo().currentPage == matchPage, "exact match opened its advertised native page");
     activityManager.goHome();
     stage = 25;
     wait = 8;
