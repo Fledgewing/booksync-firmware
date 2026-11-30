@@ -490,8 +490,10 @@ def generate_keys_header(
         "  const char* name;",
         "  uint16_t id;",
         "  bool formatted;",
+        "  uint8_t prefix;  // name is the suffix after this shared prefix",
         "};",
         "extern const TranslationKey TRANSLATION_KEYS[];",
+        "extern const char* const TRANSLATION_KEY_PREFIXES[];",
         "",
     ])
 
@@ -593,6 +595,30 @@ def generate_strings_header(
     _write_file(output_path, lines, verbose)
 
 
+def translation_key_prefixes(keys):
+    """Share cold schema-name prefixes without changing hashes or public IDs."""
+    candidates = {}
+    for index, key in enumerate(keys):
+        for position, character in enumerate(key):
+            if character == "_" and position >= 3:
+                candidates.setdefault(key[:position + 1], []).append(index)
+    candidates = {prefix: indices for prefix, indices in candidates.items() if len(indices) > 1}
+    prefixes = [""]
+    lengths = [0] * len(keys)
+    while len(prefixes) < 128 and candidates:
+        # Index uses an existing padding byte in the 32-bit metadata record.
+        # Charge each shared flash prefix and its pointer before accepting it.
+        scored = [(sum(max(0, len(prefix) - lengths[i]) for i in indices) - len(prefix) - 5, prefix)
+                  for prefix, indices in candidates.items()]
+        gain, prefix = max(scored)
+        if gain <= 0:
+            break
+        prefixes.append(prefix)
+        for index in candidates.pop(prefix):
+            lengths[index] = max(lengths[index], len(prefix))
+    return prefixes
+
+
 def generate_strings_cpp(
     languages: List[str],
     language_names: List[str],
@@ -645,11 +671,18 @@ def generate_strings_cpp(
     keyed = sorted((stable_hash(key), key, i) for i, key in enumerate(string_keys))
     if len({h for h, _, _ in keyed}) != len(keyed):
         raise ValueError("Translation key hash collision")
+    prefixes = translation_key_prefixes(string_keys)
+    lines.append("const char* const TRANSLATION_KEY_PREFIXES[] = {")
+    for prefix in prefixes:
+        lines.append(f'  "{prefix}",')
+    lines.extend(["};", ""])
     lines.append("const TranslationKey TRANSLATION_KEYS[] = {")
     for key_hash, key, i in keyed:
         source_hash = stable_hash(translations[key][0])
         formatted = "true" if key.endswith("_FORMAT") or key in FORMAT_KEYS else "false"
-        lines.append(f'  {{0x{key_hash:016x}ULL, 0x{source_hash:016x}ULL, "{key}", {i}, {formatted}}},')
+        prefix = max(range(len(prefixes)), key=lambda n: len(prefixes[n]) if key.startswith(prefixes[n]) else -1)
+        suffix = key[len(prefixes[prefix]):]
+        lines.append(f'  {{0x{key_hash:016x}ULL, 0x{source_hash:016x}ULL, "{suffix}", {i}, {formatted}, {prefix}}},')
     lines.extend(["};", ""])
 
     # Per-language flat string blobs and offset tables.

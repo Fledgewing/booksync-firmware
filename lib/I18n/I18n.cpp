@@ -24,7 +24,8 @@ constexpr size_t MAX_FILENAME = 128;
 
 Key keyAt(size_t i) {
   const auto& entry = TRANSLATION_KEYS[i];
-  return {entry.keyHash, entry.englishHash, entry.name, entry.id, entry.formatted};
+  return {entry.keyHash, entry.englishHash, entry.name,
+          entry.id,      entry.formatted,   TRANSLATION_KEY_PREFIXES[entry.prefix]};
 }
 const char* english(uint16_t id) { return i18n_strings::STRINGS_EN_DATA + i18n_strings::OFFSETS_EN[id]; }
 const Schema SCHEMA{KEY_COUNT, keyAt, english};

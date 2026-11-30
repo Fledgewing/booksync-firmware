@@ -32,7 +32,10 @@ int main(int argc, char** argv) {
   } else if (std::strcmp(argv[1], "lookup") == 0) {
     if (argc < 5) return 2;
     for (size_t i = 0; i < static_cast<size_t>(StrId::_COUNT); ++i) {
-      if (std::strcmp(TRANSLATION_KEYS[i].name, argv[4]) == 0) {
+      const auto& entry = TRANSLATION_KEYS[i];
+      const char* prefix = TRANSLATION_KEY_PREFIXES[entry.prefix];
+      const size_t prefixSize = std::strlen(prefix);
+      if (std::strncmp(prefix, argv[4], prefixSize) == 0 && std::strcmp(entry.name, argv[4] + prefixSize) == 0) {
         std::printf("%s", I18N.get(static_cast<StrId>(TRANSLATION_KEYS[i].id)));
         return 0;
       }
