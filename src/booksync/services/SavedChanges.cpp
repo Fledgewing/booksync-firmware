@@ -71,10 +71,12 @@ void SavedChanges::work() {
     if (view_.state == SavedChangesState::Recovered) view_.state = SavedChangesState::Ready;
     ++view_.revision;
   } else if (pending_ == SavedChangesAction::ResetSettings) {
-    view_.reset = ports_.reset ? ports_.reset(ports_.context) : SettingsResetState::Failed;
+    const auto result = ports_.reset ? ports_.reset(ports_.context) : SettingsResetState::Failed;
+    const bool changed = view_.reset != result;
+    view_.reset = result;
     if (view_.reset == SettingsResetState::Pending) queued_ = true;
     if (view_.reset == SettingsResetState::Failed) LOG_ERR("BSQ", "Settings reset not published");
-    ++view_.revision;
+    if (changed) ++view_.revision;
   } else if (pending_ == SavedChangesAction::Sync || pending_ == SavedChangesAction::Review) {
     if (ports_.sync && ports_.sync(ports_.context)) {
       syncing_ = true;

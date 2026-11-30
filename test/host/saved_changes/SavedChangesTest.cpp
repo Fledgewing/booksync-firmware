@@ -8,7 +8,7 @@ constexpr PublishPaths paths{"/queue", "/queue.tmp", "/queue.bak"};
 struct SavedChangesTest : testing::Test {
   LifecycleJournal journal{paths, {16000, 5}};
   unsigned syncs = 0, resets = 0;
-  bool resetOk = true, syncOk = true;
+  bool resetOk = true, syncOk = true, resetPending = false;
   SavedChanges service{{this, inspect, sync, reset}};
   static bool inspect(void* raw, SavedChangesSummary& out) {
     JournalUsage usage;
@@ -25,7 +25,9 @@ struct SavedChangesTest : testing::Test {
   static SettingsResetState reset(void* raw) {
     auto& self = *static_cast<SavedChangesTest*>(raw);
     ++self.resets;
-    return self.resetOk ? SettingsResetState::Done : SettingsResetState::Failed;
+    return self.resetPending ? SettingsResetState::Pending
+           : self.resetOk    ? SettingsResetState::Done
+                             : SettingsResetState::Failed;
   }
   void SetUp() override {
     card = {};
@@ -257,4 +259,21 @@ TEST_F(SavedChangesTest, ResetScenesRequireExplicitConfirmationAndUseRealCommand
   controller.back();
   controller.activateSaved(1);
   EXPECT_EQ(resets, 2u);
+}
+
+TEST_F(SavedChangesTest, UncertainResetRetainsOneCommandWithoutRepeatedPaintPublication) {
+  service.work();
+  resetPending = true;
+  ASSERT_EQ(request(SavedChangesAction::ResetSettings), CommandStatus::Accepted);
+  const auto revision = service.savedChanges().revision;
+  service.work();
+  service.work();
+  EXPECT_EQ(service.savedChanges().reset, SettingsResetState::Pending);
+  EXPECT_EQ(service.savedChanges().revision, revision);
+  EXPECT_EQ(request(SavedChangesAction::Sync), CommandStatus::Unavailable);
+  service.settled();  // An unrelated worker completion cannot replace the pending reset.
+  resetPending = false;
+  service.work();
+  EXPECT_EQ(service.savedChanges().reset, SettingsResetState::Done);
+  EXPECT_GT(service.savedChanges().revision, revision);
 }
