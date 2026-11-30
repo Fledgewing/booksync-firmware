@@ -1,6 +1,7 @@
 // Synthetic host/scenario signing helper. Never linked into production firmware.
 #pragma once
 #include <openssl/evp.h>
+#include <openssl/sha.h>
 
 #include <array>
 #include <cstring>
@@ -67,4 +68,23 @@ struct Signer {
     return r.firmwareSigned;
   }
 };
+inline std::string releaseFeed(const Feed::Release& r) {
+  const char* slash = strrchr(r.firmwareUrl, '/');
+  const char* asset = slash ? slash + 1 : r.firmwareUrl;
+  return "[{\"tag_name\":\"" + std::string(r.tagName) + "\",\"booksync_version\":\"" + r.booksyncVersion +
+         "\",\"prerelease\":true,\"draft\":false,\"assets\":[{\"name\":\"" + asset + "\",\"browser_download_url\":\"" +
+         r.firmwareUrl + "\",\"size\":" + std::to_string(r.firmwareSize) + ",\"sha256\":\"" + r.firmwareSha256 +
+         "\",\"orbify_signature\":\"" + hexBytes(r.firmwareSignature, 164) + "\"}]}]";
+}
+inline std::string feedSignature(Signer& signer, const std::string& body) {
+  Feed::Release r{};
+  strcpy(r.tagName, "xteink-feed");
+  strcpy(r.firmwareUrl, "releases.json");
+  uint8_t digest[32];
+  SHA256(reinterpret_cast<const uint8_t*>(body.data()), body.size(), digest);
+  strcpy(r.firmwareSha256, hexBytes(digest, 32).c_str());
+  if (!signer.artifact(r)) return {};
+  return "release-key " + hexBytes(r.firmwareSignature, 100) + "\n" + hexBytes(r.firmwareSignature + 100, 64) +
+         "  releases.json\n";
+}
 }  // namespace update_test

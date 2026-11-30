@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <chrono>
 #include <cstring>
+#include <thread>
 
 #include "../../fixtures/update_descriptor/Flash.h"
 #include "activities/RenderLock.h"
@@ -39,14 +42,42 @@ struct RuntimeFixture {
   update_test::Flash io;
   std::vector<uint8_t> source = update_test::image(io, "0.12.0-preview.1"), target;
   RuntimeLibrary library;
+  std::string feed, detached, payload, empty;
+  const std::string* response = nullptr;
+  size_t offset = 0;
   FetchIo transport() {
     return {this,
-            [](void*, const char*, const char*, size_t, bool) { return 200; },
-            [](void*, char*, size_t) { return 0; },
-            [](void*) { return 200; },
-            [](void*) {},
+            [](void* p, const char* url, const char* spool, size_t maximum, bool firmware) {
+              auto& f = *static_cast<RuntimeFixture*>(p);
+              f.offset = 0;
+              f.response = firmware ? &f.payload : strstr(url, ".sig") ? &f.detached : &f.feed;
+              if (f.response->size() > maximum) return 0;
+              if (firmware) card.files[spool] = *f.response;
+              return 200;
+            },
+            [](void* p, char* out, size_t count) {
+              auto& f = *static_cast<RuntimeFixture*>(p);
+              if (!f.response) return -1;
+              const auto n = std::min(count, f.response->size() - f.offset);
+              memcpy(out, f.response->data() + f.offset, n);
+              f.offset += n;
+              return static_cast<int>(n);
+            },
+            [](void* p) {
+              auto& f = *static_cast<RuntimeFixture*>(p);
+              return f.response && f.offset == f.response->size() ? 200 : 0;
+            },
+            [](void* p) { static_cast<RuntimeFixture*>(p)->response = nullptr; },
             [](void*) { return true; },
             [](void*) -> uint64_t { return 16 * 1024 * 1024; }};
+  }
+  void serve() {
+    auto selected = update_test::release(signer, target, "0.12.0-preview.2");
+    const auto url = std::string("https://synthetic/") + selected.firmwareUrl;
+    strcpy(selected.firmwareUrl, url.c_str());
+    feed = update_test::releaseFeed(selected);
+    detached = update_test::feedSignature(signer, feed);
+    payload.assign(reinterpret_cast<const char*>(target.data()), target.size());
   }
   RuntimeFixture() {
     endUpdates();
@@ -209,4 +240,28 @@ TEST(UpdateRuntime, HiddenOwnerCannotAcceptCommandsOrReuseItsPriorFrame) {
   f.paint();
   EXPECT_TRUE(f.command(UpdateAction::Confirm));
   EXPECT_EQ(f.io.erases, 0u);
+}
+
+TEST(UpdateRuntime, FreshAuthenticatedSourceReachesPreflightThroughTheRealWorkerAndPolicy) {
+  RuntimeFixture f;
+  f.serve();
+  ASSERT_TRUE(beginUpdates());
+  workUpdates(true);  // queued initial check, no forced public view.
+  const auto wait = [&](UpdateScreen wanted) {
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (f.library.updateView().screen != wanted && std::chrono::steady_clock::now() < until) {
+      f.paint();
+      workUpdates(true);
+      std::this_thread::yield();
+    }
+    EXPECT_EQ(f.library.updateView().screen, wanted);
+  };
+  wait(UpdateScreen::Ready);
+  f.paint();
+  ASSERT_TRUE(f.command(UpdateAction::Download));
+  workUpdates(true);
+  wait(UpdateScreen::Confirm);
+  EXPECT_EQ(f.io.erases, 0u);
+  EXPECT_EQ(f.io.selects, 0u);
+  EXPECT_LE(card.maxReaders, 1);
 }

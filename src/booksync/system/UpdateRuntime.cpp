@@ -11,6 +11,7 @@
 #include "UpdateEmbedded.h"
 #include "UpdateNetwork.h"
 #include "Upgrade.h"
+#include "Worker.h"
 #include "activities/RenderLock.h"
 #include "booksync/services/UpdateBinding.h"
 namespace booksync {
@@ -110,6 +111,10 @@ class UpdateSession final {
         context.activationReady && !context.activationRecovery && !context.networkBusy && context.displayReady) {
       if (flow.submit({UpdateAction::Restart, flow.updateValue().revision})) restarted = true;
     }
+    // Source selection is immutable only after the sole producer and its lease
+    // have joined. Bind those exact selected bytes before F32 preflight.
+    if (screen == UpdateScreen::Check && !networkWorkerRunning() && !networkAdmission().busy())
+      native.selectRelease(source.selection());
     flow.tick(shown);
   }
 };
