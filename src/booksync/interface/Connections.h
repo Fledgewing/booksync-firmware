@@ -2,18 +2,60 @@
 #pragma once
 #include <array>
 #include <cstdint>
+
 #include "Commands.h"
 namespace booksync {
 enum class ConnectionScene : uint8_t {
-  WifiList, WifiEmpty, WifiScan, WifiHidden, WifiPassword, WifiJoining,
-  WifiSave, WifiReady, WifiFailed, WifiCaptive, WifiForget,
-  PrivateOff, PairLoading, PairScan, PairConnected, PairFailed, PairExpired,
-  Relay, RelayRegions, RelayEmpty, PrivateLogout, PrivateRepair,
-  NetworkWait, NetworkRefused, NetworkRecover, PairChecking, PairUnapproved, PairNoWifi
+  WifiList,
+  WifiEmpty,
+  WifiScan,
+  WifiHidden,
+  WifiPassword,
+  WifiJoining,
+  WifiSave,
+  WifiReady,
+  WifiFailed,
+  WifiCaptive,
+  WifiForget,
+  PrivateOff,
+  PairLoading,
+  PairScan,
+  PairConnected,
+  PairFailed,
+  PairExpired,
+  Relay,
+  RelayRegions,
+  RelayEmpty,
+  PrivateLogout,
+  PrivateRepair,
+  NetworkWait,
+  NetworkRefused,
+  NetworkRecover,
+  PairChecking,
+  PairUnapproved,
+  PairNoWifi
 };
 enum class ConnectionAction : uint8_t {
-  Scan, Hidden, Choose, Join, Save, SkipSave, ForgetPrompt, Forget,
-  Private, Pair, Check, Route, Regions, Region, UnpairPrompt, Unpair, Next, Back
+  Scan,
+  Hidden,
+  Name,
+  EditPassword,
+  Choose,
+  Join,
+  Save,
+  SkipSave,
+  ForgetPrompt,
+  Forget,
+  Private,
+  Pair,
+  Check,
+  Route,
+  Regions,
+  Region,
+  UnpairPrompt,
+  Unpair,
+  Next,
+  Back
 };
 enum class ConnectionRoute : uint8_t { Automatic, MatchLibrary, Fixed };
 struct ConnectionNetwork {
@@ -47,10 +89,8 @@ struct ConnectionEntry {
   std::array<char, 33> name{};
   std::array<char, 65> password{};
   void clear() {
-    volatile char* n = name.data();
-    for (unsigned i = 0; i < name.size(); ++i) n[i] = 0;
-    volatile char* p = password.data();
-    for (unsigned i = 0; i < password.size(); ++i) p[i] = 0;
+    name.fill(0);
+    password.fill(0);
   }
 };
 static_assert(sizeof(ConnectionView) <= 576);

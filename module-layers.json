@@ -4626,6 +4626,15 @@
       "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals.",
       "role": "hal-wrapper"
     },
+    "lib/hal/HalConnections.h": {
+      "includes": [
+        "Arduino.h",
+        "WiFi.h",
+        "cstdint"
+      ],
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
+      "role": "retained-runtime"
+    },
     "lib/hal/HalDisplay.cpp": {
       "includes": [
         "HalDisplay.h",
@@ -6353,9 +6362,10 @@
         "CrossPointState.h",
         "FilenameFontSystem.h",
         "GlobalActions.h",
+        "booksync/system/NetworkPhase.h",
         "reader/EpubReaderMenuModel.h"
       ],
-      "rationale": "BookSync F05: retire native network writers and product sync routes while preserving local capture and hardware primitives.",
+      "rationale": "BookSync F05: retire native network writers and product sync routes while preserving local capture and hardware primitives. C1 carries #114 foreground lease ownership across child activities.",
       "role": "retained-runtime"
     },
     "src/activities/Activity.h": {
@@ -6367,6 +6377,7 @@
         "Logging.h",
         "MappedInputManager.h",
         "RenderLock.h",
+        "TailnetNetPhase.h",
         "booksync/system/ReminderFrame.h",
         "cassert",
         "cstdint",
@@ -6376,7 +6387,7 @@
         "util/ScreenshotInfo.h",
         "utility"
       ],
-      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
+      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. C1 carries #114 foreground lease ownership across child activities.",
       "role": "retained-runtime"
     },
     "src/activities/ActivityManager.cpp": {
@@ -10661,6 +10672,15 @@
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
       "role": "interface"
     },
+    "src/booksync/interface/Connections.h": {
+      "includes": [
+        "Commands.h",
+        "array",
+        "cstdint"
+      ],
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
+      "role": "interface"
+    },
     "src/booksync/interface/ContinueValues.h": {
       "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint.",
       "role": "interface"
@@ -10702,6 +10722,37 @@
       "role": "interface"
     },
     "src/booksync/interface/Library.h": {
+      "includes": [
+        "Capabilities.h",
+        "Commands.h",
+        "Models.h",
+        "booksync/interface/AccountForm.h",
+        "booksync/interface/AccountView.h",
+        "booksync/interface/Achievements.h",
+        "booksync/interface/BatteryWidget.h",
+        "booksync/interface/Buddy.h",
+        "booksync/interface/CatalogView.h",
+        "booksync/interface/Clock.h",
+        "booksync/interface/Connections.h",
+        "booksync/interface/Covers.h",
+        "booksync/interface/Device.h",
+        "booksync/interface/DeviceWidgets.h",
+        "booksync/interface/Downloads.h",
+        "booksync/interface/Dust.h",
+        "booksync/interface/HomeLayout.h",
+        "booksync/interface/LayoutEdit.h",
+        "booksync/interface/NextStop.h",
+        "booksync/interface/PersonalWidgets.h",
+        "booksync/interface/Queries.h",
+        "booksync/interface/Reminders.h",
+        "booksync/interface/Series.h",
+        "booksync/interface/SeriesFlow.h",
+        "booksync/interface/Sleep.h",
+        "booksync/interface/StatsWidgets.h",
+        "booksync/interface/SyncWidget.h",
+        "booksync/interface/TimeWidgets.h",
+        "booksync/interface/Word.h"
+      ],
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
       "role": "interface"
     },
@@ -11468,6 +11519,21 @@
       "rationale": "F40w prerequisite: validate known-clock civil and UTC values outside paint; pure fixed-size projection with no storage, transport or native settings dependencies.",
       "role": "services"
     },
+    "src/booksync/services/Connections.cpp": {
+      "includes": [
+        "Connections.h",
+        "cstring"
+      ],
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
+      "role": "services"
+    },
+    "src/booksync/services/Connections.h": {
+      "includes": [
+        "booksync/interface/Connections.h"
+      ],
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
+      "role": "services"
+    },
     "src/booksync/services/CopyJobs.cpp": {
       "rationale": "F24 bounded neutral copy classification uses scoped F08/F18 evidence and the single F23 worker/journal for verified replacement, recovery and durable identity linking; no UI or adapter dependency.",
       "role": "services"
@@ -11588,6 +11654,7 @@
       "includes": [
         "BatteryWorker.h",
         "Clock.h",
+        "Connections.h",
         "DeviceBridge.h",
         "DustWorker.h",
         "LayoutGeometry.h",
@@ -12472,6 +12539,31 @@
     },
     "src/booksync/system/ClockRuntime.h": {
       "rationale": "R1 immutable wall-clock provenance published through Library on the main loop. No UI, network callback presentation, storage, timer task or expiry-floor inference.",
+      "role": "system"
+    },
+    "src/booksync/system/ConnectionsRuntime.cpp": {
+      "includes": [
+        "../../../lib/hal/HalConnections.h",
+        "Arduino.h",
+        "ConnectionsRuntime.h",
+        "Logging.h",
+        "NetworkPhase.h",
+        "Tailnet.h",
+        "WifiCredentialStore.h",
+        "Worker.h",
+        "activities/RenderLock.h",
+        "atomic",
+        "booksync/services/Connections.h",
+        "booksync/services/LocalLibrary.h",
+        "cstdio",
+        "cstring"
+      ],
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
+      "role": "system"
+    },
+    "src/booksync/system/ConnectionsRuntime.h": {
+      "includes": [],
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
       "role": "system"
     },
     "src/booksync/system/DeviceRuntime.cpp": {
@@ -14244,6 +14336,7 @@
         "array",
         "booksync/system/BatteryRuntime.h",
         "booksync/system/Bootstrap.h",
+        "booksync/system/ConnectionsRuntime.h",
         "booksync/system/DustRuntime.h",
         "booksync/system/LibrarySync.h",
         "booksync/system/NetworkPhase.h",
@@ -14279,7 +14372,7 @@
         "util/UsbSleepWakeToken.h",
         "uzlib.h"
       ],
-      "rationale": "F29 boot-only activation and synthetic hard-cut hook before native settings/reader fixture processing; no reader behavior or presentation change. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. FK registers four shared compact UI font families with retained international-script fallbacks; no navigation or reader behavior changes. F29 boot-only activation and synthetic hard-cut hook before native settings/reader fixture processing; no reader behavior or presentation change. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. F29 boot-only activation and synthetic hard-cut hook before native settings/reader fixture processing; no reader behavior or presentation change. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. Main-loop battery capture and final sleep observation use the declared system bridge, renderer exclusion and existing storage/network admission.",
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
       "role": "retained-runtime"
     },
     "src/network/AssetCompanionStore.cpp": {
@@ -16658,6 +16751,15 @@
       "rationale": "F29 deterministic, hash-checked build transformation removes implicit key generation from pinned dependency without changing its gitlink or checkout.",
       "role": "transport"
     },
+    "tailnet/shim/RelayRegionCache.h": {
+      "includes": [
+        "array",
+        "cstdint",
+        "cstring"
+      ],
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
+      "role": "retained-runtime"
+    },
     "tailnet/shim/RetainedKeys.h": {
       "includes": [],
       "rationale": "F29: immutable retained-import activation, durable removal/notice checkpoints, pre-Arduino NVS retention and strict identity reuse; no legacy reading or queue replay.",
@@ -16665,6 +16767,7 @@
     },
     "tailnet/shim/Tailnet.cpp": {
       "includes": [
+        "RelayRegionCache.h",
         "Tailnet.h",
         "TailnetNetPhase.h",
         "TailnetSysSwitches.h",
@@ -16686,8 +16789,8 @@
         "stdio.h",
         "string.h"
       ],
-      "rationale": "F29 boot-only retained activation and private owned Wi-Fi storage; legacy sources untouched. Tailnet admission uses a neutral atomic identity gate; no new reader/network writer.",
-      "role": "transport"
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
+      "role": "retained-runtime"
     },
     "tailnet/shim/Tailnet.h": {
       "includes": [
@@ -16695,12 +16798,13 @@
         "stddef.h",
         "stdint.h"
       ],
-      "rationale": "F10 owned transport and neutral worker admission; no Library writes or UI routing. MicroLink internals isolated by immutable gitlink. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission.",
-      "role": "transport"
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
+      "role": "retained-runtime"
     },
     "tailnet/shim/TailnetLog.cpp": {
       "includes": [
         "Tailnet.h",
+        "TailnetLogRedaction.h",
         "esp_attr.h",
         "esp_log.h",
         "freertos/FreeRTOS.h",
@@ -16708,8 +16812,15 @@
         "stdio.h",
         "string.h"
       ],
-      "rationale": "F10 owned transport and neutral worker admission; no Library writes or UI routing. MicroLink internals isolated by immutable gitlink.",
-      "role": "transport"
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
+      "role": "retained-runtime"
+    },
+    "tailnet/shim/TailnetLogRedaction.h": {
+      "includes": [
+        "cstddef"
+      ],
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
+      "role": "retained-runtime"
     },
     "tailnet/shim/TailnetLwipLock.c": {
       "includes": [

@@ -224,14 +224,27 @@ void publishBuddy(LocalState& state) {
 }
 class OfflineLibrary final : public Library {
  public:
-  uint64_t openConnections(bool privateConnection) override { return connections ? connections->open(privateConnection) : 0; }
-  void readConnections(ConnectionView& out) const override { if (connections) connections->read(out); else out = {}; }
+  uint64_t connectionsRevision() const override { return connections ? connections->revision() : 0; }
+  uint64_t openConnections(bool privateConnection) override {
+    return connections ? connections->open(privateConnection) : 0;
+  }
+  void readConnections(ConnectionView& out) const override {
+    if (connections)
+      connections->read(out);
+    else
+      out = {};
+  }
   CommandStatus connectionCommand(ConnectionCommand command, ConnectionEntry& entry) override {
     if (connections) return connections->submit(command, entry);
     entry.clear();
     return CommandStatus::Unavailable;
   }
-  void retireConnections(uint64_t epoch) override { if (connections) connections->retire(epoch); }
+  void retireConnections(uint64_t epoch) override {
+    if (connections) connections->retire(epoch);
+  }
+  void connectionsPainted(uint64_t epoch, uint64_t revision) override {
+    if (connections) connections->painted(epoch, revision);
+  }
   bool available = false;
   bool openRequested = false;
   BookRow lastBook{};

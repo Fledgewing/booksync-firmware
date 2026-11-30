@@ -120,3 +120,10 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/WordWorker.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Buddy.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Highlight.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/NextStop.cpp")
+
+# C1 keeps network/pairing payloads in fixed service/runtime mailboxes. Cold
+# credential-store calls may materialize bounded std::string arguments; screen
+# rendering has the same measured 1 KiB ceiling as the shared presentation kit.
+env.AddBuildMiddleware(bounded_reading_frame, "*/services/Connections.cpp")
+env.AddBuildMiddleware(bounded_native_application_frame, "*/ConnectionsRuntime.cpp")
+env.AddBuildMiddleware(bounded_reminder_frame, "*/ConnectionsScreen.cpp")

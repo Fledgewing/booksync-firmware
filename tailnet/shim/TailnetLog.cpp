@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "Tailnet.h"
+#include "TailnetLogRedaction.h"
 
 namespace {
 
@@ -23,7 +24,7 @@ namespace {
 // silentReboot flags do); a power-on leaves garbage, caught by the magic.
 constexpr int LINES = 16;
 constexpr int WIDTH = 80;  // RTC memory is small: ~1.7 KB free on the S3
-constexpr uint32_t MAGIC = 0x544c4f47;  // "TLOG"
+constexpr uint32_t MAGIC = 0x544c4732;  // "TLOG"
 
 struct Ring {
   uint32_t magic;
@@ -101,6 +102,7 @@ extern "C" {
 // ESP_LOGx (log v1) expands to esp_log(); the format already carries the
 // level letter, timestamp and tag.
 void __wrap_esp_log(esp_log_config_t config, const char* tag, const char* format, ...) {
+  if (tailnetlog::sensitive(format)) return;
   va_list args;
   va_start(args, format);
   if (!config.opts.constrained_env && ours(tag)) {
@@ -122,6 +124,7 @@ void __wrap_esp_log(esp_log_config_t config, const char* tag, const char* format
 // Not a wrap of esp_log_write: the C3 build's Arduino core already wraps it
 // (esp32-hal-log-wrapper.c).
 extern "C" void tailnet_log_emit(const char* format, ...) {
+  if (tailnetlog::sensitive(format)) return;
   va_list args;
   va_start(args, format);
   va_list copy;
