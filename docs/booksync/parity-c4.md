@@ -51,7 +51,7 @@ once on first use and released with its reader; its screen is at most 4096 bytes
 Other new screens are bounded by compile-time size assertions (512–1024 bytes).
 These must survive navigation and are fallibly allocated. Search buffers and
 projections are members, not repeated heap allocations or large stack arrays.
-C4 pure services are compiled with the existing 256-byte stack-frame gate;
+C4 pure services stay outside C3 LTO and are compiled with the existing 256-byte stack-frame gate (measured C3 maximum: 96 bytes);
 native adapter frames are collected separately. Native simulator memory is not
 ESP32 heap/stack evidence.
 
