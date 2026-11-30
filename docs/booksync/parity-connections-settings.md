@@ -149,8 +149,8 @@ Presentation matches below are a visual audit, not maintainer approval. Producti
 | Screen | Firmware drawing entry | Verdict | X4 Pro and X3 |
 | --- | --- | --- | --- |
 | Settings | src/booksync/system/Bootstrap.cpp:190 | differs: only Home widgets and Reminders; worker-owned | Coordinate fx-HOMEMENU012. |
-| Reminders | src/booksync/system/ReminderSettingsScreen.cpp:684 | revised: overlap/Back/control defects fixed; full R1 parity still differs | Pro portrait captures ready; unknown-clock warning styling, fixture values and 0.12/0.12.1 footer remain visible differences. X3 retains its prior layout. |
-| Rest your eyes editor and interval | src/booksync/system/ReminderSettingsScreen.cpp:684 | revised: separated title, rows, help and actions; approval pending | Back/Save/interval and pre-clip text bounds pass in real Pro simulator. X3 retains prior layout. |
+| Reminders | src/booksync/system/ReminderSettingsScreen.cpp:686 | revised: overlap/Back/control defects fixed; full R1 parity still differs | Pro portrait captures ready; unknown-clock warning styling, fixture values and 0.12/0.12.1 footer remain visible differences. X3 retains its prior layout. |
+| Rest your eyes editor and interval | src/booksync/system/ReminderSettingsScreen.cpp:686 | revised: separated title, rows, help and actions; approval pending | Back/Save/interval and pre-clip text bounds pass in real Pro simulator. X3 retains prior layout. |
 
 ## Missing prerequisites and maintainer decisions
 
@@ -180,7 +180,16 @@ Verified against the final X4 Pro simulator binary:
 - `python3 tools/test/test-ui-boundary.py`: source guard, 22 rejection cases, isolated UI compile/link and two offline stub boots pass.
 - `python3 tools/test/test-server-boundary.py`: pass.
 
-Physical build/size validation is pending the final generated translation set. No hardware runtime measurements are claimed. There are no new object fields, tasks, framebuffers or heap allocations; rendering reuses the existing bounded message scratch. The portrait path is compiled out on button-only profiles and retains the prior adaptive layout for short rotated viewports.
+Physical validation for code commit `63deedf02` passes with the final translation set. The shared global package directory intermittently lost Arduino headers during concurrent builds; retrying with isolated installed-package copies resolved it. No dependency pins changed. Supported `PLATFORMIO_PACKAGES_DIR` / `PLATFORMIO_PLATFORMS_DIR` overrides point to `scratchpad/fx/PARB012/toolchain/{packages,platforms}`. `pio run -j 6 -e x4-pro -e default` and both `python3 tools/ci/measure.py <environment>` gates pass, including partition, map and retired-writer checks.
+
+| Final local physical image | Image bytes | Free slot bytes | Static RAM bytes | Required reserve |
+| --- | ---: | ---: | ---: | ---: |
+| X4 Pro | 6,217,488 | 336,112 | 153,704 | 131,072 — PASS |
+| default / C3 | 6,407,024 | 146,576 | 92,444 | 131,072 — PASS |
+
+Compiler stack frames: Pro `render` 1,024 bytes and separate `paintCompact` 368 bytes; C3 `render` 992 bytes. These pass the unchanged 1,024-byte frame gate. One shared message scratch and an explicitly separate paint function avoid combining compact UI locals with the legacy editor's frame. This is a frame bound, not a claim about total call-chain stack or hardware high-water marks. C3 has only 15,504 bytes beyond the mandatory flash reserve, so missing service/UI families need measured footprint admission.
+
+Fresh [CI X4 Pro job](https://github.com/Fledgewing/booksync-firmware/actions/runs/46337831360/job/141582164452) also passes build and size gates on `63deedf02`: 6,214,912-byte image, 338,688 bytes free, 153,704 bytes static RAM. Raw local and CI size/stack evidence lives beside the external capture index under `validation/`. No hardware runtime measurements are claimed. There are no new object fields, tasks, framebuffers or heap allocations; rendering reuses the existing bounded message scratch. The portrait path is compiled out on button-only profiles and retains the prior adaptive layout for short rotated viewports.
 
 No device was accessed. No commit to Orbify, pin update, merge, upstream issue/PR or comment was made. New UI remains pending maintainer approval of captures.
 
