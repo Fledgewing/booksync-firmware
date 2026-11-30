@@ -66,8 +66,8 @@ A filename, age, matching chip or previous successful boot is insufficient.
 
 Maintainer decision needed: identify the existing authenticated authority for
 these proofs, or approve a new authenticated metadata format (for example an
-embedded descriptor covered by the image signature, or a separately signed
-manifest) containing board identity, partition-table SHA-256 and an explicit
+extension of the authenticated signed feed, an embedded descriptor covered
+by the image signature, or a separately signed manifest) containing board identity, partition-table SHA-256 and an explicit
 current durable-schema compatibility declaration. No release publication is
 requested; X4 stays preview. Unknown evidence must remain refused.
 
