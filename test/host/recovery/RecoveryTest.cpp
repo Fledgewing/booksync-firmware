@@ -1,0 +1,202 @@
+#include <gtest/gtest.h>
+
+#include "booksync/services/Recovery.h"
+using namespace booksync;
+namespace {
+struct Fixture {
+  RecoveryLedger disk{};
+  bool writable = true, readable = true, allowed = true;
+  unsigned writes = 0, exports = 0;
+  RecoveryPorts ports{this,
+                      [](void* p, RecoveryLedger& out) {
+                        auto& f = *static_cast<Fixture*>(p);
+                        out = f.disk;
+                        return f.readable;
+                      },
+                      [](void* p, const RecoveryLedger& value) {
+                        auto& f = *static_cast<Fixture*>(p);
+                        ++f.writes;
+                        if (!f.writable) return false;
+                        f.disk = value;
+                        return true;
+                      },
+                      [](void* p, const RecoveryLedger&) {
+                        auto& f = *static_cast<Fixture*>(p);
+                        ++f.exports;
+                        return f.writable;
+                      },
+                      [](void* p) { return static_cast<Fixture*>(p)->allowed; }};
+  Recovery service{ports};
+  void act(RecoveryAction action) {
+    auto v = service.view();
+    ASSERT_TRUE(service.submit({v.owner, v.revision, action}));
+    service.work();
+  }
+};
+}  // namespace
+TEST(Recovery, CapturesOnceRetainsFiveAndDeletesWithoutRecapture) {
+  Fixture f;
+  for (unsigned i = 1; i <= 7; ++i) {
+    Recovery boot(f.ports);
+    ASSERT_TRUE(boot.boot(true, i, 4, true, false));
+  }
+  ASSERT_EQ(f.disk.reports[0].id, 7u);
+  EXPECT_EQ(f.disk.reports[4].id, 3u);
+  ASSERT_TRUE(f.service.boot(true, 7, 4, true, false));
+  EXPECT_EQ(f.writes, 7u);
+  f.service.open(RecoveryScene::ClearConfirm);
+  f.act(RecoveryAction::Secondary);
+  EXPECT_EQ(f.disk.reports[0].id, 6u);
+  EXPECT_TRUE(f.service.boot(true, 7, 4, true, false));
+  EXPECT_EQ(f.disk.reports[0].id, 6u);
+}
+TEST(Recovery, EpochRevisionDuplicateAndClosedViewRejectCommands) {
+  Fixture f;
+  ASSERT_TRUE(f.service.boot(false, 1, 0, false, false));
+  auto old = f.service.open(RecoveryScene::Options);
+  auto live = f.service.open(RecoveryScene::Summary);
+  EXPECT_FALSE(f.service.submit({old.owner, old.revision, RecoveryAction::Primary}));
+  ASSERT_TRUE(f.service.submit({live.owner, live.revision, RecoveryAction::Back}));
+  EXPECT_FALSE(f.service.submit({live.owner, live.revision, RecoveryAction::Back}));
+  f.service.work();
+  EXPECT_FALSE(f.service.view().live);
+  EXPECT_FALSE(f.service.submit({live.owner, live.revision, RecoveryAction::Primary}));
+}
+TEST(Recovery, ExportShowsProgressThenActualFailureAndRetryKeepsOriginal) {
+  Fixture f;
+  ASSERT_TRUE(f.service.boot(true, 1, 4, true, false));
+  auto original = f.disk.reports[0].id;
+  f.service.open(RecoveryScene::Options);
+  f.act(RecoveryAction::Primary);
+  f.act(RecoveryAction::Secondary);
+  EXPECT_EQ(f.service.view().scene, RecoveryScene::ExportProgress);
+  EXPECT_EQ(f.exports, 0u);
+  f.writable = false;
+  f.service.work();
+  EXPECT_EQ(f.service.view().scene, RecoveryScene::ExportFailed);
+  EXPECT_EQ(f.disk.reports[0].id, original);
+  f.writable = true;
+  f.act(RecoveryAction::Primary);
+  f.service.work();
+  EXPECT_EQ(f.service.view().scene, RecoveryScene::ExportDone);
+}
+TEST(Recovery, BasicSettingsRequireVerifierAndNeverWriteOrRemoveSecurity) {
+  Fixture f;
+  ASSERT_TRUE(f.service.boot(false, 1, 0, true, false));
+  f.service.open(RecoveryScene::BasicConfirm);
+  f.allowed = false;
+  f.act(RecoveryAction::Primary);
+  EXPECT_FALSE(f.service.basic());
+  f.allowed = true;
+  f.act(RecoveryAction::Primary);
+  EXPECT_TRUE(f.service.basic());
+  EXPECT_EQ(f.writes, 0u);
+  Recovery next(f.ports);
+  ASSERT_TRUE(next.boot(false, 2, 0, true, false));
+  EXPECT_FALSE(next.basic());
+}
+TEST(Recovery, WelcomeNewsCheckpointFailureAndCorruptLedgerFailClosed) {
+  Fixture f;
+  ASSERT_TRUE(f.service.boot(false, 1, 0, false, true));
+  EXPECT_FALSE(f.service.firstRunPending());
+  EXPECT_TRUE(f.service.newsPending());
+  f.service.open(RecoveryScene::FirstRun);
+  f.writable = false;
+  f.act(RecoveryAction::Primary);
+  EXPECT_TRUE(f.service.view().live);
+  f.writable = true;
+  f.act(RecoveryAction::Primary);
+  EXPECT_FALSE(f.service.firstRunPending());
+  f.service.open(RecoveryScene::News);
+  f.act(RecoveryAction::Primary);
+  EXPECT_FALSE(f.service.newsPending());
+  f.readable = false;
+  Recovery failed(f.ports);
+  EXPECT_FALSE(failed.boot(false, 2, 0, true, true));
+  EXPECT_FALSE(failed.open(RecoveryScene::Options).live);
+}
+TEST(Recovery, BackDuringExportRetiresPendingWork) {
+  Fixture f;
+  ASSERT_TRUE(f.service.boot(false, 1, 0, true, false));
+  f.service.open(RecoveryScene::ExportConfirm);
+  f.act(RecoveryAction::Secondary);
+  f.service.retire(f.service.view().owner);
+  f.service.work();
+  EXPECT_EQ(f.exports, 0u);
+}
+
+#include <HalStorage.h>
+
+#include "booksync/storage/RecoveryStore.h"
+TEST(RecoveryStore, RoundTripRedactionRetentionDeleteAndSingleReader) {
+  card = {};
+  card.oneReader = true;
+  storage::RecoveryStore store;
+  RecoveryLedger value;
+  ASSERT_TRUE(store.load(value));
+  value.nextId = 7;
+  for (unsigned i = 0; i < 5; ++i) value.reports[i] = {6 - i, 100 - i, 4};
+  ASSERT_TRUE(store.save(value));
+  ASSERT_TRUE(store.exportReports(value));
+  const auto text = card.files.at("/BookSync/recovery/reports.txt");
+  EXPECT_NE(text.find("Report 6;"), std::string::npos);
+  EXPECT_EQ(text.find("password"), std::string::npos);
+  RecoveryLedger read;
+  ASSERT_TRUE(store.load(read));
+  EXPECT_EQ(read.reports[4].id, 2u);
+  read.reports[4] = {};
+  ASSERT_TRUE(store.save(read));
+  EXPECT_FALSE(Storage.exists("/BookSync/recovery/reports.txt"));
+  EXPECT_LE(card.maxReaders, 1);
+  EXPECT_EQ(card.handles, 0);
+}
+TEST(RecoveryStore, EveryPublicationCutKeepsCompleteLedgerOrExplicitlyUnavailable) {
+  card = {};
+  storage::RecoveryStore store;
+  RecoveryLedger base;
+  base.nextId = 2;
+  base.reports[0] = {1, 10, 4};
+  ASSERT_TRUE(store.save(base));
+  const auto stable = card.disk;
+  auto next = base;
+  next.reports[0] = {2, 11, 4};
+  next.nextId = 3;
+  card.events.clear();
+  ASSERT_TRUE(store.save(next));
+  const auto count = card.events.size();
+  for (size_t cut = 0; cut < count; ++cut)
+    for (bool eager : {false, true}) {
+      card = {};
+      card.files = card.disk = stable;
+      card.eager = eager;
+      card.stop = int(cut);
+      try {
+        store.save(next);
+      } catch (const PowerCut&) {
+      }
+      card.restart();
+      RecoveryLedger read;
+      if (store.load(read)) EXPECT_TRUE(read.reports[0].id == 1 || read.reports[0].id == 2) << cut;
+    }
+}
+TEST(RecoveryStore, CorruptCurrentNeverResurrectsBackupAndFullCardKeepsOriginal) {
+  card = {};
+  storage::RecoveryStore store;
+  RecoveryLedger base;
+  base.nextId = 2;
+  base.reports[0] = {1, 10, 4};
+  ASSERT_TRUE(store.save(base));
+  card.files["/.booksync/recovery.v1.bak"] = card.files["/.booksync/recovery.v1"];
+  card.files["/.booksync/recovery.v1"][5] ^= 1;
+  RecoveryLedger out;
+  EXPECT_FALSE(store.load(out));
+  card.files = card.disk;
+  card.full = true;
+  auto next = base;
+  next.welcomed = true;
+  EXPECT_FALSE(store.save(next));
+  card.full = false;
+  ASSERT_TRUE(store.load(out));
+  EXPECT_FALSE(out.welcomed);
+  EXPECT_EQ(out.reports[0].id, 1u);
+}

@@ -3365,3 +3365,22 @@ copy-link evidence, not a lifecycle phase acknowledgement. New position
 compatibility remains false until a fresh remote match. No binary layouts or
 native cache versions change. Completed descriptor retirement follows durable
 identity linking and verified backup retirement.
+
+## Local restart reports (BookSync recovery v1)
+
+`/.booksync/recovery.v1` is a 96-byte, little-endian allowlist ledger. Bytes
+0–3 are `BSR1`; 4–7 contain the next report ID; 8 and 9 are welcome/news
+checkpoints; 10–11 are zero. Five newest-first 16-byte entries begin at byte 12:
+report ID (u32), boot nonce (u32), reset category (u8), seven zero bytes.
+Bytes 92–95 contain FNV-1a of bytes 0–91. Empty entries are zero; IDs decrease
+and stay below the next ID. No raw panic text, core dump, account data, book
+paths, network addresses or credentials enter this format. X3 uses the same
+bounded summary, with no claim of a full core dump.
+
+The store uses FilePublish `.tmp`/`.bak` publication and current-only validation.
+Unreadable or interrupted first publication fails closed and preserves evidence;
+backup data never resurrects a deleted report. Mutations invalidate the previous
+allowlisted `/BookSync/recovery/reports.txt` export and remove reserved backups.
+Export contains at most five report IDs, boot nonces and reset categories. It is
+local, explicitly requested, and never uploaded. Settings, books, reading records,
+queues and sign-ins are outside this store. No EPUB cache reset is needed.
