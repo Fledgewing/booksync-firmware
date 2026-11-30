@@ -19,8 +19,9 @@ SettingsWrite validate(SettingsGroup group, const SettingsValues& v, const Setti
       return v.lines <= 3 ? SettingsWrite::None : SettingsWrite::Invalid;
     case SettingsGroup::Shortcuts:
       // Retained long-press action identifiers; preserve every other mapping.
-      return v.backAction == 0 || v.backAction == 22 || v.backAction == 26 ? SettingsWrite::None
-                                                                           : SettingsWrite::Invalid;
+      return v.backAction == 0 || v.backAction == 22 || v.backAction == 26 || v.backAction == 30
+                 ? SettingsWrite::None
+                 : SettingsWrite::Invalid;
     case SettingsGroup::LightSchedule:
       if (!live.lightSupported) return SettingsWrite::Invalid;
       if ((v.lightStart != 0xffff && v.lightStart >= 1440) || (v.lightEnd != 0xffff && v.lightEnd >= 1440))

@@ -6,6 +6,7 @@ namespace booksync {
 struct CardFacts {
   bool usb = false, present = false, writable = false, full = false, reading = false, drained = false;
   CardHost host = CardHost::Waiting;
+  bool checked = true;
 };
 struct CardPorts {
   void* context = nullptr;
@@ -27,6 +28,7 @@ class CardControls {
 
  private:
   CardView view_{};
+  CardScene helpReturn_ = CardScene::Available;
   uint64_t sequence_ = 0;
   bool reserved_ = false, stopPending_ = false;
   static CardScene cardAvailability(CardFacts);

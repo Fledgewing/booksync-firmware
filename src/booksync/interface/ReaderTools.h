@@ -33,6 +33,7 @@ enum class ReaderToolAction : uint8_t {
   RefreshDictionary,
   DictionaryPage,
   DefinitionPage,
+  FullDefinition,
   SearchPage,
   OpenMatch,
   AskStop,
@@ -48,6 +49,7 @@ struct ReaderDictionaryRow {
 struct ReaderSearchRow {
   std::array<char, 96> snippet{};
   uint8_t key = 0;
+  uint32_t page = 0;
 };
 struct ReaderToolsView {
   uint64_t epoch = 0, revision = 0;
@@ -59,7 +61,7 @@ struct ReaderToolsView {
   uint16_t dictionaryPage = 0, definitionPage = 0;
   uint8_t dictionaryCount = 0, matchCount = 0, searchPage = 0;
   ReaderToolScene scene = ReaderToolScene::Menu;
-  bool open = false, dictionaryMore = false, definitionMore = false, limited = false;
+  bool open = false, dictionaryMore = false, definitionMore = false, limited = false, nativeDefinition = false;
 };
 struct ReaderToolRequest {
   uint64_t epoch = 0, revision = 0;

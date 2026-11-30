@@ -4336,15 +4336,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       break;
     }
     case EpubReaderMenuAction::SET_BOOK_DICTIONARY: {
-      pauseReadingPaceTimer("dictionary_select");
-      startActivityForResult(std::make_unique<DictionarySelectActivity>(renderer, mappedInput, epub->getCachePath()),
-                             [this, returnToReaderMenu](const ActivityResult&) {
-                               resumeReadingPaceTimer("dictionary_select_return");
-                               if (returnToReaderMenu)
-                                 openReaderMenu();
-                               else
-                                 requestUpdate();
-                             });
+      openBookSyncReaderTools();
       break;
     }
     case EpubReaderMenuAction::GO_HOME: {
@@ -9088,4 +9080,9 @@ void EpubReaderActivity::observeChapterRoute() {
       current + 1 < count && nextSpine == groupLast + 1 && estimateTimeLeftSeconds(false, input.toNextSeconds);
   input.toEndKnown = estimateTimeLeftSeconds(true, input.toEndSeconds);
   capture.publish(input);
+}
+
+bool EpubReaderActivity::openBookSyncReaderTools() {
+ if(!epub)return false;
+ booksync::showReaderTools(renderer,mappedInput,toolsSession,epub->getTitle().c_str(),epub->getCachePath().c_str());return true;
 }

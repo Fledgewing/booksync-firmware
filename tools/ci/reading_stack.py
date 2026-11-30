@@ -120,3 +120,12 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/WordWorker.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Buddy.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Highlight.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/NextStop.cpp")
+
+# C4's pure transactions keep all search/catalog workspaces in their owners.
+for source in ("SettingsControls.cpp", "SettingsSecurity.cpp", "CardControls.cpp", "FontAssets.cpp", "ReaderTools.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, "*/services/" + source)
+# Collect native adapter frames separately; keypad/render and retained font APIs
+# have cold call-site needs that are not pure transaction workspaces.
+for source in ("SettingsControlRuntime.cpp", "SettingsControlScreen.cpp", "SettingsSecurityRuntime.cpp",
+               "SettingsSecurityScreen.cpp", "CardControlScreen.cpp", "FontAssetsScreen.cpp", "ReaderToolsScreen.cpp"):
+    env.AddBuildMiddleware(finish_frames, "*/" + source)

@@ -150,3 +150,27 @@ TEST(ReaderTools, ClosedAndStaleCommandsCannotReadOrNavigate) {
   s.enterTools(2, "Book", true, ReaderToolScene::SearchEntry);
   EXPECT_FALSE(s.enterTools(1, "Other", true, ReaderToolScene::SearchEntry));
 }
+TEST(ReaderTools, RichDefinitionUsesDeferredNativePort) {
+  ReaderTools s;
+  unsigned opened = 0;
+  ReaderToolPorts p{};
+  p.context = &opened;
+  p.lookup = [](void*, bool, ReaderToolsView& v) {
+    v.nativeDefinition = true;
+    return DictionaryStep::Found;
+  };
+  p.fullDefinition = [](void* c) {
+    ++*static_cast<unsigned*>(c);
+    return true;
+  };
+  s.enterTools(1, "Book", false, ReaderToolScene::LookupEntry);
+  send(s, ReaderToolAction::SetText, 0, "word");
+  send(s, ReaderToolAction::RunLookup);
+  s.workTools(p);
+  ASSERT_EQ(view(s).scene, ReaderToolScene::DictionaryDefinition);
+  EXPECT_EQ(send(s, ReaderToolAction::FullDefinition), CommandStatus::Accepted);
+  EXPECT_EQ(opened, 0u);
+  s.workTools(p);
+  EXPECT_EQ(opened, 1u);
+  EXPECT_TRUE(view(s).open);
+}
