@@ -44,6 +44,17 @@ bool Recovery::boot(bool panic, uint32_t bootId, uint8_t reason, bool limited, b
 }
 RecoveryView Recovery::open(RecoveryScene requested) {
   if (!ready_ || nextOwner_ == UINT32_MAX) return {};
+  switch (requested) {
+    case RecoveryScene::Summary:
+    case RecoveryScene::Options:
+    case RecoveryScene::BasicConfirm:
+    case RecoveryScene::ClearConfirm:
+    case RecoveryScene::FirstRun:
+    case RecoveryScene::News:
+      break;
+    default:
+      return {};
+  }
   retire(view_.owner);
   view_.owner = ++nextOwner_;
   view_.live = true;
@@ -78,6 +89,19 @@ void Recovery::work() {
   const auto action = pending_.action;
   const bool second = action == RecoveryAction::Secondary;
   const bool back = action == RecoveryAction::Back;
+  if (back && (view_.scene == RecoveryScene::FirstRun || view_.scene == RecoveryScene::News)) {
+    auto next = ledger_;
+    if (view_.scene == RecoveryScene::FirstRun) {
+      next.welcomed = true;
+      welcomeRetired_ = true;
+    } else {
+      next.newsSeen = true;
+      newsRetired_ = true;
+    }
+    checkpoint(next);
+    retire(view_.owner);
+    return;
+  }
   if (back) {
     switch (view_.scene) {
       case RecoveryScene::ExportConfirm:

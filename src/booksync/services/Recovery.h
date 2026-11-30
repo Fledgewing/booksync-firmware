@@ -31,10 +31,10 @@ class Recovery final {
   void retire(uint32_t owner);
   // Serialized non-reading main-loop work; never called by paint.
   void work();
-  RecoveryView view() const { return view_; }
+  RecoveryView recoveryView() const { return view_; }
   bool basic() const { return view_.basic; }
-  bool firstRunPending() const { return ready_ && !upgrading_ && !ledger_.welcomed; }
-  bool newsPending() const { return ready_ && upgrading_ && !ledger_.newsSeen; }
+  bool firstRunPending() const { return ready_ && !upgrading_ && !welcomeRetired_ && !ledger_.welcomed; }
+  bool newsPending() const { return ready_ && upgrading_ && !newsRetired_ && !ledger_.newsSeen; }
   const RecoveryLedger& ledger() const { return ledger_; }
 
  private:
@@ -44,6 +44,7 @@ class Recovery final {
   RecoveryRequest pending_{};
   uint32_t nextOwner_ = 0;
   bool ready_ = false, queued_ = false, exporting_ = false, upgrading_ = false;
+  bool welcomeRetired_ = false, newsRetired_ = false;
   void scene(RecoveryScene next);
   bool checkpoint(const RecoveryLedger& next);
 };

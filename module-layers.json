@@ -10530,6 +10530,10 @@
       "rationale": "C4 native composition or owned presentation. All file, HAL, credential and worker access stays behind Library intents and cached bounded values.",
       "role": "interface"
     },
+    "src/booksync/interface/Recovery.h": {
+      "rationale": "C5 bounded local restart/recovery contract, allowlisted five-report ledger, current-only durable publication and explicit redacted card export. No raw logs, credentials, reading data or transport.",
+      "role": "interface"
+    },
     "src/booksync/interface/Reminders.h": {
       "includes": [
         "cstdint"
@@ -12003,6 +12007,14 @@
       "rationale": "F39 worker-only saved personal-provider selection and neutral page-time/statistics precedence; bounded cursors, explicit scope/coverage and exact inclusion watermarks. No transport, acquisition, UI or native-store mutation.",
       "role": "services"
     },
+    "src/booksync/services/Recovery.cpp": {
+      "rationale": "C5 bounded local restart/recovery contract, allowlisted five-report ledger, current-only durable publication and explicit redacted card export. No raw logs, credentials, reading data or transport.",
+      "role": "services"
+    },
+    "src/booksync/services/Recovery.h": {
+      "rationale": "C5 bounded local restart/recovery contract, allowlisted five-report ledger, current-only durable publication and explicit redacted card export. No raw logs, credentials, reading data or transport.",
+      "role": "services"
+    },
     "src/booksync/services/Reminders.cpp": {
       "includes": [
         "Logging.h",
@@ -12618,6 +12630,14 @@
         "booksync/services/CatalogSource.h"
       ],
       "rationale": "F21 scoped catalog generations and refresh leases; worker-only F16 streaming through F11 admission into F13 snapshots, with F12 presentation retirement kept independent.",
+      "role": "storage"
+    },
+    "src/booksync/storage/RecoveryStore.cpp": {
+      "rationale": "C5 bounded local restart/recovery contract, allowlisted five-report ledger, current-only durable publication and explicit redacted card export. No raw logs, credentials, reading data or transport.",
+      "role": "storage"
+    },
+    "src/booksync/storage/RecoveryStore.h": {
+      "rationale": "C5 bounded local restart/recovery contract, allowlisted five-report ledger, current-only durable publication and explicit redacted card export. No raw logs, credentials, reading data or transport.",
       "role": "storage"
     },
     "src/booksync/storage/RemindersStore.cpp": {
