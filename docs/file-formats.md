@@ -3379,8 +3379,9 @@ bounded summary, with no claim of a full core dump.
 
 The store uses FilePublish `.tmp`/`.bak` publication and current-only validation.
 Unreadable or interrupted first publication fails closed and preserves evidence;
-backup data never resurrects a deleted report. Mutations invalidate the previous
+backup data never resurrects a deleted report. Report mutations invalidate the previous
 allowlisted `/BookSync/recovery/reports.txt` export and remove reserved backups.
+Welcome/news checkpoints preserve an unchanged export; boot reconciles stale export artifacts before reporting readiness.
 Export contains at most five report IDs, boot nonces and reset categories. It is
 local, explicitly requested, and never uploaded. Settings, books, reading records,
 queues and sign-ins are outside this store. No EPUB cache reset is needed.
