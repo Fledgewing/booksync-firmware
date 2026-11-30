@@ -89,6 +89,11 @@ HAL, adapter and worker rather than injecting a captive view.
 C3 joins with a configured connector use the parked lease and a TLS token for
 the health request; unconfigured joins retain the foreground Wi-Fi lease.
 Worker completion releases TLS before teardown and framebuffer restoration.
+The radio then rejoins under the existing small foreground lease before the
+Wi-Fi result is published, keeping Ready/Save/captive backed by an actual station.
+The existing unsaved slot survives that handoff and is wiped on captive/failure;
+only explicit Save writes the existing credential store. Credential retirement
+waits for this borrower to join, including after Back retires its screen.
 The opt-in SDK hostname-evidence signal preserves certificate verification and
 does not retry a proven identity mismatch. Its fork commit is pinned by the
 firmware gitlink; no upstream PR is created. The existing health route is
