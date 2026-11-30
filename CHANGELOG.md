@@ -11,6 +11,9 @@
 
 ### Fixed
 
+- BookSync Reminders and Rest your eyes use separated headings, readable two-line rows, branded Back navigation and rounded actions on X4 Pro.
+- BookSync service choice uses the approved getting-started context and keeps touch rows free of button focus outlines.
+
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.
 
