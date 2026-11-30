@@ -13,6 +13,7 @@ SECONDARY = {
     'series-gap': 'Review files',
     'series-preview-ten': 'Review files',
     'series-count': 'Review',
+    'series-count-invalid': 'Review',
     'series-review': 'Start downloads',
 }
 PAGED = {'series-ready', 'series-offline', 'series-incomplete', 'series-saved', 'series-unknown'}

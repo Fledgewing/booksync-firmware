@@ -25,7 +25,7 @@
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
 - BookSync Library shows an explicit empty shelf for a complete zero result and omits unverified collection counts. Simulator checks exercise Back from every Library state.
-- BookSync Series keeps Review/Start actions outlined, uses compact file-choice rows, and aligns error/Retry spacing with the approved screens.
+- BookSync Series keeps Review/Start actions outlined, keeps the ordinary Review action visible for invalid counts, uses compact file-choice rows, and aligns error/Retry spacing with the approved screens.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.

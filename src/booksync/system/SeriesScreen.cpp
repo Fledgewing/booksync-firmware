@@ -927,9 +927,8 @@ class SeriesActivity final : public Activity {
     }
     for (uint8_t i = 0; i < actionCount(); ++i) {
       const auto a = actionRect(i);
-      const bool disabled = series_.scene() == SeriesScene::Count && i == 1 && !series_.countValid();
       action(a, actionLabel(i, buffer, sizeof(buffer)),
-             !CROSSINK_APP_CAP_TOUCH && series_.scene() != SeriesScene::Count && focus_ == rows + i, disabled);
+             !CROSSINK_APP_CAP_TOUCH && series_.scene() != SeriesScene::Count && focus_ == rows + i);
     }
   }
   bool prepareCovers() {
@@ -1167,6 +1166,13 @@ class SeriesActivity final : public Activity {
 
     if (series_.scene() == SeriesScene::Files && focus_ != 0) return false;
     if (series_.scene() == SeriesScene::Count && focus_ != 1) return false;
+    if (series_.scene() == SeriesScene::Count) {
+      // Invalid input keeps the same ordinary Review action; submitting is a no-op.
+      const auto review = actionRect(1);
+      for (int x = review.x + review.width / 2 - seriesScale(10); x <= review.x + review.width / 2 + seriesScale(10);
+           ++x)
+        if (!renderer.isPixelBlack(x, review.y)) return false;
+    }
     if ((series_.scene() == SeriesScene::Preview || series_.scene() == SeriesScene::Review) &&
         rowCount() > visibleRows()) {
       const auto savedFocus = focus_, savedScroll = scroll_;

@@ -127,7 +127,8 @@ not establish which Library publication was available.
 The existing Library and Series owners are reused. A complete zero-row shelf
 now draws `No books here yet.`; unavailable collection metadata no longer prints
 `0 collections`. Saved-list rows use the mockup’s small rounded corners. Series
-Review/Start actions stay outlined; file/queue choices use compact rounded
+Review/Start actions stay outlined; invalid count submissions retain the ordinary
+Review action and stay in the editor. File/queue choices use compact rounded
 rectangles, and page error/Retry spacing follows F36c. There are no new runtime
 allocations, persistent fields, network calls or second framebuffers.
 
