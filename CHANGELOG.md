@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- BookSync finish-recovery simulator scenes wrap book text inside native reader margins on Pro, Classic and X3.
+
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.
 

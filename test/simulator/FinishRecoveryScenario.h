@@ -5,10 +5,13 @@
 #include <ScalableBuiltins.h>
 #endif
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <string>
+#include <vector>
 
 #include "activities/Activity.h"
 #include "booksync/system/FinishRecoveryScreen.h"
@@ -48,12 +51,25 @@ struct Fixture final : Library {
 // Invented book content from the gallery is fixture data, never shipped reader
 // content. The actual recovery Activity draws only the sheet over this parent.
 class Page final : public Activity {
+  // Native-only fixture: wrap once at entry using the same measured font that
+  // draws the page. Reuse these lines during paint; no per-frame heap churn.
+  std::array<std::vector<std::string>, 3> paragraphs_;
+
  public:
   Page() : Activity("F20FixturePage", ::renderer, ::mappedInputManager) {}
   void onEnter() override {
 #if CROSSINK_SCALABLE_FONTS
     ensureScalableBuiltinFamily(renderer, 1);
 #endif
+    const auto f = kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
+    const int id = f.textDevice ? UI_10_FONT_ID : BITTER_10_FONT_ID;
+    static const char* const paragraphs[] = {
+        "The ferry had gone, but the harbour was still bright. Beyond the glass, the little lamps along the pier began "
+        "to glow.",
+        "We left the atlas open at the final page. For once, there was nowhere else we needed to be.",
+        "In the quiet room, the last light stayed with us."};
+    for (unsigned i = 0; i < paragraphs_.size(); ++i)
+      paragraphs_[i] = renderer.wrappedText(id, paragraphs[i], f.area.width - 2 * f.unit(25), 8);
     requestUpdate();
   }
   void render(RenderLock&&) override {
@@ -68,18 +84,20 @@ class Page final : public Activity {
     const int id = f.textDevice ? UI_10_FONT_ID : BITTER_10_FONT_ID;
     renderer.drawCenteredText(f.textDevice ? UI_12_FONT_ID : BITTER_12_FONT_ID, f.area.y + f.unit(78),
                               "The last light");
-    // Fixed wrapped lines reproduce the invented gallery page at design width.
-    static const char* const lines[] = {"The ferry had gone, but the harbour was still",
-                                        "bright. Beyond the glass, the little lamps along",
-                                        "the pier began to glow.",
-                                        "We left the atlas open at the final page. For once,",
-                                        "there was nowhere else we needed to be.",
-                                        "In the quiet room, the last light stayed with us."};
-    int y = f.area.y + f.unit(126);
-    for (unsigned i = 0; i < 6; ++i) {
-      renderer.drawText(id, f.area.x + f.unit(25), y, lines[i]);
-      y += f.unit(i == 2 || i == 4 ? 45 : 30);
+    const int left = f.area.x + f.unit(25), width = f.area.width - 2 * f.unit(25);
+    const int top = f.area.y + f.unit(126);
+    const int bottom = f.area.y + f.area.height - f.unit(48);
+    renderer.beginTextClip(left, top, width, bottom - top);
+    int y = top;
+    for (const auto& paragraph : paragraphs_) {
+      for (const auto& line : paragraph) {
+        if (renderer.getTextWidth(id, line.c_str()) > width) std::_Exit(63);
+        renderer.drawText(id, left, y, line.c_str());
+        y += f.unit(30);
+      }
+      y += f.unit(15);
     }
+    renderer.endTextClip();
     const int foot = f.area.y + f.area.height - f.unit(48);
     renderer.fillRect(f.area.x, foot, f.area.width, f.unit(48), false);
     renderer.drawLine(f.area.x, foot, f.area.x + f.area.width - 1, foot);
@@ -130,6 +148,16 @@ inline bool tick() {
     RenderLock lock;
     parent = activityManager.simulatorCurrentActivity();
     before = pixels();
+    // Validate unclipped parent-page margins before the overlay can hide any
+    // offending text. This catches font/profile-specific backdrop overflow.
+    const auto f = kit::frame(renderer, mappedInputManager.hasTouch(), gpio.deviceIsX3());
+    const int left = f.area.x + f.unit(25), right = f.area.x + f.area.width - f.unit(25);
+    for (int y = f.area.y + f.unit(126); y < f.area.y + f.area.height - f.unit(48); ++y) {
+      for (int x = f.area.x; x < left; ++x)
+        if (renderer.isPixelBlack(x, y)) std::_Exit(64);
+      for (int x = right; x < f.area.x + f.area.width; ++x)
+        if (renderer.isPixelBlack(x, y)) std::_Exit(65);
+    }
     capture(out, "before-missing-reader");
   }
   if (n == 10) activityManager.pushActivity(createFinishRecovery(renderer, mappedInputManager, fixture));
