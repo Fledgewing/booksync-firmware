@@ -8,6 +8,7 @@
 #include <cstdio>
 // Radio-only boundary. Credentials and product policy belong to the service.
 namespace HalConnections {
+inline bool hasIp() { return uint32_t(WiFi.localIP()) != 0; }
 inline bool connected() { return WiFi.status() == WL_CONNECTED; }
 inline bool start() { return WiFi.mode(WIFI_STA); }
 inline void disconnect() { WiFi.disconnect(false); }

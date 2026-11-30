@@ -164,6 +164,14 @@ void initializeLibrarySync(Account& value, ServerAdapter& service) {
 void librarySyncTick() {
   if (account) runtime.tick(context());
 }
+uint32_t libraryConnectionOwner() {
+  if (!selected || !account || !adapter) return 0;
+  const auto value = account->snapshot();
+  return value.syncOwner ? value.syncOwner : value.acquisitionOwner;
+}
+ConnectionHealth probeLibraryConnection(uint32_t owner) {
+  return owner && adapter ? adapter->connectionHealth(owner) : ConnectionHealth::Skipped;
+}
 bool librarySyncBusy() { return active || runtime.running(); }
 bool drainLibrarySync() {
   if (!active) return true;

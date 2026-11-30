@@ -27,9 +27,11 @@ class HalHttp final {
   ~HalHttp() { reset(); }
   int open(const std::string& url, const char* method, std::string_view payload, const HalHttpHeader* headers,
            size_t count, const char* spool, size_t maximum, Permitted permitted, const char* trustedRoots,
-           HalHttpUpload upload = {}) {
+           HalHttpUpload upload = {}, bool captureEvidence = false) {
     close();
     requestStarted_ = false;
+    responseStatus_ = 0;
+    htmlResponse_ = hostnameMismatch_ = false;
     if (!permitted || !permitted() || !spool || !maximum || maximum > 512ull * 1024 * 1024 || count > 8) return 0;
     if (upload.size > 4 * 1024 * 1024 || bool(upload.size) != bool(upload.read) || (upload.read && !payload.empty()))
       return 0;
@@ -82,6 +84,16 @@ class HalHttp final {
                             ? http_->sendRequestStream(method, upload.size, upload.read, upload.context, receive, abort)
                             : http_->sendRequest(method, reinterpret_cast<const uint8_t*>(payload.data()),
                                                  payload.size(), receive, abort);
+    if (captureEvidence) {
+      responseStatus_ = status;
+      hostnameMismatch_ = http_->hostnameMismatch();
+      // The SDK owns a bounded header map. Its value-copy getter is used only
+      // for this cold health probe, never for catalog pages or binary transfers.
+      auto type = http_->getHeader("content-type");
+      for (char& c : type)
+        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+      htmlResponse_ = type.find("text/html") != type.npos || type.find("application/xhtml+xml") != type.npos;
+    }
     complete_ = written && http_->responseComplete() && !http_->callbackAborted() && !http_->aborted();
     if (!body_.close()) {
       LOG_ERR("HTTP", "Response spool close failed");
@@ -104,6 +116,9 @@ class HalHttp final {
     return status_;
   }
   bool requestStarted() const { return requestStarted_; }
+  int responseStatus() const { return responseStatus_; }
+  bool htmlResponse() const { return htmlResponse_; }
+  bool hostnameMismatch() const { return hostnameMismatch_; }
   int read(char* out, size_t size) {
     if (!complete_ || !body_ || !permitted_ || !permitted_()) return -1;
     const auto bytes = body_.read(out, size);
@@ -131,7 +146,8 @@ class HalHttp final {
   std::unique_ptr<freeink::SecureHttpClient> http_;
   FsFile body_;
   Permitted permitted_ = nullptr;
-  int status_ = 0;
+  int status_ = 0, responseStatus_ = 0;
+  bool htmlResponse_ = false, hostnameMismatch_ = false;
   bool complete_ = false, requestStarted_ = false;
   size_t read_ = 0, size_ = 0;
 };

@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "../../../lib/hal/HalConnections.h"
+#include "LibrarySync.h"
 #include "NetworkPhase.h"
 #include "Worker.h"
 #include "activities/RenderLock.h"
@@ -28,6 +29,8 @@ Connections service;
 ConnectionWork work;
 ConnectionView result;
 ConnectionEntry unsaved;
+Admission::Token probeTls;
+uint32_t probeOwner = 0;
 std::atomic<bool> canceled{false};
 bool active = false, foreground = false, parked = false, draining = false;
 uint32_t requestedAt = 0, approvalAt = 0;
@@ -128,6 +131,11 @@ void run(void*) {
         unsaved = work.entry;
         unsaved.name = work.network;
         result.scene = S::WifiSave;
+      }
+      if (probeOwner && HalConnections::hasIp() && permit() &&
+          probeLibraryConnection(probeOwner) == ConnectionHealth::Captive) {
+        unsaved.clear();
+        result.scene = S::WifiCaptive;
       }
       break;
     }
@@ -249,6 +257,7 @@ void connectionsTick() {
   if (active) {
     if (!service.current(work.command.epoch)) canceled.store(true);
     if (!pollNetworkWorker()) return;
+    probeTls.reset();
     if (parked) {
       if (!networkAdmission().finish()) return;
       parked = false;
@@ -305,7 +314,9 @@ void connectionsTick() {
   }
   const bool pairing =
       work.command.action == A::Pair || work.command.action == A::Check || work.command.action == A::Unpair;
-  if (pairing && foreground) {
+  probeOwner = work.command.action == A::Join ? libraryConnectionOwner() : 0;
+  const bool probing = probeOwner != 0;
+  if ((pairing || probing) && foreground) {
     releaseForegroundNetwork();
     foreground = false;
   }
@@ -314,7 +325,7 @@ void connectionsTick() {
     adopt();
     return;
   }
-  if (pairing) {
+  if (pairing || probing) {
     if (work.command.action == A::Check && approvalAt && uint32_t(millis() - approvalAt) >= 600000) {
       result.scene = S::PairExpired;
       result.link.fill(0);
@@ -327,6 +338,17 @@ void connectionsTick() {
       return;
     }
     parked = true;
+    if (probing) {
+      probeTls = networkAdmission().acquire(Resource::Tls);
+      if (!probeTls) {
+        LOG_ERR("BSC", "Library health TLS admission refused");
+        result.scene = S::NetworkRecover;
+        adopt();
+        if (networkAdmission().finish()) parked = false;
+        draining = true;
+        return;
+      }
+    }
     if (work.command.action == A::Pair) approvalAt = millis();
   } else if (!foreground) {
     if (!acquireForegroundNetwork(TAILNET_JOB_PAIRING)) {
@@ -344,6 +366,7 @@ void connectionsTick() {
       releaseForegroundNetwork();
       foreground = false;
     }
+    probeTls.reset();
     if (parked) {
       networkAdmission().finish();
       parked = false;
