@@ -200,10 +200,15 @@ TEST(Connections, PublicRegionCacheRejectsCorruptionAndRoundTrips) {
   EXPECT_FALSE(cache.valid());
 }
 TEST(Connections, SensitiveLogFormatsAreRejectedBeforeFormatting) {
-  for (const char* format : {"Login URL: %s", "PASSWORD: %s", "auth_url=%s", "accessToken=%s", "Private key %s"})
+  for (const char* format : {"Login URL: %s", "PASSWORD: %s", "auth_url=%s", "accessToken=%s", "Private key %s",
+                             "WG pubkey=%02x", "peer key=%s"})
     EXPECT_TRUE(tailnetlog::sensitive(format));
   EXPECT_FALSE(tailnetlog::sensitive("Tailscale login needed"));
   EXPECT_FALSE(tailnetlog::sensitive("Network admission failed: %u"));
+  for (const char* tag : {"ml_coord", "ml_wg_mgr", "ml_config_httpd", "microlink", "wg"})
+    EXPECT_TRUE(tailnetlog::libraryData(tag));
+  EXPECT_FALSE(tailnetlog::libraryData("tailnet"));
+  EXPECT_FALSE(tailnetlog::libraryData("ADMISSION"));
 }
 TEST(Connections, HiddenNextAndPasswordRetryPreserveOnlyNetworkName) {
   Harness h;

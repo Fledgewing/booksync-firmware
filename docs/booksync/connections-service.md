@@ -45,7 +45,11 @@ separate fallible flag seam tested for open/set/commit failures.
 Sensitive log formats are dropped before formatting or forwarding to serial or
 the retained ring. The old approval-URL log is removed, and the ring's magic is
 advanced so pre-fix entries are not exposed. No private keys/passwords/approval
-URLs are added to logs.
+URLs are added to logs. Raw MicroLink control/crypto diagnostics are suppressed
+because anonymous JSON fields and map snippets can contain keys or approval
+links; the shim retains its bounded state/heap/error messages. Constrained
+ISR/cache-disabled log calls return in IRAM before inspecting strings or taking
+a log lock.
 
 The service/runtime use fixed bounded mailboxes instead of per-frame allocation;
 the UI allocates its cache and QR workspace once for its foreground lifetime.
