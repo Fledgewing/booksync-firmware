@@ -96,7 +96,13 @@ for line in trace:
                 )
             ).mean[0]
         )
-    kind = min(range(3), key=errors.__getitem__)
+    candidates = [
+        i
+        for i in range(3)
+        if abs(w * refs[i].height - h * refs[i].width) <= max(refs[i].size)
+    ]
+    assert candidates, (w, h)
+    kind = min(candidates, key=errors.__getitem__)
     assert errors[kind] < 40, (kind, errors)
     assert abs(w * refs[kind].height - h * refs[kind].width) <= 2 * max(refs[kind].size)
     seen.add(kind)

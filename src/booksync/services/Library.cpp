@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <AppCapabilities.h>
+#include <BitmapHelpers.h>
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <Logging.h>
@@ -66,7 +67,7 @@ struct CachedCovers {
   uint32_t offset = 0, stride = 0, width = 0, height = 0;
   uint16_t line = 0, sampleLine = 0;
   uint8_t bpp = 0, active = 0, victim = 0;
-  bool decoding = false, topDown = false;
+  bool decoding = false, topDown = false, legacyTone = false;
 };
 static_assert(sizeof(CachedCovers) <= 32 * 1024);
 uint64_t nextCachedCover = 0;
@@ -1135,11 +1136,14 @@ void workCachedCover(LocalState& state) {
     // bounded path strings are cold intent setup, never a row/paint hot path.
     const auto root = Epub::resolveCachePathForFilePath(state.openRecord.path.data(), "/.crosspoint");
     FsFile file;
-    for (const char* suffix : {"/cover_v2.bmp", "/cover_absolute_v2.bmp", "/thumb_128x192_v2.bmp"}) {
+    for (const char* suffix : {"/cover_absolute_v2.bmp", "/cover_v2.bmp", "/thumb_128x192_v2.bmp"}) {
       std::snprintf(cache.path.data(), cache.path.size(), "%s%s", root.c_str(), suffix);
       if (Storage.exists(cache.path.data())) {
         file = Storage.open(cache.path.data(), O_RDONLY);
-        if (file) break;
+        if (file) {
+          cache.legacyTone = std::strcmp(suffix, "/cover_v2.bmp") == 0;
+          break;
+        }
       }
     }
     if (!file) return;  // An absent cached cover is the normal placeholder case.
@@ -1166,6 +1170,10 @@ void workCachedCover(LocalState& state) {
       uint8_t color[4]{};
       ok = file.read(color, 4) == 4;
       cache.palette[i] = (uint32_t(color[0]) * 29 + uint32_t(color[1]) * 150 + uint32_t(color[2]) * 77) >> 8;
+      // Native legacy caches encode calibrated panel levels, not linear gray.
+      // Recover their reconstruction values before the small-tile tone curve.
+      if (cache.legacyTone && cache.bpp == 2)
+        cache.palette[i] = uint32_t(legacyTonePalette.levels[i]) * 255 / legacyTonePalette.levels[3];
     }
     ok = file.close() && ok;
     if (!ok) {

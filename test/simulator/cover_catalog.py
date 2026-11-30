@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory(prefix="booksync-real-covers-") as tmp:
     (out / "cover-sources.json").write_text(
         json.dumps(
             {
-                "native_generation": "Epub::generateCoverBmp(false)",
+                "native_generation": "Epub::generateCoverBmp(false, Even)",
                 "source_images": ["earth.jpg", "horizons.png", "quiet.png"],
                 "formats": ["JPEG", "RGB PNG"],
                 "books": books,

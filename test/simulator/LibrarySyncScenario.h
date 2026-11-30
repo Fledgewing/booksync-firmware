@@ -48,10 +48,12 @@ inline void runLibrarySyncScenario() {
       const std::string path(rest.substr(0, end));
       Epub epub(path, "/.crosspoint");
       // Exercise the actual JPEG/PNG decoder, scaler and ditherer used on device.
-      if (!epub.load(true, true, Epub::XLocationLoadMode::Skip) || !epub.generateCoverBmp(false)) std::_Exit(42);
-      std::filesystem::copy_file(std::string(std::getenv("CROSSPOINT_SIM_SD")) + epub.getCoverBmpPath(false),
-                                 output / (std::to_string(n++) + ".bmp"),
-                                 std::filesystem::copy_options::overwrite_existing);
+      if (!epub.load(true, true, Epub::XLocationLoadMode::Skip) ||
+          !epub.generateCoverBmp(false, nullptr, 0, ImageToneProfile::Even))
+        std::_Exit(42);
+      std::filesystem::copy_file(
+          std::string(std::getenv("CROSSPOINT_SIM_SD")) + epub.getCoverBmpPath(false, ImageToneProfile::Even),
+          output / (std::to_string(n++) + ".bmp"), std::filesystem::copy_options::overwrite_existing);
       if (end == rest.npos) break;
       rest.remove_prefix(end + 1);
     }
