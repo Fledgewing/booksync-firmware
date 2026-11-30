@@ -87,7 +87,14 @@ void initializeRecovery(bool panic, uint8_t resetCategory) {
                                   0, 0);
 #endif
     }
-    return projectStorageStatus(StorageCard::Ready, Storage.totalBytes(), Storage.usedBytes());
+    uint64_t used = 0;
+#ifdef SIMULATOR
+    // Native HAL returns UINT64_MAX for a failed query; the projector rejects it.
+    used = Storage.usedBytes();
+#else
+    if (!Storage.usedBytes(used)) return StorageStatus{};
+#endif
+    return projectStorageStatus(StorageCard::Ready, Storage.totalBytes(), used);
   });
 }
 void workRecovery() {
