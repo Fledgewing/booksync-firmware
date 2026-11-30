@@ -143,3 +143,7 @@ env.AddBuildMiddleware(bounded_reminder_frame, "*/StorageScreen.cpp")
 # C3 update selection is member storage, never a Release-sized stack temporary.
 env.AddBuildMiddleware(bounded_reading_frame, "*/UpdateFlow.cpp")
 env.AddBuildMiddleware(finish_frames, "*/system/Update.cpp")
+
+# Update image/slot workspaces remain members; SDK bounce buffers are <=128B.
+for source in ("UpdateDescriptor.cpp", "UpdateImage.cpp", "UpdateNative.cpp", "UpdateProof.cpp", "HalUpdateIo.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, "*/" + source)
