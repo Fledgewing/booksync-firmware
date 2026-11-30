@@ -13,6 +13,7 @@
 // existing flash installers. There is no catalog list or actions menu.
 class AssetDownloadActivity final : public Activity {
  public:
+  tailnet_service_job_t networkJob() const override { return TAILNET_JOB_TRANSFER; }
   AssetDownloadActivity(GfxRenderer& renderer, MappedInputManager& input, uint32_t payload);
   void onEnter() override;
   void onExit() override;

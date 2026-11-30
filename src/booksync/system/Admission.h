@@ -47,7 +47,9 @@ class Admission {
   Admission& operator=(const Admission&) = delete;
   // Admission outlives all Tokens (the runtime instance has static lifetime).
   void setReading(bool reading);
-  AdmissionResult begin(tailnet_service_job_t job);
+  // Foreground screens retain their framebuffer and use only the small radio
+  // tier. Worker phases keep the default C3 release/restore contract.
+  AdmissionResult begin(tailnet_service_job_t job, bool releaseDisplay = true);
   Token acquire(Resource resource);
   // Idempotent. Caller first cancels/joins workers, destroys clients and returns
   // every token. Failed teardown/restoration is retried on later main-loop ticks.
