@@ -10,6 +10,10 @@ struct JournalLimits {
   uint32_t bytes = 256 * 1024;
   uint16_t entries = 64;
 };
+struct JournalUsage {
+  uint32_t bytes = 0, byteLimit = 0;
+  uint16_t pending = 0, uncertain = 0, entryLimit = 0;
+};
 struct JournalEntry {
   uint64_t id = 0;
   std::string_view adapter, owner, document, payload, checkpoint;
@@ -27,6 +31,7 @@ class LifecycleJournal {
   static constexpr uint8_t AllPhases = 31;
   explicit LifecycleJournal(PublishPaths paths, JournalLimits limits = {});
   JournalResult recover();  // Read-only; unknown formats block mutation; staging is never replayed.
+  JournalResult usage(JournalUsage&);  // Read-only, validated counts; never retires work.
   JournalResult verify();   // Read-only validation of the selected generation before retrying remote work.
   JournalResult enqueue(const JournalEntry& entry, uint64_t& id);
   JournalResult checkpoint(uint64_t id, std::string_view bytes);

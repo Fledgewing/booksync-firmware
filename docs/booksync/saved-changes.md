@@ -1,0 +1,47 @@
+# Saved changes (C2 / F43)
+
+`SavedChanges` is the serialized policy service behind Library's cached
+`savedChanges()` and revision-bound `savedChangesAction()` methods. It has one
+command slot. UI acceptance never means delivery. `work()` must run with reading,
+network workers and paint excluded. `settled()` is called only after the existing
+sync worker has joined; the next inspection reads durable journal generations.
+There is no second transport, queue writer or remote replay policy.
+
+Counts describe outgoing F07 records, not page turns or logical annotation totals.
+`waiting` includes records with uncertain attempts and complete phase bits that
+have not yet been retired by the owner. `review` is the subset with a durable
+uncertain attempt. Outgoing `queue-*.journal` generations for all retained scopes
+are inspected without exposing identities. Current/backup overlap is counted once;
+unknown versions, unreadable files and directory limits publish unavailable rather
+than partial or zero success. Inspection journals are edition preparation, not
+saved user changes. Immutable reader-history archives are retained local evidence
+and can overlap promoted records; they are never counted again as outgoing work.
+The live native producer contributes capacity pressure only.
+
+Near means at least 80% of entry or byte capacity; full means no entry slot or no
+room for the smallest valid record plus its pre-reserved checkpoint (1051 bytes).
+Existing enqueue remains the authority for each concrete record's byte admission.
+No record is evicted. Saved-book opening remains independent of outgoing admission.
+Recovered requires pressure to clear and a lower validated outgoing count. Owner
+retirement already requires phase acknowledgements plus adapter reconciliation.
+Failure and unknown outcomes retain their journal bytes.
+
+The settings-reset port is separate from queue operations. It may report success
+only after durable publication, and may never remove books, native reading files,
+upgrade records, credentials, pairing or saved changes. The runtime deliberately
+leaves this port unregistered pending the exact reset scope: device/reading
+preferences plus Home layout/reminders, or only BookSync-owned Home/reminders.
+These stores currently publish independently; an all-settings reset needs a
+transaction or generation selector before its Done/Failed claims can be truthful.
+The nine-state task requests a maintainer scope choice through the active session.
+
+Validation: build and run `SavedChangesTest` from the native test CMake project.
+It exercises production journal generations, restart, uncertain attempts, stale
+commands, byte/entry capacity, rejection preservation and acknowledged retirement.
+
+Maintainer hardware verification (no device used during implementation): open
+Settings -> Saved changes on X4 Pro, X4 Classic and X3. With offline captured work,
+check counts, Connect/Sync, Back during reconciliation and return after sync. At
+capacity, saved books must still open and existing journal bytes must remain.
+Check internal heap/largest block and sync worker stack margin on C3. No EPUB
+cache reset is required. Reset is unavailable until its durable scope is agreed.

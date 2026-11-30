@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "BatteryWorker.h"
+#include "SavedChanges.h"
 #include "Clock.h"
 #include "DeviceBridge.h"
 #include "DustWorker.h"
@@ -32,6 +33,7 @@
 #include "widgets/Sync.h"
 namespace booksync {
 namespace {
+SavedChanges* savedChangeService = nullptr;
 struct LocalQueryState {
   StoredQuerySource source;
   Queries worker;
@@ -222,6 +224,10 @@ void publishBuddy(LocalState& state) {
 }
 class OfflineLibrary final : public Library {
  public:
+  SavedChangesView savedChanges() const override { return savedChangeService ? savedChangeService->view() : SavedChangesView{}; }
+  CommandStatus savedChangesAction(SavedChangesRequest request) override {
+    return savedChangeService ? savedChangeService->request(request) : CommandStatus::Unavailable;
+  }
   bool available = false;
   bool openRequested = false;
   BookRow lastBook{};
@@ -743,6 +749,7 @@ bool bindHomePersonalSources(PersonalHomeSources source) {
   local->requested = true;
   return true;
 }
+void bindSavedChanges(SavedChanges* service) { savedChangeService = service; }
 void bindLibrarySync(LibrarySyncPorts ports) { syncPorts = ports; }
 void publishSyncCatalog(storage::ScopeView scope, DeliveryTicket owner, bool online, uint64_t lastCheckUtc) {
   if (owner.owner != accountPresentation.ticket.owner || owner.epoch != accountPresentation.ticket.epoch ||

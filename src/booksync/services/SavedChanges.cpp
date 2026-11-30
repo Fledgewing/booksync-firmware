@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "SavedChanges.h"
+#include <Logging.h>
+#include <limits>
+namespace booksync {
+void SavedChangesSummary::add(const storage::JournalUsage& usage, bool outgoing) {
+  if (!usage.entryLimit || !usage.byteLimit || usage.pending > usage.entryLimit ||
+      usage.bytes > usage.byteLimit || usage.uncertain > usage.pending) {
+    valid = false;
+    return;
+  }
+  if (outgoing) {
+    if (waiting > UINT32_MAX - usage.pending || review > UINT32_MAX - usage.uncertain) {
+      valid = false;
+      return;
+    }
+    waiting += usage.pending;
+    review += usage.uncertain;
+  }
+  // Admission reserves a full checkpoint per record in bytes(). These bounds
+  // describe occupied slots/bytes, never estimated logical reading events.
+  full |= usage.pending == usage.entryLimit || usage.byteLimit - usage.bytes < 1051u;
+  near |= uint32_t(usage.pending) * 5 >= uint32_t(usage.entryLimit) * 4 ||
+          uint64_t(usage.bytes) * 5 >= uint64_t(usage.byteLimit) * 4;
+}
+CommandStatus SavedChanges::request(SavedChangesRequest request) {
+  if (unsigned(request.action) > unsigned(SavedChangesAction::ResetSettings) ||
+      request.revision != view_.revision || queued_ || syncing_) return CommandStatus::Unavailable;
+  if ((request.action == SavedChangesAction::ResetSettings && !ports_.reset) ||
+      ((request.action == SavedChangesAction::Sync || request.action == SavedChangesAction::Review) && !ports_.sync))
+    return CommandStatus::Unavailable;
+  pending_ = request.action;
+  queued_ = true;
+  if (pending_ == SavedChangesAction::ResetSettings) view_.reset = SettingsResetState::Pending;
+  ++view_.revision;
+  return CommandStatus::Accepted;
+}
+void SavedChanges::inspect() {
+  SavedChangesSummary value;
+  if (!ports_.inspect || !ports_.inspect(ports_.context, value) || !value.valid) {
+    view_.state = SavedChangesState::Unavailable;
+    view_.waiting = view_.review = 0;
+    LOG_ERR("BSQ", "Saved change counts unavailable; retained bytes untouched");
+  } else {
+    view_.waiting = value.waiting;
+    view_.review = value.review;
+    view_.state = value.full ? SavedChangesState::Full : value.near ? SavedChangesState::Near : SavedChangesState::Ready;
+    if (pressured_ && !value.full && !value.near && value.waiting < before_)
+      view_.state = SavedChangesState::Recovered;
+    pressured_ = value.full || value.near;
+    before_ = value.waiting;
+  }
+  ++view_.revision;
+}
+void SavedChanges::work() {
+  if (!queued_ || syncing_) return;
+  queued_ = false;
+  if (pending_ == SavedChangesAction::ResetSettings) {
+    view_.reset = ports_.reset && ports_.reset(ports_.context) ? SettingsResetState::Done : SettingsResetState::Failed;
+    if (view_.reset == SettingsResetState::Failed) LOG_ERR("BSQ", "Settings reset not published");
+    ++view_.revision;
+  } else if (pending_ == SavedChangesAction::Sync || pending_ == SavedChangesAction::Review) {
+    if (ports_.sync && ports_.sync(ports_.context)) {
+      syncing_ = true;
+      view_.state = SavedChangesState::Checking;
+      ++view_.revision;
+    } else {
+      LOG_ERR("BSQ", "Saved change sync unavailable");
+      inspect();
+    }
+  } else inspect();
+}
+void SavedChanges::settled() {
+  syncing_ = false;
+  pending_ = SavedChangesAction::Refresh;
+  queued_ = true;
+}
+}  // namespace booksync

@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "SavedChangesRuntime.h"
+#include "LibrarySync.h"
+#include "NetworkPhase.h"
+#include "activities/RenderLock.h"
+#include "booksync/services/LocalLibrary.h"
+#include "booksync/services/OfflineLibrary.h"
+#include "booksync/services/SavedChanges.h"
+#include "booksync/storage/SavedChangesScan.h"
+namespace booksync {
+namespace {
+storage::SavedChangesScan scanner;
+bool inspect(void*, SavedChangesSummary& out) { return scanner.inspect(out); }
+bool sync(void*) { return offlineLibrary().submit(Intent::Sync) == CommandStatus::Accepted; }
+SavedChanges service{{nullptr, inspect, sync, nullptr}};
+}
+void savedChangesTick() {
+  bindSavedChanges(&service);
+  if (networkAdmission().isReading() || !networkAdmission().storageIdle() || librarySyncBusy()) return;
+  RenderLock lock;
+  service.work();
+}
+void savedChangesSyncSettled() { service.settled(); }
+}  // namespace booksync
