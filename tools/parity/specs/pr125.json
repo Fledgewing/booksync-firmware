@@ -1519,7 +1519,7 @@
       "before": {
         "pro": {
           "path": "before/x4-pro-simulator/stats-widgets/oversize.pgm",
-          "note": "Actual base widget fixture using its base runner."
+          "note": "Actual base oversize scene faults a sibling; this target remains ready. Retained as before evidence, not proof of the requested target error state."
         }
       },
       "mockups": {
@@ -2146,7 +2146,7 @@
       "before": {
         "pro": {
           "path": "before/x4-pro-simulator/records-widgets/oversize.pgm",
-          "note": "Actual base widget fixture using its base runner."
+          "note": "Actual base oversize scene faults a sibling; this target remains ready. Retained as before evidence, not proof of the requested target error state."
         }
       },
       "mockups": {
@@ -2773,7 +2773,7 @@
       "before": {
         "pro": {
           "path": "before/x4-pro-simulator/daily-widgets/oversize.pgm",
-          "note": "Actual base widget fixture using its base runner."
+          "note": "Actual base oversize scene faults a sibling; this target remains ready. Retained as before evidence, not proof of the requested target error state."
         }
       },
       "mockups": {
@@ -2982,7 +2982,7 @@
       "before": {
         "pro": {
           "path": "before/x4-pro-simulator/calendar-widgets/oversize.pgm",
-          "note": "Actual base widget fixture using its base runner."
+          "note": "Actual base oversize scene faults a sibling; this target remains ready. Retained as before evidence, not proof of the requested target error state."
         }
       },
       "mockups": {
@@ -3191,7 +3191,7 @@
       "before": {
         "pro": {
           "path": "before/x4-pro-simulator/goal-widgets/oversize.pgm",
-          "note": "Actual base widget fixture using its base runner."
+          "note": "Actual base oversize scene faults a sibling; this target remains ready. Retained as before evidence, not proof of the requested target error state."
         }
       },
       "mockups": {
@@ -4689,7 +4689,7 @@
       "before": {
         "pro": {
           "path": "before/x4-pro-simulator/word/known.pgm",
-          "note": "Actual base widget fixture using its base runner."
+          "note": "Actual base runner displays Browse rather than Word of the day; this is the observed base fallback, not a captured old Word state."
         }
       },
       "mockups": {
@@ -4723,7 +4723,7 @@
       "before": {
         "pro": {
           "path": "before/x4-pro-simulator/word/empty.pgm",
-          "note": "Actual base widget fixture using its base runner."
+          "note": "Actual base runner displays Browse rather than Word of the day; this is the observed base fallback, not a captured old Word state."
         }
       },
       "mockups": {
@@ -4758,7 +4758,7 @@
       "before": {
         "pro": {
           "path": "before/x4-pro-simulator/word/off.pgm",
-          "note": "Actual base widget fixture using its base runner."
+          "note": "Actual base runner displays Browse rather than Word of the day; this is the observed base fallback, not a captured old Word state."
         }
       },
       "mockups": {
@@ -4793,7 +4793,7 @@
       "before": {
         "pro": {
           "path": "before/x4-pro-simulator/word/unsupported.pgm",
-          "note": "Actual base widget fixture using its base runner."
+          "note": "Actual base runner displays Browse rather than Word of the day; this is the observed base fallback, not a captured old Word state."
         }
       },
       "mockups": {
@@ -4828,7 +4828,7 @@
       "before": {
         "pro": {
           "path": "before/x4-pro-simulator/word/stale.pgm",
-          "note": "Actual base widget fixture using its base runner."
+          "note": "Actual base runner displays Browse rather than Word of the day; this is the observed base fallback, not a captured old Word state."
         }
       },
       "mockups": {
@@ -4863,7 +4863,7 @@
       "before": {
         "pro": {
           "path": "before/x4-pro-simulator/word/oversize.pgm",
-          "note": "Actual base widget fixture using its base runner."
+          "note": "Actual base runner displays Browse rather than Word of the day; this is the observed base fallback, not a captured old Word state."
         }
       },
       "mockups": {
