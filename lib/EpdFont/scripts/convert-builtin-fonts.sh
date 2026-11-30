@@ -5,8 +5,8 @@ set -e
 cd "$(dirname "$0")"
 
 case "${1:-}" in
-  ""|--ui-only|--booksync-only|--booksync-title-only) ;;
-  *) echo "Usage: $0 [--ui-only|--booksync-only|--booksync-title-only]" >&2; exit 2 ;;
+  ""|--ui-only|--booksync-only|--series-only|--booksync-title-only) ;;
+  *) echo "Usage: $0 [--ui-only|--booksync-only|--series-only|--booksync-title-only]" >&2; exit 2 ;;
 esac
 
 # BookSync titles use the mockup's 28 CSS pixels, not the retained reader's
