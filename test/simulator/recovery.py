@@ -7,9 +7,14 @@ root=Path(__file__).resolve().parents[2]
 profile=sys.argv[1]
 assert profile in ('x4-pro-simulator','x4-classic-simulator','simulator-X3')
 out=Path(sys.argv[2]).resolve()
-for mode in ('empty','summary','export','failed','basic','clear','first','news','setup','review','upgrader'):
+for mode in ('empty','summary','export','failed','basic','clear','first','news','setup','review','upgrader','confirm-back','progress-back','basic-back','clear-back','active-back'):
     target=out/mode
     target.mkdir(parents=True,exist_ok=True)
+    for pattern in ('*.pgm','*.png','scenario.log','export.txt'):
+        for generated in target.glob(pattern):generated.unlink()
+    if (target/'reboot').exists():
+        for generated in (target/'reboot').glob('*'):
+            if generated.is_file():generated.unlink()
     geometry=target/'geometry.txt'; geometry.write_text('')
     with tempfile.TemporaryDirectory(prefix='booksync-c5-') as tmp:
         sd=Path(tmp)/'fs_'; sd.mkdir()
@@ -20,16 +25,19 @@ for mode in ('empty','summary','export','failed','basic','clear','first','news',
             (sd/'BookSync').mkdir(); (sd/'BookSync/recovery').write_text('storage failure: path is a file')
         env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',CROSSPOINT_SIM_SD=str(sd),
                  BOOKSYNC_RECOVERY_CAPTURES=str(target),BOOKSYNC_RECOVERY_MODE=mode,BOOKSYNC_KIT_GEOMETRY=str(geometry))
-        if mode in ('summary','export','failed','clear'):env['BOOKSYNC_RECOVERY_TEST_PANIC']='1'
+        if mode in ('summary','export','failed','clear','clear-back'):env['BOOKSYNC_RECOVERY_TEST_PANIC']='1'
         run=subprocess.run([str(Path(os.environ.get('PLATFORMIO_BUILD_DIR', str(root/'.pio/build')))/profile/'program')],cwd=tmp,env=env,capture_output=True,text=True,timeout=120)
         (target/'scenario.log').write_text(run.stdout+run.stderr)
         assert run.returncode==0 and 'BookSync C5 PASS' in run.stdout+run.stderr,(mode,target/'scenario.log')
+        required={'confirm-back':'export-confirm','progress-back':'export-progress',
+                  'basic-back':'recovery-start','active-back':'recovery-active','clear-back':'report-clear'}
+        if mode in required:assert (target/(required[mode]+'.pgm')).is_file(),('missing live modal',mode)
         check_geometry(geometry)
         exported=sd/'BookSync/recovery/reports.txt'
         if mode=='export':
-            text=exported.read_text(); assert text.startswith('BookSync recovery format 1\n') and text.count('Report ')==1
+            text=exported.read_text(); assert text.startswith('BookSync recovery format 2\n') and text.count('Report ')==1 and 'Firmware 0.12.' in text and '; source ' in text
             (target/'export.txt').write_text(text)
-        if mode=='clear':assert not exported.exists()
+        if mode in ('clear','confirm-back','progress-back'):assert not exported.exists()
         assert (sd/'books/preserved.txt').read_text()=='Saved reading remains here.\n'
         assert (sd/'.booksync/preserved.pending').read_bytes()==b'pending preservation proof'
         if mode in ('basic','first','news','clear','upgrader'):
@@ -39,4 +47,4 @@ for mode in ('empty','summary','export','failed','basic','clear','first','news',
             again=subprocess.run([str(Path(os.environ.get('PLATFORMIO_BUILD_DIR', str(root/'.pio/build')))/profile/'program')],cwd=tmp,env=env,capture_output=True,text=True,timeout=120)
             (restart/'scenario.log').write_text(again.stdout+again.stderr)
             assert again.returncode==0 and 'BookSync C5 PASS' in again.stdout+again.stderr,(mode,restart/'scenario.log')
-print(f'C5 {profile}: eleven live scenarios PASS')
+print(f'C5 {profile}: sixteen live scenarios PASS')
