@@ -17078,7 +17078,7 @@
     "web": "scripts/build_web.py"
   },
   "pinned": {
-    "freeink-sdk": "f7fa9b6871192ea27d8aa37a03beaa749462c3ab",
+    "freeink-sdk": "6b7d0e62d113604d83328a0ac8c26c13375c0298",
     "freeink-sdk-inputs": [
       ".gitattributes",
       ".github/FUNDING.yml",
@@ -18075,6 +18075,7 @@
       "libs/network/SecureNet/test/host/stubs/WiFiClient.h",
       "libs/network/SecureNet/test/host/stubs/base64.h",
       "libs/network/SecureNet/test/host/test_bulk_request.cpp",
+      "libs/network/SecureNet/test/host/test_hostname_evidence.py",
       "libs/network/SecureNet/test/host/test_http_headers.cpp",
       "libs/network/SecureNet/test/host/test_record_reservation.py",
       "libs/network/SecureNet/test/host/test_resumable_fetch.cpp",
