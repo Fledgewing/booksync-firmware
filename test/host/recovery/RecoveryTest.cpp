@@ -341,3 +341,15 @@ TEST(RecoveryStorage, CardAndFreeSpaceDoNotConfuseUnavailableWithFull) {
     EXPECT_EQ(absent.totalBytes, 0u);
   }
 }
+
+TEST(RecoveryStorage, AttentionIncludesMissingUnknownAndTenPercentFreeWithoutOverflow) {
+  EXPECT_TRUE(projectStorageStatus(StorageCard::Missing, 0, 0).needsAttention);
+  EXPECT_TRUE(projectStorageStatus(StorageCard::Unknown, 0, 0).needsAttention);
+  EXPECT_TRUE(projectStorageStatus(StorageCard::Ready, 0, 0).needsAttention);
+  EXPECT_TRUE(projectStorageStatus(StorageCard::Ready, 1000, 1000).needsAttention);
+  EXPECT_TRUE(projectStorageStatus(StorageCard::Ready, 1000, 900).needsAttention);
+  EXPECT_FALSE(projectStorageStatus(StorageCard::Ready, 1000, 899).needsAttention);
+  EXPECT_FALSE(projectStorageStatus(StorageCard::Ready, 1000, 0).needsAttention);
+  EXPECT_FALSE(projectStorageStatus(StorageCard::Ready, UINT64_MAX, 0).needsAttention);
+  EXPECT_TRUE(projectStorageStatus(StorageCard::Ready, UINT64_MAX, UINT64_MAX - 1).needsAttention);
+}
