@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Capabilities.h"
+#include "booksync/interface/FinishRecovery.h"
 #include "Commands.h"
 #include "Models.h"
 #include "booksync/interface/AccountForm.h"
@@ -36,6 +37,12 @@ class Library {
  public:
   virtual ~Library() = default;
   virtual Capabilities capabilities() const = 0;
+  // F20 presentation seam. Default unavailable until a scoped reader provider
+  // is registered; UI never accesses the worker journal or server adapter.
+  virtual FinishRecoveryView finishRecoveryView() const { return {}; }
+  // Accept Undo only after durable publication. Home/Back retire presentation
+  // without changing the saved finish intent or native reading position.
+  virtual bool finishRecoveryAction(FinishRecoveryRequest) { return false; }
   virtual void remindersList(ReminderList& out) const { out.clear(); }
   virtual ReminderResult remindersMutate(const ReminderMutation&) { return {}; }
   virtual bool reminderSleepAvailable() const { return false; }
