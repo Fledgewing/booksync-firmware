@@ -122,8 +122,7 @@ presentation and C3 scope approval described below.
 
 PLAN.md:337–338 requires approval for additional unillustrated states. The compact
 Settings hub, reader-tools menu, dictionary word entry, storage help/checking
-wrappers are captured in the index for that approval. The calibration Restore
-defaults entry and fail-closed unreadable-code/generic settings-save error
+wrappers are captured in the index for that approval. Fail-closed unreadable-code/generic settings-save error
 presentations also need that review; their source is included in this draft. C3 omits the full native
 Settings escape to retain its flash reserve; S3 keeps it. This scope choice also
 needs explicit maintainer acceptance before release.
@@ -163,3 +162,46 @@ page. EPUB/XTC should explain that search is unavailable.
 Inspect internal free heap, largest allocatable block and task high-water marks;
 on S3 also inspect PSRAM. No EPUB binary cache layout changed, so no cache reset
 is required. Per-book dictionary selection uses the existing cache directory.
+
+## PR #120 visual parity correction
+
+The review target is Orbify `c8c514c5feb7a77d5e68748cb1677024d670465d`,
+`docs/design/booksync-firmware/mockups.html`. Previous state/service closure
+claims do not establish visual parity. Fresh comparison evidence is retained in
+`~/booksync-review/captures/all/pr120/`; its manifest records image-bound human
+verdicts and its provenance records the source, mapping and tool hashes.
+
+Calibration has five full-height edge/corner rows. Selecting the dashed preview
+opens the existing restore confirmation, keeping that route without the added
+Restore defaults list row. PIN entry uses the dashed instruction box and short
+rectangular cells on button devices. Holding Back (800 ms) on Unlock or Wrong
+opens the unchanged informational recovery screen without adding an unapproved
+forgotten-code link. A short Back retains its previous behavior.
+
+All profiles expose the light entry in Settings. Readers without a frontlight
+show the approved explanation with Back only; they cannot edit a schedule or
+open clock/time controls. The three light gallery rows intentionally share that
+capability state. X3's seven USB rows share the live card-reader panel, with Back
+and the existing queued Power off action; they never start USB ownership.
+
+Button search puts its keyboard between the query and actions. Touch keeps its
+bottom keyboard dock. Search result columns show the destination section and
+native page, rather than a snippet. Standalone `Chapter <number>` TXT headings
+(including CRLF and headings split across read chunks) supply the chapter number.
+Unstructured TXT uses a Match label rather than inventing chapter information.
+The scanner reuses its session with a bounded 32-byte heading buffer and scalar
+metadata; it adds no allocation, file handle, task or framebuffer. Actual page
+numbers remain native-reader values and vary with fonts/device pagination.
+
+Display sunlight support and Back-only recovery remain pending decisions, not
+approved visual deviations. The search-unsupported heading wrap is excluded
+from this correction because a shared heading-metrics change owns it.
+
+Maintainer hardware check: on X3 and Classic, open Settings → Light schedule and
+expect No built-in light with Back only. On X3, open Card storage and expect Use a
+card reader with Back/Power off. On all three devices, check the five calibration
+rows, select the preview to restore/cancel, enter/repeat/unlock a code, and check
+that Wrong offers only Try again/Back. Hold Back to inspect recovery, then return
+without changing the code. Search a TXT containing numbered chapter headings,
+confirm chapter/page columns, and open each result at the advertised native page.
+No cache reset is needed. No device access or hardware acceptance was performed.

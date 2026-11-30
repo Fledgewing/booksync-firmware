@@ -42,7 +42,7 @@ inline bool tick() {
     return true;
   }
   if (stage == 0) {
-    unsigned i = homeLibrary().settingsControlView().saved.lightSupported ? 6 : 5;
+    unsigned i = 6;
     if (mappedInputManager.hasTouch()) {
       int x = 0, y = 0;
       require(settingsControlCenter(i, x, y), "hub fonts target");

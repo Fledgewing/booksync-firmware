@@ -146,7 +146,7 @@ static constexpr CardCopy cardCopy[] = {{StrId::STR_C4_USB_CONFIRM_TITLE, StrId:
                                         {StrId::STR_C4_SD_MISSING_TITLE, StrId::STR_C4_SD_MISSING_BODY},
                                         {StrId::STR_C4_SD_READONLY_TITLE, StrId::STR_C4_SD_READONLY_BODY},
                                         {StrId::STR_C4_SD_FULL_TITLE, StrId::STR_C4_SD_FULL_BODY},
-                                        {StrId::STR_C4_CARD_AVAILABLE_TITLE, StrId::STR_C4_CARD_AVAILABLE_BODY},
+                                        {StrId::STR_C4_CARD_READER_TITLE, StrId::STR_C4_CARD_READER_BODY},
                                         {StrId::STR_C4_CARD_CHECKING_TITLE, StrId::STR_C4_CARD_CHECKING_BODY},
                                         {StrId::STR_C4_CARD_HELP_TITLE, StrId::STR_C4_CARD_HELP_BODY}};
 class CardControlActivity final : public Activity {

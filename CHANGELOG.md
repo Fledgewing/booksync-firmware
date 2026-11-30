@@ -59,6 +59,8 @@
 
 - BookSync Connections detects captive portals through the configured Library server without third-party probes.
 
+- BookSync device controls restore the approved calibration spacing, PIN cells and instruction box, no-light and card-reader explanations, search keyboard placement, and chapter/page search destinations.
+
 - BookSync Home offers device Settings and Sync now on X4 Pro, X4 Classic and X3, with visible sync progress and results.
 - User-started Wi-Fi selection, clock sync, downloads and file transfers hold typed network service leases across nested screens. Foreground C3 Wi-Fi retains the display with small radio buffers; reading still refuses networking.
 - BookSync Reminders and Rest your eyes use separated headings, readable two-line rows, branded Back navigation and rounded actions on X4 Pro.

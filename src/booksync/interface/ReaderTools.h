@@ -49,7 +49,7 @@ struct ReaderDictionaryRow {
 struct ReaderSearchRow {
   std::array<char, 96> snippet{};
   uint8_t key = 0;
-  uint32_t page = 0;
+  uint32_t page = 0, chapter = 0;
 };
 struct ReaderToolsView {
   uint64_t epoch = 0, revision = 0;

@@ -22,6 +22,9 @@ with tempfile.TemporaryDirectory(prefix='booksync-c4-') as temp:
         text=text[:100]+'lantern'+text[107:]
         text=text[:8192]+'lantern'+text[8199:]
         text=text[:24000]+'lantern'+text[24007:]
+        # Real section headings exercise chapter destination rows; page values
+        # still come from native pagination at each exact match offset.
+        text='Chapter 2\n'+text[:7990]+'\nChapter 5\n'+text[7990:22980]+'\nChapter 9\n'+text[22980:]
         (sd/'Books/The Lantern Room.txt').write_text(text)
         folder=sd/'dictionaries/Pocket dictionary';folder.mkdir(parents=True)
         definition=b'A light carried inside a cover that shelters its flame.'

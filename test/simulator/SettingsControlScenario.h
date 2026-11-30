@@ -105,7 +105,12 @@ inline bool tick() {
     return true;
   }
   const unsigned regularCount = sizeof(steps) / sizeof(steps[0]);
-  const unsigned total = regularCount + (light ? sizeof(lightSteps) / sizeof(lightSteps[0]) : 0);
+  static constexpr Step noLightSteps[] = {{3, Scene::LightSchedule, "light-schedule"},
+                                          {-2, Scene::LightSchedule, "light-clock"},
+                                          {-2, Scene::LightSchedule, "light-time"},
+                                          {-1, Scene::Hub, nullptr}};
+  const unsigned total = regularCount + (light ? sizeof(lightSteps) / sizeof(lightSteps[0])
+                                               : sizeof(noLightSteps) / sizeof(noLightSteps[0]));
   if (step >= total) {
     if (!sent) {
       key(MappedInputManager::Button::Back);
@@ -119,12 +124,19 @@ inline bool tick() {
     std::fflush(nullptr);
     std::_Exit(0);
   }
-  const auto& s = step < regularCount ? steps[step] : lightSteps[step - regularCount];
+  const auto& s = step < regularCount ? steps[step]
+                  : light             ? lightSteps[step - regularCount]
+                                      : noLightSteps[step - regularCount];
   if (sent) {
     require(settingsControlScene() == uint8_t(s.expected), s.name ? s.name : "transition");
     if (s.name) capture(directory, s.name);
     sent = false;
     ++step;
+    wait = 3;
+    return true;
+  }
+  if (s.index == -2) {
+    sent = true;
     wait = 3;
     return true;
   }

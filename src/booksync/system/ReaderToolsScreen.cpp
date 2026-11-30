@@ -309,7 +309,7 @@ class ReaderToolsActivity final : public Activity {
   }
   int toolActionsTop() const {
     auto f = toolFrame();
-    return toolRowsTop() + toolRows() * f.unit(62) + f.unit(22);
+    return toolRowsTop() + toolRows() * f.unit(62) + f.unit(22) + (toolEntry() && !f.touch ? f.unit(136) : 0);
   }
   uint8_t toolCount() const { return toolRows() + toolActionCount() + (toolEntry() ? 30 : toolPages() ? 2 : 0); }
   Rect toolControl(uint8_t i) const {
@@ -319,10 +319,9 @@ class ReaderToolsActivity final : public Activity {
     if (i < toolActionCount()) return f.actions(toolActionsTop(), toolActionCount()).buttons[i];
     i -= toolActionCount();
     if (toolEntry()) {
-      const int w = f.content().width / 10;
-      const int y = f.touch ? f.area.y + f.area.height - f.unit(130) : toolActionsTop() + f.unit(128);
-      return Rect{f.content().x + (i % 10) * w, y + (i / 10) * f.unit(f.touch ? 41 : 42), w - f.unit(f.touch ? 5 : 3),
-                  f.unit(f.touch ? 36 : 38)};
+      const int gap = f.unit(5), w = (f.content().width - 9 * gap) / 10;
+      const int y = f.touch ? f.area.y + f.area.height - f.unit(130) : toolRowsTop() + f.unit(80);
+      return Rect{f.content().x + (i % 10) * (w + gap), y + (i / 10) * f.unit(41), w, f.unit(36)};
     }
     return f.actions(toolActionsTop() + f.unit(128), 2, false).buttons[i];
   }
@@ -558,7 +557,7 @@ class ReaderToolsActivity final : public Activity {
     for (uint8_t i = 0; i < toolRows(); ++i) {
       const char* label = "";
       const char* value = "";
-      char rowLabel[48];
+      char rowLabel[48], destination[48];
       if (memo.scene == S::Menu)
         label = I18N.get(i == 0   ? StrId::STR_C4_RT_DICTIONARY
                          : i == 1 ? StrId::STR_C4_RT_LOOKUP
@@ -568,10 +567,11 @@ class ReaderToolsActivity final : public Activity {
         value = picked == i ? tr(STR_SELECTED) : "";
       } else if (memo.scene == S::SearchMatches) {
         std::snprintf(rowLabel, sizeof(rowLabel),
-                      memo.matches[i].page ? tr(STR_C4_RT_PAGE_FORMAT) : tr(STR_C4_RT_MATCH_FORMAT),
-                      static_cast<unsigned>(memo.matches[i].page ? memo.matches[i].page : memo.matches[i].key + 1));
+                      memo.matches[i].chapter ? tr(STR_C4_RT_CHAPTER_FORMAT) : tr(STR_C4_RT_MATCH_FORMAT),
+                      unsigned(memo.matches[i].chapter ? memo.matches[i].chapter : memo.matches[i].key + 1));
+        std::snprintf(destination, sizeof(destination), tr(STR_C4_RT_PAGE_FORMAT), unsigned(memo.matches[i].page));
         label = rowLabel;
-        value = memo.matches[i].snippet.data();
+        value = memo.matches[i].page ? destination : tr(STR_HOME_UNAVAILABLE);
       } else if (toolEntry()) {
         label = tr(STR_C4_RT_FIND);
         value = memo.text.data();
@@ -591,6 +591,10 @@ class ReaderToolsActivity final : public Activity {
         label = numbered;
       }
       kit::row(renderer, f, toolControl(i), label, value, !f.touch && focus == i);
+      if (f.touch && memo.scene == S::SearchMatches && picked == i) {
+        const auto bounds = toolControl(i);
+        renderer.drawRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, 3, f.unit(9), true);
+      }
     }
     const char* labels[] = {toolActionLabel(0), toolActionLabel(1)};
     kit::drawActions(renderer, f, f.actions(toolActionsTop(), toolActionCount()), labels, 0,
@@ -603,10 +607,13 @@ class ReaderToolsActivity final : public Activity {
       for (uint8_t k = 0; k < 30; ++k) {
         char key[2] = {k == 27 ? ' ' : k == 28 ? '.' : "qwertyuiopasdfghjkl zxcvbnm"[std::min<unsigned>(k, 26)], 0};
         const auto bounds = toolControl(toolRows() + toolActionCount() + k);
-        kit::keyboardKey(renderer, f, bounds, key, !f.touch && focus == toolRows() + toolActionCount() + k,
+        kit::keyboardKey(renderer, f, bounds, key, false,
                          k == 19   ? kit::KeySymbol::Erase
                          : k == 29 ? kit::KeySymbol::Accept
                                    : kit::KeySymbol::None);
+        if (!f.touch && focus == toolRows() + toolActionCount() + k)
+          renderer.drawRect(bounds.x - f.unit(3), bounds.y - f.unit(3), bounds.width + f.unit(6),
+                            bounds.height + f.unit(6), 2);
       }
     } else if (toolPages()) {
       const char* pages[] = {tr(STR_HOME_PREV), tr(STR_HOME_NEXT)};

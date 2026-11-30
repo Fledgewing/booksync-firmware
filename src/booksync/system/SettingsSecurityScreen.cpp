@@ -59,7 +59,7 @@ class SettingsSecurityActivity final : public Activity {
   }
   kit::Frame securityFooterFrame() const {
     auto f = securityFrame();
-    if (entry() && f.touch) f.area.height -= f.unit(183);
+    if (entry() && f.touch) f.area.height -= f.unit(208);
     return f;
   }
   Rect securityControl(uint8_t index) const {
@@ -67,19 +67,19 @@ class SettingsSecurityActivity final : public Activity {
     const int top = securityRowsTop();
     if (index < 2)
       return f
-          .actions(top + (entry()                         ? f.unit(f.touch ? 68 : 236)
+          .actions(top + (entry()                         ? f.unit(f.touch ? 84 : 216)
                           : memo.scene == Scene::Settings ? f.unit(68)
                                                           : 0),
                    securityActionCount())
           .buttons[index];
-    if (index == 14) return f.row(top, 52);
+    if (index == 14) return f.row(top, 62);
     if (index == 15) return f.row(securityFooterFrame().footer().y - f.unit(32), 28);
     if (!f.touch && entry() && index == 2) return Rect{f.content().x, top + f.unit(142), f.content().width, f.unit(52)};
     const int key = index - 2;
     const int width = f.unit(90), gap = f.unit(5);
     const int left = f.area.x + (f.area.width - 3 * width - 2 * gap) / 2;
-    return Rect{left + (key % 3) * (width + gap), f.area.y + f.area.height - f.unit(171) + (key / 3) * f.unit(41),
-                width, f.unit(36)};
+    return Rect{left + (key % 3) * (width + gap), f.area.y + f.area.height - f.unit(195) + (key / 3) * f.unit(47),
+                width, f.unit(42)};
   }
   const char* securityActionLabel(uint8_t i) const {
     switch (memo.scene) {
@@ -108,8 +108,7 @@ class SettingsSecurityActivity final : public Activity {
   }
   bool securityValidFocus(uint8_t i) const {
     return i < securityActionCount() || (entry() && (securityFrame().touch ? i >= 2 && i < 14 : i == 2)) ||
-           (i == 14 && memo.scene == Scene::Settings && memo.configured && memo.authorized) ||
-           (i == 15 && (memo.scene == Scene::Unlock || memo.scene == Scene::Wrong));
+           (i == 14 && memo.scene == Scene::Settings && memo.configured && memo.authorized);
   }
   void dispatchSecurity(SecurityAction action, uint8_t digit = 0) {
     library.settingsSecurityAction({memo.epoch, memo.revision, action, digit});
@@ -195,7 +194,8 @@ class SettingsSecurityActivity final : public Activity {
     changed = changed || memo.revision != latest.revision;
     memo = latest;
     int x = 0, y = 0;
-    const bool tap = mappedInput.wasScreenTapped(x, y);
+    unsigned long heldMs = 0;
+    const bool tap = mappedInput.wasScreenTapped(x, y, heldMs);
     const auto f = securityFrame();
     auto hit = [x, y](Rect r) { return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height; };
     if (!f.touch && entry() && focus == 2 &&
@@ -211,7 +211,11 @@ class SettingsSecurityActivity final : public Activity {
       focus = 2;
       changed = true;
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Back) || (tap && hit(f.back()))) {
-      dispatchSecurity(SecurityAction::Back);
+      // Recovery stays available through a held Back without adding a link to
+      // the approved unlock/error specimen. It never removes the code.
+      const bool recovery = (memo.scene == Scene::Unlock || memo.scene == Scene::Wrong) &&
+                            (tap ? heldMs : mappedInput.getHeldTime()) >= 800;
+      dispatchSecurity(recovery ? SecurityAction::Forgot : SecurityAction::Back);
       changed = true;
     } else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down))) {
       do {
@@ -273,7 +277,7 @@ class SettingsSecurityActivity final : public Activity {
       kit::row(renderer, f, securityControl(14), f.textDevice ? numbered : tr(STR_C4_CODE),
                mask[memo.entered <= 4 ? memo.entered : 0]);
       if (f.touch) {
-        const int dock = f.area.y + f.area.height - f.unit(183);
+        const int dock = f.area.y + f.area.height - f.unit(208);
         renderer.drawLine(f.area.x, dock, f.area.x + f.area.width - 1, dock);
         for (uint8_t i = 0; i < 12; ++i) {
           char digit[2] = {char('1' + i), 0};
@@ -290,15 +294,31 @@ class SettingsSecurityActivity final : public Activity {
       }
       if (!f.touch) {
         const int top = securityRowsTop();
-        kit::text(renderer, f, Rect{c.x, top + f.unit(78), c.width, f.unit(28)}, tr(STR_C4_DIGIT_CHANGE),
+        kit::text(renderer, f, Rect{c.x, top + f.unit(86), c.width, f.unit(18)}, tr(STR_C4_DIGIT_CHANGE),
                   kit::Type::Caption, true);
         char hint[96];
         std::snprintf(hint, sizeof(hint), tr(STR_C4_DIGIT_HINT_FORMAT), std::min<unsigned>(memo.entered + 1, 4));
-        kit::text(renderer, f, Rect{c.x, top + f.unit(108), c.width, f.unit(28)}, hint, kit::Type::Caption, true);
+        kit::text(renderer, f, Rect{c.x, top + f.unit(104), c.width, f.unit(18)}, hint, kit::Type::Caption, true);
+        const int edgeTop = top + f.unit(76), edgeBottom = top + f.unit(136);
+        for (int x = c.x; x < c.x + c.width; x += f.unit(8)) {
+          const int end = std::min(x + f.unit(4), c.x + c.width - 1);
+          renderer.drawLine(x, edgeTop, end, edgeTop);
+          renderer.drawLine(x, edgeBottom, end, edgeBottom);
+        }
+        for (int y = edgeTop; y <= edgeBottom; y += f.unit(8)) {
+          const int end = std::min(y + f.unit(4), edgeBottom);
+          renderer.drawLine(c.x, y, c.x, end);
+          renderer.drawLine(c.x + c.width - 1, y, c.x + c.width - 1, end);
+        }
         for (uint8_t d = 0; d < 4; ++d) {
           char digit[2] = {char('0' + candidate), 0};
-          kit::pill(renderer, f, Rect{c.x + d * c.width / 4, top + f.unit(142), c.width / 4 - f.unit(6), f.unit(52)},
-                    d == memo.entered ? digit : "•", focus == 2 && d == memo.entered);
+          const int gap = f.unit(5), width = (c.width - 3 * gap) / 4;
+          const Rect cell{c.x + d * (width + gap), top + f.unit(152), width, f.unit(42)};
+          renderer.drawRoundedRect(cell.x, cell.y, cell.width, cell.height, 1, f.unit(5), true);
+          kit::text(renderer, f, cell, d == memo.entered ? digit : "•", kit::Type::Caption, true);
+          if (focus == 2 && d == memo.entered)
+            renderer.drawRect(cell.x - f.unit(3), cell.y - f.unit(3), cell.width + f.unit(6), cell.height + f.unit(6),
+                              2);
         }
       }
     } else if (memo.scene == Scene::Settings)
@@ -307,13 +327,11 @@ class SettingsSecurityActivity final : public Activity {
                !f.touch && focus == 14);
     const char* labels[] = {securityActionLabel(0), securityActionLabel(1)};
     kit::drawActions(renderer, f,
-                     f.actions(securityRowsTop() + (entry()                         ? f.unit(f.touch ? 68 : 236)
+                     f.actions(securityRowsTop() + (entry()                         ? f.unit(f.touch ? 84 : 216)
                                                     : memo.scene == Scene::Settings ? f.unit(68)
                                                                                     : 0),
                                securityActionCount()),
                      labels, 0, focus < 2 ? focus : -1);
-    if (memo.scene == Scene::Unlock || memo.scene == Scene::Wrong)
-      kit::text(renderer, f, securityControl(15), tr(STR_C4_PIN_FORGOT_TITLE), kit::Type::Caption);
     kit::footer(renderer, securityFooterFrame(), I18N.get(securityCopy[unsigned(memo.scene)].title),
                 f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT), tr(STR_C4_VERSION));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);

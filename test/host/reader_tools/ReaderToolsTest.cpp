@@ -174,3 +174,23 @@ TEST(ReaderTools, RichDefinitionUsesDeferredNativePort) {
   EXPECT_EQ(opened, 1u);
   EXPECT_TRUE(view(s).open);
 }
+
+TEST(ReaderTools, ChapterDestinationsSurviveChunkBoundariesAndPagination) {
+  ReaderTools s;
+  Port p;
+  p.text = std::string(250, 'x') + "\nChapter 2\nlantern\nChapter 5\r\nlantern\nChapter 9\nlantern";
+  s.enterTools(1, "Book", true, ReaderToolScene::SearchEntry);
+  send(s, ReaderToolAction::SetText, 0, "lantern");
+  send(s, ReaderToolAction::RunSearch);
+  auto ports = p.ports();
+  ports.pageAt = [](void*, uint64_t offset) { return uint32_t(offset / 10 + 1); };
+  for (unsigned i = 0; i < 10 && view(s).scene == ReaderToolScene::SearchProgress; ++i) s.workTools(ports);
+  ASSERT_EQ(view(s).matchCount, 3);
+  EXPECT_EQ(view(s).matches[0].chapter, 2u);
+  EXPECT_EQ(view(s).matches[1].chapter, 5u);
+  EXPECT_EQ(view(s).matches[2].chapter, 9u);
+  EXPECT_EQ(view(s).matches[0].page, uint32_t(p.text.find("lantern") / 10 + 1));
+  send(s, ReaderToolAction::OpenMatch, 1);
+  s.workTools(ports);
+  EXPECT_EQ(p.opened, p.text.find("lantern", p.text.find("lantern") + 1));
+}

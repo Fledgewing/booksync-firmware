@@ -72,7 +72,7 @@ void ControlPanel::activateControlPanel(uint8_t index) {
         scene_ = ControlScene::Lines;
       else if (index == 2)
         scene_ = ControlScene::Shortcuts;
-      else if (index == 3 && draft_.lightSupported)
+      else if (index == 3)
         scene_ = ControlScene::LightSchedule;
       break;
     case ControlScene::Display:

@@ -58,6 +58,18 @@ static constexpr Step unlock[] = {
     {4, Scene::Unlock, nullptr},  {5, Scene::Unlock, nullptr}};
 inline bool pressControl(unsigned index) {
   auto key = [](MappedInputManager::Button b) { mappedInputManager.simulatorInjectRelease(b); };
+  if (index == 15) {
+    static bool holding = false;
+    if (!holding) {
+      mappedInputManager.simulatorInjectPress(MappedInputManager::Button::Back);
+      holding = true;
+      return false;
+    }
+    if (mappedInputManager.getHeldTime() < 850) return false;
+    mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+    holding = false;
+    return true;
+  }
   if (mappedInputManager.hasTouch()) {
     int x = 0, y = 0;
     require(settingsSecurityControlCenter(index, x, y), "security target");
@@ -101,7 +113,7 @@ inline bool tick() {
     return true;
   }
   auto hubSecurity = []() {
-    unsigned index = homeLibrary().settingsControlView().saved.lightSupported ? 4 : 3;
+    unsigned index = 4;
     if (mappedInputManager.hasTouch()) {
       int x = 0, y = 0;
       require(settingsControlCenter(index, x, y), "hub code target");

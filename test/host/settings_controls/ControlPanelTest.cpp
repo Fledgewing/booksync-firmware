@@ -78,7 +78,10 @@ TEST(ControlPanel, LightAbsentAndUnknownClockAndTimeWrap) {
   ControlPanel p(s);
   p.enterControlsPanel();
   p.activateControlPanel(3);
+  EXPECT_EQ(p.scene(), ControlScene::LightSchedule);
+  p.activateControlPanel(0);
   EXPECT_EQ(p.scene(), ControlScene::Hub);
+  EXPECT_EQ(s.service.controlView().write, SettingsWrite::None);
   s.live.lightSupported = true;
   s.service.enterControls(s.live);
   ControlPanel light(s);

@@ -30,7 +30,7 @@ class ReaderTools {
  private:
   struct Hit {
     uint64_t offset = 0;
-    uint32_t page = 0;
+    uint32_t page = 0, chapter = 0;
     std::array<char, 96> snippet{};
     uint8_t length = 0;
   };
@@ -40,6 +40,10 @@ class ReaderTools {
   std::array<char, 96> history_{};
   std::array<char, 48> needle_{};
   uint64_t latestEpoch_ = 0, cursor_ = 0;
+  // Bounded TXT heading scratch, reused across 256-byte read steps. No I/O or heap allocation.
+  std::array<char, 32> heading_{};
+  uint32_t chapter_ = 0;
+  uint8_t headingLength_ = 0;
   uint16_t dictionaryKey_ = 0;
   uint8_t hitCount_ = 0, historyCount_ = 0, historyNext_ = 0, needleLength_ = 0;
   bool searchSupported_ = false, catalogPending_ = false, lookupStarted_ = false, selectPending_ = false,

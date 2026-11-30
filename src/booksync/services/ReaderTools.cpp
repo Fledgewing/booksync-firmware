@@ -54,6 +54,7 @@ void ReaderTools::startSearch() {
   needle_ = view_.text;
   needleLength_ = std::strlen(needle_.data());
   cursor_ = 0;
+  chapter_ = headingLength_ = 0;
   hitCount_ = historyCount_ = historyNext_ = 0;
   stopped_ = false;
   hits_ = {};
@@ -71,6 +72,7 @@ void ReaderTools::searchWindow() {
     auto& row = view_.matches[view_.matchCount++];
     row.key = i;
     row.page = hits_[i].page;
+    row.chapter = hits_[i].chapter;
     row.snippet = hits_[i].snippet;
   }
 }
@@ -239,6 +241,22 @@ bool ReaderTools::workTools(ReaderToolPorts p) {
     } else {
       for (int b = 0; b < n; ++b) {
         const char c = chunk_[b] ? chunk_[b] : ' ';
+        // Recognize standalone numbered TXT headings, including across chunks.
+        // Other text keeps a Match label rather than inventing a chapter.
+        if (c == '\n') {
+          if (headingLength_ > 8 && headingLength_ < heading_.size() &&
+              std::memcmp(heading_.data(), "Chapter ", 8) == 0) {
+            uint32_t number = 0;
+            unsigned i = 8;
+            for (; i < headingLength_ && heading_[i] >= '0' && heading_[i] <= '9'; ++i) {
+              if (number > 99999) break;
+              number = number * 10 + unsigned(heading_[i] - '0');
+            }
+            if (number && (i == headingLength_ || (i + 1 == headingLength_ && heading_[i] == '\r'))) chapter_ = number;
+          }
+          headingLength_ = 0;
+        } else if (headingLength_ < heading_.size())
+          heading_[headingLength_++] = c;
         for (unsigned h = 0; h < hitCount_; ++h) {
           auto& hit = hits_[h];
           if (hit.length + 1 < hit.snippet.size()) {
@@ -259,6 +277,7 @@ bool ReaderTools::workTools(ReaderToolPorts p) {
           hit = {};
           hit.offset = cursor_ - needleLength_;
           hit.page = p.pageAt ? p.pageAt(p.context, hit.offset) : 0;
+          hit.chapter = chapter_;
           const unsigned count = historyCount_ < 48 ? historyCount_ : 48;
           for (unsigned i = 0; i < count; ++i)
             hit.snippet[i] = history_[(historyNext_ + history_.size() - count + i) % history_.size()];

@@ -50,7 +50,15 @@ class SettingsControlActivity final : public Activity {
   uint8_t focus = 0;
   mutable char valueText[48]{};
   kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  bool noLight() const {
+    return !panel.draft().lightSupported && (panel.scene() == Scene::LightSchedule ||
+                                             panel.scene() == Scene::LightClock || panel.scene() == Scene::LightTime);
+  }
+  const char* body() const {
+    return noLight() ? tr(STR_C4_NO_LIGHT_BODY) : I18N.get(copy[unsigned(panel.scene())].body);
+  }
   const char* title() const {
+    if (noLight()) return tr(STR_C4_NO_LIGHT_TITLE);
     if (panel.scene() == Scene::LightTime && panel.field()) return tr(STR_C4_TIME_END);
     return I18N.get(copy[unsigned(panel.scene())].title);
   }
@@ -61,18 +69,17 @@ class SettingsControlActivity final : public Activity {
   }
   int rowsTop() const {
     auto f = frame();
-    return bodyTop() +
-           kit::paragraphHeight(renderer, f, f.content().width, I18N.get(copy[unsigned(panel.scene())].body)) +
-           f.unit(22);
+    return bodyTop() + kit::paragraphHeight(renderer, f, f.content().width, body()) + f.unit(22);
   }
   uint8_t rows() const {
+    if (noLight()) return 0;
     switch (panel.scene()) {
       case Scene::Hub:
-        return panel.draft().lightSupported ? 7 : 6;
+        return 7;
       case Scene::Display:
         return 3;
       case Scene::Calibration:
-        return 6;
+        return 5;
       case Scene::CalibrationEdit:
         return 3;
       case Scene::LightTime:
@@ -92,6 +99,7 @@ class SettingsControlActivity final : public Activity {
     }
   }
   uint8_t controlActionCount() const {
+    if (noLight()) return 1;
     switch (panel.scene()) {
       case Scene::Hub:
         return CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE ? 2 : 1;
@@ -117,12 +125,19 @@ class SettingsControlActivity final : public Activity {
                ? frame().unit(66)
                : 0;
   }
-  int rowHeight() const { return frame().unit(panel.scene() == Scene::Calibration ? 45 : 52); }
-  int actionTop() const { return rowsTop() + rows() * rowHeight() + previewHeight() + frame().unit(18); }
+  int rowHeight() const { return frame().unit(panel.scene() == Scene::Calibration ? 62 : 52); }
+  int actionTop() const {
+    return rowsTop() + rows() * rowHeight() + previewHeight() + (noLight() ? 0 : frame().unit(18));
+  }
   Rect control(uint8_t index) const {
     if (index < rows())
-      return frame().row(rowsTop() + index * rowHeight(), panel.scene() == Scene::Calibration ? 45 : 52);
-    return frame().actions(actionTop(), controlActionCount()).buttons[index - rows()];
+      return frame().row(rowsTop() + index * rowHeight(), panel.scene() == Scene::Calibration ? 62 : 52);
+    // The preview owns the existing restore intent without adding a sixth row.
+    if (panel.scene() == Scene::Calibration && index == 5)
+      return Rect{frame().content().x, rowsTop() + rows() * rowHeight(), frame().content().width, previewHeight()};
+    return frame()
+        .actions(actionTop(), controlActionCount())
+        .buttons[index - rows() - (panel.scene() == Scene::Calibration ? 1 : 0)];
   }
   const char* rowLabel(uint8_t index) const {
     static constexpr StrId edges[] = {StrId::STR_TOP, StrId::STR_DIR_RIGHT, StrId::STR_BOTTOM, StrId::STR_DIR_LEFT};
@@ -132,7 +147,7 @@ class SettingsControlActivity final : public Activity {
                                         StrId::STR_C4_SHORTCUTS_TITLE,    StrId::STR_C4_LIGHT_SCHEDULE_TITLE,
                                         StrId::STR_C4_PIN_SETTINGS_TITLE, StrId::STR_C4_CARD_HUB,
                                         StrId::STR_C4_FONT_ASSETS_TITLE};
-        return I18N.get(ids[!panel.draft().lightSupported && index >= 3 ? index + 1 : index]);
+        return I18N.get(ids[index]);
       }
       case Scene::Display:
         return I18N.get(index == 0 ? StrId::STR_C4_EDGES : index == 1 ? StrId::STR_C4_SUNLIGHT : StrId::STR_C4_REFRESH);
@@ -230,6 +245,7 @@ class SettingsControlActivity final : public Activity {
     }
   }
   const char* actionLabel(uint8_t index) const {
+    if (noLight()) return tr(STR_BACK);
     switch (panel.scene()) {
       case Scene::Hub:
         return I18N.get(!CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE || index ? StrId::STR_BACK
@@ -256,16 +272,22 @@ class SettingsControlActivity final : public Activity {
     }
   }
   bool validControlFocus(uint8_t index) const { return panel.scene() != Scene::Shortcuts || index == 0 || index >= 3; }
+  uint8_t controlCount() const { return rows() + controlActionCount() + (panel.scene() == Scene::Calibration ? 1 : 0); }
   void activateControl(uint8_t index) {
-    if (panel.scene() == Scene::Hub && index == (panel.draft().lightSupported ? 6 : 5)) {
+    if (noLight()) {
+      panel.back();
+      focus = 0;
+      return;
+    }
+    if (panel.scene() == Scene::Hub && index == 6) {
       showFontAssets(renderer, mappedInput);
       return;
     }
-    if (panel.scene() == Scene::Hub && index == (panel.draft().lightSupported ? 5 : 4)) {
+    if (panel.scene() == Scene::Hub && index == 5) {
       showCardControls(renderer, mappedInput);
       return;
     }
-    if (panel.scene() == Scene::Hub && index == (panel.draft().lightSupported ? 4 : 3)) {
+    if (panel.scene() == Scene::Hub && index == 4) {
       showSettingsSecurity(renderer, mappedInput);
       return;
     }
@@ -331,19 +353,19 @@ class SettingsControlActivity final : public Activity {
       changed = true;
     } else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down))) {
       do {
-        focus = (focus + 1) % (rows() + controlActionCount());
+        focus = (focus + 1) % controlCount();
       } while (!validControlFocus(focus));
       changed = true;
     } else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) {
       do {
-        focus = (focus + rows() + controlActionCount() - 1) % (rows() + controlActionCount());
+        focus = (focus + controlCount() - 1) % controlCount();
       } while (!validControlFocus(focus));
       changed = true;
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       activateControl(focus);
       changed = true;
     } else if (tap)
-      for (uint8_t i = 0; i < rows() + controlActionCount(); ++i)
+      for (uint8_t i = 0; i < controlCount(); ++i)
         if (validControlFocus(i) && hit(control(i))) {
           activateControl(i);
           changed = true;
@@ -361,7 +383,7 @@ class SettingsControlActivity final : public Activity {
     currentScene = uint8_t(panel.scene());
     currentFocus = focus;
     for (auto& r : targets) r = Rect{};
-    for (uint8_t i = 0; i < rows() + controlActionCount(); ++i) targets[i] = control(i);
+    for (uint8_t i = 0; i < controlCount(); ++i) targets[i] = control(i);
 #endif
     renderer.clearScreen();
     const auto f = frame();
@@ -369,7 +391,8 @@ class SettingsControlActivity final : public Activity {
     kit::header(renderer, f, tr(STR_C4_SUBTITLE));
     const bool error = panel.scene() == Scene::CalibrationFailed || panel.scene() == Scene::SaveFailed;
     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
-                 I18N.get(error                                      ? StrId::STR_C4_ATTENTION
+                 I18N.get(noLight()                                  ? StrId::STR_C4_UNAVAILABLE_CAP
+                          : error                                    ? StrId::STR_C4_ATTENTION
                           : panel.scene() == Scene::CalibrationReset ? StrId::STR_C4_CHOICE
                           : panel.scene() == Scene::LightClock       ? StrId::STR_C4_NEXT_STEPS
                           : panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ||
@@ -377,8 +400,7 @@ class SettingsControlActivity final : public Activity {
                               ? StrId::STR_C4_ENTER_DETAILS
                               : StrId::STR_C4_READY));
     kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(26), c.width, f.unit(100)}, title(), kit::Type::Title);
-    kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(100)},
-                   I18N.get(copy[unsigned(panel.scene())].body));
+    kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(100)}, body());
     for (uint8_t i = 0; i < rows(); ++i) {
       const bool selected = panel.scene() == Scene::Lines            ? i == panel.draft().lines
                             : panel.scene() == Scene::ShortcutChoice ? panel.draft().backAction == (i == 0   ? 26
@@ -419,7 +441,9 @@ class SettingsControlActivity final : public Activity {
     }
     const char* labels[2] = {actionLabel(0), actionLabel(1)};
     kit::drawActions(renderer, f, f.actions(actionTop(), controlActionCount()), labels, 0,
-                     focus >= rows() ? focus - rows() : -1);
+                     focus >= rows() + (panel.scene() == Scene::Calibration ? 1 : 0)
+                         ? focus - rows() - (panel.scene() == Scene::Calibration ? 1 : 0)
+                         : -1);
     kit::footer(renderer, f, title(), f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT),
                 tr(STR_C4_VERSION));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);

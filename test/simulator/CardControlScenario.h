@@ -23,7 +23,7 @@ inline bool cardPress(unsigned i) {
   return true;
 }
 inline bool hubPress() {
-  unsigned i = homeLibrary().settingsControlView().saved.lightSupported ? 5 : 4;
+  unsigned i = 5;
   if (mappedInputManager.hasTouch()) {
     int x = 0, y = 0;
     require(settingsControlCenter(i, x, y), "hub card target");
