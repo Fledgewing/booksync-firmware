@@ -1,0 +1,122 @@
+# 0.12 C4: device, security, card and reader controls
+
+Branch: `feat/012-c4-device-controls`; PR: https://github.com/Fledgewing/booksync-firmware/pull/120.
+Base: `origin/main` (`06e66e2fd` at the last fetch). Reuses #112 Home menu,
+#114 typed Wi-Fi leases, and #113 parity/capability work before C4 changes.
+
+Spec: Orbify `origin/feature/0.12.1` (`c8c514c5f`),
+`docs/design/booksync-firmware/PLAN.md` F38k/F43/B4 and
+`docs/design/booksync-firmware/mockups.html`, including coordinator Q4.
+No Orbify files or pins are changed. No device was accessed.
+
+## Services before screens
+
+`SettingsControls`, `SettingsSecurity`, `CardControls`, `FontAssets` and
+`ReaderTools` are separate services with host tests committed before their screen
+adapters. Public Library requests contain bounded values and epoch/revision
+checks. Submission queues intent; native I/O runs on the main loop outside
+painting. Paint uses cached projections. No UI calls a server adapter.
+
+- Settings use retained preferences and HAL calibration, preserving unrelated
+  fields. Failed writes keep published values and allow retry. Child Cancel
+  restores the draft. A schedule requires a known clock and frontlight capability.
+- A four-digit settings code uses the retained NVS salt/hash format, not SD.
+  Entry buffers are wiped, failures retain the old code, and Home relocks editing.
+  It protects settings changes, not books or card encryption. Wi-Fi credentials
+  remain in their existing store. No code or credential is logged.
+- USB reserves storage, drains sync/network users, releases cached SD fonts,
+  hands the card to HAL, and returns through the retained flush/restart path.
+  Failed flush retains host ownership. Missing/read-only/full checks have separate
+  states. The approved owned USB flow is Pro-only; Classic and X3 explain how
+  to remove the card. S3's existing native Settings escape remains available.
+- Fonts enumerate the existing registry in bounded pages and use the retained
+  loader. Preparation is visibly deferred. Failure selects the built-in serif.
+  Publisher fonts remain a separate retained preference.
+- Dictionary discovery is read-only and bounded to three entries per window.
+  Lookup reuses the single existing worker. Book-specific changes require an
+  explicit confirmation and checked temporary/backup publication. Plain
+  definitions stream bounded UTF-8 pages; rich definitions offer the retained
+  native renderer explicitly.
+- Search supports TXT with exact file-byte offsets and its existing page index.
+  Reads are 256 bytes per step; at most six matches and three visible rows are
+  retained. Stop pauses work and keeps completed matches for that reader session.
+  Back/cancel preserves the native page. Only Open match navigates. EPUB and XTC
+  have no locator adapter in this slice and show the approved unavailable state.
+  Search folds ASCII case and otherwise compares UTF-8 bytes literally.
+
+## Resources and verification
+
+No new task or framebuffer. The reader session is at most 2304 bytes, allocated
+once on first use and released with its reader; its screen is at most 4096 bytes.
+Other new screens are bounded by compile-time size assertions (512–1024 bytes).
+These must survive navigation and are fallibly allocated. Search buffers and
+projections are members, not repeated heap allocations or large stack arrays.
+C4 pure services are compiled with the existing 256-byte stack-frame gate;
+native adapter frames are collected separately. Native simulator memory is not
+ESP32 heap/stack evidence.
+
+Focused host tests: 36 service/controller cases, plus 27 dictionary/DictZip cases.
+Language prefix generation, allocation and integration tests preserve schema
+hashes and byte-identical SD language caches. UI guard tests retain isolated
+compile/link and two offline boots; the only new public output-reference allowance
+is the concrete bounded `ReaderToolsView`. The symbol scanner excludes C++
+primitive keywords from names inferred from casts; private identifiers remain
+rejected. No protocol boundary is relaxed.
+
+Run the affected live scenarios after building the matching simulator:
+
+```sh
+python3 test/simulator/settings_controls.py x4-pro-simulator /tmp/c4/settings settings
+python3 test/simulator/settings_controls.py x4-pro-simulator /tmp/c4/security security
+python3 test/simulator/settings_controls.py x4-pro-simulator /tmp/c4/card card
+python3 test/simulator/settings_controls.py x4-pro-simulator /tmp/c4/fonts fonts
+python3 test/simulator/settings_controls.py x4-pro-simulator /tmp/c4/reader reader
+```
+
+The same commands accept `simulator-X3` and `x4-classic-simulator` and exercise
+real button input. Private fault hooks fail durable writes/reads and model HAL
+host health; they do not assign projected scenes. Real dictionary and TXT files
+exercise discovery, the lookup worker, cancellation, pagination and exact match
+navigation. Measured pre-clip text bounds reject overflow and overlapping text.
+
+Capture directory (outside the repo):
+`/private/tmp/claude-501/-Users-temporalis/c9178628-fdf5-46d3-a4c3-904de2daad4d/scratchpad/fx/X4-012-UI/captures/sl-C4/`.
+`index.html` compares all 48 source mockups, the unavailable baseline entry and
+live after framebuffers. The repeated baseline image is labeled explicitly;
+missing owned states are not fabricated. Captures do not imply device acceptance.
+
+## Maintainer decisions
+
+1. `pin-forgot`: Q4 approves **verified** recovery but defines no verifier or
+   authority. The informational Back-only screen cannot remove the code. Choose
+   a physical verification procedure or an authenticated service protocol before
+   implementing the mockup's recovery action. Books and sign-ins must survive.
+2. `display`: the retained capability excludes sunlight boost on Pro. The owned
+   row truthfully says unavailable. Either accept that device-specific label or
+   approve a reusable HAL implementation and its hardware validation scope.
+
+## Maintainer hardware verification (not executed here)
+
+On X4 Pro: Home → menu → Settings; adjust each edge/corner, Cancel and reopen,
+restore defaults, Save and restart to confirm persistence. Test reading-line and
+Back shortcut changes in a book. Set a known clock, schedule the frontlight and
+verify start/end and wake behavior. Set a code, return Home, verify protected
+entry, wrong code, Cancel, successful unlock and explicit removal. Confirm that
+reading and saved books remain accessible while settings are locked.
+
+For USB, close reading first. Confirm Cancel leaves normal card access; start
+transfer, attach a computer, inspect the drive, request disconnect, keep connected,
+then disconnect/eject and verify Home and the saved library after restart. Check
+missing, write-protected and nearly full cards without changing existing books.
+On Classic/X3, the owned card screen must offer card-removal instructions instead.
+
+On every profile: select a saved SD font, check fallback for a damaged font, and
+return to the same reading page. Use a small StarDict dictionary for found,
+missing and unreadable entries, confirm a book-specific dictionary and verify
+another book keeps its default. In TXT search, cancel/Stop without moving the
+page, reopen completed results, then explicitly open a match and verify its real
+page. EPUB/XTC should explain that search is unavailable.
+
+Inspect internal free heap, largest allocatable block and task high-water marks;
+on S3 also inspect PSRAM. No EPUB binary cache layout changed, so no cache reset
+is required. Per-book dictionary selection uses the existing cache directory.

@@ -1,14 +1,15 @@
 #pragma once
-
 #include "Capabilities.h"
 #include "booksync/interface/Connections.h"
 #include "Commands.h"
 #include "Models.h"
+#include "booksync/interface/ReaderTools.h"
 #include "booksync/interface/AccountForm.h"
 #include "booksync/interface/AccountView.h"
 #include "booksync/interface/Achievements.h"
 #include "booksync/interface/BatteryWidget.h"
 #include "booksync/interface/Buddy.h"
+#include "booksync/interface/CardControls.h"
 #include "booksync/interface/CatalogView.h"
 #include "booksync/interface/Clock.h"
 #include "booksync/interface/Covers.h"
@@ -16,6 +17,7 @@
 #include "booksync/interface/DeviceWidgets.h"
 #include "booksync/interface/Downloads.h"
 #include "booksync/interface/Dust.h"
+#include "booksync/interface/FontAssets.h"
 #include "booksync/interface/HomeLayout.h"
 #include "booksync/interface/LayoutEdit.h"
 #include "booksync/interface/NextStop.h"
@@ -24,6 +26,8 @@
 #include "booksync/interface/Reminders.h"
 #include "booksync/interface/Series.h"
 #include "booksync/interface/SeriesFlow.h"
+#include "booksync/interface/SettingsControls.h"
+#include "booksync/interface/SettingsSecurity.h"
 #include "booksync/interface/Sleep.h"
 #include "booksync/interface/StatsWidgets.h"
 #include "booksync/interface/SyncWidget.h"
@@ -72,6 +76,17 @@ class Library {
   virtual void readDeviceWidgets(DeviceWidgetBatch& out) const { out = {}; }
   virtual bool requestDeviceStatus() { return false; }
   virtual DeviceSnapshot deviceStatus() const { return {}; }
+  virtual void readReaderTools(ReaderToolsView& out) const { out = {}; }
+  virtual CommandStatus readerToolAction(ReaderToolRequest) { return CommandStatus::Unavailable; }
+  virtual FontAssetsView fontAssetsView() const { return {}; }
+  virtual CommandStatus fontAssetAction(FontAssetRequest) { return CommandStatus::Unavailable; }
+  virtual CardView cardControlView() const { return {}; }
+  virtual CommandStatus cardControlAction(CardRequest) { return CommandStatus::Unavailable; }
+  virtual SecurityView settingsSecurityView() const { return {}; }
+  virtual CommandStatus settingsSecurityAction(SecurityRequest) { return CommandStatus::Unavailable; }
+  virtual SettingsControlView settingsControlView() const { return {}; }
+  virtual CommandStatus saveSettingsControl(SettingsControlRequest) { return CommandStatus::Unavailable; }
+  virtual void retireSettingsControl(uint64_t) {}
   virtual DeviceResult deviceResult() const { return {}; }
   virtual CommandStatus deviceCommand(DeviceCommand) { return CommandStatus::Unavailable; }
   virtual SyncStatus syncStatus() const { return SyncStatus::Idle; }

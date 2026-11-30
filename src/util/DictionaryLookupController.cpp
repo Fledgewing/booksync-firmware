@@ -65,7 +65,8 @@ void logDictionaryLookupTaskEnd() {
 
 }  // namespace
 
-void DictionaryLookupController::startLookup(const std::string& word, bool recordHistory, bool allowFallback) {
+void DictionaryLookupController::startLookup(const std::string& word, bool recordHistory, bool allowFallback,
+                                             bool ownedPresentation) {
   allowFallback_ = allowFallback;
   searchingAltForms_ = false;
   hasAltForms_ = false;
@@ -93,8 +94,23 @@ void DictionaryLookupController::startLookup(const std::string& word, bool recor
     owner.requestUpdate();
   }
   if (!DictionaryLookupWorker::instance().start(*this)) {
-    showMemoryErrorAndReset();
+    if (ownedPresentation) {
+      lookupReadError = true;
+      lookupDone = true;
+    } else
+      showMemoryErrorAndReset();
   }
+}
+
+DictionaryLookupController::OwnedResult DictionaryLookupController::pollOwnedLookup() {
+  if (!lookupDone) return OwnedResult::Pending;
+  state = LookupState::Idle;
+  if (lookupCancelRequested || lookupCancelled) return OwnedResult::Cancelled;
+  if (foundLocation.found) {
+    foundWord = foundLocation.headword;
+    return OwnedResult::Found;
+  }
+  return lookupReadError ? OwnedResult::Error : OwnedResult::Missing;
 }
 
 void DictionaryLookupController::startLookupAsSuggestion(const std::string& word) {

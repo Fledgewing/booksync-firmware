@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include "SettingsControlScenario.h"
+#include "booksync/interface/FontAssets.h"
+#include "booksync/system/FontAssetsScreen.h"
+namespace fontAssetsScenario {
+using namespace booksync;
+using settingsControlScenario::capture;
+using settingsControlScenario::require;
+inline bool press(unsigned i) {
+  if (mappedInputManager.hasTouch()) {
+    int x = 0, y = 0;
+    require(fontAssetControlCenter(i, x, y), "font target");
+    settingsControlScenario::injectTap(x, y);
+    return true;
+  }
+  if (fontAssetFocus() != i) {
+    mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+    return false;
+  }
+  mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+  return true;
+}
+inline bool tick() {
+  const auto* out = std::getenv("BOOKSYNC_C4_FONTS");
+  if (!out) return false;
+  static unsigned frame = 0, stage = 0, wait = 0;
+  mappedInputManager.simulatorClearInputFrame();
+  auto key = [](MappedInputManager::Button b) { mappedInputManager.simulatorInjectRelease(b); };
+  auto f = frame++;
+  if (f == 0) showHome(renderer, mappedInputManager, HalDisplay::FULL_REFRESH);
+  if (f == 8) showHomeSettings(renderer, mappedInputManager);
+  if (f == 12 || f == 16) key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+  if (f == 20) key(MappedInputManager::Button::Confirm);
+  if (f < 28) return true;
+  if (wait) {
+    --wait;
+    return true;
+  }
+  if (stage == 0) {
+    unsigned i = homeLibrary().settingsControlView().saved.lightSupported ? 6 : 5;
+    if (mappedInputManager.hasTouch()) {
+      int x = 0, y = 0;
+      require(settingsControlCenter(i, x, y), "hub fonts target");
+      settingsControlScenario::injectTap(x, y);
+    } else {
+      if (settingsControlFocus() != i) {
+        key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+        wait = 3;
+        return true;
+      }
+      key(MappedInputManager::Button::Confirm);
+    }
+    stage = 1;
+    wait = 8;
+    return true;
+  }
+  if (stage == 1) {
+    require(fontAssetScene() == uint8_t(FontAssetScene::List), "font list");
+    capture(out, "font-assets");
+    failNextFontAssetLoad();
+    if (press(homeLibrary().fontAssetsView().count)) {
+      stage = 2;
+    }
+    return true;
+  }
+  if (stage == 2) {
+    capture(out, "font-loading");
+    require(fontAssetScene() == uint8_t(FontAssetScene::Loading), "deferred font loading");
+    stage = 3;
+    wait = 6;
+    return true;
+  }
+  if (stage == 3) {
+    require(fontAssetScene() == uint8_t(FontAssetScene::Error), "font error");
+    require(SETTINGS.sdFontFamilyName[0] == 0, "built-in fallback");
+    capture(out, "font-error");
+    if (press(1)) {
+      stage = 4;
+      wait = 6;
+    }
+    return true;
+  }
+  if (stage == 4) {
+    require(fontAssetScene() == uint8_t(FontAssetScene::List), "choose another font");
+    key(MappedInputManager::Button::Back);
+    stage = 5;
+    wait = 6;
+    return true;
+  }
+  require(!activityManager.isCurrentActivityNamed("BookSync fonts"), "font Back");
+  require(!homeLibrary().fontAssetsView().open, "font service retired");
+  LOG_INF("C4", "Font assets PASS: real Library catalog, deferred load, fallback, retry and Back");
+  std::fflush(nullptr);
+  std::_Exit(0);
+}
+}  // namespace fontAssetsScenario

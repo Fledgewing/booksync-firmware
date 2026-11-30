@@ -16,6 +16,8 @@ struct ReaderToolPorts {
   // At most capacity bytes per step; negative is a read error, zero is EOF.
   int (*read)(void*, uint64_t, char*, size_t) = nullptr;
   bool (*openMatch)(void*, uint64_t) = nullptr;
+  bool (*fullDefinition)(void*) = nullptr;
+  uint32_t (*pageAt)(void*, uint64_t) = nullptr;
 };
 class ReaderTools {
  public:
@@ -28,6 +30,7 @@ class ReaderTools {
  private:
   struct Hit {
     uint64_t offset = 0;
+    uint32_t page = 0;
     std::array<char, 96> snippet{};
     uint8_t length = 0;
   };
@@ -42,7 +45,7 @@ class ReaderTools {
   bool searchSupported_ = false, catalogPending_ = false, lookupStarted_ = false, selectPending_ = false,
        definitionPending_ = false, openPending_ = false;
   uint8_t wantedMatch_ = 0;
-  bool stopped_ = false;
+  bool stopped_ = false, fullDefinitionPending_ = false;
   void searchWindow();
   void startSearch();
 };

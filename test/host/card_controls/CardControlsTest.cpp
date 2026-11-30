@@ -145,3 +145,25 @@ TEST(CardControls, FailedStartAndCancelledPreparationReleaseReservation) {
   EXPECT_FALSE(p.held);
   EXPECT_EQ(p.starts, 1u);
 }
+TEST(CardControls, UnknownHealthWaitsAndHelpNeverSharesStorage) {
+  CardControls c;
+  Port p;
+  auto f = ready();
+  f.checked = false;
+  c.enterCard(f);
+  EXPECT_EQ(c.cardView().scene, CardScene::Checking);
+  c.workCard(f, p.ports());
+  EXPECT_EQ(p.starts, 0u);
+  f.checked = true;
+  f.writable = false;
+  c.workCard(f, p.ports());
+  EXPECT_EQ(c.cardView().scene, CardScene::ReadOnly);
+  send(c, CardAction::StorageHelp);
+  EXPECT_EQ(c.cardView().scene, CardScene::Help);
+  send(c, CardAction::Cancel);
+  EXPECT_EQ(c.cardView().scene, CardScene::ReadOnly);
+  send(c, CardAction::UseSavedBooks);
+  EXPECT_EQ(c.cardView().exit, CardExit::Home);
+  EXPECT_FALSE(c.cardView().open);
+  EXPECT_EQ(p.starts, 0u);
+}

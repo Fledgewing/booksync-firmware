@@ -25,9 +25,11 @@ bool DictionaryRegistry::discover() {
   return true;
 }
 
-bool DictionaryRegistry::scan(const DictLookupCallbacks& callbacks) {
+bool DictionaryRegistry::scan(const DictLookupCallbacks& callbacks, size_t limit, size_t skip, bool* more) {
+  if (more) *more = false;
+  size_t skipped = 0;
   entries_.clear();
-  entries_.reserve(16);
+  entries_.reserve(limit ? limit : 16);
   root_.clear();
 
   char resolvedRoot[32];
@@ -150,6 +152,14 @@ bool DictionaryRegistry::scan(const DictLookupCallbacks& callbacks) {
     }
 
     if (!ambiguous && foundStem[0] != '\0' && foundDict) {
+      if (skipped < skip) {
+        ++skipped;
+        continue;
+      }
+      if (limit && entries_.size() >= limit) {
+        if (more) *more = true;
+        break;
+      }
       DictionaryEntry e;
       e.name = name;
       e.stem = foundStem;

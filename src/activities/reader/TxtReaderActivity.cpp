@@ -268,6 +268,8 @@ void TxtReaderActivity::loop() {
     return;
   }
 
+  if (confirmReleased) { openReaderSettingsMenu(); return; }
+
   if (longPressBackHandled) {
     if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
         !mappedInput.isPressed(MappedInputManager::Button::Back)) {
@@ -1420,4 +1422,24 @@ bool TxtReaderActivity::checkpointReminderSleep() {
   const bool saved = flushQueuedProgress();
   if (!saved) LOG_ERR("READER", "Failed to save progress for reminder sleep");
   return saved;
+}
+
+bool TxtReaderActivity::openReaderSettingsMenu() {
+ if (!txt || !initialized) return false;
+ booksync::showReaderTools(renderer,mappedInput,toolsSession,txt->getTitle().c_str(),txt->getCachePath().c_str(),{this,
+ [](void* c,uint64_t offset,char* buffer,size_t capacity){
+  auto& self=*static_cast<TxtReaderActivity*>(c);
+  if(!self.txt || offset>self.txt->getFileSize())return -1;
+  const size_t n=std::min<uint64_t>(capacity,self.txt->getFileSize()-offset);
+  if(!n)return 0;
+  return self.txt->readContent(reinterpret_cast<uint8_t*>(buffer),offset,n)?int(n):-1;
+ },
+ [](void* c,uint64_t offset){
+  auto& self=*static_cast<TxtReaderActivity*>(c);
+  if(!self.txt || self.pageOffsets.empty() || offset>=self.txt->getFileSize())return false;
+  const auto next=std::upper_bound(self.pageOffsets.begin(),self.pageOffsets.end(),offset);
+  self.currentPage=std::max(0,int(next-self.pageOffsets.begin())-1);
+  self.statusBarRelayoutOffset.reset();self.queueProgressSave();self.requestUpdate();return true;
+ }, [](void*c,uint64_t offset){auto& self=*static_cast<TxtReaderActivity*>(c);if(self.pageOffsets.empty())return 0u;const auto next=std::upper_bound(self.pageOffsets.begin(),self.pageOffsets.end(),offset);return uint32_t(std::max(0,int(next-self.pageOffsets.begin())-1)+1);}});
+ return true;
 }

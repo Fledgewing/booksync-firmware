@@ -133,6 +133,11 @@
 #include "../../test/simulator/HomeMenuScenario.h"
 #include "../../test/simulator/ConnectionsScenario.h"
 #include "../../test/simulator/ConnectionsNavigationScenario.h"
+#include "../../test/simulator/SettingsControlScenario.h"
+#include "../../test/simulator/CardControlScenario.h"
+#include "../../test/simulator/ReaderToolsScenario.h"
+#include "../../test/simulator/FontAssetsScenario.h"
+#include "../../test/simulator/SettingsSecurityScenario.h"
 #include "../../test/simulator/ReminderUiScenario.h"
 #include "../../test/simulator/WifiServiceLeaseScenario.h"
 #include "ClippingStore.h"
@@ -12226,8 +12231,13 @@ SimulatorSmokeTest smokeTest;
 void runSimulatorSmokeTestTick() {
   if (connectionsNavigationScenario::tick()) return;
   if (connectionsScenario::tick()) return;
-  if (WifiServiceLeaseScenario::tick()) return;
+  if (readerToolsScenario::tick()) return;
+  if (cardControlScenario::tick()) return;
+  if (fontAssetsScenario::tick()) return;
+  if (settingsControlScenario::tick()) return;
+  if (settingsSecurityScenario::tick()) return;
   if (homeMenuScenario::tick()) return;
+  if (WifiServiceLeaseScenario::tick()) return;
   if (compactViewportScenario::tick()) return;
   if (batteryWidgetScenario::tick()) return;
   if (yearAgoWidgetScenario::tick()) return;

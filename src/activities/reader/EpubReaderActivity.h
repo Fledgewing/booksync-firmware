@@ -6,6 +6,7 @@
 
 #include "BackgroundBuildMemoryGuard.h"
 #include "booksync/reader/Bridge.h"
+#include "booksync/system/ReaderToolsScreen.h"
 #if CROSSINK_SCALABLE_FONTS
 #include <FontCacheManager.h>
 #endif
@@ -53,6 +54,7 @@ struct ToastRect {
 
 class EpubReaderActivity final : public Activity {
   booksync::reader::Bridge booksyncCapture;
+  booksync::ReaderToolsOwner toolsSession;
   // Two reusable captions extend the existing fallibly allocated Activity by
   // 192 bytes; no per-exit metadata strings or task-stack arrays are needed.
   std::array<char, 96> booksyncCurrentChapter{}, booksyncNextChapter{};
@@ -667,6 +669,7 @@ class EpubReaderActivity final : public Activity {
   bool blocksGlobalInput() const override { return quickActionsPopup.isActive(); }
   bool allowsReminderOverlay() const override { return !quickActionsPopup.isActive(); }
   bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN action) override;
+  bool openBookSyncReaderTools();
   bool openReaderSettingsMenu() override {
     if (!epub) {
       return false;

@@ -825,6 +825,8 @@ bool handleGlobalPowerButtonAction(const CrossPointSettings::SHORT_PWRBTN action
   return false;
 }
 
+bool dispatchReaderMenuShortcut() { return activityManager.openReaderMenuFromShortcut(); }
+
 bool dispatchShortcutAction(const CrossPointSettings::SHORT_PWRBTN action) {
   if (action == CrossPointSettings::SHORT_PWRBTN::READING_STATS && !SETTINGS.shouldTrackReadingStats()) return false;
   // An EPUB reader may have a per-book orientation that is restored during
