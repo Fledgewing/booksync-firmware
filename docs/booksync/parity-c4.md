@@ -49,6 +49,8 @@ painting. Paint uses cached projections. No UI calls a server adapter.
 No new task or framebuffer. The reader session is at most 2304 bytes, allocated
 once on first use and released with its reader; its screen is at most 4096 bytes.
 Other new screens are bounded by compile-time size assertions (512–1024 bytes).
+The font transaction owner uses at most 216 static bytes so its epoch survives
+screen replacement and stale requests cannot target a new screen.
 These must survive navigation and are fallibly allocated. Search buffers and
 projections are members, not repeated heap allocations or large stack arrays.
 C4 pure services stay outside C3 LTO and are compiled with the existing 256-byte stack-frame gate (measured C3 maximum: 96 bytes);
