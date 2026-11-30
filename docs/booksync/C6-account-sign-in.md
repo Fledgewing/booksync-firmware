@@ -1,8 +1,32 @@
 # C6 manual native account sign-in
 
-Round 2 follows the settled maintainer decision: ship manual password sign-in
+The settled maintainer decision remains: ship manual password sign-in
 through the supported native server routes. Seven non-phone C6 states are live;
 three phone-approval states remain blocked. No device was accessed.
+
+## Round 3 coordinator correction
+
+A verified signed-in account now exposes Sync and Catalog as **Available** when
+its actual adapter advertises those capabilities. `AccountSnapshot::syncAvailable`
+and `acquisitionAvailable` define this public account-screen availability for
+both `AccountPassword::project` and the retained bootstrap projection. This fixes
+the Round 2 signed-in capture, which incorrectly displayed Not set. Independent
+connector readiness, owners and credentials remain separate worker authority;
+service capabilities do not create connector logins or bypass transport checks.
+No allocation or new persistent state is added.
+
+The live simulator scenario asserts both published Library and current-form
+availability after every successful sign-in/session check. The host adapter test
+also varies supported/unsupported capabilities and verifies expiry clears account
+availability without inventing connector credentials. Round 3 captures compare
+the approved mockup, the actual Round 2 live before frame and the new live after
+frame on Pro, Classic and X3.
+
+**Keyboard changes are excluded from #119.** Connections #124 (sl-C1) owns the
+shared square docked keyboard. It is still open at the Round 3 review; its landing
+is the prerequisite for rebasing and recapturing that shared keyboard. These
+captures explicitly precede that integration. Phone approval remains blocked on
+the maintainer's issuer decision below.
 
 ## Supported boundary
 
@@ -167,3 +191,35 @@ size/frame receipts, actual-server receipt/reproduction script, and the gap-tabl
 snapshot are outside the repo under `captures/sl-C6/validation/round2/`. The
 external gap table records seven closed rows and precisely three blocked phone
 rows. No merge, upstream mutation, pin change or device access occurred.
+
+## Round 3 receipts
+
+Implementation `fed4416ac` passes 7 password adapter, 44 account/service and
+19 form/controller host tests. UI/server source boundaries pass. All 45 live HTTP
+runs pass on Pro/Classic/X3, with explicit Library/form capability-derived
+availability assertions after login, restart/session checking and refresh.
+All 21 state captures are refreshed. The index compares the approved mockup,
+actual Round 2 live before and Round 3 live after; 49 unique PNGs pass CRC/hash,
+lossless framebuffer and link checks. Signed-in captures are visually checked
+on all three profiles. The actual pinned native-server login/check smoke also
+passes on all three (six processes), with its isolated containers/volumes removed.
+
+| Profile | Image bytes | Free app-slot bytes | Linked static RAM |
+| --- | ---: | ---: | ---: |
+| default | 6,418,912 | 134,688 | 92,524 |
+| x4-pro | 6,222,848 | 330,752 | 153,760 |
+| x4-classic | 5,936,624 | 616,976 | 150,048 |
+
+The unchanged reserve/partition/map/retired-writer/final-frame gates pass for all
+three firmware profiles. No static RAM or heap allocation is added by the
+availability calculation. These remain compiler/link measurements, not device
+heap or watermark evidence. Full logs, hashes, live receipts and gate reports
+are in `captures/sl-C6/validation/round3/` outside the repository.
+
+Keyboard code is unchanged; #124 remains open, so its rebase and shared-keyboard
+recapture are pending landing. Phone issuer rows remain blocked. No devices,
+merges, upstream mutations or Orbify/SDK pin changes occurred. Later maintainer
+hardware check: Library → Your server → manual sign-in on Pro/Classic/X3; expect
+Sync/Catalog Available only for supported adapter services, and confirm expiry
+removes account-derived availability while independent logins remain intact.
+No cache reset is needed.
