@@ -22,7 +22,7 @@ void SavedChangesController::adoptSaved() {
 }
 void SavedChangesController::enterSaved(SavedChangesScene scene) {
   live_ = true;
-  savedBooks_ = syncRequested_ = account_ = false;
+  savedBooks_ = syncRequested_ = account_ = resetRequested_ = false;
   value_ = library_.savedChanges();
   scene_ = scene;
   if (scene == SavedChangesScene::Status) {
@@ -39,14 +39,39 @@ bool SavedChangesController::pollSaved() {
     account_ = value_.state != SavedChangesState::Checking;
     syncRequested_ = false;
   }
-  if (scene_ != SavedChangesScene::Downgrade) adoptSaved();
+  if (scene_ == SavedChangesScene::ResetConfirm || scene_ == SavedChangesScene::ResetFailed ||
+      scene_ == SavedChangesScene::ResetDone) {
+    if (resetRequested_ && value_.reset == SettingsResetState::Done)
+      scene_ = SavedChangesScene::ResetDone;
+    else if (resetRequested_ && value_.reset == SettingsResetState::Failed)
+      scene_ = SavedChangesScene::ResetFailed;
+  } else if (scene_ != SavedChangesScene::Downgrade)
+    adoptSaved();
   return true;
 }
 uint8_t SavedChangesController::actions() const {
-  return scene_ == SavedChangesScene::Checking || scene_ == SavedChangesScene::Recovered ? 1 : 2;
+  return scene_ == SavedChangesScene::Checking || scene_ == SavedChangesScene::Recovered ||
+                 scene_ == SavedChangesScene::ResetDone
+             ? 1
+             : 2;
 }
 void SavedChangesController::activateSaved(uint8_t choice) {
   if (!live_ || choice >= actions()) return;
+  if (scene_ == SavedChangesScene::ResetDone) {
+    back();
+    return;
+  }
+  if (scene_ == SavedChangesScene::ResetConfirm || scene_ == SavedChangesScene::ResetFailed) {
+    if (resetRequested_ && value_.reset == SettingsResetState::Pending) return;
+    const bool reset = scene_ == SavedChangesScene::ResetConfirm ? choice == 1 : choice == 0;
+    if (!reset) {
+      back();
+      return;
+    }
+    resetRequested_ =
+        library_.savedChangesAction({value_.revision, SavedChangesAction::ResetSettings}) == CommandStatus::Accepted;
+    return;
+  }
   if (scene_ == SavedChangesScene::Downgrade) {
     if (choice == 0) {
       back();

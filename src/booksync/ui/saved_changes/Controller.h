@@ -2,7 +2,17 @@
 #pragma once
 #include "booksync/interface/Library.h"
 namespace booksync {
-enum class SavedChangesScene : uint8_t { Status, Near, Full, Checking, Downgrade, Recovered };
+enum class SavedChangesScene : uint8_t {
+  Status,
+  Near,
+  Full,
+  Checking,
+  Downgrade,
+  Recovered,
+  ResetConfirm,
+  ResetDone,
+  ResetFailed
+};
 class SavedChangesController {
  public:
   explicit SavedChangesController(Library& library) : library_(library) {}
@@ -25,7 +35,7 @@ class SavedChangesController {
   Library& library_;
   SavedChangesView value_{};
   SavedChangesScene scene_ = SavedChangesScene::Status;
-  bool live_ = false, savedBooks_ = false, syncRequested_ = false, account_ = false;
+  bool live_ = false, savedBooks_ = false, syncRequested_ = false, account_ = false, resetRequested_ = false;
   auto adoptSaved() -> void;
 };
 static_assert(sizeof(SavedChangesController) <= 64);

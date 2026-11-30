@@ -24,6 +24,12 @@ SavedChangesScene paintedScene{};
 #endif
 StrId title(SavedChangesScene s) {
   switch (s) {
+    case SavedChangesScene::ResetConfirm:
+      return StrId::STR_SAVED_RESET_CONFIRM;
+    case SavedChangesScene::ResetDone:
+      return StrId::STR_SAVED_RESET_DONE;
+    case SavedChangesScene::ResetFailed:
+      return StrId::STR_SAVED_RESET_FAILED;
     case SavedChangesScene::Near:
       return StrId::STR_SAVED_NEAR;
     case SavedChangesScene::Full:
@@ -40,6 +46,12 @@ StrId title(SavedChangesScene s) {
 }
 StrId body(SavedChangesScene s) {
   switch (s) {
+    case SavedChangesScene::ResetConfirm:
+      return StrId::STR_SAVED_RESET_BODY;
+    case SavedChangesScene::ResetDone:
+      return StrId::STR_SAVED_RESET_DONE_BODY;
+    case SavedChangesScene::ResetFailed:
+      return StrId::STR_SAVED_RESET_FAILED_BODY;
     case SavedChangesScene::Near:
       return StrId::STR_SAVED_NEAR_BODY;
     case SavedChangesScene::Full:
@@ -56,6 +68,12 @@ StrId body(SavedChangesScene s) {
 }
 StrId label(SavedChangesScene s, uint8_t i) {
   switch (s) {
+    case SavedChangesScene::ResetConfirm:
+      return i ? StrId::STR_SAVED_RESET_ACTION : StrId::STR_SAVED_KEEP;
+    case SavedChangesScene::ResetDone:
+      return StrId::STR_DONE;
+    case SavedChangesScene::ResetFailed:
+      return i ? StrId::STR_CANCEL : StrId::STR_SAVED_TRY_AGAIN;
     case SavedChangesScene::Near:
       return i ? StrId::STR_BACK : StrId::STR_SAVED_CONNECT;
     case SavedChangesScene::Full:
@@ -72,6 +90,10 @@ StrId label(SavedChangesScene s, uint8_t i) {
 }
 StrId caption(SavedChangesScene s) {
   switch (s) {
+    case SavedChangesScene::ResetConfirm:
+      return StrId::STR_SAVED_YOUR_CHOICE;
+    case SavedChangesScene::ResetFailed:
+      return StrId::STR_SAVED_ATTENTION;
     case SavedChangesScene::Near:
     case SavedChangesScene::Downgrade:
       return StrId::STR_SAVED_BEFORE;
@@ -152,7 +174,9 @@ class SavedChangesActivity final : public Activity {
       return;
     }
     RenderLock lock;
+    const auto previous = controller.scene();
     bool changed = controller.pollSaved();
+    if (previous != controller.scene()) focus = 0;
     if (controller.takeSavedAccount()) {
       showServiceChoice(renderer, mappedInput, library);
       return;

@@ -9,14 +9,19 @@
 #include <filesystem>
 #include <thread>
 
+#include "CrossPointSettings.h"
 #include "activities/Activity.h"
 #include "booksync/services/Account.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/services/SyncOwner.h"
+#include "booksync/storage/LayoutStore.h"
+#include "booksync/storage/RemindersStore.h"
+#include "booksync/storage/SettingsGeneration.h"
 #include "booksync/system/Bootstrap.h"
 #include "booksync/system/CatalogScreen.h"
 #include "booksync/system/LibrarySync.h"
 #include "booksync/system/NetworkPhase.h"
+#include "booksync/system/RemindersRuntime.h"
 #include "booksync/system/SavedChangesScreen.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
@@ -72,11 +77,57 @@ class ConfirmingAdapter final : public ServerAdapter {
     return SyncWorkResult::Unavailable;  // Remaining work is explicitly unconfirmed, never Complete.
   }
 };
+inline uint32_t hashFile(const char* path) {
+  auto file = Storage.open(path, O_RDONLY);
+  require(bool(file), "preserved file open");
+  uint32_t hash = 2166136261u;
+  char bytes[64];
+  while (file.available()) {
+    const int n = file.read(bytes, sizeof(bytes));
+    require(n > 0, "preserved file read");
+    for (int i = 0; i < n; ++i) hash = (hash ^ uint8_t(bytes[i])) * 16777619u;
+  }
+  require(file.close(), "preserved file close");
+  return hash;
+}
 struct Runtime {
   ConfirmingAdapter adapter;
   Account account{adapter};
   CredentialCapture credential;
   LifecycleJournal journal{Paths};
+  // Simulator-only static test workspace; no production task-stack payloads.
+  RemindersStore reminderStore{{"/.booksync/reminders", "/.booksync/reminders.tmp", "/.booksync/reminders.bak"}};
+  ReminderData reminderSeed{};
+  ReminderList reminderList{};
+  LayoutStore layout{
+      {"/.booksync/home-layout.json", "/.booksync/home-layout.json.tmp", "/.booksync/home-layout.json.bak"},
+      Layout::deviceClass(),
+      nullptr,
+      nullptr,
+      true};
+  HomePage page{};
+  static constexpr const char* preservedPaths[] = {"/.booksync/home-layout.json", "/.booksync/reminders",
+                                                   "/.booksync/queue-c2.journal", "/saved.txt",
+                                                   "/.crosspoint/c2-preserved",   "/.booksync/c2-original-upgrade"};
+  uint32_t preservedHashes[6]{};
+  uint8_t nativeClock = 0, nativeOrientation = 0, nativeTimeout = 0;
+  void checkPreserved() {
+    for (unsigned i = 0; i < 6; ++i)
+      require(hashFile(preservedPaths[i]) == preservedHashes[i], "reset preserves original bytes");
+    require(SETTINGS.clockFormat == nativeClock && SETTINGS.orientation == nativeOrientation &&
+                SETTINGS.sleepTimeoutMinutes == nativeTimeout,
+            "native preferences preserved");
+    require(journal.recover() == JournalResult::Ok && journal.pending() == 2, "reset preserves pending work");
+    require(account.snapshot().signedIn, "reset preserves restored sign-in");
+  }
+  void checkSettings(bool defaults) {
+    layout.load();
+    require(layout.project(0, page) && page.revision == (defaults ? 1u : 17u), "whole Home layout and widget options");
+    reminderRuntime().list(reminderList);
+    require(reminderList.count == 1 && reminderList.rows[0].fields.intervalMinutes == (defaults ? 20 : 45) &&
+                reminderList.rows[0].fields.enabled == !defaults,
+            "whole reminder defaults or previous values");
+  }
   void fill(unsigned count) {
     require(!librarySyncBusy(), "producer excludes admitted worker");
     require(journal.recover() == JournalResult::Ok, "producer recovery");
@@ -111,7 +162,8 @@ inline bool tick() {
   mappedInputManager.simulatorClearInputFrame();
   static Runtime runtime;
   static unsigned frame = 0, retiredPaints = 0;
-  const auto f = frame++;
+  const auto rawFrame = frame++;
+  const auto f = rawFrame < 176 ? rawFrame : rawFrame >= 304 ? rawFrame - 128 : UINT32_MAX;
   auto key = [](MappedInputManager::Button button) { mappedInputManager.simulatorInjectRelease(button); };
   auto open = [&] { showSavedChanges(renderer, mappedInputManager, offlineLibrary()); };
   auto activate = [&](uint8_t choice) {
@@ -159,6 +211,10 @@ inline bool tick() {
     RenderLock lock;
     Storage.mkdir("/.booksync");
     runtime.fill(20);
+    runtime.reminderSeed.interval = 45;
+    runtime.reminderSeed.enabled = true;
+    require(runtime.reminderStore.save(runtime.reminderSeed), "seed custom reminders through real codec");
+    reminderRuntime().reloadSettings();
     require(Storage.exists("/saved.txt"), "saved book seeded before boot indexing");
     require(runtime.journal.attempt(1, LifecyclePhase::Match) == JournalResult::Ok, "uncertain one");
     require(runtime.journal.attempt(2, LifecyclePhase::Match) == JournalResult::Ok, "uncertain two");
@@ -251,6 +307,68 @@ inline bool tick() {
     require(savedChangesScene() == SavedChangesScene::Downgrade, "Settings reaches downgrade warning");
     capture(directory, "downgrade");
   }
+  if (f == 172) {
+    RenderLock lock;
+    for (unsigned i = 0; i < 6; ++i) runtime.preservedHashes[i] = hashFile(Runtime::preservedPaths[i]);
+    runtime.nativeClock = SETTINGS.clockFormat;
+    runtime.nativeOrientation = SETTINGS.orientation;
+    runtime.nativeTimeout = SETTINGS.sleepTimeoutMinutes;
+    runtime.checkSettings(false);
+  }
+  if (rawFrame == 176) key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+  if (rawFrame == 180 || rawFrame == 200 || rawFrame == 216 || rawFrame == 248 || rawFrame == 284)
+    key(MappedInputManager::Button::Confirm);
+  if (rawFrame == 188) {
+    require(savedChangesScene() == SavedChangesScene::ResetConfirm, "Settings reaches reset confirmation");
+    capture(directory, "reset-confirm");
+  }
+  if (rawFrame == 192) activate(0);  // Keep settings.
+  if (rawFrame == 196 || rawFrame == 212 || rawFrame == 244 || rawFrame == 300) {
+    require(activityManager.isCurrentActivityNamed("Settings"), "reset Back/Keep/Cancel returns Settings");
+    RenderLock lock;
+    runtime.checkPreserved();
+    runtime.checkSettings(rawFrame == 300);
+  }
+  if (rawFrame == 208 || rawFrame == 292) key(MappedInputManager::Button::Back);
+  if (rawFrame == 212) require(Storage.mkdir("/.booksync/settings-generation.tmp"), "block real selector staging");
+  if (rawFrame == 224 || rawFrame == 256) activate(1);
+  if ((rawFrame == 226 || rawFrame == 258) && !mappedInputManager.hasTouch()) key(MappedInputManager::Button::Confirm);
+  if (rawFrame == 232 || rawFrame == 264) {
+    require(savedChangesScene() == SavedChangesScene::ResetFailed, "real staging failure reaches reset-failed");
+    RenderLock lock;
+    runtime.checkPreserved();
+    runtime.checkSettings(false);
+    require(storage::ownedSettings().generation() == 0, "failure leaves old settings generation active");
+    if (rawFrame == 232) {
+      lock.unlock();
+      capture(directory, "reset-failed");
+    }
+  }
+  if (rawFrame == 236) activate(1);  // Cancel failure.
+  if (rawFrame == 238 && !mappedInputManager.hasTouch()) key(MappedInputManager::Button::Confirm);
+  if (rawFrame == 268) {
+    const char* sd = std::getenv("CROSSPOINT_SIM_SD");
+    require(sd && std::filesystem::remove(std::filesystem::path(sd) / ".booksync/settings-generation.tmp"),
+            "remove staging fault");
+    activate(0);  // Try again through the same Library command, not a fixture model.
+  }
+  if (rawFrame == 276) {
+    require(savedChangesScene() == SavedChangesScene::ResetDone, "confirmed atomic reset reaches reset-done");
+    {
+      RenderLock lock;
+      runtime.checkPreserved();
+      runtime.checkSettings(true);
+      storage::SettingsGeneration reboot;
+      PublishPaths selected{};
+      require(reboot.paths(storage::SettingsFile::Reminders, selected) && reboot.generation() == 1 &&
+                  !Storage.exists(selected.current),
+              "restart selects whole default generation");
+    }
+    capture(directory, "reset-done");
+  }
+  if (rawFrame == 280) activate(0);
+  if (rawFrame == 288)
+    require(savedChangesScene() == SavedChangesScene::ResetConfirm, "previous Done cannot complete a new confirmation");
   if (f == 176) {
     RenderLock lock;
     runtime.fill(64);
@@ -283,8 +401,8 @@ inline bool tick() {
     require(runtime.journal.pending() == 64 && runtime.adapter.calls.load() == 2,
             "reading cannot evict or start another writer");
     LOG_INF("C2",
-            "BookSync C2 PASS: 6 production-runtime scenes, admitted worker/owner, Back cancellation and saved-book "
-            "reading; reset awaits scope");
+            "BookSync C2 PASS: 9 production-runtime scenes, admitted worker/owner, Back cancellation and saved-book "
+            "reading; atomic settings-only reset, failure/Cancel/retry and preservation");
     std::_Exit(0);
   }
   return true;

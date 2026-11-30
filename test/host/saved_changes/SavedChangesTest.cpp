@@ -225,3 +225,36 @@ TEST_F(SavedChangesTest, SmallerQueueWithoutOwnerRetirementNeverClaimsDelivery) 
   service.work();
   EXPECT_NE(service.savedChanges().state, SavedChangesState::Recovered);
 }
+
+TEST_F(SavedChangesTest, ResetScenesRequireExplicitConfirmationAndUseRealCommandResult) {
+  append();
+  service.work();
+  SavedLibrary library(service);
+  SavedChangesController controller(library);
+  controller.enterSaved(SavedChangesScene::ResetConfirm);
+  controller.activateSaved(0);
+  EXPECT_FALSE(controller.live());
+  EXPECT_EQ(resets, 0u);
+  controller.enterSaved(SavedChangesScene::ResetConfirm);
+  resetOk = false;
+  controller.activateSaved(1);
+  service.work();
+  controller.pollSaved();
+  EXPECT_EQ(controller.scene(), SavedChangesScene::ResetFailed);
+  EXPECT_EQ(resets, 1u);
+  EXPECT_EQ(journal.pending(), 1);
+  resetOk = true;
+  controller.activateSaved(0);
+  service.work();
+  controller.pollSaved();
+  EXPECT_EQ(controller.scene(), SavedChangesScene::ResetDone);
+  EXPECT_EQ(resets, 2u);
+  EXPECT_EQ(journal.pending(), 1);
+  controller.activateSaved(0);
+  EXPECT_FALSE(controller.live());
+  controller.enterSaved(SavedChangesScene::ResetConfirm);
+  EXPECT_EQ(controller.scene(), SavedChangesScene::ResetConfirm);  // Prior Done is not this command.
+  controller.back();
+  controller.activateSaved(1);
+  EXPECT_EQ(resets, 2u);
+}
