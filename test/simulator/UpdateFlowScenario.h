@@ -12,9 +12,10 @@ inline void runUpdateFlowScenario() {
   if (!std::getenv("BOOKSYNC_UPDATE_FLOW_SCENARIO")) return;
   using namespace booksync;
   using namespace booksync::update;
+  using FlowTransfer = booksync::update::Transfer;
   struct Source {
     update_fixture::FakeUpdate& fake;
-    Transfer state = Transfer::Pending;
+    FlowTransfer state = FlowTransfer::Pending;
     size_t done = 0, total = 0;
     unsigned checks = 0, downloads = 0, drains = 0;
     FlowPorts ports() {
@@ -50,7 +51,7 @@ inline void runUpdateFlowScenario() {
   auto offer = [&](UpdateFlow& flow, Source& source) {
     command(flow, UpdateAction::Check);
     expect(flow.updateValue().screen == UpdateScreen::Check);
-    source.state = Transfer::VerifiedFeed;
+    source.state = FlowTransfer::VerifiedFeed;
     flow.tick(flow.updateValue().revision);
     expect(flow.updateValue().screen == UpdateScreen::Ready);
     command(flow, UpdateAction::Download);
@@ -63,14 +64,14 @@ inline void runUpdateFlowScenario() {
     offer(flow, source);
     source.done = 42;
     source.total = 100;
-    source.state = Transfer::Pending;
+    source.state = FlowTransfer::Pending;
     flow.tick(flow.updateValue().revision);
     expect(flow.updateValue().percent == 42);
     command(flow, UpdateAction::Back);
     expect(flow.updateValue().screen == UpdateScreen::Ready && source.drains == 2);
     command(flow, UpdateAction::Download);
     source.done = source.total = fake.release.firmwareSize;
-    source.state = Transfer::Downloaded;
+    source.state = FlowTransfer::Downloaded;
     flow.tick(flow.updateValue().revision);
     expect(flow.updateValue().screen == UpdateScreen::Check);
     flow.tick(flow.updateValue().revision);
@@ -106,17 +107,17 @@ inline void runUpdateFlowScenario() {
     UpdateFlow completed(returned, source.ports(), {"0.11.4", ""}, update_pick::Channel::Stable);
     expect(completed.recover() && completed.updateValue().screen == UpdateScreen::Success);
   }
-  for (auto error : {Transfer::Network, Transfer::Space, Transfer::Signature, Transfer::Root}) {
+  for (auto error : {FlowTransfer::Network, FlowTransfer::Space, FlowTransfer::Signature, FlowTransfer::Root}) {
     update_fixture::FakeUpdate fake;
     Source source{fake};
     UpdateFlow flow(fake.service, source.ports(), {"0.11.4", ""}, update_pick::Channel::Stable);
     offer(flow, source);
     source.state = error;
     flow.tick(flow.updateValue().revision);
-    expect(flow.updateValue().screen == (error == Transfer::Network ? UpdateScreen::Network
-                                         : error == Transfer::Space ? UpdateScreen::Space
-                                         : error == Transfer::Root  ? UpdateScreen::Root
-                                                                    : UpdateScreen::Signature));
+    expect(flow.updateValue().screen == (error == FlowTransfer::Network ? UpdateScreen::Network
+                                         : error == FlowTransfer::Space ? UpdateScreen::Space
+                                         : error == FlowTransfer::Root  ? UpdateScreen::Root
+                                                                        : UpdateScreen::Signature));
     expect(fake.writes == 0);
     command(flow, UpdateAction::Back);
     expect(flow.updateValue().screen == UpdateScreen::Ready);
@@ -131,7 +132,7 @@ inline void runUpdateFlowScenario() {
     else
       fake.image.layout[0] ^= 1;
     source.done = source.total = fake.release.firmwareSize;
-    source.state = Transfer::Downloaded;
+    source.state = FlowTransfer::Downloaded;
     flow.tick(flow.updateValue().revision);
     flow.tick(flow.updateValue().revision);
     expect(flow.updateValue().screen == (board ? UpdateScreen::Board : UpdateScreen::Layout));
