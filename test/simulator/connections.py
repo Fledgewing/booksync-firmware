@@ -8,6 +8,7 @@ import struct
 import zlib
 import tempfile
 import threading
+import time
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -22,6 +23,7 @@ class Health(BaseHTTPRequestHandler):
         pass  # Do not print request values or headers.
     def do_GET(self):
         Health.requests.append((self.path, tuple(k.lower() for k in self.headers)))
+        time.sleep(1.0)  # Keep the real borrower live while firmware checks retirement admission.
         self.send_response(302)
         self.send_header('Location', 'http://portal.invalid/sign-in')
         self.send_header('Content-Length', '0')

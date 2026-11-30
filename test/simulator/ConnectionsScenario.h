@@ -28,6 +28,7 @@ using namespace booksync;
 using S = ConnectionScene;
 using A = ConnectionAction;
 inline std::atomic<unsigned> desired{0}, calls{0};
+inline bool credentialBorrowChecked = false;
 inline std::atomic<bool> releaseWorker{false}, typedPassword{false}, limits{false};
 inline const char* names[] = {"wifi-list",      "wifi-empty",      "wifi-scan",    "wifi-hidden",     "wifi-password",
                               "wifi-joining",   "wifi-save",       "wifi-ready",   "wifi-failed",     "wifi-captive",
@@ -367,6 +368,12 @@ inline bool tick() {
   }
   if (!activityManager.isCurrentActivityNamed("Connections") || !view.epoch) return true;
   const S target = S(state);
+  if (target == S::WifiCaptive && view.scene == S::WifiJoining && connectionsBorrowingLogin()) {
+    require(!drainLibrarySync(), "credential retirement waits for the health borrower to join");
+    credentialBorrowChecked = true;
+  }
+  if (target == S::WifiCaptive && view.scene == S::WifiCaptive)
+    require(credentialBorrowChecked, "live health request exercised credential retirement protection");
   if (view.scene == target && networkDisplayReady()) {
     capture(directory, names[state]);
     stage = 10;
