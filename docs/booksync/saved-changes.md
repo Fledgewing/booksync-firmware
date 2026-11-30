@@ -22,7 +22,7 @@ Near means at least 80% of entry or byte capacity; full means no entry slot or n
 room for the smallest valid record plus its pre-reserved checkpoint (1051 bytes).
 Existing enqueue remains the authority for each concrete record's byte admission.
 No record is evicted. Saved-book opening remains independent of outgoing admission.
-Recovered requires pressure to clear and a lower validated outgoing count. Owner
+Recovered requires pressure to clear and a lower validated outgoing count; it survives refresh until Done acknowledges the message. Owner
 retirement already requires phase acknowledgements plus adapter reconciliation.
 Failure and unknown outcomes retain their journal bytes.
 
@@ -33,7 +33,7 @@ leaves this port unregistered pending the exact reset scope: device/reading
 preferences plus Home layout/reminders, or only BookSync-owned Home/reminders.
 These stores currently publish independently; an all-settings reset needs a
 transaction or generation selector before its Done/Failed claims can be truthful.
-The nine-state task requests a maintainer scope choice through the active session.
+The nine-state task requests a maintainer scope choice through the active session. The three reset scenes and menu entry are not exposed before that service exists. Six queue/downgrade scenes are implemented; no reset success or error capture is fabricated.
 
 Validation: build and run `SavedChangesTest` from the native test CMake project.
 It exercises production journal generations, restart, uncertain attempts, stale

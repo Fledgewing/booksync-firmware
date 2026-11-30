@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "SavedChanges.h"
+
 #include <Logging.h>
+
 #include <limits>
 namespace booksync {
 void SavedChangesSummary::add(const storage::JournalUsage& usage, bool outgoing) {
-  if (!usage.entryLimit || !usage.byteLimit || usage.pending > usage.entryLimit ||
-      usage.bytes > usage.byteLimit || usage.uncertain > usage.pending) {
+  if (!usage.entryLimit || !usage.byteLimit || usage.pending > usage.entryLimit || usage.bytes > usage.byteLimit ||
+      usage.uncertain > usage.pending) {
     valid = false;
     return;
   }
@@ -24,8 +26,9 @@ void SavedChangesSummary::add(const storage::JournalUsage& usage, bool outgoing)
           uint64_t(usage.bytes) * 5 >= uint64_t(usage.byteLimit) * 4;
 }
 CommandStatus SavedChanges::request(SavedChangesRequest request) {
-  if (unsigned(request.action) > unsigned(SavedChangesAction::ResetSettings) ||
-      request.revision != view_.revision || queued_ || syncing_) return CommandStatus::Unavailable;
+  if (unsigned(request.action) > unsigned(SavedChangesAction::DismissRecovered) || request.revision != view_.revision ||
+      queued_ || syncing_)
+    return CommandStatus::Unavailable;
   if ((request.action == SavedChangesAction::ResetSettings && !ports_.reset) ||
       ((request.action == SavedChangesAction::Sync || request.action == SavedChangesAction::Review) && !ports_.sync))
     return CommandStatus::Unavailable;
@@ -42,10 +45,14 @@ void SavedChanges::inspect() {
     view_.waiting = view_.review = 0;
     LOG_ERR("BSQ", "Saved change counts unavailable; retained bytes untouched");
   } else {
+    const bool wasRecovered = view_.state == SavedChangesState::Recovered;
     view_.waiting = value.waiting;
     view_.review = value.review;
-    view_.state = value.full ? SavedChangesState::Full : value.near ? SavedChangesState::Near : SavedChangesState::Ready;
-    if (pressured_ && !value.full && !value.near && value.waiting < before_)
+    view_.state = value.full   ? SavedChangesState::Full
+                  : value.near ? SavedChangesState::Near
+                               : SavedChangesState::Ready;
+    if (!value.full && !value.near &&
+        ((pressured_ && value.waiting < before_) || (wasRecovered && value.waiting == before_)))
       view_.state = SavedChangesState::Recovered;
     pressured_ = value.full || value.near;
     before_ = value.waiting;
@@ -55,7 +62,10 @@ void SavedChanges::inspect() {
 void SavedChanges::work() {
   if (!queued_ || syncing_) return;
   queued_ = false;
-  if (pending_ == SavedChangesAction::ResetSettings) {
+  if (pending_ == SavedChangesAction::DismissRecovered) {
+    if (view_.state == SavedChangesState::Recovered) view_.state = SavedChangesState::Ready;
+    ++view_.revision;
+  } else if (pending_ == SavedChangesAction::ResetSettings) {
     view_.reset = ports_.reset && ports_.reset(ports_.context) ? SettingsResetState::Done : SettingsResetState::Failed;
     if (view_.reset == SettingsResetState::Failed) LOG_ERR("BSQ", "Settings reset not published");
     ++view_.revision;
@@ -68,7 +78,8 @@ void SavedChanges::work() {
       LOG_ERR("BSQ", "Saved change sync unavailable");
       inspect();
     }
-  } else inspect();
+  } else
+    inspect();
 }
 void SavedChanges::settled() {
   syncing_ = false;

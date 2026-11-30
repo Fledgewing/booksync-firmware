@@ -224,7 +224,7 @@ void publishBuddy(LocalState& state) {
 }
 class OfflineLibrary final : public Library {
  public:
-  SavedChangesView savedChanges() const override { return savedChangeService ? savedChangeService->view() : SavedChangesView{}; }
+  SavedChangesView savedChanges() const override { return savedChangeService ? savedChangeService->savedChanges() : SavedChangesView{}; }
   CommandStatus savedChangesAction(SavedChangesRequest request) override {
     return savedChangeService ? savedChangeService->request(request) : CommandStatus::Unavailable;
   }

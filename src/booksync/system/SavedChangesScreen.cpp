@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "SavedChangesScreen.h"
+
+#include <I18n.h>
+#include <Logging.h>
+#include <Memory.h>
+
+#include <cstdio>
+
+#include "CatalogScreen.h"
+#include "activities/Activity.h"
+#include "activities/ActivityManager.h"
+#include "components/BookSyncPresentation.h"
+namespace booksync {
+namespace {
+namespace kit = BookSyncPresentation;
+#ifdef SIMULATOR
+uint32_t paints = 0;
+Rect targets[3];
+SavedChangesScene paintedScene{};
+#endif
+StrId title(SavedChangesScene s) {
+  switch (s) {
+    case SavedChangesScene::Near:
+      return StrId::STR_SAVED_NEAR;
+    case SavedChangesScene::Full:
+      return StrId::STR_SAVED_FULL;
+    case SavedChangesScene::Checking:
+      return StrId::STR_SAVED_CHECKING;
+    case SavedChangesScene::Downgrade:
+      return StrId::STR_SAVED_DOWNGRADE;
+    case SavedChangesScene::Recovered:
+      return StrId::STR_SAVED_RECOVERED;
+    default:
+      return StrId::STR_SAVED_CHANGES;
+  }
+}
+StrId body(SavedChangesScene s) {
+  switch (s) {
+    case SavedChangesScene::Near:
+      return StrId::STR_SAVED_NEAR_BODY;
+    case SavedChangesScene::Full:
+      return StrId::STR_SAVED_FULL_BODY;
+    case SavedChangesScene::Checking:
+      return StrId::STR_SAVED_CHECKING_BODY;
+    case SavedChangesScene::Downgrade:
+      return StrId::STR_SAVED_DOWNGRADE_BODY;
+    case SavedChangesScene::Recovered:
+      return StrId::STR_SAVED_RECOVERED_BODY;
+    default:
+      return StrId::STR_SAVED_CHANGES_BODY;
+  }
+}
+StrId label(SavedChangesScene s, uint8_t i) {
+  switch (s) {
+    case SavedChangesScene::Near:
+      return i ? StrId::STR_BACK : StrId::STR_SAVED_CONNECT;
+    case SavedChangesScene::Full:
+      return i ? StrId::STR_SAVED_USE_BOOKS : StrId::STR_SAVED_VIEW_RECOVERY;
+    case SavedChangesScene::Checking:
+      return StrId::STR_BACK;
+    case SavedChangesScene::Downgrade:
+      return i ? StrId::STR_SAVED_VIEW_RECOVERY : StrId::STR_SAVED_STAY;
+    case SavedChangesScene::Recovered:
+      return StrId::STR_DONE;
+    default:
+      return i ? StrId::STR_SAVED_REVIEW : StrId::STR_HOME_SYNC_NOW;
+  }
+}
+StrId caption(SavedChangesScene s) {
+  switch (s) {
+    case SavedChangesScene::Near:
+    case SavedChangesScene::Downgrade:
+      return StrId::STR_SAVED_BEFORE;
+    case SavedChangesScene::Full:
+      return StrId::STR_SAVED_ATTENTION;
+    case SavedChangesScene::Checking:
+      return StrId::STR_SAVED_NEXT_STEPS;
+    default:
+      return StrId::STR_ACCOUNT_READY;
+  }
+}
+class SavedChangesActivity final : public Activity {
+  Library& library;
+  SavedChangesController controller;
+  SavedChangesScene initial;
+  uint8_t focus = 0;
+  kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  int titleTop() const {
+    const auto f = frame();
+    return f.content().y + f.unit(26);
+  }
+  int bodyTop() const {
+    const auto f = frame();
+    return titleTop() +
+           kit::paragraphHeight(renderer, f, f.content().width, I18N.get(title(controller.scene())), kit::Type::Title) +
+           f.unit(16);
+  }
+  int rowsTop() const {
+    const auto f = frame();
+    return bodyTop() + kit::paragraphHeight(renderer, f, f.content().width, I18N.get(body(controller.scene()))) +
+           f.unit(22);
+  }
+  int rows() const {
+    return controller.scene() == SavedChangesScene::Status      ? 2
+           : controller.scene() == SavedChangesScene::Recovered ? 1
+                                                                : 0;
+  }
+  TouchActionButtons::Layout actionLayout() const {
+    const auto f = frame();
+    return f.actions(rowsTop() + rows() * f.unit(62) + f.unit(16), controller.actions());
+  }
+
+ public:
+  SavedChangesActivity(GfxRenderer& renderer, MappedInputManager& input, Library& library, SavedChangesScene initial)
+      : Activity("SavedChanges", renderer, input), library(library), controller(library), initial(initial) {}
+  void onEnter() override {
+    Activity::onEnter();
+    controller.enterSaved(initial);
+    requestUpdate();
+  }
+  void onExit() override {
+    controller.back();
+#ifdef SIMULATOR
+    for (auto& target : targets) target = Rect{};
+#endif
+    Activity::onExit();
+  }
+  void loop() override {
+    RenderLock lock;
+    bool changed = controller.pollSaved();
+    if (focus >= controller.actions()) focus = 0;
+    int x = 0, y = 0;
+    const bool tapped = mappedInput.wasScreenTapped(x, y);
+    const auto back = frame().back();
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
+        (tapped && x >= back.x && x < back.x + back.width && y >= back.y && y < back.y + back.height))
+      controller.back();
+    else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down)) ||
+             mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) {
+      focus = (focus + 1) % controller.actions();
+      changed = true;
+    } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      controller.activateSaved(focus);
+      changed = true;
+    } else if (tapped) {
+      const int choice = TouchActionButtons::indexAt(actionLayout(), x, y);
+      if (choice >= 0) {
+        controller.activateSaved(choice);
+        changed = true;
+      }
+    }
+    if (!controller.live() && controller.savedBooksRequested()) {
+      CatalogRoute route;
+      route.destination = CatalogDestination::BookList;
+      route.source = WindowSource::OnDevice;
+      std::snprintf(route.caption.data(), route.caption.size(), "%s", tr(STR_SAVED_USE_BOOKS));
+      auto books = createCatalogScreen(renderer, mappedInput, library, route);
+      if (books)
+        activityManager.replaceActivity(std::move(books));
+      else {
+        LOG_ERR("BSQ", "Cannot open saved books");
+        activityManager.popActivity();
+      }
+    } else if (!controller.live())
+      activityManager.popActivity();
+    else if (changed)
+      requestUpdate();
+  }
+  void render(RenderLock&&) override {
+    if (!controller.live()) return;
+    renderer.clearScreen();
+    const auto f = frame();
+    const auto c = f.content();
+    const auto scene = controller.scene();
+    kit::header(renderer, f, tr(STR_SAVED_SUBTITLE));
+    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, I18N.get(caption(scene)));
+    kit::paragraph(renderer, f, Rect{c.x, titleTop(), c.width, f.unit(150)}, I18N.get(title(scene)), kit::Type::Title);
+    kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(180)}, I18N.get(body(scene)));
+    for (int i = 0; i < rows(); ++i) {
+      char count[16];
+      if (controller.view().state == SavedChangesState::Unavailable)
+        std::snprintf(count, sizeof(count), "%s", tr(STR_HOME_UNAVAILABLE));
+      else
+        std::snprintf(count, sizeof(count), "%lu",
+                      static_cast<unsigned long>(i ? controller.view().review : controller.view().waiting));
+      const char* text = I18N.get(i ? StrId::STR_SAVED_NEEDS_REVIEW : StrId::STR_SAVED_WAITING);
+      char numbered[96];
+      if (f.textDevice) {
+        std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, text);
+        text = numbered;
+      }
+      kit::row(renderer, f, f.row(rowsTop() + i * f.unit(62)), text, count);
+    }
+    const char* labels[] = {I18N.get(label(scene, 0)), I18N.get(label(scene, 1))};
+    const auto controls = actionLayout();
+    kit::drawActions(renderer, f, controls, labels, 0, mappedInput.hasTouch() ? -1 : focus);
+    kit::footer(renderer, f, tr(STR_SAVED_CHANGES));
+#ifdef SIMULATOR
+    ++paints;
+    paintedScene = scene;
+    targets[0] = f.back();
+    for (uint8_t i = 0; i < controller.actions(); ++i) targets[i + 1] = controls.buttons[i];
+#endif
+    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  }
+};
+static_assert(sizeof(SavedChangesActivity) <= 384);
+}  // namespace
+void showSavedChanges(GfxRenderer& renderer, MappedInputManager& input, Library& library, SavedChangesScene initial) {
+  // ActivityManager owns one bounded screen/controller allocation, no task,
+  // payload scratch or framebuffer; stack lifetime cannot span activity changes.
+  auto screen = makeUniqueNoThrow<SavedChangesActivity>(renderer, input, library, initial);
+  if (!screen) {
+    LOG_ERR("BSQ", "Cannot allocate saved changes screen");
+    return;
+  }
+  activityManager.pushActivity(std::move(screen));
+}
+#ifdef SIMULATOR
+uint32_t savedChangesPaints() { return paints; }
+SavedChangesScene savedChangesScene() { return paintedScene; }
+bool savedChangesControlCenter(uint8_t i, int& x, int& y) {
+  RenderLock lock;
+  if (i >= 3 || targets[i].width <= 0) return false;
+  x = targets[i].x + targets[i].width / 2;
+  y = targets[i].y + targets[i].height / 2;
+  return true;
+}
+#endif
+}  // namespace booksync

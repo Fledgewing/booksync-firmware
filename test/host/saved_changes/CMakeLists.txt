@@ -1,4 +1,5 @@
 add_executable(SavedChangesTest SavedChangesTest.cpp
+  ${REPO_ROOT}/src/booksync/ui/saved_changes/Controller.cpp
   ${REPO_ROOT}/src/booksync/services/SavedChanges.cpp
   ${REPO_ROOT}/src/booksync/storage/LifecycleJournal.cpp
   ${REPO_ROOT}/src/booksync/storage/FilePublish.cpp)

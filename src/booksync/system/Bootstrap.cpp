@@ -36,6 +36,7 @@
 #include "ReadingGate.h"
 #include "RecentBooksStore.h"
 #include "ReminderSettingsScreen.h"
+#include "SavedChangesScreen.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/LocalLibrary.h"
@@ -155,7 +156,7 @@ class HomeSettingsActivity final : public Activity {
     } else {
       if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down)) ||
           mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) {
-        focus ^= 1;
+        focus = (focus + (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up)) ? 3 : 1)) % 4;
         requestUpdate();
       }
       int x = 0, y = 0;
@@ -168,13 +169,15 @@ class HomeSettingsActivity final : public Activity {
           leaveSettings();
           return;
         }
-        if (x >= safe.x + 24 && x < safe.x + safe.width - 24 && y >= top && y < top + 112) {
+        if (x >= safe.x + 24 && x < safe.x + safe.width - 24 && y >= top && y < top + 224) {
           focus = (y - top) / 56;
           activate = true;
         }
       }
       if (activate) {
-        if (focus == 1)
+        if (focus >= 2)
+          showSavedChanges(renderer, mappedInput, homeLibrary(), focus == 3 ? SavedChangesScene::Downgrade : SavedChangesScene::Status);
+        else if (focus == 1)
           selectRemindersEntry();
         else if (returnEditor) {
           setResult(OptionSelectionResult{0});
@@ -196,9 +199,9 @@ class HomeSettingsActivity final : public Activity {
     renderer.drawText(UI_10_FONT_ID, safe.x + 12, safe.y + 8, tr(STR_BACK));
     renderer.drawText(BITTER_14_FONT_ID, header.x + 12, header.y + 32, tr(STR_SETTINGS_TITLE));
     const int top = header.y + header.height + line + 32;
-    for (unsigned i = 0; i < 2; ++i) {
+    for (unsigned i = 0; i < 4; ++i) {
       renderer.drawRect(safe.x + 24, top + i * 56, safe.width - 48, line + 18, focus == i ? 3 : 1);
-      const char* label = i ? tr(STR_REMINDERS) : tr(STR_HOME_WIDGETS);
+      const char* label = i == 0 ? tr(STR_HOME_WIDGETS) : i == 1 ? tr(STR_REMINDERS) : i == 2 ? tr(STR_SAVED_CHANGES) : tr(STR_SAVED_DOWNGRADE);
       if constexpr (CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
         char numbered[96]{};
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
