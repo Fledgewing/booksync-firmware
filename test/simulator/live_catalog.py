@@ -53,69 +53,19 @@ expected = dict(
     LINKED=len(manifest["books"]) if clean else 1,
 )
 out = root / "reports" / profile / "live-catalog"
-out.mkdir(parents=True, exist_ok=True)
+if out.exists():
+    shutil.rmtree(out)
+out.mkdir(parents=True)
 with tempfile.TemporaryDirectory(prefix="booksync-live-catalog-") as directory:
     sd = Path(directory) / "sd"
     sd.mkdir()
     shutil.copyfile(
         catalog / "library" / manifest["books"][1]["file"], sd / "Synthetic.epub"
     )
-    if clean and not os.environ.get("BOOKSYNC_REALISTIC_COVERS"):
-        import struct
-
+    if clean:
         for i, book in enumerate(manifest["books"]):
-            name = "/Synthetic.epub" if i == 1 else "/" + book["file"]
             if i != 1:
-                shutil.copyfile(catalog / "library" / book["file"], sd / name[1:])
-            # Native cover cache, produced as a small valid one-bit BMP fixture.
-            h = 14695981039346656037
-            for byte in name.encode():
-                h = ((h ^ byte) * 1099511628211) & ((1 << 64) - 1)
-            cache = sd / ".crosspoint" / ("epub_" + str(h))
-            cache.mkdir(parents=True, exist_ok=True)
-            # Preserve the owned EPUB's actual gray cover, rather than making
-            # every cached image a synthetic stipple pattern. The owned kit's
-            # PNG contract is 8-bit grayscale with filter zero.
-            import zipfile, zlib
-
-            with zipfile.ZipFile(catalog / "library" / book["file"]) as epub:
-                if "OEBPS/cover.png" not in epub.namelist():
-                    continue
-                png = epub.read("OEBPS/cover.png")
-            width, height, depth, color = struct.unpack(">IIBB", png[16:26])
-            assert depth == 8 and color == 0
-            offset = 8
-            compressed = b""
-            while offset < len(png):
-                length = struct.unpack(">I", png[offset : offset + 4])[0]
-                if png[offset + 4 : offset + 8] == b"IDAT":
-                    compressed += png[offset + 8 : offset + 8 + length]
-                offset += length + 12
-            gray = zlib.decompress(compressed)
-            assert len(gray) == (width + 1) * height and all(
-                gray[y * (width + 1)] == 0 for y in range(height)
-            )
-            data = bytearray(3072)
-            for y in range(192):
-                for x in range(128):
-                    if (
-                        gray[
-                            (191 - y) * height // 192 * (width + 1)
-                            + 1
-                            + x * width // 128
-                        ]
-                        >= 128
-                    ):
-                        data[y * 16 + x // 8] |= 0x80 >> (x % 8)
-            pixels = bytes(data)
-            header = struct.pack(
-                "<2sIHHI", b"BM", 62 + len(pixels), 0, 0, 62
-            ) + struct.pack(
-                "<IiiHHIIiiII", 40, 128, 192, 1, 1, 0, len(pixels), 0, 0, 2, 0
-            )
-            (cache / "thumb_128x192_v2.bmp").write_bytes(
-                header + b"\0\0\0\0" + b"\xff\xff\xff\0" + pixels
-            )
+                shutil.copyfile(catalog / "library" / book["file"], sd / book["file"])
 
     (sd / "LocalOnly.txt").write_text("Unlinked local book.\n")
     (sd / ".crosspoint" / "retained").mkdir(parents=True)
@@ -135,10 +85,14 @@ with tempfile.TemporaryDirectory(prefix="booksync-live-catalog-") as directory:
         BOOKSYNC_LIVE_CATALOG_CAPTURES=str(out),
         BOOKSYNC_KIT_GEOMETRY=str(out / "kit-geometry.txt"),
     )
-    if os.environ.get("BOOKSYNC_REALISTIC_COVERS"):
+    if clean and profile != "simulator-X3":
+        # Always use the actual native decoder/cache generator. The old Python
+        # fixture writer hard-thresholded seed gray bands into solid B/W bars.
+        env["BOOKSYNC_REALISTIC_COVERS"] = "1"
         env["BOOKSYNC_NATIVE_COVER_PATHS"] = "\n".join(
             "/Synthetic.epub" if i == 1 else "/" + book["file"]
             for i, book in enumerate(manifest["books"])
+            if book.get("cover", True)
         )
     env.update({"BOOKSYNC_EXPECT_" + k: str(v) for k, v in expected.items()})
     run = subprocess.run(
@@ -177,9 +131,14 @@ with tempfile.TemporaryDirectory(prefix="booksync-live-catalog-") as directory:
             "Synthetic copy" in s or re.search(r"\b[0-9a-f]{16,}\b", s) for s in labels
         ), labels
     author_trace = (out / "authors.kit.txt").read_text().splitlines()
-    assert f"pagination 1 {(expected['AUTHORS'] + 2) // 3} 1" in author_trace, (
-        author_trace
-    )
+    if expected["AUTHORS"] > 3:
+        assert f"pagination 1 {(expected['AUTHORS'] + 2) // 3} 1" in author_trace, (
+            author_trace
+        )
+    else:
+        assert not any(line.startswith("pagination ") for line in author_trace), (
+            author_trace
+        )
     # F36c uses the shared kit: its geometry contains measured ink, while this
     # diagnostic records the exact translated strings sent to the renderer.
     series = (out / "series-group-context.kit.txt").read_text().splitlines()

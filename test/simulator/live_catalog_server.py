@@ -19,6 +19,22 @@ base = "http://127.0.0.1:" + str(ports["app"])
 catalog = Path(os.environ.get("BOOKSYNC_REVIEW_CATALOG", str(state)))
 manifest = json.loads((catalog / "manifest.json").read_text())
 admin = kit.Admin(base=base, token=(state / "admin-token").read_text().strip())
+# A retained token can expire between review rounds. Renew only in memory;
+# Admin.sign_in() would persist it, which this review helper must never do.
+status, _ = kit.request(
+    "GET", base + "/api/v1/libraries", {"Authorization": "Bearer " + admin.token}
+)
+if status == 401:
+    status, body = kit.request(
+        "POST",
+        base + "/api/v1/auth/login",
+        payload={"username": kit.ENV["E2E_USER"], "password": kit.ENV["E2E_PASSWORD"]},
+    )
+    if status != 200:
+        raise RuntimeError("Owned review server admin login failed")
+    admin.token = json.loads(body)["accessToken"]
+else:
+    assert status == 200
 run_id = uuid.uuid4().hex[:10]
 folder = "/data/review-library-" + run_id
 containers = subprocess.check_output(
