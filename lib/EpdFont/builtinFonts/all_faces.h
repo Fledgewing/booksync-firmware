@@ -52,3 +52,7 @@
 #include <builtinFonts/booksync_body_bold.h>
 #include <builtinFonts/booksync_label_bold.h>
 #include <builtinFonts/booksync_value_regular.h>
+
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+#include <builtinFonts/booksync_title_bold.h>
+#endif

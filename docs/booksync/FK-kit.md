@@ -16,7 +16,15 @@ places “Tap a choice” at the left and “BookSync 0.12” at the right.
 The kit intentionally avoids `CompactHeader`/theme status reads because these
 Library screens must render cached presentation values only.
 
-Types reuse Bitter titles and the installed X3 sans title. Six compact Inter
+Pro/Classic titles use a dedicated bold Bitter face at 28px (14pt at 144 DPI),
+generated with `--booksync-title-only`. Previously `BITTER_14_FONT_ID` used the
+reader's 150-DPI conversion (29.17px), enough to wrap mockup headings. Both CSS
+and the kit use zero title tracking; the mockup content is 444px and native
+bezel-safe content can be slightly narrower. The mockup browser resolves its
+serif stack to Iowan Old Style; Bitter remains the existing firmware serif,
+so glyph shapes are not an exact face match. Do not label that as an approved
+deviation. Reader fonts and converter defaults are unchanged.
+X3 retains its installed sans title. Six compact Inter
 role faces come from the retained TTF/converter (`--booksync-only`): body/brand
 18px, labels/actions about 17px, values 14px, and captions/sections 12px. An explicit 144-DPI
 conversion maps 9pt/6pt to the mockup's 18px/12px; labels use the retained 150-DPI
@@ -24,9 +32,12 @@ conversion maps 9pt/6pt to the mockup's 18px/12px; labels use the retained 150-D
 The converter's existing 150-DPI and 2/15 defaults remain unchanged.
 
 Latin/punctuation glyphs are generated once. Existing UI fallback faces retain
-international-script coverage without duplicating those tables. Six immutable
-glyph tables stay in flash. Four startup font-family registrations add four
-renderer-map nodes (one shared lifetime, rather than per-screen ownership).
+international-script coverage without duplicating those tables. Seven immutable
+glyph tables stay in flash on Pro/Classic (six on X3). Five startup font-family
+registrations on Pro/Classic (four on X3) add the corresponding renderer-map nodes (one shared lifetime, rather than per-screen ownership).
+The title family reuses the existing UI fallback for other scripts. Its single
+map node is allocated once at renderer startup because registrations must live
+for the renderer's lifetime; no per-screen allocation is needed.
 No font cache, additional framebuffer or task is introduced.
 Text scratch is bounded to 128 bytes. The dormant linker anchor retains all
 components in physical size measurements before screen migration. The existing
@@ -44,3 +55,14 @@ When hardware verification is later authorized: on X4 Pro, Classic and X3 open
 Your server via the service picker, move focus through rows/actions and use
 Back. Expect the same rounded/square profile treatment and unchanged navigation.
 No EPUB cache reset is needed. This slice uses simulator/build validation only.
+
+The component scenario also measures the pinned queue-full, update-space,
+update-board and search-unsupported headings with the production font and
+`paragraphHeight`: all must fit one line in native content, and must wrap in a
+half-width negative control. The Series no-eligible dialog uses its own sans
+`UI_12_FONT_ID`, not this title role; its parity difference needs a separate fix.
+
+Hardware follow-up (not performed): on Pro and Classic open the full saved-change
+queue and Settings → Updates space/board errors. Expect each long heading to
+remain on one line and controls to remain reachable; verify X3 headings and
+navigation are unchanged. No EPUB cache reset is needed.

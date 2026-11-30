@@ -5,9 +5,21 @@ set -e
 cd "$(dirname "$0")"
 
 case "${1:-}" in
-  ""|--ui-only|--booksync-only|--series-only) ;;
-  *) echo "Usage: $0 [--ui-only|--booksync-only|--series-only]" >&2; exit 2 ;;
+  ""|--ui-only|--booksync-only|--booksync-title-only) ;;
+  *) echo "Usage: $0 [--ui-only|--booksync-only|--booksync-title-only]" >&2; exit 2 ;;
 esac
+
+# BookSync titles use the mockup's 28 CSS pixels, not the retained reader's
+# 14pt at 150 DPI (29.17px). Keep reader assets and converter defaults intact.
+if [[ "${1:-}" == "--booksync-title-only" ]]; then
+  "${PYTHON:-python3}" fontconvert.py booksync_title_bold 14 --dpi 144 --bw-threshold 8 \
+    --no-default-intervals --additional-intervals 0x0020,0x017F \
+    --additional-intervals 0x2000,0x206F \
+    ../builtinFonts/source/Bitter/Bitter-Bold.ttf \
+    > ../builtinFonts/booksync_title_bold.h.tmp
+  mv ../builtinFonts/booksync_title_bold.h.tmp ../builtinFonts/booksync_title_bold.h
+  exit 0
+fi
 
 # FK compact UI faces reuse the retained font source/converter. These are not
 # reader-selectable families; only the BookSync presentation registers them.

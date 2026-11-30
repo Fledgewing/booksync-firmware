@@ -93,7 +93,8 @@ Frame frame(const GfxRenderer& r, bool touch, bool textDevice) {
 int font(Type type, bool textDevice) {
   switch (type) {
     case Type::Title:
-      return textDevice ? UI_12_FONT_ID : BITTER_14_FONT_ID;
+      // CSS .title is 28px. BITTER_14 is a 29.17px reader face at 150 DPI.
+      return textDevice ? UI_12_FONT_ID : BOOKSYNC_TITLE_FONT_ID;
     case Type::Label:
       return BOOKSYNC_LABEL_FONT_ID;
     case Type::SurfaceTitle:

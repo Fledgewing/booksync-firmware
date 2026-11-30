@@ -16,6 +16,25 @@ inline bool tick() {
   RenderLock lock;
   const auto f = kit::frame(renderer, mappedInputManager.hasTouch(), gpio.deviceIsX3());
   const auto c = f.content();
+  // Pinned Orbify mockups.html c8c514c5: .title is bold 28px with no
+  // tracking, inside 480 - 2*18 = 444px. Exercise production measurement
+  // and wrapping; checking only clip bounds would accept the old two lines.
+  if (!f.textDevice) {
+    static const char* const headings[] = {"No room for more saved changes",
+                                          "Not enough space for the update",
+                                          "This update is for another reader",
+                                          "Search is unavailable for this file"};
+    const int id = kit::font(kit::Type::Title);
+    const int line = std::max(renderer.getLineHeight(id), f.unit(34));
+    for (const char* heading : headings) {
+      const int width = renderer.getTextWidth(id, heading, EpdFontFamily::BOLD);
+      const int height = kit::paragraphHeight(renderer, f, c.width, heading, kit::Type::Title);
+      std::printf("heading: width=%d available=%d lines=%d %s\n", width, c.width, height / line, heading);
+      if (width <= 0 || width > c.width || height != line) std::_Exit(42);
+      // Negative control: narrowing the real container must still wrap.
+      if (kit::paragraphHeight(renderer, f, width / 2, heading, kit::Type::Title) <= line) std::_Exit(43);
+    }
+  }
   const char* names[] = {"header-footer", "rows", "actions-stacked", "actions-pair", "type", "sections"};
   std::filesystem::create_directories(out);
   for (unsigned i = 0; i < 6; ++i) {

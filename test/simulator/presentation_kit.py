@@ -51,6 +51,9 @@ def main(profile):
                              text=True, capture_output=True, timeout=90)
         (out / 'scenario.log').write_text(run.stdout + run.stderr)
         assert run.returncode == 0 and 'BookSync FK kit PASS' in run.stdout + run.stderr, out
+    if profile != 'simulator-X3':
+        assert run.stdout.count('heading: width=') == 4, run.stdout
+        assert run.stdout.count('lines=1 ') == 4, run.stdout
     assert len(list(out.glob('*.pgm'))) == 6
     frames, texts = check_geometry(geometry)
     (out / 'metrics.json').write_text(json.dumps({

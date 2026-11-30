@@ -281,6 +281,13 @@ EpdFontFamily booksyncLabelFamily =
 EpdFont booksyncValueRegular(&booksync_value_regular);
 EpdFontFamily booksyncValueFamily = EpdFontFamily(&booksyncValueRegular).withFallbackFonts(&smallFont, &smallFont);
 
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+// One shared startup registration; immutable title bitmaps stay in flash.
+EpdFont booksyncTitleBold(&booksync_title_bold);
+EpdFontFamily booksyncTitleFamily =
+    EpdFontFamily(&booksyncTitleBold, &booksyncTitleBold).withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
+#endif
+
 const char* resetReasonName(const esp_reset_reason_t reason) {
   switch (reason) {
     case ESP_RST_POWERON:
@@ -1386,6 +1393,9 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(BOOKSYNC_CAPTION_FONT_ID, booksyncCaptionFamily);
   renderer.insertFont(BOOKSYNC_LABEL_FONT_ID, booksyncLabelFamily);
   renderer.insertFont(BOOKSYNC_VALUE_FONT_ID, booksyncValueFamily);
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+  renderer.insertFont(BOOKSYNC_TITLE_FONT_ID, booksyncTitleFamily);
+#endif
   renderer.insertFont(SERIES_NUMBER_FONT_ID, seriesNumberFontFamily);
   // Network screens can return Home without another reboot. Keep the lookup
   // callback available for the next reader, without loading font data here.
