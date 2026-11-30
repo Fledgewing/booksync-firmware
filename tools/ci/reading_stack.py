@@ -120,3 +120,7 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/WordWorker.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Buddy.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Highlight.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/NextStop.cpp")
+
+# C3 update selection is member storage, never a Release-sized stack temporary.
+env.AddBuildMiddleware(bounded_reading_frame, "*/UpdateFlow.cpp")
+env.AddBuildMiddleware(finish_frames, "*/system/Update.cpp")

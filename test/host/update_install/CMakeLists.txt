@@ -1,4 +1,5 @@
-add_executable(BookSyncUpdateInstallTest UpdateInstallTest.cpp
+add_executable(BookSyncUpdateInstallTest UpdateInstallTest.cpp UpdateFlowTest.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateFlow.cpp
   ${REPO_ROOT}/src/booksync/system/Update.cpp
   ${REPO_ROOT}/src/booksync/system/Diagnostics.cpp
   ${REPO_ROOT}/src/booksync/system/ReadingGate.cpp
