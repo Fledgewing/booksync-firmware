@@ -4366,8 +4366,17 @@
       "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals.",
       "role": "hal-wrapper"
     },
+    "lib/hal/HalHttp.cpp": {
+      "role": "retained-hal",
+      "includes": [
+        "HalHttp.h",
+        "HalHttpOpen.h"
+      ],
+      "rationale": "Generic bounded HTTP cursor implementation stays in the HAL. Physical SDK streaming has its own visible 2304-byte frame gate on the existing 6144-byte worker; native profiles share the exact inline body."
+    },
     "lib/hal/HalHttp.h": {
       "includes": [
+        "HalHttpOpen.h",
         "HalStorage.h",
         "Logging.h",
         "Memory.h",
@@ -4376,8 +4385,15 @@
         "string",
         "string_view"
       ],
-      "rationale": "F46a/F46c1 generic SDK HTTP wrapper owns bounded verified-framing response spooling, known-length streamed request upload and cancellation, with a fallible worker-session client and no protocol/account policy. Header-only for native profiles that replace board HAL sources.",
+      "rationale": "F46a/F46c1 generic SDK HTTP wrapper owns bounded verified-framing response spooling, known-length streamed request upload and cancellation, with a fallible worker-session client and no protocol/account policy. Header-only for native profiles that replace board HAL sources. Physical SDK streaming is instantiated once in the measured HAL translation unit; application frame gates remain unchanged.",
       "role": "hal-wrapper"
+    },
+    "lib/hal/HalHttpOpen.h": {
+      "role": "retained-hal",
+      "includes": [
+        "HalHttp.h"
+      ],
+      "rationale": "Generic bounded HTTP cursor implementation stays in the HAL. Physical SDK streaming has its own visible 2304-byte frame gate on the existing 6144-byte worker; native profiles share the exact inline body."
     },
     "lib/hal/HalPowerManager.cpp": {
       "includes": [

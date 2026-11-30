@@ -35,7 +35,7 @@ class UpdateSession final {
   UpdateNetwork source;
   Update policy;
   UpdateFlow flow;
-  static Device initialize(NativePort& port, bool& ready) {
+  static const Device& initialize(NativePort& port, bool& ready) {
     ready = port.initialize();
     return port.device();
   }
@@ -57,7 +57,7 @@ class UpdateSession final {
     return out;
   }
   static void attempted(void*) { attemptedThisBoot = true; }
-  static NativeConfig configuration(Descriptor build, UpdateSession* self) {
+  __attribute__((noinline)) static NativeConfig configuration(const Descriptor& build, UpdateSession* self) {
     NativeConfig c{build, update_signature::kRootHex, self, state, attempted};
 #ifdef SIMULATOR
     if (scenario.slots) {
@@ -73,7 +73,7 @@ class UpdateSession final {
 #endif
     return {version::product(), update_pick::versionOf(version::releaseTag())};
   }
-  UpdateSession(uint32_t id, HalUpdateIo& io, Descriptor build)
+  __attribute__((noinline)) UpdateSession(uint32_t id, HalUpdateIo& io, const Descriptor& build)
       : owner(id),
         native(io, configuration(build, this)),
         source({initialize(native, ready), update_pick::Channel::Preview}
@@ -121,6 +121,34 @@ class UpdateSession final {
       native.selectRelease(source.selection());
     flow.tick(shown);
   }
+  __attribute__((noinline)) void restoreState() {
+    bool recovered = false;
+    if (!attemptedThisBoot && (!reconciledThisBoot || revisitResult)) {
+      recovered = flow.recover();
+      reconciledThisBoot = true;
+      revisitResult = false;
+    }
+    if (!recovered && !attemptedThisBoot && childOffer) {
+      const auto device = native.device();
+      const auto& offer = *childOffer;
+      if (update_signature::checkDownload(
+              device.root, update_signature::kMinSerial, offer.tagName, offer.firmwareUrl, offer.firmwareSha256,
+              offer.firmwareSigned ? offer.firmwareSignature : nullptr, device.stem) == update_signature::Result::Ok)
+        recovered = flow.resumeOffer(offer, !source.spaceFor(offer.firmwareSize));
+    }
+    childOffer.reset();
+    childPrepared = false;
+    if (!recovered && !attemptedThisBoot) {
+      // Selection workspace already belongs to the serial source. A cached record
+      // remains provisional until NativePort/F32 re-inspect the actual image.
+      if (source.restoreSelection()) {
+        const auto& selected = source.selection();
+        native.selectRelease(selected);
+        recovered = flow.restore(selected);
+      }
+      // An explicit Check now action starts the first network request.
+    }
+  }
 };
 static_assert(sizeof(UpdateSession) <= 20 * 1024);
 // Session buffers exceed either ESP task stack. One fallible foreground lifetime
@@ -153,32 +181,7 @@ bool beginUpdates() {
   session = std::move(candidate);
   bindUpdates({session.get(), [](void* p) { return static_cast<UpdateSession*>(p)->value(); },
                [](void* p, UpdateRequest r) { return static_cast<UpdateSession*>(p)->command(r); }});
-  bool recovered = false;
-  if (!attemptedThisBoot && (!reconciledThisBoot || revisitResult)) {
-    recovered = session->flow.recover();
-    reconciledThisBoot = true;
-    revisitResult = false;
-  }
-  if (!recovered && !attemptedThisBoot && childOffer) {
-    const auto device = session->native.device();
-    const auto& offer = *childOffer;
-    if (update_signature::checkDownload(device.root, update_signature::kMinSerial, offer.tagName, offer.firmwareUrl,
-                                        offer.firmwareSha256, offer.firmwareSigned ? offer.firmwareSignature : nullptr,
-                                        device.stem) == update_signature::Result::Ok)
-      recovered = session->flow.resumeOffer(offer, !session->source.spaceFor(offer.firmwareSize));
-  }
-  childOffer.reset();
-  childPrepared = false;
-  if (!recovered && !attemptedThisBoot) {
-    // Selection workspace already belongs to the serial source. A cached record
-    // remains provisional until NativePort/F32 re-inspect the actual image.
-    if (session->source.restoreSelection()) {
-      const auto& source = session->source.selection();
-      session->native.selectRelease(source);
-      recovered = session->flow.restore(source);
-    }
-    // An explicit Check now action starts the first network request.
-  }
+  session->restoreState();
   return true;
 }
 void prepareUpdateChild() {

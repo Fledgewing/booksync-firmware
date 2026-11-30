@@ -15,6 +15,7 @@
 #include "booksync/system/UpdateStage.h"
 #include "booksync/system/Worker.h"
 namespace updateUiScenario {
+inline unsigned tickNumber = 0;
 using namespace booksync;
 using namespace booksync::update;
 inline void require(bool b, const char* text) { recoveryScenario::require(b, text); }
@@ -148,6 +149,7 @@ inline bool press(unsigned choice) {
   // One physical release per observed control. Repeating a queued Confirm on
   // the next loop would activate the next screen's default action (e.g. Back).
   static uint64_t lastRevision = 0;
+  static unsigned lastTick = 0;
   static unsigned lastChoice = 99, lastFocus = 99;
   static bool lastMenu = false, lastDetails = false;
 
@@ -156,8 +158,9 @@ inline bool press(unsigned choice) {
   const auto focus = updateFocusedChoice();
   const bool menu = updateMenuVisible(), details = updateDetailsVisible();
   if (revision == lastRevision && choice == lastChoice && focus == lastFocus && menu == lastMenu &&
-      details == lastDetails)
+      details == lastDetails && tickNumber - lastTick < 4)
     return false;
+  lastTick = tickNumber;
   lastRevision = revision;
   lastChoice = choice;
   lastFocus = focus;
@@ -194,6 +197,7 @@ inline bool tick() {
   static uint64_t revision = 0;
 
   ++frame;
+  ++tickNumber;
   mappedInputManager.simulatorClearInputFrame();
   require(frame < 20000, "update scenario timeout");
   if (frame == 5) {
@@ -375,9 +379,10 @@ inline bool tick() {
       step = 10;
   }
   if (step == 1 && updateMenuVisible()) {
-    if (press(1)) step = 2;
+    press(1);
     return true;
   }
+  if (step == 1 && v.screen == UpdateScreen::Rollback) step = 2;
   if (step == 2 && v.screen == UpdateScreen::Rollback) {
     press(1);
     return true;

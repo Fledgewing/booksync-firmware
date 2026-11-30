@@ -67,7 +67,7 @@ struct Ports {
 // the serial main-loop owner, after F11 drains all network/display ownership.
 class Update final {
  public:
-  Update(Ports ports, Device device, Diagnostics& diagnostics)
+  Update(const Ports& ports, const Device& device, Diagnostics& diagnostics)
       : ports_(ports), device_(device), diagnostics_(diagnostics) {}
   Update(const Update&) = delete;
   Update& operator=(const Update&) = delete;

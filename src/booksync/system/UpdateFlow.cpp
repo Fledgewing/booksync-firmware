@@ -8,7 +8,8 @@
 #include <limits>
 
 namespace booksync::update {
-UpdateFlow::UpdateFlow(Update& policy, FlowPorts ports, version::Identity installed, update_pick::Channel channel)
+UpdateFlow::UpdateFlow(Update& policy, const FlowPorts& ports, version::Identity installed,
+                       update_pick::Channel channel)
     : policy_(policy), ports_(ports), installed_(installed), channel_(channel) {
   snprintf(view_.installed, sizeof(view_.installed), "%s", installed.product ? installed.product : "");
   view_.revision = 1;

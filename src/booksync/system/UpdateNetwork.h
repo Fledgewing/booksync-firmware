@@ -8,7 +8,7 @@
 namespace booksync::update {
 class UpdateNetwork final {
  public:
-  explicit UpdateNetwork(FetchConfig config
+  explicit UpdateNetwork(const FetchConfig& config
 #ifdef SIMULATOR
                          ,
                          FetchIo scripted = {}

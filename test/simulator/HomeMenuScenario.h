@@ -106,14 +106,18 @@ inline bool tick() {
   if (f == 12 || f == 14) release(mappedInputManager.menuButton(Button::Down));
   if (f == 16) release(Button::Confirm);
   if (f == 20) {
-    check(activityManager.isCurrentActivityNamed("Settings"), "full device Settings opens");
+    check(activityManager.isCurrentActivityNamed("BookSync device settings"), "owned device Settings opens");
     capture(directory, "device-settings");
   }
   if (f == 22) mappedInputManager.simulatorInjectPress(Button::Back);
   if (f == 23) release(Button::Back);
   if (f == 26) {
-    check(activityManager.isHomeActivity(), "Settings Back returns Home");
+    check(activityManager.isCurrentActivityNamed("Settings"), "owned Settings Back returns Home menu");
     check(adapter.calls.load() == 0, "no sync before user request");
+    release(Button::Back);
+  }
+  if (f == 28) {
+    check(activityManager.isHomeActivity(), "Home menu Back returns Home");
     release(mappedInputManager.menuButton(Button::Right));
   }
   if (f == 30 || f == 32 || f == 34) release(mappedInputManager.menuButton(Button::Down));

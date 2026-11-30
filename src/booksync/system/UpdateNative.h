@@ -15,10 +15,10 @@ struct NativeConfig {
 // Network producer must be joined before F32 calls this serial owner.
 class NativePort final {
  public:
-  NativePort(HalUpdateIo& io, NativeConfig config) : io_(io), config_(config) {}
+  NativePort(HalUpdateIo& io, const NativeConfig& config) : io_(io), config_(config) {}
   ~NativePort();
   __attribute__((used, noinline)) bool initialize();
-  Device device() const { return device_; }
+  const Device& device() const { return device_; }
   Ports ports();
   void selectRelease(const Feed::Release&);
   void progress(size_t& done, size_t& total) const {
