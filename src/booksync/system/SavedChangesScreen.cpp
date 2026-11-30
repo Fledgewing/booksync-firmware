@@ -7,9 +7,12 @@
 
 #include <cstdio>
 
+#include "AccountScreen.h"
 #include "CatalogScreen.h"
+#include "NetworkPhase.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "booksync/system/Memory.h"
 #include "components/BookSyncPresentation.h"
 namespace booksync {
 namespace {
@@ -85,6 +88,7 @@ class SavedChangesActivity final : public Activity {
   SavedChangesController controller;
   SavedChangesScene initial;
   uint8_t focus = 0;
+  bool wasReading = true;
   kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   int titleTop() const {
     const auto f = frame();
@@ -116,19 +120,29 @@ class SavedChangesActivity final : public Activity {
       : Activity("SavedChanges", renderer, input), library(library), controller(library), initial(initial) {}
   void onEnter() override {
     Activity::onEnter();
+    // Reuse #112's non-reading ownership after X3 replaces Home. Never
+    // admit over a retained reader anywhere on the ActivityManager stack.
+    wasReading = networkAdmission().isReading();
+    setNetworkReading(activityManager.isReaderActivity() || !installNetworkMemory());
     controller.enterSaved(initial);
     requestUpdate();
   }
   void onExit() override {
     controller.back();
+    setNetworkReading(wasReading);
 #ifdef SIMULATOR
     for (auto& target : targets) target = Rect{};
 #endif
     Activity::onExit();
   }
   void loop() override {
+    if (!networkDisplayReady()) return;
     RenderLock lock;
     bool changed = controller.pollSaved();
+    if (controller.takeSavedAccount()) {
+      showServiceChoice(renderer, mappedInput, library);
+      return;
+    }
     if (focus >= controller.actions()) focus = 0;
     int x = 0, y = 0;
     const bool tapped = mappedInput.wasScreenTapped(x, y);
@@ -164,8 +178,14 @@ class SavedChangesActivity final : public Activity {
       }
     } else if (!controller.live())
       activityManager.popActivity();
-    else if (changed)
-      requestUpdate();
+    else if (changed) {
+      if (controller.scene() == SavedChangesScene::Checking) {
+        // Paint before next main-loop admission can lend C3's only framebuffer.
+        lock.unlock();
+        activityManager.requestUpdateAndWait();
+      } else
+        requestUpdate();
+    }
   }
   void render(RenderLock&&) override {
     if (!controller.live()) return;

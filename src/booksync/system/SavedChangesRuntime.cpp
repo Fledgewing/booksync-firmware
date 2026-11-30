@@ -16,7 +16,11 @@ bool requestSavedSync(void*) { return offlineLibrary().submit(Intent::Sync) == C
 SavedChanges service{{nullptr, inspect, requestSavedSync, nullptr}};
 }  // namespace
 void savedChangesTick() {
-  bindSavedChanges(&service);
+  static bool bound = false;
+  if (!bound) {
+    bindSavedChanges(&service);
+    bound = true;
+  }
   if (networkAdmission().isReading() || !networkAdmission().storageIdle() || librarySyncBusy()) return;
   RenderLock lock;
   service.work();

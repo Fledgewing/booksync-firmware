@@ -14,6 +14,7 @@
 #include "booksync/services/SyncOwner.h"
 #include "booksync/storage/SavedChangesScan.h"
 #include "booksync/system/Bootstrap.h"
+#include "booksync/system/NetworkPhase.h"
 #include "booksync/system/SavedChangesScreen.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
@@ -86,7 +87,9 @@ inline bool tick() {
       require(runtime.journal.attempt(1, LifecyclePhase::Match) == JournalResult::Ok, "uncertain one");
       require(runtime.journal.attempt(2, LifecyclePhase::Match) == JournalResult::Ok, "uncertain two");
     }
-    bindSavedChanges(&runtime.service);
+    // First three states use the boot-composed production runtime, with real
+    // SD records. Only remote confirmation is replaced for the owner phase.
+    if (f >= 74) bindSavedChanges(&runtime.service);
     runtime.service.work();
   }
   auto key = [](MappedInputManager::Button button) { mappedInputManager.simulatorInjectRelease(button); };
@@ -98,8 +101,9 @@ inline bool tick() {
   if (f == 24) key(MappedInputManager::Button::Confirm);
   if (f == 32) {
     require(savedChangesScene() == SavedChangesScene::Status, "Settings reaches saved changes");
-    require(runtime.service.savedChanges().waiting == 18 && runtime.service.savedChanges().review == 2,
-            "journal confirmed counts");
+    require(!networkAdmission().isReading(), "non-reading saved-change admission");
+    require(offlineLibrary().savedChanges().waiting == 18 && offlineLibrary().savedChanges().review == 2,
+            "production runtime journal confirmed counts");
     capture(directory, "queue-status");
   }
   if (f == 36 || f == 56 || f == 88 || f == 108 || f == 124) key(MappedInputManager::Button::Back);

@@ -22,7 +22,7 @@ void SavedChangesController::adoptSaved() {
 }
 void SavedChangesController::enterSaved(SavedChangesScene scene) {
   live_ = true;
-  savedBooks_ = false;
+  savedBooks_ = syncRequested_ = account_ = false;
   value_ = library_.savedChanges();
   scene_ = scene;
   if (scene == SavedChangesScene::Status) {
@@ -35,6 +35,10 @@ bool SavedChangesController::pollSaved() {
   const auto next = library_.savedChanges();
   if (next.revision == value_.revision) return false;
   value_ = next;
+  if (syncRequested_) {
+    account_ = value_.state != SavedChangesState::Checking;
+    syncRequested_ = false;
+  }
   if (scene_ != SavedChangesScene::Downgrade) adoptSaved();
   return true;
 }
@@ -69,6 +73,6 @@ void SavedChangesController::activateSaved(uint8_t choice) {
   }
   const auto action =
       scene_ == SavedChangesScene::Status && choice == 0 ? SavedChangesAction::Sync : SavedChangesAction::Review;
-  library_.savedChangesAction({value_.revision, action});
+  syncRequested_ = library_.savedChangesAction({value_.revision, action}) == CommandStatus::Accepted;
 }
 }  // namespace booksync

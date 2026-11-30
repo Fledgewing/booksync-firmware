@@ -38,6 +38,12 @@ The nine-state task requests a maintainer scope choice through the active sessio
 Validation: build and run `SavedChangesTest` from the native test CMake project.
 It exercises production journal generations, restart, uncertain attempts, stale
 commands, byte/entry capacity, rejection preservation and acknowledged retirement.
+The simulator first opens the boot-composed production service through Settings,
+then substitutes only the confirming remote/owner session for reconciliation.
+The screen borrows non-reading admission with the same lifecycle pattern as #112,
+refuses admission over a retained reader, and paints Checking synchronously before
+the next loop can lend C3's sole framebuffer. Missing sync setup routes to the
+existing Library service picker.
 
 Maintainer hardware verification (no device used during implementation): open
 Settings -> Saved changes on X4 Pro, X4 Classic and X3. With offline captured work,

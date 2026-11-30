@@ -8,7 +8,7 @@ constexpr PublishPaths paths{"/queue", "/queue.tmp", "/queue.bak"};
 struct SavedChangesTest : testing::Test {
   LifecycleJournal journal{paths, {16000, 5}};
   unsigned syncs = 0, resets = 0;
-  bool resetOk = true;
+  bool resetOk = true, syncOk = true;
   SavedChanges service{{this, inspect, sync, reset}};
   static bool inspect(void* raw, SavedChangesSummary& out) {
     JournalUsage usage;
@@ -18,8 +18,9 @@ struct SavedChangesTest : testing::Test {
     return true;
   }
   static bool sync(void* raw) {
-    ++static_cast<SavedChangesTest*>(raw)->syncs;
-    return true;
+    auto& self = *static_cast<SavedChangesTest*>(raw);
+    ++self.syncs;
+    return self.syncOk;
   }
   static bool reset(void* raw) {
     auto& self = *static_cast<SavedChangesTest*>(raw);
@@ -194,4 +195,21 @@ TEST_F(SavedChangesTest, ControllerUsesLiveServiceRevisionsAndNeverTreatsAccepta
   service.settled();
   service.work();
   EXPECT_FALSE(controller.pollSaved());
+}
+
+TEST_F(SavedChangesTest, MissingConfiguredSyncOffersExistingAccountRouteOnce) {
+  append();
+  service.work();
+  syncOk = false;
+  SavedLibrary library(service);
+  SavedChangesController controller(library);
+  controller.enterSaved(SavedChangesScene::Status);
+  service.work();
+  controller.pollSaved();
+  controller.activateSaved(0);
+  service.work();
+  controller.pollSaved();
+  EXPECT_TRUE(controller.takeSavedAccount());
+  EXPECT_FALSE(controller.takeSavedAccount());
+  EXPECT_EQ(journal.pending(), 1);
 }

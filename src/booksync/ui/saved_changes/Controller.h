@@ -12,6 +12,11 @@ class SavedChangesController {
   void back() { live_ = false; }
   bool live() const { return live_; }
   bool savedBooksRequested() const { return savedBooks_; }
+  bool takeSavedAccount() {
+    const bool requested = account_;
+    account_ = false;
+    return requested;
+  }
   SavedChangesScene scene() const { return scene_; }
   SavedChangesView view() const { return value_; }
   uint8_t actions() const;
@@ -20,7 +25,7 @@ class SavedChangesController {
   Library& library_;
   SavedChangesView value_{};
   SavedChangesScene scene_ = SavedChangesScene::Status;
-  bool live_ = false, savedBooks_ = false;
+  bool live_ = false, savedBooks_ = false, syncRequested_ = false, account_ = false;
   auto adoptSaved() -> void;
 };
 static_assert(sizeof(SavedChangesController) <= 64);
