@@ -262,7 +262,7 @@ class SettingsSecurityActivity final : public Activity {
     if (entry()) {
       const char* mask[] = {"", "•", "••", "•••", "••••"};
       char numbered[128];
-      std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), 1, tr(STR_C4_CODE));
+      std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), 1u, tr(STR_C4_CODE));
       kit::row(renderer, f, securityControl(14), f.textDevice ? numbered : tr(STR_C4_CODE),
                mask[memo.entered <= 4 ? memo.entered : 0]);
       if (f.touch)

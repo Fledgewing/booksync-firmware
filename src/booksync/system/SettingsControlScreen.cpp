@@ -211,7 +211,7 @@ class SettingsControlActivity final : public Activity {
         {
           const auto time = index == 1 ? d.lightStart : d.lightEnd;
           if (time == 0xffff) return tr(STR_C4_UNSET);
-          std::snprintf(valueText, sizeof(valueText), tr(STR_C4_TIME_FORMAT), time / 60, time % 60);
+          std::snprintf(valueText, sizeof(valueText), tr(STR_C4_TIME_FORMAT), unsigned(time / 60), unsigned(time % 60));
           return valueText;
         }
       case Scene::LightTime: {
@@ -385,7 +385,7 @@ class SettingsControlActivity final : public Activity {
       char numbered[128];
       const char* label = rowLabel(i);
       if (f.textDevice) {
-        std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
+        std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), unsigned(i + 1), label);
         label = numbered;
       }
       kit::row(renderer, f, control(i), label, controlRowValue(i), !f.touch && focus == i, false, selected);
