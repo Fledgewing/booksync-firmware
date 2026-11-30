@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""C5 live production Library/store/screens, synthetic input and card failures."""
+from pathlib import Path
+import os, subprocess, sys, tempfile
+from presentation_kit import check_geometry
+root=Path(__file__).resolve().parents[2]
+profile=sys.argv[1]
+assert profile in ('x4-pro-simulator','x4-classic-simulator','simulator-X3')
+out=Path(sys.argv[2]).resolve()
+for mode in ('empty','summary','export','failed','basic','clear','first','news','setup','review','upgrader'):
+    target=out/mode
+    target.mkdir(parents=True,exist_ok=True)
+    geometry=target/'geometry.txt'; geometry.write_text('')
+    with tempfile.TemporaryDirectory(prefix='booksync-c5-') as tmp:
+        sd=Path(tmp)/'fs_'; sd.mkdir()
+        (sd/'books').mkdir(); (sd/'books/preserved.txt').write_text('Saved reading remains here.\n')
+        (sd/'.booksync').mkdir(); (sd/'.booksync/preserved.pending').write_bytes(b'pending preservation proof')
+        if mode=='upgrader':(sd/'.crosspoint').mkdir()
+        if mode=='failed':
+            (sd/'BookSync').mkdir(); (sd/'BookSync/recovery').write_text('storage failure: path is a file')
+        env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',CROSSPOINT_SIM_SD=str(sd),
+                 BOOKSYNC_RECOVERY_CAPTURES=str(target),BOOKSYNC_RECOVERY_MODE=mode,BOOKSYNC_KIT_GEOMETRY=str(geometry))
+        if mode in ('summary','export','failed','clear'):env['BOOKSYNC_RECOVERY_TEST_PANIC']='1'
+        run=subprocess.run([str(Path(os.environ.get('PLATFORMIO_BUILD_DIR', str(root/'.pio/build')))/profile/'program')],cwd=tmp,env=env,capture_output=True,text=True,timeout=120)
+        (target/'scenario.log').write_text(run.stdout+run.stderr)
+        assert run.returncode==0 and 'BookSync C5 PASS' in run.stdout+run.stderr,(mode,target/'scenario.log')
+        check_geometry(geometry)
+        exported=sd/'BookSync/recovery/reports.txt'
+        if mode=='export':
+            text=exported.read_text(); assert text.startswith('BookSync recovery format 1\n') and text.count('Report ')==1
+            (target/'export.txt').write_text(text)
+        if mode=='clear':assert not exported.exists()
+        assert (sd/'books/preserved.txt').read_text()=='Saved reading remains here.\n'
+        assert (sd/'.booksync/preserved.pending').read_bytes()==b'pending preservation proof'
+        if mode in ('basic','first','news','clear','upgrader'):
+            restart=target/'reboot'; restart.mkdir(exist_ok=True)
+            env['BOOKSYNC_RECOVERY_CAPTURES']=str(restart); env['BOOKSYNC_RECOVERY_MODE']='persisted'
+            env.pop('BOOKSYNC_RECOVERY_TEST_PANIC',None)
+            again=subprocess.run([str(Path(os.environ.get('PLATFORMIO_BUILD_DIR', str(root/'.pio/build')))/profile/'program')],cwd=tmp,env=env,capture_output=True,text=True,timeout=120)
+            (restart/'scenario.log').write_text(again.stdout+again.stderr)
+            assert again.returncode==0 and 'BookSync C5 PASS' in again.stdout+again.stderr,(mode,restart/'scenario.log')
+print(f'C5 {profile}: eleven live scenarios PASS')

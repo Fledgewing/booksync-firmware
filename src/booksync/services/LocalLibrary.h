@@ -50,6 +50,9 @@ struct SettingsControlAccess {
   void (*retire)(void*, uint64_t) = nullptr;
 };
 void bindSettingsControlAccess(SettingsControlAccess);
+class Recovery;
+// Composition root borrows the tested recovery service; null keeps offline boots independent.
+void bindRecovery(Recovery*);
 struct LibrarySyncPorts {
   void* context = nullptr;
   bool (*select)(void*, uint8_t) = nullptr;

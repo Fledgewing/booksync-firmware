@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Package original framebuffer PGM files into outside-repo C5 review triples."""
+from pathlib import Path
+import html,json,shutil,struct,sys,zlib
+root=Path(sys.argv[1]).resolve()
+audit=root.parent/'par-B'
+rows={
+ 'crash-summary':('summary','crash-summary'), 'crash-empty':('empty','crash-empty'),
+ 'diagnostics':('export','diagnostics'), 'export-confirm':('export','export-confirm'),
+ 'export-progress':('export','export-progress'), 'export-done':('export','export-done'),
+ 'export-failed':('failed','export-failed'), 'recovery-start':('basic','recovery-start'),
+ 'report-clear':('clear','report-clear'), 'first-run':('first','first-run'),
+ 'upgrade-news':('news','upgrade-news'), 'recovery-active':('basic','recovery-active')}
+def png(pgm,target):
+ data=pgm.read_bytes(); magic,dims,maximum,pixels=data.split(b'\n',3)
+ assert magic==b'P5' and maximum==b'255'
+ w,h=map(int,dims.split());assert len(pixels)==w*h
+ def chunk(kind,payload):return struct.pack('>I',len(payload))+kind+payload+struct.pack('>I',zlib.crc32(kind+payload)&0xffffffff)
+ raw=b''.join(b'\0'+pixels[y*w:(y+1)*w] for y in range(h))
+ target.write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,0,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''))
+for p in root.glob('live/**/*.pgm'):png(p,p.with_suffix('.png'))
+(root/'mockup').mkdir(exist_ok=True);(root/'before').mkdir(exist_ok=True)
+manifest={'baseline':'origin/main 06e66e2fd95ea2be5d3dc6e419067233e1431135','source':'Orbify origin/feature/0.12.1 c8c514c5feb7a77d5e68748cb1677024d670465d','rows':{}}
+body=['<!doctype html><meta charset="utf-8"><title>C5 restart reports and getting started</title><style>body{font:16px system-ui;margin:24px}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:10px;vertical-align:top}img{max-width:360px;width:100%;height:auto}p{max-width:1000px}.note{background:#fff5d1;padding:14px}</style><h1>C5 — restart reports and getting started</h1><p>Unretouched source mockups and simulator framebuffers. No devices accessed. Source mockup review/provenance stamps are not product UI. The before frame is the actual baseline Settings screen: all C5 routes were absent, so it is intentionally repeated rather than fabricating a baseline state. New UI remains subject to maintainer visual review.</p>']
+for state,(mode,label) in rows.items():
+ shutil.copyfile(audit/'mockup'/f'{state}.png',root/'mockup'/f'{state}.png')
+ shutil.copyfile(audit/'before/reminder-ui/settings-00.png',root/'before'/f'{state}.png')
+ after=root/'live/x4-pro-simulator'/mode/f'{label}.png'
+ assert after.is_file(),after
+ paths=[root/'mockup'/f'{state}.png',root/'before'/f'{state}.png',after]
+ manifest['rows'][state]=[str(p.relative_to(root)) for p in paths]
+ body+=['<h2 id="'+state+'">'+state+'</h2><table><tr><th>Approved mockup</th><th>Before — C5 route absent</th><th>After — live service</th></tr><tr>']
+ body += [f'<td><a href="{p.relative_to(root)}"><img src="{p.relative_to(root)}"></a></td>' for p in paths]
+ body += ['</tr></table>']
+body+=['<h2>Other profile evidence</h2><ul>']
+for profile in ('x4-classic-simulator','simulator-X3'):
+ for state,(mode,label) in rows.items():
+  p=root/'live'/profile/mode/f'{label}.png'
+  if p.exists():body.append(f'<li><a href="{p.relative_to(root)}">{profile}: {state}</a></li>')
+body+=['</ul><p>Each live mode directory also contains its scenario.log, geometry.txt, real service transitions and a Back capture. No fixture Library supplies screen states. Export failure uses an actual unusable simulated-card directory. A simulated reset evidence port supplies panic/no-panic at boot.</p>']
+(root/'index.html').write_text('\n'.join(body))
+(root/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+print(root/'index.html')

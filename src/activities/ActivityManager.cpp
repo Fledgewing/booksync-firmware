@@ -1,4 +1,6 @@
 #include "ActivityManager.h"
+#include "booksync/system/RecoveryRuntime.h"
+#include "booksync/system/RecoveryScreen.h"
 
 #include "booksync/system/ClockRuntime.h"
 #include "booksync/system/NetworkPhase.h"
@@ -45,7 +47,6 @@
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "home/AlertActivity.h"
-#include "home/CrashActivity.h"
 #include "home/RecentBookProgress.h"
 #include "network/CrossPointWebServerActivity.h"
 #include "network/NearbyBookTransferActivity.h"
@@ -549,6 +550,7 @@ void ActivityManager::renderTaskLoop() {
 }
 
 void ActivityManager::loop() {
+  booksync::workRecovery();
   booksync::publishRuntimeClock();
   booksync::networkAdmissionTick();
   if (currentActivity && currentActivity->networkEntryRefused) {
@@ -848,9 +850,6 @@ void ActivityManager::processPendingActivities() {
     APP_STATE.hasPendingAlert.store(false, std::memory_order_relaxed);
     pushActivity(std::make_unique<AlertActivity>(renderer, mappedInput));
   }
-
-  // Owned first-run/upgrade presentation is deferred to F43; never overlay
-  // the offline shell with native product release notes.
 
   if (currentActivity && mappedInput.isMenuMode() != currentActivity->usesMenuButtonOrientation()) {
     RenderLock lock;
@@ -1227,7 +1226,9 @@ void ActivityManager::goToFullScreenMessage(StrId title, StrId message) {
 void ActivityManager::goHome(HomeMenuItem, const HalDisplay::RefreshMode initialRefreshMode) {
   booksync::showHome(renderer, mappedInput, initialRefreshMode);
 }
-void ActivityManager::goToCrashReport() { replaceActivity(std::make_unique<CrashActivity>(renderer, mappedInput)); }
+void ActivityManager::goToCrashReport() {
+  booksync::showRecovery(renderer, mappedInput, booksync::homeLibrary(), booksync::RecoveryScene::Summary);
+}
 
 void ActivityManager::pushActivity(std::unique_ptr<Activity>&& activity) {
   if (booksync::reminderOwnsFrame()) return;

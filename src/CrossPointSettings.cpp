@@ -1,4 +1,5 @@
 #include "CrossPointSettings.h"
+#include "booksync/system/RecoveryRuntime.h"
 
 #include <BoardConfig.h>
 #include <CrossInkHalFrontlight.h>
@@ -1371,7 +1372,7 @@ ReaderRenderSpec CrossPointSettings::readerRenderSpec(const uint16_t viewportWid
   spec.characterSpacing = characterSpacingLevel(characterSpacing);
   spec.renderMode = renderMode;
 #if CROSSINK_SCALABLE_FONTS
-  if (spec.embeddedStyle && renderMode != EpubRenderMode::Light &&
+  if (!booksync::basicRecoveryActive() && spec.embeddedStyle && renderMode != EpubRenderMode::Light &&
       publisherFonts <= static_cast<uint8_t>(PublisherFonts::All))
     spec.publisherFonts = static_cast<PublisherFonts>(publisherFonts);
 #endif
@@ -1530,6 +1531,7 @@ bool CrossPointSettings::changeReaderFontSize(const bool larger, const FontSizeS
 }
 
 int CrossPointSettings::getReaderFontId() const {
+  if (booksync::basicRecoveryActive()) return getBuiltInReaderFontId();
   // Check SD card font first
   if (sdFontFamilyName[0] != '\0' && sdFontIdResolver) {
     int id = sdFontIdResolver(sdFontResolverCtx, sdFontFamilyName, readerFontPointSize);
