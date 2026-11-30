@@ -193,3 +193,20 @@ TEST(UpdateFetch, CachedSelectionSurvivesTheSessionButNeverResurrectsABackup) {
   EXPECT_EQ(card.handles, 0);
   EXPECT_LE(card.maxReaders, 1);
 }
+TEST(UpdateFetch, RootVerifiedSelectionUsesEachActualBoardMatcher) {
+  for (auto board : {Board::Pro, Board::Classic, Board::C3}) {
+    Fixture f;
+    f.device.board = board;
+    f.device.stem = board == Board::Pro       ? "firmware-x4-pro"
+                    : board == Board::Classic ? "firmware-x4-classic"
+                                              : "firmware-x3-x4";
+    for (size_t at = 0; (at = f.feed.find("firmware-x4-pro", at)) != std::string::npos; at += strlen(f.device.stem))
+      f.feed.replace(at, strlen("firmware-x4-pro"), f.device.stem);
+    f.signFeed();
+    UpdateFetch source(f.config(), f.transport.ports());
+    Feed::Release selected{};
+    ASSERT_EQ(source.check(selected), Transfer::VerifiedFeed);
+    EXPECT_TRUE(selected.tagFound) << unsigned(board);
+    EXPECT_STREQ(selected.booksyncVersion, "0.12.0-preview.2");
+  }
+}

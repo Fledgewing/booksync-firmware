@@ -9,6 +9,7 @@
 #include <memory>
 
 #include "UpdateEmbedded.h"
+#include "UpdateNative.h"
 #include "UpdateNetwork.h"
 #include "Upgrade.h"
 #include "Worker.h"

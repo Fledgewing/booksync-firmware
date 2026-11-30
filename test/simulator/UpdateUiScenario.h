@@ -144,22 +144,45 @@ struct Source {
             [](void* p) -> uint64_t { return static_cast<Source*>(p)->space ? 0 : 16 * 1024 * 1024; }};
   }
 };
-inline void press(unsigned choice) {
+inline bool press(unsigned choice) {
+  // One physical release per observed control. Repeating a queued Confirm on
+  // the next loop would activate the next screen's default action (e.g. Back).
+  static uint64_t lastRevision = 0;
+  static unsigned lastChoice = 99, lastFocus = 99;
+  static bool lastMenu = false, lastDetails = false;
+
+  require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "fresh focus observation");
+  const auto revision = homeLibrary().updateView().revision;
+  const auto focus = updateFocusedChoice();
+  const bool menu = updateMenuVisible(), details = updateDetailsVisible();
+  if (revision == lastRevision && choice == lastChoice && focus == lastFocus && menu == lastMenu &&
+      details == lastDetails)
+    return false;
+  lastRevision = revision;
+  lastChoice = choice;
+  lastFocus = focus;
+  lastMenu = menu;
+  lastDetails = details;
+
 #if CROSSINK_APP_CAP_TOUCH
   if (mappedInputManager.hasTouch()) {
     int x = 0, y = 0;
     require(updateControlCenter(choice, x, y), "live update action bounds");
     mappedInputManager.simulatorInjectTouchDown(x, y);
     mappedInputManager.simulatorInjectTouchRelease(x, y);
-    return;
+    return true;
   }
 #endif
-  if (choice == 4)
+  if (choice == 4) {
     mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
-  else
-    mappedInputManager.simulatorInjectRelease(updateFocusedChoice() == choice
-                                                  ? MappedInputManager::Button::Confirm
-                                                  : mappedInputManager.menuButton(MappedInputManager::Button::Down));
+    return true;
+  }
+  if (updateFocusedChoice() == choice) {
+    mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+    return true;
+  }
+  mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+  return false;
 }
 inline bool tick() {
   const char* directory = std::getenv("BOOKSYNC_UPDATE_UI_CAPTURES");
@@ -177,6 +200,9 @@ inline bool tick() {
     require(updateScenarioBoot(), "fresh process boot");
     auto bytes = source.slots.flash.current ? source.target : source.source;
     NativeConfig c{update_test::metadata(bytes), !std::strcmp(mode, "root") ? "" : source.signer.rootHex.c_str()};
+    LOG_INF("C3UI", "hardware board=%u descriptor=%u asset=%s", unsigned(source.slots.flash.board),
+            unsigned(c.build.board), source.selected.firmwareUrl);
+    require(c.build.board == source.slots.flash.board, "synthetic running board descriptor");
     require(updateScenarioPorts({&source.slots, c, source.io(), source.slots.flash.current ? "0.12.0" : "0.12.0-rc.2"}),
             "native slot and transport composition");
   }
@@ -186,7 +212,9 @@ inline bool tick() {
   }
   if (frame > 13 && !entered) {
     if (activityManager.isCurrentActivityNamed("BookSync device settings")) {
+      require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "Settings focus observation");
       const unsigned index = homeLibrary().settingsControlView().saved.lightSupported ? 7 : 6;
+      LOG_INF("C3UI", "Settings input focus=%u target=%u", unsigned(settingsControlFocus()), index);
 #if CROSSINK_APP_CAP_TOUCH
       if (mappedInputManager.hasTouch()) {
         int x = 0, y = 0;
@@ -318,8 +346,7 @@ inline bool tick() {
       std::_Exit(87);
     } else if (v.screen == UpdateScreen::Success) {
       if (!std::strcmp(mode, "success")) {
-        press(1);
-        step = 50;
+        if (press(1)) step = 50;
         return true;
       }
       step = 10;
@@ -334,8 +361,7 @@ inline bool tick() {
       step = 30;
       return true;
     } else if (v.screen == UpdateScreen::Layout) {
-      press(1);
-      step = 40;
+      if (press(1)) step = 40;
       return true;
     } else if (v.screen == UpdateScreen::Interrupted || v.screen == UpdateScreen::NoRollback)
       step = 10;
@@ -345,8 +371,7 @@ inline bool tick() {
       step = 10;
   }
   if (step == 1 && updateMenuVisible()) {
-    press(1);
-    step = 2;
+    if (press(1)) step = 2;
     return true;
   }
   if (step == 2 && v.screen == UpdateScreen::Rollback) {
