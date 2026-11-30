@@ -35,6 +35,8 @@
 - User-started Wi-Fi selection, clock sync, downloads and file transfers hold typed network service leases across nested screens. Foreground C3 Wi-Fi retains the display with small radio buffers; reading still refuses networking.
 - BookSync Reminders and Rest your eyes use separated headings, readable two-line rows, branded Back navigation and rounded actions on X4 Pro.
 - BookSync service choice uses the approved getting-started context and keeps touch rows free of button focus outlines.
+- Failed recovery exports now open the read-only Storage screen. Back keeps the original failed report and Try again remains available. Storage also opens from Settings.
+
 - Exported recovery reports stay out of the saved-book catalog.
 
 - A panic restart returns to Home without reopening the failing reader/font path or replacing reading with a crash overlay. The saved book target is preserved, and restart reports open from Settings.

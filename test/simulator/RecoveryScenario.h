@@ -7,11 +7,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 
 #include "activities/Activity.h"
 #include "booksync/system/Bootstrap.h"
 #include "booksync/system/RecoveryRuntime.h"
 #include "booksync/system/RecoveryScreen.h"
+#include "booksync/system/StorageScreen.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 namespace recoveryScenario {
@@ -57,6 +60,18 @@ inline void press(unsigned control) {
   } else
     mappedInputManager.simulatorInjectRelease(control == 2 ? MappedInputManager::Button::Back
                                                            : MappedInputManager::Button::Confirm);
+}
+inline void storageBack() {
+#if CROSSINK_APP_CAP_TOUCH
+  if (mappedInputManager.hasTouch()) {
+    int x = 0, y = 0;
+    require(storageBackCenter(x, y), "live Storage Back bounds");
+    mappedInputManager.simulatorInjectTouchDown(x, y);
+    mappedInputManager.simulatorInjectTouchRelease(x, y);
+    return;
+  }
+#endif
+  mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
 }
 inline bool tick() {
   const char* directory = std::getenv("BOOKSYNC_RECOVERY_CAPTURES");
@@ -117,6 +132,72 @@ inline bool tick() {
     ++captures;
     if (!std::strcmp(mode, "progress-back") && view.scene == RecoveryScene::ExportProgress) press(2);
   }
+  if (!std::strcmp(mode, "storage") && f >= 112) {
+    static RecoveryView failed;
+    static std::string ledger;
+    const auto sd = std::filesystem::path(std::getenv("CROSSPOINT_SIM_SD"));
+    const auto readLedger = [&]() {
+      std::ifstream input(sd / ".booksync/recovery.v2", std::ios::binary);
+      require(input.good(), "read original report ledger");
+      return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+    };
+    if (f == 112) {
+      require(view.live && view.scene == RecoveryScene::ExportFailed && view.reports == 1, "real card export failure");
+      failed = view;
+      ledger = readLedger();
+    }
+#if !CROSSINK_APP_CAP_TOUCH
+    if (f == 115)
+      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+#endif
+    if (f == 118) press(1);
+    if (f == 128) {
+      require(activityManager.isCurrentActivityNamed("Storage"), "failed export opens device Storage child");
+      const auto storage = library.storageStatus();
+      require(storage.card == StorageCard::Ready && storage.spaceKnown && storage.freeBytes <= storage.totalBytes,
+              "real HAL card and free-space status published by Library");
+      require(view.owner == failed.owner && view.revision == failed.revision && view.reports == 1,
+              "Storage does not retire or change failed report");
+      require(readLedger() == ledger, "Storage is read only");
+      capture(directory, "storage");
+      storageBack();
+    }
+    if (f == 138) {
+      require(activityManager.isCurrentActivityNamed("Recovery") && view.scene == RecoveryScene::ExportFailed &&
+                  view.owner == failed.owner && view.revision == failed.revision && view.reports == 1,
+              "Storage Back restores exact failed report with Try again");
+      require(readLedger() == ledger, "Back keeps original report bytes");
+      capture(directory, "storage-back");
+    }
+    if (f == 145) require(std::filesystem::remove(sd / "BookSync/recovery"), "repair simulated export directory");
+    if (f == 150) press(0);
+    if (f == 165) {
+      require(view.scene == RecoveryScene::ExportDone && view.reports == 1, "Try again exports original report");
+      require(readLedger() == ledger, "retry keeps original report ledger");
+      capture(directory, "retry-done");
+      press(2);
+    }
+    if (f == 180) press(2);
+    if (f >= 200 && f <= 212 && (f - 200) % 3 == 0)
+      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+    if (f == 218) capture(directory, "settings-storage-entry");
+    if (f == 220) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+    if (f == 230) {
+      require(activityManager.isCurrentActivityNamed("Storage"), "Settings opens same Storage screen");
+      capture(directory, "settings-storage");
+      storageBack();
+    }
+    if (f == 245) {
+      require(activityManager.isCurrentActivityNamed("Settings") && !view.live, "Storage Back returns Settings");
+      capture(directory, "back");
+      LOG_INF("C5",
+              "BookSync C5 PASS: live failed export -> Storage -> exact failure -> successful Try again; Settings "
+              "Storage Back");
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
+    return true;
+  }
   if (f == 10) require(view.live && view.scene == RecoveryScene::FirstRun, "fresh Home offers optional setup");
   if (f == 12) press(2);
   if (f == 25) {
@@ -139,7 +220,8 @@ inline bool tick() {
   if (f == 65) capture(directory, "settings-entry");
   if (f == 70) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
   if (f == 85) require(view.live, "Settings entry opens live Library recovery");
-  if (!std::strcmp(mode, "export") || !std::strcmp(mode, "failed") || confirmBack || progressBack) {
+  if (!std::strcmp(mode, "export") || !std::strcmp(mode, "failed") || !std::strcmp(mode, "storage") || confirmBack ||
+      progressBack) {
     if (f == 90) {
       require(view.scene == RecoveryScene::Options, "export entry options");
       press(0);

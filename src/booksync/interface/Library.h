@@ -30,6 +30,7 @@
 #include "booksync/interface/SettingsSecurity.h"
 #include "booksync/interface/Sleep.h"
 #include "booksync/interface/StatsWidgets.h"
+#include "booksync/interface/StorageStatus.h"
 #include "booksync/interface/SyncWidget.h"
 #include "booksync/interface/TimeWidgets.h"
 #include "booksync/interface/Word.h"
@@ -41,6 +42,7 @@ class Library {
  public:
   virtual ~Library() = default;
   virtual Capabilities capabilities() const = 0;
+  virtual StorageStatus storageStatus() const { return {}; }
   virtual RecoveryView recoveryView() const { return {}; }
   virtual RecoveryView openRecovery(RecoveryScene) { return {}; }
   virtual CommandStatus recoveryAction(RecoveryRequest) { return CommandStatus::Unavailable; }
