@@ -87,7 +87,7 @@ class DeviceHttp final : public HttpPort {
       headers[count++] = {"CF-Access-Client-Secret", login.authorizationSecret.data()};
     }
     if (!payload.empty() || upload.read) headers[count++] = {"Content-Type", "application/json"};
-    binary_ = binary;
+    binary_ = binary || health;
     const auto status = http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
                                    trust_.selectedRoots(), upload, health);
     started_ = http_.requestStarted();
@@ -101,7 +101,7 @@ class DeviceHttp final : public HttpPort {
   void close() override {
     http_.close();
     if (binary_ && Storage.exists("/.booksync/http.body.tmp") && !Storage.remove("/.booksync/http.body.tmp"))
-      LOG_ERR("BSD", "Disposable copy spool cleanup deferred");
+      LOG_ERR("BSD", "Disposable HTTP spool cleanup deferred");
     binary_ = false;
     trust_.reset();
   }

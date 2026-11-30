@@ -378,6 +378,7 @@ TEST_F(HttpTest, PublicHealthOmitsAllAuthenticationAndDoesNotFollowPortalRedirec
   EXPECT_EQ(request.find("x-auth-"), std::string::npos);
   EXPECT_EQ(request.find("CF-Access-"), std::string::npos);
   http.release();
+  EXPECT_FALSE(Storage.exists("/.booksync/http.body.tmp"));
 }
 
 TEST_F(HttpTest, HealthRetainsHeaderEvidenceEvenWhenAnOversizedPortalBodyIsRejected) {
