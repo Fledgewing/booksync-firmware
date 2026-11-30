@@ -24,3 +24,6 @@ gtest_discover_tests(BookSyncUpdateInstallTest)
 
 find_package(OpenSSL REQUIRED)
 target_link_libraries(BookSyncUpdateInstallTest PRIVATE OpenSSL::Crypto)
+
+target_sources(BookSyncUpdateInstallTest PRIVATE UpdatePanelTest.cpp
+  ${REPO_ROOT}/src/booksync/ui/updates/Panel.cpp)

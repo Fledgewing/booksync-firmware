@@ -41,6 +41,7 @@ struct UpdateView {
   uint64_t revision = 0;
   uint8_t percent = 0;
   bool canLeave = true;
+  bool canCheck = true;
   char installed[48]{};
   char available[48]{};
 };

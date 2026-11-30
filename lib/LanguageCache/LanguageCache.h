@@ -11,7 +11,9 @@ constexpr size_t HEADER_SIZE = 256;
 constexpr size_t OWNER_SIZE = 16;
 constexpr size_t CODE_SIZE = 32;
 constexpr size_t NAME_SIZE = 96;
-constexpr size_t MAX_KEYS = 2048;
+// Combined settings/recovery/update vocabulary exceeds 2048 keys. The two
+// bounded validation bitsets grow by 16 bytes; the cache wire layout is unchanged.
+constexpr size_t MAX_KEYS = 2176;
 constexpr uint16_t MISSING = 0xffff;
 constexpr size_t MAX_SOURCE_SIZE = 256 * 1024;
 constexpr char DIRECTORY[] = "/.crossink/languages";

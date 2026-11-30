@@ -12,7 +12,8 @@ enum class Intent : uint8_t {
   DismissUpgradeNotice,
   Sync,
   ConnectReminderTime,
-  OpenStorage
+  OpenStorage,
+  ResumeSavedReading
 };
 enum class CommandStatus : uint8_t { Unsupported, Unavailable, Accepted };
 }  // namespace booksync

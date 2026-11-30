@@ -124,8 +124,9 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "booksync/system/Bootstrap.h"
-#include "booksync/system/RecoveryRuntime.h"
 #include "booksync/system/LibrarySync.h"
+#include "booksync/system/RecoveryRuntime.h"
+#include "booksync/system/UpdateScreen.h"
 #include "components/UITheme.h"
 #include "components/icons/tablerFilledIcons.h"
 #include "fontIds.h"
@@ -1925,8 +1926,12 @@ void setup() {
 
   if (recoveryFirmwareMode) {
     // Skip normal home/reader routing: jump straight into the SD firmware picker.
+#if CROSSINK_APP_CAP_VERIFIED_UPDATES
+    booksync::showUpdates(renderer, mappedInputManager);
+#else
     activityManager.replaceActivity(
         std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInputManager, /*recoveryMode=*/true));
+#endif
   } else if (rebootedFromPanic) {
     // Preserve the saved reader target but avoid automatically repeating a crash.
     // Reports are user-opened from Home Settings; no crash overlay interrupts reading.
@@ -1935,6 +1940,9 @@ void setup() {
     bool launched = false;
     switch (static_cast<NetworkBootTarget>(snapshotTarget)) {
       case NetworkBootTarget::OTA: {
+#if CROSSINK_APP_CAP_VERIFIED_UPDATES
+        launched = booksync::showUpdates(renderer, mappedInputManager);
+#else
         auto otaActivity = makeUniqueNoThrow<OtaUpdateActivity>(renderer, mappedInputManager);
         if (otaActivity) {
           activityManager.replaceActivity(std::move(otaActivity));
@@ -1943,6 +1951,7 @@ void setup() {
           LOG_ERR("MAIN", "OOM: OTA activity after minimal boot (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
                   ESP.getMaxAllocHeap());
         }
+#endif
         break;
       }
       case NetworkBootTarget::OPDS:

@@ -90,8 +90,19 @@
 #define CROSSINK_APP_CAP_BATTERY_HISTORY 0
 #endif
 // Positive local-acquisition Home evidence is approved only on the two X4s.
-#if (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) ||     (defined(FREEINK_DEVICE_X4CLASSIC) && FREEINK_DEVICE_X4CLASSIC) ||     defined(SIMULATOR_DEVICE_X4_PRO) || defined(SIMULATOR_DEVICE_X4_CLASSIC)
+#if (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) ||                                             \
+    (defined(FREEINK_DEVICE_X4CLASSIC) && FREEINK_DEVICE_X4CLASSIC) || defined(SIMULATOR_DEVICE_X4_PRO) || \
+    defined(SIMULATOR_DEVICE_X4_CLASSIC)
 #define CROSSINK_APP_CAP_DUST_HISTORY 1
 #else
 #define CROSSINK_APP_CAP_DUST_HISTORY 0
+#endif
+
+// Signed update descriptors/ports exist only for the approved Xteink profiles.
+#if (defined(FREEINK_DEVICE_X3) && FREEINK_DEVICE_X3) || (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) || \
+    (defined(FREEINK_DEVICE_X4CLASSIC) && FREEINK_DEVICE_X4CLASSIC) || defined(SIMULATOR_DEVICE_X3) ||              \
+    defined(SIMULATOR_DEVICE_X4_PRO) || defined(SIMULATOR_DEVICE_X4_CLASSIC)
+#define CROSSINK_APP_CAP_VERIFIED_UPDATES 1
+#else
+#define CROSSINK_APP_CAP_VERIFIED_UPDATES 0
 #endif

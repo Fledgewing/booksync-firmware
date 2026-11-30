@@ -35,9 +35,9 @@ bool UpdateFlow::submit(UpdateRequest request) {
   bool allowed = false;
   switch (request.action) {
     case UpdateAction::Check:
-      allowed = s == UpdateScreen::Unavailable || s == UpdateScreen::Success || s == UpdateScreen::Root ||
-                s == UpdateScreen::Board || s == UpdateScreen::Signature || s == UpdateScreen::NoRollback ||
-                s == UpdateScreen::Interrupted;
+      allowed = s == UpdateScreen::Unavailable || s == UpdateScreen::Ready || s == UpdateScreen::Deferred ||
+                s == UpdateScreen::Success || s == UpdateScreen::Root || s == UpdateScreen::Board ||
+                s == UpdateScreen::Signature || s == UpdateScreen::NoRollback || s == UpdateScreen::Interrupted;
       break;
     case UpdateAction::Download:
       allowed = offered_ && (s == UpdateScreen::Ready || s == UpdateScreen::Signature);
@@ -52,7 +52,8 @@ bool UpdateFlow::submit(UpdateRequest request) {
       allowed = staged_ && s == UpdateScreen::Confirm;
       break;
     case UpdateAction::Return:
-      allowed = s == UpdateScreen::Interrupted || s == UpdateScreen::Success;
+      allowed = s == UpdateScreen::Unavailable || s == UpdateScreen::Ready || s == UpdateScreen::Deferred ||
+                s == UpdateScreen::Interrupted || s == UpdateScreen::Success;
       break;
     case UpdateAction::ConfirmReturn:
       allowed = s == UpdateScreen::Rollback;
@@ -272,13 +273,35 @@ void UpdateFlow::tick(uint64_t presentedRevision) {
   }
 }
 bool UpdateFlow::restore(const Feed::Release& cached) {
-  if (transfer_ || queued_ || writeAttempted_ || view_.screen != UpdateScreen::Unavailable) return false;
+  if (transfer_ || queued_ || writeAttempted_ || view_.screen != UpdateScreen::Unavailable ||
+      !memchr(cached.tagName, 0, sizeof(cached.tagName)) ||
+      !memchr(cached.booksyncVersion, 0, sizeof(cached.booksyncVersion)) ||
+      !memchr(cached.firmwareUrl, 0, sizeof(cached.firmwareUrl)) ||
+      !memchr(cached.firmwareSha256, 0, sizeof(cached.firmwareSha256)) || !update_pick::newer(cached, installed_))
+    return false;
   const auto checked = policy_.inspect(cached, installed_, channel_);
-  if (checked != Result::Started) return false;
+  if (checked == Result::Deferred || checked == Result::Busy || checked == Result::Activation ||
+      checked == Result::Unavailable)
+    return false;
   release_ = cached;
-  staged_ = offered_ = true;
+  staged_ = checked == Result::Started;
+  offered_ = true;
   snprintf(view_.available, sizeof(view_.available), "%s", cached.booksyncVersion);
   result(checked, UpdateScreen::Confirm);
+  return true;
+}
+bool UpdateFlow::resumeOffer(const Feed::Release& cached, bool noSpace) {
+  if (transfer_ || queued_ || writeAttempted_ || view_.screen != UpdateScreen::Unavailable ||
+      !memchr(cached.tagName, 0, sizeof(cached.tagName)) ||
+      !memchr(cached.booksyncVersion, 0, sizeof(cached.booksyncVersion)) ||
+      !memchr(cached.firmwareUrl, 0, sizeof(cached.firmwareUrl)) ||
+      !memchr(cached.firmwareSha256, 0, sizeof(cached.firmwareSha256)) || !update_pick::eligible(cached, channel_) ||
+      !update_pick::newer(cached, installed_))
+    return false;
+  release_ = cached;
+  offered_ = true;
+  snprintf(view_.available, sizeof(view_.available), "%s", cached.booksyncVersion);
+  show(noSpace ? UpdateScreen::Space : UpdateScreen::Ready);
   return true;
 }
 bool UpdateFlow::recover() {

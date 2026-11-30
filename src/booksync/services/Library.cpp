@@ -130,6 +130,7 @@ bool personalHistoricDayKnown = false;
 bool wordLookupEnabled = false;
 AccountView accountPresentation{};
 LibrarySyncPorts syncPorts{};
+bool resumeAfterHome = false;
 SettingsControlAccess settingsControls{};
 SettingsSecurityAccess settingsSecurity{};
 CardControlAccess cardControls{};
@@ -688,6 +689,10 @@ class OfflineLibrary final : public Library {
   }
   StorageStatus storageStatus() const override { return currentStorage; }
   CommandStatus submit(Intent intent) override {
+    if (intent == Intent::ResumeSavedReading) {
+      resumeAfterHome = true;
+      return CommandStatus::Accepted;
+    }
     if (intent == Intent::OpenStorage) {
       if (!readStorage) return CommandStatus::Unavailable;
       currentStorage = readStorage();
@@ -733,6 +738,11 @@ OfflineLibrary& shellLibrary() {
 }
 }  // namespace
 Library& offlineLibrary() { return shellLibrary(); }
+void resumeSavedReadingAfterHomeEntry() {
+  if (!resumeAfterHome) return;
+  resumeAfterHome = false;
+  shellLibrary().openRequested = shellLibrary().available;
+}
 void bindStorageStatus(StorageStatus (*read)()) { readStorage = read; }
 void bindRecovery(Recovery* value) { recoveryService = value; }
 void bindUpdates(UpdateBinding ports) { updatePorts = ports; }

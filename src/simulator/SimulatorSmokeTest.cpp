@@ -23,6 +23,7 @@
 
 #include "../../test/simulator/AccountScenario.h"
 #include "../../test/simulator/RecoveryScenario.h"
+#include "../../test/simulator/UpdateUiScenario.h"
 #include "../../test/simulator/AccountSurfaceScenario.h"
 #include "../../test/simulator/AchievementSourceScenario.h"
 #include "../../test/simulator/AchievementsWidgetScenario.h"
@@ -12229,6 +12230,7 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  if (updateUiScenario::tick()) return;
   if (readerToolsScenario::tick()) return;
   if (cardControlScenario::tick()) return;
   if (fontAssetsScenario::tick()) return;
