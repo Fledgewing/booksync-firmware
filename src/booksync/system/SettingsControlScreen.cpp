@@ -122,7 +122,7 @@ class SettingsControlActivity final : public Activity {
   int previewHeight() const {
     return panel.scene() == Scene::Calibration || panel.scene() == Scene::CalibrationEdit ||
                    panel.scene() == Scene::CalibrationCorners
-               ? frame().unit(66)
+               ? frame().unit(panel.scene() == Scene::Calibration ? 96 : 66)
                : 0;
   }
   int rowHeight() const { return frame().unit(panel.scene() == Scene::Calibration ? 62 : 52); }
@@ -422,7 +422,7 @@ class SettingsControlActivity final : public Activity {
                         renderer.getScreenHeight() - d.edges[0] - d.edges[2], 1);
       const Rect r{c.x, rowsTop() + rows() * rowHeight(), c.width, previewHeight()};
       const int left = r.x + f.unit(4), right = r.x + r.width - f.unit(4);
-      const int top = r.y + f.unit(4), bottom = r.y + r.height - f.unit(4);
+      const int top = r.y + f.unit(panel.scene() == Scene::Calibration ? 14 : 4), bottom = r.y + r.height - f.unit(4);
       for (int x = left; x < right; x += f.unit(8)) {
         const int end = std::min(x + f.unit(4), right);
         renderer.drawLine(x, top, end, top);
@@ -436,8 +436,10 @@ class SettingsControlActivity final : public Activity {
       static constexpr StrId hints[] = {StrId::STR_C4_PREVIEW, StrId::STR_C4_PREVIEW_HELP,
                                         StrId::STR_C4_PREVIEW_CORNERS};
       for (unsigned line = 0; line < 3; ++line)
-        kit::text(renderer, f, Rect{r.x, r.y + f.unit(6 + line * 18), r.width, f.unit(18)}, I18N.get(hints[line]),
-                  kit::Type::Caption, true);
+        kit::text(
+            renderer, f,
+            Rect{r.x, r.y + f.unit((panel.scene() == Scene::Calibration ? 26 : 6) + line * 18), r.width, f.unit(18)},
+            I18N.get(hints[line]), kit::Type::Caption, true);
     }
     const char* labels[2] = {actionLabel(0), actionLabel(1)};
     kit::drawActions(renderer, f, f.actions(actionTop(), controlActionCount()), labels, 0,
