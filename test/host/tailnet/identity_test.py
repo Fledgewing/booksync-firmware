@@ -31,6 +31,7 @@ class Identity(unittest.TestCase):
         source = SHIM.read_text()
         keys = dict(re.findall(r'const char\* (NVS_\w+) = "([^"]+)";', source))
         self.assertEqual(keys.pop('NVS_NS'), 'tailnet')
+        self.assertEqual(keys.pop('NVS_KEY_RELAY_REGIONS'), 'relay_regions')  # Public C1 metadata, not identity.
         expected = {e['key']: e['type'] for e in entries if e['namespace'] == 'tailnet'}
         self.assertEqual(set(keys.values()), set(expected))
         self.assertEqual({k for k,v in expected.items() if v == 'u8'}, {'enabled','joined'})
@@ -42,6 +43,57 @@ class Identity(unittest.TestCase):
         mlkeys = dict(re.findall(r'#define (NVS_\w+)\s+"([^"]+)"', ML.read_text()))
         self.assertEqual(mlkeys.pop('NVS_NAMESPACE'), 'microlink')
         self.assertEqual(set(mlkeys.values()), {e['key'] for e in entries if e['namespace'] == 'microlink'})
+
+    def test_checked_ui_flag_writes_keep_failed_results_out_of_cache(self):
+        source = SHIM.read_text()
+        code = r'''#include <atomic>
+#include <cassert>
+#include <cstdint>
+#include <cstring>
+using nvs_handle_t = int;
+constexpr int ESP_OK = 0, NVS_READONLY = 0, NVS_READWRITE = 1;
+const char* NVS_NS = "tailnet";
+std::atomic<uint32_t> s_generation{0};
+int fault = 0, stored = 0, pending = 0, writes = 0, closes = 0;
+#define TLOGE(...) ((void)0)
+int nvs_open(const char* ns, int mode, int* out) {
+  assert(strcmp(ns,"tailnet")==0);
+  if (mode == NVS_READWRITE && fault == 1) return 1;
+  *out = 1; return 0;
+}
+int nvs_get_u8(int, const char*, uint8_t* out) { *out = stored; return 0; }
+int nvs_set_u8(int, const char* key, uint8_t value) {
+  assert(strcmp(key,"enabled")==0 || strcmp(key,"joined")==0);
+  ++writes; pending = value; return fault == 2 ? 1 : 0;
+}
+int nvs_commit(int) { if (fault == 3) return 1; stored = pending; return 0; }
+void nvs_close(int) { ++closes; }
+'''
+        code += function(source, 'uint8_t loadFlag(const char* key, std::atomic<int>& cache) {') + '\n'
+        code += function(source, 'bool storeFlagChecked(const char* key, std::atomic<int>& cache, bool value) {')
+        code += r'''
+int main() {
+  std::atomic<int> cache{0};
+  for (fault = 1; fault <= 3; ++fault) {
+    assert(!storeFlagChecked("enabled", cache, true));
+    assert(cache.load() == 0 && s_generation.load() == 0);
+  }
+  assert(closes == 2);
+  fault = 0;
+  assert(storeFlagChecked("enabled", cache, true));
+  assert(stored == 1 && cache.load() == 1 && s_generation.load() == 1);
+  const int prior = writes;
+  assert(storeFlagChecked("enabled", cache, true) && writes == prior);
+  assert(storeFlagChecked("joined", cache, false));
+  assert(stored == 0 && cache.load() == 0 && s_generation.load() == 2);
+}
+'''
+        with tempfile.TemporaryDirectory(prefix='tailnet-checked-flags-') as temp:
+            path = Path(temp) / 'flags.cpp'
+            path.write_text(code)
+            executable = Path(temp) / 'flags'
+            subprocess.run(['c++', '-std=c++17', str(path), '-o', str(executable)], check=True)
+            subprocess.run([str(executable)], check=True)
 
     def test_two_boots_reuse_identity_without_writes_or_random(self):
         source = ML.read_text()

@@ -37,6 +37,7 @@ class CalibreConnectActivity final : public Activity {
   void stopWebServer();
 
  public:
+  tailnet_service_job_t networkJob() const override { return TAILNET_JOB_TRANSFER; }
   explicit CalibreConnectActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool returnToReader = false)
       : Activity("CalibreConnect", renderer, mappedInput), returnToReader(returnToReader) {}
   void onEnter() override;

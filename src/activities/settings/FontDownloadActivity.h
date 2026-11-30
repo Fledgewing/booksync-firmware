@@ -42,6 +42,7 @@ class FontDownloadActivity : public Activity {
   friend struct ScreenCalibrationSmokeTest;
 #endif
  public:
+  tailnet_service_job_t networkJob() const override { return TAILNET_JOB_TRANSFER; }
   explicit FontDownloadActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
   void onEnter() override;

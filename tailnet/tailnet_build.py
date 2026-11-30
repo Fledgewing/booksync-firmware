@@ -98,9 +98,10 @@ def _process_project_deps_with_tailnet(env):
     ml_env.Append(
         CPPPATH=[os.path.join(ml_dir, "include"), os.path.join(ml_dir, "src"), wg_dir,
                  os.path.join(wg_dir, "crypto", "refc")],
-        # The framework compiles logs below ERROR out; MicroLink and the shim
-        # keep INFO so TailnetLog.cpp can show them on the Tailscale screen.
-        CPPDEFINES=["WIREGUARD_CRYPTO_REFC", ("LOG_LOCAL_LEVEL", 3)],
+        # Control/crypto diagnostics contain keys and raw response fields.
+        # Compile them out, matching TailnetLog's fail-closed runtime policy.
+        # The owned shim below retains bounded state/heap/error diagnostics.
+        CPPDEFINES=["WIREGUARD_CRYPTO_REFC", ("LOG_LOCAL_LEVEL", 0)],
         CCFLAGS=["-include", config_h, "-Wno-stringop-overread"],
     )
     # Per-device switches (SWITCHES above). The peer table stays small
@@ -150,6 +151,11 @@ def _process_project_deps_with_tailnet(env):
     # --- 2. The shim, linked directly ----------------------------------------------
 
     shim_env = ml_env.Clone()
+    # Keep the shim's existing INFO diagnostics independently of the dependency.
+    shim_env.Replace(CPPDEFINES=[definition for definition in shim_env.get("CPPDEFINES", [])
+                                if (definition[0] if isinstance(definition, (tuple, list)) else
+                                    str(definition).split("=", 1)[0]) != "LOG_LOCAL_LEVEL"] +
+                     [("LOG_LOCAL_LEVEL", 3)])
     shim_env.Append(CPPPATH=[os.path.join(root, "src")])
     # Arduino library headers reach only the library builders that the LDF
     # picked; the shim needs WiFi (and Network, which WiFi.h includes).

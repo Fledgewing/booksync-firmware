@@ -29,6 +29,7 @@ target_include_directories(BookSyncHttpTest PRIVATE ../file_publish/stubs
   ${REPO_ROOT}/freeink-sdk/libs/network/SecureNet/include
   ${REPO_ROOT}/src ${REPO_ROOT}/tailnet/shim ${REPO_ROOT}/lib/Memory)
 target_link_libraries(BookSyncHttpTest PRIVATE GTest::gtest_main)
+target_compile_definitions(BookSyncHttpTest PRIVATE FREEINK_NET_HOSTNAME_EVIDENCE=1)
 gtest_discover_tests(BookSyncHttpTest)
 
 # Other retained host suites install simplified Memory stubs globally. This

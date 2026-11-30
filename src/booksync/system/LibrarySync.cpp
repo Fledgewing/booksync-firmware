@@ -11,6 +11,7 @@
 #include <ctime>
 
 #include "../../../lib/hal/HalSyncNetwork.h"
+#include "ConnectionsRuntime.h"
 #include "NetworkPhase.h"
 #include "SyncRuntime.h"
 #include "Upgrade.h"
@@ -36,6 +37,7 @@ SyncPublication publication;
 SyncWorkResult result = SyncWorkResult::Unavailable;
 std::array<char, 32> device{};
 bool active = false;
+SyncStatus status = SyncStatus::Idle;
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
 bool connect() {
   if (HalSyncNetwork::connected()) return true;
@@ -83,6 +85,7 @@ bool start(void*, const SyncContext& state) {
   request = {state.owner, device.data(), permit, HalSyncNetwork::entropy, nullptr, wallClock, connect};
   if (tls && catalog && startNetworkWorker(run, nullptr)) {
     active = true;
+    status = SyncStatus::Running;
     return true;
   }
   tls.reset();
@@ -101,6 +104,10 @@ SyncCompletion poll(void*) {
   // Cache adoption is serialized here after all clients/files have closed.
   // No worker ever calls a Library publisher or retained consumer.
   LOG_INF("BSS", "Library sync settled: result=%u catalog=%u", unsigned(result), publication.catalog);
+  status = canceled.load()                      ? SyncStatus::Failed
+           : result == SyncWorkResult::Complete ? SyncStatus::Complete
+           : result == SyncWorkResult::More     ? SyncStatus::Waiting
+                                                : SyncStatus::Failed;
   if (canceled.load()) return SyncCompletion::Unavailable;
   {
     RenderLock lock;
@@ -122,13 +129,16 @@ bool select(void*, uint8_t value) {
   }
   if (!choice.save(value)) return false;
   selected = value;
+  status = SyncStatus::Idle;
   reader::setCaptureContext({});
   runtime.observe(context());
   return true;
 }
 bool submit(void*, DeliveryTicket owner) {
   runtime.observe(context());
-  return runtime.request(owner);
+  if (!runtime.request(owner)) return false;
+  if (!runtime.running()) status = SyncStatus::Waiting;
+  return true;
 }
 }  // namespace
 bool recoverLibraryCopiesAtBoot() {
@@ -149,13 +159,23 @@ void initializeLibrarySync(Account& value, ServerAdapter& service) {
   auto view = offlineLibrary().accountView();
   view.selectedService = selected;
   publishAccountView(view);
-  bindLibrarySync({nullptr, select, submit});
+  status = SyncStatus::Idle;
+  bindLibrarySync({nullptr, select, submit, [](void*) { return status; }});
 }
 void librarySyncTick() {
   if (account) runtime.tick(context());
 }
+uint32_t libraryConnectionOwner() {
+  if (!selected || !account || !adapter) return 0;
+  const auto value = account->snapshot();
+  return value.syncOwner ? value.syncOwner : value.acquisitionOwner;
+}
+ConnectionHealth probeLibraryConnection(uint32_t owner) {
+  return owner && adapter ? adapter->connectionHealth(owner) : ConnectionHealth::Skipped;
+}
 bool librarySyncBusy() { return active || runtime.running(); }
 bool drainLibrarySync() {
+  if (connectionsBorrowingLogin()) return false;
   if (!active) return true;
   canceled.store(true);
   return false;  // Normal main-loop polling performs the join and teardown.

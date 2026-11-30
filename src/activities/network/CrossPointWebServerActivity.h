@@ -74,6 +74,7 @@ class CrossPointWebServerActivity final : public Activity {
   void exitToOrigin();
 
  public:
+  tailnet_service_job_t networkJob() const override { return TAILNET_JOB_TRANSFER; }
   explicit CrossPointWebServerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                        std::string returnBookPath = {})
       : Activity("CrossPointWebServer", renderer, mappedInput), returnBookPath(std::move(returnBookPath)) {}

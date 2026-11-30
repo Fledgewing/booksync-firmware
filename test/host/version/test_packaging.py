@@ -90,10 +90,11 @@ class PackagingTests(unittest.TestCase):
                 self.assertEqual('-msave-restore' in env['linkflags'], bool(save))
                 flags = env['ccflags'][0]
                 for source in ('src/activities/reader/EpubReaderActivity.cpp',
-                               'src/activities/settings/SettingsActivity.cpp',
                                'lib/Epub/Epub.cpp', 'lib/GfxRenderer/GfxRenderer.cpp',
                                'lib/EpdFont/EpdFont.cpp', 'lib/Txt/Txt.cpp', 'lib/Xtc/Xtc.cpp'):
                     self.assertEqual(flags([], [source], env, True), save)
+                self.assertEqual(flags([], ['src/activities/settings/SettingsActivity.cpp'], env, True),
+                                 ['-flto'] + save if mcu == 'esp32c3' else [])
                 for source in ('src/main.cpp', 'lib/hal/HalGPIO.cpp',
                                'freeink-sdk/libs/ui/FreeInkUI/src/FreeInkUI.cpp'):
                     self.assertEqual(flags([], [source], env, True), [])
@@ -111,7 +112,7 @@ class PackagingTests(unittest.TestCase):
                 for source in ('freeink-sdk/libs/network/NetworkClient.cpp',
                                'src/booksync/interface/Library.h'):
                     self.assertEqual(flags([], [source], env, True), [])
-                self.assertFalse(hasattr(env, 'defines'))
+                self.assertEqual(env.defines, ['FREEINK_NET_HOSTNAME_EVIDENCE'])
                 env['middleware'][0][0](env, 'Version.cpp')
                 values = dict(env.defines)
                 self.assertIn('0.0.0-0.test.1', values['BOOKSYNC_VERSION'])

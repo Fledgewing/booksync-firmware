@@ -17,7 +17,16 @@ acquires a lease. Entering reading revokes admission. Releases are idempotent;
 an old lease cannot release a newer job. No path in this module navigates,
 allocates/releases a framebuffer, parks a foreground reader, or restarts the CPU.
 F11 supplies display teardown, admission serialization and internal-stack allocation.
-Runtime admission is open only at the owned Home. UI uses Library.
+Background admission is opened by the owned Home. Foreground network activities
+also request typed admission through ActivityManager before onEnter; an open book
+anywhere in the activity stack refuses that request. Nested Wi-Fi selection and
+keyboards retain their network parent's lease until the last owner exits.
+Foreground UI retains its one framebuffer, publishes no display-release proof,
+and uses the small radio tier. C3 MicroLink control/pairing still requires a
+released framebuffer; foreground Wi-Fi provisioning does not authorize it.
+Background workers retain the default framebuffer release/drain/restore path.
+Clock synchronization uses the CLOCK job; pairing/provisioning, transfer,
+catalog and update reuse their existing job types.
 
 The C3 worker additionally needs `tailnet_permit_start()` (pairing) or the cached
 reconnect API. The `display_released` lease bit is proof supplied by runtime that
