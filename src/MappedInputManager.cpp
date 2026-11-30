@@ -379,7 +379,13 @@ bool MappedInputManager::isHomeButtonLockedInReader() const {
 
 void MappedInputManager::rememberTouchHeldTime() const {
   touchHeldOverrideValid = true;
-  touchHeldOverrideMs = gpio.lastTouchHeldMs();
+#ifdef SIMULATOR
+  // Injected mapped touches bypass HalGPIO, so their duration lives here.
+  if (simulatorTouch.releasedThisFrame)
+    touchHeldOverrideMs = millis() - simulatorTouch.startedAt;
+  else
+#endif
+    touchHeldOverrideMs = gpio.lastTouchHeldMs();
   touchHeldOverrideAt = millis();
 }
 

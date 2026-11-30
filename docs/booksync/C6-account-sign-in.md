@@ -255,3 +255,9 @@ Later hardware verification (not performed in this work): Library → Your serve
 exercise every non-phone state on X3/Classic/Pro; confirm button hints, compact
 keyboard entry and held-period access to all SDK keys, masking, the visible
 Signing in screen and Back during a delayed request. No cache reset is needed.
+
+The held-period regression also caught a simulator input shim defect:
+`wasScreenTapped(x, y, heldMs)` used the HAL duration even for mapped synthetic
+contacts, which bypass the HAL. The SIMULATOR-only duration now uses the injected
+contact's start time. Physical input handling and firmware code are unaffected;
+the form regression exercises the same held-period route on all three profiles.
