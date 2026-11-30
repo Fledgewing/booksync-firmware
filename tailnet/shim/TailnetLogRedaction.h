@@ -19,7 +19,13 @@ inline bool contains(const char* text, const char* needle) {
 // bearer capabilities; neither serial nor the retained log ring may see them.
 inline bool sensitive(const char* format) {
   return contains(format, "login url") || contains(format, "authurl") || contains(format, "auth_url") ||
-         contains(format, "password") || contains(format, "token") || contains(format, "private key") ||
+         contains(format, "password") || contains(format, "token") || contains(format, "key") ||
          contains(format, "secret");
+}
+// Third-party control/crypto logs include anonymous JSON fields and raw map
+// snippets, so their format alone cannot establish that arguments are public.
+// Keep the shim's bounded status/heap/error diagnostics; suppress library data.
+inline bool libraryData(const char* tag) {
+  return contains(tag, "ml_") || contains(tag, "microlink") || contains(tag, "wireguard") || contains(tag, "wg");
 }
 }  // namespace tailnetlog

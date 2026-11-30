@@ -101,8 +101,11 @@ void store(const char* fmt, va_list args) {
 extern "C" {
 // ESP_LOGx (log v1) expands to esp_log(); the format already carries the
 // level letter, timestamp and tag.
-void __wrap_esp_log(esp_log_config_t config, const char* tag, const char* format, ...) {
-  if (tailnetlog::sensitive(format)) return;
+void IRAM_ATTR __wrap_esp_log(esp_log_config_t config, const char* tag, const char* format, ...) {
+  // An ISR/cache-disabled caller cannot safely inspect flash strings. Fail
+  // closed in IRAM before any tag/format access, locking or varargs formatting.
+  if (config.opts.constrained_env) return;
+  if (tailnetlog::libraryData(tag) || tailnetlog::sensitive(format)) return;
   va_list args;
   va_start(args, format);
   if (!config.opts.constrained_env && ours(tag)) {
