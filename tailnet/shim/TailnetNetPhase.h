@@ -12,7 +12,8 @@ typedef enum {
   TAILNET_JOB_PAIRING = 1,
   TAILNET_JOB_TRANSFER,
   TAILNET_JOB_CATALOG,
-  TAILNET_JOB_UPDATE
+  TAILNET_JOB_UPDATE,
+  TAILNET_JOB_CLOCK
 } tailnet_service_job_t;
 typedef struct {
   uint32_t epoch;

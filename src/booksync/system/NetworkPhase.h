@@ -3,9 +3,14 @@
 #include "Admission.h"
 namespace booksync {
 // Runtime instance outlives every worker/token. Only main-loop service owners
-// may begin/finish/acquire. UI submits Library intents; it never sees this API.
+// may begin/finish/acquire. Activities use the foreground lifetime API below.
 Admission& networkAdmission();
 void setNetworkReading(bool reading);
 bool networkDisplayReady();
 void networkAdmissionTick();
+// Main-loop activity owners share one phase across nested Wi-Fi/keyboard flows.
+// The last owner releases only after its derived activity has closed clients.
+bool acquireForegroundNetwork(tailnet_service_job_t job);
+void releaseForegroundNetwork();
+bool foregroundNetworkActive();
 }  // namespace booksync
