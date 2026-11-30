@@ -48,8 +48,10 @@ It must survive the UI and worker, so it cannot live on either small task stack.
 The default retained-only adapter returns null and allocates no mailbox.
 All attempts reuse it. C3 retains the existing sole-framebuffer admission path;
 admission starts outside RenderLock. Account work waits for an active sync to
-join; it cannot steal the worker or prevent sync polling. Both account source
-files join the existing 512-byte compiler frame gate. These are compile/link
+join; it cannot steal the worker or prevent sync polling. Both new account source
+files and the F15 Account implementation join the existing 512-byte compiler
+frame gate, including final LTO evidence. The guard accepts 512 bytes and rejects
+513 bytes for each of these files in focused negative fixtures. These are compile/link
 limits, not hardware heap or stack-watermark measurements.
 
 ## Decision needed before production activation
