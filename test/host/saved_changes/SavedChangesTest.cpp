@@ -48,8 +48,9 @@ TEST_F(SavedChangesTest, CountsAreReadOnlyValidatedAndAttemptsRemainPending) {
   card.events.clear();
   const auto saved = card.files;
   service.work();
-  EXPECT_EQ(service.savedChanges().waiting, 2u);
+  EXPECT_EQ(service.savedChanges().waiting, 1u);
   EXPECT_EQ(service.savedChanges().review, 1u);
+  EXPECT_EQ(service.savedChanges().waiting + service.savedChanges().review, journal.pending());
   EXPECT_EQ(card.files, saved);
   EXPECT_EQ(card.handles, 0);
   card.files["/queue"][0] = '?';
@@ -138,7 +139,7 @@ TEST_F(SavedChangesTest, RestartCountsOnlySelectedDurableGeneration) {
   ASSERT_EQ(journal.attempt(id, LifecyclePhase::Match), JournalResult::Ok);
   card.restart();
   service.work();
-  EXPECT_EQ(service.savedChanges().waiting, 2u);
+  EXPECT_EQ(service.savedChanges().waiting, 1u);
   EXPECT_EQ(service.savedChanges().review, 1u);
   EXPECT_EQ(card.handles, 0);
 }

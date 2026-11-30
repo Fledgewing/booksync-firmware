@@ -8,9 +8,9 @@ sync worker has joined; the next inspection reads durable journal generations.
 There is no second transport, queue writer or remote replay policy.
 
 Counts describe outgoing F07 records, not page turns or logical annotation totals.
-`waiting` includes records with uncertain attempts and complete phase bits that
-have not yet been retired by the owner. `review` is the subset with a durable
-uncertain attempt. Outgoing `queue-*.journal` generations for all retained scopes
+`waiting` counts records without an uncertain attempt, including complete phase
+bits that have not yet been retired by the owner. `review` counts durable uncertain
+attempts. The two counts are disjoint and sum to the validated outgoing records. Outgoing `queue-*.journal` generations for all retained scopes
 are inspected without exposing identities. Current/backup overlap is counted once;
 unknown versions, unreadable files and directory limits publish unavailable rather
 than partial or zero success. Inspection journals are edition preparation, not

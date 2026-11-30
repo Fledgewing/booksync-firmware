@@ -12,11 +12,11 @@ void SavedChangesSummary::add(const storage::JournalUsage& usage, bool outgoing)
     return;
   }
   if (outgoing) {
-    if (waiting > UINT32_MAX - usage.pending || review > UINT32_MAX - usage.uncertain) {
+    if (uint64_t(waiting) + review + usage.pending > UINT32_MAX) {
       valid = false;
       return;
     }
-    waiting += usage.pending;
+    waiting += usage.pending - usage.uncertain;
     review += usage.uncertain;
   }
   // Admission reserves a full checkpoint per record in bytes(). These bounds
@@ -40,7 +40,8 @@ CommandStatus SavedChanges::request(SavedChangesRequest request) {
 }
 void SavedChanges::inspect() {
   SavedChangesSummary value;
-  if (!ports_.inspect || !ports_.inspect(ports_.context, value) || !value.valid) {
+  if (!ports_.inspect || !ports_.inspect(ports_.context, value) || !value.valid ||
+      uint64_t(value.waiting) + value.review > UINT32_MAX) {
     view_.state = SavedChangesState::Unavailable;
     view_.waiting = view_.review = 0;
     LOG_ERR("BSQ", "Saved change counts unavailable; retained bytes untouched");
@@ -51,11 +52,11 @@ void SavedChanges::inspect() {
     view_.state = value.full   ? SavedChangesState::Full
                   : value.near ? SavedChangesState::Near
                                : SavedChangesState::Ready;
-    if (!value.full && !value.near &&
-        ((pressured_ && value.waiting < before_) || (wasRecovered && value.waiting == before_)))
+    const uint64_t total = uint64_t(value.waiting) + value.review;
+    if (!value.full && !value.near && ((pressured_ && total < before_) || (wasRecovered && total == before_)))
       view_.state = SavedChangesState::Recovered;
     pressured_ = value.full || value.near;
-    before_ = value.waiting;
+    before_ = value.waiting + value.review;
   }
   ++view_.revision;
 }

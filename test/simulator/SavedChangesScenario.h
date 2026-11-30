@@ -86,7 +86,7 @@ inline bool tick() {
     if (f == 0) {
       Storage.mkdir("/.booksync");
       require(runtime.journal.recover() == JournalResult::Ok, "recover");
-      runtime.fill(18);
+      runtime.fill(20);
       require(runtime.journal.attempt(1, LifecyclePhase::Match) == JournalResult::Ok, "uncertain one");
       require(runtime.journal.attempt(2, LifecyclePhase::Match) == JournalResult::Ok, "uncertain two");
     }
