@@ -54,29 +54,39 @@ same-boot success is fabricated. Return offers use F32's current digest-bound
 compatibility proof, rechecked at execution. Restart remains separately queued
 and performs another fresh F32 admission check.
 
-## Decisions and integration still required
+## Signed-image and flash-port continuation
 
-The release signature currently authenticates `tag + asset name + SHA-256`;
-it does not carry the exact candidate partition-map digest or the positive
-compatibility proof required by F32/Q5. The retained `FirmwareFlasher` checks
-image structure/checksum/chip/board, but an application binary does not describe
-the installed partition table or establish current durable-data compatibility.
-Assigning the running device's layout digest to a candidate would invent proof.
-A filename, age, matching chip or previous successful boot is insufficient.
+The release signature authenticates the complete artifact hash. BUD1 embeds the
+board identity, exact partition table hash, conservative code identity, and an
+optional exact previous-image authorization inside that signed artifact. No new
+trust root, unsigned feed field or filename grants installation permission.
+Local builds remain nonpublishable; dirty production inputs/SDKs produce a zero
+code identity and cannot authorize return. The descriptor generator publishes
+nothing and handles no private keys. See `docs/file-formats.md` for byte layouts.
 
-Maintainer decision needed: identify the existing authenticated authority for
-these proofs, or approve a new authenticated metadata format (for example an
-extension of the authenticated signed feed, an embedded descriptor covered
-by the image signature, or a separately signed manifest) containing board identity, partition-table SHA-256 and an explicit
-current durable-schema compatibility declaration. No release publication is
-requested; X4 stays preview. Unknown evidence must remain refused.
+`UpdateNative` implements the F32 port over `HalUpdateIo`: actual running and
+inactive slots, actual partition-table reads, frozen staged-file inspections,
+root-verified signatures, inactive-only writes, full readback before selection,
+and a separate admitted restart. Its workspaces are members (no allocation or
+large local image buffers); HAL flash calls use <=128-byte internal stack bounce
+buffers so S3 caller storage may safely be in PSRAM. One staged reader is closed
+for receipt/proof publication and re-opened/revalidated before the first erase;
+that same final reader then supplies every flashed byte. Tests enforce a single
+open reader globally.
 
-After that decision, implement and test the concrete HAL port and admitted feed
-source, register them through Library and the main-loop owner, then implement
-screens with real render acknowledgements. Do not reuse the retired native OTA
-activity/writer outside F32. Also handle the uncertain-write result without
-using the approved interrupted-state sentence until boot proof exists. That
-result currently stays internal/unavailable; there is no new unapproved screen.
+Return requires the current image's root-verified proof, a matching nonzero code
+identity, matching board/layout, and an explicit signed authorization of the
+exact inactive image hash. Code changes, dirty inputs, missing/changed proofs and
+ordinary legacy artifacts cannot grant return. This deliberately conservative
+rule cannot infer durable-data compatibility from version order or prior boot.
+No replay/serial guard is reduced. Per-slot public signature evidence is saved
+before erasing that inactive slot; the running slot's evidence remains intact.
+
+The native port and descriptor are linked for physical size/stack evidence but
+are not registered as a live service yet. Feed download/admission, production
+owner lifetime, Library registration, navigation and screens remain pending.
+This continuation removes the prior metadata-format implementation blocker;
+it does not claim any presentation parity or publish an update release.
 
 The Storage, View details and What changed screen actions still require their
 real Library navigation/result contracts. They are not claimed as implemented
