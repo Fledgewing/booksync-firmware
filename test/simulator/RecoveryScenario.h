@@ -214,7 +214,14 @@ inline bool tick() {
     require(library.recoveryAction({old.owner, old.revision, RecoveryAction::Primary}) != CommandStatus::Accepted,
             "closed command refused");
   }
-  if (f == 165) {
+  if (!std::strcmp(mode, "export") && f == 160) activityManager.goHome();
+  if (!std::strcmp(mode, "export") && f == 210) {
+    const auto counts = library.catalogSummary();
+    require(counts.onCard.availability == Availability::Ready && counts.onCard.value == 1,
+            "diagnostic export stays out of saved books; preserved TXT remains counted");
+    capture(directory, "export-not-a-book");
+  }
+  if (f == (!std::strcmp(mode, "export") ? 215 : 165)) {
     require(!library.recoveryNoticePending(), "optional notice does not reopen");
     LOG_INF("C5", "BookSync C5 PASS: mode=%s transitions=%u live service, input, export and Back", mode, captures);
     std::fflush(nullptr);
