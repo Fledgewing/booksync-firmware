@@ -55,3 +55,14 @@ check counts, Connect/Sync, Back during reconciliation and return after sync. At
 capacity, saved books must still open and existing journal bytes must remain.
 Check internal heap/largest block and sync worker stack margin on C3. No EPUB
 cache reset is required. Reset is unavailable until its durable scope is agreed.
+
+Resource mechanism: one fallible ActivityManager-owned screen allocation is
+bounded to 384 bytes; its lifetime spans input/render frames, so task-local
+storage cannot own it. There is no new task, payload buffer or framebuffer.
+The scanner uses a fixed 384-byte boot workspace and bounded streaming reads.
+The paint frame contains fixed geometry, a 96-byte numbered label and the shared
+96-byte action layout; these small automatic values avoid per-paint allocation.
+Compile gates are 256 bytes for service/controller, 512 for runtime/scan, and
+1,024 for the screen. The existing journal stays in LTO; its new usage() frame is
+checked at final link. These are individual compiler frames, not total task
+high-water measurements or hardware heap claims.

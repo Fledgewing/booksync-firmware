@@ -242,7 +242,7 @@ void showSavedChanges(GfxRenderer& renderer, MappedInputManager& input, Library&
   // payload scratch or framebuffer; stack lifetime cannot span activity changes.
   auto screen = makeUniqueNoThrow<SavedChangesActivity>(renderer, input, library, initial);
   if (!screen) {
-    LOG_ERR("BSQ", "Cannot allocate saved changes screen");
+    LOG_ERR("BSQ", "Cannot allocate saved changes screen (%u bytes)", unsigned(sizeof(SavedChangesActivity)));
     return;
   }
   activityManager.pushActivity(std::move(screen));
