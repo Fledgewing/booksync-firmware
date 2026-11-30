@@ -111,6 +111,8 @@ struct Runtime {
                                                    "/.crosspoint/c2-preserved",   "/.booksync/c2-original-upgrade"};
   uint32_t preservedHashes[6]{};
   uint8_t nativeClock = 0, nativeOrientation = 0, nativeTimeout = 0;
+  uint64_t accountEpoch = 0;
+  uint32_t syncOwner = 0;
   void checkPreserved() {
     for (unsigned i = 0; i < 6; ++i)
       require(hashFile(preservedPaths[i]) == preservedHashes[i], "reset preserves original bytes");
@@ -118,7 +120,9 @@ struct Runtime {
                 SETTINGS.sleepTimeoutMinutes == nativeTimeout,
             "native preferences preserved");
     require(journal.recover() == JournalResult::Ok && journal.pending() == 2, "reset preserves pending work");
-    require(account.snapshot().signedIn, "reset preserves restored sign-in");
+    require(account.snapshot().syncReady && account.snapshot().ticket.epoch == accountEpoch &&
+                account.snapshot().syncOwner == syncOwner,
+            "reset preserves restored sync sign-in and epoch");
   }
   void checkSettings(bool defaults) {
     layout.load();
@@ -310,6 +314,8 @@ inline bool tick() {
   if (f == 172) {
     RenderLock lock;
     for (unsigned i = 0; i < 6; ++i) runtime.preservedHashes[i] = hashFile(Runtime::preservedPaths[i]);
+    runtime.accountEpoch = runtime.account.snapshot().ticket.epoch;
+    runtime.syncOwner = runtime.account.snapshot().syncOwner;
     runtime.nativeClock = SETTINGS.clockFormat;
     runtime.nativeOrientation = SETTINGS.orientation;
     runtime.nativeTimeout = SETTINGS.sleepTimeoutMinutes;
