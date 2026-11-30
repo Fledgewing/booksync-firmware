@@ -7,7 +7,7 @@ uint64_t Connections::open(bool privateConnection) {
   // Never alias a retired origin, even across repeated opens.
   if (epoch_ == UINT64_MAX) return 0;
   entry_.clear();
-  view_ = {};
+  view_.clear();
   view_.epoch = ++epoch_;
   view_.revision = 1;
   view_.scene = privateConnection ? ConnectionScene::PrivateOff : ConnectionScene::WifiList;
@@ -17,7 +17,7 @@ uint64_t Connections::open(bool privateConnection) {
 void Connections::retire(uint64_t epoch) {
   if (!current(epoch)) return;
   entry_.clear();
-  view_ = {};
+  view_.clear();
   command_ = {};
   pending_ = running_ = ready_ = false;
 }

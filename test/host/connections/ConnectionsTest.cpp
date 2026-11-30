@@ -264,4 +264,31 @@ TEST(Connections, ForgetListShortcutReturnsToItsOriginWithoutJoining) {
   h.service.read(h.view);
   EXPECT_EQ(h.view.scene, S::WifiList);
 }
+TEST(Connections, CachedViewResetClearsFieldsInPlace) {
+  ConnectionView view;
+  view.epoch = view.revision = 7;
+  view.networks[0].name.fill('x');
+  view.networks[0].saved = true;
+  view.regions[0].id = 42;
+  view.regions[0].code.fill('x');
+  view.network.fill('x');
+  view.link.fill('x');
+  view.networkCount = view.regionCount = view.page = 4;
+  view.fixedRegion = 42;
+  view.route = ConnectionRoute::Fixed;
+  view.more = view.wifi = view.paired = view.saved = true;
+  view.clear();
+  EXPECT_EQ(view.epoch, 0u);
+  EXPECT_EQ(view.revision, 0u);
+  EXPECT_EQ(view.route, ConnectionRoute::MatchLibrary);
+  EXPECT_EQ(view.networkCount, 0);
+  EXPECT_EQ(view.regionCount, 0);
+  EXPECT_EQ(view.regions[0].id, 0);
+  EXPECT_EQ(view.regions[0].code[0], 0);
+  EXPECT_EQ(view.networks[0].name[0], 0);
+  EXPECT_FALSE(view.networks[0].saved);
+  EXPECT_EQ(view.network[0], 0);
+  EXPECT_EQ(view.link[0], 0);
+  EXPECT_FALSE(view.more || view.wifi || view.paired || view.saved);
+}
 }  // namespace

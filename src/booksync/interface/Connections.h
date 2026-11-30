@@ -78,6 +78,26 @@ struct ConnectionView {
   uint16_t fixedRegion = 0;
   ConnectionRoute route = ConnectionRoute::MatchLibrary;
   bool more = false, wifi = false, paired = false, saved = false;
+  // Reset in place: aggregate assignment materializes a >500-byte temporary
+  // on embedded GCC even though the destination is already caller-owned.
+  void clear() {
+    epoch = revision = 0;
+    scene = ConnectionScene::WifiList;
+    for (unsigned i = 0; i < networks.size(); ++i) {
+      networks[i].name.fill(0);
+      networks[i].saved = networks[i].secured = false;
+    }
+    for (unsigned i = 0; i < regions.size(); ++i) {
+      regions[i].id = 0;
+      regions[i].code.fill(0);
+    }
+    network.fill(0);
+    link.fill(0);
+    networkCount = regionCount = page = 0;
+    fixedRegion = 0;
+    route = ConnectionRoute::MatchLibrary;
+    more = wifi = paired = saved = false;
+  }
 };
 struct ConnectionCommand {
   uint64_t epoch = 0, revision = 0;

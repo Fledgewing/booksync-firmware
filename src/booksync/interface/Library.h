@@ -55,7 +55,7 @@ class Library {
   virtual ReminderAuthorization remindersAuthorize(ReminderClaim) { return {}; }
   virtual uint64_t openConnections(bool = false) { return 0; }
   virtual uint64_t connectionsRevision() const { return 0; }
-  virtual void readConnections(ConnectionView& out) const { out = {}; }
+  virtual void readConnections(ConnectionView& out) const { out.clear(); }
   virtual CommandStatus connectionCommand(ConnectionCommand, ConnectionEntry& entry) {
     entry.clear();
     return CommandStatus::Unavailable;
