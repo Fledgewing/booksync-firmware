@@ -193,10 +193,13 @@ inline bool tick() {
     showHomeScene(renderer, mappedInputManager, fixture);
   }
   const int bottom = renderer.getScreenHeight() - 22;
-  const int pager = renderer.getScreenWidth() * 3 / 4;
+  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+  const auto header = UITheme::getHeaderRect(renderer, 64, safe);
   if (scene && (frame == 12 || (scene == 2 && frame == 22))) {
-    mappedInputManager.simulatorInjectTouchDown(pager + 18, bottom);
-    mappedInputManager.simulatorInjectTouchRelease(pager + 18, bottom);
+    const int page = frame == 22 ? 2 : 1;
+    const int x = header.x + header.width - 49 + page * 16, y = header.y + 37;
+    mappedInputManager.simulatorInjectTouchDown(x, y);
+    mappedInputManager.simulatorInjectTouchRelease(x, y);
   }
   if (frame < 45) return true;
   if (frame == 46 && scene) {

@@ -20,6 +20,6 @@ with tempfile.TemporaryDirectory(prefix='booksync-calendar-widgets-') as directo
     if result.returncode or 'BookSync F40w year/month PASS:' not in log:
         raise SystemExit(f'F40w {profile} failed; see {out}/calendar-widgets.log')
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
-    for scene in ('known', 'empty', 'not-saved', 'off', 'unsupported', 'stale', 'oversize', 'error', 'leap-year', 'stale-empty'):
+    for scene in ('known', 'empty', 'not-saved', 'off', 'unsupported', 'stale', 'oversize', 'oversize-secondary', 'error', 'leap-year', 'stale-empty'):
         assert (out / f'{scene}.pgm').stat().st_size > 1000
 print(f'BookSync F40w {profile}: ten states PASS')

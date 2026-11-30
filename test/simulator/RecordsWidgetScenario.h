@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "booksync/ui/EditorAddRemove.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -13,6 +12,7 @@
 #include "booksync/services/widgets/Records.h"
 #include "booksync/services/widgets/When.h"
 #include "booksync/system/Bootstrap.h"
+#include "booksync/ui/EditorAddRemove.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 extern GfxRenderer renderer;
@@ -24,6 +24,7 @@ class Fixture final : public Library {
   HomePage page{};
   LibraryWindow windowValue{};
   StatsWidgetBatch stats{};
+  bool secondaryOversize = false;
   unsigned scene = 0, batches = 0;
   bool selectedLast = false;
   CommandStatus editLayout(LayoutEdit request) override {
@@ -106,7 +107,10 @@ class Fixture final : public Library {
     }
     projectWhen(values, options, stats.cards[unsigned(StatsWidget::When)], stats.hours);
     projectRecords(values, options, stats.cards[unsigned(StatsWidget::Records)], stats.records);
-    if (scene == 6) ++stats.cards[unsigned(StatsWidget::When)].bytes;
+    if (scene == 6) {
+      // Isolate each malformed payload so its sibling stays usable.
+      ++stats.cards[secondaryOversize ? unsigned(StatsWidget::Records) : unsigned(StatsWidget::When)].bytes;
+    }
     return true;
   }
 };
@@ -207,7 +211,9 @@ inline bool tick() {
     std::filesystem::create_directories(output);
     const char* names[] = {"known",    "empty", "not-saved",  "off",         "unsupported",  "stale",
                            "oversize", "error", "known-zero", "stale-empty", "account-only", "add-list-final"};
-    const auto path = std::filesystem::path(output) / (std::string(names[scene]) + ".pgm");
+    const auto path =
+        std::filesystem::path(output) /
+        (std::string(scene == 6 && fixture.secondaryOversize ? "oversize-secondary" : names[scene]) + ".pgm");
     FILE* file = std::fopen(path.c_str(), "wb");
     if (!file) std::_Exit(4);
     std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
@@ -217,6 +223,11 @@ inline bool tick() {
   }
   if (scene == 11 && !fixture.page.textOnly) return true;
   frame = 0;
+  if (scene == 6 && !fixture.secondaryOversize) {
+    fixture.secondaryOversize = true;
+    return true;
+  }
+  fixture.secondaryOversize = false;
   if (++scene == 12) {
     LOG_INF("BSW", "BookSync F40w hours/records PASS: twelve states, one batch, X3 off");
     std::fflush(nullptr);

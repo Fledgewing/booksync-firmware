@@ -97,7 +97,7 @@ struct Fixture final : Library {
     for (auto& book : data.rows) book = {};
     summary = {};
     summary.provenance = {4, 3, 17, 0};
-    summary.state = States[scene];
+    summary.state = scene == 1 ? PersonalState::NotSaved : States[scene];
     summary.books = {scene == 1 ? 0u : 2418u, true};
     summary.onCard = {scene == 1 ? 0u : 312u, true};
     summary.authors = {scene == 1 ? 0u : 410u, true};

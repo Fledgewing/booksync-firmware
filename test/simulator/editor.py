@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-editor-') as temporary:
     (out / 'scenario.log').write_text(result.stdout + result.stderr)
     if result.returncode or 'BookSync F35a PASS' not in result.stdout + result.stderr:
         raise SystemExit(f'F35a failed; see reports/{profile}/editor/scenario.log')
-    expected = 10 if profile == 'simulator-X3' else 7 if profile == 'x4-pro-simulator' else 6
+    expected = 10 if profile == 'simulator-X3' else 7 if profile == 'x4-pro-simulator' else 7
     assert len([p for p in out.glob('*.pgm') if p.stem not in ('x3-settings-entry', 'x3-settings-menu')]) == expected
 print(f'BookSync F35a {profile}: add/remove/reset/restart/stale/keep PASS; {expected} captures')
 

@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-stats-widgets-') as directory:
     if result.returncode or 'BookSync F40w week/streak PASS:' not in log:
         raise SystemExit(f'F40w {profile} failed; see {out}/stats-widgets.log')
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
-    for scene in ('known', 'empty', 'not-saved', 'off', 'unsupported', 'stale', 'oversize', 'error', 'known-zero', 'stale-empty', 'best-unknown'):
+    for scene in ('known', 'empty', 'not-saved', 'off', 'unsupported', 'stale', 'oversize', 'oversize-secondary', 'error', 'known-zero', 'stale-empty', 'best-unknown'):
         assert (out / f'{scene}.pgm').stat().st_size > 1000
     if profile != 'simulator-X3':
         # Best is a separate saved value, retained when a stale-age line is added.

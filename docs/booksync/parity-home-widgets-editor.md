@@ -24,9 +24,9 @@ Closed [#63](https://github.com/Fledgewing/booksync-firmware/pull/63) and [#69](
 
 ## Screen/state audit
 
-202 rows: **202 matches; 0 differs; 0 missing; 0 blocked**. “Matches” records the captured native layout/copy/state/control comparison, not maintainer approval or pixel-identical browser font rasterization. New UI remains draft pending capture approval. Native 1-bit fonts and synthetic fixture values differ from browser antialiasing and example account values.
+Historical Round 3 report (superseded): **202 claimed matches**. The subsequent image review found 26 differences and 17 blocked rows; the old blanket claim was incorrect. Current verdicts are recorded in the hash-bound parity gallery at `~/booksync-review/captures/all/pr125/index.html`. “Matches” records the captured native layout/copy/state/control comparison, not maintainer approval or pixel-identical browser font rasterization. New UI remains draft pending capture approval. Native 1-bit fonts and synthetic fixture values differ from browser antialiasing and example account values.
 
-Each row has a mockup/before/after PNG in the external review index. X4 Classic duplicate specimens share these geometry rows; X3 has separate editor captures. Known-empty Library/Today use truthful empty copy rather than the mockup's “not saved” placeholder, as requested. Unknown values are omitted or explained, never formatted as dashes or fabricated totals.
+Each row has a mockup/before/after PNG in the external review index. X4 Classic duplicate specimens share these geometry rows; X3 has separate editor captures. The current empty fixtures for Library/Today use the approved unsaved source state; explicit known-zero fixtures retain their distinct production behavior. Unknown values are omitted or explained, never formatted as dashes or fabricated totals.
 
 | Mockup id/state | Firmware drawing entry | Verdict | X4 Pro / X3 notes |
 |---|---|---|---|
@@ -296,3 +296,35 @@ The X3 reserve remains 131,072 bytes. Sizes use each environment’s own log sec
 
 
 Hardware verification belongs to the maintainer after capture approval: on a fresh X4 Pro layout, page through Home → Library → Stats; check status/footer hints and Back/Home. Restart with a saved custom layout and confirm its geometry is unchanged. Open Home widgets and exercise labelled placement, Add/Move/Resize/Keep/Remove/Reset and Back. With a Library plugin scope, open Quiet paths → All → Back and check empty/off/unsupported/stale/oversize states. Check supplied Word context and absent-context lookup fallback. A stale Continue card must retain its cover and legible Finish caption. On X3 exercise the existing Settings editor and restart. No EPUB cache reset is required. No devices or Orbify pin were touched.
+
+
+## PR #125 corrective visual review
+
+The earlier table and Round 1–3 counts are historical and are not current acceptance.
+This pass uses Orbify `c8c514c5feb7a77d5e68748cb1677024d670465d` and the PR #129
+parity-gallery implementation at `ab56eca3`. Every current verdict must come from
+its mockup/native images, with hashes recorded in the external gallery review.
+
+The fixes remove numeric footer paging, use the page label and circular indicators,
+and make the visible indicators the touch paging targets. Recommended uses the same
+63 px title origin on Classic and Pro and fits its complete heading beside the star.
+Unsupported reasons and failure messages wrap with the same compact face that is
+actually drawn. Expanded Battery omits unapproved metric rules. Text editor forms
+use separator rows and prose navigation; X3 and Classic fixtures select Shelf for
+the removal confirmation. Pro/Classic spatial editors remain labelled capability
+alternatives to the X3-only F35a specimen, not matches to its list geometry.
+
+Each paired statistics fixture now emits both `oversize.pgm` and
+`oversize-secondary.pgm`: only the requested card is malformed in each frame, while
+its sibling stays usable. The head-specific mapping at `~/booksync-review/logs/parity125-rows.json` selects the latter for Streak,
+Records, Pages, Monthly and Forecast and includes the new Classic removal frame.
+The PR #129 tool worktree remains unchanged; only its input mapping is extended. These mapping corrections must accompany regeneration
+against this head; old mappings point to the wrong target or omit the new frame.
+
+No font asset, heap allocation, task, framebuffer, plugin call or SDK gitlink was
+added. The existing bounded text scratch is reused. Device acceptance remains with
+the maintainer: on X4 Pro check all three footer labels, tap each page marker and
+Back/Home, check long reasons beside Retry, and exercise Add/Keep/Remove/Reset.
+On X3 open Settings → Home widgets, inspect separator rows/prose hints, select Shelf
+and cancel removal, then test reset and failed-save recovery. No EPUB cache reset
+is needed. No physical device was accessed in this pass.

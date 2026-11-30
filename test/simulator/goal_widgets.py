@@ -20,6 +20,6 @@ with tempfile.TemporaryDirectory(prefix='booksync-goal-widgets-') as directory:
     if result.returncode or 'BookSync F40w goal/forecast PASS:' not in log:
         raise SystemExit(f'F40w {profile} failed; see {out}/goal-widgets.log')
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
-    for scene in ('known', 'empty', 'not-saved', 'off', 'unsupported', 'stale', 'oversize', 'error', 'known-zero', 'stale-empty', 'wrong-book', 'add-list-final'):
+    for scene in ('known', 'empty', 'not-saved', 'off', 'unsupported', 'stale', 'oversize', 'oversize-secondary', 'error', 'known-zero', 'stale-empty', 'wrong-book', 'add-list-final'):
         assert (out / f'{scene}.pgm').stat().st_size > 1000
 print(f'BookSync F40w {profile}: twelve states PASS')

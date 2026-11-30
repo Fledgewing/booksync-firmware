@@ -19,6 +19,7 @@ class Fixture final : public Library {
   HomePage page{};
   LibraryWindow windowValue{};
   StatsWidgetBatch stats{};
+  bool secondaryOversize = false;
   unsigned scene = 0, batches = 0;
   mutable unsigned windowReads = 0, statsReads = 0;
   Capabilities capabilities() const override { return {}; }
@@ -108,7 +109,10 @@ class Fixture final : public Library {
       for (unsigned month = 0; month < 12; ++month)
         stats.months.totals[month] = {uint64_t(hours[month]) * 3600, month != 2 && month != 11};
     }
-    if (scene == 6) ++stats.cards[unsigned(StatsWidget::Year)].bytes;  // Monthly sibling remains usable.
+    if (scene == 6) {
+      // Isolate each malformed payload so its sibling stays usable.
+      ++stats.cards[secondaryOversize ? unsigned(StatsWidget::Monthly) : unsigned(StatsWidget::Year)].bytes;
+    }
     return true;
   }
 };
@@ -152,7 +156,9 @@ inline bool tick() {
     std::filesystem::create_directories(output);
     const char* names[] = {"known", "empty",    "not-saved", "off",       "unsupported",
                            "stale", "oversize", "error",     "leap-year", "stale-empty"};
-    const auto path = std::filesystem::path(output) / (std::string(names[scene]) + ".pgm");
+    const auto path =
+        std::filesystem::path(output) /
+        (std::string(scene == 6 && fixture.secondaryOversize ? "oversize-secondary" : names[scene]) + ".pgm");
     FILE* file = std::fopen(path.c_str(), "wb");
     if (!file) std::_Exit(4);
     std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
@@ -161,6 +167,11 @@ inline bool tick() {
     std::fclose(file);
   }
   frame = 0;
+  if (scene == 6 && !fixture.secondaryOversize) {
+    fixture.secondaryOversize = true;
+    return true;
+  }
+  fixture.secondaryOversize = false;
   if (++scene == 10) {
     LOG_INF("BSW", "BookSync F40w year/month PASS: ten states, one batch, X3 off");
     std::fflush(nullptr);

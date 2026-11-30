@@ -472,6 +472,8 @@ inline bool tick() {
     if (f == 30 || f == 38 || f == 54 || f == 58 || f == 60 || f == 64 || f == 84 || f == 92 || f == 104 || f == 108 ||
         f == 140 || f == 144 || f == 152 || f == 160 || f == 164)
       key(MappedInputManager::Button::Confirm);
+    if (f == 52) down();  // Select Shelf, the widget named by the approved confirmation.
+    if (f == 74) key(mappedInputManager.menuButton(MappedInputManager::Button::Up));
     if (f == 32) capture(directory, "x3-add");
     if (f == 56) capture(directory, "x3-remove-keep");
     if (f == 90) capture(directory, "x3-reset-keep");
@@ -497,7 +499,7 @@ inline bool tick() {
       auto row = [&](unsigned i) {
         const int line = renderer.getLineHeight(UI_10_FONT_ID);
         if (f == 64 || f == 92 || f == 108)
-          tap(safe.x + 50, header.y + header.height + 6 * line + (line + 18) / 2 + i * (line + 18));
+          tap(safe.x + 50, header.y + header.height + 6 * line + (line + 30) / 2 + i * (line + 30));
         else
           tap(safe.x + 50, header.y + header.height + line * 3 + 40 + i * (line + 26));
       };
@@ -519,6 +521,8 @@ inline bool tick() {
       if (f == 24 || f == 26 || f == 28 || f == 34 || f == 36 || f == 58 || f == 76 || f == 78 || f == 80 || f == 82 ||
           f == 96 || f == 98 || f == 100 || f == 102 || f == 106)
         down();
+      if (f == 52) down();  // Confirm the approved Shelf removal on Classic too.
+      if (f == 74) key(mappedInputManager.menuButton(MappedInputManager::Button::Up));
       if (f == 54) key(mappedInputManager.menuButton(MappedInputManager::Button::Right));
       if (f == 30 || f == 38 || f == 60 || f == 84 || f == 92 || f == 104 || f == 108)
         key(MappedInputManager::Button::Confirm);
@@ -535,6 +539,7 @@ inline bool tick() {
     if (f == 20) capture(directory, "edit-grid");
     if (f == 32) capture(directory, "add-picker");
     if (f == 35 && (fixture.page.revision != 1 || fixture.writes != 0)) std::_Exit(21);
+    if (f == 56 && !mappedInputManager.hasTouch()) capture(directory, "remove-confirm");
     if (f == 90) capture(directory, "reset-keep-focused");
     if (f == 94 && fixture.page.revision != 3) std::_Exit(16);
     if (f == 124) key(MappedInputManager::Button::Back);
