@@ -37,6 +37,11 @@ class Account final {
   // Keep the retained credential authority visible to full-link diagnostics.
   __attribute__((noinline)) AuthError restoreLogin(CredentialCapture& input, DeliveryTicket expected,
                                                    LoginAuthorization authorization = {});
+  // Private adapter composition only, after a staged authentication worker has
+  // joined. Local adoption performs no I/O. The adapter must verify/commit its
+  // candidate against this same expected ticket before calling; no UI may mint
+  // or submit an AuthResult. Explicit user connector slots remain independent.
+  AuthError adoptStagedAccount(AuthResult verified, DeliveryTicket expected);
   AuthError signOut(DeliveryTicket expected);
   AuthError removeLogin(LoginKind kind, DeliveryTicket expected);
   AuthError useAccountLogin(LoginKind kind, DeliveryTicket expected);

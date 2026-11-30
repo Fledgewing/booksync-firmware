@@ -23,6 +23,14 @@ retire the form. Approval expiry uses bounded monotonic elapsed time, including
 clock wrap; an expired Check can never adopt a late successful reply. Waiting
 clears the displayed QR/link. No automatic approval polling is added.
 
+The adapter factory receives the actual F15 Account authority. F15's existing
+`authenticate` path adopts immediately; the new guarded `adoptStagedAccount`
+seam lets a verified candidate update that same authority locally after join,
+without another authentication request. Tests cover stale/malformed/unsupported
+adoption, App Attest failure and preservation of explicit user connectors.
+Successful main-loop adoption clears the old reader capture binding before
+publishing the new account.
+
 The adapter owns the private approval session and staged credentials. It must
 use bounded transport timeouts, check the supplied permit between operations,
 validate its public approval URL (never expose a polling token), stage candidates
@@ -30,7 +38,9 @@ without changing the current account, and implement local atomic `adopt` against
 the real F15 account authority. Adoption must advance the account epoch and keep
 independent user connector logins. `discard` erases candidates/approval sessions
 without signing out the previous account. No transport, secret storage, refresh
-or connector provisioning is invented by this service.
+or connector provisioning is invented by this service. An App Attest requirement
+must normalize to Unsupported/Limited; TwoStep is reserved for an actually
+supported extra-factor/browser flow, never an attestation workaround.
 
 `system/LibraryAccount` allocates the <=2560-byte mailbox once only when
 `ServerAdapter::accountSignInAdapter()` supplies a supported implementation.
@@ -54,7 +64,15 @@ The pinned design at Orbify `origin/feature/0.12.1`,
 `docs/design/bookorbit-account.md:14–37`, documents password native login and
 explicitly defers OIDC/browser login. It documents no reader device-code/phone
 approval endpoint; it also says native TOTP challenges are absent from that pinned
-login DTO. The firmware adapter (`server/bookorbit/LiveAdapter.h`) advertises
+login DTO. The checked-out upstream source was also verified at
+`c1dd6b4f1947ff50843a155e12e70f1e7d15f0c7`:
+`server/src/modules/auth/auth.controller.ts:59–244` has native password/OIDC and
+magic-link routes, but no reader approval issuance/Check endpoint. Magic-link
+creation at `:211` requires an already authenticated user; token login at `:237`
+is not a reader approval/polling contract. No route or polling authority is inferred
+from those APIs.
+
+The firmware adapter (`server/bookorbit/LiveAdapter.h`) advertises
 retained sync/acquisition credentials, not a web-account session. The manifest
 plugin device-code path in the retired PluginCatalogActivity is not an authorized
 BookSync account authority and must not be revived as one.
@@ -96,7 +114,10 @@ synthetic plugin through the real service, Library facade and account activity.
 Each of the ten states is reached by commands and worker completion, not by
 assigning a display scene. Each capture is followed by actual Back input and a
 closed-view no-paint/no-plugin-call check. This proves local integration only;
-there is no production server/HTTP evidence.
+there is no production server/HTTP evidence. Its joined synthetic thread does
+not qualify the radio/admission path with a supported auth adapter. Physical
+reserve receipts cover the shipping retained-only adapter; any future enabled
+adapter/vault/payload must be measured again.
 
 Capture index (outside the repository):
 `/private/tmp/claude-501/-Users-temporalis/c9178628-fdf5-46d3-a4c3-904de2daad4d/scratchpad/fx/X4-012-UI/captures/sl-C6/index.html`.

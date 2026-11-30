@@ -12,6 +12,7 @@
 #include "Worker.h"
 #include "activities/RenderLock.h"
 #include "booksync/interface/Library.h"
+#include "booksync/reader/Bridge.h"
 #include "booksync/services/AccountSignIn.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
@@ -28,9 +29,9 @@ void run(void*) {
   if (permit() && connectLibraryNetwork(permit) && permit()) flow->run(permit);
 }
 }  // namespace
-void initializeLibraryAccount(ServerAdapter& adapter) {
+void initializeLibraryAccount(Account& authority, ServerAdapter& adapter) {
   if (flow || active) return;
-  auto* port = adapter.accountSignInAdapter();
+  auto* port = adapter.accountSignInAdapter(authority);
   if (!port) return;
   // Optional foreground/worker lifetime mailbox, <=2560 bytes. It must survive
   // both tasks and cannot live on their small stacks; absent on retained-only
@@ -54,7 +55,10 @@ void libraryAccountTick() {
       const auto& v = flow->signInView();
       flow->action({v.account.ticket, v.form, AccountAction::Cancel}, offlineLibrary().accountView(), now());
     }
-    if (flow->settle(offlineLibrary().accountView(), now())) publishAccountView(flow->signInView().account);
+    if (flow->settle(offlineLibrary().accountView(), now())) {
+      reader::setCaptureContext({});
+      publishAccountView(flow->signInView().account);
+    }
   }
   {
     RenderLock lock;

@@ -153,7 +153,7 @@ void initializeLibrarySync(Account& value, ServerAdapter& service) {
   view.selectedService = selected;
   publishAccountView(view);
   bindLibrarySync({nullptr, select, submit});
-  initializeLibraryAccount(service);
+  initializeLibraryAccount(value, service);
 }
 void librarySyncTick() {
   libraryAccountTick();

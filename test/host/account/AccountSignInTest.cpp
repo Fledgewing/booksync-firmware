@@ -2,6 +2,7 @@
 
 #include <cstring>
 
+#include "booksync/services/Account.h"
 #include "booksync/services/AccountSignIn.h"
 using namespace booksync;
 namespace {
@@ -224,5 +225,56 @@ TEST_F(SignInTest, NoCapabilitiesStaysLimitedAndCancelRejectsRetiredTicket) {
   EXPECT_GT(flow.signInView().form, old);
   EXPECT_EQ(flow.signInView().scene, AccountScene::Limited);
   EXPECT_EQ(flow.action({account.ticket, old, AccountAction::Cancel}, account, 100), CommandStatus::Unavailable);
+}
+}  // namespace
+
+namespace {
+struct StagedAuthorityAdapter : AuthAdapter {
+  bool enabled = true;
+  unsigned networkCalls = 0;
+  AuthCapabilities authCapabilities() const override { return {enabled, true, true}; }
+  AuthResult authenticate(const CredentialCapture&) override {
+    ++networkCalls;
+    return {AuthError::None, 17};
+  }
+};
+TEST(StagedAccountAuthority, AdoptsVerifiedAccountLocallyAndRejectsStaleOrMalformedResults) {
+  StagedAuthorityAdapter adapter;
+  Account account(adapter);
+  const auto initial = account.snapshot().ticket;
+  EXPECT_EQ(account.adoptStagedAccount({AuthError::AttestationRequired}, initial), AuthError::AttestationRequired);
+  EXPECT_EQ(account.adoptStagedAccount({AuthError::None, 0}, initial), AuthError::InvalidResponse);
+  EXPECT_FALSE(account.snapshot().signedIn);
+  EXPECT_EQ(account.adoptStagedAccount({AuthError::None, 7, 8, 9}, initial), AuthError::None);
+  auto adopted = account.snapshot();
+  EXPECT_TRUE(adopted.signedIn);
+  EXPECT_EQ(adopted.accountOwner, 7u);
+  EXPECT_EQ(adopted.syncOwner, 8u);
+  EXPECT_EQ(adopted.acquisitionOwner, 9u);
+  EXPECT_EQ(adopted.ticket.epoch, initial.epoch + 1);
+  EXPECT_EQ(account.adoptStagedAccount({AuthError::None, 10}, initial), AuthError::Stale);
+  EXPECT_EQ(adapter.networkCalls, 0u);
+}
+TEST(StagedAccountAuthority, UnsupportedAuthorityCannotBeActivatedByStagedResult) {
+  StagedAuthorityAdapter adapter;
+  adapter.enabled = false;
+  Account account(adapter);
+  EXPECT_EQ(account.adoptStagedAccount({AuthError::None, 7}, account.snapshot().ticket), AuthError::Unsupported);
+  EXPECT_FALSE(account.snapshot().signedIn);
+}
+TEST(StagedAccountAuthority, PreservesExplicitUserConnectorOnAccountAdoptionAndSignOut) {
+  StagedAuthorityAdapter adapter;
+  Account account(adapter);
+  CredentialCapture credential;
+  char secret[] = "synthetic";
+  ASSERT_TRUE(credential.capture(LoginKind::Sync, "https://library.example", "reader", secret, sizeof(secret) - 1));
+  ASSERT_EQ(account.signIn(credential, account.snapshot().ticket), AuthError::None);
+  ASSERT_EQ(account.adoptStagedAccount({AuthError::None, 7, 8, 9}, account.snapshot().ticket), AuthError::None);
+  EXPECT_EQ(account.snapshot().syncOwner, 17u);
+  EXPECT_EQ(account.snapshot().syncOrigin, LoginOrigin::User);
+  EXPECT_EQ(account.snapshot().acquisitionOrigin, LoginOrigin::Account);
+  EXPECT_EQ(account.signOut(account.snapshot().ticket), AuthError::None);
+  EXPECT_TRUE(account.snapshot().syncReady);
+  EXPECT_FALSE(account.snapshot().acquisitionReady);
 }
 }  // namespace
