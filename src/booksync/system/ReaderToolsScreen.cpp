@@ -459,14 +459,6 @@ class ReaderToolsActivity final : public Activity {
     RenderLock lock;
     const auto before = memo.scene;
     bool changed = false;
-    if ((memo.scene != S::DictionaryLookup && memo.scene != S::SearchProgress) || painted == memo.revision)
-      changed = tools.workTools(toolPorts());
-    homeLibrary().readReaderTools(memo);
-    if (before != memo.scene) {
-      focus = 0;
-      picked = 0;
-      changed = true;
-    }
     int x = 0, y = 0;
     const bool tap = mappedInput.wasScreenTapped(x, y);
     auto f = toolFrame();
@@ -490,6 +482,18 @@ class ReaderToolsActivity final : public Activity {
           changed = true;
           break;
         }
+    if (!memo.open) {
+      finish();
+      return;
+    }
+    if ((memo.scene != S::DictionaryLookup && memo.scene != S::SearchProgress) || painted == memo.revision)
+      changed = tools.workTools(toolPorts()) || changed;
+    homeLibrary().readReaderTools(memo);
+    if (before != memo.scene) {
+      focus = 0;
+      picked = 0;
+      changed = true;
+    }
     if (!memo.open)
       finish();
     else if (changed)

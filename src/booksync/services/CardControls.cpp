@@ -79,7 +79,7 @@ CommandStatus CardControls::submitCard(CardRequest r) {
       break;
     case CardAction::Check:
       if (view_.owned || reserved_) return CommandStatus::Unavailable;
-      view_.scene = CardScene::Available;
+      view_.scene = CardScene::Checking;
       break;
   }
   ++view_.revision;

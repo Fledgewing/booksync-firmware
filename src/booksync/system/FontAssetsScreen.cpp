@@ -190,13 +190,7 @@ class FontAssetsActivity final : public Activity {
     if (!networkDisplayReady()) return;
     RenderLock lock;
     bool changed = false;
-    if (memo.scene != FontAssetScene::Loading || memo.revision == painted) changed = fonts.workFonts(fontPorts());
     const auto before = memo.scene;
-    memo = homeLibrary().fontAssetsView();
-    if (before != memo.scene) {
-      focus = 0;
-      changed = true;
-    }
     int x = 0, y = 0;
     const bool tap = mappedInput.wasScreenTapped(x, y);
     auto f = fontFrame();
@@ -220,10 +214,18 @@ class FontAssetsActivity final : public Activity {
           changed = true;
           break;
         }
-    if (!memo.open)
+    if (!memo.open) {
       finish();
-    else if (changed)
-      requestUpdate();
+      return;
+    }
+    if (memo.scene != FontAssetScene::Loading || memo.revision == painted)
+      changed = fonts.workFonts(fontPorts()) || changed;
+    memo = homeLibrary().fontAssetsView();
+    if (before != memo.scene) {
+      focus = 0;
+      changed = true;
+    }
+    if (changed) requestUpdate();
   }
   void render(RenderLock&&) override {
     if (!memo.open) return;

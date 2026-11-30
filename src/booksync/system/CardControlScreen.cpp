@@ -9,6 +9,7 @@
 
 #include "Bootstrap.h"
 #include "FilenameFontSystem.h"
+#include "GlobalActions.h"
 #include "LibraryBuilder.h"
 #include "LibrarySync.h"
 #include "NetworkPhase.h"
@@ -29,7 +30,7 @@ bool homeReleased = false, cardReserved = false;
 #ifdef SIMULATOR
 uint8_t fakeHealth = 0;
 CardHost fakeHost = CardHost::Waiting;
-bool fakeStartFailure = false, fakeDrainHold = false, fakeReturnHold = false;
+bool fakeStartFailure = false, fakeDrainHold = false, fakeReturnHold = false, fakeStartupRecovered = false;
 Rect cardTargets[2];
 uint8_t cardScene = 255, cardFocus = 0;
 #endif
@@ -153,7 +154,8 @@ class CardControlActivity final : public Activity {
   CardView memo{};
   uint64_t painted = 0;
   uint8_t focus = 0;
-  bool stopping = false;
+  bool stopping = false, probeDue = false;
+  const bool startupRecovery;
   kit::Frame cardFrame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   int cardBodyTop() const {
     auto f = cardFrame();
@@ -204,7 +206,8 @@ class CardControlActivity final : public Activity {
     }
   }
   void cardDispatch(CardAction a) {
-    library.cardControlAction({memo.epoch, memo.revision, a});
+    if (library.cardControlAction({memo.epoch, memo.revision, a}) == CommandStatus::Accepted && a == CardAction::Check)
+      probeDue = true;
     memo = library.cardControlView();
   }
   void activateCard(uint8_t i) {
@@ -241,8 +244,8 @@ class CardControlActivity final : public Activity {
   }
 
  public:
-  CardControlActivity(GfxRenderer& r, MappedInputManager& i)
-      : Activity("BookSync card", r, i), library(homeLibrary()) {}
+  CardControlActivity(GfxRenderer& r, MappedInputManager& i, bool startup = false)
+      : Activity("BookSync card", r, i), library(homeLibrary()), startupRecovery(startup) {}
   void onEnter() override {
     Activity::onEnter();
     homeReleased = false;
@@ -274,15 +277,7 @@ class CardControlActivity final : public Activity {
     if (stopping) return;
     RenderLock lock;
     bool changed = false;
-    if (memo.scene == Scene::Available || memo.scene == Scene::Checking) probeCardHealth();
-    if (memo.scene != Scene::Preparing || painted == memo.revision)
-      changed = cards.workCard(pollCardFacts(), cardPorts(renderer));
     const auto before = memo.scene;
-    memo = library.cardControlView();
-    if (before != memo.scene) {
-      focus = 0;
-      changed = true;
-    }
     if (memo.scene == Scene::Returning) {
       if (painted != memo.revision) {
         requestUpdate();
@@ -325,19 +320,56 @@ class CardControlActivity final : public Activity {
         }
     if (!memo.open) {
       if (memo.exit == CardExit::PowerOff) {
-        if (!activityManager.goToSleep()) {
-          LOG_ERR("BSC4", "Card power-off request deferred");
-          cards.retireCard(memo.epoch, cardPorts(renderer));
-          cards.enterCard(cardFacts);
-          memo = cards.cardView();
-          requestUpdate();
-        }
-      } else if (homeReleased || memo.exit == CardExit::Home)
+        // Leave a usable view if the root's bounded sleep drain expires. The
+        // root, not this frame, owns activity destruction and peripheral sleep.
+        cards.retireCard(memo.epoch, cardPorts(renderer));
+        if (!cards.enterCard(cardFacts)) LOG_ERR("BSC4", "Card view renewal failed");
+        memo = library.cardControlView();
+        requestUpdate();
+        requestDeepSleep();
+      } else if (startupRecovery)
+        activityManager.goToFullScreenMessage(StrId::STR_SD_START_ERROR, StrId::STR_SD_START_FAILED);
+      else if (homeReleased || memo.exit == CardExit::Home)
         activityManager.goHome();
       else
         finish();
-    } else if (changed)
-      requestUpdate();
+      return;
+    }
+    // A confirmed check paints before any potentially slow backend probe.
+    const bool canWork = (memo.scene != Scene::Preparing && memo.scene != Scene::Checking) || painted == memo.revision;
+    if (canWork) {
+      if (probeDue || memo.scene == Scene::Checking) {
+        const bool explicitRetry = probeDue;
+#ifndef SIMULATOR
+        if (startupRecovery && explicitRetry && networkAdmission().storageIdle() && !librarySyncBusy() &&
+            !Storage.ready()) {
+          if (!Storage.begin()) LOG_ERR("BSC4", "Card mount retry failed");
+        }
+#endif
+        probeCardHealth();
+        if (startupRecovery && explicitRetry && cardFacts.checked && cardFacts.present) {
+          // Preferences have not been loaded on this boot path. The retained
+          // restart helper only flushes/arms RTC; never save default preferences.
+          stopping = true;
+#ifdef SIMULATOR
+          fakeStartupRecovered = true;
+          activityManager.goHome();
+#else
+          if (!silentRestart())
+            activityManager.goToFullScreenMessage(StrId::STR_SD_START_ERROR, StrId::STR_SD_START_FAILED);
+#endif
+          return;
+        }
+        probeDue = !cardFacts.checked;
+      }
+      changed = cards.workCard(pollCardFacts(), cardPorts(renderer)) || changed;
+    }
+    memo = library.cardControlView();
+    if (before != memo.scene) {
+      focus = 0;
+      changed = true;
+    }
+    if (changed) requestUpdate();
   }
   void render(RenderLock&&) override {
     if (!memo.open) return;
@@ -383,7 +415,17 @@ void showCardControls(GfxRenderer& r, MappedInputManager& i) {
   }
   activityManager.pushActivity(std::move(activity));
 }
+bool showStartupCardControls(GfxRenderer& r, MappedInputManager& i) {
+  auto screen = makeUniqueNoThrow<CardControlActivity>(r, i, true);
+  if (!screen) {
+    LOG_ERR("BSC4", "Startup card screen allocation failed");
+    return false;
+  }
+  activityManager.replaceActivity(std::move(screen));
+  return true;
+}
 #ifdef SIMULATOR
+bool cardStartupRecovered() { return fakeStartupRecovered; }
 bool cardControlCenter(uint8_t i, int& x, int& y) {
   RenderLock lock;
   if (i >= 2 || !cardTargets[i].width) return false;

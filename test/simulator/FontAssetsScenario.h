@@ -27,7 +27,8 @@ inline bool tick() {
   if (!out) return false;
   static unsigned frame = 0, stage = 0, wait = 0;
   static uint64_t retiredEpoch = 0;
-  static bool reopened = false;
+  static bool reopened = false, cancelledWarm = false;
+  static uint8_t beforeFamily = 0;
   mappedInputManager.simulatorClearInputFrame();
   auto key = [](MappedInputManager::Button b) { mappedInputManager.simulatorInjectRelease(b); };
   auto f = frame++;
@@ -69,11 +70,43 @@ inline bool tick() {
       wait = 6;
       return true;
     }
+    if (!cancelledWarm) {
+      beforeFamily = SETTINGS.fontFamily;
+      stage = 9;
+      return true;
+    }
     capture(out, "font-assets");
     failNextFontAssetLoad();
     if (press(homeLibrary().fontAssetsView().count)) {
       stage = 2;
     }
+    return true;
+  }
+  if (stage == 9) {
+    unsigned row = beforeFamily == CrossPointSettings::BITTER ? 1 : 0;
+    if (press(row)) {
+      stage = 10;
+      wait = 2;
+    }
+    return true;
+  }
+  if (stage == 10) {
+    if (press(homeLibrary().fontAssetsView().count)) stage = 7;
+    return true;
+  }
+  if (stage == 7) {
+    capture(out, "font-loading-cancel");
+    require(fontAssetScene() == uint8_t(FontAssetScene::Loading), "cancel has a visible pending load");
+    key(MappedInputManager::Button::Back);
+    stage = 8;
+    wait = 6;
+    return true;
+  }
+  if (stage == 8) {
+    require(!activityManager.isCurrentActivityNamed("BookSync fonts"), "loading cancel returns to parent");
+    require(SETTINGS.fontFamily == beforeFamily, "cancel beat deferred font save");
+    cancelledWarm = true;
+    stage = 0;
     return true;
   }
   if (stage == 2) {

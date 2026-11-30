@@ -124,6 +124,7 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "booksync/system/Bootstrap.h"
+#include "booksync/system/CardControlScreen.h"
 #include "booksync/system/LibrarySync.h"
 #include "booksync/system/ConnectionsRuntime.h"
 #include "components/UITheme.h"
@@ -516,6 +517,7 @@ using BootResume = SleepWakePolicy::Resume;
 // storage shutdown cancels sleep before peripheral power is cut.
 static bool deepSleepInProgress = false;
 static bool sleepWaitingForNetwork = false;
+static bool activitySleepRequested = false;
 static bool sleepAttemptEnded = false;
 static bool sleepWaitingFromTimeout = false;
 static bool quickLockWaitingForNetwork = false;
@@ -1324,6 +1326,8 @@ static bool holdSleepWhileUsbPowered(bool monochrome = false) {
 }
 #endif
 
+void requestDeepSleep() { activitySleepRequested = true; }
+
 void enterDeepSleep(bool fromTimeout) {
   booksync::reminderHidden(true);
   const auto readiness = booksync::prepareSleep(static_cast<uint32_t>(millis()));
@@ -1736,7 +1740,8 @@ void setup() {
 #endif
     LOG_ERR("MAIN", "SD card initialization failed: %s", I18n::getInstance().get(description));
     setupDisplayAndFonts(isSilentReboot, false, useReaderRenderStack);
-    activityManager.goToFullScreenMessage(StrId::STR_SD_START_ERROR, description);
+    if (!booksync::showStartupCardControls(renderer, mappedInputManager))
+      activityManager.goToFullScreenMessage(StrId::STR_SD_START_ERROR, description);
     return;
   }
   booksync::prepareDustCaptureBoot();
@@ -2087,6 +2092,14 @@ void loop() {
   booksync::workBatteryCapture();
   booksync::connectionsTick();
   booksync::librarySyncTick();
+  if (activitySleepRequested) {
+    activitySleepRequested = false;
+#ifdef SIMULATOR
+    if (simulatorInterceptActivitySleepRequest()) return;
+#endif
+    enterDeepSleep();
+    return;
+  }
   if (quickLockWaitingForNetwork && booksync::networkDisplayReady() && !sleepWaitingForNetwork) {
     quickLockWaitingForNetwork = false;
     quickLockBadgeBackdrop.valid = false;
