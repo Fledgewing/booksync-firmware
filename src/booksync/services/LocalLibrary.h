@@ -12,6 +12,9 @@
 #include "booksync/services/widgets/Collections.h"
 #include "booksync/storage/Identity.h"
 namespace booksync {
+class Recovery;
+// Composition root borrows the tested recovery service; null keeps offline boots independent.
+void bindRecovery(Recovery*);
 struct LibrarySyncPorts {
   void* context = nullptr;
   bool (*select)(void*, uint8_t) = nullptr;

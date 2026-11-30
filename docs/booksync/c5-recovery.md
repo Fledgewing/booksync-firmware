@@ -1,0 +1,80 @@
+# C5: restart reports and getting started
+
+This slice implements the twelve `blocked C5` states from the 0.12 X4 parity
+audit. Service prerequisite: PR #116, `feat/012-c5-recovery-service`. The dependent
+UI uses the existing Library facade, presentation kit, activity ownership,
+FilePublish durability barriers, account service picker and B2 upgrade notice.
+PRs #112–#114 were inspected before implementation; their Home-menu, reminder
+layout and Wi-Fi lease changes remain owned by those branches. No duplicate
+network/auth service or direct vendor interface is introduced.
+
+## Contract and ownership
+
+`interface/Recovery.h` exposes bounded scene values and owner/revision-bound
+commands through Library. `services/Recovery` admits only user-openable entry
+scenes; success/progress/failure scenes come from actual operations. Commands
+coalesce, reject stale revisions and cannot revive a closed view. The serialized
+main loop runs the tiny local store outside paint and outside readers or USB
+storage ownership. A synchronous progress paint precedes the export operation.
+
+Boot capture uses a fresh hardware nonce and a bounded reset category. Calling
+boot twice cannot recapture the same restart, even after deletion. Reports never
+automatically open over a book. The existing native crash text/core-dump file is
+not an input to this service or its export. The last five allowlisted summaries
+are retained. Export writes `/BookSync/recovery/reports.txt` only on consent;
+there is no upload path. Deleting the newest report exposes the preceding one;
+repeating removal can delete all five. Report mutations invalidate stale exports; welcome/news checkpoints preserve unchanged exports. Restart reconciles an interrupted cleanup before publishing readiness.
+
+See `docs/file-formats.md` for v1 storage details. A corrupt current ledger or
+torn first publication is preserved and fails closed. A complete current record
+may be visible after an uncertain final barrier; no UI claims a successful
+write until the transaction and cleanup confirm. An older backup never revives
+a deleted report. Full/absent/read-only card failures retain source reports.
+
+## Temporary recovery and setup
+
+Basic mode changes two volatile read policies: default Home layout and built-in
+reader fonts, including disabling publisher/SD font selection. It never mutates
+or serializes the saved settings object, security, sign-ins, reading records or
+unsent work. Layout edits are refused while the temporary default is displayed.
+Normal next boot retries the original saved choices. The verifier rejects reader
+descendants and storage-exclusive owners. This is not a forgot-code or unlock
+command; C4 owns separate verified security recovery.
+
+First-run setup is optional and Home-only. Existing reader installations receive
+once-only upgrade news after the retained B2 notice, rather than new-install
+setup. Back skips optional setup/news for the current boot, with a durable
+checkpoint when the card permits it. A failed checkpoint is logged and can be
+retried on a later boot; it never creates a repeated overlay in this boot.
+Explicit Getting started and Upgrade news entries remain available in Settings.
+The connection action reuses the existing Library service picker; Review upgrade
+reuses the existing B2 presentation and sync intent.
+
+## Review and verification
+
+Captures are outside the repository under the requested `captures/sl-C5/` root.
+The index presents all twelve approved mockups, an actual baseline Settings
+frame (the C5 routes did not exist), and each live after state. The export-failed Storage destination remains a precise maintainer decision: the approved C5 gallery labels the action but defines no destination screen or entry contract. Retry and Back are implemented; no unsupported destination is presented as working. Scenario logs
+and measured text geometry accompany the original PGM/PNG framebuffers.
+Simulator reset evidence and card failure are synthetic; the Library, recovery
+service, store, input routing, rendering and Back behavior are production code.
+No fixture Library supplies a scene or fabricates a successful operation.
+
+Focused tests cover retention, dedup, deletion, corrupt/full storage, every
+publication cut, stale/duplicate/closed commands, export failure/retry and the
+basic verifier. The service/store uses bounded static control/codec data and no
+new task, payload heap allocation or framebuffer. The activity has one fallible
+ActivityManager-owned allocation, bounded at 512 bytes, because its lifetime
+spans loop calls. Compiler/linked size gates do not measure hardware heap or
+whole-call-chain stack watermarks.
+
+Maintainer hardware check only, after capture approval: on X4 Pro open Home →
+Settings → Previous restart and Recovery options. Export, inspect the local
+redacted file on a computer, remove a report, and test card failure/retry. Start
+basic mode, verify default Home/built-in fonts and that the settings lock remains
+in force; save another preference, restart normally, and confirm original Home
+and font selections remain saved. Check optional setup/Back and once-only news
+with a book open versus Home. Repeat with X3 buttons, expecting the bounded
+summary and no full core dump, and Classic button focus. Inspect internal heap,
+largest allocatable block and task stack high-water marks. No EPUB cache reset
+is required. No device has been accessed by this slice.

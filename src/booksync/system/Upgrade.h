@@ -9,6 +9,7 @@ AccountSnapshot retainedLoginSnapshot(unsigned scope);
 AuthError removeRetainedLogin(unsigned scope);
 void prepareUpgradeDetection();
 void initializeUpgrade();
+bool priorReaderInstallation();
 bool retainedIdentityReady();
 bool retainedUpgradeReady();
 bool upgradeNoticePending();
