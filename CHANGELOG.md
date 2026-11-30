@@ -14,6 +14,7 @@
 - BookSync update prerequisites validate signed board/layout metadata and read back the inactive firmware slot before boot selection. Return requires an exact signed compatibility authorization; live screens remain in progress.
 
 - BookSync update preflight distinguishes a missing trust root and rechecks staged bytes before confirmation and installation. The update service contract is tested; live update screens and hardware source registration remain pending.
+- User-started Wi-Fi selection, clock sync, downloads and file transfers hold typed network service leases across nested screens. Foreground C3 Wi-Fi retains the display with small radio buffers; reading still refuses networking.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.

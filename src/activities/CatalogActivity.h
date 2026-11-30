@@ -9,6 +9,7 @@
 // catalog supplies its own feed/auth protocol and navigation destinations.
 class CatalogActivity : public UiListActivity {
  public:
+  tailnet_service_job_t networkJob() const override { return TAILNET_JOB_CATALOG; }
   enum class State {
     CHECK_WIFI,
     WIFI_SELECTION,
