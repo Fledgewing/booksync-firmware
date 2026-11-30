@@ -30,6 +30,7 @@ struct CatalogTextGeometry {
   Rect ink{}, slot{}, container{};
   std::array<char, 160> label{};
   uint8_t layer = 0;
+  int baseline = 0;
 };
 // Host-only diagnostic storage. It is absent from every device build.
 std::array<CatalogTextGeometry, 256> catalogGeometry{};
@@ -50,13 +51,14 @@ unsigned catalogGeometryCount = 0;
 int catalogGeometryWidth = 0, catalogGeometryHeight = 0;
 Rect catalogBackLink{};
 
-void recordCatalogText(Rect ink, Rect slot, Rect container, const char* label, uint8_t layer) {
+void recordCatalogText(Rect ink, Rect slot, Rect container, const char* label, uint8_t layer, int baseline = 0) {
   if (catalogGeometryCount >= catalogGeometry.size()) return;
   auto& value = catalogGeometry[catalogGeometryCount++];
   value.ink = ink;
   value.slot = slot;
   value.container = container;
   value.layer = layer;
+  value.baseline = baseline;
   std::snprintf(value.label.data(), value.label.size(), "%s", label);
 }
 
@@ -195,12 +197,14 @@ class CatalogActivity final : public Activity {
     const int inset = catalogPixels(textOnly_ ? 4 : 5);
     renderer.drawRect(r.x - inset, r.y - inset, r.width + inset * 2, r.height + inset * 2, textOnly_ ? 2 : 3, true);
   }
-  void text(Rect r, const char* label, int size = 18, bool bold = false, int align = 0) const {
-    if (!label || !*label || r.width <= 0 || r.height <= 0) return;
+  int text(Rect r, const char* label, int size = 18, bool bold = false, int align = 0, int face = UI_10_FONT_ID,
+           bool black = true, bool measure = false) const {
+    if (!label || !*label || r.width <= 0 || r.height <= 0) return 0;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const int pixels = catalogPixels(size);
-    const auto face = BookSyncPresentation::sansFace(pixels, true, bold);
-    const int scale = pixels * 256 / face.sourcePixels;
+    const auto sourceFace = BookSyncPresentation::sansFace(pixels, true, bold);
+    const int scale = pixels * 256 / (face == UI_10_FONT_ID ? sourceFace.sourcePixels : 22);
+    if (face == UI_10_FONT_ID) face = sourceFace.id;
     const int line = (pixels * (size >= 29 ? 11 : 13) + 9) / 10;
     const auto* cursor = reinterpret_cast<const unsigned char*>(label);
     int y = r.y;
@@ -214,7 +218,7 @@ class CatalogActivity final : public Activity {
         const auto cp = utf8NextCodepoint(&cursor);
         int32_t advance = 0;
         int top = 0;
-        renderer.getCodepointMetrics(face.id, cp, style, advance, top);
+        renderer.getCodepointMetrics(face, cp, style, advance, top);
         const int next = catalogSymbol(cp) ? catalogSymbolWidth(cp, pixels) : (advance * scale / 256 + 8) / 16;
         if (width + next > r.width && length) {
           cursor = before;
@@ -235,25 +239,27 @@ class CatalogActivity final : public Activity {
       part[length] = 0;
       const int x = align == 1 ? r.x + (r.width - width) / 2 : align == 2 ? r.x + r.width - width : r.x;
       const int baseline = y + (line * 10 + pixels * 7 + 10) / 20;
+      if (y + line > r.y + r.height) break;
 #ifdef SIMULATOR
-      const auto bounds = renderer.getTextVerticalBounds(face.id, part, style);
-      const int ascender = renderer.getFontAscenderSize(face.id);
+      const auto bounds = renderer.getTextVerticalBounds(face, part, style);
+      const int ascender = renderer.getFontAscenderSize(face);
       const int inkTop = std::min(y, baseline + (bounds.top - ascender) * scale / 256);
       const int inkBottom = std::max(y + line, baseline + ((bounds.bottom - ascender) * scale + 255) / 256);
-      recordCatalogText(Rect{x, inkTop, width, inkBottom - inkTop}, r, textContainer_, part, geometryLayer);
+      if (!measure)
+        recordCatalogText(Rect{x, inkTop, width, inkBottom - inkTop}, r, textContainer_, part, geometryLayer, baseline);
 #endif
-      if (y + line > r.y + r.height) break;
       const auto* glyph = reinterpret_cast<const unsigned char*>(part);
       int pen = x;
-      while (*glyph) {
+      while (!measure && *glyph) {
         const auto cp = utf8NextCodepoint(&glyph);
         pen += catalogSymbol(cp) ? paintCatalogSymbol(cp, pen, baseline, pixels)
-                                 : renderer.drawScaledCodepoint(face.id, cp, style, pen, baseline, scale);
+                                 : renderer.drawScaledCodepoint(face, cp, style, pen, baseline, scale, black);
       }
       y += line;
       if (*cursor == '\n') ++cursor;
       while (*cursor == ' ') ++cursor;
     }
+    return y - r.y;
   }
   void hit(Rect r, uint8_t index, uint8_t action = 0) const {
     if (hitCount_ < hits_.size()) hits_[hitCount_++] = {r, index, action};
@@ -305,22 +311,81 @@ class CatalogActivity final : public Activity {
     text(label, value, 16, false, 1);
     renderer.setRenderMode(mode);
   }
+  const char* bookTitle(const BookRow& book) const {
+    auto title = std::string_view(book.title.data());
+    while (!title.empty() && (title.front() == ' ' || title.front() == '\t' || title.front() == '\n'))
+      title.remove_prefix(1);
+    while (!title.empty() && (title.back() == ' ' || title.back() == '\t' || title.back() == '\n'))
+      title.remove_suffix(1);
+    auto opaqueToken = [](std::string_view token) {
+      unsigned hex = 0, separators = 0;
+      for (const unsigned char c : token) {
+        if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))
+          ++hex;
+        else if (c == '-')
+          ++separators;
+      }
+      return (token.size() >= 16 && hex == token.size()) || (token.size() == 36 && hex == 32 && separators == 4);
+    };
+    for (size_t start = 0; start < title.size();) {
+      const auto end = title.find_first_of(" \t\n", start);
+      if (opaqueToken(title.substr(start, end == title.npos ? end : end - start))) return tr(STR_CATALOG_UNTITLED);
+      if (end == title.npos) break;
+      start = end + 1;
+    }
+    return !title.empty() ? book.title.data() : tr(STR_CATALOG_UNTITLED);
+  }
+  void catalogHeader(const char* title) const {
+    const auto f = presentation();
+    const auto h = f.header();
+#ifdef SIMULATOR
+    if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
+      if (FILE* trace = std::fopen(path, "a")) {
+        std::fprintf(trace, "frame %d %d %d %d\n", f.area.x, f.area.y, f.area.width, f.area.height);
+        std::fclose(trace);
+      }
+    }
+#endif
+    char back[64];
+    std::snprintf(back, sizeof(back), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
+    // Same baseline at logical y=35: the 15px link and 23px title have
+    // different ascenders, rather than independently centering their ink.
+    text(Rect{h.x + f.unit(12), h.y + f.unit(20), f.unit(56), f.unit(26)}, back, 15);
+    text(Rect{h.x + f.unit(74), h.y + f.unit(12), h.width - f.unit(86), f.unit(38)}, title, 23, true);
+    renderer.drawLine(h.x, h.y + h.height, h.x + h.width - 1, h.y + h.height);
+  }
   void paintCatalogCover(Rect r, const BookRow& book, uint8_t index, unsigned placeholder = 0) const {
     if (r.width <= 2 || r.height <= 2) return;
     if (textOnly_) {
-      text(r, book.title.data());
+      text(r, bookTitle(book));
       return;
     }
     renderer.drawRect(r.x, r.y, r.width, r.height);
     const CoverBitmap* bitmap = bitmaps_ && index < loaded_.size() && loaded_[index].id ? &bitmaps_[index] : nullptr;
-    if (!bitmap || !bitmap->width || !bitmap->height || bitmap->width > CoverWidth || bitmap->height > CoverHeight) {
+    if (placeholder || !bitmap || !bitmap->width || !bitmap->height || bitmap->width > CoverWidth ||
+        bitmap->height > CoverHeight) {
+      const unsigned pattern = index % 4;
+      if (pattern == 1 && !placeholder) {
+        for (int y = r.y + 1; y + 1 < r.y + r.height; ++y)
+          for (int x = r.x + 1; x + 1 < r.x + r.width; ++x)
+            if ((x + y) % catalogPixels(18) == 0) renderer.drawPixel(x, y);
+      } else if (pattern == 2 && !placeholder)
+        renderer.fillRect(r.x + 1, r.y + 1, r.width - 2, r.height - 2, true);
+      else if (pattern == 3 && !placeholder)
+        renderer.drawRect(r.x + 4, r.y + 4, r.width - 8, r.height - 8);
       if (placeholder) {
         const bool gray = placeholderCount_ < placeholders_.size() && renderer.supportsTextGrayscale() &&
                           catalog_->catalogDialog() == CatalogSurface::Dialog::None;
         if (gray) placeholders_[placeholderCount_++] = {r, placeholder};
         paintPlaceholder(r, placeholder, gray);
-      } else
-        text(Rect{r.x + 5, r.y + 6, r.width - 10, r.height - 12}, book.title.data(), 16);
+      } else {
+        const char* title = bookTitle(book);
+        Rect titleBox{r.x + catalogPixels(8), r.y + catalogPixels(8), r.width - catalogPixels(16),
+                      r.height - catalogPixels(16)};
+        const int height = text(titleBox, title, 16, true, 1, BITTER_10_FONT_ID, pattern != 2, true);
+        titleBox.y += (titleBox.height - height) / 2;
+        text(titleBox, title, 16, true, 1, BITTER_10_FONT_ID, pattern != 2);
+      }
       return;
     }
     // Scale the bounded cached 1-bit thumbnail directly into the sole renderer;
@@ -446,10 +511,10 @@ class CatalogActivity final : public Activity {
             textOnly_ ? catalogRect(27, top + 58 + i * 29, 420, 24) : catalogRect(27 + i * 107, top + 58, 98, 130);
         hit(item, (n ? 6 : 1) + i);
         if (textOnly_)
-          text(item, book.title.data(), 17);
+          text(item, bookTitle(book), 17);
         else {
           paintCatalogCover(catalogRect(27 + i * 107, top + 58, 98, 110), book, span->first + i);
-          text(catalogRect(27 + i * 107, top + 173, 98, 17), book.title.data(), 12);
+          text(catalogRect(27 + i * 107, top + 173, 98, 17), bookTitle(book), 12);
         }
       }
     }
@@ -608,14 +673,14 @@ class CatalogActivity final : public Activity {
         const auto& book = catalog_->catalogGroupPreview(group, item);
         if (f.textDevice) {
           const Rect row{header.x, previewTop + item * f.unit(34), inner, f.unit(34)};
-          kit::text(renderer, f, row, book.title.data(), kit::Type::Value);
+          kit::text(renderer, f, row, bookTitle(book), kit::Type::Value);
           renderer.drawLine(row.x, row.y + row.height - 1, row.x + row.width, row.y + row.height - 1);
           hit(row, group * 4 + item, 7);
         } else {
           const Rect cover{header.x + item * (coverWidth + gap), previewTop, coverWidth, coverHeight};
           paintCatalogCover(cover, book, group * 4 + item);
           kit::text(renderer, f, Rect{cover.x, cover.y + cover.height + f.unit(4), cover.width, f.unit(16)},
-                    book.title.data(), kit::Type::Caption);
+                    bookTitle(book), kit::Type::Caption);
           hit(Rect{cover.x, cover.y, cover.width, cover.height + f.unit(24)}, group * 4 + item, 7);
         }
       }
@@ -701,8 +766,8 @@ class CatalogActivity final : public Activity {
       }
     }
     const bool inlineSelection = catalog_->catalogPreparing() || catalog_->catalogInlineError() != DownloadError::None;
-    const bool completed =
-        catalog_->catalogTransferValue().state == DownloadState::Complete && catalog_->catalogSelectedBook().title[0];
+    const bool completed = catalog_->catalogTransferValue().state == DownloadState::Complete &&
+                           catalog_->catalogSelectedBook().key.provenance.accountEpoch;
     if (state == State::NotSaved)
       std::snprintf(label, sizeof(label), "%s", tr(STR_HOME_NOT_SAVED));
     else if (state == State::Error)
@@ -712,7 +777,7 @@ class CatalogActivity final : public Activity {
     else if (state == State::Loading)
       std::snprintf(label, sizeof(label), "%s", tr(STR_HOME_LOADING));
     else if (inlineSelection)
-      std::snprintf(label, sizeof(label), "%s", catalog_->catalogSelectedBook().title.data());
+      std::snprintf(label, sizeof(label), "%s", bookTitle(catalog_->catalogSelectedBook()));
     else if (completed)
       std::snprintf(label, sizeof(label), "%s", tr(STR_CATALOG_COMPLETE_RETAINED));
     else if (!sources && !catalog_->catalogResult().membershipComplete)
@@ -801,9 +866,9 @@ class CatalogActivity final : public Activity {
       } else if (catalogFocused(i))
         text(catalogRect(20, rowY + 25, 16, 25), ">", 19, true);
       const int titleInset = textOnly_ ? 13 : groups ? 15 : 17;
-      text(catalogRect(16 + inset, rowY + titleInset, 448 - inset - 44, 28), entry.book.title.data(), 19, true);
-      const bool selected =
-          entry.book.key == catalog_->catalogSelectedBook().key && catalog_->catalogSelectedBook().title[0];
+      text(catalogRect(16 + inset, rowY + titleInset, 448 - inset - 44, 28), bookTitle(entry.book), 19, true);
+      const bool selected = entry.book.key == catalog_->catalogSelectedBook().key &&
+                            catalog_->catalogSelectedBook().key.provenance.accountEpoch;
       const char* file = entry.onDevice == QueryTruth::Yes  ? tr(STR_CATALOG_ON_CARD)
                          : entry.onDevice == QueryTruth::No ? tr(STR_CATALOG_SERVER_ONLY)
                                                             : tr(STR_HOME_NOT_SAVED);
@@ -818,7 +883,7 @@ class CatalogActivity final : public Activity {
                    : errorTitle(catalog_->catalogInlineError());
       catalogRowMetadata(detail, entry, file, transfer);
       if (selected && completed)
-        std::snprintf(label, sizeof(label), "%s · %s", entry.book.title.data(), tr(STR_CATALOG_ON_CARD));
+        std::snprintf(label, sizeof(label), "%s · %s", bookTitle(entry.book), tr(STR_CATALOG_ON_CARD));
       else if (!groups && entry.label[0] && !transfer)
         std::snprintf(label, sizeof(label), "%s · %s", entry.label.data(), detail);
       else
@@ -875,7 +940,7 @@ class CatalogActivity final : public Activity {
                         : job.state == DownloadState::Failed   ? tr(STR_CATALOG_STOPPED)
                                                                : tr(STR_CATALOG_DOWNLOADING);
     text(catalogRect(46, top + 22, 388, offline ? 62 : 32), title, 23, true);
-    text(catalogRect(46, top + (offline ? 99 : 70), 388, 26), catalog_->catalogSelectedBook().title.data(), 18);
+    text(catalogRect(46, top + (offline ? 99 : 70), 388, 26), bookTitle(catalog_->catalogSelectedBook()), 18);
     auto& label = label_;
     auto& received = count_;
     auto& total = total_;
@@ -951,14 +1016,21 @@ class CatalogActivity final : public Activity {
              catalog_->catalogTransferValue().state != DownloadState::Complete &&
              (catalog_->catalogHasMore() || catalog_->catalogOffset()) &&
              catalog_->catalogResult().membershipComplete) {
-      const auto total =
-          panel == CatalogSurface::Panel::Groups ? catalog_->catalogResult().optionTotal : catalog_->catalogTotal();
-      const auto pages = (total + catalog_->catalogPageRows() - 1) / catalog_->catalogPageRows();
+      const auto pages = catalog_->catalogPageCount();
       const auto page = unsigned(catalog_->catalogOffset() / catalog_->catalogPageRows() + 1);
-      if (panel == CatalogSurface::Panel::Groups && !total)
+      if (pages.availability != Availability::Ready)
         std::snprintf(label, sizeof(label), "‹ %u / ? ›", page);
       else
-        std::snprintf(label, sizeof(label), "‹ %u / %u ›", page, unsigned(pages ? pages : 1));
+        std::snprintf(label, sizeof(label), "‹ %u / %u ›", page, unsigned(pages.value));
+#ifdef SIMULATOR
+      if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
+        if (FILE* trace = std::fopen(path, "a")) {
+          std::fprintf(trace, "pagination %u %u %u\n", page, unsigned(pages.value),
+                       pages.availability == Availability::Ready);
+          std::fclose(trace);
+        }
+      }
+#endif
     }
     const auto frame = presentation();
     const auto footer = frame.footer();
@@ -1180,14 +1252,11 @@ class CatalogActivity final : public Activity {
 #endif
       return;
     }
-    BookSyncPresentation::header(renderer, presentation(),
-                                 catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard ? tr(STR_CATALOG_TITLE)
-                                 : catalog_->catalogPanel() == CatalogSurface::Panel::Browse
-                                     ? tr(STR_CATALOG_BROWSE_TITLE)
-                                 : catalog_->catalogEntryTitle()[0] ? catalog_->catalogEntryTitle()
-                                 : catalog_->catalogScopeTitle()[0] ? catalog_->catalogScopeTitle()
-                                                                    : rootTitle(catalog_->catalogRoot()),
-                                 nullptr, true);
+    catalogHeader(catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard ? tr(STR_CATALOG_TITLE)
+                  : catalog_->catalogPanel() == CatalogSurface::Panel::Browse  ? tr(STR_CATALOG_BROWSE_TITLE)
+                  : catalog_->catalogEntryTitle()[0]                           ? catalog_->catalogEntryTitle()
+                  : catalog_->catalogScopeTitle()[0]                           ? catalog_->catalogScopeTitle()
+                                                                               : rootTitle(catalog_->catalogRoot()));
 #ifdef SIMULATOR
     catalogBackLink = presentation().backLink();
 #endif
@@ -1275,7 +1344,7 @@ bool writeCatalogGeometry(const char* path) {
       if (c == '"' || c == '\\') std::fputc('\\', file);
       if (c >= 32) std::fputc(c, file);
     }
-    std::fprintf(file, "\",\"layer\":%u", unsigned(value.layer));
+    std::fprintf(file, "\",\"layer\":%u,\"baseline\":%d", unsigned(value.layer), value.baseline);
     const Rect values[] = {value.ink, value.slot, value.container};
     const char* keys[] = {"ink", "slot", "container"};
     for (unsigned i = 0; i < 3; ++i) {

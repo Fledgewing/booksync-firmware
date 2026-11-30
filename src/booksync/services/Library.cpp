@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <AppCapabilities.h>
+#include <Epub.h>
+#include <FsHelpers.h>
 #include <Logging.h>
 #include <Memory.h>
 
@@ -46,6 +49,30 @@ struct CatalogShelves {
   uint8_t stage = 0;
 };
 static_assert(sizeof(CatalogShelves) <= 24 * 1024);
+// Native cached BMPs only. No network, image generation or paint-time file work.
+struct CachedCovers {
+  struct Entry {
+    BookKey key{};
+    CoverBitmap bitmap{};
+    uint64_t id = 0;
+    bool used = false, pending = false;
+  };
+  std::array<Entry, 8> entries{};
+  std::array<uint8_t, 2048> row{};
+  std::array<uint8_t, 256> palette{};
+  std::array<char, 640> path{};
+  uint32_t offset = 0, stride = 0, width = 0, height = 0;
+  uint16_t line = 0;
+  uint8_t bpp = 0, active = 0, victim = 0;
+  bool decoding = false, topDown = false;
+};
+static_assert(sizeof(CachedCovers) <= 32 * 1024);
+uint64_t nextCachedCover = 0;
+uint32_t coverNumber(const uint8_t* p, unsigned bytes) {
+  uint32_t value = 0;
+  for (unsigned i = 0; i < bytes; ++i) value |= uint32_t(p[i]) << (i * 8);
+  return value;
+}
 struct LocalWordState {
   SavedLookupPoolSource source;
   WordWorker worker;
@@ -84,6 +111,7 @@ struct LocalState {
   std::unique_ptr<BookListProjection> bookListScratch;  // <=1 KiB, allocated once for an X4 preview only.
   std::unique_ptr<LocalQueryState> query;
   std::unique_ptr<CatalogShelves> shelves;
+  std::unique_ptr<CachedCovers> covers;
   std::unique_ptr<SavedListsPage> listPage;  // <=1.5 KiB, only while the Lists destination is used.
   CatalogSourceRequest pendingCatalogSources{};
   CatalogSources catalogSources{};
@@ -152,6 +180,7 @@ void recoverRemote() {
   local->linkedOrdinal = local->linkedCount = 0;
   local->linkedReady = local->linkedFailed = false;
   local->shelves.reset();
+  local->covers.reset();
   local->query.reset();
   local->queryChanged = true;
   local->remote.reset();
@@ -352,6 +381,54 @@ class OfflineLibrary final : public Library {
       value.accountEpoch = local->index.provenance().accountEpoch;
     }
     return value;
+  }
+  CommandStatus requestCover(BookKey key) override {
+    if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) return CommandStatus::Unavailable;
+    if (!local || std::string_view(Layout::deviceClass()) == "x3") return CommandStatus::Unavailable;
+    auto& index = selectedRemote() ? local->remote->index() : local->index;
+    if (!index.ready() || key.provenance != index.provenance() || key.ordinal >= index.count())
+      return CommandStatus::Unavailable;
+    if (!local->covers) {
+      // <=32 KiB cache and fixed row scratch exceed the stack. Graphical
+      // foreground lifetime only; reuse eight slots, never allocate per row.
+      local->covers = makeUniqueNoThrow<CachedCovers>();
+      if (!local->covers) {
+        LOG_ERR("BSC", "Cannot allocate cached cover workspace");
+        return CommandStatus::Unavailable;
+      }
+    }
+    auto& cache = *local->covers;
+    for (auto& entry : cache.entries)
+      if (entry.used && entry.key == key) return CommandStatus::Accepted;
+    if (cache.decoding && cache.victim == cache.active) cache.victim = (cache.victim + 1) % cache.entries.size();
+    auto& entry = cache.entries[cache.victim];
+    entry.key = key;
+    entry.id = 0;
+    entry.used = entry.pending = true;
+    entry.bitmap.width = entry.bitmap.height = 0;
+    cache.victim = (cache.victim + 1) % cache.entries.size();
+    return CommandStatus::Accepted;
+  }
+  CoverReference coverReference(BookKey key) const override {
+    if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) return {};
+    if (local && local->covers)
+      for (const auto& entry : local->covers->entries)
+        if (entry.used && entry.key == key && entry.id) return {entry.id, entry.bitmap.width, entry.bitmap.height};
+    return {};
+  }
+  bool readCover(CoverReference ref, CoverBitmap& out) const override {
+    if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) {
+      out.width = out.height = 0;
+      return false;
+    }
+    if (local && local->covers && ref.id)
+      for (const auto& entry : local->covers->entries)
+        if (entry.id == ref.id && ref.width == entry.bitmap.width && ref.height == entry.bitmap.height) {
+          out = entry.bitmap;
+          return true;
+        }
+    out.width = out.height = 0;
+    return false;
   }
   CatalogSummary catalogSummary() const override {
     CatalogSummary value;
@@ -1018,6 +1095,96 @@ void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
     state.model.notifyQueryPublication();
   }
 }
+// Serialized worker, at most eight cached-image rows per tick. Close the
+// reader on every tick before another Library worker can use storage.
+void workCachedCover(LocalState& state) {
+  if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) return;
+  if (!state.covers || state.openReady) return;
+  auto& cache = *state.covers;
+  auto& index = selectedRemote() ? state.remote->index() : state.index;
+  if (!cache.decoding) {
+    unsigned slot = 0;
+    while (slot < cache.entries.size() && !cache.entries[slot].pending) ++slot;
+    if (slot == cache.entries.size()) return;
+    cache.active = slot;
+    auto& entry = cache.entries[slot];
+    entry.pending = false;
+    if (!index.read(entry.key, state.openRecord) || (selectedRemote() && !storage::valid(state.openRecord.source)) ||
+        !state.openRecord.path[0] || !FsHelpers::hasEpubExtension(std::string_view(state.openRecord.path.data())))
+      return;
+    // Reuse the native EPUB cache identity and legacy-path resolver. These
+    // bounded path strings are cold intent setup, never a row/paint hot path.
+    const auto root = Epub::resolveCachePathForFilePath(state.openRecord.path.data(), "/.crosspoint");
+    FsFile file;
+    for (const char* suffix : {"/thumb_128x192_v2.bmp", "/cover_v2.bmp", "/cover_absolute_v2.bmp"}) {
+      std::snprintf(cache.path.data(), cache.path.size(), "%s%s", root.c_str(), suffix);
+      if (Storage.exists(cache.path.data())) {
+        file = Storage.open(cache.path.data(), O_RDONLY);
+        if (file) break;
+      }
+    }
+    if (!file) return;  // An absent cached cover is the normal placeholder case.
+    uint8_t header[54]{};
+    bool ok = file.read(header, sizeof(header)) == sizeof(header) && header[0] == 'B' && header[1] == 'M' &&
+              coverNumber(header + 14, 4) >= 40 && coverNumber(header + 14, 4) <= 124 &&
+              coverNumber(header + 26, 2) == 1 && coverNumber(header + 30, 4) == 0;
+    cache.offset = coverNumber(header + 10, 4);
+    cache.width = coverNumber(header + 18, 4);
+    const int32_t signedHeight = int32_t(coverNumber(header + 22, 4));
+    cache.topDown = signedHeight < 0;
+    cache.height = signedHeight == INT32_MIN ? 0 : uint32_t(signedHeight < 0 ? -signedHeight : signedHeight);
+    cache.bpp = coverNumber(header + 28, 2);
+    ok = ok && cache.width && cache.width <= 2048 && cache.height && cache.height <= 2048 &&
+         (cache.bpp == 1 || cache.bpp == 2 || cache.bpp == 4 || cache.bpp == 8);
+    cache.stride = ((cache.width * cache.bpp + 31) / 32) * 4;
+    const unsigned colors = cache.bpp <= 8 ? 1u << cache.bpp : 0;
+    const auto paletteAt = 14 + coverNumber(header + 14, 4);
+    ok = ok && cache.offset <= 65536 && cache.stride <= cache.row.size() && paletteAt <= cache.offset &&
+         cache.offset - paletteAt >= colors * 4 &&
+         cache.offset + uint64_t(cache.stride) * cache.height <= file.fileSize();
+    if (ok) ok = file.seekSet(paletteAt);
+    for (unsigned i = 0; ok && i < colors; ++i) {
+      uint8_t color[4]{};
+      ok = file.read(color, 4) == 4;
+      cache.palette[i] = (uint32_t(color[0]) * 29 + uint32_t(color[1]) * 150 + uint32_t(color[2]) * 77) >> 8;
+    }
+    ok = file.close() && ok;
+    if (!ok) {
+      LOG_ERR("BSC", "Cached cover BMP invalid; using placeholder");
+      return;
+    }
+    entry.bitmap.pixels.fill(255);
+    entry.bitmap.width = CoverWidth;
+    entry.bitmap.height = CoverHeight;
+    cache.line = 0;
+    cache.decoding = true;
+  }
+  auto& entry = cache.entries[cache.active];
+  auto file = Storage.open(cache.path.data(), O_RDONLY);
+  bool ok = bool(file);
+  for (unsigned n = 0; ok && n < 8 && cache.line < CoverHeight; ++n, ++cache.line) {
+    const auto sy = uint32_t(cache.line) * cache.height / CoverHeight;
+    ok = file.seekSet(cache.offset + (cache.topDown ? sy : cache.height - 1 - sy) * cache.stride) &&
+         file.read(cache.row.data(), cache.stride) == int(cache.stride);
+    if (!ok) break;
+    for (unsigned x = 0; x < CoverWidth; ++x) {
+      const auto bit = (uint32_t(x) * cache.width / CoverWidth) * cache.bpp;
+      const auto color = (cache.row[bit / 8] >> (8 - cache.bpp - bit % 8)) & ((1u << cache.bpp) - 1);
+      if (cache.palette[color] < 128) entry.bitmap.pixels[cache.line * (CoverWidth / 8) + x / 8] &= ~(0x80 >> (x % 8));
+    }
+  }
+  ok = file.close() && ok;
+  if (!ok || cache.line == CoverHeight) {
+    cache.decoding = false;
+    if (ok && nextCachedCover != UINT64_MAX)
+      entry.id = ++nextCachedCover;
+    else {
+      entry.bitmap.width = entry.bitmap.height = 0;
+      LOG_ERR("BSC", "Cached cover read failed");
+    }
+    state.model.notifyQueryPublication();
+  }
+}
 void workLocalLibrary() {
   if (noticeDismissalPending) {
     noticeDismissalPending = false;
@@ -1026,6 +1193,7 @@ void workLocalLibrary() {
   }
   if (!local) return;
   auto& state = *local;
+  workCachedCover(state);
   if (state.editResult.status == LayoutEditStatus::Pending) {
     state.editResult.status = state.layout.edit(state.editor, state.edit);
     state.wantedPage = state.edit.kind == LayoutEditKind::Reset && state.editResult.status == LayoutEditStatus::Saved

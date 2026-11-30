@@ -147,6 +147,9 @@ class SceneLibrary final : public Library {
   bool requestBatch(WindowBatchRequest batch) override {
     ++batches;
     dashboardCovers = true;
+#ifdef SIMULATOR
+    if (std::getenv("BOOKSYNC_CATALOG_PLACEHOLDERS")) dashboardCovers = false;
+#endif
     window = {};
     window.publication = ++sequence;
     window.provenance = summary.provenance;
@@ -166,6 +169,11 @@ class SceneLibrary final : public Library {
           auto& book = window.rows[window.count++];
           book.key = {summary.provenance, window.count};
           std::snprintf(book.title.data(), book.title.size(), "%s", shelfTitles[i]);
+#ifdef SIMULATOR
+          if (std::getenv("BOOKSYNC_CATALOG_PLACEHOLDERS") && i == 0) book.title.fill(0);
+          if (std::getenv("BOOKSYNC_CATALOG_PLACEHOLDERS") && i == 1)
+            std::snprintf(book.title.data(), book.title.size(), "%s", "Synthetic copy 0123456789abcdef0123456789abcdef");
+#endif
           window.fileAvailability[window.count - 1] = FileAvailability::OnCard;
           ++span.count;
           span.bytes += sizeof(BookRow);

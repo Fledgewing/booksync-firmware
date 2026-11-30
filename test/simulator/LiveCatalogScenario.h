@@ -21,7 +21,7 @@ inline bool tick() {
       RenderLock lock;
       auto* c = catalogSceneController();
       if (!c || c->catalogPanel() != CatalogSurface::Panel::Dashboard) std::_Exit(21);
-      c->selectCatalogControl(scene == 1 ? 11 : scene == 2 ? 12 : 13);
+      c->selectCatalogControl(scene == 1 ? 11 : scene == 2 ? 12 : scene == 3 ? 13 : 0);
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
     }
   }
@@ -30,6 +30,9 @@ inline bool tick() {
     if (!c || c->catalogState() == CatalogSurface::State::Loading) return true;
     if (c->catalogState() == CatalogSurface::State::Error || c->catalogState() == CatalogSurface::State::Unsupported)
       std::_Exit(22);
+    if (!scene && c->catalogCoverCount() && frame < 250) return true;
+    if (scene == 4 && (c->catalogPanel() != CatalogSurface::Panel::Books || c->catalogRoot() != CatalogRoot::All))
+      std::_Exit(30);
     if (scene == 2 && c->catalogResult().membershipComplete) std::_Exit(23);
     if (!scene) {
       const auto books = std::strtoul(std::getenv("BOOKSYNC_EXPECT_BOOKS"), nullptr, 10);
@@ -41,7 +44,7 @@ inline bool tick() {
     if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(24);
     {
       RenderLock lock;
-      const char* names[] = {"library", "authors", "series-group-context", "on-card"};
+      const char* names[] = {"library", "authors", "series-group-context", "on-card", "all-books"};
       const auto dir = std::filesystem::path(std::getenv("BOOKSYNC_LIVE_CATALOG_CAPTURES"));
       std::filesystem::create_directories(dir);
       const auto path = dir / (std::string(names[scene]) + ".pgm");
@@ -65,8 +68,8 @@ inline bool tick() {
     LOG_INF("BSC", "Live catalog Back PASS: %u", scene);
     // The first dashboard Back closes it; reopen the same real facade.
     if (!scene) showCatalogScene(renderer, mappedInputManager, offlineLibrary());
-    if (++scene == 4) {
-      LOG_INF("BSC", "BookSync live catalog PASS: synced totals, partial Series, four Back routes");
+    if (++scene == 5) {
+      LOG_INF("BSC", "BookSync live catalog PASS: synced totals, partial Series, five Back routes");
       std::fflush(nullptr);
       std::_Exit(0);
     }

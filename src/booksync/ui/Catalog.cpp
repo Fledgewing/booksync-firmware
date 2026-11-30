@@ -307,6 +307,22 @@ void CatalogSurface::stepCatalog(int direction) {
 uint32_t CatalogSurface::catalogTotal() const {
   return panel_ == Panel::Sources ? sources_.total : result_.matchedBooks;
 }
+CatalogCount CatalogSurface::catalogPageCount() const {
+  uint32_t total = catalogTotal();
+  if (panel_ == Panel::Groups) {
+    total = result_.optionTotal;
+    if (!total && result_.availability == Availability::Ready && !result_.hasMore)
+      total = current_.offset + result_.count;
+    else if (!total) {
+      if (catalogScoped()) return {};
+      const auto published = catalogRootCount(current_.root);
+      if (published.availability != Availability::Ready) return {};
+      total = published.value;
+    }
+  }
+  const auto rows = catalogPageRows();
+  return {std::max<uint32_t>(1, total / rows + (total % rows != 0)), Availability::Ready};
+}
 bool CatalogSurface::catalogHasMore() const {
   return panel_ == Panel::Sources ? sources_.hasMore || sources_.count > catalogPageRows() : result_.hasMore;
 }
@@ -355,8 +371,7 @@ void CatalogSurface::loadCatalogCovers() {
   for (uint8_t i = 0; i < bitmapCount_; ++i) {
     const auto key =
         (panel_ == Panel::Dashboard || catalogSeriesGroups()) ? covers_.rows[i].key : result_.entries[i].book.key;
-    if (!catalogKeyValid(key) || ((panel_ == Panel::Dashboard || catalogSeriesGroups()) && !covers_.rows[i].title[0]))
-      continue;
+    if (!catalogKeyValid(key)) continue;
     if (i >= requestedCovers_ && admitted < 4) {
       library_.requestCover(key);
       requestedCovers_ = i + 1;
@@ -595,7 +610,7 @@ bool CatalogSurface::pollCatalog() {
     prepareCatalogChoices();
     changed = true;
   }
-  if (selected_.title[0] && catalogKeyValid(selected_.key)) {
+  if (selected_.key.provenance.accountEpoch && catalogKeyValid(selected_.key)) {
     const auto status = library_.bookDownloadStatus(selected_.key);
     if (status.sequence != job_.sequence || status.state != job_.state || status.id != job_.id) {
       const uint64_t unit = status.totalKnown && status.total ? status.total / 20 + 1 : 256 * 1024;

@@ -595,7 +595,7 @@ bool Catalog::row(CatalogRow& out) {
         ok = identifier(out.alias.data(), out.alias.size(), &id);
         break;
       case Title:
-        ok = copy(out.title.data(), out.title.size(), true, &out.titleTruncated);
+        ok = peek() == 'n' ? literal("null") : copy(out.title.data(), out.title.size(), true, &out.titleTruncated);
         break;
       case Authors:
         ok = strings(out.authors[0].data(), out.authors[0].size(), out.authors.size(), out.authorCount);
@@ -686,8 +686,7 @@ bool Catalog::row(CatalogRow& out) {
     if (!expect(',')) return false;
   } while (true);
   rowStart_ = 0;
-  if (!(seen & 2u) || !out.title[0] || (feed_ == CatalogFeed::Inventory && id <= lastId_))
-    return fail(CatalogError::Invalid);
+  if (!(seen & 2u) || (feed_ == CatalogFeed::Inventory && id <= lastId_)) return fail(CatalogError::Invalid);
   lastId_ = id;
   if (++count_ > storage::Index::MaxBooks || ++pageRows_ > (feed_ == CatalogFeed::Inventory ? 200u : 100u))
     return fail(CatalogError::Oversized);

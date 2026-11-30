@@ -14,6 +14,7 @@
 #include "activities/reader/ReadingStatsUtils.h"
 #include "booksync/reader/Bridge.h"
 #include "booksync/services/Account.h"
+#include "booksync/services/Layout.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/services/ServerAdapter.h"
@@ -92,13 +93,25 @@ inline void runLibrarySyncScenario() {
       library.readQuery(result);
       if (!result.pending && result.availability == Availability::Ready) break;
     }
-    ok = ok && !result.pending && result.availability == Availability::Ready && result.count == 1 &&
+    ok = ok && !result.pending && result.availability == Availability::Ready &&
+         (totalsMode ? result.matchedBooks == std::strtoul(std::getenv("BOOKSYNC_EXPECT_LINKED"), nullptr, 10)
+                     : result.count == 1) &&
          result.entries[0].onDevice == QueryTruth::Yes;
+    if (ok && totalsMode && std::getenv("BOOKSYNC_REVIEW_CLEAN") && std::string_view(Layout::deviceClass()) != "x3") {
+      static CoverBitmap bitmap;
+      const auto key = result.entries[0].book.key;
+      ok = library.requestCover(key) == CommandStatus::Accepted;
+      for (unsigned n = 0; n < 256 && !library.coverReference(key).id; ++n) workLocalLibrary();
+      ok = ok && library.readCover(library.coverReference(key), bitmap) && bitmap.width == CoverWidth &&
+           bitmap.height == CoverHeight;
+      LOG_INF("BSC", "Live native cached cover %s", ok ? "PASS" : "FAIL");
+    }
     if (ok) {
       ok = library.open(result.entries[0].book.key) == CommandStatus::Accepted;
       workLocalLibrary();
       std::string resolved;
-      ok = ok && takeIndexedOpenRequest(resolved) && resolved == bookPath;
+      ok = ok && takeIndexedOpenRequest(resolved) &&
+           (totalsMode ? !resolved.empty() && Storage.exists(resolved.c_str()) : resolved == bookPath);
     }
     library.retireQuery(query.requestId);
   }

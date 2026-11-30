@@ -473,3 +473,16 @@ TEST(Catalog, LiveSummaryRequiresCompleteBoundedCountsAndMatchingEnumeration) {
     }
   }
 }
+
+TEST(Catalog, MissingNullAndEmptyTitlesRemainUnidentifiedInsteadOfUsingAnAlias) {
+  for (const auto& body : {page(R"({"id":7})"), page(R"({"id":7,"title":null})"), page(R"({"id":7,"title":""})")}) {
+    Reply reply;
+    reply.body = body;
+    server::Catalog source(reply);
+    ASSERT_TRUE(source.start({}));
+    static CatalogRow row;
+    ASSERT_EQ(source.next(row), CatalogStep::Record);
+    EXPECT_EQ(row.title[0], 0);
+    EXPECT_STREQ(row.alias.data(), "7");
+  }
+}

@@ -1029,3 +1029,42 @@ TEST(CatalogCollectionEntry, SavedListPassesExactOpaqueKeyToItsOwnBookQuery) {
   EXPECT_EQ(library.listQueries, 1u);
   EXPECT_EQ(library.requestedList, key);
 }
+
+TEST(CatalogSurface, PublishedAuthorTotalsDeterminePagesWhenQueryTotalIsAbsent) {
+  Fixture f;
+  f.summary.authors = {24, Availability::Ready};
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::Authors);
+  f.ready();
+  f.result.hasMore = true;
+  ui.pollCatalog();
+  EXPECT_EQ(ui.catalogPageCount().availability, Availability::Ready);
+  EXPECT_EQ(ui.catalogPageCount().value, 8u);
+}
+TEST(CatalogSurface, UnknownGroupTotalStaysUnknownUntilACompleteLastPage) {
+  Fixture f;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::Authors);
+  f.ready();
+  f.result.hasMore = true;
+  ui.pollCatalog();
+  EXPECT_EQ(ui.catalogPageCount().availability, Availability::NotSaved);
+  f.result.hasMore = false;
+  ui.backCatalog();
+  ui.browseCatalog(CatalogRoot::Authors);
+  ui.pollCatalog();
+  EXPECT_EQ(ui.catalogPageCount().value, 1u);
+}
+TEST(CatalogSurface, ABookWithoutATitleStillOpensThroughItsVerifiedKey) {
+  Fixture f;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::OnCard);
+  f.ready();
+  f.result.entries[0].book.title.fill(0);
+  ui.pollCatalog();
+  EXPECT_EQ(ui.activateCatalogRow(0), CommandStatus::Accepted);
+  EXPECT_EQ(f.opens, 1u);
+}

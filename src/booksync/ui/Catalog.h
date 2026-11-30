@@ -74,6 +74,7 @@ class CatalogSurface {
   bool catalogPreparing() const { return preparing_ || connecting_; }
   DownloadError catalogInlineError() const { return inlineError_; }
   auto catalogTotal() const -> uint32_t;
+  CatalogCount catalogPageCount() const;
   auto catalogHasMore() const -> bool;
   bool catalogLive() const { return panel_ != Panel::Closed; }
   static State catalogAvailabilityState(Availability, uint16_t rows);

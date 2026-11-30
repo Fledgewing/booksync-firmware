@@ -138,6 +138,11 @@ inline bool tick() {
     }
     LOG_INF("BSC", "Catalog Back PASS: %s", catalogFixture::names[scene]);
     frame = 0;
+    if (std::getenv("BOOKSYNC_CATALOG_PLACEHOLDERS")) {
+      LOG_INF("BSC", "BookSync titled placeholders and Untitled fallback PASS");
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
     if (++scene == std::size(catalogFixture::names)) {
       LOG_INF("BSC", "BookSync F36a PASS: 30 approved states + 2 empty/count cases; Back PASS for every state");
       std::fflush(nullptr);
