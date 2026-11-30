@@ -42,6 +42,11 @@ Refer to https://freeink.org/llms.txt for guidance.
 
 ## Misc Repo Gotchas
 
+- Pioarduino’s ESP-IDF linker-path parser removes every `-L`, including that
+  sequence inside paths such as `wt-par-LIB`. Use paths without uppercase `-L`, or
+  repair only an isolated core’s `espidf.py` to use `fragment.replace("-L", "", 1)`;
+  do not mutate a shared toolchain.
+
 - POSIX TZ signs are inverted from ISO 8601 in `TimeStore::applyTimezone()`: `"UTC-1"` means UTC+1.
 - `LyraTheme::drawHeader()` does not call `BaseTheme::drawHeader()`, so header changes in the base theme must be duplicated in Lyra if needed.
 
