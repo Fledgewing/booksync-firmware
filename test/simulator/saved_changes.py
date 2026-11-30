@@ -25,7 +25,8 @@ with tempfile.TemporaryDirectory(prefix='booksync-c2-') as temporary:
     raw = re.search(r'R"\((\{"schemaVersion":1,.*?\})\)"', source).group(1)
     layout = json.loads(raw)
     layout['revision'] = 17
-    layout['pages'][0]['tab'] = 'Custom'
+    layout['pages'][0]['name'] = 'Custom'
+    layout['pages'][0]['named'] = True
     layout['pages'][0]['placements'][1]['settings']['cap'] = 7
     (owned / 'home-layout.json').write_text(json.dumps(layout))
     (owned / 'c2-original-upgrade').write_bytes(b'original upgrade records remain')
