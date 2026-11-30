@@ -136,6 +136,8 @@ class HalHttp final {
     status_ = 0;
     read_ = size_ = 0;
     permitted_ = nullptr;
+    responseStatus_ = 0;
+    htmlResponse_ = hostnameMismatch_ = false;
   }
   void reset() {
     close();
