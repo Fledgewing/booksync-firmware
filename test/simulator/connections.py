@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-connections-') as directory:
     log = result.stdout + result.stderr
     (output / 'scenario.log').write_text(log)
     # Canary inputs and public approval material must never reach diagnostics.
-    if any(value in log for value in ('qwertyui', 'synthetic-not-a-secret',
+    if any(value in log for value in ('qwertyui', 'synthetic-not-a-secret', 'synthetic-health-only',
                                       'https://login.tailscale.com/a/synthetic-approval')):
         raise SystemExit(f'{profile}: private input or approval material reached diagnostics')
     # The firmware captures its actual 1-bit framebuffer as PGM. Package those
