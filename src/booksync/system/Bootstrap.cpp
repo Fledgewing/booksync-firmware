@@ -4330,6 +4330,13 @@ class ShellActivity final : public Activity {
 #endif
 
     if (!networkDisplayReady()) return;
+    // An explicit Library reading request takes precedence over optional Home
+    // notices. Entry already validated the saved path; consume the intent once.
+    if (!editorOnly && takeHomeOpenRequest()) {
+      activityManager.goToReader(bookPath);
+      return;
+    }
+
     bool localWorked = false;
     // Keep the local index's SD work outside the admitted network worker phase.
     if (!networkAdmission().busy()) {
@@ -4543,7 +4550,6 @@ class ShellActivity final : public Activity {
       }
     }
     if (takeIndexedOpenRequest(indexedPath)) activityManager.goToReader(indexedPath);
-    if (takeHomeOpenRequest()) activityManager.goToReader(bookPath);
   }
   void render(RenderLock&&) override {
     // Keep Settings visible until its child has a complete editor projection.

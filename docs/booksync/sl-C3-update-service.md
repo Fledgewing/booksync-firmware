@@ -194,7 +194,14 @@ Install, restart and return progress have no actions and refuse Back/Home/sleep.
 The update menu is reached from the owned Settings hub; retained OTA/SD update
 entries on these profiles route here too, so filenames cannot bypass trust.
 
-Storage retires the full update session and worker before opening the child.
+Storage and What changed explicitly retire the full update session and worker
+before pushing the child. ActivityManager retains pushed parents without
+calling onExit; startActivityForResult restores/revalidates the session in its
+normal callback. Session retirement and restoration hold RenderLock so a paint
+cannot acknowledge a freed owner. Input sampled for a prior screen cannot
+activate or dismiss the new screen during a synchronous write/result transition.
+
+Storage retains only a small offer across the child.
 Only a fallible <=1 KiB authenticated offer survives that visit; returning
 rechecks its signature and current free space. Result/news returns reconcile
 actual running bytes again. Details stays local to the same bounded activity.

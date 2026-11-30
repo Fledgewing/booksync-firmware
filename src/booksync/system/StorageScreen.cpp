@@ -95,15 +95,20 @@ class StorageActivity final : public Activity {
 };
 static_assert(sizeof(StorageActivity) <= 256);
 }  // namespace
-bool showStorage(GfxRenderer& renderer, MappedInputManager& input, Library& library) {
-  if (activityManager.isReaderActivity() || activityManager.requiresExclusiveStorageLoop()) return false;
+std::unique_ptr<Activity> createStorageScreen(GfxRenderer& renderer, MappedInputManager& input, Library& library) {
+  if (activityManager.isReaderActivity() || activityManager.requiresExclusiveStorageLoop()) return nullptr;
   // ActivityManager owns <=256 bytes across loops; stack storage cannot outlive
   // this call. One fallible allocation per visit, no task/file/payload/framebuffer.
   auto screen = makeUniqueNoThrow<StorageActivity>(renderer, input, library);
   if (!screen) {
     LOG_ERR("BSS", "Cannot allocate storage screen");
-    return false;
+    return nullptr;
   }
+  return screen;
+}
+bool showStorage(GfxRenderer& renderer, MappedInputManager& input, Library& library) {
+  auto screen = createStorageScreen(renderer, input, library);
+  if (!screen) return false;
   activityManager.pushActivity(std::move(screen));
   return true;
 }
