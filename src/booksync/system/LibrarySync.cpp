@@ -11,6 +11,7 @@
 #include <ctime>
 
 #include "../../../lib/hal/HalSyncNetwork.h"
+#include "LibraryAccount.h"
 #include "NetworkPhase.h"
 #include "SyncRuntime.h"
 #include "Upgrade.h"
@@ -37,18 +38,19 @@ SyncWorkResult result = SyncWorkResult::Unavailable;
 std::array<char, 32> device{};
 bool active = false;
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
-bool connect() {
+bool connectSaved(bool (*allowed)()) {
   if (HalSyncNetwork::connected()) return true;
   const auto last = WIFI_STORE.getLastConnectedSsid();
   const auto preferred = WIFI_STORE.findCredential(last);
-  if (preferred && HalSyncNetwork::join(preferred->ssid.c_str(), preferred->password.c_str(), permit)) return true;
-  for (size_t i = 0; permit() && i < WIFI_STORE.getCredentialCount(); ++i) {
+  if (preferred && HalSyncNetwork::join(preferred->ssid.c_str(), preferred->password.c_str(), allowed)) return true;
+  for (size_t i = 0; allowed() && i < WIFI_STORE.getCredentialCount(); ++i) {
     const auto saved = WIFI_STORE.getCredentialAt(i);
-    if (saved && saved->ssid != last && HalSyncNetwork::join(saved->ssid.c_str(), saved->password.c_str(), permit))
+    if (saved && saved->ssid != last && HalSyncNetwork::join(saved->ssid.c_str(), saved->password.c_str(), allowed))
       return true;
   }
   return false;
 }
+bool connect() { return connectSaved(permit); }
 void run(void*) {
   result = SyncWorkResult::Unavailable;
   publication = {};
@@ -131,6 +133,7 @@ bool submit(void*, DeliveryTicket owner) {
   return runtime.request(owner);
 }
 }  // namespace
+bool connectLibraryNetwork(bool (*allowed)()) { return allowed && connectSaved(allowed); }
 bool recoverLibraryCopiesAtBoot() {
   // Called after storage mount, before any activity or reader exists. Scope
   // comes from the local journal even without retained credentials or service.
@@ -150,12 +153,19 @@ void initializeLibrarySync(Account& value, ServerAdapter& service) {
   view.selectedService = selected;
   publishAccountView(view);
   bindLibrarySync({nullptr, select, submit});
+  initializeLibraryAccount(service);
 }
 void librarySyncTick() {
+  libraryAccountTick();
+  if (libraryAccountBusy() && !active) return;
   if (account) runtime.tick(context());
 }
-bool librarySyncBusy() { return active || runtime.running(); }
+bool librarySyncBusy() { return active || runtime.running() || libraryAccountBusy(); }
 bool drainLibrarySync() {
+  if (libraryAccountBusy()) {
+    cancelLibraryAccount();
+    return false;
+  }
   if (!active) return true;
   canceled.store(true);
   return false;  // Normal main-loop polling performs the join and teardown.

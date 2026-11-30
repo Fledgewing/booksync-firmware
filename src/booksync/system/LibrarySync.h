@@ -3,6 +3,8 @@
 namespace booksync {
 class Account;
 class ServerAdapter;
+// Shared worker-only join using the existing Wi-Fi credential store.
+bool connectLibraryNetwork(bool (*allowed)());
 bool recoverLibraryCopiesAtBoot();
 void initializeLibrarySync(Account&, ServerAdapter&);
 // Main loop, outside paint. Continues polling even when Home/reader changes.
