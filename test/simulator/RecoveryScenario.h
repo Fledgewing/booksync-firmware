@@ -149,6 +149,8 @@ inline bool tick() {
       if (ready || low)
         require(status.totalBytes == 59600000000ull && status.freeBytes == (ready ? 34900000000ull : 600000000ull),
                 "decimal fixture facts preserved");
+      if (!std::strcmp(facts, "unknown"))
+        require(status.totalBytes == 59600000000ull, "known total survives free-space failure");
       capture(directory, "storage");
       storageBack();
     }
