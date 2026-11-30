@@ -525,6 +525,9 @@ TEST(StoredQueries, OlderCatalogRetainsRowsWithoutClaimingExactStatusEvidence) {
   ASSERT_TRUE(store.commit());
   for (auto& [path, bytes] : card.files) {
     if (path.find("rows-") == std::string::npos || bytes.size() < 288) continue;
+    // A real v2 stream predates the v4 totals trailer. Retagging the header
+    // alone would construct corrupt mixed-version bytes, not a legacy cache.
+    bytes.resize(bytes.size() - 36);
     bytes[3] = '2';
     uint32_t sum = 2166136261u;
     for (size_t i = 0; i < 284; ++i) sum = (sum ^ uint8_t(bytes[i])) * 16777619u;
