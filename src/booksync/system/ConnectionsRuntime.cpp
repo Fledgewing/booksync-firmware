@@ -46,15 +46,14 @@ void scan() {
   }
   const unsigned start = unsigned(work.page) * result.networks.size();
   for (unsigned i = start; i < unsigned(count) && result.networkCount < result.networks.size(); ++i) {
-    const auto name = WiFi.SSID(static_cast<int>(i));
-    if (!name.length() || name.length() > 32) continue;
-    auto& row = result.networks[result.networkCount++];
-    std::snprintf(row.name.data(), row.name.size(), "%s", name.c_str());
-    row.secured = WiFi.encryptionType(static_cast<int>(i)) != WIFI_AUTH_OPEN;
+    auto& row = result.networks[result.networkCount];
+    if (!HalConnections::scanName(i, row.name.data(), row.name.size())) continue;
+    ++result.networkCount;
+    row.secured = HalConnections::secured(i);
     row.saved = WIFI_STORE.hasSavedCredential(row.name.data());
   }
   result.more = start + result.networks.size() < unsigned(count);
-  WiFi.scanDelete();
+  HalConnections::clearScan();
   result.scene = result.networkCount ? S::WifiList : S::WifiEmpty;
 }
 bool savedJoin() {
@@ -155,7 +154,7 @@ void run(void*) {
         result.saved = false;
         result.wifi = false;
         result.scene = S::WifiList;
-        WiFi.disconnect(false);
+        HalConnections::disconnect();
       }
       break;
 #ifndef SIMULATOR

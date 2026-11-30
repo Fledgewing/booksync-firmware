@@ -3,11 +3,24 @@
 #include <Arduino.h>
 #include <WiFi.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
 // Radio-only boundary. Credentials and product policy belong to the service.
 namespace HalConnections {
 inline bool connected() { return WiFi.status() == WL_CONNECTED; }
 inline bool start() { return WiFi.mode(WIFI_STA); }
+inline void disconnect() { WiFi.disconnect(false); }
+inline void clearScan() { WiFi.scanDelete(); }
+inline bool secured(unsigned index) { return WiFi.encryptionType(static_cast<int>(index)) != WIFI_AUTH_OPEN; }
+inline bool scanName(unsigned index, char* out, size_t size) {
+  // Arduino exposes scan names as String; consume one bounded SDK value per
+  // requested row outside paint, then retain only the caller-owned copy.
+  const auto name = WiFi.SSID(static_cast<int>(index));
+  if (!out || !size || !name.length() || name.length() > 32 || name.length() >= size) return false;
+  std::snprintf(out, size, "%s", name.c_str());
+  return true;
+}
 inline int scan(bool (*permit)()) {
   WiFi.scanDelete();
   const int started = WiFi.scanNetworks(true);
