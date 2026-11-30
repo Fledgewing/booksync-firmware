@@ -32,12 +32,24 @@ for state,(mode,label) in rows.items():
  body+=['<h2 id="'+state+'">'+state+'</h2><table><tr><th>Approved mockup</th><th>Before — C5 route absent</th><th>After — live service</th></tr><tr>']
  body += [f'<td><a href="{p.relative_to(root)}"><img src="{p.relative_to(root)}"></a></td>' for p in paths]
  body += ['</tr></table>']
-body+=['<h2>Other profile evidence</h2><ul>']
+body+=['<h2>Classic and X3 comparisons</h2><p>Source gallery and device usable areas retain their original dimensions. No screenshot pixels are retouched.</p>']
 for profile in ('x4-classic-simulator','simulator-X3'):
+ body.append(f'<details><summary>{profile}: 12 mockup / before / after triples</summary>')
+ (root/'before'/profile).mkdir(parents=True,exist_ok=True)
+ manifest[profile]={}
  for state,(mode,label) in rows.items():
-  p=root/'live'/profile/mode/f'{label}.png'
-  if p.exists():body.append(f'<li><a href="{p.relative_to(root)}">{profile}: {state}</a></li>')
-body+=['</ul><p>Each live mode directory also contains its scenario.log, geometry.txt, real service transitions and a Back capture. No fixture Library supplies screen states. Export failure uses an actual unusable simulated-card directory. A simulated reset evidence port supplies panic/no-panic at boot.</p>']
+  source=root/'mockup'/profile/f'{state}.png'
+  before=root/'before'/profile/f'{state}.png'
+  shutil.copyfile(root.parents[2]/'HOMEMENU012'/profile/'before/menu.png',before)
+  after=root/'live'/profile/mode/f'{label}.png'
+  assert source.is_file() and after.is_file(),(source,after)
+  paths=[source,before,after]
+  manifest[profile][state]=[str(p.relative_to(root)) for p in paths]
+  body += [f'<h3>{state}</h3><table><tr><th>Approved mockup</th><th>Before — C5 route absent</th><th>After — live service</th></tr><tr>']
+  body += [f'<td><a href="{p.relative_to(root)}"><img loading="lazy" src="{p.relative_to(root)}"></a></td>' for p in paths]
+  body += ['</tr></table>']
+ body.append('</details>')
+body+=['<p>Each live mode directory also contains its scenario.log, geometry.txt, real service transitions and a Back capture. No fixture Library supplies screen states. Export failure uses an actual unusable simulated-card directory. A simulated reset evidence port supplies panic/no-panic at boot.</p>']
 (root/'index.html').write_text('\n'.join(body))
 (root/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
 print(root/'index.html')
