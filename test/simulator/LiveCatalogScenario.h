@@ -105,6 +105,12 @@ inline bool tick() {
     const auto* c = catalogSceneController();
     if (scene && (!c || c->catalogPanel() != CatalogSurface::Panel::Dashboard)) std::_Exit(27);
     if (!scene && c && c->catalogLive()) std::_Exit(28);
+    if (scene && std::getenv("BOOKSYNC_ALL_COVERS_PRESENT")) {
+      if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered ||
+          catalogSceneGrayCovers() != c->catalogCoverCount())
+        std::_Exit(46);
+      LOG_INF("BSC", "Live catalog gray Back PASS: %u", scene);
+    }
     LOG_INF("BSC", "Live catalog Back PASS: %u", scene);
     // The first dashboard Back closes it; reopen the same real facade.
     if (!scene) showCatalogScene(renderer, mappedInputManager, offlineLibrary());

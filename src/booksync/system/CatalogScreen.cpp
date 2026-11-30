@@ -128,6 +128,7 @@ class CatalogActivity final : public Activity {
   // activity, too large for the task stack. X3 never allocates this workspace.
   std::unique_ptr<CoverBitmap[]> bitmaps_;
   std::array<CoverReference, 8> loaded_{};
+  std::array<bool, 8> loadedGrayView_{};
   // Reuse eight tiny replay descriptors across gray passes; no extra framebuffer.
   struct GrayTile {
     Rect box{};
@@ -1135,6 +1136,7 @@ class CatalogActivity final : public Activity {
     Activity::onExit();
   }
 #ifdef SIMULATOR
+  uint8_t scenarioGrayCovers() const { return grayTileCount_; }
   void scenarioEnterSeries(uint8_t group) {
     if (!catalog_ || !catalog_->catalogSeriesGroups()) return;
 #if CROSSINK_APP_CAP_TOUCH
@@ -1173,13 +1175,15 @@ class CatalogActivity final : public Activity {
       }
       for (uint8_t i = 0; bitmaps_ && i < catalog_->catalogCoverCount(); ++i) {
         const auto ref = catalog_->catalogCover(i);
-        if (!(ref == loaded_[i])) {
+        const bool grayView = catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard;
+        if (!(ref == loaded_[i]) || grayView != loadedGrayView_[i]) {
           loaded_[i] = ref;
+          loadedGrayView_[i] = grayView;
           bitmaps_[i].width = bitmaps_[i].height = 0;
-          // References are immutable. A rejected reference remains a placeholder
-          // until a new publication, rather than redrawing/retrying every loop.
+          // The reference is immutable, but panel changes request a different
+          // pixel packing. Do not retain a legacy view when Back returns here.
           if (ref.id) {
-            if (catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard)
+            if (grayView)
               library_.readGrayscaleCover(ref, bitmaps_[i]);
             else
               library_.readCover(ref, bitmaps_[i]);
@@ -1358,6 +1362,7 @@ void showCatalogScene(GfxRenderer& renderer, MappedInputManager& input, Library&
   if (screen) activityManager.replaceActivity(std::move(screen));
 }
 uint32_t catalogScenePaints() { return paints; }
+uint8_t catalogSceneGrayCovers() { return sceneActivity ? sceneActivity->scenarioGrayCovers() : 0; }
 bool writeCatalogGeometry(const char* path) {
   const char* kitPath = std::getenv("BOOKSYNC_KIT_GEOMETRY");
   FILE* trace = kitPath ? std::fopen(kitPath, "r") : nullptr;
