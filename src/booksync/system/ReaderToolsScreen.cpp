@@ -591,10 +591,6 @@ class ReaderToolsActivity final : public Activity {
         label = numbered;
       }
       kit::row(renderer, f, toolControl(i), label, value, !f.touch && focus == i);
-      if (f.touch && memo.scene == S::SearchMatches && picked == i) {
-        const auto bounds = toolControl(i);
-        renderer.drawRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, 3, f.unit(9), true);
-      }
     }
     const char* labels[] = {toolActionLabel(0), toolActionLabel(1)};
     kit::drawActions(renderer, f, f.actions(toolActionsTop(), toolActionCount()), labels, 0,
