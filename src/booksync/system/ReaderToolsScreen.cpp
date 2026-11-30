@@ -62,12 +62,28 @@ class ReaderToolsActivity final : public Activity {
     v.dictionaryCount = 0;
     v.dictionaryMore = more;
     const auto selected = Dictionary::readConfiguredDictPath(self.cache.c_str());
+    bool bookSelected = false;
+    if (!self.cache.empty()) {
+      // Match the retained per-book store without allocating another path. The
+      // resolved reader-default path alone cannot distinguish an explicit choice.
+      char path[128];
+      const int length = std::snprintf(path, sizeof(path), "%s/dictionary.bin", self.cache.c_str());
+      if (length < 0 || static_cast<size_t>(length) >= sizeof(path)) {
+        LOG_ERR("BSC4", "Book dictionary path is too long");
+        return false;
+      }
+      auto choice = Storage.open(path);
+      if (choice) {
+        bookSelected = choice.fileSize() != 0;
+        choice.close();
+      }
+    }
     if (!page) {
       auto& row = v.dictionaries[v.dictionaryCount++];
       row = {};
       boundedToolCopy(row.name, tr(STR_C4_RT_DEFAULT));
       row.key = 0;
-      row.selected = selected == Dictionary::readConfiguredDictPath();
+      row.selected = !bookSelected;
     }
     for (size_t i = 0; i < self.registry.getEntries().size(); ++i) {
       const auto& e = self.registry.getEntries()[i];
@@ -75,7 +91,7 @@ class ReaderToolsActivity final : public Activity {
       row = {};
       boundedToolCopy(row.name, e.name.c_str());
       row.key = i + 1;
-      row.selected = e.basePath == selected;
+      row.selected = bookSelected && e.basePath == selected;
     }
     // A default row is useful only when a real installed dictionary exists.
     if (!page && self.registry.getEntries().empty()) v.dictionaryCount = 0;
@@ -304,8 +320,9 @@ class ReaderToolsActivity final : public Activity {
     i -= toolActionCount();
     if (toolEntry()) {
       const int w = f.content().width / 10;
-      const int y = f.touch ? f.footer().y - f.unit(146) : toolActionsTop() + f.unit(128);
-      return Rect{f.content().x + (i % 10) * w, y + (i / 10) * f.unit(42), w - f.unit(3), f.unit(38)};
+      const int y = f.touch ? f.area.y + f.area.height - f.unit(130) : toolActionsTop() + f.unit(128);
+      return Rect{f.content().x + (i % 10) * w, y + (i / 10) * f.unit(f.touch ? 41 : 42), w - f.unit(f.touch ? 5 : 3),
+                  f.unit(f.touch ? 36 : 38)};
     }
     return f.actions(toolActionsTop() + f.unit(128), 2, false).buttons[i];
   }
@@ -338,6 +355,8 @@ class ReaderToolsActivity final : public Activity {
         return I18N.get(i ? StrId::STR_C4_RT_STOP : StrId::STR_C4_RT_KEEP);
       case S::SearchUnsupported:
         return tr(STR_C4_RT_BOOK_BACK);
+      case S::SearchEmpty:
+        return I18N.get(i ? StrId::STR_C4_RT_BOOK_BACK : StrId::STR_C4_EDIT_SEARCH);
       case S::SearchMatches:
         return I18N.get(i ? StrId::STR_C4_RT_BOOK_BACK : StrId::STR_C4_RT_OPEN_MATCH);
       default:
@@ -458,6 +477,7 @@ class ReaderToolsActivity final : public Activity {
     if (!networkDisplayReady()) return;
     RenderLock lock;
     const auto before = memo.scene;
+    const auto beforeDictionaryPage = memo.dictionaryPage;
     bool changed = false;
     int x = 0, y = 0;
     const bool tap = mappedInput.wasScreenTapped(x, y);
@@ -493,6 +513,11 @@ class ReaderToolsActivity final : public Activity {
       focus = 0;
       picked = 0;
       changed = true;
+    }
+    if (memo.scene == S::DictionaryList && (before != memo.scene || beforeDictionaryPage != memo.dictionaryPage)) {
+      picked = 0;
+      for (uint8_t i = 0; i < memo.dictionaryCount; ++i)
+        if (memo.dictionaries[i].selected) picked = i;
     }
     if (!memo.open)
       finish();
@@ -540,7 +565,7 @@ class ReaderToolsActivity final : public Activity {
                                   : StrId::STR_C4_RT_SEARCH);
       else if (memo.scene == S::DictionaryList) {
         label = memo.dictionaries[i].name.data();
-        value = memo.dictionaries[i].selected ? tr(STR_C4_RT_CHOOSE) : "";
+        value = picked == i ? tr(STR_SELECTED) : "";
       } else if (memo.scene == S::SearchMatches) {
         std::snprintf(rowLabel, sizeof(rowLabel),
                       memo.matches[i].page ? tr(STR_C4_RT_PAGE_FORMAT) : tr(STR_C4_RT_MATCH_FORMAT),
@@ -550,33 +575,47 @@ class ReaderToolsActivity final : public Activity {
       } else if (toolEntry()) {
         label = tr(STR_C4_RT_FIND);
         value = memo.text.data();
-      } else
+      } else {
         label = memo.dictionaryName.data();
+        if (memo.scene == S::DictionaryChange)
+          value = tr(STR_C4_FOR_THIS_BOOK);
+        else if (memo.scene == S::DictionaryDefinition && !memo.nativeDefinition) {
+          std::snprintf(rowLabel, sizeof(rowLabel), tr(STR_C4_DEFINITION_PAGE_FORMAT),
+                        unsigned(memo.definitionPage + 1), unsigned((uint64_t(slice.size) + 319) / 320));
+          value = rowLabel;
+        }
+      }
       char numbered[128];
       if (f.textDevice) {
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), unsigned(i + 1), label);
         label = numbered;
       }
-      kit::row(renderer, f, toolControl(i), label, value, !f.touch && focus == i, false,
-               (memo.scene == S::DictionaryList || memo.scene == S::SearchMatches) && picked == i);
+      kit::row(renderer, f, toolControl(i), label, value, !f.touch && focus == i);
     }
     const char* labels[] = {toolActionLabel(0), toolActionLabel(1)};
     kit::drawActions(renderer, f, f.actions(toolActionsTop(), toolActionCount()), labels, 0,
                      focus >= toolRows() ? focus - toolRows() : -1);
-    if (toolEntry())
+    if (toolEntry()) {
+      if (f.touch) {
+        const int dock = f.area.y + f.area.height - f.unit(142);
+        renderer.drawLine(f.area.x, dock, f.area.x + f.area.width - 1, dock);
+      }
       for (uint8_t k = 0; k < 30; ++k) {
         char key[2] = {k == 27 ? ' ' : k == 28 ? '.' : "qwertyuiopasdfghjkl zxcvbnm"[std::min<unsigned>(k, 26)], 0};
         const auto bounds = toolControl(toolRows() + toolActionCount() + k);
-        kit::pill(renderer, f, bounds, k == 19 || k == 29 ? "" : key,
-                  !f.touch && focus == toolRows() + toolActionCount() + k);
-        if (k == 19 || k == 29) kit::keySymbol(renderer, f, bounds, k == 29);
+        kit::keyboardKey(renderer, f, bounds, key, !f.touch && focus == toolRows() + toolActionCount() + k,
+                         k == 19   ? kit::KeySymbol::Erase
+                         : k == 29 ? kit::KeySymbol::Accept
+                                   : kit::KeySymbol::None);
       }
-    else if (toolPages()) {
+    } else if (toolPages()) {
       const char* pages[] = {tr(STR_HOME_PREV), tr(STR_HOME_NEXT)};
       kit::drawActions(renderer, f, f.actions(toolActionsTop() + f.unit(128), 2, false), pages, -1,
                        focus >= toolRows() + toolActionCount() ? focus - toolRows() - toolActionCount() : -1);
     }
-    kit::footer(renderer, f, toolTitle(), f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT),
+    auto footerFrame = f;
+    if (toolEntry() && f.touch) footerFrame.area.height -= f.unit(142);
+    kit::footer(renderer, footerFrame, toolTitle(), f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT),
                 tr(STR_C4_VERSION));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     painted = memo.revision;

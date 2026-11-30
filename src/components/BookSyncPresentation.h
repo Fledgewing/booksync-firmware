@@ -71,7 +71,9 @@ void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen,
 void outline(const GfxRenderer& renderer, const Frame& frame, Rect bounds, bool focused = false, bool rounded = true);
 void pill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false);
 // Approved erase/confirm keyboard symbols, independent of font glyph coverage.
-void keySymbol(const GfxRenderer& renderer, const Frame& frame, Rect bounds, bool accept);
+enum class KeySymbol : uint8_t { None, Erase, Accept };
+void keyboardKey(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false,
+                 KeySymbol symbol = KeySymbol::None);
 void backCapsule(const GfxRenderer& renderer, const Frame& frame);
 void headerAction(const GfxRenderer& renderer, const Frame& frame, const char* label, bool search = false,
                   bool focused = false);

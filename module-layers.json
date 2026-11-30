@@ -13752,6 +13752,7 @@
         "SettingsSecurityScreen.h",
         "activities/Activity.h",
         "activities/settings/ClockSyncActivity.h",
+        "algorithm",
         "booksync/ui/settings/DeviceControls.h",
         "components/BookSyncPresentation.h",
         "components/UITheme.h",

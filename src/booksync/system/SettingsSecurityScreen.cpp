@@ -57,6 +57,11 @@ class SettingsSecurityActivity final : public Activity {
   uint8_t securityActionCount() const {
     return memo.scene == Scene::Unavailable || memo.scene == Scene::Forgot ? 1 : 2;
   }
+  kit::Frame securityFooterFrame() const {
+    auto f = securityFrame();
+    if (entry() && f.touch) f.area.height -= f.unit(183);
+    return f;
+  }
   Rect securityControl(uint8_t index) const {
     const auto f = securityFrame();
     const int top = securityRowsTop();
@@ -68,12 +73,13 @@ class SettingsSecurityActivity final : public Activity {
                    securityActionCount())
           .buttons[index];
     if (index == 14) return f.row(top, 52);
-    if (index == 15) return f.row(f.footer().y - f.unit(32), 28);
+    if (index == 15) return f.row(securityFooterFrame().footer().y - f.unit(32), 28);
     if (!f.touch && entry() && index == 2) return Rect{f.content().x, top + f.unit(142), f.content().width, f.unit(52)};
     const int key = index - 2;
-    const int width = (f.content().width - f.unit(16)) / 3;
-    return Rect{f.content().x + (key % 3) * (width + f.unit(8)), f.footer().y - f.unit(218) + (key / 3) * f.unit(44),
-                width, f.unit(40)};
+    const int width = f.unit(90), gap = f.unit(5);
+    const int left = f.area.x + (f.area.width - 3 * width - 2 * gap) / 2;
+    return Rect{left + (key % 3) * (width + gap), f.area.y + f.area.height - f.unit(171) + (key / 3) * f.unit(41),
+                width, f.unit(36)};
   }
   const char* securityActionLabel(uint8_t i) const {
     switch (memo.scene) {
@@ -92,9 +98,10 @@ class SettingsSecurityActivity final : public Activity {
       case Scene::Forgot:
         return I18N.get(i ? StrId::STR_C4_RECOVERY : StrId::STR_BACK);
       case Scene::Wrong:
+        return I18N.get(i ? StrId::STR_BACK : StrId::STR_ACCOUNT_TRY_AGAIN);
       case Scene::Mismatch:
       case Scene::SaveFailed:
-        return I18N.get(i ? StrId::STR_BACK : StrId::STR_RETRY);
+        return I18N.get(i ? StrId::STR_CANCEL : StrId::STR_ACCOUNT_TRY_AGAIN);
       default:
         return tr(STR_BACK);
     }
@@ -265,13 +272,22 @@ class SettingsSecurityActivity final : public Activity {
       std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), 1u, tr(STR_C4_CODE));
       kit::row(renderer, f, securityControl(14), f.textDevice ? numbered : tr(STR_C4_CODE),
                mask[memo.entered <= 4 ? memo.entered : 0]);
-      if (f.touch)
+      if (f.touch) {
+        const int dock = f.area.y + f.area.height - f.unit(183);
+        renderer.drawLine(f.area.x, dock, f.area.x + f.area.width - 1, dock);
         for (uint8_t i = 0; i < 12; ++i) {
           char digit[2] = {char('1' + i), 0};
           const auto key = securityControl(i + 2);
-          kit::pill(renderer, f, key, i < 9 ? digit : i == 10 ? "0" : "");
-          if (i == 9 || i == 11) kit::keySymbol(renderer, f, key, i == 11);
+          kit::keyboardKey(renderer, f, key,
+                           i < 9     ? digit
+                           : i == 10 ? "0"
+                                     : "",
+                           false,
+                           i == 9    ? kit::KeySymbol::Erase
+                           : i == 11 ? kit::KeySymbol::Accept
+                                     : kit::KeySymbol::None);
         }
+      }
       if (!f.touch) {
         const int top = securityRowsTop();
         kit::text(renderer, f, Rect{c.x, top + f.unit(78), c.width, f.unit(28)}, tr(STR_C4_DIGIT_CHANGE),
@@ -287,7 +303,8 @@ class SettingsSecurityActivity final : public Activity {
       }
     } else if (memo.scene == Scene::Settings)
       kit::row(renderer, f, securityControl(14), tr(STR_C4_PIN_SETTINGS_TITLE),
-               I18N.get(memo.configured ? StrId::STR_ON : StrId::STR_OFF), !f.touch && focus == 14);
+               I18N.get(memo.configured ? StrId::STR_HOME_CONTROL_ON : StrId::STR_HOME_CONTROL_OFF),
+               !f.touch && focus == 14);
     const char* labels[] = {securityActionLabel(0), securityActionLabel(1)};
     kit::drawActions(renderer, f,
                      f.actions(securityRowsTop() + (entry()                         ? f.unit(f.touch ? 68 : 236)
@@ -297,7 +314,7 @@ class SettingsSecurityActivity final : public Activity {
                      labels, 0, focus < 2 ? focus : -1);
     if (memo.scene == Scene::Unlock || memo.scene == Scene::Wrong)
       kit::text(renderer, f, securityControl(15), tr(STR_C4_PIN_FORGOT_TITLE), kit::Type::Caption);
-    kit::footer(renderer, f, I18N.get(securityCopy[unsigned(memo.scene)].title),
+    kit::footer(renderer, securityFooterFrame(), I18N.get(securityCopy[unsigned(memo.scene)].title),
                 f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT), tr(STR_C4_VERSION));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   }

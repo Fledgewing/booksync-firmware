@@ -252,15 +252,15 @@ class FontAssetsActivity final : public Activity {
           std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), unsigned(i + 1), label);
           label = numbered;
         }
-        kit::row(renderer, f, fontControl(i), label, "", !f.touch && focus == i, false, memo.picked == i);
+        kit::row(renderer, f, fontControl(i), label, memo.picked == i ? tr(STR_SELECTED) : "", !f.touch && focus == i);
       }
       char bookFontsLabel[128];
       std::snprintf(bookFontsLabel, sizeof(bookFontsLabel), tr(STR_REMINDER_NUMBERED_FORMAT), unsigned(memo.count + 1),
                     tr(STR_C4_BOOK_FONTS));
       kit::row(renderer, f, f.row(fontRowsTop() + memo.count * f.unit(62)),
                f.textDevice ? bookFontsLabel : tr(STR_C4_BOOK_FONTS),
-               I18N.get(memo.bookFonts == 0   ? StrId::STR_OFF
-                        : memo.bookFonts == 1 ? StrId::STR_PUBLISHER_FONTS_ACCENTS
+               I18N.get(memo.bookFonts == 0   ? StrId::STR_HOME_CONTROL_OFF
+                        : memo.bookFonts == 1 ? StrId::STR_C4_ACCENTS_ONLY
                                               : StrId::STR_PUBLISHER_FONTS_ALL));
     }
     const char* labels[] = {fontActionLabel(0), fontActionLabel(1)};

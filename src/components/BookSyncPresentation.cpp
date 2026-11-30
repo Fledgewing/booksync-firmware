@@ -341,9 +341,14 @@ int paragraphHeight(const GfxRenderer& r, const Frame& f, int width, const char*
   return layoutParagraph(r, f, Rect{0, 0, width, 4096}, label, type, false);
 }
 
-void keySymbol(const GfxRenderer& r, const Frame& f, Rect key, bool accept) {
+void keyboardKey(const GfxRenderer& r, const Frame& f, Rect key, const char* label, bool focused, KeySymbol symbol) {
+  r.drawRoundedRect(key.x, key.y, key.width, key.height, focused ? 2 : 1, f.unit(4), true);
+  if (symbol == KeySymbol::None) {
+    text(r, f, key, label, Type::Caption, true);
+    return;
+  }
   const int x = key.x + key.width / 2, y = key.y + key.height / 2;
-  if (accept) {
+  if (symbol == KeySymbol::Accept) {
     r.drawLine(x - f.unit(7), y, x - f.unit(2), y + f.unit(5));
     r.drawLine(x - f.unit(2), y + f.unit(5), x + f.unit(8), y - f.unit(6));
   } else {

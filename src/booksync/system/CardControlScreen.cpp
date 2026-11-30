@@ -194,7 +194,7 @@ class CardControlActivity final : public Activity {
       case Scene::Disconnect:
         return I18N.get(i ? StrId::STR_C4_DISCONNECT_RESTART : StrId::STR_C4_KEEP_CONNECTED);
       case Scene::Failed:
-        return tr(STR_HOME);
+        return tr(STR_C4_RETURN_HOME);
       case Scene::Missing:
         return I18N.get(i ? StrId::STR_C4_POWER_OFF : StrId::STR_C4_CHECK_AGAIN);
       case Scene::ReadOnly:

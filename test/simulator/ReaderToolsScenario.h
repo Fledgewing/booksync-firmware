@@ -74,6 +74,8 @@ inline bool tick() {
   }
   if (stage == 4) {
     expect(S::DictionaryList);
+    require(v.dictionaryCount == 2 && v.dictionaries[0].selected && !v.dictionaries[1].selected,
+            "reader default is the only selected dictionary before a book override");
     capture(out, "dictionary-list");
     if (press(1)) {
       stage = 5;

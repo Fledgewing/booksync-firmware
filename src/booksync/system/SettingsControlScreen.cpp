@@ -6,6 +6,7 @@
 #include <Logging.h>
 #include <Memory.h>
 
+#include <algorithm>
 #include <cstdio>
 
 #include "Bootstrap.h"
@@ -124,7 +125,7 @@ class SettingsControlActivity final : public Activity {
     return frame().actions(actionTop(), controlActionCount()).buttons[index - rows()];
   }
   const char* rowLabel(uint8_t index) const {
-    static constexpr StrId edges[] = {StrId::STR_TOP, StrId::STR_RIGHT_EDGE, StrId::STR_BOTTOM, StrId::STR_LEFT_EDGE};
+    static constexpr StrId edges[] = {StrId::STR_TOP, StrId::STR_DIR_RIGHT, StrId::STR_BOTTOM, StrId::STR_DIR_LEFT};
     switch (panel.scene()) {
       case Scene::Hub: {
         static constexpr StrId ids[] = {StrId::STR_C4_DISPLAY_TITLE,      StrId::STR_C4_LINES_TITLE,
@@ -149,7 +150,8 @@ class SettingsControlActivity final : public Activity {
                         : index == 2 ? StrId::STR_C4_DECREASE
                                      : StrId::STR_C4_INCREASE);
       case Scene::Lines: {
-        static constexpr StrId ids[] = {StrId::STR_OFF, StrId::STR_C4_LIGHT, StrId::STR_C4_MEDIUM, StrId::STR_C4_DARK};
+        static constexpr StrId ids[] = {StrId::STR_HOME_CONTROL_OFF, StrId::STR_C4_LIGHT, StrId::STR_C4_MEDIUM,
+                                        StrId::STR_C4_DARK};
         return I18N.get(ids[index]);
       }
       case Scene::Shortcuts:
@@ -176,9 +178,9 @@ class SettingsControlActivity final : public Activity {
         if (index == 0) return tr(STR_C4_ADJUST);
         if (index == 1)
           return I18N.get(!d.sunlightSupported ? StrId::STR_HOME_UNAVAILABLE
-                          : d.sunlight         ? StrId::STR_ON
-                                               : StrId::STR_OFF);
-        if (d.refresh == 5) return tr(STR_OFF);
+                          : d.sunlight         ? StrId::STR_HOME_CONTROL_ON
+                                               : StrId::STR_HOME_CONTROL_OFF);
+        if (d.refresh == 5) return tr(STR_HOME_CONTROL_OFF);
         {
           static constexpr unsigned pages[] = {1, 5, 10, 15, 30};
           std::snprintf(valueText, sizeof(valueText), tr(STR_C4_EVERY_FORMAT), pages[d.refresh < 5 ? d.refresh : 0]);
@@ -207,7 +209,8 @@ class SettingsControlActivity final : public Activity {
                                              : StrId::STR_CUSTOM);
       case Scene::LightSchedule:
         if (index == 0 || index == 3)
-          return I18N.get((index == 0 ? d.schedule : d.restoreLight) ? StrId::STR_ON : StrId::STR_OFF);
+          return I18N.get((index == 0 ? d.schedule : d.restoreLight) ? StrId::STR_HOME_CONTROL_ON
+                                                                     : StrId::STR_HOME_CONTROL_OFF);
         {
           const auto time = index == 1 ? d.lightStart : d.lightEnd;
           if (time == 0xffff) return tr(STR_C4_UNSET);
@@ -239,7 +242,7 @@ class SettingsControlActivity final : public Activity {
       case Scene::CalibrationReset:
         return I18N.get(index ? StrId::STR_C4_RESTORE : StrId::STR_C4_KEEP_CHANGES);
       case Scene::CalibrationFailed:
-        return I18N.get(index ? StrId::STR_CANCEL : StrId::STR_RETRY);
+        return I18N.get(index ? StrId::STR_CANCEL : StrId::STR_ACCOUNT_TRY_AGAIN);
       case Scene::Shortcuts:
         return I18N.get(index ? StrId::STR_BACK : StrId::STR_EDIT);
       case Scene::LightClock:
@@ -388,15 +391,31 @@ class SettingsControlActivity final : public Activity {
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), unsigned(i + 1), label);
         label = numbered;
       }
-      kit::row(renderer, f, control(i), label, controlRowValue(i), !f.touch && focus == i, false, selected);
+      kit::row(renderer, f, control(i), label, selected ? tr(STR_SELECTED) : controlRowValue(i),
+               !f.touch && focus == i);
     }
     if (previewHeight()) {
       const auto& d = panel.draft();
       renderer.drawRect(d.edges[3], d.edges[0], renderer.getScreenWidth() - d.edges[3] - d.edges[1],
                         renderer.getScreenHeight() - d.edges[0] - d.edges[2], 1);
       const Rect r{c.x, rowsTop() + rows() * rowHeight(), c.width, previewHeight()};
-      renderer.drawRect(r.x + 4, r.y + 4, r.width - 8, r.height - 8, 1);
-      kit::text(renderer, f, r, tr(STR_C4_PREVIEW), kit::Type::Caption, true);
+      const int left = r.x + f.unit(4), right = r.x + r.width - f.unit(4);
+      const int top = r.y + f.unit(4), bottom = r.y + r.height - f.unit(4);
+      for (int x = left; x < right; x += f.unit(8)) {
+        const int end = std::min(x + f.unit(4), right);
+        renderer.drawLine(x, top, end, top);
+        renderer.drawLine(x, bottom, end, bottom);
+      }
+      for (int y = top; y < bottom; y += f.unit(8)) {
+        const int end = std::min(y + f.unit(4), bottom);
+        renderer.drawLine(left, y, left, end);
+        renderer.drawLine(right, y, right, end);
+      }
+      static constexpr StrId hints[] = {StrId::STR_C4_PREVIEW, StrId::STR_C4_PREVIEW_HELP,
+                                        StrId::STR_C4_PREVIEW_CORNERS};
+      for (unsigned line = 0; line < 3; ++line)
+        kit::text(renderer, f, Rect{r.x, r.y + f.unit(6 + line * 18), r.width, f.unit(18)}, I18N.get(hints[line]),
+                  kit::Type::Caption, true);
     }
     const char* labels[2] = {actionLabel(0), actionLabel(1)};
     kit::drawActions(renderer, f, f.actions(actionTop(), controlActionCount()), labels, 0,
