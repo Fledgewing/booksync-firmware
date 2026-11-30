@@ -74,9 +74,21 @@ void Recovery::retire(uint32_t owner) {
   view_.live = false;
   queued_ = false;
   exporting_ = false;
+  exportArmed_ = false;
 }
 void Recovery::work() {
   if (exporting_) {
+    // Give the rendered progress screen an input frame before starting I/O.
+    // A queued Back owns that frame and must not be lost to completion.
+    if (queued_ && view_.live && pending_.owner == view_.owner && pending_.revision == view_.revision) {
+      queued_ = exporting_ = exportArmed_ = false;
+      scene(RecoveryScene::Options);
+      return;
+    }
+    if (!exportArmed_) {
+      exportArmed_ = true;
+      return;
+    }
     exporting_ = false;
     const bool saved = ports_.exportReports && ports_.exportReports(ports_.context, ledger_);
     if (!saved) LOG_ERR("BSR", "Local recovery export failed; original reports retained");
@@ -137,6 +149,7 @@ void Recovery::work() {
       else {
         scene(RecoveryScene::ExportProgress);
         exporting_ = true;
+        exportArmed_ = false;
       }
       break;
     case RecoveryScene::ExportProgress:
@@ -152,6 +165,7 @@ void Recovery::work() {
       else {
         scene(RecoveryScene::ExportProgress);
         exporting_ = true;
+        exportArmed_ = false;
       }
       break;
     case RecoveryScene::BasicConfirm:

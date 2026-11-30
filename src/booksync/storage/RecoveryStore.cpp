@@ -62,11 +62,36 @@ bool RecoveryStore::load(RecoveryLedger& out) {
   if (!Storage.ready()) return false;
   if (!Storage.exists(paths.current)) {
     // A torn first publication or damaged/deleted current is not a fresh install.
-    return !Storage.exists(paths.staging) && !Storage.exists(paths.backup);
+    if (Storage.exists(paths.staging) || Storage.exists(paths.backup)) return false;
+  } else if (!FilePublish::validateCurrent(paths, valid, &out))
+    return false;
+  // Reconcile a cut after ledger publication but before stale-export cleanup.
+  // Never restore exported backup/staging data over the current allowlist.
+  bool changed = false;
+  if (Storage.exists(exported.current) && !FilePublish::validateCurrent(exported, validExport, &out)) {
+    if (!Storage.remove(exported.current)) return false;
+    changed = true;
   }
-  return FilePublish::validateCurrent(paths, valid, &out);
+  for (const char* reserved : {exported.staging, exported.backup}) {
+    if (Storage.exists(reserved)) {
+      if (!Storage.remove(reserved)) return false;
+      changed = true;
+    }
+  }
+  return !changed || FilePublish::syncParent(exported.current);
 }
 bool RecoveryStore::save(const RecoveryLedger& value) {
+  RecoveryLedger prior;
+  if (!load(prior)) {
+    LOG_ERR("BSR", "Cannot replace unreadable recovery ledger");
+    return false;
+  }
+  bool reportsChanged = false;
+  for (unsigned i = 0; i < 5; ++i) {
+    if (prior.reports[i].id != value.reports[i].id || prior.reports[i].boot != value.reports[i].boot ||
+        prior.reports[i].reason != value.reports[i].reason)
+      reportsChanged = true;
+  }
   if (!Storage.ensureDirectoryExists("/.booksync")) {
     LOG_ERR("BSR", "Cannot create recovery directory");
     return false;
@@ -87,9 +112,10 @@ bool RecoveryStore::save(const RecoveryLedger& value) {
   if (!tx.begin(sizeof(bytes_)) || !tx.write(bytes_, sizeof(bytes_)) || (!tx.finish() && !tx.confirm())) return false;
   // A report removed/evicted from the ledger must not remain in a stale export.
   // These are our three reserved export paths only; never touch books or logs.
-  const bool hadExport =
-      Storage.exists(exported.current) || Storage.exists(exported.staging) || Storage.exists(exported.backup);
-  if (!removeIfPresent(exported.current) || !removeIfPresent(exported.staging) || !removeIfPresent(exported.backup) ||
+  const bool hadExport = reportsChanged && (Storage.exists(exported.current) || Storage.exists(exported.staging) ||
+                                            Storage.exists(exported.backup));
+  if ((reportsChanged && (!removeIfPresent(exported.current) || !removeIfPresent(exported.staging) ||
+                          !removeIfPresent(exported.backup))) ||
       !removeIfPresent(paths.backup) || (hadExport && !FilePublish::syncParent(exported.current)) ||
       !FilePublish::syncParent(paths.current)) {
     LOG_ERR("BSR", "Recovery cleanup incomplete");

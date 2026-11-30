@@ -73,10 +73,12 @@ TEST(Recovery, ExportShowsProgressThenActualFailureAndRetryKeepsOriginal) {
   EXPECT_EQ(f.exports, 0u);
   f.writable = false;
   f.service.work();
+  f.service.work();
   EXPECT_EQ(f.service.recoveryView().scene, RecoveryScene::ExportFailed);
   EXPECT_EQ(f.disk.reports[0].id, original);
   f.writable = true;
   f.act(RecoveryAction::Primary);
+  f.service.work();
   f.service.work();
   EXPECT_EQ(f.service.recoveryView().scene, RecoveryScene::ExportDone);
 }
@@ -140,6 +142,9 @@ TEST(RecoveryStore, RoundTripRedactionRetentionDeleteAndSingleReader) {
   ASSERT_TRUE(store.save(value));
   ASSERT_TRUE(store.exportReports(value));
   const auto text = card.files.at("/BookSync/recovery/reports.txt");
+  value.welcomed = true;
+  ASSERT_TRUE(store.save(value));
+  EXPECT_EQ(card.files.at("/BookSync/recovery/reports.txt"), text);
   EXPECT_NE(text.find("Report 6;"), std::string::npos);
   EXPECT_EQ(text.find("password"), std::string::npos);
   RecoveryLedger read;
@@ -212,4 +217,51 @@ TEST(Recovery, BackFromOptionalWelcomeDoesNotReopenThisBoot) {
   EXPECT_FALSE(f.service.recoveryView().live);
   EXPECT_FALSE(f.service.firstRunPending());
   EXPECT_FALSE(f.service.open(RecoveryScene::ExportDone).live);
+}
+
+TEST(RecoveryStore, DeletePowerCutsReconcileStaleExportsBeforeReportingReady) {
+  card = {};
+  storage::RecoveryStore store;
+  RecoveryLedger old;
+  old.nextId = 2;
+  old.reports[0] = {1, 10, 4};
+  ASSERT_TRUE(store.save(old));
+  ASSERT_TRUE(store.exportReports(old));
+  const auto stable = card.disk;
+  auto cleared = old;
+  cleared.reports[0] = {};
+  card.events.clear();
+  ASSERT_TRUE(store.save(cleared));
+  const size_t operations = card.events.size();
+  for (size_t cut = 0; cut < operations; ++cut)
+    for (bool eager : {false, true}) {
+      card = {};
+      card.files = card.disk = stable;
+      card.eager = eager;
+      card.stop = int(cut);
+      try {
+        store.save(cleared);
+      } catch (const PowerCut&) {
+      }
+      card.restart();
+      RecoveryLedger current;
+      if (store.load(current) && !current.reports[0].id) {
+        EXPECT_FALSE(Storage.exists("/BookSync/recovery/reports.txt")) << cut;
+        EXPECT_FALSE(Storage.exists("/BookSync/recovery/reports.txt.bak")) << cut;
+        EXPECT_FALSE(Storage.exists("/BookSync/recovery/reports.txt.tmp")) << cut;
+      }
+    }
+}
+
+TEST(Recovery, ProgressBackCancelsBeforeAnyExport) {
+  Fixture f;
+  ASSERT_TRUE(f.service.boot(false, 1, 0, true, false));
+  f.service.open(RecoveryScene::Options);
+  f.act(RecoveryAction::Primary);
+  f.act(RecoveryAction::Secondary);
+  EXPECT_EQ(f.service.recoveryView().scene, RecoveryScene::ExportProgress);
+  f.act(RecoveryAction::Back);
+  f.service.work();
+  EXPECT_EQ(f.exports, 0u);
+  EXPECT_EQ(f.service.recoveryView().scene, RecoveryScene::Options);
 }
