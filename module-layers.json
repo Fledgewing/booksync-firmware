@@ -10719,6 +10719,14 @@
       "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
       "role": "interface"
     },
+    "src/booksync/interface/FontAssets.h": {
+      "includes": [
+        "array",
+        "cstdint"
+      ],
+      "rationale": "C4 bounded font catalog or reader tools contract; work ports perform I/O outside submission and paint.",
+      "role": "interface"
+    },
     "src/booksync/interface/HomeLayout.h": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O.",
       "role": "interface"
@@ -10780,6 +10788,14 @@
     },
     "src/booksync/interface/Queries.h": {
       "rationale": "F22 immutable bounded neutral filter requests and projection values; no worker, store, transport or mutable handles.",
+      "role": "interface"
+    },
+    "src/booksync/interface/ReaderTools.h": {
+      "includes": [
+        "array",
+        "cstdint"
+      ],
+      "rationale": "C4 bounded font catalog or reader tools contract; work ports perform I/O outside submission and paint.",
       "role": "interface"
     },
     "src/booksync/interface/Reminders.h": {
@@ -11663,6 +11679,22 @@
       "rationale": "F20 bounded finish/status/rating journal, confirmed-position barrier and durable Undo receipts; only SyncOwner can deliver; no UI or protocol.",
       "role": "services"
     },
+    "src/booksync/services/FontAssets.cpp": {
+      "includes": [
+        "FontAssets.h",
+        "Logging.h"
+      ],
+      "rationale": "C4 bounded font catalog or reader tools contract; work ports perform I/O outside submission and paint.",
+      "role": "services"
+    },
+    "src/booksync/services/FontAssets.h": {
+      "includes": [
+        "booksync/interface/Commands.h",
+        "booksync/interface/FontAssets.h"
+      ],
+      "rationale": "C4 bounded font catalog or reader tools contract; work ports perform I/O outside submission and paint.",
+      "role": "services"
+    },
     "src/booksync/services/HistorySource.h": {
       "rationale": "F13 borrowed bounded cursor values from native capture and F08 identities, explicitly scoped by owner and account epoch.",
       "role": "services"
@@ -11855,6 +11887,24 @@
     },
     "src/booksync/services/ReadModel.h": {
       "rationale": "F13 bounded public snapshot publication from Index summaries and F09 capture evidence; shared batch budget, no renderer or transport. F22 shares the publication subscription with query results without invalidating book windows.",
+      "role": "services"
+    },
+    "src/booksync/services/ReaderTools.cpp": {
+      "includes": [
+        "Logging.h",
+        "ReaderTools.h",
+        "cstring"
+      ],
+      "rationale": "C4 bounded font catalog or reader tools contract; work ports perform I/O outside submission and paint.",
+      "role": "services"
+    },
+    "src/booksync/services/ReaderTools.h": {
+      "includes": [
+        "booksync/interface/Commands.h",
+        "booksync/interface/ReaderTools.h",
+        "cstddef"
+      ],
+      "rationale": "C4 bounded font catalog or reader tools contract; work ports perform I/O outside submission and paint.",
       "role": "services"
     },
     "src/booksync/services/ReadingForecast.h": {
