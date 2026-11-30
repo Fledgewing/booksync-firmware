@@ -75,6 +75,7 @@ bool UpdateFlow::submit(UpdateRequest request) {
 void UpdateFlow::result(Result value, UpdateScreen success, bool returning) {
   switch (value) {
     case Result::Started:
+      view_.percent = 100;
       if (returning && success == UpdateScreen::Restart) {
         returnSelected_ = true;
         show(UpdateScreen::RollbackProgress);
@@ -158,6 +159,8 @@ void UpdateFlow::tick(uint64_t presentedRevision) {
         result(policy_.inspect(release_, installed_, channel_), UpdateScreen::Confirm);
         return;
       case UpdateAction::Confirm:
+        // The synchronous writer has not started; download progress is unrelated.
+        view_.percent = 0;
         // Publish the uncancellable state before executing any flash work.
         show(UpdateScreen::Install);
         return;
@@ -165,6 +168,7 @@ void UpdateFlow::tick(uint64_t presentedRevision) {
         show(policy_.canReturn() ? UpdateScreen::Rollback : UpdateScreen::NoRollback);
         return;
       case UpdateAction::ConfirmReturn:
+        view_.percent = 0;
         show(UpdateScreen::RollbackProgress);
         return;
       case UpdateAction::Restart: {

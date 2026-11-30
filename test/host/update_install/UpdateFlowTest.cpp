@@ -61,6 +61,7 @@ TEST(UpdateFlow, CompleteFlowRequiresConfirmedFreshLockedBytes) {
   ASSERT_TRUE(f.command(UpdateAction::Confirm));
   f.flow.tick(f.flow.updateValue().revision);
   EXPECT_EQ(f.flow.updateValue().screen, UpdateScreen::Install);
+  EXPECT_EQ(f.flow.updateValue().percent, 0);
   EXPECT_FALSE(f.flow.updateValue().canLeave);
   EXPECT_EQ(f.fake.writes, 0u);
   EXPECT_FALSE(f.command(UpdateAction::Back));
@@ -76,6 +77,7 @@ TEST(UpdateFlow, SuccessfulWriteDoesNotPretendNextBootOrRestartDuringPaint) {
   f.flow.tick(f.flow.updateValue().revision);
   f.flow.tick(f.flow.updateValue().revision);
   EXPECT_EQ(f.flow.updateValue().screen, UpdateScreen::Restart);
+  EXPECT_EQ(f.flow.updateValue().percent, 100);
   EXPECT_EQ(f.fake.writes, 1u);
   EXPECT_EQ(f.fake.restarts, 0u);
   EXPECT_FALSE(f.flow.recover());
@@ -195,6 +197,7 @@ TEST(UpdateFlow, ReturnOfferDoesNotCacheCompatibility) {
   EXPECT_EQ(recovery.updateValue().screen, UpdateScreen::Rollback);
   ASSERT_TRUE(recovery.submit({UpdateAction::ConfirmReturn, recovery.updateValue().revision}));
   recovery.tick(recovery.updateValue().revision);
+  EXPECT_EQ(recovery.updateValue().percent, 0);
   f.fake.compatible = false;
   recovery.tick(recovery.updateValue().revision);
   EXPECT_EQ(recovery.updateValue().screen, UpdateScreen::NoRollback);

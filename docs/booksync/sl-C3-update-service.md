@@ -219,6 +219,12 @@ The editor/template generator advertises the same 2,176-key parser ceiling.
 The screen keeps its <=192-byte formatting buffers in its single <=1 KiB
 fallible Activity allocation. It allocates no framebuffer or payload buffer.
 
+Install and previous-version selection render the Library percentage and a bar.
+These synchronous operations publish 0% before work and 100% after success; they
+do not reuse download progress or manufacture intermediate write percentages.
+All three uncancellable states replace Back/footer hints with Please wait and
+controls paused. No additional allocation or framebuffer is introduced.
+
 `test/simulator/update_ui.py` drives Settings, real Library commands, the sole
 admitted network worker, Root-signed synthetic feed/artifacts, byte inspection,
 slot writes/readback and the production renderer. Only hardware and transport

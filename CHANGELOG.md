@@ -36,6 +36,8 @@
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+- BookSync installation and previous-version selection show a percentage and progress bar; installation, return and restart display paused controls instead of Back navigation.
+
 - Back to book opens the saved reader ahead of optional Home notices. Update child screens release their session and revalidate on return; a press from Installing cannot dismiss a newly reported result.
 
 - BookSync Home offers full device Settings and Sync now on X4 Pro, X4 Classic and X3, with visible sync progress and results.

@@ -203,7 +203,9 @@ class UpdateActivity final : public Activity {
     composeUpdate();
     const auto f = frame();
     const auto c = f.content();
-    kit::header(renderer, f, panel.updateMenu() ? tr(STR_C3_UP_MENU_TITLE) : tr(STR_C3_UP_SUBTITLE));
+    const bool paused = !panel.updateMenu() && !panel.memo().canLeave;
+    kit::header(renderer, f, panel.updateMenu() ? tr(STR_C3_UP_MENU_TITLE) : tr(STR_C3_UP_SUBTITLE), nullptr, false,
+                paused ? tr(STR_C4_WAIT_HEADER) : nullptr);
     const auto& copy = updateCopy(panel.memo().screen);
     if (!panel.updateMenu())
       kit::text(renderer, f, Rect(c.x, c.y, c.width, f.unit(20)), I18N.get(copy.cap), kit::Type::Section);
@@ -214,7 +216,9 @@ class UpdateActivity final : public Activity {
       paintRow(1, panel.updateMenu() ? StrId::STR_C3_UP_CHANNEL : StrId::STR_C3_UP_AVAILABLE_LABEL,
                panel.updateMenu() ? tr(STR_C3_UP_PREVIEW) : panel.memo().available);
     }
-    if (!details && !panel.updateMenu() && panel.memo().screen == UpdateScreen::Download) {
+    if (!details && !panel.updateMenu() &&
+        (panel.memo().screen == UpdateScreen::Download || panel.memo().screen == UpdateScreen::Install ||
+         panel.memo().screen == UpdateScreen::RollbackProgress)) {
       std::snprintf(percent, sizeof(percent), tr(STR_C3_UP_PERCENT_FORMAT), unsigned(panel.memo().percent));
       kit::text(renderer, f, Rect(c.x, rowsY, c.width, f.unit(42)), percent, kit::Type::SurfaceTitle);
       const int y = rowsY + f.unit(54), h = f.unit(14);
@@ -234,7 +238,10 @@ class UpdateActivity final : public Activity {
       const char* labels[2] = {details ? tr(STR_BACK) : I18N.get(copy.actions[0]), I18N.get(copy.actions[1])};
       kit::drawActions(renderer, f, buttons, labels, details ? -1 : copy.primary, focus);
     }
-    kit::footer(renderer, f, "", f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_C3_UP_BUTTON_HINT));
+    kit::footer(renderer, f, "",
+                paused    ? tr(STR_C4_PAUSED)
+                : f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT)
+                          : tr(STR_C3_UP_BUTTON_HINT));
 #ifdef SIMULATOR
     for (auto& target : targets) target = Rect{};
     for (unsigned i = 0; i < buttons.count; ++i) targets[i] = buttons.buttons[i];
