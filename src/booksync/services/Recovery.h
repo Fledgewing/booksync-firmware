@@ -3,11 +3,19 @@
 #include "booksync/interface/Recovery.h"
 namespace booksync {
 // Allowlisted scalar evidence only. Never accepts logs, paths, URLs or secrets.
+struct RecoverySoftware {
+  uint32_t source = 0;  // First eight hexadecimal digits of the compiled source SHA.
+  uint8_t major = 0, minor = 0, patch = 0;
+  uint8_t profile = 0;  // 0 unknown, 1 C3, 2 S3. Fits the existing metadata padding.
+};
 struct RestartReport {
   uint32_t id = 0;
   uint32_t boot = 0;
   uint8_t reason = 0;
+  uint8_t major = 0, minor = 0, patch = 0;
+  uint32_t source = 0;
 };
+static_assert(sizeof(RestartReport) == 16);
 struct RecoveryLedger {
   RestartReport reports[5]{};
   uint32_t nextId = 1;
@@ -25,7 +33,7 @@ struct RecoveryPorts {
 class Recovery final {
  public:
   explicit Recovery(RecoveryPorts ports) : ports_(ports) {}
-  bool boot(bool panic, uint32_t bootId, uint8_t reason, bool limited, bool upgrading);
+  bool boot(bool panic, uint32_t bootId, uint8_t reason, bool limited, bool upgrading, RecoverySoftware software = {});
   RecoveryView open(RecoveryScene scene);
   bool submit(RecoveryRequest request);
   void retire(uint32_t owner);

@@ -3366,12 +3366,12 @@ compatibility remains false until a fresh remote match. No binary layouts or
 native cache versions change. Completed descriptor retirement follows durable
 identity linking and verified backup retirement.
 
-## Local restart reports (BookSync recovery v1)
+## Local restart reports (BookSync recovery v2)
 
-`/.booksync/recovery.v1` is a 96-byte, little-endian allowlist ledger. Bytes
-0–3 are `BSR1`; 4–7 contain the next report ID; 8 and 9 are welcome/news
+`/.booksync/recovery.v2` is a 96-byte, little-endian allowlist ledger. Bytes
+0–3 are `BSR2`; 4–7 contain the next report ID; 8 and 9 are welcome/news
 checkpoints; 10–11 are zero. Five newest-first 16-byte entries begin at byte 12:
-report ID (u32), boot nonce (u32), reset category (u8), seven zero bytes.
+report ID (u32), boot nonce (u32), reset category/profile (u8), firmware major/minor/patch (three u8 values), and the first eight source-SHA hex digits (u32). The category occupies the low five bits; the high three bits are profile 0 unknown, 1 C3, or 2 S3.
 Bytes 92–95 contain FNV-1a of bytes 0–91. Empty entries are zero; IDs decrease
 and stay below the next ID. No raw panic text, core dump, account data, book
 paths, network addresses or credentials enter this format. X3 uses the same
@@ -3382,6 +3382,6 @@ Unreadable or interrupted first publication fails closed and preserves evidence;
 backup data never resurrects a deleted report. Report mutations invalidate the previous
 allowlisted `/BookSync/recovery/reports.txt` export and remove reserved backups.
 Welcome/news checkpoints preserve an unchanged export; boot reconciles stale export artifacts before reporting readiness.
-Export contains at most five report IDs, boot nonces and reset categories. It is
+Export contains at most five report IDs, boot nonces, reset categories and their captured firmware/source/profile identities. An unknown identity is labeled unavailable. Existing prototype v1 files are preserved and fail closed; they are never mistaken for a fresh install or overwritten. It is
 local, explicitly requested, and never uploaded. Settings, books, reading records,
 queues and sign-ins are outside this store. No EPUB cache reset is needed.

@@ -192,8 +192,8 @@ TEST(RecoveryStore, CorruptCurrentNeverResurrectsBackupAndFullCardKeepsOriginal)
   base.nextId = 2;
   base.reports[0] = {1, 10, 4};
   ASSERT_TRUE(store.save(base));
-  card.files["/.booksync/recovery.v1.bak"] = card.files["/.booksync/recovery.v1"];
-  card.files["/.booksync/recovery.v1"][5] ^= 1;
+  card.files["/.booksync/recovery.v2.bak"] = card.files["/.booksync/recovery.v2"];
+  card.files["/.booksync/recovery.v2"][5] ^= 1;
   RecoveryLedger out;
   EXPECT_FALSE(store.load(out));
   card.files = card.disk;
@@ -289,4 +289,31 @@ TEST(Recovery, OptionsBackReturnsToItsSummaryOrBasicOrigin) {
   f.act(RecoveryAction::Secondary);
   f.act(RecoveryAction::Secondary);
   EXPECT_EQ(f.service.recoveryView().scene, RecoveryScene::BasicActive);
+}
+
+TEST(RecoveryStore, ExportUsesSoftwareCapturedWithEachRestart) {
+  card = {};
+  storage::RecoveryStore store;
+  RecoveryLedger value;
+  value.nextId = 3;
+  value.reports[0] = {2, 12, 4, 0, 12, 1, 0x1234abcd};
+  value.reports[1] = {1, 11, 4, 0, 12, 0, 0x9876fedc};
+  ASSERT_TRUE(store.save(value));
+  RecoveryLedger loaded;
+  ASSERT_TRUE(store.load(loaded));
+  ASSERT_TRUE(store.exportReports(loaded));
+  const auto& text = card.files.at("/BookSync/recovery/reports.txt");
+  EXPECT_NE(text.find("Firmware 0.12.1; source 1234abcd"), std::string::npos);
+  EXPECT_NE(text.find("Firmware 0.12.0; source 9876fedc"), std::string::npos);
+}
+
+TEST(RecoveryStore, PrototypeOrUnknownLedgerIsPreservedRatherThanFreshlyReplaced) {
+  card = {};
+  card.files["/.booksync/recovery.v1"] = card.disk["/.booksync/recovery.v1"] = "old prototype evidence";
+  storage::RecoveryStore store;
+  RecoveryLedger value;
+  EXPECT_FALSE(store.load(value));
+  EXPECT_FALSE(store.save(value));
+  EXPECT_EQ(card.files.at("/.booksync/recovery.v1"), "old prototype evidence");
+  EXPECT_FALSE(Storage.exists("/.booksync/recovery.v2"));
 }
