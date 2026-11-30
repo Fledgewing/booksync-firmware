@@ -16,7 +16,7 @@ class NativePort final {
  public:
   NativePort(HalUpdateIo& io, NativeConfig config) : io_(io), config_(config) {}
   ~NativePort();
-  bool initialize();
+  __attribute__((used, noinline)) bool initialize();
   Device device() const { return device_; }
   Ports ports();
   void selectRelease(const Feed::Release&);
@@ -30,7 +30,7 @@ class NativePort final {
   void unlock();
   bool boot(Image&);
   bool compatible(const uint8_t digest[32]);
-  bool write(bool previous, const Image&);
+  __attribute__((used, noinline)) bool write(bool previous, const Image&);
   ImageRead slotReader(uint8_t);
   bool inspectSlot(uint8_t, InspectedImage&);
   void imageValue(const InspectedImage&, Image&, bool trusted);
