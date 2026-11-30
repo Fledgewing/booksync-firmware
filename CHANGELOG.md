@@ -24,6 +24,7 @@
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+- BookSync Home offers full device Settings and Sync now on X4 Pro, X4 Classic and X3, with visible sync progress and results.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.
