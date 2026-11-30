@@ -558,7 +558,7 @@ class ConnectionsActivity final : public Activity {
       kit::row(renderer, f, field(),
                view.scene == S::WifiHidden ? tr(STR_CONNECTION_NETWORK_NAME) : tr(STR_ACCOUNT_PASSWORD),
                view.scene == S::WifiHidden ? entry.name.data()
-               : entry.password[0]         ? tr(STR_ACCOUNT_MASKED)
+               : entry.password[0]         ? (passwordVisible ? entry.password.data() : tr(STR_ACCOUNT_MASKED))
                                            : tr(STR_ACCOUNT_NOT_ENTERED));
       for (unsigned i = 0; i < keyCount(); ++i) {
         const auto* key = keyAt(i);

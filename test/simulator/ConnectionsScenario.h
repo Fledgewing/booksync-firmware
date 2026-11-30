@@ -207,6 +207,15 @@ inline bool tick() {
           tap(29);
           ++letter;
           wait = 1;
+        } else if (letter == 10) {
+          tap(8);
+          ++letter;
+          wait = 1;
+        } else if (letter == 11) {
+          capture(directory, "wifi-password-reveal-synthetic");
+          tap(8);
+          ++letter;
+          wait = 1;
         } else {
           capture(directory, "wifi-password-entered");
           phase = 3;
