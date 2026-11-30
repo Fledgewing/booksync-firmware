@@ -485,13 +485,12 @@ def generate_keys_header(
     lines.extend([
         "// Stable key metadata used only while installing or opening a language cache.",
         "struct TranslationKey {",
-        "  uint64_t keyHash;",
-        "  uint64_t englishHash;",
         "  const char* name;",
         "  uint16_t id;",
         "  bool formatted;",
         "  uint8_t prefix;  // name is the suffix after this shared prefix",
         "};",
+        "static_assert(sizeof(TranslationKey) <= 2 * sizeof(void*));",
         "extern const TranslationKey TRANSLATION_KEYS[];",
         "extern const char* const TRANSLATION_KEY_PREFIXES[];",
         "",
@@ -678,11 +677,10 @@ def generate_strings_cpp(
     lines.extend(["};", ""])
     lines.append("const TranslationKey TRANSLATION_KEYS[] = {")
     for key_hash, key, i in keyed:
-        source_hash = stable_hash(translations[key][0])
         formatted = "true" if key.endswith("_FORMAT") or key in FORMAT_KEYS else "false"
         prefix = max(range(len(prefixes)), key=lambda n: len(prefixes[n]) if key.startswith(prefixes[n]) else -1)
         suffix = key[len(prefixes[prefix]):]
-        lines.append(f'  {{0x{key_hash:016x}ULL, 0x{source_hash:016x}ULL, "{suffix}", {i}, {formatted}, {prefix}}},')
+        lines.append(f'  {{"{suffix}", {i}, {formatted}, {prefix}}},')
     lines.extend(["};", ""])
 
     # Per-language flat string blobs and offset tables.
