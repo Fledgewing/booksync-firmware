@@ -11066,7 +11066,7 @@
     "src/booksync/server/bookorbit/SyncBuild.py": {
       "build_hook": "sync-options",
       "includes": [],
-      "rationale": "F46 build-only private sync cohort: scoped LTO, stable build-local objects and final frame evidence; C3 shares register-save prologues across BookSync. Native reader and SDK compilation remain unchanged. This declared bridge executes only during physical builds, with no startup, UI, network or writer.",
+      "rationale": "F46 build-only private sync cohort: scoped LTO, stable build-local objects and final frame evidence; C3 shares register-save prologues across BookSync. Native reader and SDK compilation remain unchanged. This declared bridge executes only during physical builds, with no startup, UI, network or writer. C1 keeps Connections service, runtime and presentation outside LTO so their compiler frame gates remain effective.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/SyncScopes.cpp": {

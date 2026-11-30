@@ -29,6 +29,7 @@ if phase == 'compile':
         # separately checked final-link 512-byte gate above.
         preserved = (
             'PersonalReading.cpp', 'ReadingStats.cpp', 'BookList.cpp',
+            'Connections.cpp', 'ConnectionsRuntime.cpp', 'ConnectionsScreen.cpp',
             'SeriesPlan.cpp', 'SeriesQueue.cpp', 'SeriesQueueStore.cpp',
             'SeriesFlow.cpp', 'Series.cpp', 'ChapterCapture.cpp',
             'LookupPool.cpp', 'LookupHistorySource.cpp',
