@@ -71,5 +71,20 @@ with tempfile.TemporaryDirectory(prefix="crossink-cold-schema-") as temp:
     generator.generate_keys_header(["EN"],["English"],["STR_HOME"],str(Path(temp)/"I18nKeys.h"),builtin={"EN"})
     header=(Path(temp)/"I18nKeys.h").read_text()
     assert "uint64_t keyHash;" not in header and "uint64_t englishHash;" not in header
-    assert "sizeof(TranslationKey) <= 2 * sizeof(void*)" in header
+    assert "sizeof(TranslationKey) == 5" in header
 print("Cold schema records omit both redundant hashes; full-name validation remains exact")
+
+# Every compact record must reconstruct the original sorted schema exactly.
+keys=[key for key in keys if key.startswith("STR_")]
+prefixes,pool,records=generator.translation_key_storage(keys)
+blob=b"".join(text.encode()+b"\0" for text in pool)
+assert generator.translation_key_storage(keys)==(prefixes,pool,records)
+for record,(_,key,index) in zip(records,sorted((generator.stable_hash(key),key,i) for i,key in enumerate(keys))):
+    packed=int.from_bytes(bytes(record),"little")
+    offset=packed&65535; identity=(packed>>16)&4095; prefix=(packed>>28)&127
+    assert identity==index
+    suffix=blob[offset:blob.index(0,offset)].decode()
+    assert prefixes[prefix]+suffix==key
+    assert bool(packed&(1<<35))==(key.endswith("_FORMAT") or key in generator.FORMAT_KEYS)
+assert len(records)==len(keys) and 3*len(keys)>6000
+print("Compact schema round-trip: all exact names, IDs and format flags; byte loads only")

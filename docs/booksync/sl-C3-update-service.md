@@ -203,6 +203,12 @@ that intent once before opening the existing reader.
 
 The combined translated vocabulary requires a 2,176-key LanguageCache ceiling.
 Its validation bitsets each grow by 16 bytes, with no cache layout change.
+The cold language schema uses five byte-encoded flash bytes per key (16-bit
+suffix offset, 12-bit ID, 7-bit prefix and format flag), instead of an aligned
+pointer record. Identical English values share their existing offset-table
+bytes. These changes retain every key/text and avoid new heap storage or
+unaligned reads; cache wire layouts and source/keyset hashes are unchanged.
+The editor/template generator advertises the same 2,176-key parser ceiling.
 The screen keeps its <=192-byte formatting buffers in its single <=1 KiB
 fallible Activity allocation. It allocates no framebuffer or payload buffer.
 

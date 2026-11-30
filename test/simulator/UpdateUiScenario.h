@@ -263,6 +263,8 @@ inline bool tick() {
     return true;
   }
   require(activityManager.isCurrentActivityNamed("BookSyncUpdates") || step >= 11, "update foreground");
+  require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered,
+          "observed screen is freshly painted");
   auto v = homeLibrary().updateView();
   static constexpr const char* names[] = {
       "unavailable", "ready",   "download",         "check", "space", "network", "deferred",    "confirm",

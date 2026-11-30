@@ -24,11 +24,11 @@ constexpr size_t MAX_FILENAME = 128;
 
 Key keyAt(size_t i) {
   const auto& entry = TRANSLATION_KEYS[i];
-  const auto* prefix = TRANSLATION_KEY_PREFIXES[entry.prefix];
+  const auto* prefix = TRANSLATION_KEY_PREFIXES[entry.prefix()];
   // Only language installation/opening reads this schema. Normal text lookup
   // still uses offsets; deriving these hashes avoids 16 flash bytes per key.
-  const auto* source = i18n_strings::STRINGS_EN_DATA + i18n_strings::OFFSETS_EN[entry.id];
-  return {hashParts(prefix, entry.name), hash(source), entry.name, entry.id, entry.formatted, prefix};
+  const auto* source = i18n_strings::STRINGS_EN_DATA + i18n_strings::OFFSETS_EN[entry.id()];
+  return {hashParts(prefix, entry.name()), hash(source), entry.name(), entry.id(), entry.formatted(), prefix};
 }
 const char* english(uint16_t id) { return i18n_strings::STRINGS_EN_DATA + i18n_strings::OFFSETS_EN[id]; }
 const Schema SCHEMA{KEY_COUNT, keyAt, english};
