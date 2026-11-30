@@ -10757,6 +10757,10 @@
       "rationale": "Public geometry-only integer constants/enums and concrete FocusOutline values/functions shared by isolated UI and native drawing. Moved from BookSyncStyle.h with identical values; logical conditions use equivalent ternaries because the public-value guard rejects ampersands; no renderer, private handles, I/O or mutable services.",
       "role": "interface"
     },
+    "src/booksync/interface/StorageStatus.h": {
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement.",
+      "role": "interface"
+    },
     "src/booksync/interface/SyncWidget.h": {
       "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
       "role": "interface"
@@ -11877,6 +11881,14 @@
       "rationale": "F42 bounded main-loop sleep pass, immutable Library-only cached presentation and safe ownership retirement; no transport, extra framebuffer or new artwork.",
       "role": "services"
     },
+    "src/booksync/services/StorageStatus.cpp": {
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement.",
+      "role": "services"
+    },
+    "src/booksync/services/StorageStatus.h": {
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement.",
+      "role": "services"
+    },
     "src/booksync/services/SyncOwner.cpp": {
       "includes": [
         "Finish.h",
@@ -12757,6 +12769,14 @@
     },
     "src/booksync/system/SleepRuntime.h": {
       "rationale": "F42 bounded main-loop sleep pass, immutable Library-only cached presentation and safe ownership retirement; no transport, extra framebuffer or new artwork.",
+      "role": "system"
+    },
+    "src/booksync/system/StorageScreen.cpp": {
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement.",
+      "role": "system"
+    },
+    "src/booksync/system/StorageScreen.h": {
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement.",
       "role": "system"
     },
     "src/booksync/system/SyncRuntime.cpp": {

@@ -28,6 +28,8 @@
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+- Failed recovery exports now open the read-only Storage screen. Back keeps the original failed report and Try again remains available. Storage also opens from Settings.
+
 - Exported recovery reports stay out of the saved-book catalog.
 
 - A panic restart returns to Home without reopening the failing reader/font path or replacing reading with a crash overlay. The saved book target is preserved, and restart reports open from Settings.

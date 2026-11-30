@@ -2,6 +2,7 @@
 #include "RecoveryRuntime.h"
 
 #include <Arduino.h>
+#include <HalStorage.h>
 
 #include <atomic>
 #ifdef SIMULATOR
@@ -14,6 +15,7 @@
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "booksync/services/LocalLibrary.h"
+#include "booksync/services/StorageStatus.h"
 #include "booksync/storage/RecoveryStore.h"
 #ifndef SIMULATOR
 #include <esp_random.h>
@@ -69,6 +71,24 @@ void initializeRecovery(bool panic, uint8_t resetCategory) {
   software.profile = limited ? 1 : 2;
   service.boot(panic, nonce, resetCategory, limited, priorReaderInstallation(), software);
   bindRecovery(&service);
+  bindStorageStatus([]() {
+    // Foreground only. Do not query card geometry while a reader/USB/network
+    // lease owns storage; unknown remains distinct from missing or full.
+    if (activityManager.isReaderActivity() || activityManager.requiresExclusiveStorageLoop() || !networkDisplayReady())
+      return StorageStatus{};
+    if (!Storage.ready()) {
+#ifdef SIMULATOR
+      // Native HAL has no startupError evidence; keep absence unknown.
+      return StorageStatus{};
+#else
+      return projectStorageStatus(Storage.startupError() == HalStorage::StartupError::CardNotDetected
+                                      ? StorageCard::Missing
+                                      : StorageCard::Unknown,
+                                  0, 0);
+#endif
+    }
+    return projectStorageStatus(StorageCard::Ready, Storage.totalBytes(), Storage.usedBytes());
+  });
 }
 void workRecovery() {
   if (activityManager.isReaderActivity() || activityManager.requiresExclusiveStorageLoop() || !networkDisplayReady())

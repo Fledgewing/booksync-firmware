@@ -76,7 +76,8 @@ def main():
     # C3 emits these frames at LTO; S3 can emit ordinary object-code frames.
     # Prefer final LTO records per source, with emitted TU records as fallback.
     recovery_bounds = {'Recovery.cpp': 256, 'RecoveryStore.cpp': 512,
-                       'RecoveryRuntime.cpp': 256, 'RecoveryScreen.cpp': 1024}
+                       'RecoveryRuntime.cpp': 256, 'RecoveryScreen.cpp': 1024,
+                       'StorageScreen.cpp': 1024}
     recovery_records = {}
     def recovery_lines(paths, wanted):
         for path in paths:
@@ -91,7 +92,7 @@ def main():
                 recovery_records.setdefault(name, []).append(line + '\n')
     recovery_lines(sorted(build.glob('firmware.elf.ltrans*.su')), recovery_bounds)
     missing = set(recovery_bounds) - recovery_records.keys()
-    recovery_lines(sorted((build / 'src/booksync').rglob('Recovery*.su')), missing)
+    recovery_lines(sorted((build / 'src/booksync').rglob('*.su')), missing)
     missing = set(recovery_bounds) - recovery_records.keys()
     if missing:
         raise SystemExit('missing final recovery stack evidence: ' + ', '.join(sorted(missing)))

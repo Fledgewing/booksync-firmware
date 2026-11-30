@@ -128,3 +128,7 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/services/Recovery.cpp")
 env.AddBuildMiddleware(bounded_native_application_frame, "*/RecoveryStore.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/RecoveryRuntime.cpp")
 env.AddBuildMiddleware(bounded_reminder_frame, "*/RecoveryScreen.cpp")
+
+# Coordinator-approved read-only Storage shares C5's foreground frame bounds.
+env.AddBuildMiddleware(bounded_reading_frame, "*/services/StorageStatus.cpp")
+env.AddBuildMiddleware(bounded_reminder_frame, "*/StorageScreen.cpp")
