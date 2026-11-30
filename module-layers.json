@@ -2,7 +2,7 @@
   "files": {
     ".gitmodules": {
       "includes": [],
-      "rationale": "Retained build/generator input; inventoried and scanned alongside generated resources. Build dependency changes require review.",
+      "rationale": "Retained build/generator input; inventoried and scanned alongside generated resources. Build dependency changes require review. C1 pins the SDK fork with opt-in TLS hostname-mismatch evidence; no upstream PR or protocol change. MicroLink remains unchanged.",
       "role": "retained-build-input"
     },
     "include/AppCapabilities.h": {
@@ -4387,7 +4387,7 @@
         "string",
         "string_view"
       ],
-      "rationale": "F46a/F46c1 generic SDK HTTP wrapper owns bounded verified-framing response spooling, known-length streamed request upload and cancellation, with a fallible worker-session client and no protocol/account policy. Header-only for native profiles that replace board HAL sources.",
+      "rationale": "F46a/F46c1 generic SDK HTTP wrapper owns bounded verified-framing response spooling, known-length streamed request upload and cancellation, with a fallible worker-session client and no protocol/account policy. Header-only for native profiles that replace board HAL sources. C1 optionally captures bounded health-response status/HTML/hostname evidence before transport cleanup; other requests avoid header-copy work.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalPowerManager.cpp": {
@@ -4723,7 +4723,7 @@
     },
     "scripts/booksync_version.py": {
       "includes": [],
-      "rationale": "F31: shared product/source identity and pure update selection; no network, writer, UI or installer. F19 retains the complete dormant position-policy/store budget root in physical images. F46b1 retains the dormant native provider/source-authority budget root using linker-only flags; no startup activation. F46 dispatches the inventory-declared physical sync compiler bridge; private source selection stays with its owner.",
+      "rationale": "F31: shared product/source identity and pure update selection; no network, writer, UI or installer. F19 retains the complete dormant position-policy/store budget root in physical images. F46b1 retains the dormant native provider/source-authority budget root using linker-only flags; no startup activation. F46 dispatches the inventory-declared physical sync compiler bridge; private source selection stays with its owner. C1 opts physical builds into the SDK hostname-evidence field consistently across translation units.",
       "role": "build-tool"
     },
     "scripts/build_scalable_font_assets.py": {
@@ -10732,7 +10732,7 @@
         "TransportTrust.h",
         "booksync/system/NetworkPhase.h"
       ],
-      "rationale": "F46a private retained connector ownership and admitted bounded HTTP spooling behind the neutral adapter factory; catalog normalization reuses F16; no UI or scheduling. F46b2c selects retained host-scoped trust on the admitted worker, preserves root-buffer lifetime and rechecks memory after its allocation.",
+      "rationale": "F46a private retained connector ownership and admitted bounded HTTP spooling behind the neutral adapter factory; catalog normalization reuses F16; no UI or scheduling. F46b2c selects retained host-scoped trust on the admitted worker, preserves root-buffer lifetime and rechecks memory after its allocation. C1 health uses the existing public server endpoint without credential headers or redirect following.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/LifecycleAnnotations.cpp": {
@@ -10799,7 +10799,7 @@
         "booksync/services/Account.h",
         "cstring"
       ],
-      "rationale": "F46a private retained connector ownership and admitted bounded HTTP spooling behind the neutral adapter factory; catalog normalization reuses F16; no UI or scheduling.",
+      "rationale": "F46a private retained connector ownership and admitted bounded HTTP spooling behind the neutral adapter factory; catalog normalization reuses F16; no UI or scheduling. C1 maps exact configured-connector health results to neutral captive evidence, including split-prefix HTML and hostname mismatch.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/LiveAdapter.h": {
@@ -11564,11 +11564,12 @@
         "SyncWork.h",
         "booksync/interface/Capabilities.h",
         "booksync/interface/Commands.h",
+        "booksync/interface/Connections.h",
         "booksync/interface/Models.h",
         "booksync/services/AuthAdapter.h",
         "booksync/storage/LifecycleJournal.h"
       ],
-      "rationale": "Private policy contracts; only SyncOwner may mint the serial writer token. F18a adds a borrowed bounded confirmed checkpoint, atomically acknowledged by the sole owner.",
+      "rationale": "Private policy contracts; only SyncOwner may mint the serial writer token. F18a adds a borrowed bounded confirmed checkpoint, atomically acknowledged by the sole owner. C1 adds a worker-only neutral health result for an exact configured connector; no URL, response or credential crosses the boundary.",
       "role": "services"
     },
     "src/booksync/services/Sleep.cpp": {
@@ -12196,6 +12197,7 @@
         "../../../lib/hal/HalConnections.h",
         "Arduino.h",
         "ConnectionsRuntime.h",
+        "LibrarySync.h",
         "Logging.h",
         "NetworkPhase.h",
         "Tailnet.h",
@@ -12208,7 +12210,7 @@
         "cstdio",
         "cstring"
       ],
-      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access. C1 joins with a configured Library under parked TLS admission, releases TLS before teardown, and skips portal detection without IP/configuration.",
       "role": "system"
     },
     "src/booksync/system/ConnectionsRuntime.h": {
@@ -12311,11 +12313,13 @@
         "booksync/storage/ServiceChoice.h",
         "ctime"
       ],
-      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work.",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work. C1 exposes the cached selected connector ID and dispatches its worker health request through the adapter.",
       "role": "system"
     },
     "src/booksync/system/LibrarySync.h": {
-      "includes": [],
+      "includes": [
+        "booksync/interface/Connections.h"
+      ],
       "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work.",
       "role": "system"
     },

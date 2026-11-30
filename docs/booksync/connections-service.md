@@ -76,9 +76,24 @@ plus `test/host/admission/stack_contract.py`. Run the affected Connections and
 Wi-Fi lease scenarios on Pro, Classic and X3. The synthetic Tailnet port is
 compiled only for the simulator and still passes results through Library,
 admission, worker join, epoch checks and the real screen. It cannot qualify live
-Tailscale control-plane authentication. Captive-portal presentation is covered
-with an injected typed response; production automatic detection still needs an
-approved probe endpoint/response contract or a Library-reported portal signal.
+Tailscale control-plane authentication. Captive detection follows the settled coordinator contract: after an IP is
+assigned, only the selected Library connector is probed through its adapter.
+The private adapter uses its server's existing public `/api/v1/health` endpoint
+without credential headers or following redirects. A redirect, HTML instead
+of the API reply, or a verified TLS hostname mismatch produces the captive
+view. DNS, timeout, untrusted issuer and generic TLS failures do not. With no
+selected configured connector there is no probe and no captive result. The
+simulator uses a local HTTP server returning a redirect through the actual
+HAL, adapter and worker rather than injecting a captive view.
+
+C3 joins with a configured connector use the parked lease and a TLS token for
+the health request; unconfigured joins retain the foreground Wi-Fi lease.
+Worker completion releases TLS before teardown and framebuffer restoration.
+The opt-in SDK hostname-evidence signal preserves certificate verification and
+does not retry a proven identity mismatch. Its fork commit is pinned by the
+firmware gitlink; no upstream PR is created. The existing health route is
+verified in the server's `health.controller.ts`, `health.constants.ts` and
+`main.ts` prefix; protocol routing remains private to the adapter.
 
 Maintainer-only hardware follow-up (no device is used by this change): from
 Home → Settings, scan/join on X4 Pro, Classic and X3; test hidden SSID, wrong

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "booksync/interface/Connections.h"
 namespace booksync {
 class Account;
 class ServerAdapter;
@@ -8,6 +9,9 @@ void initializeLibrarySync(Account&, ServerAdapter&);
 // Main loop, outside paint. Continues polling even when Home/reader changes.
 void librarySyncTick();
 bool librarySyncBusy();
+// Main-loop cached connector selection; worker-only probe with that captured ID.
+uint32_t libraryConnectionOwner();
+ConnectionHealth probeLibraryConnection(uint32_t owner);
 // Credential changes must cancel and drain the borrower before retiring slots.
 bool drainLibrarySync();
 }  // namespace booksync

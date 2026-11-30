@@ -28,13 +28,20 @@ class DeviceHttp final : public HttpPort {
     return request(login, method, path, {}, maximum, {body.size, body.read, body.context});
   }
 
+  int openHealth(const HttpLogin& login) override {
+    return request(login, "GET", "/health", {}, 4096, {}, false, true);
+  }
+  int responseStatus() const override { return http_.responseStatus(); }
+  bool htmlResponse() const override { return http_.htmlResponse(); }
+  bool hostnameMismatch() const override { return http_.hostnameMismatch(); }
+
   int openBinary(const HttpLogin& login, std::string_view path, size_t maximum) override {
     return request(login, "GET", path, {}, maximum, {}, true);
   }
 
  private:
   int request(const HttpLogin& login, const char* method, std::string_view path, std::string_view payload,
-              size_t maximum, HalHttpUpload upload, bool binary = false) {
+              size_t maximum, HalHttpUpload upload, bool binary = false, bool health = false) {
     close();
     started_ = false;
     if (!permitted() || !maximum || maximum > (binary ? 512ull * 1024 * 1024 : Catalog::MaxPageBytes) || path.empty() ||
@@ -60,7 +67,7 @@ class DeviceHttp final : public HttpPort {
       url.resize(url.size() - 7);
     url += "/api/v1";
     url.append(path.data(), path.size());
-    if (login.authorizationUser[0] && url.rfind("https://", 0) != 0) return 0;
+    if (!health && login.authorizationUser[0] && url.rfind("https://", 0) != 0) return 0;
     if (!trust_.prepare(url, permitted)) return 0;
     // A retained certificate is a bounded worker allocation. Recheck after it
     // is loaded rather than spending the admission floor on the TLS handshake.
@@ -74,15 +81,15 @@ class DeviceHttp final : public HttpPort {
     // header list; the HAL's SDK copies them only for this bounded request.
     HalHttpHeader headers[6]{
         {"Accept", "application/json"}, {"x-auth-user", login.user.data()}, {"x-auth-key", login.secret.data()}};
-    size_t count = 3;
-    if (login.authorizationUser[0]) {
+    size_t count = health ? 1 : 3;
+    if (!health && login.authorizationUser[0]) {
       headers[count++] = {"CF-Access-Client-Id", login.authorizationUser.data()};
       headers[count++] = {"CF-Access-Client-Secret", login.authorizationSecret.data()};
     }
     if (!payload.empty() || upload.read) headers[count++] = {"Content-Type", "application/json"};
     binary_ = binary;
     const auto status = http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
-                                   trust_.selectedRoots(), upload);
+                                   trust_.selectedRoots(), upload, health);
     started_ = http_.requestStarted();
     return status;
   }

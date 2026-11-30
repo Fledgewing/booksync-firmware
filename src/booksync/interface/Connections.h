@@ -5,6 +5,8 @@
 
 #include "Commands.h"
 namespace booksync {
+enum class ConnectionHealth : uint8_t { Skipped, NoPortal, Captive, Unavailable };
+
 enum class ConnectionScene : uint8_t {
   WifiList,
   WifiEmpty,
