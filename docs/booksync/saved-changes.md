@@ -44,8 +44,10 @@ barriers. Generation zero reads the legacy filenames. Each reset selects a fresh
 previously absent pair of generation paths; both stores then read their existing
 missing-file defaults. Old files and backups are retained. No settings are deleted
 or overwritten to reset them. Subsequent edits write only the active generation.
-A pre-publication failure leaves the old generation active. An uncertain final
-barrier remains Pending until positively reconciled; it never reports Failed while
+A pre-publication failure leaves the old generation active. Once selector
+publication is attempted, an uncertain result (including storage loss or a
+temporarily missing selector) remains Pending until the same target is positively
+confirmed, with recovery attempts at most once per second; it never reports Failed while
 a new selector might be active. On restart, one validated selector chooses both
 stores together. Unknown/corrupt primary selector bytes are never overwritten by
 reset. The selector and paths use a bounded boot workspace (at most 416 bytes),
@@ -87,28 +89,42 @@ Compile gates are 256 bytes for service/controller, 512 for runtime/scan, and
 checked at final link. These are individual compiler frames, not total task
 high-water measurements or hardware heap claims.
 
-Validated code revision: `9472e776d` (subsequent documentation-only changes do not
-change these binaries). The 22 affected host cases (10 saved-change and 12 owner),
-10 CI harness cases, UI/server boundaries and UI-only link/offline boots pass.
-All six states pass production-runtime reachability, Back and per-state geometry
-on `simulator-X3`, `x4-pro-simulator` and `x4-classic-simulator`. Final screenshots
-were inspected on all three profiles. Maintainer visual approval remains pending.
+Validated code revision: `1ef570fd1`. All 236 affected host cases pass: 8 settings
+selector tests, 12 SavedChanges/controller tests, 58 reminders, 26 layout, 44 layout
+editor, 52 Library/index, and 36 reminder-gate tests. Selector tests inject every
+I/O failure, power cuts before/after visibility, repeat reset and abandoned paths;
+Failed always keeps the old generation across restart. Unknown selectors are
+preserved. Card loss after an uncertain commit stays Pending, and recovery
+retries the same target at most once per second until confirmed; a later restart
+cannot turn a reported Failed result into a completed reset. Pending does not
+repeatedly publish/redraw an unchanged result.
+The 10 CI harness cases and UI/server boundary, UI-only link and offline boots pass.
+
+All nine states pass production-runtime reachability, Keep/Cancel/Back/retry and
+per-state geometry on `simulator-X3`, `x4-pro-simulator` and `x4-classic-simulator`.
+Reset failure blocks the real selector staging path with a directory; the Library
+command, boot service and actual FilePublish execute unchanged. Original setting
+and file hashes, native preference values, sync credential owner/epoch and pending
+records remain unchanged. Removing the fault and choosing Try again selects both
+default stores together; a fresh selector instance confirms restart selection.
+No reset model/port is mocked. The remote adapter remains synthetic for queue sync.
+All nine new reset PNGs were visually inspected. The 18 queue/downgrade PNGs are
+byte-identical to the coordinator-approved captures. No scope decision remains.
 
 | Firmware environment | Image bytes | Free app-slot bytes | Linked static RAM bytes | Reserve/map/frame gates |
 | --- | ---: | ---: | ---: | --- |
-| `default` | 6,415,584 | 138,016 | 92,948 | PASS |
-| `x4-pro` | 6,220,112 | 333,488 | 154,208 | PASS |
-| `x4-classic` | 5,933,856 | 619,744 | 150,496 | PASS |
+| `default` | 6,419,616 | 133,984 | 93,372 | PASS |
+| `x4-pro` | 6,223,456 | 330,144 | 154,624 | PASS |
+| `x4-classic` | 5,937,312 | 616,288 | 150,912 | PASS |
 
-The minimum free app-slot reserve remains 131,072 bytes. C3 has only 6,944 bytes
-above that minimum; combined parallel-slice integration must rerun this gate.
-No budgets were relaxed. The C3 journal-usage frame is 128 bytes; the largest
-saved-change render frame is 368 bytes. These individual compiler frames do not
-replace hardware task high-water checks.
+The minimum free app-slot reserve remains 131,072 bytes. No budgets were relaxed.
+C3 has 2,912 bytes above that floor; combined parallel-slice integration must
+rerun reserve/map/frame gates. These are individual compiler/link measurements,
+not hardware heap or task high-water claims.
 
 Capture index, exact program/scenario hashes, per-state geometry, test logs and
 compiler/link reports are outside the repository under the task's
-`fx/X4-012-UI/captures/sl-C2/` directory. Its `index.html` compares all nine approved
-states: six implemented after frames per profile, and three labeled reset-scope
-decisions without fabricated after frames. Baseline menus show that these routes
-were absent on main. No device, Orbify pin or upstream issue/PR/comment was touched.
+`fx/X4-012-UI/captures/sl-C2/` directory. `index.html` compares all nine approved
+states on all three profiles. Final firmware reports are in
+`validation/reset-reports/`; earlier six-state reports/captures remain as history.
+No device, Orbify pin or upstream issue/PR/comment was touched. No merge performed.
