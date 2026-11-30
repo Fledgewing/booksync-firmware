@@ -603,8 +603,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home from the Book list runner, not a rich composed-page/custom-scope rendering."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       }
     },
@@ -633,8 +633,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home from the Book list runner, not a rich composed-page/custom-scope rendering."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       }
     },
@@ -663,8 +663,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home from the Book list runner, not a rich composed-page/custom-scope rendering."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       }
     },
@@ -906,8 +906,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home; rich list-card variants are excluded."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       }
     },
@@ -940,8 +940,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home; rich list-card variants are excluded."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       }
     },
@@ -970,8 +970,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home from the Book list runner, not a rich composed-page/custom-scope rendering."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       }
     },
@@ -1000,8 +1000,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home from the Book list runner, not a rich composed-page/custom-scope rendering."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       },
       "source_basis": "Textual state specimen from the approved strip; compare native state/copy/controls, not an invented state-card layout."
@@ -1031,8 +1031,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home from the Book list runner, not a rich composed-page/custom-scope rendering."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       },
       "source_basis": "Textual state specimen from the approved strip; compare native state/copy/controls, not an invented state-card layout."
@@ -1062,8 +1062,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home from the Book list runner, not a rich composed-page/custom-scope rendering."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       },
       "source_basis": "Textual state specimen from the approved strip; compare native state/copy/controls, not an invented state-card layout."
@@ -1093,8 +1093,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home from the Book list runner, not a rich composed-page/custom-scope rendering."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       },
       "source_basis": "Textual state specimen from the approved strip; compare native state/copy/controls, not an invented state-card layout."
@@ -1124,8 +1124,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home from the Book list runner, not a rich composed-page/custom-scope rendering."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       },
       "source_basis": "Textual state specimen from the approved strip; compare native state/copy/controls, not an invented state-card layout."
@@ -1535,11 +1535,11 @@
       "after": {
         "pro": {
           "path": "after/x4-pro-simulator/stats-widgets/oversize.pgm",
-          "note": ""
+          "note": "Runner oversize scene faults a sibling widget; target remains ready. Requested target error state is not demonstrated."
         },
         "classic": {
           "path": "after/x4-classic-simulator/stats-widgets/oversize.pgm",
-          "note": ""
+          "note": "Runner oversize scene faults a sibling widget; target remains ready. Requested target error state is not demonstrated."
         },
         "x3": {
           "path": "after/simulator-X3/stats-widgets/oversize.pgm",
@@ -2162,11 +2162,11 @@
       "after": {
         "pro": {
           "path": "after/x4-pro-simulator/records-widgets/oversize.pgm",
-          "note": ""
+          "note": "Runner oversize scene faults a sibling widget; target remains ready. Requested target error state is not demonstrated."
         },
         "classic": {
           "path": "after/x4-classic-simulator/records-widgets/oversize.pgm",
-          "note": ""
+          "note": "Runner oversize scene faults a sibling widget; target remains ready. Requested target error state is not demonstrated."
         },
         "x3": {
           "path": "after/simulator-X3/records-widgets/oversize.pgm",
@@ -2789,11 +2789,11 @@
       "after": {
         "pro": {
           "path": "after/x4-pro-simulator/daily-widgets/oversize.pgm",
-          "note": ""
+          "note": "Runner oversize scene faults a sibling widget; target remains ready. Requested target error state is not demonstrated."
         },
         "classic": {
           "path": "after/x4-classic-simulator/daily-widgets/oversize.pgm",
-          "note": ""
+          "note": "Runner oversize scene faults a sibling widget; target remains ready. Requested target error state is not demonstrated."
         },
         "x3": {
           "path": "after/simulator-X3/daily-widgets/oversize.pgm",
@@ -2998,11 +2998,11 @@
       "after": {
         "pro": {
           "path": "after/x4-pro-simulator/calendar-widgets/oversize.pgm",
-          "note": ""
+          "note": "Runner oversize scene faults a sibling widget; target remains ready. Requested target error state is not demonstrated."
         },
         "classic": {
           "path": "after/x4-classic-simulator/calendar-widgets/oversize.pgm",
-          "note": ""
+          "note": "Runner oversize scene faults a sibling widget; target remains ready. Requested target error state is not demonstrated."
         },
         "x3": {
           "path": "after/simulator-X3/calendar-widgets/oversize.pgm",
@@ -3207,11 +3207,11 @@
       "after": {
         "pro": {
           "path": "after/x4-pro-simulator/goal-widgets/oversize.pgm",
-          "note": ""
+          "note": "Runner oversize scene faults a sibling widget; target remains ready. Requested target error state is not demonstrated."
         },
         "classic": {
           "path": "after/x4-classic-simulator/goal-widgets/oversize.pgm",
-          "note": ""
+          "note": "Runner oversize scene faults a sibling widget; target remains ready. Requested target error state is not demonstrated."
         },
         "x3": {
           "path": "after/simulator-X3/goal-widgets/oversize.pgm",
@@ -7011,8 +7011,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home; rich list-card variants are excluded."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       }
     },
@@ -7045,8 +7045,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home; rich list-card variants are excluded."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       }
     },
@@ -7079,8 +7079,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home; rich list-card variants are excluded."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       }
     },
@@ -7113,8 +7113,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home; rich list-card variants are excluded."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       }
     },
@@ -7147,8 +7147,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home; rich list-card variants are excluded."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       }
     },
@@ -7181,8 +7181,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home; rich list-card variants are excluded."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       }
     },
@@ -7381,7 +7381,7 @@
     },
     {
       "id": "f35a/remove-shelf",
-      "evidence": "docs/booksync/parity-home-widgets-editor.md: | f35a/remove-shelf | `src/booksync/system/Bootstrap.cpp:3846` / `:4076` | matches: captured native layout and state | X4: disjoint control bands, 2\u00d73 page actions; Keep precedes Remove. X3: retained text/button editor and Settings Back. |",
+      "evidence": "docs/booksync/parity-home-widgets-editor.md: | f35a/remove-shelf | `src/booksync/system/Bootstrap.cpp:3846` / `:4076` | matches: captured native layout and state | X4: disjoint control bands, 2\u00d73 page actions; Keep precedes Remove. X3: retained text/button editor and Settings Back. | Classic capture runner does not emit the confirmation framebuffer; unavailable for this state.",
       "before": {
         "pro": {
           "path": "before/x4-pro-simulator/editor/remove-confirm.pgm",
@@ -7397,10 +7397,6 @@
       "after": {
         "pro": {
           "path": "after/x4-pro-simulator/editor-forms/remove-shelf.pgm"
-        },
-        "classic": {
-          "path": "after/x4-classic-simulator/editor/remove-confirm.pgm",
-          "note": ""
         },
         "x3": {
           "path": "after/simulator-X3/editor/x3-remove-keep.pgm"
@@ -7515,8 +7511,8 @@
           "note": ""
         },
         "x3": {
-          "path": "after/simulator-X3/booklist-widget/also-reading-known.pgm",
-          "note": "Capability alternative: retained X3 text Home; rich list-card variants are excluded."
+          "path": "after/simulator-X3/booklist-widget/on-device-known.pgm",
+          "note": "Actual retained X3 On-device text list; rich widget/page is capability-excluded, not a rendering of the Pro mockup."
         }
       }
     }

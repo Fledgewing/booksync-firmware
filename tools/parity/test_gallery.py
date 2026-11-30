@@ -25,6 +25,17 @@ class GalleryMappingTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate({"rows": [self.row], "after_runners": runners})
 
+    def test_home_mapping_preserves_actual_capability_and_fixture_limits(self):
+        spec = json.loads((Path(__file__).parent / "specs/pr125.json").read_text())
+        validate(spec)
+        rows = {row["id"]: row for row in spec["rows"]}
+        self.assertEqual(len(rows), 202)
+        ref = rows["f40w/overview-home/main"]["after"]["x3"]
+        self.assertTrue(ref["path"].endswith("booklist-widget/on-device-known.pgm"))
+        self.assertIn("capability", ref["note"])
+        self.assertNotIn("classic", rows["f35a/remove-shelf"]["after"])
+        self.assertIn("sibling", rows["f40w/pages-read/oversize"]["after"]["pro"]["note"])
+
     def test_doc_status_cannot_supply_visual_verdict(self):
         row = dict(self.row, status="matches", image_hashes={"after-pro": "abc"})
         result = reviewed_rows([row], {}, {row["id"]: []})
