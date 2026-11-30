@@ -19,8 +19,8 @@ for mode in modes:
    for old in dest.glob('*.pgm'):old.unlink()
    geometry=dest/'geometry.txt';geometry.write_text('')
    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',CROSSPOINT_SIM_SD=str(sd),BOOKSYNC_UPDATE_UI_CAPTURES=str(dest),BOOKSYNC_UPDATE_UI_MODE=current,BOOKSYNC_KIT_GEOMETRY=str(geometry))
-   p=subprocess.run([str(program)],cwd=tmp,env=env,text=True,capture_output=True,timeout=120)
-   (dest/'scenario.log').write_text(p.stdout+p.stderr)
+   with (dest/'scenario.log').open('w') as log:
+    p=subprocess.run([str(program)],cwd=tmp,env=env,text=True,stdout=log,stderr=subprocess.STDOUT,timeout=120)
    assert p.returncode==expected,(current,p.returncode,dest/'scenario.log')
    frames,texts=check_geometry(geometry)
    assert (sd/'books/preserved.txt').read_text()=='Saved books remain here.\n'

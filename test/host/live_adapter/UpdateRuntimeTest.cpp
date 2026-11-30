@@ -73,14 +73,17 @@ struct RuntimeFixture {
             [](void* p) -> uint64_t { return static_cast<RuntimeFixture*>(p)->freeBytes; }};
   }
   void serve() {
-    auto selected = update_test::release(signer, target, "0.12.0-preview.2");
+    auto selected = update_test::release(signer, target, "0.12.0-preview.2",
+                                         io.board == Board::Pro       ? "firmware-x4-pro"
+                                         : io.board == Board::Classic ? "firmware-x4-classic"
+                                                                      : "firmware-x3-x4");
     const auto url = std::string("https://synthetic/") + selected.firmwareUrl;
     strcpy(selected.firmwareUrl, url.c_str());
     feed = update_test::releaseFeed(selected);
     detached = update_test::feedSignature(signer, feed);
     payload.assign(reinterpret_cast<const char*>(target.data()), target.size());
   }
-  RuntimeFixture() {
+  RuntimeFixture(Board board = Board::Pro) : io(board) {
     endUpdates();
     EXPECT_FALSE(networkAdmission().busy());
     networkAdmission().setReading(false);
@@ -103,7 +106,10 @@ struct RuntimeFixture {
   }
   void stage() {
     card.files["/.booksync/update.image"] = std::string(reinterpret_cast<const char*>(target.data()), target.size());
-    auto selected = update_test::release(signer, target, "0.12.0-preview.2");
+    auto selected = update_test::release(signer, target, "0.12.0-preview.2",
+                                         io.board == Board::Pro       ? "firmware-x4-pro"
+                                         : io.board == Board::Classic ? "firmware-x4-classic"
+                                                                      : "firmware-x3-x4");
     const auto url = std::string("https://synthetic/") + selected.firmwareUrl;
     strcpy(selected.firmwareUrl, url.c_str());
     UpdateStage staged;
@@ -321,4 +327,21 @@ TEST(UpdateRuntime, NewsChildReconcilesTheActualRunningVersionAgain) {
   EXPECT_EQ(f.library.updateView().screen, UpdateScreen::Success);
   EXPECT_EQ(f.io.writes, writes);
   EXPECT_EQ(f.io.restarts, 1u);
+}
+
+TEST(UpdateRuntime, EachBoardReachesReadyFromTheAdmittedSignedFeed) {
+  for (auto board : {Board::Pro, Board::Classic, Board::C3}) {
+    RuntimeFixture f(board);
+    f.serve();
+    ASSERT_TRUE(beginUpdates());
+    f.paint();
+    ASSERT_TRUE(f.command(UpdateAction::Check));
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (f.library.updateView().screen != UpdateScreen::Ready && std::chrono::steady_clock::now() < until) {
+      f.paint();
+      workUpdates(true);
+      std::this_thread::yield();
+    }
+    EXPECT_EQ(f.library.updateView().screen, UpdateScreen::Ready) << unsigned(board);
+  }
 }
