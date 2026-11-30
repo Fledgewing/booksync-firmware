@@ -41,7 +41,7 @@ int paragraphHeight(const GfxRenderer& renderer, const Frame& frame, int width, 
 // Surface headers use the plain Back link; branded account headers keep the capsule.
 void backLink(const GfxRenderer& renderer, const Frame& frame);
 void header(const GfxRenderer& renderer, const Frame& frame, const char* subtitle, const char* iconLabel = nullptr,
-            bool pageTitle = false);
+            bool pageTitle = false, const char* backOverride = nullptr, bool backEnabled = true);
 // Same per-screen label API as F36c #74; omitted labels retain account defaults.
 void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen, const char* leading = nullptr,
             const char* trailing = nullptr);

@@ -18,7 +18,11 @@ void copyToolText(std::array<char, N>& out, const char* text) {
 }  // namespace
 bool ReaderTools::enterTools(uint64_t epoch, const char* title, bool supported, ReaderToolScene scene) {
   if (!epoch || epoch <= latestEpoch_) return false;
+  if (scene != ReaderToolScene::Menu && scene != ReaderToolScene::SearchEntry &&
+      scene != ReaderToolScene::LookupEntry && scene != ReaderToolScene::DictionaryList)
+    return false;
   latestEpoch_ = epoch;
+  fullDefinitionPending_ = false;
   view_ = {};
   view_.epoch = epoch;
   view_.revision = 1;
@@ -66,6 +70,7 @@ void ReaderTools::searchWindow() {
   for (unsigned i = begin; i < hitCount_ && view_.matchCount < view_.matches.size(); ++i) {
     auto& row = view_.matches[view_.matchCount++];
     row.key = i;
+    row.page = hits_[i].page;
     row.snippet = hits_[i].snippet;
   }
 }
@@ -87,6 +92,10 @@ CommandStatus ReaderTools::submitTools(ReaderToolRequest r) {
     case A::Search:
       view_.scene = searchSupported_ ? S::SearchEntry : S::SearchUnsupported;
       view_.text = needle_;
+      if (searchSupported_ && stopped_ && hitCount_) {
+        view_.scene = S::SearchMatches;
+        searchWindow();
+      }
       break;
     case A::SetText:
       if ((view_.scene != S::SearchEntry && view_.scene != S::LookupEntry) || r.text.back())
@@ -123,6 +132,10 @@ CommandStatus ReaderTools::submitTools(ReaderToolRequest r) {
         return CommandStatus::Unavailable;
       view_.dictionaryPage = r.value;
       catalogPending_ = true;
+      break;
+    case A::FullDefinition:
+      if (view_.scene != S::DictionaryDefinition || !view_.nativeDefinition) return CommandStatus::Unavailable;
+      fullDefinitionPending_ = true;
       break;
     case A::DefinitionPage:
       if (view_.scene != S::DictionaryDefinition || (r.value > view_.definitionPage && !view_.definitionMore))
@@ -175,7 +188,10 @@ CommandStatus ReaderTools::submitTools(ReaderToolRequest r) {
 bool ReaderTools::workTools(ReaderToolPorts p) {
   using S = ReaderToolScene;
   if (!view_.open) return false;
-  if (openPending_) {
+  if (fullDefinitionPending_) {
+    fullDefinitionPending_ = false;
+    if (!p.fullDefinition || !p.fullDefinition(p.context)) view_.scene = S::DictionaryError;
+  } else if (openPending_) {
     openPending_ = false;
     if (wantedMatch_ < hitCount_ && p.openMatch && p.openMatch(p.context, hits_[wantedMatch_].offset))
       view_.open = false;
@@ -214,6 +230,7 @@ bool ReaderTools::workTools(ReaderToolPorts p) {
     const int n = p.read ? p.read(p.context, cursor_, chunk_.data(), chunk_.size()) : -1;
     if (n < 0 || n > int(chunk_.size())) {
       LOG_ERR("BSC4", "Book search read failed");
+      stopped_ = true;
       view_.scene = S::SearchError;
       searchWindow();
     } else if (!n) {
@@ -241,6 +258,7 @@ bool ReaderTools::workTools(ReaderToolPorts p) {
           auto& hit = hits_[hitCount_++];
           hit = {};
           hit.offset = cursor_ - needleLength_;
+          hit.page = p.pageAt ? p.pageAt(p.context, hit.offset) : 0;
           const unsigned count = historyCount_ < 48 ? historyCount_ : 48;
           for (unsigned i = 0; i < count; ++i)
             hit.snippet[i] = history_[(historyNext_ + history_.size() - count + i) % history_.size()];

@@ -59,6 +59,11 @@
 #define CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS 0
 #endif
 
+// C3's approved BookSync controls must fit the unchanged firmware reserve.
+// Retaining the complete native settings tree additionally brings unrelated
+// asset/export/editors into the C3 image. S3 retains that native escape.
+#define CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE (!CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS)
+
 // R1 reminders are approved for these BookSync reader profiles only. Keep this
 // policy separate from touch, RTC availability and PSRAM capabilities.
 #if (defined(FREEINK_DEVICE_X3) && FREEINK_DEVICE_X3) || (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) || \

@@ -190,7 +190,7 @@ void backLink(const GfxRenderer& r, const Frame& f) {
   std::snprintf(label, sizeof(label), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
   text(r, f, f.backLink(), label, Type::Caption);
 }
-void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const char* iconLabel, bool pageTitle) {
+void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const char* iconLabel, bool pageTitle, const char* backOverride, bool backEnabled) {
 #ifdef SIMULATOR
   if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
     if (FILE* log = std::fopen(path, "a")) {
@@ -207,10 +207,10 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
     text(r, f, Rect{x, h.y + f.unit(3), right - x, f.unit(50)}, subtitle, Type::SurfaceTitle);
   } else {
     const auto b = f.back();
-    r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
+    if (backEnabled) r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
     char backLabel[128];
     std::snprintf(backLabel, sizeof(backLabel), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-    text(r, f, b, backLabel, Type::Label, true);
+    text(r, f, b, backOverride ? backOverride : backLabel, Type::Label, true);
     const int x = b.x + b.width + f.unit(14);
     text(r, f, Rect{x, h.y + f.unit(3), right - x, f.unit(28)}, tr(STR_BOOKSYNC_NAME), Type::Brand);
     text(r, f, Rect{x, h.y + f.unit(29), right - x, f.unit(24)}, subtitle, Type::Caption);

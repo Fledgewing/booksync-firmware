@@ -4,6 +4,8 @@
 #include <Logging.h>
 namespace booksync {
 CardScene CardControls::cardAvailability(CardFacts f) {
+  if (!f.checked) return CardScene::Checking;
+  if (f.present && f.full) return CardScene::Full;
   return !f.present    ? CardScene::Missing
          : !f.writable ? CardScene::ReadOnly
          : f.full      ? CardScene::Full
@@ -41,7 +43,28 @@ CommandStatus CardControls::submitCard(CardRequest r) {
       if (view_.scene != CardScene::Disconnect) return CommandStatus::Unavailable;
       stopPending_ = true;
       break;
+    case CardAction::PowerOff:
+      if (view_.owned || view_.scene != CardScene::Missing) return CommandStatus::Unavailable;
+      view_.exit = CardExit::PowerOff;
+      view_.open = false;
+      break;
+    case CardAction::UseSavedBooks:
+      if (view_.owned || view_.scene != CardScene::ReadOnly) return CommandStatus::Unavailable;
+      view_.exit = CardExit::Home;
+      view_.open = false;
+      break;
+    case CardAction::StorageHelp:
+      if (view_.owned ||
+          (view_.scene != CardScene::ReadOnly && view_.scene != CardScene::Full && view_.scene != CardScene::Available))
+        return CommandStatus::Unavailable;
+      helpReturn_ = view_.scene;
+      view_.scene = CardScene::Help;
+      break;
     case CardAction::Cancel:
+      if (view_.scene == CardScene::Help) {
+        view_.scene = helpReturn_;
+        break;
+      }
       if (view_.scene == CardScene::Returning) return CommandStatus::Unavailable;
       if (view_.owned) {
         if (view_.scene == CardScene::Waiting)
@@ -106,7 +129,7 @@ bool CardControls::workCard(CardFacts f, CardPorts p) {
       stopPending_ = true;
       return true;
     }
-    if (f.host == CardHost::Error) {
+    if (f.host == CardHost::Error && view_.scene != CardScene::Disconnect) {
       view_.scene = CardScene::Disconnect;
       ++view_.revision;
       return true;
@@ -116,7 +139,7 @@ bool CardControls::workCard(CardFacts f, CardPorts p) {
       ++view_.revision;
       return true;
     }
-  } else if (view_.scene == CardScene::Available) {
+  } else if ((view_.scene == CardScene::Available || view_.scene == CardScene::Checking)) {
     const auto scene = cardAvailability(f);
     if (scene != view_.scene) {
       view_.scene = scene;
