@@ -377,7 +377,8 @@ inline bool tick() {
       : extra ? "destination-" + std::to_string(extraIndex)
               : std::string(kind ? "lists" : "library") + (expanded ? "-optional-" : "-main-") + StateNames[state];
   if (frame == 28) capture(fixture, output, name);
-  const bool navigate = !text && (extra || state == 0 || state == 1 || state == 7);
+  // Library's approved empty specimen is unsaved, so it has no destination yet.
+  const bool navigate = !text && (extra || state == 0 || (state == 1 && kind != 0) || state == 7);
   bool touchNavigation = false;
 #if CROSSINK_APP_CAP_TOUCH
   touchNavigation = mappedInputManager.hasTouch();
