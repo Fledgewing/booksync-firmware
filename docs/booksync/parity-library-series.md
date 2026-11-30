@@ -33,37 +33,37 @@ not establish which Library publication was available.
 
 | Mockup id | Production drawing owner | Verdict | Device notes |
 | --- | --- | --- | --- |
-| `library` | `src/booksync/system/CatalogScreen.cpp:358` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `library-browse` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `library-offline` | `src/booksync/system/CatalogScreen.cpp:358` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `library-missing` | `src/booksync/system/CatalogScreen.cpp:358` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `library-loading` | `src/booksync/system/CatalogScreen.cpp:358` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `library-error` | `src/booksync/system/CatalogScreen.cpp:358` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `authors` | `src/booksync/system/CatalogScreen.cpp:622` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `series-groups` | `src/booksync/system/CatalogScreen.cpp:486` | superseded by F36c (coordinator decision on PR #117; retain two cover-card entry) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `on-card` | `src/booksync/system/CatalogScreen.cpp:622` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `lists` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `scope` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |
-| `list-page` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |
-| `list-back` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |
-| `list-empty` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `list-missing` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `list-incomplete` | `src/booksync/system/CatalogScreen.cpp:486` | superseded by F36c (coordinator decision on PR #117; retain two cover-card entry) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `list-error` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `lists-unsupported` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `download-options` | `src/booksync/system/CatalogScreen.cpp:803` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `download-offline` | `src/booksync/system/CatalogScreen.cpp:803` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `download-preparing` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `download-progress` | `src/booksync/system/CatalogScreen.cpp:803` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `download-unknown` | `src/booksync/system/CatalogScreen.cpp:803` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `download-failed` | `src/booksync/system/CatalogScreen.cpp:803` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `download-canceled` | `src/booksync/system/CatalogScreen.cpp:803` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `download-unsupported` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `download-login` | `src/booksync/system/CatalogScreen.cpp:803` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `download-space` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `download-access` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `list-saved` | `src/booksync/system/CatalogScreen.cpp:622` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
-| `series-group-context` | `src/booksync/system/CatalogScreen.cpp:486` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `library` | `src/booksync/system/CatalogScreen.cpp:420` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `library-browse` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `library-offline` | `src/booksync/system/CatalogScreen.cpp:420` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `library-missing` | `src/booksync/system/CatalogScreen.cpp:420` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `library-loading` | `src/booksync/system/CatalogScreen.cpp:420` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `library-error` | `src/booksync/system/CatalogScreen.cpp:420` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `authors` | `src/booksync/system/CatalogScreen.cpp:684` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-groups` | `src/booksync/system/CatalogScreen.cpp:548` | superseded by F36c (coordinator decision on PR #117; retain two cover-card entry) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `on-card` | `src/booksync/system/CatalogScreen.cpp:684` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `lists` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `scope` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |
+| `list-page` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |
+| `list-back` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |
+| `list-empty` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `list-missing` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `list-incomplete` | `src/booksync/system/CatalogScreen.cpp:548` | superseded by F36c (coordinator decision on PR #117; retain two cover-card entry) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `list-error` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `lists-unsupported` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-options` | `src/booksync/system/CatalogScreen.cpp:879` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-offline` | `src/booksync/system/CatalogScreen.cpp:879` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-preparing` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-progress` | `src/booksync/system/CatalogScreen.cpp:879` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-unknown` | `src/booksync/system/CatalogScreen.cpp:879` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-failed` | `src/booksync/system/CatalogScreen.cpp:879` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-canceled` | `src/booksync/system/CatalogScreen.cpp:879` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-unsupported` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-login` | `src/booksync/system/CatalogScreen.cpp:879` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-space` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-access` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `list-saved` | `src/booksync/system/CatalogScreen.cpp:684` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-group-context` | `src/booksync/system/CatalogScreen.cpp:548` | matches (layout; live-provider after shot; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
 | `series-ready` | `src/booksync/system/SeriesScreen.cpp:440` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
 | `series-offline` | `src/booksync/system/SeriesScreen.cpp:440` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
 | `series-incomplete` | `src/booksync/system/SeriesScreen.cpp:440` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
@@ -118,6 +118,30 @@ not establish which Library publication was available.
    review; they reuse the approved translated empty-state wording. Simulator
    geometry and builds cannot grant maintainer visual approval.
 
+## Round 3 review audit (before: `84f33e32`)
+
+All five coordinator findings are resolved in runtime `747ed2b63`. The gallery
+includes mockup / reviewed Round 2 before / new after comparisons, while retaining
+all 62 original base-before triples and PNG pairs. “Matches” remains subject to
+maintainer approval of those images.
+
+| Finding | Drawing / implementation owner | Verdict and evidence |
+| --- | --- | --- |
+| Raw synthetic hashes in shelf titles | `test/simulator/copy_sync.py:51`; `src/booksync/system/CatalogScreen.cpp:285`; `test/simulator/live_catalog_server.py` | matches: shared E2E copy uploads explicitly named books `Synthetic copy <UUID>`. The live review now creates an isolated catalog/account containing clean manifest EPUBs. Empty titles and opaque hash/UUID title tokens render translated **Untitled**, never an ID fallback. Parser accepts absent/null/empty titles without substituting aliases. Placeholder scenario exercises missing and hash-bearing titles. |
+| Cached covers / titled placeholders | `src/booksync/services/Library.cpp:53`; `src/booksync/system/CatalogScreen.cpp:328` | matches: X4 Pro/Classic load existing native thumbnail/cover BMP caches through Library, using independently verified local paths. Missing cache draws wrapped serif titles with plain, sparse hatch, solid or inset-border styles. Live scenarios seed native BMPs from the EPUB's actual embedded PNG and prove retrieval; separate missing-cache captures prove all four styles. X3 retains approved text-only shelves. |
+| Known Authors page count | `src/booksync/ui/Catalog.cpp:310`; `src/booksync/system/CatalogScreen.cpp:990` | matches: uses known query total, published unfiltered root total or complete final-page extent. Only truly unknown totals with more results show `?`. Host test: 24 authors / 3 rows = 8 pages; live: 10 authors / 3 rows = 4 pages. |
+| Stippled row thumbnails | `src/booksync/system/CatalogScreen.cpp:328` | matches: shared book-row miniature uses a clean outline and number, including Authors, list pages and All books; cached image rendering is reserved for shelf covers. Framebuffer checks inspect 13 miniatures per graphical profile. |
+| Small/lowered Back label | `src/booksync/system/CatalogScreen.cpp:309` | matches: 15px Back and 23px title share logical baseline 35, retaining existing header controls. Recorded text baselines and Back ink width are checked on all three profiles. |
+
+The cover worker makes one fallible <=32 KiB allocation for eight fixed cached
+bitmaps and bounded BMP parsing scratch, because it is too large for the task
+stack. It advances at most eight image rows per foreground tick, closes storage
+handles each tick, invalidates on account scope changes, and does no I/O or
+allocation during paint. X3 compiles out cover work and does not allocate it.
+It reads existing caches only; it adds no cover download, SDK dependency or
+second framebuffer. Library/server boundaries and projection cache format remain
+unchanged in Round 3.
+
 ## Changes and hardware verification
 
 The existing Library and Series owners are reused. A complete zero-row shelf
@@ -145,22 +169,31 @@ state. On X3 repeat with Prev/Next, Select and Back, checking text-only shelves
 and readable focus. Leave an active download via Back and confirm it cannot
 later auto-open over another screen. No EPUB cache reset is needed.
 
+On X4 Pro/Classic, open a linked EPUB with a native cached cover and return to
+Library: its shelf should show that cover. An uncached book should show a titled
+placeholder; an untitled book should say Untitled. Authors must show a known page
+denominator after sync. Check that numbered list miniatures stay clean outlines
+and Back aligns with the title.
+
 ## Validation and capture receipts
 
-Runtime implementation: `556766f779687fc2808517afe8433bec19c926ed`.
-The follow-up validation uses a clean detached checkout of that commit at
+Runtime implementation: `747ed2b63f6e4d842b8a3920977898b5fc3a6f5e`.
+The Round 3 validation uses a clean detached checkout of that commit at
 `/tmp/parlib-native-validation`, separately from the hardware build worktree.
 
-- 85 parser/cache/query/stack/geometry checks and all 84 Library controller cases
-  pass, plus 23 HTTP and 14 adapter cases. The geometry guard contains ten probes.
+- Round 3 affected host checks: **23 catalog parser, 30 catalog job/cache,
+  31 query and 87 Library controller tests**, plus query-stack and geometry
+  guards (ten geometry probes), all pass. The unchanged HTTP/adapter paths retain
+  the prior 23 HTTP and 14 adapter passing receipts.
 - `test/simulator/live_catalog.py` runs the real Account, transport, LiveSync,
   scoped projection and production `offlineLibrary`, without SceneLibrary or
-  response replacement. On both X4 Pro and X3 it checks synced totals against
-  an independent owned-server response: **74 books, 11 authors, 3 series,
-  0 collections, 1 verified linked copy**. It checks cache recovery, eight real
-  shelf rows, total/publication metadata, partial Series wording and four Back
+  response replacement. On X4 Pro, Classic and X3 it checks synced totals against
+  an independent owned-server response: **59 books, 10 authors, 3 series,
+  0 collections, 59 verified linked copies** (60 local files including an unrelated file). It checks cache recovery, eight real
+  shelf rows, total/publication metadata, partial Series wording and five Back
   routes through production input. An unrelated progress-phase failure does
   not prevent a complete catalog generation from publishing its valid counts.
+- Round 3 visual checks pass header baselines, 13 clean numbered miniatures on each graphical profile, four titled placeholder styles, eight Untitled labels for missing/hash-bearing titles, and live known pagination.
 - Discover is a frozen, evenly spread sample of real saved catalog rows;
   Recently added sorts the saved added-date metadata. Both publish independently
   known totals, never dashes or missing-data Retry cards after materialization.
@@ -168,16 +201,32 @@ The follow-up validation uses a clean detached checkout of that commit at
   (too large for the task stack). Its existing <=48 KiB scan worker is released
   after sorting; both are retired with the dashboard/account. Each scan tick
   reads at most 16 records; the four discovery records are bounded separately.
-  No per-record allocation or paint-time source I/O is added.
-- On both profiles all 32 Library cases and all 31 Series states plus grouped
+  No per-record allocation or paint-time source I/O is added. The additional graphical cover workspace is described in the Round 3 audit above.
+- On all three profiles all 32 Library cases and all 31 Series states plus grouped
   context pass, including Back, clipping, controls, status strip and emphasis.
   The adapter's catalog-summary request has a bounded 45-second timeout; other
   requests retain 15 seconds and the same cancellation predicate.
 
+Scenario entry points (run after building each of `x4-pro-simulator`,
+`x4-classic-simulator`, and `simulator-X3`):
+
+```sh
+python3 test/simulator/live_catalog.py <profile>
+python3 test/simulator/catalog_surface.py <profile>
+python3 test/simulator/series_surfaces.py <profile>
+python3 test/simulator/catalog_visual_parity.py <profile>
+```
+
+The live scenario requires `BOOKSYNC_E2E_KIT` and `BOOKSYNC_E2E_STATE` pointing to
+an already owned local E2E kit/server. Its default helper creates and removes only
+its own review account/library. Credentials remain transient in memory/environment;
+no credentials appear in the receipts. The live-provider scenario must run before
+the pixel checks, which inspect its All books and pagination captures.
+
 | Build | Image bytes | Free slot bytes | Required reserve | Static application RAM |
 | --- | ---: | ---: | ---: | ---: |
-| X4 Pro | 6,214,048 | 339,552 | 131,072 | 153,704 |
-| default / X3 C3 | 6,409,968 | 143,632 | 131,072 | 92,444 |
+| X4 Pro | 6,218,400 | 335,200 | 131,072 | 153,720 |
+| default / X3 C3 | 6,411,552 | 142,048 | 131,072 | 92,444 |
 
 Static application RAM is linked data/BSS; these are not physical heap,
 max-allocation-block or task-watermark measurements. No device was accessed.
@@ -187,13 +236,13 @@ in the requested paths. The configured 6.1.19 CLI / SCons 4.8.1 pair was used.
 No firmware flags or SDK gitlinks were changed for that toolchain repair.
 
 External capture index (62 approved rows, each with mockup / before / after,
-plus 62 exported PNG pairs, four X3 live after shots and two supplemental Library cases):
+plus 62 exported PNG pairs, five live shots per device profile, placeholder cover proofs and Round 2/3 comparisons):
 
 `/private/tmp/claude-501/-Users-temporalis/c9178628-fdf5-46d3-a4c3-904de2daad4d/scratchpad/fx/X4-012-UI/captures/par-LIB/index.html`
 
 The index links all images locally. `manifest.json` records PNG hashes;
 `provenance.json` records runtime source and simulator program hashes. Geometry,
 known/unknown status proof, build/size receipts, host logs and X3 PNGs are under
-`evidence/`. Four after rows now use the live provider; remaining state variants use
+`evidence/`. Four approved after rows now use the live provider, plus a supplemental live All books capture; remaining state variants use
 normalized fixtures. Before captures use base runtime sources, with only the initial gap
 document committed. All evidence remains outside the repository.
