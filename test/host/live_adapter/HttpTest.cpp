@@ -399,3 +399,16 @@ TEST_F(HttpTest, HealthRetainsHostnameFailureWithoutTreatingGenericTlsFailureAsP
   EXPECT_FALSE(http.hostnameMismatch());
   http.release();
 }
+
+TEST_F(HttpTest, RejectedHealthRequestCannotInheritPriorPortalEvidence) {
+  response("<html>sign in</html>", "Content-Type: text/html\r\n");
+  ASSERT_EQ(http.openHealth(login), 200);
+  ASSERT_TRUE(http.htmlResponse());
+  networkAdmission().setReading(true);
+  EXPECT_EQ(http.openHealth(login), 0);
+  EXPECT_EQ(http.responseStatus(), 0);
+  EXPECT_FALSE(http.htmlResponse());
+  EXPECT_FALSE(http.hostnameMismatch());
+  networkAdmission().setReading(false);
+  http.release();
+}
