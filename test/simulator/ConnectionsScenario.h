@@ -133,6 +133,10 @@ inline void capture(const char* directory, const char* name) {
   require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "capture rendered");
   RenderLock lock;
   require(connectionControlsFit(), "rendered list/actions stay above the footer without overlap");
+  if (std::strcmp(name, "pair-scan") == 0 || std::strcmp(name, "pair-unapproved") == 0) {
+    int x = 0, y = 0;
+    require(connectionControl(62, x, y), "pending approval retains an encoded sign-in QR on this profile");
+  }
   std::filesystem::create_directories(directory);
   const auto path = std::filesystem::path(directory) / (std::string(name) + ".pgm");
   FILE* f = std::fopen(path.c_str(), "wb");

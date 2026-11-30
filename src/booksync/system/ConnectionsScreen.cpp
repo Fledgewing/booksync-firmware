@@ -498,6 +498,9 @@ class ConnectionsActivity final : public Activity {
     }
   }
   void render(RenderLock&&) override {
+#ifdef SIMULATOR
+    targets[62] = Rect{};
+#endif
     renderer.clearScreen();
     const auto f = frame();
     kit::header(renderer, f, tr(STR_CONNECTIONS));
@@ -592,6 +595,9 @@ class ConnectionsActivity final : public Activity {
       const int size = (qr.size + 8) * scale;
       const int left = f.content().x + (f.content().width - size) / 2 + 4 * scale;
       const int top = detailsTop() + 4 * scale;
+#ifdef SIMULATOR
+      targets[62] = Rect{left, top, qr.size * scale, qr.size * scale};
+#endif
       for (uint8_t r = 0; r < qr.size; ++r)
         for (uint8_t c = 0; c < qr.size; ++c)
           if (qrcode_getModule(&qr, c, r)) renderer.fillRect(left + c * scale, top + r * scale, scale, scale);
@@ -623,6 +629,9 @@ class ConnectionsActivity final : public Activity {
     controlsFit =
         lastAction.y + lastAction.height <= (editing() && f.touch ? keyboardBounds().y - f.unit(62) : f.footer().y) &&
         (!rows() || row(rows() - 1).y + row(rows() - 1).height <= a.buttons[0].y);
+    if (editing() && f.touch)
+      controlsFit = controlsFit && keyBounds(0).y >= keyboardBounds().y - f.unit(12) &&
+                    keyBounds(29).y + keyBounds(29).height <= f.area.y + f.area.height;
     targets[0] = a.buttons[0];
     targets[1] = copy().count > 1 ? a.buttons[1] : Rect{};
     targets[8] = extraBounds();

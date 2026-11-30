@@ -4,8 +4,8 @@ Service prerequisite: [#123](https://github.com/Fledgewing/booksync-firmware/pul
 Presentation: [#124](https://github.com/Fledgewing/booksync-firmware/pull/124),
 depends on #123 and reuses #112 / #114. Both remain draft; no merge.
 
-27 C1 states are implemented. One state has its presentation but needs the
-maintainer's production detection contract. This is a C1 update, not a new
+All 28 C1 states are implemented, including the settled configured-Library
+health contract for captive detection. This is a C1 update, not a new
 whole-gallery parity count. User-visible acceptance remains with the maintainer.
 
 | States | Production path |
@@ -19,18 +19,20 @@ whole-gallery parity count. User-visible acceptance remains with the maintainer.
 | `relay`, `relay-regions`, `relay-empty` | Fallible route write and validated bounded public last-stopped region cache |
 | `private-logout`, `private-repair` | Confirmation → admitted unpair → confirmed joined-flag clear |
 | `network-wait`, `network-refused`, `network-recover` | Existing owner, reading refusal, or failed admission/teardown |
-| `wifi-captive` — decision remains | Typed presentation is tested; no approved production portal signal exists |
+| `wifi-captive` | Real configured Library adapter health probe: redirect, HTML or TLS hostname mismatch after IP assignment |
 
-The decision is whether Library will report a captive-portal condition, or
-which probe endpoint and exact expected response may be used to detect it.
-A failed join or generic network error is not enough evidence to claim a portal.
-No browser or speculative external probe is introduced.
+The captive probe uses only the selected configured Library connector's private
+adapter and its public health endpoint. It sends no credentials, follows no
+redirect and never adds a third-party probe. Missing configuration skips the
+request. Generic TLS, DNS and timeout failures do not imply a captive portal.
 
 All 28 states run through production Library, service, admitted worker and actual
 screen in the three simulator profiles, including Back, epoch retirement and
 real keyboard input. Tailnet control replies, region maps and fault responses are
 synthetic hardware evidence; the simulator cannot qualify real authentication.
 Wi-Fi scan/join/save uses the simulator HAL and existing credential store.
+The captive state comes from a real local HTTP redirect through the production
+HAL and adapter; host tests also exercise HTML and precise TLS evidence.
 Password and approval-link canaries are absent from logs. No fixture Library
 supplies the screens. Independent host tests cover bounds, stale commands,
 late results, invalid regions/links, paint-before-admission and privacy.
@@ -44,3 +46,11 @@ Classic and X3. `provenance.json` records source revisions and image hashes.
 Hardware follow-up and service ownership/cache details are in
 [connections-service.md](connections-service.md). No device was accessed,
 Orbify pin changed, or upstream PR/issue/comment created.
+
+Round 2 keeps the encoded QR during pending approval on Pro, Classic and X3,
+reusing the existing 512-byte workspace (no additional QR buffer). Pro touch
+uses the approved thirty square keys below a separate footer, including drawn
+delete and confirm glyphs. The SDK's full letter/symbol sets remain available:
+hold delete for symbols and confirm for case. Button keyboard controls remain
+unchanged. Live input exercises deletion and confirmation with the existing
+credential store, and every pending-approval capture asserts encoded QR geometry.
