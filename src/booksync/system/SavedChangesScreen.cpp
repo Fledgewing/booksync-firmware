@@ -136,7 +136,16 @@ class SavedChangesActivity final : public Activity {
     Activity::onExit();
   }
   void loop() override {
-    if (!networkDisplayReady()) return;
+    if (!networkDisplayReady()) {
+      // Retire now; ActivityManager retains navigation until the admitted
+      // worker has drained and C3's sole framebuffer is restored.
+      if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+        RenderLock lock;
+        controller.back();
+        activityManager.popActivity();
+      }
+      return;
+    }
     RenderLock lock;
     bool changed = controller.pollSaved();
     if (controller.takeSavedAccount()) {
