@@ -90,8 +90,8 @@ def reviewed_rows(rows, reviews, available):
             basis = "capture unavailable: " + "; ".join(missing)
             if review:
                 basis += ". Human visual observation: " + review["basis"]
-            verdict = {"status": "blocked", "basis": basis,
-                       "method": "visual" if review else "missing-evidence"}
+            verdict = dict(verdict, status="blocked", basis=basis,
+                           method="visual" if review else "missing-evidence")
         result.append(dict(row, review=verdict))
     return result
 
