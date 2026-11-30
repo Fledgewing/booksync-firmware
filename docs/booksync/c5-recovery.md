@@ -10,6 +10,10 @@ network/auth service or direct vendor interface is introduced.
 
 ## Contract and ownership
 
+The HAL playbook's legacy `HalFile`/destructor-close advice conflicts with
+AGENTS. This slice follows AGENTS and the live `FilePublish` contract: `FsFile`
+validators and explicit publication/close barriers.
+
 `interface/Recovery.h` exposes bounded scene values and owner/revision-bound
 commands through Library. `services/Recovery` admits only user-openable entry
 scenes; success/progress/failure scenes come from actual operations. Commands
@@ -67,6 +71,71 @@ new task, payload heap allocation or framebuffer. The activity has one fallible
 ActivityManager-owned allocation, bounded at 512 bytes, because its lifetime
 spans loop calls. Compiler/linked size gates do not measure hardware heap or
 whole-call-chain stack watermarks.
+
+## Parity and validation receipt
+
+The shared external gap table now closes eleven C5 implementation rows. All
+actual presentations still need maintainer capture review. `export-failed`
+retains one decision: its approved **Storage** destination/entry contract.
+Actual card failure, source retention, retry service behavior and Back are
+implemented; unavailable Storage navigation remains on the failure screen.
+
+| States | Result |
+| --- | --- |
+| `crash-summary`, `crash-empty`, `diagnostics` | Live Library views and Back verified. |
+| `export-confirm`, `export-progress`, `export-done` | Actual local publication and modal Back verified. |
+| `export-failed` | Live failure/Back and tested retry; Storage destination decision remains. |
+| `recovery-start`, `recovery-active` | Verified volatile policy, cancellation and normal next start. |
+| `report-clear` | Real deletion, preserved pending/book data, Back and restart verified. |
+| `first-run`, `upgrade-news` | Home gating, checkpoint, setup/review destinations and Back verified. |
+
+- Sixteen focused recovery/store host tests pass, including every publication
+  and deletion-cleanup cut, five-report retention, source identity from multiple
+  software builds, failed checkpoints, duplicate/stale/closed commands and the
+  basic verifier.
+- Pro, Classic and X3 each pass sixteen live scenarios plus five normal-reboot
+  checks. The additional affected export scenario refreshes the real catalog,
+  proves its generation advances and counts the preserved TXT without counting
+  the owned recovery export. No fixture Library supplies a state or success.
+- UI/server boundaries pass, including 22 rejection tests, isolated UI
+  compile/link and two offline stub boots. Text geometry passes for all profiles.
+- The external index contains 36 original mockup/baseline/live triples and all
+  scenario PGMs/PNGs/logs. Baseline Settings accurately lacks the C5 entries;
+  absent before-state screens are not fabricated. Source screenshots retain
+  original device/gallery dimensions and usable-area differences.
+
+The unchanged required free app-slot reserve is **131,072 bytes**. The latest
+physical builds and `tools/ci/measure.py` include partition, map, retired-writer
+and emitted C5 stack-frame checks. These measurements cover this slice; combined
+parallel-slice images still need their own unchanged reserve gate.
+
+| Image | Bytes | Free slot bytes | Linked static RAM |
+| --- | ---: | ---: | ---: |
+| C3 / X3–X4 | 6,417,136 | 136,464 | 92,828 |
+| X4 Pro | 6,222,288 | 331,312 | 154,072 |
+
+| Maximum emitted C5 frame | C3 | X4 Pro | Gate |
+| --- | ---: | ---: | ---: |
+| Service | 128 | 144 | 256 |
+| Runtime | 192 | 96 | 256 |
+| Store | 256 | 256 | 512 |
+| Screen | 256 | 352 | 1,024 |
+
+C3 frame evidence comes from final LTO output; Pro's ordinary emitted frames
+are collected when those sources are not in LTO. These are per-function frames,
+not whole-call-chain stack high-water marks. No hardware heap, largest-block or
+PSRAM measurements are claimed. Hardware images embed committed source
+`0f37e488`; subsequent receipt/documentation changes do not alter firmware code.
+Local test builds intentionally use the repository's 0.0.0 test identity; each
+report also records the compiled source prefix and C3/S3 profile.
+
+Capture index:
+`/private/tmp/claude-501/-Users-temporalis/c9178628-fdf5-46d3-a4c3-904de2daad4d/scratchpad/fx/X4-012-UI/captures/sl-C5/index.html`
+
+Service [#116](https://github.com/Fledgewing/booksync-firmware/pull/116) and
+UI [#122](https://github.com/Fledgewing/booksync-firmware/pull/122) remain draft.
+No device was accessed, no Orbify pin changed, and no upstream PR/issue/comment
+or merge was made. No diagnostic upload path exists.
 
 Maintainer hardware check only, after capture approval: on X4 Pro open Home →
 Settings → Previous restart and Recovery options. Export, inspect the local
