@@ -59,6 +59,17 @@ for profile in ('x4-pro-simulator','x4-classic-simulator','simulator-X3'):
  body.append(f'<h3>{profile}</h3><table><tr>')
  body += [f'<td>{p.stem}<br><a href="{p.relative_to(root)}"><img loading="lazy" src="{p.relative_to(root)}"></a></td>' for p in paths]
  body.append('</tr></table>')
+body.append('<h2 id="storage-polish">Storage status and decimal capacity</h2><p>Live production Library/projector/screen visits through Settings, using explicit simulator hardware facts. READY uses 34.9 GB free of 59.6 GB. At 10% free or less, or missing/unreadable card evidence, the house eyebrow says NEEDS ATTENTION. The known total remains visible when free space is unavailable. Every state has a live Back capture.</p>')
+manifest['storage_polish']={}
+for profile in ('x4-pro-simulator','x4-classic-simulator','simulator-X3'):
+ paths=[root/'storage-polish-before'/profile/'storage.png']+[root/'live'/profile/f'storage-{state}'/'storage.png' for state in ('ready','low','missing','unknown')]
+ assert all(p.is_file() for p in paths),profile
+ manifest['storage_polish'][profile]=[str(p.relative_to(root)) for p in paths]
+ body.append(f'<h3>{profile}</h3><table><tr><th>Before polish — prior live HAL view</th><th>Ready</th><th>Nearly full</th><th>Missing card</th><th>Unknown free space, known total</th></tr><tr>')
+ for p in paths:
+  back=f'<br><a href="{p.parent.relative_to(root)}/back.png">Back to Settings</a>' if (p.parent/'back.png').is_file() else ''
+  body.append(f'<td><a href="{p.relative_to(root)}"><img loading="lazy" src="{p.relative_to(root)}"></a>{back}</td>')
+ body.append('</tr></table>')
 body+=['<p>Each live mode directory also contains its scenario.log, geometry.txt, real service transitions and a Back capture. No fixture Library supplies screen states. Export failure uses an actual unusable simulated-card directory. A simulated reset evidence port supplies panic/no-panic at boot.</p>']
 (root/'index.html').write_text('\n'.join(body))
 (root/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')

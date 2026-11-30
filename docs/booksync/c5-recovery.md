@@ -94,7 +94,7 @@ X3 and the added Storage captures are supplied for review.
 | `report-clear` | Real deletion, preserved pending/book data, Back and restart verified. |
 | `first-run`, `upgrade-news` | Home gating, checkpoint, setup/review destinations and Back verified. |
 
-- Seventeen focused recovery/store host tests pass, including every publication
+- Nineteen focused recovery/store host tests pass, including every publication
   and deletion-cleanup cut, five-report retention, source identity from multiple
   software builds, failed checkpoints, duplicate/stale/closed commands and the
   basic verifier. The pinned SDK's production storage/stream host test also
@@ -117,15 +117,15 @@ X3 and the added Storage captures are supplied for review.
   original device/gallery dimensions and usable-area differences.
 
 The unchanged required free app-slot reserve is **131,072 bytes**; C3 retains
-**3,200 additional bytes**. The latest
+**2,496 additional bytes**. The latest
 physical builds and `tools/ci/measure.py` include partition, map, retired-writer
 and emitted C5 stack-frame checks. These measurements cover this slice; combined
 parallel-slice images still need their own unchanged reserve gate.
 
 | Image | Bytes | Free slot bytes | Linked static RAM |
 | --- | ---: | ---: | ---: |
-| C3 / X3–X4 | 6,419,328 | 134,272 | 92,868 |
-| X4 Pro | 6,224,512 | 329,088 | 154,112 |
+| C3 / X3–X4 | 6,420,032 | 133,568 | 92,860 |
+| X4 Pro | 6,225,232 | 328,368 | 154,104 |
 
 | Maximum emitted C5 frame | C3 | X4 Pro | Gate |
 | --- | ---: | ---: | ---: |
@@ -133,13 +133,13 @@ parallel-slice images still need their own unchanged reserve gate.
 | Runtime | 192 | 96 | 256 |
 | Store | 256 | 256 | 512 |
 | Screen | 256 | 352 | 1,024 |
-| Read-only Storage screen | 192 | 208 | 1,024 |
+| Read-only Storage screen | 256 | 256 | 1,024 |
 
 C3 frame evidence comes from final LTO output; Pro's ordinary emitted frames
 are collected when those sources are not in LTO. These are per-function frames,
 not whole-call-chain stack high-water marks. No hardware heap, largest-block or
 PSRAM measurements are claimed. Hardware images embed committed source
-`cc429cd7`; subsequent receipt/documentation changes do not alter firmware code.
+`7ed270f1`; subsequent receipt/documentation changes do not alter firmware code.
 Local test builds intentionally use the repository's 0.0.0 test identity; each
 report also records the compiled source prefix and C3/S3 profile.
 
@@ -185,3 +185,36 @@ local export failure, open Storage, inspect card/free space, press Back and
 confirm the original failure and Try again remain. Restore the card condition,
 retry successfully, and confirm Settings → Storage returns to Settings on Back.
 No EPUB cache reset is needed.
+
+
+### Coordinator Storage polish
+
+Storage reuses the house letter-spaced READY / NEEDS ATTENTION eyebrow.
+Missing or unknown card evidence and unavailable free space need attention;
+with valid sizes, 10% free or less is nearly full. This is a presentation status,
+not a new persistent setting or storage action. The <=24-byte snapshot is unchanged.
+
+Sizes use decimal GB (1 GB = 1,000,000,000 bytes) and one fractional digit,
+calculated with integer division in a bounded 64-byte buffer. The full-width
+capacity line shows, for example, `34.9 GB free of 59.6 GB`, without squeezing
+it into the usual half-width row value. A known volume total is retained when
+the free-space query fails: `— GB free of 59.6 GB`; missing cards do not borrow
+stale capacity. No total is invented when the HAL does not supply one.
+
+Four additional live Settings → Storage → Back scenarios per profile capture
+ready, nearly full, missing and unknown-free/known-total states. They use explicit
+simulator hardware facts through the production Library/projector/screen, not a
+fixture Library. The original report-failure Storage/Back/retry flow is rerun.
+The capture index includes these states and their Back images on all profiles.
+No devices accessed. Hardware follow-up: open Storage with a healthy card,
+then a nearly-full or unavailable card; check the status/decimal capacity and
+Back. No EPUB cache reset.
+
+
+Polish validation: all nineteen host tests and all five affected live cases on
+each of Pro, Classic and X3 pass, including measured text fit and Back/report
+preservation. Firmware receipts were collected from the isolated checkout
+`/private/tmp/c5-polish-device-build` at `7ed270f1`; copied binaries, hashes, maps,
+compiler frames and logs are under the external validation root. Both firmware
+gates pass with the unchanged reserve. Storage's maximum emitted frame is
+256 bytes on both C3 and Pro; the snapshot remains <=24 bytes.
