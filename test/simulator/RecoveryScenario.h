@@ -214,10 +214,16 @@ inline bool tick() {
     require(library.recoveryAction({old.owner, old.revision, RecoveryAction::Primary}) != CommandStatus::Accepted,
             "closed command refused");
   }
+  static uint32_t generationBeforeExportScan = 0;
   if (!std::strcmp(mode, "export") && f == 160) activityManager.goHome();
+  if (!std::strcmp(mode, "export") && f == 175) {
+    generationBeforeExportScan = library.catalogSummary().provenance.generation;
+    require(library.submit(Intent::Refresh) == CommandStatus::Accepted, "refresh after exporting a report");
+  }
   if (!std::strcmp(mode, "export") && f == 210) {
     const auto counts = library.catalogSummary();
-    require(counts.onCard.availability == Availability::Ready && counts.onCard.value == 1,
+    require(counts.provenance.generation > generationBeforeExportScan &&
+                counts.onCard.availability == Availability::Ready && counts.onCard.value == 1,
             "diagnostic export stays out of saved books; preserved TXT remains counted");
     capture(directory, "export-not-a-book");
   }
