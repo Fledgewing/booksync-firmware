@@ -24,7 +24,7 @@ manifest={'baseline':'origin/main 06e66e2fd95ea2be5d3dc6e419067233e1431135','sou
 body=['<!doctype html><meta charset="utf-8"><title>C5 restart reports and getting started</title><style>body{font:16px system-ui;margin:24px}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:10px;vertical-align:top}img{max-width:360px;width:100%;height:auto}p{max-width:1000px}.note{background:#fff5d1;padding:14px}</style><h1>C5 — restart reports and getting started</h1><p>Unretouched source mockups and simulator framebuffers. No devices accessed. Source mockup review/provenance stamps are not product UI. The before frame is the actual baseline Settings screen: all C5 routes were absent, so it is intentionally repeated rather than fabricating a baseline state. New UI remains subject to maintainer visual review.</p>']
 for state,(mode,label) in rows.items():
  shutil.copyfile(audit/'mockup'/f'{state}.png',root/'mockup'/f'{state}.png')
- shutil.copyfile(audit/'before/reminder-ui/settings-00.png',root/'before'/f'{state}.png')
+ shutil.copyfile(root.parents[2]/'HOMEMENU012/x4-pro-simulator/before/menu.png',root/'before'/f'{state}.png')
  after=root/'live/x4-pro-simulator'/mode/f'{label}.png'
  assert after.is_file(),after
  paths=[root/'mockup'/f'{state}.png',root/'before'/f'{state}.png',after]

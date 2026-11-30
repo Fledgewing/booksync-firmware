@@ -120,3 +120,11 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/WordWorker.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Buddy.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Highlight.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/NextStop.cpp")
+
+# C5 keeps ledger/control data bounded and reuses a 96-byte store codec. The
+# export validator compares two 96-byte lines (expected/current) under 512 B;
+# presentation shares the existing 1 KiB foreground UI frame gate.
+env.AddBuildMiddleware(bounded_reading_frame, "*/services/Recovery.cpp")
+env.AddBuildMiddleware(bounded_native_application_frame, "*/RecoveryStore.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/RecoveryRuntime.cpp")
+env.AddBuildMiddleware(bounded_reminder_frame, "*/RecoveryScreen.cpp")
