@@ -252,6 +252,7 @@ void adopt() {
   }
 }
 }  // namespace
+bool connectionsBorrowingLogin() { return active && probeOwner != 0; }
 void connectionsTick() {
   bindConnections(&service);
   if (active) {

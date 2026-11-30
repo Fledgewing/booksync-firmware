@@ -12678,6 +12678,7 @@
       "includes": [
         "../../../lib/hal/HalSyncNetwork.h",
         "Arduino.h",
+        "ConnectionsRuntime.h",
         "LibrarySync.h",
         "Logging.h",
         "NetworkPhase.h",
@@ -12697,7 +12698,7 @@
         "booksync/storage/ServiceChoice.h",
         "ctime"
       ],
-      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work. C1 exposes the cached selected connector ID and dispatches its worker health request through the adapter.",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work. C1 exposes the cached selected connector ID and dispatches its worker health request through the adapter. C1 credential retirement also waits for the health borrower after screen retirement and before worker join.",
       "role": "system"
     },
     "src/booksync/system/LibrarySync.h": {

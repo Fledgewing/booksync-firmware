@@ -2,6 +2,8 @@
 #pragma once
 namespace booksync {
 void connectionsTick();
+// Main-loop credential retirement guard; remains true through worker join.
+bool connectionsBorrowingLogin();
 #ifdef SIMULATOR
 struct ConnectionWork;
 struct ConnectionView;
