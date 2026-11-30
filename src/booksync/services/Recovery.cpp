@@ -59,6 +59,7 @@ RecoveryView Recovery::open(RecoveryScene requested) {
   view_.owner = ++nextOwner_;
   view_.live = true;
   if (requested == RecoveryScene::Summary && !view_.reports) requested = RecoveryScene::Empty;
+  entry_ = requested;
   scene(requested);
   return view_;
 }
@@ -75,6 +76,14 @@ void Recovery::retire(uint32_t owner) {
   queued_ = false;
   exporting_ = false;
   exportArmed_ = false;
+}
+void Recovery::leaveOptions() {
+  if (entry_ == RecoveryScene::Summary)
+    scene(RecoveryScene::Summary);
+  else if (entry_ == RecoveryScene::BasicConfirm && view_.basic)
+    scene(RecoveryScene::BasicActive);
+  else
+    retire(view_.owner);
 }
 void Recovery::work() {
   if (exporting_) {
@@ -117,6 +126,9 @@ void Recovery::work() {
   }
   if (back) {
     switch (view_.scene) {
+      case RecoveryScene::Options:
+        leaveOptions();
+        return;
       case RecoveryScene::ExportConfirm:
       case RecoveryScene::ExportProgress:
       case RecoveryScene::ExportDone:
@@ -140,7 +152,7 @@ void Recovery::work() {
       break;
     case RecoveryScene::Options:
       if (second)
-        retire(view_.owner);
+        leaveOptions();
       else
         scene(RecoveryScene::ExportConfirm);
       break;

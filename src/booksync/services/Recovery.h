@@ -43,9 +43,11 @@ class Recovery final {
   RecoveryView view_{};
   RecoveryRequest pending_{};
   uint32_t nextOwner_ = 0;
+  RecoveryScene entry_ = RecoveryScene::Empty;
   bool ready_ = false, queued_ = false, exporting_ = false, upgrading_ = false;
   bool welcomeRetired_ = false, newsRetired_ = false, exportArmed_ = false;
   void scene(RecoveryScene next);
+  void leaveOptions();
   bool checkpoint(const RecoveryLedger& next);
 };
 static_assert(sizeof(Recovery) <= 192);
