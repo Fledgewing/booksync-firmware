@@ -88,7 +88,7 @@ class SavedChangesActivity final : public Activity {
   SavedChangesController controller;
   SavedChangesScene initial;
   uint8_t focus = 0;
-  bool wasReading = true;
+  bool wasReading = true, savedBooksOpened = false;
   kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   int titleTop() const {
     const auto f = frame();
@@ -164,15 +164,16 @@ class SavedChangesActivity final : public Activity {
         changed = true;
       }
     }
-    if (!controller.live() && controller.savedBooksRequested()) {
+    if (!controller.live() && controller.savedBooksRequested() && !savedBooksOpened) {
       CatalogRoute route;
       route.destination = CatalogDestination::BookList;
       route.source = WindowSource::OnDevice;
       std::snprintf(route.caption.data(), route.caption.size(), "%s", tr(STR_SAVED_USE_BOOKS));
       auto books = createCatalogScreen(renderer, mappedInput, library, route);
-      if (books)
-        activityManager.replaceActivity(std::move(books));
-      else {
+      if (books) {
+        savedBooksOpened = true;
+        activityManager.pushActivity(std::move(books));
+      } else {
         LOG_ERR("BSQ", "Cannot open saved books");
         activityManager.popActivity();
       }

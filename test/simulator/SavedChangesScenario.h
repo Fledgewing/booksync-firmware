@@ -70,6 +70,9 @@ inline void capture(const char* directory, const char* name) {
   for (int y = 0; y < renderer.getScreenHeight(); ++y)
     for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
   require(std::fclose(file) == 0, "capture close");
+  if (const char* geometry = std::getenv("BOOKSYNC_KIT_GEOMETRY"))
+    std::filesystem::copy_file(geometry, std::filesystem::path(directory) / (std::string(name) + ".geometry.txt"),
+                               std::filesystem::copy_options::overwrite_existing);
 }
 inline bool tick() {
   const char* directory = std::getenv("BOOKSYNC_SAVED_CHANGES");

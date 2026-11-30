@@ -25,5 +25,8 @@ with tempfile.TemporaryDirectory(prefix='booksync-c2-') as temporary:
     if run.returncode or 'BookSync C2 PASS' not in log:
         raise SystemExit(f'C2 failed ({run.returncode}): {out / "scenario.log"}')
     assert len(list(out.glob('*.pgm'))) == 6
-check_geometry(geometry)
+traces = list(out.glob('*.geometry.txt'))
+assert len(traces) == 6
+for trace in traces:
+    check_geometry(trace)
 print(f'{profile}: C2 live journal/service/owner, six scenes and Back PASS')
