@@ -26,6 +26,8 @@ inline bool tick() {
   const auto* out = std::getenv("BOOKSYNC_C4_FONTS");
   if (!out) return false;
   static unsigned frame = 0, stage = 0, wait = 0;
+  static uint64_t retiredEpoch = 0;
+  static bool reopened = false;
   mappedInputManager.simulatorClearInputFrame();
   auto key = [](MappedInputManager::Button b) { mappedInputManager.simulatorInjectRelease(b); };
   auto f = frame++;
@@ -58,6 +60,15 @@ inline bool tick() {
   }
   if (stage == 1) {
     require(fontAssetScene() == uint8_t(FontAssetScene::List), "font list");
+    if (reopened) {
+      require(homeLibrary().fontAssetsView().epoch > retiredEpoch, "font epoch survives screen replacement");
+      require(homeLibrary().fontAssetAction({retiredEpoch, 1, FontAssetAction::Apply, 0}) == CommandStatus::Unavailable,
+              "old font request rejected after reentry");
+      key(MappedInputManager::Button::Back);
+      stage = 6;
+      wait = 6;
+      return true;
+    }
     capture(out, "font-assets");
     failNextFontAssetLoad();
     if (press(homeLibrary().fontAssetsView().count)) {
@@ -84,6 +95,7 @@ inline bool tick() {
   }
   if (stage == 4) {
     require(fontAssetScene() == uint8_t(FontAssetScene::List), "choose another font");
+    retiredEpoch = homeLibrary().fontAssetsView().epoch;
     key(MappedInputManager::Button::Back);
     stage = 5;
     wait = 6;
@@ -91,6 +103,12 @@ inline bool tick() {
   }
   require(!activityManager.isCurrentActivityNamed("BookSync fonts"), "font Back");
   require(!homeLibrary().fontAssetsView().open, "font service retired");
+  if (stage == 5) {
+    reopened = true;
+    stage = 0;
+    wait = 3;
+    return true;
+  }
   LOG_INF("C4", "Font assets PASS: real Library catalog, deferred load, fallback, retry and Back");
   std::fflush(nullptr);
   std::_Exit(0);
