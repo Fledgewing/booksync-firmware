@@ -379,7 +379,13 @@ class SettingsControlActivity final : public Activity {
                                                                                                     : i == 1 ? 30
                                                                                                              : 0)
                                                                      : false;
-      kit::row(renderer, f, control(i), rowLabel(i), controlRowValue(i), !f.touch && focus == i, false, selected);
+      char numbered[128];
+      const char* label = rowLabel(i);
+      if (f.textDevice) {
+        std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
+        label = numbered;
+      }
+      kit::row(renderer, f, control(i), label, controlRowValue(i), !f.touch && focus == i, false, selected);
     }
     if (previewHeight()) {
       const auto& d = panel.draft();

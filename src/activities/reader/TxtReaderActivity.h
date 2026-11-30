@@ -22,6 +22,7 @@
 class TxtReaderActivity final : public Activity {
   booksync::reader::Bridge booksyncCapture;
   booksync::ReaderToolsOwner toolsSession;
+  HalFile toolsSearchFile;
   void observeBookSync(bool closed = false, bool refreshNative = false);
 
   PluginReaderEvents pluginEvents;

@@ -14,6 +14,7 @@ inline bool cardPress(unsigned i) {
     settingsControlScenario::injectTap(x, y);
     return true;
   }
+  require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "button focus fence");
   if (cardControlFocus() != i) {
     mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
     return false;
@@ -29,6 +30,7 @@ inline bool hubPress() {
     settingsControlScenario::injectTap(x, y);
     return true;
   }
+  require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "hub focus fence");
   if (settingsControlFocus() != i) {
     mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
     return false;

@@ -38,7 +38,7 @@ painting. Paint uses cached projections. No UI calls a server adapter.
   definitions stream bounded UTF-8 pages; rich definitions offer the retained
   native renderer explicitly.
 - Search supports TXT with exact file-byte offsets and its existing page index.
-  Reads are 256 bytes per step; at most six matches and three visible rows are
+  One HAL file handle is reused and explicitly closed on retire. Reads are 256 bytes per step; at most six matches and three visible rows are
   retained. Stop pauses work and keeps completed matches for that reader session.
   Back/cancel preserves the native page. Only Open match navigates. EPUB and XTC
   have no locator adapter in this slice and show the approved unavailable state.
@@ -55,7 +55,7 @@ C4 pure services are compiled with the existing 256-byte stack-frame gate;
 native adapter frames are collected separately. Native simulator memory is not
 ESP32 heap/stack evidence.
 
-Focused host tests: 36 service/controller cases, plus 27 dictionary/DictZip cases.
+Focused host tests: 37 service/controller cases, plus 27 dictionary/DictZip cases.
 Language prefix generation, allocation and integration tests preserve schema
 hashes and byte-identical SD language caches. UI guard tests retain isolated
 compile/link and two offline boots; the only new public output-reference allowance
