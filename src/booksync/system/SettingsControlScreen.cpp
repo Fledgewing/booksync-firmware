@@ -120,10 +120,15 @@ class SettingsControlActivity final : public Activity {
     }
   }
   int previewHeight() const {
-    return panel.scene() == Scene::Calibration || panel.scene() == Scene::CalibrationEdit ||
-                   panel.scene() == Scene::CalibrationCorners
-               ? frame().unit(panel.scene() == Scene::Calibration ? 96 : 66)
-               : 0;
+    if (panel.scene() == Scene::Calibration) {
+      const auto f = frame();
+      const int actions = f.actions(0, controlActionCount()).container.height;
+      // The X3 viewport is shorter than the specimen. Keep Cancel above the
+      // footer while retaining full-height edge rows and the preview's padding.
+      const int available = f.footer().y - rowsTop() - rows() * rowHeight() - actions - f.unit(22);
+      return std::max(0, std::min(f.unit(96), available));
+    }
+    return panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ? frame().unit(66) : 0;
   }
   int rowHeight() const { return frame().unit(panel.scene() == Scene::Calibration ? 62 : 52); }
   int actionTop() const {
@@ -313,7 +318,7 @@ class SettingsControlActivity final : public Activity {
     }
     const auto before = panel.scene();
     panel.activateControlPanel(index);
-    if (before != panel.scene()) focus = 0;
+    if (before != panel.scene()) focus = panel.scene() == Scene::Calibration ? 6 : 0;
   }
 
  public:
@@ -371,7 +376,7 @@ class SettingsControlActivity final : public Activity {
           changed = true;
           break;
         }
-    if (before != panel.scene()) focus = 0;
+    if (before != panel.scene()) focus = panel.scene() == Scene::Calibration ? 6 : 0;
     if (!panel.live())
       finish();
     else if (changed)
@@ -433,6 +438,8 @@ class SettingsControlActivity final : public Activity {
         renderer.drawLine(left, y, left, end);
         renderer.drawLine(right, y, right, end);
       }
+      if (panel.scene() == Scene::Calibration && !f.touch && focus == 5)
+        renderer.drawRect(left, top, right - left + 1, bottom - top + 1, 2);
       static constexpr StrId hints[] = {StrId::STR_C4_PREVIEW, StrId::STR_C4_PREVIEW_HELP,
                                         StrId::STR_C4_PREVIEW_CORNERS};
       for (unsigned line = 0; line < 3; ++line)
