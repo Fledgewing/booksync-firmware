@@ -82,6 +82,14 @@ def main():
         for path in paths:
             reminder_frames.append(path.read_text())
     (out / 'reminders-stack-usage.txt').write_text(''.join(reminder_frames))
+    recovery_frames = []
+    for area, name in (('services', 'Recovery'), ('storage', 'RecoveryStore'),
+                       ('system', 'RecoveryRuntime'), ('system', 'RecoveryScreen')):
+        paths = list((build / 'src/booksync' / area).glob(name + '*.su'))
+        if not paths:
+            raise SystemExit(f'missing recovery stack evidence: {name}')
+        recovery_frames.extend(path.read_text() for path in paths)
+    (out / 'recovery-stack-usage.txt').write_text(''.join(recovery_frames))
     validate_partition_binary(build / 'partitions.bin', config)
     subprocess.run([sys.executable, str(root / 'tools/test/test-home-map.py'),
                     str(build / 'firmware.map')], check=True)
