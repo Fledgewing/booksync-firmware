@@ -25,7 +25,7 @@ using namespace booksync;
 using S = ConnectionScene;
 using A = ConnectionAction;
 inline std::atomic<unsigned> desired{0}, calls{0};
-inline std::atomic<bool> releaseWorker{false}, typedPassword{false};
+inline std::atomic<bool> releaseWorker{false}, typedPassword{false}, limits{false};
 inline const char* names[] = {"wifi-list",      "wifi-empty",      "wifi-scan",    "wifi-hidden",     "wifi-password",
                               "wifi-joining",   "wifi-save",       "wifi-ready",   "wifi-failed",     "wifi-captive",
                               "wifi-forget",    "private-off",     "pair-loading", "pair-scan",       "pair-connected",
@@ -71,7 +71,14 @@ inline bool hardware(const ConnectionWork& work, ConnectionView& out) {
                   : target == S::PairNoWifi  ? S::PairNoWifi
                   : target == S::PairExpired ? S::PairExpired
                                              : S::PairScan;
-      if (out.scene == S::PairScan) std::strcpy(out.link.data(), "https://login.tailscale.com/a/synthetic-approval");
+      if (out.scene == S::PairScan) {
+        std::strcpy(out.link.data(), "https://login.tailscale.com/a/synthetic-approval");
+        if (limits.load()) {
+          const auto length = std::strlen(out.link.data());
+          std::memset(out.link.data() + length, 'x', out.link.size() - length - 1);
+          out.link.back() = 0;
+        }
+      }
       break;
     case A::Check:
       out.scene = target == S::PairUnapproved ? S::PairUnapproved : S::PairConnected;
@@ -80,6 +87,9 @@ inline bool hardware(const ConnectionWork& work, ConnectionView& out) {
     case A::Route:
       out.scene = S::Relay;
       break;
+    case A::Next:
+      if (work.scene != S::RelayRegions) return false;
+      [[fallthrough]];
     case A::Regions:
       out.scene = target == S::RelayEmpty ? S::RelayEmpty : S::RelayRegions;
       out.regionCount = target == S::RelayEmpty ? 0 : 2;
@@ -87,6 +97,14 @@ inline bool hardware(const ConnectionWork& work, ConnectionView& out) {
       std::strcpy(out.regions[0].code.data(), "sea");
       out.regions[1].id = 2;
       std::strcpy(out.regions[1].code.data(), "lhr");
+      if (limits.load()) {
+        out.regionCount = out.regions.size();
+        for (unsigned i = 2; i < out.regions.size(); ++i) {
+          out.regions[i].id = i + 1;
+          std::snprintf(out.regions[i].code.data(), out.regions[i].code.size(), "r%u", i + 1);
+        }
+        out.more = work.command.action != A::Next;
+      }
       break;
     case A::Region:
       out.scene = S::Relay;
@@ -115,6 +133,7 @@ inline void capture(const char* directory, const char* name) {
   require(networkDisplayReady(), "capture cannot borrow a parked framebuffer");
   require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "capture rendered");
   RenderLock lock;
+  require(connectionControlsFit(), "rendered list/actions stay above the footer without overlap");
   std::filesystem::create_directories(directory);
   const auto path = std::filesystem::path(directory) / (std::string(name) + ".pgm");
   FILE* f = std::fopen(path.c_str(), "wb");
@@ -218,8 +237,49 @@ inline bool tick() {
       phase = 6;
       wait = 2;
     } else if (phase == 6 && activityManager.isCurrentActivityNamed("C1Parent")) {
+      limits.store(true);
+      desired.store(unsigned(S::PairScan));
+      showConnections(renderer, mappedInputManager, true);
+      phase = 7;
+      wait = 2;
+    } else if (phase == 7 && view.scene == S::PrivateOff) {
+      require(library.connectionCommand({view.epoch, view.revision, A::Pair, 0}, entry) == CommandStatus::Accepted,
+              "long approval link uses the real admitted command");
+      phase = 8;
+    } else if (phase == 8 && view.scene == S::PairScan && networkDisplayReady()) {
+      capture(directory, "pair-scan-long-link");
+      release(MappedInputManager::Button::Back);
+      phase = 9;
+      wait = 2;
+    } else if (phase == 9 && activityManager.isCurrentActivityNamed("C1Parent")) {
+      desired.store(unsigned(S::RelayRegions));
+      showConnections(renderer, mappedInputManager, true);
+      phase = 10;
+      wait = 2;
+    } else if (phase == 10 && view.scene == S::PrivateOff) {
+      require(library.connectionCommand({view.epoch, view.revision, A::Route, 0}, entry) == CommandStatus::Accepted,
+              "full region page opens route");
+      phase = 11;
+    } else if (phase == 11 && view.scene == S::Relay) {
+      require(library.connectionCommand({view.epoch, view.revision, A::Regions, 0}, entry) == CommandStatus::Accepted,
+              "full region page opens through Library");
+      phase = 12;
+    } else if (phase == 12 && view.scene == S::RelayRegions) {
+      capture(directory, "relay-regions-full-page");
+      require(view.more && view.regionCount == view.regions.size(), "maximum page retains its Next action");
+      require(library.connectionCommand({view.epoch, view.revision, A::Next, 0}, entry) == CommandStatus::Accepted,
+              "region pagination command accepted");
+      phase = 13;
+    } else if (phase == 13 && view.scene == S::RelayRegions && view.page == 1) {
+      capture(directory, "relay-regions-next-page");
+      phase = 14;
+    } else if (phase == 14 && !activityManager.isCurrentActivityNamed("C1Parent")) {
+      release(MappedInputManager::Button::Back);
+      wait = 2;
+    } else if (phase == 14 && activityManager.isCurrentActivityNamed("C1Parent")) {
       LOG_INF("C1",
-              "Connections PASS: 28 reachable states, Back, epoch retirement and live keyboard; Tailnet responses "
+              "Connections PASS: 28 reachable states, Back, epoch retirement, live keyboard, bounded pages/links; "
+              "Tailnet responses "
               "synthetic");
       std::fflush(nullptr);
       std::_Exit(0);

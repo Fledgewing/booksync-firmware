@@ -23,6 +23,7 @@ using S = ConnectionScene;
 using A = ConnectionAction;
 #ifdef SIMULATOR
 Rect targets[64];
+bool controlsFit = false;
 #endif
 class ConnectionsActivity final : public Activity {
   Library& library;
@@ -68,16 +69,39 @@ class ConnectionsActivity final : public Activity {
     if (view.scene == S::PairScan) return 1;
     return 0;
   }
+  int actionHeight() const {
+    const auto a = frame().actions(0, copy().count);
+    const auto& last = a.buttons[copy().count - 1];
+    return last.y + last.height;
+  }
+  int qrScale() const {
+    if (!qrReady || view.scene != S::PairScan) return 0;
+    const auto f = frame();
+    const int textHeight = kit::paragraphHeight(renderer, f, f.content().width, view.link.data(), kit::Type::Caption);
+    const int room = f.footer().y - f.unit(12) - detailsTop() - f.unit(12) - textHeight - f.unit(22) -
+                     static_cast<int>(rows()) * f.unit(62) - f.unit(22) - actionHeight();
+    const int scale = room / (qr.size + 8);
+    return scale < 1 ? 1 : scale > 3 ? 3 : scale;
+  }
   int approvalDetails() const {
     const auto f = frame();
     return qrReady && view.scene == S::PairScan
-               ? (qr.size + 8) * 3 + f.unit(12) +
+               ? (qr.size + 8) * qrScale() + f.unit(12) +
                      kit::paragraphHeight(renderer, f, f.content().width, view.link.data(), kit::Type::Caption) +
                      f.unit(22)
                : 0;
   }
+  int rowStep() const {
+    const auto f = frame();
+    if (!rows()) return f.unit(62);
+    const int room = f.footer().y - f.unit(12) - detailsTop() - approvalDetails() - f.unit(22) - actionHeight();
+    const int step = room / static_cast<int>(rows());
+    return step > f.unit(62) ? f.unit(62) : step < f.unit(40) ? f.unit(40) : step;
+  }
   Rect row(unsigned i) const {
-    return frame().row(detailsTop() + approvalDetails() + static_cast<int>(i) * frame().unit(62));
+    const auto f = frame();
+    const int step = rowStep();
+    return Rect{f.content().x, detailsTop() + approvalDetails() + static_cast<int>(i) * step, f.content().width, step};
   }
   Rect keyboardBounds() const {
     const auto f = frame();
@@ -87,7 +111,7 @@ class ConnectionsActivity final : public Activity {
   Rect field() const { return frame().row(detailsTop()); }
   int actionTop() const {
     const auto f = frame();
-    int y = detailsTop() + static_cast<int>(rows()) * f.unit(62);
+    int y = detailsTop() + static_cast<int>(rows()) * rowStep();
     if (rows()) y += f.unit(22);
     if (editing()) y += f.unit(view.scene == S::WifiPassword ? 140 : 78);
     y += approvalDetails();
@@ -513,12 +537,13 @@ class ConnectionsActivity final : public Activity {
       }
     }
     if (qrReady && view.scene == S::PairScan) {
-      const int size = (qr.size + 8) * 3;
-      const int left = f.content().x + (f.content().width - size) / 2 + 12;
-      const int top = detailsTop() + 12;
+      const int scale = qrScale();
+      const int size = (qr.size + 8) * scale;
+      const int left = f.content().x + (f.content().width - size) / 2 + 4 * scale;
+      const int top = detailsTop() + 4 * scale;
       for (uint8_t r = 0; r < qr.size; ++r)
         for (uint8_t c = 0; c < qr.size; ++c)
-          if (qrcode_getModule(&qr, c, r)) renderer.fillRect(left + c * 3, top + r * 3, 3, 3);
+          if (qrcode_getModule(&qr, c, r)) renderer.fillRect(left + c * scale, top + r * scale, scale, scale);
       kit::paragraph(renderer, f, Rect{f.content().x, detailsTop() + size + f.unit(12), f.content().width, f.unit(120)},
                      view.link.data(), kit::Type::Caption);
     }
@@ -542,6 +567,9 @@ class ConnectionsActivity final : public Activity {
     } else
       kit::footer(renderer, f, tr(STR_CONNECTIONS), f.touch ? nullptr : tr(STR_SERIES_BUTTON_HINT));
 #ifdef SIMULATOR
+    const auto& lastAction = a.buttons[copy().count - 1];
+    controlsFit = lastAction.y + lastAction.height <= f.footer().y &&
+                  (!rows() || row(rows() - 1).y + row(rows() - 1).height <= a.buttons[0].y);
     targets[0] = a.buttons[0];
     targets[1] = copy().count > 1 ? a.buttons[1] : Rect{};
     targets[8] = extraBounds();
@@ -562,6 +590,7 @@ void showConnections(GfxRenderer& renderer, MappedInputManager& input, bool priv
   activityManager.pushActivity(std::move(screen));
 }
 #ifdef SIMULATOR
+bool connectionControlsFit() { return controlsFit; }
 bool connectionControl(unsigned i, int& x, int& y) {
   if (i >= 64 || targets[i].width <= 0) return false;
   x = targets[i].x + targets[i].width / 2;
