@@ -69,6 +69,9 @@ ScanStep SdIndexSource::next(void* context, storage::IndexRecord& out) {
     self.lengths_[self.depth_++] = base + slash + n;
     return ScanStep::Skip;
   }
+  // This owned diagnostic artifact is not a saved book. Keep other files in
+  // the public folder eligible; FAT spelling is case-insensitive.
+  if (!strcasecmp(self.path_.data(), "/BookSync/recovery/reports.txt")) return ScanStep::Skip;
   const char* extension = strrchr(self.name_.data(), '.');
   if (!extension || (strcasecmp(extension, ".epub") && strcasecmp(extension, ".txt") && strcasecmp(extension, ".xtc") &&
                      strcasecmp(extension, ".xtch")))
