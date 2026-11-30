@@ -91,7 +91,7 @@ def compare(current, baseline):
             if current.get(name, 0) != baseline.get(name, 0)}
 
 
-def map_objects(text):
+def map_objects(text, build_root=None):
     if 'Linker script and memory map\n' not in text:
         raise ValueError('missing allocated linker map')
     allocated = False
@@ -103,7 +103,14 @@ def map_objects(text):
         entry = re.search(r'\s+0x[0-9a-f]+\s+(0x[0-9a-f]+)\s+(\S+\.o\)?)\s*$', line)
         if not allocated or not entry or int(entry[1], 16) == 0:
             continue
-        name = re.sub(r'^.*?\.pio/build/[^/]+/', '', entry[2])
+        raw = entry[2].replace('\\', '/')
+        prefix = Path(build_root).resolve().as_posix() + '/' if build_root is not None else None
+        if prefix and raw.startswith(prefix):
+            name = raw[len(prefix):]
+            if '..' in Path(name).parts:
+                raise ValueError('object path escapes verified build directory')
+        else:
+            name = re.sub(r'^.*?\.pio/build/[^/]+/', '', raw)
         if '/packages/' in name:
             name = 'packages/' + name.split('/packages/', 1)[1]
         if name.startswith('/'):
@@ -135,7 +142,8 @@ def measurement(environment):
     row['static_sections'] = {k: v for k, v in row['sections'].items()
                               if any(part in k for part in ('data', 'bss', 'iram', 'rtc'))}
     row['partitions'] = partition_map((ROOT / '.pio/build' / environment / 'partitions.bin').read_bytes())
-    row['map_objects'] = map_objects((ROOT / '.pio/build' / environment / 'firmware.map').read_text())
+    row['map_objects'] = map_objects((ROOT / '.pio/build' / environment / 'firmware.map').read_text(),
+                                     (ROOT / '.pio/build' / environment).resolve())
     all_symbols = symbols((out / 'symbols.txt').read_text())
     require_pipeline(all_symbols, environment)
     require_widget_profile(all_symbols, environment)
