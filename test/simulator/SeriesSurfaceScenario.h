@@ -12,6 +12,7 @@
 #include "booksync/system/Bootstrap.h"
 #include "booksync/system/CatalogScreen.h"
 #include "booksync/system/SeriesScreen.h"
+#include "booksync/ui/Series.h"
 #include "fontIds.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
@@ -195,6 +196,7 @@ struct Fixture : Library {
     ++writes;
     if (request.action == SeriesAction::Close) return CommandStatus::Accepted;
     if (request.action != SeriesAction::Begin) {
+      if (request.action == SeriesAction::Preview) value.scene = SeriesFlowScene::Preview;
       ++value.revision;
       return CommandStatus::Accepted;
     }
@@ -413,6 +415,13 @@ inline bool tick() {
     }
     if (step == 16 || (step == 20 && scene >= 9) || (step == 22 && scene == 16))
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+    if (step == 19) {
+      RenderLock lock;
+      const int expected = scene < 9 ? -1 : int(scene == 16 ? SeriesScene::Preview : SeriesScene::Page);
+      if (seriesScenarioScene() != expected) std::_Exit(42);
+      LOG_INF("BSS", "Series Back PASS: %s", Names[scene]);
+    }
+    if (step == 23 && seriesScenarioScene() != -1) std::_Exit(43);
   }
   constexpr unsigned contextFrame = 8 + 31 * 24 + 8;
   static GroupContextFixture groups;

@@ -215,7 +215,7 @@ class SeriesActivity final : public Activity {
   }
   Rect retryButton() const {
     const auto s = safe();
-    return Rect{s.x + seriesScale(16), seriesTop() + seriesScale(98), seriesScale(150), seriesScale(50)};
+    return Rect{s.x + seriesScale(16), seriesTop() + seriesScale(80), seriesScale(150), seriesScale(50)};
   }
   Rect downloadButton() const {
     const auto s = safe();
@@ -441,7 +441,7 @@ class SeriesActivity final : public Activity {
                             : members.availability == Availability::NotSaved ? tr(STR_SERIES_NOT_SAVED)
                             : members.availability == Availability::Ready    ? tr(STR_SERIES_EMPTY)
                                                                              : tr(STR_SERIES_PAGE_ERROR);
-      text(Rect{s.x + seriesScale(16), seriesTop() + seriesScale(20), s.width - seriesScale(32), seriesScale(100)},
+      text(Rect{s.x + seriesScale(16), seriesTop() + seriesScale(36), s.width - seriesScale(32), seriesScale(40)},
            message);
       if (series_.retryEnabled()) {
         const auto retry = retryButton();
@@ -892,19 +892,19 @@ class SeriesActivity final : public Activity {
           std::snprintf(buffer, sizeof(buffer), "%s", state);
       }
       if (choice) {
-        BookSyncPresentation::choicePill(renderer, chrome(), Rect{row.x, row.y, row.width, contentHeight}, itemTitle,
-                                         buffer, !CROSSINK_APP_CAP_TOUCH && focus_ == i);
-      } else {
-        const int detailWidth = std::min(row.width * 55 / 100, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, buffer));
-        const int textY = row.y + (contentHeight - smallLine()) / 2;
-        text(Rect{row.x + seriesScale(5), textY, row.width - detailWidth - seriesScale(22), smallLine()}, itemTitle,
-             true, BOOKSYNC_LABEL_FONT_ID);
-        text(Rect{row.x + row.width - seriesScale(5) - detailWidth,
-                  textY + renderer.getFontAscenderSize(BOOKSYNC_LABEL_FONT_ID) -
-                      renderer.getFontAscenderSize(BOOKSYNC_CAPTION_FONT_ID),
-                  detailWidth, smallLine()},
-             buffer, false, BOOKSYNC_CAPTION_FONT_ID);
+        // File/queue choices are compact table rows in F36c, not action pills.
+        renderer.drawRoundedRect(row.x, row.y, row.width, contentHeight, !CROSSINK_APP_CAP_TOUCH && focus_ == i ? 2 : 1,
+                                 CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? 0 : seriesScale(6), true);
       }
+      const int detailWidth = std::min(row.width * 55 / 100, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, buffer));
+      const int textY = row.y + (contentHeight - smallLine()) / 2;
+      text(Rect{row.x + seriesScale(5), textY, row.width - detailWidth - seriesScale(22), smallLine()}, itemTitle, true,
+           BOOKSYNC_LABEL_FONT_ID);
+      text(Rect{row.x + row.width - seriesScale(5) - detailWidth,
+                textY + renderer.getFontAscenderSize(BOOKSYNC_LABEL_FONT_ID) -
+                    renderer.getFontAscenderSize(BOOKSYNC_CAPTION_FONT_ID),
+                detailWidth, smallLine()},
+           buffer, false, BOOKSYNC_CAPTION_FONT_ID);
       if (!choice)
         renderer.drawLine(row.x, row.y + row.height - seriesScale(2), row.x + row.width,
                           row.y + row.height - seriesScale(2));
@@ -928,11 +928,8 @@ class SeriesActivity final : public Activity {
     for (uint8_t i = 0; i < actionCount(); ++i) {
       const auto a = actionRect(i);
       const bool disabled = series_.scene() == SeriesScene::Count && i == 1 && !series_.countValid();
-      const bool primary = series_.scene() == SeriesScene::Count    ? i == 1
-                           : series_.scene() == SeriesScene::Review ? i == 0
-                                                                    : false;
       action(a, actionLabel(i, buffer, sizeof(buffer)),
-             !CROSSINK_APP_CAP_TOUCH && series_.scene() != SeriesScene::Count && focus_ == rows + i, disabled, primary);
+             !CROSSINK_APP_CAP_TOUCH && series_.scene() != SeriesScene::Count && focus_ == rows + i, disabled);
     }
   }
   bool prepareCovers() {
@@ -1136,6 +1133,7 @@ class SeriesActivity final : public Activity {
       requestUpdate();
   }
 #ifdef SIMULATOR
+  int scenarioScene() const { return static_cast<int>(series_.scene()); }
   bool scenarioInvariant() {
     if (!focusable(focus_) || !textGeometryInvariant()) return false;
     if (series_.scene() == SeriesScene::Page && series_.members().count) {
@@ -1150,6 +1148,20 @@ class SeriesActivity final : public Activity {
       if (sheetRow(last).y + rowHeight() + seriesScale(6) > actionRect(0).y) {
         LOG_ERR("BSS", "Series list window overlaps action area");
         return false;
+      }
+      for (uint8_t i = scroll_; i < rowCount() && i < scroll_ + visibleRows(); ++i) {
+        const auto state = series_.flow().queue.items[i].state;
+        const bool choice = series_.scene() == SeriesScene::Files ||
+                            (series_.scene() == SeriesScene::Queue && state != SeriesItemState::Complete &&
+                             state != SeriesItemState::Unsupported);
+        if (choice) {
+          const auto row = sheetRow(i);
+          // A six-pixel table corner reaches the top edge here; a capsule does not.
+          if (!renderer.isPixelBlack(row.x + seriesScale(8), row.y)) {
+            LOG_ERR("BSS", "Series table row has action-pill geometry");
+            return false;
+          }
+        }
       }
     }
 
@@ -1285,6 +1297,7 @@ void seriesScenarioBeginGeometry() {
 bool seriesScenarioInvariant() {
   return scenarioActivity ? scenarioActivity->scenarioInvariant() : textGeometryInvariant();
 }
+int seriesScenarioScene() { return scenarioActivity ? scenarioActivity->scenarioScene() : -1; }
 void seriesScenarioGeometry(const char* path) {
   FILE* file = std::fopen(path, "wb");
   if (!file) {

@@ -2,8 +2,13 @@
 
 Base: `origin/main` = `06e66e2fd`. Approved source: Orbify
 `origin/feature/0.12.1:docs/design/booksync-firmware/f36{a-library,c-series}.html`.
-All 30 F36a and 32 F36c articles were read before building. Captures and
-maintainer approval remain required; automated geometry checks are not approval.
+All 30 F36a and 32 F36c articles were read before building; the initial gap
+table was committed as `59bbd7dd3` before any build or implementation.
+**60 presentation matches; 2 conflicting-spec blockers.** A match means the
+production renderer presents the normalized Library fixture with the approved
+content, controls and layout within device-safe bounds. It does not assert that
+the live provider publishes every fixture value, or grant maintainer approval.
+See the cross-cutting live-data and approval blockers below.
 
 ## Existing work reviewed before implementation
 
@@ -24,69 +29,113 @@ an empty catalog or filled with invented counts/books. A complete zero-result
 list uses the approved real empty state. The reported device photo alone does
 not establish which Library publication was available.
 
-## Gap table (initial source audit, before builds)
+## Gap table (current capture audit)
 
 | Mockup id | Production drawing owner | Verdict | Device notes |
 | --- | --- | --- | --- |
-| `library` | `src/booksync/system/CatalogScreen.cpp:361` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `library-browse` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `library-offline` | `src/booksync/system/CatalogScreen.cpp:361` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `library-missing` | `src/booksync/system/CatalogScreen.cpp:361` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `library-loading` | `src/booksync/system/CatalogScreen.cpp:361` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `library-error` | `src/booksync/system/CatalogScreen.cpp:361` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `authors` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-groups` | `src/booksync/system/CatalogScreen.cpp:608` | differs: routes through the F36c cover-group context instead of the F36a grouped book list | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `on-card` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `lists` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `scope` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `list-page` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `list-back` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `list-empty` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `list-missing` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `list-incomplete` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `list-error` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `lists-unsupported` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `download-options` | `src/booksync/system/CatalogScreen.cpp:803` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `download-offline` | `src/booksync/system/CatalogScreen.cpp:803` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `download-preparing` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `download-progress` | `src/booksync/system/CatalogScreen.cpp:803` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `download-unknown` | `src/booksync/system/CatalogScreen.cpp:803` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `download-failed` | `src/booksync/system/CatalogScreen.cpp:803` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `download-canceled` | `src/booksync/system/CatalogScreen.cpp:803` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `download-unsupported` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `download-login` | `src/booksync/system/CatalogScreen.cpp:803` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `download-space` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `download-access` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `list-saved` | `src/booksync/system/CatalogScreen.cpp:608` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-group-context` | `src/booksync/system/CatalogScreen.cpp:487` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-ready` | `src/booksync/system/SeriesScreen.cpp:438` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-offline` | `src/booksync/system/SeriesScreen.cpp:438` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-incomplete` | `src/booksync/system/SeriesScreen.cpp:438` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-saved` | `src/booksync/system/SeriesScreen.cpp:438` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-unknown` | `src/booksync/system/SeriesScreen.cpp:438` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-loading` | `src/booksync/system/SeriesScreen.cpp:438` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-not-saved` | `src/booksync/system/SeriesScreen.cpp:438` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-empty` | `src/booksync/system/SeriesScreen.cpp:438` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-error` | `src/booksync/system/SeriesScreen.cpp:438` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-preview` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-offline-preview` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-gap` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-preview-ten` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-count` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-count-invalid` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-files` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-review` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-connect-failed` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-file-unavailable` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-preview-error` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-incomplete-notice` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-unavailable` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-no-eligible` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-queue` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-paused` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-auth` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-resume` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-file-error` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-row-canceled` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-canceled` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
-| `series-complete` | `src/booksync/system/SeriesScreen.cpp:709` | differs: visual audit/captures pending; existing production renderer and fixture cover this state | X4 Pro: touch; compare approved crop. X3: Text-only covers; physical focus and Back. |
+| `library` | `src/booksync/system/CatalogScreen.cpp:361` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `library-browse` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `library-offline` | `src/booksync/system/CatalogScreen.cpp:361` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `library-missing` | `src/booksync/system/CatalogScreen.cpp:361` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `library-loading` | `src/booksync/system/CatalogScreen.cpp:361` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `library-error` | `src/booksync/system/CatalogScreen.cpp:361` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `authors` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-groups` | `src/booksync/system/CatalogScreen.cpp:489` | blocked: F36a grouped-list design conflicts with F36c cover-card entry; decision 1 | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `on-card` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `lists` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `scope` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |
+| `list-page` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |
+| `list-back` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. Page count follows published total and actual five-row capacity; mockup sample arithmetic is illustrative. |
+| `list-empty` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `list-missing` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `list-incomplete` | `src/booksync/system/CatalogScreen.cpp:489` | blocked: F36a grouped-list design conflicts with F36c cover-card entry; decision 1 | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `list-error` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `lists-unsupported` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-options` | `src/booksync/system/CatalogScreen.cpp:805` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-offline` | `src/booksync/system/CatalogScreen.cpp:805` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-preparing` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-progress` | `src/booksync/system/CatalogScreen.cpp:805` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-unknown` | `src/booksync/system/CatalogScreen.cpp:805` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-failed` | `src/booksync/system/CatalogScreen.cpp:805` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-canceled` | `src/booksync/system/CatalogScreen.cpp:805` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-unsupported` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-login` | `src/booksync/system/CatalogScreen.cpp:805` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-space` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `download-access` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `list-saved` | `src/booksync/system/CatalogScreen.cpp:610` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-group-context` | `src/booksync/system/CatalogScreen.cpp:489` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-ready` | `src/booksync/system/SeriesScreen.cpp:438` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-offline` | `src/booksync/system/SeriesScreen.cpp:438` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-incomplete` | `src/booksync/system/SeriesScreen.cpp:438` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-saved` | `src/booksync/system/SeriesScreen.cpp:438` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-unknown` | `src/booksync/system/SeriesScreen.cpp:438` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-loading` | `src/booksync/system/SeriesScreen.cpp:438` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-not-saved` | `src/booksync/system/SeriesScreen.cpp:438` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-empty` | `src/booksync/system/SeriesScreen.cpp:438` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-error` | `src/booksync/system/SeriesScreen.cpp:438` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-preview` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-offline-preview` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-gap` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-preview-ten` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-count` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-count-invalid` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-files` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-review` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-connect-failed` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-file-unavailable` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-preview-error` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-incomplete-notice` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-unavailable` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-no-eligible` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-queue` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-paused` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-auth` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-resume` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-file-error` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-row-canceled` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-canceled` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+| `series-complete` | `src/booksync/system/SeriesScreen.cpp:709` | matches (normalized fixture; capture approval pending) | X4 Pro: touch. X3: text-only covers, Prev/Next focus, Select and Back. |
+
+## Decisions required before acceptance
+
+1. **Conflicting Series entry designs.** F36a `series-groups` and
+   `list-incomplete` specify three compact groups, filtering/removing grouping,
+   and a “Not in a series” group. F36c `series-group-context` specifies two
+   four-cover cards at the same entry. The merged #74 implementation routes
+   every Series group location through the latter (`Catalog.h:62`,
+   `CatalogScreen.cpp:1129`). Maintainer must choose precedence or approve
+   distinct entry routes. This PR retains the existing F36c route while the
+   decision is pending; it does not call those two F36a states matched.
+2. **Ready presentation is not live provider proof.** The native facade
+   (`src/booksync/services/Library.cpp:343`) publishes local-file counts and,
+   when selected, the saved remote book total. It does not currently populate
+   `CatalogSummary` author/series/collection/linked totals. Saved query metadata
+   explicitly declines complete series coverage
+   (`src/booksync/services/Queries.cpp:603`), and the native file index cannot
+   substitute for server membership. The supplied photo is a real missing-data
+   state, not proof of an empty library. Maintainer must decide the source
+   completeness contract for those totals and whether partial coverage should
+   have a separately approved label. No fabricated counts, books, source names,
+   credentials, or direct BookOrbit calls are added to the production UI.
+3. **Capture approval remains pending.** Review the external mockup/before/after
+   gallery before merging. The two supplemental empty/count cases also need
+   review; they reuse the approved translated empty-state wording. Simulator
+   geometry and builds cannot grant maintainer visual approval.
+
+## Changes and hardware verification
+
+The existing Library and Series owners are reused. A complete zero-row shelf
+now draws `No books here yet.`; unavailable collection metadata no longer prints
+`0 collections`. Saved-list rows use the mockup’s small rounded corners. Series
+Review/Start actions stay outlined; file/queue choices use compact rounded
+rectangles, and page error/Retry spacing follows F36c. There are no new runtime
+allocations, persistent fields, network calls or second framebuffers.
+
+Maintainer-only hardware follow-up (agents have not touched any device): on
+X4 Pro open Library with a saved catalog, then Authors, On card, saved lists and
+Series. Check rows, count subtitles, chooser corners and outlined Review/Start;
+Back must restore the originating list/page/focus. With a complete zero-result
+source, shelves show real empty text; missing data retains the approved Retry
+state. On X3 repeat with Prev/Next, Select and Back, checking text-only shelves
+and readable focus. Leave an active download via Back and confirm it cannot
+later auto-open over another screen. No EPUB cache reset is needed.

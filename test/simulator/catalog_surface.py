@@ -27,14 +27,14 @@ with tempfile.TemporaryDirectory(prefix='booksync-catalog-') as directory:
     assert requests, 'missing allocation bounds'
     peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     (out/'metrics.json').write_text(json.dumps({
-        'states':30,'seconds':round(time.monotonic()-start,3),
+        'states':32,'seconds':round(time.monotonic()-start,3),
         'peak_native_rss_bytes':int(peak if sys.platform=='darwin' else peak*1024),
         'bounded_ui_requested_bytes':max(int(a)+int(b) for a,b in requests),
         'internal_heap':'unavailable on native simulator',
         'largest_block':'unavailable on native simulator',
         'task_stack_watermark':'unavailable on native simulator',
         'hardware_acceptance':False},indent=2)+'\n')
-    assert len(list(out.glob('*.pgm'))) == 30
+    assert len(list(out.glob('*.pgm'))) == 32
     assert all(p.stat().st_size>1000 for p in out.glob('*.pgm'))
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
 # Check actual panel pixels: numbered covers must be flat gray with black
@@ -62,4 +62,14 @@ if profile != 'simulator-X3':
     print('Native gray placeholders: three flat fills and crisp black digits PASS')
 from catalog_geometry import check
 check(out)
-print(f'F36a {profile}: 30 approved states PASS')
+
+# A complete zero result has real empty copy; an unknown collection total never
+# masquerades as zero. These checks inspect the production text trace.
+empty = json.loads((out/'library-empty.geometry.json').read_text())
+labels = [v['label'] for v in empty['texts']]
+assert labels.count('No books here yet.') == 2, labels
+assert not any('Not saved' in x or '—' in x for x in labels), labels
+unknown = json.loads((out/'library-counts-unknown.geometry.json').read_text())
+assert not any('collections' in v['label'] for v in unknown['texts'])
+assert log.count('Catalog Back PASS:') == 32
+print(f'F36a {profile}: 30 approved states + 2 empty/count cases / every Back PASS')

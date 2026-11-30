@@ -441,6 +441,8 @@ class CatalogActivity final : public Activity {
         hit(catalogRect(25, top + 105, 180, 50), control);
         continue;
       }
+      // Ready with no rows is a complete empty shelf, not missing data.
+      if (!span->count) text(catalogRect(27, top + 76, 420, 28), tr(STR_CATALOG_EMPTY), 18);
       for (uint8_t i = 0; i < span->count && i < 4 && span->first + i < window.count; ++i) {
         const auto& book = window.rows[span->first + i];
         const auto item =
@@ -471,7 +473,7 @@ class CatalogActivity final : public Activity {
       icon(tile, n);
       number(catalogRect(x + 11, y + 34, 190, 36), counts[n]);
       const char* subtitle = n == 0 || n == 3 ? tr(STR_CATALOG_BOOKS_UNIT) : tr(STR_HOME_BROWSE);
-      if (!n) {
+      if (!n && summary.collections.availability == Availability::Ready) {
         std::snprintf(
             label, sizeof(label),
             summary.collections.value == 1 ? tr(STR_CATALOG_COLLECTION_ONE_FORMAT) : tr(STR_CATALOG_COLLECTIONS_FORMAT),
@@ -734,7 +736,7 @@ class CatalogActivity final : public Activity {
         const int y = 106 + i * 72;
         const auto row = catalogRect(16, y, 448, 60);
         textContainer_ = row;
-        renderer.drawRect(row.x, row.y, row.width, row.height, 1, true);
+        renderer.drawRoundedRect(row.x, row.y, row.width, row.height, 1, catalogPixels(8), true);
         if (catalogFocused(i)) paintCatalogFocus(row);
         const auto& source = catalog_->catalogSourcesValue().rows[i];
         text(catalogRect(29, y + 20, 255, 24), source.title.data(), 18);

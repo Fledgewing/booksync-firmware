@@ -80,8 +80,8 @@ def back_link_violations(data, width, height, pixels):
 
 def check(directory):
     paths = sorted(Path(directory).glob('*.geometry.json'))
-    if len(paths) != 30:
-        raise AssertionError(f'expected 30 production scene traces, got {len(paths)}')
+    if len(paths) != 32:
+        raise AssertionError(f'expected 32 production scene traces, got {len(paths)}')
     errors = []
     boxes = controls = 0
     for path in paths:

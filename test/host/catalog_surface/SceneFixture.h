@@ -37,7 +37,9 @@ inline constexpr const char* names[] = {"library",
                                         "download-login",
                                         "download-space",
                                         "download-access",
-                                        "list-saved"};
+                                        "list-saved",
+                                        "library-empty",
+                                        "library-counts-unknown"};
 inline constexpr const char* shelfTitles[] = {"Glasswater", "Paper Coast", "Quiet Harbour", "Moon Atlas"};
 inline constexpr const char* bookTitles[] = {"Glasswater", "The Paper Coast", "A Quiet Harbour", "Moon Atlas",
                                              "Winter Map"};
@@ -93,6 +95,11 @@ class SceneLibrary final : public Library {
     if (scene >= 3 && scene <= 5) {
       summary.books.availability = summary.authors.availability = summary.series.availability = Availability::NotSaved;
     }
+    if (scene == 30) {
+      summary.books.value = summary.authors.value = summary.series.value = 0;
+      summary.collections.value = 0;
+    }
+    if (scene == 31) summary.collections = {};
     choices = {};
     choices.availability = scene == 20   ? Availability::NotSaved
                            : scene == 25 ? Availability::Unsupported
@@ -152,9 +159,9 @@ class SceneLibrary final : public Library {
       span.availability = scene == 3   ? Availability::NotSaved
                           : scene == 5 ? Availability::Unavailable
                                        : Availability::Ready;
-      span.total = n ? 10020 : 24;
+      span.total = scene == 30 ? 0 : n ? 10020 : 24;
       span.bytes = sizeof(WindowSpan);
-      if (span.availability == Availability::Ready)
+      if (span.availability == Availability::Ready && scene != 30)
         for (uint8_t i = 0; i < 4; ++i) {
           auto& book = window.rows[window.count++];
           book.key = {summary.provenance, window.count};
@@ -307,6 +314,10 @@ class SceneLibrary final : public Library {
 };
 inline void arrange(CatalogSurface& ui, SceneLibrary& library) {
   const auto scene = library.scene;
+  if (scene >= 30) {
+    ui.pollCatalog();
+    return;
+  }
   if (scene == 1)
     ui.browseCatalogIndex();
   else if (scene == 6)

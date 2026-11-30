@@ -15,6 +15,7 @@ void seriesScenarioGeometry(const char* path);
 void seriesScenarioBeginGeometry();
 void seriesScenarioBack();
 bool seriesScenarioInvariant();  // Caller holds RenderLock after a completed paint.
+int seriesScenarioScene();       // -1 after Back has retired the foreground owner.
 void seriesScenarioBegin(bool count = false, const char* typed = nullptr);
 #endif
 }  // namespace booksync
