@@ -13,10 +13,13 @@
 #include <thread>
 
 #include "activities/Activity.h"
+#include "booksync/services/Account.h"
 #include "booksync/services/Connections.h"
 #include "booksync/services/OfflineLibrary.h"
+#include "booksync/services/ServerAdapter.h"
 #include "booksync/system/ConnectionsRuntime.h"
 #include "booksync/system/ConnectionsScreen.h"
+#include "booksync/system/LibrarySync.h"
 #include "booksync/system/NetworkPhase.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
@@ -53,10 +56,6 @@ inline bool hardware(const ConnectionWork& work, ConnectionView& out) {
       return false;  // Real radio HAL scan over simulator APs.
     case A::Join:
       if (std::strcmp(work.entry.password.data(), "qwertyui") == 0) typedPassword.store(true);
-      if (target == S::WifiCaptive) {
-        out.scene = S::WifiCaptive;
-        return true;
-      }
       return false;  // Real join and existing Wi-Fi credential store.
     case A::Save:
     case A::SkipSave:
@@ -196,6 +195,14 @@ inline bool tick() {
         if (letter < 8) {
           tap(10 + letter++);
           wait = 1;
+        } else if (letter == 8) {
+          tap(18);  // Add one extra character, then exercise the dock's delete.
+          ++letter;
+          wait = 1;
+        } else if (letter == 9) {
+          tap(29);
+          ++letter;
+          wait = 1;
         } else {
           capture(directory, "wifi-password-entered");
           phase = 3;
@@ -216,7 +223,7 @@ inline bool tick() {
       }
     } else if (phase == 3) {
       if (mappedInputManager.hasTouch()) {
-        tap(0);
+        tap(39);  // Dock's checkmark submits the same write-only input.
         phase = 4;
       } else if (buttonFocus) {
         release(mappedInputManager.menuButton(MappedInputManager::Button::Up));
@@ -289,6 +296,30 @@ inline bool tick() {
   if (stage == 0) {
     if (!activityManager.isCurrentActivityNamed("C1Parent")) return true;
     if (networkAdmission().busy()) return true;
+    static Account probeAccount{defaultServerAdapter()};
+    static bool configured = false;
+    if (state == unsigned(S::WifiCaptive) && !configured) {
+      const char* origin = std::getenv("BOOKSYNC_CONNECTIONS_LIBRARY_URL");
+      require(origin && *origin, "local configured Library health server supplied");
+      CredentialCapture credential;
+      char secret[] = "synthetic-health-only";
+      require(credential.capture(LoginKind::Acquisition, origin, "reader", secret, sizeof(secret) - 1),
+              "capture synthetic configured Library connector");
+      require(probeAccount.restoreLogin(credential, probeAccount.snapshot().ticket) == AuthError::None,
+              "restore connector through production adapter");
+      initializeLibrarySync(probeAccount, defaultServerAdapter());
+      auto account = library.accountView();
+      account.ticket = probeAccount.snapshot().ticket;
+      account.service = 1;
+      account.available = true;
+      publishAccountView(account);
+      require(library.selectService({account.ticket, 1}) == CommandStatus::Accepted,
+              "persist selected Library service");
+      configured = true;
+    } else if (state == unsigned(S::WifiForget) && configured) {
+      require(library.selectService({library.accountView().ticket, 0}) == CommandStatus::Accepted,
+              "no configured Library means no subsequent portal requests");
+    }
     desired.store(state);
     releaseWorker.store(true);
     setenv("CROSSPOINT_SIM_WIFI_NETWORKS", state == 1 ? "none" : "Reading room:-40:open;Book nook:-50:secured", 1);

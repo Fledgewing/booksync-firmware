@@ -34,6 +34,8 @@
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+- BookSync Connections keeps the sign-in QR while approval is pending on all readers and restores the Pro touch keyboard’s square dock, delete and confirm keys.
+
 - BookSync Connections detects captive portals through the configured Library server without third-party probes.
 
 - User-started Wi-Fi selection, clock sync, downloads and file transfers hold typed network service leases across nested screens. Foreground C3 Wi-Fi retains the display with small radio buffers; reading still refuses networking.

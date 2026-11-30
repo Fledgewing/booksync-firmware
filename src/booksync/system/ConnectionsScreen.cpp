@@ -69,13 +69,14 @@ class ConnectionsActivity final : public Activity {
     if (view.scene == S::PairScan) return 1;
     return 0;
   }
+  bool approvalPicture() const { return view.scene == S::PairScan || view.scene == S::PairUnapproved; }
   int actionHeight() const {
     const auto a = frame().actions(0, copy().count);
     const auto& last = a.buttons[copy().count - 1];
     return last.y + last.height;
   }
   int qrScale() const {
-    if (!qrReady || view.scene != S::PairScan) return 0;
+    if (!qrReady || !approvalPicture()) return 0;
     const auto f = frame();
     const int textHeight = kit::paragraphHeight(renderer, f, f.content().width, view.link.data(), kit::Type::Caption);
     const int room = f.footer().y - f.unit(12) - detailsTop() - f.unit(12) - textHeight - f.unit(22) -
@@ -85,7 +86,7 @@ class ConnectionsActivity final : public Activity {
   }
   int approvalDetails() const {
     const auto f = frame();
-    return qrReady && view.scene == S::PairScan
+    return qrReady && approvalPicture()
                ? (qr.size + 8) * qrScale() + f.unit(12) +
                      kit::paragraphHeight(renderer, f, f.content().width, view.link.data(), kit::Type::Caption) +
                      f.unit(22)
@@ -105,8 +106,8 @@ class ConnectionsActivity final : public Activity {
   }
   Rect keyboardBounds() const {
     const auto f = frame();
-    return Rect{f.content().x, (f.touch ? f.area.y + f.area.height : f.footer().y) - f.unit(184), f.content().width,
-                f.unit(172)};
+    return f.touch ? Rect{f.content().x, f.area.y + f.area.height - f.unit(130), f.content().width, f.unit(118)}
+                   : Rect{f.content().x, f.footer().y - f.unit(184), f.content().width, f.unit(172)};
   }
   Rect field() const { return frame().row(detailsTop()); }
   int actionTop() const {
@@ -128,11 +129,28 @@ class ConnectionsActivity final : public Activity {
     return fui::builtinKeyboardLayout(fui::KeyboardLayoutId::QwertyEn, shifted, symbols, false);
   }
   unsigned keyCount() const {
+    if (frame().touch) return 30;
     unsigned n = 0;
     for (unsigned r = 0; r < keys().rowCount; ++r) n += keys().rows[r].count;
     return n;
   }
   const fui::KeyboardKey* keyAt(unsigned index) const {
+    if (frame().touch) {
+      static constexpr fui::KeyboardKey period{".", ".", fui::KeyKind::Normal, fui::StateNormal, '.'};
+      if (index == 28) return &period;
+      if (index < 19) return &keys().rows[index < 10 ? 0 : 1].keys[index < 10 ? index : index - 10];
+      if (index >= 20 && index < 27) {
+        unsigned normal = 0;
+        const auto& line = keys().rows[2];
+        for (unsigned i = 0; i < line.count; ++i)
+          if (line.keys[i].kind == fui::KeyKind::Normal && normal++ == index - 20) return &line.keys[i];
+      }
+      const auto kind = index == 19 ? fui::KeyKind::Delete : index == 27 ? fui::KeyKind::Space : fui::KeyKind::Ok;
+      for (unsigned r = 0; r < keys().rowCount; ++r)
+        for (unsigned c = 0; c < keys().rows[r].count; ++c)
+          if (keys().rows[r].keys[c].kind == kind) return &keys().rows[r].keys[c];
+      return nullptr;
+    }
     for (unsigned r = 0; r < keys().rowCount; ++r) {
       const auto& line = keys().rows[r];
       if (index < line.count) return &line.keys[index];
@@ -142,6 +160,11 @@ class ConnectionsActivity final : public Activity {
   }
   Rect keyBounds(unsigned index) const {
     const auto b = keyboardBounds();
+    if (frame().touch) {
+      const int gap = frame().unit(5), height = frame().unit(36);
+      const int width = (b.width - gap * 9) / 10;
+      return Rect{b.x + int(index % 10) * (width + gap), b.y + int(index / 10) * (height + gap), width, height};
+    }
     const int height = b.height / keys().rowCount;
     for (unsigned r = 0; r < keys().rowCount; ++r) {
       const auto& line = keys().rows[r];
@@ -160,7 +183,7 @@ class ConnectionsActivity final : public Activity {
   static bool inside(Rect r, int x, int y) { return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height; }
   void prepareQr() {
     qrReady = false;
-    if (view.scene == S::PairScan && view.link[0]) {
+    if (approvalPicture() && view.link[0]) {
       qrReady = qrcode_getBufferSize(10) <= sizeof(qrBytes) &&
                 qrcode_initText(&qr, qrBytes, 10, ECC_LOW, view.link.data()) == 0;
       if (!qrReady) LOG_ERR("BSC", "Approval picture encoding failed");
@@ -408,6 +431,19 @@ class ConnectionsActivity final : public Activity {
     }
     int x = 0, y = 0;
     const bool tap = mappedInput.wasScreenTapped(x, y);
+    if (editing() && frame().touch) {
+      int holdX = 0, holdY = 0;
+      if (mappedInput.wasScreenLongPress(holdX, holdY)) {
+        // Keep all SDK letter/symbol sets accessible without adding controls
+        // to the approved dock: hold delete for symbols, confirm for case.
+        if (inside(keyBounds(19), holdX, holdY))
+          symbols = !symbols;
+        else if (inside(keyBounds(29), holdX, holdY))
+          shifted = !shifted;
+        requestUpdate();
+        return;
+      }
+    }
     if (view.scene == S::WifiList) {
       int holdX = 0, holdY = 0;
       if (mappedInput.wasScreenLongPress(holdX, holdY)) {
@@ -529,14 +565,29 @@ class ConnectionsActivity final : public Activity {
                             : key->value == fui::QWERTY_KEY_BACKSPACE ? tr(STR_ACCOUNT_DELETE)
                             : key->value == fui::QWERTY_KEY_ENTER     ? tr(STR_SELECT)
                                                                       : " ";
-        kit::outline(renderer, f, r, !f.touch && focus == keyboardStart() + i);
-        kit::text(renderer, f, r, label, kit::Type::Caption, true);
+        kit::outline(renderer, f, r, !f.touch && focus == keyboardStart() + i, !f.touch);
+        if (f.touch && (i == 19 || i == 29)) {
+          const int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+          if (i == 29) {
+            renderer.drawLine(cx - 7, cy, cx - 2, cy + 5);
+            renderer.drawLine(cx - 2, cy + 5, cx + 8, cy - 6);
+          } else {
+            renderer.drawLine(cx - 10, cy, cx - 4, cy - 7);
+            renderer.drawLine(cx - 4, cy - 7, cx + 9, cy - 7);
+            renderer.drawLine(cx + 9, cy - 7, cx + 9, cy + 7);
+            renderer.drawLine(cx + 9, cy + 7, cx - 4, cy + 7);
+            renderer.drawLine(cx - 4, cy + 7, cx - 10, cy);
+            renderer.drawLine(cx - 2, cy - 3, cx + 4, cy + 3);
+            renderer.drawLine(cx - 2, cy + 3, cx + 4, cy - 3);
+          }
+        } else
+          kit::text(renderer, f, r, f.touch && i == 27 ? " " : label, kit::Type::Caption, true);
 #ifdef SIMULATOR
         targets[i + 10] = r;
 #endif
       }
     }
-    if (qrReady && view.scene == S::PairScan) {
+    if (qrReady && approvalPicture()) {
       const int scale = qrScale();
       const int size = (qr.size + 8) * scale;
       const int left = f.content().x + (f.content().width - size) / 2 + 4 * scale;
@@ -558,7 +609,8 @@ class ConnectionsActivity final : public Activity {
     else if (extra())
       kit::pill(renderer, f, extraBounds(), tr(STR_CONNECTION_FORGET));
     if (editing() && f.touch) {
-      const int top = keyboardBounds().y - f.unit(44);
+      const int top = keyboardBounds().y - f.unit(62);
+      renderer.drawLine(f.area.x, top + f.unit(50), f.area.x + f.area.width - 1, top + f.unit(50));
       renderer.drawLine(f.area.x, top, f.area.x + f.area.width - 1, top);
       kit::text(renderer, f, Rect{f.content().x, top + f.unit(8), f.content().width / 2, f.unit(28)},
                 tr(STR_BOOKSYNC_FOOTER_HINT), kit::Type::Caption);
@@ -568,8 +620,9 @@ class ConnectionsActivity final : public Activity {
       kit::footer(renderer, f, tr(STR_CONNECTIONS), f.touch ? nullptr : tr(STR_SERIES_BUTTON_HINT));
 #ifdef SIMULATOR
     const auto& lastAction = a.buttons[copy().count - 1];
-    controlsFit = lastAction.y + lastAction.height <= f.footer().y &&
-                  (!rows() || row(rows() - 1).y + row(rows() - 1).height <= a.buttons[0].y);
+    controlsFit =
+        lastAction.y + lastAction.height <= (editing() && f.touch ? keyboardBounds().y - f.unit(62) : f.footer().y) &&
+        (!rows() || row(rows() - 1).y + row(rows() - 1).height <= a.buttons[0].y);
     targets[0] = a.buttons[0];
     targets[1] = copy().count > 1 ? a.buttons[1] : Rect{};
     targets[8] = extraBounds();
