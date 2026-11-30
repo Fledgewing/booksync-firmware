@@ -33,6 +33,7 @@
 #include "booksync/interface/StorageStatus.h"
 #include "booksync/interface/SyncWidget.h"
 #include "booksync/interface/TimeWidgets.h"
+#include "booksync/interface/Updates.h"
 #include "booksync/interface/Word.h"
 
 namespace booksync {
@@ -67,6 +68,8 @@ class Library {
   virtual void remindersActivity(ReminderActivity) {}
   virtual ReminderAuthorization remindersAuthorize(ReminderClaim) { return {}; }
   virtual Snapshot snapshot() const = 0;
+  virtual UpdateView updateView() const { return {}; }
+  virtual bool updateCommand(UpdateRequest) { return false; }
   virtual SleepView sleepView() const { return {}; }
   virtual void readPersonalWidgets(PersonalWidgetBatch& out) const { out.clear(); }
   virtual void readAchievements(AchievementWidget& out) const { out.clear(); }

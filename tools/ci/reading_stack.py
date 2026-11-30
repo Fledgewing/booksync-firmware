@@ -140,3 +140,6 @@ env.AddBuildMiddleware(bounded_reminder_frame, "*/RecoveryScreen.cpp")
 # Coordinator-approved read-only Storage shares C5's foreground frame bounds.
 env.AddBuildMiddleware(bounded_reading_frame, "*/services/StorageStatus.cpp")
 env.AddBuildMiddleware(bounded_reminder_frame, "*/StorageScreen.cpp")
+# C3 update selection is member storage, never a Release-sized stack temporary.
+env.AddBuildMiddleware(bounded_reading_frame, "*/UpdateFlow.cpp")
+env.AddBuildMiddleware(finish_frames, "*/system/Update.cpp")
