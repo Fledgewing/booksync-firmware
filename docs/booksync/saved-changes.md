@@ -38,8 +38,12 @@ The nine-state task requests a maintainer scope choice through the active sessio
 Validation: build and run `SavedChangesTest` from the native test CMake project.
 It exercises production journal generations, restart, uncertain attempts, stale
 commands, byte/entry capacity, rejection preservation and acknowledged retirement.
-The simulator first opens the boot-composed production service through Settings,
-then substitutes only the confirming remote/owner session for reconciliation.
+The simulator uses the boot-composed service, Library sync scheduler and admitted
+worker on every scene; only its private remote adapter is synthetic (the #112
+fixture pattern). The real SyncOwner reconciles two durable uncertain attempts.
+Back cancels/drains a held worker without changing its records. A second admitted
+run confirms records before capacity recovery. The full-queue path opens the real
+on-card Library and a saved text book, and checks its reading gate.
 The screen borrows non-reading admission with the same lifecycle pattern as #112,
 refuses admission over a retained reader, and paints Checking synchronously before
 the next loop can lend C3's sole framebuffer. Missing sync setup routes to the

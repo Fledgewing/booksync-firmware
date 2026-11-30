@@ -14,6 +14,7 @@
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/services/SyncOwner.h"
 #include "booksync/system/Bootstrap.h"
+#include "booksync/system/CatalogScreen.h"
 #include "booksync/system/LibrarySync.h"
 #include "booksync/system/NetworkPhase.h"
 #include "booksync/system/SavedChangesScreen.h"
@@ -152,6 +153,10 @@ inline bool tick() {
     RenderLock lock;
     Storage.mkdir("/.booksync");
     runtime.fill(20);
+    auto book = Storage.open("/saved.txt", O_WRONLY | O_CREAT | O_TRUNC);
+    constexpr char text[] = "Saved books remain readable.\nThis page is stored on the synthetic card.\n";
+    require(book && book.write(text, sizeof(text) - 1) == sizeof(text) - 1, "seed saved book");
+    require(book.close(), "saved book close");
     require(runtime.journal.attempt(1, LifecyclePhase::Match) == JournalResult::Ok, "uncertain one");
     require(runtime.journal.attempt(2, LifecyclePhase::Match) == JournalResult::Ok, "uncertain two");
   }
@@ -249,9 +254,29 @@ inline bool tick() {
   if (f == 208) {
     require(activityManager.isCurrentActivityNamed("Settings"), "saved Library Back returns to Settings");
     require(runtime.journal.pending() == 64, "browsing never evicts pending records");
-    LOG_INF(
-        "C2",
-        "BookSync C2 PASS: 6 production-runtime scenes, admitted worker/owner, Back cancellation; reset awaits scope");
+  }
+  if (f == 212) open();
+  if (f == 220) activate(1);
+  if (f == 222 && !mappedInputManager.hasTouch()) key(MappedInputManager::Button::Confirm);
+  if (f == 228) {
+    const auto* catalog = catalogSceneController();
+    if (!catalog || catalog->catalogVisibleRows() != 1) {
+      --frame;
+      return true;
+    }
+    key(MappedInputManager::Button::Confirm);
+  }
+  if (f == 236) {
+    if (!activityManager.isReaderActivity()) {
+      --frame;
+      return true;
+    }
+    require(networkAdmission().isReading(), "saved-book reading gate restored");
+    require(runtime.journal.pending() == 64 && runtime.adapter.calls.load() == 2,
+            "reading cannot evict or start another writer");
+    LOG_INF("C2",
+            "BookSync C2 PASS: 6 production-runtime scenes, admitted worker/owner, Back cancellation and saved-book "
+            "reading; reset awaits scope");
     std::_Exit(0);
   }
   return true;
