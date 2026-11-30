@@ -4630,7 +4630,9 @@
       "includes": [
         "Arduino.h",
         "WiFi.h",
-        "cstdint"
+        "cstddef",
+        "cstdint",
+        "cstdio"
       ],
       "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
       "role": "retained-runtime"
