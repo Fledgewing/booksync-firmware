@@ -7384,8 +7384,8 @@
       "evidence": "docs/booksync/parity-home-widgets-editor.md: | f35a/remove-shelf | `src/booksync/system/Bootstrap.cpp:3846` / `:4076` | matches: captured native layout and state | X4: disjoint control bands, 2\u00d73 page actions; Keep precedes Remove. X3: retained text/button editor and Settings Back. | Classic capture runner does not emit the confirmation framebuffer; unavailable for this state.",
       "before": {
         "pro": {
-          "path": "before/x4-pro-simulator/editor/remove-confirm.pgm",
-          "note": "Actual base editor; absent error-route snapshots use the old Add picker entry."
+          "path": "before/x4-pro-simulator/editor/edit-grid.pgm",
+          "note": "Actual base editor entry; base runner does not emit a remove confirmation. Repeated navigation baseline, not an old confirmation screen."
         }
       },
       "mockups": {

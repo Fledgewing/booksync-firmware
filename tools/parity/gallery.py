@@ -248,7 +248,7 @@ def write_gallery(out, spec, rows, provenance):
              f'<h1>{esc(spec["title"])}</h1><p>Head <code>{provenance["head"]}</code> · base <code>{provenance["base"]}</code></p>',
              '<p>Mockup | before (actual base framebuffer) | X4 Pro | X3 | Classic where available. Native pixels are never resized in the files. Browser/native font rasterization and synthetic fixture values are judged separately from layout, copy and controls. Capability alternatives and absent old routes are labeled.</p>',
              '<p>' + esc(json.dumps(counts)) + ' · <a href="manifest.json">Manifest and per-row review basis</a> · <a href="provenance.json">Provenance</a></p>',
-             '<nav>' + ''.join(f'<a href="#{esc(r["id"])}">{esc(r["id"])}</a>' for r in rows) + '</nav>']
+             f'<details><summary>Jump to a state ({len(rows)})</summary><nav>' + ''.join(f'<a href="#{esc(r["id"])}">{esc(r["id"])}</a>' for r in rows) + '</nav></details>']
     for row in rows:
         review = row["review"]
         parts.append(f'<section id="{esc(row["id"])}"><h2>{esc(row["id"])} · <span class="{review["status"]}">{review["status"]}</span></h2><p>{esc(review["basis"])}</p><div class="strip">')
