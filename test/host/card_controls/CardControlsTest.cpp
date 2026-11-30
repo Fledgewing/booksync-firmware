@@ -167,3 +167,16 @@ TEST(CardControls, UnknownHealthWaitsAndHelpNeverSharesStorage) {
   EXPECT_FALSE(c.cardView().open);
   EXPECT_EQ(p.starts, 0u);
 }
+TEST(CardControls, UnavailableUsbCanPowerOffWithoutReservingCard) {
+  CardControls c;
+  Port p;
+  auto f = ready();
+  f.usb = false;
+  c.enterCard(f);
+  EXPECT_EQ(c.cardView().scene, CardScene::Available);
+  EXPECT_EQ(send(c, CardAction::PowerOff), CommandStatus::Accepted);
+  EXPECT_EQ(c.cardView().exit, CardExit::PowerOff);
+  EXPECT_FALSE(c.cardView().open);
+  EXPECT_FALSE(p.held);
+  EXPECT_EQ(p.starts, 0u);
+}

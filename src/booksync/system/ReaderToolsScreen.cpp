@@ -50,7 +50,7 @@ class ReaderToolsActivity final : public Activity {
   uint8_t focus = 0, picked = 0;
   uint64_t painted = 0;
   unsigned scanBudget = 0;
-  mutable char titleText[128]{};
+  mutable char titleText[128]{}, bodyText[192]{};
   kit::Frame toolFrame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   static bool toolCatalog(void* c, uint16_t page, ReaderToolsView& v) {
     auto& self = *static_cast<ReaderToolsActivity*>(c);
@@ -232,7 +232,12 @@ class ReaderToolsActivity final : public Activity {
         return tr(STR_C4_RT_DICTIONARY_EMPTY_BODY);
       case S::DictionaryLookup:
       case S::SearchEntry:
+        return memo.title.data();
       case S::SearchMatches:
+        if (memo.limited) {
+          std::snprintf(bodyText, sizeof(bodyText), "%s\n%s", memo.title.data(), tr(STR_C4_RT_PARTIAL));
+          return bodyText;
+        }
         return memo.title.data();
       case S::DictionaryNoMatch:
         return tr(STR_C4_RT_DICTIONARY_NO_MATCH_BODY);
@@ -500,11 +505,23 @@ class ReaderToolsActivity final : public Activity {
     for (uint8_t i = 0; i < 40; ++i) toolTargets[i] = i < toolCount() ? toolControl(i) : Rect{};
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE), nullptr, false, tr(STR_C4_RT_BOOK));
-    const char* cap =
-        I18N.get(toolEntry() ? StrId::STR_C4_RT_SEARCH_ENTRY_CAP
-                 : memo.scene == S::SearchProgress || memo.scene == S::DictionaryLookup ? StrId::STR_C4_PLEASE_WAIT
-                 : memo.scene == S::DictionaryError || memo.scene == S::SearchError     ? StrId::STR_C4_ATTENTION
-                                                                                        : StrId::STR_C4_READY);
+    static constexpr StrId tags[] = {StrId::STR_C4_READY,
+                                     StrId::STR_C4_READY,
+                                     StrId::STR_C4_RT_DICTIONARY_EMPTY_CAP,
+                                     StrId::STR_C4_PLEASE_WAIT,
+                                     StrId::STR_C4_RT_DICTIONARY_EMPTY_CAP,
+                                     StrId::STR_C4_ATTENTION,
+                                     StrId::STR_C4_CHOICE,
+                                     StrId::STR_C4_READY,
+                                     StrId::STR_C4_ENTER_DETAILS,
+                                     StrId::STR_C4_PLEASE_WAIT,
+                                     StrId::STR_C4_RT_DICTIONARY_EMPTY_CAP,
+                                     StrId::STR_C4_ATTENTION,
+                                     StrId::STR_C4_RT_SEARCH_UNSUPPORTED_CAP,
+                                     StrId::STR_C4_CHOICE,
+                                     StrId::STR_C4_READY,
+                                     StrId::STR_C4_ENTER_DETAILS};
+    const char* cap = I18N.get(tags[unsigned(memo.scene)]);
     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, cap);
     kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(26), c.width, f.unit(140)}, toolTitle(), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, toolBodyTop(), c.width, f.unit(250)}, toolBody());

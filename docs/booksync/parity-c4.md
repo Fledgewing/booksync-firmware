@@ -27,7 +27,7 @@ painting. Paint uses cached projections. No UI calls a server adapter.
 - USB reserves storage, drains sync/network users, releases cached SD fonts,
   hands the card to HAL, and returns through the retained flush/restart path.
   Failed flush retains host ownership. Missing/read-only/full checks have separate
-  states. The approved owned USB flow is Pro-only; Classic and X3 explain how
+  states. The owned USB flow follows the HAL capability on Pro and Classic; X3 explains how
   to remove the card. S3's existing native Settings escape remains available.
 - Fonts enumerate the existing registry in bounded pages and use the retained
   loader. Preparation is visibly deferred. Failure selects the built-in serif.
@@ -55,7 +55,7 @@ C4 pure services are compiled with the existing 256-byte stack-frame gate;
 native adapter frames are collected separately. Native simulator memory is not
 ESP32 heap/stack evidence.
 
-Focused host tests: 37 service/controller cases, plus 27 dictionary/DictZip cases.
+Focused host tests: 38 service/controller cases, plus 27 dictionary/DictZip cases.
 Language prefix generation, allocation and integration tests preserve schema
 hashes and byte-identical SD language caches. UI guard tests retain isolated
 compile/link and two offline boots; the only new public output-reference allowance
@@ -108,7 +108,7 @@ For USB, close reading first. Confirm Cancel leaves normal card access; start
 transfer, attach a computer, inspect the drive, request disconnect, keep connected,
 then disconnect/eject and verify Home and the saved library after restart. Check
 missing, write-protected and nearly full cards without changing existing books.
-On Classic/X3, the owned card screen must offer card-removal instructions instead.
+On Classic, repeat the transfer with button input. X3 must offer card-removal instructions instead.
 
 On every profile: select a saved SD font, check fallback for a damaged font, and
 return to the same reading page. Use a small StarDict dictionary for found,
