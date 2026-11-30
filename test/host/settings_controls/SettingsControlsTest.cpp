@@ -156,3 +156,18 @@ TEST(SettingsControls, AllGroupsRoundTripWithoutClobberingOthers) {
   EXPECT_EQ(live.lightStart, 1140);
   EXPECT_TRUE(live.restoreLight);
 }
+
+TEST(SettingsControls, RoundtripRetainedShortcutOutsideOwnedChoices) {
+  SettingsValues live{};
+  live.backAction = 16;
+  SettingsControls s;
+  Store store;
+  s.enterControls(live);
+  auto r = request(s, SettingsGroup::Shortcuts);
+  EXPECT_EQ(s.submitControls(r), CommandStatus::Accepted);
+  EXPECT_TRUE(s.workControls(live, store.port()));
+  EXPECT_EQ(s.controlView().saved.backAction, 16);
+  r = request(s, SettingsGroup::Shortcuts);
+  r.draft.backAction = 29;
+  EXPECT_NE(s.submitControls(r), CommandStatus::Accepted);
+}
