@@ -10659,6 +10659,13 @@
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
       "role": "interface"
     },
+    "src/booksync/interface/CardControls.h": {
+      "includes": [
+        "cstdint"
+      ],
+      "rationale": "C4 bounded value contract and independently tested deferred-write service. UI has no native storage or hardware access.",
+      "role": "interface"
+    },
     "src/booksync/interface/CatalogView.h": {
       "rationale": "F36a approved compact Library/list projection and foreground navigation. Public bounded values/intents only in UI; composition root owns the activity, mapped input, cached painting and optional S3 thumbnails. No transport or competing writer.",
       "role": "interface"
@@ -10796,7 +10803,14 @@
         "array",
         "cstdint"
       ],
-      "rationale": "C4 bounded settings transaction contract; service owns validation and defers storage to a checked main-loop port.",
+      "rationale": "C4 bounded value contract and independently tested deferred-write service. UI has no native storage or hardware access.",
+      "role": "interface"
+    },
+    "src/booksync/interface/SettingsSecurity.h": {
+      "includes": [
+        "cstdint"
+      ],
+      "rationale": "C4 bounded value contract and independently tested deferred-write service. UI has no native storage or hardware access.",
       "role": "interface"
     },
     "src/booksync/interface/Sleep.h": {
@@ -11502,6 +11516,22 @@
       "rationale": "Bounded Library-facing measured battery publication and approved card.",
       "role": "services"
     },
+    "src/booksync/services/CardControls.cpp": {
+      "includes": [
+        "CardControls.h",
+        "Logging.h"
+      ],
+      "rationale": "C4 bounded value contract and independently tested deferred-write service. UI has no native storage or hardware access.",
+      "role": "services"
+    },
+    "src/booksync/services/CardControls.h": {
+      "includes": [
+        "booksync/interface/CardControls.h",
+        "booksync/interface/Commands.h"
+      ],
+      "rationale": "C4 bounded value contract and independently tested deferred-write service. UI has no native storage or hardware access.",
+      "role": "services"
+    },
     "src/booksync/services/CatalogJobs.cpp": {
       "rationale": "F21 scoped catalog generations and refresh leases; worker-only F16 streaming through F11 admission into F13 snapshots, with F12 presentation retirement kept independent.",
       "role": "services"
@@ -11938,7 +11968,7 @@
         "Logging.h",
         "SettingsControls.h"
       ],
-      "rationale": "C4 bounded settings transaction contract; service owns validation and defers storage to a checked main-loop port.",
+      "rationale": "C4 bounded value contract and independently tested deferred-write service. UI has no native storage or hardware access.",
       "role": "services"
     },
     "src/booksync/services/SettingsControls.h": {
@@ -11946,7 +11976,24 @@
         "booksync/interface/Commands.h",
         "booksync/interface/SettingsControls.h"
       ],
-      "rationale": "C4 bounded settings transaction contract; service owns validation and defers storage to a checked main-loop port.",
+      "rationale": "C4 bounded value contract and independently tested deferred-write service. UI has no native storage or hardware access.",
+      "role": "services"
+    },
+    "src/booksync/services/SettingsSecurity.cpp": {
+      "includes": [
+        "Logging.h",
+        "SettingsSecurity.h"
+      ],
+      "rationale": "C4 bounded value contract and independently tested deferred-write service. UI has no native storage or hardware access.",
+      "role": "services"
+    },
+    "src/booksync/services/SettingsSecurity.h": {
+      "includes": [
+        "array",
+        "booksync/interface/Commands.h",
+        "booksync/interface/SettingsSecurity.h"
+      ],
+      "rationale": "C4 bounded value contract and independently tested deferred-write service. UI has no native storage or hardware access.",
       "role": "services"
     },
     "src/booksync/services/Sleep.cpp": {
