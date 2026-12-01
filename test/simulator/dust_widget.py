@@ -46,3 +46,11 @@ rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     'esp32_internal_free_bytes': None, 'esp32_largest_block_bytes': None,
     'esp32_stack_high_water_bytes': None}, indent=2))
 print(f'BookSync Gathering dust {profile}: {len(scenes)} independent scenes PASS')
+
+if profile != 'simulator-X3':
+    for scene in ('known','stale'):
+        pixels=(out/(scene+'.pgm')).read_bytes().split(b'\n',3)[3]
+        ink=[(x,y) for y in range(128,140) for x in range(433,449) if pixels[y*480+x]<128]
+        assert ink, 'Next chevron missing'
+        assert max(x for x,y in ink)-min(x for x,y in ink)<=3, 'Next must be a chevron, not a circular arrow'
+        assert max(y for x,y in ink)-min(y for x,y in ink)==6, 'Next chevron must remain complete'
