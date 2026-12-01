@@ -125,6 +125,7 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "booksync/system/Bootstrap.h"
 #include "booksync/system/LibrarySync.h"
+#include "booksync/system/SavedChangesRuntime.h"
 #include "components/UITheme.h"
 #include "components/icons/tablerFilledIcons.h"
 #include "fontIds.h"
@@ -2083,6 +2084,7 @@ void loop() {
   booksync::networkAdmissionTick();
   booksync::workBatteryCapture();
   booksync::librarySyncTick();
+  booksync::savedChangesTick(millis());
   if (quickLockWaitingForNetwork && booksync::networkDisplayReady() && !sleepWaitingForNetwork) {
     quickLockWaitingForNetwork = false;
     quickLockBadgeBackdrop.valid = false;

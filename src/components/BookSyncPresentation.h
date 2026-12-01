@@ -83,7 +83,7 @@ void choicePill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, co
 void row(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, const char* value,
          bool focused = false, bool chevron = false, bool selected = false);
 void actionPills(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused);
+                 const char* const* labels, int primary, int focused, bool specimenFocus = false);
 void drawActions(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused);
+                 const char* const* labels, int primary, int focused, bool specimenFocus = false);
 }  // namespace BookSyncPresentation

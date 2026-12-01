@@ -456,13 +456,15 @@ void choicePill(const GfxRenderer& r, const Frame& f, Rect b, const char* label,
   text(r, f, Rect{b.x + b.width - pad - valueWidth, b.y + 2, valueWidth, b.height - 4}, value, Type::Caption);
 }
 void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused) {
+                 const char* const* labels, int primary, int focused, bool specimenFocus) {
   // The retained helper owns shapes/focus and shared hit-test geometry; the
   // kit owns bounded typography, including long translated action labels.
   const char* empty[] = {"", "", "", ""};
   TouchActionButtons::draw(
       r, layout, empty, primary, focused, font(Type::Label),
-      f.textDevice ? TouchActionButtons::Appearance::Text : TouchActionButtons::Appearance::Rounded, f.touch,
+      f.textDevice ? (specimenFocus ? TouchActionButtons::Appearance::TextSpecimen : TouchActionButtons::Appearance::Text)
+                   : (specimenFocus ? TouchActionButtons::Appearance::RoundedSpecimen
+                                    : TouchActionButtons::Appearance::Rounded), f.touch,
       f.surface ? BookSyncStyle::ActionKind::Surface : BookSyncStyle::ActionKind::Screen);
   for (uint8_t i = 0; i < layout.count; ++i) {
     const auto b = layout.buttons[i];
@@ -475,8 +477,8 @@ void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons:
   }
 }
 void drawActions(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused) {
-  actionPills(renderer, frame, layout, labels, primary, focused);
+                 const char* const* labels, int primary, int focused, bool specimenFocus) {
+  actionPills(renderer, frame, layout, labels, primary, focused, specimenFocus);
 }
 }  // namespace BookSyncPresentation
 

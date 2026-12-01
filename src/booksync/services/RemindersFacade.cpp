@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "RemindersFacade.h"
 namespace booksync {
+void RemindersFacade::reloadSettings() {
+  if (delivery_) delivery_->retire();
+  delivery_.reset();
+  service_.retire(owner_);
+  pending_ = Pending::None;
+  ready_ = initialized_ = retireResponse_ = false;
+  due_ = {};
+  owner_ = token_ = 0;
+  ++events_.due;
+  work(now_);
+}
+
 void RemindersFacade::work(const ReminderNow& now, bool input) {
   const int64_t predictedWall =
       now_.wall + (now.elapsed >= now_.elapsed ? static_cast<int64_t>((now.elapsed - now_.elapsed) / 1000) : 0);

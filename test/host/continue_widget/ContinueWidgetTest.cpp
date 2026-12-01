@@ -106,6 +106,7 @@ TEST_P(ContinueSizes, TextAndActionsRemainInsideSupportedOrRetainedSize) {
   widgets::Continue::paint(canvas, {WidgetState::Known, &book, 1, 1, false}, values, box, true);
   ASSERT_GT(canvas.count, 0);
   int progressBottom = 0, resumeTop = box.height;
+  unsigned resumeControls = 0;
   for (unsigned i = 0; i < canvas.count; ++i) {
     const auto& command = canvas.commands[i];
     EXPECT_GE(command.box.x, 0);
@@ -116,12 +117,16 @@ TEST_P(ContinueSizes, TextAndActionsRemainInsideSupportedOrRetainedSize) {
     EXPECT_LE(command.box.y + command.box.h, box.height);
     if (command.kind == widgets::Drawing::Fill && command.radius == 0 && command.box.h < 10)
       progressBottom = command.box.y + command.box.h;
-    if (command.kind == widgets::Drawing::Border && command.radius == 24) {
+    // f40w .action: 23px radius, 50px minimum hit target. Require the
+    // control to exist so progress separation cannot pass vacuously.
+    if (command.kind == widgets::Drawing::Border && command.radius == 23) {
+      ++resumeControls;
       resumeTop = command.box.y;
       EXPECT_GE(command.box.w, 50);
       EXPECT_GE(command.box.h, 50);
     }
   }
+  EXPECT_EQ(resumeControls, 1u);
   EXPECT_LE(progressBottom, resumeTop);
 }
 INSTANTIATE_TEST_SUITE_P(MainAndRetainedCustomSizes, ContinueSizes,

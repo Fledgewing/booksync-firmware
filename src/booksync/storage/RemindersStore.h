@@ -13,8 +13,21 @@ class RemindersStore {
             [](void* p, const ReminderData& d) { return static_cast<RemindersStore*>(p)->save(d); }};
   }
 
+  RemindersPort ownedPort() {
+    return {this,
+            [](void* p, ReminderData& d) {
+              auto& self = *static_cast<RemindersStore*>(p);
+              return self.selectOwned() ? self.load(d) : ReminderStorage::Unreadable;
+            },
+            [](void* p, const ReminderData& d) {
+              auto& self = *static_cast<RemindersStore*>(p);
+              return self.selectOwned() && self.save(d);
+            }};
+  }
+
  private:
   PublishPaths paths_;
+  bool selectOwned();
   // One fixed record scratch, not a second resident schedule or task-stack copy.
   ReminderRecord scratch_{};
   static bool validate(FsFile&, void*);

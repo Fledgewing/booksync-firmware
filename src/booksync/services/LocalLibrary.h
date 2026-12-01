@@ -23,6 +23,8 @@ void bindLibrarySync(LibrarySyncPorts);
 // Main-loop adoption only after worker join, with rendering excluded. This
 // recovers a stable scoped projection; paint reads cached values only.
 void publishSyncCatalog(storage::ScopeView, DeliveryTicket, bool online, uint64_t lastCheckUtc = 0);
+class SavedChanges;
+void bindSavedChanges(SavedChanges*);
 class RemindersFacade;
 void publishBatteryHistoryDirectory(std::string_view);
 struct NativeWordRequest;
@@ -65,6 +67,7 @@ bool bindHomePersonalSources(PersonalHomeSources);
 bool bindHomeBookListSource(BookListSource, ReadingScope, uint16_t year);
 void leaveLocalLibrary();
 void workLocalLibrary();
+void reloadOwnedSettings();
 // Pure main-loop values; safe while a network lease owns storage. Never paint.
 using GlyphFaceProbe = bool (*)(uint32_t, void*);
 void workTimeWidgets(bool twelveHour = false, GlyphFaceProbe = nullptr, void* context = nullptr);

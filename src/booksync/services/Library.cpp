@@ -16,6 +16,7 @@
 #include "PersonalWorker.h"
 #include "Queries.h"
 #include "RemindersFacade.h"
+#include "SavedChanges.h"
 #include "SavedLookupPoolSource.h"
 #include "SdIndexSource.h"
 #include "WordWorker.h"
@@ -32,6 +33,7 @@
 #include "widgets/Sync.h"
 namespace booksync {
 namespace {
+SavedChanges* savedChangeService = nullptr;
 struct LocalQueryState {
   StoredQuerySource source;
   Queries worker;
@@ -50,7 +52,10 @@ struct LocalState {
                        "/.booksync/device.b"};
   storage::LayoutStore layout{
       {"/.booksync/home-layout.json", "/.booksync/home-layout.json.tmp", "/.booksync/home-layout.json.bak"},
-      Layout::deviceClass()};
+      Layout::deviceClass(),
+      nullptr,
+      nullptr,
+      true};
   LayoutEditor editor{};
   LayoutEdit edit{};
   LayoutEditResult editResult{};
@@ -222,6 +227,12 @@ void publishBuddy(LocalState& state) {
 }
 class OfflineLibrary final : public Library {
  public:
+  SavedChangesView savedChanges() const override {
+    return savedChangeService ? savedChangeService->savedChanges() : SavedChangesView{};
+  }
+  CommandStatus savedChangesAction(SavedChangesRequest request) override {
+    return savedChangeService ? savedChangeService->request(request) : CommandStatus::Unavailable;
+  }
   bool available = false;
   bool openRequested = false;
   BookRow lastBook{};
@@ -743,6 +754,7 @@ bool bindHomePersonalSources(PersonalHomeSources source) {
   local->requested = true;
   return true;
 }
+void bindSavedChanges(SavedChanges* service) { savedChangeService = service; }
 void bindLibrarySync(LibrarySyncPorts ports) { syncPorts = ports; }
 void publishSyncCatalog(storage::ScopeView scope, DeliveryTicket owner, bool online, uint64_t lastCheckUtc) {
   if (owner.owner != accountPresentation.ticket.owner || owner.epoch != accountPresentation.ticket.epoch ||
@@ -1217,5 +1229,17 @@ void invalidateLocalCapture() {
     local->dustPending = local->pending.dust;
     local->requested = local->pending.count != 0 || local->pending.personalWidgets || local->pending.dust;
   }
+}
+}  // namespace booksync
+
+namespace booksync {
+void reloadOwnedSettings() {
+  if (!local) return;
+  local->wantedPage = 0;
+  local->layoutPending = true;
+  local->edit = {};
+  local->editResult = {};
+  local->layout.load();
+  local->layout.projectDefault(local->page);
 }
 }  // namespace booksync

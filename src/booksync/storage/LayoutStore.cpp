@@ -2,6 +2,8 @@
 #include "LayoutStore.h"
 
 #include <Logging.h>
+
+#include "SettingsGeneration.h"
 namespace booksync::storage {
 bool LayoutStore::validateFile(FsFile& file, void* context) {
   auto& self = *static_cast<LayoutStore*>(context);
@@ -25,6 +27,7 @@ bool LayoutStore::validateFile(FsFile& file, void* context) {
 }
 LayoutSource LayoutStore::load() {
   selected_ = nullptr;
+  if (ownedSettings_ && !ownedSettings().paths(SettingsFile::Layout, paths_)) return LayoutSource::Default;
   switch (FilePublish::select(paths_, validateFile, this)) {
     case PublishedFile::Current:
       selected_ = paths_.current;
@@ -38,6 +41,7 @@ LayoutSource LayoutStore::load() {
   }
 }
 bool LayoutStore::save(LayoutInput input) {
+  if (ownedSettings_ && !ownedSettings().paths(SettingsFile::Layout, paths_)) return false;
   const bool validInput = validator_.validate(input, device_, spans_, context_);
   if (input.release && !input.release(input.context)) {
     LOG_ERR("BSL", "Cannot close layout input reader");

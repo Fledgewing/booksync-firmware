@@ -188,6 +188,27 @@ JournalResult LifecycleJournal::recover() {
   ready_ = true;
   return JournalResult::Ok;
 }
+JournalResult LifecycleJournal::usage(JournalUsage& output) {
+  output = {};
+  const auto result = recover();
+  if (result != JournalResult::Ok) return result;
+  JournalUsage value{bytes_, limits_.bytes, count_, 0, limits_.entries};
+  if (selected_) {
+    FsFile file = Storage.open(selected_, O_RDONLY);
+    bool ok = file && file.seekSet(Header);
+    for (uint16_t i = 0; ok && i < count_; ++i) {
+      RecordInfo r{};
+      ok = record(file, r);
+      if (ok) {
+        if (r.attempting) ++value.uncertain;
+        ok = file.seekSet(file.position() + r.prefix() + MaxCheckpoint);
+      }
+    }
+    if (!close(file) || !ok) return error(JournalResult::IoError);
+  }
+  output = value;
+  return JournalResult::Ok;
+}
 JournalResult LifecycleJournal::enqueue(const JournalEntry& entry, uint64_t& id) {
   if (!validEntry(entry)) return error(JournalResult::Invalid);
   const auto result = change(Change::Append, nextId_, entry, 0);
