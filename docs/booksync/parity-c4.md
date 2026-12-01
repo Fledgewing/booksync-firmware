@@ -264,3 +264,20 @@ the screen, and cross-PR screens are judged on the relevant stacked build.
 Only #120 is changed/pushed. Hardware follow-up (not performed): on X3 compare
 Choose/Open match and each settings/PIN/keyboard primary action with row/key
 focus, then move to the primary action and verify one arrow and an intact ring.
+
+
+### December 1 weight correction stack
+
+PR #120 now stacks on #130 at
+`e77f6b391ef2704ff6dd65a63570fd94505c23a0`. The shared Bold 700 row
+title and action roles are retained, with Regular 400 metadata/body/captions.
+C4 has no local font-weight override to remove: all five owned screen families
+use the shared row/action helpers; PIN digits, keyboard keys and calibration
+instructions retain their regular caption role as specified. The X3 primary
+action prefix and controller-owned focus remain unchanged.
+
+Font weight is explicitly judged in every visual pair under acceptance.md;
+only face/glyph shape is exempt. Hardware follow-up (not performed): compare
+row titles and action labels against regular trailing values on Pro, Classic
+and X3, including Dictionary and Search matches, then move focus and confirm
+labels retain their weight and exactly one X3 primary-action prefix.
