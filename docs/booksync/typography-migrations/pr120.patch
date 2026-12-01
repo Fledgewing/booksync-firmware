@@ -1,6 +1,6 @@
 --- a/src/booksync/system/ReaderToolsScreen.cpp
 +++ b/src/booksync/system/ReaderToolsScreen.cpp
-@@ -298,19 +298,10 @@
+@@ -298,18 +298,12 @@
             (memo.scene == S::SearchMatches && (memo.searchPage || memo.limited)) ||
             (memo.scene == S::DictionaryDefinition && (memo.definitionPage || memo.definitionMore));
    }
@@ -13,18 +13,18 @@
 -    auto f = toolFrame();
 -    return toolBodyTop() + kit::paragraphHeight(renderer, f, f.content().width, toolBody()) + f.unit(22);
 -  }
--  int toolActionsTop() const {
--    auto f = toolFrame();
--    return toolRowsTop() + toolRows() * f.unit(62) + f.unit(22);
--  }
 +  kit::Flow toolLayout() const { return kit::flow(renderer, toolFrame(), toolTitle(), toolBody(), toolRows()); }
 +  int toolBodyTop() const { return toolLayout().bodyY; }
 +  int toolRowsTop() const { return toolLayout().rowsY; }
-+  int toolActionsTop() const { return toolLayout().actionsY; }
+   int toolActionsTop() const {
+-    auto f = toolFrame();
+-    return toolRowsTop() + toolRows() * f.unit(62) + f.unit(22) + (toolEntry() && !f.touch ? f.unit(136) : 0);
++    const auto f = toolFrame();
++    return toolLayout().actionsY + (toolEntry() && !f.touch ? f.unit(136) : 0);
+   }
    uint8_t toolCount() const { return toolRows() + toolActionCount() + (toolEntry() ? 30 : toolPages() ? 2 : 0); }
    Rect toolControl(uint8_t i) const {
-     auto f = toolFrame();
-@@ -553,7 +544,7 @@
+@@ -552,7 +546,7 @@
                                       StrId::STR_C4_ENTER_DETAILS};
      const char* cap = I18N.get(tags[unsigned(memo.scene)]);
      kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, cap);
@@ -33,3 +33,14 @@
      kit::paragraph(renderer, f, Rect{c.x, toolBodyTop(), c.width, f.unit(250)}, toolBody());
      for (uint8_t i = 0; i < toolRows(); ++i) {
        const char* label = "";
+--- a/src/booksync/system/CardControlScreen.cpp
++++ b/src/booksync/system/CardControlScreen.cpp
+@@ -383,7 +383,7 @@
+       cardTargets[i] = i < cardActions() ? f.actions(cardActionsTop(), cardActions()).buttons[i] : Rect{};
+ #endif
+     kit::header(renderer, f, tr(STR_C4_SUBTITLE), nullptr, false,
+-                memo.scene == Scene::Returning ? tr(STR_C4_WAIT_HEADER) : nullptr, memo.scene != Scene::Returning);
++                memo.scene == Scene::Returning ? tr(STR_C4_WAIT_HEADER) : nullptr, memo.scene != Scene::Returning, memo.scene == Scene::Returning);
+     static constexpr StrId tags[] = {StrId::STR_C4_CHOICE,     StrId::STR_C4_PLEASE_WAIT,     StrId::STR_C4_WAITING,
+                                      StrId::STR_C4_READY,      StrId::STR_C4_CHOICE,          StrId::STR_C4_ATTENTION,
+                                      StrId::STR_C4_NEXT_STEPS, StrId::STR_C4_ATTENTION,       StrId::STR_C4_ATTENTION,

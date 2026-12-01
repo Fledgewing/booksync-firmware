@@ -14,8 +14,8 @@ git apply docs/booksync/typography-migrations/pr128.patch
 git apply docs/booksync/typography-migrations/pr125.patch
 ```
 
-The patches target #121 `303fa0ff`, #120 `0cc169e8`, #128 `7f49cab8` and
-#125 `1cb542a5`; apply only the patch for that PR. They remove duplicated
+The patches target #121 `303fa0ff`, #120 `5a9120dd`, #128 `7f49cab8` and
+#125 `3be3dbf0`; apply only the patch for that PR. They remove duplicated
 spacing arithmetic and use the shared widget header role, without changing
 actions or service interfaces. Verification applies them only
 in local scratch merges; feature PR branches are never pushed.
@@ -25,3 +25,8 @@ role and updates the existing real-pixel title reference accordingly. Keep its
 complete-ink fitting and optional Word definition/origin fields when resolving
 the Word term/header call sites. Those use the new shared regular 24px serif
 and bold 15px roles; neither should return to retained reader/UI faces.
+
+The updated C4 migration preserves its 136px button-keyboard reserve and
+explicitly requests the non-interactive paused USB badge. Update installation
+keeps its existing plain disabled Back status. These are separate appearances
+of the shared header, not changes to either controller’s input gate.

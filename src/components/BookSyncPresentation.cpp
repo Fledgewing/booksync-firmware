@@ -311,7 +311,7 @@ void backLink(const GfxRenderer& r, const Frame& f) {
   text(r, f, f.backLink(), label, Type::Caption);
 }
 void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const char* iconLabel, bool pageTitle,
-            const char* backOverride, bool backEnabled) {
+            const char* backOverride, bool backEnabled, bool disabledBadge) {
 #ifdef SIMULATOR
   if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
     if (FILE* log = std::fopen(path, "a")) {
@@ -330,7 +330,8 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
     auto b = f.back();
     if (backOverride)
       b.width = std::max(b.width, r.getTextWidth(font(backEnabled ? Type::Back : Type::Caption), backOverride) + f.unit(32));
-    if (backEnabled) r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
+    if (disabledBadge && !backEnabled) b.width = std::min(b.width, h.width / 2);
+    if (backEnabled || disabledBadge) r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
     char backLabel[128];
     std::snprintf(backLabel, sizeof(backLabel), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
     text(r, f, b, backOverride ? backOverride : backLabel, backEnabled ? Type::Back : Type::Caption, true);
