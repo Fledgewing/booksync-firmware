@@ -1,138 +1,76 @@
-# C2 validation on lossless glyph-metric packing
+# C2 validation on the public Style boundary
 
-PR #121 is stacked on unmerged #130 at
-`b735ff767de190522463a8bc78a19ca955803a45`. This review supersedes the
-previous typography-stack report and enforces the new December 1 rule:
-**font weight is a difference; only face/glyph shape is exempt**.
-The coordinator's remaining exemptions and annotation/cross-PR rules in
-`~/booksync-review/acceptance.md` also apply.
+PR #121 is rebased on unmerged #130
+`30303c1cbe03bb4ede38e9ceba923142ebbcd366`. Geometry comes from public
+`booksync/interface/Style.h`, with #130's retained compatibility wrapper.
 
-**9 matches / 0 differs / 0 blocked**, across 27 native profile views.
-Every row/profile pair retains its prior hash-bound visual verdict through
-byte identity; the original six data-row views were inspected at full size. No remaining differing row or maintainer decision
-was identified. This is simulator acceptance under the stated rules.
+## Separate required results
 
-## Shared role weights
-
-C2 uses the shared header, section, paragraph, row and action components. It has
-no local font-weight override. The rebase retains #130's shared typography
-unchanged; its C2 compatibility arguments affect focus appearance only.
-The stack inventories #130's native micro/clock assets without editing the shared generated faces. Caption/Section render natively at 12px, Value at 14px and Back at 14px; no C2 scaling or weight override was added.
-
-Computed CSS was read for every C2 device-frame specimen, excluding surrounding
-annotations. `validation/mockup-weights.json` records the copy and numeric
-weights in all 27 contexts, with the exact Orbify source commit and file hash.
-
-| C2 content role | Mockup weight | Native shared role |
-| --- | ---: | --- |
-| Header Back and BookSync brand | 700 | Back / Brand, bold |
-| Section caption and screen title | 700 | Section / Title, bold |
-| Waiting to send / Needs review, including X3 numbering | 700 | Label, shared Bold 700 row face |
-| Numeric waiting/review counts | 400 | Value, regular |
-| All action labels | 700 | Button, bold |
-| Header subtitle, body and footer | 400 | Caption / Body, regular |
-
-The three native shared-kit runners additionally check native small-glyph distinction (four C3 cases and 18 per S3 profile), clock/native pixel roles, resolved font glyph ink
-and actual row/action component pixels: row-title and button-label Bold, values
-and body Regular. Each passes six component renders, ten frames and 59 measured
-text runs without overflow or overlap. The C2 live runners retain complete Back
-label/navigation checks and actual gray/focus pixel checks.
-
-## Every-row audit
-
-All rows have complete Back controls, correct footer text, action order and
-initial focus. Pro/Classic body line counts match. X3 reflows proportionally
-within its real viewport without clipping or lost content.
-
-| Row | Verdict | Content and weight checks |
+| Step | Command/check | Result |
 | --- | --- | --- |
-| queue-status | matches | 18 waiting / 2 review; row titles 700, counts 400; Sync now / Review 700 |
-| queue-near | matches | Warning title 700, body 400; Connect / Back 700 |
-| queue-full | matches | One-line Pro/Classic title 700, two-line body 400; View recovery / Use saved books 700 |
-| queue-reconcile | matches | Live Checking heading 700, body 400; Back 700 |
-| queue-recovered | matches | Journal-confirmed recovery, 2 retained; row title 700, count 400; Done 700 |
-| downgrade | matches | Two-line Pro/Classic title 700, body 400; Stay here / View recovery 700 |
-| reset-confirm | matches | Title 700, three-line Pro/Classic preservation copy 400; Keep settings / Reset settings 700; safe focus |
-| reset-failed | matches | Actual staging failure, previous settings unchanged; title 700, body 400; Try again / Cancel 700 |
-| reset-done | matches | Confirmed defaults; title 700, kept-data body 400; Done 700 |
+| (a) | `python3 tools/test/test-ui-boundary.py` | PASS, zero errors; all 22 base rejection cases, isolated UI compile/link and two offline boots |
+| (b) | `python3 tools/test/test-server-boundary.py` | PASS, zero errors |
+| (c) | `python3 tools/test/test-library-contract.py` | PASS, zero errors; isolated UI compile/link and two offline boots |
+| (d) | Complete BookSync host suite | PASS: 117 executables exercised, 2,339 CTest entries, 52 additional Python cases, five local HTTP scenarios, zero skips |
+| (e) | Three live nine-state capture runners | PASS: all 27 PNGs and 27 raw PGM frames byte-identical to previous PR head `7f172f14e` |
+| (f) | X3, Pro and Classic firmware/reserve checks | PASS: all three builds and partition/reserve/map/retired-writer/frame gates |
 
-The atomic settings-only reset contract is preserved: only BookSync Home
-layout/widgets/options and reminders reset. Native preferences, PIN, reading
-files, original upgrade records, unsent changes, sign-ins, Wi-Fi and pairing stay
-preserved. UI commands continue through BookSync Library.
-
-## Capture identity
-
-All **27 PNG captures and 27 raw PGM frames are byte-identical** to the previous
-PR head `deba419174359764d0ee9b06d043104e0bc56dbd`. Every mockup image hash
-also remains identical. `validation/capture-identity.json` records per-row,
-per-profile before/after paths and SHA256s. There are no changed rows requiring
-an explanation or strict re-audit; the previous hash-bound visual verdicts
-remain valid: nine matches, zero differs, zero blocked.
-
-The previous captures are preserved in `pr121-before-b735/`. New glyph-metric
-packing changes storage representation, not these rendered pixels. No C2
-production override or behavior fix was needed.
-
-## Complete host suite and correction
-
-The documented command is now:
+The documented complete command explicitly includes all three canonical guards:
 
 ```sh
 python3 tools/test/test-c2-host.py --build-dir ~/booksync-review/rb121-host --out ~/booksync-review/logs/pr121-full-host
 ```
 
-It discovers and builds every BookSync host executable plus shared action
-buttons using CMake metadata, then runs every registered host case/guard and
-checks executable coverage. It also runs the unregistered HTTP fixture's five
-local modes, all standalone boundary/geometry cases, the complete CI
-harness/parser tests and the compact glyph decoder's all-registered-face tests.
-CTest 3.29+ is required for an exact case-list file. No case-name subset is used.
+It discovers every BookSync host/shared-action executable and registered case,
+checks executable coverage, runs the unregistered HTTP fixture's five local
+modes, and runs geometry, CI parser/harness and all-registered compact-font
+suites. CTest 3.29+ is required. No case-name subset or skipped tests is used.
 
-Final result: **117 executables exercised, 2,339 CTest entries passed, 53
-additional Python cases passed, five local HTTP scenarios passed, zero skips**.
-The initial and final CTest inventories contain the same 2,339 cases. Logs,
-JUnit, target/case inventories, summary and executable-coverage proof are in
-`validation/host-suite/`; the first failing run is retained in
-`validation/host-suite-before-fix/`.
+## Rebase and boundary fixes
 
-The full run exposed one stale assertion:
-`ContinueRenderer.NativeMainRetainsContextAndReadableFilledResume` expected a
-24px Resume radius. Approved Orbify `f40w-widgets.html` specifies 23px, matching
-the shared renderer. The assertion now uses 23px while preserving the white
-108x50 fill, black readable caption and two context labels. The five existing
-size variants also now require the actual Resume border before checking
-progress separation, preventing the old 24px conditional from passing vacuously.
-No production code was changed and no test was removed or skipped.
+Dropped four obsolete C2 font-inventory commits now covered by #130, plus the
+two old private-style guard/shim commits. `boundary.py`, all base rejection
+fixtures and their tests are byte-identical to #130; no exemptions were added.
+C2 uses its own properly classified interfaces/services/bridge files, and the
+shared Continue renderer now imports the public Style interface. Inventory
+conflicts kept #130's refreshed shared classifications/include lists.
 
-The coverage check additionally found `BookSyncHostPhaseE2E` has no CTest entry.
-The command now invokes its existing five-mode local socket fixture through
-explicit binary/output arguments. This is test-runner coverage wiring, not an
-application change or an external account/server test.
+The isolated contract's only C2-specific additions remain its real
+`SavedChanges.cpp` and `SettingsGeneration.cpp` dependencies. There is no private
+component-header shim. The previous 23rd guard case belonged to the dropped
+private-style workaround; all 22 unchanged base cases run and pass. The complete
+host command now invokes (a), (b) and (c) explicitly rather than substituting a
+source scan for (a).
 
-## Evidence and builds
+No new production fix or assertion change was needed this round. #130 supplies
+the current approved Resume assertions, and C2 retains its non-vacuous control
+presence checks for the five size variants.
 
-Gallery: `~/booksync-review/captures/all/pr121/index.html`.
-Firmware/native program source: `95a9160b1788c4904ac92c56ce6292d1f3388605`.
-Capture receipt/index head: `ef2c1373d54ff8ac5daeb6d23952d62257bac05a`.
-Full-suite runner head: `2f8fc0db92253a48401d47be5422466f45079c5b`.
-All later changes are tests/documentation only; production source/configuration
-remains identical to the frozen firmware/native build. Unmodified #129 tool:
-`ab56eca3f75e9fea8970969e069369e2350bcf36`, in its own worktree. Mockups:
-Orbify `c8c514c5feb7a77d5e68748cb1677024d670465d`,
-`docs/design/booksync-firmware/mockups.html`. Exact #130 before images are
-explicitly labeled Home baselines because that base lacks C2 routes.
-The previous gallery is archived at `pr121-before-b735/`.
+## Capture identity and row verdicts
 
-Raw PGM, lossless PNG, exact program/scenario hashes, runner receipts, nine
-comparison sheets, computed CSS weights and nine hash-bound reviews are outside
-the repo. All 63 mapped image references verify. Every live C2 runner exercises
-journal/service/owner behavior, Back/Cancel/retry, full-queue saved reading,
-actual atomic reset failure and protected-data preservation.
+All 27 native PNGs and all 27 raw PGM frames match the previous owning PR
+captures byte-for-byte. All mockup hashes also match. No changed row requires a
+strict re-audit, and the prior hash-bound visual verdicts remain **9 matches /
+0 differs / 0 blocked** under `~/booksync-review/acceptance.md`.
 
-All three simulator builds, shared-kit pixel/geometry runners and live nine-state
-C2 runners pass. Complete host results are above; the old focused 30-case run is
-superseded as the documented verification command.
+| Row | Verdict |
+| --- | --- |
+| queue-status | matches |
+| queue-near | matches |
+| queue-full | matches |
+| queue-reconcile | matches |
+| queue-recovered | matches |
+| downgrade | matches |
+| reset-confirm | matches |
+| reset-failed | matches |
+| reset-done | matches |
+
+Per-row/profile paths and before/after hashes are in
+`validation/capture-identity.json`. Previous captures are preserved at
+`pr121-before-30303/`. New-base Home before images are explicitly labeled
+navigation baselines because #130 lacks C2 routes.
+
+## Firmware and evidence
 
 | Firmware | Image bytes | Free app-slot bytes | Above reserve bytes | Static RAM bytes | Reserve/map/frame gates |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -140,15 +78,26 @@ superseded as the documented verification command.
 | `x4-pro` | 6,319,584 | 234,016 | 102,944 | 157,768 | PASS |
 | `x4-classic` | 6,033,488 | 520,112 | 389,040 | 154,056 | PASS |
 
-The unchanged reserve floor is 131,072 bytes. All three builds include #130;
-partition, reserve, map/retired-writer and frame gates pass without relaxed
-budgets. Compiler/static-RAM results are not runtime heap or stack measurements.
-Full inputs, binary hashes and reports are retained in `validation/firmware/`.
+The minimum free reserve remains 131,072 bytes; no budgets were relaxed. These
+are compiler/link results, not measured device heap/stack margins.
 
-Maintainer hardware follow-up only: Pro/Classic/X3 Settings → Saved changes;
-check bold row titles/action labels, regular counts/body/footer, full Back label
-and navigation, gray contrast/focus, sync cancellation and saved-book reading.
-Reset BookSync settings: Keep/Cancel preserve values; storage failure retains
-settings; retry/reboot retain confirmed defaults and protected data. No cache
-reset is needed. No devices, flashing, releases, upstream PR/issues/comments,
-Orbify pin changes or merges were used.
+Gallery: `~/booksync-review/captures/all/pr121/index.html`.
+Firmware/native program source: `16bea383f9433c98eeab59e4ee115cabc4137663`.
+Capture receipt/index and full-command head:
+`05de24992660736b5fd1bca6f43f08d4cadeca6d`.
+Later changes are documentation only, with identical production source/config.
+Unmodified gallery tool #129: `ab56eca3f75e9fea8970969e069369e2350bcf36`.
+Mockups: Orbify `c8c514c5feb7a77d5e68748cb1677024d670465d`,
+`docs/design/booksync-firmware/mockups.html`.
+
+Separate (a)-(c) logs, `required-checks.json`, guard hashes in
+`guard-integrity.json`, complete host logs/JUnit/inventories, program/scenario
+receipts, raw captures/PNGs and firmware inputs/hashes remain in `validation/`.
+The host summary confirms every executable is exercised and zero tests skip.
+
+The settings-only reset, preserved native preferences/credentials/data and
+Library-only UI contract remain unchanged. Maintainer hardware follow-up only:
+Settings → Saved changes, counts/actions/Back, sync cancellation and saved
+reading; Reset BookSync settings, Keep/Cancel/storage-failure/retry/reboot and
+protected-data preservation. No cache reset needed. No devices, flashing,
+releases, merges, upstream PR/issues/comments or Orbify pin changes were used.

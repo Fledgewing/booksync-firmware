@@ -148,13 +148,12 @@ states on all three profiles. Final firmware reports are in
 No device, Orbify pin or upstream issue/PR/comment was touched. No merge performed.
 
 
-The glyph-metric packing validation on #130 `b735ff76` supersedes the earlier
-focused test report. See [C2 validation on lossless glyph-metric packing](parity-c2-130.md):
-117 executables exercised, 2,339 CTest entries, 53 additional Python cases and
-five local HTTP scenarios pass, with zero skips. One stale 24px Resume-radius
-assertion was corrected to the approved 23px geometry, and five size variants
-now require the actual control before checking separation. Production code is
-unchanged. All 27 PNGs and 27 raw PGM frames are byte-identical to the previous
-head, retaining nine matches / zero differs / zero blocked. Current reports and
-identity hashes are under `~/booksync-review/captures/all/pr121/`; the earlier
-firmware table above is historical pre-#130 evidence.
+The public-Style validation on #130 `30303c1c` supersedes the prior report.
+See [C2 validation on the public Style boundary](parity-c2-130.md) for separate
+(a)-(f) results. All three canonical guards pass with zero errors, unchanged base
+rejection fixtures and no exemptions. The complete command above includes them;
+117 executables, 2,339 CTest entries, 52 additional Python cases and five local
+HTTP scenarios pass with zero skips. All 27 PNGs and 27 raw frames remain
+byte-identical, retaining nine matches / zero differs / zero blocked. Current
+reports are under `~/booksync-review/captures/all/pr121/`; the earlier firmware
+table is historical pre-#130 evidence.
