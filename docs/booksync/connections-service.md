@@ -71,9 +71,25 @@ from C4 without changing language cache identity. The reserve stays 131,072 byte
 
 ## Verification
 
-Build/run `BookSyncConnectionsTest`, `AdmissionTest` and `AdmissionWorkerTest`,
-plus `test/host/admission/stack_contract.py`. Run the affected Connections and
-Wi-Fi lease scenarios on Pro, Classic and X3. The synthetic Tailnet port is
+Run the complete host area suite from the repository root (after a firmware
+build has installed and patched Arduino-wolfSSL):
+
+```sh
+python3 tools/test/test-connections-area.py --wolfssl-internal '.pio/libdeps/default/Arduino-wolfSSL/src/src/internal.c'
+```
+
+This builds every executable and runs every registered case in Connections,
+Admission (including both memory profiles and Worker), Device Index, Live
+Adapter/HTTP, Tailnet, Version and Language Cache. It also runs retired-writer,
+UI/server boundary rejection and include/link closure contracts, plus the full
+SecureNet parser, hostname-evidence and record-reservation host tests. There
+are no case-name filters. `--cmake-arg=-DNAME=VALUE` can reuse dependency caches.
+
+Also run `test/simulator/connections.py`, `home_menu.py`,
+`connections_navigation.py` and `wifi_service_lease.py` on each of
+`x4-pro-simulator`, `x4-classic-simulator` and `simulator-X3`, and
+`test/simulator/connections_qr.py` against the regenerated gallery (including
+the longest link at 2 px per module). The synthetic Tailnet port is
 compiled only for the simulator and still passes results through Library,
 admission, worker join, epoch checks and the real screen. It cannot qualify live
 Tailscale control-plane authentication. Captive detection follows the settled coordinator contract: after an IP is
