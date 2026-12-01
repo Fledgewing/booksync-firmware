@@ -274,7 +274,7 @@ retained editable field or keyboard target, rather than trusting service state.
 ## Stacked shared typography follow-up
 
 This branch is rebased onto unmerged #130, pinned at
-`66b2b15dcc889a4f73797e6f53083b0a6a2a9642`. The footer resolution retains both
+`e77f6b391ef2704ff6dd65a63570fd94505c23a0`. The footer resolution retains both
 #130's selected-caption-face width measurement and this branch's room for the
 complete button hint. Account forms now use the shared `Flow` rather than the
 old duplicated 26px title offset. The touch keyboard divider includes its CSS
@@ -303,3 +303,12 @@ existing Frame unit. The same bounded paragraph frame drives Flow measurement
 and painting; controls retain runtime dimensions. This adds only small stack
 values and no heap allocation. The corrected capture must keep the two-line
 signed-in body and the associated row/action positions.
+
+
+The shared weight follow-up supplies Bold 700 row titles and main action labels,
+with Regular 400 body, trailing values, footer and compact key labels. Account
+screens select these shared roles; there are no local row/action font-weight
+overrides to remove. Font weight is part of parity acceptance on every profile;
+only face/glyph shape is exempt. Presentation Kit checks actual painted row and
+button ink in addition to source-face weight metadata. The widget 600 and Word
+400 roles remain owned by #130 and are not remapped by this account screen.
