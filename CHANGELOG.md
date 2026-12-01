@@ -31,6 +31,8 @@
 
 - This week now shows the rolling seven days ending today. Graphical Home covers retain quiet four-level grayscale through the shared Library image pipeline, preserving small cover lettering.
 
+- The parity gallery captures all six Classic smart-scope states and all three Classic composed pages instead of leaving those comparisons unavailable.
+
 - Home uses the compact battery gauge, approved control symbol and inline Word lookup caption. Stale Battery, Sync, Clock, Buddy and Streak retain their original provenance and chart evidence alongside the saved age.
 
 - Small Home covers retain grayscale until the final-size area filter and quiet quantizer; capture fixtures preserve the approved cover lettering instead of pre-dithering it.

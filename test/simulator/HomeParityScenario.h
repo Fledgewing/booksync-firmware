@@ -18,7 +18,7 @@
 // Composed approved examples use the same immutable Library boundary as real
 // Home. These fixtures never alter the persisted starter layout or use a server.
 namespace homeParityScenario {
-#if CROSSINK_APP_CAP_TOUCH
+#if !BOOKSYNC_WIDGET_C3
 using namespace booksync;
 class Fixture final : public Library {
  public:
@@ -196,13 +196,14 @@ inline bool tick() {
     approvedWidgetCovers::load(0, 1);
     approvedWidgetCovers::load(1, 8);
     fixture.configure(scene);
+    if (!mappedInputManager.hasTouch()) fixture.requestHomePage(scene);
     fixture.batches = fixture.reads = 0;
     showHomeScene(renderer, mappedInputManager, fixture);
   }
   const int bottom = renderer.getScreenHeight() - 22;
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
   const auto header = UITheme::getHeaderRect(renderer, 64, safe);
-  if (scene && (frame == 12 || (scene == 2 && frame == 22))) {
+  if (mappedInputManager.hasTouch() && scene && (frame == 12 || (scene == 2 && frame == 22))) {
     const int page = frame == 22 ? 2 : 1;
     const int x = header.x + header.width - 49 + page * 16, y = header.y + 37;
     mappedInputManager.simulatorInjectTouchDown(x, y);
@@ -235,7 +236,8 @@ inline bool tick() {
   if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(72);
   {
     RenderLock lock;
-    if (fixture.page.page != scene || fixture.batches != 1 + scene || fixture.reads != 1 + scene) {
+    const unsigned expected = mappedInputManager.hasTouch() ? 1 + scene : 1;
+    if (fixture.page.page != scene || fixture.batches != expected || fixture.reads != expected) {
       LOG_ERR("BSW", "Composed scene %u batch=%u reads=%u", scene, fixture.batches, fixture.reads);
       std::fflush(nullptr);
       std::_Exit(73);
@@ -247,6 +249,11 @@ inline bool tick() {
     if (!file) std::_Exit(74);
     panelCapture::write(file, renderer);
     std::fclose(file);
+  }
+  if (!mappedInputManager.hasTouch()) {
+    frame = 0;
+    if (++scene == 3) { LOG_INF("BSW", "BookSync Home parity PASS: three Classic composed pages"); std::fflush(nullptr); std::_Exit(0); }
+    return true;
   }
   if (scene) return true;
   frame = 0;

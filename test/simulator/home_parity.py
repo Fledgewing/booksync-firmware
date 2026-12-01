@@ -8,7 +8,7 @@ import tempfile
 from cover_panel_checks import check_hero_cover
 root = Path(__file__).resolve().parents[2]
 profile = sys.argv[1]
-assert profile == 'x4-pro-simulator'
+assert profile in ('x4-pro-simulator', 'x4-classic-simulator')
 out = root / 'reports' / profile / 'home-parity'
 out.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(prefix='booksync-home-parity-') as temporary:

@@ -7,7 +7,7 @@ import sys
 import tempfile
 root = Path(__file__).resolve().parents[2]
 profile = sys.argv[1]
-assert profile == 'x4-pro-simulator'
+assert profile in ('x4-pro-simulator', 'x4-classic-simulator')
 out = root / 'reports' / profile / 'smart-scope'
 out.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(prefix='booksync-smart-scope-') as temporary:
@@ -21,5 +21,5 @@ with tempfile.TemporaryDirectory(prefix='booksync-smart-scope-') as temporary:
     (out / 'scenario.log').write_text(log)
     assert result.returncode == 0 and 'BookSync Smart scope PASS' in log, f'code={result.returncode}\n' + log[-3000:]
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
-    assert len(list(out.glob('*.pgm'))) >= 1
+    assert all((out / (state+'.pgm')).exists() for state in ('known','empty','off','unsupported','stale','oversize'))
 print('BookSync Smart scope PASS')
