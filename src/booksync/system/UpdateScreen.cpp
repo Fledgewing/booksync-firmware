@@ -38,6 +38,9 @@ class UpdateActivity final : public Activity {
   char body[192]{}, rowLabel[96]{}, percent[16]{};
   TouchActionButtons::Layout buttons;
   int titleY = 0, bodyY = 0, rowsY = 0, actionsY = 0;
+  // CSS .number line box (30px * 1.3), then .progress margin and height.
+  static constexpr int progressBarOffset = 39 + 24;
+  static constexpr int progressBarHeight = 12;
   kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   const char* heading() const {
     return details              ? tr(STR_C3_UP_DETAILS_TITLE)
@@ -62,7 +65,8 @@ class UpdateActivity final : public Activity {
     rowsY = layout.rowsY;
     const bool rows = panel.updateMenu() || details || panel.memo().screen == UpdateScreen::Ready;
     actionsY = rowsY + (rows ? (panel.updateMenu() && f.area.height < f.area.width ? f.unit(98) : f.unit(146)) : 0);
-    if (!details && !panel.updateMenu() && panel.memo().screen == UpdateScreen::Download) actionsY = rowsY + f.unit(92);
+    if (!details && !panel.updateMenu() && panel.memo().screen == UpdateScreen::Download)
+      actionsY = rowsY + f.unit(progressBarOffset + progressBarHeight + 22);
     buttons = f.actions(actionsY, details ? 1 : panel.updateChoices(), f.area.height >= f.area.width);
     if (panel.updateMenu()) {
       buttons.count = panel.updateChoices();
@@ -234,10 +238,10 @@ class UpdateActivity final : public Activity {
         (panel.memo().screen == UpdateScreen::Download || panel.memo().screen == UpdateScreen::Install ||
          panel.memo().screen == UpdateScreen::RollbackProgress)) {
       std::snprintf(percent, sizeof(percent), tr(STR_C3_UP_PERCENT_FORMAT), progress);
-      kit::text(renderer, f, Rect(c.x, rowsY, c.width, f.unit(42)), percent, kit::Type::SurfaceTitle);
-      const int y = rowsY + f.unit(54), h = f.unit(14);
+      kit::text(renderer, f, Rect(c.x, rowsY, c.width, f.unit(39)), percent, kit::Type::SurfaceTitle);
+      const int y = rowsY + f.unit(progressBarOffset), h = f.unit(progressBarHeight);
       renderer.drawRect(c.x, y, c.width, h, true);
-      renderer.fillRect(c.x + 2, y + 2, std::max(0, (c.width - 4) * progress / 100), std::max(0, h - 4), true);
+      renderer.fillRect(c.x + 2, y + 2, std::max(0, (c.width - 4) * int(progress) / 100), std::max(0, h - 4), true);
     }
     if (panel.updateMenu()) {
       for (unsigned i = 0; i < buttons.count; ++i) {
@@ -285,7 +289,8 @@ class UpdateActivity final : public Activity {
     const auto f = frame();
     const auto c = f.content();
     std::fprintf(out, "P5\n# render-only percent %u bar %d %d %d %d\n%d %d\n255\n", unsigned(progress), c.x,
-                 rowsY + f.unit(54), c.width, f.unit(14), renderer.getScreenWidth(), renderer.getScreenHeight());
+                 rowsY + f.unit(progressBarOffset), c.width, f.unit(progressBarHeight), renderer.getScreenWidth(),
+                 renderer.getScreenHeight());
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, out);
     return std::fclose(out) == 0;
