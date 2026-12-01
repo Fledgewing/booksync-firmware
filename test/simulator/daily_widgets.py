@@ -24,10 +24,12 @@ with tempfile.TemporaryDirectory(prefix='booksync-daily-widgets-') as directory:
         assert (out / f'{scene}.pgm').stat().st_size > 1000
 print(f'BookSync F40w {profile}: eleven states PASS')
 
-if profile == 'x4-pro-simulator':
-    # Approved 224x108 Pages card: two numbers share one baseline with a divider.
-    # The former stacked layout has no ink at this divider or right-hand value.
-    magic, dimensions, maximum, pixels = (out / 'known.pgm').read_bytes().split(b'\n', 3)
-    assert magic == b'P5' and dimensions == b'480 800' and maximum == b'255'
-    assert all(pixels[y * 480 + 356] == 0 for y in range(103, 145)), 'Pages columns need their divider'
-    assert any(pixels[y * 480 + x] == 0 for y in range(104, 136) for x in range(367, 455)), 'Saved history belongs beside today'
+if profile != 'simulator-X3':
+    # Pinned CSS: second-column border x117, top32, height46 in a 224px card.
+    # Both saved and ready evidence retain that geometry; numbers stay beside it.
+    for scene in ('known','stale'):
+        magic, dimensions, maximum, pixels = (out / (scene+'.pgm')).read_bytes().split(b'\n',3)
+        assert magic == b'P5' and dimensions == b'480 800' and maximum == b'255'
+        assert all(pixels[y*480+361] == 0 for y in range(102,148)), 'Pages divider must span both count/caption lines at the approved column boundary'
+        assert all(pixels[y*480+360] == 255 for y in range(102,148)), 'Pages divider must remain a single rule with a clear gutter'
+        assert any(pixels[y*480+x] == 0 for y in range(104,136) for x in range(372,458)), 'Saved history belongs beside today'
