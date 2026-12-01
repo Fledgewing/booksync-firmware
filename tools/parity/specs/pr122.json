@@ -1,0 +1,498 @@
+{
+  "schema": 1,
+  "title": "PR #122 \u00b7 0.12 parity",
+  "after_runners": [
+    {
+      "name": "recovery",
+      "script": "test/simulator/recovery.py",
+      "profiles": [
+        "pro",
+        "x3",
+        "classic"
+      ],
+      "args": [
+        "{profile}",
+        "{out}",
+        "summary",
+        "empty",
+        "export",
+        "storage",
+        "basic",
+        "clear",
+        "first",
+        "news"
+      ]
+    }
+  ],
+  "before_runners": [
+    {
+      "name": "home",
+      "script": "test/simulator/home.py",
+      "profiles": [
+        "pro"
+      ],
+      "args": [
+        "{profile}"
+      ],
+      "collect": "reports/{profile}/home-captures"
+    }
+  ],
+  "rows": [
+    {
+      "id": "crash-summary",
+      "evidence": "docs/booksync/c5-recovery.md; test/simulator/recovery_captures.py:9-16; state crash-summary",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#crash-summary .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#crash-summary .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#crash-summary .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/recovery/summary/crash-summary.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/recovery/summary/crash-summary.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/recovery/summary/crash-summary.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "crash-empty",
+      "evidence": "docs/booksync/c5-recovery.md; test/simulator/recovery_captures.py:9-16; state crash-empty",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#crash-empty .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#crash-empty .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#crash-empty .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/recovery/empty/crash-empty.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/recovery/empty/crash-empty.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/recovery/empty/crash-empty.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "diagnostics",
+      "evidence": "docs/booksync/c5-recovery.md; test/simulator/recovery_captures.py:9-16; state diagnostics",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#diagnostics .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#diagnostics .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#diagnostics .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/recovery/export/diagnostics.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/recovery/export/diagnostics.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/recovery/export/diagnostics.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "export-confirm",
+      "evidence": "docs/booksync/c5-recovery.md; test/simulator/recovery_captures.py:9-16; state export-confirm",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#export-confirm .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#export-confirm .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#export-confirm .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/recovery/export/export-confirm.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/recovery/export/export-confirm.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/recovery/export/export-confirm.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "export-progress",
+      "evidence": "docs/booksync/c5-recovery.md; test/simulator/recovery_captures.py:9-16; state export-progress",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#export-progress .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#export-progress .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#export-progress .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/recovery/export/export-progress.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/recovery/export/export-progress.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/recovery/export/export-progress.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "export-done",
+      "evidence": "docs/booksync/c5-recovery.md; test/simulator/recovery_captures.py:9-16; state export-done",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#export-done .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#export-done .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#export-done .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/recovery/export/export-done.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/recovery/export/export-done.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/recovery/export/export-done.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "export-failed",
+      "evidence": "docs/booksync/c5-recovery.md; test/simulator/recovery_captures.py:9-16; state export-failed",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#export-failed .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#export-failed .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#export-failed .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/recovery/storage/export-failed.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/recovery/storage/export-failed.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/recovery/storage/export-failed.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "recovery-start",
+      "evidence": "docs/booksync/c5-recovery.md; test/simulator/recovery_captures.py:9-16; state recovery-start",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#recovery-start .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#recovery-start .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#recovery-start .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/recovery/basic/recovery-start.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/recovery/basic/recovery-start.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/recovery/basic/recovery-start.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "report-clear",
+      "evidence": "docs/booksync/c5-recovery.md; test/simulator/recovery_captures.py:9-16; state report-clear",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#report-clear .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#report-clear .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#report-clear .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/recovery/clear/report-clear.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/recovery/clear/report-clear.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/recovery/clear/report-clear.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "first-run",
+      "evidence": "docs/booksync/c5-recovery.md; test/simulator/recovery_captures.py:9-16; state first-run",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#first-run .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#first-run .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#first-run .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/recovery/first/first-run.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/recovery/first/first-run.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/recovery/first/first-run.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "upgrade-news",
+      "evidence": "docs/booksync/c5-recovery.md; test/simulator/recovery_captures.py:9-16; state upgrade-news",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#upgrade-news .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#upgrade-news .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#upgrade-news .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/recovery/news/upgrade-news.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/recovery/news/upgrade-news.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/recovery/news/upgrade-news.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "recovery-active",
+      "evidence": "docs/booksync/c5-recovery.md; test/simulator/recovery_captures.py:9-16; state recovery-active",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#recovery-active .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#recovery-active .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#recovery-active .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/recovery/basic/recovery-active.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/recovery/basic/recovery-active.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/recovery/basic/recovery-active.pgm",
+          "note": ""
+        }
+      }
+    }
+  ]
+}

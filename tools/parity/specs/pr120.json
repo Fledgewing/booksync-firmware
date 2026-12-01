@@ -1,0 +1,1915 @@
+{
+  "schema": 1,
+  "title": "PR #120 \u00b7 0.12 parity",
+  "after_runners": [
+    {
+      "name": "settings",
+      "script": "test/simulator/settings_controls.py",
+      "profiles": [
+        "pro",
+        "x3",
+        "classic"
+      ],
+      "args": [
+        "{profile}",
+        "{out}",
+        "settings"
+      ]
+    },
+    {
+      "name": "security",
+      "script": "test/simulator/settings_controls.py",
+      "profiles": [
+        "pro",
+        "x3",
+        "classic"
+      ],
+      "args": [
+        "{profile}",
+        "{out}",
+        "security"
+      ]
+    },
+    {
+      "name": "card",
+      "script": "test/simulator/settings_controls.py",
+      "profiles": [
+        "pro",
+        "x3",
+        "classic"
+      ],
+      "args": [
+        "{profile}",
+        "{out}",
+        "card"
+      ]
+    },
+    {
+      "name": "fonts",
+      "script": "test/simulator/settings_controls.py",
+      "profiles": [
+        "pro",
+        "x3",
+        "classic"
+      ],
+      "args": [
+        "{profile}",
+        "{out}",
+        "fonts"
+      ]
+    },
+    {
+      "name": "reader",
+      "script": "test/simulator/settings_controls.py",
+      "profiles": [
+        "pro",
+        "x3",
+        "classic"
+      ],
+      "args": [
+        "{profile}",
+        "{out}",
+        "reader"
+      ]
+    }
+  ],
+  "before_runners": [
+    {
+      "name": "home",
+      "script": "test/simulator/home.py",
+      "profiles": [
+        "pro"
+      ],
+      "args": [
+        "{profile}"
+      ],
+      "collect": "reports/{profile}/home-captures"
+    }
+  ],
+  "rows": [
+    {
+      "id": "display",
+      "evidence": "| `display` \u2014 Screen and display | src/booksync/system/SettingsControlScreen.cpp:358 (Library-owned; services tested before UI) | decision C4: implemented/live; Pro sunlight boost capability is unavailable; accept label or approve HAL support | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#display .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#display .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#display .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/settings/display.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/settings/display.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/settings/display.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "calibration",
+      "evidence": "| `calibration` \u2014 Screen edges | src/booksync/system/SettingsControlScreen.cpp:358 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/settings/calibration.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/settings/calibration.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/settings/calibration.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "calibration-fail",
+      "evidence": "| `calibration-fail` \u2014 Screen edges were not saved | src/booksync/system/SettingsControlScreen.cpp:358 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration-fail .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration-fail .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration-fail .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/settings/calibration-fail.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/settings/calibration-fail.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/settings/calibration-fail.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "calibration-reset",
+      "evidence": "| `calibration-reset` \u2014 Restore screen edges? | src/booksync/system/SettingsControlScreen.cpp:358 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration-reset .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration-reset .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration-reset .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/settings/calibration-reset.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/settings/calibration-reset.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/settings/calibration-reset.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "rules",
+      "evidence": "| `rules` \u2014 Reading lines | src/booksync/system/SettingsControlScreen.cpp:358 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#rules .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#rules .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#rules .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/settings/rules.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/settings/rules.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/settings/rules.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "font-assets",
+      "evidence": "| `font-assets` \u2014 Fonts on this reader | src/booksync/system/FontAssetsScreen.cpp:230 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#font-assets .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#font-assets .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#font-assets .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/fonts/font-assets.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/fonts/font-assets.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/fonts/font-assets.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "font-loading",
+      "evidence": "| `font-loading` \u2014 Preparing font | src/booksync/system/FontAssetsScreen.cpp:230 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#font-loading .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#font-loading .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#font-loading .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/fonts/font-loading.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/fonts/font-loading.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/fonts/font-loading.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "font-error",
+      "evidence": "| `font-error` \u2014 This font could not be opened | src/booksync/system/FontAssetsScreen.cpp:230 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#font-error .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#font-error .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#font-error .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/fonts/font-error.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/fonts/font-error.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/fonts/font-error.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "shortcuts",
+      "evidence": "| `shortcuts` \u2014 Button shortcuts | src/booksync/system/SettingsControlScreen.cpp:358 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#shortcuts .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#shortcuts .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#shortcuts .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/settings/shortcuts.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/settings/shortcuts.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/settings/shortcuts.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "shortcut-choice",
+      "evidence": "| `shortcut-choice` \u2014 Hold the Back button | src/booksync/system/SettingsControlScreen.cpp:358 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#shortcut-choice .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#shortcut-choice .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#shortcut-choice .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/settings/shortcut-choice.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/settings/shortcut-choice.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/settings/shortcut-choice.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "light-schedule",
+      "evidence": "| `light-schedule` \u2014 Light schedule | src/booksync/system/SettingsControlScreen.cpp:358 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons. X4 Pro frontlight only; X3 must not offer schedule controls. C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#light-schedule .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#light-schedule .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#light-schedule .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/settings/light-schedule.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/settings/hub.pgm",
+          "note": "Capability alternative: no frontlight controls on this profile; actual hub omits the unsupported rows."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/settings/hub.pgm",
+          "note": "Capability alternative: no frontlight controls on this profile; actual hub omits the unsupported rows."
+        }
+      }
+    },
+    {
+      "id": "light-clock",
+      "evidence": "| `light-clock` \u2014 Set the time first | src/booksync/system/SettingsControlScreen.cpp:358 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons. X4 Pro frontlight only; X3 must not offer schedule controls. C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#light-clock .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#light-clock .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#light-clock .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/settings/light-clock.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/settings/hub.pgm",
+          "note": "Capability alternative: no frontlight controls on this profile; actual hub omits the unsupported rows."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/settings/hub.pgm",
+          "note": "Capability alternative: no frontlight controls on this profile; actual hub omits the unsupported rows."
+        }
+      }
+    },
+    {
+      "id": "pin-settings",
+      "evidence": "| `pin-settings` \u2014 Settings lock | src/booksync/system/SettingsSecurityScreen.cpp:246 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-settings .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-settings .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-settings .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/security/pin-settings.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/security/pin-settings.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/security/pin-settings.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pin-new",
+      "evidence": "| `pin-new` \u2014 Choose a settings code | src/booksync/system/SettingsSecurityScreen.cpp:246 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-new .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-new .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-new .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/security/pin-new.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/security/pin-new.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/security/pin-new.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pin-repeat",
+      "evidence": "| `pin-repeat` \u2014 Enter the code again | src/booksync/system/SettingsSecurityScreen.cpp:246 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-repeat .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-repeat .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-repeat .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/security/pin-repeat.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/security/pin-repeat.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/security/pin-repeat.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pin-unlock",
+      "evidence": "| `pin-unlock` \u2014 Unlock settings | src/booksync/system/SettingsSecurityScreen.cpp:246 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-unlock .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-unlock .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-unlock .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/security/pin-unlock.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/security/pin-unlock.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/security/pin-unlock.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pin-wrong",
+      "evidence": "| `pin-wrong` \u2014 That code did not match | src/booksync/system/SettingsSecurityScreen.cpp:246 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-wrong .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-wrong .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-wrong .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/security/pin-wrong.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/security/pin-wrong.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/security/pin-wrong.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pin-remove",
+      "evidence": "| `pin-remove` \u2014 Remove the settings code? | src/booksync/system/SettingsSecurityScreen.cpp:246 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-remove .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-remove .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-remove .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/security/pin-remove.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/security/pin-remove.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/security/pin-remove.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pin-forgot",
+      "evidence": "| `pin-forgot` \u2014 Forgot your settings code? | src/booksync/system/SettingsSecurityScreen.cpp:246 (Library-owned; services tested before UI) | decision C4: implemented/live Back-only; verified recovery authority/protocol is unspecified (Q4) | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-forgot .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-forgot .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-forgot .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/security/pin-forgot.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/security/pin-forgot.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/security/pin-forgot.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "usb-confirm",
+      "evidence": "| `usb-confirm` \u2014 Use the card on a computer? | src/booksync/system/CardControlScreen.cpp:374 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons. Pro/Classic HAL USB capability; X3 must not offer card sharing. C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-confirm .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-confirm .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-confirm .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/card/usb-confirm.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/card/usb-confirm.pgm",
+          "note": "Capability alternative: same actual X3 Card storage frame; USB host states are unavailable on this profile."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/card/usb-confirm.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "usb-prepare",
+      "evidence": "| `usb-prepare` \u2014 Preparing card transfer | src/booksync/system/CardControlScreen.cpp:374 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons. Pro/Classic HAL USB capability; X3 must not offer card sharing. C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-prepare .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-prepare .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-prepare .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/card/usb-prepare.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/card/usb-prepare.pgm",
+          "note": "Capability alternative: same actual X3 Card storage frame; USB host states are unavailable on this profile."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/card/usb-prepare.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "usb-wait",
+      "evidence": "| `usb-wait` \u2014 Connect your computer | src/booksync/system/CardControlScreen.cpp:374 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons. Pro/Classic HAL USB capability; X3 must not offer card sharing. C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-wait .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-wait .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-wait .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/card/usb-wait.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/card/usb-wait.pgm",
+          "note": "Capability alternative: same actual X3 Card storage frame; USB host states are unavailable on this profile."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/card/usb-wait.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "usb-active",
+      "evidence": "| `usb-active` \u2014 Computer is using the card | src/booksync/system/CardControlScreen.cpp:374 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons. Pro/Classic HAL USB capability; X3 must not offer card sharing. C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-active .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-active .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-active .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/card/usb-active.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/card/usb-active.pgm",
+          "note": "Capability alternative: same actual X3 Card storage frame; USB host states are unavailable on this profile."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/card/usb-active.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "usb-disconnect",
+      "evidence": "| `usb-disconnect` \u2014 Has the computer ejected the card? | src/booksync/system/CardControlScreen.cpp:374 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons. Pro/Classic HAL USB capability; X3 must not offer card sharing. C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-disconnect .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-disconnect .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-disconnect .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/card/usb-disconnect.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/card/usb-disconnect.pgm",
+          "note": "Capability alternative: same actual X3 Card storage frame; USB host states are unavailable on this profile."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/card/usb-disconnect.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "usb-failure",
+      "evidence": "| `usb-failure` \u2014 Card transfer could not start | src/booksync/system/CardControlScreen.cpp:374 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons. Pro/Classic HAL USB capability; X3 must not offer card sharing. C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-failure .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-failure .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-failure .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/card/usb-failure.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/card/usb-failure.pgm",
+          "note": "Capability alternative: same actual X3 Card storage frame; USB host states are unavailable on this profile."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/card/usb-failure.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "usb-return",
+      "evidence": "| `usb-return` \u2014 Returning to your books | src/booksync/system/CardControlScreen.cpp:374 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons. Pro/Classic HAL USB capability; X3 must not offer card sharing. C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-return .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-return .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#usb-return .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/card/usb-return.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/card/usb-return.pgm",
+          "note": "Capability alternative: same actual X3 Card storage frame; USB host states are unavailable on this profile."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/card/usb-return.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "sd-missing",
+      "evidence": "| `sd-missing` \u2014 Card not found | src/booksync/system/CardControlScreen.cpp:374 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#sd-missing .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#sd-missing .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#sd-missing .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/card/sd-missing.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/card/sd-missing.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/card/sd-missing.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "sd-readonly",
+      "evidence": "| `sd-readonly` \u2014 Card cannot be changed | src/booksync/system/CardControlScreen.cpp:374 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#sd-readonly .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#sd-readonly .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#sd-readonly .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/card/sd-readonly.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/card/sd-readonly.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/card/sd-readonly.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "sd-full",
+      "evidence": "| `sd-full` \u2014 Card is full | src/booksync/system/CardControlScreen.cpp:374 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#sd-full .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#sd-full .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#sd-full .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/card/sd-full.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/card/sd-full.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/card/sd-full.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "dictionary-list",
+      "evidence": "| `dictionary-list` \u2014 Dictionary | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-list .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-list .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-list .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/dictionary-list.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/dictionary-list.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/dictionary-list.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "dictionary-empty",
+      "evidence": "| `dictionary-empty` \u2014 No dictionary on this card | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-empty .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-empty .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-empty .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/dictionary-empty.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/dictionary-empty.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/dictionary-empty.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "dictionary-lookup",
+      "evidence": "| `dictionary-lookup` \u2014 Looking up \u201clantern\u201d | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-lookup .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-lookup .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-lookup .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/dictionary-lookup.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/dictionary-lookup.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/dictionary-lookup.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "dictionary-no-match",
+      "evidence": "| `dictionary-no-match` \u2014 No definition found | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-no-match .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-no-match .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-no-match .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/dictionary-no-match.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/dictionary-no-match.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/dictionary-no-match.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "dictionary-error",
+      "evidence": "| `dictionary-error` \u2014 Dictionary could not be read | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-error .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-error .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-error .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/dictionary-error.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/dictionary-error.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/dictionary-error.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "dictionary-change",
+      "evidence": "| `dictionary-change` \u2014 Use this dictionary for this book? | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-change .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-change .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-change .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/dictionary-change.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/dictionary-change.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/dictionary-change.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "search-entry",
+      "evidence": "| `search-entry` \u2014 Search this book | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-entry .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-entry .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-entry .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/search-entry.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/search-entry.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/search-entry.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "search-progress",
+      "evidence": "| `search-progress` \u2014 Searching this book | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-progress .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-progress .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-progress .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/search-progress.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/search-progress.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/search-progress.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "search-empty",
+      "evidence": "| `search-empty` \u2014 No matches in this book | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-empty .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-empty .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-empty .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/search-empty.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/search-empty.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/search-empty.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "search-error",
+      "evidence": "| `search-error` \u2014 Search could not finish | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-error .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-error .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-error .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/search-error.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/search-error.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/search-error.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "search-unsupported",
+      "evidence": "| `search-unsupported` \u2014 Search is unavailable for this file | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-unsupported .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-unsupported .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-unsupported .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/search-unsupported.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/search-unsupported.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/search-unsupported.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "search-stop",
+      "evidence": "| `search-stop` \u2014 Stop searching? | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-stop .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-stop .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-stop .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/search-stop.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/search-stop.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/search-stop.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "calibration-edit",
+      "evidence": "| `calibration-edit` \u2014 Adjust top edge | src/booksync/system/SettingsControlScreen.cpp:358 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration-edit .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration-edit .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration-edit .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/settings/calibration-edit.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/settings/calibration-edit.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/settings/calibration-edit.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "calibration-corners",
+      "evidence": "| `calibration-corners` \u2014 Adjust screen corners | src/booksync/system/SettingsControlScreen.cpp:358 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration-corners .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration-corners .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#calibration-corners .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/settings/calibration-corners.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/settings/calibration-corners.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/settings/calibration-corners.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "light-time",
+      "evidence": "| `light-time` \u2014 Schedule start time | src/booksync/system/SettingsControlScreen.cpp:358 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons. X4 Pro frontlight only; X3 must not offer schedule controls. C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#light-time .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#light-time .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#light-time .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/settings/light-time.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/settings/hub.pgm",
+          "note": "Capability alternative: no frontlight controls on this profile; actual hub omits the unsupported rows."
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/settings/hub.pgm",
+          "note": "Capability alternative: no frontlight controls on this profile; actual hub omits the unsupported rows."
+        }
+      }
+    },
+    {
+      "id": "pin-mismatch",
+      "evidence": "| `pin-mismatch` \u2014 The codes did not match | src/booksync/system/SettingsSecurityScreen.cpp:246 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-mismatch .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-mismatch .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-mismatch .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/security/pin-mismatch.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/security/pin-mismatch.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/security/pin-mismatch.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "pin-save-failed",
+      "evidence": "| `pin-save-failed` \u2014 The code could not be saved | src/booksync/system/SettingsSecurityScreen.cpp:246 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-save-failed .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-save-failed .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#pin-save-failed .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/security/pin-save-failed.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/security/pin-save-failed.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/security/pin-save-failed.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "dictionary-definition",
+      "evidence": "| `dictionary-definition` \u2014 lantern | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-definition .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-definition .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#dictionary-definition .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/dictionary-definition.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/dictionary-definition.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/dictionary-definition.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "search-matches",
+      "evidence": "| `search-matches` \u2014 Matches for \u201clantern\u201d | src/booksync/system/ReaderToolsScreen.cpp:527 (Library-owned; services tested before UI) | closed C4: service + live transitions/Back + capture; see parity-c4.md for gates and integration approval | Pro: touch; X3: text/buttons.  C4 |",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-matches .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-matches .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#search-matches .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/reader/search-matches.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/reader/search-matches.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/reader/search-matches.pgm",
+          "note": ""
+        }
+      }
+    }
+  ]
+}

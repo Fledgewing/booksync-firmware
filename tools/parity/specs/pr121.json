@@ -1,0 +1,372 @@
+{
+  "schema": 1,
+  "title": "PR #121 \u00b7 0.12 parity",
+  "after_runners": [
+    {
+      "name": "saved-changes",
+      "script": "test/simulator/saved_changes.py",
+      "profiles": [
+        "pro",
+        "x3",
+        "classic"
+      ]
+    }
+  ],
+  "before_runners": [
+    {
+      "name": "home",
+      "script": "test/simulator/home.py",
+      "profiles": [
+        "pro"
+      ],
+      "args": [
+        "{profile}"
+      ],
+      "collect": "reports/{profile}/home-captures"
+    }
+  ],
+  "rows": [
+    {
+      "id": "queue-status",
+      "evidence": "docs/booksync/saved-changes.md:104-129; state queue-status",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-status .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-status .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-status .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/saved-changes/queue-status.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/saved-changes/queue-status.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/saved-changes/queue-status.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "queue-near",
+      "evidence": "docs/booksync/saved-changes.md:104-129; state queue-near",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-near .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-near .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-near .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/saved-changes/queue-near.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/saved-changes/queue-near.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/saved-changes/queue-near.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "queue-full",
+      "evidence": "docs/booksync/saved-changes.md:104-129; state queue-full",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-full .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-full .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-full .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/saved-changes/queue-full.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/saved-changes/queue-full.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/saved-changes/queue-full.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "queue-reconcile",
+      "evidence": "docs/booksync/saved-changes.md:104-129; state queue-reconcile",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-reconcile .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-reconcile .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-reconcile .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/saved-changes/queue-reconcile.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/saved-changes/queue-reconcile.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/saved-changes/queue-reconcile.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "queue-recovered",
+      "evidence": "docs/booksync/saved-changes.md:104-129; state queue-recovered",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-recovered .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-recovered .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#queue-recovered .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/saved-changes/queue-recovered.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/saved-changes/queue-recovered.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/saved-changes/queue-recovered.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "downgrade",
+      "evidence": "docs/booksync/saved-changes.md:104-129; state downgrade",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#downgrade .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#downgrade .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#downgrade .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/saved-changes/downgrade.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/saved-changes/downgrade.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/saved-changes/downgrade.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "reset-confirm",
+      "evidence": "docs/booksync/saved-changes.md:104-129; state reset-confirm",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#reset-confirm .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#reset-confirm .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#reset-confirm .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/saved-changes/reset-confirm.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/saved-changes/reset-confirm.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/saved-changes/reset-confirm.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "reset-failed",
+      "evidence": "docs/booksync/saved-changes.md:104-129; state reset-failed",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#reset-failed .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#reset-failed .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#reset-failed .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/saved-changes/reset-failed.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/saved-changes/reset-failed.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/saved-changes/reset-failed.pgm",
+          "note": ""
+        }
+      }
+    },
+    {
+      "id": "reset-done",
+      "evidence": "docs/booksync/saved-changes.md:104-129; state reset-done",
+      "mockups": {
+        "pro": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#reset-done .screen.pro"
+        },
+        "x3": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#reset-done .screen.x3"
+        },
+        "classic": {
+          "file": "docs/design/booksync-firmware/mockups.html",
+          "selector": "#reset-done .screen.classic"
+        }
+      },
+      "before": {
+        "pro": {
+          "path": "before/x4-pro-simulator/home/home-empty.pgm",
+          "note": "Actual base Home entry. This base has no owned route for the requested state; repeated navigation baseline, not a fabricated old screen."
+        }
+      },
+      "after": {
+        "pro": {
+          "path": "after/x4-pro-simulator/saved-changes/reset-done.pgm",
+          "note": ""
+        },
+        "x3": {
+          "path": "after/simulator-X3/saved-changes/reset-done.pgm",
+          "note": ""
+        },
+        "classic": {
+          "path": "after/x4-classic-simulator/saved-changes/reset-done.pgm",
+          "note": ""
+        }
+      }
+    }
+  ]
+}
