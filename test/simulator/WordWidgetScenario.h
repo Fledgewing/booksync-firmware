@@ -158,12 +158,7 @@ inline bool tick() {
       captureTextReference(output, "title.reference", "Word of the day", BOOKSYNC_WIDGET_LABEL_FONT_ID, 256, false,
                            EpdFontFamily::BOLD);
     if (!fixture.page.textOnly && scene == 2) {
-      const auto first = widgets::fitTextLine(renderer, BOOKSYNC_BODY_FONT_ID, "Look up a word while",
-                                               EpdFontFamily::REGULAR, 256, 16);
-      const auto second = widgets::fitTextLine(renderer, BOOKSYNC_BODY_FONT_ID, "reading.",
-                                                EpdFontFamily::REGULAR, 256, 17);
-      captureTextReference(output, "empty-first.reference", "Look up a word while", BOOKSYNC_BODY_FONT_ID, first.scale, false);
-      captureTextReference(output, "empty-second.reference", "reading.", BOOKSYNC_BODY_FONT_ID, second.scale, false);
+      captureTextReference(output, "empty.reference", "Look up a word while reading.", BOOKSYNC_CAPTION_FONT_ID, 256, false, EpdFontFamily::REGULAR, true);
     }
 #endif
 #if BOOKSYNC_WIDGET_WORD

@@ -64,3 +64,8 @@ if profile != 'simulator-X3':
     from widget_action_pixels import assert_widget_action
     for scene in ('known', 'stale'):
         assert_widget_action(out/(scene+'.pgm'), (274, 110, 340, 138), out/'specimen-role.pgm')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_subtitle
+    for scene in ('empty','off','unsupported','oversize'):
+        assert_widget_subtitle(out/(scene+'.pgm'), (22,100,226,119), out/(scene+'.reference'))

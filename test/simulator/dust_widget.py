@@ -64,3 +64,9 @@ if profile != 'simulator-X3':
     from widget_action_pixels import assert_widget_action
     for scene in ('known','stale'):
         assert_widget_action(out/(scene+'.pgm'),(70,100,285,120),out/'book-title.reference')
+
+if profile == 'x4-classic-simulator':
+    for scene in ('known', 'stale'):
+        data=(out/(scene+'.pgm')).read_bytes().split(b'\n',3)[3]
+        for x in (322,390):
+            assert all(data[y*480+x]<128 for y in range(133,136)), (scene,'both Dust actions need the shared outer contour')

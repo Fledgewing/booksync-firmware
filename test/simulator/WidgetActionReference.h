@@ -11,14 +11,18 @@ extern GfxRenderer renderer;
 // compact-caption adapter. Compare normalized ink to catch a 700 override.
 inline void widgetActionReference(const char* output, const char* name, const char* label,
                                   BookSyncPresentation::Type role = BookSyncPresentation::Type::WidgetAction,
-                                  int scale = 256, bool forceBold = false) {
+                                  int scale = 256, bool forceBold = false, bool positionedRun = false) {
   renderer.clearScreen();
   const int font = BookSyncPresentation::font(role);
   const auto style = forceBold ? EpdFontFamily::BOLD : BookSyncPresentation::weight(role);
-  int pen = 2;
-  const auto* cursor = reinterpret_cast<const uint8_t*>(label);
-  while (const uint32_t cp = utf8NextCodepoint(&cursor))
-    pen += renderer.drawScaledCodepoint(font, cp, style, pen, 70, scale, true);
+  if (positionedRun) {
+    renderer.drawTextCss(font, 2, 70 - renderer.getFontAscenderSize(font), label, 0, true, style);
+  } else {
+    int pen = 2;
+    const auto* cursor = reinterpret_cast<const uint8_t*>(label);
+    while (const uint32_t cp = utf8NextCodepoint(&cursor))
+      pen += renderer.drawScaledCodepoint(font, cp, style, pen, 70, scale, true);
+  }
   const auto path = std::filesystem::path(output) / name;
   FILE* file = std::fopen(path.c_str(), "wb");
   if (!file) std::_Exit(116);

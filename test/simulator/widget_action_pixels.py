@@ -16,3 +16,14 @@ def assert_widget_prefix(path,box,reference):
     actual=shape(path,box)
     actual={(x,y) for x,y in actual if x<width}
     assert actual==expected,(path,'prefix must use shared regular 400 serif')
+
+
+def assert_widget_subtitle(path, box, reference):
+    # Fractional tracking may close spare gaps, but must retain every glyph's
+    # ink, the 12px regular face, and exactly one line. Compare every ink row.
+    actual=shape(path,box)
+    expected=shape(reference,(0,0,456,96))
+    def ink_rows(pixels):
+        return tuple(sum(y==row for _,y in pixels) for row in range(max(y for _,y in pixels)+1))
+    assert ink_rows(actual)==ink_rows(expected), (path,'complete one-line 12px regular sentence, including punctuation')
+    assert max(x for x,y in actual)<box[2]-box[0], (path,'state sentence clips at card edge')

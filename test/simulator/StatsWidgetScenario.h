@@ -173,6 +173,12 @@ inline bool tick() {
     if (!fixture.page.textOnly)
       widgetActionReference(output, "specimen-role.pgm", "days",
                             BookSyncPresentation::Type::Value, 256, false);
+    if (!fixture.page.textOnly) {
+      widgetActionReference(output, "off.reference", "Source off or widget hidden.", BookSyncPresentation::Type::Caption, 256, false, true);
+      widgetActionReference(output, "unsupported.reference", "Unavailable from this source / device.", BookSyncPresentation::Type::Caption, 256, false, true);
+      widgetActionReference(output, "oversize.reference", "Could not show this widget's data.", BookSyncPresentation::Type::Caption, 256, false, true);
+      widgetActionReference(output, "empty.reference", "No reading saved this week.", BookSyncPresentation::Type::Caption, 256, false, true);
+    }
     std::_Exit(0);
   }
   return true;

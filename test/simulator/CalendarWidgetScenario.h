@@ -115,6 +115,7 @@ inline bool tick() {
   mappedInputManager.simulatorClearInputFrame();
   static Fixture fixture;
   static unsigned frame = 0, scene = 0;
+  static bool expandedFocus = false;
   if (frame++ == 0) {
     fixture.page = {};
     fixture.page.rows = 6;
@@ -125,12 +126,18 @@ inline bool tick() {
       fixture.page.widgets[0] = {WidgetKind::Year, WindowSource::Unknown, 0, 0, 2, 1};
       fixture.page.widgets[1] = {WidgetKind::Monthly, WindowSource::Unknown, 0, 1, 2, 1};
       fixture.page.widgets[2] = {WidgetKind::Year, WindowSource::Unknown, 0, 2, 2, 2};
+      if (expandedFocus) {
+        // Same spatial page, with the specimen target as the initial selection.
+        const auto compact = fixture.page.widgets[0];
+        fixture.page.widgets[0] = fixture.page.widgets[2];
+        fixture.page.widgets[2] = compact;
+      }
     }
     fixture.scene = scene;
     fixture.batches = fixture.windowReads = fixture.statsReads = 0;
     showHomeScene(renderer, mappedInputManager, fixture);
   }
-  if (scene == 0 && !fixture.page.textOnly) {
+  if (scene == 0 && !expandedFocus && !fixture.page.textOnly) {
     if (frame == 15 || frame == 25) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
     if (frame == 20)
       mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
@@ -151,7 +158,8 @@ inline bool tick() {
                            "stale", "oversize", "error",     "leap-year", "stale-empty"};
     const auto path =
         std::filesystem::path(output) /
-        (std::string(scene == 6 && fixture.secondaryOversize ? "oversize-secondary" : names[scene]) + ".pgm");
+        (std::string(scene == 6 && fixture.secondaryOversize ? "oversize-secondary" : names[scene]) +
+         (expandedFocus ? "-expanded-focused" : "") + ".pgm");
     FILE* file = std::fopen(path.c_str(), "wb");
     if (!file) std::_Exit(4);
     std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
@@ -160,6 +168,11 @@ inline bool tick() {
     std::fclose(file);
   }
   frame = 0;
+  if (!fixture.page.textOnly && (scene == 0 || scene == 5) && !expandedFocus) {
+    expandedFocus = true;
+    return true;
+  }
+  expandedFocus = false;
   if (scene == 6 && !fixture.secondaryOversize) {
     fixture.secondaryOversize = true;
     return true;

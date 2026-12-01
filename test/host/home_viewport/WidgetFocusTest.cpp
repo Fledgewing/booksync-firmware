@@ -33,3 +33,10 @@ TEST(WidgetFocus, ComposedDashboardFirstCardKeepsFocusEvenForReadOnlyStats) {
   EXPECT_GT(widgetFocusStyle(WidgetKind::Year, WidgetState::Known, {456, 108, 0, false, false}, true, true).cell.width,
             0);
 }
+
+TEST(WidgetFocus, ExpandedYearRetainsItsSpecimenContourOnlyWhenSelected) {
+  using namespace booksync;
+  const WidgetBox box{456, 224, 0, false, false};
+  EXPECT_EQ(widgetFocusStyle(WidgetKind::Year, WidgetState::Known, box, true).cell.width, 466);
+  EXPECT_EQ(widgetFocusStyle(WidgetKind::Year, WidgetState::Known, box, false).cell.width, 0);
+}

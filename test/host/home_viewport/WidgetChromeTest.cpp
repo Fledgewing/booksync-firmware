@@ -12,7 +12,8 @@ TEST(WidgetChrome, RetryAndAgeKeepEightPixelClearanceAtEverySpan) {
       EXPECT_LE(age.y + age.height, h - 8);
       EXPECT_GE(label.y, retry.y + 6);
       EXPECT_LE(label.y + label.height, retry.y + retry.height - 6);
-      EXPECT_LT(msg.x + msg.width, retry.x);
+      EXPECT_EQ(msg.width, w - 20);
+      EXPECT_LE(msg.y + msg.height + WidgetInset, retry.y);
       EXPECT_LE(msg.y + msg.height, h - 8);
     }
 }

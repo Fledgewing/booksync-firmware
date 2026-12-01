@@ -28,3 +28,16 @@ if profile != "simulator-X3":
     for scene, (left, right, y) in zip(("known", "stale"), [(126, 455, 270), (126, 455, 270)]):
         pixels=(out/(scene+".pgm")).read_bytes().split(b"\n",3)[3]
         assert all(pixels[y*480+x] < 128 for x in range(left,right)), scene+": chart baseline must be a continuous rule"
+
+if profile != 'simulator-X3':
+    # Expanded stale age sits below the number, with clear ink rows between them.
+    data=(out/'stale.pgm').read_bytes().split(b'\n',3)[3]
+    rows=[y for y in range(340,401) if any(data[y*480+x]<128 for x in range(26,210))]
+    bands=[]
+    for y in rows:
+        if not bands or y>bands[-1][-1]+2: bands.append([y])
+        else: bands[-1].append(y)
+    assert len(bands)==2 and bands[1][0]-bands[0][-1]>=4, ('year summary and saved age need separate ink bands',bands)
+    if profile == 'x4-classic-simulator':
+        data=(out/'known-expanded-focused.pgm').read_bytes().split(b'\n',3)[3]
+        assert all(data[y*480+7]<128 for y in range(335,505)), 'expanded specimen must retain its own outer focus contour'

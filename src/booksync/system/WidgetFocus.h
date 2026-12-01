@@ -19,8 +19,9 @@ constexpr bool widgetReadOnly(WidgetKind kind) {
 }
 constexpr WidgetFocusStyle widgetFocusStyle(WidgetKind kind, WidgetState state, WidgetBox box, bool selected,
                                             bool dashboard = false) {
+  const bool expandedYear = kind == WidgetKind::Year && box.height >= 180;
   if (box.textOnly || box.touch || !selected || box.width < 24 || box.height < 24 ||
-      (!dashboard && widgetReadOnly(kind) && state != WidgetState::Error && state != WidgetState::Oversize))
+      (!dashboard && !expandedYear && widgetReadOnly(kind) && state != WidgetState::Error && state != WidgetState::Oversize))
     return {};
   // CSS outline: 2px, offset: 3px. The outer edge is five pixels beyond
   // the card; radius grows with that edge instead of becoming a square inset.

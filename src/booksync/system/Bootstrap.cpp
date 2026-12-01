@@ -949,8 +949,7 @@ class ShellActivity final : public Activity {
     for (unsigned button = 0; button < 2; ++button) {
       const auto c = button ? drawing.next : drawing.open;
       renderer.drawRoundedRect(rect.x + c.x, rect.y + c.y, c.width, c.height, 1, 23, true);
-      if (selected && focusRow == button)
-        renderer.drawRoundedRect(rect.x + c.x + 2, rect.y + c.y + 2, c.width - 4, c.height - 4, 1, 21, true);
+      if (!mappedInput.hasTouch()) paintActionFocus(rect, c, 23);
       const char* caption = button ? tr(STR_HOME_DUST_NEXT) : tr(STR_OPEN);
       const int actionFont = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
       const auto actionWeight = BookSyncPresentation::weight(BookSyncPresentation::Type::WidgetAction);
@@ -1119,13 +1118,18 @@ class ShellActivity final : public Activity {
     }
     renderer.endTextClip();
   }
-  void deviceMessage(Rect rect, WidgetCell cell, const char* text) const {
-    // Wrapping and drawing must resolve the same compact face and scale.
-    int font = SMALL_FONT_ID, scale = 192;
-    compactTextFace(font, scale, false);
-    paintWidgetText(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height, text, true, font, scale, false, false,
-                    3);
+  void deviceMessage(Rect rect, WidgetCell cell, const char* text, bool cardClip = false) const {
+    // Pinned strips specify 12px/400. The shared positioned text run retains
+    // fractional advances; rounding each glyph separately clipped long reasons.
+    int8_t tracking = 0;
+    while (tracking > -16 && renderer.getTextAdvanceXCss(BOOKSYNC_CAPTION_FONT_ID, text,
+            EpdFontFamily::REGULAR, tracking) > cell.width - 2) --tracking;
+    if (!cardClip) renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
+    renderer.drawTextCss(BOOKSYNC_CAPTION_FONT_ID, rect.x + cell.x, rect.y + cell.y, text, tracking, true,
+                         EpdFontFamily::REGULAR);
+    if (!cardClip) renderer.endTextClip();
   }
+
   const char* controlLabel(uint8_t index) const {
     static constexpr StrId labels[] = {StrId::STR_HOME_CONTROL_WIFI, StrId::STR_HOME_CONTROL_NIGHT,
                                        StrId::STR_HOME_CONTROL_ROTATE, StrId::STR_SYNC};
@@ -2125,6 +2129,18 @@ class ShellActivity final : public Activity {
       if (command.label == widgets::Label::DiscoverTitle || command.label == widgets::Label::RecommendedTitle)
         scale = 192;
       if (command.label == widgets::Label::ReadingHistory) scale = 144;
+      const bool stateSentence = command.label == widgets::Label::Off ||
+          command.label == widgets::Label::Unsupported || command.label == widgets::Label::Error ||
+          command.label == widgets::Label::OversizedData || command.label == widgets::Label::NotSaved ||
+          command.label == widgets::Label::EmptyContinue || command.label == widgets::Label::EmptyShelf ||
+          command.label == widgets::Label::LibraryEmpty || command.label == widgets::Label::LibraryNotSaved ||
+          command.label == widgets::Label::EmptyLists || command.label == widgets::Label::EmptyRecommended ||
+          command.label == widgets::Label::EmptyDiscover;
+      if (stateSentence) {
+        deviceMessage(r, {b.x, b.y, b.w, b.h}, value);
+        continue;
+      }
+
       const bool numberValue = command.label == widgets::Label::LibraryBooksNumber ||
                                command.label == widgets::Label::OnCardNumber ||
                                command.label == widgets::Label::ListBooksNumber;
@@ -2222,7 +2238,7 @@ class ShellActivity final : public Activity {
     if (statsValue.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
       if (expandedYear)
-        paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 3 * line + 10, text, summaryWidth, 160);
+        paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + 10, r.y + 78, text, summaryWidth, 256);
       else
         paintStatText(UI_10_FONT_ID, r.x + r.width - 180, r.y + 5, text, 140, 160);
     }
@@ -2971,7 +2987,9 @@ class ShellActivity final : public Activity {
       if (kind == WidgetKind::Week && view.viewState == WidgetState::Unsupported)
         message = stateText(WidgetState::Unsupported);
       if (kind == WidgetKind::Week && view.viewState == WidgetState::Off) message = stateText(WidgetState::Off);
-      paragraph(message, r.x + 10, r.y + line + 8, r.width - 20, 2);
+      // This painter already owns the card clip; use the same 12px state face
+      // directly, without nesting a second text clip.
+      deviceMessage(r, {10, 30, r.width - 20, 18}, message, true);
       if (card && card->stale && view.viewState == WidgetState::Empty) {
         char age[64];
         std::snprintf(age, sizeof(age), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)card->ageDays);
@@ -3174,7 +3192,7 @@ class ShellActivity final : public Activity {
                             : state == StatsCardState::Off         ? stateText(WidgetState::Off)
                             : state == StatsCardState::Unsupported ? stateText(WidgetState::Unsupported)
                                                                    : tr(STR_HOME_STATS_OVERSIZE);
-      batteryCaption(r, drawing.message, message);
+      deviceMessage(r, drawing.message, message);
       if (drawing.retryTarget.width) {
         const auto cell = drawing.retryTarget;
         renderer.drawRoundedRect(r.x + cell.x, r.y + cell.y, cell.width, cell.height, 1, 9, true);
@@ -3399,7 +3417,7 @@ class ShellActivity final : public Activity {
                             : state == StatsCardState::Off         ? stateText(WidgetState::Off)
                             : state == StatsCardState::Unsupported ? stateText(WidgetState::Unsupported)
                                                                    : tr(STR_HOME_STATS_OVERSIZE);
-      wordCaption(r, drawing.message, message);
+      deviceMessage(r, drawing.message, message);
       if (drawing.retryTarget.width) {
         const auto cell = drawing.retryTarget;
         renderer.drawRoundedRect(r.x + cell.x, r.y + cell.y, cell.width, cell.height, 1, 9, true);
