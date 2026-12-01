@@ -217,7 +217,14 @@ inline bool tick() {
   if (frame > 13 && !entered) {
     if (activityManager.isCurrentActivityNamed("BookSync device settings")) {
       require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "Settings focus observation");
-      const unsigned index = homeLibrary().settingsControlView().saved.lightSupported ? 7 : 6;
+      // Updates is the first hub action, after all rows. Discover the published
+      // targets so #120's appended Connections rows do not redirect this fixture.
+      unsigned count = 0;
+      int targetX = 0, targetY = 0;
+      while (count < UINT8_MAX && settingsControlCenter(count, targetX, targetY)) ++count;
+      const unsigned actions = (CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE ? 2 : 1) + CROSSINK_APP_CAP_VERIFIED_UPDATES;
+      require(CROSSINK_APP_CAP_VERIFIED_UPDATES && count > actions, "Settings Updates action published");
+      const unsigned index = count - actions;
       LOG_INF("C3UI", "Settings input focus=%u target=%u", unsigned(settingsControlFocus()), index);
 #if CROSSINK_APP_CAP_TOUCH
       if (mappedInputManager.hasTouch()) {
