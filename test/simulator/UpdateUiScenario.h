@@ -281,6 +281,17 @@ inline bool tick() {
     stable = 0;
     recoveryScenario::capture(directory, updateMenuVisible() ? "updates-menu" : names[unsigned(v.screen)]);
     LOG_INF("C3UI", "live screen %s", names[unsigned(v.screen)]);
+    if (v.screen == UpdateScreen::Install || v.screen == UpdateScreen::RollbackProgress) {
+      const unsigned percent = v.screen == UpdateScreen::Install ? 76 : 60;
+      const auto path = std::filesystem::path(directory) / (std::string(names[unsigned(v.screen)]) + "-mid.pgm");
+      require(captureUpdateProgressSample(path.c_str(), percent), "mid-progress render sample");
+      const auto after = homeLibrary().updateView();
+      require(after.screen == v.screen && after.revision == v.revision && after.percent == v.percent,
+              "render sample cannot alter live update value");
+      // Restore the actual snapshot before any service work or later capture.
+      const auto live = std::filesystem::path(directory) / (std::string(names[unsigned(v.screen)]) + ".pgm");
+      require(captureUpdateProgressSample(live.c_str(), v.percent), "restore live progress render");
+    }
   } else
     ++stable;
   if (!stable && (v.screen == UpdateScreen::Install || v.screen == UpdateScreen::Restart ||

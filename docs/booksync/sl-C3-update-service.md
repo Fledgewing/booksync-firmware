@@ -222,6 +222,10 @@ fallible Activity allocation. It allocates no framebuffer or payload buffer.
 Install and previous-version selection render the Library percentage and a bar.
 These synchronous operations publish 0% before work and 100% after success; they
 do not reuse download progress or manufacture intermediate write percentages.
+Simulator evidence also includes explicitly labeled render-only 76% install and
+60% previous-version samples. These use the production screen renderer while
+leaving the live Library snapshot and service paint acknowledgement unchanged.
+The capture runner checks each bar interior pixel against its stated fill.
 All three uncancellable states replace Back/footer hints with Please wait and
 controls paused. No additional allocation or framebuffer is introduced.
 

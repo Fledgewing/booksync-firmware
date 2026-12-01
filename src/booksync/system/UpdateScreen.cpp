@@ -21,6 +21,9 @@ namespace booksync {
 namespace {
 namespace kit = BookSyncPresentation;
 #ifdef SIMULATOR
+class UpdateActivity;
+UpdateActivity* liveActivity = nullptr;
+int progressSample = -1;
 Rect targets[5];
 uint8_t liveFocus = 0;
 bool liveMenu = false, liveDetails = false;
@@ -44,8 +47,6 @@ class UpdateActivity final : public Activity {
   void composeUpdate() {
     const auto f = frame();
     const auto c = f.content();
-    titleY = c.y + f.unit(26);
-    bodyY = titleY + kit::paragraphHeight(renderer, f, c.width, heading(), kit::Type::Title) + f.unit(16);
     body[0] = 0;
     if (!panel.updateMenu()) {
       const auto& copy = updateCopy(panel.memo().screen);
@@ -55,7 +56,10 @@ class UpdateActivity final : public Activity {
       else
         std::snprintf(body, sizeof(body), "%s", I18N.get(copy.body));
     }
-    rowsY = bodyY + (body[0] ? kit::paragraphHeight(renderer, f, c.width, body) + f.unit(22) : 0);
+    const auto layout = kit::flow(renderer, f, heading(), body);
+    titleY = layout.titleY;
+    bodyY = layout.bodyY;
+    rowsY = layout.rowsY;
     const bool rows = panel.updateMenu() || details || panel.memo().screen == UpdateScreen::Ready;
     actionsY = rowsY + (rows ? (panel.updateMenu() && f.area.height < f.area.width ? f.unit(98) : f.unit(146)) : 0);
     if (!details && !panel.updateMenu() && panel.memo().screen == UpdateScreen::Download) actionsY = rowsY + f.unit(92);
@@ -129,6 +133,9 @@ class UpdateActivity final : public Activity {
       : Activity("BookSyncUpdates", renderer, input), library(library), panel(library) {}
   void onEnter() override {
     Activity::onEnter();
+#ifdef SIMULATOR
+    liveActivity = this;
+#endif
     if (!beginUpdates()) LOG_ERR("UPDATE", "Update screen opened without an admitted session");
     panel.enterUpdates();
     focus = std::min<unsigned>(focus, panel.updateChoices() ? panel.updateChoices() - 1 : 0);
@@ -137,6 +144,7 @@ class UpdateActivity final : public Activity {
   void onExit() override {
     endUpdates();
 #ifdef SIMULATOR
+    liveActivity = nullptr;
     for (auto& target : targets) target = Rect{};
     liveMenu = liveDetails = false;
 #endif
@@ -199,6 +207,12 @@ class UpdateActivity final : public Activity {
   }
   void render(RenderLock&&) override {
     if (!renderer.hasFrameBuffer()) return;
+    unsigned progress = panel.memo().percent;
+#ifdef SIMULATOR
+    const bool sample = progressSample >= 0;
+    if (sample) progress = progressSample;
+    progressSample = -1;
+#endif
     renderer.clearScreen();
     composeUpdate();
     const auto f = frame();
@@ -219,12 +233,11 @@ class UpdateActivity final : public Activity {
     if (!details && !panel.updateMenu() &&
         (panel.memo().screen == UpdateScreen::Download || panel.memo().screen == UpdateScreen::Install ||
          panel.memo().screen == UpdateScreen::RollbackProgress)) {
-      std::snprintf(percent, sizeof(percent), tr(STR_C3_UP_PERCENT_FORMAT), unsigned(panel.memo().percent));
+      std::snprintf(percent, sizeof(percent), tr(STR_C3_UP_PERCENT_FORMAT), progress);
       kit::text(renderer, f, Rect(c.x, rowsY, c.width, f.unit(42)), percent, kit::Type::SurfaceTitle);
       const int y = rowsY + f.unit(54), h = f.unit(14);
       renderer.drawRect(c.x, y, c.width, h, true);
-      renderer.fillRect(c.x + 2, y + 2, std::max(0, (c.width - 4) * panel.memo().percent / 100), std::max(0, h - 4),
-                        true);
+      renderer.fillRect(c.x + 2, y + 2, std::max(0, (c.width - 4) * progress / 100), std::max(0, h - 4), true);
     }
     if (panel.updateMenu()) {
       for (unsigned i = 0; i < buttons.count; ++i) {
@@ -252,8 +265,32 @@ class UpdateActivity final : public Activity {
 #endif
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     // Private native owner only: public Library/UI cannot forge this proof.
-    acknowledgeUpdateFrame(panel.memo().revision);
+#ifdef SIMULATOR
+    if (!sample)
+#endif
+      acknowledgeUpdateFrame(panel.memo().revision);
   }
+#ifdef SIMULATOR
+  // Render-only evidence on a real, already visible progress screen. Never
+  // changes Library values, commands, revisions or the service paint proof.
+  bool captureProgressSample(const char* path, uint8_t progress) {
+    RenderLock lock;
+    if (progress > 100 ||
+        (panel.memo().screen != UpdateScreen::Install && panel.memo().screen != UpdateScreen::RollbackProgress))
+      return false;
+    progressSample = progress;
+    render(std::move(lock));
+    FILE* out = std::fopen(path, "wb");
+    if (!out) return false;
+    const auto f = frame();
+    const auto c = f.content();
+    std::fprintf(out, "P5\n# render-only percent %u bar %d %d %d %d\n%d %d\n255\n", unsigned(progress), c.x,
+                 rowsY + f.unit(54), c.width, f.unit(14), renderer.getScreenWidth(), renderer.getScreenHeight());
+    for (int y = 0; y < renderer.getScreenHeight(); ++y)
+      for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, out);
+    return std::fclose(out) == 0;
+  }
+#endif
 };
 static_assert(sizeof(UpdateActivity) <= 1024);
 }  // namespace
@@ -267,6 +304,9 @@ bool showUpdates(GfxRenderer& renderer, MappedInputManager& input) {
   return true;
 }
 #ifdef SIMULATOR
+bool captureUpdateProgressSample(const char* path, uint8_t progress) {
+  return liveActivity && liveActivity->captureProgressSample(path, progress);
+}
 bool updateControlCenter(uint8_t index, int& x, int& y) {
   RenderLock lock;
   if (index >= 5 || targets[index].width <= 0) return false;

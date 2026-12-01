@@ -6,6 +6,8 @@ class MappedInputManager;
 namespace booksync {
 bool showUpdates(GfxRenderer&, MappedInputManager&);
 #ifdef SIMULATOR
+// Render sample only; does not change or acknowledge service progress.
+bool captureUpdateProgressSample(const char* path, uint8_t progress);
 bool updateControlCenter(uint8_t, int&, int&);
 uint8_t updateFocusedChoice();
 bool updateMenuVisible();

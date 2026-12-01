@@ -4,6 +4,7 @@ Only transport and flash hardware are synthetic; reboot uses a fresh process.
 """
 from pathlib import Path
 import os,sys,subprocess,tempfile,json,hashlib
+from PIL import Image
 from presentation_kit import check_geometry
 ROOT=Path(__file__).resolve().parents[2]
 profile=sys.argv[1];assert profile in ('x4-pro-simulator','x4-classic-simulator','simulator-X3')
@@ -24,7 +25,20 @@ for mode in modes:
    assert p.returncode==expected,(current,p.returncode,dest/'scenario.log')
    frames,texts=check_geometry(geometry)
    assert (sd/'books/preserved.txt').read_text()=='Saved books remain here.\n'
-   receipts.append(dict(mode=current,exit=p.returncode,frames=frames,text_runs=texts,captures=sorted(f.name for f in dest.glob('*.pgm'))))
+   samples=[]
+   for sample in sorted(dest.glob('*-mid.pgm')):
+    fields=sample.read_bytes().split(b'\n',2)[1].decode().split()
+    assert fields[:3]==['#','render-only','percent'] and fields[4]=='bar',fields
+    percent,x,y,w,h=map(int,[fields[3],*fields[5:]])
+    with Image.open(sample) as image:
+     pixels=image.load();inside=[pixels[px,y+h//2] for px in range(x+2,x+w-2)]
+     fill=(w-4)*percent//100
+     assert inside==[0]*fill+[255]*(w-4-fill),(sample,percent,fill)
+    samples.append(dict(path=sample.name,percent=percent,filled_pixels=fill,interior_pixels=w-4,
+                        kind='render-only; Library progress unchanged',sha256=hashlib.sha256(sample.read_bytes()).hexdigest()))
+   if current=='install':assert any(s['path']=='install-mid.pgm' and s['percent']==76 for s in samples)
+   if current=='success':assert any(s['path']=='rollback-progress-mid.pgm' and s['percent']==60 for s in samples)
+   receipts.append(dict(mid_progress_samples=samples,mode=current,exit=p.returncode,frames=frames,text_runs=texts,captures=sorted(f.name for f in dest.glob('*.pgm'))))
   run(mode,86 if mode=='install' else 87 if mode=='fault' else 0)
   if mode=='install':run('success',86);run('returned',0)
   if mode=='fault':run('interrupted',0)
