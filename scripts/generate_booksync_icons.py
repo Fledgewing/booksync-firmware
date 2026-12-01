@@ -18,12 +18,13 @@ with sync_playwright() as p:
             page.set_content(f'<style>body{{margin:0;background:white}}svg{{width:{size}px;height:{size}px}}</style>'+source)
             im=Image.open(BytesIO(page.screenshot(clip={'x':0,'y':0,'width':size,'height':size}))).convert('L')
             data=[]
-            for y in range(size):
-                for xb in range(0,size,8):
+            for column in range(size):
+                x = size - 1 - column
+                for yb in range(0,size,8):
                     byte=0
                     for bit in range(8):
-                        x=xb+bit
-                        if x>=size or im.getpixel((x,y))>=128: byte|=128>>bit
+                        y=yb+bit
+                        if y>=size or im.getpixel((x,y))>=128: byte|=128>>bit
                     data.append(byte)
             key=f'icon_{alias}_{size}'
             lines.append(f'static const uint8_t {key}_bits[] = {{'+','.join(map(str,data))+'};')
