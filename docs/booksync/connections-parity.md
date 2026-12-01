@@ -129,3 +129,28 @@ parity criterion on every device pair; only font face/glyph shape is exempt.
 Hardware follow-up: Settings → Connections, compare Wi-Fi/route row titles and
 action labels against the regular metadata/body/footer while navigating focus.
 No cache reset is needed.
+
+
+## Normal-menu navigation integration
+
+The combo finding is combination-only: #124 alone still opens native Settings
+on Pro, Classic and X3. The focused `connections_navigation.py` scenario starts
+Home and drives Home menu → Settings → Wi-Fi and Private connection through
+normal input, checking the actual Connections destinations and Back parent. It
+never calls the Connections factory or capture entry. Only the private-network
+device response is synthetic; Wi-Fi uses the simulator HAL.
+
+#120 redirects X3 to its owned device-settings hub, which is absent on #124 and
+has neither Connections entry in combo `6e7ac854`. The exact #120 change, an
+apply-checkable patch, integration-test instructions and #128's shifted Updates
+index are recorded in [the route handoff](handoffs/pr120-connections-route.md).
+No other PR branch or combo worktree is edited. The combined route remains
+unfixed until #120 applies and validates that change.
+
+This change touches simulator tests and documentation only. The existing
+28 matches / 0 differs / 0 blocked C1 gallery at `c672a7e12` remains unchanged;
+it is not presented as a new capture or as proof of normal-menu reachability.
+Hardware follow-up, when authorized: Home → menu → Settings → Wi-Fi and
+Private connection on X3, Classic and Pro, then Back to Settings. With #120
+stacked, use the owned hub, including on X3 with native escape disabled. No
+cache reset is needed. No device access was performed.

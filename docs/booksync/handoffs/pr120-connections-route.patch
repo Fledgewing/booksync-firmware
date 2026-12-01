@@ -1,0 +1,49 @@
+--- a/src/booksync/system/SettingsControlScreen.cpp
++++ b/src/booksync/system/SettingsControlScreen.cpp
+@@ -13,2 +13,3 @@
+ #include "CardControlScreen.h"
++#include "ConnectionsScreen.h"
+ #include "ControlActions.h"
+@@ -46,3 +47,3 @@
+ #ifdef SIMULATOR
+-Rect targets[10];
++Rect targets[12];
+ uint8_t currentScene = 255, currentFocus = 0;
+@@ -67,3 +68,3 @@
+   kit::Flow layout() const {
+-    return kit::flow(renderer, frame(), title(), body(), rows(), panel.scene() == Scene::Hub ? 52 : 62);
++    return kit::flow(renderer, frame(), title(), body(), rows(), panel.scene() == Scene::Hub ? 40 : 62);
+   }
+@@ -75,3 +76,3 @@
+       case Scene::Hub:
+-        return 7;
++        return 9;
+       case Scene::Display:
+@@ -142,3 +143,3 @@
+   }
+-  int rowHeight() const { return frame().unit(panel.scene() == Scene::Hub ? 52 : 62); }
++  int rowHeight() const { return frame().unit(panel.scene() == Scene::Hub ? 40 : 62); }
+   int actionTop() const { return layout().actionsY + previewHeight() - (previewHeight() ? frame().unit(4) : 0); }
+@@ -149,3 +150,3 @@
+   Rect control(uint8_t index) const {
+-    if (index < rows()) return frame().row(rowsTop() + index * rowHeight(), panel.scene() == Scene::Hub ? 52 : 62);
++    if (index < rows()) return frame().row(rowsTop() + index * rowHeight(), panel.scene() == Scene::Hub ? 40 : 62);
+     // The preview owns the existing restore intent without adding a sixth row.
+@@ -162,3 +163,4 @@
+                                         StrId::STR_C4_PIN_SETTINGS_TITLE, StrId::STR_C4_CARD_HUB,
+-                                        StrId::STR_C4_FONT_ASSETS_TITLE};
++                                        StrId::STR_C4_FONT_ASSETS_TITLE, StrId::STR_WIFI_NETWORKS,
++                                        StrId::STR_CONNECTION_PRIVATE};
+         return I18N.get(ids[index]);
+@@ -300,2 +302,6 @@
+     }
++    if (panel.scene() == Scene::Hub && (index == 7 || index == 8)) {
++      showConnections(renderer, mappedInput, index == 8);
++      return;
++    }
+     if (panel.scene() == Scene::Hub && index == 6) {
+@@ -502,3 +508,3 @@
+   RenderLock lock;
+-  if (index >= 10 || !targets[index].width) return false;
++  if (index >= 12 || !targets[index].width) return false;
+   x = targets[index].x + targets[index].width / 2;

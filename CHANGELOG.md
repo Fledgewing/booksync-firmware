@@ -2,6 +2,8 @@
 
 ### Added
 
+- Simulator navigation coverage verifies Home → Settings → Wi-Fi and Private connection on all three BookSync profiles.
+
 - BookSync Settings offers Wi-Fi, private-network pairing and relay-region screens with keyboard entry, explicit credential saving, manual approval checks and safe Back/cancel behavior.
 
 - BookSync Connections has a bounded service contract for Wi-Fi, private pairing and relay choices; retired screens reject late commands and results.
