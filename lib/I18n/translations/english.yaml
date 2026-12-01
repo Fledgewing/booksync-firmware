@@ -1880,6 +1880,7 @@ STR_CONNECTION_PAIR_LOADING_BODY: "Keep Wi-Fi connected. A sign-in picture will 
 STR_CONNECTION_PAIR_SCAN_PRIMARY: "Check"
 STR_CONNECTION_PAIR_SCAN_CAPTION: "WAITING"
 STR_CONNECTION_PAIR_SCAN_TITLE: "Pair this reader"
+STR_CONNECTION_PHONE_SIGN_IN: "Phone sign-in"
 STR_CONNECTION_PAIR_SCAN_BODY: "Scan with your phone and approve this reader. Then choose Check. This can take up to a minute."
 STR_CONNECTION_PAIR_CONNECTED_SECONDARY: "Connection settings"
 STR_CONNECTION_PAIR_CONNECTED_TITLE: "Reader paired"

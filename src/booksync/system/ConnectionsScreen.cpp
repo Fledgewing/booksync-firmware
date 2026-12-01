@@ -101,22 +101,23 @@ class ConnectionsActivity final : public Activity {
   }
   int qrScale() const {
     if (!qrReady || !approvalPicture()) return 0;
+    // The mockup's 190px panel has a 2px outer outline. Fit the complete
+    // encoded symbol plus four white modules on each side inside that outline.
+    // Version 3 uses 5px modules; even the longest link (version 10) keeps 2px.
+    return (approvalPanel().width - frame().unit(4)) / (qr.size + 8);
+  }
+  Rect approvalPanel() const {
     const auto f = frame();
-    const int caption = kit::paragraphHeight(renderer, f, f.content().width, view.link.data(), kit::Type::Caption);
-    const int scale = (f.unit(212) - f.unit(28) - caption) / (qr.size + 8);
-    // Keep integer modules at least two physical pixels wide, including for
-    // maximum-length URLs. Four white modules surround every encoded symbol.
-    return scale < 2 ? 2 : scale > 4 ? 4 : scale;
+    const int size = f.unit(194);
+    const int pictureTop = detailsTop() + static_cast<int>(rows()) * rowStep();
+    // With an Approval row the QR has its own 16px top margin. Otherwise
+    // the body's existing 22px bottom margin subsumes that margin.
+    return Rect{f.content().x + (f.content().width - size) / 2, pictureTop + f.unit(rows() ? 14 : -2), size, size};
   }
   int approvalDetails() const {
     if (!qrReady || !approvalPicture()) return 0;
-    const auto f = frame();
-    const int used = (qr.size + 8) * qrScale() + f.unit(28) +
-                     kit::paragraphHeight(renderer, f, f.content().width, view.link.data(), kit::Type::Caption);
-    // Match the specimen's QR margins between the status row/body and action gap.
-    // Only unusually long real links may grow this block; never truncate them.
-    const int footprint = f.unit(view.scene == S::PairScan ? 205 : 212);
-    return used > footprint ? used : footprint;
+    // Four extra pixels keep the 14px label clear of the button focus ring.
+    return frame().unit(view.scene == S::PairScan ? 209 : 216);
   }
   int rowStep() const {
     const auto f = frame();
@@ -642,19 +643,22 @@ class ConnectionsActivity final : public Activity {
       }
     }
     if (qrReady && approvalPicture()) {
+      const auto panel = approvalPanel();
       const int scale = qrScale();
       const int size = (qr.size + 8) * scale;
-      const int left = f.content().x + (f.content().width - size) / 2 + 4 * scale;
-      const int pictureTop = detailsTop() + static_cast<int>(rows()) * rowStep();
-      const int top = pictureTop + f.unit(8) + 4 * scale;
+      const int left = panel.x + (panel.width - size) / 2 + 4 * scale;
+      const int top = panel.y + (panel.height - size) / 2 + 4 * scale;
+      renderer.drawRect(panel.x, panel.y, panel.width, panel.height, f.unit(2), true);
 #ifdef SIMULATOR
       targets[62] = Rect{left, top, qr.size * scale, qr.size * scale};
 #endif
       for (uint8_t r = 0; r < qr.size; ++r)
         for (uint8_t c = 0; c < qr.size; ++c)
           if (qrcode_getModule(&qr, c, r)) renderer.fillRect(left + c * scale, top + r * scale, scale, scale);
-      kit::paragraph(renderer, f, Rect{f.content().x, pictureTop + size + f.unit(16), f.content().width, f.unit(120)},
-                     view.link.data(), kit::Type::Caption);
+      // Never obscure encoded modules or their quiet zone with the specimen's
+      // label. Its 14px bold text fits the existing gap before Check.
+      kit::text(renderer, f, Rect{panel.x, panel.y + panel.height + f.unit(1), panel.width, f.unit(14)},
+                tr(STR_CONNECTION_PHONE_SIGN_IN), kit::Type::Back, true);
     }
     const char* labels[] = {I18N.get(copy().primary), I18N.get(copy().secondary)};
     if (f.textDevice && focus != rows() && (editing() || focus < rows())) {

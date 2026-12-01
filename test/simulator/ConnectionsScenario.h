@@ -309,7 +309,14 @@ inline bool tick() {
       wait = 2;
     } else if (phase == 8 && view.scene == S::PairScan && networkDisplayReady()) {
       capture(directory, "pair-scan-long-link");
-      release(MappedInputManager::Button::Confirm);  // Initial Check focus approves through the worker.
+      desired.store(unsigned(S::PairUnapproved));
+      release(MappedInputManager::Button::Confirm);
+      phase = 16;
+      wait = 2;
+    } else if (phase == 16 && view.scene == S::PairUnapproved && networkDisplayReady()) {
+      capture(directory, "pair-unapproved-long-link");
+      desired.store(unsigned(S::PairConnected));
+      release(MappedInputManager::Button::Confirm);  // Check approves through the worker.
       phase = 15;
       wait = 2;
     } else if (phase == 15 && view.scene == S::PairConnected) {
