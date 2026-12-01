@@ -72,7 +72,11 @@ boundary and isolated UI compile/link/offline-boot checks. No assertions or
 production code needed changes. Per-suite commands/counts and all output are in
 `results.json` and the adjacent logs; any failed suite fails the command.
 
-## Current review and validation (native small-font #130 stack)
+## Current review and validation (lossless metric-packing #130 stack)
+
+The [complete packing verification](c5-packed-verification.md) records the full
+host suite, regenerated capture identity (including six explained live-capacity
+changes) and current three-profile reserves.
 
 The [strict C5 compiler-frame fix](c5-strict-frames.md) and the Index target
 source registration remain intact. Fresh captures and the stricter calibrated
@@ -91,15 +95,16 @@ not exist there), and live Pro/X3/Classic captures. Reset/card-failure evidence
 is synthetic; no fixture Library supplies scenes or successful operations.
 
 The parity-capture code and all three native binaries are
-`47e29c34d299c9ce0e109f38a18004ae8f5525ae`, stacked on unmerged #130
-`b09a6e2f8f94dcfca86260a100d81e126968fbf0`. Later
+`38b537e84136c85d7fe761d13fa684555ca2bfe9`, stacked on unmerged #130
+`b735ff767de190522463a8bc78a19ca955803a45`. Later
 documentation-only commits leave application/library sources and assets
 unchanged. Recovery service prerequisites from #116 are included because #130
 does not contain them. SDK and Orbify pins are unchanged.
 
-Focused validation passes: 19 recovery/store and 10 shared-button host tests;
+Complete validation passes: all 138 host cases listed above (including Index 52,
+19 recovery/store and 10 shared-button cases);
 UI/server boundaries (including 23 rejection tests, isolated UI compile/link
-and two offline stub boots); five font-subset/weight checks; shared component
+and two offline stub boots); all font-subset, shared-table and packed-glyph checks; shared component
 geometry and actual row/action weight pixels on all three profiles;
 and 8 live recovery scenario modes plus 4 normal-reboot checks per profile.
 Nine additional modes per profile cover four Storage capacities and five modal
@@ -113,13 +118,13 @@ black/white working buffer.
 All three physical-target builds (default, x4-pro, x4-classic) and unchanged
 partition/map/retired-writer/emitted C5 frame gates pass. No device was accessed.
 
-| Current image (includes #130 b09) | Binary bytes | Free app-slot bytes | Linked static RAM |
+| Profile | Binary bytes | Bytes free | Linked static RAM |
 | --- | ---: | ---: | ---: |
-| X3/C3 | 6,399,888 | 153,712 | 93,068 |
-| X4 Pro | 6,369,296 | 184,304 | 154,888 |
-| X4 Classic | 6,083,008 | 470,592 | 151,192 |
+| X3/C3 | 6,389,072 | 164,528 | 93,900 |
+| X4 Pro | 6,323,952 | 229,648 | 157,248 |
+| X4 Classic | 6,037,712 | 515,888 | 153,552 |
 
-The unchanged X3 floor is 131,072 B; the current image is **22,640 B above** it.
+The unchanged X3 floor is 131,072 B; the current image is **33,456 B above** it.
 
 Emitted service/runtime/store/recovery-screen/Storage-screen frames pass their
 unchanged 256/256/512/1,024/1,024-byte gates. These are per-function compiler
