@@ -61,7 +61,7 @@ class SettingsSecurityActivity final : public Activity {
     if (index < 2)
       return f
           .actions(top + (entry()                         ? f.unit(f.touch ? 84 : 216)
-                          : memo.scene == Scene::Settings ? f.unit(68)
+                          : memo.scene == Scene::Settings ? f.unit(84)
                                                           : 0),
                    securityActionCount())
           .buttons[index];
@@ -327,7 +327,7 @@ class SettingsSecurityActivity final : public Activity {
     const char* labels[] = {securityActionLabel(0), securityActionLabel(1)};
     kit::drawActions(renderer, f,
                      f.actions(securityRowsTop() + (entry()                         ? f.unit(f.touch ? 84 : 216)
-                                                    : memo.scene == Scene::Settings ? f.unit(68)
+                                                    : memo.scene == Scene::Settings ? f.unit(84)
                                                                                     : 0),
                                securityActionCount()),
                      labels, 0, focus < 2 ? focus : -1);

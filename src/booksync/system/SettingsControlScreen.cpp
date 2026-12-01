@@ -62,7 +62,9 @@ class SettingsControlActivity final : public Activity {
     if (panel.scene() == Scene::LightTime && panel.field()) return tr(STR_C4_TIME_END);
     return I18N.get(copy[unsigned(panel.scene())].title);
   }
-  kit::Flow layout() const { return kit::flow(renderer, frame(), title(), body(), rows()); }
+  kit::Flow layout() const {
+    return kit::flow(renderer, frame(), title(), body(), rows(), panel.scene() == Scene::Hub ? 52 : 62);
+  }
   int bodyTop() const { return layout().bodyY; }
   int rowsTop() const { return layout().rowsY; }
   uint8_t rows() const {
@@ -124,10 +126,12 @@ class SettingsControlActivity final : public Activity {
     }
     return panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ? frame().unit(66) : 0;
   }
-  int rowHeight() const { return frame().unit(62); }
-  int actionTop() const { return layout().actionsY + previewHeight(); }
+  int rowHeight() const { return frame().unit(panel.scene() == Scene::Hub ? 52 : 62); }
+  int actionTop() const {
+    return layout().actionsY + previewHeight() - (panel.scene() == Scene::Calibration ? frame().unit(4) : 0);
+  }
   Rect control(uint8_t index) const {
-    if (index < rows()) return frame().row(rowsTop() + index * rowHeight(), 62);
+    if (index < rows()) return frame().row(rowsTop() + index * rowHeight(), panel.scene() == Scene::Hub ? 52 : 62);
     // The preview owns the existing restore intent without adding a sixth row.
     if (panel.scene() == Scene::Calibration && index == 5)
       return Rect{frame().content().x, rowsTop() + rows() * rowHeight(), frame().content().width, previewHeight()};
@@ -417,7 +421,8 @@ class SettingsControlActivity final : public Activity {
       renderer.drawRect(d.edges[3], d.edges[0], renderer.getScreenWidth() - d.edges[3] - d.edges[1],
                         renderer.getScreenHeight() - d.edges[0] - d.edges[2], 1);
       const Rect r{c.x, rowsTop() + rows() * rowHeight(), c.width, previewHeight()};
-      const int left = r.x + f.unit(4), right = r.x + r.width - f.unit(4);
+      const int inset = panel.scene() == Scene::Calibration ? 0 : f.unit(4);
+      const int left = r.x + inset, right = r.x + r.width - 1 - inset;
       const int top = r.y + f.unit(panel.scene() == Scene::Calibration ? 14 : 4), bottom = r.y + r.height - f.unit(4);
       for (int x = left; x < right; x += f.unit(8)) {
         const int end = std::min(x + f.unit(4), right);
