@@ -64,7 +64,10 @@ This builds every BookSync host executable plus shared action buttons and runs
 all their CTest cases, registered host guards, five local HTTP fixture scenarios,
 unregistered boundary/geometry cases, the complete CI harness/parser suite and
 the compact-glyph decoder suite. The HTTP fixture uses synthetic local inputs.
-It applies no case-name filters, rejects disabled/skipped tests, and writes the
+It explicitly runs `python3 tools/test/test-ui-boundary.py`,
+`python3 tools/test/test-server-boundary.py`, and
+`python3 tools/test/test-library-contract.py`. It applies no case-name filters,
+rejects disabled/skipped tests, and writes the
 full target/case inventory, logs, JUnit and summary JSON. This supersedes the
 previous SavedChanges-only or three-target command.
 

@@ -93,16 +93,16 @@ def main():
     # Unregistered host guards, all CI harness/parser tests, and the new compact
     # decoder's complete registered-face comparison. No case-name filters.
     for directory, pattern, name in [
-        ('test/host', 'test_booksync_boundaries.py', 'boundary-cases'),
         ('test/host', 'test_presentation_geometry.py', 'geometry-cases'),
         ('tools/ci', 'test_*.py', 'ci-cases'),
         ('test/scripts', 'test_compact_builtin_glyphs.py', 'compact-glyph-cases'),
     ]:
         run([sys.executable, '-m', 'unittest', 'discover', '-s', directory, '-p', pattern], name)
+    # Keep the documented suite identical to the three required guard commands,
+    # including their rejection cases and isolated compile/link/offline boots.
+    run([sys.executable, ROOT / 'tools/test/test-ui-boundary.py'], 'ui-boundary')
     run([sys.executable, ROOT / 'tools/test/test-server-boundary.py'], 'server-boundary')
-    run([sys.executable, '-c', "import sys;sys.path.insert(0,'tools/test');from boundary import check_ui;"
-         "errors=check_ui();print('\\n'.join(errors) if errors else 'UI boundary PASS');sys.exit(bool(errors))"],
-        'ui-boundary')
+    run([sys.executable, ROOT / 'tools/test/test-library-contract.py'], 'library-contract')
     skipped = 0
     if (out / 'ctest.xml').exists():
         xml = ET.parse(out / 'ctest.xml').getroot()
