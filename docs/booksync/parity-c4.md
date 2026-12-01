@@ -81,12 +81,22 @@ a C++20 compiler, CMake and CTest with `--output-junit` support:
 python3 tools/test/test-booksync-c4.py
 ```
 
-This configures and builds all 22 C4/dependency targets, then runs every registered
-case in all 14 suite directories: settings/controller, security, card ownership,
+This configures and builds all 23 C4/dependency targets, then runs every registered
+case in all 15 suite directories: settings/controller, security, card ownership,
 font assets, reader tools, dictionary/DictZip/layout/history, language cache,
-calibration, light schedule, input release and action buttons. It also runs the
-complete boundary, font subset/weight, shared-table and compact-metric decoder
-suites. No case filter or shard is retained; each GTest executable's unfiltered
+calibration, light schedule, input release, action buttons and the complete
+Continue widget/grid target. It explicitly runs each guard below independently,
+plus the complete font subset/weight, shared-table, compact-metric decoder,
+presentation-geometry and upstream-port suites:
+
+```sh
+python3 tools/test/test-ui-boundary.py
+python3 tools/test/test-server-boundary.py
+python3 tools/test/test-library-contract.py
+```
+
+All three guards must pass with zero errors. They run before the CMake steps,
+so a host dependency failure cannot suppress them. No case filter or shard is retained; each GTest executable's unfiltered
 list is checked against CTest discovery, and skipped or missing cases fail.
 All suites run even if an earlier test suite fails. Logs, JUnit reports and the
 machine-readable count/result summary are written under

@@ -18,6 +18,7 @@ SUITES = {
     'host/card_controls': ['BookSyncCardControlsTest'],
     'host/font_assets': ['BookSyncFontAssetsTest'],
     'host/reader_tools': ['BookSyncReaderToolsTest'],
+    'host/continue_widget': ['BookSyncContinueWidgetTest'],
     'dictionary_lookup': ['DictionaryLookupTest'],
     'language_cache': ['LanguageCacheTest', 'FlashReadOnlyTest', 'I18nIntegrationTool',
                        'LanguageSettingsAtomicTest', 'LanguageAllocationTest'],
@@ -32,10 +33,14 @@ SUITES = {
                            'screen_calibration_eego_a4'],
 }
 EXTRA_SUITES = [
-    'tools/test/test-booksync-boundaries.py',
+    'tools/test/test-ui-boundary.py',
+    'tools/test/test-server-boundary.py',
+    'tools/test/test-library-contract.py',
     'test/scripts/test_booksync_font_subset.py',
     'test/scripts/test_shared_builtin_font_tables.py',
     'test/scripts/test_compact_builtin_glyphs.py',
+    'test/host/test_presentation_geometry.py',
+    'test/scripts/test_upstream_ports.py',
 ]
 
 
@@ -63,6 +68,10 @@ def main():
         if result.returncode:
             print(result.stdout, flush=True)
         return record
+
+    # Run the independent guards and regressions even if CMake later fails.
+    for script in EXTRA_SUITES:
+        run(Path(script).stem, [sys.executable, str(ROOT / script)])
 
     configure = run('configure', ['cmake', '-S', str(ROOT / 'test'), '-B', str(build),
                                   '-DCMAKE_BUILD_TYPE=Release', '-DPython3_EXECUTABLE=' + sys.executable])
@@ -113,9 +122,6 @@ def main():
             print(f'{name}: incomplete or skipped cases; expected={sorted(planned)}, actual={sorted(actual)}', flush=True)
         count += len(cases)
         print(f"{name}: {len(cases)} cases, exit {record['exit_code']}", flush=True)
-    # Continue through every suite even if another suite fails.
-    for script in EXTRA_SUITES:
-        run(Path(script).stem, [sys.executable, str(ROOT / script)])
     failures = [record['name'] for record in results if record['exit_code']]
     extra_names = {Path(script).stem for script in EXTRA_SUITES}
     python_cases = sum(record['python_cases'] for record in results if record['name'] in extra_names)
