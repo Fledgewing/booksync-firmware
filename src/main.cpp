@@ -322,8 +322,13 @@ EpdFont booksyncSurfaceButtonBold(&booksync_surface_button_compact_bold);
 EpdFont booksyncTitleBold(&booksync_title_bold);
 EpdFont booksyncSurfaceButtonBold(&booksync_surface_button_bold);
 #endif
-EpdFontFamily booksyncTitleFamily =
-    EpdFontFamily(&booksyncTitleBold, &booksyncTitleBold).withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
+EpdFontFamily booksyncTitleFamily = EpdFontFamily(&booksyncTitleBold, &booksyncTitleBold)
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && !CROSSINK_SCALABLE_FONTS
+    // Preserve the older C3 X4 serif's non-ASCII coverage without another table.
+    .withFallbackFonts(&bitter14RegularFont, &bitter14BoldFont);
+#else
+    .withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
+#endif
 EpdFontFamily booksyncSurfaceButtonFamily = EpdFontFamily(&booksyncSurfaceButtonBold, &booksyncSurfaceButtonBold)
                                               .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS

@@ -111,8 +111,10 @@ every role and admits #128’s tighter temporary composition without changing
 English glyphs or adding RAM. Pro/Classic retain the fuller role sets.
 
 C3 uses compact ASCII serif-title and dialog sets, plus ASCII/chevrons for
-its 15px Library/Series action face; other glyphs retain
-the existing UI fallback. S3 retains the fuller Latin-1/punctuation dialog.
+its 15px Library/Series action face. The compact C3 serif falls back to its
+retained Bitter reader face for other characters, preserving the previous
+glyph coverage; an actual-pixel comparison checks U+0149. Other roles retain
+their registered UI fallbacks. S3 retains the fuller Latin-1/punctuation dialog.
 The C3 row/back roles also ship compact Latin-1/punctuation faces, so the
 17px labels and 14px Back metrics match the shared roles on every profile.
 Their two bounded startup registrations add immutable family objects and map

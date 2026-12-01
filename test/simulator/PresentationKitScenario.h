@@ -137,6 +137,23 @@ inline bool tick() {
       for (int x = 32; x < 80; ++x) fallbackInk += renderer.isPixelBlack(x, y);
     if (!fallbackInk) std::_Exit(56);
   }
+#if !CROSSINK_SCALABLE_FONTS
+  // U+0149 exists in the retained Bitter face but not the Inter UI fallback.
+  // Compare actual compressed fallback glyph pixels to the original face.
+  renderer.clearScreen();
+  const int serifFace = kit::font(kit::Type::Title, false);
+  renderer.drawScaledCodepoint(serifFace, 0x0149, EpdFontFamily::BOLD, 40, 80, 256);
+  renderer.drawScaledCodepoint(BITTER_14_FONT_ID, 0x0149, EpdFontFamily::BOLD, 104, 80, 256);
+  unsigned serifInk = 0;
+  for (int y = 40; y <= 80; ++y)
+    for (int x = 32; x < 80; ++x) {
+      const bool actual = renderer.isPixelBlack(x, y);
+      serifInk += actual;
+      if (actual != renderer.isPixelBlack(x + 64, y)) std::_Exit(57);
+    }
+  if (!serifInk) std::_Exit(58);
+  std::puts("C3 serif fallback: legacy glyph pixels PASS");
+#endif
   std::puts("C3 extended Latin fallback: actual ink PASS");
 #endif
   const char* names[] = {"header-footer", "rows", "actions-stacked", "actions-pair", "type", "sections"};
