@@ -21,7 +21,7 @@ uint8_t LibraryCard::hitLibrary(WidgetBox box, int x, int y) const {
       return i;
   return libraryTarget(box, 0, cell) ? 0 : 255;
 }
-void LibraryCard::paint(Canvas& canvas, const LibraryWidgetValues& summaryValue, WidgetBox box, uint8_t selected,
+void LibraryCard::paint(Canvas& paintCanvas, const LibraryWidgetValues& summaryValue, WidgetBox box, uint8_t selected,
                         WidgetState checked) const {
   CollectionWidgetState paintState = summaryValue.state;
   if (checked != WidgetState::Known && checked != WidgetState::Empty) {
@@ -31,11 +31,11 @@ void LibraryCard::paint(Canvas& canvas, const LibraryWidgetValues& summaryValue,
                  : checked == WidgetState::Unsupported ? CollectionWidgetState::Unsupported
                                                        : CollectionWidgetState::NotSaved;
   }
-  canvas.clear();
+  paintCanvas.clear();
   if (box.textOnly || box.width < 180 || box.height < 100 || box.line <= 0) return;
-  canvas.border({0, 0, box.width, box.height}, true, 1, 9);
+  paintCanvas.border({0, 0, box.width, box.height}, true, 1, 9);
 
-  canvas.text({12, 10, summaryValue.stale ? box.width - 152 : box.width - 24, 20}, Label::LibraryTitle, true, true);
+  paintCanvas.text({12, 10, summaryValue.stale ? box.width - 152 : box.width - 24, 20}, Label::LibraryTitle, true, true);
   const bool hasCounts = paintState == CollectionWidgetState::Ready || paintState == CollectionWidgetState::Empty;
   if (!hasCounts) {
     Label message = Label::LibraryNotSaved;
@@ -45,8 +45,8 @@ void LibraryCard::paint(Canvas& canvas, const LibraryWidgetValues& summaryValue,
     if (paintState == CollectionWidgetState::Oversize) message = Label::OversizedData;
     const bool widgetDataFailure =
         paintState == CollectionWidgetState::Error || paintState == CollectionWidgetState::Oversize;
-    canvas.text({12, 36, box.width - 24, 40}, message, true);
-    if (widgetDataFailure) canvas.text({box.width - 76, box.height - 28, 64, 20}, Label::Retry, true, true);
+    paintCanvas.text({12, 36, box.width - 24, 40}, message, true);
+    if (widgetDataFailure) paintCanvas.text({box.width - 76, box.height - 28, 64, 20}, Label::Retry, true, true);
     return;
   }
   const bool expanded = box.width >= 360 && box.height >= 210;
@@ -54,25 +54,25 @@ void LibraryCard::paint(Canvas& canvas, const LibraryWidgetValues& summaryValue,
   const int numberY = expanded ? 42 : 31;
   const int numberHeight = expanded ? 44 : 32;
   if (paintState == CollectionWidgetState::Empty) {
-    canvas.text({12, numberY, box.width - 24, 44}, Label::LibraryEmpty, true);
+    paintCanvas.text({12, numberY, box.width - 24, 44}, Label::LibraryEmpty, true);
   } else if (!summaryValue.booksKnown && !summaryValue.onCardKnown) {
-    canvas.text({12, numberY, box.width - 24, 44}, Label::LibraryNotSaved, true);
+    paintCanvas.text({12, numberY, box.width - 24, 44}, Label::LibraryNotSaved, true);
   } else {
     const bool bothCounts = summaryValue.booksKnown && summaryValue.onCardKnown;
     if (summaryValue.booksKnown) {
-      canvas.text({12, numberY, half, numberHeight}, Label::LibraryBooksNumber, true, true, summaryValue.books, true);
-      canvas.commands[canvas.count - 1].scale = expanded ? 384 : 256;
-      canvas.microText({12, expanded ? 90 : 63, half, 17}, Label::LibraryBooksCaption, true);
+      paintCanvas.text({12, numberY, half, numberHeight}, Label::LibraryBooksNumber, true, true, summaryValue.books, true);
+      paintCanvas.commands[paintCanvas.count - 1].scale = expanded ? 384 : 256;
+      paintCanvas.microText({12, expanded ? 90 : 63, half, 17}, Label::LibraryBooksCaption, true);
     }
     if (summaryValue.onCardKnown) {
       const int x = bothCounts ? 32 + half : 12;
-      canvas.text({x, numberY, bothCounts ? half - 12 : box.width - 24, numberHeight}, Label::OnCardNumber, true, true,
+      paintCanvas.text({x, numberY, bothCounts ? half - 12 : box.width - 24, numberHeight}, Label::OnCardNumber, true, true,
                   summaryValue.onCard, true);
-      canvas.commands[canvas.count - 1].scale = expanded ? 384 : 256;
-      canvas.microText({x, expanded ? 90 : 63, bothCounts ? half - 12 : box.width - 24, 17}, Label::OnCardCaption,
+      paintCanvas.commands[paintCanvas.count - 1].scale = expanded ? 384 : 256;
+      paintCanvas.microText({x, expanded ? 90 : 63, bothCounts ? half - 12 : box.width - 24, 17}, Label::OnCardCaption,
                        true);
     }
-    if (bothCounts) canvas.fill({box.width / 2 + 5, expanded ? 44 : 32, 1, expanded ? 58 : 44}, true);
+    if (bothCounts) paintCanvas.fill({box.width / 2 + 5, expanded ? 44 : 32, 1, expanded ? 58 : 44}, true);
   }
   const int storageY = expanded ? 113 : box.height - 26;
   // Reserve the complete storage caption before allocating the progress track.
@@ -81,25 +81,25 @@ void LibraryCard::paint(Canvas& canvas, const LibraryWidgetValues& summaryValue,
       summaryValue.storageKnown ? (summaryValue.freeBytes < 1000000000000ULL ? 50 : 88) : box.width - 24;
   if (summaryValue.storageKnown) {
     const int barWidth = box.width - captionWidth - 26;
-    canvas.border({12, storageY + 5, barWidth, 5}, true);
-    canvas.fill({12, storageY + 5, barWidth * summaryValue.storageUsedPercent / 100, 5}, true);
+    paintCanvas.border({12, storageY + 5, barWidth, 5}, true);
+    paintCanvas.fill({12, storageY + 5, barWidth * summaryValue.storageUsedPercent / 100, 5}, true);
   }
-  canvas.microText({box.width - captionWidth - 8, storageY, captionWidth, 22}, Label::StorageFree, true,
+  paintCanvas.microText({box.width - captionWidth - 8, storageY, captionWidth, 22}, Label::StorageFree, true,
                    summaryValue.freeBytes, summaryValue.storageKnown);
   if (summaryValue.stale)
-    canvas.microText({box.width - 134, 11, 122, 20}, summaryValue.ageKnown ? Label::SavedAge : Label::SavedUnknown,
+    paintCanvas.microText({box.width - 134, 11, 122, 20}, summaryValue.ageKnown ? Label::SavedAge : Label::SavedUnknown,
                      true, summaryValue.ageDays);
   else {
-    canvas.books({box.width - 33, 9, 21, 21});
+    paintCanvas.books({box.width - 33, 9, 21, 21});
   }
   if (expanded) {
     constexpr Label links[] = {Label::AuthorsLink, Label::SeriesLink, Label::CollectionsLink};
     for (uint8_t i = 1; i <= 3; ++i) {
       WidgetCell cell;
       if (!libraryTarget(box, i, cell)) continue;
-      canvas.border({cell.x, cell.y, cell.width, cell.height}, true, selected == i ? 2 : 1, 23);
-      if (!box.touch) canvas.border({cell.x - 4, cell.y - 4, cell.width + 8, cell.height + 8}, true, 2, 27);
-      canvas.text({cell.x + 9, cell.y + 17, cell.width - 18, 20}, links[i - 1], true, true);
+      paintCanvas.border({cell.x, cell.y, cell.width, cell.height}, true, selected == i ? 2 : 1, 23);
+      if (!box.touch) paintCanvas.border({cell.x - 4, cell.y - 4, cell.width + 8, cell.height + 8}, true, 2, 27);
+      paintCanvas.text({cell.x + 9, cell.y + 17, cell.width - 18, 20}, links[i - 1], true, true);
     }
   }
 }

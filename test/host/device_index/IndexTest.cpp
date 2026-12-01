@@ -1159,7 +1159,7 @@ TEST_F(IndexTest, LibraryKeepsResolvedFieldsUntilLocalEvidenceExistsAndHonorsOff
   EXPECT_FALSE(model.window().librarySummary.booksKnown);
 }
 
-TEST_F(IndexTest, SmartScopeOnlyProviderPreservesIdentityAcrossPreviewFullPageAndRetirement) {
+TEST_F(IndexTest, NamedListOnlyProviderPreservesIdentityAcrossPreviewFullPageAndRetirement) {
   publish(2);
   ReadModel model{index};
   SavedSelection saved;
@@ -1168,18 +1168,18 @@ TEST_F(IndexTest, SmartScopeOnlyProviderPreservesIdentityAcrossPreviewFullPageAn
   BookListSource source{};
   source.context = &saved;
   source.scopePeek = [](void* p, uint64_t id) {
-    auto out = SavedSelection::peek(p, WindowSource::SmartScope);
+    auto out = SavedSelection::peek(p, WindowSource::NamedList);
     if (id != out.scopeId) out.state = PersonalState::Unsupported;
     return out;
   };
   source.scopeRead = [](void* p, uint64_t id, uint32_t rank, BookRow& out) {
     return id == static_cast<SavedSelection*>(p)->meta.scopeId &&
-           SavedSelection::read(p, WindowSource::SmartScope, rank, out);
+           SavedSelection::read(p, WindowSource::NamedList, rank, out);
   };
   BookListProjection scratch;
   model.setBookListScratch(&scratch);
   model.setBookListSource(source, {17, 4}, 2026);
-  WindowRequest request{0, 3, LibraryBytes, WindowSource::SmartScope, WindowPresentation::Preview};
+  WindowRequest request{0, 3, LibraryBytes, WindowSource::NamedList, WindowPresentation::Preview};
   request.scopeId = saved.meta.scopeId;
   ASSERT_TRUE(model.materialize(request));
   EXPECT_EQ(model.window().count, 3);

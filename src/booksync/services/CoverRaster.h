@@ -23,12 +23,12 @@ inline bool valid(const CoverBitmap& bitmap) {
 inline uint32_t overlap(uint32_t start, uint32_t end, uint32_t pixel, uint32_t scale) {
   return std::min(end, (pixel + 1) * scale) - std::max(start, pixel * scale);
 }
-inline bool black(uint8_t gray, unsigned x, unsigned y) {
+inline bool ditherBlackPixel(uint8_t gray, unsigned x, unsigned y) {
   static constexpr uint8_t bayer[] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
   return gray < bayer[(y % 4) * 4 + x % 4] * 16 + 8;
 }
 // Contrast 1.08 and gamma 0.85, interpolated from 16-pixel knots. Lift small
-// photographic midtones while preserving black text and paper-white endpoints.
+// photographic midtones while preserving ditherBlackPixel text and paper-white endpoints.
 inline uint8_t lift(uint8_t value) {
   static constexpr uint8_t curve[] = {0, 15, 36, 56, 74, 92, 109, 126, 143, 159, 175, 191, 206, 221, 235, 249, 255};
   const unsigned i = value / 16, f = value % 16;

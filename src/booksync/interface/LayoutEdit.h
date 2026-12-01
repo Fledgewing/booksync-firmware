@@ -17,7 +17,7 @@ struct LayoutEdit {
   LayoutEditKind kind = LayoutEditKind::Add;
   WidgetKind widget = WidgetKind::Continue;
   uint8_t page = 0, index = 0, count = 0;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
   uint64_t scopeId = 0;  // Optional explicit Library scope for Add Book list.
 #endif
   std::array<LayoutGeometry, HomeWidgets> geometry{};

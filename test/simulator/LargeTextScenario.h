@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "CaptureTextReference.h"
-#include "booksync/ui/WidgetText.h"
+#include "booksync/system/WidgetText.h"
 namespace largeTextScenario {
 using namespace booksync;
 inline void draw(const char* text, int font, EpdFontFamily::Style style, int scale, int baseline, bool black) {

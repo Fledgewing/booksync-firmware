@@ -53,10 +53,10 @@ bool ReadModel::accepts(const WindowBatchRequest& batch) {
   uint32_t rows = personalWidgetRows(batch.personalWidgets);
   for (unsigned i = 0; i < batch.count; ++i) {
     const auto request = batch.windows[i];
-#if BOOKSYNC_WIDGET_SMART_SCOPE
-    if (batch.windows[i].source == WindowSource::SmartScope && !batch.windows[i].scopeId) return false;
+#if BOOKSYNC_WIDGET_NAMED_LIST
+    if (batch.windows[i].source == WindowSource::NamedList && !batch.windows[i].scopeId) return false;
 #else
-    if (batch.windows[i].source == WindowSource::SmartScope) return false;
+    if (batch.windows[i].source == WindowSource::NamedList) return false;
 #endif
     if (!request.limit || request.limit > LibraryRows || request.bytes > LibraryBytes ||
         request.bytes < sizeof(WindowSpan) + request.limit * sizeof(BookRow))
@@ -199,7 +199,7 @@ bool ReadModel::materializeBatch(const WindowBatchRequest& batch) {
       if (!materializePersonal(span)) ok = false;
       continue;
     }
-    if (bookListSource_.available(span.request) || span.request.source == WindowSource::SmartScope ||
+    if (bookListSource_.available(span.request) || span.request.source == WindowSource::NamedList ||
         span.request.source == WindowSource::Random || span.request.presentation == WindowPresentation::Preview) {
       if (!materializeList(span)) ok = false;
       continue;
@@ -313,7 +313,7 @@ bool ReadModel::materializeList(WindowSpan& span) {
     }
     const bool projected = projectBookList(source, span.request, scope, bookListYear_, *bookListScratch_);
     const auto& preview = *bookListScratch_;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
     span.scopeCaption = preview.scopeCaption;
 #endif
     span.total = preview.total;
@@ -341,17 +341,17 @@ bool ReadModel::materializeList(WindowSpan& span) {
   }
   if (!source.available(span.request)) {
     span.availability =
-        span.request.source == WindowSource::SmartScope ? Availability::Unsupported : Availability::NotSaved;
+        span.request.source == WindowSource::NamedList ? Availability::Unsupported : Availability::NotSaved;
     return true;
   }
   const auto meta = source.metadata(span.request);
   span.availability = Availability::NotSaved;
   if (meta.provenance.owner && (meta.provenance.owner != scope.owner || meta.provenance.accountEpoch != scope.epoch))
     return true;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
-  if (span.request.source == WindowSource::SmartScope) {
+#if BOOKSYNC_WIDGET_NAMED_LIST
+  if (span.request.source == WindowSource::NamedList) {
     if (!span.request.scopeId || meta.scopeId != span.request.scopeId || !meta.scopeCaption[0] ||
-        !validLibraryText(meta.scopeCaption.data(), meta.scopeCaption.size())) {
+        !validLibraryText({meta.scopeCaption.data(), meta.scopeCaption.size()})) {
       span.availability = Availability::Unavailable;
       return false;
     }

@@ -5,7 +5,7 @@ WindowRequest Shelf::request(WindowSource source, bool textOnly) {
   WindowRequest request{0, 3, LibraryBytes, source};
   if (!textOnly) {
     request.limit =
-        source == WindowSource::AlsoReading || source == WindowSource::OnDevice || source == WindowSource::SmartScope
+        source == WindowSource::AlsoReading || source == WindowSource::OnDevice || source == WindowSource::NamedList
             ? 3
             : 4;
     request.presentation = WindowPresentation::Preview;
@@ -13,21 +13,21 @@ WindowRequest Shelf::request(WindowSource source, bool textOnly) {
   return request;
 }
 WidgetView Shelf::view(WidgetView viewValue) { return viewValue; }
-void Shelf::paint(Canvas& canvas, WidgetView viewValue, WindowSource source, uint8_t style, WidgetBox box,
+void Shelf::paint(Canvas& paintCanvas, WidgetView viewValue, WindowSource source, uint8_t style, WidgetBox box,
                   uint8_t focusIndex) {
   if (box.width < 180 || box.height < 180 || box.line <= 0 || box.line > 26) return;
-  canvas.border({0, 0, box.width, box.height}, true, 1, 9);
-  canvas.text({12, 10, box.width - 156, 20}, Label::ShelfTitle, true, true, static_cast<uint64_t>(source),
+  paintCanvas.border({0, 0, box.width, box.height}, true, 1, 9);
+  paintCanvas.text({12, 10, box.width - 156, 20}, Label::ShelfTitle, true, true, static_cast<uint64_t>(source),
               viewValue.year);
-  if (source == WindowSource::SmartScope) {
-    canvas.text({12, 32, box.width - (viewValue.stale ? 158 : 122), 18}, Label::SmartScope, true);
-    canvas.commands[canvas.count - 1].caption = viewValue.scopeCaption;
+  if (source == WindowSource::NamedList) {
+    paintCanvas.text({12, 32, box.width - (viewValue.stale ? 158 : 122), 18}, Label::NamedList, true);
+    paintCanvas.commands[paintCanvas.count - 1].caption = viewValue.scopeCaption;
     if (viewValue.stale)
-      canvas.text({box.width - 138, 32, 126, 18}, viewValue.ageKnown ? Label::SavedAge : Label::SavedUnknown, true,
+      paintCanvas.text({box.width - 138, 32, 126, 18}, viewValue.ageKnown ? Label::SavedAge : Label::SavedUnknown, true,
                   false, viewValue.ageDays);
   }
   if (source == WindowSource::Unopened)
-    canvas.text({12, 32, box.width - 110, 18},
+    paintCanvas.text({12, 32, box.width - 110, 18},
                 viewValue.stale ? (viewValue.ageKnown ? Label::UnopenedSavedAge : Label::UnopenedSavedData)
                                 : Label::UnopenedMeaning,
                 true, false, viewValue.ageDays);
@@ -35,7 +35,7 @@ void Shelf::paint(Canvas& canvas, WidgetView viewValue, WindowSource source, uin
   const bool completeEmpty = viewValue.viewState == WidgetState::Empty;
   if (hasRows || completeEmpty) {
     const auto all = allHeaderBox(box.width);
-    canvas.text({all.x, 18, all.w, 20}, Label::AllBooks, true, true, viewValue.total);
+    paintCanvas.text({all.x, 18, all.w, 20}, Label::AllBooks, true, true, viewValue.total);
   }
   if (!hasRows) {
     Label label = completeEmpty ? Label::EmptyShelf : Label::NotSaved;
@@ -44,40 +44,40 @@ void Shelf::paint(Canvas& canvas, WidgetView viewValue, WindowSource source, uin
     const bool widgetDataFailure =
         viewValue.viewState == WidgetState::Error || viewValue.viewState == WidgetState::Oversize;
     if (widgetDataFailure) label = viewValue.viewState == WidgetState::Oversize ? Label::OversizedData : Label::Error;
-    canvas.text({12, 64, box.width - 24, box.line * 2}, label, true);
-    if (widgetDataFailure) canvas.text({12, box.height - 58, box.width - 24, 50}, Label::Retry, true, true);
+    paintCanvas.text({12, 64, box.width - 24, box.line * 2}, label, true);
+    if (widgetDataFailure) paintCanvas.text({12, box.height - 58, box.width - 24, 50}, Label::Retry, true, true);
     return;
   }
-  if (viewValue.stale && source != WindowSource::Unopened && source != WindowSource::SmartScope)
-    canvas.text({12, 32, box.width - 110, 18}, viewValue.ageKnown ? Label::SavedAge : Label::SavedUnknown, true, false,
+  if (viewValue.stale && source != WindowSource::Unopened && source != WindowSource::NamedList)
+    paintCanvas.text({12, 32, box.width - 110, 18}, viewValue.ageKnown ? Label::SavedAge : Label::SavedUnknown, true, false,
                 viewValue.ageDays);
-  const bool rows = style == 1 || box.width < 360 || source == WindowSource::SmartScope;
+  const bool rows = style == 1 || box.width < 360 || source == WindowSource::NamedList;
   const uint16_t limit = rows ? 3 : 4;
   for (uint16_t i = 0; i < viewValue.count && i < limit; ++i) {
     const auto& book = viewValue.rows[i];
     if (rows) {
       const int y = 51 + i * 54;
       if (y + 54 > box.height - 8) break;
-      if (focusIndex == i + 1) canvas.border({8, y, box.width - 16, 54}, true, 2, 4);
-      canvas.cover({12, y + 5, 29, 44}, book, true);
-      canvas.title({50, y + 5, box.width - 62, 20}, book.title.data(), true, true, 192);
+      if (focusIndex == i + 1) paintCanvas.border({8, y, box.width - 16, 54}, true, 2, 4);
+      paintCanvas.cover({12, y + 5, 29, 44}, book, true);
+      paintCanvas.title({50, y + 5, box.width - 62, 20}, book.title.data(), true, true, 192);
       if (book.readingKnown && book.pages) {
         const int width = box.width - 108;
         const uint32_t page = book.page < book.pages ? book.page : book.pages;
-        canvas.border({50, y + 34, width, 5}, true);
-        canvas.fill({50, y + 34, int(uint64_t(width) * page / book.pages), 5}, true);
-        canvas.text({box.width - 58, y + 27, 46, 22}, Label::BookProgress, true, false, book.page, book.pages);
+        paintCanvas.border({50, y + 34, width, 5}, true);
+        paintCanvas.fill({50, y + 34, int(uint64_t(width) * page / book.pages), 5}, true);
+        paintCanvas.text({box.width - 58, y + 27, 46, 22}, Label::BookProgress, true, false, book.page, book.pages);
       }
-      if (i + 1 < viewValue.count && i + 1 < limit) canvas.fill({12, y + 53, box.width - 24, 1}, true);
+      if (i + 1 < viewValue.count && i + 1 < limit) paintCanvas.fill({12, y + 53, box.width - 24, 1}, true);
     } else {
       const int width = (box.width - 48) / 4;
       const int x = 12 + i * (width + 8);
       const int height = box.height - 80;
-      if (focusIndex == i + 1) canvas.border({x - 3, 48, width + 6, box.height - 52}, true, 2, 4);
-      canvas.cover({x, 51, width, height}, book, true);
+      if (focusIndex == i + 1) paintCanvas.border({x - 3, 48, width + 6, box.height - 52}, true, 2, 4);
+      paintCanvas.cover({x, 51, width, height}, book, true);
       if (viewValue.files && viewValue.files[i] == FileAvailability::OnCard)
-        canvas.onCard({x + width - 20, 56, 14, 14});
-      canvas.title({x, box.height - 26, width, 19}, book.title.data(), true, false, 176);
+        paintCanvas.onCard({x + width - 20, 56, 14, 14});
+      paintCanvas.title({x, box.height - 26, width, 19}, book.title.data(), true, false, 176);
     }
   }
 }

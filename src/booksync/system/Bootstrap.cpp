@@ -21,9 +21,9 @@
 #include "booksync/import/Activation.h"
 #include "booksync/services/ServerAdapter.h"
 #include "booksync/ui/WidgetChrome.h"
-#include "booksync/ui/WidgetCopy.h"
-#include "booksync/ui/WidgetFocus.h"
-#include "booksync/ui/WidgetText.h"
+#include "booksync/system/WidgetCopy.h"
+#include "booksync/system/WidgetFocus.h"
+#include "booksync/system/WidgetText.h"
 #include "components/icons/widgetIcons.h"
 #ifndef SIMULATOR
 #include <esp_mac.h>
@@ -1521,7 +1521,7 @@ class ShellActivity final : public Activity {
         return tr(STR_HOME_PICK_BACK_UP);
       case WindowSource::OnDevice:
         return tr(STR_SERIES_ON_DEVICE);
-      case WindowSource::SmartScope:
+      case WindowSource::NamedList:
         return tr(STR_HOME_BOOK_LIST);
       default:
         return tr(STR_HOME_RECENT);
@@ -1667,7 +1667,7 @@ class ShellActivity final : public Activity {
       for (unsigned x = 0; x < image.size.width; ++x) {
         const auto gray = cover::gray(bitmap, x, y, image.size);
         if (bitmap.bitsPerPixel != 2) {
-          if (mode == GfxRenderer::BW) renderer.drawPixel(image.x + x, image.y + y, cover::black(gray, x, y));
+          if (mode == GfxRenderer::BW) renderer.drawPixel(image.x + x, image.y + y, cover::ditherBlackPixel(gray, x, y));
           continue;
         }
         const auto level = cover::level(bitmap, x, y, image.size);
@@ -1933,12 +1933,12 @@ class ShellActivity final : public Activity {
         case widgets::Label::ReadingHistory:
           value = tr(STR_HOME_READING_HISTORY);
           break;
-        case widgets::Label::SmartScope:
+        case widgets::Label::NamedList:
           if (command.caption && command.caption[0]) {
-            std::snprintf(formatted, sizeof(formatted), tr(STR_HOME_SMART_SCOPE_FORMAT), command.caption);
+            std::snprintf(formatted, sizeof(formatted), tr(STR_HOME_NAMED_LIST_FORMAT), command.caption);
             value = formatted;
           } else
-            value = tr(STR_HOME_SMART_SCOPE);
+            value = tr(STR_HOME_NAMED_LIST);
           break;
         case widgets::Label::ShelfTitle:
           if (static_cast<WindowSource>(command.first) == WindowSource::FinishedYear && command.second &&
@@ -2112,7 +2112,7 @@ class ShellActivity final : public Activity {
         scale = 256;
       }
 
-      if (command.label == widgets::Label::SmartScope) scale = 144;
+      if (command.label == widgets::Label::NamedList) scale = 144;
       if (command.label == widgets::Label::AllLists) {
         scale = 154;
         rightAligned = true;
@@ -2288,7 +2288,7 @@ class ShellActivity final : public Activity {
           StrId::STR_HOME_STATS_MONTH_A, StrId::STR_HOME_STATS_MONTH_M, StrId::STR_HOME_STATS_MONTH_J,
           StrId::STR_HOME_STATS_MONTH_J, StrId::STR_HOME_STATS_MONTH_A, StrId::STR_HOME_STATS_MONTH_S,
           StrId::STR_HOME_STATS_MONTH_O, StrId::STR_HOME_STATS_MONTH_N, StrId::STR_HOME_STATS_MONTH_D};
-      const auto baseline = widgets::Monthly::baseline(box, statsValue.stale);
+      const auto baseline = widgets::Monthly{}.baseline(box, statsValue.stale);
       renderer.drawLine(r.x + baseline.x, r.y + baseline.y, r.x + baseline.x + baseline.width - 1, r.y + baseline.y);
       for (unsigned month = 0; month < 12; ++month) {
         if (!monthlyRenderer.monthColumn(statsValue, *months, box, month, mark)) continue;
@@ -2415,7 +2415,7 @@ class ShellActivity final : public Activity {
     if (!todayTile) {
       const int unit = std::min(r.height, 108);
       const int half = (r.width - 30) / 2;
-      const auto divider = widgets::Pages::divider(box);
+      const auto divider = widgets::Pages{}.divider(box);
       const int rightX = divider.x + 11, rightWidth = r.width - rightX - 10;
       char number[32], age[64];
       if (statsValue.value.known) {
@@ -2503,7 +2503,7 @@ class ShellActivity final : public Activity {
     const int shareWidth = renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, text) * shareScale / 256;
     paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width - 10 - shareWidth, r.y + 44 * unit / 108,
                   text, shareWidth + 2, shareScale);
-    const auto baseline = widgets::When::baseline(widgetBox(index), card.stale);
+    const auto baseline = widgets::When{}.baseline(widgetBox(index), card.stale);
     renderer.drawLine(r.x + baseline.x, r.y + baseline.y, r.x + baseline.x + baseline.width - 1, r.y + baseline.y);
     widgets::StatsMark mark;
     for (unsigned hour = 0; hour < 24; ++hour) {
@@ -2640,7 +2640,7 @@ class ShellActivity final : public Activity {
       }
       return width;
     };
-    const auto attribution = widgets::Forecast::attributionCells(widgetBox(index), positions.sourceY, advance(book),
+    const auto attribution = widgets::Forecast{}.attributionCells(widgetBox(index), positions.sourceY, advance(book),
                                                                  advance(pace), advance(" "));
     paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + attribution.title.x, r.y + attribution.title.y, book,
                   attribution.title.width, 224);
@@ -3637,9 +3637,13 @@ class ShellActivity final : public Activity {
     if (!textOnly && (p.kind == WidgetKind::Continue || p.kind == WidgetKind::Shelf || p.kind == WidgetKind::Discover ||
                       p.kind == WidgetKind::Recommended)) {
       continueDrawing.clear();
-      if (p.kind == WidgetKind::Continue)
-        continueRenderer.paint(continueDrawing, view, widgets->continueValues(), widgetBox(index), selected);
-      else if (p.kind == WidgetKind::Discover)
+      if (p.kind == WidgetKind::Continue) {
+        const BookSyncStyle::FocusOutline actionFocus{
+            BookSyncStyle::focus(BookSyncStyle::FocusKind::WidgetAction, BookSyncStyle::widgetActionRadius)};
+        continueRenderer.paint(continueDrawing, view, widgets->continueValues(), widgetBox(index), selected,
+                               {BookSyncStyle::widgetActionRadius, BookSyncStyle::widgetActionBorder,
+                                actionFocus.outset, actionFocus.width, actionFocus.radius});
+      } else if (p.kind == WidgetKind::Discover)
         discoverRenderer.paint(continueDrawing, view, widgetBox(index), selected ? focusRow : 255);
       else if (p.kind == WidgetKind::Recommended)
         recommendedRenderer.paint(continueDrawing, view, widgetBox(index), selected);
@@ -4756,7 +4760,7 @@ class ShellActivity final : public Activity {
     }
     CatalogRoute catalogRoute;
     if (takeCatalogBrowseRequest(catalogRoute)) {
-      if (catalogRoute.source == WindowSource::SmartScope && !catalogRoute.caption[0])
+      if (catalogRoute.source == WindowSource::NamedList && !catalogRoute.caption[0])
         std::snprintf(catalogRoute.caption.data(), catalogRoute.caption.size(), "%s", tr(STR_HOME_BOOK_LIST));
       auto destination = createCatalogScreen(renderer, mappedInput, library, catalogRoute);
       if (destination)
@@ -5054,6 +5058,12 @@ class ShellActivity final : public Activity {
 }  // namespace
 void prepareUpgradeDetection() { priorReaderState = legacy::Activation::readerStatePresent(); }
 void initializeUpgrade() {
+  // Process-lifetime native binding serves both Home and standalone Catalog.
+  // Leaving Home must not remove another screen's cache identity resolver.
+  bindNativeCoverRoot([](std::string_view path) -> std::string {
+    if (!FsHelpers::hasEpubExtension(path)) return {};
+    return Epub::resolveCachePathForFilePath(std::string(path), "/.crosspoint");
+  });
   uint8_t hardwareKey[6]{};
 #ifdef SIMULATOR
   hardwareKey[0] = 2;

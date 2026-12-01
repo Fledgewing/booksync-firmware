@@ -441,7 +441,7 @@ LayoutEditStatus LayoutEditor::prepare(LayoutInput input, const char* device, La
           text, sizeof(scratch_),
           "%s{\"instance\":\"%s\",\"widget\":\"%s\",\"version\":1,\"x\":%u,\"y\":%u,\"w\":%u,\"h\":%u,\"settings\":{}}",
           p.at(pos) == ']' ? "" : ",", id, widget, xs[0], ys[0], edit.widget == WidgetKind::Continue ? 4 : width, h);
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
       if (edit.scopeId) {
         if (edit.widget != WidgetKind::Shelf || !std::strcmp(device, "x3")) return LayoutEditStatus::Invalid;
         std::snprintf(text, sizeof(scratch_),

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <AppCapabilities.h>
 #include <BitmapHelpers.h>
-#include <Epub.h>
-#include <FsHelpers.h>
 #include <Logging.h>
 #include <Memory.h>
 
@@ -65,6 +63,7 @@ struct CachedCovers {
 };
 static_assert(sizeof(CachedCovers) <= 56 * 1024);
 uint64_t nextCachedCover = 0;
+NativeCoverRoot nativeCoverRoot = nullptr;
 uint32_t coverNumber(const uint8_t* p, unsigned bytes) {
   uint32_t value = 0;
   for (unsigned i = 0; i < bytes; ++i) value |= uint32_t(p[i]) << (i * 8);
@@ -423,7 +422,7 @@ class OfflineLibrary final : public Library {
         for (unsigned byte = 0; byte < stride; ++byte) {
           uint8_t value = 255;
           for (unsigned n = 0; n < 8 && byte * 8 + n < out.width; ++n)
-            if (cover::black(cover::pixel(out, byte * 8 + n, y), byte * 8 + n, y)) value &= ~(0x80 >> n);
+            if (cover::ditherBlackPixel(cover::pixel(out, byte * 8 + n, y), byte * 8 + n, y)) value &= ~(0x80 >> n);
           out.pixels[y * stride + byte] = value;
         }
       out.bitsPerPixel = 1;
@@ -817,6 +816,7 @@ bool bindHomeBookListSource(BookListSource source, ReadingScope scope, uint16_t 
   local->requested = true;
   return true;
 }
+void bindNativeCoverRoot(NativeCoverRoot resolver) { nativeCoverRoot = resolver; }
 void bindWordLookup(bool enabled) { wordLookupEnabled = enabled; }
 void cancelWordLookupRequest() {
   if (local) local->wordLookup = 0;
@@ -1066,7 +1066,7 @@ void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
 // reader on every tick before another Library worker can use storage.
 void workCachedCover(LocalState& state) {
   if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) return;
-  if (!state.covers || state.openReady) return;
+  if (!state.covers || state.openReady || !nativeCoverRoot) return;
   auto& cache = *state.covers.get();
   ++cache.tick;
   auto& index = selectedRemote() ? state.remote->index() : state.index;
@@ -1084,7 +1084,7 @@ void workCachedCover(LocalState& state) {
     entry.pending = false;
     entry.retryAt = 0;
     if (!index.read(entry.key, state.openRecord) || (selectedRemote() && !storage::valid(state.openRecord.source)) ||
-        !state.openRecord.path[0] || !FsHelpers::hasEpubExtension(std::string_view(state.openRecord.path.data()))) {
+        !state.openRecord.path[0] || !nativeCoverRoot) {
       // Local binding can arrive after the dashboard publication (e.g. after
       // Home recreated the index). Retry at most once per 256 worker ticks.
       entry.retryAt = (cache.tick + 256) | 1;
@@ -1092,7 +1092,11 @@ void workCachedCover(LocalState& state) {
     }
     // Reuse the native EPUB cache identity and legacy-path resolver. These
     // bounded path strings are cold intent setup, never a row/paint hot path.
-    const auto root = Epub::resolveCachePathForFilePath(state.openRecord.path.data(), "/.crosspoint");
+    const auto root = nativeCoverRoot(state.openRecord.path.data());
+    if (root.empty()) {
+      entry.retryAt = (cache.tick + 256) | 1;
+      return;
+    }
     FsFile file;
     for (const char* suffix : {"/cover_absolute_v2.bmp", "/cover_v2.bmp", "/thumb_128x192_v2.bmp"}) {
       std::snprintf(cache.path.data(), cache.path.size(), "%s%s", root.c_str(), suffix);
@@ -1159,7 +1163,7 @@ void workCachedCover(LocalState& state) {
     const uint32_t y0 = uint32_t(cache.line) * cache.height, y1 = uint32_t(cache.line + 1) * cache.height;
     const auto sy = cache.sampleLine;
     ok = file.seekSet(cache.offset + (cache.topDown ? sy : cache.height - 1 - sy) * cache.stride) &&
-         file.read(cache.row.data(), cache.stride) == int(cache.stride);
+         file.read(cache.row.data(), cache.stride) == static_cast<int>(cache.stride);
     if (!ok) break;
     const auto wy = cover::overlap(y0, y1, sy, height);
     for (unsigned x = 0; x < width; ++x) {

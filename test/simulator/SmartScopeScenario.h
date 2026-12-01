@@ -10,7 +10,7 @@
 #include "booksync/services/widgets/BookList.h"
 #include "components/UITheme.h"
 namespace smartScopeScenario {
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
 using namespace booksync;
 constexpr uint64_t ScopeId = 0x0123456789abcdefULL;
 constexpr const char* StateNames[] = {"known", "empty", "off", "unsupported", "stale", "oversize"};
@@ -49,7 +49,7 @@ class Fixture final : public Library {
   }
   void retireOpen(BookKey) override { ++retiredOpens; }
   CommandStatus browseCatalog(CatalogRoute route) override {
-    if (route.scopeId != ScopeId || route.source != WindowSource::SmartScope ||
+    if (route.scopeId != ScopeId || route.source != WindowSource::NamedList ||
         std::strcmp(route.caption.data(), "Quiet paths"))
       std::_Exit(114);
     ++browses;
@@ -64,7 +64,7 @@ class Fixture final : public Library {
     const auto rank = key.ordinal % 100;
     const auto source = static_cast<WindowSource>(key.ordinal / 100);
     const bool rows =
-        source == WindowSource::AlsoReading || source == WindowSource::OnDevice || source == WindowSource::SmartScope;
+        source == WindowSource::AlsoReading || source == WindowSource::OnDevice || source == WindowSource::NamedList;
     const bool personal = source == WindowSource::WantToRead || source == WindowSource::UpNext;
     return approvedWidgetCovers::reference((personal ? 5 : 1) + (rank + (rows ? 1 : 0)) % 4, key.ordinal + 1);
   }
@@ -73,7 +73,7 @@ class Fixture final : public Library {
     const auto ordinal = reference.id - 1;
     const auto rank = ordinal % 100;
     const auto source = static_cast<WindowSource>(ordinal / 100);
-    const bool rows = source == WindowSource::SmartScope;
+    const bool rows = source == WindowSource::NamedList;
     const bool personal = source == WindowSource::WantToRead || source == WindowSource::UpNext;
     return approvedWidgetCovers::copy((personal ? 5 : 1) + (rank + (rows ? 1 : 0)) % 4, out);
   }
@@ -109,7 +109,7 @@ class Fixture final : public Library {
     out = {};
     out.key = {{4, 3, 17, 0}, static_cast<uint32_t>(source) * 100 + rank};
     constexpr const char* names[] = {"The Orchard Map", "Paper Horizons", "The Slow Road", "Blue Harbour"};
-    const bool reading = source == WindowSource::SmartScope;
+    const bool reading = source == WindowSource::NamedList;
     constexpr const char* personal[] = {"Northbound", "The Quiet Lake", "Winter Signal", "Open Water"};
     const auto* title = source == WindowSource::WantToRead || source == WindowSource::UpNext
                             ? personal[rank % 4]
@@ -130,14 +130,14 @@ class Fixture final : public Library {
     projectBookList({this, nullptr, nullptr, nullptr,
                      [](void* p, uint64_t id) {
                        if (id != ScopeId) std::_Exit(111);
-                       return meta(p, WindowSource::SmartScope);
+                       return meta(p, WindowSource::NamedList);
                      },
                      [](void* p, uint64_t id, uint32_t rank, BookRow& out) {
                        if (id != ScopeId) std::_Exit(112);
-                       return book(p, WindowSource::SmartScope, rank, out);
+                       return book(p, WindowSource::NamedList, rank, out);
                      },
                      [](void*, uint64_t, uint32_t rank) {
-                       const auto source = WindowSource::SmartScope;
+                       const auto source = WindowSource::NamedList;
                        if (source == WindowSource::OnDevice) return FileAvailability::OnCard;
                        return source == WindowSource::Recent && rank % 2 == 0 ? FileAvailability::OnCard
                                                                               : FileAvailability::Unknown;
@@ -167,7 +167,7 @@ class Fixture final : public Library {
     return true;
   }
   bool requestWindow(WindowRequest request) override {
-    if (request.scopeId != ScopeId || request.source != WindowSource::SmartScope) std::_Exit(113);
+    if (request.scopeId != ScopeId || request.source != WindowSource::NamedList) std::_Exit(113);
     ++queries;
     data = {};
     data.publication = ++sequence;
@@ -213,7 +213,7 @@ inline bool tick() {
     f.page.cols = 2;
     f.page.rows = 6;
     f.page.count = 1;
-    f.page.widgets[0] = {WidgetKind::Shelf, WindowSource::SmartScope, 0, 0, 2, 2, 1};
+    f.page.widgets[0] = {WidgetKind::Shelf, WindowSource::NamedList, 0, 0, 2, 2, 1};
     f.page.widgets[0].scopeId = ScopeId;
     f.scene = scene;
     f.batches = f.queries = f.browses = f.copies = f.opens = f.coverCopies = f.coverIntents = 0;

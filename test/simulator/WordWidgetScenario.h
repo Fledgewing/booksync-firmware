@@ -15,7 +15,7 @@
 #include "booksync/system/Bootstrap.h"
 #include "booksync/system/NativeWord.h"
 #include "booksync/ui/WidgetHost.h"
-#include "booksync/ui/WidgetText.h"
+#include "booksync/system/WidgetText.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 namespace wordWidgetScenario {

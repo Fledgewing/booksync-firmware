@@ -40,7 +40,7 @@ enum class WindowSource : uint8_t {
   LibrarySummary,
   ListsPreview,
   Recommended,
-  SmartScope,
+  NamedList,
   Unknown
 };
 
@@ -50,7 +50,7 @@ struct CatalogRoute {
   ListKey list{};
   WindowSource source = WindowSource::Unknown;
   std::array<char, 64> caption{};
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
   uint64_t scopeId = 0;  // Opaque Library identity, never a row ordinal or evaluated rule.
 #endif
 };
@@ -62,11 +62,11 @@ struct WindowRequest {
   uint32_t bytes = LibraryBytes;
   WindowSource source = WindowSource::OnDevice;
   WindowPresentation presentation = WindowPresentation::Full;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
   uint64_t scopeId = 0;
 #endif
   bool operator==(WindowRequest other) const {
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
     if (scopeId != other.scopeId) return false;
 #endif
     if (source != other.source || presentation != other.presentation || offset != other.offset) return false;
@@ -98,7 +98,7 @@ struct WindowSpan {
   uint16_t first = 0, count = 0, materializedRows = 0, year = 0;
   Availability availability = Availability::NotSaved;
   bool stale = false, ageKnown = false;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
   std::array<char, 40> scopeCaption{};
 #endif
 };

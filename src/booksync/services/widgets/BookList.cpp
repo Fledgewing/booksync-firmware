@@ -10,7 +10,7 @@ void BookListProjection::clear() {
   for (auto& book : books) book = {};
   files.fill(FileAvailability::Unknown);
   provenance = {};
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
   scopeCaption.fill(0);
 #endif
   request = {};
@@ -21,7 +21,7 @@ void BookListProjection::clear() {
 namespace {
 // Keep the second bounded metadata snapshot out of the projection's frame.
 // S3 scope captions enlarge metadata; neither snapshot needs heap ownership.
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
 __attribute__((noinline))
 #else
 inline
@@ -33,7 +33,7 @@ uint16_t previewRows(WindowSource source) {
   switch (source) {
     case WindowSource::AlsoReading:
     case WindowSource::OnDevice:
-    case WindowSource::SmartScope:
+    case WindowSource::NamedList:
       return 3;
     case WindowSource::Recent:
     case WindowSource::WantToRead:
@@ -50,12 +50,12 @@ uint16_t previewRows(WindowSource source) {
 bool rejectBookList(BookListProjection& out, PersonalState state, const char* reason) {
   LOG_ERR("BSBL", "%s", reason);
   const auto request = out.request;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
   const auto caption = out.scopeCaption;
 #endif
   out.clear();
   out.request = request;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
   out.scopeCaption = caption;
 #endif
   out.state = state;
@@ -66,8 +66,8 @@ bool projectBookList(BookListSource source, WindowRequest request, ReadingScope 
                      BookListProjection& out) {
   out.clear();
   out.request = request;
-#if !BOOKSYNC_WIDGET_SMART_SCOPE
-  if (request.source == WindowSource::SmartScope) {
+#if !BOOKSYNC_WIDGET_NAMED_LIST
+  if (request.source == WindowSource::NamedList) {
     out.state = PersonalState::Unsupported;
     return true;
   }
@@ -83,17 +83,17 @@ bool projectBookList(BookListSource source, WindowRequest request, ReadingScope 
     return rejectBookList(out, PersonalState::Oversized, "Preview allowance exceeds widget budget");
   out.bytes = HeaderBytes;
   if (!source.available(request)) {
-    if (request.source == WindowSource::SmartScope) out.state = PersonalState::Unsupported;
+    if (request.source == WindowSource::NamedList) out.state = PersonalState::Unsupported;
     return true;
   }
   const auto meta = source.metadata(request);
   if (meta.provenance.owner &&
       (meta.provenance.owner != current.owner || meta.provenance.accountEpoch != current.epoch))
     return true;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
-  if (request.source == WindowSource::SmartScope) {
+#if BOOKSYNC_WIDGET_NAMED_LIST
+  if (request.source == WindowSource::NamedList) {
     if (!request.scopeId || meta.scopeId != request.scopeId || !meta.scopeCaption[0] ||
-        !validLibraryText(meta.scopeCaption.data(), meta.scopeCaption.size()))
+        !validLibraryText({meta.scopeCaption.data(), meta.scopeCaption.size()}))
       return rejectBookList(out, PersonalState::Unavailable, "Invalid or retired Library scope");
     out.scopeCaption = meta.scopeCaption;
   }

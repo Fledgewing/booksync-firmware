@@ -8,7 +8,7 @@ struct ControlsDrawing {
   std::array<WidgetCell, 4> actions{};
 };
 struct QuickControls {
-  static constexpr uint8_t symbolIndex(uint8_t control) { return control == 0 ? 2 : control; }
+  static constexpr uint8_t symbolIndex(uint8_t controlIndex) { return controlIndex == 0 ? 2 : controlIndex; }
   static TimeCardState controlsState(const QuickControlsWidget&);
   static auto layoutControls(const QuickControlsWidget&, WidgetBox, ControlsDrawing&) -> bool;
 };

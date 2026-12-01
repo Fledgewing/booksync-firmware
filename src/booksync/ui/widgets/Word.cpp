@@ -5,8 +5,8 @@
 namespace booksync::widgets {
 StatsCardState Word::wordCardState(const WordWidget& wordValue) {
 #if BOOKSYNC_WIDGET_WORD
-  if (!validLibraryText(wordValue.definition.data(), wordValue.definition.size()) ||
-      !validLibraryText(wordValue.origin.data(), wordValue.origin.size()))
+  if (!validLibraryText({wordValue.definition.data(), wordValue.definition.size()}) ||
+      !validLibraryText({wordValue.origin.data(), wordValue.origin.size()}))
     return StatsCardState::Unavailable;
 #endif
   if (wordValue.bytes > sizeof(wordValue)) return StatsCardState::Oversize;
@@ -30,12 +30,12 @@ bool Word::layoutWord(const WordWidget& wordValue, WidgetBox box, WordDrawing& o
   if (state == StatsCardState::Ready) {
     out.word = {10, 29, box.width - 20, 28};
 #if BOOKSYNC_WIDGET_WORD
-    const bool context = wordValue.definition[0] || wordValue.origin[0];
+    const bool hasContext = wordValue.definition[0] || wordValue.origin[0];
 #else
-    constexpr bool context = false;
+    constexpr bool hasContext = false;
 #endif
     out.definition = {10, 59, box.width - 20, 15};
-    out.source = {10, context ? 78 : 62, box.width - 20, 14};
+    out.source = {10, hasContext ? 78 : 62, box.width - 20, 14};
     if (wordValue.canLookup) out.lookup = wordLookupCell(box);
     if (wordValue.stale) out.saved = widgetAgeCell(box, 10, 90);
   } else {

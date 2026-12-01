@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/WidgetHost.h"
 
-#include <cstdio>
-
 #include "booksync/ui/widgets/Achievements.h"
 #include "booksync/ui/widgets/Battery.h"
 #include "booksync/ui/widgets/Browse.h"
@@ -37,9 +35,9 @@ void WidgetHost::enter(uint8_t page) {
   library_.requestHomePage(page);
 }
 bool WidgetHost::pollWidgets() {
-  const auto layout = library_.homePage();
-  if (!layout.revision || layout.page != wanted_ || layout.count > HomeWidgets || !layout.cols || !layout.rows ||
-      layout.cols > 12 || layout.rows > 12 || layout.title.back())
+  const auto pageLayout = library_.homePage();
+  if (!pageLayout.revision || pageLayout.page != wanted_ || pageLayout.count > HomeWidgets || !pageLayout.cols || !pageLayout.rows ||
+      pageLayout.cols > 12 || pageLayout.rows > 12 || pageLayout.title.back())
     return false;
   const auto accountTicket = library_.accountView().ticket;
   if ((batch_.statsWidgets || batch_.achievements) &&
@@ -65,8 +63,8 @@ bool WidgetHost::pollWidgets() {
     }
     changed = true;
   }
-  if (pending_ || layout.revision != page_.revision || layout.page != page_.page) {
-    page_ = layout;
+  if (pending_ || pageLayout.revision != page_.revision || pageLayout.page != page_.page) {
+    page_ = pageLayout;
     uint8_t retained = 0;
     for (uint8_t i = 0; i < page_.count; ++i) {
       const auto kind = page_.widgets[i].kind;
@@ -75,9 +73,9 @@ bool WidgetHost::pollWidgets() {
         page_.widgets[retained++] = page_.widgets[i];
     }
     page_.count = retained;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
     for (uint8_t i = 0; i < page_.count; ++i)
-      if (page_.widgets[i].source == WindowSource::SmartScope) page_.widgets[i].style = 1;
+      if (page_.widgets[i].source == WindowSource::NamedList) page_.widgets[i].style = 1;
 #endif
     statsAccount_ = accountTicket;
     batch_ = {};
@@ -173,10 +171,10 @@ bool WidgetHost::pollWidgets() {
           : (widgetBuilt(WidgetKind::Shelf) && p.kind == WidgetKind::Shelf)
               ? widgets::Shelf::request(p.source, page_.textOnly)
               : widgets::Browse::request();
-#if BOOKSYNC_WIDGET_SMART_SCOPE
-      if (p.source == WindowSource::SmartScope && p.kind == WidgetKind::Shelf) batch_.windows[i].scopeId = p.scopeId;
+#if BOOKSYNC_WIDGET_NAMED_LIST
+      if (p.source == WindowSource::NamedList && p.kind == WidgetKind::Shelf) batch_.windows[i].scopeId = p.scopeId;
 #else
-      if (p.source == WindowSource::SmartScope) batch_.windows[i].source = WindowSource::Unknown;
+      if (p.source == WindowSource::NamedList) batch_.windows[i].source = WindowSource::Unknown;
 #endif
       if ((widgetBuilt(WidgetKind::Library) && p.kind == WidgetKind::Library))
         batch_.windows[i] = {0, 2, LibraryBytes, WindowSource::LibrarySummary};
@@ -441,8 +439,8 @@ WidgetView WidgetHost::view(uint8_t widget) const {
   }
   if (widget >= data_.windowCount) return {};
   auto viewValue = boundedWidget(data_, data_.windows[widget], batch_.windows[widget]);
-#if BOOKSYNC_WIDGET_SMART_SCOPE
-  if (batch_.windows[widget].source == WindowSource::SmartScope)
+#if BOOKSYNC_WIDGET_NAMED_LIST
+  if (batch_.windows[widget].source == WindowSource::NamedList)
     viewValue.scopeCaption = data_.windows[widget].scopeCaption.data();
 #endif
   if ((widgetBuilt(WidgetKind::Library) && page_.widgets[widget].kind == WidgetKind::Library) ||
@@ -895,14 +893,15 @@ CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
   }
   if (kind == WidgetKind::Shelf && !page_.textOnly && saved) {
     if (!itemIndex) {
-#if BOOKSYNC_WIDGET_SMART_SCOPE
-      if (page_.widgets[widget].source == WindowSource::SmartScope) {
-        CatalogRoute route{CatalogDestination::BookList};
-        route.source = WindowSource::SmartScope;
-        route.scopeId = page_.widgets[widget].scopeId;
+#if BOOKSYNC_WIDGET_NAMED_LIST
+      if (page_.widgets[widget].source == WindowSource::NamedList) {
+        CatalogRoute catalogEntry{CatalogDestination::BookList};
+        catalogEntry.source = WindowSource::NamedList;
+        catalogEntry.scopeId = page_.widgets[widget].scopeId;
         if (viewValue.scopeCaption)
-          std::snprintf(route.caption.data(), route.caption.size(), "%s", viewValue.scopeCaption);
-        return library_.browseCatalog(route);
+          for (size_t i = 0; i + 1 < catalogEntry.caption.size() && viewValue.scopeCaption[i]; ++i)
+            catalogEntry.caption[i] = viewValue.scopeCaption[i];
+        return library_.browseCatalog(catalogEntry);
       }
 #endif
       return library_.browseSource(page_.widgets[widget].source);

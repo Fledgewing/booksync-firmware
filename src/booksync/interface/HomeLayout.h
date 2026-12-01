@@ -132,7 +132,7 @@ struct WidgetPlacement {
   WidgetKind kind = WidgetKind::Continue;
   WindowSource source = WindowSource::Recent;
   uint8_t x = 0, y = 0, w = 2, h = 2, style = 0;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
   uint64_t scopeId = 0;
 #endif
 };

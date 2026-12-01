@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "booksync/ui/WidgetFocus.h"
+#include "booksync/system/WidgetFocus.h"
 TEST(WidgetFocus, EveryInteractiveClassicCardHasRoundedOuterFocus) {
   using namespace booksync;
   for (unsigned k = 0; k < unsigned(WidgetKind::Count); ++k) {

@@ -8,7 +8,7 @@ struct WidgetFocusStyle {
   int width = 2, radius = 12;
 };
 constexpr WidgetFocusStyle widgetActionFocus(WidgetCell cell, int radius) {
-  const auto f = BookSyncStyle::focus(BookSyncStyle::FocusKind::WidgetAction, radius);
+  const BookSyncStyle::FocusOutline f{BookSyncStyle::focus(BookSyncStyle::FocusKind::WidgetAction, radius)};
   return {
       {cell.x - f.outset, cell.y - f.outset, cell.width + 2 * f.outset, cell.height + 2 * f.outset}, f.width, f.radius};
 }
@@ -24,7 +24,8 @@ constexpr WidgetFocusStyle widgetFocusStyle(WidgetKind kind, WidgetState state, 
     return {};
   // CSS outline: 2px, offset: 3px. The outer edge is five pixels beyond
   // the card; radius grows with that edge instead of becoming a square inset.
-  const auto f = BookSyncStyle::focus(BookSyncStyle::FocusKind::Card, BookSyncStyle::cardRadius);
+  const BookSyncStyle::FocusOutline f{
+      BookSyncStyle::focus(BookSyncStyle::FocusKind::Card, BookSyncStyle::cardRadius)};
   return {{-f.outset, -f.outset, box.width + 2 * f.outset, box.height + 2 * f.outset}, f.width, f.radius};
 }
 }  // namespace booksync

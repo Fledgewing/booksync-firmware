@@ -11,7 +11,7 @@ struct BookListMeta {
   uint16_t year = 0;
   PersonalState state = PersonalState::NotSaved;
   bool countKnown = false, complete = false, stale = false, ageKnown = false;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
   uint64_t scopeId = 0;
   std::array<char, 40> scopeCaption{};
 #endif
@@ -22,39 +22,39 @@ struct BookListSource {
   BookListMeta (*peek)(void*, WindowSource) = nullptr;
   bool (*read)(void*, WindowSource, uint32_t rank, BookRow&) = nullptr;
   FileAvailability (*file)(void*, WindowSource, uint32_t rank) = nullptr;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
   BookListMeta (*scopePeek)(void*, uint64_t scopeId) = nullptr;
   bool (*scopeRead)(void*, uint64_t scopeId, uint32_t rank, BookRow&) = nullptr;
   FileAvailability (*scopeFile)(void*, uint64_t scopeId, uint32_t rank) = nullptr;
 #endif
   bool available(WindowRequest request) const {
-#if BOOKSYNC_WIDGET_SMART_SCOPE
-    if (request.source == WindowSource::SmartScope) return scopePeek && request.scopeId;
+#if BOOKSYNC_WIDGET_NAMED_LIST
+    if (request.source == WindowSource::NamedList) return scopePeek && request.scopeId;
 #endif
     return peek != nullptr;
   }
   bool reader(WindowRequest request) const {
-#if BOOKSYNC_WIDGET_SMART_SCOPE
-    if (request.source == WindowSource::SmartScope) return scopeRead != nullptr;
+#if BOOKSYNC_WIDGET_NAMED_LIST
+    if (request.source == WindowSource::NamedList) return scopeRead != nullptr;
 #endif
     return read != nullptr;
   }
   BookListMeta metadata(WindowRequest request) const {
-#if BOOKSYNC_WIDGET_SMART_SCOPE
-    if (request.source == WindowSource::SmartScope)
+#if BOOKSYNC_WIDGET_NAMED_LIST
+    if (request.source == WindowSource::NamedList)
       return scopePeek ? scopePeek(context, request.scopeId) : BookListMeta{};
 #endif
     return peek ? peek(context, request.source) : BookListMeta{};
   }
   bool row(WindowRequest request, uint32_t rank, BookRow& out) const {
-#if BOOKSYNC_WIDGET_SMART_SCOPE
-    if (request.source == WindowSource::SmartScope) return scopeRead && scopeRead(context, request.scopeId, rank, out);
+#if BOOKSYNC_WIDGET_NAMED_LIST
+    if (request.source == WindowSource::NamedList) return scopeRead && scopeRead(context, request.scopeId, rank, out);
 #endif
     return read && read(context, request.source, rank, out);
   }
   FileAvailability availability(WindowRequest request, uint32_t rank) const {
-#if BOOKSYNC_WIDGET_SMART_SCOPE
-    if (request.source == WindowSource::SmartScope)
+#if BOOKSYNC_WIDGET_NAMED_LIST
+    if (request.source == WindowSource::NamedList)
       return scopeFile ? scopeFile(context, request.scopeId, rank) : FileAvailability::Unknown;
 #endif
     return file ? file(context, request.source, rank) : FileAvailability::Unknown;
@@ -68,7 +68,7 @@ struct BookListProjection {
   WindowRequest request{};
   uint32_t total = 0, bytes = 0, ageDays = 0;
   uint16_t count = 0, year = 0;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
   std::array<char, 40> scopeCaption{};
 #endif
   PersonalState state = PersonalState::NotSaved;

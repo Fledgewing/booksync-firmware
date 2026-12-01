@@ -289,13 +289,13 @@ struct ScopedLibrary {
     return out;
   }
   WindowRequest request() {
-    WindowRequest out{0, 3, LibraryBytes, WindowSource::SmartScope, WindowPresentation::Preview};
+    WindowRequest out{0, 3, LibraryBytes, WindowSource::NamedList, WindowPresentation::Preview};
     out.scopeId = Id;
     return out;
   }
 };
 }  // namespace
-TEST(SmartScope, OpaqueIdentitySelectsProviderOrderAndIsNotAVisibleRowOrdinal) {
+TEST(NamedList, OpaqueIdentitySelectsProviderOrderAndIsNotAVisibleRowOrdinal) {
   ScopedLibrary f;
   BookListProjection out;
   ASSERT_TRUE(projectBookList(f.source(), f.request(), account, 2026, out));
@@ -309,7 +309,7 @@ TEST(SmartScope, OpaqueIdentitySelectsProviderOrderAndIsNotAVisibleRowOrdinal) {
   ++another.scopeId;
   EXPECT_FALSE(another == f.request());
 }
-TEST(SmartScope, SixStatesAndRetirementRemainIndependentOfBuiltInPresets) {
+TEST(NamedList, SixStatesAndRetirementRemainIndependentOfBuiltInPresets) {
   for (auto state : {PersonalState::Ready, PersonalState::Empty, PersonalState::Off, PersonalState::Unsupported,
                      PersonalState::Oversized}) {
     ScopedLibrary f;
@@ -335,7 +335,7 @@ TEST(SmartScope, SixStatesAndRetirementRemainIndependentOfBuiltInPresets) {
   EXPECT_EQ(out.state, PersonalState::NotSaved);
   EXPECT_EQ(out.count, 0);
 }
-TEST(SmartScope, UnregisteredWrongIdentityMalformedCaptionAndWrongAccountNeverBecomeAnotherList) {
+TEST(NamedList, UnregisteredWrongIdentityMalformedCaptionAndWrongAccountNeverBecomeAnotherList) {
   ScopedLibrary f;
   BookListProjection out;
   EXPECT_TRUE(projectBookList({}, f.request(), account, 2026, out));
@@ -352,4 +352,17 @@ TEST(SmartScope, UnregisteredWrongIdentityMalformedCaptionAndWrongAccountNeverBe
   EXPECT_TRUE(projectBookList(f.source(), f.request(), account, 2026, out));
   EXPECT_EQ(out.state, PersonalState::NotSaved);
   EXPECT_EQ(f.reads, 0u);
+}
+
+#include "booksync/interface/BoundedText.h"
+TEST(BoundedLibraryText, TerminatorAndUtf8RemainRequiredByValueView) {
+  using booksync::validLibraryText;
+  EXPECT_TRUE(validLibraryText({"A\xc3\xa9\0", 4}));
+  EXPECT_TRUE(validLibraryText({"\xf0\x9f\x93\x96\0", 5}));
+  EXPECT_FALSE(validLibraryText({"no terminator", 13}));
+  EXPECT_FALSE(validLibraryText({"\xc0\x80\0", 3}));
+  EXPECT_FALSE(validLibraryText({"\xed\xa0\x80\0", 4}));
+  EXPECT_FALSE(validLibraryText({"\xf4\x90\x80\x80\0", 5}));
+  EXPECT_FALSE(validLibraryText({"\xc3\0", 2}));
+  EXPECT_FALSE(validLibraryText({"bad\n\0", 5}));
 }

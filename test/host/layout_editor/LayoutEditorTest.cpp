@@ -1156,7 +1156,7 @@ TEST(LayoutScopes, OpaqueIdentitySurvivesSaveGeometryAndRestartAndMalformedValue
   ASSERT_TRUE(store.save(LayoutInput::memory(raw.data(), raw.size())));
   HomePage page;
   ASSERT_TRUE(store.project(0, page));
-  EXPECT_EQ(page.widgets[1].source, WindowSource::SmartScope);
+  EXPECT_EQ(page.widgets[1].source, WindowSource::NamedList);
   EXPECT_EQ(page.widgets[1].scopeId, 0x0123456789abcdefULL);
   LayoutEditor editor;
   auto edit = request(LayoutEditKind::Remove);
@@ -1201,7 +1201,7 @@ TEST(LayoutScopes, PluginAddCarriesExplicitIdentityWithoutTurningAnOrdinaryShelf
   ASSERT_TRUE(parser.project(editor.output(), "x4", 0, page));
   ASSERT_EQ(page.count, 1);
   EXPECT_EQ(page.widgets[0].scopeId, edit.scopeId);
-  EXPECT_EQ(page.widgets[0].source, WindowSource::SmartScope);
+  EXPECT_EQ(page.widgets[0].source, WindowSource::NamedList);
   EXPECT_EQ(page.widgets[0].style, 1);
   edit.widget = WidgetKind::Clock;
   EXPECT_EQ(editor.prepare(LayoutInput::memory(raw, std::strlen(raw)), "x4", edit), LayoutEditStatus::Invalid);

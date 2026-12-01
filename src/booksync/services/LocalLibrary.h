@@ -20,6 +20,10 @@ struct LibrarySyncPorts {
 // Main-loop composition only. Selection must persist before public adoption;
 // request queues work and performs no transport or filesystem operation.
 void bindLibrarySync(LibrarySyncPorts);
+// Native composition resolves existing EPUB cache identity/migration. The worker
+// borrows this function for cold intent setup only; no renderer/EPUB dependency.
+using NativeCoverRoot = std::string (*)(std::string_view);
+void bindNativeCoverRoot(NativeCoverRoot);
 // Main-loop adoption only after worker join, with rendering excluded. This
 // recovers a stable scoped projection; paint reads cached values only.
 void publishSyncCatalog(storage::ScopeView, DeliveryTicket, bool online, uint64_t lastCheckUtc = 0);

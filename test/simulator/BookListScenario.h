@@ -61,7 +61,7 @@ class Fixture final : public Library {
     const auto rank = key.ordinal % 100;
     const auto source = static_cast<WindowSource>(key.ordinal / 100);
     const bool rows =
-        source == WindowSource::AlsoReading || source == WindowSource::OnDevice || source == WindowSource::SmartScope;
+        source == WindowSource::AlsoReading || source == WindowSource::OnDevice || source == WindowSource::NamedList;
     const bool personal = source == WindowSource::WantToRead || source == WindowSource::UpNext;
     return approvedWidgetCovers::reference((personal ? 5 : 1) + (rank + (rows ? 1 : 0)) % 4, key.ordinal + 1);
   }

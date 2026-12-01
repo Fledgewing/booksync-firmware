@@ -145,7 +145,7 @@ void CatalogSurface::requestCatalogPage() {
     if (entry_.destination == CatalogDestination::BookList) {
       WindowRequest sourceRequest;
       sourceRequest.source = entry_.source;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
       sourceRequest.scopeId = entry_.scopeId;
 #endif
       sourceRequest.offset = current_.offset;
@@ -501,7 +501,7 @@ bool CatalogSurface::pollCatalog() {
           const auto& sourceSpan = covers_.windows[0];
           const bool sourceValid =
               sourceSpan.request.source == entry_.source &&
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
               sourceSpan.request.scopeId == entry_.scopeId &&
 #endif
               sourceSpan.request.presentation == WindowPresentation::Full &&

@@ -318,7 +318,7 @@ bool Layout::text(Span s, char* out) {
 }
 bool Layout::scopeIdentity(Span settings, Span changed, uint64_t& key) {
   key = 0;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+#if BOOKSYNC_WIDGET_NAMED_LIST
   auto source = changed.type ? field(changed, "src") : Span{};
   if (!source.type) source = field(settings, "src");
   if (!source.type || !text(source, text_) || std::strcmp(text_, "scope")) return true;
@@ -336,7 +336,7 @@ bool Layout::scopeIdentity(Span settings, Span changed, uint64_t& key) {
     }
     if (key) return true;
   }
-  LOG_ERR("BSL", "Invalid Library smart-scope identity");
+  LOG_ERR("BSL", "Invalid Library named-list identity");
   return false;
 #else
   (void)settings;
@@ -621,8 +621,8 @@ bool Layout::project(LayoutInput input, const char* device, uint8_t page, HomePa
                      (!std::strcmp(text_, "finished") || !std::strcmp(text_, "all-finished")))
               out.source = WindowSource::AllFinished;
             else if (!std::strcmp(text_, "scope")) {
-              out.source = WindowSource::SmartScope;
-#if BOOKSYNC_WIDGET_SMART_SCOPE
+              out.source = WindowSource::NamedList;
+#if BOOKSYNC_WIDGET_NAMED_LIST
               if (!scopeIdentity(settings, changed, out.scopeId)) return false;
 #endif
             }

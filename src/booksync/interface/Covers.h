@@ -6,14 +6,14 @@ namespace booksync {
 constexpr uint16_t CoverWidth = 128, CoverHeight = 192;
 // S3's larger Home hero needs 2-bit pixels at native cover resolution. C3
 // keeps the legacy 3072-byte bitmap and never allocates graphical caches.
-#if defined(FREEINK_FB_PSRAM) && FREEINK_FB_PSRAM
+#if FREEINK_FB_PSRAM
 constexpr uint32_t CoverBytes = 6144;
 constexpr uint16_t CoverTileWidth = 116, CoverTileHeight = 174;
 #else
 constexpr uint32_t CoverBytes = 3072;
 constexpr uint16_t CoverTileWidth = 96, CoverTileHeight = 108;
 #endif
-static_assert(((CoverTileWidth + 3) / 4) * CoverTileHeight <= CoverBytes);
+static_assert(CoverTileHeight <= CoverBytes / ((CoverTileWidth + 3) / 4));
 // Opaque, process-lifetime reference. No path, adapter ID or job pointer reaches UI.
 struct CoverReference {
   uint64_t id = 0;

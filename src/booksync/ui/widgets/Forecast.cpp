@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Forecast.h"
 
-#include <algorithm>
 namespace booksync::widgets {
 ForecastAttribution Forecast::attributionCells(WidgetBox box, int y, int titleAdvance, int paceAdvance,
                                                int spaceAdvance) {
   const int paceWidth = paceAdvance + 2;  // Keep the final glyph's ink fringe.
-  const int titleWidth = std::clamp(titleAdvance, 0, std::max(0, box.width - 20 - paceWidth - spaceAdvance));
-  return {{10, y, titleWidth, 18}, {10 + titleWidth + spaceAdvance, y, paceWidth, 18}};
+  const int available = box.width - 20 - paceWidth - spaceAdvance;
+  const int limit = available > 0 ? available : 0;
+  const int titleCellWidth = titleAdvance < 0 ? 0 : (titleAdvance > limit ? limit : titleAdvance);
+  return {{10, y, titleCellWidth, 18}, {10 + titleCellWidth + spaceAdvance, y, paceWidth, 18}};
 }
 bool Forecast::summaryPositions(const StatsCard& value, WidgetBox box, StatsSummary& out) {
   out = {};

@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "booksync/ui/WidgetCopy.h"
+#include "booksync/system/WidgetCopy.h"
 TEST(WidgetCopy, EveryWidgetUsesCompleteSharedOffAndUnsupportedReasons) {
   using namespace booksync;
   EXPECT_EQ(widgetStateCopy(WidgetState::Off), StrId::STR_HOME_SOURCE_OFF);
