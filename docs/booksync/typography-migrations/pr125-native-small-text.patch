@@ -1,6 +1,6 @@
 --- a/src/booksync/system/Bootstrap.cpp
 +++ b/src/booksync/system/Bootstrap.cpp
-@@ -301,18 +301,12 @@
+@@ -303,18 +303,12 @@
  #endif
    }
    static void compactTextFace(int& font, int& scale, bool bold) {
@@ -23,7 +23,7 @@
                          : BOOKSYNC_BODY_FONT_ID;
      scale = 256;
    }
-@@ -621,12 +615,12 @@
+@@ -619,12 +613,12 @@
      // Ages, units and other tiny rows use the same native caption face as
      // Continue metadata; do not bypass it just because the cell is short.
      compactTextFace(font, scale, bold);
@@ -38,7 +38,7 @@
      const int right = x + cell.width;
      const int baseline = rect.y + cell.y + fitted.baseline;
      const auto* cursor = reinterpret_cast<const unsigned char*>(text);
-@@ -639,6 +633,12 @@
+@@ -637,6 +631,12 @@
        const int pixels = (advance * scale / 256 + 8) / 16;
        if (x + pixels > right) break;
        x += renderer.drawScaledCodepoint(font, cp, style, x, baseline, scale);
@@ -51,20 +51,20 @@
      }
      renderer.endTextClip();
    }
-@@ -1470,6 +1470,12 @@
-                           : mark.line == widgets::TimeLine::Next                                                ? 160
-                           : mark.line == widgets::TimeLine::TimeSource || mark.line == widgets::TimeLine::Stale ? 144
-                                                                                                                 : 192;
+@@ -1489,6 +1489,12 @@
+         // Caption12 has a 16px line advance; retain its native size in the
+         // phase's spare row rather than shrinking it to the old 15px cell.
+         const WidgetCell textCell{c.x, c.y, c.width, phase ? 16 : c.height};
 +#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
 +        if (value && kind == WidgetKind::Clock && BookSyncPresentation::clockDigits(text)) {
 +          paintTimeText(rect, c, text, BOOKSYNC_CLOCK_FONT_ID, 256, true);
 +          continue;
 +        }
 +#endif
-         paintTimeText(rect, c, text, font, scale, title || date || value || phase);
+         paintTimeText(rect, textCell, text, font, scale, title || date || value || phase);
        }
      }
-@@ -1567,9 +1573,9 @@
+@@ -1586,9 +1592,9 @@
                         bool bold = false, bool alignRight = false, int rightReserve = 0, int linePitch = 0) const {
      if (font == UI_10_FONT_ID) {
        const int pixels = (22 * scale + 128) / 256;
@@ -76,7 +76,7 @@
      }
      const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
      const int line = linePitch > 0 ? linePitch : renderer.getLineHeight(font) * scale / 256;
-@@ -2146,8 +2152,8 @@
+@@ -2189,8 +2195,8 @@
                                        : 32),
                    text, summaryWidth, (yearTile ? 288 : 266) * std::min(r.height, 108) / 108);
      if (!expandedYear)
@@ -87,7 +87,7 @@
      if (expandedYear && widgets->statsYear(index))
        std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_YEAR_DETAIL_FORMAT), (unsigned long long)statsValue.hours,
                      (unsigned long long)widgets->statsYear(index)->unknown);
-@@ -2159,9 +2165,9 @@
+@@ -2202,9 +2208,9 @@
      else
        std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_LAST_MONTH_UNKNOWN));
      if (expandedYear)
@@ -99,7 +99,7 @@
      if (statsValue.stale) {
        std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
        if (expandedYear)
-@@ -2196,8 +2202,8 @@
+@@ -2239,8 +2245,8 @@
                                           StrId::STR_HOME_STATS_SEP, StrId::STR_HOME_STATS_NOV};
        for (unsigned month = 0; month < 12; month += 2) {
          if (yearRenderer.heatCell(statsValue, *heat, box, heat->monthStarts[month], mark))
@@ -110,7 +110,7 @@
        }
        if (expandedYear) {
          const int y = r.y + r.height - 22;
-@@ -2220,8 +2226,8 @@
+@@ -2263,8 +2269,8 @@
              }
            }
            const auto* caption = I18N.get(labels[n]);
