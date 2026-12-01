@@ -50,3 +50,8 @@ if profile != 'simulator-X3':
 if profile != 'simulator-X3':
     from widget_action_pixels import shape
     assert shape(out/'known.pgm',(129,273,150,286)) == shape(out/'month-label.reference',(0,0,240,64)), 'month label uses native 8px regular specimen role'
+
+if profile != 'simulator-X3':
+    data=(out/'known.pgm').read_bytes().split(b'\n',3)[3]
+    top=min(y for y in range(490,523) for x in range(31,75) if data[y*480+x]<128)
+    assert abs(top-499)<=4, ('expanded Year legend must match the specimen footer band',top)

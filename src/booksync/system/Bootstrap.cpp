@@ -2267,7 +2267,7 @@ class ShellActivity final : public Activity {
                         256);
       }
       if (expandedYear) {
-        const int y = r.y + r.height - 22;
+        const int y = r.y + r.height - 30;
         int cursor = r.x + 10;
         renderer.fillRoundedRect(cursor, y + 5, 4, 4, 2, Black);
         cursor += 8;
