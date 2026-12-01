@@ -53,6 +53,38 @@ inline bool tick() {
       if (kit::paragraphHeight(renderer, f, width / 2, heading, kit::Type::Title) <= line) std::_Exit(43);
     }
   }
+  // Resolve roles through the production registry on each profile. This fails
+  // for the former regular Row family even if every glyph remains present.
+  static constexpr kit::Type boldRoles[] = {
+      kit::Type::Section, kit::Type::Title, kit::Type::Label, kit::Type::Button,
+      kit::Type::Brand, kit::Type::WidgetLabel, kit::Type::WidgetTitle,
+      kit::Type::WidgetEyebrow, kit::Type::WidgetAction, kit::Type::SurfaceButton};
+  for (const auto role : boldRoles) {
+    if (kit::weight(role) != EpdFontFamily::BOLD) std::_Exit(65);
+    const auto& family = renderer.getFontMap().at(kit::font(role, f.textDevice));
+    if (family.getData(kit::weight(role)) != family.getData(EpdFontFamily::BOLD)) std::_Exit(66);
+    if (!family.findGlyphData('B', kit::weight(role)).glyph) std::_Exit(67);
+  }
+  for (const auto role : {kit::Type::Caption, kit::Type::Body, kit::Type::Value, kit::Type::Serif})
+    if (kit::weight(role) != EpdFontFamily::REGULAR) std::_Exit(68);
+  if (kit::font(kit::Type::Label, f.textDevice) != BOOKSYNC_ROW_FONT_ID ||
+      kit::font(kit::Type::Button, f.textDevice) != BOOKSYNC_LABEL_FONT_ID) std::_Exit(69);
+  const auto& rowFamily = renderer.getFontMap().at(BOOKSYNC_ROW_FONT_ID);
+  const auto rowB = rowFamily.getGlyphData('B', kit::weight(kit::Type::Label));
+  const auto* rowBits = renderer.getGlyphBitmap(rowB.fontData, rowB.glyph);
+  unsigned rowInk = 0;
+  for (unsigned bit = 0; bit < rowB.glyph->width * rowB.glyph->height; ++bit)
+    rowInk += (rowBits[bit / 8] >> (7 - bit % 8)) & 1;
+  // Inter Bold 17px B has 85 black pixels; Regular has only 58.
+  if (rowInk < 72) std::_Exit(70);
+  const auto& buttonFamily = renderer.getFontMap().at(BOOKSYNC_LABEL_FONT_ID);
+  const auto buttonB = buttonFamily.getGlyphData('B', kit::weight(kit::Type::Button));
+  const auto* buttonBits = renderer.getGlyphBitmap(buttonB.fontData, buttonB.glyph);
+  unsigned buttonInk = 0;
+  for (unsigned bit = 0; bit < buttonB.glyph->width * buttonB.glyph->height; ++bit)
+    buttonInk += (buttonBits[bit / 8] >> (7 - bit % 8)) & 1;
+  if (buttonInk < 64) std::_Exit(71);  // Inter Bold 16px B = 73; Regular = 59.
+  std::printf("Weight roles: row-title=BOLD button-label=BOLD; resolved B ink row=%u button=%u; all roles PASS\n", rowInk, buttonInk);
   const char* notice = "No eligible books after this position. Nothing will wrap to the beginning.";
   const auto sf = kit::surfaceFrame(renderer, f.touch, f.textDevice);
   const auto dialog = kit::dialogBounds(renderer, sf, notice);

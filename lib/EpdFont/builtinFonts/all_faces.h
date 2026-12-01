@@ -50,7 +50,7 @@
 #include <builtinFonts/booksync_caption_compact_regular.h>
 #include <builtinFonts/booksync_caption_compact_bold.h>
 #include <builtinFonts/booksync_body_compact_regular.h>
-#include <builtinFonts/booksync_row_compact_regular.h>
+#include <builtinFonts/booksync_row_compact_bold.h>
 #include <builtinFonts/booksync_back_compact_bold.h>
 #include <builtinFonts/booksync_title_compact_bold.h>
 #include <builtinFonts/booksync_surface_button_compact_bold.h>
@@ -72,7 +72,7 @@
 #include <builtinFonts/booksync_dialog_compact_bold.h>
 #else
 #include <builtinFonts/booksync_dialog_bold.h>
-#include <builtinFonts/booksync_row_regular.h>
+#include <builtinFonts/booksync_row_bold.h>
 #include <builtinFonts/booksync_back_bold.h>
 #include <builtinFonts/booksync_surface_caption_regular.h>
 #include <builtinFonts/booksync_surface_caption_bold.h>
@@ -83,5 +83,6 @@
 #include <builtinFonts/booksync_serif_regular.h>
 #include <builtinFonts/booksync_widget_label_bold.h>
 #include <builtinFonts/booksync_widget_title_bold.h>
-#include <builtinFonts/booksync_widget_eyebrow_bold.h>
+#include <builtinFonts/booksync_widget_eyebrow_semibold.h>
+#include <builtinFonts/booksync_widget_action_semibold.h>
 #endif

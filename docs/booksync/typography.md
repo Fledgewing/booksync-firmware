@@ -10,7 +10,7 @@ provenance remain in the parity gallery, not the firmware image.
 | Pro/Classic title | Iowan Old Style, 28px bold, 32.48px line, 0 tracking | Bitter 28px bold; 33px line |
 | X3 title | Avenir Next 25px bold, 30px line | retained Inter 25px bold; 30px line |
 | Body | Avenir Next 18px regular, 26.1px line | BookSync Inter 18px regular, 0.98 horizontal scale; 26px line |
-| Row label | Avenir Next 17px regular | Inter 17px regular; 22px line |
+| Row title | Avenir Next 17px bold (`.row b`) | Inter 17px bold; 22px line |
 | Value | Avenir Next 14px regular | Inter 14px regular; 18px line |
 | Button | Avenir Next 16px bold, 20.8px line | Inter 16px bold; 21px line |
 | Back | Avenir Next 14px bold | Inter 14px bold; 18px line |
@@ -20,10 +20,10 @@ provenance remain in the parity gallery, not the firmware image.
 | Library/Series sans | Arial / Helvetica Neue, various CSS pixel sizes | Liberation Sans regular/bold, scaled from 12/18/23px; C3 reuses Inter for body/captions |
 | Widget book title | Avenir Next 21px bold, 24.15px line | Inter 21px bold; 24px line (S3 only) |
 | Widget progress value | Avenir Next 18px bold, 22.5px line | shared Inter body 18px bold; native line/ink fitting |
-| Widget action | Avenir Next 12px weight 600, 18px line | retained Inter 12px bold; 18px line |
-| Widget eyebrow | Avenir Next 11px weight 600, 13.75px line, 0.55px tracking | Inter 11px bold; 14px line, 0.546875px tracking (S3 only) |
+| Widget action | Avenir Next 12px weight 600, 18px line | retained Inter 12px semibold 600; 18px line |
+| Widget eyebrow | Avenir Next 11px weight 600, 13.75px line, 0.55px tracking | Inter 11px semibold 600; 14px line, 0.546875px tracking (S3 only) |
 | Widget label | Avenir Next 15px bold, 18.75px line | Inter 15px bold; 19px line (C3: retained 16px) |
-| Word term | Iowan regular 24px, 26.4px line | BookSync Bitter regular 24px, 0.94 horizontal scale; 26px line (S3 only) |
+| Word term | Iowan regular 24px, 26.4px line | BookSync Bitter weight 400 regular 24px, 0.94 horizontal scale; 26px line (S3 only) |
 | Library/Series action | Helvetica Neue/Arial 15px bold | Liberation Sans 15px bold |
 | Series notice | Helvetica Neue 23px weight 800, 27.6px line, -0.4px tracking | Liberation Sans Bold 23px, 28px line, -0.40625px tracking |
 
@@ -184,3 +184,47 @@ the Presentation Kit checks the actual border/ring/gap pixels.
 F36c Series actions keep their own 1.2px border (1-bit width 1), 24px
 radius and 2px focus after a 2px gap. Their style remains separate from the
 main Classic action shadow; the regression covers both CSS contracts.
+
+
+## Weight audit, 2026-12-01
+
+Weight is a parity requirement; the face/glyph-shape exemption does not waive it.
+Computed styles from the pinned Orbify main mockup and widget specimens confirm:
+
+| Role | Pro CSS → native | Classic CSS → native | X3 CSS → native |
+|---|---|---|---|
+| Eyebrow / cap | 700 → 700 | 700 → 700 | 700 → 700 |
+| Screen title | 700 → 700 | 700 → 700 | 700 → 700 |
+| Subtitle | 400 → 400 | 400 → 400 | 400 → 400 |
+| Body | 400 → 400 | 400 → 400 | 400 → 400 |
+| Row title | 700 → 700 | 700 → 700 | 700 → 700 |
+| Row meta / trailing value | 400 → 400 | 400 → 400 | 400 → 400 |
+| Button label | 700 → 700 | 700 → 700 | 700 → 700 |
+| Footer | 400 → 400 | 400 → 400 | 400 → 400 |
+| Card title / book title | 700 → 700 | 700 → 700 | retained bold; rich widget excluded |
+| Large numeric value | 700 → 700 | 700 → 700 | 700 → 700 |
+| Widget eyebrow / action | 600 → 600 | 600 → 600 | rich widget excluded |
+| Word serif term | 400 → 400 | 400 → 400 | rich widget excluded |
+
+`Type::Label` was incorrectly mapped to REGULAR and its Row family contained
+only Inter Regular. Replace that unused regular-only row asset with Bold 17px
+on both C3 and S3, and use BOLD consistently for row measurement and painting.
+This is independent of subsetting: the bold UI action glyphs were never dropped.
+
+The main action helper already selected BOLD on a family backed by Inter Bold
+700 at the reported head, including Pro/Classic. The new regression verifies
+both actual row and button B glyph ink (85 and 73 pixels respectively), role
+selection and registration on each profile, alongside the source TTF weight
+check. It does not infer font weight from a header filename. Ordinary filter
+chips remain regular, as their CSS requires; they are not primary actions.
+
+The audit also replaces the former 700 approximation for widget 600 roles with
+real OFL Semibold instances, and the mislabeled Bitter Medium 500 Word source
+with a separate UI Regular 400 instance. Reader sources stay unchanged. See
+`lib/EpdFont/builtinFonts/source/BookSync-weight-instances.md` for reproducible
+instance parameters and checksums. No render-time buffers or allocations are added. The distinct 12px semibold action face adds one bounded renderer-registry entry at startup, using the existing map, plus static font/family descriptors; no per-screen or per-paint ownership is introduced.
+
+For Series CSS weight 800, Helvetica Neue/Arial's available bold face resolves
+through the existing Liberation Sans Bold substitute (700); this was already a
+reported face substitution, not a new 800 font. Main mockups.html screen roles
+above have exact requested weights. Series uses its distinct surface typography.

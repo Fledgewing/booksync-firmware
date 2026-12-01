@@ -53,7 +53,7 @@ if [[ "${1:-}" == "--booksync-title-only" ]]; then
   "${PYTHON:-python3}" fontconvert.py booksync_serif_regular 24 --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json --horizontal-scale 0.94 \
     --no-default-intervals --additional-intervals 0x0020,0x017F \
     --additional-intervals 0x2000,0x206F \
-    ../builtinFonts/source/Bitter/Bitter-Regular.ttf \
+    ../builtinFonts/source/Bitter/Bitter-UIRegular.ttf \
     > ../builtinFonts/booksync_serif_regular.h.tmp
   mv ../builtinFonts/booksync_serif_regular.h.tmp ../builtinFonts/booksync_serif_regular.h
   exit 0
@@ -89,8 +89,9 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
   generate_booksync_face label 16 Bold 72
   generate_booksync_face widget_label 15 Bold 72
   generate_booksync_face widget_title 21 Bold 72
-  generate_booksync_face widget_eyebrow 11 Bold 72
-  generate_booksync_face row 17 Regular 72
+  generate_booksync_face widget_eyebrow 11 SemiBold 72
+  generate_booksync_face widget_action 12 SemiBold 72
+  generate_booksync_face row 17 Bold 72
   generate_booksync_face back 14 Bold 72
   generate_booksync_face value 7 Regular 144
   # C3 keeps Latin-1 at native role metrics. Extended Latin uses the existing
@@ -101,7 +102,7 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
   generate_booksync_face body 9 Bold 144 _compact
   generate_booksync_face label 16 Bold 72 _compact
   generate_booksync_face value 7 Regular 144 _compact
-  generate_booksync_face row 17 Regular 72 _compact
+  generate_booksync_face row 17 Bold 72 _compact
   generate_booksync_face back 14 Bold 72 _compact
 
   exit 0

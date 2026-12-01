@@ -19,10 +19,6 @@ namespace {
 #ifdef SIMULATOR
 GeometrySink geometrySink = nullptr;
 #endif
-EpdFontFamily::Style weight(Type type) {
-  return type == Type::Body || type == Type::Label || type == Type::Value || type == Type::Caption || type == Type::Serif ? EpdFontFamily::REGULAR
-                                                                            : EpdFontFamily::BOLD;
-}
 // CSS tracks spaces as well as letters, with 1/64px precision.
 int textWidth(const GfxRenderer& r, int id, const char* label, EpdFontFamily::Style style, int8_t spacing) {
   return spacing ? r.getTextAdvanceXCss(id, label, style, spacing) : r.getTextWidth(id, label, style);
@@ -78,6 +74,11 @@ unsigned prefix(const GfxRenderer& r, int id, const char* label, char (&out)[128
 #ifdef SIMULATOR
 void setGeometrySink(GeometrySink sink) { geometrySink = sink; }
 #endif
+EpdFontFamily::Style weight(Type type) {
+  return type == Type::Body || type == Type::Value || type == Type::Caption || type == Type::Serif
+             ? EpdFontFamily::REGULAR
+             : EpdFontFamily::BOLD;
+}
 Rect Frame::header() const { return Rect{area.x, area.y, area.width, unit(58)}; }
 Rect Frame::back() const { return Rect{area.x + unit(12), std::max(area.y + unit(7), int(safeTop)), unit(74), unit(44)}; }
 Rect Frame::backLink() const { return Rect{area.x + unit(12), area.y + unit(3), unit(50), unit(50)}; }
@@ -134,7 +135,11 @@ int font(Type type, bool textDevice) {
       return BOOKSYNC_WIDGET_EYEBROW_FONT_ID;
 #endif
     case Type::WidgetAction:
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
       return BOOKSYNC_CAPTION_FONT_ID;
+#else
+      return BOOKSYNC_WIDGET_ACTION_FONT_ID;
+#endif
     case Type::Serif:
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
       return UI_12_FONT_ID; // Word is excluded on C3; retain an existing fallback.

@@ -307,12 +307,12 @@ EpdFont booksyncDialogBold(&booksync_dialog_bold);
 EpdFontFamily booksyncDialogFamily =
     EpdFontFamily(&booksyncDialogBold, &booksyncDialogBold).withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-EpdFont booksyncRowRegular(&booksync_row_compact_regular), booksyncBackBold(&booksync_back_compact_bold);
+EpdFont booksyncRowBold(&booksync_row_compact_bold), booksyncBackBold(&booksync_back_compact_bold);
 #else
-EpdFont booksyncRowRegular(&booksync_row_regular), booksyncBackBold(&booksync_back_bold);
+EpdFont booksyncRowBold(&booksync_row_bold), booksyncBackBold(&booksync_back_bold);
 #endif
 EpdFontFamily booksyncRowFamily =
-    EpdFontFamily(&booksyncRowRegular).withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+    EpdFontFamily(&booksyncRowBold, &booksyncRowBold).withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 EpdFontFamily booksyncBackFamily =
     EpdFontFamily(&booksyncBackBold, &booksyncBackBold).withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
@@ -335,8 +335,11 @@ EpdFontFamily booksyncSurfaceButtonFamily = EpdFontFamily(&booksyncSurfaceButton
 EpdFont booksyncWidgetTitleBold(&booksync_widget_title_bold);
 EpdFontFamily booksyncWidgetTitleFamily = EpdFontFamily(&booksyncWidgetTitleBold, &booksyncWidgetTitleBold)
                                             .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
-EpdFont booksyncWidgetEyebrowBold(&booksync_widget_eyebrow_bold);
-EpdFontFamily booksyncWidgetEyebrowFamily = EpdFontFamily(&booksyncWidgetEyebrowBold, &booksyncWidgetEyebrowBold)
+EpdFont booksyncWidgetEyebrowSemiBold(&booksync_widget_eyebrow_semibold);
+EpdFontFamily booksyncWidgetEyebrowFamily = EpdFontFamily(&booksyncWidgetEyebrowSemiBold, &booksyncWidgetEyebrowSemiBold)
+                                            .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+EpdFont booksyncWidgetActionSemiBold(&booksync_widget_action_semibold);
+EpdFontFamily booksyncWidgetActionFamily = EpdFontFamily(&booksyncWidgetActionSemiBold, &booksyncWidgetActionSemiBold)
                                             .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 EpdFont booksyncWidgetLabelBold(&booksync_widget_label_bold);
 EpdFontFamily booksyncWidgetLabelFamily = EpdFontFamily(&booksyncWidgetLabelBold, &booksyncWidgetLabelBold)
@@ -1468,6 +1471,7 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(BOOKSYNC_WIDGET_LABEL_FONT_ID, booksyncWidgetLabelFamily);
   renderer.insertFont(BOOKSYNC_WIDGET_TITLE_FONT_ID, booksyncWidgetTitleFamily);
   renderer.insertFont(BOOKSYNC_WIDGET_EYEBROW_FONT_ID, booksyncWidgetEyebrowFamily);
+  renderer.insertFont(BOOKSYNC_WIDGET_ACTION_FONT_ID, booksyncWidgetActionFamily);
   renderer.insertFont(BOOKSYNC_SURFACE_CAPTION_FONT_ID, booksyncSurfaceCaptionFamily);
 #endif
   renderer.insertFont(SERIES_NUMBER_FONT_ID, seriesNumberFontFamily);

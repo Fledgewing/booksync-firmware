@@ -45,6 +45,23 @@ class BookSyncSubsetTest(unittest.TestCase):
                 self.assertFalse(expected - actual, f'missing native glyphs: {expected - actual}')
                 self.assertFalse(actual - wanted, 'unused role glyphs should not ship')
 
+    def test_role_assets_have_the_requested_source_weight(self):
+        # Check the actual source face, not the generated filename: the old
+        # Bitter-Regular.ttf is a weight-500 Medium instance.
+        roles = {'row_bold': 700, 'row_compact_bold': 700,
+                 'label_bold': 700, 'label_compact_bold': 700,
+                 'widget_label_bold': 700, 'widget_title_bold': 700,
+                 'widget_eyebrow_semibold': 600, 'widget_action_semibold': 600,
+                 'serif_regular': 400, 'body_regular': 400,
+                 'caption_regular': 400, 'value_regular': 400}
+        for role, expected in roles.items():
+            with self.subTest(role=role):
+                command = next(line for line in (FONT_DIR / ('booksync_' + role + '.h')).read_text().splitlines()
+                               if 'Command used:' in line)
+                font = TTFont((ROOT / 'lib/EpdFont/scripts' / command.split()[-1]).resolve())
+                self.assertEqual(font['OS/2'].usWeightClass, expected)
+                font.close()
+
     def test_guard_rejects_missing_copy_character(self):
         manifest = json.loads(subset.MANIFEST.read_text())
         manifest['codepoints'].remove(ord('é'))

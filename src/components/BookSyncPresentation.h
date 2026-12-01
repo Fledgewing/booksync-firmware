@@ -33,6 +33,8 @@ struct Frame {
 static_assert(sizeof(Frame) <= 32);
 static_assert(sizeof(TouchActionButtons::Layout) <= 96);
 Frame frame(const GfxRenderer& renderer, bool touch, bool textDevice);
+// CSS semantic weight; measurement and painting must use the same style.
+EpdFontFamily::Style weight(Type type);
 int font(Type type, bool textDevice = false);
 int lineHeight(Type type, bool textDevice = false);
 struct PixelFace { int id; int sourcePixels; };
