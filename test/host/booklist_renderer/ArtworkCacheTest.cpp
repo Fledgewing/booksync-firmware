@@ -89,16 +89,27 @@ TEST(ArtworkCache, FailedCapabilityAllocationNeverQueriesLibrary) {
 }
 
 TEST(ArtworkCache, PositionOnlyPublicationsReusePixelsAndRetiredKeysCannotPaint) {
-  ArtworkLibrary library;ArtworkCache cache;ASSERT_TRUE(cache.initArtworkCache(MemoryPool::None));
-  BookKey key{{1,2,3,0},4};ASSERT_TRUE(cache.pollArtworkKey(library,key));
-  for(unsigned i=0;i<50;++i) {
-    cache.beginArtworkPublication();cache.retainArtworkKey(key);cache.endArtworkPublication();
-    EXPECT_FALSE(cache.pollArtworkKey(library,key));EXPECT_NE(cache.bitmapForArtwork(key),nullptr);
+  ArtworkLibrary library;
+  ArtworkCache cache;
+  ASSERT_TRUE(cache.initArtworkCache(MemoryPool::None));
+  BookKey key{{1, 2, 3, 0}, 4};
+  ASSERT_TRUE(cache.pollArtworkKey(library, key));
+  for (unsigned i = 0; i < 50; ++i) {
+    cache.beginArtworkPublication();
+    cache.retainArtworkKey(key);
+    cache.endArtworkPublication();
+    EXPECT_FALSE(cache.pollArtworkKey(library, key));
+    EXPECT_NE(cache.bitmapForArtwork(key), nullptr);
   }
-  EXPECT_EQ(library.copies,1);
-  auto retired=key;++key.provenance.accountEpoch;
-  cache.beginArtworkPublication();cache.retainArtworkKey(key);cache.endArtworkPublication();
-  EXPECT_EQ(cache.bitmapForArtwork(retired),nullptr);ASSERT_TRUE(cache.pollArtworkKey(library,key));EXPECT_EQ(library.copies,2);
+  EXPECT_EQ(library.copies, 1);
+  auto retired = key;
+  ++key.provenance.accountEpoch;
+  cache.beginArtworkPublication();
+  cache.retainArtworkKey(key);
+  cache.endArtworkPublication();
+  EXPECT_EQ(cache.bitmapForArtwork(retired), nullptr);
+  ASSERT_TRUE(cache.pollArtworkKey(library, key));
+  EXPECT_EQ(library.copies, 2);
 }
 
 TEST(ArtworkCache, UnavailableRefreshKeepsExactKeyPixelsUntilIdentityRetires) {
@@ -121,5 +132,43 @@ TEST(ArtworkCache, UnavailableRefreshKeepsExactKeyPixelsUntilIdentityRetires) {
   cache.beginArtworkPublication();
   cache.retainArtworkKey(other);
   cache.endArtworkPublication();
+  EXPECT_EQ(cache.bitmapForArtwork(key), nullptr);
+}
+
+TEST(ArtworkCache, PrefersSharedGrayscaleViewAndRejectsMalformedFormat) {
+  struct GrayLibrary : Library {
+    mutable unsigned gray = 0, mono = 0;
+    bool malformed = false;
+    Capabilities capabilities() const override { return {}; }
+    Snapshot snapshot() const override { return {}; }
+    CommandStatus submit(Intent) override { return CommandStatus::Unavailable; }
+    CoverReference coverReference(BookKey) const override { return {1, 4, 1}; }
+    bool readCover(CoverReference, CoverBitmap&) const override {
+      ++mono;
+      return false;
+    }
+    bool readGrayscaleCover(CoverReference, CoverBitmap& bitmap) const override {
+      ++gray;
+      bitmap.width = 4;
+      bitmap.height = 1;
+      bitmap.bitsPerPixel = malformed ? 4 : 2;
+      bitmap.pixels[0] = 0x1b;
+      return true;
+    }
+  } library;
+  ArtworkCache cache;
+  ASSERT_TRUE(cache.initArtworkCache(MemoryPool::None));
+  BookKey key{{1, 2, 3, 0}, 4};
+  ASSERT_TRUE(cache.pollArtworkKey(library, key));
+  const auto* bitmap = cache.bitmapForArtwork(key);
+  ASSERT_NE(bitmap, nullptr);
+  EXPECT_EQ(bitmap->bitsPerPixel, 2);
+  EXPECT_EQ(cover::pixel(*bitmap, 1, 0), 85);
+  EXPECT_EQ(cover::pixel(*bitmap, 2, 0), 170);
+  EXPECT_EQ(library.gray, 1);
+  EXPECT_EQ(library.mono, 0);
+  cache.retireArtworkEntries();
+  library.malformed = true;
+  EXPECT_FALSE(cache.pollArtworkKey(library, key));
   EXPECT_EQ(cache.bitmapForArtwork(key), nullptr);
 }

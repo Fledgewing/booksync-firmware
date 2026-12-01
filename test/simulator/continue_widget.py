@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from cover_panel_checks import check_hero_cover
 def check_known_pixels(path, classic):
     # Independent approved 456x224 hero coordinates in the X4 480x800 fixture.
     magic, size, maximum, pixels = path.read_bytes().split(b'\n', 3)
@@ -40,6 +41,7 @@ print(f'BookSync Continue {profile}: nine scenes PASS')
 
 if profile != 'simulator-X3':
     # A stale saved projection keeps the same cached jacket, rather than T.
+    check_hero_cover(out / 'known.pgm')
     def jacket(scene):
         pixels = (out / (scene + '.pgm')).read_bytes().split(b'\n', 3)[3]
         return bytes(pixels[y * 480 + x] for y in range(95, 268) for x in range(27, 140))

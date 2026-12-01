@@ -4,12 +4,13 @@ namespace booksync {
 void projectWeek(const StatsSnapshot& stats, const StatsProjection& options, StatsCard& out) {
   if (!startStatsCard(options, stats.daysCoverage, out)) return;
   const auto weekday = (stats.firstDay + ReadingStats::Days - 1 + 3) % 7;
-  out.currentDay = uint8_t(weekday < 0 ? weekday + 7 : weekday);
-  out.firstWeekday = 1;  // Monday, matching the companion provider.
+  // Seven civil days ending today, oldest first. weekday is Monday=0;
+  // firstWeekday is Sunday=0 for the UI labels. Six days back is +1 mod 7.
+  out.currentDay = 6;
+  out.firstWeekday = uint8_t(((weekday < 0 ? weekday + 7 : weekday) + 2) % 7);
   bool any = false, all = true;
   for (unsigned i = 0; i < 7; ++i) {
-    if (i > out.currentDay) continue;  // Future is blank, never an unknown/zero saved day.
-    const auto day = stats.days[ReadingStats::Days - 1 - out.currentDay + i];
+    const auto day = stats.days[ReadingStats::Days - 7 + i];
     out.days[i] = statsMetric(day);
     all &= day.known;
     if (!day.known) continue;

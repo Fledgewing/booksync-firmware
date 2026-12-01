@@ -4,6 +4,7 @@
 #include <Memory.h>
 
 #include "booksync/interface/Library.h"
+#include "booksync/services/CoverRaster.h"
 namespace booksync {
 // X4-only foreground owner. Cached thumbnail assets are not framebuffers.
 // Allocate once at entry, poll after paint under RenderLock, free at exit.
@@ -25,15 +26,22 @@ class ArtworkCache {
     }
   }
   void beginArtworkPublication() {
-    if(storage_)for(auto& item:*storage_.get())item.retained=false;
+    if (storage_)
+      for (auto& item : *storage_.get()) item.retained = false;
   }
   void retainArtworkKey(BookKey key) {
-    if(storage_)for(auto& item:*storage_.get())if(item.used && item.key==key)item.retained=true;
+    if (storage_)
+      for (auto& item : *storage_.get())
+        if (item.used && item.key == key) item.retained = true;
   }
   void endArtworkPublication() {
-    if(storage_)for(auto& item:*storage_.get())if(item.used && !item.retained) {
-      item.key={};item.reference={};item.used=item.ready=item.requested=false;
-    }
+    if (storage_)
+      for (auto& item : *storage_.get())
+        if (item.used && !item.retained) {
+          item.key = {};
+          item.reference = {};
+          item.used = item.ready = item.requested = false;
+        }
   }
   const CoverBitmap* bitmapForArtwork(BookKey key) const {
     if (!storage_) return nullptr;
@@ -72,8 +80,9 @@ class ArtworkCache {
     const bool wasReady = entry->ready;
     entry->reference = reference;
     entry->ready = reference.width && reference.height && reference.width <= CoverWidth &&
-                   reference.height <= CoverHeight && library.readCover(reference, entry->bitmap) &&
-                   entry->bitmap.width == reference.width && entry->bitmap.height == reference.height;
+                   reference.height <= CoverHeight && library.readGrayscaleCover(reference, entry->bitmap) &&
+                   entry->bitmap.width == reference.width && entry->bitmap.height == reference.height &&
+                   cover::valid(entry->bitmap);
     if (!entry->ready) LOG_ERR("BSW", "Prepared thumbnail rejected; placeholder retained");
     return wasReady || entry->ready;
   }
@@ -86,7 +95,7 @@ class ArtworkCache {
     bool used = false, ready = false, requested = false, retained = false;
   };
   using ArtworkEntries = std::array<ArtworkEntry, LibraryRows>;
-  static_assert(sizeof(ArtworkEntries) <= 80 * 1024);
+  static_assert(sizeof(ArtworkEntries) <= 152 * 1024);
   HeapObject<ArtworkEntries> storage_;
 };
 }  // namespace booksync

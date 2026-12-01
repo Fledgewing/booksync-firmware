@@ -4,6 +4,7 @@
 
 #include "ApprovedWidgetCovers.h"
 #include "CaptureTextReference.h"
+#include "PanelCapture.h"
 #include "WidgetScenario.h"
 #include "booksync/services/widgets/Continue.h"
 namespace continueScenario {
@@ -31,7 +32,9 @@ class Fixture final : public Library {
     return CommandStatus::Accepted;
   }
   CoverReference coverReference(BookKey) const override {
-    return (scene == 0 || scene == 7 || scene == 8) ? CoverReference{1, CoverWidth, CoverHeight} : CoverReference{};
+    return (scene == 0 || scene == 7 || scene == 8)
+               ? CoverReference{1, approvedWidgetCovers::bitmaps[0].width, approvedWidgetCovers::bitmaps[0].height}
+               : CoverReference{};
   }
   bool readCover(CoverReference, CoverBitmap& out) const override {
     ++coverReads;
@@ -112,9 +115,7 @@ inline bool tick() {
     const auto file = std::filesystem::path(output) / (std::string(names[scene]) + ".pgm");
     FILE* image = std::fopen(file.c_str(), "wb");
     if (!image) std::_Exit(4);
-    std::fprintf(image, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
-    for (int y = 0; y < renderer.getScreenHeight(); ++y)
-      for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
+    panelCapture::write(image, renderer);
     std::fclose(image);
     if (!fixture.page.textOnly && scene == 0)
       captureTextReference(output, "finish.reference", "Finish · Sunday", BOOKSYNC_CAPTION_FONT_ID, 224, true);

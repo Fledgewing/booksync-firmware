@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from cover_panel_checks import check_hero_cover
 root = Path(__file__).resolve().parents[2]
 profile = sys.argv[1]
 assert profile == 'x4-pro-simulator'
@@ -22,4 +23,5 @@ with tempfile.TemporaryDirectory(prefix='booksync-home-parity-') as temporary:
     assert result.returncode == 0 and 'BookSync Home parity PASS' in log, f'code={result.returncode}\n' + log[-3000:]
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
     assert len(list(out.glob('*.pgm'))) == 3
+check_hero_cover(out / 'overview-home.pgm')
 print('BookSync Home parity: three actual default pages / paging, Home and Back PASS')

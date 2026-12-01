@@ -1,5 +1,6 @@
 #include "Bootstrap.h"
 
+#include <BitmapHelpers.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
@@ -1655,6 +1656,37 @@ class ShellActivity final : public Activity {
   widgets::Recommended recommendedRenderer;
   ArtworkCache artworkCache;
   mutable bool continuePainted = false;
+  struct GrayArtwork {
+    const CoverBitmap* bitmap = nullptr;
+    int x = 0, y = 0;
+    cover::Size size{};
+  };
+  // Reused bounded replay descriptors; cached pixels and one framebuffer only.
+  mutable std::array<GrayArtwork, LibraryRows> grayArtwork{};
+  mutable unsigned grayArtworkCount = 0;
+  void paintArtwork(const GrayArtwork& image) const {
+    const auto& bitmap = *image.bitmap;
+    const auto mode = renderer.getRenderMode();
+    for (unsigned y = 0; y < image.size.height; ++y)
+      for (unsigned x = 0; x < image.size.width; ++x) {
+        const auto gray = cover::gray(bitmap, x, y, image.size);
+        if (bitmap.bitsPerPixel != 2) {
+          if (mode == GfxRenderer::BW) renderer.drawPixel(image.x + x, image.y + y, cover::black(gray, x, y));
+          continue;
+        }
+        const auto level = bitmap.width == image.size.width && bitmap.height == image.size.height
+                               ? uint8_t(gray / 85)
+                               : cover::four(gray, x, y);
+        if (mode == GfxRenderer::BW)
+          renderer.drawPixel(image.x + x, image.y + y, level < 3);
+        else {
+          const auto pixel =
+              grayPlanePixel(level, mode == GfxRenderer::GRAYSCALE_MSB, renderer.grayPlanesAreAbsolute());
+          if (pixel.write) renderer.drawPixel(image.x + x, image.y + y, pixel.black);
+        }
+      }
+  }
+
   void pollContinueArtwork() {
     if (!widgets || !continuePainted) return;
     bool changed = false;
@@ -1796,23 +1828,12 @@ class ShellActivity final : public Activity {
       }
       if (command.kind == widgets::Drawing::BookJacket) {
         if (const auto* artwork = artworkCache.bitmapForArtwork(command.book->key)) {
-          // Draw from the immutable decoded 1-bit cache only. At most 128x192
-          // sampled pixels; no decoder, file access or temporary raster buffer.
-          int width = std::min(b.w, int(artwork->width));
-          int height = width * artwork->height / artwork->width;
-          if (height > b.h) {
-            height = b.h;
-            width = height * artwork->width / artwork->height;
-          }
-          const int stride = (artwork->width + 7) / 8;
-          for (int py = 0; py < height; ++py) {
-            const int sy = py * artwork->height / height;
-            for (int px = 0; px < width; ++px) {
-              const int sx = px * artwork->width / width;
-              const bool white = artwork->pixels[sy * stride + sx / 8] & (0x80 >> (sx % 8));
-              renderer.drawPixel(x + (b.w - width) / 2 + px, y + py, !white);
-            }
-          }
+          const auto size = cover::fit(artwork->width, artwork->height, std::min(b.w, int(artwork->width)),
+                                       std::min(b.h, int(artwork->height)));
+          const GrayArtwork image{artwork, x + (b.w - size.width) / 2, y, size};
+          paintArtwork(image);
+          if (artwork->bitsPerPixel == 2 && grayArtworkCount < grayArtwork.size())
+            grayArtwork[grayArtworkCount++] = image;
           if (black) renderer.drawRect(x, y, b.w, b.h, 1, black);
           continue;
         }
@@ -2981,6 +3002,12 @@ class ShellActivity final : public Activity {
       const bool drawn = kind == WidgetKind::Week ? weekRenderer.layoutStats(*card, box, drawing)
                                                   : streakRenderer.layoutStats(*card, box, drawing);
       if (drawn && kind == WidgetKind::Week) {
+        // The approved chart has one continuous baseline across all seven
+        // slots, including known-zero weekends and gaps between bars.
+        const auto& first = drawing.marks.front();
+        const auto& last = drawing.marks.back();
+        const int baseline = r.y + last.y + last.height - 1;
+        renderer.drawLine(r.x + first.x, baseline, r.x + last.x + last.width - 1, baseline);
         const char* labels[] = {tr(STR_HOME_STATS_SUN), tr(STR_HOME_STATS_MON), tr(STR_HOME_STATS_TUE),
                                 tr(STR_HOME_STATS_WED), tr(STR_HOME_STATS_THU), tr(STR_HOME_STATS_FRI),
                                 tr(STR_HOME_STATS_SAT)};
@@ -4738,7 +4765,7 @@ class ShellActivity final : public Activity {
     if (takeIndexedOpenRequest(indexedPath)) activityManager.goToReader(indexedPath);
     if (takeHomeOpenRequest()) activityManager.goToReader(bookPath);
   }
-  void render(RenderLock&&) override {
+  void paintHomeFrame() {
 #ifdef SIMULATOR
     struct AuditScope {
       GfxRenderer& renderer;
@@ -4755,11 +4782,12 @@ class ShellActivity final : public Activity {
 #ifdef SIMULATOR
     ++scenePaints;
 #endif
+#if CROSSINK_APP_CAP_HOME_EDITOR && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+    grayArtworkCount = 0;
+#endif
     renderer.clearScreen();
     if (notice.visible()) {
       paintNotice();
-      renderer.displayBuffer(initialRefresh);
-      initialRefresh = HalDisplay::FAST_REFRESH;
       return;
     }
     const auto safe = homeSafeArea();
@@ -4954,7 +4982,30 @@ class ShellActivity final : public Activity {
 #endif
         GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     }
-    renderer.displayBuffer(initialRefresh);
+  }
+  void render(RenderLock&&) override {
+    renderer.setRenderMode(GfxRenderer::BW);
+    paintHomeFrame();
+#if CROSSINK_APP_CAP_HOME_EDITOR && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+    if (grayArtworkCount) {
+      // The Library/reader base + LSB/MSB contract, with no extra framebuffer.
+      renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
+      for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+        renderer.clearScreen(0x00);
+        renderer.setRenderMode(mode);
+        for (unsigned i = 0; i < grayArtworkCount; ++i) paintArtwork(grayArtwork[i]);
+        if (mode == GfxRenderer::GRAYSCALE_LSB)
+          renderer.copyGrayscaleLsbBuffers();
+        else
+          renderer.copyGrayscaleMsbBuffers();
+      }
+      renderer.displayGrayBuffer();
+      renderer.setRenderMode(GfxRenderer::BW);
+      paintHomeFrame();
+      renderer.cleanupGrayscaleWithFrameBuffer();
+    } else
+#endif
+      renderer.displayBuffer(initialRefresh);
     initialRefresh = HalDisplay::FAST_REFRESH;
   }
 };

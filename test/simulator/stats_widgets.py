@@ -29,6 +29,9 @@ with tempfile.TemporaryDirectory(prefix='booksync-stats-widgets-') as directory:
             header, dimensions, maximum, pixels = (out / f'{name}.pgm').read_bytes().split(b'\n', 3)
             assert header == b'P5' and dimensions == b'480 800' and maximum == b'255'
             return b''.join(pixels[y*480+255:y*480+438] for y in range(top, top + 13))
+        for scene in ('known', 'stale'):
+            pixels = (out / f'{scene}.pgm').read_bytes().split(b'\n', 3)[3]
+            assert all(pixels[154 * 480 + x] == 0 for x in range(24, 223)), 'rolling chart baseline must span all seven slots'
         known_best, stale_best = best_row('known', 159), best_row('stale', 145)
         assert b'\0' in known_best and known_best == stale_best, 'Stale lost the saved best-streak row'
 print(f'BookSync F40w {profile}: eleven states PASS')

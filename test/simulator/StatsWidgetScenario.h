@@ -51,7 +51,7 @@ class Fixture final : public Library {
     static StatsSnapshot values;
     values.days.fill({0, true});
     values.firstDay = 20784 - ReadingStats::Days + 1;  // Synthetic Friday.
-    static constexpr uint16_t Minutes[] = {0, 0, 20, 10, 25, 30, 15};
+    static constexpr uint16_t Minutes[] = {0, 0, 18, 24, 12, 30, 16};
     for (unsigned i = 0; i < 7; ++i) values.days[358 + i] = {uint64_t(Minutes[i]) * 60, true};
     values.streak = {5, true};
     values.bestStreak = {12, true};

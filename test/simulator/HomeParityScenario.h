@@ -7,6 +7,7 @@
 #include "ContinueScenario.h"
 #include "DailyWidgetScenario.h"
 #include "GoalWidgetScenario.h"
+#include "PanelCapture.h"
 #include "PersonalCardsScenario.h"
 #include "RecordsWidgetScenario.h"
 #include "StatsWidgetScenario.h"
@@ -69,7 +70,8 @@ class Fixture final : public Library {
   }
   CoverReference coverReference(BookKey key) const override {
     const auto index = coverIndex(key);
-    return {uint64_t(index + 1), CoverWidth, uint16_t(index ? 180 : 192)};
+    const auto& bitmap = approvedWidgetCovers::bitmaps[index];
+    return {uint64_t(index + 1), bitmap.width, bitmap.height};
   }
   bool readCover(CoverReference ref, CoverBitmap& out) const override {
     return approvedWidgetCovers::copy(ref.id - 1, out);
@@ -238,9 +240,7 @@ inline bool tick() {
     const auto path = std::filesystem::path(output) / (std::string(names[scene]) + ".pgm");
     FILE* file = std::fopen(path.c_str(), "wb");
     if (!file) std::_Exit(74);
-    std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
-    for (int y = 0; y < renderer.getScreenHeight(); ++y)
-      for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
+    panelCapture::write(file, renderer);
     std::fclose(file);
   }
   if (scene) return true;
