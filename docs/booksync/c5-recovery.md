@@ -62,7 +62,9 @@ From the repository root, with CMake, a C++ compiler and Python/fontTools instal
 python3 tools/test/test-c5-host.py
 ```
 
-This runs every test in the complete Recovery, Index and shared-button
+This explicitly runs `test-ui-boundary.py`, `test-server-boundary.py` and
+`test-library-contract.py` (including the standalone contract run), then every
+test in the complete Recovery, Index and shared-button
 executables, plus the whole boundary/isolated-contract, CI harness/size and font
 subset/sharing/packed-glyph suites. It uses no GTest or unittest case filters.
 Use `--font-python /path/to/venv/bin/python` for a separate fontTools environment;

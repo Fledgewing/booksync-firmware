@@ -16,6 +16,7 @@ TARGETS = (
 PYTHON_SUITES = (
     'tools/test/test-ui-boundary.py',
     'tools/test/test-server-boundary.py',
+    'tools/test/test-library-contract.py',
     'tools/ci/test_harness.py',
     'tools/ci/test_size.py',
     'tools/ci/test_size_report.py',
