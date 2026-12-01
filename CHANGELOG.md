@@ -22,6 +22,8 @@
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
 
 - BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
+- Keep Library’s free-space caption on one line beside its approved-length storage track.
+
 - Saved ages keep Battery estimates, Light controls and Moon forecasts in their ready rows, and Year ago keeps its complete age caption.
 
 - Keep the complete saved-age caption visible on Clock and render the approximation sign at native caption size.

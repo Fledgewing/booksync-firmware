@@ -44,3 +44,11 @@ with tempfile.TemporaryDirectory(prefix='booksync-collection-cards-') as directo
     assert len(list(out.glob('*.pgm')))==(1 if profile=='simulator-X3' else 73)
 check_caption(out, profile)
 print(f'BookSync collection cards {profile}: both sizes, independent states and destinations PASS')
+
+if profile != 'simulator-X3':
+    for state in ('known', 'stale'):
+        for size, box in [('main', (178, 166, 226, 174)), ('optional', (410, 198, 460, 207))]:
+            path = out / ('library-' + size + '-' + state + '.pgm')
+            width, height, pixels = read_panel(path)
+            left, top, right, bottom = box
+            assert all(pixels[y*width+x] == 255 for y in range(top,bottom) for x in range(left,right)), (size, state, 'Storage free caption wrapped below its approved line')

@@ -78,13 +78,13 @@ void LibraryCard::paint(Canvas& canvas, const LibraryWidgetValues& summaryValue,
   // Reserve the complete storage caption before allocating the progress track.
   // Unknown storage has no track: an empty track would imply known free space.
   const int captionWidth =
-      summaryValue.storageKnown ? (summaryValue.freeBytes < 1000000000000ULL ? 44 : 88) : box.width - 24;
+      summaryValue.storageKnown ? (summaryValue.freeBytes < 1000000000000ULL ? 50 : 88) : box.width - 24;
   if (summaryValue.storageKnown) {
-    const int barWidth = box.width - captionWidth - 32;
+    const int barWidth = box.width - captionWidth - 26;
     canvas.border({12, storageY + 5, barWidth, 5}, true);
     canvas.fill({12, storageY + 5, barWidth * summaryValue.storageUsedPercent / 100, 5}, true);
   }
-  canvas.microText({box.width - captionWidth - 12, storageY, captionWidth, 22}, Label::StorageFree, true,
+  canvas.microText({box.width - captionWidth - 8, storageY, captionWidth, 22}, Label::StorageFree, true,
                    summaryValue.freeBytes, summaryValue.storageKnown);
   if (summaryValue.stale)
     canvas.microText({box.width - 134, 11, 122, 20}, summaryValue.ageKnown ? Label::SavedAge : Label::SavedUnknown,

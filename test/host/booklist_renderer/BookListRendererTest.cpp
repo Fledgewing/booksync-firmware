@@ -243,5 +243,12 @@ TEST(LibraryGeometry, StorageTrackEndsAtTheApprovedCaptionGap) {
       }
     }
     EXPECT_EQ(tracks, 1);
+    for (unsigned n = 0; n < canvas.count; ++n) {
+      const auto& c = canvas.commands[n];
+      if (c.kind == widgets::Drawing::Text && c.label == widgets::Label::StorageFree) {
+        EXPECT_GE(c.box.w, 50);
+        EXPECT_EQ(c.box.x, width - 58);
+      }
+    }
   }
 }
