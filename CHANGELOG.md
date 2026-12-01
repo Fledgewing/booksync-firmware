@@ -39,7 +39,7 @@
 
 - Separate Light’s saved-age caption from its meter, retain the literal approved unsupported reason, and exercise Classic empty/off specimens independently of hardware absence.
 
-- Draw the approved chevron on Gathering dust’s Next action.
+- Use the user-requested chevron on Gathering dust’s Next action; the [deviation record](docs/booksync/F40w-parity-deviations.md) distinguishes it from the pinned refresh icon.
 
 - Keep finish-forecast attribution inline and reserve the complete measured-pace suffix using rendered glyph advances.
 
