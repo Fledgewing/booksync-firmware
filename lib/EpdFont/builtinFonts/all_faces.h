@@ -50,6 +50,8 @@
 #include <builtinFonts/booksync_caption_compact_regular.h>
 #include <builtinFonts/booksync_caption_compact_bold.h>
 #include <builtinFonts/booksync_body_compact_regular.h>
+#include <builtinFonts/booksync_row_compact_regular.h>
+#include <builtinFonts/booksync_back_compact_bold.h>
 #include <builtinFonts/booksync_body_compact_bold.h>
 #include <builtinFonts/booksync_label_compact_bold.h>
 #include <builtinFonts/booksync_value_compact_regular.h>

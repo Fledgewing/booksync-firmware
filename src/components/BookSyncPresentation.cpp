@@ -113,19 +113,11 @@ int font(Type type, bool textDevice) {
       return textDevice ? UI_12_FONT_ID : BOOKSYNC_TITLE_FONT_ID;
 #endif
     case Type::Label:
-#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-      return BOOKSYNC_BODY_FONT_ID; // Reuse 18px regular on C3; 17px adds 18.8 KiB.
-#else
       return BOOKSYNC_ROW_FONT_ID;
-#endif
     case Type::Button:
       return BOOKSYNC_LABEL_FONT_ID;
     case Type::Back:
-#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-      return BOOKSYNC_LABEL_FONT_ID; // Reuse 16px bold on C3; 14px adds 17.6 KiB.
-#else
       return BOOKSYNC_BACK_FONT_ID;
-#endif
     case Type::SurfaceButton:
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
       return BOOKSYNC_LABEL_FONT_ID;

@@ -120,16 +120,19 @@ inline bool tick() {
   // Extended Latin is supplied by the registered UI fallback after the C3
   // role subsets stop at Latin-1. Verify real ink, not just a nonzero advance.
   renderer.clearScreen();
-  int32_t fallbackAdvance = 0;
-  int fallbackTop = 0;
-  const int bodyFace = kit::font(kit::Type::Body);
-  if (!renderer.getCodepointMetrics(bodyFace, 0x0141, EpdFontFamily::REGULAR, fallbackAdvance, fallbackTop) || fallbackAdvance <= 0)
-    std::_Exit(55);
-  renderer.drawScaledCodepoint(bodyFace, 0x0141, EpdFontFamily::REGULAR, 40, 80, 256);
-  unsigned fallbackInk = 0;
-  for (int y = 40; y <= 80; ++y)
-    for (int x = 32; x < 80; ++x) fallbackInk += renderer.isPixelBlack(x, y);
-  if (!fallbackInk) std::_Exit(56);
+  for (const uint32_t codepoint : {0x0141u, 0x2044u}) {
+    renderer.clearScreen();
+    int32_t fallbackAdvance = 0;
+    int fallbackTop = 0;
+    const int bodyFace = kit::font(kit::Type::Body);
+    if (!renderer.getCodepointMetrics(bodyFace, codepoint, EpdFontFamily::REGULAR, fallbackAdvance, fallbackTop) || fallbackAdvance <= 0)
+      std::_Exit(55);
+    renderer.drawScaledCodepoint(bodyFace, codepoint, EpdFontFamily::REGULAR, 40, 80, 256);
+    unsigned fallbackInk = 0;
+    for (int y = 40; y <= 80; ++y)
+      for (int x = 32; x < 80; ++x) fallbackInk += renderer.isPixelBlack(x, y);
+    if (!fallbackInk) std::_Exit(56);
+  }
   std::puts("C3 extended Latin fallback: actual ink PASS");
 #endif
   const char* names[] = {"header-footer", "rows", "actions-stacked", "actions-pair", "type", "sections"};

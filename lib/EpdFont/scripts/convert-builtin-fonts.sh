@@ -56,8 +56,8 @@ fi
 if [[ "${1:-}" == "--booksync-only" ]]; then
   generate_booksync_face() {
     local role="$1" size="$2" style="$3" dpi="$4"
-    local variant="${5:-}" latin_end=0x017F
-    if [[ "$variant" == _compact ]]; then latin_end=0x00FF; fi
+    local variant="${5:-}" latin_end=0x017F punctuation_end=0x206F
+    if [[ "$variant" == _compact ]]; then latin_end=0x00FF; punctuation_end=0x203F; fi
     local name="booksync_${role}${variant}_$(echo "$style" | tr '[:upper:]' '[:lower:]')"
     # Inter's body advances are about 2% wider than Avenir Next. Calibrate
     # outlines and advances together, retaining CSS size and zero tracking.
@@ -65,7 +65,7 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
     if [[ "$role" == body ]]; then width_args=(--horizontal-scale 0.98); fi
     "${PYTHON:-python3}" fontconvert.py "$name" "$size" --dpi "$dpi" --bw-threshold 8 "${width_args[@]}" \
       --no-default-intervals --additional-intervals "0x0020,${latin_end}" \
-      --additional-intervals 0x2000,0x206F \
+      --additional-intervals "0x2000,${punctuation_end}" \
       "../builtinFonts/source/Inter/Inter-${style}.ttf" \
       > "../builtinFonts/${name}.h.tmp"
     mv "../builtinFonts/${name}.h.tmp" "../builtinFonts/${name}.h"
@@ -91,6 +91,8 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
   generate_booksync_face body 9 Bold 144 _compact
   generate_booksync_face label 16 Bold 72 _compact
   generate_booksync_face value 7 Regular 144 _compact
+  generate_booksync_face row 17 Regular 72 _compact
+  generate_booksync_face back 14 Bold 72 _compact
 
   exit 0
 fi

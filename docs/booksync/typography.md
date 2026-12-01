@@ -8,11 +8,12 @@ provenance remain in the parity gallery, not the firmware image.
 | Shared role | Mockup | Firmware |
 | --- | --- | --- |
 | Pro/Classic title | Iowan Old Style, 28px bold, 32.48px line, 0 tracking | Bitter 28px bold; 33px line |
+| X3 title | Avenir Next 25px bold, 30px line | retained Inter 25px bold; 30px line |
 | Body | Avenir Next 18px regular, 26.1px line | BookSync Inter 18px regular, 0.98 horizontal scale; 26px line |
-| Row label | Avenir Next 17px regular | Inter 17px regular; 22px line (C3: retained 18px) |
+| Row label | Avenir Next 17px regular | Inter 17px regular; 22px line |
 | Value | Avenir Next 14px regular | Inter 14px regular; 18px line |
 | Button | Avenir Next 16px bold, 20.8px line | Inter 16px bold; 21px line |
-| Back | Avenir Next 14px bold | Inter 14px bold; 18px line (C3: retained 16px) |
+| Back | Avenir Next 14px bold | Inter 14px bold; 18px line |
 | Brand | Avenir Next 18px bold | BookSync Inter 18px bold, 0.98 horizontal scale; 23px line |
 | Footer | Avenir Next 12px regular, 15.6px line | Inter 12px regular; 16px line |
 | Section | Avenir Next 12px bold, 1.08px tracking | Inter 12px bold, 1.078125px tracking; 16px line |
@@ -101,18 +102,21 @@ avoids per-screen face loading or paint-time allocations.
 
 ## Reserve and verification
 
-C3 uses Latin-1/punctuation subsets for the six body/caption/button/value
+C3 uses Latin-1 and U+2000–203F punctuation subsets for the body/caption/button/value
 faces. Extended Latin and other scripts continue through their existing UI
-fallbacks, verified by rendering Ł. This avoids repeating extended glyphs in
+fallbacks, verified by rendering Ł and the fraction slash. This avoids repeating extended glyphs in
 every role and admits #128’s tighter temporary composition without changing
 English glyphs or adding RAM. Pro/Classic retain the fuller role sets.
 
 C3 retains only a compact ASCII dialog subset; punctuation and other glyphs retain
 the existing UI fallback. S3 retains the fuller Latin-1/punctuation dialog.
-The S3-only row/back faces would add 18,765 + 17,619 standalone bytes, exceeding
-the temporary #128 composition’s headroom above its 131,072-byte floor. They are capability
-gated together with the extra Library faces. Standalone section sums are not
-final linked-image costs; the final firmware build and reserve gate decide.
+The C3 row/back roles also ship compact Latin-1/punctuation faces, so the
+17px labels and 14px Back metrics match the shared roles on every profile.
+Their two bounded startup registrations add immutable family objects and map
+entries; there is no paint-time allocation. The extra Library/Series face
+families remain S3-only; C3 uses its existing Inter roles. Standalone section
+sums are not final linked-image costs; the final firmware and temporary #128
+composition reserve gates decide.
 
 Run `test/simulator/presentation_kit.py` on the three matching built profiles.
 It measures four known long headings, a two-line notice, and renders lowercase
