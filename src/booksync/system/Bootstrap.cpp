@@ -1652,9 +1652,7 @@ class ShellActivity final : public Activity {
           if (mode == GfxRenderer::BW) renderer.drawPixel(image.x + x, image.y + y, cover::black(gray, x, y));
           continue;
         }
-        const auto level = bitmap.width == image.size.width && bitmap.height == image.size.height
-                               ? uint8_t(gray / 85)
-                               : cover::four(gray, x, y);
+        const auto level = cover::level(bitmap, x, y, image.size);
         if (mode == GfxRenderer::BW)
           renderer.drawPixel(image.x + x, image.y + y, level < 3);
         else {

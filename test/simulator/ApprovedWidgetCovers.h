@@ -23,15 +23,15 @@ inline void load(uint8_t first, uint8_t count) {
   }
   for (uint8_t i = first; i < first + count && i < 9; ++i) {
     if (loaded[i]) continue;
-    if (i == 0 && booksync::CoverBytes >= 6144) {
+    if (booksync::CoverBytes >= 6144) {
       // Preserve the approved source's coverage; quantize with the production
       // Library helper instead of baking 1-bit dither into this fixture.
       static char grayPath[1024];
-      std::snprintf(grayPath, sizeof(grayPath), "%s/continue.pgm", directory);
+      std::snprintf(grayPath, sizeof(grayPath), "%s/%s.pgm", directory, names[i]);
       auto* gray = std::fopen(grayPath, "rb");
       if (!gray) std::_Exit(135);
       unsigned width = 0, height = 0;
-      if (std::fscanf(gray, "P5\n%u %u\n255\n", &width, &height) != 2 || width != 114 || height != 172) std::_Exit(136);
+      if (std::fscanf(gray, "P5\n%u %u\n255\n", &width, &height) != 2 || !width || !height || width > booksync::CoverWidth || height > booksync::CoverHeight) std::_Exit(136);
       auto& bitmap = bitmaps[i];
       bitmap.width = width;
       bitmap.height = height;

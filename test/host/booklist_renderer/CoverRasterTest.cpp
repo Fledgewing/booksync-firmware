@@ -84,3 +84,19 @@ TEST(CoverRaster, RejectsOversizedTwoBitPayloadWithoutGrowingStorage) {
   bitmap.bitsPerPixel = 4;
   EXPECT_FALSE(cover::valid(bitmap));
 }
+
+TEST(CoverRaster, TinyCoverStrokeCoverageSurvivesBeforeQuietQuantization) {
+  CoverBitmap bitmap;
+  bitmap.width=12; bitmap.height=12; bitmap.bitsPerPixel=2;
+  bitmap.pixels.fill(255);
+  // One-pixel vertical letter strokes become partial coverage at 1/3 scale.
+  for(unsigned y=0;y<12;++y) for(unsigned x : {1u,7u})
+    bitmap.pixels[y*3+x/4] &= ~(3u << (6-x%4*2));
+  for(unsigned y=0;y<4;++y) {
+    EXPECT_EQ(cover::gray(bitmap,0,y,{4,4}),170);
+    EXPECT_EQ(cover::level(bitmap,0,y,{4,4}),2);
+    EXPECT_EQ(cover::level(bitmap,1,y,{4,4}),3); // White gap stays quiet.
+    EXPECT_EQ(cover::level(bitmap,2,y,{4,4}),2);
+    EXPECT_EQ(cover::level(bitmap,3,y,{4,4}),3);
+  }
+}

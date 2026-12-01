@@ -60,4 +60,11 @@ inline uint8_t gray(const CoverBitmap& bitmap, unsigned x, unsigned y, Size targ
   const auto area = uint32_t(bitmap.width) * bitmap.height;
   return uint8_t((sum + area / 2) / area);
 }
+// The same area-filter/quiet-quantizer path serves hero and tiny row covers.
+// Never threshold first: that loses subpixel letter strokes before downscale.
+inline uint8_t level(const CoverBitmap& bitmap, unsigned x, unsigned y, Size target) {
+  const auto value = gray(bitmap, x, y, target);
+  return bitmap.bitsPerPixel == 2 && bitmap.width == target.width && bitmap.height == target.height
+             ? uint8_t(value / 85) : four(value, x, y);
+}
 }  // namespace booksync::cover

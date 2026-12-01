@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "PanelCapture.h"
 #include <cstring>
 
 #include "AppCapabilities.h"
@@ -188,9 +189,7 @@ inline void capture(Fixture& fixture, const char* output, const std::string& nam
   auto path = std::filesystem::path(output) / (name + ".pgm");
   FILE* file = std::fopen(path.c_str(), "wb");
   if (!file) std::_Exit(103);
-  std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
-  for (int y = 0; y < renderer.getScreenHeight(); ++y)
-    for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
+  panelCapture::write(file, renderer);
   std::fclose(file);
 }
 inline bool tick() {
