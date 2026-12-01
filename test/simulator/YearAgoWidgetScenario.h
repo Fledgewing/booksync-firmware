@@ -162,6 +162,7 @@ inline bool tick() {
     LOG_INF("BST", "BookSync Year ago PASS: scenes=%u host=%u projection-alloc=0 paint-queries=0", scene,
             unsigned(sizeof(WidgetHost)));
     std::fflush(nullptr);
+    widgetActionReference(output, "unit.reference", "min", BookSyncPresentation::Type::Caption, 213, true);
     std::_Exit(0);
   }
   return true;

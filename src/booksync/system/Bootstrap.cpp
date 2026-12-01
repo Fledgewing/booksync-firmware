@@ -728,8 +728,9 @@ class ShellActivity final : public Activity {
     char count[32];
     std::snprintf(count, sizeof(count), tr(STR_HOME_AWARDS_COUNT_FORMAT), (unsigned long long)value->earned);
     const int earnedWidth = (renderer.getTextWidth(UI_10_FONT_ID, count, EpdFontFamily::BOLD) * 384 + 128) / 256;
-    awardText(rect, {drawing.earnedCell.x + earnedWidth + 4, drawing.earnedCell.y + 13, 75 - earnedWidth - 4, 24},
-              total, 218);
+    paintTimeText(rect, {drawing.earnedCell.x + earnedWidth + 4, drawing.earnedCell.y + 13, 75 - earnedWidth - 4, 24},
+                  total, BOOKSYNC_BODY_FONT_ID, 242, true);  // Specimen denominator17px/700.
+
     awardText(rect, drawing.sourceCell, tr(STR_HOME_AWARDS_EARNED));
     const auto latest = drawing.latestCell, next = drawing.nextCell;
     if (value->dateKnown && value->month >= 1 && value->month <= 12) {
@@ -907,8 +908,9 @@ class ShellActivity final : public Activity {
       renderer.drawLine(rect.x + cover.x + 14, rect.y + cover.y + 20, rect.x + cover.x + 14, rect.y + cover.y + 44);
       renderer.drawLine(rect.x + cover.x + 17, rect.y + cover.y + 27, rect.x + cover.x + 24, rect.y + cover.y + 27);
     }
-    dustText(rect, drawing.title, value->book.title[0] ? value->book.title.data() : tr(STR_HOME_DUST_TITLE_UNKNOWN),
-             166, true);
+    paintTimeText(rect, drawing.title,
+                  value->book.title[0] ? value->book.title.data() : tr(STR_HOME_DUST_TITLE_UNKNOWN),
+                  BOOKSYNC_LABEL_FONT_ID, 208, true);  //13px/700; not the15px header role.
     if (value->fileAgeKnown) {
       const uint32_t days = value->fileAgeDays;
       const uint32_t count = days >= 365 ? days / 365 : days >= 30 ? days / 30 : days;
@@ -2077,10 +2079,15 @@ class ShellActivity final : public Activity {
         rightAligned = true;
       }
       if (command.label == widgets::Label::ListBooksCaption) {
-        scale = 144;
+        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+        scale = 213;  //10px/600, including the small books caption.
         rightAligned = true;
       }
-      if (command.label == widgets::Label::ListCountLink) rightAligned = true;
+      if (command.label == widgets::Label::ListCountLink) {
+        font = BOOKSYNC_VALUE_FONT_ID;  // Expanded list counts are15px/400.
+        scale = 274;
+        rightAligned = true;
+      }
       if (command.label == widgets::Label::LibraryTitle || command.label == widgets::Label::ListsTitle) scale = 192;
       if (command.label == widgets::Label::LibraryBooksNumber || command.label == widgets::Label::OnCardNumber) {
         font = UI_12_FONT_ID;
@@ -2132,9 +2139,9 @@ class ShellActivity final : public Activity {
         if (measured > 0 && measured * scale / 256 > b.w) scale = b.w * 256 / measured;
       }
       if (command.label == widgets::Label::ListBooksCaption) {
-        // Per-glyph scaled advances round separately from whole-string measurement.
-        // Leave ink room inside the caption's clip rather than cutting its final glyph.
-        paintWidgetText(x, y, b.w, b.h, value, black, font, scale, command.bold, rightAligned, 4);
+        // The explicit10px semibold face fits without the legacy extra reserve;
+        // retain the specimen's right edge rather than shifting the caption left.
+        paintWidgetText(x, y, b.w, b.h, value, black, font, scale, command.bold, rightAligned);
       } else if (command.label == widgets::Label::AuthorsLink || command.label == widgets::Label::SeriesLink ||
                  command.label == widgets::Label::CollectionsLink || command.label == widgets::Label::Resume) {
         const int measured = renderer.getTextWidth(font, value, EpdFontFamily::BOLD) * scale / 256;
@@ -2721,7 +2728,9 @@ class ShellActivity final : public Activity {
           width += (advance * 230 / 256 + 8) / 16;
       }
       datedText(rect, c, number, UI_10_FONT_ID, 230, true);
-      if (unit[0]) datedText(rect, {c.x + width + gap, c.y + 7, c.width - width - gap, 15}, unit, SMALL_FONT_ID, 160);
+      if (unit[0])
+        datedText(rect, {c.x + width + gap, c.y + 7, c.width - width - gap, 15}, unit,
+                  BOOKSYNC_CAPTION_FONT_ID, 213, true);  // Inherits the specimen's10px/700 metric weight.
     };
     if (!value->secondsKnown)
       std::snprintf(caption, sizeof(caption), "%s", tr(STR_HOME_YEAR_AGO_UNKNOWN));

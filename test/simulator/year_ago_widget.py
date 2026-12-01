@@ -44,3 +44,8 @@ if profile != 'simulator-X3':
     from approved_widget_art_pixels import assert_approved_art
     for scene in ('known', 'stale', 'empty', 'off', 'unsupported', 'oversize'):
         assert_approved_art(out/(scene+'.pgm'), 205, 76, 'calendar')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known', 'stale'):
+        assert_widget_action(out/(scene+'.pgm'), (46, 125, 85, 145), out/'unit.reference')

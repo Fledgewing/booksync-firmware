@@ -310,26 +310,6 @@ inline void capture(Fixture& fixture, const char* output, const std::string& nam
   std::fclose(file);
 }
 // Independent unclipped caption sample for the native pixel regression.
-inline void captionReference(const char* output) {
-  RenderLock lock;
-  renderer.clearScreen();
-  const auto* cursor = reinterpret_cast<const uint8_t*>(tr(STR_HOME_BOOKS_CAPTION));
-  int pen = 2;
-  const int baseline = renderer.getFontAscenderSize(BOOKSYNC_CAPTION_FONT_ID) * 224 / 256;
-  uint32_t prior = 0;
-  while (const uint32_t cp = utf8NextCodepoint(&cursor)) {
-    if (prior) pen += renderer.getKerning(BOOKSYNC_CAPTION_FONT_ID, prior, cp, EpdFontFamily::REGULAR) * 224 / 256;
-    pen += renderer.drawScaledCodepoint(BOOKSYNC_CAPTION_FONT_ID, cp, EpdFontFamily::REGULAR, pen, baseline, 224, true);
-    prior = cp;
-  }
-  const auto path = std::filesystem::path(output) / "books-caption.reference";
-  FILE* file = std::fopen(path.c_str(), "wb");
-  if (!file) std::_Exit(116);
-  std::fputs("P5\n64 17\n255\n", file);
-  for (int y = 0; y < 17; ++y)
-    for (int x = 0; x < 64; ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
-  std::fclose(file);
-}
 inline bool tick() {
   const auto* output = std::getenv("BOOKSYNC_COLLECTION_CARDS_CAPTURES");
   if (!output) return false;
@@ -432,7 +412,6 @@ inline bool tick() {
   if (navigate) capture(fixture, output, name + "-back");
   frame = 0;
   if (++cycle == (text ? 1u : capacityOnly ? 38u : 39u)) {
-    captionReference(output);
     if (!text) {
       RenderLock lock;
       widgetActionReference(output, "authors.reference", "Authors ›");
@@ -443,6 +422,8 @@ inline bool tick() {
         "BookSync collection cards PASS: %u scenes, both sizes, eight states, source destinations and sibling Resume",
         capacityOnly ? 1 : cycle);
     std::fflush(nullptr);
+    widgetActionReference(output, "books.reference", "books", BookSyncPresentation::Type::WidgetAction, 213);
+    widgetActionReference(output, "expanded-count.reference", "84 ›", BookSyncPresentation::Type::Value, 274);
     std::_Exit(0);
   }
   return true;

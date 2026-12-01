@@ -59,3 +59,8 @@ if profile != 'simulator-X3':
     from widget_action_pixels import assert_widget_action
     for scene in ('known', 'stale'):
         assert_widget_action(out/(scene+'.pgm'), (333,125,374,145), out/'open.reference')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known','stale'):
+        assert_widget_action(out/(scene+'.pgm'),(70,100,285,120),out/'book-title.reference')

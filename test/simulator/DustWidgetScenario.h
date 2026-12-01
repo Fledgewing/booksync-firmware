@@ -273,6 +273,7 @@ inline bool tick() {
     LOG_INF("BSDU", "BookSync Gathering dust PASS: scenes=%u paint-io=0",
             fixture.page.textOnly || std::getenv("BOOKSYNC_DUST_SCENE_INDEX") ? 1 : 18);
     std::fflush(nullptr);
+    widgetActionReference(output, "book-title.reference", "The Slow Road", BookSyncPresentation::Type::Button, 208);
     std::_Exit(0);
   }
   frame = 0;

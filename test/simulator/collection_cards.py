@@ -18,12 +18,12 @@ def ink_shape(panel, box):
     return {(x - x0, y - y0) for x, y in ink}
 
 def check_caption(directory, profile):
-    reference = read_panel(directory / 'books-caption.reference')
-    expected = ink_shape(reference, (0, 0, 64, 17))
     if profile == 'simulator-X3':
         # New Lists tiles remain excluded; the scenario asserts no new-widget reads.
         assert (directory / 'new-widgets-off.pgm').is_file()
         return
+    reference = read_panel(directory / 'books.reference')
+    expected = ink_shape(reference, (0, 0, 456, 96))
     for state in ('known', 'stale'):
         panel = read_panel(directory / ('lists-main-' + state + '.pgm'))
         actual = ink_shape(panel, (166, 151, 228, 168))
@@ -62,3 +62,8 @@ if profile != 'simulator-X3':
     from widget_action_pixels import assert_widget_action
     for state in ('known', 'stale'):
         assert_widget_action(out/('lists-main-'+state+'.pgm'), (171,126,226,150), out/'count.reference')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known','stale'):
+        assert_widget_action(out/('lists-optional-'+scene+'.pgm'),(406,128,462,152),out/'expanded-count.reference')

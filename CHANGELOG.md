@@ -18,7 +18,7 @@
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
 
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
-- Preserve the approved outlined battery header icon and bold 12px Moon labels.
+- Preserve the approved outlined battery header icon, bold Moon and Year-ago units, semibold Lists captions and bold Achievements denominator.
 
 - Match Home widget unit sizes, chart captions, provenance, quote/calendar artwork, Buddy message legibility and Light state copy to their approved specimens.
 

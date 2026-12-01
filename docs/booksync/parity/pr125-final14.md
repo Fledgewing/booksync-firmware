@@ -49,3 +49,17 @@ legacy10.5px instead of12px. Both now use existing Caption12/Bold directly.
 Battery's header filled the inner rectangle instead of outlining it; it now
 uses the exact approved i-battery SVG in compact, expanded and composed cards.
 These #125 call-site/artwork fixes do not change #130.
+
+Computed CSS inheritance checks additionally caught pre-existing regular units
+inside Year-ago's bold metrics (specimen10px/700), a regular Lists books caption
+(specimen10px/600), and a regular Achievements denominator (specimen17px/700).
+Map these directly to existing Caption Bold, WidgetAction Semibold and Body Bold
+faces at the specimen sizes, rather than inferring weight from a legacy scale.
+
+The same explicit size audit replaces Dust's13px book-title fallthrough to
+Header15 and expanded Lists'15px regular count fallthrough to Caption12. Existing
+Label16 scaled to13 and Value14 scaled to15 supply the specimen sizes with no new assets.
+
+The explicit Lists caption face also removes the old4px right reserve, which
+shifted books beyond the accepted alignment tolerance. The new caption retains
+its full ink and the specimen's right edge.

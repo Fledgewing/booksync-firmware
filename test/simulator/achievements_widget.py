@@ -44,3 +44,8 @@ with tempfile.TemporaryDirectory(prefix='booksync-achievements-widget-', dir=out
         'projection_requested_allocation_bytes': 0, 'esp32_internal_free_bytes': None,
         'esp32_largest_block_bytes': None, 'esp32_stack_high_water_bytes': None}, indent=2))
 print(f'BookSync Achievements {profile}: {len(scenes)} scenes PASS')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known', 'stale'):
+        assert_widget_action(out/(scene+'.pgm'), (43, 115, 100, 140), out/'total.reference')

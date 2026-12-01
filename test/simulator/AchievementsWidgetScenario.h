@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -169,6 +170,7 @@ inline bool tick() {
   if (fixture.page.textOnly || ++scene == 14) {
     LOG_INF("BSAW", "BookSync Achievements PASS: scenes=%u paint-io=0", fixture.page.textOnly ? 1 : 14);
     std::fflush(nullptr);
+    widgetActionReference(output, "total.reference", "/ 12", BookSyncPresentation::Type::Body, 242, true);
     std::_Exit(0);
   }
   frame = 0;
