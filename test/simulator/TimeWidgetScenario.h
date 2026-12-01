@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "ApprovedWidgetSamples.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -86,6 +87,15 @@ class Fixture final : public Library {
     const TimeProjection options{states[sceneIndex], sceneIndex == 7 ? 2u : 0u, true, sceneIndex == 7};
     projectClockWidget(clock, options, time.clock);
     projectMoonWidget(clock, options, time.moon);
+    // Approved illustrative moon; not an ephemeris for the fixture clock date.
+    if (sceneIndex == 0 || sceneIndex == 7) {
+      time.moon.phase = 1;
+      time.moon.illumination = approvedWidgetSamples::MoonIllumination;
+      time.moon.nextPhase = 2;
+      time.moon.nextSeconds = approvedWidgetSamples::MoonNextDays * 86400;
+      time.moon.terminator = 520;
+      time.moon.fraction = 163;
+    }
     if (sceneIndex == 5 || sceneIndex == 8) {
       ++time.clock.status.bytes;
       ++time.moon.status.bytes;

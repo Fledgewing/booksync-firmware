@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "ApprovedWidgetSamples.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -91,8 +92,8 @@ class Fixture final : public Library {
     saved.progressKnown = true;
     saved.progress = 7;
     saved.threshold = 10;
-    std::snprintf(saved.latest.data(), saved.latest.size(), "A steady week");
-    std::snprintf(saved.next.data(), saved.next.size(), "Ten reading days");
+    std::snprintf(saved.latest.data(), saved.latest.size(), "%s", approvedWidgetSamples::LatestAward);
+    std::snprintf(saved.next.data(), saved.next.size(), "%s", approvedWidgetSamples::NextAward);
     std::snprintf(saved.unit.data(), saved.unit.size(), "days");
     std::snprintf(saved.awardedAt.data(), saved.awardedAt.size(), "2026-11-24T12:00:00Z");
     clock = {ClockEvidence::Synchronized, 1795867200, 0, {2026, 11, 28, 6, 12, 0, 0}};

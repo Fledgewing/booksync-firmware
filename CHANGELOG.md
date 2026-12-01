@@ -31,6 +31,8 @@
 
 - This week now shows the rolling seven days ending today. Graphical Home covers retain quiet four-level grayscale through the shared Library image pipeline, preserving small cover lettering.
 
+- Home simulator specimens use the pinned approved widget samples, including exact heatmap evidence, quoted text and illustrative moon/glyph values; production providers remain independent of capture data.
+
 - This week now shows the rolling seven days ending today, retaining bar geometry when stale and scaling weekday labels with expanded charts. Read-only statistics cards keep selection outlines for Retry states. Graphical Home covers retain quiet four-level grayscale through the shared Library image pipeline, preserving small cover lettering.
 
 - BookSync Home matches the approved page labels and markers, keeps widget failure reasons readable beside Retry, and scales the X3 text editor to the approved spacing, separator rows and prose navigation. Recommended keeps its complete title on both X4 profiles. Parity fixtures now exercise the requested widgets and unsaved states.

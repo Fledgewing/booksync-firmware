@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "ApprovedWidgetSamples.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -81,6 +82,7 @@ class Fixture final : public Library {
     const ClockStatus clock{ClockEvidence::Synchronized, 1795789920, 0, {2026, 11, 27, 5, 14, 32, 0}};
     const TimeProjection options{states[sceneIndex], sceneIndex == 7 ? 2u : 0u, true, sceneIndex == 7};
     projectGlyphWidget(clock, sceneIndex != 4, options, time.glyph);
+    if (sceneIndex == 0 || sceneIndex == 7) time.glyph.codepoint = approvedWidgetSamples::Glyph;
     if (sceneIndex == 5) {
       ++time.glyph.status.bytes;
     }
