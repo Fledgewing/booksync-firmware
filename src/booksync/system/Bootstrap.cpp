@@ -987,12 +987,12 @@ class ShellActivity final : public Activity {
     auto& self = *static_cast<ShellActivity*>(context);
     if (cp < 65 || cp > 90) return false;
     const auto& fonts = self.renderer.getFontMap();
-    const auto serif = fonts.find(BITTER_16_FONT_ID);
+    const auto serif = fonts.find(BookSyncPresentation::font(BookSyncPresentation::Type::Serif));
     if (serif == fonts.end()) return false;
     const auto* actual = serif->second.getData(EpdFontFamily::REGULAR);
     const auto recovery = fonts.find(UI_12_FONT_ID);
-    // S3's recovery path may bind the UI family under a reader ID. It must not
-    // be labeled as the built-in serif sample. Probe the exact glyph, too.
+    // Check the same built-in regular UI serif that the widget paints. A
+    // recovery sans fallback must not be labeled serif; probe the exact glyph too.
     if (recovery != fonts.end() && actual == recovery->second.getData(EpdFontFamily::REGULAR)) return false;
     const auto found = serif->second.findGlyphData(cp, EpdFontFamily::REGULAR);
     return found.glyph && found.fontData == actual && self.renderer.getGlyphBitmap(found.fontData, found.glyph);
