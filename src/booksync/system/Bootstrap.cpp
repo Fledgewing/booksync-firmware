@@ -537,6 +537,10 @@ class ShellActivity final : public Activity {
     else
       std::snprintf(caption, sizeof(caption), tr(STR_HOME_HIGHLIGHT_ATTRIBUTION_FORMAT), value.book.title.data(),
                     tr(STR_HOME_HIGHLIGHT_SAVED));
+    if (value.canOpen) {
+      const size_t used = std::strlen(caption);
+      std::snprintf(caption + used, sizeof(caption)-used, tr(STR_HOME_METADATA_LINK_SUFFIX_FORMAT), tr(STR_HOME_HIGHLIGHT_OPEN_LINK));
+    }
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
     highlightLine(rect, cell, caption, false, SMALL_FONT_ID, false, 160);
   }
@@ -570,11 +574,6 @@ class ShellActivity final : public Activity {
     }
     highlightExcerpt(rect, drawing.passage, value->passage.data());
     highlightAttribution(rect, drawing.attribution, *value);
-    const auto& target = drawing.openTarget;
-    if (target.width) {
-      highlightLine(rect, {target.x + 4, drawing.attribution.y, target.width - 8, 14}, tr(STR_HOME_HIGHLIGHT_OPEN_LINK),
-                    false, SMALL_FONT_ID, false, 160);
-    }
     if (drawing.stale.width) {
       char caption[64];
       if (value->status.ageKnown)

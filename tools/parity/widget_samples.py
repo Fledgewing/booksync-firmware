@@ -29,10 +29,11 @@ def extract(source):
         index = round((float(a['x']) - 2) * 24 / 200)
         hours[index] = round(float(a['height']) * 18 / 30)
     passage = text(re.search(r'<blockquote>(.*?)</blockquote>', card('highlight')).group(1))
+    assert 'Saved highlight' in text(card('highlight'))  # This is a UI label, not extra saved chapter metadata.
     after = int(re.search(r'(\d+)% after', card('when-you-read')).group(1))
     # Text is kept verbatim, including the mockup's independently authored 64%
     # label (its bars imply 67%). Never change production statistics to fit it.
-    strings = {'Highlight': passage, 'HighlightBook': 'The Orchard Map', 'HighlightSource': 'Saved highlight',
+    strings = {'Highlight': passage, 'HighlightBook': 'The Orchard Map', 'HighlightSource': '',
                'YearAgoBook': 'The Orchard Map', 'BuddyMessage': 'A little, every day.',
                'LatestAward': 'A steady week', 'NextAward': 'Ten reading days'}
     for value in strings.values():

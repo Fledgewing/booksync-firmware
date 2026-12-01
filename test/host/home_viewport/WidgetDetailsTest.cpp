@@ -78,3 +78,12 @@ TEST(WidgetDetails, WifiUsesApprovedRefreshSymbolAndChapterDoesNotInventPagePerc
   value.percent = 42;
   EXPECT_EQ(widgets::YearAgo::historicalPercent(value), 42);
 }
+
+#include "booksync/ui/widgets/Highlight.h"
+TEST(WidgetDetails, HighlightAttributionAndOpenShareOneInlineFooter) {
+  HighlightWidget v;v.status.bytes=sizeof(v);v.status.state=PersonalCardState::Ready;v.status.total=1;
+  v.book.title[0]='B';v.passage[0]='Q';v.canOpen=true;v.book.key={{9,1,0,3},2};
+  widgets::HighlightDrawing d;ASSERT_TRUE(widgets::Highlight::layoutHighlight(v,{456,108},d));
+  EXPECT_EQ(d.attribution.width,436);EXPECT_EQ(d.openTarget.x,d.attribution.x);
+  EXPECT_LE(d.attribution.y+d.attribution.height,d.openTarget.y+d.openTarget.height);
+}
