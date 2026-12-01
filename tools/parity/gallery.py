@@ -23,6 +23,23 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def capture_hashes(directory):
+    return {p.relative_to(directory).as_posix(): digest(p)
+            for p in sorted(directory.rglob("*"))
+            if p.is_file() and p.suffix.lower() in (".pgm", ".png")}
+
+
+def capture_stamps(directory):
+    return {p.relative_to(directory).as_posix(): (p.stat().st_mtime_ns, p.stat().st_ctime_ns, p.stat().st_size)
+            for p in directory.rglob("*")
+            if p.is_file() and p.suffix.lower() in (".pgm", ".png")}
+
+
+def bound_captures_match(directory, expected):
+    actual = capture_hashes(directory)
+    return bool(expected) and all(actual.get(name) == value for name, value in expected.items())
+
+
 def inside(root, relative):
     path = (root / relative).resolve()
     if not path.is_relative_to(root.resolve()):
@@ -45,7 +62,7 @@ def validate(spec):
                 if runner["collect"] in collects:
                     raise ValueError("Runner groups must not share a collect directory")
                 collects.add(runner["collect"])
-    ids = set()
+    ids, specimens = set(), {}
     for row in spec["rows"]:
         state = row["id"]
         if state in ids or not state or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_/" for c in state):
@@ -53,6 +70,11 @@ def validate(spec):
         ids.add(state)
         if not row.get("evidence") or not row.get("mockups"):
             raise ValueError(f"Missing source evidence/mockup: {state}")
+        for ref in row["mockups"].values():
+            specimen = (str(inside(Path("/mapping-root"), ref["file"])), ref["selector"].strip())
+            owner = specimens.setdefault(specimen, state)
+            if owner != state:
+                raise ValueError(f"Duplicate mockup specimen assigned to distinct rows: {owner}, {state}")
         for key in row.get("after", {}):
             if key not in PROFILES:
                 raise ValueError(f"Unknown profile: {key}")
@@ -121,10 +143,14 @@ def run_runners(root, spec, phase, out, reuse, jobs=1):
                         "program_sha256": digest(program) if program.exists() else None}
             if reuse and receipt_file.exists():
                 old = json.loads(receipt_file.read_text())
-                if all(old.get(k) == v for k, v in identity.items()) and old.get("exit_code") == 0 and old.get("command") == command:
+                if (all(old.get(k) == v for k, v in identity.items()) and old.get("exit_code") == 0
+                        and old.get("command") == command
+                        and bound_captures_match(target, old.get("capture_sha256", {}))):
                     receipts.append(old)
                     continue
             print(phase, key, runner["name"], flush=True)
+            capture_output = inside(root, runner["collect"].format(**values)) if "collect" in runner else target
+            prior_stamps = capture_stamps(capture_output)
             if not script.exists() or not program.exists():
                 code, error = None, "Capture runner or native program is absent."
             else:
@@ -139,7 +165,13 @@ def run_runners(root, spec, phase, out, reuse, jobs=1):
                     source = inside(root, runner["collect"].format(**values))
                     if source.exists():
                         shutil.copytree(source, target, dirs_exist_ok=True)
-            receipt = dict(identity, command=command, exit_code=code, error=error)
+            fresh = {name for name, stamp in capture_stamps(capture_output).items()
+                     if prior_stamps.get(name) != stamp}
+            # A fixed report directory can retain an older head's extra frames.
+            # Only files written by this invocation may acquire its head SHA.
+            hashes = {name: value for name, value in capture_hashes(target).items() if name in fresh}
+            receipt = dict(identity, command=command, exit_code=code, error=error,
+                           capture_sha256=hashes)
             receipt_file.write_text(json.dumps(receipt, indent=2) + "\n")
             receipts.append(receipt)
     return receipts
@@ -184,6 +216,17 @@ def render_mockups(spec, out, executable=None):
                 locator = page.locator(ref["selector"])
                 if locator.count() != 1:
                     raise ValueError(f"Mockup selector must resolve once: {row['id']} {key} {ref}")
+                # Different selector spellings can still alias the same DOM node.
+                owner = locator.evaluate("""(element, owner) => {
+                    window.paritySpecimenOwners ??= new WeakMap();
+                    const previous = window.paritySpecimenOwners.get(element);
+                    window.paritySpecimenOwners.set(element, owner);
+                    return previous ?? owner;
+                }""", row["id"])
+                if owner != row["id"]:
+                    raise ValueError(f"Mockup DOM specimen aliases distinct rows: {owner}, {row['id']}")
+                if "article_id" in ref and locator.evaluate("e => e.closest('article')?.id") != ref["article_id"]:
+                    raise ValueError(f"Wrong mockup article: {row['id']} {key}")
                 locator.screenshot(path=str(target), animations="disabled")
         browser.close()
 
@@ -203,10 +246,11 @@ def materialize(ref, out, destination):
             "sha256": digest(target), "dimensions": size, "note": ref.get("note", "")}
 
 
-def assemble(spec, out, reviews):
+def assemble(spec, out, reviews, expected_heads):
+    out = out.resolve()
     rows, missing = [], {}
     for raw in spec["rows"]:
-        row = dict(raw, images={}, image_hashes={})
+        row = dict(raw, images={}, image_hashes={}, capture_heads={})
         state = row["id"]
         missing[state] = []
         slug = state.replace("/", "--")
@@ -218,13 +262,26 @@ def assemble(spec, out, reviews):
                 missing[state].append("mockup " + key)
         for phase in ("before", "after"):
             for key, ref in row.get(phase, {}).items():
-                record = materialize(ref, out, f"{slug}-{phase}-{key}.png")
                 runner_dir = out.joinpath(*Path(ref["path"]).parts[:3])
                 receipt_path = runner_dir / "runner.json"
-                if not receipt_path.exists() or json.loads(receipt_path.read_text()).get("exit_code") != 0:
+                receipt = json.loads(receipt_path.read_text()) if receipt_path.exists() else {}
+                source = inside(out, ref["path"])
+                if source.exists():
+                    if receipt.get("head") != expected_heads[phase]:
+                        raise ValueError(f"Stale capture head: {state} {phase}-{key}: "
+                                         f"{receipt.get('head')} != {expected_heads[phase]}")
+                    source_hash = digest(source)
+                    relative = source.relative_to(runner_dir).as_posix()
+                    if receipt.get("capture_sha256", {}).get(relative) != source_hash:
+                        raise ValueError(f"Unbound or changed capture: {state} {phase}-{key}; regenerate its runner")
+                record = materialize(ref, out, f"{slug}-{phase}-{key}.png")
+                if receipt.get("exit_code") != 0:
                     missing[state].append(phase + " " + key + " capture scenario did not pass")
                 if record:
+                    record.update(source_head=receipt["head"], source_sha256=source_hash,
+                                  runner_receipt=receipt_path.relative_to(out).as_posix())
                     row["images"][phase + "-" + key] = record
+                    row["capture_heads"][phase + "-" + key] = receipt["head"]
                 else:
                     missing[state].append(phase + " " + key)
         if not row.get("before"):
@@ -262,6 +319,8 @@ def write_gallery(out, spec, rows, provenance):
             if record:
                 path = esc(record["path"])
                 parts.append(f'<a href="{path}"><img loading="lazy" src="{path}" alt="{esc(label)}"></a><p class="note">{esc(record.get("note", ""))}</p>')
+                if "source_head" in record:
+                    parts.append(f'<p class="note">Capture head <code style="overflow-wrap:anywhere">{esc(record["source_head"])}</code></p>')
             else:
                 parts.append('<p>Capture unavailable. See runner receipt/log.</p>')
             parts.append('</figure>')
@@ -334,7 +393,8 @@ def main():
                   "reviews_sha256": digest(args.reviews) if args.reviews else None,
                   "notes": ["Native simulator evidence; no hardware acceptance.", "No status is inherited from branch documentation."]}
     reviews = json.loads(args.reviews.read_text()) if args.reviews else {}
-    rows = assemble(spec, out, reviews)
+    rows = assemble(spec, out, reviews, {"after": provenance["head"], "before": provenance["base"]})
+    provenance["capture_heads"] = {row["id"]: row["capture_heads"] for row in rows}
     manifest = write_gallery(out, spec, rows, provenance)
     print(json.dumps({"index": str(out / "index.html"), "counts": manifest["counts"]}))
 

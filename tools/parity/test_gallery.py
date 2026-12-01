@@ -3,7 +3,10 @@ import unittest
 from pathlib import Path
 import json
 import tempfile
-from gallery import inside, reviewed_rows, validate, write_gallery
+from copy import deepcopy
+from types import SimpleNamespace
+from unittest.mock import patch
+from gallery import assemble, digest, inside, reviewed_rows, run_runners, validate, write_gallery
 
 
 class GalleryMappingTest(unittest.TestCase):
@@ -35,6 +38,75 @@ class GalleryMappingTest(unittest.TestCase):
         self.assertIn("capability", ref["note"])
         self.assertNotIn("classic", rows["f35a/remove-shelf"]["after"])
         self.assertIn("sibling", rows["f40w/pages-read/oversize"]["after"]["pro"]["note"])
+
+    def test_pr117_distinct_rows_cannot_alias_mockup_specimen(self):
+        spec = json.loads((Path(__file__).parent / "specs/pr117.json").read_text())
+        validate(spec)
+        library, browse = spec["rows"][:2]
+        self.assertEqual([library["id"], browse["id"]], ["library", "library-browse"])
+        for key in library["mockups"]:
+            self.assertEqual(library["mockups"][key]["article_id"], "library")
+            self.assertEqual(browse["mockups"][key]["article_id"], "library-browse")
+            self.assertNotEqual(library["mockups"][key]["selector"], browse["mockups"][key]["selector"])
+        browse["mockups"] = deepcopy(library["mockups"])
+        with self.assertRaisesRegex(ValueError, "Duplicate mockup specimen"):
+            validate(spec)
+
+    def test_capture_heads_are_per_image_and_stale_evidence_is_rejected(self):
+        row = deepcopy(self.row)
+        row["before"] = {"pro": {"path": "before/pro/fixture/reset.pgm"}}
+        row["after"]["pro"]["path"] = "after/pro/fixture/reset.pgm"
+        heads = {"before": "b" * 40, "after": "a" * 40}
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            (out / "mockups").mkdir()
+            (out / "mockups/settings--reset-pro.png").write_bytes(b"mockup fixture")
+            for phase in heads:
+                source = out / row[phase]["pro"]["path"]
+                source.parent.mkdir(parents=True)
+                source.write_bytes(b"P5\n2 2\n255\n\x00\xff\x00\xff")
+                receipt = {"head": heads[phase], "exit_code": 0,
+                           "capture_sha256": {source.name: digest(source)}}
+                (source.parent / "runner.json").write_text(json.dumps(receipt))
+            result = assemble({"rows": [row]}, out, {}, heads)[0]
+            self.assertEqual(result["capture_heads"], {"before-pro": heads["before"], "after-pro": heads["after"]})
+            self.assertEqual(result["images"]["after-pro"]["source_head"], heads["after"])
+            source = out / row["after"]["pro"]["path"]
+            receipt_path = source.parent / "runner.json"
+            receipt = json.loads(receipt_path.read_text())
+            receipt_path.write_text(json.dumps(dict(receipt, head="c" * 40)))
+            with self.assertRaisesRegex(ValueError, "Stale capture head"):
+                assemble({"rows": [row]}, out, {}, heads)
+            receipt_path.write_text(json.dumps(receipt))
+            source.write_bytes(b"P5\n2 2\n255\n\xff\xff\xff\xff")
+            with self.assertRaisesRegex(ValueError, "Unbound or changed capture"):
+                assemble({"rows": [row]}, out, {}, heads)
+
+    def test_runner_never_binds_leftover_frames_to_new_head(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            script = root / "capture.py"
+            script.write_text("# fixture runner")
+            program = root / ".pio/build/x4-pro-simulator/program"
+            program.parent.mkdir(parents=True)
+            program.write_bytes(b"native fixture")
+            reports = root / "reports/pro/fixture"
+            reports.mkdir(parents=True)
+            (reports / "stale.pgm").write_bytes(b"old head's frame")
+            spec = {"after_runners": [{"name": "fixture", "script": "capture.py", "profiles": ["pro"],
+                                        "collect": "reports/pro/fixture"}]}
+            out = root / "output"
+            def capture(*args, **kwargs):
+                (reports / "fresh.pgm").write_bytes(b"current head's frame")
+                return SimpleNamespace(returncode=0)
+            with patch("gallery.git", return_value=b"a" * 40), patch("gallery.subprocess.run", side_effect=capture) as run:
+                receipt = run_runners(root, spec, "after", out, False)[0]
+                self.assertEqual(set(receipt["capture_sha256"]), {"fresh.pgm"})
+                run_runners(root, spec, "after", out, True)
+                self.assertEqual(run.call_count, 1, "Unbound leftovers must not prevent safe reuse")
+                (out / "after/x4-pro-simulator/fixture/fresh.pgm").write_bytes(b"stale replacement")
+                run_runners(root, spec, "after", out, True)
+                self.assertEqual(run.call_count, 2, "A changed bound frame must rerun its runner")
 
     def test_doc_status_cannot_supply_visual_verdict(self):
         row = dict(self.row, status="matches", image_hashes={"after-pro": "abc"})

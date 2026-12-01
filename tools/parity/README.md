@@ -33,7 +33,9 @@ explicitly: stacked PRs can target different service/integration branches.
 the caller is responsible for having built the programs at the recorded heads.
 The tool records their SHA-256 values rather than claiming a binary hash proves
 its source revision. `--reuse` skips successful runners only when the exact
-head, script hash, program hash, and command match the existing receipt.
+head, script hash, program hash, command, and recorded capture hashes match the
+existing receipt. Only image files written by that runner invocation receive
+its head SHA; leftover frames in a fixed report directory remain unbound.
 
 The checked-in `specs/` map all 389 documented rows of the eight 0.12 UI PRs.
 They are specific to those source revisions, rather than guessed discovery.
@@ -49,15 +51,22 @@ The input JSON names `after_runners`, `before_runners`, and `rows`:
   to the gallery output. Every non-equivalent or capability-alternative mapping
   carries a visible `note`. The mockup's actual element is exported; textual
   state strips are never turned into invented card designs.
+  Distinct rows cannot share a source-file/selector specimen. Browser rendering
+  also rejects different selectors that resolve to the same DOM element.
+  Optional `article_id` pins a specimen to its expected enclosing article;
+  the first two #117 rows explicitly pin `library` and `library-browse`.
 * A route absent from the base uses a real base Home entry frame explicitly
   labeled as a repeated navigation baseline. It must never masquerade as that
   state's old screen. Before normally shows Pro; additional mapped base
   profiles are supported. An unavailable image stays missing, never synthesized.
 
 `manifest.json` records one row per mockup state, image/source paths, dimensions,
-SHA-256 values, profile mappings, and review basis. `provenance.json` records
+SHA-256 values, profile mappings, and review basis. Each native image records
+`source_head`, `source_sha256`, and its `runner_receipt`; each row exposes the
+same heads in `capture_heads` keyed by phase/profile. Captions show the producing
+head too. `provenance.json` records
 the exact base/head commits, Orbify commit and per-file SHA-256, mapping/tool
-hashes and invocation. Exported sources live under `source/`. Scenario commands,
+hashes, invocation, and per-row `capture_heads`. Exported sources live under `source/`. Scenario commands,
 program/script hashes, exit results, and logs remain alongside raw captures.
 Generated artifacts and local environments do not belong in Git.
 
@@ -107,6 +116,10 @@ python tools/parity/gallery.py ... --reviews /review/pr121/reviews.json --render
 Do not use `--render-only` after changing source selectors or capture mappings;
 rerun generation first. The five-column gallery also links the other device
 mockups so the Pro specimen never substitutes for a button-specific approval.
+Both normal assembly and `--render-only` reject native images whose receipt
+head differs from the requested head/base, whose bytes changed, or whose image
+hash is absent from the receipt. Legacy receipts without capture hashes must
+be regenerated with a normal run; `--reuse` will automatically rerun them.
 
 Index all galleries and service-only PRs from `gh pr view` metadata:
 
