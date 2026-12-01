@@ -14,6 +14,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import gen_i18n
 
 
+def runtime_key_limit():
+    header = (ROOT / "lib/LanguageCache/LanguageCache.h").read_text()
+    match = re.search(r"\bMAX_KEYS\s*=\s*(\d+)", header)
+    if not match:
+        raise AssertionError("Production language-cache key bound is missing")
+    return int(match[1])
+
+
 class I18nTest(unittest.TestCase):
     def test_translation_completeness_and_formats(self):
         directory = ROOT / "lib/I18n/translations"
@@ -46,6 +54,19 @@ class I18nTest(unittest.TestCase):
                         self.assertIn(token, data[key])
 
     def check_runtime(self, languages, names, keys, translations, builtin=None):
+        # Source assets include unused keys, unlike the stripped firmware schema.
+        # Keep every source key/locale in the runtime round-trip without asking
+        # production I18n to exceed its fixed catalog capacity.
+        limit = runtime_key_limit()
+        self.assertGreater(limit, 0)
+        if len(keys) > limit:
+            covered = []
+            for start in range(0, len(keys), limit):
+                batch = keys[start:start + limit]
+                self.check_runtime(languages, names, batch, translations, builtin)
+                covered.extend(batch)
+            self.assertEqual(covered, keys)
+            return
         with tempfile.TemporaryDirectory(prefix="crossink-i18n-") as tmp:
             output = Path(tmp)
             gen_i18n.generate_keys_header(languages, names, keys, str(output / "I18nKeys.h"), builtin=builtin)
@@ -95,6 +116,24 @@ class I18nTest(unittest.TestCase):
             for key in missing:
                 self.assertEqual(translations[key][index], translations[key][languages.index("EN")])
         self.check_runtime(languages, names, keys, translations)
+
+    def test_runtime_schema_capacity_guard(self):
+        # Batching the all-source fixture must not relax the production guard.
+        keys = [f"STR_KEY_{index}" for index in range(runtime_key_limit() + 1)]
+        with tempfile.TemporaryDirectory(prefix="crossink-i18n-capacity-") as tmp:
+            output = Path(tmp)
+            gen_i18n.generate_keys_header(["EN"], ["English"], keys, str(output / "I18nKeys.h"))
+            gen_i18n.generate_strings_header(["EN"], ["English"], str(output / "I18nStrings.h"))
+            include_dirs = [output, ROOT / "test/language_cache/stubs", ROOT / "lib/I18n",
+                            ROOT / "lib/LanguageCache", ROOT / "lib/AssetCacheStorage",
+                            ROOT / "lib/HalFlashPartition", ROOT / "lib/Memory"]
+            result = subprocess.run(
+                ["c++", "-std=c++20", "-DSIMULATOR", "-fsyntax-only",
+                 *["-I" + str(path) for path in include_dirs], str(ROOT / "lib/I18n/I18n.cpp")],
+                text=True, capture_output=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("KEY_COUNT <= MAX_KEYS", result.stderr)
 
     def test_large_blobs_and_english_fallback(self):
         # Both English and localized offsets cross the old 15-bit boundary.

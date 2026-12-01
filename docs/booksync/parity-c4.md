@@ -74,7 +74,29 @@ measured at product commit `680a84939`; budgets and baselines are unchanged.
 The report accepts only the verified resolved build directory for relocated
 objects; unrelated absolute paths and parent-directory escapes still fail.
 
-Focused host tests: 39 service/controller cases, plus 27 dictionary/DictZip cases.
+Run the complete C4 host suite with a Python environment containing `fonttools`,
+a C++20 compiler, CMake and CTest with `--output-junit` support:
+
+```sh
+python3 tools/test/test-booksync-c4.py
+```
+
+This configures and builds all 22 C4/dependency targets, then runs every registered
+case in all 14 suite directories: settings/controller, security, card ownership,
+font assets, reader tools, dictionary/DictZip/layout/history, language cache,
+calibration, light schedule, input release and action buttons. It also runs the
+complete boundary, font subset/weight, shared-table and compact-metric decoder
+suites. No case filter or shard is retained; each GTest executable's unfiltered
+list is checked against CTest discovery, and skipped or missing cases fail.
+All suites run even if an earlier test suite fails. Logs, JUnit reports and the
+machine-readable count/result summary are written under
+`build/booksync-c4/c4-full-suite/` (use `--build-dir` to select another build tree).
+
+The all-source translation fixture checks every key and locale in batches bounded
+by the production catalog capacity; the oversized-schema negative control keeps
+the production capacity guard enforced. No unused translation is dropped from
+this runtime coverage.
+
 Language prefix generation, allocation and integration tests preserve schema
 hashes and byte-identical SD language caches. UI guard tests retain isolated
 compile/link and two offline boots; the only new public output-reference allowance
