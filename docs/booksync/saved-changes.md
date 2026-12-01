@@ -128,3 +128,11 @@ compiler/link reports are outside the repository under the task's
 states on all three profiles. Final firmware reports are in
 `validation/reset-reports/`; earlier six-state reports/captures remain as history.
 No device, Orbify pin or upstream issue/PR/comment was touched. No merge performed.
+
+
+The post-#130 strict visual review supersedes the approximate match claim above.
+See [C2 review after stacking on #130](parity-c2-130.md): nine live rows, zero
+strict matches, nine remaining differences, zero blocked captures. Font face/metrics
+alone are ignored; physical canvas/bezel, non-text rasterization and two gray-rule
+tones are still reported. Current durable evidence is under
+`~/booksync-review/captures/all/pr121/`, not the reboot-lost scratchpad.
