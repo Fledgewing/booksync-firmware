@@ -2,6 +2,8 @@
 
 ### Added
 
+- Add a complete C5 host-suite command covering all Recovery and Index tests and their build/font contracts.
+
 - BookSync Settings adds restart reports, recovery export and one-start basic settings, plus optional getting started and Home-only upgrade news. Reports stay local and exclude sign-in secrets; saved reading and settings remain intact.
 
 - BookSync gains a local restart-report service with five-report retention, redacted card export, deletion and durable getting-started checkpoints.

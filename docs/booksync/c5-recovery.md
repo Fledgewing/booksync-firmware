@@ -54,6 +54,24 @@ Explicit Getting started and Upgrade news entries remain available in Settings.
 The connection action reuses the existing Library service picker; Review upgrade
 reuses the existing B2 presentation and sync intent.
 
+## Complete host suite
+
+From the repository root, with CMake, a C++ compiler and Python/fontTools installed:
+
+```sh
+python3 tools/test/test-c5-host.py
+```
+
+This runs every test in the complete Recovery, Index and shared-button
+executables, plus the whole boundary/isolated-contract, CI harness/size and font
+subset/sharing/packed-glyph suites. It uses no GTest or unittest case filters.
+Use `--font-python /path/to/venv/bin/python` for a separate fontTools environment;
+`--build-dir` and `--out` select host build and evidence directories.
+The b735 stack passes **138 cases** (81 C++ and 57 Python), plus the server
+boundary and isolated UI compile/link/offline-boot checks. No assertions or
+production code needed changes. Per-suite commands/counts and all output are in
+`results.json` and the adjacent logs; any failed suite fails the command.
+
 ## Current review and validation (native small-font #130 stack)
 
 The [strict C5 compiler-frame fix](c5-strict-frames.md) and the Index target
