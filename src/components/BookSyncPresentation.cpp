@@ -384,7 +384,7 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
     if (backOverride)
       b.width = std::max(b.width, r.getTextWidth(font(backEnabled ? Type::Back : Type::Caption), backOverride) + f.unit(32));
     if (disabledBadge && !backEnabled) b.width = std::min(b.width, h.width / 2);
-    if (backEnabled || disabledBadge) r.drawRoundedRect(b.x, b.y, b.width, b.height, 1, b.height / 2, true);
+    if (backEnabled || disabledBadge) r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
     char backLabel[128];
     std::snprintf(backLabel, sizeof(backLabel), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
     text(r, f, b, backOverride ? backOverride : backLabel, backEnabled ? Type::Back : Type::Caption, true);
@@ -397,7 +397,7 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
     r.drawRoundedRect(i.x, i.y, i.width, i.height, 1, i.width / 2, true);
     text(r, f, i, iconLabel, Type::Label, true);
   }
-  r.drawLine(h.x, h.y + h.height - 1, h.x + h.width - 1, h.y + h.height - 1);
+  r.drawLine(h.x, h.y + h.height, h.x + h.width - 1, h.y + h.height);
 }
 void footer(const GfxRenderer& r, const Frame& f, const char*, const char* leading, const char* trailing) {
   const auto b = f.footer();

@@ -98,26 +98,10 @@ class RecoveryActivity final : public Activity {
   int rowsTop() const { return flow().rowsY; }
   int actionTop() const { return flow().actionsY; }
   void paintActions(const kit::Frame& f) const {
-    const auto controls = f.actions(actionTop(), text().actions);
-    const auto& t = text();
-    for (uint8_t i = 0; i < t.actions; ++i) {
-      const auto b = controls.buttons[i];
-      const int radius = f.textDevice ? 0 : b.height / 2;
-      const bool filled = f.touch && i == 0;
-      if (filled) renderer.fillRoundedRect(b.x, b.y, b.width, b.height, radius, Color::Black);
-      renderer.drawRoundedRect(b.x, b.y, b.width, b.height, 1, radius, true);
-      if (!f.touch && i == focus) {
-        const int outset = f.unit(5);
-        renderer.drawRoundedRect(b.x - outset, b.y - outset, b.width + 2 * outset, b.height + 2 * outset,
-                                 f.textDevice ? 2 : 3, radius ? radius + outset : 0, true);
-      }
-      char label[128];
-      std::snprintf(label, sizeof(label), "%s%s", f.textDevice && i == focus ? "› " : "",
-                    I18N.get(i ? t.secondary : t.primary));
-      kit::text(renderer, f, Rect{b.x + f.unit(12), b.y + 2, b.width - f.unit(24), b.height - 4}, label,
-                kit::Type::Button, !f.textDevice, !filled);
-    }
+    const char* labels[] = {I18N.get(text().primary), I18N.get(text().secondary)};
+    kit::drawActions(renderer, f, f.actions(actionTop(), text().actions), labels, 0, focus);
   }
+
   void paintRules() const {
     const auto f = frame();
     const auto pixel = grayPlanePixel(2, renderer.getRenderMode() == GfxRenderer::GRAYSCALE_MSB,
