@@ -105,7 +105,7 @@ class RecoveryActivity final : public Activity {
       const int radius = f.textDevice ? 0 : b.height / 2;
       const bool filled = f.touch && i == 0;
       if (filled) renderer.fillRoundedRect(b.x, b.y, b.width, b.height, radius, Color::Black);
-      renderer.drawRoundedRect(b.x, b.y, b.width, b.height, f.textDevice ? 1 : 2, radius, true);
+      renderer.drawRoundedRect(b.x, b.y, b.width, b.height, 1, radius, true);
       if (!f.touch && i == focus) {
         const int outset = f.unit(5);
         renderer.drawRoundedRect(b.x - outset, b.y - outset, b.width + 2 * outset, b.height + 2 * outset,
