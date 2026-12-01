@@ -34,6 +34,8 @@
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+- BookSync Connections focuses Turn on and Done on private-connection status screens and keeps X3 primary actions marked while navigating network and relay lists.
+
 - BookSync Connections restores inline Classic/X3 keyboard grids, places approval status above phone sign-in, and uses the approved X3 network recovery messages.
 
 - BookSync Connections keeps the sign-in QR while approval is pending on all readers and restores the Pro touch keyboard’s square dock, delete and confirm keys.

@@ -297,12 +297,16 @@ inline bool tick() {
       phase = 7;
       wait = 2;
     } else if (phase == 7 && view.scene == S::PrivateOff) {
-      require(library.connectionCommand({view.epoch, view.revision, A::Pair, 0}, entry) == CommandStatus::Accepted,
-              "long approval link uses the real admitted command");
+      release(MappedInputManager::Button::Confirm);  // Initial Turn on focus opens pairing.
       phase = 8;
+      wait = 2;
     } else if (phase == 8 && view.scene == S::PairScan && networkDisplayReady()) {
       capture(directory, "pair-scan-long-link");
-      release(MappedInputManager::Button::Back);
+      release(MappedInputManager::Button::Confirm);  // Initial Check focus approves through the worker.
+      phase = 15;
+      wait = 2;
+    } else if (phase == 15 && view.scene == S::PairConnected) {
+      release(MappedInputManager::Button::Confirm);  // Initial Done focus returns to the parent.
       phase = 9;
       wait = 2;
     } else if (phase == 9 && activityManager.isCurrentActivityNamed("C1Parent")) {

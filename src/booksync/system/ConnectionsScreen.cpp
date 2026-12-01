@@ -182,7 +182,12 @@ class ConnectionsActivity final : public Activity {
     painted.store(false);
     library.readConnections(view);
     passwordVisible = false;
-    focus = editing() ? keyboardStart() : view.scene == S::PairScan ? rows() : 0;
+    if (editing())
+      focus = keyboardStart();
+    else if (view.scene == S::PrivateOff || view.scene == S::PairConnected || view.scene == S::PairScan)
+      focus = rows();
+    else
+      focus = 0;
     selected = view.scene == S::Relay ? uint8_t(view.route) : 0;
     if (view.scene == S::RelayRegions) {
       for (unsigned i = 0; i < view.regionCount; ++i)
@@ -616,8 +621,8 @@ class ConnectionsActivity final : public Activity {
                      view.link.data(), kit::Type::Caption);
     }
     const char* labels[] = {I18N.get(copy().primary), I18N.get(copy().secondary)};
-    if (editing() && f.textDevice && focus != 0) {
-      // X3 marks the primary action even while keyboard entry owns focus.
+    if (f.textDevice && focus != rows() && (editing() || focus < rows())) {
+      // X3 marks the primary action even while a list row or keyboard owns focus.
       std::snprintf(text, sizeof(text), "› %s", labels[0]);
       labels[0] = text;
     }

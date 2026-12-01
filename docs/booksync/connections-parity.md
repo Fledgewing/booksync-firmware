@@ -71,3 +71,12 @@ Pro dock and Classic/X3 inline grids, type/delete/confirm, and switch symbols an
 case. Open private pairing and check Approval/Waiting above the QR/link. Verify
 ready/failed say Choose network; on X3 exercise preparation, reading refusal and
 recovery and compare the full messages. No EPUB cache reset is needed.
+
+
+The remaining focus/marker correction keeps network and relay list rows
+navigable while displaying the approved X3 primary-action marker. Private
+connection status opens with Turn on focused, and the paired status opens with
+Done focused on button readers. The focused scenario presses Select through
+Turn on → Check → Done using the production activity and worker.
+On hardware, also check these initial actions and the Connect, Save and Choose
+markers while moving through network and relay rows; no cache reset is needed.
