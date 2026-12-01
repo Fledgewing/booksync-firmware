@@ -1,0 +1,123 @@
+--- a/src/booksync/system/Bootstrap.cpp
++++ b/src/booksync/system/Bootstrap.cpp
+@@ -301,18 +301,12 @@
+ #endif
+   }
+   static void compactTextFace(int& font, int& scale, bool bold) {
++    // Native hinted micro faces preserve crossbars and stems at CSS pixels.
++    BookSyncPresentation::nativeSmallText(font, scale, bold);
+     if ((font != UI_10_FONT_ID && font != SMALL_FONT_ID) || scale > 256) return;
+-    // Tiny captions use their native role face. Shrinking a large 1-bit
+-    // bitmap cannot reliably preserve separate i dots and thin n stems.
+-    if (scale <= 160) {
+-      font = BOOKSYNC_CAPTION_FONT_ID;
+-      scale = scale <= 128 ? 192 : 224;
+-      return;
+-    }
+     const bool small = font == SMALL_FONT_ID;
+-    font = scale <= 210 ? (bold    ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel)
+-                           : small ? BOOKSYNC_CAPTION_FONT_ID
+-                                   : BOOKSYNC_VALUE_FONT_ID)
++    font = scale <= 210 ? (bold ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel)
++                               : small ? BOOKSYNC_CAPTION_FONT_ID : BOOKSYNC_VALUE_FONT_ID)
+                         : BOOKSYNC_BODY_FONT_ID;
+     scale = 256;
+   }
+@@ -621,12 +615,12 @@
+     // Ages, units and other tiny rows use the same native caption face as
+     // Continue metadata; do not bypass it just because the cell is short.
+     compactTextFace(font, scale, bold);
+-    if (font == BOOKSYNC_CAPTION_FONT_ID || font == BOOKSYNC_LABEL_FONT_ID)
+-      scale = std::min(scale, cell.height * 256 / std::max(1, renderer.getLineHeight(font)));
+     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+     const auto fitted = widgets::fitTextLine(renderer, font, text, style, scale, cell.height);
+     scale = fitted.scale;
+     int x = rect.x + cell.x;
++    const int origin = x;
++    int clockPen64 = 0;
+     const int right = x + cell.width;
+     const int baseline = rect.y + cell.y + fitted.baseline;
+     const auto* cursor = reinterpret_cast<const unsigned char*>(text);
+@@ -639,6 +633,12 @@
+       const int pixels = (advance * scale / 256 + 8) / 16;
+       if (x + pixels > right) break;
+       x += renderer.drawScaledCodepoint(font, cp, style, x, baseline, scale);
++#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
++      if (font == BOOKSYNC_CLOCK_FONT_ID) {
++        clockPen64 += pixels * 64 - 87; // CSS 34px * -.04em.
++        x = origin + (clockPen64 + 32) / 64;
++      }
++#endif
+     }
+     renderer.endTextClip();
+   }
+@@ -1470,6 +1470,12 @@
+                           : mark.line == widgets::TimeLine::Next                                                ? 160
+                           : mark.line == widgets::TimeLine::TimeSource || mark.line == widgets::TimeLine::Stale ? 144
+                                                                                                                 : 192;
++#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
++        if (value && kind == WidgetKind::Clock && BookSyncPresentation::clockDigits(text)) {
++          paintTimeText(rect, c, text, BOOKSYNC_CLOCK_FONT_ID, 256, true);
++          continue;
++        }
++#endif
+         paintTimeText(rect, c, text, font, scale, title || date || value || phase);
+       }
+     }
+@@ -1567,9 +1573,9 @@
+                        bool bold = false, bool alignRight = false, int rightReserve = 0, int linePitch = 0) const {
+     if (font == UI_10_FONT_ID) {
+       const int pixels = (22 * scale + 128) / 256;
+-      const auto face = BookSyncPresentation::sansFace(pixels);
++      const auto face = BookSyncPresentation::sansFace(pixels, false, bold);
+       font = face.id;
+-      scale = pixels * 256 / face.sourcePixels;
++      scale = pixels <= 14 ? 256 : pixels * 256 / face.sourcePixels;
+     }
+     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+     const int line = linePitch > 0 ? linePitch : renderer.getLineHeight(font) * scale / 256;
+@@ -2146,8 +2152,8 @@
+                                       : 32),
+                   text, summaryWidth, (yearTile ? 288 : 266) * std::min(r.height, 108) / 108);
+     if (!expandedYear)
+-      paintStatText(SMALL_FONT_ID, r.x + 10, r.y + (yearTile ? 65 : 64),
+-                    yearTile ? tr(STR_HOME_STATS_DAYS_READ) : tr(STR_HOME_STATS_KNOWN_TOTAL), summaryWidth, 128);
++      paintStatText(BookSyncPresentation::sansFace(10).id, r.x + 10, r.y + (yearTile ? 65 : 64),
++                    yearTile ? tr(STR_HOME_STATS_DAYS_READ) : tr(STR_HOME_STATS_KNOWN_TOTAL), summaryWidth, 256);
+     if (expandedYear && widgets->statsYear(index))
+       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_YEAR_DETAIL_FORMAT), (unsigned long long)statsValue.hours,
+                     (unsigned long long)widgets->statsYear(index)->unknown);
+@@ -2159,9 +2165,9 @@
+     else
+       std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_LAST_MONTH_UNKNOWN));
+     if (expandedYear)
+-      paintStatText(SMALL_FONT_ID, r.x + r.width / 2, r.y + 48, text, r.width / 2 - 10, 128);
++      paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width / 2, r.y + 48, text, r.width / 2 - 10, 256);
+     else
+-      paintStatText(SMALL_FONT_ID, r.x + 10, r.y + (yearTile ? 81 : 78), text, summaryWidth + (yearTile ? 0 : 8), 128);
++      paintStatText(BookSyncPresentation::sansFace(10).id, r.x + 10, r.y + (yearTile ? 81 : 78), text, summaryWidth + (yearTile ? 0 : 8), 256);
+     if (statsValue.stale) {
+       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
+       if (expandedYear)
+@@ -2196,8 +2202,8 @@
+                                          StrId::STR_HOME_STATS_SEP, StrId::STR_HOME_STATS_NOV};
+       for (unsigned month = 0; month < 12; month += 2) {
+         if (yearRenderer.heatCell(statsValue, *heat, box, heat->monthStarts[month], mark))
+-          paintStatText(SMALL_FONT_ID, r.x + mark.x, r.y + (expandedYear ? 96 : 31), I18N.get(labels[month / 2]), 42,
+-                        120);
++          paintStatText(BookSyncPresentation::sansFace(10).id, r.x + mark.x, r.y + (expandedYear ? 96 : 31), I18N.get(labels[month / 2]), 42,
++                        256);
+       }
+       if (expandedYear) {
+         const int y = r.y + r.height - 22;
+@@ -2220,8 +2226,8 @@
+             }
+           }
+           const auto* caption = I18N.get(labels[n]);
+-          paintStatText(SMALL_FONT_ID, cursor, y, caption, r.x + r.width - 10 - cursor, 128);
+-          cursor += renderer.getTextWidth(SMALL_FONT_ID, caption) / 2 + 4;
++          paintStatText(BookSyncPresentation::sansFace(11).id, cursor, y, caption, r.x + r.width - 10 - cursor, 256);
++          cursor += renderer.getTextWidth(BookSyncPresentation::sansFace(11).id, caption) + 4;
+         }
+       }
+     } else {

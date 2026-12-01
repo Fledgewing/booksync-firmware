@@ -187,7 +187,29 @@ PixelFace sansFace(int pixels, bool surface, bool bold) {
   if (surface && bold && pixels >= 22) return {BOOKSYNC_DIALOG_FONT_ID, 23};
   if (surface) return {BOOKSYNC_SURFACE_FONT_ID, 18};
 #endif
-  return pixels <= 14 ? PixelFace{BOOKSYNC_CAPTION_FONT_ID, 12} : PixelFace{BOOKSYNC_BODY_FONT_ID, 18};
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+  if (pixels <= 9) return {BOOKSYNC_MICRO9_FONT_ID, 9};
+  if (pixels == 10) return {BOOKSYNC_MICRO10_FONT_ID, 10};
+  if (pixels == 11) return {BOOKSYNC_MICRO11_FONT_ID, 11};
+  if (pixels == 13) return {BOOKSYNC_MICRO13_FONT_ID, 13};
+#endif
+  if (pixels <= 12) return {BOOKSYNC_CAPTION_FONT_ID, 12};
+  if (pixels <= 14 && !bold) return {BOOKSYNC_VALUE_FONT_ID, 14};
+  if (pixels <= 14) return {BOOKSYNC_BACK_FONT_ID, 14};
+  return {BOOKSYNC_BODY_FONT_ID, 18};
+}
+void nativeSmallText(int& id, int& scale, bool bold) {
+  if ((id != UI_10_FONT_ID && id != SMALL_FONT_ID) || scale > 256) return;
+  const int pixels = std::max(9, ((id == SMALL_FONT_ID ? 17 : 22) * scale + 128) / 256);
+  if (pixels > 14) return;
+  const auto face = sansFace(pixels, false, bold);
+  id = face.id;
+  scale = 256; // Never resample micro text; C3 clamps to its native caption.
+}
+bool clockDigits(const char* text) {
+  if (!text || !*text) return false;
+  for (const auto* p = text; *p; ++p) if ((*p < '0' || *p > '9') && *p != ':') return false;
+  return true;
 }
 Frame surfaceFrame(const GfxRenderer& r, bool touch, bool textDevice) {
   auto f = frame(r, touch, textDevice);

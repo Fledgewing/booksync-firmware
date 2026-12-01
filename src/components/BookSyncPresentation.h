@@ -39,6 +39,9 @@ int font(Type type, bool textDevice = false);
 int lineHeight(Type type, bool textDevice = false);
 struct PixelFace { int id; int sourcePixels; };
 PixelFace sansFace(int pixels, bool surface = false, bool bold = false);
+// Adapt legacy UI point sizes once, then draw small roles at their native pixels.
+void nativeSmallText(int& font, int& scale, bool bold = false);
+bool clockDigits(const char* text);
 // CSS section/title/body margins and collapsed paragraph/action spacing.
 struct Flow { int titleY, bodyY, rowsY, actionsY; };
 Flow flow(const GfxRenderer& renderer, const Frame& frame, const char* title, const char* body,

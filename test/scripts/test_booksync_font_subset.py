@@ -51,7 +51,7 @@ class BookSyncSubsetTest(unittest.TestCase):
         roles = {'row_bold': 700, 'row_compact_bold': 700,
                  'label_bold': 700, 'label_compact_bold': 700,
                  'widget_label_bold': 700, 'widget_title_bold': 700,
-                 'widget_eyebrow_semibold': 600, 'widget_action_semibold': 600,
+                 'clock_semibold': 600, 'widget_eyebrow_semibold': 600, 'widget_action_semibold': 600,
                  'serif_regular': 400, 'body_regular': 400,
                  'caption_regular': 400, 'value_regular': 400}
         for role, expected in roles.items():
@@ -61,6 +61,19 @@ class BookSyncSubsetTest(unittest.TestCase):
                 font = TTFont((ROOT / 'lib/EpdFont/scripts' / command.split()[-1]).resolve())
                 self.assertEqual(font['OS/2'].usWeightClass, expected)
                 font.close()
+
+    def test_clock_is_native_digits_only_and_small_faces_are_hinted(self):
+        clock = (FONT_DIR / 'booksync_clock_semibold.h').read_text()
+        self.assertEqual(coverage(clock), set(map(ord, '0123456789:')))
+        self.assertIn('34 --dpi 72', clock)
+        roles = ['caption_regular', 'caption_bold', 'caption_compact_regular', 'caption_compact_bold',
+                 'value_regular', 'value_compact_regular', 'back_bold', 'back_compact_bold',
+                 'surface_caption_regular', 'surface_caption_bold', 'widget_eyebrow_semibold', 'widget_action_semibold']
+        roles += [f'micro{size}_{weight}' for size in (9, 10, 11, 13) for weight in ('regular', 'bold')]
+        for role in roles:
+            text = (FONT_DIR / f'booksync_{role}.h').read_text()
+            self.assertIn('--monochrome', text, role)
+            self.assertIn(ord('δ'), coverage(text), role)
 
     def test_guard_rejects_missing_copy_character(self):
         manifest = json.loads(subset.MANIFEST.read_text())

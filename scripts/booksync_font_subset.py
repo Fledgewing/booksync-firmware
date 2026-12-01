@@ -12,7 +12,7 @@ _COPY = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(_COPY)
 # Printable ASCII covers dynamic titles, formatted numbers, URLs and PINs.
 # Symbols used by the approved mockups, including controller-drawn shapes.
-SYMBOLS = '●◐○↻›‹…·≈—–×↑↓←→⚠✓✕⋯▸▾▴'
+SYMBOLS = 'δ●◐○↻›‹…·≈—–×↑↓←→⚠✓✕⋯▸▾▴'
 
 def strings(value):
     if isinstance(value, str):

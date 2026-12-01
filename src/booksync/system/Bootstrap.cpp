@@ -553,8 +553,11 @@ class ShellActivity final : public Activity {
   }
   void paintTimeText(Rect rect, WidgetCell cell, const char* text, int font = SMALL_FONT_ID, int scale = 192,
                      bool bold = false) const {
+    BookSyncPresentation::nativeSmallText(font, scale, bold);
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     int x = rect.x + cell.x;
+    const int origin = x;
+    int clockPen64 = 0;
     const int right = x + cell.width;
     const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
     const auto* cursor = reinterpret_cast<const unsigned char*>(text);
@@ -567,6 +570,12 @@ class ShellActivity final : public Activity {
       const int pixels = (advance * scale / 256 + 8) / 16;
       if (x + pixels > right) break;
       x += renderer.drawScaledCodepoint(font, cp, style, x, baseline, scale);
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+      if (font == BOOKSYNC_CLOCK_FONT_ID) {
+        clockPen64 += pixels * 64 - 87; // CSS 34px * -.04em.
+        x = origin + (clockPen64 + 32) / 64;
+      }
+#endif
     }
     renderer.endTextClip();
   }
@@ -1468,6 +1477,12 @@ class ShellActivity final : public Activity {
                           : mark.line == widgets::TimeLine::Next                                                ? 160
                           : mark.line == widgets::TimeLine::TimeSource || mark.line == widgets::TimeLine::Stale ? 144
                                                                                                                 : 192;
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+        if (value && kind == WidgetKind::Clock && BookSyncPresentation::clockDigits(text)) {
+          paintTimeText(rect, c, text, BOOKSYNC_CLOCK_FONT_ID, 256, true);
+          continue;
+        }
+#endif
         paintTimeText(rect, c, text, font, scale, title || date || value || phase);
       }
     }
@@ -1638,9 +1653,9 @@ class ShellActivity final : public Activity {
                        bool bold = false, bool alignRight = false, int rightReserve = 0) const {
     if (font == UI_10_FONT_ID) {
       const int pixels = (22 * scale + 128) / 256;
-      const auto face = BookSyncPresentation::sansFace(pixels);
+      const auto face = BookSyncPresentation::sansFace(pixels, false, bold);
       font = face.id;
-      scale = pixels * 256 / face.sourcePixels;
+      scale = pixels <= 14 ? 256 : pixels * 256 / face.sourcePixels;
     }
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const int line = renderer.getLineHeight(font) * scale / 256;
@@ -2063,7 +2078,8 @@ class ShellActivity final : public Activity {
   }
 #endif
   void paintStatText(int font, int x, int y, const char* text, int width, int scale = 224) const {
-    // Existing bitmap glyph scaling: no new font, buffer, filesystem or allocation.
+    BookSyncPresentation::nativeSmallText(font, scale);
+    // Native small roles and retained large values share the existing draw path.
     const auto* cursor = reinterpret_cast<const unsigned char*>(text);
     const int right = x + width;
     const int baseline = y + renderer.getFontAscenderSize(font) * scale / 256;

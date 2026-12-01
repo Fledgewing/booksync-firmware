@@ -22,7 +22,9 @@ if [[ "${1:-}" == "--booksync-surfaces-only" ]]; then
     intervals=(--additional-intervals "0x2000,${punctuation_end}")
     if [[ "$role" == dialog_compact ]]; then latin_end=0x007E; intervals=(); fi
     if [[ "$role" == surface_button_compact ]]; then latin_end=0x007E; intervals=(--additional-intervals 0x2039,0x203A); fi
-    "${PYTHON:-python3}" fontconvert.py "$name" "$pixels" --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json \
+    raster_args=()
+    if [[ "$role" == surface_caption ]]; then raster_args=(--monochrome --additional-intervals 0x03B4,0x03B4); fi
+    "${PYTHON:-python3}" fontconvert.py "$name" "$pixels" "${raster_args[@]}" --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json \
       --no-default-intervals --additional-intervals "0x0020,${latin_end}" \
       "${intervals[@]}" \
       "../builtinFonts/source/LiberationSans/LiberationSans-${style}.ttf" \
@@ -72,8 +74,12 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
     local symbol_args=()
     if [[ "$role" == caption ]]; then symbol_args=(--additional-intervals 0x2248,0x2248); fi
     local width_args=()
+    local raster_args=()
+    if [[ "$role" == caption || "$role" == value || "$role" == back || "$role" == micro* || "$role" == widget_eyebrow || "$role" == widget_action ]]; then
+      raster_args=(--monochrome --additional-intervals 0x03B4,0x03B4)
+    fi
     if [[ "$role" == body ]]; then width_args=(--horizontal-scale 0.98); fi
-    "${PYTHON:-python3}" fontconvert.py "$name" "$size" --dpi "$dpi" --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json "${width_args[@]}" "${symbol_args[@]}" \
+    "${PYTHON:-python3}" fontconvert.py "$name" "$size" --dpi "$dpi" --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json "${width_args[@]}" "${symbol_args[@]}" "${raster_args[@]}" \
       --no-default-intervals --additional-intervals "0x0020,${latin_end}" \
       --additional-intervals "0x2000,${punctuation_end}" \
       "../builtinFonts/source/Inter/Inter-${style}.ttf" \
@@ -82,6 +88,13 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
   }
   # CSS pixels: 6pt/9pt at 144 DPI are exactly 12px/18px. Retained UI
   # fallback faces supply scripts outside this compact Latin/punctuation set.
+  for pixels in 9 10 11 13; do
+    generate_booksync_face micro${pixels} "$pixels" Regular 72
+    generate_booksync_face micro${pixels} "$pixels" Bold 72
+  done
+  "${PYTHON:-python3}" fontconvert.py booksync_clock_semibold 34 --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json \
+    --no-default-intervals --additional-intervals 0x0030,0x003A \
+    ../builtinFonts/source/Inter/Inter-SemiBold.ttf > ../builtinFonts/booksync_clock_semibold.h
   generate_booksync_face caption 6 Regular 144
   generate_booksync_face caption 6 Bold 144
   generate_booksync_face body 9 Regular 144

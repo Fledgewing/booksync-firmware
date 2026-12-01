@@ -266,6 +266,107 @@ inline bool tick() {
 #endif
   std::puts("C3 extended Latin fallback: actual ink PASS");
 #endif
+  // Render the actual registered faces, not a second font rasterizer. A fixed
+  // 40x24 canvas compares advances and ink without a new framebuffer.
+  const auto probeBits = [&](int id, const char* label, EpdFontFamily::Style style) {
+    renderer.clearScreen();
+    const auto* cursor = reinterpret_cast<const unsigned char*>(label);
+    int x = 40;
+    while (*cursor) x += renderer.drawScaledCodepoint(id, utf8NextCodepoint(&cursor), style, x, 60, 256);
+    uint64_t hash = 1469598103934665603ULL;
+    for (int y = 36; y < 64; ++y)
+      for (int px = 36; px < 84; ++px) hash = (hash ^ renderer.isPixelBlack(px, y)) * 1099511628211ULL;
+    return hash;
+  };
+  struct SmallProbe { int font; int pixels; EpdFontFamily::Style style; };
+  const SmallProbe probes[] = {
+      {BOOKSYNC_CAPTION_FONT_ID, 12, EpdFontFamily::REGULAR},
+      {BOOKSYNC_CAPTION_FONT_ID, 12, EpdFontFamily::BOLD},
+      {BOOKSYNC_VALUE_FONT_ID, 14, EpdFontFamily::REGULAR},
+      {BOOKSYNC_BACK_FONT_ID, 14, EpdFontFamily::BOLD},
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+      {BOOKSYNC_MICRO9_FONT_ID, 9, EpdFontFamily::REGULAR}, {BOOKSYNC_MICRO9_FONT_ID, 9, EpdFontFamily::BOLD},
+      {BOOKSYNC_MICRO10_FONT_ID, 10, EpdFontFamily::REGULAR}, {BOOKSYNC_MICRO10_FONT_ID, 10, EpdFontFamily::BOLD},
+      {BOOKSYNC_MICRO11_FONT_ID, 11, EpdFontFamily::REGULAR}, {BOOKSYNC_MICRO11_FONT_ID, 11, EpdFontFamily::BOLD},
+      {BOOKSYNC_MICRO13_FONT_ID, 13, EpdFontFamily::REGULAR}, {BOOKSYNC_MICRO13_FONT_ID, 13, EpdFontFamily::BOLD},
+      {BOOKSYNC_WIDGET_EYEBROW_FONT_ID, 11, EpdFontFamily::BOLD},
+      {BOOKSYNC_WIDGET_ACTION_FONT_ID, 12, EpdFontFamily::BOLD},
+      {BOOKSYNC_SURFACE_CAPTION_FONT_ID, 12, EpdFontFamily::REGULAR},
+      {BOOKSYNC_SURFACE_CAPTION_FONT_ID, 12, EpdFontFamily::BOLD},
+#endif
+  };
+  for (const auto& p : probes) {
+    for (const auto cp : {'t', 'r', '6', '8', 'B', 'm', 'd', '1', 'l', 'I', 'x'})
+      if (!renderer.getFontMap().at(p.font).findGlyphData(cp, p.style).glyph) std::_Exit(80);
+    if (!renderer.getFontMap().at(p.font).findGlyphData(0x03B4, p.style).glyph) std::_Exit(81);
+    for (const auto pair : {std::pair{"t", "r"}, {"6", "δ"}, {"8", "B"}, {"rn", "m"}, {"cl", "d"}, {"1", "l"}})
+      if (probeBits(p.font, pair.first, p.style) == probeBits(p.font, pair.second, p.style)) std::_Exit(82);
+    probeBits(p.font, "x", p.style);
+    int top = 64, bottom = 0, maxStem = 0;
+    for (int x = 36; x < 84; ++x) {
+      int stem = 0;
+      for (int y = 36; y < 64; ++y) {
+        if (renderer.isPixelBlack(x, y)) { top = std::min(top, y); bottom = std::max(bottom, y); ++stem; }
+      }
+      maxStem = std::max(maxStem, stem);
+    }
+    if (bottom - top + 1 < (p.pixels <= 10 ? 4 : 5) || maxStem < 2) std::_Exit(83);
+    probeBits(p.font, "t", p.style);
+    int crossbar = 0, vertical = 0;
+    for (int y = 36; y < 64; ++y) {
+      int row = 0;
+      for (int x = 36; x < 84; ++x) row += renderer.isPixelBlack(x, y);
+      crossbar = std::max(crossbar, row);
+    }
+    for (int x = 36; x < 84; ++x) {
+      int stem = 0;
+      for (int y = 36; y < 64; ++y) stem += renderer.isPixelBlack(x, y);
+      vertical = std::max(vertical, stem);
+    }
+    if (crossbar < 3 || vertical < 4) std::_Exit(84);
+    std::printf("Small text: %dpx style=%d xheight=%d t-stem=%d crossbar=%d distinct PASS\n",
+                p.pixels, int(p.style), bottom - top + 1, vertical, crossbar);
+  }
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+  const auto& digits = renderer.getFontMap().at(BOOKSYNC_CLOCK_FONT_ID);
+  for (uint32_t cp = '0'; cp <= ':'; ++cp) if (!digits.findGlyphData(cp, EpdFontFamily::BOLD).glyph) std::_Exit(85);
+  if (digits.findGlyphData('A', EpdFontFamily::BOLD).glyph || !kit::clockDigits("12:34") || kit::clockDigits("unknown")) std::_Exit(86);
+  const auto digit = digits.getGlyphData('6', EpdFontFamily::BOLD);
+  if (digit.glyph->height < 24 || digit.glyph->height > 27) std::_Exit(87);
+#endif
+  // Export native pixels for review. X3 renders its active caption/meta roles;
+  // rich-widget micro text and the clock remain capability-excluded.
+  const auto dumpProbe = [&](const char* name) {
+    const auto dir = std::filesystem::path(out) / "legibility";
+    std::filesystem::create_directories(dir);
+    FILE* image = std::fopen((dir / name).c_str(), "wb");
+    if (!image) std::_Exit(88);
+    std::fprintf(image, "P5\n480 400\n255\n");
+    for (int y = 0; y < 400; ++y) for (int x = 0; x < 480; ++x)
+      std::fputc(renderer.isPixelBlack(x,y) ? 0 : 255, image);
+    std::fclose(image);
+  };
+  renderer.clearScreen();
+  unsigned n = 0;
+  for (const auto& p : probes) {
+    char heading[32]; std::snprintf(heading, sizeof(heading), "%dpx %s", p.pixels, p.style == EpdFontFamily::BOLD ? "bold" : "regular");
+    renderer.drawText(BOOKSYNC_CAPTION_FONT_ID, 8, 4 + n * 24, heading);
+    int x = 120;
+    const auto* cursor = reinterpret_cast<const unsigned char*>("t r 6 δ 8 B rn m cl d 1 l I");
+    while (*cursor) x += renderer.drawScaledCodepoint(p.font, utf8NextCodepoint(&cursor), p.style, x, 20 + n * 24, 256);
+    ++n;
+  }
+  dumpProbe("probe.pgm");
+  renderer.clearScreen();
+  n = 0;
+  for (const int pixels : {10, 11, 12, 13, 14}) {
+    const auto face = kit::sansFace(pixels);
+    int x = 12;
+    const auto* cursor = reinterpret_cast<const unsigned char*>("186 h known · 14 unknown dates · known total");
+    while (*cursor) x += renderer.drawScaledCodepoint(face.id, utf8NextCodepoint(&cursor), EpdFontFamily::REGULAR, x, 30 + n * 36, 256);
+    ++n;
+  }
+  dumpProbe("year-text-fixture.pgm");
   const char* names[] = {"header-footer", "rows", "actions-stacked", "actions-pair", "type", "sections"};
   std::filesystem::create_directories(out);
   for (unsigned i = 0; i < 6; ++i) {

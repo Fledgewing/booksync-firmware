@@ -28,6 +28,7 @@ parser.add_argument("--force-autohint", dest="force_autohint", action="store_tru
 parser.add_argument("--pnum", dest="pnum", action="store_true", help="Use proportional numerals (pnum OpenType feature) instead of default tabular figures. Reduces visual gaps between digits in running prose.")
 parser.add_argument("--darken-aa", dest="darken_aa", action="store_true", help="Use darker 2-bit anti-aliasing thresholds for reader fonts.")
 parser.add_argument("--dpi", type=int, default=150, help="Rasterization DPI; retained faces default to 150.")
+parser.add_argument("--monochrome", action="store_true", help="Native hinted 1-bit glyphs; opt-in for tiny UI text.")
 parser.add_argument("--bw-threshold", type=int, choices=range(1, 16), default=2, help="1-bit coverage threshold (1..15); default 2 preserves existing faces.")
 parser.add_argument("--codepoints-file", help="Intersect requested intervals with a JSON codepoints list (UI subsets only).")
 parser.add_argument("--no-default-intervals", action="store_true", help="Export only explicitly requested intervals, without default characters or controls.")
@@ -52,6 +53,8 @@ size = args.size
 font_name = args.name
 aa_thresholds = (3, 6, 10) if args.darken_aa else (4, 8, 12)
 load_flags = freetype.FT_LOAD_RENDER | freetype.FT_LOAD_NO_BITMAP
+if args.monochrome:
+    load_flags |= freetype.FT_LOAD_FORCE_AUTOHINT | freetype.FT_LOAD_TARGET_MONO
 if args.force_autohint:
     load_flags |= freetype.FT_LOAD_FORCE_AUTOHINT
 
@@ -383,7 +386,13 @@ for i_start, i_end in intervals:
         # Build out 4-bit greyscale bitmap
         pixels4g = []
         px = 0
-        for i, v in enumerate(bitmap.buffer):
+        # MONO rows are byte-padded. Expand by pitch before the existing
+        # packed output path; treating this as coverage bytes loses stems.
+        buffer = bitmap.buffer
+        if bitmap.pixel_mode == freetype.FT_PIXEL_MODE_MONO:
+            buffer = [255 if buffer[y * bitmap.pitch + x // 8] & (0x80 >> (x % 8)) else 0
+                      for y in range(bitmap.rows) for x in range(bitmap.width)]
+        for i, v in enumerate(buffer):
             y = i / bitmap.width
             x = i % bitmap.width
             if x % 2 == 0:

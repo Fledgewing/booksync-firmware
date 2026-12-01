@@ -86,3 +86,15 @@
 #include <builtinFonts/booksync_widget_eyebrow_semibold.h>
 #include <builtinFonts/booksync_widget_action_semibold.h>
 #endif
+
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+#include <builtinFonts/booksync_micro9_regular.h>
+#include <builtinFonts/booksync_micro9_bold.h>
+#include <builtinFonts/booksync_micro10_regular.h>
+#include <builtinFonts/booksync_micro10_bold.h>
+#include <builtinFonts/booksync_micro11_regular.h>
+#include <builtinFonts/booksync_micro11_bold.h>
+#include <builtinFonts/booksync_micro13_regular.h>
+#include <builtinFonts/booksync_micro13_bold.h>
+#include <builtinFonts/booksync_clock_semibold.h>
+#endif

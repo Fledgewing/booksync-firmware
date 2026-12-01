@@ -234,3 +234,27 @@ both .series-title and .dialog strong. The native Liberation Sans Bold 700
 therefore matches the specimen's resolved bold weight; it is not an exemption
 for rendering regular text. The pinned CSS and CDP font receipts accompany
 this audit's capture artifacts.
+
+### Tiny-panel legibility
+
+Small Inter roles are rendered at their native CSS pixel sizes with FreeType's
+monochrome auto-hinter, then stored in the existing packed 1-bit format. This
+preserves the t crossbar, digit counters and one-pixel stems; it does not rescale
+an 18px/12px bitmap. The converter unpacks FreeType's byte-padded MONO rows by
+pitch before packing the renderer's continuous bits. This option is opt-in;
+reader font rasterization is unchanged. Caption 12px, value/back 14px and
+Library caption 12px use it too. Native 9/10/11/13px regular/bold faces and the
+34px semibold clock are S3-only; X3 clamps legacy micro requests to its native
+12px caption, preserving its reserve. All faces use the copy-derived subset;
+probe delta is explicitly included and clock contains only 0123456789:.
+
+There are five new fixed S3 font-registry entries and immutable flash bitmaps,
+with no per-paint allocation or additional framebuffer. X3 has no new entries.
+The actual-render presentation scenario compares t/r, 6/delta, 8/B, rn/m,
+cl/d and 1/l, checks x-height and t stem/crossbar, and exports review probes.
+The Year text fixture on X3 is a typography test, not an enabled rich widget.
+
+For eventual hardware verification (not performed by this task): open Home's
+Year in reading and overview clock on Pro/Classic, check 186 h known, unknown
+dates and known total at normal viewing distance; on X3 inspect Library row
+metadata and the full page footer. No cache reset is needed for built-in fonts.

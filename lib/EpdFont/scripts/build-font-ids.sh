@@ -71,3 +71,10 @@ for id in \
   UI_10_FONT_ID UI_12_FONT_ID SMALL_FONT_ID BOOKSYNC_BODY_FONT_ID BOOKSYNC_CAPTION_FONT_ID BOOKSYNC_LABEL_FONT_ID BOOKSYNC_WIDGET_LABEL_FONT_ID BOOKSYNC_WIDGET_TITLE_FONT_ID BOOKSYNC_WIDGET_EYEBROW_FONT_ID BOOKSYNC_WIDGET_ACTION_FONT_ID BOOKSYNC_VALUE_FONT_ID BOOKSYNC_TITLE_FONT_ID BOOKSYNC_SERIF_FONT_ID BOOKSYNC_SURFACE_FONT_ID BOOKSYNC_SURFACE_BUTTON_FONT_ID BOOKSYNC_DIALOG_FONT_ID BOOKSYNC_ROW_FONT_ID BOOKSYNC_BACK_FONT_ID BOOKSYNC_SURFACE_CAPTION_FONT_ID SERIES_NUMBER_FONT_ID; do
   echo "static_assert(${id} != 0, \"Font ID collision with sentinel\");"
 done
+
+# Native rich-widget micro text and clock, excluded from C3 registration.
+emit_hash_define BOOKSYNC_MICRO9_FONT_ID ./booksync_micro9_regular.h ./booksync_micro9_bold.h
+emit_hash_define BOOKSYNC_MICRO10_FONT_ID ./booksync_micro10_regular.h ./booksync_micro10_bold.h
+emit_hash_define BOOKSYNC_MICRO11_FONT_ID ./booksync_micro11_regular.h ./booksync_micro11_bold.h
+emit_hash_define BOOKSYNC_MICRO13_FONT_ID ./booksync_micro13_regular.h ./booksync_micro13_bold.h
+emit_hash_define BOOKSYNC_CLOCK_FONT_ID ./booksync_clock_semibold.h

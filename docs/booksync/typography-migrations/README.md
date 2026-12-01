@@ -73,3 +73,13 @@ Its CSS `.status-time` is 600, while its consumer used the generic caption Bold
 700 directly. Measure, align and paint that time with the shared WidgetAction
 12px semibold role. Keep the battery caption regular. This consumer adapter is
 absent from main; the patch is applied only to the local #125 validation stack.
+
+## Native small text and clock
+
+After stacking #125 `ecbd1530d`, apply `pr125-native-small-text.patch`. It replaces
+its local 12px-caption downsampling with the shared native pixel resolver and
+keeps its complete-ink baseline fitting. Year main captions and month labels
+are 10px, expanded detail 12px, and expanded legend 11px, matching f40w CSS.
+The clock uses the shared 34px semibold digits/colon-only subset, including
+CSS -0.04em tracking. Unknown clock states retain the general text face.
+Apply only in the consumer after rebasing; verification uses a scratch branch.

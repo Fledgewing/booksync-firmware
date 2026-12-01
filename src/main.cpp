@@ -332,6 +332,17 @@ EpdFontFamily booksyncTitleFamily = EpdFontFamily(&booksyncTitleBold, &booksyncT
 EpdFontFamily booksyncSurfaceButtonFamily = EpdFontFamily(&booksyncSurfaceButtonBold, &booksyncSurfaceButtonBold)
                                               .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+// Fixed startup registrations only; bitmap storage is immutable flash.
+EpdFont booksyncMicro9Regular(&booksync_micro9_regular), booksyncMicro9Bold(&booksync_micro9_bold);
+EpdFontFamily booksyncMicro9Family(&booksyncMicro9Regular, &booksyncMicro9Bold);
+EpdFont booksyncMicro10Regular(&booksync_micro10_regular), booksyncMicro10Bold(&booksync_micro10_bold);
+EpdFontFamily booksyncMicro10Family(&booksyncMicro10Regular, &booksyncMicro10Bold);
+EpdFont booksyncMicro11Regular(&booksync_micro11_regular), booksyncMicro11Bold(&booksync_micro11_bold);
+EpdFontFamily booksyncMicro11Family(&booksyncMicro11Regular, &booksyncMicro11Bold);
+EpdFont booksyncMicro13Regular(&booksync_micro13_regular), booksyncMicro13Bold(&booksync_micro13_bold);
+EpdFontFamily booksyncMicro13Family(&booksyncMicro13Regular, &booksyncMicro13Bold);
+EpdFont booksyncClockSemiBold(&booksync_clock_semibold);
+EpdFontFamily booksyncClockFamily(&booksyncClockSemiBold, &booksyncClockSemiBold);
 EpdFont booksyncWidgetTitleBold(&booksync_widget_title_bold);
 EpdFontFamily booksyncWidgetTitleFamily = EpdFontFamily(&booksyncWidgetTitleBold, &booksyncWidgetTitleBold)
                                             .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
@@ -1466,6 +1477,11 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(BOOKSYNC_TITLE_FONT_ID, booksyncTitleFamily);
   renderer.insertFont(BOOKSYNC_SURFACE_BUTTON_FONT_ID, booksyncSurfaceButtonFamily);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+  renderer.insertFont(BOOKSYNC_MICRO9_FONT_ID, booksyncMicro9Family);
+  renderer.insertFont(BOOKSYNC_MICRO10_FONT_ID, booksyncMicro10Family);
+  renderer.insertFont(BOOKSYNC_MICRO11_FONT_ID, booksyncMicro11Family);
+  renderer.insertFont(BOOKSYNC_MICRO13_FONT_ID, booksyncMicro13Family);
+  renderer.insertFont(BOOKSYNC_CLOCK_FONT_ID, booksyncClockFamily);
   renderer.insertFont(BOOKSYNC_SURFACE_FONT_ID, booksyncSurfaceFamily);
   renderer.insertFont(BOOKSYNC_SERIF_FONT_ID, booksyncSerifFamily);
   renderer.insertFont(BOOKSYNC_WIDGET_LABEL_FONT_ID, booksyncWidgetLabelFamily);
