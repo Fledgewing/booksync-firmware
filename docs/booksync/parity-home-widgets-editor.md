@@ -331,3 +331,9 @@ Back/Home, check long reasons beside Retry, and exercise Add/Keep/Remove/Reset.
 On X3 open Settings → Home widgets, inspect separator rows/prose hints, select Shelf
 and cancel removal, then test reset and failed-save recovery. No EPUB cache reset
 is needed. No physical device was accessed in this pass.
+
+The final image pass caught pointed SDK-rounded page dots and generic time-card
+error copy. Page indicators now use 16 bytes of constant, cell-centred circular
+masks in the S3-only header path. Clock, Moon and Glyph use the same complete
+widget-data error wording as the approved strips. The current footer tab uses
+the approved bold caption face. These changes add no runtime allocation.

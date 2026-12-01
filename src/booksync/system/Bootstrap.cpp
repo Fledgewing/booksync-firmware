@@ -350,7 +350,8 @@ class ShellActivity final : public Activity {
     const int hintWidth = renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, tr(STR_HOME_TAP_CARD_COVER));
     const int homeWidth =
         std::min(safe.width / 3,
-                 renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, widgets ? pageLabel(widgets->page()) : tr(STR_HOME)));
+                 renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, widgets ? pageLabel(widgets->page()) : tr(STR_HOME),
+                                       EpdFontFamily::BOLD));
     const int backWidth = renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, tr(STR_BACK));
     // Match the approved space-between footer captions.
     const int homeX = safe.x + 18 + hintWidth + (safe.width - 36 - hintWidth - homeWidth - backWidth) / 2;
@@ -1435,6 +1436,8 @@ class ShellActivity final : public Activity {
                      ? (kind == WidgetKind::Clock  ? tr(STR_HOME_CLOCK_EMPTY)
                         : kind == WidgetKind::Moon ? tr(STR_HOME_MOON_EMPTY)
                                                    : tr(STR_HOME_GLYPH_EMPTY))
+                 : view.viewState == WidgetState::Error || view.viewState == WidgetState::Oversize
+                     ? tr(STR_HOME_WIDGET_DATA_ERROR)
                      : stateText(view.viewState);
           break;
       }
@@ -4816,13 +4819,16 @@ class ShellActivity final : public Activity {
                       true);
       if (battery.percentKnown && battery.percent <= 100)
         renderer.fillRect(header.x + header.width - 14, header.y + 5, 6, 3, Black);
-      // Match the mockup's page indicators without relying on symbol fallback.
+      // Cell-centred circles keep a flat circular cap at this small size.
+      // Integer-centred rounded rectangles produce pointed, diamond-like dots.
+      static constexpr uint8_t filledDot[] = {0x3c, 0x7e, 0xff, 0xff, 0xff, 0xff, 0x7e, 0x3c};
+      static constexpr uint8_t outlineDot[] = {0x3c, 0x42, 0x81, 0x81, 0x81, 0x81, 0x42, 0x3c};
       for (int dot = 0; dot < 3; ++dot) {
         const int x = header.x + header.width - 53 + dot * 16;
-        if (widgets && widgets->page().page == dot)
-          renderer.fillRoundedRect(x, header.y + 33, 9, 9, 4, Black);
-        else
-          renderer.drawRoundedRect(x, header.y + 33, 9, 9, 1, 4, true);
+        const auto* rows = widgets && widgets->page().page == dot ? filledDot : outlineDot;
+        for (int row = 0; row < 8; ++row)
+          for (int col = 0; col < 8; ++col)
+            if (rows[row] & (1u << col)) renderer.drawPixel(x + col, header.y + 33 + row);
       }
       renderer.drawLine(header.x, header.y + 54, header.x + header.width, header.y + 54);
     } else
@@ -4919,7 +4925,7 @@ class ShellActivity final : public Activity {
       paintWidgetText(slots.hintX, slots.textY, footer.width / 2 - 24, 18, tr(STR_HOME_TAP_CARD_COVER), true,
                       BOOKSYNC_CAPTION_FONT_ID, 256);
       paintWidgetText(slots.home.x + 10, slots.textY, slots.home.width - 10, 18,
-                      widgets ? pageLabel(widgets->page()) : tr(STR_HOME), true, BOOKSYNC_CAPTION_FONT_ID, 256);
+                      widgets ? pageLabel(widgets->page()) : tr(STR_HOME), true, BOOKSYNC_CAPTION_FONT_ID, 256, true);
       paintWidgetText(slots.back.x + 12, slots.textY, slots.back.width - 12, 18, tr(STR_BACK), true,
                       BOOKSYNC_CAPTION_FONT_ID, 256);
 
