@@ -14,4 +14,7 @@ for row in spec['rows']:
 for state in ['main','empty','off','unsupported','stale','oversize']:
     row=next(r for r in spec['rows'] if r['id']=='f40w/booklist/'+state)
     assert '/smart-scope-classic/' in row['after']['classic']['path']
+for row in spec['rows']:
+    if row['id'].startswith('f40w/recommended/'):
+        assert row['after']['classic']['path'].endswith('-recommended-focused.pgm'),row['id']
 print('202 rows: every X4 specimen has a mapped real Classic counterpart')

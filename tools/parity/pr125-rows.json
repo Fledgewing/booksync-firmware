@@ -4370,7 +4370,7 @@
           "note": ""
         },
         "classic": {
-          "path": "after/x4-classic-simulator/personal-cards-classic/known.pgm",
+          "path": "after/x4-classic-simulator/personal-cards-classic/known-recommended-focused.pgm",
           "note": ""
         },
         "x3": {
@@ -4404,7 +4404,7 @@
           "note": ""
         },
         "classic": {
-          "path": "after/x4-classic-simulator/personal-cards-classic/empty.pgm",
+          "path": "after/x4-classic-simulator/personal-cards-classic/empty-recommended-focused.pgm",
           "note": ""
         },
         "x3": {
@@ -4439,7 +4439,7 @@
           "note": ""
         },
         "classic": {
-          "path": "after/x4-classic-simulator/personal-cards-classic/off.pgm",
+          "path": "after/x4-classic-simulator/personal-cards-classic/off-recommended-focused.pgm",
           "note": ""
         },
         "x3": {
@@ -4474,7 +4474,7 @@
           "note": ""
         },
         "classic": {
-          "path": "after/x4-classic-simulator/personal-cards-classic/unsupported.pgm",
+          "path": "after/x4-classic-simulator/personal-cards-classic/unsupported-recommended-focused.pgm",
           "note": ""
         },
         "x3": {
@@ -4509,7 +4509,7 @@
           "note": ""
         },
         "classic": {
-          "path": "after/x4-classic-simulator/personal-cards-classic/stale.pgm",
+          "path": "after/x4-classic-simulator/personal-cards-classic/stale-recommended-focused.pgm",
           "note": ""
         },
         "x3": {
@@ -4544,7 +4544,7 @@
           "note": ""
         },
         "classic": {
-          "path": "after/x4-classic-simulator/personal-cards-classic/oversize.pgm",
+          "path": "after/x4-classic-simulator/personal-cards-classic/oversize-recommended-focused.pgm",
           "note": ""
         },
         "x3": {
