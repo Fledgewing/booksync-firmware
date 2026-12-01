@@ -545,6 +545,10 @@ class ShellActivity final : public Activity {
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
     highlightLine(rect, cell, caption, false, SMALL_FONT_ID, false, 160);
   }
+  void paintRetryBorder(Rect rect, WidgetCell cell) const {
+    if (cell.width > 0 && cell.height > 0)
+      renderer.drawRoundedRect(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height, 1, 6, true);
+  }
   void paintHighlightWidget(uint8_t index, Rect rect, bool selected) const {
     if constexpr (!BOOKSYNC_WIDGET_HIGHLIGHT) return;
     const auto* value = widgets->highlightCard(index);
@@ -570,6 +574,7 @@ class ShellActivity final : public Activity {
                             : state == PersonalCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
                                                                       : tr(STR_HOME_WIDGET_DATA_ERROR);
       highlightExcerpt(rect, drawing.message, message, SMALL_FONT_ID, 224);
+      paintRetryBorder(rect, drawing.retryTarget);
       if (drawing.retryTarget.width) highlightLine(rect, widgetRetryLabel(drawing.retryTarget), tr(STR_RETRY));
       return;
     }
@@ -1013,6 +1018,7 @@ class ShellActivity final : public Activity {
     const auto state = value ? widgets::Sync::syncState(*value) : TimeCardState::Unavailable;
     for (uint8_t i = 0; i < drawing.count; ++i) {
       const auto& mark = drawing.marks[i];
+      if (mark.line == widgets::SyncLine::Retry) paintRetryBorder(rect, mark.cell);
       const auto c = mark.line == widgets::SyncLine::Retry ? widgetRetryLabel(mark.cell) : mark.cell;
       char caption[96]{};
       const char* text = caption;
@@ -1181,6 +1187,7 @@ class ShellActivity final : public Activity {
     const auto state = value ? widgets::QuickControls::controlsState(*value) : TimeCardState::Unavailable;
     if (state != TimeCardState::Ready) {
       deviceMessage(rect, drawing.message, deviceStateText(state, false));
+      paintRetryBorder(rect, drawing.retryTarget);
       deviceText(rect, widgetRetryLabel(drawing.retryTarget), tr(STR_RETRY));
       return;
     }
@@ -1246,6 +1253,7 @@ class ShellActivity final : public Activity {
                    EpdFontFamily::REGULAR, false, 192);
       } else
         deviceMessage(rect, drawing.message, deviceStateText(state, true));
+      paintRetryBorder(rect, drawing.retryTarget);
       deviceText(rect, widgetRetryLabel(drawing.retryTarget), tr(STR_RETRY));
       paintAge();
       return;
@@ -1364,6 +1372,7 @@ class ShellActivity final : public Activity {
     }
     for (uint8_t i = 0; i < drawing.count; ++i) {
       const auto& mark = drawing.marks[i];
+      if (mark.line == widgets::TimeLine::Retry) paintRetryBorder(rect, mark.cell);
       const auto c = mark.line == widgets::TimeLine::Retry ? widgetRetryLabel(mark.cell) : mark.cell;
       char caption[96]{};
       const char* text = caption;

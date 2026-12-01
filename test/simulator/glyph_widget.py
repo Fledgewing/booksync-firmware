@@ -28,6 +28,10 @@ with tempfile.TemporaryDirectory(prefix='booksync-glyph-widget-', dir=out) as di
     scenes = ('x3-off',) if profile == 'simulator-X3' else ('known', 'empty', 'not-saved', 'off', 'unsupported', 'oversize', 'unavailable', 'stale')
     for scene in scenes:
         assert (out / f'{scene}.pgm').stat().st_size > 1000, scene
+    if profile != "simulator-X3":
+        from state_chrome_pixels import assert_retry_border
+        for box in [(12, 70, 236, 178)]:
+            assert_retry_border(out / "oversize.pgm", box)
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     (out / 'metrics.json').write_text(json.dumps({'elapsed_seconds': elapsed,
         'native_peak_rss_bytes': rss if sys.platform == 'darwin' else rss * 1024,

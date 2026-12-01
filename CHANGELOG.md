@@ -31,6 +31,8 @@
 
 - This week now shows the rolling seven days ending today. Graphical Home covers retain quiet four-level grayscale through the shared Library image pipeline, preserving small cover lettering.
 
+- Restore the inset Retry button border on highlight, device, sync, and time widgets.
+
 - Light retains saved age with a device-unavailable reason, names its zero-percent off state, and has focused Classic parity captures.
 
 - Highlight attribution keeps one Saved highlight label and an inline Open book link, with saved chapter metadata only when it exists.

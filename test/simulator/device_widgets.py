@@ -35,6 +35,10 @@ with tempfile.TemporaryDirectory(prefix='booksync-device-widgets-', dir=out) as 
             assert sum(data[181*480+x]<128 for x in range(30,210))>=170, 'Classic Light needs an external rounded focus outline'
         data=(out/'stale-light-focused.pgm').read_bytes().split(b'\n',3)[3]
         assert any(data[y*480+x]<128 for y in range(272,286) for x in range(24,180)), 'unsupported Light must retain saved age'
+    if profile != "simulator-X3":
+        from state_chrome_pixels import assert_retry_border
+        for box in [(12, 70, 468, 178), (12, 186, 236, 294)]:
+            assert_retry_border(out / "oversize.pgm", box)
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     (out / 'metrics.json').write_text(json.dumps({'elapsed_seconds': elapsed,
         'native_peak_rss_bytes': rss if sys.platform == 'darwin' else rss * 1024,
