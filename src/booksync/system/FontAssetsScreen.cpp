@@ -32,7 +32,9 @@ bool fontCatalog(void*, uint16_t page, FontAssetsView& v) {
   const auto& registry = sdFontSystem.registry();
   if (registry.lastDiscoveryFailed()) return false;
   const auto& families = registry.getFamilies();
-  v.total = 2 + families.size();
+  const bool includeSans =
+      families.empty() || (!SETTINGS.sdFontFamilyName[0] && SETTINGS.fontFamily == CrossPointSettings::LEXENDDECA);
+  v.total = 1 + unsigned(includeSans) + families.size();
   v.catalog = registry.revision();
   v.count = 0;
   v.bookFonts = SETTINGS.publisherFonts;
@@ -41,18 +43,19 @@ bool fontCatalog(void*, uint16_t page, FontAssetsView& v) {
   for (unsigned i = start; i < v.total && v.count < v.rows.size(); ++i) {
     auto& row = v.rows[v.count++];
     row = {};
-    row.key = i;
-    const char* name = i == 0   ? tr(STR_C4_BUILTIN_SERIF)
-                       : i == 1 ? tr(STR_C4_BUILTIN_SANS)
-                                : families[i - 2].name.c_str();
+    const bool builtin = i == 0 || (includeSans && i == 1);
+    const unsigned family = i - 1 - unsigned(includeSans);
+    row.key = builtin ? i : family + 2;
+    const char* name =
+        builtin ? (i == 0 ? tr(STR_C4_BUILTIN_SERIF) : tr(STR_C4_BUILTIN_SANS)) : families[family].name.c_str();
     size_t length = std::min(std::strlen(name), row.name.size() - 1);
     while (length && (static_cast<unsigned char>(name[length]) & 0xc0) == 0x80) --length;
     std::memcpy(row.name.data(), name, length);
     row.name[length] = 0;
     row.selected =
         SETTINGS.sdFontFamilyName[0]
-            ? i >= 2 && families[i - 2].name == SETTINGS.sdFontFamilyName
-            : i < 2 && SETTINGS.fontFamily == (i == 0 ? CrossPointSettings::BITTER : CrossPointSettings::LEXENDDECA);
+            ? !builtin && families[family].name == SETTINGS.sdFontFamilyName
+            : builtin && SETTINGS.fontFamily == (i == 0 ? CrossPointSettings::BITTER : CrossPointSettings::LEXENDDECA);
     if (row.selected) v.picked = v.count - 1;
   }
   return true;
@@ -171,7 +174,7 @@ class FontAssetsActivity final : public Activity {
     bindFontAssetAccess({&fonts, [](void* c) { return static_cast<FontAssets*>(c)->fontView(); },
                          [](void* c, FontAssetRequest r) { return static_cast<FontAssets*>(c)->submitFonts(r); }});
     memo = homeLibrary().fontAssetsView();
-    focus = memo.count;
+    focus = 0;
     requestUpdate();
   }
   void onExit() override {

@@ -27,12 +27,15 @@ inline bool tick() {
   if (!out) return false;
   static unsigned frame = 0, stage = 0, wait = 0;
   static uint64_t retiredEpoch = 0;
-  static bool reopened = false, cancelledWarm = false, errorCaptured = false;
+  static bool reopened = false, cancelledWarm = false, errorCaptured = false, listCaptured = false;
   static uint8_t beforeFamily = 0;
   mappedInputManager.simulatorClearInputFrame();
   auto key = [](MappedInputManager::Button b) { mappedInputManager.simulatorInjectRelease(b); };
   auto f = frame++;
-  if (f == 0) showHome(renderer, mappedInputManager, HalDisplay::FULL_REFRESH);
+  if (f == 0) {
+    settingsControlScenario::seedFixture();
+    showHome(renderer, mappedInputManager, HalDisplay::FULL_REFRESH);
+  }
   if (f == 8) showHomeSettings(renderer, mappedInputManager);
   if (f == 12 || f == 16) key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
   if (f == 20) key(MappedInputManager::Button::Confirm);
@@ -75,7 +78,10 @@ inline bool tick() {
       stage = 9;
       return true;
     }
-    capture(out, "font-assets");
+    if (!listCaptured) {
+      capture(out, "font-assets");
+      listCaptured = true;
+    }
     failNextFontAssetLoad();
     if (press(homeLibrary().fontAssetsView().count)) {
       stage = 2;

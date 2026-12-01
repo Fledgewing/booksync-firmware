@@ -268,7 +268,7 @@ class SettingsSecurityActivity final : public Activity {
       const char* mask[] = {"", "•", "••", "•••", "••••"};
       std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), 1u, tr(STR_C4_CODE));
       kit::row(renderer, f, securityControl(14), f.textDevice ? numbered : tr(STR_C4_CODE),
-               mask[memo.entered <= 4 ? memo.entered : 0]);
+               mask[memo.entered > 0 && memo.entered <= 4 ? memo.entered : 4]);
       if (f.touch) {
         const int dock = f.area.y + f.area.height - f.unit(208);
         renderer.drawLine(f.area.x, dock, f.area.x + f.area.width - 1, dock);
@@ -295,13 +295,13 @@ class SettingsSecurityActivity final : public Activity {
         const int edgeTop = top + f.unit(76), edgeBottom = top + f.unit(136);
         for (int x = c.x; x < c.x + c.width; x += f.unit(8)) {
           const int end = std::min(x + f.unit(4), c.x + c.width - 1);
-          renderer.drawLine(x, edgeTop, end, edgeTop);
-          renderer.drawLine(x, edgeBottom, end, edgeBottom);
+          renderer.fillRect(x, edgeTop, end - x + 1, 2);
+          renderer.fillRect(x, edgeBottom - 1, end - x + 1, 2);
         }
         for (int y = edgeTop; y <= edgeBottom; y += f.unit(8)) {
           const int end = std::min(y + f.unit(4), edgeBottom);
-          renderer.drawLine(c.x, y, c.x, end);
-          renderer.drawLine(c.x + c.width - 1, y, c.x + c.width - 1, end);
+          renderer.fillRect(c.x, y, 2, end - y + 1);
+          renderer.fillRect(c.x + c.width - 2, y, 2, end - y + 1);
         }
         for (uint8_t d = 0; d < 4; ++d) {
           char digit[2] = {char('0' + candidate), 0};

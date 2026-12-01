@@ -31,7 +31,7 @@ inline bool tick() {
   static unsigned stage = 0, wait = 0, letter = 0, round = 0;
   static uint32_t page = 0, matchPage = 0;
   static ReaderToolsView v;
-  static bool dictionaryCaptured = false, matchesCaptured = false;
+  static bool dictionaryCaptured = false, matchesCaptured = false, entryCaptured = false;
   mappedInputManager.simulatorClearInputFrame();
   auto back = []() { mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back); };
   if (wait) {
@@ -207,7 +207,7 @@ inline bool tick() {
   }
   if (stage == 16) {
     expect(S::SearchEntry);
-    const char* word = round == 5 ? "zzzz" : "lantern";
+    const char* word = "lantern";
     if (letter < std::strlen(word)) {
       const auto* k = std::strchr("qwertyuiopasdfghjkl zxcvbnm", word[letter]);
       if (press(3 + unsigned(k - "qwertyuiopasdfghjkl zxcvbnm"))) {
@@ -216,11 +216,33 @@ inline bool tick() {
       }
       return true;
     }
-    capture(out, "search-entry");
-    if (round == 6) simulateReaderToolFault(1);
-    if (press(1)) {
-      stage = 17;
+    stage = 32;
+    return true;
+  }
+  if (stage == 32) {
+    // Return to the initial q key through real input after entering the sample.
+    if (!entryCaptured) {
+      require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "entry focus fence");
+      if (!mappedInputManager.hasTouch() && readerToolFocus() != 3) {
+        mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+        return true;
+      }
+      capture(out, "search-entry");
+      entryCaptured = true;
     }
+    stage = 33;
+    return true;
+  }
+  if (stage == 33) {
+    require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "search action fence");
+    if (!mappedInputManager.hasTouch() && readerToolFocus() != 1) {
+      const unsigned down = (1 + 33 - readerToolFocus()) % 33;
+      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(
+          down <= 16 ? MappedInputManager::Button::Down : MappedInputManager::Button::Up));
+      return true;
+    }
+    if (round == 6) simulateReaderToolFault(1);
+    if (press(1)) stage = 17;
     return true;
   }
   if (stage == 17) {
@@ -284,6 +306,8 @@ inline bool tick() {
         capture(out, "search-matches");
         matchesCaptured = true;
       }
+      require(v.matchCount == 3 && v.matches[0].page == 18 && v.matches[1].page == 46 && v.matches[2].page == 92,
+              "fixture text has native destination pages 18/46/92");
       require(v.matchCount >= 2 && v.matches[1].page > page, "later exact match has a native page locator");
       matchPage = v.matches[1].page;
       if (press(1)) {
@@ -302,6 +326,13 @@ inline bool tick() {
     require(reader && reader->getScreenshotInfo().currentPage == page, "cancel preserved native page");
     // Re-open the real reader, retiring its retained search session, for independent queries.
     ++round;
+    if (round == 5) {
+      require(Storage.rename("/Books/The Lantern Room.txt", "/Books/With matches.txt"), "retain matching fixture");
+      require(Storage.rename("/Books/No matches.txt", "/Books/The Lantern Room.txt"), "install no-match fixture");
+    } else if (round == 6) {
+      require(Storage.rename("/Books/The Lantern Room.txt", "/Books/No matches.txt"), "retire no-match fixture");
+      require(Storage.rename("/Books/With matches.txt", "/Books/The Lantern Room.txt"), "restore matching fixture");
+    }
     activityManager.goToReader("/Books/The Lantern Room.txt", true);
     stage = 23;
     wait = 10;

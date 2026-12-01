@@ -16,16 +16,16 @@ struct Step {
   bool fail = false;
 };
 // Synthetic code, entered through live input; never captured as plaintext.
-static constexpr Step setup[] = {{0, Scene::Choose, nullptr},
+static constexpr Step setup[] = {{0, Scene::Choose, "pin-new"},
                                  {2, Scene::Choose, nullptr},
                                  {3, Scene::Choose, nullptr},
                                  {4, Scene::Choose, nullptr},
-                                 {5, Scene::Choose, "pin-new"},
-                                 {0, Scene::Repeat, nullptr},
+                                 {5, Scene::Choose, nullptr},
+                                 {0, Scene::Repeat, "pin-repeat"},
                                  {2, Scene::Repeat, nullptr},
                                  {3, Scene::Repeat, nullptr},
                                  {4, Scene::Repeat, nullptr},
-                                 {5, Scene::Repeat, "pin-repeat"},
+                                 {5, Scene::Repeat, nullptr},
                                  {0, Scene::Settings, "pin-settings-on"},
                                  {14, Scene::Remove, "pin-remove"},
                                  {0, Scene::Settings, nullptr},

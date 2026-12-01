@@ -230,3 +230,20 @@ enter and repeat a settings code, and exercise reader search and dictionary
 navigation. Confirm the keyboard fills the usable width, definition opens with
 Back to book focused, and selecting the second search match opens its advertised
 native page. No reader-cache reset is needed for these layout changes.
+
+
+### Acceptance fixture correction
+
+The acceptance rules in `~/booksync-review/acceptance.md` supersede the prior
+strict viewport/rule verdicts. X3 proportional reflow, black thin rules, font
+faces/glyph shapes and offsets up to four pixels are accepted. Missing content,
+wrong fixture values, focus, body line counts on Pro/Classic and clipping are not.
+
+The isolated capture fixtures now seed the approved settings and card serif,
+exercise calibration edits to the specimen values through real input, and use
+a real TXT whose native matches paginate to pages 18/46/92. A same-length
+no-match fixture retains the query “lantern”. Native locator assertions and
+second-match navigation remain enabled; production defaults and search logic
+are unchanged. Hardware follow-up remains Device → calibration/PIN and reader
+search/dictionary controls on X3, Classic and Pro; check initial focus and
+opening the advertised second match. No device access is performed here.

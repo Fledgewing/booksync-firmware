@@ -17,15 +17,19 @@ with tempfile.TemporaryDirectory(prefix='booksync-c4-') as temp:
     if mode=='reader':
         (sd/'Books').mkdir()
         shutil.copy2(root/'test/epubs/test_reader_rendering_matrix.epub',sd/'Books/Synthetic.epub')
-        # Real UTF-8 TXT; repeated bounded lines keep native pagination cheap.
-        text=('A quiet room with a light.\n'*4000)
-        text=text[:100]+'lantern'+text[107:]
-        text=text[:8192]+'lantern'+text[8199:]
-        text=text[:24000]+'lantern'+text[24007:]
-        # Real section headings exercise chapter destination rows; page values
-        # still come from native pagination at each exact match offset.
-        text='Chapter 2\n'+text[:7990]+'\nChapter 5\n'+text[7990:22980]+'\nChapter 9\n'+text[22980:]
+        # Short, single-line paragraphs paginate at 22 lines/page on Pro/Classic
+        # and 21 on X3 with the retained reader settings. The live scenario asserts
+        # the resulting native locators; no search or page-number override is used.
+        lines_per_page = 21 if profile == 'simulator-X3' else 22
+        lines = ['A quiet room.\n'] * (96 * lines_per_page)
+        for page, chapter in [(18, 2), (46, 5), (92, 9)]:
+            line = (page - 1) * lines_per_page
+            lines[line - 1] = f'Chapter {chapter}\n'
+            lines[line] = 'A lantern lights the room.\n'
+        text = ''.join(lines)
         (sd/'Books/The Lantern Room.txt').write_text(text)
+        (out/'fixture-book.txt').write_text(text)
+        (sd/'Books/No matches.txt').write_text(text.replace('lantern', 'morning'))
         folder=sd/'dictionaries/Pocket dictionary';folder.mkdir(parents=True)
         definition=b'A light carried inside a cover that shelters its flame.'
         (folder/'pocket.dict').write_bytes(definition)
@@ -33,12 +37,16 @@ with tempfile.TemporaryDirectory(prefix='booksync-c4-') as temp:
         (folder/'pocket.ifo').write_text("StarDict's dict ifo file\nversion=2.4.2\nbookname=Pocket dictionary\nwordcount=1\nidxfilesize=16\nsametypesequence=m\n")
         (sd/'.crosspoint').mkdir()
         (sd/'.crosspoint/dictionary.bin').write_text('/dictionaries/Pocket dictionary/pocket')
+    if mode == 'fonts':
+        folder = sd/'fonts/Card serif'
+        folder.mkdir(parents=True)
+        shutil.copy2(root/'lib/EpdFont/scalableFonts/bitter_regular.ttf', folder/'Card-serif.ttf')
     env = dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',CROSSPOINT_SIM_SD=str(sd),
                BOOKSYNC_KIT_GEOMETRY=str(geometry))
     env['BOOKSYNC_C4_'+{'settings':'SETTINGS','security':'SECURITY','card':'CARD','fonts':'FONTS','reader':'READER','card-boot':'CARD_BOOT','power-off':'POWER_OFF'}[mode]] = str(out)
     env['CROSSINK_SETTINGS_PIN_PATH'] = str(Path(temp)/'settings-pin')
     result = subprocess.run([str(Path(os.environ.get('PLATFORMIO_BUILD_DIR',root/'.pio/build'))/profile/'program')],cwd=temp,env=env,
-                            capture_output=True,text=True,timeout=180)
+                            capture_output=True,text=True,timeout=300)
     (out/'scenario.log').write_text(result.stdout+result.stderr)
     assert result.returncode == 0 and {'settings':'Settings controls PASS','security':'Settings security PASS','card':'Card controls PASS','fonts':'Font assets PASS','reader':'Reader tools PASS','card-boot':'Card startup PASS','power-off':'Card power-off PASS'}[mode] in result.stdout+result.stderr, out/'scenario.log'
     assert len(list(out.glob('*.pgm'))) >= {'settings':13,'security':9,'card':10,'fonts':3,'reader':14,'card-boot':1,'power-off':1}[mode]

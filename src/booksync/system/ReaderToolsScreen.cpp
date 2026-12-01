@@ -506,7 +506,9 @@ class ReaderToolsActivity final : public Activity {
       changed = tools.workTools(toolPorts()) || changed;
     homeLibrary().readReaderTools(memo);
     if (before != memo.scene) {
-      focus = memo.scene == S::DictionaryDefinition ? toolRows() : 0;
+      focus = memo.scene == S::DictionaryDefinition || memo.scene == S::DictionaryChange ? toolRows()
+              : toolEntry() && !mappedInput.hasTouch() ? toolRows() + toolActionCount()
+                                                       : 0;
       picked = 0;
       changed = true;
     }

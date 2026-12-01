@@ -115,6 +115,18 @@ class SettingsControlActivity final : public Activity {
         return 1;
     }
   }
+  uint8_t initialFocus() const {
+    switch (panel.scene()) {
+      case Scene::Calibration:
+        return 6;
+      case Scene::CalibrationEdit:
+        return 3;
+      case Scene::CalibrationCorners:
+        return 4;
+      default:
+        return 0;
+    }
+  }
   int previewHeight() const {
     if (panel.scene() == Scene::Calibration) {
       const auto f = frame();
@@ -232,7 +244,7 @@ class SettingsControlActivity final : public Activity {
         }
       case Scene::LightTime: {
         const auto time = panel.field() ? d.lightEnd : d.lightStart;
-        std::snprintf(valueText, sizeof(valueText), tr(STR_C4_NUMBER_FORMAT),
+        std::snprintf(valueText, sizeof(valueText), tr(index ? STR_C4_PADDED_NUMBER_FORMAT : STR_C4_NUMBER_FORMAT),
                       unsigned(time == 0xffff ? 0
                                : index        ? time % 60
                                               : time / 60));
@@ -311,7 +323,7 @@ class SettingsControlActivity final : public Activity {
     }
     const auto before = panel.scene();
     panel.activateControlPanel(index);
-    if (before != panel.scene()) focus = panel.scene() == Scene::Calibration ? 6 : 0;
+    if (before != panel.scene()) focus = initialFocus();
   }
 
  public:
@@ -336,13 +348,13 @@ class SettingsControlActivity final : public Activity {
   void loop() override {
     if (!networkDisplayReady()) return;
     RenderLock lock;
+    const auto before = panel.scene();
     bool changed = workSettingsControls(renderer);
     changed = panel.pollControlsPanel() || changed;
     if (!panel.live()) {
       finish();
       return;
     }
-    const auto before = panel.scene();
     int x = 0, y = 0;
     const bool tap = mappedInput.wasScreenTapped(x, y);
     auto hit = [x, y](Rect r) { return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height; };
@@ -369,7 +381,7 @@ class SettingsControlActivity final : public Activity {
           changed = true;
           break;
         }
-    if (before != panel.scene()) focus = panel.scene() == Scene::Calibration ? 6 : 0;
+    if (before != panel.scene()) focus = initialFocus();
     if (!panel.live())
       finish();
     else if (changed)
@@ -415,29 +427,37 @@ class SettingsControlActivity final : public Activity {
                !f.touch && focus == i);
     }
     if (previewHeight()) {
-      const auto& d = panel.draft();
-      renderer.drawRect(d.edges[3], d.edges[0], renderer.getScreenWidth() - d.edges[3] - d.edges[1],
-                        renderer.getScreenHeight() - d.edges[0] - d.edges[2], 1);
       const Rect r{c.x, rowsTop() + rows() * rowHeight(), c.width, previewHeight()};
       const int left = r.x, right = r.x + r.width - 1;
       const int top = r.y + f.unit(14), bottom = r.y + r.height - f.unit(4);
       for (int x = left; x < right; x += f.unit(8)) {
         const int end = std::min(x + f.unit(4), right);
-        renderer.drawLine(x, top, end, top);
-        renderer.drawLine(x, bottom, end, bottom);
+        renderer.fillRect(x, top, end - x + 1, 2);
+        renderer.fillRect(x, bottom - 1, end - x + 1, 2);
       }
       for (int y = top; y < bottom; y += f.unit(8)) {
         const int end = std::min(y + f.unit(4), bottom);
-        renderer.drawLine(left, y, left, end);
-        renderer.drawLine(right, y, right, end);
+        renderer.fillRect(left, y, 2, end - y + 1);
+        renderer.fillRect(right - 1, y, 2, end - y + 1);
       }
       if (panel.scene() == Scene::Calibration && !f.touch && focus == 5)
         renderer.drawRect(left, top, right - left + 1, bottom - top + 1, 2);
       static constexpr StrId hints[] = {StrId::STR_C4_PREVIEW, StrId::STR_C4_PREVIEW_HELP,
                                         StrId::STR_C4_PREVIEW_CORNERS};
-      for (unsigned line = 0; line < 3; ++line)
-        kit::text(renderer, f, Rect{r.x, r.y + f.unit(26 + line * 18), r.width, f.unit(18)}, I18N.get(hints[line]),
-                  kit::Type::Caption, true);
+      for (unsigned line = 0; line < 3; ++line) {
+        const int y = r.y + f.unit(26 + line * 18);
+        const char* label = I18N.get(hints[line]);
+        kit::text(renderer, f, Rect{r.x, y, r.width, f.unit(18)}, label, kit::Type::Caption, true);
+        if (line == 1) continue;
+        // Draw the specimen's corner marks independently of font glyph coverage.
+        const int width = renderer.getTextWidth(kit::font(kit::Type::Caption), label);
+        const int l = r.x + (r.width - width) / 2 - f.unit(8), rr = r.x + (r.width + width) / 2 + f.unit(8);
+        const int edgeY = y + f.unit(line == 0 ? 4 : 14), dy = f.unit(line == 0 ? 6 : -6);
+        renderer.drawLine(l, edgeY, l + f.unit(6), edgeY);
+        renderer.drawLine(l, edgeY, l, edgeY + dy);
+        renderer.drawLine(rr - f.unit(6), edgeY, rr, edgeY);
+        renderer.drawLine(rr, edgeY, rr, edgeY + dy);
+      }
     }
     const char* labels[2] = {actionLabel(0), actionLabel(1)};
     kit::drawActions(renderer, f, f.actions(actionTop(), controlActionCount()), labels, 0,

@@ -32,6 +32,25 @@ inline void capture(const char* directory, const char* name) {
     for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
   std::fclose(file);
 }
+// Isolated synthetic settings. Production defaults and persisted user files are untouched.
+inline void seedFixture() {
+  if (std::getenv("BOOKSYNC_C4_SETTINGS")) {
+    SETTINGS.refreshFrequency = CrossPointSettings::REFRESH_10;
+    SETTINGS.ruledLines = 1;
+    SETTINGS.longPressBackAction = CrossPointSettings::LONG_MENU_BACK_HOME;
+    SETTINGS.frontlightScheduleEnabled = 1;
+    SETTINGS.frontlightScheduleStart = 19 * 60;
+    SETTINGS.frontlightScheduleEnd = 22 * 60;
+    ScreenInsets insets;
+    insets.edges.fill(0);
+    insets.cornerInsets.fill(0);
+    renderer.setViewableInsets(insets);
+  }
+  if (std::getenv("BOOKSYNC_C4_FONTS")) {
+    SETTINGS.fontFamily = CrossPointSettings::BITTER;
+    SETTINGS.sdFontFamilyName[0] = 0;
+  }
+}
 inline void injectTap(int x, int y) {
 #if CROSSINK_APP_CAP_TOUCH
   mappedInputManager.simulatorInjectTouchDown(x, y);
@@ -51,11 +70,17 @@ struct Step {
 static constexpr Step steps[] = {
     {0, Scene::Display, "display"},
     {0, Scene::Calibration, "calibration"},
-    {0, Scene::CalibrationEdit, "calibration-edit"},
+    {0, Scene::CalibrationEdit, nullptr},
     {2, Scene::CalibrationEdit, nullptr},
+    {2, Scene::CalibrationEdit, nullptr},
+    {-2, Scene::CalibrationEdit, "calibration-edit"},
     {3, Scene::Calibration, nullptr},
-    {4, Scene::CalibrationCorners, "calibration-corners"},
+    {4, Scene::CalibrationCorners, nullptr},
     {3, Scene::CalibrationCorners, nullptr},
+    {3, Scene::CalibrationCorners, nullptr},
+    {1, Scene::CalibrationCorners, nullptr},
+    {3, Scene::CalibrationCorners, nullptr},
+    {-2, Scene::CalibrationCorners, "calibration-corners"},
     {4, Scene::Calibration, nullptr},
     {5, Scene::CalibrationReset, "calibration-reset"},
     {0, Scene::Calibration, nullptr},
@@ -72,6 +97,7 @@ static constexpr Step steps[] = {
     {-1, Scene::Hub, nullptr},
 };
 static constexpr Step lightSteps[] = {{3, Scene::LightSchedule, "light-schedule"},
+                                      {0, Scene::LightSchedule, nullptr},
                                       {0, Scene::LightClock, "light-clock"},
                                       {-1, Scene::Hub, nullptr},
                                       {3, Scene::LightSchedule, nullptr},
@@ -90,7 +116,10 @@ inline bool tick() {
   mappedInputManager.simulatorClearInputFrame();
   auto key = [](MappedInputManager::Button b) { mappedInputManager.simulatorInjectRelease(b); };
   const auto f = frame++;
-  if (f == 0) showHome(renderer, mappedInputManager, HalDisplay::FULL_REFRESH);
+  if (f == 0) {
+    seedFixture();
+    showHome(renderer, mappedInputManager, HalDisplay::FULL_REFRESH);
+  }
   if (f == 8) showHomeSettings(renderer, mappedInputManager);
   if (f == 12 || f == 16) key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
   if (f == 20) key(MappedInputManager::Button::Confirm);
@@ -129,7 +158,18 @@ inline bool tick() {
                                       : noLightSteps[step - regularCount];
   if (sent) {
     require(settingsControlScene() == uint8_t(s.expected), s.name ? s.name : "transition");
-    if (s.name) capture(directory, s.name);
+    if (s.name) {
+      const int initial = s.expected == Scene::CalibrationEdit ? 3 : s.expected == Scene::CalibrationCorners ? 4 : -1;
+      if (!mappedInputManager.hasTouch() && initial >= 0) {
+        require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "editor focus fence");
+        if (settingsControlFocus() != initial) {
+          key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+          wait = 3;
+          return true;
+        }
+      }
+      capture(directory, s.name);
+    }
     sent = false;
     ++step;
     wait = 3;
