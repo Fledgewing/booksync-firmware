@@ -114,6 +114,7 @@ TEST(YearAgoLayout, StaleAgeFitsWithoutCoveringTheSavedStop) {
   widgets::YearAgoDrawing d;
   ASSERT_TRUE(widgets::YearAgo::layoutDated(v, {220, 104}, d));
   EXPECT_EQ(d.datedCaptionCell.y, 80);
+  EXPECT_GE(d.stale.width, 86);
   EXPECT_LT(d.stale.y + d.stale.height, d.book.y);
   EXPECT_EQ(d.retryTarget.width, 0);
 }

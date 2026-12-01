@@ -16,12 +16,10 @@ bool Light::layoutLight(const LightWidget& value, WidgetBox box, LightDrawing& o
   if (box.textOnly || box.width < 212 || box.height < 104) return false;
   out.title = {10, 6, box.width - 42, 18};
   const auto state = lightState(value);
-  if (value.status.stale) out.stale = widgetAgeCell(box, 10, 10, 12);
+  if (value.status.stale) out.stale = {100, 8, box.width - 134, 12};
   if (state == TimeCardState::Ready || state == TimeCardState::Off) {
-    // Keep full-size actions and a clear four-pixel gap before saved age.
-    const int meterY = value.status.stale ? out.stale.y - 9 : 84;
-    const int actionY = value.status.stale ? meterY - 53 : 30;
-    if (actionY < 24) out.title.height = 14;
+    // Age uses the spare heading space; actions and meter keep their ready geometry.
+    constexpr int meterY = 84, actionY = 30;
     out.actions[0] = {10, actionY, 50, 50};
     out.actions[1] = {box.width - 60, actionY, 50, 50};
     out.value = {66, actionY, box.width - 132, 50};

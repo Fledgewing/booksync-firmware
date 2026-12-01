@@ -499,3 +499,16 @@ TEST(DeviceDrawing, SavedAgeUsesReservedHeadingSpaceWithoutChangingControls) {
     EXPECT_LE(stale.stale.y + stale.stale.height, stale.actions[n].y);
   }
 }
+
+TEST(DeviceDrawing, LightAgeDoesNotMoveTheReadyActionsOrMeter) {
+  LightWidget value;
+  value.status.state = TimeCardState::Ready;
+  widgets::LightDrawing ready, stale;
+  ASSERT_TRUE(widgets::Light::layoutLight(value, {224, 108}, ready));
+  value.status.stale = true;
+  ASSERT_TRUE(widgets::Light::layoutLight(value, {224, 108}, stale));
+  EXPECT_EQ(ready.actions[0].y, stale.actions[0].y);
+  EXPECT_EQ(ready.meter.y, stale.meter.y);
+  EXPECT_LT(stale.stale.y + stale.stale.height, stale.actions[0].y);
+  EXPECT_GE(stale.stale.width, 90);
+}

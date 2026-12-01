@@ -40,7 +40,7 @@ bool YearAgo::layoutDated(const YearAgoWidget& value, WidgetBox box, YearAgoDraw
     out.days = {15 + width, 49, width, 23};
     out.percent = {20 + width * 2, 49, width, 23};
     out.datedCaptionCell = {10, 80, box.width - 20, 12};
-    if (value.status.stale) out.stale = {110, 8, box.width - 150, 12};
+    if (value.status.stale) out.stale = {102, 8, box.width - 134, 12};
   } else {
     out.message = widgetMessageCell(box, false);
     const auto state = datedState(value);

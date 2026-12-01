@@ -277,3 +277,18 @@ TEST(BatteryGeometry, ExpandedMetricsUseApprovedRowsAndRetainSource) {
   EXPECT_EQ(d.details.height, 125);
   EXPECT_EQ(d.lastCharge.y, 182);
 }
+
+TEST(BatteryGeometry, CompactAgeDoesNotMoveTheEstimateOrSource) {
+  BatteryWidgetValue value;
+  value.state = StatsCardState::Ready;
+  value.percentageKnown = true;
+  value.percentage = 72;
+  widgets::BatteryDrawing ready, stale;
+  ASSERT_TRUE(widgets::Battery::layoutBattery(value, {224, 108}, ready));
+  value.stale = true;
+  ASSERT_TRUE(widgets::Battery::layoutBattery(value, {224, 108}, stale));
+  EXPECT_EQ(ready.estimate.y, stale.estimate.y);
+  EXPECT_EQ(ready.source.y, stale.source.y);
+  EXPECT_LT(stale.saved.y + stale.saved.height, stale.gauge.y);
+  EXPECT_GE(stale.saved.width, 90);
+}

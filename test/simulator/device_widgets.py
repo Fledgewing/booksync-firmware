@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-device-widgets-', dir=out) as 
             data=p.read_bytes().split(b'\n',3)[3]
             assert sum(data[181*480+x]<128 for x in range(30,210))>=170, 'Classic Light needs an external rounded focus outline'
         data=(out/'stale-light-focused.pgm').read_bytes().split(b'\n',3)[3]
-        assert any(data[y*480+x]<128 for y in range(272,286) for x in range(24,180)), 'unsupported Light must retain saved age'
+        assert sum(data[y*480+x]<128 for y in range(194,210) for x in range(112,202)) >= 40, 'Light must retain its saved age in the spare heading space'
     if profile != "simulator-X3":
         from state_chrome_pixels import assert_retry_border
         for box in [(12, 70, 468, 178), (12, 186, 236, 294)]:
@@ -52,3 +52,8 @@ with tempfile.TemporaryDirectory(prefix='booksync-device-widgets-', dir=out) as 
         'projection_requested_allocation_bytes': 0, 'esp32_internal_free_bytes': None,
         'esp32_largest_block_bytes': None, 'esp32_stack_high_water_bytes': None}, indent=2))
 print(f'BookSync Light/Controls {profile}: {len(scenes)} scenes PASS')
+
+if profile == 'x4-pro-simulator':
+    ready = (out / 'known.pgm').read_bytes().split(b'\n', 3)[3]
+    stale = (out / 'stale.pgm').read_bytes().split(b'\n', 3)[3]
+    assert all(ready[y*480+x] == stale[y*480+x] for y in range(216,275) for x in range(22,226)), 'Saved age moved or resized the Light controls/meter'

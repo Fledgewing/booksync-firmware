@@ -421,3 +421,13 @@ TEST(TimeGeometry, ClockAgeHasRoomForTheCompleteCaptionWithoutMovingItsDate) {
   }
   EXPECT_TRUE(found);
 }
+
+TEST(TimeGeometry, MoonForecastKeepsItsReadyRowWhenAgeAppears) {
+  MoonWidget value;
+  value.status.state = TimeCardState::Ready;
+  widgets::TimeDrawing ready, stale;
+  ASSERT_TRUE(widgets::Moon::layoutTime(value, {224, 108}, ready));
+  value.status.stale = true;
+  ASSERT_TRUE(widgets::Moon::layoutTime(value, {224, 108}, stale));
+  for (unsigned i = 0; i < ready.count; ++i) EXPECT_EQ(ready.marks[i].cell.y, stale.marks[i].cell.y);
+}

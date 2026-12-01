@@ -23,7 +23,7 @@ bool Moon::layoutTime(const MoonWidget& timeValue, WidgetBox box, TimeDrawing& o
   out.moon = {10, 36, 54, 54};
   timeLine(out, TimeLine::TimePhase, 76, 30, box.width - 86, 15);
   timeLine(out, TimeLine::Illumination, 76, 46, box.width - 86, 28);
-  timeLine(out, TimeLine::Next, 76, timeValue.status.stale ? 74 : 78, box.width - 86, 12);
+  timeLine(out, TimeLine::Next, 76, 78, box.width - 86, 12);
   if (timeValue.status.stale) timeLine(out, TimeLine::Stale, 10, widgetAgeCell(box).y, box.width - 20, 12);
   return true;
 }

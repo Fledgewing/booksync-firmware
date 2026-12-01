@@ -60,10 +60,7 @@ bool Battery::layoutBattery(const BatteryWidgetValue& batteryValue, WidgetBox bo
     }
     if (batteryValue.stale) {
       out.saved = widgetAgeCell(box);
-      if (!out.expanded) {
-        out.estimate = {10, 61, box.width - 20, 12};
-        out.source = {10, 75, box.width - 20, 11};
-      }
+      if (!out.expanded) out.saved = {100, 8, box.width - 134, 12};
     }
   } else {
     out.message = widgetMessageCell(box, false);
