@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetCopy.h"
 #include "Bootstrap.h"
 
 #include <BitmapHelpers.h>
@@ -558,8 +559,8 @@ class ShellActivity final : public Activity {
     const auto state = value ? widgets::Highlight::highlightState(*value) : PersonalCardState::Unavailable;
     if (state != PersonalCardState::Ready) {
       const char* message = state == PersonalCardState::Empty         ? tr(STR_HOME_HIGHLIGHT_EMPTY)
-                            : state == PersonalCardState::Off         ? tr(STR_HOME_SOURCE_OFF)
-                            : state == PersonalCardState::Unsupported ? tr(STR_HOME_HIGHLIGHT_UNSUPPORTED)
+                            : state == PersonalCardState::Off         ? stateText(WidgetState::Off)
+                            : state == PersonalCardState::Unsupported ? stateText(WidgetState::Unsupported)
                             : state == PersonalCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
                                                                       : tr(STR_HOME_WIDGET_DATA_ERROR);
       highlightExcerpt(rect, drawing.message, message, SMALL_FONT_ID, 224);
@@ -702,8 +703,8 @@ class ShellActivity final : public Activity {
     const auto state = value ? widgets::Achievements::awardState(*value) : TimeCardState::Unavailable;
     if (state != TimeCardState::Ready) {
       const char* message = state == TimeCardState::Empty         ? tr(STR_HOME_AWARDS_EMPTY)
-                            : state == TimeCardState::Off         ? tr(STR_HOME_SOURCE_OFF)
-                            : state == TimeCardState::Unsupported ? tr(STR_HOME_AWARDS_UNSUPPORTED)
+                            : state == TimeCardState::Off         ? stateText(WidgetState::Off)
+                            : state == TimeCardState::Unsupported ? stateText(WidgetState::Unsupported)
                             : state == TimeCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
                                                                   : tr(STR_HOME_WIDGET_DATA_ERROR);
       awardText(rect, drawing.message, message, 179);
@@ -875,8 +876,8 @@ class ShellActivity final : public Activity {
     const auto state = value ? widgets::Dust::dustState(*value) : TimeCardState::Unavailable;
     if (state != TimeCardState::Ready) {
       const char* message = state == TimeCardState::Empty         ? tr(STR_HOME_DUST_EMPTY)
-                            : state == TimeCardState::Off         ? tr(STR_HOME_SOURCE_OFF)
-                            : state == TimeCardState::Unsupported ? tr(STR_HOME_DUST_UNSUPPORTED)
+                            : state == TimeCardState::Off         ? stateText(WidgetState::Off)
+                            : state == TimeCardState::Unsupported ? stateText(WidgetState::Unsupported)
                             : state == TimeCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
                                                                   : tr(STR_HOME_WIDGET_DATA_ERROR);
       dustText(rect, drawing.title, message, 179);
@@ -969,7 +970,7 @@ class ShellActivity final : public Activity {
     }
 #else
     (void)index;
-    renderer.drawText(UI_10_FONT_ID, rect.x + 10, rect.y + 10, tr(STR_HOME_DUST_UNSUPPORTED));
+    renderer.drawText(UI_10_FONT_ID, rect.x + 10, rect.y + 10, stateText(WidgetState::Unsupported));
 #endif
   }
   static bool glyphFace(uint32_t cp, void* context) {
@@ -1059,8 +1060,8 @@ class ShellActivity final : public Activity {
           text = tr(STR_RETRY);
           break;
         default:
-          text = state == TimeCardState::Off           ? tr(STR_HOME_SOURCE_OFF)
-                 : state == TimeCardState::Unsupported ? tr(STR_HOME_SYNC_UNSUPPORTED)
+          text = state == TimeCardState::Off           ? stateText(WidgetState::Off)
+                 : state == TimeCardState::Unsupported ? stateText(WidgetState::Unsupported)
                  : state == TimeCardState::Empty       ? tr(STR_HOME_SYNC_EMPTY)
                  : state == TimeCardState::NotSaved    ? tr(STR_HOME_SYNC_NOT_CONNECTED)
                                                        : tr(STR_HOME_WIDGET_DATA_ERROR);
@@ -1148,11 +1149,11 @@ class ShellActivity final : public Activity {
     }
   }
   const char* deviceStateText(TimeCardState state, bool light) const {
-    return state == TimeCardState::Off        ? tr(STR_HOME_SOURCE_OFF)
+    return state == TimeCardState::Off        ? stateText(WidgetState::Off)
            : state == TimeCardState::Empty    ? (light ? tr(STR_HOME_LIGHT_EMPTY) : tr(STR_HOME_CONTROLS_EMPTY))
            : state == TimeCardState::NotSaved ? tr(STR_HOME_NOT_SAVED)
            : state == TimeCardState::Unsupported
-               ? (light ? tr(STR_HOME_LIGHT_UNSUPPORTED) : tr(STR_HOME_CONTROLS_UNSUPPORTED))
+               ? (light ? stateText(WidgetState::Unsupported) : stateText(WidgetState::Unsupported))
                : tr(STR_HOME_WIDGET_DATA_ERROR);
   }
   void paintControlsWidget(uint8_t index, Rect rect, bool selected) const {
@@ -1426,13 +1427,10 @@ class ShellActivity final : public Activity {
           text = tr(STR_RETRY);
           break;
         default:
-          text = view.viewState == WidgetState::Off        ? tr(STR_HOME_SOURCE_OFF)
+          text = view.viewState == WidgetState::Off        ? stateText(WidgetState::Off)
                  : view.viewState == WidgetState::NotSaved ? tr(STR_HOME_NOT_SAVED)
                  : view.viewState == WidgetState::Unsupported
-                     ? (kind == WidgetKind::Clock                              ? tr(STR_HOME_CLOCK_UNSUPPORTED)
-                        : kind == WidgetKind::Moon                             ? tr(STR_HOME_MOON_UNSUPPORTED)
-                        : glyph && glyph->issue == GlyphIssue::FaceUnavailable ? tr(STR_HOME_GLYPH_FACE_UNAVAILABLE)
-                                                                               : tr(STR_HOME_MOON_UNSUPPORTED))
+                     ? stateText(WidgetState::Unsupported)
                  : view.viewState == WidgetState::Empty || view.viewState == WidgetState::Known
                      ? (kind == WidgetKind::Clock  ? tr(STR_HOME_CLOCK_EMPTY)
                         : kind == WidgetKind::Moon ? tr(STR_HOME_MOON_EMPTY)
@@ -1544,22 +1542,7 @@ class ShellActivity final : public Activity {
                                         : tr(STR_HOME_BROWSE);
   }
   const char* stateText(WidgetState state) const {
-    switch (state) {
-      case WidgetState::Loading:
-        return tr(STR_HOME_LOADING);
-      case WidgetState::Empty:
-        return tr(STR_HOME_NO_BOOKS);
-      case WidgetState::NotSaved:
-        return tr(STR_HOME_NOT_SAVED);
-      case WidgetState::Off:
-        return tr(STR_HOME_SOURCE_OFF);
-      case WidgetState::Unsupported:
-        return tr(STR_HOME_UNAVAILABLE);
-      case WidgetState::Oversize:
-        return tr(STR_HOME_WIDGET_ERROR);
-      default:
-        return tr(STR_HOME_WIDGET_ERROR);
-    }
+    return I18N.get(widgetStateCopy(state));
   }
   void paintNativeLine(int font, int x, int y, const char* text, bool black = true,
                        EpdFontFamily::Style style = EpdFontFamily::REGULAR) const {
@@ -1984,10 +1967,10 @@ class ShellActivity final : public Activity {
           value = tr(STR_HOME_START_READING);
           break;
         case widgets::Label::Off:
-          value = tr(STR_HOME_SOURCE_OFF);
+          value = stateText(WidgetState::Off);
           break;
         case widgets::Label::Unsupported:
-          value = tr(STR_HOME_SOURCE_UNSUPPORTED);
+          value = stateText(WidgetState::Unsupported);
           break;
         case widgets::Label::OversizedData:
           value = tr(STR_HOME_WIDGET_DATA_UNAVAILABLE);
@@ -2681,8 +2664,8 @@ class ShellActivity final : public Activity {
     if (state != PersonalCardState::Ready) {
       const char* message = state == PersonalCardState::Empty         ? tr(STR_HOME_YEAR_AGO_EMPTY)
                             : state == PersonalCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
-                            : state == PersonalCardState::Off         ? tr(STR_HOME_STATS_OFF)
-                            : state == PersonalCardState::Unsupported ? tr(STR_HOME_YEAR_AGO_UNSUPPORTED)
+                            : state == PersonalCardState::Off         ? stateText(WidgetState::Off)
+                            : state == PersonalCardState::Unsupported ? stateText(WidgetState::Unsupported)
                             : state == PersonalCardState::Oversize    ? tr(STR_HOME_STATS_OVERSIZE)
                                                                       : tr(STR_HOME_YEAR_AGO_UNAVAILABLE);
       deviceMessage(rect, d.message, message);
@@ -2843,8 +2826,8 @@ class ShellActivity final : public Activity {
     if (state != RouteCardState::Ready) {
       const char* message = state == RouteCardState::Empty         ? tr(STR_HOME_ROUTE_EMPTY)
                             : state == RouteCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
-                            : state == RouteCardState::Off         ? tr(STR_HOME_STATS_OFF)
-                            : state == RouteCardState::Unsupported ? tr(STR_HOME_ROUTE_UNSUPPORTED)
+                            : state == RouteCardState::Off         ? stateText(WidgetState::Off)
+                            : state == RouteCardState::Unsupported ? stateText(WidgetState::Unsupported)
                             : state == RouteCardState::Oversize    ? tr(STR_HOME_STATS_OVERSIZE)
                                                                    : tr(STR_HOME_ROUTE_UNAVAILABLE);
       routeCaption(rect, drawing.message, message, false);
@@ -2937,15 +2920,15 @@ class ShellActivity final : public Activity {
                                                   : kind == WidgetKind::Monthly  ? tr(STR_HOME_STATS_MONTHLY_EMPTY)
                                                   : kind == WidgetKind::Week     ? tr(STR_HOME_STATS_WEEK_EMPTY)
                                                                                  : tr(STR_HOME_STATS_STREAK_EMPTY))
-          : view.viewState == WidgetState::Unsupported                           ? tr(STR_HOME_STATS_UNSUPPORTED)
+          : view.viewState == WidgetState::Unsupported                           ? stateText(WidgetState::Unsupported)
           : view.viewState == WidgetState::Oversize                              ? tr(STR_HOME_STATS_OVERSIZE)
           : kind == WidgetKind::Today && view.viewState == WidgetState::NotSaved ? tr(STR_HOME_TODAY_NOT_SAVED)
           : kind == WidgetKind::Forecast && view.viewState == WidgetState::NotSaved
               ? tr(STR_HOME_STATS_FORECAST_MISSING)
               : stateText(view.viewState);
       if (kind == WidgetKind::Week && view.viewState == WidgetState::Unsupported)
-        message = tr(STR_HOME_AWARDS_UNSUPPORTED);
-      if (kind == WidgetKind::Week && view.viewState == WidgetState::Off) message = tr(STR_HOME_STATS_SOURCE_OFF);
+        message = stateText(WidgetState::Unsupported);
+      if (kind == WidgetKind::Week && view.viewState == WidgetState::Off) message = stateText(WidgetState::Off);
       paragraph(message, r.x + 10, r.y + line + 8, r.width - 20, 2);
       if (card && card->stale && view.viewState == WidgetState::Empty) {
         char age[64];
@@ -3150,8 +3133,8 @@ class ShellActivity final : public Activity {
     if (state != StatsCardState::Ready) {
       const char* message = state == StatsCardState::Empty         ? tr(STR_HOME_BATTERY_EMPTY)
                             : state == StatsCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
-                            : state == StatsCardState::Off         ? tr(STR_HOME_STATS_OFF)
-                            : state == StatsCardState::Unsupported ? tr(STR_HOME_AWARDS_UNSUPPORTED)
+                            : state == StatsCardState::Off         ? stateText(WidgetState::Off)
+                            : state == StatsCardState::Unsupported ? stateText(WidgetState::Unsupported)
                                                                    : tr(STR_HOME_STATS_OVERSIZE);
       batteryCaption(r, drawing.message, message);
       if (drawing.retryTarget.width) {
@@ -3373,8 +3356,8 @@ class ShellActivity final : public Activity {
     } else {
       const char* message = state == StatsCardState::Empty         ? tr(STR_HOME_WORD_EMPTY)
                             : state == StatsCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
-                            : state == StatsCardState::Off         ? tr(STR_HOME_STATS_OFF)
-                            : state == StatsCardState::Unsupported ? tr(STR_HOME_AWARDS_UNSUPPORTED)
+                            : state == StatsCardState::Off         ? stateText(WidgetState::Off)
+                            : state == StatsCardState::Unsupported ? stateText(WidgetState::Unsupported)
                                                                    : tr(STR_HOME_STATS_OVERSIZE);
       wordCaption(r, drawing.message, message);
       if (drawing.retryTarget.width) {
@@ -3513,8 +3496,8 @@ class ShellActivity final : public Activity {
       }
     } else {
       const char* message = state == StatsCardState::Empty         ? tr(STR_HOME_BUDDY_EMPTY)
-                            : state == StatsCardState::Off         ? tr(STR_HOME_STATS_OFF)
-                            : state == StatsCardState::Unsupported ? tr(STR_HOME_AWARDS_UNSUPPORTED)
+                            : state == StatsCardState::Off         ? stateText(WidgetState::Off)
+                            : state == StatsCardState::Unsupported ? stateText(WidgetState::Unsupported)
                             : state == StatsCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
                                                                    : tr(STR_HOME_WIDGET_DATA_ERROR);
       deviceMessage(r, drawing.message, message);

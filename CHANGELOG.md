@@ -31,6 +31,8 @@
 
 - This week now shows the rolling seven days ending today. Graphical Home covers retain quiet four-level grayscale through the shared Library image pipeline, preserving small cover lettering.
 
+- Every Home widget shares the complete source-off and source/device-unavailable explanations.
+
 - Home simulator specimens use the pinned approved widget samples, including exact heatmap evidence, quoted text and illustrative moon/glyph values; production providers remain independent of capture data.
 
 - This week now shows the rolling seven days ending today, retaining bar geometry when stale and scaling weekday labels with expanded charts. Read-only statistics cards keep selection outlines for Retry states. Graphical Home covers retain quiet four-level grayscale through the shared Library image pipeline, preserving small cover lettering.
