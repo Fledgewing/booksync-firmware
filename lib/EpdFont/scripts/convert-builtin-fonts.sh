@@ -5,9 +5,29 @@ set -e
 cd "$(dirname "$0")"
 
 case "${1:-}" in
-  ""|--ui-only|--booksync-only|--series-only|--booksync-title-only) ;;
-  *) echo "Usage: $0 [--ui-only|--booksync-only|--series-only|--booksync-title-only]" >&2; exit 2 ;;
+  ""|--ui-only|--booksync-only|--series-only|--booksync-title-only|--booksync-surfaces-only) ;;
+  *) echo "Usage: $0 [--ui-only|--booksync-only|--series-only|--booksync-title-only|--booksync-surfaces-only]" >&2; exit 2 ;;
 esac
+
+# OFL metric-compatible Arial/Helvetica substitute for Library/Series surfaces.
+if [[ "${1:-}" == "--booksync-surfaces-only" ]]; then
+  for spec in 'surface 18 Regular' 'surface 18 Bold' 'surface_caption 12 Regular' 'surface_caption 12 Bold' 'dialog 23 Bold'; do
+    read -r role pixels style <<< "$spec"
+    name="booksync_${role}_$(echo "$style" | tr '[:upper:]' '[:lower:]')"
+    # Dialog is retained on C3: Latin-1 plus punctuation, with UI fallbacks
+    # for other scripts. Surface faces are gated to the larger X4 images.
+    latin_end=0x017F
+    punctuation_end=0x206F
+    if [[ "$role" == dialog ]]; then latin_end=0x00FF; punctuation_end=0x203F; fi
+    "${PYTHON:-python3}" fontconvert.py "$name" "$pixels" --dpi 72 --bw-threshold 8 \
+      --no-default-intervals --additional-intervals "0x0020,${latin_end}" \
+      --additional-intervals "0x2000,${punctuation_end}" \
+      "../builtinFonts/source/LiberationSans/LiberationSans-${style}.ttf" \
+      > "../builtinFonts/${name}.h.tmp"
+    mv "../builtinFonts/${name}.h.tmp" "../builtinFonts/${name}.h"
+  done
+  exit 0
+fi
 
 # BookSync titles use the mockup's 28 CSS pixels, not the retained reader's
 # 14pt at 150 DPI (29.17px). Keep reader assets and converter defaults intact.
@@ -40,7 +60,9 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
   generate_booksync_face caption 6 Bold 144
   generate_booksync_face body 9 Regular 144
   generate_booksync_face body 9 Bold 144
-  generate_booksync_face label 8 Bold 150
+  generate_booksync_face label 16 Bold 72
+  generate_booksync_face row 17 Regular 72
+  generate_booksync_face back 14 Bold 72
   generate_booksync_face value 7 Regular 144
   exit 0
 fi

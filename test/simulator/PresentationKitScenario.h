@@ -33,15 +33,41 @@ inline bool tick() {
                                           "This update is for another reader",
                                           "Search is unavailable for this file"};
     const int id = kit::font(kit::Type::Title);
-    const int line = std::max(renderer.getLineHeight(id), f.unit(34));
+    const int line = f.unit(kit::lineHeight(kit::Type::Title, f.textDevice));
     for (const char* heading : headings) {
       const int width = renderer.getTextWidth(id, heading, EpdFontFamily::BOLD);
       const int height = kit::paragraphHeight(renderer, f, c.width, heading, kit::Type::Title);
       std::printf("heading: width=%d available=%d lines=%d %s\n", width, c.width, height / line, heading);
+      std::fflush(nullptr);
       if (width <= 0 || width > c.width || height != line) std::_Exit(42);
       // Negative control: narrowing the real container must still wrap.
       if (kit::paragraphHeight(renderer, f, width / 2, heading, kit::Type::Title) <= line) std::_Exit(43);
     }
+  }
+  const char* notice = "No eligible books after this position. Nothing will wrap to the beginning.";
+  const auto sf = kit::surfaceFrame(renderer, f.touch, f.textDevice);
+  const auto dialog = kit::dialogBounds(renderer, sf, notice);
+  const int dialogHeight = kit::paragraphHeight(renderer, sf, kit::dialogTitle(sf, dialog).width, notice, kit::Type::Dialog);
+  std::printf("dialog: lines=%d height=%d\n", dialogHeight / sf.unit(kit::lineHeight(kit::Type::Dialog)), dialog.height);
+  if (!f.textDevice && dialogHeight != 2 * sf.unit(kit::lineHeight(kit::Type::Dialog))) { std::fflush(nullptr); std::_Exit(46); }
+  // Render the actual surface face, not a synthetic glyph. A connected dot
+  // and stem (the retained UI face's low threshold) must not pass as a dot.
+  for (const int pixels : {18, 20}) {
+    renderer.clearScreen();
+    const auto face = kit::sansFace(pixels, true, true);
+    renderer.drawScaledCodepoint(face.id, 'i', EpdFontFamily::BOLD, 40, 80,
+                                  pixels * 256 / face.sourcePixels);
+    int bands = 0, firstBandPixels = 0;
+    bool previous = false;
+    for (int y = 40; y <= 80; ++y) {
+      int ink = 0;
+      for (int x = 32; x < 72; ++x) ink += renderer.isPixelBlack(x, y);
+      if (ink && !previous) ++bands;
+      if (bands == 1) firstBandPixels += ink;
+      previous = ink != 0;
+    }
+    std::printf("glyph i: %dpx bands=%d dot_pixels=%d\n", pixels, bands, firstBandPixels);
+    if (bands != 2 || firstBandPixels == 0) { std::fflush(nullptr); std::_Exit(45); }
   }
   const char* names[] = {"header-footer", "rows", "actions-stacked", "actions-pair", "type", "sections"};
   std::filesystem::create_directories(out);

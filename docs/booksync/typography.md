@@ -1,0 +1,96 @@
+# Shared BookSync typography
+
+Source: Orbify `c8c514c5feb7a77d5e68748cb1677024d670465d`,
+`docs/design/booksync-firmware/mockups.html`, `f36a-library.html`,
+`f36c-series.html`, and the Home widget specimens. Source assets and capture
+provenance remain in the parity gallery, not the firmware image.
+
+| Shared role | Mockup | Firmware |
+| --- | --- | --- |
+| Pro/Classic title | Iowan Old Style, 28px bold, 32.48px line, 0 tracking | Bitter 28px bold; 33px line |
+| Body | Avenir Next 18px regular, 26.1px line | Inter 18px regular; 26px line |
+| Row label | Avenir Next 17px regular | Inter 17px regular (C3: retained 18px) |
+| Value | Avenir Next 14px regular | Inter 14px regular |
+| Button | Avenir Next 16px bold, 20.8px line | Inter 16px bold; 21px line |
+| Back | Avenir Next 14px bold | Inter 14px bold (C3: retained 16px) |
+| Brand | Avenir Next 18px bold | Inter 18px bold |
+| Footer | Avenir Next 12px regular, 15.6px line | Inter 12px regular; 16px line |
+| Section | Avenir Next 12px bold, 1.08px tracking | Inter 12px bold, 1px tracking; 16px line |
+| Library/Series sans | Arial / Helvetica Neue, various CSS pixel sizes | Liberation Sans regular/bold, scaled from 12/18/23px; C3 reuses Inter except dialog |
+| Series notice | Helvetica Neue 23px weight 800, 27.6px line, -0.4px tracking | Liberation Sans Bold 23px, 28px line, -0.5px tracking |
+
+Fractional line heights round to panel pixels. The renderer's tracking unit is
+half a pixel. Its letter-pair tracking excludes spaces; the notice reserves
+30px rather than 32px for its icon/gap to accommodate the substitute's 381px
+first line in a 382px text box (mockup 380px). It retains the approved two lines.
+The X3 text title retains its existing registered UI face.
+
+## Face choice and redistribution
+
+The installed Apple Avenir Next / Iowan copies are not licensed for shipping in
+this firmware. Both have OS/2 `fsType=4` (preview/print embedding); this does not
+grant firmware redistribution. Apple's macOS licence permits font display and
+printing under its terms, and Monotype treats embedded product use as a separate
+licence. No proprietary font data is added. See
+[Apple macOS licence](https://www.apple.com/legal/sla/docs/macOSSequoia.pdf),
+[Monotype embedded licensing](https://support.monotype.com/en/articles/7872341-licensing),
+and [Iowan licensing](https://www.myfonts.com/collections/iowan-old-style-font-paratype?tab=licensing).
+
+Bitter/Inter retain their existing OFL sources. Liberation Sans 2.1.5 is OFL 1.1,
+from the official liberation-fonts release; original TTFs and licence accompany
+it under `lib/EpdFont/builtinFonts/source/LiberationSans/`. Generated bitmap
+assets use BookSync names, not the OFL reserved family names.
+
+At the CSS sizes, source advance measurements (font units, before native pixel
+rounding) give these representative gaps:
+
+| Sample | Mockup face | Chosen face | Gap |
+| --- | ---: | ---: | ---: |
+| Body sample, 18px | Avenir Next 595.76px | Inter 600.62px | +0.82% |
+| Keep current version, 16px bold | Avenir Next 162.05px | Inter 162.44px | +0.24% |
+| BookSync · 0.12, 12px | Avenir Next 82.88px | Inter 82.39px | -0.59% |
+| No room for more saved changes, 28px bold | Iowan 441.29px | Bitter 434.53px | -1.53% |
+
+Native Bitter advance is 430px after per-glyph pixel rounding, inside the
+444px design content width. Inter was closer than the available Noto Sans and
+Lexend for the body sample. Liberation Sans is the available metric-compatible
+Arial alternative. These are measured substitutions, not exact face parity.
+
+## Source fixes
+
+The old UI10 bold `i` has no empty row between dot and stem: the converter's
+2/15 coverage threshold joins low-coverage pixels. It is not a missing Unicode
+subset or clipped ascender. BookSync faces use 8/15 and their actual pixel size;
+reader font assets and converter defaults remain intact. Scaled bitmap sampling
+uses area coverage so reductions retain thin strokes; it resolves fallback glyph
+and owning face together. The renderer change is shared with #125.
+
+The design canvas starts at logical panel zero. Bezel-safe bounds constrain
+controls; they must not inset the entire canvas a second time. `Flow` owns the
+caption/title/body/rows/actions margins. Consumer migrations for controllers
+absent from main are supplied beside this document. Dialogs use their own sans
+role, header/footer extent, title width and action spacing. Missing covers use a
+1/16 black ordered pattern (mean 239/255) in the existing 1-bit framebuffer,
+matching the mockup's light grey without another framebuffer or allocation.
+
+## Reserve and verification
+
+C3 retains only the compact Latin-1/punctuation dialog asset (9,937 bytes of
+standalone target sections); other scripts retain the existing UI fallback.
+The S3-only row/back faces would add 18,765 + 17,619 standalone bytes, exceeding
+the pre-change X3 headroom above its 131,072-byte floor. They are capability
+gated together with the extra Library faces. Standalone section sums are not
+final linked-image costs; the final firmware build and reserve gate decide.
+
+Run `test/simulator/presentation_kit.py` on the three matching built profiles.
+It measures four known long headings, a two-line notice, and renders lowercase
+`i` at 18/20px, requiring separate dot/stem pixel bands. The component geometry
+check verifies bounded ink and controls. Rebuild the selected parity rows using
+#129's pinned tool, then inspect the actual paired images.
+
+Maintainer hardware follow-up: on an X4 Pro open Library → Series groups and
+Series → Download next at the final position; verify dotted `i`, grey missing
+covers and the two-line notice. Open the saved-change queue-full and update
+space/board warnings and check actions beneath the body. Repeat via buttons on
+X3 for fallback readability. No reader cache reset is required. This work uses
+native captures and firmware builds only; it does not access a device.

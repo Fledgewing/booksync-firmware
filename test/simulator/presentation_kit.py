@@ -56,6 +56,7 @@ def main(profile):
         assert run.stdout.count('lines=1 ') == 4, run.stdout
     else:
         assert 'registered face PASS' in run.stdout, run.stdout
+    assert run.stdout.count('bands=2 dot_pixels=') == 2, run.stdout
     assert len(list(out.glob('*.pgm'))) == 6
     frames, texts = check_geometry(geometry)
     (out / 'metrics.json').write_text(json.dumps({

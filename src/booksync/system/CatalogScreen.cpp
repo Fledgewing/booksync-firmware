@@ -192,7 +192,9 @@ class CatalogActivity final : public Activity {
   void text(Rect r, const char* label, int size = 18, bool bold = false, int align = 0) const {
     if (!label || !*label || r.width <= 0 || r.height <= 0) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    const int pixels = catalogPixels(size), scale = pixels * 256 / 22;
+    const int pixels = catalogPixels(size);
+    const auto face = BookSyncPresentation::sansFace(pixels, true, bold);
+    const int scale = pixels * 256 / face.sourcePixels;
     const int line = (pixels * (size >= 29 ? 11 : 13) + 9) / 10;
     const auto* cursor = reinterpret_cast<const unsigned char*>(label);
     int y = r.y;
@@ -206,7 +208,7 @@ class CatalogActivity final : public Activity {
         const auto cp = utf8NextCodepoint(&cursor);
         int32_t advance = 0;
         int top = 0;
-        renderer.getCodepointMetrics(UI_10_FONT_ID, cp, style, advance, top);
+        renderer.getCodepointMetrics(face.id, cp, style, advance, top);
         const int next = catalogSymbol(cp) ? catalogSymbolWidth(cp, pixels) : (advance * scale / 256 + 8) / 16;
         if (width + next > r.width && length) {
           cursor = before;
@@ -228,8 +230,8 @@ class CatalogActivity final : public Activity {
       const int x = align == 1 ? r.x + (r.width - width) / 2 : align == 2 ? r.x + r.width - width : r.x;
       const int baseline = y + (line * 10 + pixels * 7 + 10) / 20;
 #ifdef SIMULATOR
-      const auto bounds = renderer.getTextVerticalBounds(UI_10_FONT_ID, part, style);
-      const int ascender = renderer.getFontAscenderSize(UI_10_FONT_ID);
+      const auto bounds = renderer.getTextVerticalBounds(face.id, part, style);
+      const int ascender = renderer.getFontAscenderSize(face.id);
       const int inkTop = std::min(y, baseline + (bounds.top - ascender) * scale / 256);
       const int inkBottom = std::max(y + line, baseline + ((bounds.bottom - ascender) * scale + 255) / 256);
       recordCatalogText(Rect{x, inkTop, width, inkBottom - inkTop}, r, textContainer_, part, geometryLayer);
@@ -240,7 +242,7 @@ class CatalogActivity final : public Activity {
       while (*glyph) {
         const auto cp = utf8NextCodepoint(&glyph);
         pen += catalogSymbol(cp) ? paintCatalogSymbol(cp, pen, baseline, pixels)
-                                 : renderer.drawScaledCodepoint(UI_10_FONT_ID, cp, style, pen, baseline, scale);
+                                 : renderer.drawScaledCodepoint(face.id, cp, style, pen, baseline, scale);
       }
       y += line;
       if (*cursor == '\n') ++cursor;
@@ -290,8 +292,7 @@ class CatalogActivity final : public Activity {
     const CoverBitmap* bitmap = bitmaps_ && index < loaded_.size() && loaded_[index].id ? &bitmaps_[index] : nullptr;
     if (!bitmap || !bitmap->width || !bitmap->height || bitmap->width > CoverWidth || bitmap->height > CoverHeight) {
       if (placeholder) {
-        for (int y = r.y + 2; y < r.y + r.height - 2; y += 4)
-          for (int x = r.x + 2; x < r.x + r.width - 2; x += 4) renderer.drawPixel(x, y);
+        BookSyncPresentation::coverPlaceholder(renderer, r);
         char value[16];
         std::snprintf(value, sizeof(value), "%u", placeholder);
         text(Rect{r.x + 1, r.y + (r.height - catalogPixels(24)) / 2, r.width - 2, catalogPixels(24)}, value, 16, false,

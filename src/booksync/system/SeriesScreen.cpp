@@ -93,10 +93,7 @@ class SeriesActivity final : public Activity {
     return s.y + seriesScale(80);
   }
   BookSyncPresentation::Frame chrome() const {
-    auto frame = BookSyncPresentation::frame(renderer, CROSSINK_APP_CAP_TOUCH, CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS);
-    frame.area.y += seriesScale(16);
-    frame.area.height -= seriesScale(16);
-    return frame;
+    return BookSyncPresentation::surfaceFrame(renderer, CROSSINK_APP_CAP_TOUCH, CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS);
   }
   int bottom() const { return chrome().footer().y; }
   void text(Rect r, const char* value, bool bold = false, int font = 0) const {
@@ -226,21 +223,12 @@ class SeriesActivity final : public Activity {
   }
   Rect seriesPanel() const {
     const auto s = safe();
+    if (series_.scene() == SeriesScene::Notice)
+      return BookSyncPresentation::dialogBounds(renderer, chrome(), notice());
     const int available = bottom() - seriesTop() - seriesScale(20);
     int needed = sheetListTop() +
                  (std::min<int>(rowCount(), maxTableRows()) + (series_.scene() == SeriesScene::Review)) * rowHeight() +
                  (series_.scene() == SeriesScene::Review ? 1 : actionCount()) * seriesScale(59) + seriesScale(30);
-    if (series_.scene() == SeriesScene::Notice) {
-      const int width = s.width - seriesScale(82);
-      int textWidth = renderer.getTextWidth(titleFont(), notice(), EpdFontFamily::BOLD);
-      if (series_.flow().notice == SeriesNotice::FileUnavailable)
-        textWidth +=
-            renderer.getTextWidth(titleFont(), series_.flow().plan.next[series_.flow().fileRow].book.title.data(),
-                                  EpdFontFamily::BOLD) +
-            seriesScale(18);
-      const int lines = std::min(8, std::max(1, (textWidth + width - 1) / width));
-      needed = lines * renderer.getLineHeight(titleFont()) + seriesScale(100);
-    }
     if (series_.scene() == SeriesScene::Count) return Rect{s.x, seriesTop(), s.width, bottom() - seriesTop()};
     const int height = std::min(available, needed);
     const int y = series_.scene() == SeriesScene::Count && CROSSINK_APP_CAP_TOUCH
@@ -306,6 +294,7 @@ class SeriesActivity final : public Activity {
   }
   Rect actionRect(uint8_t i) const {
     const auto r = seriesPanel();
+    if (series_.scene() == SeriesScene::Notice) return BookSyncPresentation::dialogAction(chrome(), r);
     if (series_.scene() == SeriesScene::Count || series_.scene() == SeriesScene::Review) {
       const int y = series_.scene() == SeriesScene::Count ? r.y + seriesScale(CROSSINK_APP_CAP_TOUCH ? 170 : 218)
                                                           : r.y + r.height - seriesScale(68);
@@ -709,7 +698,10 @@ class SeriesActivity final : public Activity {
   void sheet() const {
     const auto r = seriesPanel();
     renderer.fillRect(r.x, r.y, r.width, r.height, false);
-    if (series_.scene() != SeriesScene::Count) outline(r, 2);
+    if (series_.scene() == SeriesScene::Notice)
+      renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, seriesScale(13), true);
+    else if (series_.scene() != SeriesScene::Count)
+      outline(r, 2);
     char buffer[160];
     const auto& f = series_.flow();
     const char* title = tr(STR_SERIES_QUEUE);
@@ -746,6 +738,10 @@ class SeriesActivity final : public Activity {
       default:
         break;
     }
+    if (series_.scene() == SeriesScene::Notice)
+      BookSyncPresentation::paragraph(renderer, chrome(), BookSyncPresentation::dialogTitle(chrome(), r),
+                                      title, BookSyncPresentation::Type::Dialog);
+    else
     wrapped(Rect{r.x + seriesScale(12), r.y + seriesScale(12), r.width - seriesScale(50),
                  series_.scene() == SeriesScene::Notice ? r.height - seriesScale(90) : seriesScale(68)},
             title, series_.scene() == SeriesScene::Notice ? 8 : 2, true, titleFont());

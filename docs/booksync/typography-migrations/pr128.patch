@@ -1,0 +1,23 @@
+--- a/src/booksync/system/UpdateScreen.cpp
++++ b/src/booksync/system/UpdateScreen.cpp
+@@ -44,8 +44,6 @@
+   void composeUpdate() {
+     const auto f = frame();
+     const auto c = f.content();
+-    titleY = c.y + f.unit(26);
+-    bodyY = titleY + kit::paragraphHeight(renderer, f, c.width, heading(), kit::Type::Title) + f.unit(16);
+     body[0] = 0;
+     if (!panel.updateMenu()) {
+       const auto& copy = updateCopy(panel.memo().screen);
+@@ -55,7 +53,10 @@
+       else
+         std::snprintf(body, sizeof(body), "%s", I18N.get(copy.body));
+     }
+-    rowsY = bodyY + (body[0] ? kit::paragraphHeight(renderer, f, c.width, body) + f.unit(22) : 0);
++    const auto layout = kit::flow(renderer, f, heading(), body);
++    titleY = layout.titleY;
++    bodyY = layout.bodyY;
++    rowsY = layout.rowsY;
+     const bool rows = panel.updateMenu() || details || panel.memo().screen == UpdateScreen::Ready;
+     actionsY = rowsY + (rows ? (panel.updateMenu() && f.area.height < f.area.width ? f.unit(98) : f.unit(146)) : 0);
+     if (!details && !panel.updateMenu() && panel.memo().screen == UpdateScreen::Download) actionsY = rowsY + f.unit(92);

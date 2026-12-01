@@ -1636,6 +1636,12 @@ class ShellActivity final : public Activity {
   // line scratch is reused; no string allocation, font loading or Library call.
   void paintWidgetText(int x, int y, int width, int height, const char* caption, bool black, int font, int scale,
                        bool bold = false, bool alignRight = false, int rightReserve = 0) const {
+    if (font == UI_10_FONT_ID) {
+      const int pixels = (22 * scale + 128) / 256;
+      const auto face = BookSyncPresentation::sansFace(pixels);
+      font = face.id;
+      scale = pixels * 256 / face.sourcePixels;
+    }
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const int line = renderer.getLineHeight(font) * scale / 256;
     if (line <= 0 || width <= 0 || height <= 0 || !caption) return;

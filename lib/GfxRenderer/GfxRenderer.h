@@ -117,6 +117,10 @@ class GfxRenderer {
   // Optional logical-space clip used while a TextBlock is rendered inside a
   // table cell. Glyph bitmaps and background fills both pass through this
   // guard, so an emergency oversized codepoint cannot paint into a neighbour.
+#ifdef SIMULATOR
+  mutable bool widgetTextAudit_ = false;
+  mutable uint32_t widgetTextClips_ = 0;
+#endif
   mutable bool textClipActive_ = false;
   mutable int textClipLeft_ = 0;
   mutable int textClipTop_ = 0;
@@ -414,6 +418,16 @@ class GfxRenderer {
   int getTextAdvanceX(int fontId, const char* text, EpdFontFamily::Style style, uint32_t followingCp = 0,
                       int8_t characterSpacing = 0) const;
   bool getCodepointMetrics(int fontId, uint32_t cp, EpdFontFamily::Style style, int32_t& advanceFP, int& top) const;
+  // Logical bottom of the active text cell, or the view when no cell is active.
+  int getTextClipBottom() const { return textClipActive_ ? textClipBottom_ : getScreenHeight(); }
+  // Exact glyph rectangles relative to baseline zero, using the same resolved
+  // face and integer scaling as drawScaledCodepoint (including fallback fonts).
+  TextVerticalBounds getScaledTextInkBounds(int fontId, const char* text, EpdFontFamily::Style style,
+                                            int scale256) const;
+#ifdef SIMULATOR
+  void setWidgetTextAudit(bool active) const { widgetTextAudit_ = active; }
+  uint32_t widgetTextClips() const { return widgetTextClips_; }
+#endif
   int drawScaledCodepoint(int fontId, uint32_t cp, EpdFontFamily::Style style, int x, int baselineY, int scale256,
                           bool pixelState = true) const;
   int getFontAscenderSize(int fontId) const;

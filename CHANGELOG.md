@@ -11,7 +11,7 @@
 
 ### Fixed
 
-- BookSync Pro and Classic headings use the mockup title size so long headings fit on one line.
+- BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.

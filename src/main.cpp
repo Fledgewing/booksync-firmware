@@ -281,7 +281,23 @@ EpdFontFamily booksyncLabelFamily =
 EpdFont booksyncValueRegular(&booksync_value_regular);
 EpdFontFamily booksyncValueFamily = EpdFontFamily(&booksyncValueRegular).withFallbackFonts(&smallFont, &smallFont);
 
+// Dialog glyphs are compact Latin with retained UI fallback, shared at startup.
+EpdFont booksyncDialogBold(&booksync_dialog_bold);
+EpdFontFamily booksyncDialogFamily =
+    EpdFontFamily(&booksyncDialogBold, &booksyncDialogBold).withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncRowRegular(&booksync_row_regular), booksyncBackBold(&booksync_back_bold);
+EpdFontFamily booksyncRowFamily =
+    EpdFontFamily(&booksyncRowRegular).withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+EpdFontFamily booksyncBackFamily =
+    EpdFontFamily(&booksyncBackBold, &booksyncBackBold).withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+EpdFont booksyncSurfaceCaptionRegular(&booksync_surface_caption_regular),
+    booksyncSurfaceCaptionBold(&booksync_surface_caption_bold);
+EpdFontFamily booksyncSurfaceCaptionFamily =
+    EpdFontFamily(&booksyncSurfaceCaptionRegular, &booksyncSurfaceCaptionBold).withFallbackFonts(&smallFont, &smallFont);
+EpdFont booksyncSurfaceRegular(&booksync_surface_regular), booksyncSurfaceBold(&booksync_surface_bold);
+EpdFontFamily booksyncSurfaceFamily =
+    EpdFontFamily(&booksyncSurfaceRegular, &booksyncSurfaceBold).withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 // One shared startup registration; immutable title bitmaps stay in flash.
 EpdFont booksyncTitleBold(&booksync_title_bold);
 EpdFontFamily booksyncTitleFamily =
@@ -1393,8 +1409,13 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(BOOKSYNC_CAPTION_FONT_ID, booksyncCaptionFamily);
   renderer.insertFont(BOOKSYNC_LABEL_FONT_ID, booksyncLabelFamily);
   renderer.insertFont(BOOKSYNC_VALUE_FONT_ID, booksyncValueFamily);
+  renderer.insertFont(BOOKSYNC_DIALOG_FONT_ID, booksyncDialogFamily);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
   renderer.insertFont(BOOKSYNC_TITLE_FONT_ID, booksyncTitleFamily);
+  renderer.insertFont(BOOKSYNC_SURFACE_FONT_ID, booksyncSurfaceFamily);
+  renderer.insertFont(BOOKSYNC_ROW_FONT_ID, booksyncRowFamily);
+  renderer.insertFont(BOOKSYNC_BACK_FONT_ID, booksyncBackFamily);
+  renderer.insertFont(BOOKSYNC_SURFACE_CAPTION_FONT_ID, booksyncSurfaceCaptionFamily);
 #endif
   renderer.insertFont(SERIES_NUMBER_FONT_ID, seriesNumberFontFamily);
   // Network screens can return Home without another reboot. Keep the lookup

@@ -53,6 +53,13 @@
 #include <builtinFonts/booksync_label_bold.h>
 #include <builtinFonts/booksync_value_regular.h>
 
+#include <builtinFonts/booksync_dialog_bold.h>
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+#include <builtinFonts/booksync_row_regular.h>
+#include <builtinFonts/booksync_back_bold.h>
+#include <builtinFonts/booksync_surface_caption_regular.h>
+#include <builtinFonts/booksync_surface_caption_bold.h>
+#include <builtinFonts/booksync_surface_regular.h>
+#include <builtinFonts/booksync_surface_bold.h>
 #include <builtinFonts/booksync_title_bold.h>
 #endif

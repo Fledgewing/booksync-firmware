@@ -1,0 +1,35 @@
+--- a/src/booksync/system/ReaderToolsScreen.cpp
++++ b/src/booksync/system/ReaderToolsScreen.cpp
+@@ -298,19 +298,10 @@
+            (memo.scene == S::SearchMatches && (memo.searchPage || memo.limited)) ||
+            (memo.scene == S::DictionaryDefinition && (memo.definitionPage || memo.definitionMore));
+   }
+-  int toolBodyTop() const {
+-    auto f = toolFrame();
+-    return f.content().y + f.unit(26) +
+-           kit::paragraphHeight(renderer, f, f.content().width, toolTitle(), kit::Type::Title) + f.unit(16);
+-  }
+-  int toolRowsTop() const {
+-    auto f = toolFrame();
+-    return toolBodyTop() + kit::paragraphHeight(renderer, f, f.content().width, toolBody()) + f.unit(22);
+-  }
+-  int toolActionsTop() const {
+-    auto f = toolFrame();
+-    return toolRowsTop() + toolRows() * f.unit(62) + f.unit(22);
+-  }
++  kit::Flow toolLayout() const { return kit::flow(renderer, toolFrame(), toolTitle(), toolBody(), toolRows()); }
++  int toolBodyTop() const { return toolLayout().bodyY; }
++  int toolRowsTop() const { return toolLayout().rowsY; }
++  int toolActionsTop() const { return toolLayout().actionsY; }
+   uint8_t toolCount() const { return toolRows() + toolActionCount() + (toolEntry() ? 30 : toolPages() ? 2 : 0); }
+   Rect toolControl(uint8_t i) const {
+     auto f = toolFrame();
+@@ -553,7 +544,7 @@
+                                      StrId::STR_C4_ENTER_DETAILS};
+     const char* cap = I18N.get(tags[unsigned(memo.scene)]);
+     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, cap);
+-    kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(26), c.width, f.unit(140)}, toolTitle(), kit::Type::Title);
++    kit::paragraph(renderer, f, Rect{c.x, toolLayout().titleY, c.width, f.unit(140)}, toolTitle(), kit::Type::Title);
+     kit::paragraph(renderer, f, Rect{c.x, toolBodyTop(), c.width, f.unit(250)}, toolBody());
+     for (uint8_t i = 0; i < toolRows(); ++i) {
+       const char* label = "";
