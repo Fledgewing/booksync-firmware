@@ -26,6 +26,8 @@
 
 #include <cstdlib>
 
+#include "AppCapabilities.h"
+
 #include "booksync/system/BatteryRuntime.h"
 #include "booksync/system/DustRuntime.h"
 #include "booksync/system/NetworkPhase.h"
@@ -40,7 +42,6 @@
 #include <builtinFonts/inter_16_numbers.h>
 #include <uzlib.h>
 
-#include "AppCapabilities.h"
 #if FREEINK_DEVICE_PICCO
 #include "util/SlideSwitchToggle.h"
 #include "util/UsbSleepWakeToken.h"
