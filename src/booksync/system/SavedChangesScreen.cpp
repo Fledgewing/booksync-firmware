@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "SavedChangesScreen.h"
 
+#include <BitmapHelpers.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -113,7 +114,8 @@ class SavedChangesActivity final : public Activity {
   bool wasReading = true, savedBooksOpened = false;
   kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   kit::Flow layout() const {
-    return kit::flow(renderer, frame(), I18N.get(title(controller.scene())), I18N.get(body(controller.scene())), rows());
+    return kit::flow(renderer, frame(), I18N.get(title(controller.scene())), I18N.get(body(controller.scene())),
+                     rows());
   }
   int titleTop() const { return layout().titleY; }
   int bodyTop() const { return layout().bodyY; }
@@ -217,8 +219,7 @@ class SavedChangesActivity final : public Activity {
         requestUpdate();
     }
   }
-  void render(RenderLock&&) override {
-    if (!controller.live()) return;
+  void paintFrame() {
     renderer.clearScreen();
     const auto f = frame();
     const auto c = f.content();
@@ -244,7 +245,7 @@ class SavedChangesActivity final : public Activity {
     }
     const char* labels[] = {I18N.get(label(scene, 0)), I18N.get(label(scene, 1))};
     const auto controls = actionLayout();
-    kit::drawActions(renderer, f, controls, labels, 0, mappedInput.hasTouch() ? -1 : focus);
+    kit::drawActions(renderer, f, controls, labels, 0, mappedInput.hasTouch() ? -1 : focus, true);
     kit::footer(renderer, f, tr(STR_SAVED_CHANGES), f.touch ? nullptr : tr(STR_SAVED_BUTTON_HINT));
 #ifdef SIMULATOR
     ++paints;
@@ -252,7 +253,38 @@ class SavedChangesActivity final : public Activity {
     targets[0] = f.back();
     for (uint8_t i = 0; i < controller.actions(); ++i) targets[i + 1] = controls.buttons[i];
 #endif
-    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  }
+  void render(RenderLock&&) override {
+    if (!controller.live()) return;
+    renderer.setRenderMode(GfxRenderer::BW);
+    paintFrame();
+    if (!rows() || !renderer.supportsTextGrayscale()) {
+      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+      return;
+    }
+    // Lighten only the existing row rules through the renderer's native gray
+    // overlay contract. Replay the cheap BW scene; no second framebuffer,
+    // payload scratch, task or heap allocation is introduced.
+    renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
+    const auto f = frame();
+    for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+      renderer.clearScreen(0x00);
+      renderer.setRenderMode(mode);
+      const auto pixel = grayPlanePixel(2, mode == GfxRenderer::GRAYSCALE_MSB, renderer.grayPlanesAreAbsolute());
+      if (pixel.write)
+        for (int i = 0; i < rows(); ++i) {
+          const auto r = f.row(rowsTop() + i * f.unit(62));
+          renderer.drawLine(r.x, r.y + r.height - 1, r.x + r.width - 1, r.y + r.height - 1, pixel.black);
+        }
+      if (mode == GfxRenderer::GRAYSCALE_LSB)
+        renderer.copyGrayscaleLsbBuffers();
+      else
+        renderer.copyGrayscaleMsbBuffers();
+    }
+    renderer.displayGrayBuffer();
+    renderer.setRenderMode(GfxRenderer::BW);
+    paintFrame();
+    renderer.cleanupGrayscaleWithFrameBuffer();
   }
 };
 static_assert(sizeof(SavedChangesActivity) <= 384);

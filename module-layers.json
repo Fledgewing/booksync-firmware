@@ -12784,6 +12784,7 @@
       "role": "system",
       "includes": [
         "SavedChangesScreen.h",
+        "BitmapHelpers.h",
         "I18n.h",
         "Logging.h",
         "Memory.h",

@@ -46,3 +46,26 @@ assert len(traces) == 9
 for trace in traces:
     check_geometry(trace)
 print(f'{profile}: C2 live journal/service/owner, nine scenes and Back PASS')
+
+# Inspect the presented native pixels, not an idealized geometry-only fixture.
+# The pinned SDL gray plane is 200/255; the source rule is CSS #c0c0c0 (192).
+for name in ('queue-status', 'queue-near', 'queue-full', 'queue-reconcile',
+             'queue-recovered', 'downgrade', 'reset-confirm', 'reset-failed', 'reset-done'):
+    magic, dimensions, maximum, pixels = (out / (name + '.pgm')).read_bytes().split(b'\n', 3)
+    width, height = map(int, dimensions.split())
+    assert magic == b'P5' and maximum == b'255' and len(pixels) == width * height
+    frame = (out / (name + '.geometry.txt')).read_text().rsplit('frame ', 1)[-1]
+    boxes = [list(map(int, line.split()[1:5])) for line in frame.splitlines() if line.startswith('text ')]
+    action_height = 44 if profile == 'simulator-X3' else 50
+    actions = [box for box in boxes if box[0] == 30 and box[3] == action_height - 4]
+    assert actions, (name, 'missing measured action')
+    if profile != 'x4-pro-simulator':
+        x, y, w, h = actions[0]
+        center, top = x + w // 2, y - 2
+        stroke = 2 if profile == 'simulator-X3' else 3
+        assert all(pixels[(top - 5 + dy) * width + center] == 0 for dy in range(stroke)), (name, 'focus stroke')
+        assert all(pixels[(top - 5 + dy) * width + center] == 255 for dy in range(stroke, 5)), (name, 'focus gap')
+    for x, y, w, h in boxes:
+        if x == 28 and h == 58:
+            assert pixels[(y + 59) * width + 20] == 200, (name, 'native gray row rule')
+print(f'{profile}: presented gray rules and CSS focus surround PASS')
