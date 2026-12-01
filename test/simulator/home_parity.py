@@ -51,7 +51,7 @@ for scene, unit, box in (
 stats=(out/'overview-stats.pgm').read_bytes().split(b'\n',3)[3]
 assert all(stats[393*480+x]<128 for x in range(22,225)), 'Composed When chart lost its specimen baseline'
 provenance=[y for y in range(732,750) for x in range(22,225) if stats[y*480+x]<128]
-assert provenance and min(provenance)==737, 'Composed Pages provenance drifted'
+assert provenance and min(provenance)==736, 'Composed Pages provenance drifted'
 
 from approved_widget_art_pixels import assert_approved_art
 assert_approved_art(out/'overview-library.pgm',205,656,'battery')

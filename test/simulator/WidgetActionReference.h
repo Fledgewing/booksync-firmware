@@ -15,7 +15,9 @@ inline void widgetActionReference(const char* output, const char* name, const ch
   renderer.clearScreen();
   const int font = BookSyncPresentation::font(role);
   const auto style = forceBold ? EpdFontFamily::BOLD : BookSyncPresentation::weight(role);
-  if (positionedRun) {
+  if (role == BookSyncPresentation::Type::Clock) {
+    renderer.drawTextCss(font, 2, 70 - renderer.getFontAscenderSize(font), label, -87, true, style);
+  } else if (positionedRun) {
     renderer.drawTextCss(font, 2, 70 - renderer.getFontAscenderSize(font), label, 0, true, style);
   } else {
     int pen = 2;

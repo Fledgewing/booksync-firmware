@@ -1,0 +1,39 @@
+# #125 native small-text integration
+
+Stack #125 on #130 b09a6e2f8f94dcfca86260a100d81e126968fbf0.
+Previous published #125 head: ecbd1530db6f1d14bb56611e55ef681e0f78c414.
+
+The shared font assets and presentation API are inherited unchanged from #130.
+Resolve old caption-header conflicts using #130, including its approximation
+sign, native hinted small faces, and digits/colon-only 34px semibold clock.
+No duplicate upstream patch-id was present in the 63 #125 consumer commits;
+retain their unique widget behavior and tests. The older focus and status-role
+migrations are already present and are not applied twice.
+
+Apply #130's pr125-native-small-text.patch to the newer consumer adapter.
+Overlapping hunks already present after conflict resolution are retained once.
+The resulting Bootstrap renderer is the previous published consumer plus that
+exact migration: small captions use the shared native pixel resolver; clock
+values select the native Clock role and CSS tracking; unknown clock values use
+the existing text path. Year main captions are 10px, expanded detail 12px and
+right-aligned, expanded legend 11px, and month labels 8px. Lists books uses the
+native 10px semibold role. Keep the separate saved-age row, complete 12px state
+sentences, reversed hero text and Classic contours.
+
+Focused references use the native Clock role; calendar checks retain the age
+separation and right edge. Home header checks now compare its native 11px
+semibold eyebrow. The UI inventory adds only the eleven exact inherited font
+headers and all_faces include edges; guard logic and rejection checks are
+unchanged.
+
+The prior every-row audit is archived before new captures. Review all 202
+owned rows against the pinned Orbify source under every acceptance rule,
+including body line count, clipping, size and actual face weight. Cross-PR
+footer-library contexts remain deferred to a stacked build and are not counted
+as matches. Save before/after crops for every changed verdict with the new
+head and per-profile size reports in the gallery validation directory.
+
+Future hardware verification (not performed): on Pro/Classic inspect Home,
+Library overview clock, Year main/expanded/stale, tiny labels and all widget
+state copy; check complete captions and unchanged controls/focus. Repeat X3
+button navigation. No cache reset is required.

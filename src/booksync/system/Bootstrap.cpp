@@ -303,18 +303,12 @@ class ShellActivity final : public Activity {
 #endif
   }
   static void compactTextFace(int& font, int& scale, bool bold) {
+    // Native hinted micro faces preserve crossbars and stems at CSS pixels.
+    BookSyncPresentation::nativeSmallText(font, scale, bold);
     if ((font != UI_10_FONT_ID && font != SMALL_FONT_ID) || scale > 256) return;
-    // Tiny captions use their native role face. Shrinking a large 1-bit
-    // bitmap cannot reliably preserve separate i dots and thin n stems.
-    if (scale <= 160) {
-      font = BOOKSYNC_CAPTION_FONT_ID;
-      scale = scale <= 128 ? 192 : 224;
-      return;
-    }
     const bool small = font == SMALL_FONT_ID;
-    font = scale <= 210 ? (bold    ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel)
-                           : small ? BOOKSYNC_CAPTION_FONT_ID
-                                   : BOOKSYNC_VALUE_FONT_ID)
+    font = scale <= 210 ? (bold ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel)
+                               : small ? BOOKSYNC_CAPTION_FONT_ID : BOOKSYNC_VALUE_FONT_ID)
                         : BOOKSYNC_BODY_FONT_ID;
     scale = 256;
   }
@@ -616,7 +610,8 @@ class ShellActivity final : public Activity {
   }
   void paintTimeText(Rect rect, WidgetCell cell, const char* text, int font = SMALL_FONT_ID, int scale = 192,
                      bool bold = false) const {
-    BookSyncPresentation::nativeSmallText(font, scale, bold);
+    // Ages, units and other tiny rows use the same native caption face as
+    // Continue metadata; do not bypass it just because the cell is short.
     compactTextFace(font, scale, bold);
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const auto fitted = widgets::fitTextLine(renderer, font, text, style, scale, cell.height);
@@ -1490,6 +1485,8 @@ class ShellActivity final : public Activity {
                           : mark.line == widgets::TimeLine::Next                                                ? 160
                           : mark.line == widgets::TimeLine::TimeSource || mark.line == widgets::TimeLine::Stale ? 144
                                                                                                                 : 192;
+        // Caption12 has a 16px line advance; retain its native size in the
+        // phase's spare row rather than shrinking it to the old 15px cell.
         const WidgetCell textCell{c.x, c.y, c.width, phase ? 16 : c.height};
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
         if (value && kind == WidgetKind::Clock && BookSyncPresentation::clockDigits(text)) {
@@ -1498,9 +1495,9 @@ class ShellActivity final : public Activity {
         }
 #endif
         if (kind == WidgetKind::Clock && date) {
-          paintTimeText(rect, c, text, BOOKSYNC_CAPTION_FONT_ID, 256, true);
+          paintTimeText(rect, textCell, text, BOOKSYNC_CAPTION_FONT_ID, 256, true);
         } else if (kind == WidgetKind::Clock && mark.line == widgets::TimeLine::TimeSource) {
-          paintTimeText(rect, c, text, BookSyncPresentation::sansFace(9).id, 256);
+          paintTimeText(rect, textCell, text, BookSyncPresentation::sansFace(9).id, 256);
         } else {
           paintTimeText(rect, textCell, text, font, scale, title || date || value || phase);
         }
@@ -2117,7 +2114,6 @@ class ShellActivity final : public Activity {
         font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetCount);
         scale = 256;
       }
-
       if (command.label == widgets::Label::NamedList) scale = 144;
       if (command.label == widgets::Label::AllLists) {
         scale = 154;
@@ -2174,8 +2170,8 @@ class ShellActivity final : public Activity {
   }
 #endif
   void paintStatText(int font, int x, int y, const char* text, int width, int scale = 224, bool bold = false) const {
+    // Existing bitmap glyph scaling: no new font, buffer, filesystem or allocation.
     if (font == UI_12_FONT_ID) bold = true;
-    BookSyncPresentation::nativeSmallText(font, scale, bold);
     compactTextFace(font, scale, bold);
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const auto fitted = widgets::fitTextLine(renderer, font, text, style, scale, renderer.getTextClipBottom() - y);
@@ -2216,8 +2212,8 @@ class ShellActivity final : public Activity {
                                       : 32),
                   text, summaryWidth, (yearTile ? 288 : 266) * std::min(r.height, 108) / 108);
     if (!expandedYear)
-      paintStatText(SMALL_FONT_ID, r.x + 10, r.y + (yearTile ? 65 : 64),
-                    yearTile ? tr(STR_HOME_STATS_DAYS_READ) : tr(STR_HOME_STATS_KNOWN_TOTAL), summaryWidth, 128);
+      paintStatText(BookSyncPresentation::sansFace(10).id, r.x + 10, r.y + (yearTile ? 65 : 64),
+                    yearTile ? tr(STR_HOME_STATS_DAYS_READ) : tr(STR_HOME_STATS_KNOWN_TOTAL), summaryWidth, 256);
     if (expandedYear && widgets->statsYear(index))
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_YEAR_DETAIL_FORMAT), (unsigned long long)statsValue.hours,
                     (unsigned long long)widgets->statsYear(index)->unknown);
@@ -2230,11 +2226,9 @@ class ShellActivity final : public Activity {
       std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_LAST_MONTH_UNKNOWN));
     if (expandedYear) {
       const int width = std::min(r.width / 2 - 10, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, text));
-      paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width - 12 - width, r.y + line + 12, text,
-                    r.width / 2 - 10, 256);
+      paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width - 12 - width, r.y + 48, text, r.width / 2 - 10, 256);
     } else
-      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 74 * std::min(r.height, 108) / 108, text,
-                    summaryWidth + (yearTile ? 0 : 8), yearTile ? metadataScale : metadataScale * 9 / 10);
+      paintStatText(BookSyncPresentation::sansFace(10).id, r.x + 10, r.y + (yearTile ? 81 : 78), text, summaryWidth + (yearTile ? 0 : 8), 256);
     if (statsValue.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
       if (expandedYear)
@@ -2269,8 +2263,8 @@ class ShellActivity final : public Activity {
                                          StrId::STR_HOME_STATS_SEP, StrId::STR_HOME_STATS_NOV};
       for (unsigned month = 0; month < 12; month += 2) {
         if (yearRenderer.heatCell(statsValue, *heat, box, heat->monthStarts[month], mark))
-          paintStatText(SMALL_FONT_ID, r.x + mark.x, r.y + (expandedYear ? 96 : 31), I18N.get(labels[month / 2]), 42,
-                        120);
+          paintStatText(BookSyncPresentation::sansFace(8).id, r.x + mark.x, r.y + (expandedYear ? 98 : 33), I18N.get(labels[month / 2]), 42,
+                        256);
       }
       if (expandedYear) {
         const int y = r.y + r.height - 22;
@@ -2293,8 +2287,8 @@ class ShellActivity final : public Activity {
             }
           }
           const auto* caption = I18N.get(labels[n]);
-          paintStatText(SMALL_FONT_ID, cursor, y, caption, r.x + r.width - 10 - cursor, 128);
-          cursor += renderer.getTextWidth(SMALL_FONT_ID, caption) / 2 + 4;
+          paintStatText(BookSyncPresentation::sansFace(11).id, cursor, y, caption, r.x + r.width - 10 - cursor, 256);
+          cursor += renderer.getTextWidth(BookSyncPresentation::sansFace(11).id, caption) + 4;
         }
       }
     } else {
