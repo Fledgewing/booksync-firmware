@@ -31,6 +31,8 @@
 
 - This week now shows the rolling seven days ending today. Graphical Home covers retain quiet four-level grayscale through the shared Library image pipeline, preserving small cover lettering.
 
+- Keep finish-forecast attribution inline and reserve the complete measured-pace suffix using rendered glyph advances.
+
 - Draw continuous histogram and monthly chart baselines across zero, unknown, and inter-bar slots.
 
 - Capture each approved overview with its own first page selected while testing real paging separately.

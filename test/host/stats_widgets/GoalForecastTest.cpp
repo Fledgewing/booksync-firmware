@@ -271,3 +271,15 @@ TEST(StatsForecast, BoundNativeLocatorAndPaceCannotCrossAccounts) {
   projectForecast(source, options, out, detail);
   EXPECT_TRUE(detail.dateKnown);
 }
+
+TEST(GoalForecastGeometry, AttributionUsesActualTitleAdvanceAndAlwaysReservesCompletePace) {
+  for (int width : {224, 456}) {
+    for (int titleAdvance : {45, 90, 500}) {
+      const auto d = widgets::Forecast::attributionCells({width, 108}, 85, titleAdvance, 72, 3);
+      EXPECT_EQ(d.pace.x, d.title.x + d.title.width + 3);
+      EXPECT_EQ(d.pace.width, 74);
+      EXPECT_LE(d.pace.x + d.pace.width, width - 10);
+      if (titleAdvance == 45) EXPECT_EQ(d.title.width, 45);
+    }
+  }
+}

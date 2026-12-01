@@ -2608,12 +2608,26 @@ class ShellActivity final : public Activity {
     } else
       std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_FINISH_UNKNOWN));
     paintStatText(UI_10_FONT_ID, r.x + 10, r.y + positions.captionY, text, r.width - 20, 160 * unit / 108);
-    const int paceWidth = renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, tr(STR_HOME_STATS_MEASURED_PACE)) * 224 / 256;
-    const int titleWidth = std::max(0, r.width - paceWidth - 24);
-    paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + 10, r.y + positions.sourceY,
-                  detail->title[0] ? detail->title.data() : tr(STR_HOME_STATS_CURRENT_BOOK), titleWidth, 224);
-    paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + 14 + titleWidth, r.y + positions.sourceY,
-                  tr(STR_HOME_STATS_MEASURED_PACE), paceWidth, 224);
+    const char* book = detail->title[0] ? detail->title.data() : tr(STR_HOME_STATS_CURRENT_BOOK);
+    const char* pace = tr(STR_HOME_STATS_MEASURED_PACE);
+    auto advance = [&](const char* value) {
+      int width = 0;
+      const auto* cursor = reinterpret_cast<const unsigned char*>(value);
+      while (*cursor) {
+        int32_t glyph = 0;
+        int top = 0;
+        if (renderer.getCodepointMetrics(BOOKSYNC_CAPTION_FONT_ID, utf8NextCodepoint(&cursor), EpdFontFamily::REGULAR,
+                                         glyph, top))
+          width += (glyph * 224 / 256 + 8) / 16;
+      }
+      return width;
+    };
+    const auto attribution = widgets::Forecast::attributionCells(widgetBox(index), positions.sourceY, advance(book),
+                                                                 advance(pace), advance(" "));
+    paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + attribution.title.x, r.y + attribution.title.y, book,
+                  attribution.title.width, 224);
+    paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + attribution.pace.x, r.y + attribution.pace.y, pace,
+                  attribution.pace.width, 224);
     if (card.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)card.ageDays);
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + positions.footerY, text, r.width - 20, 144 * unit / 108);
