@@ -313,9 +313,12 @@ class ReaderToolsActivity final : public Activity {
     if (i < toolActionCount()) return f.actions(toolActionsTop(), toolActionCount()).buttons[i];
     i -= toolActionCount();
     if (toolEntry()) {
-      const int gap = f.unit(5), w = (f.content().width - 9 * gap) / 10;
+      const int gap = f.unit(5), usable = f.content().width - 9 * gap;
+      const int column = i % 10;
+      const int left = usable * column / 10 + column * gap;
+      const int width = usable * (column + 1) / 10 - usable * column / 10;
       const int y = f.touch ? f.area.y + f.area.height - f.unit(130) : toolRowsTop() + f.unit(80);
-      return Rect{f.content().x + (i % 10) * (w + gap), y + (i / 10) * f.unit(41), w, f.unit(36)};
+      return Rect{f.content().x + left, y + (i / 10) * f.unit(41), width, f.unit(36)};
     }
     return f.actions(toolActionsTop() + f.unit(128), 2, false).buttons[i];
   }
