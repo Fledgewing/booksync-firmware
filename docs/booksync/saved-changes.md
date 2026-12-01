@@ -54,8 +54,20 @@ reset. The selector and paths use a bounded boot workspace (at most 416 bytes),
 without a payload buffer, task, framebuffer or new heap allocation. Cached Home
 and reminder values are refreshed only after the whole reset is confirmed.
 
-Validation: build and run `SavedChangesTest` from the native test CMake project.
-It exercises production journal generations, restart, uncertain attempts, stale
+Complete host validation (run from the firmware repository):
+
+```sh
+python3 tools/test/test-c2-host.py --build-dir ~/booksync-review/rb121-host --out ~/booksync-review/logs/pr121-full-host
+```
+
+This builds every BookSync host executable plus shared action buttons and runs
+all their CTest cases, registered host guards, unregistered boundary/geometry
+cases, the complete CI harness/parser suite and the compact-glyph decoder suite.
+It applies no case-name filters, rejects disabled/skipped tests, and writes the
+full target/case inventory, logs, JUnit and summary JSON. This supersedes the
+previous SavedChanges-only or three-target command.
+
+The SavedChanges tests exercise production journal generations, restart, uncertain attempts, stale
 commands, byte/entry capacity, rejection preservation and acknowledged retirement.
 The simulator uses the boot-composed service, Library sync scheduler and admitted
 worker on every scene; only its private remote adapter is synthetic (the #112
