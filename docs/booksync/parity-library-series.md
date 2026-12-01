@@ -101,3 +101,13 @@ queues; verify icons, complete copy, initial focus, centered actions, light
 backdrops and plain canceled rows. Repeat by touch on Pro, including the
 keypad and ten-book preview. No cache reset is needed. No flashing or release
 is part of this review.
+
+## Weight follow-up (12-01)
+
+Stacked on #130 `e77f6b391ef2704ff6dd65a63570fd94505c23a0`. The shared
+weight helper wins the rebase conflict: row Label selects Bold, while body,
+value, caption and serif roles remain Regular. The older local helper that
+classified Label as Regular is removed. Screen-specific title/action calls
+keep their explicit bold selection and metadata stays regular. Font weight
+is now checked on every pair; only face/glyph shape is exempt. Final evidence
+is in `weights-sheets/` and the hash-bound gallery reviews.
