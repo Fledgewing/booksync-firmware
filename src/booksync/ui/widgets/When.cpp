@@ -3,7 +3,7 @@
 namespace booksync::widgets {
 WidgetCell When::baseline(WidgetBox box, bool stale) {
   const int left = 10;
-  return {left, box.height * (stale ? 70 : 87) / 108 - 1, box.width - left - 10, 1};
+  return {left, box.height * (stale ? 77 : 87) / 108 - 1, box.width - left - 10, 1};
 }
 bool When::hourColumn(const StatsCard& statsValue, const StatsHours& hours, WidgetBox box, unsigned index,
                       StatsMark& out) {
@@ -14,8 +14,8 @@ bool When::hourColumn(const StatsCard& statsValue, const StatsHours& hours, Widg
   uint64_t peak = 1;
   for (const auto& hour : hours.totals)
     if (hour.known && hour.value > peak) peak = hour.value;
-  const int chartHeight = box.height * (statsValue.stale ? 19 : 30) / 108;
-  const int chartBottom = box.height * (statsValue.stale ? 70 : 87) / 108;
+  const int chartHeight = box.height * 30 / 108;
+  const int chartBottom = box.height * (statsValue.stale ? 77 : 87) / 108;
   const auto value = hours.totals[index];
   const int height = value.known ? int(value.value == peak ? chartHeight : value.value / (peak / chartHeight + 1)) : 0;
   const int left = 10 + int(index) * (box.width - 20) / 24;

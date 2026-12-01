@@ -2497,7 +2497,7 @@ class ShellActivity final : public Activity {
         renderer.drawLine(x, y, x + mark.width, y);
       if (hour % 6 == 0) {
         std::snprintf(text, sizeof(text), "%02u", hour);
-        paintStatText(UI_10_FONT_ID, x, r.y + (card.stale ? 73 : 90) * unit / 108, text, 24 * unit / 108,
+        paintStatText(UI_10_FONT_ID, x, r.y + (card.stale ? 80 : 90) * unit / 108, text, 24 * unit / 108,
                       datedCaptionCell);
       }
     }
