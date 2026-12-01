@@ -2,6 +2,7 @@
 #pragma once
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 
 #include "I18n.h"
@@ -9,6 +10,10 @@
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 namespace presentationKitScenario {
+inline bool fullPager = false;
+inline void pagerInk(Rect ink, const char* label, bool fits) {
+  if (std::strcmp(label, "‹ 1 / 6 ›") == 0 && fits && ink.width > 0) fullPager = true;
+}
 inline bool tick() {
   const char* out = std::getenv("BOOKSYNC_KIT_CAPTURES");
   if (!out) return false;
@@ -77,12 +82,40 @@ inline bool tick() {
                                   "Existing changes are kept. New changes cannot be queued for sending.");
     if (layout.titleY != 112 || layout.bodyY != 161 || layout.actionsY != 235) std::_Exit(47);
   }
+  for (bool surface : {false, true}) {
+    auto footerFrame = f;
+    footerFrame.surface = surface;
+    renderer.clearScreen();
+    kit::header(renderer, footerFrame, "Pager regression");
+    fullPager = false;
+    kit::setGeometrySink(pagerInk);
+    kit::footer(renderer, footerFrame, "", "Library", "‹ 1 / 6 ›");
+    kit::setGeometrySink(nullptr);
+    if (!fullPager) std::_Exit(59);
+  }
+  std::puts("Footer: full ‹ 1 / 6 › fits both shared caption faces PASS");
   renderer.clearScreen();
-  kit::coverPlaceholder(renderer, Rect{32, 32, 34, 34});
+  const Rect halo{43, 40, 10, 18};
+  kit::coverPlaceholder(renderer, Rect{32, 32, 34, 34}, halo);
   int placeholderInk = 0;
   for (int y = 33; y < 65; ++y)
-    for (int x = 33; x < 65; ++x) placeholderInk += renderer.isPixelBlack(x, y);
-  if (placeholderInk != 64) std::_Exit(48); // 1/16 of the 32x32 interior, not white.
+    for (int x = 33; x < 65; ++x) {
+      const bool ink = renderer.isPixelBlack(x, y);
+      const bool clean = x >= halo.x && x < halo.x + halo.width && y >= halo.y && y < halo.y + halo.height;
+      if (clean && ink) std::_Exit(48);
+      placeholderInk += ink;
+    }
+  if (placeholderInk < 45 || placeholderInk > 60) std::_Exit(48);
+  for (auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+    renderer.clearScreen(0x00);
+    renderer.setRenderMode(mode);
+    kit::coverPlaceholder(renderer, Rect{32, 32, 34, 34}, Rect(), true);
+    for (int y = 33; y < 65; ++y)
+      for (int x = 33; x < 65; ++x)
+        if (renderer.isPixelBlack(x, y) != (mode == GfxRenderer::GRAYSCALE_LSB)) std::_Exit(60);
+  }
+  renderer.setRenderMode(GfxRenderer::BW);
+  std::puts("Placeholder: clean digit halo and uniform native gray planes PASS");
   const int captionFont = kit::font(kit::Type::Caption);
   const int oldTracking = renderer.getTextAdvanceX(captionFont, "A B", EpdFontFamily::BOLD, 0, 2);
   const int cssTracking = renderer.getTextAdvanceXCss(captionFont, "A B", EpdFontFamily::BOLD, 64);

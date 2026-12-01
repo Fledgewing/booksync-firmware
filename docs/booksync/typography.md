@@ -135,3 +135,13 @@ covers and the two-line notice. Open the saved-change queue-full and update
 space/board warnings and check actions beneath the body. Repeat via buttons on
 X3 for fallback readability. No reader cache reset is required. This work uses
 native captures and firmware builds only; it does not access a device.
+
+Footer and missing-cover follow-up: footer width must use the selected caption
+role, including the S3 Library face. The render regression requires the complete
+`‹ 1 / 6 ›` label on Pro, Classic and X3, rather than accepting an ellipsis.
+Missing numbered covers use the existing four-level overlay contract where
+supported, at native light gray (170/255; the mockup's #eee is between native
+levels). Monochrome fallback uses staggered single-pixel 1/16 coverage with a
+white number halo. Bounded eight-tile metadata lives in the foreground activity;
+repainting its cheap BW scene restores the sole framebuffer after overlays.
+No font assets, device access, or reader-cache reset are involved in this follow-up.

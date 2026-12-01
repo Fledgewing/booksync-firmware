@@ -45,7 +45,7 @@ Frame surfaceFrame(const GfxRenderer& renderer, bool touch, bool textDevice);
 Rect dialogBounds(const GfxRenderer& renderer, const Frame& frame, const char* title);
 Rect dialogTitle(const Frame& frame, Rect bounds);
 Rect dialogAction(const Frame& frame, Rect bounds);
-void coverPlaceholder(const GfxRenderer& renderer, Rect bounds);
+void coverPlaceholder(const GfxRenderer& renderer, Rect bounds, Rect halo = Rect(), bool gray = false);
 // Single-line labels ellipsize at a UTF-8 boundary. Paragraphs wrap into the
 // supplied container. Both use a bounded 128-byte stack scratch buffer.
 void text(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label, Type type,

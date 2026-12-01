@@ -2,6 +2,7 @@
 #include "BookSyncPresentation.h"
 
 #include <I18n.h>
+#include <BitmapHelpers.h>
 #include <Logging.h>
 
 #include <algorithm>
@@ -207,12 +208,21 @@ Rect dialogBounds(const GfxRenderer& r, const Frame& f, const char* label) {
 }
 Rect dialogTitle(const Frame& f, Rect b) { return Rect{b.x + f.unit(18), b.y + f.unit(18), b.width - f.unit(68), b.height - f.unit(112)}; }
 Rect dialogAction(const Frame& f, Rect b) { return Rect{b.x + f.unit(18), b.y + b.height - f.unit(68), b.width - f.unit(36), f.unit(50)}; }
-void coverPlaceholder(const GfxRenderer& r, Rect b) {
-  // #eee expressed as 1/16 ordered black coverage in the existing BW buffer.
-  r.fillRect(b.x + 1, b.y + 1, b.width - 2, b.height - 2, false);
+void coverPlaceholder(const GfxRenderer& r, Rect b, Rect halo, bool gray) {
+  const auto mode = r.getRenderMode();
+  if (mode != GfxRenderer::BW) {
+    const auto pixel = grayPlanePixel(2, mode == GfxRenderer::GRAYSCALE_MSB, r.grayPlanesAreAbsolute());
+    if (pixel.write) r.fillRect(b.x + 1, b.y + 1, b.width - 2, b.height - 2, pixel.black);
+    return;
+  }
+  r.fillRect(b.x + 1, b.y + 1, b.width - 2, b.height - 2, gray);
+  if (gray) return; // Black base is lightened by the native grayscale overlay.
+  // Single-pixel, staggered 1/16 coverage approximates #eee on monochrome panels.
   for (int y = b.y + 1; y < b.y + b.height - 1; ++y)
     for (int x = b.x + 1; x < b.x + b.width - 1; ++x)
-      if ((x & 3) == 0 && (y & 3) == 0) r.drawPixel(x, y);
+      if ((y & 1) == 0 && ((x + ((y & 6) >> 1) * 3) & 7) == 0) r.drawPixel(x, y);
+  // Keep background dots out of the number's ink and its immediate surround.
+  r.fillRect(halo.x, halo.y, halo.width, halo.height, false);
 }
 namespace {
 int roleFont(Type type, const Frame& f) {
@@ -352,7 +362,7 @@ void footer(const GfxRenderer& r, const Frame& f, const char*, const char* leadi
   const Rect left{b.x + pad, b.y + f.unit(8), available, b.height - f.unit(16)};
   text(r, f, left, leading ? leading : tr(STR_BOOKSYNC_FOOTER_HINT), Type::Caption);
   const char* brand = trailing ? trailing : tr(STR_BOOKSYNC_FOOTER_BRAND);
-  const int width = std::min(available, r.getTextWidth(font(Type::Caption), brand));
+  const int width = std::min(available, textWidth(r, roleFont(Type::Caption, f), brand, weight(Type::Caption), 0));
   text(r, f, Rect{b.x + b.width - pad - width, left.y, width, left.height}, brand, Type::Caption);
 }
 void outline(const GfxRenderer& r, const Frame& f, Rect b, bool focused, bool rounded) {

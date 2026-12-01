@@ -133,6 +133,13 @@ class CatalogActivity final : public Activity {
   };
   mutable std::array<Hit, 32> hits_{};
   mutable uint8_t hitCount_ = 0;
+  struct Placeholder {
+    Rect box{};
+    unsigned number = 0;
+  };
+  // Bounded replay metadata in the existing activity allocation; no second framebuffer.
+  mutable std::array<Placeholder, 8> placeholders_{};
+  mutable uint8_t placeholderCount_ = 0;
   mutable Rect textContainer_{};
   // Reused paint scratch in the existing fallible Activity allocation (304 B).
   // Keeping it off the C3 render-task stack avoids large nested formatting frames.
@@ -284,6 +291,18 @@ class CatalogActivity final : public Activity {
       std::snprintf(value, sizeof(value), "%s", all ? tr(STR_CATALOG_ALL_UNKNOWN) : "—");
     text(r, value, all ? 14 : textOnly_ ? 29 : 31, true, all ? 2 : 0);
   }
+  void paintPlaceholder(Rect r, unsigned number, bool gray) const {
+    char value[16];
+    std::snprintf(value, sizeof(value), "%u", number);
+    const int pixels = catalogPixels(16);
+    const auto face = BookSyncPresentation::sansFace(pixels, true, false);
+    const int scale = pixels * 256 / face.sourcePixels;
+    const int width = renderer.getTextWidth(face.id, value) * scale / 256;
+    const Rect label{r.x + 1, r.y + (r.height - catalogPixels(24)) / 2, r.width - 2, catalogPixels(24)};
+    const Rect halo{r.x + (r.width - width) / 2 - 2, label.y, width + 4, label.height};
+    BookSyncPresentation::coverPlaceholder(renderer, r, halo, gray);
+    text(label, value, 16, false, 1);
+  }
   void paintCatalogCover(Rect r, const BookRow& book, uint8_t index, unsigned placeholder = 0) const {
     if (r.width <= 2 || r.height <= 2) return;
     if (textOnly_) {
@@ -294,11 +313,10 @@ class CatalogActivity final : public Activity {
     const CoverBitmap* bitmap = bitmaps_ && index < loaded_.size() && loaded_[index].id ? &bitmaps_[index] : nullptr;
     if (!bitmap || !bitmap->width || !bitmap->height || bitmap->width > CoverWidth || bitmap->height > CoverHeight) {
       if (placeholder) {
-        BookSyncPresentation::coverPlaceholder(renderer, r);
-        char value[16];
-        std::snprintf(value, sizeof(value), "%u", placeholder);
-        text(Rect{r.x + 1, r.y + (r.height - catalogPixels(24)) / 2, r.width - 2, catalogPixels(24)}, value, 16, false,
-             1);
+        const bool gray = placeholderCount_ < placeholders_.size() && renderer.supportsTextGrayscale() &&
+                          catalog_->catalogDialog() == CatalogSurface::Dialog::None;
+        if (gray) placeholders_[placeholderCount_++] = {r, placeholder};
+        paintPlaceholder(r, placeholder, gray);
       } else
         text(Rect{r.x + 5, r.y + 6, r.width - 10, r.height - 12}, book.title.data(), 16);
       return;
@@ -1110,12 +1128,9 @@ class CatalogActivity final : public Activity {
     std::string path;
     if (takeIndexedOpenRequest(path)) activityManager.goToReader(path);
   }
-  void render(RenderLock&&) override {
-    if (!catalog_ || !catalog_->catalogLive()) return;
-#ifdef SIMULATOR
-    ++paints;
-#endif
+  void paintFrame() {
     hitCount_ = 0;
+    placeholderCount_ = 0;
     renderer.clearScreen();
     const auto s = safe();
     textContainer_ = s;
@@ -1138,7 +1153,6 @@ class CatalogActivity final : public Activity {
 #ifdef SIMULATOR
       BookSyncPresentation::setGeometrySink(nullptr);
 #endif
-      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
       return;
     }
     BookSyncPresentation::header(renderer, presentation(),
@@ -1158,7 +1172,33 @@ class CatalogActivity final : public Activity {
       list();
     paintCatalogFooter();
     if (catalog_->catalogDialog() != CatalogSurface::Dialog::None) paintCatalogDialog();
-    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  }
+  void render(RenderLock&&) override {
+    if (!catalog_ || !catalog_->catalogLive()) return;
+#ifdef SIMULATOR
+    ++paints;
+#endif
+    renderer.setRenderMode(GfxRenderer::BW);
+    paintFrame();
+    if (!placeholderCount_) {
+      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+      return;
+    }
+    renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
+    for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+      renderer.clearScreen(0x00);
+      renderer.setRenderMode(mode);
+      for (uint8_t i = 0; i < placeholderCount_; ++i)
+        paintPlaceholder(placeholders_[i].box, placeholders_[i].number, true);
+      if (mode == GfxRenderer::GRAYSCALE_LSB)
+        renderer.copyGrayscaleLsbBuffers();
+      else
+        renderer.copyGrayscaleMsbBuffers();
+    }
+    renderer.displayGrayBuffer();
+    renderer.setRenderMode(GfxRenderer::BW);
+    paintFrame();
+    renderer.cleanupGrayscaleWithFrameBuffer();
   }
 };
 }  // namespace
