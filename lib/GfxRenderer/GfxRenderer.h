@@ -381,7 +381,9 @@ class GfxRenderer {
   mutable TextVerticalBounds latinBody_{}, latinExtent_{};
   void drawOrMeasureText(int fontId, int x, int y, const char* text, bool black, EpdFontFamily::Style style,
                          BidiUtils::BidiBaseDir baseDir, int8_t spacing, TextVerticalBounds* bounds,
-                         LetterInk* letters = nullptr) const;
+                         LetterInk* letters = nullptr, bool cssTracking = false) const;
+  int measureTextAdvanceX(int fontId, const char* text, EpdFontFamily::Style style, uint32_t followingCp,
+                          int8_t characterSpacing, bool cssTracking) const;
 
  public:
   // Regular ascender-to-baseline band and ordinary ink extents, relative to the text origin.
@@ -399,6 +401,11 @@ class GfxRenderer {
   void drawText(int fontId, int x, int y, const char* text, bool black = true,
                 EpdFontFamily::Style style = EpdFontFamily::REGULAR,
                 BidiUtils::BidiBaseDir baseDir = BidiUtils::BidiBaseDir::AUTO, int8_t characterSpacing = 0) const;
+  // CSS tracking uses 1/64px units and includes ASCII spaces. Existing
+  // drawText/getTextAdvanceX retain half-pixel letter-pair tracking.
+  void drawTextCss(int fontId, int x, int y, const char* text, int8_t tracking64, bool black = true,
+                    EpdFontFamily::Style style = EpdFontFamily::REGULAR,
+                    BidiUtils::BidiBaseDir baseDir = BidiUtils::BidiBaseDir::AUTO) const;
   // Guard text/background pixels while a table cell is rendered. The guard is
   // intentionally single-level and scoped by the caller; nested use is a
   // programming error caught in debug builds.
@@ -417,6 +424,7 @@ class GfxRenderer {
   /// step that drawText() uses, without drawing or consuming that codepoint.
   int getTextAdvanceX(int fontId, const char* text, EpdFontFamily::Style style, uint32_t followingCp = 0,
                       int8_t characterSpacing = 0) const;
+  int getTextAdvanceXCss(int fontId, const char* text, EpdFontFamily::Style style, int8_t tracking64) const;
   bool getCodepointMetrics(int fontId, uint32_t cp, EpdFontFamily::Style style, int32_t& advanceFP, int& top) const;
   // Logical bottom of the active text cell, or the view when no cell is active.
   int getTextClipBottom() const { return textClipActive_ ? textClipBottom_ : getScreenHeight(); }

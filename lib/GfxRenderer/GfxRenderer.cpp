@@ -53,15 +53,16 @@ int32_t resolveSdCardAdvanceFP(const SdCardFont& sdFont, const EpdFontFamily& fo
   return glyph ? glyph->advanceX : 0;
 }
 
-bool characterSpacingBoundary(const uint32_t left, const uint32_t right) {
-  const auto base = [](const uint32_t cp) {
-    return cp > 0x20 && !syntheticGlyph::isSpaceFallback(cp) && !utf8IsCombiningMark(cp) &&
-           !utf8IsVariationSelector(cp) && !BidiUtils::isTransparentMark(cp);
+bool characterSpacingBoundary(const uint32_t left, const uint32_t right, const bool cssTracking = false) {
+  const auto base = [cssTracking](const uint32_t cp) {
+    return (cssTracking && cp == 0x20) || (cp > 0x20 && !syntheticGlyph::isSpaceFallback(cp) && !utf8IsCombiningMark(cp) &&
+           !utf8IsVariationSelector(cp) && !BidiUtils::isTransparentMark(cp));
   };
   return base(left) && base(right);
 }
 
-int characterSpacingPixels(const int gaps, const int8_t level) {
+int characterSpacingPixels(const int gaps, const int8_t level, const bool cssTracking = false) {
+  if (cssTracking) return (gaps * int(level) + 32) >> 6;
   return fp4::toPixel(gaps * std::clamp<int>(level, -5, 5) * 8);
 }
 
@@ -1319,10 +1320,15 @@ void GfxRenderer::drawText(const int fontId, const int x, const int y, const cha
   drawOrMeasureText(fontId, x, y, text, black, style, baseDir, characterSpacing, nullptr);
 }
 
+void GfxRenderer::drawTextCss(const int fontId, const int x, const int y, const char* text, const int8_t tracking64,
+                              const bool black, const EpdFontFamily::Style style, const BidiUtils::BidiBaseDir baseDir) const {
+  drawOrMeasureText(fontId, x, y, text, black, style, baseDir, tracking64, nullptr, nullptr, true);
+}
+
 void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, const char* text, const bool black,
                                     const EpdFontFamily::Style style, const BidiUtils::BidiBaseDir baseDir,
                                     const int8_t characterSpacing, TextVerticalBounds* bounds,
-                                    LetterInk* letters) const {
+                                    LetterInk* letters, const bool cssTracking) const {
   // cannot draw a NULL / empty string
   if (text == nullptr || *text == '\0') {
     return;
@@ -1458,9 +1464,9 @@ void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, 
       if (prevScaledSmallCap || scaledSmallCap) {
         kernFP = smallCapsAdvanceFP(kernFP);
       }
-      if (characterSpacing != 0 && characterSpacingBoundary(prevCp, cp)) {
-        lastBaseX += characterSpacingPixels(trackingGaps + 1, characterSpacing) -
-                     characterSpacingPixels(trackingGaps, characterSpacing);
+      if (characterSpacing != 0 && characterSpacingBoundary(prevCp, cp, cssTracking)) {
+        lastBaseX += characterSpacingPixels(trackingGaps + 1, characterSpacing, cssTracking) -
+                     characterSpacingPixels(trackingGaps, characterSpacing, cssTracking);
         ++trackingGaps;
       }
       lastBaseX += fp4::toPixel(prevAdvanceFP + kernFP);  // snap 12.4 fixed-point to nearest pixel
@@ -3043,6 +3049,16 @@ int GfxRenderer::getKerning(const int fontId, const uint32_t leftCp, const uint3
 
 int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFontFamily::Style style,
                                  const uint32_t followingCp, const int8_t characterSpacing) const {
+  return measureTextAdvanceX(fontId, text, style, followingCp, characterSpacing, false);
+}
+
+int GfxRenderer::getTextAdvanceXCss(const int fontId, const char* text, const EpdFontFamily::Style style,
+                                    const int8_t tracking64) const {
+  return measureTextAdvanceX(fontId, text, style, 0, tracking64, true);
+}
+
+int GfxRenderer::measureTextAdvanceX(const int fontId, const char* text, const EpdFontFamily::Style style,
+                                     const uint32_t followingCp, const int8_t characterSpacing, const bool cssTracking) const {
 #if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
 #endif
@@ -3090,9 +3106,9 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
       // accumulation independently so spacing does not round up at every gap.
       if (lastCp != 0) widthPx += fp4::toPixel(prevAdvanceFP);
       prevAdvanceFP = isSupSub ? halfAdvanceFP(advFP) : (scaledSmallCap ? smallCapsAdvanceFP(advFP) : advFP);
-      if (characterSpacing != 0 && characterSpacingBoundary(lastCp, cp)) {
-        widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing) -
-                   characterSpacingPixels(trackingGaps, characterSpacing);
+      if (characterSpacing != 0 && characterSpacingBoundary(lastCp, cp, cssTracking)) {
+        widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing, cssTracking) -
+                   characterSpacingPixels(trackingGaps, characterSpacing, cssTracking);
         ++trackingGaps;
       }
       lastCp = cp;
@@ -3109,9 +3125,9 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
         kernFP = smallCapsAdvanceFP(kernFP);
       }
       prevAdvanceFP += kernFP;
-      if (characterSpacing != 0 && characterSpacingBoundary(lastCp, followingCp)) {
-        widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing) -
-                   characterSpacingPixels(trackingGaps, characterSpacing);
+      if (characterSpacing != 0 && characterSpacingBoundary(lastCp, followingCp, cssTracking)) {
+        widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing, cssTracking) -
+                   characterSpacingPixels(trackingGaps, characterSpacing, cssTracking);
       }
     }
     return size.scale(widthPx + fp4::toPixel(prevAdvanceFP));
@@ -3154,9 +3170,9 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
       if (prevScaledSmallCap || scaledSmallCap) {
         kernFP = smallCapsAdvanceFP(kernFP);
       }
-      if (characterSpacing != 0 && characterSpacingBoundary(prevCp, cp)) {
-        widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing) -
-                   characterSpacingPixels(trackingGaps, characterSpacing);
+      if (characterSpacing != 0 && characterSpacingBoundary(prevCp, cp, cssTracking)) {
+        widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing, cssTracking) -
+                   characterSpacingPixels(trackingGaps, characterSpacing, cssTracking);
         ++trackingGaps;
       }
       widthPx += fp4::toPixel(prevAdvanceFP + kernFP);  // snap 12.4 fixed-point to nearest pixel
@@ -3212,9 +3228,9 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
     if (prevScaledSmallCap || followingScaledSmallCap) {
       kernFP = smallCapsAdvanceFP(kernFP);
     }
-    if (characterSpacing != 0 && characterSpacingBoundary(prevCp, followingCp)) {
-      widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing) -
-                 characterSpacingPixels(trackingGaps, characterSpacing);
+    if (characterSpacing != 0 && characterSpacingBoundary(prevCp, followingCp, cssTracking)) {
+      widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing, cssTracking) -
+                 characterSpacingPixels(trackingGaps, characterSpacing, cssTracking);
     }
     widthPx += fp4::toPixel(prevAdvanceFP + kernFP);
   } else {

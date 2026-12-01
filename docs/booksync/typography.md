@@ -15,15 +15,16 @@ provenance remain in the parity gallery, not the firmware image.
 | Back | Avenir Next 14px bold | Inter 14px bold; 18px line (C3: retained 16px) |
 | Brand | Avenir Next 18px bold | BookSync Inter 18px bold, 0.98 horizontal scale; 23px line |
 | Footer | Avenir Next 12px regular, 15.6px line | Inter 12px regular; 16px line |
-| Section | Avenir Next 12px bold, 1.08px tracking | Inter 12px bold, 1px tracking; 16px line |
+| Section | Avenir Next 12px bold, 1.08px tracking | Inter 12px bold, 1.078125px tracking; 16px line |
 | Library/Series sans | Arial / Helvetica Neue, various CSS pixel sizes | Liberation Sans regular/bold, scaled from 12/18/23px; C3 reuses Inter except dialog |
 | Word term | Iowan regular 24px, 26.4px line | BookSync Bitter regular 24px, 0.94 horizontal scale; 26px line (S3 only) |
-| Series notice | Helvetica Neue 23px weight 800, 27.6px line, -0.4px tracking | Liberation Sans Bold 23px, 28px line, -0.5px tracking |
+| Series notice | Helvetica Neue 23px weight 800, 27.6px line, -0.4px tracking | Liberation Sans Bold 23px, 28px line, -0.40625px tracking |
 
-Unlisted tracking is zero, matching CSS normal tracking. Fractional line heights round to panel pixels. The renderer's tracking unit is
-half a pixel. Its letter-pair tracking excludes spaces; the notice reserves
-30px rather than 32px for its icon/gap to accommodate the substitute's 381px
-first line in a 382px text box (mockup 380px). It retains the approved two lines.
+Unlisted tracking is zero, matching CSS normal tracking. Fractional line heights
+round to panel pixels. The kit opts into CSS tracking at 1/64px, including
+spaces: 69/64px for the section's 1.08px, and -26/64px for the notice's -0.4px.
+Existing reader callers retain half-pixel letter-pair tracking. The notice uses
+the mockup's 380px text width, 18px inset and 32px icon/gap reservation.
 The X3 text title retains its existing registered UI face.
 
 ## Face choice and redistribution

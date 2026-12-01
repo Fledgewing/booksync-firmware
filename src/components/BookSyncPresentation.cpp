@@ -22,13 +22,17 @@ EpdFontFamily::Style weight(Type type) {
   return type == Type::Body || type == Type::Label || type == Type::Value || type == Type::Caption || type == Type::Serif ? EpdFontFamily::REGULAR
                                                                             : EpdFontFamily::BOLD;
 }
+// CSS tracks spaces as well as letters, with 1/64px precision.
+int textWidth(const GfxRenderer& r, int id, const char* label, EpdFontFamily::Style style, int8_t spacing) {
+  return spacing ? r.getTextAdvanceXCss(id, label, style, spacing) : r.getTextWidth(id, label, style);
+}
 // Record actual measured ink before clipping, so the simulator test detects
 // overflow instead of hiding it. This instrumentation is absent on devices.
 void record(const GfxRenderer& r, Rect box, int id, int x, int y, const char* label, EpdFontFamily::Style style,
             int8_t spacing = 0) {
 #ifdef SIMULATOR
   const auto bounds = r.getTextVerticalBounds(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing);
-  const Rect ink{x, y + bounds.top, r.getTextWidth(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing),
+  const Rect ink{x, y + bounds.top, textWidth(r, id, label, style, spacing),
                  bounds.bottom - bounds.top};
   if (geometrySink)
     geometrySink(ink, label,
@@ -38,7 +42,7 @@ void record(const GfxRenderer& r, Rect box, int id, int x, int y, const char* la
     if (FILE* f = std::fopen(path, "a")) {
       const auto ink = r.getTextVerticalBounds(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing);
       std::fprintf(f, "text %d %d %d %d %d %d %d %d\n", box.x, box.y, box.width, box.height, x, y + ink.top,
-                   r.getTextWidth(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing), ink.bottom - ink.top);
+                   textWidth(r, id, label, style, spacing), ink.bottom - ink.top);
       std::fclose(f);
     }
   }
@@ -48,7 +52,7 @@ void draw(const GfxRenderer& r, Rect box, int id, int x, int y, const char* labe
           bool black, int8_t spacing = 0) {
   record(r, box, id, x, y, label, style, spacing);
   r.beginTextClip(box.x, box.y, box.width, box.height);
-  r.drawText(id, x, y, label, black, style, BidiUtils::BidiBaseDir::AUTO, spacing);
+  r.drawTextCss(id, x, y, label, spacing, black, style);
   r.endTextClip();
 }
 unsigned prefix(const GfxRenderer& r, int id, const char* label, char (&out)[128], int width,
@@ -60,7 +64,7 @@ unsigned prefix(const GfxRenderer& r, int id, const char* label, char (&out)[128
     if (end >= sizeof(out) - 4) break;
     std::memcpy(out + n, label + n, end - n);
     out[end] = 0;
-    if (r.getTextWidth(id, out, style, BidiUtils::BidiBaseDir::AUTO, spacing) > width) {
+    if (textWidth(r, id, out, style, spacing) > width) {
       out[n] = 0;
       break;
     }
@@ -185,10 +189,10 @@ Flow flow(const GfxRenderer& r, const Frame& f, const char* heading, const char*
 }
 Rect dialogBounds(const GfxRenderer& r, const Frame& f, const char* label) {
   const int width = f.area.width - f.unit(32);
-  const int h = paragraphHeight(r, f, width - f.unit(66), label, Type::Dialog) + f.unit(112);
+  const int h = paragraphHeight(r, f, width - f.unit(68), label, Type::Dialog) + f.unit(112);
   return Rect{f.area.x + f.unit(16), (f.header().y + f.header().height + f.footer().y - h + 1) / 2, width, h};
 }
-Rect dialogTitle(const Frame& f, Rect b) { return Rect{b.x + f.unit(18), b.y + f.unit(18), b.width - f.unit(66), b.height - f.unit(112)}; }
+Rect dialogTitle(const Frame& f, Rect b) { return Rect{b.x + f.unit(18), b.y + f.unit(18), b.width - f.unit(68), b.height - f.unit(112)}; }
 Rect dialogAction(const Frame& f, Rect b) { return Rect{b.x + f.unit(18), b.y + b.height - f.unit(68), b.width - f.unit(36), f.unit(50)}; }
 void coverPlaceholder(const GfxRenderer& r, Rect b) {
   // #eee expressed as 1/16 ordered black coverage in the existing BW buffer.
@@ -201,13 +205,13 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   if (!label || box.width <= 0 || box.height <= 0) return;
   const int id = font(type, f.textDevice);
   const auto style = weight(type);
-  const int8_t spacing = type == Type::Section ? 2 : type == Type::Dialog ? -1 : 0;
+  const int8_t spacing = type == Type::Section ? 69 : type == Type::Dialog ? -26 : 0;
   char visible[128];
   unsigned n = prefix(r, id, label, visible, box.width, style, spacing);
   if (label[n]) {
     while (true) {
       std::memcpy(visible + n, "…", 4);
-      if (r.getTextWidth(id, visible, style, BidiUtils::BidiBaseDir::AUTO, spacing) <= box.width) break;
+      if (textWidth(r, id, visible, style, spacing) <= box.width) break;
       if (!n) {
         visible[0] = 0;
         break;
@@ -221,7 +225,7 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   const auto ink = r.getTextVerticalBounds(id, visible, style, BidiUtils::BidiBaseDir::AUTO, spacing);
   const int x =
       box.x +
-      (centered ? (box.width - r.getTextWidth(id, visible, style, BidiUtils::BidiBaseDir::AUTO, spacing)) / 2 : 0);
+      (centered ? (box.width - textWidth(r, id, visible, style, spacing)) / 2 : 0);
   const auto found = r.getFontMap().find(id);
   if (found == r.getFontMap().end()) {
     LOG_ERR("BSUI", "Missing typography face %d", id);
@@ -239,7 +243,7 @@ static int layoutParagraph(const GfxRenderer& r, const Frame& f, Rect box, const
   int y = box.y;
   while (*label && y + line <= box.y + box.height) {
     char visible[128];
-    unsigned n = prefix(r, id, label, visible, box.width, weight(type), type == Type::Section ? 2 : type == Type::Dialog ? -1 : 0);
+    unsigned n = prefix(r, id, label, visible, box.width, weight(type), type == Type::Section ? 69 : type == Type::Dialog ? -26 : 0);
     if (!n) break;
     if (label[n]) {
       unsigned word = n;

@@ -69,6 +69,24 @@ inline bool tick() {
   for (int y = 33; y < 65; ++y)
     for (int x = 33; x < 65; ++x) placeholderInk += renderer.isPixelBlack(x, y);
   if (placeholderInk != 64) std::_Exit(48); // 1/16 of the 32x32 interior, not white.
+  const int captionFont = kit::font(kit::Type::Caption);
+  const int oldTracking = renderer.getTextAdvanceX(captionFont, "A B", EpdFontFamily::BOLD, 0, 2);
+  const int cssTracking = renderer.getTextAdvanceXCss(captionFont, "A B", EpdFontFamily::BOLD, 64);
+  if (cssTracking != oldTracking + 2) std::_Exit(51);
+  int previousRight = 0;
+  for (bool css : {false, true}) {
+    renderer.clearScreen();
+    if (css)
+      renderer.drawTextCss(captionFont, 40, 40, "A B", 64, true, EpdFontFamily::BOLD);
+    else
+      renderer.drawText(captionFont, 40, 40, "A B", true, EpdFontFamily::BOLD, BidiUtils::BidiBaseDir::AUTO, 2);
+    int right = 0;
+    for (int y = 40; y < 80; ++y)
+      for (int x = 32; x < 160; ++x) if (renderer.isPixelBlack(x, y)) right = std::max(right, x);
+    if (css && right != previousRight + 2) std::_Exit(52);
+    previousRight = right;
+  }
+  std::puts("CSS tracking: measured and rendered space gaps +2px PASS");
   // Render the actual surface face, not a synthetic glyph. A connected dot
   // and stem (the retained UI face's low threshold) must not pass as a dot.
   for (const int pixels : {18, 20}) {
