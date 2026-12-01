@@ -13,7 +13,8 @@ SPEC.loader.exec_module(share)
 
 class CompactGlyphTest(unittest.TestCase):
     def test_production_decoder_preserves_all_metrics_pixels_coverage_and_kerning(self):
-        faces = sorted(FONTS.glob('booksync_*.h'))
+        faces = sorted(FONTS / name for name in share.FACE_INCLUDE.findall(
+            (FONTS / 'all_faces.h').read_text()) if name.startswith('booksync_'))
         with tempfile.TemporaryDirectory() as directory:
             tmp = Path(directory)
             share.generate(FONTS, tmp)
@@ -64,11 +65,13 @@ int main() {
             (tmp/'check.cpp').write_text('\n'.join(source))
             for scalable in [0, 1]:
                 binary=tmp/f'check{scalable}'
-                subprocess.run(['c++','-std=c++17','-O2','-UNDEBUG',f'-DCROSSINK_SCALABLE_FONTS={scalable}',
+                compiled=subprocess.run(['c++','-std=c++17','-O2','-UNDEBUG',f'-DCROSSINK_SCALABLE_FONTS={scalable}',
                                 '-I'+str(ROOT/'lib/EpdFont'),'-I'+str(ROOT/'lib/Utf8'),'-I'+str(tmp),
                                 str(tmp/'check.cpp'),str(ROOT/'lib/EpdFont/EpdFont.cpp'),
-                                str(ROOT/'lib/Utf8/Utf8.cpp'),'-o',str(binary)],check=True,capture_output=True,text=True)
-                result=subprocess.run([str(binary)],check=True,capture_output=True,text=True)
+                                str(ROOT/'lib/Utf8/Utf8.cpp'),'-o',str(binary)],capture_output=True,text=True)
+                self.assertEqual(compiled.returncode, 0, compiled.stderr)
+                result=subprocess.run([str(binary)],capture_output=True,text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn('PASS',result.stdout)
                 print(result.stdout.strip())
 
