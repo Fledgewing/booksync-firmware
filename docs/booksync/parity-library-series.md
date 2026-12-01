@@ -1,7 +1,7 @@
 # 0.12 Library and Series parity (F36a / F36c)
 
 PR #117 is stacked on unmerged typography PR #130, commit
-`66b2b15dcc889a4f73797e6f53083b0a6a2a9642`. Approved mockups are Orbify
+`b735ff767de190522463a8bc78a19ca955803a45`. Approved mockups are Orbify
 `c8c514c5feb7a77d5e68748cb1677024d670465d`,
 `docs/design/booksync-firmware/f36a-library.html` and `f36c-series.html`.
 The current review follows `~/booksync-review/acceptance.md`; older blanket
@@ -88,10 +88,28 @@ PR117 mapping aliases `series-groups` and `list-incomplete` to the newer two-car
 scene. The corrected external `rows.json` maps them to their retained F36a
 captures. Tool implementation is unchanged; the mapping bug is reported here.
 
-Run the touched `BookSyncCatalogSurfaceTest` target, the Catalog/Series capture
-runners on X3/Pro/Classic, those three simulator builds, and firmware builds
-`default`, `x4-pro`, `x4-classic`. The X3 size receipt must retain at least
-131,072 bytes in the 6,553,600-byte app slot. No full suites or devices are used.
+Run the complete Library/Series host suite (no case filters):
+
+```sh
+python3 test/host/run_library_series.py --build-dir /tmp/booksync-library-series-host
+```
+
+The command configures and builds all 14 area executables, runs every case in
+Catalog, Catalog jobs/surface, device index, queries, Series UI/flow/plan/queue,
+downloads, covers and live adapter/HTTP, then runs all four stack contracts,
+the complete subset/I18n/shared-table/compact-glyph Python suites and the
+geometry guard's complete self-test. The summary and per-executable XML are
+under `<build-dir>/library-series-results/`. Python needs FontTools; simulator
+capture checks additionally need Pillow. CMake dependencies and OpenSSL must
+be available as described by the normal host harness. Existing offline CMake
+source locations can be passed with repeated `--configure-arg=-DNAME=path`.
+No GTest filter or sharding environment is inherited by the runner.
+
+Then run the Catalog/Series/Presentation Kit capture checks on X3/Pro/Classic,
+regenerate the gallery using the pinned tool and compare every owner image
+with the previous head. Build firmware `default`, `x4-pro`, `x4-classic` and run
+the unchanged size-report checks. Each profile must retain at least 131,072
+bytes in the 6,553,600-byte app slot. No devices are used.
 Final build sizes and honest remaining-row counts are recorded in the PR body
 and gallery validation receipts.
 
@@ -158,3 +176,12 @@ Focused Series capture checks examine actual rendered heading/helper ink, Count 
 Stacked on #130 `b09a6e2f8f94dcfca86260a100d81e126968fbf0`. Preserve its native hinted small faces, Clock/WidgetCount roles, native resolver and probe contracts. Series retains Regular 400 count entry, Medium 500 cover captions and explicit centered actions. Both cached-cover and numbered-placeholder gray replay paths remain active.
 
 Strict inspection found a pre-existing lowercase “size unknown” caption in preview, offline preview, ten-book preview and review. The Series-specific translation now uses the specimens’ “Size unknown”; generated translations come from the ordinary generator. The focused Series capture check rejects the old capitalization. Verify those four states on Pro, Classic and X3 for the complete caption and retained focus; no cache reset is needed.
+
+
+### Lossless metric packing follow-up
+
+Rebased onto #130 `b735ff767de190522463a8bc78a19ca955803a45`, preserving
+its nine-byte glyph-metric storage and decoder. The full host command above
+replaces the earlier focused-only verification instruction. It never filters,
+deletes or skips a test case. Capture equality and final reserve receipts are
+recorded with the gallery rather than inferred from unchanged UI source.
