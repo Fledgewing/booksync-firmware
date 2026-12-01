@@ -84,9 +84,9 @@ class SeriesActivity final : public Activity {
   int seriesScale(int value) const {
     return std::max(1, std::min(value * safe().width / 480, value * safe().height / 800));
   }
-  int textFont() const { return BookSyncPresentation::sansFace(18, true).id; }
+  int textFont() const { return UI_10_FONT_ID; }
   int memberFont() const { return BOOKSYNC_LABEL_FONT_ID; }
-  int titleFont() const { return BookSyncPresentation::font(BookSyncPresentation::Type::Dialog); }
+  int titleFont() const { return UI_12_FONT_ID; }
   int seriesTextLine() const { return textLine_; }
   int seriesTop() const {
     const auto s = safe();
