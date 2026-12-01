@@ -642,7 +642,8 @@ class ShellActivity final : public Activity {
     }
     renderer.endTextClip();
   }
-  void awardText(Rect rect, WidgetCell cell, const char* text, int scale = 128, bool bold = false) const {
+  void awardText(Rect rect, WidgetCell cell, const char* text, int scale = 128, bool bold = false,
+                 int font = UI_10_FONT_ID) const {
     if (cell.width <= 0 || cell.height <= 0) return;
     if (text != awardCaptionBuffer) std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), "%s", text);
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
@@ -653,7 +654,7 @@ class ShellActivity final : public Activity {
         const auto cp = utf8NextCodepoint(&cursor);
         int32_t advance = 0;
         int top = 0;
-        if (renderer.getCodepointMetrics(UI_10_FONT_ID, cp, style, advance, top))
+        if (renderer.getCodepointMetrics(font, cp, style, advance, top))
           pixels += (advance * scale / 256 + 8) / 16;
       }
       return pixels;
@@ -668,7 +669,7 @@ class ShellActivity final : public Activity {
         const auto cp = utf8NextCodepoint(&cursor);
         int32_t advance = 0;
         int top = 0;
-        if (!renderer.getCodepointMetrics(UI_10_FONT_ID, cp, style, advance, top)) break;
+        if (!renderer.getCodepointMetrics(font, cp, style, advance, top)) break;
         const int next = (advance * scale / 256 + 8) / 16;
         if (pixels + next + ellipsis > cell.width) {
           cursor = before;
@@ -681,7 +682,7 @@ class ShellActivity final : public Activity {
         std::memcpy(awardCaptionBuffer + kept, "…", 4);
       }
     }
-    paintTimeText(rect, cell, awardCaptionBuffer, UI_10_FONT_ID, scale, bold);
+    paintTimeText(rect, cell, awardCaptionBuffer, font, scale, bold);
   }
   void paintAchievements(uint8_t index, Rect rect, bool selected) const {
     if constexpr (!BOOKSYNC_WIDGET_ACHIEVEMENTS) return;
@@ -728,8 +729,8 @@ class ShellActivity final : public Activity {
     char count[32];
     std::snprintf(count, sizeof(count), tr(STR_HOME_AWARDS_COUNT_FORMAT), (unsigned long long)value->earned);
     const int earnedWidth = (renderer.getTextWidth(UI_10_FONT_ID, count, EpdFontFamily::BOLD) * 384 + 128) / 256;
-    paintTimeText(rect, {drawing.earnedCell.x + earnedWidth + 4, drawing.earnedCell.y + 13, 75 - earnedWidth - 4, 24},
-                  total, BOOKSYNC_BODY_FONT_ID, 242, true);  // Specimen denominator17px/700.
+    awardText(rect, {drawing.earnedCell.x + earnedWidth + 4, drawing.earnedCell.y + 13, 75 - earnedWidth - 4, 24},
+              total, 242, true, BOOKSYNC_BODY_FONT_ID);  // Specimen denominator17px/700.
 
     awardText(rect, drawing.sourceCell, tr(STR_HOME_AWARDS_EARNED));
     const auto latest = drawing.latestCell, next = drawing.nextCell;
@@ -775,7 +776,7 @@ class ShellActivity final : public Activity {
       awardText(rect, drawing.savedCell, awardCaptionBuffer, 115);
     }
   }
-  int dustAdvance(const char* text, int scale, bool bold = false) const {
+  int dustAdvance(const char* text, int scale, bool bold = false, int font = UI_10_FONT_ID) const {
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     int pixels = 0;
     const auto* cursor = reinterpret_cast<const unsigned char*>(text);
@@ -783,17 +784,18 @@ class ShellActivity final : public Activity {
       const auto cp = utf8NextCodepoint(&cursor);
       int32_t advance = 0;
       int top = 0;
-      if (renderer.getCodepointMetrics(UI_10_FONT_ID, cp, style, advance, top))
+      if (renderer.getCodepointMetrics(font, cp, style, advance, top))
         pixels += (advance * scale / 256 + 8) / 16;
     }
     return pixels;
   }
-  void dustText(Rect rect, WidgetCell cell, const char* text, int scale = 128, bool bold = false) const {
+  void dustText(Rect rect, WidgetCell cell, const char* text, int scale = 128, bool bold = false,
+                int font = UI_10_FONT_ID) const {
 #if CROSSINK_APP_CAP_DUST_HISTORY
     if (cell.width <= 0 || cell.height <= 0) return;
     if (text != dustCaption) std::snprintf(dustCaption, sizeof(dustCaption), "%s", text);
-    if (dustAdvance(dustCaption, scale, bold) > cell.width) {
-      const int ellipsis = dustAdvance("…", scale, bold);
+    if (dustAdvance(dustCaption, scale, bold, font) > cell.width) {
+      const int ellipsis = dustAdvance("…", scale, bold, font);
       int pixels = 0;
       size_t kept = 0;
       const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
@@ -802,7 +804,7 @@ class ShellActivity final : public Activity {
         const auto cp = utf8NextCodepoint(&cursor);
         int32_t advance = 0;
         int top = 0;
-        if (!renderer.getCodepointMetrics(UI_10_FONT_ID, cp, style, advance, top)) break;
+        if (!renderer.getCodepointMetrics(font, cp, style, advance, top)) break;
         const int next = (advance * scale / 256 + 8) / 16;
         if (pixels + next + ellipsis > cell.width) break;
         pixels += next;
@@ -810,13 +812,14 @@ class ShellActivity final : public Activity {
       }
       if (kept + 4 < sizeof(dustCaption)) std::memcpy(dustCaption + kept, "…", 4);
     }
-    paintTimeText(rect, cell, dustCaption, UI_10_FONT_ID, scale, bold);
+    paintTimeText(rect, cell, dustCaption, font, scale, bold);
 #else
     (void)rect;
     (void)cell;
     (void)text;
     (void)scale;
     (void)bold;
+    (void)font;
 #endif
   }
   bool prepareDustCover() {
@@ -908,9 +911,9 @@ class ShellActivity final : public Activity {
       renderer.drawLine(rect.x + cover.x + 14, rect.y + cover.y + 20, rect.x + cover.x + 14, rect.y + cover.y + 44);
       renderer.drawLine(rect.x + cover.x + 17, rect.y + cover.y + 27, rect.x + cover.x + 24, rect.y + cover.y + 27);
     }
-    paintTimeText(rect, drawing.title,
-                  value->book.title[0] ? value->book.title.data() : tr(STR_HOME_DUST_TITLE_UNKNOWN),
-                  BOOKSYNC_LABEL_FONT_ID, 208, true);  //13px/700; not the15px header role.
+    dustText(rect, drawing.title,
+             value->book.title[0] ? value->book.title.data() : tr(STR_HOME_DUST_TITLE_UNKNOWN),
+             208, true, BOOKSYNC_LABEL_FONT_ID);  //13px/700, retaining bounded title ellipsizing.
     if (value->fileAgeKnown) {
       const uint32_t days = value->fileAgeDays;
       const uint32_t count = days >= 365 ? days / 365 : days >= 30 ? days / 30 : days;
