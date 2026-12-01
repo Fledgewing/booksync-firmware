@@ -2202,3 +2202,5 @@ STR_C4_CARD_READER_BODY: "This reader cannot share its card over USB. Power off 
 STR_C4_RT_CHAPTER_FORMAT: "Chapter %u"
 
 STR_C4_PADDED_NUMBER_FORMAT: "%02u"
+
+STR_C4_PRIMARY_ACTION_FORMAT: "› %s"

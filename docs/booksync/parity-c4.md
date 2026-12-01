@@ -247,3 +247,20 @@ second-match navigation remain enabled; production defaults and search logic
 are unchanged. Hardware follow-up remains Device → calibration/PIN and reader
 search/dictionary controls on X3, Classic and Pro; check initial focus and
 opening the advertised second match. No device access is performed here.
+
+
+### December 1 shared font/stroke stack
+
+PR #120 is rebased on #130 at
+`66b2b15dcc889a4f73797e6f53083b0a6a2a9642`. Shared subset fonts, Classic
+strokes and focus geometry are retained. C4 adds the primary X3 action prefix
+when focus belongs to a row or key, including dictionary Choose, Open match,
+settings actions, font selection and PIN/search entry; it forwards the actual
+focus unchanged to the shared renderer and avoids duplicating its focused arrow.
+The adapter uses bounded stack scratch and adds no heap allocation.
+
+The December 1 acceptance additions apply: specimen annotations are outside
+the screen, and cross-PR screens are judged on the relevant stacked build.
+Only #120 is changed/pushed. Hardware follow-up (not performed): on X3 compare
+Choose/Open match and each settings/PIN/keyboard primary action with row/key
+focus, then move to the primary action and verify one arrow and an intact ring.

@@ -11,6 +11,7 @@
 #include <string>
 
 #include "Bootstrap.h"
+#include "ControlActions.h"
 #include "NetworkPhase.h"
 #include "activities/Activity.h"
 #include "activities/reader/DictionaryDefinitionActivity.h"
@@ -610,8 +611,8 @@ class ReaderToolsActivity final : public Activity {
       kit::row(renderer, f, toolControl(i), label, value, !f.touch && focus == i);
     }
     const char* labels[] = {toolActionLabel(0), toolActionLabel(1)};
-    kit::drawActions(renderer, f, f.actions(toolActionsTop(), toolActionCount()), labels, 0,
-                     focus >= toolRows() ? focus - toolRows() : -1);
+    drawControlActions(renderer, f, f.actions(toolActionsTop(), toolActionCount()), labels, 0,
+                       focus >= toolRows() ? focus - toolRows() : -1);
     if (toolEntry()) {
       if (f.touch) {
         const int dock = f.area.y + f.area.height - f.unit(142);
@@ -630,8 +631,8 @@ class ReaderToolsActivity final : public Activity {
       }
     } else if (toolPages()) {
       const char* pages[] = {tr(STR_HOME_PREV), tr(STR_HOME_NEXT)};
-      kit::drawActions(renderer, f, f.actions(toolActionsTop() + f.unit(128), 2, false), pages, -1,
-                       focus >= toolRows() + toolActionCount() ? focus - toolRows() - toolActionCount() : -1);
+      drawControlActions(renderer, f, f.actions(toolActionsTop() + f.unit(128), 2, false), pages, -1,
+                         focus >= toolRows() + toolActionCount() ? focus - toolRows() - toolActionCount() : -1);
     }
     auto footerFrame = f;
     if (toolEntry() && f.touch) footerFrame.area.height -= f.unit(142);

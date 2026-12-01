@@ -11,6 +11,7 @@
 #include <cstring>
 
 #include "Bootstrap.h"
+#include "ControlActions.h"
 #include "NetworkPhase.h"
 #include "activities/Activity.h"
 #include "booksync/services/FontAssets.h"
@@ -263,11 +264,11 @@ class FontAssetsActivity final : public Activity {
                                               : StrId::STR_PUBLISHER_FONTS_ALL));
     }
     const char* labels[] = {fontActionLabel(0), fontActionLabel(1)};
-    kit::drawActions(renderer, f, f.actions(fontActionsTop(), fontActionCount()), labels, 0,
-                     memo.scene == FontAssetScene::List ? (focus >= memo.count ? focus - memo.count : -1) : focus);
+    drawControlActions(renderer, f, f.actions(fontActionsTop(), fontActionCount()), labels, 0,
+                       memo.scene == FontAssetScene::List ? (focus >= memo.count ? focus - memo.count : -1) : focus);
     if (memo.scene == FontAssetScene::List && memo.total > 3) {
       const char* pages[] = {tr(STR_HOME_PREV), tr(STR_HOME_NEXT)};
-      kit::drawActions(renderer, f, f.actions(fontActionsTop() + f.unit(128), 2, false), pages, -1, -1);
+      drawControlActions(renderer, f, f.actions(fontActionsTop() + f.unit(128), 2, false), pages, -1, -1);
     }
     kit::footer(renderer, f, fontTitle(), f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT),
                 tr(STR_C4_VERSION));

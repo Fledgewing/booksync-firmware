@@ -6,6 +6,7 @@
 #include <Memory.h>
 
 #include "Bootstrap.h"
+#include "ControlActions.h"
 #include "NetworkPhase.h"
 #include "SettingsSecurityRuntime.h"
 #include "activities/Activity.h"
@@ -325,12 +326,12 @@ class SettingsSecurityActivity final : public Activity {
                !f.touch && focus == 14);
     }
     const char* labels[] = {securityActionLabel(0), securityActionLabel(1)};
-    kit::drawActions(renderer, f,
-                     f.actions(securityRowsTop() + (entry()                         ? f.unit(f.touch ? 84 : 216)
-                                                    : memo.scene == Scene::Settings ? f.unit(84)
-                                                                                    : 0),
-                               securityActionCount()),
-                     labels, 0, focus < 2 ? focus : -1);
+    drawControlActions(renderer, f,
+                       f.actions(securityRowsTop() + (entry()                         ? f.unit(f.touch ? 84 : 216)
+                                                      : memo.scene == Scene::Settings ? f.unit(84)
+                                                                                      : 0),
+                                 securityActionCount()),
+                       labels, 0, focus < 2 ? focus : -1);
     kit::footer(renderer, securityFooterFrame(), I18N.get(securityCopy[unsigned(memo.scene)].title),
                 f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT), tr(STR_C4_VERSION));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);

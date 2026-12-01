@@ -11,6 +11,7 @@
 
 #include "Bootstrap.h"
 #include "CardControlScreen.h"
+#include "ControlActions.h"
 #include "FontAssetsScreen.h"
 #include "NetworkPhase.h"
 #include "SettingsControlRuntime.h"
@@ -461,10 +462,10 @@ class SettingsControlActivity final : public Activity {
       }
     }
     const char* labels[2] = {actionLabel(0), actionLabel(1)};
-    kit::drawActions(renderer, f, f.actions(actionTop(), controlActionCount()), labels, 0,
-                     focus >= rows() + (panel.scene() == Scene::Calibration ? 1 : 0)
-                         ? focus - rows() - (panel.scene() == Scene::Calibration ? 1 : 0)
-                         : -1);
+    drawControlActions(renderer, f, f.actions(actionTop(), controlActionCount()), labels, 0,
+                       focus >= rows() + (panel.scene() == Scene::Calibration ? 1 : 0)
+                           ? focus - rows() - (panel.scene() == Scene::Calibration ? 1 : 0)
+                           : -1);
     kit::footer(renderer, f, title(), f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT),
                 tr(STR_C4_VERSION));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);

@@ -8,6 +8,7 @@
 #include <Memory.h>
 
 #include "Bootstrap.h"
+#include "ControlActions.h"
 #include "FilenameFontSystem.h"
 #include "GlobalActions.h"
 #include "LibraryBuilder.h"
@@ -389,7 +390,7 @@ class CardControlActivity final : public Activity {
     kit::paragraph(renderer, f, Rect{c.x, cardBodyTop(), c.width, f.unit(150)},
                    I18N.get(cardCopy[unsigned(memo.scene)].body));
     const char* labels[] = {cardActionLabel(0), cardActionLabel(1)};
-    if (cardActions()) kit::drawActions(renderer, f, f.actions(cardActionsTop(), cardActions()), labels, 0, focus);
+    if (cardActions()) drawControlActions(renderer, f, f.actions(cardActionsTop(), cardActions()), labels, 0, focus);
     kit::footer(renderer, f, I18N.get(cardCopy[unsigned(memo.scene)].title),
                 memo.scene == Scene::Returning ? tr(STR_C4_PAUSED)
                 : f.touch                      ? tr(STR_BOOKSYNC_FOOTER_HINT)

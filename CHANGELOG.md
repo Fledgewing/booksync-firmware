@@ -37,6 +37,7 @@
 - BookSync Connections follows the shared body-weight role when measuring and drawing the name-entry instruction.
 
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
+- BookSync X3 primary actions retain their arrow prefix while a list row or keyboard cell has focus.
 
 - BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
 
