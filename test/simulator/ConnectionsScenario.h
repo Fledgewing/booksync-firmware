@@ -18,6 +18,7 @@
 #include "booksync/services/Connections.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/services/ServerAdapter.h"
+#include "booksync/system/ConnectionsRegionNames.h"
 #include "booksync/system/ConnectionsRuntime.h"
 #include "booksync/system/ConnectionsScreen.h"
 #include "booksync/system/LibrarySync.h"
@@ -64,6 +65,7 @@ inline bool hardware(const ConnectionWork& work, ConnectionView& out) {
     case A::Forget:
       return false;
     case A::Private:
+      out.route = ConnectionRoute::Automatic;
       out.paired = target == S::PairConnected || target == S::PrivateLogout || target == S::PrivateRepair;
       out.scene = out.paired ? S::PairConnected : S::PrivateOff;
       break;
@@ -86,6 +88,7 @@ inline bool hardware(const ConnectionWork& work, ConnectionView& out) {
       out.paired = out.scene == S::PairConnected;
       break;
     case A::Route:
+      out.route = ConnectionRoute::Automatic;
       out.scene = S::Relay;
       break;
     case A::Next:
@@ -95,9 +98,9 @@ inline bool hardware(const ConnectionWork& work, ConnectionView& out) {
       out.scene = target == S::RelayEmpty ? S::RelayEmpty : S::RelayRegions;
       out.regionCount = target == S::RelayEmpty ? 0 : 2;
       out.regions[0].id = 1;
-      std::strcpy(out.regions[0].code.data(), "sea");
+      std::strcpy(out.regions[0].code.data(), "one");
       out.regions[1].id = 2;
-      std::strcpy(out.regions[1].code.data(), "lhr");
+      std::strcpy(out.regions[1].code.data(), "two");
       if (limits.load()) {
         out.regionCount = out.regions.size();
         for (unsigned i = 2; i < out.regions.size(); ++i) {
@@ -170,6 +173,10 @@ inline bool tick() {
   if (++frame > 15000 || uint32_t(millis() - began) > 110000) require(false, "scenario deadline");
   if (frame == 1) {
     require(WIFI_STORE.addCredential("Reading room", ""), "seed saved AP in existing credential store");
+    require(std::strcmp(connectionRegionName("sea"), "Seattle") == 0 &&
+                std::strcmp(connectionRegionName("lhr"), "London") == 0 &&
+                std::strcmp(connectionRegionName("new"), "new") == 0,
+            "Connections translates known region names and preserves unknown codes");
     connectionScenarioPort(hardware);
     activityManager.replaceActivity(makeUniqueNoThrow<Parent>());
     return true;
@@ -411,6 +418,65 @@ inline bool tick() {
   }
   if (target == S::WifiCaptive && view.scene == S::WifiCaptive)
     require(credentialBorrowChecked, "live health request exercised credential retirement protection");
+  if (target == S::WifiHidden && view.scene == target) {
+    static unsigned letter = 0, keyFocus = 0, casePhase = 0;
+    static uint32_t heldAt = 0;
+    static constexpr unsigned nameKeys[] = {24, 8, 8, 17, 27, 25, 8, 8, 17};  // Book nook
+    if ((letter == 0 && casePhase < 2) || (letter == 1 && casePhase < 4)) {
+#if CROSSINK_APP_CAP_TOUCH
+      int x = 0, y = 0;
+      require(connectionControl(39, x, y), "case control is available");
+      if (!(casePhase % 2)) {
+        mappedInputManager.simulatorInjectTouchDown(x, y);
+        heldAt = millis();
+        ++casePhase;
+      } else if (uint32_t(millis() - heldAt) >= 500) {
+        // Allow this frame's production long-press handler to change case once.
+        ++casePhase;
+        wait = 0;
+        return true;
+      }
+#else
+      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Right));
+      casePhase += 2;
+#endif
+      return true;
+    }
+#if CROSSINK_APP_CAP_TOUCH
+    if (heldAt) {
+      int x = 0, y = 0;
+      require(connectionControl(39, x, y), "case control remains available");
+      mappedInputManager.suppressCurrentTouchContact();
+      mappedInputManager.simulatorInjectTouchRelease(x, y);
+      heldAt = 0;
+      return true;
+    }
+#endif
+    if (letter < sizeof(nameKeys) / sizeof(nameKeys[0])) {
+      const unsigned key = nameKeys[letter];
+#if CROSSINK_APP_CAP_TOUCH
+      int x = 0, y = 0;
+      require(connectionControl(10 + key, x, y), "name key is available");
+      mappedInputManager.simulatorInjectTouchDown(x, y);
+      mappedInputManager.simulatorInjectTouchRelease(x, y);
+#else
+      if (keyFocus != key) {
+        mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(
+            keyFocus < key ? MappedInputManager::Button::Down : MappedInputManager::Button::Up));
+        keyFocus += keyFocus < key ? 1 : -1;
+        return true;
+      }
+      mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+#endif
+      ++letter;
+      return true;
+    }
+    if (keyFocus) {
+      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Up));
+      --keyFocus;
+      return true;
+    }
+  }
   if (view.scene == target && networkDisplayReady()) {
     if (target == S::WifiReady || target == S::WifiSave || target == S::WifiCaptive)
       require(WiFi.status() == WL_CONNECTED && foregroundNetworkActive(),

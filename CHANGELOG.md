@@ -31,6 +31,10 @@
 
 - BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
 
+- BookSync Connections shows readable relay-region names and keeps pairing actions beside a compact, scannable approval QR.
+
+- BookSync Connections shows readable relay-region names and keeps scannable pairing codes and links within the intended action spacing.
+
 - BookSync Connections aligns keyboard footer labels and button-keyboard focus rings with the mockup.
 
 - BookSync Connections uses the shared typography flow for consistent caption, title, body and control spacing.

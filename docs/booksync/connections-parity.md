@@ -96,3 +96,25 @@ footer's measured right alignment and vertical centering. Button keyboard focus
 uses the specimen's two-pixel gap and three-pixel outline. Remaining native X3
 viewport extent, one-bit row rules, live QR/link and fixture-value differences
 must be reported by the strict gallery review; they are not approved deviations.
+
+
+Acceptance uses `~/booksync-review/acceptance.md`: X3 proportional reflow,
+1-bit thin rules, glyph/raster shapes and offsets up to four pixels are accepted.
+The gallery fixture enters Book nook through the live keyboard, selects Automatic
+without renaming the real Match library route option, and uses translated Region
+one/two specimens. Connections maps known region codes to readable translated
+names, retaining unknown codes as fallback without changing stored route values.
+Name-entry instruction tracking is bounded to half a pixel to preserve the
+specimen's one-line body on Pro/Classic; longer translations still wrap normally.
+Approval QR uses the smallest fitting byte-mode version, a four-module white
+quiet zone and integer modules of at least two physical pixels. The normal link
+fits inside the specimen's action footprint; unusually long links may grow the
+block to remain readable. Scannability is checked by decoding the captured
+framebuffers, including the maximum-length-link scenario, without a device.
+Hardware follow-up: Other network → type Book nook; Private connection → Check;
+Connection route → Automatic / Choose a region. Compare initial focus, readable
+region names and Check/Cancel placement; scan the approval QR with a phone when
+hardware qualification is later authorized. No cache reset is needed.
+
+The Pro/Classic captive heading retains its specimen two-line layout so the
+body and actions keep their vertical positions with the shared serif face.

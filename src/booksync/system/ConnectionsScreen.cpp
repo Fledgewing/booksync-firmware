@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "Bootstrap.h"
+#include "ConnectionsRegionNames.h"
 #include "ConnectionsText.h"
 #include "activities/Activity.h"
 #include "components/BookSyncPresentation.h"
@@ -48,11 +49,34 @@ class ConnectionsActivity final : public Activity {
     }
     return view.scene == S::WifiPassword || view.scene == S::WifiJoining ? view.network.data() : I18N.get(copy().body);
   }
+  int titleWidth() const {
+    const auto f = frame();
+    // Keep the captive heading on two lines on Pro/Classic, as in the specimen.
+    return view.scene == S::WifiCaptive && !f.textDevice ? f.unit(400) : f.content().width;
+  }
+  int8_t entryBodyTracking() const {
+    if (view.scene != S::WifiHidden || frame().textDevice) return 0;
+    const int font = kit::font(kit::Type::Body);
+    const int width = frame().content().width;
+    // The specimen's name-entry instruction is one line. Tighten by at most
+    // half a pixel per glyph; longer translations retain ordinary wrapping.
+    for (int8_t tracking = 0; tracking >= -32; --tracking)
+      if (renderer.getTextAdvanceXCss(font, body(), EpdFontFamily::REGULAR, tracking) <= width) return tracking;
+    return 0;
+  }
   kit::Flow contentFlow() const {
     // Reuse the existing bounded SSID sentence scratch for shared measurement.
     char text[192];
     formatBody(text, sizeof(text));
-    return kit::flow(renderer, frame(), I18N.get(copy().title), text);
+    const auto f = frame();
+    auto flow = kit::flow(renderer, f, I18N.get(copy().title), text);
+    const int titleExtra =
+        kit::paragraphHeight(renderer, f, titleWidth(), I18N.get(copy().title), kit::Type::Title) -
+        kit::paragraphHeight(renderer, f, f.content().width, I18N.get(copy().title), kit::Type::Title);
+    flow.bodyY += titleExtra;
+    flow.rowsY += titleExtra;
+    if (entryBodyTracking()) flow.rowsY = flow.bodyY + frame().unit(26 + 22);
+    return flow;
   }
   int detailsTop() const { return contentFlow().rowsY; }
   void formatBody(char* out, size_t size) const {
@@ -78,19 +102,21 @@ class ConnectionsActivity final : public Activity {
   int qrScale() const {
     if (!qrReady || !approvalPicture()) return 0;
     const auto f = frame();
-    const int textHeight = kit::paragraphHeight(renderer, f, f.content().width, view.link.data(), kit::Type::Caption);
-    const int room = f.footer().y - f.unit(12) - detailsTop() - f.unit(12) - textHeight - f.unit(22) -
-                     static_cast<int>(rows()) * f.unit(62) - f.unit(22) - actionHeight();
-    const int scale = room / (qr.size + 8);
-    return scale < 1 ? 1 : scale > 3 ? 3 : scale;
+    const int caption = kit::paragraphHeight(renderer, f, f.content().width, view.link.data(), kit::Type::Caption);
+    const int scale = (f.unit(212) - f.unit(28) - caption) / (qr.size + 8);
+    // Keep integer modules at least two physical pixels wide, including for
+    // maximum-length URLs. Four white modules surround every encoded symbol.
+    return scale < 2 ? 2 : scale > 4 ? 4 : scale;
   }
   int approvalDetails() const {
+    if (!qrReady || !approvalPicture()) return 0;
     const auto f = frame();
-    return qrReady && approvalPicture()
-               ? (qr.size + 8) * qrScale() + f.unit(12) +
-                     kit::paragraphHeight(renderer, f, f.content().width, view.link.data(), kit::Type::Caption) +
-                     f.unit(22)
-               : 0;
+    const int used = (qr.size + 8) * qrScale() + f.unit(28) +
+                     kit::paragraphHeight(renderer, f, f.content().width, view.link.data(), kit::Type::Caption);
+    // Match the specimen's QR margins between the status row/body and action gap.
+    // Only unusually long real links may grow this block; never truncate them.
+    const int footprint = f.unit(view.scene == S::PairScan ? 205 : 212);
+    return used > footprint ? used : footprint;
   }
   int rowStep() const {
     const auto f = frame();
@@ -168,8 +194,15 @@ class ConnectionsActivity final : public Activity {
   void prepareQr() {
     qrReady = false;
     if (approvalPicture() && view.link[0]) {
-      qrReady = qrcode_getBufferSize(10) <= sizeof(qrBytes) &&
-                qrcode_initText(&qr, qrBytes, 10, ECC_LOW, view.link.data()) == 0;
+      // Byte-mode capacities for versions 1..10 at ECC_LOW. Pick the smallest
+      // version that fits before calling the encoder (which does not reject
+      // over-capacity input). The existing 512-byte workspace covers version 10.
+      static constexpr uint16_t capacity[] = {17, 32, 53, 78, 106, 134, 154, 192, 230, 271};
+      const size_t length = std::strlen(view.link.data());
+      uint8_t version = 1;
+      while (version < 10 && length > capacity[version - 1]) ++version;
+      qrReady = length <= capacity[version - 1] && qrcode_getBufferSize(version) <= sizeof(qrBytes) &&
+                qrcode_initText(&qr, qrBytes, version, ECC_LOW, view.link.data()) == 0;
       if (!qrReady) LOG_ERR("BSC", "Approval picture encoding failed");
     }
   }
@@ -442,6 +475,8 @@ class ConnectionsActivity final : public Activity {
           symbols = !symbols;
         else if (inside(keyBounds(29), holdX, holdY))
           shifted = !shifted;
+        // A hold changes the layer once; its release must not type/submit.
+        mappedInput.suppressCurrentTouchContact();
         requestUpdate();
         return;
       }
@@ -509,11 +544,18 @@ class ConnectionsActivity final : public Activity {
     const auto flow = contentFlow();
     kit::paragraph(renderer, f, Rect{f.content().x, f.content().y, f.content().width, f.unit(60)}, I18N.get(copy().cap),
                    kit::Type::Section);
-    kit::paragraph(renderer, f, Rect{f.content().x, flow.titleY, f.content().width, f.unit(120)},
-                   I18N.get(copy().title), kit::Type::Title);
+    kit::paragraph(renderer, f, Rect{f.content().x, flow.titleY, titleWidth(), f.unit(120)}, I18N.get(copy().title),
+                   kit::Type::Title);
     char text[192];
     formatBody(text, sizeof(text));
-    kit::paragraph(renderer, f, Rect{f.content().x, flow.bodyY, f.content().width, f.unit(160)}, text);
+    const int8_t tracking = entryBodyTracking();
+    if (tracking) {
+      const int font = kit::font(kit::Type::Body);
+      const auto data = renderer.getFontMap().find(font)->second.getData(EpdFontFamily::REGULAR);
+      const int y = flow.bodyY + (f.unit(26) - (data->ascender - data->descender)) / 2;
+      renderer.drawTextCss(font, f.content().x, y, text, tracking);
+    } else
+      kit::paragraph(renderer, f, Rect{f.content().x, flow.bodyY, f.content().width, f.unit(160)}, text);
     for (unsigned i = 0; i < rows(); ++i) {
       const char* label = "";
       const char* value = "";
@@ -543,7 +585,7 @@ class ConnectionsActivity final : public Activity {
         value = tr(STR_CONNECTION_WAITING);
       } else
         label = i == 0                  ? tr(STR_CONNECTION_NEAREST)
-                : i <= view.regionCount ? view.regions[i - 1].code.data()
+                : i <= view.regionCount ? connectionRegionName(view.regions[i - 1].code.data())
                                         : tr(STR_CONNECTION_MORE);
       if (f.textDevice) {
         std::snprintf(text, sizeof(text), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
@@ -603,14 +645,14 @@ class ConnectionsActivity final : public Activity {
       const int size = (qr.size + 8) * scale;
       const int left = f.content().x + (f.content().width - size) / 2 + 4 * scale;
       const int pictureTop = detailsTop() + static_cast<int>(rows()) * rowStep();
-      const int top = pictureTop + 4 * scale;
+      const int top = pictureTop + f.unit(8) + 4 * scale;
 #ifdef SIMULATOR
       targets[62] = Rect{left, top, qr.size * scale, qr.size * scale};
 #endif
       for (uint8_t r = 0; r < qr.size; ++r)
         for (uint8_t c = 0; c < qr.size; ++c)
           if (qrcode_getModule(&qr, c, r)) renderer.fillRect(left + c * scale, top + r * scale, scale, scale);
-      kit::paragraph(renderer, f, Rect{f.content().x, pictureTop + size + f.unit(12), f.content().width, f.unit(120)},
+      kit::paragraph(renderer, f, Rect{f.content().x, pictureTop + size + f.unit(16), f.content().width, f.unit(120)},
                      view.link.data(), kit::Type::Caption);
     }
     const char* labels[] = {I18N.get(copy().primary), I18N.get(copy().secondary)};
