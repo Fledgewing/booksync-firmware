@@ -293,6 +293,28 @@ The required reserve remains 131,072 bytes. Final live update UI/source/runtime 
 max out at 224 bytes on C3 and 256 on Pro/Classic, under their respective gates. Image/slot port frames stay within 256 bytes.
 The separate SDK HTTP frame is 2,112 bytes on each target. These are compiler
 frame/static-RAM measurements, not hardware heap or combined task watermarks.
+
+### Strict compile-time frame preservation
+
+The C3 LTO selector leaves UpdateFlow, UpdateFetch, UpdateProof,
+UpdateDescriptor, UpdateImage, SavedWifi, UpdateStage, UpdateNative and
+UpdateRuntime outside LTO. This makes their existing 256-byte compiler errors
+effective at object compilation, rather than relying only on final-link frame
+measurements. No frame threshold or contract test is relaxed.
+
+The unchanged harness reproduces the integration failure on this PR alone:
+`python3 tools/ci/test_harness.py HarnessTests.test_c3_lto_preserves_each_strict_application_frame_gate`.
+After preserving the update files, it still rejects the stacked C5 prerequisites.
+PR #122 must add `RecoveryRuntime.cpp`, `RecoveryScreen.cpp`, `StorageScreen.cpp`,
+`services/Recovery.cpp` and `services/StorageStatus.cpp` to the same `preserved`
+tuple in `src/booksync/server/bookorbit/SyncBuild.py`. Keep all existing middleware
+registrations, compiler error thresholds and the harness unchanged. That change
+belongs to #122; this PR does not change its recovery/storage build policy.
+
+Hardware follow-up (not performed here): on X3, check a signed update, download
+and install it, then verify the next-boot result. The screen flow should be
+unchanged; compiler stack reports and firmware reserve checks provide the
+build-time evidence for this change. No cache reset is needed.
 All three artifacts contain exactly one CRC-valid descriptor with the correct
 board/layout and a nonzero code identity. These local test artifacts carry no
 return authorization and were not signed with a production key or published.
