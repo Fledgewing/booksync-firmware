@@ -2,6 +2,7 @@
 
 #include <BitmapHelpers.h>
 #include <FreeInkUIGfxRenderer.h>
+#include <FreeInkUIIcon.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -23,6 +24,7 @@
 #include "booksync/ui/WidgetCopy.h"
 #include "booksync/ui/WidgetFocus.h"
 #include "booksync/ui/WidgetText.h"
+#include "components/icons/widgetIcons.h"
 #ifndef SIMULATOR
 #include <esp_mac.h>
 #endif
@@ -992,6 +994,13 @@ class ShellActivity final : public Activity {
     const auto found = serif->second.findGlyphData(cp, EpdFontFamily::REGULAR);
     return found.glyph && found.fontData == actual && self.renderer.getGlyphBitmap(found.fontData, found.glyph);
   }
+  void paintWidgetIcon(const freeink::Icon& icon, int x, int y) const {
+    namespace fui = freeink::ui;
+    fui::GfxRendererTarget target(renderer);
+    target.bitmap(
+        {static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<int16_t>(icon.w), static_cast<int16_t>(icon.h)},
+        fui::bitmapFromIcon(icon), fui::BitmapMode::Center);
+  }
   void paintSyncWidget(uint8_t index, Rect rect, bool selected) const {
     if constexpr (!BOOKSYNC_WIDGET_SYNC) return;
     const auto* value = widgets->syncCard(index);
@@ -1005,17 +1014,7 @@ class ShellActivity final : public Activity {
                       rect.width - 20);
       return;
     }
-    const int ix = rect.x + rect.width - 25, iy = rect.y + 7;
-    renderer.drawLine(ix, iy + 7, ix + 3, iy + 2);
-    renderer.drawLine(ix + 3, iy + 2, ix + 12, iy + 2);
-    renderer.drawLine(ix + 12, iy + 2, ix + 15, iy + 7);
-    renderer.drawLine(ix + 15, iy + 7, ix + 15, iy);
-    renderer.drawLine(ix + 15, iy + 7, ix + 9, iy + 7);
-    renderer.drawLine(ix + 15, iy + 10, ix + 12, iy + 15);
-    renderer.drawLine(ix + 12, iy + 15, ix + 3, iy + 15);
-    renderer.drawLine(ix + 3, iy + 15, ix, iy + 10);
-    renderer.drawLine(ix, iy + 10, ix, iy + 17);
-    renderer.drawLine(ix, iy + 10, ix + 6, iy + 10);
+    paintWidgetIcon(icon_circular_refresh_21, rect.x + rect.width - 32, rect.y + 9);
     const auto state = value ? widgets::Sync::syncState(*value) : TimeCardState::Unavailable;
     for (uint8_t i = 0; i < drawing.count; ++i) {
       const auto& mark = drawing.marks[i];
@@ -1146,16 +1145,7 @@ class ShellActivity final : public Activity {
       for (unsigned n = 1; n < 11; ++n)
         renderer.drawLine(x + shape[n - 1][0], y + shape[n - 1][1], x + shape[n][0], y + shape[n][1]);
     } else {
-      renderer.drawLine(x, y + 4, x + 3, y);
-      renderer.drawLine(x + 3, y, x + 10, y);
-      renderer.drawLine(x + 10, y, x + 12, y + 4);
-      renderer.drawLine(x + 12, y + 4, x + 12, y);
-      renderer.drawLine(x + 12, y + 4, x + 8, y + 4);
-      renderer.drawLine(x + 12, y + 8, x + 9, y + 12);
-      renderer.drawLine(x + 9, y + 12, x + 2, y + 12);
-      renderer.drawLine(x + 2, y + 12, x, y + 8);
-      renderer.drawLine(x, y + 8, x, y + 12);
-      renderer.drawLine(x, y + 8, x + 4, y + 8);
+      paintWidgetIcon(icon_circular_refresh_13, x, y);
     }
   }
   const char* deviceStateText(TimeCardState state, bool light) const {

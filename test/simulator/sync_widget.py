@@ -29,6 +29,9 @@ with tempfile.TemporaryDirectory(prefix='booksync-sync-widget-', dir=out) as dir
     for scene in scenes:
         assert (out / f'{scene}.pgm').stat().st_size > 1000, scene
     if profile != "simulator-X3":
+        from refresh_icon_pixels import assert_refresh_icon
+        for scene in scenes:
+            assert_refresh_icon(out / f"{scene}.pgm", 204, 79, 21)
         from state_chrome_pixels import assert_retry_border
         for box in [(12, 70, 236, 178)]:
             assert_retry_border(out / "oversize.pgm", box)

@@ -43,6 +43,10 @@ with tempfile.TemporaryDirectory(prefix='booksync-device-widgets-', dir=out) as 
         data=(out/'stale-light-focused.pgm').read_bytes().split(b'\n',3)[3]
         assert sum(data[y*480+x]<128 for y in range(194,210) for x in range(112,202)) >= 40, 'Light must retain its saved age in the spare heading space'
     if profile != "simulator-X3":
+        from refresh_icon_pixels import assert_refresh_icon
+        for scene in ("known", "stale"):
+            for x in (329, 440):
+                assert_refresh_icon(out / f"{scene}.pgm", x, 105, 13)
         from state_chrome_pixels import assert_retry_border
         for box in [(12, 70, 468, 178), (12, 186, 236, 294)]:
             assert_retry_border(out / "oversize.pgm", box)
