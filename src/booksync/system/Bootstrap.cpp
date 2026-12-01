@@ -351,7 +351,7 @@ class ShellActivity final : public Activity {
   HomeFooter homeFooter() const {
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
     const int top = safe.y + safe.height - 42;
-    const int hintWidth = renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, tr(STR_HOME_TAP_CARD_COVER));
+    const int hintWidth = renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, I18N.get(homeFooterHint(mappedInput.hasTouch())));
     const int homeWidth =
         std::min(safe.width / 3,
                  renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, widgets ? pageLabel(widgets->page()) : tr(STR_HOME),
@@ -4953,7 +4953,7 @@ class ShellActivity final : public Activity {
       const int top = footer.y + footer.height - 42;
       renderer.drawLine(footer.x, top + 3, footer.x + footer.width, top + 3);
       const auto slots = homeFooter();
-      paintWidgetText(slots.hintX, slots.textY, footer.width / 2 - 24, 18, tr(STR_HOME_TAP_CARD_COVER), true,
+      paintWidgetText(slots.hintX, slots.textY, footer.width / 2 - 24, 18, I18N.get(homeFooterHint(mappedInput.hasTouch())), true,
                       BOOKSYNC_CAPTION_FONT_ID, 256);
       paintWidgetText(slots.home.x + 10, slots.textY, slots.home.width - 10, 18,
                       widgets ? pageLabel(widgets->page()) : tr(STR_HOME), true, BOOKSYNC_CAPTION_FONT_ID, 256, true);

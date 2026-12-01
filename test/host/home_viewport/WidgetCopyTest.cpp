@@ -8,3 +8,8 @@ TEST(WidgetCopy, EveryWidgetUsesCompleteSharedOffAndUnsupportedReasons) {
   EXPECT_NE(widgetStateCopy(WidgetState::NotSaved), widgetStateCopy(WidgetState::Empty));
   EXPECT_EQ(widgetStateCopy(WidgetState::Oversize), widgetStateCopy(WidgetState::Error));
 }
+
+TEST(WidgetCopy, ButtonOnlyHomeNeverOffersTouchInstructions) {
+  EXPECT_EQ(booksync::homeFooterHint(false), StrId::STR_HOME_BUTTON_CARD_HINT);
+  EXPECT_EQ(booksync::homeFooterHint(true), StrId::STR_HOME_TAP_CARD_COVER);
+}

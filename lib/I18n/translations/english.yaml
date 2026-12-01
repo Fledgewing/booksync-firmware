@@ -1835,6 +1835,7 @@ STR_HOME_SMART_SCOPE: "Smart scope"
 STR_HOME_SMART_SCOPE_FORMAT: "Smart scope · %s"
 STR_HOME_STATS_TAB: "Stats"
 STR_HOME_TAP_CARD_COVER: "Tap a card / cover"
+STR_HOME_BUTTON_CARD_HINT: "Previous / Next · Select"
 STR_HOME_HEADER_BATTERY_FORMAT: "%u%%"
 STR_HOME_PAGER_FORMAT: "‹ %u/%u ›"
 
