@@ -274,7 +274,7 @@ retained editable field or keyboard target, rather than trusting service state.
 ## Stacked shared typography follow-up
 
 This branch is rebased onto unmerged #130, pinned at
-`edfb5e60069af71790bc743aa3d71559270253e4`. The footer resolution retains both
+`66b2b15dcc889a4f73797e6f53083b0a6a2a9642`. The footer resolution retains both
 #130's selected-caption-face width measurement and this branch's room for the
 complete button hint. Account forms now use the shared `Flow` rather than the
 old duplicated 26px title offset. The touch keyboard divider includes its CSS
@@ -282,13 +282,19 @@ border pixel, and the local button-keyboard focus outline follows the specimen's
 3px outline with 2px separation. Input and sign-in controllers are unchanged.
 
 The refreshed gallery compares the exact #130 base to this account branch,
-against the same pinned Orbify source and unchanged #129 tool. Strict review
-ignores font face and metric differences only. Other visible differences stay
-reported, including the absent mockup approval annotation, shared row-rule and
-action-focus rendering, and the X3 physical viewport. These are not newly
-approved deviations. Phone, waiting and extra-step production routes remain
-blocked on the same server contract decision. Earlier seven-match claims are
-historical and do not establish a strict full-row match for this stacked head.
+against the same pinned Orbify source and unchanged #129 tool. The December 1
+acceptance rules supersede the earlier font-only audit: APPROVED stamps are
+mockup annotations, thin gray rules can be black on the one-bit panel, and the
+proportional X3 viewport is exempt when content is preserved. These exemptions
+are not approved screen deviations. Phone, waiting and extra-step production
+routes remain blocked on the same server contract decision.
+
+Account actions use the shared drawActions helper without local border or focus
+overrides. #130 owns the main action border, gap, stroke and growing outer radius.
+The compact keyboard has a separate key outline matching its specimen (3px
+stroke, 2px gap, 5px key radius plus the 5px outset); it does not draw over the
+shared action outlines. The complete button footer hint remains an account
+integration requirement, using #130's caption metrics.
 
 The strict stacked audit also found an X3 measure issue: its wider runtime canvas
 made the signed-in body one line and moved the rows/actions up by a line. Account
