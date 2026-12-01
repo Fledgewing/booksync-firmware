@@ -10,6 +10,20 @@ using namespace booksync;
 using settingsControlScenario::capture;
 using settingsControlScenario::require;
 using S = ReaderToolScene;
+inline bool focusControl(unsigned i) {
+  require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "button focus fence");
+  const unsigned focus = readerToolFocus();
+  if (focus == i) return true;
+  unsigned count = 0;
+  int x = 0, y = 0;
+  while (readerToolControlCenter(count, x, y)) ++count;
+  require(i < count && focus < count, "live focus target");
+  // Use the shorter real button route through the observed controls.
+  const unsigned down = (i + count - focus) % count;
+  mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(
+      down <= count / 2 ? MappedInputManager::Button::Down : MappedInputManager::Button::Up));
+  return false;
+}
 inline bool press(unsigned i) {
   if (mappedInputManager.hasTouch()) {
     int x = 0, y = 0;
@@ -17,11 +31,7 @@ inline bool press(unsigned i) {
     settingsControlScenario::injectTap(x, y);
     return true;
   }
-  require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "button focus fence");
-  if (readerToolFocus() != i) {
-    mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-    return false;
-  }
+  if (!focusControl(i)) return false;
   mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
   return true;
 }
@@ -222,11 +232,7 @@ inline bool tick() {
   if (stage == 32) {
     // Return to the initial q key through real input after entering the sample.
     if (!entryCaptured) {
-      require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "entry focus fence");
-      if (!mappedInputManager.hasTouch() && readerToolFocus() != 3) {
-        mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-        return true;
-      }
+      if (!mappedInputManager.hasTouch() && !focusControl(3)) return true;
       capture(out, "search-entry");
       entryCaptured = true;
     }
@@ -234,13 +240,7 @@ inline bool tick() {
     return true;
   }
   if (stage == 33) {
-    require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "search action fence");
-    if (!mappedInputManager.hasTouch() && readerToolFocus() != 1) {
-      const unsigned down = (1 + 33 - readerToolFocus()) % 33;
-      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(
-          down <= 16 ? MappedInputManager::Button::Down : MappedInputManager::Button::Up));
-      return true;
-    }
+    if (!mappedInputManager.hasTouch() && !focusControl(1)) return true;
     if (round == 6) simulateReaderToolFault(1);
     if (press(1)) stage = 17;
     return true;

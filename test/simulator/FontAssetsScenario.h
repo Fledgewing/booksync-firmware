@@ -73,6 +73,10 @@ inline bool tick() {
       wait = 6;
       return true;
     }
+    const auto& fixture = homeLibrary().fontAssetsView();
+    require(fixture.count == 2 && fixture.rows[0].selected && !std::strcmp(fixture.rows[1].name.data(), "Card serif") &&
+                fixture.rows[1].key == 2,
+            "installed card serif fixture and selected built-in serif");
     if (!cancelledWarm) {
       beforeFamily = SETTINGS.fontFamily;
       stage = 9;

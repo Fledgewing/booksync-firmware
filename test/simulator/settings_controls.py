@@ -17,10 +17,10 @@ with tempfile.TemporaryDirectory(prefix='booksync-c4-') as temp:
     if mode=='reader':
         (sd/'Books').mkdir()
         shutil.copy2(root/'test/epubs/test_reader_rendering_matrix.epub',sd/'Books/Synthetic.epub')
-        # Short, single-line paragraphs paginate at 22 lines/page on Pro/Classic
-        # and 21 on X3 with the retained reader settings. The live scenario asserts
+        # Single-line paragraphs paginate at 21 lines/page on Pro/Classic and 20
+        # on X3 with the retained settings. The live scenario asserts
         # the resulting native locators; no search or page-number override is used.
-        lines_per_page = 21 if profile == 'simulator-X3' else 22
+        lines_per_page = 20 if profile == 'simulator-X3' else 21
         lines = ['A quiet room.\n'] * (96 * lines_per_page)
         for page, chapter in [(18, 2), (46, 5), (92, 9)]:
             line = (page - 1) * lines_per_page

@@ -32,6 +32,8 @@ bool fontCatalog(void*, uint16_t page, FontAssetsView& v) {
   const auto& registry = sdFontSystem.registry();
   if (registry.lastDiscoveryFailed()) return false;
   const auto& families = registry.getFamilies();
+  // Installed card families replace the unselected alternate built-in row.
+  // Always retain the current built-in selection and the no-card fallback.
   const bool includeSans =
       families.empty() || (!SETTINGS.sdFontFamilyName[0] && SETTINGS.fontFamily == CrossPointSettings::LEXENDDECA);
   v.total = 1 + unsigned(includeSans) + families.size();
@@ -44,7 +46,7 @@ bool fontCatalog(void*, uint16_t page, FontAssetsView& v) {
     auto& row = v.rows[v.count++];
     row = {};
     const bool builtin = i == 0 || (includeSans && i == 1);
-    const unsigned family = i - 1 - unsigned(includeSans);
+    const unsigned family = builtin ? 0 : i - 1 - unsigned(includeSans);
     row.key = builtin ? i : family + 2;
     const char* name =
         builtin ? (i == 0 ? tr(STR_C4_BUILTIN_SERIF) : tr(STR_C4_BUILTIN_SANS)) : families[family].name.c_str();

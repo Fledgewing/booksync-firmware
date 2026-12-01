@@ -298,7 +298,24 @@ class ReaderToolsActivity final : public Activity {
            (memo.scene == S::SearchMatches && (memo.searchPage || memo.limited)) ||
            (memo.scene == S::DictionaryDefinition && (memo.definitionPage || memo.definitionMore));
   }
-  kit::Flow toolLayout() const { return kit::flow(renderer, toolFrame(), toolTitle(), toolBody(), toolRows()); }
+  int toolTitleWidth() const {
+    const auto f = toolFrame();
+    // The approved serif confirmation uses two heading lines; X3 uses one.
+    return memo.scene == S::DictionaryChange && !f.textDevice ? std::min(f.content().width, f.unit(400))
+                                                              : f.content().width;
+  }
+  kit::Flow toolLayout() const {
+    const auto f = toolFrame();
+    auto layout = kit::flow(renderer, f, toolTitle(), toolBody(), toolRows());
+    if (toolTitleWidth() != f.content().width) {
+      const int extra = kit::paragraphHeight(renderer, f, toolTitleWidth(), toolTitle(), kit::Type::Title) -
+                        kit::paragraphHeight(renderer, f, f.content().width, toolTitle(), kit::Type::Title);
+      layout.bodyY += extra;
+      layout.rowsY += extra;
+      layout.actionsY += extra;
+    }
+    return layout;
+  }
   int toolBodyTop() const { return toolLayout().bodyY; }
   int toolRowsTop() const { return toolLayout().rowsY; }
   int toolActionsTop() const {
@@ -551,7 +568,8 @@ class ReaderToolsActivity final : public Activity {
                                      StrId::STR_C4_ENTER_DETAILS};
     const char* cap = I18N.get(tags[unsigned(memo.scene)]);
     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, cap);
-    kit::paragraph(renderer, f, Rect{c.x, toolLayout().titleY, c.width, f.unit(140)}, toolTitle(), kit::Type::Title);
+    kit::paragraph(renderer, f, Rect{c.x, toolLayout().titleY, toolTitleWidth(), f.unit(140)}, toolTitle(),
+                   kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, toolBodyTop(), c.width, f.unit(250)}, toolBody());
     for (uint8_t i = 0; i < toolRows(); ++i) {
       const char* label = "";
