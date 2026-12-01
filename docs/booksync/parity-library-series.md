@@ -1,7 +1,7 @@
 # 0.12 Library and Series parity (F36a / F36c)
 
 PR #117 is stacked on unmerged typography PR #130, commit
-`edfb5e60069af71790bc743aa3d71559270253e4`. Approved mockups are Orbify
+`66b2b15dcc889a4f73797e6f53083b0a6a2a9642`. Approved mockups are Orbify
 `c8c514c5feb7a77d5e68748cb1677024d670465d`,
 `docs/design/booksync-firmware/f36a-library.html` and `f36c-series.html`.
 The current review follows `~/booksync-review/acceptance.md`; older blanket
@@ -50,9 +50,28 @@ count from `QueryResult::matchedBooks`. The approved specimens disagree with
 that relationship. Following the explicit requested footer totals, the fixture
 uses 140 books for `scope`/`list-back` (28 pages) and 4,030 for `list-page`
 (806 pages). This leaves visible header differences against the specimen's
-84 and 10,020 books. The pager is unchanged. These three rows must remain
-**differs** unless the count contract or approved fixture values are clarified;
-no approved deviation is claimed.
+84 and 10,020 books. The pager is unchanged. The coordinator accepted this as a mockup inconsistency on 2026-12-01.
+Keep the requested footer totals and unchanged pager; this accepted discrepancy
+is recorded in each affected gallery verdict and is not a remaining defect.
+
+## December 1 cross-check
+
+Rebased only #117 onto the new #130 head, retaining its font subset and shared
+stroke/focus geometry. Changelog conflicts retained both entries; shared code
+merged without conflicts. No other PR branch was changed.
+
+The cited independent `font-strokes/pr117/images/lists-after-pro.png` already
+contains the complete header “‹ Back” and separately aligned Short reads / 84
+books labels, despite its review calling both absent. Production draws them in
+`CatalogScreen.cpp::catalogHeader` and the Sources branch of `list()`. Fresh
+captures are reviewed again rather than inheriting that verdict. The focused
+`catalog_geometry.py` guard now checks actual ink for Back on lists/scope/list-back
+and at least 12 pixels between each saved-list title/count pair. Negative tests
+reject a chevron without Back and labels that run together.
+
+Acceptance includes the 12-01 additions: annotations outside the frame are not
+screen content and cross-PR rows are judged on the stacked screen owner. Every
+#117 row uses the full #117 + #130 build.
 
 ## Evidence and verification
 
