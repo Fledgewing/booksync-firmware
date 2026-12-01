@@ -316,7 +316,10 @@ inline bool tick() {
   mappedInputManager.simulatorClearInputFrame();
   static Fixture fixtures[2];
   const bool capacityOnly = std::getenv("BOOKSYNC_COLLECTION_CAPACITY_ONLY") != nullptr;
-  static unsigned frame = 0, cycle = capacityOnly ? 37 : 0;
+  const bool typographyOnly = std::getenv("BOOKSYNC_COLLECTION_TYPOGRAPHY_ONLY") != nullptr;
+  static constexpr unsigned typographyCycles[] = {16, 23, 24, 31};  // Main/expanded, ready/stale.
+  static unsigned proof = 0;
+  static unsigned frame = 0, cycle = typographyOnly ? typographyCycles[0] : capacityOnly ? 37 : 0;
   const bool text = !std::strcmp(Layout::deviceClass(), "x3");
   const bool extra = cycle >= 32;
   const unsigned extraIndex = extra ? cycle - 32 : 0;
@@ -411,7 +414,8 @@ inline bool tick() {
   }
   if (navigate) capture(fixture, output, name + "-back");
   frame = 0;
-  if (++cycle == (text ? 1u : capacityOnly ? 38u : 39u)) {
+  cycle = typographyOnly ? (++proof < 4 ? typographyCycles[proof] : 39) : cycle + 1;
+  if (cycle == (text ? 1u : capacityOnly ? 38u : 39u)) {
     if (!text) {
       RenderLock lock;
       widgetActionReference(output, "authors.reference", "Authors ›");
@@ -420,7 +424,7 @@ inline bool tick() {
     LOG_INF(
         "BSWC",
         "BookSync collection cards PASS: %u scenes, both sizes, eight states, source destinations and sibling Resume",
-        capacityOnly ? 1 : cycle);
+        typographyOnly ? 4 : capacityOnly ? 1 : cycle);
     std::fflush(nullptr);
     widgetActionReference(output, "books.reference", "books", BookSyncPresentation::Type::WidgetAction, 213);
     widgetActionReference(output, "expanded-count.reference", "84 ›", BookSyncPresentation::Type::Value, 274);
