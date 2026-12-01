@@ -61,7 +61,7 @@
 
 - Simulator touch injections retain their hold duration for settings-code recovery checks.
 
-- BookSync device controls restore the approved calibration spacing, PIN cells, instruction box and numbered X3 settings label, no-light and card-reader explanations, search keyboard placement, and chapter/page search destinations.
+- BookSync device controls restore the approved calibration spacing, PIN cells, instruction box and numbered X3 settings label, no-light and card-reader explanations, the paused USB header badge, search keyboard placement, and chapter/page search destinations.
 
 - BookSync Home offers device Settings and Sync now on X4 Pro, X4 Classic and X3, with visible sync progress and results.
 - User-started Wi-Fi selection, clock sync, downloads and file transfers hold typed network service leases across nested screens. Foreground C3 Wi-Fi retains the display with small radio buffers; reading still refuses networking.
