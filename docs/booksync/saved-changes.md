@@ -132,10 +132,11 @@ states on all three profiles. Final firmware reports are in
 No device, Orbify pin or upstream issue/PR/comment was touched. No merge performed.
 
 
-The weight-aware December 1 review on #130 `e77f6b39` supersedes the older
-verdict. See [C2 acceptance on the shared weight stack](parity-c2-130.md):
-nine matches, zero differs and zero blocked across 27 profile views. Font weight
-is explicitly checked: row titles/actions/headings are 700 and counts/body/meta
-are 400, with no C2 weight override. Current captures and stacked firmware
-measurements are under `~/booksync-review/captures/all/pr121/`; the earlier table
-above contains historical pre-#130 measurements.
+The native small-text review on #130 `b09a6e2f` supersedes the older verdict.
+See [C2 acceptance on the native small-text stack](parity-c2-130.md): nine
+matches, zero differs and zero blocked across 27 profile views, with no changed
+visual verdict. Updated calibrated weight and small-role rules were applied;
+wraps, clipping, control order and Pro/Classic body line counts still match.
+The gallery includes before/after main-content and footer crops for every row.
+Current evidence is under `~/booksync-review/captures/all/pr121/`; the earlier
+table above contains historical pre-#130 measurements.

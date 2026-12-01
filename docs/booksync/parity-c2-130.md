@@ -1,7 +1,7 @@
-# C2 acceptance on the shared weight stack
+# C2 acceptance on the native small-text stack
 
 PR #121 is stacked on unmerged #130 at
-`e77f6b391ef2704ff6dd65a63570fd94505c23a0`. This review supersedes the
+`b09a6e2f8f94dcfca86260a100d81e126968fbf0`. This review supersedes the
 previous typography-stack report and enforces the new December 1 rule:
 **font weight is a difference; only face/glyph shape is exempt**.
 The coordinator's remaining exemptions and annotation/cross-PR rules in
@@ -17,8 +17,7 @@ was identified. This is simulator acceptance under the stated rules.
 C2 uses the shared header, section, paragraph, row and action components. It has
 no local font-weight override. The rebase retains #130's shared typography
 unchanged; its C2 compatibility arguments affect focus appearance only.
-The stack inventories #130's renamed/added bold row faces, semibold widget faces
-and OFL weight source files without editing their generated assets.
+The stack inventories #130's native micro/clock assets without editing the shared generated faces. Caption/Section render natively at 12px, Value at 14px and Back at 14px; no C2 scaling or weight override was added.
 
 Computed CSS was read for every C2 device-frame specimen, excluding surrounding
 annotations. `validation/mockup-weights.json` records the copy and numeric
@@ -33,7 +32,7 @@ weights in all 27 contexts, with the exact Orbify source commit and file hash.
 | All action labels | 700 | Button, bold |
 | Header subtitle, body and footer | 400 | Caption / Body, regular |
 
-The three native shared-kit runners additionally check resolved font glyph ink
+The three native shared-kit runners additionally check native small-glyph distinction (four C3 cases and 18 per S3 profile), clock/native pixel roles, resolved font glyph ink
 and actual row/action component pixels: row-title and button-label Bold, values
 and body Regular. Each passes six component renders, ten frames and 59 measured
 text runs without overflow or overlap. The C2 live runners retain complete Back
@@ -62,16 +61,43 @@ layout/widgets/options and reminders reset. Native preferences, PIN, reading
 files, original upgrade records, unsent changes, sign-ins, Wi-Fi and pairing stay
 preserved. UI commands continue through BookSync Library.
 
+## Verdict changes and before/after crops
+
+No visual verdict changed: all nine remain matches. There are no new wraps,
+clipped controls, wrong weight classes or lost metadata. The current calibrated
+weight rules apply: under roughly 14px, judge the CSS/native face class rather
+than darkness. All larger bold/regular role choices remain correct.
+
+The archived gallery wrapper contained nine default blocked placeholders, while
+its preserved `reviews.json` and `strict-audit.json` recorded nine matches.
+Every archived review's image hashes still match its actual images. The verdict
+comparison therefore uses those original hash-bound visual reviews; the stale
+wrapper status is retained separately in `validation/verdict-changes.json`.
+
+Before/after crops for every row and profile, including main content and the
+footer, are indexed at `validation/comparison-crops/index.html`. For example:
+
+- `validation/comparison-crops/queue-status-pro-before-main.png`
+- `validation/comparison-crops/queue-status-pro-after-main.png`
+- `validation/comparison-crops/queue-status-classic-before-footer.png`
+- `validation/comparison-crops/queue-status-classic-after-footer.png`
+
+Every crop retains source path, source hash and exact bounds in the comparison
+JSON. The old/new pixel differences are the intentional shared #130 hinted-face
+update. These are captures of the owning C2 PR on each specified base, not a
+substitute sibling-PR composition. No patch-equivalent C2 commit was present in
+#130, so the rebase had no duplicate commit to drop.
+
 ## Evidence and focused checks
 
 Gallery: `~/booksync-review/captures/all/pr121/index.html`.
-Capture and firmware source: `867dda655ccd915ef33166b1dddc48e46c9c37a0`.
+Capture and firmware source: `5cf5ee2293b22cde8bccefc0d85e5892aff07d9e`.
 The final report commit changes documentation only. Unmodified #129 tool:
 `ab56eca3f75e9fea8970969e069369e2350bcf36`, in its own worktree. Mockups:
 Orbify `c8c514c5feb7a77d5e68748cb1677024d670465d`,
 `docs/design/booksync-firmware/mockups.html`. Exact #130 before images are
 explicitly labeled Home baselines because that base lacks C2 routes.
-The previous gallery is archived at `pr121-before-weights/`.
+The previous gallery is archived at `pr121-before-b09a/`.
 
 Raw PGM, lossless PNG, exact program/scenario hashes, runner receipts, nine
 comparison sheets, computed CSS weights and nine hash-bound reviews are outside
@@ -86,9 +112,9 @@ three live nine-state C2 runners. No full suite or unrelated scenario was run.
 
 | Firmware | Image bytes | Free app-slot bytes | Above reserve bytes | Static RAM bytes | Reserve/map/frame gates |
 | --- | ---: | ---: | ---: | ---: | --- |
-| `default` | 6,394,736 | 158,864 | 27,792 | 93,580 | PASS |
-| `x4-pro` | 6,299,216 | 254,384 | 123,312 | 155,112 | PASS |
-| `x4-classic` | 6,013,376 | 540,224 | 409,152 | 151,400 | PASS |
+| `default` | 6,396,384 | 157,216 | 26,144 | 93,580 | PASS |
+| `x4-pro` | 6,364,928 | 188,672 | 57,600 | 155,408 | PASS |
+| `x4-classic` | 6,078,800 | 474,800 | 343,728 | 151,696 | PASS |
 
 The unchanged reserve floor is 131,072 bytes. All three builds include #130;
 partition, reserve, map/retired-writer and frame gates pass without relaxed
