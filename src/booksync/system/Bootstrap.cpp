@@ -1463,20 +1463,23 @@ class ShellActivity final : public Activity {
         paintTimeText(rect, c, number, UI_12_FONT_ID, 267, true);
         const int width = renderer.getTextWidth(UI_12_FONT_ID, number, EpdFontFamily::BOLD) * 267 / 256;
         paintTimeText(rect, {c.x + width + 3, c.y + 11, c.width - width - 3, 16}, tr(STR_HOME_MOON_LIT_UNIT),
-                      SMALL_FONT_ID, 192);
+                      BOOKSYNC_CAPTION_FONT_ID, 256, true);
       } else {
         const bool title = mark.line == widgets::TimeLine::Title;
         const bool date = mark.line == widgets::TimeLine::Date;
         const bool value = mark.line == widgets::TimeLine::Value;
         const bool phase = mark.line == widgets::TimeLine::TimePhase;
         const int font = value ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction)
-                               : title || date || phase ? UI_10_FONT_ID : SMALL_FONT_ID;
+                         : phase ? BOOKSYNC_CAPTION_FONT_ID
+                         : title || date ? UI_10_FONT_ID : SMALL_FONT_ID;
         const int scale = title                                                                                 ? 192
                           : value                                                                               ? 725
-                          : date || phase                                                                       ? 154
+                          : phase                                                                               ? 256
+                          : date                                                                                ? 154
                           : mark.line == widgets::TimeLine::Next                                                ? 160
                           : mark.line == widgets::TimeLine::TimeSource || mark.line == widgets::TimeLine::Stale ? 144
                                                                                                                 : 192;
+        const WidgetCell textCell{c.x, c.y, c.width, phase ? 16 : c.height};
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
         if (value && kind == WidgetKind::Clock && BookSyncPresentation::clockDigits(text)) {
           paintTimeText(rect, c, text, BookSyncPresentation::font(BookSyncPresentation::Type::Clock), 256, true);
@@ -1488,7 +1491,7 @@ class ShellActivity final : public Activity {
         } else if (kind == WidgetKind::Clock && mark.line == widgets::TimeLine::TimeSource) {
           paintTimeText(rect, c, text, BookSyncPresentation::sansFace(9).id, 256);
         } else {
-          paintTimeText(rect, c, text, font, scale, title || date || value || phase);
+          paintTimeText(rect, textCell, text, font, scale, title || date || value || phase);
         }
       }
     }
@@ -3149,10 +3152,7 @@ class ShellActivity final : public Activity {
     auto& drawing = batteryDrawing;
     if (!widgets::Battery::layoutBattery(*batteryValue, widgetBox(index), drawing)) return;
     batteryText(r, drawing.title, tr(STR_HOME_BATTERY), 192, true, UI_10_FONT_ID);
-    const int iconX = r.x + r.width - 29, iconY = r.y + 6;
-    renderer.drawRect(iconX + 2, iconY + 5, 16, 11);
-    renderer.drawLine(iconX + 20, iconY + 8, iconX + 20, iconY + 12);
-    renderer.fillRect(iconX + 5, iconY + 8, 9, 5);
+    paintWidgetIcon(icon_battery_outline_21, r.x + r.width - 31, r.y + 6);
     const auto state = batteryValue ? widgets::Battery::batteryCardState(*batteryValue) : StatsCardState::NotSaved;
     if (state != StatsCardState::Ready) {
       const char* message = state == StatsCardState::Empty         ? tr(STR_HOME_BATTERY_EMPTY)

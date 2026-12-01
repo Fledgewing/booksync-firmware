@@ -43,3 +43,9 @@ if profile != 'simulator-X3':
     from widget_action_pixels import assert_widget_action
     for scene in ('known', 'stale'):
         assert_widget_action(out/(scene+'.pgm'), (22,107,223,136), out/'time.reference')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known','stale'):
+        assert_widget_action(out/(scene+'.pgm'),(320,100,459,116),out/'moon-phase.reference')
+        assert_widget_action(out/(scene+'.pgm'),(354,126,435,145),out/'moon-unit.reference')

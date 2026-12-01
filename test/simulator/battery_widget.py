@@ -34,3 +34,9 @@ with tempfile.TemporaryDirectory(prefix='booksync-battery-', dir=out) as directo
         'projection_requested_allocation_bytes': 0, 'esp32_internal_free_bytes': None,
         'esp32_largest_block_bytes': None, 'esp32_stack_high_water_bytes': None}, indent=2))
 print(f'BookSync Battery {profile}: {len(scenes)} scenes PASS')
+
+if profile != 'simulator-X3':
+    from approved_widget_art_pixels import assert_approved_art
+    for size, x in [('main',205), ('large',437)]:
+        for state in ('known','zero','empty','not-saved','off','unsupported','oversize','unavailable','stale'):
+            assert_approved_art(out/(size+'-'+state+'.pgm'),x,76,'battery')

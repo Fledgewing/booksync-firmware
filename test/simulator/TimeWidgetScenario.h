@@ -153,6 +153,10 @@ inline bool tick() {
     LOG_INF("BST", "BookSync Clock/Moon PASS: scenes=%u host=%u projection-alloc=0 paint-queries=0", scene,
             unsigned(sizeof(WidgetHost)));
     std::fflush(nullptr);
+    if (!fixture.page.textOnly) {
+      widgetActionReference(output, "moon-unit.reference", "% lit", BookSyncPresentation::Type::Caption, 256, true);
+      widgetActionReference(output, "moon-phase.reference", "Waxing crescent", BookSyncPresentation::Type::Caption, 256, true);
+    }
     std::_Exit(0);
   }
   return true;

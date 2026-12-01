@@ -42,3 +42,10 @@ Hardware verification (not performed): on Pro/Classic open Home/Stats and each
 listed widget; verify unit size, captions, provenance, open quote hooks, calendar
 dashes, readable Buddy message and Light off copy. On Classic check No frontlight.
 Repeat X3 Home button navigation; rich widgets remain excluded. No cache reset.
+
+The full re-audit also found two pre-existing causes outside the original14:
+Moon's 12px % lit suffix was regular instead of700, and its phase label used
+legacy10.5px instead of12px. Both now use existing Caption12/Bold directly.
+Battery's header filled the inner rectangle instead of outlining it; it now
+uses the exact approved i-battery SVG in compact, expanded and composed cards.
+These #125 call-site/artwork fixes do not change #130.
