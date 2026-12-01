@@ -502,8 +502,8 @@ class SeriesActivity final : public Activity {
     text(Rect{card.x + seriesScale(12), card.y + seriesScale(11), card.width - seriesScale(60), seriesTextLine()},
          title, true);
     // The approved card's download icon stays at its top right.
-    renderer.drawIcon(icon_booksync_download_25.bits, card.x + card.width - seriesScale(38), card.y + seriesScale(24),
-                      25);
+    renderer.drawIcon(icon_booksync_download_23.bits, card.x + card.width - seriesScale(38), card.y + seriesScale(24),
+                      23);
     const char* summary = plan.count                  ? tr(STR_SERIES_KEEP_READY)
                           : plan.membershipIncomplete ? tr(STR_SERIES_MEMBERSHIP_INCOMPLETE)
                           : !plan.deviceKnown         ? tr(STR_SERIES_DEVICE_UNKNOWN)
@@ -782,8 +782,8 @@ class SeriesActivity final : public Activity {
                    series_.scene() == SeriesScene::Notice ? r.height - seriesScale(90) : seriesScale(68)},
               title, series_.scene() == SeriesScene::Notice ? 8 : 2, true, titleFont());
     renderer.drawIcon(
-        series_.scene() == SeriesScene::Notice ? icon_booksync_warning_25.bits : icon_booksync_download_25.bits,
-        r.x + r.width - seriesScale(43), r.y + seriesScale(18), 25);
+        series_.scene() == SeriesScene::Notice ? icon_booksync_warning_23.bits : icon_booksync_download_23.bits,
+        r.x + r.width - seriesScale(43), r.y + seriesScale(18), 23);
     if (series_.scene() == SeriesScene::Count) {
       const Rect field{r.x + seriesScale(22), r.y + seriesScale(80), r.width - seriesScale(44), seriesScale(74)};
       renderer.drawRect(field.x, field.y, field.width, field.height, 1, true);

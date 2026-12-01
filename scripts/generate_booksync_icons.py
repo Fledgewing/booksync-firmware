@@ -14,7 +14,7 @@ with sync_playwright() as p:
         if not entry or entry.startswith('#'): continue
         alias, name = map(str.strip, entry.split('='))
         source = (root/'assets/booksync-icons'/f'{name}.svg').read_text()
-        for size in (22,25):
+        for size in (22,23,25):
             page.set_content(f'<style>body{{margin:0;background:white}}svg{{width:{size}px;height:{size}px}}</style>'+source)
             im=Image.open(BytesIO(page.screenshot(clip={'x':0,'y':0,'width':size,'height':size}))).convert('L')
             data=[]
