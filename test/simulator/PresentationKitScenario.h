@@ -52,6 +52,9 @@ inline bool tick() {
   if (!f.textDevice && dialogHeight != 2 * sf.unit(kit::lineHeight(kit::Type::Dialog))) { std::fflush(nullptr); std::_Exit(46); }
   if (!f.textDevice) {
     // Pinned f40w CSS: Iowan regular 24px; source advance is 101.33px.
+    const int widgetLabelWidth = renderer.getTextWidth(kit::font(kit::Type::WidgetLabel), "Word of the day", EpdFontFamily::BOLD);
+    std::printf("Widget label: width=%d target=117.05\n", widgetLabelWidth);
+    if (widgetLabelWidth < 113 || widgetLabelWidth > 120) { std::fflush(nullptr); std::_Exit(53); }
     const int termWidth = renderer.getTextWidth(kit::font(kit::Type::Serif), "luminous", EpdFontFamily::REGULAR);
     std::printf("Word term: width=%d target=101.33\n", termWidth);
     if (termWidth < 98 || termWidth > 104) { std::fflush(nullptr); std::_Exit(50); }

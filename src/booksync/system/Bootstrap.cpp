@@ -3168,7 +3168,8 @@ class ShellActivity final : public Activity {
     if (!wordValue) return;
     auto& drawing = wordDrawing;
     if (!widgets::Word::layoutWord(*wordValue, widgetBox(index), drawing)) return;
-    wordText(r, drawing.title, tr(STR_HOME_WORD), 192, true, UI_10_FONT_ID);
+    wordText(r, drawing.title, tr(STR_HOME_WORD), 256, true,
+             BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel));
     const int iconX = r.x + r.width - 29, iconY = r.y + 5;
     auto iconStroke = [&](int ax, int ay, int bx, int by) {
       renderer.drawLine(iconX + ax * 21 / 24, iconY + ay * 21 / 24, iconX + bx * 21 / 24, iconY + by * 21 / 24);

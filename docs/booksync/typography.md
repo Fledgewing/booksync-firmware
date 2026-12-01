@@ -17,6 +17,7 @@ provenance remain in the parity gallery, not the firmware image.
 | Footer | Avenir Next 12px regular, 15.6px line | Inter 12px regular; 16px line |
 | Section | Avenir Next 12px bold, 1.08px tracking | Inter 12px bold, 1.078125px tracking; 16px line |
 | Library/Series sans | Arial / Helvetica Neue, various CSS pixel sizes | Liberation Sans regular/bold, scaled from 12/18/23px; C3 reuses Inter except dialog |
+| Widget label | Avenir Next 15px bold, 18.75px line | Inter 15px bold; 19px line (C3: retained 16px) |
 | Word term | Iowan regular 24px, 26.4px line | BookSync Bitter regular 24px, 0.94 horizontal scale; 26px line (S3 only) |
 | Series notice | Helvetica Neue 23px weight 800, 27.6px line, -0.4px tracking | Liberation Sans Bold 23px, 28px line, -0.40625px tracking |
 

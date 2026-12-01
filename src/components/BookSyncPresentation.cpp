@@ -126,6 +126,12 @@ int font(Type type, bool textDevice) {
 #else
       return BOOKSYNC_BACK_FONT_ID;
 #endif
+    case Type::WidgetLabel:
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+      return BOOKSYNC_LABEL_FONT_ID;
+#else
+      return BOOKSYNC_WIDGET_LABEL_FONT_ID;
+#endif
     case Type::Serif:
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
       return UI_12_FONT_ID; // Word is excluded on C3; retain an existing fallback.
@@ -159,6 +165,7 @@ int lineHeight(Type type, bool textDevice) {
     case Type::Button: return 21;
     case Type::Back: case Type::Value: return 18;
     case Type::Brand: return 23;
+    case Type::WidgetLabel: return 19;
     case Type::SurfaceTitle: return 30;
     default: return 24;
   }
