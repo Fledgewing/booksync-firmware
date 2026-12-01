@@ -133,7 +133,7 @@ class SeriesActivity final : public Activity {
     layout.buttons[0] = area;
     const char* labels[] = {label};
     BookSyncPresentation::actionPills(renderer, chrome(), layout, labels, primary && !disabled ? 0 : -1,
-                                      focused && !disabled ? 0 : -1);
+                                      focused && !disabled ? 0 : -1, BookSyncPresentation::ActionAlignment::Centered);
     if (disabled) {
       for (int y = area.y; y < area.y + area.height; ++y)
         for (int x = area.x; x < area.x + area.width; ++x)

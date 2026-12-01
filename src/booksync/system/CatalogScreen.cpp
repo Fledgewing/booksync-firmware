@@ -99,7 +99,7 @@ const char* stateTitle(CatalogSurface::State state, bool sources = false) {
     case CatalogSurface::State::Unsupported:
       return tr(STR_HOME_UNAVAILABLE);
     case CatalogSurface::State::Error:
-      return tr(STR_HOME_WIDGET_ERROR);
+      return tr(STR_LIBRARY_LOAD_ERROR);
     case CatalogSurface::State::Empty:
       return sources ? tr(STR_CATALOG_NO_LISTS) : tr(STR_CATALOG_EMPTY);
     default:

@@ -91,8 +91,13 @@ void choicePill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, co
                 bool focused = false);
 void row(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, const char* value,
          bool focused = false, bool chevron = false, bool selected = false);
+// DeviceDefault keeps X3 labels left-aligned and other devices centered.
+// Series specimens explicitly opt into centered labels, including any prefix.
+enum class ActionAlignment : uint8_t { DeviceDefault, Centered };
 void actionPills(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused);
+                 const char* const* labels, int primary, int focused,
+                 ActionAlignment alignment = ActionAlignment::DeviceDefault);
 void drawActions(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused);
+                 const char* const* labels, int primary, int focused,
+                 ActionAlignment alignment = ActionAlignment::DeviceDefault);
 }  // namespace BookSyncPresentation

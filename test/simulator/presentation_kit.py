@@ -56,6 +56,10 @@ def main(profile):
         assert run.stdout.count('lines=1 ') == 4, run.stdout
     else:
         assert 'registered face PASS' in run.stdout, run.stdout
+    default_centered = 0 if profile == 'simulator-X3' else 1
+    prefix = 1 if profile == 'simulator-X3' else 0
+    assert f'Action alignment: mode=default centered={default_centered} prefix={prefix} PASS' in run.stdout, run.stdout
+    assert f'Action alignment: mode=Series centered=1 prefix={prefix} PASS' in run.stdout, run.stdout
     assert 'Weight roles: row-title=BOLD button-label=BOLD' in run.stdout, run.stdout
     assert run.stdout.count('distinct PASS') == (4 if profile == 'simulator-X3' else 18), run.stdout
     assert (out / 'legibility/probe.pgm').exists()

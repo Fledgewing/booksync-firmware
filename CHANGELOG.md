@@ -16,6 +16,8 @@
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
 
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
+- BookSync Series keeps its approved centered X3 actions alongside other screens’ left-aligned actions; Library and Home keep their own approved error wording.
+
 - BookSync Library pagination remains compatible with combined integration boundary checks without changing displayed counts.
 
 - BookSync’s saved-index host checks build against Library’s native-cover composition without linking device drivers or the EPUB parser.

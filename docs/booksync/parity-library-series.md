@@ -126,3 +126,21 @@ map entry is added at startup, with no per-paint allocation or new framebuffer.
 The C3 links only its compact 15px face; S3 links only the 12px caption face.
 Source-weight/coverage tests and all three physical reserve checks cover this
 addition. Reader font assets and settings are unchanged.
+
+## Per-screen action alignment and error copy
+
+The pinned Series mockups show centered actions in all 29 X3 rows named by
+the second combined-integration audit. `ActionAlignment::DeviceDefault` uses
+`!frame.textDevice`, preserving other screens’ left-aligned X3 actions and
+centered Pro/Classic actions. The Series action adapter explicitly requests
+`ActionAlignment::Centered`; prefix construction is unchanged, so a focused
+› stays part of the centered label. Both actionPills and drawActions expose
+the parameter. No compatibility switch, guard exemption or frame inference.
+
+Library uses `STR_LIBRARY_LOAD_ERROR` (“Couldn’t load this widget”). Home’s
+`STR_HOME_WIDGET_ERROR` is restored to “Could not load this widget”. Generated
+lookups are regenerated from English YAML. Renderer probes check both action
+alignments with the focused prefix, and the I18n test checks independent keys
+through the compiled generated lookup. Final gallery images are regenerated
+and reviewed under acceptance.md; final counts/build receipts stay with the
+gallery and PR body. No device access is part of this verification.

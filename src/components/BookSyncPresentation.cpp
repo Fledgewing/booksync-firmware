@@ -493,7 +493,7 @@ void choicePill(const GfxRenderer& r, const Frame& f, Rect b, const char* label,
   text(r, f, Rect{b.x + b.width - pad - valueWidth, b.y + 2, valueWidth, b.height - 4}, value, Type::Caption);
 }
 void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused) {
+                 const char* const* labels, int primary, int focused, ActionAlignment alignment) {
   // The retained helper owns shapes/focus and shared hit-test geometry; the
   // kit owns bounded typography, including long translated action labels.
   const char* empty[] = {"", "", "", ""};
@@ -501,19 +501,20 @@ void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons:
       r, layout, empty, primary, focused, font(Type::Label),
       f.textDevice ? TouchActionButtons::Appearance::Text : TouchActionButtons::Appearance::Rounded, f.touch,
       f.surface ? BookSyncStyle::ActionKind::Surface : BookSyncStyle::ActionKind::Screen);
+  const bool centered = alignment == ActionAlignment::Centered || !f.textDevice;
   for (uint8_t i = 0; i < layout.count; ++i) {
     const auto b = layout.buttons[i];
     char label[128];
     const bool arrow = !f.touch && (f.textDevice || f.surface) && i == focused;
     std::snprintf(label, sizeof(label), "%s%s", arrow ? "› " : "", labels[i]);
     const auto type = f.surface ? Type::SurfaceButton : Type::Button;
-    text(r, f, Rect{b.x + f.unit(12), b.y + 2, b.width - f.unit(24), b.height - 4}, label, type, true,
+    text(r, f, Rect{b.x + f.unit(12), b.y + 2, b.width - f.unit(24), b.height - 4}, label, type, centered,
          !(f.touch && i == primary));
   }
 }
 void drawActions(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused) {
-  actionPills(renderer, frame, layout, labels, primary, focused);
+                 const char* const* labels, int primary, int focused, ActionAlignment alignment) {
+  actionPills(renderer, frame, layout, labels, primary, focused, alignment);
 }
 }  // namespace BookSyncPresentation
 
