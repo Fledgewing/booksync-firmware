@@ -51,7 +51,7 @@ class BookSyncSubsetTest(unittest.TestCase):
         roles = {'row_bold': 700, 'row_compact_bold': 700,
                  'label_bold': 700, 'label_compact_bold': 700,
                  'widget_label_bold': 700, 'widget_title_bold': 700,
-                 'clock_semibold': 600, 'widget_eyebrow_semibold': 600, 'widget_action_semibold': 600,
+                 'widget_count_semibold': 600, 'clock_semibold': 600, 'widget_eyebrow_semibold': 600, 'widget_action_semibold': 600,
                  'serif_regular': 400, 'body_regular': 400,
                  'caption_regular': 400, 'value_regular': 400}
         for role, expected in roles.items():
@@ -68,7 +68,7 @@ class BookSyncSubsetTest(unittest.TestCase):
         self.assertIn('34 --dpi 72', clock)
         roles = ['caption_regular', 'caption_bold', 'caption_compact_regular', 'caption_compact_bold',
                  'value_regular', 'value_compact_regular', 'back_bold', 'back_compact_bold',
-                 'surface_caption_regular', 'surface_caption_bold', 'widget_eyebrow_semibold', 'widget_action_semibold']
+                 'surface_caption_regular', 'surface_caption_bold', 'widget_eyebrow_semibold', 'widget_action_semibold', 'widget_count_semibold']
         roles += [f'micro{size}_{weight}' for size in (9, 10, 11, 13) for weight in ('regular', 'bold')]
         for role in roles:
             text = (FONT_DIR / f'booksync_{role}.h').read_text()

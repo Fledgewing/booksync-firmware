@@ -140,6 +140,12 @@ int font(Type type, bool textDevice) {
 #else
       return BOOKSYNC_WIDGET_ACTION_FONT_ID;
 #endif
+    case Type::WidgetCount:
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+      return BOOKSYNC_CAPTION_FONT_ID;
+#else
+      return BOOKSYNC_WIDGET_COUNT_FONT_ID;
+#endif
     case Type::Clock:
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
       return UI_12_FONT_ID; // Rich clocks are excluded on C3.
@@ -184,6 +190,7 @@ int lineHeight(Type type, bool textDevice) {
     case Type::WidgetAction: return 18;
     case Type::WidgetEyebrow: return 14;
     case Type::Clock: return 37;
+    case Type::WidgetCount: return 13;
     case Type::SurfaceTitle: return 30;
     default: return 24;
   }

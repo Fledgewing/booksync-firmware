@@ -79,7 +79,26 @@
      }
      const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
      const int line = linePitch > 0 ? linePitch : renderer.getLineHeight(font) * scale / 256;
-@@ -2189,8 +2200,8 @@
+@@ -2091,6 +2102,18 @@
+       if (command.label == widgets::Label::LibraryBooksCaption || command.label == widgets::Label::OnCardCaption)
+         scale = 144;
+       if (command.label == widgets::Label::StorageFree) scale = 128;
++      if (command.label == widgets::Label::StorageFree) {
++        font = BookSyncPresentation::sansFace(9).id;
++        scale = 256;
++      }
++      if (command.label == widgets::Label::LibraryBooksCaption || command.label == widgets::Label::OnCardCaption) {
++        font = BookSyncPresentation::sansFace(10).id;
++        scale = 256;
++      }
++      if (command.label == widgets::Label::ListBooksCaption) {
++        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetCount);
++        scale = 256;
++      }
+       if (command.label == widgets::Label::NamedList) scale = 144;
+       if (command.label == widgets::Label::AllLists) {
+         scale = 154;
+@@ -2189,8 +2212,8 @@
                                        : 32),
                    text, summaryWidth, (yearTile ? 288 : 266) * std::min(r.height, 108) / 108);
      if (!expandedYear)
@@ -90,7 +109,7 @@
      if (expandedYear && widgets->statsYear(index))
        std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_YEAR_DETAIL_FORMAT), (unsigned long long)statsValue.hours,
                      (unsigned long long)widgets->statsYear(index)->unknown);
-@@ -2202,9 +2213,9 @@
+@@ -2202,9 +2225,9 @@
      else
        std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_LAST_MONTH_UNKNOWN));
      if (expandedYear)
@@ -102,7 +121,7 @@
      if (statsValue.stale) {
        std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
        if (expandedYear)
-@@ -2239,8 +2250,8 @@
+@@ -2239,8 +2262,8 @@
                                           StrId::STR_HOME_STATS_SEP, StrId::STR_HOME_STATS_NOV};
        for (unsigned month = 0; month < 12; month += 2) {
          if (yearRenderer.heatCell(statsValue, *heat, box, heat->monthStarts[month], mark))
@@ -113,7 +132,7 @@
        }
        if (expandedYear) {
          const int y = r.y + r.height - 22;
-@@ -2263,8 +2274,8 @@
+@@ -2263,8 +2286,8 @@
              }
            }
            const auto* caption = I18N.get(labels[n]);

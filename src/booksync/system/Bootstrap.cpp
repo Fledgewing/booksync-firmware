@@ -2050,6 +2050,19 @@ class ShellActivity final : public Activity {
       if (command.label == widgets::Label::LibraryBooksCaption || command.label == widgets::Label::OnCardCaption)
         scale = 144;
       if (command.label == widgets::Label::StorageFree) scale = 128;
+      if (command.label == widgets::Label::StorageFree) {
+        font = BookSyncPresentation::sansFace(9).id;
+        scale = 256;
+      }
+      if (command.label == widgets::Label::LibraryBooksCaption || command.label == widgets::Label::OnCardCaption) {
+        font = BookSyncPresentation::sansFace(10).id;
+        scale = 256;
+      }
+      if (command.label == widgets::Label::ListBooksCaption) {
+        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetCount);
+        scale = 256;
+      }
+
       if (command.label == widgets::Label::AllLists) {
         scale = 154;
         rightAligned = true;

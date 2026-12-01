@@ -291,6 +291,7 @@ inline bool tick() {
       {BOOKSYNC_MICRO13_FONT_ID, 13, EpdFontFamily::REGULAR}, {BOOKSYNC_MICRO13_FONT_ID, 13, EpdFontFamily::BOLD},
       {BOOKSYNC_WIDGET_EYEBROW_FONT_ID, 11, EpdFontFamily::BOLD},
       {BOOKSYNC_WIDGET_ACTION_FONT_ID, 12, EpdFontFamily::BOLD},
+      {BOOKSYNC_WIDGET_COUNT_FONT_ID, 10, EpdFontFamily::BOLD},
       {BOOKSYNC_SURFACE_CAPTION_FONT_ID, 12, EpdFontFamily::REGULAR},
       {BOOKSYNC_SURFACE_CAPTION_FONT_ID, 12, EpdFontFamily::BOLD},
 #endif
@@ -348,8 +349,8 @@ inline bool tick() {
     std::filesystem::create_directories(dir);
     FILE* image = std::fopen((dir / name).c_str(), "wb");
     if (!image) std::_Exit(88);
-    std::fprintf(image, "P5\n480 400\n255\n");
-    for (int y = 0; y < 400; ++y) for (int x = 0; x < 480; ++x)
+    std::fprintf(image, "P5\n480 430\n255\n");
+    for (int y = 0; y < 430; ++y) for (int x = 0; x < 480; ++x)
       std::fputc(renderer.isPixelBlack(x,y) ? 0 : 255, image);
     std::fclose(image);
   };

@@ -341,6 +341,8 @@ EpdFont booksyncMicro11Regular(&booksync_micro11_regular), booksyncMicro11Bold(&
 EpdFontFamily booksyncMicro11Family(&booksyncMicro11Regular, &booksyncMicro11Bold);
 EpdFont booksyncMicro13Regular(&booksync_micro13_regular), booksyncMicro13Bold(&booksync_micro13_bold);
 EpdFontFamily booksyncMicro13Family(&booksyncMicro13Regular, &booksyncMicro13Bold);
+EpdFont booksyncWidgetCountSemiBold(&booksync_widget_count_semibold);
+EpdFontFamily booksyncWidgetCountFamily(&booksyncWidgetCountSemiBold, &booksyncWidgetCountSemiBold);
 EpdFont booksyncClockSemiBold(&booksync_clock_semibold);
 EpdFontFamily booksyncClockFamily(&booksyncClockSemiBold, &booksyncClockSemiBold);
 EpdFont booksyncWidgetTitleBold(&booksync_widget_title_bold);
@@ -1482,6 +1484,7 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(BOOKSYNC_MICRO11_FONT_ID, booksyncMicro11Family);
   renderer.insertFont(BOOKSYNC_MICRO13_FONT_ID, booksyncMicro13Family);
   renderer.insertFont(BOOKSYNC_CLOCK_FONT_ID, booksyncClockFamily);
+  renderer.insertFont(BOOKSYNC_WIDGET_COUNT_FONT_ID, booksyncWidgetCountFamily);
   renderer.insertFont(BOOKSYNC_SURFACE_FONT_ID, booksyncSurfaceFamily);
   renderer.insertFont(BOOKSYNC_SERIF_FONT_ID, booksyncSerifFamily);
   renderer.insertFont(BOOKSYNC_WIDGET_LABEL_FONT_ID, booksyncWidgetLabelFamily);

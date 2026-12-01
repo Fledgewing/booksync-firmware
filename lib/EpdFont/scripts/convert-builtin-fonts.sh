@@ -75,7 +75,7 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
     if [[ "$role" == caption ]]; then symbol_args=(--additional-intervals 0x2248,0x2248); fi
     local width_args=()
     local raster_args=()
-    if [[ "$role" == caption || "$role" == value || "$role" == back || "$role" == micro* || "$role" == widget_eyebrow || "$role" == widget_action ]]; then
+    if [[ "$role" == caption || "$role" == value || "$role" == back || "$role" == micro* || "$role" == widget_eyebrow || "$role" == widget_action || "$role" == widget_count ]]; then
       raster_args=(--monochrome --additional-intervals 0x03B4,0x03B4)
     fi
     if [[ "$role" == body ]]; then width_args=(--horizontal-scale 0.98); fi
@@ -104,6 +104,7 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
   generate_booksync_face widget_title 21 Bold 72
   generate_booksync_face widget_eyebrow 11 SemiBold 72
   generate_booksync_face widget_action 12 SemiBold 72
+  generate_booksync_face widget_count 10 SemiBold 72
   generate_booksync_face row 17 Bold 72
   generate_booksync_face back 14 Bold 72
   generate_booksync_face value 7 Regular 144

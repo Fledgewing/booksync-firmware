@@ -97,4 +97,5 @@
 #include <builtinFonts/booksync_micro13_regular.h>
 #include <builtinFonts/booksync_micro13_bold.h>
 #include <builtinFonts/booksync_clock_semibold.h>
+#include <builtinFonts/booksync_widget_count_semibold.h>
 #endif
