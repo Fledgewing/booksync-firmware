@@ -59,3 +59,12 @@ Light's off footer uses the same native10px run. Quick-control titles select
 existing native13px bold and statuses native10px regular; their ink rows match
 the specimen while main/stale controls retain identical geometry. Independent
 complete-ink references cover these cases on both profiles.
+
+Final capture checks retain their exact ink contracts with native references:
+Continue's specimen10px Finish caption uses a complete positioned native run;
+Lists books is compared to the native10px semibold WidgetCount face instead of
+resampling the12px action face. Recommended provenance starts at the same ink
+column as its title despite the new face's one-pixel bearing. Composed Pages
+provenance keeps its actual new hinted ink row737 (previous face736); this
+one-pixel metric change is exempt, while the exact-row regression remains.
+No boundary, include-closure, frame or server guard was changed.

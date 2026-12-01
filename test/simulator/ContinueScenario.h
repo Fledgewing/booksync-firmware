@@ -118,7 +118,7 @@ inline bool tick() {
     panelCapture::write(image, renderer);
     std::fclose(image);
     if (!fixture.page.textOnly && scene == 0)
-      captureTextReference(output, "finish.reference", "Finish · Sunday", BOOKSYNC_CAPTION_FONT_ID, 224, true);
+      captureTextReference(output, "finish.reference", "Finish · Sunday", BookSyncPresentation::sansFace(10).id, 256, false, EpdFontFamily::REGULAR, true);
     if (!fixture.page.textOnly && scene >= 1 && scene <= 6) {
       static constexpr const char* captions[] = {"", "Open a book to start.", "Not saved yet",
           "Source off or widget hidden.", "Unavailable from this source / device.",

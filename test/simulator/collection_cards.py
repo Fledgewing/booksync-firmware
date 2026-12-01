@@ -23,7 +23,7 @@ def check_caption(directory, profile):
         assert (directory / 'new-widgets-off.pgm').is_file()
         return
     reference = read_panel(directory / 'books.reference')
-    expected = ink_shape(reference, (0, 0, 456, 96))
+    expected = ink_shape(reference, (0, 0, 240, 64))
     for state in ('known', 'stale'):
         panel = read_panel(directory / ('lists-main-' + state + '.pgm'))
         actual = ink_shape(panel, (166, 151, 228, 168))

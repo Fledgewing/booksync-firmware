@@ -9,6 +9,7 @@
 #include "PanelCapture.h"
 #include "WidgetScenario.h"
 #include "WidgetActionReference.h"
+#include "CaptureTextReference.h"
 #include "booksync/services/widgets/Collections.h"
 #include "booksync/services/widgets/Continue.h"
 #include "booksync/ui/CompactGrid.h"
@@ -426,7 +427,7 @@ inline bool tick() {
         "BookSync collection cards PASS: %u scenes, both sizes, eight states, source destinations and sibling Resume",
         typographyOnly ? 4 : capacityOnly ? 1 : cycle);
     std::fflush(nullptr);
-    widgetActionReference(output, "books.reference", "books", BookSyncPresentation::Type::WidgetAction, 213);
+    captureTextReference(output, "books.reference", "books", BookSyncPresentation::font(BookSyncPresentation::Type::WidgetCount), 256, true);
     widgetActionReference(output, "expanded-count.reference", "84 ›", BookSyncPresentation::Type::Value, 274);
     std::_Exit(0);
   }

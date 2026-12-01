@@ -2145,7 +2145,8 @@ class ShellActivity final : public Activity {
       if (command.label == widgets::Label::DiscoverTitle || command.label == widgets::Label::RecommendedTitle)
         scale = 192;
       if (command.label == widgets::Label::ReadingHistory) scale = 144;
-      if (command.label == widgets::Label::SavedAge || command.label == widgets::Label::SavedUnknown) {
+      if (command.label == widgets::Label::SavedAge || command.label == widgets::Label::SavedUnknown ||
+          command.label == widgets::Label::FinishDayText) {
         paintMicroText(r, {b.x, b.y, b.w, b.h}, value, black);
         continue;
       }
@@ -2179,7 +2180,10 @@ class ShellActivity final : public Activity {
             renderer.getTextWidth(font, value, command.bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
         if (measured > 0 && measured * scale / 256 > b.w) scale = b.w * 256 / measured;
       }
-      if (command.label == widgets::Label::ListBooksCaption) {
+      if (command.label == widgets::Label::ReadingHistory) {
+        // Align the hinted face’s first ink with the serif title.
+        paintWidgetText(x - 1, y, b.w, b.h, value, black, font, scale, command.bold);
+      } else if (command.label == widgets::Label::ListBooksCaption) {
         // The explicit10px semibold face fits without the legacy extra reserve;
         // retain the specimen's right edge rather than shifting the caption left.
         paintWidgetText(x, y, b.w, b.h, value, black, font, scale, command.bold, rightAligned);
