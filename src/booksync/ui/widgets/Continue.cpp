@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Continue.h"
-#include "components/BookSyncStyle.h"
+#include "booksync/interface/Style.h"
 namespace booksync::widgets {
 WindowRequest Continue::request() { return {0, 1, LibraryBytes, WindowSource::Continue}; }
 WidgetView Continue::view(WidgetView viewValue) { return viewValue; }

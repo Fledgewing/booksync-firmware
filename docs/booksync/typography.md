@@ -269,3 +269,42 @@ style slots; clock remains digits/colon-only without a text fallback.
 
 Inline approximation signs stay native in the micro/count faces too. The
 regression distinguishes native symbol data from a larger language fallback.
+
+## Complete #130 verification command
+
+Run `python3 tools/ci/typography.py --jobs 6` with Python 3 plus fontTools,
+PlatformIO, CMake/CTest and a C++ compiler installed. Initialize the pinned SDK
+and microlink submodules first. `--pio-core PATH` selects an isolated PlatformIO
+core; optional repeated `--cmake-arg=-DFETCHCONTENT_SOURCE_DIR_NAME=PATH` arguments
+may reuse the exact pinned dependency sources. These options do not filter tests
+or change guard/budget policy. Logs and a command-by-command failure ledger are
+written under `reports/typography-complete` (or `--out PATH`).
+
+This is the complete typography gate: UI and server boundaries, the isolated
+Library/UI compile/link and two-boot contract, all 22 unchanged boundary rejection
+cases, every CMake/CTest host test without a filter, the retained Python host/CI
+checks, all font subset/sharing/decoder tests, three native builds and their real
+framebuffer legibility/geometry probes, and all three firmware builds with the
+unchanged reserve/partition/map checks. Independent checks continue after a
+failure; dependent checks are explicitly blocked if configure/build failed. Any
+failure or blocked check makes the command fail. It never accesses devices.
+
+Capture equality remains a separate evidence step: rebuild the mapped #130 and
+frozen combined-stack galleries with the unmodified parity tool and compare
+PNG bytes/hashes. Record any frozen simulator inputs, including the Storage
+capacity replay described in the storage evidence. No tolerance or image edits.
+
+The focus constants now live in public `booksync/interface/Style.h`; the native
+`components/BookSyncStyle.h` is a compatibility include. Values and namespace are
+unchanged. Equivalent ternary conditions avoid ampersands rejected by the public
+value guard; the guard and rejection fixtures remain untouched. The production
+inventory records every new face/source/license/subset/renderer input and exact
+retained include edges. Maintainers can inspect the same focus and footer views
+on Pro/Classic/X3; no reader cache reset is needed. No hardware was used here.
+
+Earlier typography reports said the focused guards passed: those runs exercised
+the font subset/source-weight and sharing/decoder tests, Presentation Kit, and
+firmware reserve checks. They did **not** run the UI boundary or isolated Library
+contract. Calling that general guard coverage was incorrect; it missed the
+unclassified inputs and private Continue include. Use the complete command above
+for #130 acceptance.

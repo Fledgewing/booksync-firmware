@@ -5,7 +5,13 @@ and pushes to `main`, with a read-only token and no signing or publication steps
 `BookSync firmware check` aggregates host tests and all six profile jobs; require
 that check when configuring branch protection. Artifacts are test evidence only.
 
-Run `python3 tools/ci/host.py`, then `pio run -j 2 -e <profile>` for each of
+For shared typography/#130 acceptance, use the complete command
+`python3 tools/ci/typography.py --jobs 6`; see
+[the exact coverage and prerequisites](../../docs/booksync/typography.md#complete-130-verification-command).
+It includes all host tests, boundaries/rejections, native legibility and all three
+firmware reserve checks, with independent failure reporting.
+
+For the general host-only job, run `python3 tools/ci/host.py`, then `pio run -j 2 -e <profile>` for each of
 `x4-pro`, `x4-classic`, `default`, `x4-pro-simulator`, `x4-classic-simulator`, and
 `simulator-X3`. Build profiles serially within a checkout. Use a separate
 `PLATFORMIO_CORE_DIR` when sharing a machine with another build. Never use upload

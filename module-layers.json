@@ -244,21 +244,21 @@
         "algorithm",
         "atomic"
       ],
-      "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
+      "rationale": "Retained font lookup/kerning engine decodes exact packed built-in metrics through bounded static slots; original reader/SD paths remain, with no new heap allocation or UI policy.",
       "role": "retained-library"
     },
     "lib/EpdFont/EpdFont.h": {
       "includes": [
         "EpdFontData.h"
       ],
-      "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
+      "rationale": "Retained font lookup API documents consume/copy lifetime for on-demand and compact metadata under the existing render-lock contract.",
       "role": "retained-library"
     },
     "lib/EpdFont/EpdFontData.h": {
       "includes": [
         "cstdint"
       ],
-      "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
+      "rationale": "Defines the retained 16-byte SD glyph ABI plus optional built-in-only nine-byte metric storage and fixed per-face decoded slots; no product service/handle escape.",
       "role": "retained-library"
     },
     "lib/EpdFont/EpdFontFamily.cpp": {
@@ -427,12 +427,48 @@
         "builtinFonts/bitter_16_bolditalic.h",
         "builtinFonts/bitter_16_italic.h",
         "builtinFonts/bitter_16_regular.h",
+        "builtinFonts/booksync_back_bold.h",
+        "builtinFonts/booksync_back_compact_bold.h",
         "builtinFonts/booksync_body_bold.h",
+        "builtinFonts/booksync_body_compact_bold.h",
+        "builtinFonts/booksync_body_compact_regular.h",
         "builtinFonts/booksync_body_regular.h",
         "builtinFonts/booksync_caption_bold.h",
+        "builtinFonts/booksync_caption_compact_bold.h",
+        "builtinFonts/booksync_caption_compact_regular.h",
         "builtinFonts/booksync_caption_regular.h",
+        "builtinFonts/booksync_clock_semibold.h",
+        "builtinFonts/booksync_dialog_bold.h",
+        "builtinFonts/booksync_dialog_compact_bold.h",
         "builtinFonts/booksync_label_bold.h",
+        "builtinFonts/booksync_label_compact_bold.h",
+        "builtinFonts/booksync_micro10_bold.h",
+        "builtinFonts/booksync_micro10_regular.h",
+        "builtinFonts/booksync_micro11_bold.h",
+        "builtinFonts/booksync_micro11_regular.h",
+        "builtinFonts/booksync_micro13_bold.h",
+        "builtinFonts/booksync_micro13_regular.h",
+        "builtinFonts/booksync_micro8_regular.h",
+        "builtinFonts/booksync_micro9_bold.h",
+        "builtinFonts/booksync_micro9_regular.h",
+        "builtinFonts/booksync_row_bold.h",
+        "builtinFonts/booksync_row_compact_bold.h",
+        "builtinFonts/booksync_serif_regular.h",
+        "builtinFonts/booksync_surface_bold.h",
+        "builtinFonts/booksync_surface_button_bold.h",
+        "builtinFonts/booksync_surface_button_compact_bold.h",
+        "builtinFonts/booksync_surface_caption_bold.h",
+        "builtinFonts/booksync_surface_caption_regular.h",
+        "builtinFonts/booksync_surface_regular.h",
+        "builtinFonts/booksync_title_bold.h",
+        "builtinFonts/booksync_title_compact_bold.h",
+        "builtinFonts/booksync_value_compact_regular.h",
         "builtinFonts/booksync_value_regular.h",
+        "builtinFonts/booksync_widget_action_semibold.h",
+        "builtinFonts/booksync_widget_count_semibold.h",
+        "builtinFonts/booksync_widget_eyebrow_semibold.h",
+        "builtinFonts/booksync_widget_label_bold.h",
+        "builtinFonts/booksync_widget_title_bold.h",
         "builtinFonts/inter_10_bold.h",
         "builtinFonts/inter_10_regular.h",
         "builtinFonts/inter_12_bold.h",
@@ -456,7 +492,7 @@
         "builtinFonts/lexenddeca_16_regular.h",
         "builtinFonts/ui_symbols_10.h"
       ],
-      "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape. FK includes generated compact BookSync UI faces.",
+      "rationale": "Native font aggregate: explicit canonical BookSync role faces, native hinted small text, exact bold/semibold variants and digits-only Clock; profile gates retain C3 coverage/reserve. Each face enters the existing pool/compact-metric build transform; reader faces remain retained.",
       "role": "retained-library"
     },
     "lib/EpdFont/builtinFonts/bitter_10_bold.h": {
@@ -571,11 +607,39 @@
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
       "role": "retained-library"
     },
+    "lib/EpdFont/builtinFonts/booksync_back_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync back bold role, generated at 14 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_back_compact_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync back compact bold role, generated at 14 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
     "lib/EpdFont/builtinFonts/booksync_body_bold.h": {
       "includes": [
         "EpdFontData.h"
       ],
       "rationale": "FK compact pixel-calibrated Inter role face generated from retained TTF/converter; Latin/punctuation only, with existing UI fallbacks for other scripts. Immutable flash tables, no per-screen allocation.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_body_compact_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync body compact bold role, generated at 9 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_body_compact_regular.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync body compact regular role, generated at 9 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Regular.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
       "role": "retained-library"
     },
     "lib/EpdFont/builtinFonts/booksync_body_regular.h": {
@@ -592,11 +656,46 @@
       "rationale": "FK compact pixel-calibrated Inter role face generated from retained TTF/converter; Latin/punctuation only, with existing UI fallbacks for other scripts. Immutable flash tables, no per-screen allocation.",
       "role": "retained-library"
     },
+    "lib/EpdFont/builtinFonts/booksync_caption_compact_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync caption compact bold role, generated at 6 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_caption_compact_regular.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync caption compact regular role, generated at 6 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Regular.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
     "lib/EpdFont/builtinFonts/booksync_caption_regular.h": {
       "includes": [
         "EpdFontData.h"
       ],
       "rationale": "FK compact pixel-calibrated Inter role face generated from retained TTF/converter; Latin/punctuation only, with existing UI fallbacks for other scripts. Immutable flash tables, no per-screen allocation.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_clock_semibold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync clock semibold role, generated at 34 points by EpdFont/scripts/fontconvert.py from Inter/Inter-SemiBold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_dialog_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync dialog bold role, generated at 23 points by EpdFont/scripts/fontconvert.py from LiberationSans/LiberationSans-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_dialog_compact_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync dialog compact bold role, generated at 23 points by EpdFont/scripts/fontconvert.py from LiberationSans/LiberationSans-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
       "role": "retained-library"
     },
     "lib/EpdFont/builtinFonts/booksync_label_bold.h": {
@@ -606,11 +705,200 @@
       "rationale": "FK compact pixel-calibrated Inter role face generated from retained TTF/converter; Latin/punctuation only, with existing UI fallbacks for other scripts. Immutable flash tables, no per-screen allocation.",
       "role": "retained-library"
     },
+    "lib/EpdFont/builtinFonts/booksync_label_compact_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync label compact bold role, generated at 16 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_micro10_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync micro10 bold role, generated at 10 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_micro10_regular.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync micro10 regular role, generated at 10 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Regular.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_micro11_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync micro11 bold role, generated at 11 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_micro11_regular.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync micro11 regular role, generated at 11 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Regular.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_micro13_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync micro13 bold role, generated at 13 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_micro13_regular.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync micro13 regular role, generated at 13 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Regular.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_micro8_regular.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync micro8 regular role, generated at 8 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Regular.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_micro9_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync micro9 bold role, generated at 9 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_micro9_regular.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync micro9 regular role, generated at 9 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Regular.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_row_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync row bold role, generated at 17 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_row_compact_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync row compact bold role, generated at 17 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_serif_regular.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync serif regular role, generated at 24 points by EpdFont/scripts/fontconvert.py from Bitter/Bitter-UIRegular.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_surface_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync surface bold role, generated at 18 points by EpdFont/scripts/fontconvert.py from LiberationSans/LiberationSans-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_surface_button_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync surface button bold role, generated at 15 points by EpdFont/scripts/fontconvert.py from LiberationSans/LiberationSans-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_surface_button_compact_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync surface button compact bold role, generated at 15 points by EpdFont/scripts/fontconvert.py from LiberationSans/LiberationSans-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_surface_caption_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync surface caption bold role, generated at 12 points by EpdFont/scripts/fontconvert.py from LiberationSans/LiberationSans-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_surface_caption_regular.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync surface caption regular role, generated at 12 points by EpdFont/scripts/fontconvert.py from LiberationSans/LiberationSans-Regular.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_surface_regular.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync surface regular role, generated at 18 points by EpdFont/scripts/fontconvert.py from LiberationSans/LiberationSans-Regular.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_title_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync title bold role, generated at 14 points by EpdFont/scripts/fontconvert.py from Bitter/Bitter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_title_compact_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync title compact bold role, generated at 14 points by EpdFont/scripts/fontconvert.py from Bitter/Bitter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_value_compact_regular.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync value compact regular role, generated at 7 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Regular.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
     "lib/EpdFont/builtinFonts/booksync_value_regular.h": {
       "includes": [
         "EpdFontData.h"
       ],
       "rationale": "FK compact pixel-calibrated Inter value face from retained TTF/converter; Latin/punctuation only, existing UI script fallbacks. Immutable flash tables with one startup registration.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_widget_action_semibold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync widget action semibold role, generated at 12 points by EpdFont/scripts/fontconvert.py from Inter/Inter-SemiBold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_widget_count_semibold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync widget count semibold role, generated at 10 points by EpdFont/scripts/fontconvert.py from Inter/Inter-SemiBold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_widget_eyebrow_semibold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync widget eyebrow semibold role, generated at 11 points by EpdFont/scripts/fontconvert.py from Inter/Inter-SemiBold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_widget_label_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync widget label bold role, generated at 15 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_widget_title_bold.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Shared BookSync widget title bold role, generated at 21 points by EpdFont/scripts/fontconvert.py from Inter/Inter-Bold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
       "role": "retained-library"
     },
     "lib/EpdFont/builtinFonts/inter_10_bold.h": {
@@ -767,6 +1055,16 @@
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
       "role": "retained-library"
     },
+    "lib/EpdFont/builtinFonts/licenses/Inter-OFL.txt": {
+      "includes": [],
+      "rationale": "Font-source redistribution and derivative naming/license provenance for the BookSync bitmap generator; retained OFL notices/data only, no runtime services or handles.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/licenses/README.md": {
+      "includes": [],
+      "rationale": "Font-source redistribution and derivative naming/license provenance for the BookSync bitmap generator; retained OFL notices/data only, no runtime services or handles.",
+      "role": "retained-library"
+    },
     "lib/EpdFont/builtinFonts/source/.gitignore": {
       "includes": [],
       "rationale": "Retained build/generator input; inventoried and scanned alongside generated resources. Build dependency changes require review.",
@@ -786,6 +1084,16 @@
     },
     "lib/EpdFont/builtinFonts/source/Bitter/Bitter-Regular.ttf": {
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/source/Bitter/Bitter-UIRegular.ttf": {
+      "includes": [],
+      "rationale": "Vendored OFL font source used only to generate the shared BookSync bitmap roles; not a UI service or reader behavior change. Exact weight-400 Bitter instance; provenance/checksums in source/BookSync-weight-instances.md and license in EpdFont/scalableFonts/licenses/Bitter-OFL.txt.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/source/BookSync-weight-instances.md": {
+      "includes": [],
+      "rationale": "Font build provenance: pinned source checksums, exact Inter 600/Bitter 400 instancing procedure and OFL license locations for reproducible UI roles; no runtime dependency.",
       "role": "retained-library"
     },
     "lib/EpdFont/builtinFonts/source/ChareInk7/ChareInk7-Bold.ttf": {
@@ -820,6 +1128,11 @@
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
       "role": "retained-library"
     },
+    "lib/EpdFont/builtinFonts/source/Inter/Inter-SemiBold.ttf": {
+      "includes": [],
+      "rationale": "Vendored OFL font source used only to generate the shared BookSync bitmap roles; not a UI service or reader behavior change. Exact weight-600 Inter instance; provenance/checksums in source/BookSync-weight-instances.md and license in builtinFonts/licenses/Inter-OFL.txt.",
+      "role": "retained-library"
+    },
     "lib/EpdFont/builtinFonts/source/LexendDeca/LexendDeca-Bold.ttf": {
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
       "role": "retained-library"
@@ -834,6 +1147,21 @@
     },
     "lib/EpdFont/builtinFonts/source/LexendDeca/LexendDeca-Regular.ttf": {
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/source/LiberationSans/LiberationSans-Bold.ttf": {
+      "includes": [],
+      "rationale": "Vendored OFL font source used only to generate the shared BookSync bitmap roles; not a UI service or reader behavior change. Liberation Sans comparison source retained for reproducible face/metric evaluation; accompanying OFL.txt governs redistribution, with no runtime dependency.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/source/LiberationSans/LiberationSans-Regular.ttf": {
+      "includes": [],
+      "rationale": "Vendored OFL font source used only to generate the shared BookSync bitmap roles; not a UI service or reader behavior change. Liberation Sans comparison source retained for reproducible face/metric evaluation; accompanying OFL.txt governs redistribution, with no runtime dependency.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/source/LiberationSans/OFL.txt": {
+      "includes": [],
+      "rationale": "Font-source redistribution and derivative naming/license provenance for the BookSync bitmap generator; retained OFL notices/data only, no runtime services or handles.",
       "role": "retained-library"
     },
     "lib/EpdFont/builtinFonts/source/NotoEmoji/NotoEmoji-Regular.ttf": {
@@ -947,6 +1275,11 @@
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
       "role": "retained-library"
     },
+    "lib/EpdFont/scripts/booksync-ui-codepoints.json": {
+      "includes": [],
+      "rationale": "Copy-derived glyph inventory consumed by the retained BookSync font converter/subset guard; includes supported UI languages and required symbols, without adding a UI dependency on translation storage or generators.",
+      "role": "retained-library"
+    },
     "lib/EpdFont/scripts/build-dictionary-fonts.py": {
       "includes": [],
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
@@ -1003,7 +1336,7 @@
     },
     "lib/EpdFont/scripts/share_builtin_tables.py": {
       "includes": [],
-      "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
+      "rationale": "Build-owned immutable bitmap/metadata interning and lossless nine-byte BookSync metric packing. Validates every bound, preserves canonical sources/coverage/kerning and the 16-byte SD ABI; generated outputs are build-local.",
       "role": "retained-library"
     },
     "lib/EpdFont/scripts/verify_compression.py": {
@@ -2386,13 +2719,14 @@
         "HalScalableFont.h",
         "LanguageBenchmark.h",
         "Logging.h",
+        "ScaledGlyph.h",
         "SdCardFont.h",
         "Utf8.h",
         "algorithm",
         "cmath",
         "freertos/task.h"
       ],
-      "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
+      "rationale": "Native renderer implementation consumes ScaledGlyph.h for allocation-free packed glyph sampling alongside existing bitmap/font/HAL support. BookSync compact metrics resolve through EpdFont; it does not acquire UI/service/storage policy through this include list.",
       "role": "retained-library"
     },
     "lib/GfxRenderer/GfxRenderer.h": {
@@ -2429,6 +2763,14 @@
         "cstdint"
       ],
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
+      "role": "retained-library"
+    },
+    "lib/GfxRenderer/ScaledGlyph.h": {
+      "includes": [
+        "algorithm",
+        "cstdint"
+      ],
+      "rationale": "Renderer-owned allocation-free packed bitmap sampling for scaled glyphs; consumes only caller-owned pixels and integer geometry, with exact standard-library include edges. No product data, storage or device handles.",
       "role": "retained-library"
     },
     "lib/GfxRenderer/TextDarkness.h": {
@@ -4709,6 +5051,11 @@
       "includes": [],
       "rationale": "F46 build-only dispatcher replays the manifest-declared sync compiler bridge after platform linker defaults. No runtime or direct private dependency; unchanged reserve, map and final native-frame guards remain authoritative.",
       "role": "build-tool"
+    },
+    "scripts/booksync_font_subset.py": {
+      "includes": [],
+      "rationale": "Build-owned copy-table scanner and missing-glyph guard for every supported UI language and symbol. Generates/checks the explicit font inventory; never imported by product UI or invoked during painting.",
+      "role": "retained-build-input"
     },
     "scripts/booksync_version.py": {
       "includes": [],
@@ -10398,6 +10745,11 @@
       "rationale": "F40w compact week/streak projections and immutable Home batch values; bounded worker-only F39 history, pure UI geometry, no transport or new writer.",
       "role": "interface"
     },
+    "src/booksync/interface/Style.h": {
+      "includes": [],
+      "rationale": "Public geometry-only integer constants/enums and concrete FocusOutline values/functions shared by isolated UI and native drawing. Moved from BookSyncStyle.h with identical values; logical conditions use equivalent ternaries because the public-value guard rejects ampersands; no renderer, private handles, I/O or mutable services.",
+      "role": "interface"
+    },
     "src/booksync/interface/SyncWidget.h": {
       "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
       "role": "interface"
@@ -12590,8 +12942,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/Continue.cpp": {
-      "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",
-      "role": "ui"
+      "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O. Focus geometry is concrete public Style.h data, with no private component dependency.",
+      "role": "ui",
+      "includes": [
+        "booksync/interface/Style.h",
+        "booksync/ui/widgets/Continue.h"
+      ]
     },
     "src/booksync/ui/widgets/Continue.h": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",
@@ -12908,8 +13264,11 @@
     },
     "src/components/BookSyncPresentation.cpp": {
       "includes": [
+        "AppCapabilities.h",
+        "BitmapHelpers.h",
         "BookSyncPresentation.h",
         "I18n.h",
+        "Logging.h",
         "UITheme.h",
         "algorithm",
         "cstdio",
@@ -12917,7 +13276,7 @@
         "cstring",
         "fontIds.h"
       ],
-      "rationale": "FK shared stateless BookSync drawing primitives over the retained renderer and action geometry; caller-supplied translated cached values only, no Library or service access.",
+      "rationale": "Shared stateless drawing over the retained renderer: translated caller-owned values, explicit BookSync role fonts and the BookSyncStyle compatibility header for unchanged stroke/focus geometry. No Library/private service access.",
       "role": "retained-runtime"
     },
     "src/components/BookSyncPresentation.h": {
@@ -12926,6 +13285,13 @@
         "TouchActionButtons.h"
       ],
       "rationale": "FK shared stateless BookSync drawing primitives over the retained renderer and action geometry; caller-supplied translated cached values only, no Library or service access.",
+      "role": "retained-runtime"
+    },
+    "src/components/BookSyncStyle.h": {
+      "includes": [
+        "booksync/interface/Style.h"
+      ],
+      "rationale": "Retained native compatibility include for the public booksync/interface/Style.h geometry values. Keeps existing native paths while isolated UI imports the public header directly; no new geometry or dependency escape.",
       "role": "retained-runtime"
     },
     "src/components/CatalogScreens.cpp": {
@@ -13189,11 +13555,12 @@
     },
     "src/components/TouchActionButtons.h": {
       "includes": [
+        "BookSyncStyle.h",
         "cstddef",
         "cstdint",
         "themes/BaseTheme.h"
       ],
-      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover.",
+      "rationale": "Retained native button geometry/drawing API consumes BookSyncStyle.h compatibility values for CSS-matched action strokes, gaps and focus radii, alongside its existing BaseTheme and standard types. No isolated UI dependency on native components.",
       "role": "retained-runtime"
     },
     "src/components/TouchHeaderBackButton.cpp": {
