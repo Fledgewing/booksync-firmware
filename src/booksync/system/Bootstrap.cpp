@@ -1991,8 +1991,8 @@ class ShellActivity final : public Activity {
       int scale = command.scale ? command.scale : 192;
       bool rightAligned = false;
       if (command.label == widgets::Label::Progress) {
-        font = UI_10_FONT_ID;
-        scale = 230;
+        font = BookSyncPresentation::font(BookSyncPresentation::Type::Body);
+        scale = 256;
         rightAligned = true;
       }
       if (command.label == widgets::Label::SavedAge || command.label == widgets::Label::SavedUnknown ||

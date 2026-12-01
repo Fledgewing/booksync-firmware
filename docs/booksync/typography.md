@@ -18,6 +18,7 @@ provenance remain in the parity gallery, not the firmware image.
 | Section | Avenir Next 12px bold, 1.08px tracking | Inter 12px bold, 1.078125px tracking; 16px line |
 | Library/Series sans | Arial / Helvetica Neue, various CSS pixel sizes | Liberation Sans regular/bold, scaled from 12/18/23px; C3 reuses Inter except dialog |
 | Widget book title | Avenir Next 21px bold, 24.15px line | Inter 21px bold; 24px line (S3 only) |
+| Widget progress value | Avenir Next 18px bold, 22.5px line | shared Inter body 18px bold; native line/ink fitting |
 | Widget action | Avenir Next 12px weight 600, 18px line | retained Inter 12px bold; 18px line |
 | Widget eyebrow | Avenir Next 11px weight 600, 13.75px line, 0.55px tracking | Inter 11px bold; 14px line, 0.546875px tracking (S3 only) |
 | Widget label | Avenir Next 15px bold, 18.75px line | Inter 15px bold; 19px line (C3: retained 16px) |
