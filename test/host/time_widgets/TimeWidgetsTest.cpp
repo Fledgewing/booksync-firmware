@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include "test/host/WidgetGeometryAssertions.h"
 
 #include <string>
 
@@ -27,8 +28,11 @@ void bounds(const widgets::TimeDrawing& drawing, WidgetBox box) {
     EXPECT_LE(c.x + c.width, box.width);
     EXPECT_LE(c.y + c.height, box.height);
     if (mark.line == widgets::TimeLine::Retry) {
-      EXPECT_GE(c.width, 50);
-      EXPECT_GE(c.height, 50);
+      const WidgetCell* message = nullptr;
+      for (unsigned m = 0; m < drawing.count; ++m)
+        if (drawing.marks[m].line == widgets::TimeLine::State) message = &drawing.marks[m].cell;
+      ASSERT_NE(message, nullptr);
+      test::expectRetryBelowMessage(box, *message, c);
     }
   }
 }

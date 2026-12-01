@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <gtest/gtest.h>
+#include "test/host/WidgetGeometryAssertions.h"
 
 #include <cstring>
 
@@ -159,7 +160,7 @@ TEST(NextStopDrawing, StaleFooterDoesNotOverlapRouteAndMalformedPayloadIsIsolate
   ++v.bytes;
   EXPECT_EQ(widgets::NextStop::routeState(v), RouteCardState::Oversize);
   ASSERT_TRUE(widgets::NextStop::layoutNextStop(v, {448, 104, 16, false, false}, d));
-  EXPECT_EQ(d.retryTarget.height, 50);
+  test::expectRetryBelowMessage({448,104,16,false,false}, d.message, d.retryTarget);
   EXPECT_EQ(d.current.width, 0);
 }
 TEST(NextStopDrawing, TextOnlyAndUndersizedCardsNeverExposeInvisibleRetry) {
@@ -354,14 +355,15 @@ TEST(WidgetCatalogWindow, AddOffersEveryConcreteInstalledKindAndKeepsOnlyThreeOn
   EXPECT_EQ(editor.rows(), 3);
 }
 
+// Keep the historical case name for external failure references. The approved
+// current state layout puts the explanation ABOVE Retry, with eight pixels clear.
 TEST(NextStopLayout, ErrorExplanationFitsBesideRetryAtCompactDensity) {
   NextStopWidget value;
   value.bytes = sizeof(value);
   value.state = RouteCardState::Oversize;
   widgets::NextStopDrawing drawing;
   ASSERT_TRUE(widgets::NextStop::layoutNextStop(value, {448, 104}, drawing));
-  EXPECT_LE(drawing.message.x + drawing.message.width, drawing.retryTarget.x);
-  EXPECT_EQ(drawing.retryTarget.height, 50);
+  test::expectRetryBelowMessage({448,104}, drawing.message, drawing.retryTarget);
 }
 
 TEST(NextStopDrawing, RouteGroupsUseSpecimenColumnsAndVerticallyCenteredCaptions) {

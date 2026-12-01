@@ -806,7 +806,7 @@ uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y
     const auto state = view(widget).viewState;
     const bool lookup = state == WidgetState::Known && word_.canLookup;
     if (!lookup && state != WidgetState::Error && state != WidgetState::Oversize) return 255;
-    const auto hitCell = lookup ? widgets::Word::wordLookupCell(itemBox) : widgets::Word::wordRetryCell(itemBox);
+    const auto hitCell = lookup ? widgets::Word::wordLookupCell(itemBox, word_) : widgets::Word::wordRetryCell(itemBox);
     return hitCell.width && x >= hitCell.x && x < hitCell.x + hitCell.width && y >= hitCell.y &&
                    y < hitCell.y + hitCell.height
                ? 0

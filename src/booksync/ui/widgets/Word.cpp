@@ -18,8 +18,15 @@ StatsCardState Word::wordCardState(const WordWidget& wordValue) {
   return wordValue.state;
 }
 bool Word::wordBoxFits(WidgetBox box) { return !box.textOnly && box.width >= 212 && box.height >= 104; }
-WidgetCell Word::wordLookupCell(WidgetBox box) {
-  return wordBoxFits(box) ? WidgetCell{10, 74, box.width - 20, 26} : WidgetCell{};
+WidgetCell Word::wordLookupCell(WidgetBox box, const WordWidget& value) {
+#if BOOKSYNC_WIDGET_WORD
+  const bool hasContext = value.definition[0] || value.origin[0];
+#else
+  (void)value;
+  constexpr bool hasContext = false;
+#endif
+  // Lookup is part of the visible attribution row, including without context.
+  return wordBoxFits(box) ? WidgetCell{10, hasContext ? 74 : 58, box.width - 20, 26} : WidgetCell{};
 }
 WidgetCell Word::wordRetryCell(WidgetBox box) { return wordBoxFits(box) ? widgetRetryCell(box) : WidgetCell{}; }
 bool Word::layoutWord(const WordWidget& wordValue, WidgetBox box, WordDrawing& out) {
@@ -36,7 +43,7 @@ bool Word::layoutWord(const WordWidget& wordValue, WidgetBox box, WordDrawing& o
 #endif
     out.definition = {10, 59, box.width - 20, 15};
     out.source = {10, hasContext ? 78 : 62, box.width - 20, 14};
-    if (wordValue.canLookup) out.lookup = wordLookupCell(box);
+    if (wordValue.canLookup) out.lookup = wordLookupCell(box, wordValue);
     if (wordValue.stale) out.saved = widgetAgeCell(box, 10, 90);
   } else {
     out.message = widgetMessageCell(box, false);

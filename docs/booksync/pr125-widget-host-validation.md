@@ -1,0 +1,79 @@
+# #125 complete widget host validation
+
+The validation at914f91dd was incomplete: it ran the touched Dust host check
+and the simulator/pixel runners, but not the complete Glyph, Clock/Moon,
+Year-ago and Next-stop host binaries. That was too narrow for changes to shared
+widget geometry. The eleven old assertions remained unexecuted. All eleven
+reproduce on914f91dd alone; this is not a combined-build-only defect.
+
+From the firmware repository, the PR's widget test command is now:
+
+```sh
+cmake -S test -B build/host
+cmake --build build/host --target booksync-widget-host-suite -j 6
+```
+
+The aggregate discovers all executable targets in widget directories, the
+viewport directory, and directories compiling widget renderers or WidgetHost.
+This includes the concrete Library, C3/Full profile, renderer and projection
+checks:27 executables at this revision. It invokes every binary with all tests,
+including disabled cases, without inheriting environment filters or sharding.
+It continues after a failing binary and fails for any failed, skipped, missing
+or zero-test report. Runner negative controls exercise these failure paths.
+It writes individual logs/GoogleTest JSON plus`widget-host-results/summary.json`.
+The CI host command also runs this aggregate before its existing unfiltered
+CTest run; no existing guard or test is removed or suppressed.
+
+## Geometry reconciliation
+
+Pinned Orbify c8c514c5f40w-widgets.html, rendered with the same1x override as
+pristine#129, measures both Glyph metadata columns at card x82 in224x108
+specimens. The test now requires x82 for code, name and source, requires all
+three lines, and preserves the bounds and invisible-target checks.
+
+The compact error strips specify full error copy and Retry, but no50px
+minimum. Retain the audited60x40 shared paint/hit cell, with bottom/right
+insets. The previous horizontal exclusion assumed text BESIDE Retry. The
+approved state layout instead puts the full-width explanation ABOVE Retry.
+The replacement assertions independently require:
+
+- Exact60x40 target and its anchored position, preserving a definite minimum.
+- A positive explanation band fitting one12px line, eight pixels above Retry.
+- The Retry label contained inside its paint cell with six-pixel padding.
+- The external Classic focus contour inside the reserved chrome slot and card,
+  at least four pixels clear of the explanation.
+
+The existing Next-stop case name mentioning “Beside” is retained so external
+failure references remain valid; its documented contract is now vertical.
+All11 reported cases update assertions to this geometry.
+
+The complete build also exposes two test-target dependency gaps: Battery and
+Achievements Library targets copied Index's source list but not its include,
+capability, or directory-scoped source properties. They now declare their
+native bitmap/capability closure and apply SIMULATOR only to Library.cpp,
+retaining FilePublish's real host fault-injection branch.
+
+The first full aggregate also exposed13 additional failed cases. The other cases had
+older assumptions about inline actions, header ages, the Resume radius or the
+Recommended origin. The Buddy metadata/footer case exposed an oversized
+metadata cell; reduce its20px allocation to14px while retaining the native
+10px text baseline. The Word lookup case includes both an obsolete50px button
+assertion and a real input defect: without definition/origin context, the
+visible attribution row is16px above the old hit target. Derive both layout
+and host hit testing from the actual Word value so that the complete visible
+row is clickable with or without context, on Pro and Classic. The inline hit
+band stays26px high; it is not a separate painted button. New perimeter and
+out-of-target hit tests protect this behavior.
+
+Regenerate the gallery and verify every source/capture pixel against the
+reviewed914f91dd gallery. These two fixes change geometry/input bounds, not
+text positions or visible controls. Bind unchanged visual reviews only after
+exact pixel comparisons; do not relabel old captures as new-head captures.
+Record new-head firmware builds and reserve evidence separately.
+No devices are used. Future hardware checking, if requested, uses the unchanged
+Home error-state Retry, Glyph metadata and Classic focus paths, plus Word's
+attribution/lookup touch row with and without context; no cache reset is needed.
+
+The simulator's Word action scenario also taps the actual visible attribution
+row rather than the obsolete fixed y155 point for no-context words. Error
+Retry taps retain their original position; action and long-word checks remain.

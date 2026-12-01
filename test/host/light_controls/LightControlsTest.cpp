@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include "test/host/WidgetGeometryAssertions.h"
 
 #include "booksync/services/DeviceBridge.h"
 #include "booksync/services/widgets/Light.h"
@@ -471,14 +472,14 @@ TEST(LightControlsLayout, CompactErrorTargetsNeverCoverTheirExplanations) {
   light.status.state = TimeCardState::Oversize;
   widgets::LightDrawing l;
   ASSERT_TRUE(widgets::Light::layoutLight(light, {220, 104}, l));
-  EXPECT_LE(l.message.x + l.message.width, l.retryTarget.x);
+  test::expectRetryBelowMessage({220,104}, l.message, l.retryTarget);
   EXPECT_FALSE(widgets::Light::layoutLight(light, {220, 103}, l));
   QuickControlsWidget controls;
   controls.status.bytes = sizeof(controls);
   controls.status.state = TimeCardState::Oversize;
   widgets::ControlsDrawing c;
   ASSERT_TRUE(widgets::QuickControls::layoutControls(controls, {448, 104}, c));
-  EXPECT_LE(c.message.x + c.message.width, c.retryTarget.x);
+  test::expectRetryBelowMessage({448,104}, c.message, c.retryTarget);
   EXPECT_FALSE(widgets::QuickControls::layoutControls(controls, {448, 103}, c));
 }
 

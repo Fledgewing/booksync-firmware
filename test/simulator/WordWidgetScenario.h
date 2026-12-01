@@ -9,6 +9,7 @@
 #include <filesystem>
 
 #include "CaptureTextReference.h"
+#include "booksync/ui/widgets/Word.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Word.h"
@@ -125,8 +126,15 @@ inline bool tick() {
   if (frame == 20 && (scene == 0 || scene == 1 || scene == 6 || scene == 9) && !fixture.page.textOnly) {
 #if CROSSINK_APP_CAP_TOUCH
     if (mappedInputManager.hasTouch()) {
-      mappedInputManager.simulatorInjectTouchDown(180, 155);
-      mappedInputManager.simulatorInjectTouchRelease(180, 155);
+      int targetY = 155;  // Error Retry stays in the lower-right chrome slot.
+      if (scene == 0 || scene == 1) {
+        widgets::WordDrawing drawing;
+        if (!widgets::Word::layoutWord(fixture.wordValue, {224,108}, drawing)) std::_Exit(12);
+        // Tap the visible inline caption, including the no-context row.
+        targetY = 70 + drawing.source.y + drawing.source.height / 2;
+      }
+      mappedInputManager.simulatorInjectTouchDown(180, targetY);
+      mappedInputManager.simulatorInjectTouchRelease(180, targetY);
     } else
 #endif
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);

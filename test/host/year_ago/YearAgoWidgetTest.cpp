@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include "test/host/WidgetGeometryAssertions.h"
 
 #include "booksync/services/Layout.h"
 #include "booksync/services/LayoutEditor.h"
@@ -134,8 +135,8 @@ TEST_P(YearAgoStates, IndependentSavedStatesFitMainSizeAndRetryOnlyErrors) {
   ASSERT_TRUE(widgets::YearAgo::layoutDated(v, {224, 108}, d));
   EXPECT_EQ(widgets::YearAgo::datedState(v), GetParam());
   const bool error = GetParam() == PersonalCardState::Oversize || GetParam() == PersonalCardState::Unavailable;
-  EXPECT_EQ(d.retryTarget.height, error ? 50 : 0);
-  if (error) EXPECT_LE(d.message.x + d.message.width, d.retryTarget.x);
+  EXPECT_EQ(d.retryTarget.height, error ? 40 : 0);
+  if (error) test::expectRetryBelowMessage({224,108}, d.message, d.retryTarget);
 }
 INSTANTIATE_TEST_SUITE_P(Approved, YearAgoStates,
                          testing::Values(PersonalCardState::Ready, PersonalCardState::Empty,

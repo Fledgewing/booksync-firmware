@@ -108,8 +108,14 @@ TEST(WordDrawing, NativeLookupHasOneFittedFiftyPixelTarget) {
   widgets::WordDrawing d;
   ASSERT_TRUE(widgets::Word::layoutWord(out, {220, 104, 16, false, true}, d));
   EXPECT_GE(d.lookup.width, 50);
-  EXPECT_EQ(d.lookup.height, 50);
-  EXPECT_LE(d.source.x + d.source.width, d.lookup.x);
+  // Inline lookup shares the attribution row, not a separate boxed button.
+  EXPECT_EQ(d.lookup.height, 26);
+  EXPECT_LE(d.lookup.x, d.source.x);
+  EXPECT_GE(d.lookup.x + d.lookup.width, d.source.x + d.source.width);
+  EXPECT_LE(d.lookup.y, d.source.y);
+  EXPECT_GE(d.lookup.y + d.lookup.height, d.source.y + d.source.height);
+  EXPECT_LE(d.word.y + d.word.height, d.lookup.y);
+  EXPECT_LE(d.lookup.y + d.lookup.height, 104 - 4);
 }
 TEST(WordDrawing, UnsupportedNativeLookupDoesNotCreateACommand) {
   WordWidget out;

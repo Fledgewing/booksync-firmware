@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include "test/host/WidgetGeometryAssertions.h"
 
 #include <cstring>
 
@@ -102,7 +103,8 @@ TEST_P(AwardStates, EachStateRetiresThePreviousAccountFacts) {
   widgets::AchievementDrawing drawing;
   ASSERT_TRUE(widgets::Achievements::layoutAwards(out, {448, 104}, drawing));
   const bool error = out.status.state == TimeCardState::Unavailable || out.status.state == TimeCardState::Oversize;
-  EXPECT_EQ(drawing.retryTarget.height >= 50, error);
+  EXPECT_EQ(drawing.retryTarget.height, error ? 40 : 0);
+  if (error) test::expectRetryBelowMessage({448,104}, drawing.message, drawing.retryTarget);
 }
 INSTANTIATE_TEST_SUITE_P(Independent, AwardStates,
                          testing::Values(AchievementAvailability::NotSaved, AchievementAvailability::Empty,

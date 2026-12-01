@@ -17,6 +17,10 @@
 
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
 
+- Keep Word’s lookup touch area on its attribution row without saved context, and keep Buddy metadata clear of its saved-age footer.
+
+- Run every Home widget host test through one command and keep Retry and Glyph geometry checks aligned with the approved layouts.
+
 - Keep Home saved-age and Finish captions, Buddy metadata and Quick control labels complete and legible after native font migration.
 
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.

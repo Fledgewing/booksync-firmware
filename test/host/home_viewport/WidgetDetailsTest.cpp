@@ -18,7 +18,17 @@ TEST(WidgetDetails, BatteryKeepsCompactGaugeAndBothProvenanceRowsWhenStale) {
   EXPECT_GT(d.source.width, 0);
   EXPECT_GT(d.saved.width, 0);
   EXPECT_LE(d.estimate.y + d.estimate.height, d.source.y);
-  EXPECT_LE(d.source.y + d.source.height, d.saved.y);
+  EXPECT_EQ(d.saved.x, 100);
+  EXPECT_EQ(d.saved.y, 8);  // Compact age belongs to the heading, not below source.
+  EXPECT_LE(d.saved.x + d.saved.width, 224 - 8);
+  EXPECT_LE(d.saved.y + d.saved.height, d.gauge.y);
+  BatteryWidgetValue ready = v;
+  ready.stale = false;
+  widgets::BatteryDrawing before;
+  ASSERT_TRUE(widgets::Battery::layoutBattery(ready, {224,108}, before));
+  EXPECT_EQ(before.source.y, d.source.y);
+  EXPECT_EQ(before.source.height, d.source.height);
+  EXPECT_EQ(before.estimate.y, d.estimate.y);
 }
 TEST(WidgetDetails, ClockAndSyncKeepSourceAlongsideSavedAge) {
   ClockWidget clock;
@@ -120,7 +130,19 @@ TEST(WidgetDetails, StaleLightReservesAgeWithoutShrinkingActionsOrTouchingMeter)
     EXPECT_GE(d.actions[0].y, d.title.y + d.title.height);
     EXPECT_EQ(d.actions[0].height, 50);
     EXPECT_LE(d.actions[0].y + d.actions[0].height + 3, d.meter.y);
-    EXPECT_LE(d.meter.y + d.meter.height + 4, d.stale.y);
+    EXPECT_EQ(d.stale.x, 100);
+    EXPECT_EQ(d.stale.y, 8);
+    EXPECT_LE(d.stale.y + d.stale.height + 8, d.actions[0].y);
+    EXPECT_LE(d.meter.y + d.meter.height, h - 8);
+    auto ready = v;
+    ready.status.stale = false;
+    widgets::LightDrawing before;
+    ASSERT_TRUE(widgets::Light::layoutLight(ready, {224,h}, before));
+    for (unsigned n = 0; n < 2; ++n) {
+      EXPECT_EQ(before.actions[n].y, d.actions[n].y);
+      EXPECT_EQ(before.actions[n].height, d.actions[n].height);
+    }
+    EXPECT_EQ(before.meter.y, d.meter.y);
     EXPECT_LE(d.stale.y + d.stale.height, h - 8);
   }
 }

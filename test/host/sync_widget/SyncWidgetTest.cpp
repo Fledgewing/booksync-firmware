@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include "test/host/WidgetGeometryAssertions.h"
 
 #include "booksync/services/Layout.h"
 #include "booksync/services/LayoutEditor.h"
@@ -315,8 +316,7 @@ TEST(SyncLayout, CompactErrorsKeepExplanationOutsideRetryAndHideOnShortTiles) {
   value.status.state = TimeCardState::Oversize;
   widgets::SyncDrawing drawing;
   ASSERT_TRUE(widgets::Sync::layoutSync(value, {220, 104}, drawing));
-  EXPECT_LE(drawing.marks[1].cell.x + drawing.marks[1].cell.width, drawing.action.x);
-  EXPECT_EQ(drawing.action.height, 50);
+  test::expectRetryBelowMessage({220,104}, drawing.marks[1].cell, drawing.action);
   EXPECT_FALSE(widgets::Sync::layoutSync(value, {220, 103}, drawing));
 }
 TEST(SyncProjection, SelectedRetainedConnectorWorksWithoutWebSignIn) {

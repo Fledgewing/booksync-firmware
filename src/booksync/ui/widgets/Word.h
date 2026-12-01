@@ -9,7 +9,7 @@ struct WordDrawing {
 struct Word {
   static StatsCardState wordCardState(const WordWidget&);
   static auto wordBoxFits(WidgetBox) -> bool;
-  static WidgetCell wordLookupCell(WidgetBox);
+  static WidgetCell wordLookupCell(WidgetBox, const WordWidget&);
   static WidgetCell wordRetryCell(WidgetBox);
   static auto layoutWord(const WordWidget&, WidgetBox, WordDrawing&) -> bool;
 };

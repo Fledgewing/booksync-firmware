@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include "test/host/WidgetGeometryAssertions.h"
 
 #include <cstring>
 
@@ -151,7 +152,11 @@ TEST(HighlightDrawing, MainSizeHasTwoExcerptLinesAttributionAndAnIsolatedFiftyPi
   EXPECT_GT(d.attribution.width, 0);
   EXPECT_GE(d.openTarget.height, 50);
   EXPECT_GE(d.openTarget.width, 50);
-  EXPECT_GE(d.openTarget.x, d.attribution.x + d.attribution.width);
+  // Inline Open book belongs to attribution; its full-row hit band contains it.
+  EXPECT_LE(d.openTarget.x, d.attribution.x);
+  EXPECT_GE(d.openTarget.x + d.openTarget.width, d.attribution.x + d.attribution.width);
+  EXPECT_LE(d.openTarget.y, d.attribution.y);
+  EXPECT_GE(d.openTarget.y + d.openTarget.height, d.attribution.y + d.attribution.height);
   EXPECT_LE(d.openTarget.x + d.openTarget.width, 456);
   EXPECT_LE(d.openTarget.y + d.openTarget.height, 108);
 }
@@ -175,7 +180,7 @@ TEST(HighlightDrawing, OversizeAndMalformedValuesShowOnlyRetry) {
     widgets::HighlightDrawing d;
     ASSERT_TRUE(widgets::Highlight::layoutHighlight(v, {456, 108}, d));
     EXPECT_EQ(d.openTarget.width, 0);
-    EXPECT_GE(d.retryTarget.height, 50);
+    test::expectRetryBelowMessage({456,108}, d.message, d.retryTarget);
     EXPECT_EQ(d.passage.width, 0);
   }
 }

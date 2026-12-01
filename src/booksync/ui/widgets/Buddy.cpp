@@ -21,7 +21,7 @@ bool Buddy::layoutBuddy(const BuddyWidget& buddyValue, WidgetBox box, BuddyDrawi
   if (state == StatsCardState::Ready) {
     out.owl = {10, 40, 46, 46};
     out.message = {66, 46, box.width - 76, 18};
-    out.time = {66, 69, box.width - 76, 20};
+    out.time = {66, 69, box.width - 76, 14};
     if (buddyValue.stale) out.stale = widgetAgeCell(box);
   } else {
     out.message = widgetMessageCell(box, false);

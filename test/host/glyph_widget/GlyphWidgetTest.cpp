@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include "test/host/WidgetGeometryAssertions.h"
 #include <algorithm>
 #include <string>
 #include "booksync/services/widgets/Glyph.h"
@@ -20,7 +21,13 @@ TEST_P(GlyphStates, EachStateHasIndependentProjectionAndBothProfileGeometry) {
     for(unsigned i=0;i<drawing.count;++i) {
       const auto& cell=drawing.marks[i].cell;
       EXPECT_GE(cell.x,0); EXPECT_GE(cell.y,0); EXPECT_LE(cell.x+cell.width,224); EXPECT_LE(cell.y+cell.height,108);
-      if(drawing.marks[i].line==widgets::TimeLine::Retry) { EXPECT_GE(cell.width,50); EXPECT_GE(cell.height,50); }
+      if(drawing.marks[i].line==widgets::TimeLine::Retry) {
+        const WidgetCell* message = nullptr;
+        for (unsigned m = 0; m < drawing.count; ++m)
+          if (drawing.marks[m].line == widgets::TimeLine::State) message = &drawing.marks[m].cell;
+        ASSERT_NE(message, nullptr);
+        test::expectRetryBelowMessage({224,108,16,false,touch}, *message, cell);
+      }
     }
   }
 }
@@ -106,10 +113,34 @@ TEST(GlyphLayout, OnlyApprovedMainSizeInstallsAndOtherDeviceBytesArePreserved) {
 }
 
 TEST(GlyphGeometry, ApprovedMetadataAndStaleFooterFitWithoutAnInvisibleRetry) {
- GlyphWidget value;projectGlyphWidget(known(),true,{},value);value.status.stale=true;widgets::TimeDrawing drawing;
- ASSERT_TRUE(widgets::Glyph::layoutTime(value,{220,104},drawing));
- for(unsigned i=0;i<drawing.count;++i){const auto& mark=drawing.marks[i];EXPECT_LE(mark.cell.y+mark.cell.height,104);if(mark.line==widgets::TimeLine::GlyphSource)EXPECT_EQ(mark.cell.x,70);}
- EXPECT_FALSE(widgets::Glyph::layoutTime(value,{224,96},drawing));Fixture fixture;++fixture.time.glyph.status.bytes;WidgetHost host(fixture);host.enter();host.pollWidgets();EXPECT_EQ(host.hitWidgetRow(0,{224,96},180,80),255);
+  GlyphWidget value;
+  projectGlyphWidget(known(), true, {}, value);
+  value.status.stale = true;
+  widgets::TimeDrawing drawing;
+  ASSERT_TRUE(widgets::Glyph::layoutTime(value, {220,104}, drawing));
+  unsigned metadata = 0;
+  for (unsigned i = 0; i < drawing.count; ++i) {
+    const auto& mark = drawing.marks[i];
+    EXPECT_GE(mark.cell.x, 0);
+    EXPECT_LE(mark.cell.x + mark.cell.width, 220);
+    EXPECT_LE(mark.cell.y + mark.cell.height, 104);
+    if (mark.line == widgets::TimeLine::GlyphCode || mark.line == widgets::TimeLine::GlyphName ||
+        mark.line == widgets::TimeLine::GlyphSource) {
+      // Both pinned 224x108 specimens place the metadata div at card x82.
+      EXPECT_EQ(mark.cell.x, 82);
+      EXPECT_GE(mark.cell.x, drawing.glyph.x + drawing.glyph.width + 22);
+      metadata |= mark.line == widgets::TimeLine::GlyphCode ? 1u :
+                  mark.line == widgets::TimeLine::GlyphName ? 2u : 4u;
+    }
+  }
+  EXPECT_EQ(metadata, 7u);  // All three metadata lines must still exist.
+  EXPECT_FALSE(widgets::Glyph::layoutTime(value, {224,96}, drawing));
+  Fixture fixture;
+  ++fixture.time.glyph.status.bytes;
+  WidgetHost host(fixture);
+  host.enter();
+  host.pollWidgets();
+  EXPECT_EQ(host.hitWidgetRow(0, {224,96}, 180,80), 255);
 }
 
 TEST(TimeGeometry, GlyphSpecimenAndIdentityUseTheApprovedBodyRows) {
