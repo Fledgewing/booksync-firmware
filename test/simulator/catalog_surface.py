@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-catalog-') as directory:
 # Check actual panel pixels: numbered covers must be flat gray with black
 # digits, never the restored black base or a dot-pattern screenshot proxy.
 if profile != 'simulator-X3':
-    header, dimensions, maximum, pixels = (out/'series-groups.pgm').read_bytes().split(b'\n', 3)
+    header, dimensions, maximum, pixels = (out/'authors.pgm').read_bytes().split(b'\n', 3)
     width, height = map(int, dimensions.split())
     assert header == b'P5' and maximum == b'255' and len(pixels) == width * height
     bands = []
