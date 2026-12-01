@@ -214,7 +214,7 @@ PixelFace sansFace(int pixels, bool surface, bool bold) {
   return {BOOKSYNC_BODY_FONT_ID, 18};
 }
 void nativeSmallText(int& id, int& scale, bool bold) {
-  if ((id != UI_10_FONT_ID && id != SMALL_FONT_ID) || scale > 256) return;
+  if ((id != UI_10_FONT_ID && id != SMALL_FONT_ID) || scale > 210) return;
   // Legacy widget adapters use 128 for micro captions and 144/160 for
   // provenance. These are role selectors, not the old 22px face's CSS size.
   const int pixels = scale <= 128 ? 10 : scale <= 160 ? 11 : id == SMALL_FONT_ID ? 12 : bold ? 15 : 14;

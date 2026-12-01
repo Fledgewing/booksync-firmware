@@ -303,6 +303,15 @@ inline bool tick() {
     const int pixels = legacyScale <= 128 ? 10 : legacyScale <= 160 ? 11 : 12;
     if (id != kit::sansFace(pixels).id || scale != 256) std::_Exit(89);
   }
+  // Larger legacy body requests belong to the consumer's existing body
+  // adapter; the micro resolver must not shrink them into a caption.
+  for (const int original : {UI_10_FONT_ID, SMALL_FONT_ID}) {
+    for (const int requested : {224, 256}) {
+      int id = original, scale = requested;
+      kit::nativeSmallText(id, scale);
+      if (id != original || scale != requested) std::_Exit(94);
+    }
+  }
   for (const auto& p : probes) {
     for (const auto cp : {'t', 'r', '6', '8', 'B', 'm', 'd', '1', 'l', 'I', 'x'})
       if (!renderer.getFontMap().at(p.font).findGlyphData(cp, p.style).glyph) std::_Exit(80);
