@@ -746,13 +746,13 @@ class ShellActivity final : public Activity {
                     unsigned(value->day), I18N.get(months[value->month - 1]));
     } else
       std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), "%s", tr(STR_HOME_AWARDS_LATEST));
-    awardText(rect, {latest.x, latest.y, latest.width, 14}, awardCaptionBuffer);
+    awardText(rect, {latest.x, latest.y + 5, latest.width, 14}, awardCaptionBuffer);
     awardText(rect, {latest.x, latest.y + 19, latest.width, 20},
               value->latest[0] ? value->latest.data() : tr(STR_HOME_NOT_SAVED), 179, true);
     awardText(rect, {latest.x, latest.y + 43, latest.width, 14}, tr(STR_HOME_AWARDS_SOURCE));
     std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), tr(STR_HOME_AWARDS_NEXT_FORMAT),
                   value->next[0] ? value->next.data() : tr(STR_HOME_NOT_SAVED));
-    awardText(rect, {next.x, next.y, next.width, 14}, awardCaptionBuffer);
+    awardText(rect, {next.x, next.y + 7, next.width, 14}, awardCaptionBuffer);
     if (value->progressKnown) {
       std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), tr(STR_HOME_AWARDS_PROGRESS_FORMAT),
                     value->progress, value->threshold);
@@ -4843,10 +4843,12 @@ class ShellActivity final : public Activity {
         std::snprintf(status, sizeof(status), tr(STR_HOME_CLOCK_TIME_FORMAT), clock.local.hour, clock.local.minute);
       else
         std::snprintf(status, sizeof(status), "%s", tr(STR_HOME_CLOCK_EMPTY));
-      const int timeWidth = std::min(130, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, status, EpdFontFamily::BOLD));
-      const int timeTop = renderer.getTextVerticalBounds(BOOKSYNC_CAPTION_FONT_ID, status, EpdFontFamily::BOLD).top;
+      const int statusFont = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+      const auto statusWeight = BookSyncPresentation::weight(BookSyncPresentation::Type::WidgetAction);
+      const int timeWidth = std::min(130, renderer.getTextWidth(statusFont, status, statusWeight));
+      const int timeTop = renderer.getTextVerticalBounds(statusFont, status, statusWeight).top;
       paintWidgetText(header.x + header.width / 2 - timeWidth / 2, header.y - timeTop, timeWidth, 16, status, true,
-                      BOOKSYNC_CAPTION_FONT_ID, 256, true);
+                      statusFont, 256, true);
       if (battery.percentKnown && battery.percent <= 100)
         std::snprintf(status, sizeof(status), tr(STR_HOME_HEADER_BATTERY_FORMAT), battery.percent);
       else
