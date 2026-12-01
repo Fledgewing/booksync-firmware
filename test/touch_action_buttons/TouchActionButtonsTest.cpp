@@ -108,3 +108,15 @@ TEST(TouchActionButtons, SeriesSurfaceKeepsItsSeparateOnePixelBorderAndTwoPixelF
   EXPECT_EQ(renderer.rounded[1].stroke, 2);
   EXPECT_EQ(renderer.rounded[1].radius, 28);
 }
+
+TEST(TouchActionButtons, X3SeriesSurfaceRetainsItsTwoPixelGap) {
+  GfxRenderer renderer;
+  const auto layout = TouchActionButtons::horizontal(Rect{20, 100, 200, 44}, 1);
+  const char* labels[] = {""};
+  TouchActionButtons::draw(renderer, layout, labels, -1, 0, 0, TouchActionButtons::Appearance::Text, false,
+                           BookSyncStyle::ActionKind::Surface);
+  ASSERT_EQ(renderer.roundedCount, 2u);
+  EXPECT_EQ(renderer.rounded[1].x, 16);
+  EXPECT_EQ(renderer.rounded[1].stroke, 2);
+  EXPECT_EQ(renderer.rounded[1].radius, 0);
+}

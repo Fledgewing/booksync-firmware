@@ -17,7 +17,7 @@ struct FocusOutline {
 };
 constexpr FocusOutline focus(FocusKind kind, int radius, bool textDevice = false) {
   const int width = kind == FocusKind::Action && !textDevice ? 3 : 2;
-  const int gap = kind == FocusKind::Card || textDevice ? 3 : 2;
+  const int gap = kind == FocusKind::Card || (kind == FocusKind::Action && textDevice) ? 3 : 2;
   const int outset = width + gap;
   return {width, outset, radius > 0 ? radius + outset : 0};
 }
