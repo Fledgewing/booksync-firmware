@@ -38,8 +38,16 @@ class AccountFormActivity final : public Activity {
   bool qrReady = false, shifted = false, symbols = false, expandedKeys = false;
   uint8_t control = 0;
   kit::Frame presentation() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame paragraphFrame() const {
+    auto f = presentation();
+    // Keep the approved paragraph measure on wider panels. Fields and controls
+    // still use the runtime canvas; Flow and paragraph painting share this cap.
+    const int extra = f.content().width - f.unit(444);
+    if (extra > 0) f.area.width -= extra;
+    return f;
+  }
   kit::Flow contentFlow() const {
-    const auto f = presentation();
+    const auto f = paragraphFrame();
     const auto scene = form.view().scene;
     const bool hasRows = scene == AccountScene::Out || scene == AccountScene::In || scene == AccountScene::Limited ||
                          scene == AccountScene::Manual;
@@ -353,9 +361,12 @@ class AccountFormActivity final : public Activity {
     renderer.clearScreen();
     const auto f = presentation();
     const auto c = f.content();
+    const auto paragraph = paragraphFrame();
+    const auto text = paragraph.content();
     kit::header(renderer, f, tr(STR_ACCOUNT_YOUR_SERVER));
-    kit::paragraph(renderer, f, Rect{c.x, formContentTop(), c.width, f.unit(80)}, title(), kit::Type::Title);
-    kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(120)}, body());
+    kit::paragraph(renderer, paragraph, Rect{text.x, formContentTop(), text.width, f.unit(80)}, title(),
+                   kit::Type::Title);
+    kit::paragraph(renderer, paragraph, Rect{text.x, bodyTop(), text.width, f.unit(120)}, body());
     const auto scene = form.view().scene;
     if (scene == AccountScene::Out || scene == AccountScene::In || scene == AccountScene::Limited) {
       const auto& a = form.view().account;

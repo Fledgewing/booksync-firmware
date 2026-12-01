@@ -289,3 +289,11 @@ action-focus rendering, and the X3 physical viewport. These are not newly
 approved deviations. Phone, waiting and extra-step production routes remain
 blocked on the same server contract decision. Earlier seven-match claims are
 historical and do not establish a strict full-row match for this stacked head.
+
+The strict stacked audit also found an X3 measure issue: its wider runtime canvas
+made the signed-in body one line and moved the rows/actions up by a line. Account
+paragraphs now cap their measure at the approved 444 design pixels, scaled by the
+existing Frame unit. The same bounded paragraph frame drives Flow measurement
+and painting; controls retain runtime dimensions. This adds only small stack
+values and no heap allocation. The corrected capture must keep the two-line
+signed-in body and the associated row/action positions.
