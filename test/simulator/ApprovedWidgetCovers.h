@@ -73,6 +73,11 @@ inline void load(uint8_t first, uint8_t count) {
     loaded[i] = true;
   }
 }
+inline booksync::CoverReference reference(uint8_t index, uint64_t identity) {
+  if (index >= 9 || !loaded[index]) return {};
+  const auto& bitmap = bitmaps[index];
+  return {identity, bitmap.width, bitmap.height};
+}
 inline bool copy(uint8_t index, booksync::CoverBitmap& out) {
   if (index >= 9 || !loaded[index]) return false;
   const auto& bitmap = bitmaps[index];

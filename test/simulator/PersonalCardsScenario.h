@@ -85,7 +85,7 @@ class Fixture final : public Library {
     requestBatch(savedBatch);
     return CommandStatus::Accepted;
   }
-  CoverReference coverReference(BookKey book) const override { return {book.ordinal + 1, CoverWidth, 180}; }
+  CoverReference coverReference(BookKey book) const override { return approvedWidgetCovers::reference(5 + book.ordinal % 4, book.ordinal + 1); }
   bool readCover(CoverReference ref, CoverBitmap& out) const override {
     ++coverCopies;
     return approvedWidgetCovers::copy(5 + (ref.id - 1) % 4, out);
