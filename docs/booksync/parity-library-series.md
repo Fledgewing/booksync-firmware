@@ -480,7 +480,7 @@ Review and completed/active queue row spacing. Trigger incomplete membership
 and confirm the warning ends with “downloading”. No cache reset is needed.
 
 
-### Strict visual verdicts after #130
+### Strict visual verdicts after #130 (superseded by acceptance.md)
 
 The strict review is **0 matches / 62 differs / 0 blocked**. Every row was
 opened across Pro, Classic and X3. Font face/metrics alone were ignored; no
@@ -564,3 +564,27 @@ The full row table below supersedes all earlier normalized match claims.
 | `series-row-canceled` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. Canceled items retain outlined choice rows; specimen uses plain canceled rows. X3 also spans 528×792 rather than the 480×800 specimen. |
 | `series-canceled` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. Canceled items retain outlined choice rows; specimen uses plain canceled rows. X3 also spans 528×792 rather than the 480×800 specimen. |
 | `series-complete` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+
+
+## Acceptance-rule corrections (2026-11-30)
+
+Reviewed against `~/booksync-review/acceptance.md`: X3 proportional reflow, thin
+black rules/borders, font face/glyph shapes and offsets up to 4px are accepted.
+The earlier 0/62 verdict above used a stricter rule and is superseded.
+
+Icon sources are the pinned Orbify SVG paths in `assets/booksync-icons`, with
+a manifest and reproducible Playwright raster generator. Synthetic cover
+fixtures now retain packed two-bit levels rather than Floyd–Steinberg dots.
+Series reads BookSync's grayscale cover interface into its existing foreground
+workspace: three 48×72 two-bit thumbnails add 1,296 bytes there, avoiding any
+new allocation or framebuffer. Modal rendering reuses the current BW mask in
+place to upload lightest-gray ink in each native plane. Unsupported panels
+retain a fine 1/16 pattern. Modal shadows and the extra Preview scrollbar are
+removed. No plugin-specific calls or SDK pin changes are introduced.
+
+Count starts on Cancel on button devices. Confirm cancels until a number is
+edited; editing moves focus to Review. Touch actions retain their own targets.
+Maintainer hardware follow-up (not performed): Library dashboard/error, grouped
+Series markers, download-dialog corners/dimming and Count Cancel/Review focus
+on X3/Classic; repeat all modal actions by touch on Pro and confirm plain
+canceled queue rows. No cache reset is needed.

@@ -37,19 +37,27 @@ Frame frame(const GfxRenderer& renderer, bool touch, bool textDevice);
 EpdFontFamily::Style weight(Type type);
 int font(Type type, bool textDevice = false);
 int lineHeight(Type type, bool textDevice = false);
-struct PixelFace { int id; int sourcePixels; };
+struct PixelFace {
+  int id;
+  int sourcePixels;
+};
 PixelFace sansFace(int pixels, bool surface = false, bool bold = false);
 // Adapt legacy UI point sizes once, then draw small roles at their native pixels.
 void nativeSmallText(int& font, int& scale, bool bold = false);
 bool clockDigits(const char* text);
 // CSS section/title/body margins and collapsed paragraph/action spacing.
-struct Flow { int titleY, bodyY, rowsY, actionsY; };
-Flow flow(const GfxRenderer& renderer, const Frame& frame, const char* title, const char* body,
-          unsigned rows = 0, int rowPixels = 62);
+struct Flow {
+  int titleY, bodyY, rowsY, actionsY;
+};
+Flow flow(const GfxRenderer& renderer, const Frame& frame, const char* title, const char* body, unsigned rows = 0,
+          int rowPixels = 62);
 Frame surfaceFrame(const GfxRenderer& renderer, bool touch, bool textDevice);
 Rect dialogBounds(const GfxRenderer& renderer, const Frame& frame, const char* title);
 Rect dialogTitle(const Frame& frame, Rect bounds);
 Rect dialogAction(const Frame& frame, Rect bounds);
+// Reuse the current BW ink mask in-place for modal gray planes; no backup framebuffer.
+void dimBackdrop(const GfxRenderer& renderer, Rect area);
+void encodePlane(const GfxRenderer& renderer, Rect backdrop, Rect foreground, bool msb);
 void coverPlaceholder(const GfxRenderer& renderer, Rect bounds, Rect halo = Rect(), bool gray = false);
 // Single-line labels ellipsize at a UTF-8 boundary. Paragraphs wrap into the
 // supplied container. Both use a bounded 128-byte stack scratch buffer.
@@ -62,7 +70,8 @@ int paragraphHeight(const GfxRenderer& renderer, const Frame& frame, int width, 
 // Surface headers use the plain Back link; branded account headers keep the capsule.
 void backLink(const GfxRenderer& renderer, const Frame& frame);
 void header(const GfxRenderer& renderer, const Frame& frame, const char* subtitle, const char* iconLabel = nullptr,
-            bool pageTitle = false, const char* backOverride = nullptr, bool backEnabled = true, bool disabledBadge = false);
+            bool pageTitle = false, const char* backOverride = nullptr, bool backEnabled = true,
+            bool disabledBadge = false);
 // Same per-screen label API as F36c #74; omitted labels retain account defaults.
 void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen, const char* leading = nullptr,
             const char* trailing = nullptr);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <Logging.h>
+#include <SDL.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -201,14 +202,16 @@ struct Fixture : Library {
   }
   CoverReference coverReference(BookKey key) const override {
     ++reads;
-    return {key.ordinal + 1, CoverWidth, CoverHeight};
+    return {key.ordinal + 1, 80, 120};
   }
   bool readCover(CoverReference reference, CoverBitmap& out) const override {
     ++reads;
     out.pixels.fill(0xff);
-    out.width = CoverWidth;
-    out.height = CoverHeight;
-    out.pixels = Jackets[(reference.id - 1) % Jackets.size()];
+    out.width = 80;
+    out.height = 120;
+    out.bitsPerPixel = 2;
+    std::copy(Jackets[(reference.id - 1) % Jackets.size()].begin(), Jackets[(reference.id - 1) % Jackets.size()].end(),
+              out.pixels.begin());
     return true;
   }
   CommandStatus seriesAction(const SeriesFlowRequest& request) override {
@@ -403,8 +406,24 @@ inline void rawCapture(const char* directory, const char* name, int width, int h
   FILE* file = std::fopen(path.c_str(), "wb");
   if (!file) std::_Exit(31);
   std::fprintf(file, "P5\n%d %d\n255\n", width, height);
-  for (int y = 0; y < height; ++y)
-    for (int x = 0; x < width; ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
+  display.presentIfNeeded();
+  SDL_Renderer* panelOutput = nullptr;
+  for (uint32_t id = 1; id < 32; ++id)
+    if (auto* window = SDL_GetWindowFromID(id))
+      if (auto* candidate = SDL_GetRenderer(window)) panelOutput = candidate;
+  int w = 0, h = 0;
+  if (!panelOutput || SDL_GetRendererOutputSize(panelOutput, &w, &h) || w != width - 4 || h != height - 4 || w > 1024)
+    std::_Exit(61);
+  // Host-only scanline scratch; never part of the embedded firmware.
+  std::array<uint32_t, 1024> scanline{};
+  for (int y = 0; y < height; ++y) {
+    if (y >= 2 && y < height - 2) {
+      SDL_Rect row{0, y - 2, w, 1};
+      if (SDL_RenderReadPixels(panelOutput, &row, SDL_PIXELFORMAT_ARGB8888, scanline.data(), w * 4)) std::_Exit(62);
+    }
+    for (int x = 0; x < width; ++x)
+      std::fputc(x < 2 || x >= width - 2 || y < 2 || y >= height - 2 ? 255 : scanline[x - 2] & 255, file);
+  }
   if (std::fclose(file)) std::_Exit(32);
 }
 inline bool tick() {

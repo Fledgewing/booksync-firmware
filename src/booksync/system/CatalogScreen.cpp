@@ -22,6 +22,7 @@
 #include "booksync/ui/Catalog.h"
 #include "components/BookSyncPresentation.h"
 #include "components/UITheme.h"
+#include "components/icons/booksyncIcons.h"
 #include "fontIds.h"
 namespace booksync {
 namespace {
@@ -166,13 +167,13 @@ class CatalogActivity final : public Activity {
     return Rect{horizontal(x), catalogPixels(y), horizontal(x + width) - horizontal(x), catalogPixels(height)};
   }
   bool catalogSymbol(uint32_t cp) const { return cp == 0x22ef || cp == 0x25cf || cp == 0x25d0 || cp == 0x25cb; }
-  int catalogSymbolWidth(uint32_t cp, int pixels) const { return cp == 0x22ef ? pixels : pixels * 3 / 4 + 2; }
+  int catalogSymbolWidth(uint32_t cp, int pixels) const { return cp == 0x22ef ? pixels : pixels * 3 / 5 + 1; }
   int paintCatalogSymbol(uint32_t cp, int x, int baseline, int pixels) const {
     const int advance = catalogSymbolWidth(cp, pixels);
     if (cp == 0x22ef) {
       for (int i = 0; i < 3; ++i) renderer.fillRect(x + pixels * (2 + i * 3) / 10, baseline - pixels / 4, 3, 3, true);
     } else {
-      const int radius = std::max(2, (advance - 3) / 2), top = baseline - radius * 2;
+      const int radius = std::max(2, (advance - 3) / 2), top = baseline - radius * 2 - 1;
       for (int y = 0; y <= radius * 2; ++y)
         for (int a = 0; a <= radius * 2; ++a) {
           const int dx = a - radius, dy = y - radius, square = dx * dx + dy * dy;
@@ -274,7 +275,13 @@ class CatalogActivity final : public Activity {
   void button(Rect r, const char* label, uint8_t index, uint8_t action = 0, int size = 16, bool centered = true,
               bool rounded = true) const {
     const bool capsule = rounded && !textOnly_;
-    BookSyncPresentation::outline(renderer, presentation(), r, catalogFocused(index) && !action, capsule);
+    const bool modal = catalog_->catalogDialog() != CatalogSurface::Dialog::None;
+    if (modal) {
+      renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, capsule ? catalogPixels(22) : 0, true);
+      if (catalogFocused(index) && !action)
+        renderer.drawRoundedRect(r.x - 4, r.y - 4, r.width + 8, r.height + 8, 2, capsule ? catalogPixels(26) : 0, true);
+    } else
+      BookSyncPresentation::outline(renderer, presentation(), r, catalogFocused(index) && !action, capsule);
 #ifdef SIMULATOR
     recordCatalogControl(r, catalogFocused(index) && !action && !mappedInput.hasTouch(), capsule);
 #endif
@@ -398,10 +405,7 @@ class CatalogActivity final : public Activity {
       grayTiles_[grayTileCount_++] = {r, index};
     paintCachedImage(r, index);
   }
-  bool grayAllowed() const {
-    return !textOnly_ && catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard &&
-           catalog_->catalogDialog() == CatalogSurface::Dialog::None;
-  }
+  bool grayAllowed() const { return !textOnly_ && catalog_->catalogDialog() == CatalogSurface::Dialog::None; }
   void paintCachedImage(Rect r, uint8_t index) const {
     const auto& bitmap = bitmaps_[index];
     const auto size = cover::fit(bitmap.width, bitmap.height, r.width - 2, r.height - 2);
@@ -438,51 +442,9 @@ class CatalogActivity final : public Activity {
   }
 
   void icon(Rect r, uint8_t kind) const {
-    const int x = r.x + r.width - catalogPixels(33), y = r.y + catalogPixels(9);
-    auto stroke = [&](int a, int b, int c, int d) {
-      renderer.drawLine(x + catalogPixels((a * 22 + 12) / 24), y + catalogPixels((b * 22 + 12) / 24),
-                        x + catalogPixels((c * 22 + 12) / 24), y + catalogPixels((d * 22 + 12) / 24));
-    };
-    if (kind == 0) {
-      stroke(4, 4, 8, 4);
-      stroke(8, 4, 8, 20);
-      stroke(8, 20, 4, 20);
-      stroke(4, 20, 4, 4);
-      stroke(10, 3, 14, 3);
-      stroke(14, 3, 14, 20);
-      stroke(14, 20, 10, 20);
-      stroke(10, 20, 10, 3);
-      stroke(16, 5, 20, 4);
-      stroke(20, 4, 23, 19);
-      stroke(23, 19, 19, 20);
-      stroke(19, 20, 16, 5);
-    } else if (kind == 1) {
-      stroke(5, 19, 8, 13);
-      stroke(8, 13, 18, 3);
-      stroke(18, 3, 21, 6);
-      stroke(21, 6, 11, 16);
-      stroke(11, 16, 5, 19);
-      stroke(8, 13, 11, 16);
-    } else if (kind == 2) {
-      stroke(3, 7, 12, 2);
-      stroke(12, 2, 21, 7);
-      stroke(21, 7, 12, 12);
-      stroke(12, 12, 3, 7);
-      stroke(3, 12, 12, 17);
-      stroke(12, 17, 21, 12);
-      stroke(3, 17, 12, 22);
-      stroke(12, 22, 21, 17);
-    } else {
-      stroke(6, 3, 16, 3);
-      stroke(16, 3, 19, 7);
-      stroke(19, 7, 19, 21);
-      stroke(19, 21, 5, 21);
-      stroke(5, 21, 5, 4);
-      stroke(5, 4, 6, 3);
-      stroke(9, 3, 9, 8);
-      stroke(12, 3, 12, 8);
-      stroke(15, 3, 15, 8);
-    }
+    const freeink::Icon* icons[] = {&icon_booksync_catalog_22, &icon_booksync_author_22, &icon_booksync_series_22,
+                                    &icon_booksync_card_22};
+    renderer.drawIcon(icons[kind]->bits, r.x + r.width - catalogPixels(33), r.y + catalogPixels(9), 22);
   }
   void dashboard() const {
     const auto& window = catalog_->catalogCovers();
@@ -517,17 +479,7 @@ class CatalogActivity final : public Activity {
              true);
       // Shelf icon belongs to the content header, independently of shared chrome.
       const auto r = catalogRect(428, top + 25, 22, 22);
-      if (n) {
-        renderer.drawRoundedRect(r.x + catalogPixels(3), r.y + catalogPixels(3), catalogPixels(16), catalogPixels(16),
-                                 1, catalogPixels(8), true);
-        renderer.drawLine(r.x + r.width / 2, r.y + catalogPixels(6), r.x + r.width / 2, r.y + catalogPixels(12));
-        renderer.drawLine(r.x + r.width / 2, r.y + catalogPixels(12), r.x + catalogPixels(17), r.y + catalogPixels(15));
-      } else {
-        renderer.drawLine(r.x, r.y + catalogPixels(4), r.x + r.width, r.y + catalogPixels(18));
-        renderer.drawLine(r.x, r.y + catalogPixels(18), r.x + r.width, r.y + catalogPixels(4));
-        renderer.drawLine(r.x + catalogPixels(17), r.y, r.x + r.width, r.y + catalogPixels(4));
-        renderer.drawLine(r.x + catalogPixels(17), r.y + catalogPixels(9), r.x + r.width, r.y + catalogPixels(4));
-      }
+      renderer.drawIcon(n ? icon_booksync_clock_22.bits : icon_booksync_shuffle_22.bits, r.x, r.y, 22);
       const uint8_t control = n ? 5 : 0;
       const auto all = catalogRect(307, top + 9, 115, 50);
       hit(all, control);
@@ -628,9 +580,8 @@ class CatalogActivity final : public Activity {
 #endif
     drawSeriesHeaderStatus(renderer, bounds.x, bounds.y, bounds.width, headerStatus_);
     const int backX = bounds.x + f.unit(16), backY = back.y + back.height / 2;
-    renderer.drawLine(backX + f.unit(7), backY - f.unit(9), backX, backY);
-    renderer.drawLine(backX, backY, backX + f.unit(7), backY + f.unit(9));
-    kit::text(renderer, f, Rect{backX + f.unit(22), back.y, f.unit(50), back.height}, tr(STR_BACK), kit::Type::Value);
+    renderer.drawIcon(icon_booksync_back_25.bits, backX, backY - 12, 25);
+    kit::text(renderer, f, Rect{backX + f.unit(28), back.y, f.unit(44), back.height}, tr(STR_BACK), kit::Type::Value);
     hit(f.back(), 0, 8);
     kit::text(renderer, f, Rect{bounds.x + f.unit(92), f.header().y, bounds.width - f.unit(160), f.header().height},
               tr(STR_CATALOG_TITLE), kit::Type::SurfaceTitle);
@@ -948,15 +899,8 @@ class CatalogActivity final : public Activity {
     const bool choices = dialog == Dialog::Choices, offline = dialog == Dialog::Offline;
     const int height = choices ? 229 + catalog_->catalogChoices().count * 64 : offline ? 231 : 225;
     const int top = (800 - height) / 2;
-    // Ordered white stipple represents the approved dimmed background in 1 bit.
-    const auto s = safe();
-    for (int y = s.y; y < s.y + s.height; ++y)
-      for (int x = s.x; x < s.x + s.width; ++x)
-        if ((x + y * 2) % 5 >= 2) renderer.drawPixel(x, y, false);
+    BookSyncPresentation::dimBackdrop(renderer, safe());
     const auto modal = catalogRect(24, top, 432, height);
-    for (int y = modal.y + catalogPixels(5); y < modal.y + modal.height + catalogPixels(5); ++y)
-      for (int x = modal.x + catalogPixels(5); x < modal.x + modal.width + catalogPixels(5); ++x)
-        renderer.drawPixel(x, y, (x + y * 2) % 5 < 2);
     renderer.fillRect(modal.x, modal.y, modal.width, modal.height, false);
     renderer.drawRect(modal.x, modal.y, modal.width, modal.height, 2, true);
     textContainer_ = modal;
@@ -1008,7 +952,10 @@ class CatalogActivity final : public Activity {
       for (uint8_t i = 0; i < catalog_->catalogChoices().count; ++i) {
         const int y = top + 148 + i * 64;
         const auto action = catalogRect(46, y, 388, 52);
-        BookSyncPresentation::outline(renderer, presentation(), action, catalogFocused(i));
+        renderer.drawRoundedRect(action.x, action.y, action.width, action.height, 1, catalogPixels(22), true);
+        if (catalogFocused(i))
+          renderer.drawRoundedRect(action.x - 4, action.y - 4, action.width + 8, action.height + 8, 2,
+                                   catalogPixels(26), true);
 #ifdef SIMULATOR
         recordCatalogControl(action, catalogFocused(i) && !mappedInput.hasTouch());
 #endif
@@ -1169,7 +1116,8 @@ class CatalogActivity final : public Activity {
       }
       for (uint8_t i = 0; bitmaps_ && i < catalog_->catalogCoverCount(); ++i) {
         const auto ref = catalog_->catalogCover(i);
-        const bool grayView = catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard;
+        const bool grayView =
+            catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard || catalog_->catalogSeriesGroups();
         if (!(ref == loaded_[i]) || grayView != loadedGrayView_[i]) {
           loaded_[i] = ref;
           loadedGrayView_[i] = grayView;
@@ -1319,7 +1267,9 @@ class CatalogActivity final : public Activity {
 #endif
     renderer.setRenderMode(GfxRenderer::BW);
     paintFrame();
-    if (!grayTileCount_ && !placeholderCount_) {
+    const bool modalGray =
+        catalog_->catalogDialog() != CatalogSurface::Dialog::None && renderer.supportsTextGrayscale();
+    if (!grayTileCount_ && !placeholderCount_ && !modalGray) {
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
       return;
     }
@@ -1327,11 +1277,23 @@ class CatalogActivity final : public Activity {
     // cached BW scene afterwards instead of allocating a full-screen backup.
     renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
     for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
-      renderer.clearScreen(0x00);
-      renderer.setRenderMode(mode);
-      for (uint8_t i = 0; i < placeholderCount_; ++i)
-        paintPlaceholder(placeholders_[i].box, placeholders_[i].number, true);
-      for (uint8_t i = 0; i < grayTileCount_; ++i) paintCachedImage(grayTiles_[i].box, grayTiles_[i].index);
+      if (modalGray) {
+        renderer.setRenderMode(GfxRenderer::BW);
+        paintFrame();
+        const auto d = catalog_->catalogDialog();
+        const int height = d == CatalogSurface::Dialog::Choices   ? 229 + catalog_->catalogChoices().count * 64
+                           : d == CatalogSurface::Dialog::Offline ? 231
+                                                                  : 225;
+        BookSyncPresentation::encodePlane(renderer, safe(), catalogRect(24, (800 - height) / 2, 432, height),
+                                          mode == GfxRenderer::GRAYSCALE_MSB);
+        renderer.setRenderMode(mode);
+      } else {
+        renderer.clearScreen(0x00);
+        renderer.setRenderMode(mode);
+        for (uint8_t i = 0; i < placeholderCount_; ++i)
+          paintPlaceholder(placeholders_[i].box, placeholders_[i].number, true);
+        for (uint8_t i = 0; i < grayTileCount_; ++i) paintCachedImage(grayTiles_[i].box, grayTiles_[i].index);
+      }
       if (mode == GfxRenderer::GRAYSCALE_LSB)
         renderer.copyGrayscaleLsbBuffers();
       else

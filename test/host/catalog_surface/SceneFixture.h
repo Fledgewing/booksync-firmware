@@ -172,7 +172,8 @@ class SceneLibrary final : public Library {
 #ifdef SIMULATOR
           if (std::getenv("BOOKSYNC_CATALOG_PLACEHOLDERS") && i == 0) book.title.fill(0);
           if (std::getenv("BOOKSYNC_CATALOG_PLACEHOLDERS") && i == 1)
-            std::snprintf(book.title.data(), book.title.size(), "%s", "Synthetic copy 0123456789abcdef0123456789abcdef");
+            std::snprintf(book.title.data(), book.title.size(), "%s",
+                          "Synthetic copy 0123456789abcdef0123456789abcdef");
 #endif
           window.fileAvailability[window.count - 1] = FileAvailability::OnCard;
           ++span.count;
@@ -198,7 +199,7 @@ class SceneLibrary final : public Library {
                           : scene == 16 ? Availability::Unavailable
                                         : Availability::Ready;
     result.membershipComplete = scene != 15;
-    result.matchedBooks = scene == 13 ? 0 : scene == 8 ? 6 : q.scope[0] ? 84 : 10020;
+    result.matchedBooks = scene == 13 ? 0 : scene == 8 ? 6 : q.scope[0] ? 140 : scene == 11 ? 4030 : 10020;
     result.count = scene == 13 || scene == 14 || scene == 16 ? 0
                    : q.kind == QueryKind::Groups             ? (q.limit < 3 ? q.limit : 3)
                                                              : q.limit;
@@ -283,10 +284,21 @@ class SceneLibrary final : public Library {
   CoverReference coverReference(BookKey key) const override {
     return dashboardCovers ? CoverReference{key.ordinal + 1, 98, 110} : CoverReference{};
   }
-  bool readCover(CoverReference ref, CoverBitmap& out) const override {
+  bool readGrayscaleCover(CoverReference ref, CoverBitmap& out) const override {
     out.width = 98;
     out.height = 110;
-    for (unsigned i = 0; i < 1430; ++i) out.pixels[i] = catalogArtwork[(ref.id + 2) % 4][i];
+    out.bitsPerPixel = 2;
+    for (unsigned i = 0; i < 2750; ++i) out.pixels[i] = catalogArtwork[(ref.id + 2) % 4][i];
+    return true;
+  }
+  bool readCover(CoverReference ref, CoverBitmap& out) const override {
+    readGrayscaleCover(ref, out);
+    const auto& source = catalogArtwork[(ref.id + 2) % 4];
+    out.pixels.fill(0xff);
+    out.bitsPerPixel = 1;
+    for (unsigned y = 0; y < 110; ++y)
+      for (unsigned x = 0; x < 98; ++x)
+        if (((source[y * 25 + x / 4] >> (6 - 2 * (x % 4))) & 3) < 2) out.pixels[y * 13 + x / 8] &= ~(0x80 >> (x % 8));
     return true;
   }
 #endif
