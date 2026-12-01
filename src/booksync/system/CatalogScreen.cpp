@@ -301,7 +301,12 @@ class CatalogActivity final : public Activity {
     const Rect label{r.x + 1, r.y + (r.height - catalogPixels(24)) / 2, r.width - 2, catalogPixels(24)};
     const Rect halo{r.x + (r.width - width) / 2 - 2, label.y, width + 4, label.height};
     BookSyncPresentation::coverPlaceholder(renderer, r, halo, gray);
+    // Scaled glyph drawing intentionally ignores grayscale modes. Here the
+    // solid black digit is a mask in each plane, so paint that mask as BW.
+    const auto mode = renderer.getRenderMode();
+    renderer.setRenderMode(GfxRenderer::BW);
     text(label, value, 16, false, 1);
+    renderer.setRenderMode(mode);
   }
   void paintCatalogCover(Rect r, const BookRow& book, uint8_t index, unsigned placeholder = 0) const {
     if (r.width <= 2 || r.height <= 2) return;
