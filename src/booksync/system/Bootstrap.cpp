@@ -3278,7 +3278,7 @@ class ShellActivity final : public Activity {
       wordCaption(r, drawing.source, tr(STR_HOME_WORD_SOURCE), 160);
       if (drawing.lookup.width) {
         const auto cell = drawing.lookup;
-        wordText(r, {cell.x + 5, drawing.source.y, cell.width - 10, 14}, tr(STR_HOME_WORD_LOOKUP_LINK), 160);
+        wordText(r, {cell.x + 5, drawing.source.y, cell.width - 10, 14}, tr(STR_HOME_WORD_LOOKUP), 160);
       }
       if (wordValue->stale) {
         char text[64];

@@ -207,6 +207,10 @@
     "uses": "STR_CANCEL",
     "english": "Cancel"
   },
+  "STR_HOME_WORD_LOOKUP_LINK": {
+    "uses": "STR_HOME_WORD_LOOKUP",
+    "english": "Look up \u203a"
+  },
   "STR_REMINDER_SPACE": {
     "uses": "STR_ACCOUNT_SPACE",
     "english": "Space"
