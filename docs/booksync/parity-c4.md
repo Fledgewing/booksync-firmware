@@ -205,3 +205,28 @@ that Wrong offers only Try again/Back. Hold Back to inspect recovery, then retur
 without changing the code. Search a TXT containing numbered chapter headings,
 confirm chapter/page columns, and open each result at the advertised native page.
 No cache reset is needed. No device access or hardware acceptance was performed.
+
+### Stacked typography review
+
+PR #120 is stacked on unmerged typography PR #130 at
+`edfb5e60069af71790bc743aa3d71559270253e4`. Conflict resolution retains the
+shared font roles, full-canvas frame and explicit disabled-badge API alongside
+the C4 controllers, keyboard symbols and recovery behavior. The PR #130 migration
+patch is applied: reader tools use `Flow`, and USB Returning requests its paused
+badge explicitly. Settings, security, card and font screens also use `Flow`.
+Settings rows use the specimen's 62-pixel spacing; the seven-entry hub retains
+its bounded 52-pixel rows so the native settings escape remains above the footer.
+
+This review supersedes the earlier parity verdicts: font face/metrics alone are
+excluded, but every other visible content, focus, rule, shape, or layout difference
+is recorded. Live native values and viewport differences are not approvals.
+The hash-bound gallery and its review file hold the final row verdicts.
+Sunlight correction and the missing View recovery action remain pending user
+decisions, as explicitly requested. No new approved deviations are inferred.
+
+Hardware follow-up (not performed by this task): on X3, X4 Classic and X4 Pro,
+open Settings → Device, compare the listed panels and Back/Cancel placement,
+enter and repeat a settings code, and exercise reader search and dictionary
+navigation. Confirm the keyboard fills the usable width, definition opens with
+Back to book focused, and selecting the second search match opens its advertised
+native page. No reader-cache reset is needed for these layout changes.
