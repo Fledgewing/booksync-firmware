@@ -68,3 +68,6 @@ column as its title despite the new face's one-pixel bearing. Composed Pages
 provenance keeps its actual new hinted ink row737 (previous face736); this
 one-pixel metric change is exempt, while the exact-row regression remains.
 No boundary, include-closure, frame or server guard was changed.
+
+Recommended provenance explicitly selects the specimen's10px/400 face, with
+an independent full-sentence ink reference for both ready and stale states.

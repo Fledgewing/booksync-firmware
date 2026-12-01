@@ -26,3 +26,9 @@ with tempfile.TemporaryDirectory(prefix='booksync-personal-cards-') as directory
  assert len(list(out.glob('*.pgm')))==(1 if profile=='simulator-X3' else 25 if profile=='x4-classic-simulator' else 17)
 if profile!='simulator-X3': check_recommended_pixels(out/('known-recommended-focused.pgm' if profile=='x4-classic-simulator' else 'known.pgm'))
 print(f'BookSync personal cards {profile}: states/Another/All/Back/X3 PASS')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import shape
+    expected=shape(out/'history.reference',(0,0,240,64))
+    for scene in ('known','stale'):
+        assert shape(out/(scene+'.pgm'),(70,368,230,387)) == expected, 'complete native 10px regular Recommended provenance'

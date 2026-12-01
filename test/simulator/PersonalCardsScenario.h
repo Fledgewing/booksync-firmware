@@ -4,6 +4,8 @@
 #include "ApprovedWidgetCovers.h"
 #include "BookListScenario.h"
 #include "PanelCapture.h"
+#include "CaptureTextReference.h"
+#include "components/BookSyncPresentation.h"
 #include "WidgetScenario.h"
 #include "booksync/services/widgets/PersonalWidgets.h"
 #include "booksync/ui/CompactGrid.h"
@@ -292,6 +294,11 @@ inline bool tick() {
   if (all) save(fixture, output, name + "-back");
   frame = 0;
   if (++cycle == (text ? 1u : 10u)) {
+    if (!text) {
+      RenderLock lock;
+      captureTextReference(output, "history.reference", "From your reading history",
+                           BookSyncPresentation::sansFace(10).id, 256, true);
+    }
     LOG_INF("BSPC",
             "BookSync personal cards PASS: %u scenes, real F39 projections, Another, All, Back and X3 exclusion",
             cycle);

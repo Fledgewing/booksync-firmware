@@ -2144,7 +2144,10 @@ class ShellActivity final : public Activity {
         scale = 154;
       if (command.label == widgets::Label::DiscoverTitle || command.label == widgets::Label::RecommendedTitle)
         scale = 192;
-      if (command.label == widgets::Label::ReadingHistory) scale = 144;
+      if (command.label == widgets::Label::ReadingHistory) {
+        font = BookSyncPresentation::sansFace(10).id;
+        scale = 256;
+      }
       if (command.label == widgets::Label::SavedAge || command.label == widgets::Label::SavedUnknown ||
           command.label == widgets::Label::FinishDayText) {
         paintMicroText(r, {b.x, b.y, b.w, b.h}, value, black);
