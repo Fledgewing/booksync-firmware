@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Monthly.h"
 namespace booksync::widgets {
+WidgetCell Monthly::baseline(WidgetBox box, bool stale) {
+  (void)stale;
+  const int left = box.width * 114 / 456;
+  return {left, box.height * 85 / 108 - 1, box.width - left - 12, 1};
+}
 bool Monthly::monthColumn(const StatsCard& statsValue, const StatsMonths& months, WidgetBox box, unsigned index,
                           StatsMark& out) {
   out = {};

@@ -351,7 +351,8 @@ class ShellActivity final : public Activity {
   HomeFooter homeFooter() const {
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
     const int top = safe.y + safe.height - 42;
-    const int hintWidth = renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, I18N.get(homeFooterHint(mappedInput.hasTouch())));
+    const int hintWidth =
+        renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, I18N.get(homeFooterHint(mappedInput.hasTouch())));
     const int homeWidth =
         std::min(safe.width / 3,
                  renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, widgets ? pageLabel(widgets->page()) : tr(STR_HOME),
@@ -2276,6 +2277,8 @@ class ShellActivity final : public Activity {
           StrId::STR_HOME_STATS_MONTH_A, StrId::STR_HOME_STATS_MONTH_M, StrId::STR_HOME_STATS_MONTH_J,
           StrId::STR_HOME_STATS_MONTH_J, StrId::STR_HOME_STATS_MONTH_A, StrId::STR_HOME_STATS_MONTH_S,
           StrId::STR_HOME_STATS_MONTH_O, StrId::STR_HOME_STATS_MONTH_N, StrId::STR_HOME_STATS_MONTH_D};
+      const auto baseline = widgets::Monthly::baseline(box, statsValue.stale);
+      renderer.drawLine(r.x + baseline.x, r.y + baseline.y, r.x + baseline.x + baseline.width - 1, r.y + baseline.y);
       for (unsigned month = 0; month < 12; ++month) {
         if (!monthlyRenderer.monthColumn(statsValue, *months, box, month, mark)) continue;
         const int x = r.x + mark.x, y = r.y + mark.y;
@@ -2485,6 +2488,8 @@ class ShellActivity final : public Activity {
     paintStatText(UI_12_FONT_ID, r.x + 10, r.y + 28 * unit / 108, text, r.width / 2 - 16, 224 * unit / 108, true);
     std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_AFTER18_FORMAT), unsigned(hours->after18));
     paintStatText(UI_10_FONT_ID, r.x + r.width / 2, r.y + 38 * unit / 108, text, r.width / 2 - 10, 128 * unit / 108);
+    const auto baseline = widgets::When::baseline(widgetBox(index), card.stale);
+    renderer.drawLine(r.x + baseline.x, r.y + baseline.y, r.x + baseline.x + baseline.width - 1, r.y + baseline.y);
     widgets::StatsMark mark;
     for (unsigned hour = 0; hour < 24; ++hour) {
       if (!widgets::When::hourColumn(card, *hours, widgetBox(index), hour, mark)) continue;
@@ -4953,8 +4958,8 @@ class ShellActivity final : public Activity {
       const int top = footer.y + footer.height - 42;
       renderer.drawLine(footer.x, top + 3, footer.x + footer.width, top + 3);
       const auto slots = homeFooter();
-      paintWidgetText(slots.hintX, slots.textY, footer.width / 2 - 24, 18, I18N.get(homeFooterHint(mappedInput.hasTouch())), true,
-                      BOOKSYNC_CAPTION_FONT_ID, 256);
+      paintWidgetText(slots.hintX, slots.textY, footer.width / 2 - 24, 18,
+                      I18N.get(homeFooterHint(mappedInput.hasTouch())), true, BOOKSYNC_CAPTION_FONT_ID, 256);
       paintWidgetText(slots.home.x + 10, slots.textY, slots.home.width - 10, 18,
                       widgets ? pageLabel(widgets->page()) : tr(STR_HOME), true, BOOKSYNC_CAPTION_FONT_ID, 256, true);
       paintWidgetText(slots.back.x + 12, slots.textY, slots.back.width - 12, 18, tr(STR_BACK), true,

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/When.h"
 namespace booksync::widgets {
+WidgetCell When::baseline(WidgetBox box, bool stale) {
+  const int left = 10;
+  return {left, box.height * (stale ? 70 : 87) / 108 - 1, box.width - left - 10, 1};
+}
 bool When::hourColumn(const StatsCard& statsValue, const StatsHours& hours, WidgetBox box, unsigned index,
                       StatsMark& out) {
   out = {};

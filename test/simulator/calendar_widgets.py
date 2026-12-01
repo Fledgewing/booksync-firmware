@@ -23,3 +23,8 @@ with tempfile.TemporaryDirectory(prefix='booksync-calendar-widgets-') as directo
     for scene in ('known', 'empty', 'not-saved', 'off', 'unsupported', 'stale', 'oversize', 'oversize-secondary', 'error', 'leap-year', 'stale-empty'):
         assert (out / f'{scene}.pgm').stat().st_size > 1000
 print(f'BookSync F40w {profile}: ten states PASS')
+
+if profile != "simulator-X3":
+    for scene, (left, right, y) in zip(("known", "stale"), [(126, 455, 270), (126, 455, 270)]):
+        pixels=(out/(scene+".pgm")).read_bytes().split(b"\n",3)[3]
+        assert all(pixels[y*480+x] < 128 for x in range(left,right)), scene+": chart baseline must be a continuous rule"
