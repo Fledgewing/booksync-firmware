@@ -78,8 +78,9 @@ absent from main; the patch is applied only to the local #125 validation stack.
 
 After stacking #125 `ecbd1530d`, apply `pr125-native-small-text.patch`. It replaces
 its local 12px-caption downsampling with the shared native pixel resolver and
-keeps its complete-ink baseline fitting. Year main captions and month labels
-are 10px, expanded detail 12px, and expanded legend 11px, matching f40w CSS.
+keeps its complete-ink baseline fitting. Year main captions
+are 10px, expanded detail 12px, expanded legend 11px, and chart labels use
+native 9px (CSS artwork labels are 8px), matching f40w CSS.
 The clock uses the shared 34px semibold digits/colon-only subset, including
 CSS -0.04em tracking. Unknown clock states retain the general text face.
 Apply only in the consumer after rebasing; verification uses a scratch branch.
