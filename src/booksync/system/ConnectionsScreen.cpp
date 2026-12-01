@@ -575,8 +575,8 @@ class ConnectionsActivity final : public Activity {
         const bool keyFocus = !f.touch && focus == keyboardStart() + i;
         renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, f.unit(5), true);
         if (keyFocus)
-          renderer.drawRoundedRect(r.x - f.unit(3), r.y - f.unit(3), r.width + f.unit(6), r.height + f.unit(6), 2,
-                                   f.unit(5), true);
+          renderer.drawRoundedRect(r.x - f.unit(5), r.y - f.unit(5), r.width + f.unit(10), r.height + f.unit(10), 3,
+                                   f.unit(10), true);
         if (i == 19 || i == 29) {
           const int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
           if (i == 29) {
@@ -633,19 +633,17 @@ class ConnectionsActivity final : public Activity {
     } else if (extra())
       kit::pill(renderer, f, extraBounds(), tr(STR_CONNECTION_FORGET));
     if (editing() && f.touch) {
-      const int top = keyboardBounds().y - f.unit(62);
-      renderer.drawLine(f.area.x, top + f.unit(50), f.area.x + f.area.width - 1, top + f.unit(50));
-      renderer.drawLine(f.area.x, top, f.area.x + f.area.width - 1, top);
-      kit::text(renderer, f, Rect{f.content().x, top + f.unit(8), f.content().width / 2, f.unit(28)},
-                tr(STR_BOOKSYNC_FOOTER_HINT), kit::Type::Caption);
-      kit::text(renderer, f, Rect{f.area.x + f.area.width - f.unit(120), top + f.unit(8), f.unit(102), f.unit(28)},
-                tr(STR_BOOKSYNC_FOOTER_BRAND), kit::Type::Caption);
+      auto dockFrame = f;
+      dockFrame.area.height = keyboardBounds().y - f.unit(13) - f.area.y;
+      kit::footer(renderer, dockFrame, tr(STR_CONNECTIONS));
+      const int bottom = dockFrame.footer().y + dockFrame.footer().height;
+      renderer.drawLine(f.area.x, bottom, f.area.x + f.area.width - 1, bottom);
     } else
       kit::footer(renderer, f, tr(STR_CONNECTIONS), f.touch ? nullptr : tr(STR_SERIES_BUTTON_HINT));
 #ifdef SIMULATOR
     const auto& lastAction = a.buttons[copy().count - 1];
     controlsFit =
-        lastAction.y + lastAction.height <= (editing() && f.touch ? keyboardBounds().y - f.unit(62) : f.footer().y) &&
+        lastAction.y + lastAction.height <= (editing() && f.touch ? keyboardBounds().y - f.unit(63) : f.footer().y) &&
         (!rows() || row(rows() - 1).y + row(rows() - 1).height <= a.buttons[0].y);
     if (editing())
       controlsFit = controlsFit && keyBounds(0).y >= field().y + field().height &&

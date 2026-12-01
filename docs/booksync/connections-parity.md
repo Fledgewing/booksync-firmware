@@ -90,3 +90,9 @@ now records all non-font visual differences, including fixture values and QR
 illustration/link differences, instead of treating those as matching rows.
 Hardware follow-up remains Settings → Connections: compare caption/title/body
 spacing, list and keyboard offsets, and Check/Cancel placement after pairing.
+
+The Pro keyboard dock keeps its existing footer height but now uses the shared
+footer's measured right alignment and vertical centering. Button keyboard focus
+uses the specimen's two-pixel gap and three-pixel outline. Remaining native X3
+viewport extent, one-bit row rules, live QR/link and fixture-value differences
+must be reported by the strict gallery review; they are not approved deviations.
