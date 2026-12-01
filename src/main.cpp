@@ -291,6 +291,9 @@ EpdFont booksyncDialogBold(&booksync_dialog_bold);
 EpdFontFamily booksyncDialogFamily =
     EpdFontFamily(&booksyncDialogBold, &booksyncDialogBold).withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncSurfaceButtonBold(&booksync_surface_button_bold);
+EpdFontFamily booksyncSurfaceButtonFamily = EpdFontFamily(&booksyncSurfaceButtonBold, &booksyncSurfaceButtonBold)
+                                              .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 EpdFont booksyncWidgetLabelBold(&booksync_widget_label_bold);
 EpdFontFamily booksyncWidgetLabelFamily = EpdFontFamily(&booksyncWidgetLabelBold, &booksyncWidgetLabelBold)
                                             .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
@@ -1426,6 +1429,7 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(BOOKSYNC_ROW_FONT_ID, booksyncRowFamily);
   renderer.insertFont(BOOKSYNC_SERIF_FONT_ID, booksyncSerifFamily);
   renderer.insertFont(BOOKSYNC_WIDGET_LABEL_FONT_ID, booksyncWidgetLabelFamily);
+  renderer.insertFont(BOOKSYNC_SURFACE_BUTTON_FONT_ID, booksyncSurfaceButtonFamily);
   renderer.insertFont(BOOKSYNC_BACK_FONT_ID, booksyncBackFamily);
   renderer.insertFont(BOOKSYNC_SURFACE_CAPTION_FONT_ID, booksyncSurfaceCaptionFamily);
 #endif

@@ -173,7 +173,9 @@ class CatalogActivity final : public Activity {
     return advance;
   }
   BookSyncPresentation::Frame presentation() const {
-    return BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), textOnly_);
+    auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), textOnly_);
+    f.surface = true;
+    return f;
   }
   int headerBottom() const {
     const auto bounds = presentation().header();

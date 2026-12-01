@@ -7,7 +7,7 @@
 // Presentation only: callers supply translated labels and cached values. No
 // Library/device-status reads, storage, allocations, or second framebuffer.
 namespace BookSyncPresentation {
-enum class Type : uint8_t { Title, Body, Label, Value, Caption, Section, Brand, SurfaceTitle, Button, Back, Dialog, Serif, WidgetLabel };
+enum class Type : uint8_t { Title, Body, Label, Value, Caption, Section, Brand, SurfaceTitle, Button, Back, Dialog, Serif, WidgetLabel, SurfaceButton };
 struct Frame {
   Rect area;
   bool touch;
@@ -15,6 +15,7 @@ struct Frame {
   // Absolute usable boundaries; the design canvas itself starts at panel zero.
   int16_t safeTop = 0, safeRight = 0, safeBottom = 0, safeLeft = 0;
   uint8_t footerPixels = 50;
+  bool surface = false;
   int unit(int value) const {  // Keep the approved type/control scale on the wider X3 viewport; extra
     // width is available to text rather than increasing every vertical gap.
     const int width = area.width < 480 ? area.width : 480;

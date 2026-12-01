@@ -63,6 +63,7 @@
 #include <builtinFonts/booksync_surface_caption_bold.h>
 #include <builtinFonts/booksync_surface_regular.h>
 #include <builtinFonts/booksync_surface_bold.h>
+#include <builtinFonts/booksync_surface_button_bold.h>
 #include <builtinFonts/booksync_title_bold.h>
 #include <builtinFonts/booksync_serif_regular.h>
 #include <builtinFonts/booksync_widget_label_bold.h>

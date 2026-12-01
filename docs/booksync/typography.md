@@ -19,6 +19,7 @@ provenance remain in the parity gallery, not the firmware image.
 | Library/Series sans | Arial / Helvetica Neue, various CSS pixel sizes | Liberation Sans regular/bold, scaled from 12/18/23px; C3 reuses Inter except dialog |
 | Widget label | Avenir Next 15px bold, 18.75px line | Inter 15px bold; 19px line (C3: retained 16px) |
 | Word term | Iowan regular 24px, 26.4px line | BookSync Bitter regular 24px, 0.94 horizontal scale; 26px line (S3 only) |
+| Library/Series action | Helvetica Neue/Arial 15px bold | Liberation Sans 15px bold (C3: retained Inter 16px) |
 | Series notice | Helvetica Neue 23px weight 800, 27.6px line, -0.4px tracking | Liberation Sans Bold 23px, 28px line, -0.40625px tracking |
 
 Unlisted tracking is zero, matching CSS normal tracking. Fractional line heights
@@ -81,7 +82,9 @@ uses area coverage so reductions retain thin strokes; it resolves fallback glyph
 and owning face together. The renderer change is shared with #125.
 
 The design canvas starts at logical panel zero. Bezel-safe bounds constrain
-controls; they must not inset the entire canvas a second time. `Flow` owns the
+controls; they must not inset the entire canvas a second time. Library/Series frames select their own caption and action faces, including the
+Classic focused-action chevron, while account buttons retain their 16px role.
+`Flow` owns the
 caption/title/body/rows/actions margins. Consumer migrations for controllers
 absent from main are supplied beside this document. Dialogs use their own sans
 role, header/footer extent, title width and action spacing. Missing covers use a

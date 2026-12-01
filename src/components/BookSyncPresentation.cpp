@@ -126,6 +126,12 @@ int font(Type type, bool textDevice) {
 #else
       return BOOKSYNC_BACK_FONT_ID;
 #endif
+    case Type::SurfaceButton:
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+      return BOOKSYNC_LABEL_FONT_ID;
+#else
+      return BOOKSYNC_SURFACE_BUTTON_FONT_ID;
+#endif
     case Type::WidgetLabel:
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
       return BOOKSYNC_LABEL_FONT_ID;
@@ -163,7 +169,7 @@ int lineHeight(Type type, bool textDevice) {
     case Type::Caption: case Type::Section: return 16;
     case Type::Label: return 22;
     case Type::Button: return 21;
-    case Type::Back: case Type::Value: return 18;
+    case Type::Back: case Type::Value: case Type::SurfaceButton: return 18;
     case Type::Brand: return 23;
     case Type::WidgetLabel: return 19;
     case Type::SurfaceTitle: return 30;
@@ -183,6 +189,7 @@ Frame surfaceFrame(const GfxRenderer& r, bool touch, bool textDevice) {
   f.area.y += f.unit(24);
   f.area.height -= f.unit(24);
   f.footerPixels = 37;
+  f.surface = true;
   return f;
 }
 Flow flow(const GfxRenderer& r, const Frame& f, const char* heading, const char* body, unsigned rows, int rowPixels) {
@@ -208,9 +215,18 @@ void coverPlaceholder(const GfxRenderer& r, Rect b) {
     for (int x = b.x + 1; x < b.x + b.width - 1; ++x)
       if ((x & 3) == 0 && (y & 3) == 0) r.drawPixel(x, y);
 }
+namespace {
+int roleFont(Type type, const Frame& f) {
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+  if (f.surface && (type == Type::Caption || type == Type::Section)) return BOOKSYNC_SURFACE_CAPTION_FONT_ID;
+  if (f.surface && (type == Type::Body || type == Type::Brand)) return BOOKSYNC_SURFACE_FONT_ID;
+#endif
+  return font(type, f.textDevice);
+}
+}  // namespace
 void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool centered, bool black) {
   if (!label || box.width <= 0 || box.height <= 0) return;
-  const int id = font(type, f.textDevice);
+  const int id = roleFont(type, f);
   const auto style = weight(type);
   const int8_t spacing = type == Type::Section ? 69 : type == Type::Dialog ? -26 : 0;
   char visible[128];
@@ -246,7 +262,7 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   draw(r, box, id, x, y, visible, style, black, spacing);
 }
 static int layoutParagraph(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool paint) {
-  const int id = font(type, f.textDevice), line = f.unit(lineHeight(type, f.textDevice));
+  const int id = roleFont(type, f), line = f.unit(lineHeight(type, f.textDevice));
   int y = box.y;
   while (*label && y + line <= box.y + box.height) {
     char visible[128];
@@ -396,8 +412,10 @@ void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons:
   for (uint8_t i = 0; i < layout.count; ++i) {
     const auto b = layout.buttons[i];
     char label[128];
-    std::snprintf(label, sizeof(label), "%s%s", f.textDevice && i == focused ? "› " : "", labels[i]);
-    text(r, f, Rect{b.x + f.unit(12), b.y + 2, b.width - f.unit(24), b.height - 4}, label, Type::Button, !f.textDevice,
+    const bool arrow = !f.touch && (f.textDevice || f.surface) && i == focused;
+    std::snprintf(label, sizeof(label), "%s%s", arrow ? "› " : "", labels[i]);
+    const auto type = f.surface ? Type::SurfaceButton : Type::Button;
+    text(r, f, Rect{b.x + f.unit(12), b.y + 2, b.width - f.unit(24), b.height - 4}, label, type, !f.textDevice,
          !(f.touch && i == primary));
   }
 }
