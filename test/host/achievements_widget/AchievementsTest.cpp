@@ -200,3 +200,28 @@ TEST(AwardLayout, OnlyTheApprovedWideSizeIsInstalled) {
   EXPECT_EQ(kind, WidgetKind::Achievements);
   EXPECT_FALSE(Layout::installedKind("achievements", true, kind));
 }
+
+TEST(AchievementGeometry, ApprovedGridAndMeterDoNotMoveWhenAgeAppears) {
+  // Pinned mockup: 75px earned column, 16px gaps, then 1fr / 1.2fr.
+  // DOM bounds at 456px: latest x102, next/bar x266.625, bar y79.75.
+  for (bool stale : {false, true}) {
+    AchievementWidget value;
+    value.status.state = TimeCardState::Ready;
+    value.status.stale = stale;
+    value.account = {7, 3};
+    value.earned = 3;
+    value.total = 12;
+    value.progressKnown = true;
+    value.progress = 7;
+    value.threshold = 10;
+    widgets::AchievementDrawing d;
+    ASSERT_TRUE(widgets::Achievements::layoutAwards(value, {456, 108}, d));
+    EXPECT_EQ(d.earnedCell.width, 75);
+    EXPECT_NEAR(d.latestCell.x, 102, 1);
+    EXPECT_NEAR(d.nextCell.x, 267, 1);
+    EXPECT_EQ(d.trackCell.x, d.nextCell.x);
+    EXPECT_NEAR(d.trackCell.width, 178, 2);
+    EXPECT_EQ(d.trackCell.y, 80);
+    EXPECT_EQ(d.fillPercent, 70);
+  }
+}
