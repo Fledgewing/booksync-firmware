@@ -9,17 +9,17 @@ provenance remain in the parity gallery, not the firmware image.
 | --- | --- | --- |
 | Pro/Classic title | Iowan Old Style, 28px bold, 32.48px line, 0 tracking | Bitter 28px bold; 33px line |
 | Body | Avenir Next 18px regular, 26.1px line | Inter 18px regular; 26px line |
-| Row label | Avenir Next 17px regular | Inter 17px regular (C3: retained 18px) |
-| Value | Avenir Next 14px regular | Inter 14px regular |
+| Row label | Avenir Next 17px regular | Inter 17px regular; 22px line (C3: retained 18px) |
+| Value | Avenir Next 14px regular | Inter 14px regular; 18px line |
 | Button | Avenir Next 16px bold, 20.8px line | Inter 16px bold; 21px line |
-| Back | Avenir Next 14px bold | Inter 14px bold (C3: retained 16px) |
-| Brand | Avenir Next 18px bold | Inter 18px bold |
+| Back | Avenir Next 14px bold | Inter 14px bold; 18px line (C3: retained 16px) |
+| Brand | Avenir Next 18px bold | Inter 18px bold; 23px line |
 | Footer | Avenir Next 12px regular, 15.6px line | Inter 12px regular; 16px line |
 | Section | Avenir Next 12px bold, 1.08px tracking | Inter 12px bold, 1px tracking; 16px line |
 | Library/Series sans | Arial / Helvetica Neue, various CSS pixel sizes | Liberation Sans regular/bold, scaled from 12/18/23px; C3 reuses Inter except dialog |
 | Series notice | Helvetica Neue 23px weight 800, 27.6px line, -0.4px tracking | Liberation Sans Bold 23px, 28px line, -0.5px tracking |
 
-Fractional line heights round to panel pixels. The renderer's tracking unit is
+Unlisted tracking is zero, matching CSS normal tracking. Fractional line heights round to panel pixels. The renderer's tracking unit is
 half a pixel. Its letter-pair tracking excludes spaces; the notice reserves
 30px rather than 32px for its icon/gap to accommodate the substitute's 381px
 first line in a 382px text box (mockup 380px). It retains the approved two lines.
@@ -31,7 +31,7 @@ The installed Apple Avenir Next / Iowan copies are not licensed for shipping in
 this firmware. Both have OS/2 `fsType=4` (preview/print embedding); this does not
 grant firmware redistribution. Apple's macOS licence permits font display and
 printing under its terms, and Monotype treats embedded product use as a separate
-licence. A private local size audit found 108,894 bytes of standalone sections for
+licence. A private local size audit found 108,613 bytes of standalone sections for
 the eight Avenir roles and 22,581 for Iowan 28px, before linker table sharing.
 This is not a linked replacement/reserve proof; licensing already disqualifies
 shipping those installed copies. No proprietary font data is added. See
@@ -49,9 +49,9 @@ rounding) give these representative gaps:
 
 | Sample | Mockup face | Chosen face | Gap |
 | --- | ---: | ---: | ---: |
-| Existing changes are kept. New changes cannot be queued for sending., 18px | Avenir Next 595.76px | Inter 600.62px | +0.82% |
+| Existing changes are kept. New changes cannot be queued for sending., 18px | Avenir Next 588.92px | Inter 600.62px | +1.99% |
 | Keep current version, 16px bold | Avenir Next 162.05px | Inter 162.44px | +0.24% |
-| BookSync 0.12, 12px | Avenir Next 82.88px | Inter 82.39px | -0.59% |
+| BookSync 0.12, 12px | Avenir Next 81.01px | Inter 82.39px | +1.70% |
 | No room for more saved changes, 28px bold | Iowan 441.29px | Bitter 434.53px | -1.53% |
 
 Native Bitter advance is 430px after per-glyph pixel rounding, inside the
@@ -76,9 +76,14 @@ role, header/footer extent, title width and action spacing. Missing covers use a
 1/16 black ordered pattern (mean 239/255) in the existing 1-bit framebuffer,
 matching the mockup's light grey without another framebuffer or allocation.
 
+New faces use static font/family objects and immutable flash arrays. The existing
+font registry adds a bounded entry per role at startup; sharing that registry
+avoids per-screen face loading or paint-time allocations.
+
 ## Reserve and verification
 
-C3 retains only a compact ASCII/punctuation dialog subset; other glyphs retain
+C3 retains only a compact ASCII/punctuation dialog subset (4,915 standalone
+section bytes); other glyphs retain
 the existing UI fallback. S3 retains the fuller Latin-1/punctuation dialog.
 The S3-only row/back faces would add 18,765 + 17,619 standalone bytes, exceeding
 the pre-change X3 headroom above its 131,072-byte floor. They are capability

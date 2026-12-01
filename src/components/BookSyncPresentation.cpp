@@ -146,7 +146,10 @@ int lineHeight(Type type, bool textDevice) {
     case Type::Body: return 26;
     case Type::Caption: case Type::Section: return 16;
     case Type::Label: return 22;
-    case Type::Button: case Type::Back: return 21;
+    case Type::Button: return 21;
+    case Type::Back: case Type::Value: return 18;
+    case Type::Brand: return 23;
+    case Type::SurfaceTitle: return 30;
     default: return 24;
   }
 }
@@ -299,19 +302,19 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
     std::snprintf(backLabel, sizeof(backLabel), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
     text(r, f, b, backOverride ? backOverride : backLabel, backEnabled ? Type::Back : Type::Caption, true);
     const int x = b.x + b.width + f.unit(14);
-    text(r, f, Rect{x, h.y + f.unit(10), right - x, f.unit(24)}, tr(STR_BOOKSYNC_NAME), Type::Brand);
-    text(r, f, Rect{x, h.y + f.unit(33), right - x, f.unit(16)}, subtitle, Type::Caption);
+    text(r, f, Rect{x, h.y + f.unit(8), right - x, f.unit(24)}, tr(STR_BOOKSYNC_NAME), Type::Brand);
+    text(r, f, Rect{x, h.y + f.unit(32), right - x, f.unit(16)}, subtitle, Type::Caption);
   }
   if (iconLabel) {
     const auto i = f.icon();
     r.drawRoundedRect(i.x, i.y, i.width, i.height, 1, i.width / 2, true);
     text(r, f, i, iconLabel, Type::Label, true);
   }
-  r.drawLine(std::max(h.x, int(f.safeLeft)), h.y + h.height, std::min(h.x + h.width - 1, int(f.safeRight) - 1), h.y + h.height);
+  r.drawLine(h.x, h.y + h.height, h.x + h.width - 1, h.y + h.height);
 }
 void footer(const GfxRenderer& r, const Frame& f, const char*, const char* leading, const char* trailing) {
   const auto b = f.footer();
-  r.drawLine(std::max(b.x, int(f.safeLeft)), b.y, std::min(b.x + b.width - 1, int(f.safeRight) - 1), b.y);
+  r.drawLine(b.x, b.y, b.x + b.width - 1, b.y);
   const int pad = f.unit(18), available = (b.width - 3 * pad) / 2;
   const Rect left{b.x + pad, b.y + f.unit(8), available, b.height - f.unit(16)};
   text(r, f, left, leading ? leading : tr(STR_BOOKSYNC_FOOTER_HINT), Type::Caption);
