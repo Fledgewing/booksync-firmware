@@ -9,6 +9,7 @@ def check_recommended_pixels(path):
   points=[(x,y) for y in range(box[1],box[3]) for x in range(box[0],box[2]) if data[(302+y)*480+12+x]<128]
   assert points
   return min(x for x,y in points),min(y for x,y in points),max(x for x,y in points)+1,max(y for x,y in points)+1
+ assert any(data[(302+y)*480+12+x]<=96 for y in (85,86) for x in range(22,43)), 'compact approved cover must retain artwork strokes instead of faint footer specks'
  cover=bounds((9,28,56,105));assert cover==(11,32,53,96),('approved Recommended cover',cover)
  title=bounds((58,30,190,65));assert title[0]==63 and abs(title[1]-48)<=1,('approved Recommended title',title)
  caption=bounds((58,66,215,85));assert caption[0]==63 and abs(caption[1]-73)<=1 and caption[3]-caption[1]<=10,('approved Recommended caption',caption)

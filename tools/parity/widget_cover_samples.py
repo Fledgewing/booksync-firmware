@@ -12,10 +12,10 @@ with sync_playwright() as pw:
  page.route('http://**',lambda r:r.abort());page.route('https://**',lambda r:r.abort())
  page.goto(a.source.resolve().as_uri());page.add_style_tag(content='.frame{zoom:1!important}.devices{grid-template-columns:repeat(3,516px)!important}main{max-width:none!important}nav{position:static!important}')
  page.evaluate('document.fonts.ready')
- for kind,section in [('book','finished'),('personal','discover')]:
-  for i in range(4):
+ for kind,section in [('book','finished'),('personal','discover'),('recommended','recommended')]:
+  for i in range(1 if kind=='recommended' else 4):
    selector=f'#{section} .screen.pro .cover';raw=page.locator(selector).nth(i).screenshot(animations='disabled')
-   im=Image.open(io.BytesIO(raw)).convert('L');im=im.crop((1,1,im.width-1,im.height-1));name=f'{kind}-{i}'
+   im=Image.open(io.BytesIO(raw)).convert('L');im=im.crop((1,1,im.width-1,im.height-1));name=kind if kind=='recommended' else f'{kind}-{i}'
    out=a.out/(name+'.pgm');im.save(out)
    (a.out/(name+'-gray.json')).write_text(json.dumps(dict(source=f'f40w-widgets.html {selector} nth({i}) interior',orbifyCommit='c8c514c5feb7a77d5e68748cb1677024d670465d',width=im.width,height=im.height,format='8-bit grayscale PGM; no resize or dither',sha256=hashlib.sha256(out.read_bytes()).hexdigest()),indent=2)+'\n')
  b.close()

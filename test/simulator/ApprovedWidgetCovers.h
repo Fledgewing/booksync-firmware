@@ -11,17 +11,17 @@
 namespace approvedWidgetCovers {
 // Simulator-only prepared fixture cache. Files are loaded before Home enters;
 // readCover then copies fixed cached pixels, including forced paint probes.
-inline booksync::CoverBitmap bitmaps[9];
-inline bool loaded[9]{};
+inline booksync::CoverBitmap bitmaps[10];
+inline bool loaded[10]{};
 inline void load(uint8_t first, uint8_t count) {
   constexpr const char* names[] = {"continue",   "book-0",     "book-1",     "book-2",    "book-3",
-                                   "personal-0", "personal-1", "personal-2", "personal-3"};
+                                   "personal-0", "personal-1", "personal-2", "personal-3", "recommended"};
   const char* directory = std::getenv("BOOKSYNC_APPROVED_COVERS");
   if (!directory) {
     LOG_ERR("BSWC", "Approved cover fixture directory missing");
     std::_Exit(131);
   }
-  for (uint8_t i = first; i < first + count && i < 9; ++i) {
+  for (uint8_t i = first; i < first + count && i < 10; ++i) {
     if (loaded[i]) continue;
     if (booksync::CoverBytes >= 6144) {
       // Preserve the approved source's coverage; quantize with the production
@@ -76,12 +76,12 @@ inline void load(uint8_t first, uint8_t count) {
   }
 }
 inline booksync::CoverReference reference(uint8_t index, uint64_t identity) {
-  if (index >= 9 || !loaded[index]) return {};
+  if (index >= 10 || !loaded[index]) return {};
   const auto& bitmap = bitmaps[index];
   return {identity, bitmap.width, bitmap.height};
 }
 inline bool copy(uint8_t index, booksync::CoverBitmap& out) {
-  if (index >= 9 || !loaded[index]) return false;
+  if (index >= 10 || !loaded[index]) return false;
   const auto& bitmap = bitmaps[index];
   out = bitmap;
   return true;

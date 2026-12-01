@@ -86,11 +86,11 @@ class Fixture final : public Library {
     return CommandStatus::Accepted;
   }
   CoverReference coverReference(BookKey book) const override {
-    return approvedWidgetCovers::reference(5 + book.ordinal % 4, book.ordinal + 1);
+    return approvedWidgetCovers::reference(book.ordinal >= 1000 ? 9 : 5 + book.ordinal % 4, book.ordinal + 1);
   }
   bool readCover(CoverReference ref, CoverBitmap& out) const override {
     ++coverCopies;
-    return approvedWidgetCovers::copy(5 + (ref.id - 1) % 4, out);
+    return approvedWidgetCovers::copy(ref.id > 1000 ? 9 : 5 + (ref.id - 1) % 4, out);
   }
   CommandStatus requestCover(BookKey) override {
     ++coverIntents;
@@ -128,6 +128,10 @@ class Fixture final : public Library {
       if (personal.busy()) std::_Exit(123);
       projectRecommendedWidget(personal.result(), capture, {static_cast<uint16_t>(scene == 6 ? 0 : 1), LibraryBytes},
                                recommended);
+      // The source authors a compact Recommended cover variant (no tiny
+      // footer). Give that synthetic edition its own opaque cache key so it
+      // cannot replace Discover's larger rendition of the same title.
+      if (recommended.count) recommended.books[0].key.ordinal += 1000;
     } else {
       discover.clear();
       recommended.clear();
@@ -205,7 +209,7 @@ inline bool tick() {
   const bool text = std::strcmp(Layout::deviceClass(), "x3") == 0;
   auto& fixture = fixtures[cycle % 2];
   if (frame++ == 0) {
-    if (!text) approvedWidgetCovers::load(5, 4);
+    if (!text) { approvedWidgetCovers::load(5, 4); approvedWidgetCovers::load(9, 1); }
     fixture.page = {};
     fixture.page.revision = 1;
     fixture.page.rows = text ? 7 : 6;
