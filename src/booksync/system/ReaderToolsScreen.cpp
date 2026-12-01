@@ -626,8 +626,7 @@ class ReaderToolsActivity final : public Activity {
                          : k == 29 ? kit::KeySymbol::Accept
                                    : kit::KeySymbol::None);
         if (!f.touch && focus == toolRows() + toolActionCount() + k)
-          renderer.drawRect(bounds.x - f.unit(3), bounds.y - f.unit(3), bounds.width + f.unit(6),
-                            bounds.height + f.unit(6), 2);
+          TouchActionButtons::drawFocus(renderer, bounds, BookSyncStyle::FocusKind::Action, f.unit(5));
       }
     } else if (toolPages()) {
       const char* pages[] = {tr(STR_HOME_PREV), tr(STR_HOME_NEXT)};

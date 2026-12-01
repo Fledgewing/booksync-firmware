@@ -311,8 +311,7 @@ class SettingsSecurityActivity final : public Activity {
           renderer.drawRoundedRect(cell.x, cell.y, cell.width, cell.height, 1, f.unit(5), true);
           kit::text(renderer, f, cell, d == memo.entered ? digit : "•", kit::Type::Caption, true);
           if (focus == 2 && d == memo.entered)
-            renderer.drawRect(cell.x - f.unit(3), cell.y - f.unit(3), cell.width + f.unit(6), cell.height + f.unit(6),
-                              2);
+            TouchActionButtons::drawFocus(renderer, cell, BookSyncStyle::FocusKind::Action, f.unit(5));
         }
       }
     } else if (memo.scene == Scene::Settings) {
