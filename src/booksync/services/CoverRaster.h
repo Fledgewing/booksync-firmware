@@ -23,7 +23,7 @@ inline bool valid(const CoverBitmap& bitmap) {
 inline uint32_t overlap(uint32_t start, uint32_t end, uint32_t pixel, uint32_t scale) {
   return std::min(end, (pixel + 1) * scale) - std::max(start, pixel * scale);
 }
-inline bool black(uint8_t gray, unsigned x, unsigned y) {
+inline bool ditherBlack(uint8_t gray, unsigned x, unsigned y) {
   static constexpr uint8_t bayer[] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
   return gray < bayer[(y % 4) * 4 + x % 4] * 16 + 8;
 }

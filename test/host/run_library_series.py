@@ -71,6 +71,8 @@ def main():
         "test_booksync_font_subset.py", "test_i18n.py",
         "test_shared_builtin_font_tables.py", "test_compact_builtin_glyphs.py")]
     commands.append([sys.executable, str(ROOT / "test/simulator/catalog_geometry.py"), "--self-test"])
+    commands += [[sys.executable, str(ROOT / "tools/test" / script)] for script in (
+        "test-ui-boundary.py", "test-server-boundary.py", "test-library-contract.py")]
     for command in commands:
         if subprocess.run(command, cwd=ROOT).returncode:
             failures.append(command[1])

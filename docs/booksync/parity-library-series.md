@@ -1,7 +1,7 @@
 # 0.12 Library and Series parity (F36a / F36c)
 
 PR #117 is stacked on unmerged typography PR #130, commit
-`b735ff767de190522463a8bc78a19ca955803a45`. Approved mockups are Orbify
+`30303c1cbe03bb4ede38e9ceba923142ebbcd366`. Approved mockups are Orbify
 `c8c514c5feb7a77d5e68748cb1677024d670465d`,
 `docs/design/booksync-firmware/f36a-library.html` and `f36c-series.html`.
 The current review follows `~/booksync-review/acceptance.md`; older blanket
@@ -91,14 +91,19 @@ captures. Tool implementation is unchanged; the mapping bug is reported here.
 Run the complete Library/Series host suite (no case filters):
 
 ```sh
-python3 test/host/run_library_series.py --build-dir /tmp/booksync-library-series-host
+python3 test/host/run_library_series.py --build-dir build/host
 ```
 
 The command configures and builds all 14 area executables, runs every case in
 Catalog, Catalog jobs/surface, device index, queries, Series UI/flow/plan/queue,
 downloads, covers and live adapter/HTTP, then runs all four stack contracts,
 the complete subset/I18n/shared-table/compact-glyph Python suites and the
-geometry guard's complete self-test. The summary and per-executable XML are
+geometry guard's complete self-test. It also runs all three mandatory guards:
+`python3 tools/test/test-ui-boundary.py`,
+`python3 tools/test/test-server-boundary.py`, and
+`python3 tools/test/test-library-contract.py`. The UI entry point retains all
+22 rejection cases and its nested isolated Library check; the standalone
+Library check still runs separately. The summary and per-executable XML are
 under `<build-dir>/library-series-results/`. Python needs FontTools; simulator
 capture checks additionally need Pillow. CMake dependencies and OpenSSL must
 be available as described by the normal host harness. Existing offline CMake
@@ -185,3 +190,23 @@ its nine-byte glyph-metric storage and decoder. The full host command above
 replaces the earlier focused-only verification instruction. It never filters,
 deletes or skips a test case. Capture equality and final reserve receipts are
 recorded with the gallery rather than inferred from unchanged UI source.
+
+
+### Public geometry and boundary follow-up
+
+Rebased onto #130 `30303c1cbe03bb4ede38e9ceba923142ebbcd366`; shared
+geometry remains in public `booksync/interface/Style.h` with native compatibility
+wrappers. #117 explicitly classifies its eight additional font, icon and cover
+raster inputs and refreshes its two changed retained include lists. The private
+`ditherBlack` / `seriesCanvas` helper names avoid collisions with isolated UI
+paint-value names; no UI widget implementation changes. The cover capacity
+assertion uses equivalent division of positive compile-time constants so it
+remains a concrete public-value check rather than looking like an opaque pointer.
+
+The Library contract's native offline-boot compilation reuses the existing index
+host seams for board capability configuration, native cache paths and EPUB file
+classification, plus real bitmap helpers. Covers stay enabled. The isolated
+UI/public-header compile/link flags and all rejection fixtures remain unchanged;
+no boundary checker or exemption is changed. The full command above includes
+all three guards in addition to every area host case. Final per-guard results,
+pixel-identity proof and device reserve receipts are recorded with the gallery.

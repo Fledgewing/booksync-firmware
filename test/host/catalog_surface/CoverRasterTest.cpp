@@ -20,7 +20,7 @@ TEST(CoverRaster, EndpointsAndSixteenGrayLevelsStayMonotonic) {
     unsigned white = 0;
     const auto gray = uint8_t(std::min(255u, step * 16));
     for (unsigned y = 0; y < 4; ++y)
-      for (unsigned x = 0; x < 4; ++x) white += !cover::black(gray, x, y);
+      for (unsigned x = 0; x < 4; ++x) white += !cover::ditherBlack(gray, x, y);
     EXPECT_EQ(white, step);
     EXPECT_GE(white, previous);
     previous = white;

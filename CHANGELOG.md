@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- BookSync Library and Series verification keeps native cover dependencies behind host seams and enforces the isolated UI boundaries.
+
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.

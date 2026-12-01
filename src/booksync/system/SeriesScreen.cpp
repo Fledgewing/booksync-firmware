@@ -87,7 +87,7 @@ class SeriesActivity final : public Activity {
   std::array<BookKey, 3> keys_{};
   CoverBitmap bitmap_{};
 #endif
-  Rect canvas() const { return Rect{0, 0, renderer.getScreenWidth(), renderer.getScreenHeight()}; }
+  Rect seriesCanvas() const { return Rect{0, 0, renderer.getScreenWidth(), renderer.getScreenHeight()}; }
   // Use the same panel origin and logical scale as the shared surface chrome.
   int seriesScale(int value) const { return chrome().unit(value); }
   int textFont() const { return UI_10_FONT_ID; }
@@ -212,20 +212,20 @@ class SeriesActivity final : public Activity {
     return std::min(preferred, std::max(minimum, available));
   }
   Rect pageRow(uint8_t i) const {
-    const auto s = canvas();
+    const auto s = seriesCanvas();
     return Rect{s.x + seriesScale(16), membersY() + memberLine_ + seriesScale(5) + i * memberHeight(),
                 s.width - seriesScale(32), memberHeight()};
   }
   Rect retryButton() const {
-    const auto s = canvas();
+    const auto s = seriesCanvas();
     return Rect{s.x + seriesScale(16), seriesTop() + seriesScale(76), seriesScale(150), seriesScale(50)};
   }
   Rect downloadButton() const {
-    const auto s = canvas();
+    const auto s = seriesCanvas();
     return Rect{s.x + seriesScale(28), cardButtonY(), s.width - seriesScale(56), seriesScale(50)};
   }
   Rect seriesPanel() const {
-    const auto s = canvas();
+    const auto s = seriesCanvas();
     if (series_.scene() == SeriesScene::Notice) {
       char label[160];
       const char* value = notice();
@@ -251,7 +251,7 @@ class SeriesActivity final : public Activity {
     return Rect{s.x + seriesScale(16), y, s.width - seriesScale(32), height};
   }
   Rect keyboard() const {
-    const auto s = canvas();
+    const auto s = seriesCanvas();
     return Rect{s.x + seriesScale(94), bottom() - seriesScale(222), s.width - seriesScale(188), seriesScale(216)};
   }
   Rect keyRect(uint8_t i) const {
@@ -402,7 +402,7 @@ class SeriesActivity final : public Activity {
   }
   Rect headerSearchTarget() const { return chrome().icon(); }
   void header() const {
-    auto s = canvas();
+    auto s = seriesCanvas();
     drawSeriesHeaderStatus(renderer, s.x, s.y, s.width, headerStatus_);
     s.y += seriesScale(24);
     const auto target = headerSearchTarget();
@@ -425,7 +425,7 @@ class SeriesActivity final : public Activity {
     return y + std::max(renderer.getLineHeight(SERIES_NUMBER_FONT_ID), smallLine() + seriesScale(8)) + seriesScale(3);
   }
   void totals(int y) const {
-    const auto s = canvas();
+    const auto s = seriesCanvas();
     const auto& plan = series_.plan();
     const uint32_t values[] = {plan.total, plan.read, plan.reading};
     const char* labels[] = {tr(STR_SERIES_BOOKS), tr(STR_SERIES_READ), tr(STR_SERIES_READING)};
@@ -465,7 +465,7 @@ class SeriesActivity final : public Activity {
     }
   }
   void page() const {
-    const auto s = canvas();
+    const auto s = seriesCanvas();
     const auto& plan = series_.plan();
     const auto& members = series_.members();
     if (members.availability != Availability::Ready || !members.count) {
@@ -1055,7 +1055,7 @@ class SeriesActivity final : public Activity {
     changed = prepareCovers() || changed;
     int x = 0, y = 0;
     const bool tapped = mappedInput.wasScreenTapped(x, y);
-    const auto s = canvas();
+    const auto s = seriesCanvas();
     if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
         (tapped && inside(Rect{s.x, s.y + seriesScale(16), seriesScale(100), seriesScale(58)}, x, y))) {
       series_.backSeries();

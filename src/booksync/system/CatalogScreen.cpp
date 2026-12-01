@@ -417,7 +417,7 @@ class CatalogActivity final : public Activity {
       for (unsigned x = 0; x < size.width; ++x) {
         const auto gray = cover::gray(bitmap, x, y, size);
         if (bitmap.bitsPerPixel != 2 || !grayAllowed()) {
-          if (mode == GfxRenderer::BW && cover::black(gray, x, y)) renderer.drawPixel(left + x, top + y);
+          if (mode == GfxRenderer::BW && cover::ditherBlack(gray, x, y)) renderer.drawPixel(left + x, top + y);
           continue;
         }
         const auto level =

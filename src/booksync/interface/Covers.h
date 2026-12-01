@@ -6,7 +6,7 @@ namespace booksync {
 constexpr uint16_t CoverWidth = 128, CoverHeight = 192;
 constexpr uint32_t CoverBytes = 3072;
 constexpr uint16_t CoverTileWidth = 96, CoverTileHeight = 108;
-static_assert(((CoverTileWidth + 3) / 4) * CoverTileHeight <= CoverBytes);
+static_assert((CoverTileWidth + 3) / 4 <= CoverBytes / CoverTileHeight);
 // Opaque, process-lifetime reference. No path, adapter ID or job pointer reaches UI.
 struct CoverReference {
   uint64_t id = 0;

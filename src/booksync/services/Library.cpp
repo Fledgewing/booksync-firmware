@@ -433,7 +433,7 @@ class OfflineLibrary final : public Library {
         for (unsigned byte = 0; byte < stride; ++byte) {
           uint8_t value = 255;
           for (unsigned n = 0; n < 8 && byte * 8 + n < out.width; ++n)
-            if (cover::black(cover::pixel(out, byte * 8 + n, y), byte * 8 + n, y)) value &= ~(0x80 >> n);
+            if (cover::ditherBlack(cover::pixel(out, byte * 8 + n, y), byte * 8 + n, y)) value &= ~(0x80 >> n);
           out.pixels[y * stride + byte] = value;
         }
       out.bitsPerPixel = 1;

@@ -684,6 +684,20 @@
       "rationale": "Shared BookSync clock semibold role, generated at 34 points by EpdFont/scripts/fontconvert.py from Inter/Inter-SemiBold.ttf; copy-derived glyph inventory and retained language fallbacks. Immutable canonical 1-bit bitmap/metric/kerning tables; build pooling and lossless metric packing do not change rasters or expose a product-layer service. OFL notices accompany the source family.",
       "role": "retained-library"
     },
+    "lib/EpdFont/builtinFonts/booksync_cover_caption_compact_medium.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Canonical C3 Medium 500 Series jacket-caption raster generated from the licensed Inter-Medium source by convert-builtin-fonts.sh; immutable font data, no service or runtime I/O.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/booksync_cover_caption_medium.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Canonical S3 Medium 500 Series jacket-caption raster generated from the licensed Inter-Medium source by convert-builtin-fonts.sh; immutable font data, unchanged supported glyph coverage.",
+      "role": "retained-library"
+    },
     "lib/EpdFont/builtinFonts/booksync_dialog_bold.h": {
       "includes": [
         "EpdFontData.h"
@@ -936,6 +950,13 @@
       "rationale": "F36c generated numeric statistics face from the retained Inter source; immutable digits only, shared FK role fonts supply all remaining Series text.",
       "role": "retained-library"
     },
+    "lib/EpdFont/builtinFonts/inter_16_numbers_regular.h": {
+      "includes": [
+        "EpdFontData.h"
+      ],
+      "rationale": "Canonical Regular 400 count-entry digit raster from the retained licensed Inter source via convert-builtin-fonts.sh; preserves Series count role independently of bold queue totals.",
+      "role": "retained-library"
+    },
     "lib/EpdFont/builtinFonts/inter_8_regular.h": {
       "includes": [
         "EpdFontData.h"
@@ -1122,6 +1143,10 @@
     },
     "lib/EpdFont/builtinFonts/source/Inter/Inter-Italic.ttf": {
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
+      "role": "retained-library"
+    },
+    "lib/EpdFont/builtinFonts/source/Inter/Inter-Medium.ttf": {
+      "rationale": "Pinned Medium 500 weight instance derived from the retained Inter variable font for Series jacket captions; covered by builtinFonts/licenses/Inter-OFL.txt and BookSync-weight-instances.md, converted only by the declared font generator.",
       "role": "retained-library"
     },
     "lib/EpdFont/builtinFonts/source/Inter/Inter-Regular.ttf": {
@@ -5115,6 +5140,11 @@
     "scripts/generate-font-manifest.py": {
       "includes": [],
       "rationale": "Retained build/generator input; inventoried and scanned alongside generated resources. Build dependency changes require review.",
+      "role": "retained-build-input"
+    },
+    "scripts/generate_booksync_icons.py": {
+      "includes": [],
+      "rationale": "Build-time rasterizer for approved Library/Series SVG icon sources in assets/booksync-icons/ using booksyncIcons.manifest; emits immutable native icon arrays, no firmware transport or services.",
       "role": "retained-build-input"
     },
     "scripts/generate_br_section_break_epub.py": {
@@ -10666,7 +10696,7 @@
       "role": "interface"
     },
     "src/booksync/interface/Covers.h": {
-      "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
+      "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter. Bounded concrete bitmap and process-lifetime numeric reference only; tile capacity uses equivalent division of positive constants, with no pointer/reference or opaque handle.",
       "role": "interface"
     },
     "src/booksync/interface/Delivery.h": {
@@ -11490,6 +11520,15 @@
     },
     "src/booksync/services/CoverJobs.h": {
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
+      "role": "services"
+    },
+    "src/booksync/services/CoverRaster.h": {
+      "includes": [
+        "algorithm",
+        "booksync/interface/Covers.h",
+        "cstdint"
+      ],
+      "rationale": "Private bounded cover-raster math for contain sizing, area resampling, tone lifting and ordered dithering. Consumes concrete public CoverBitmap values; no heap, file paths, renderer or UI imports. Private ditherBlack name avoids collision with isolated UI paint values.",
       "role": "services"
     },
     "src/booksync/services/CoverSource.h": {
@@ -13274,9 +13313,10 @@
         "cstdio",
         "cstdlib",
         "cstring",
-        "fontIds.h"
+        "fontIds.h",
+        "icons/booksyncIcons.h"
       ],
-      "rationale": "Shared stateless drawing over the retained renderer: translated caller-owned values, explicit BookSync role fonts and the BookSyncStyle compatibility header for unchanged stroke/focus geometry. No Library/private service access.",
+      "rationale": "Shared stateless drawing over the retained renderer: translated caller-owned values, explicit BookSync role fonts and the BookSyncStyle compatibility header for unchanged stroke/focus geometry. No Library/private service access. Native rendering additionally consumes the approved generated Library/Series icons and retained tone mapping helpers; exact includes reviewed after stacking #117.",
       "role": "retained-runtime"
     },
     "src/components/BookSyncPresentation.h": {
@@ -13718,6 +13758,18 @@
       ],
       "rationale": "Generated input; edit its source generator/manifests, never this output.",
       "role": "generated"
+    },
+    "src/components/icons/booksyncIcons.h": {
+      "includes": [
+        "Icon.h"
+      ],
+      "rationale": "Immutable native icon arrays generated by scripts/generate_booksync_icons.py from assets/booksync-icons/ and booksyncIcons.manifest. Native renderer input only, no product policy or service linkage.",
+      "role": "generated"
+    },
+    "src/components/icons/booksyncIcons.manifest": {
+      "includes": [],
+      "rationale": "Declarative approved Library/Series icon names and SVG sources for scripts/generate_booksync_icons.py; build input only, generated native arrays are booksyncIcons.h.",
+      "role": "retained-build-input"
     },
     "src/components/icons/cover.h": {
       "includes": [
@@ -14250,7 +14302,10 @@
         "booksync/system/ReminderPresenter.h",
         "booksync/system/SleepRuntime.h",
         "builtinFonts/all.h",
+        "builtinFonts/booksync_cover_caption_compact_medium.h",
+        "builtinFonts/booksync_cover_caption_medium.h",
         "builtinFonts/inter_16_numbers.h",
+        "builtinFonts/inter_16_numbers_regular.h",
         "components/UITheme.h",
         "components/icons/tablerFilledIcons.h",
         "cstdlib",
@@ -14279,7 +14334,7 @@
         "util/UsbSleepWakeToken.h",
         "uzlib.h"
       ],
-      "rationale": "F29 boot-only activation and synthetic hard-cut hook before native settings/reader fixture processing; no reader behavior or presentation change. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. FK registers four shared compact UI font families with retained international-script fallbacks; no navigation or reader behavior changes. F29 boot-only activation and synthetic hard-cut hook before native settings/reader fixture processing; no reader behavior or presentation change. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. F29 boot-only activation and synthetic hard-cut hook before native settings/reader fixture processing; no reader behavior or presentation change. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. Main-loop battery capture and final sleep observation use the declared system bridge, renderer exclusion and existing storage/network admission.",
+      "rationale": "F29 boot-only activation and synthetic hard-cut hook before native settings/reader fixture processing; no reader behavior or presentation change. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. FK registers four shared compact UI font families with retained international-script fallbacks; no navigation or reader behavior changes. F29 boot-only activation and synthetic hard-cut hook before native settings/reader fixture processing; no reader behavior or presentation change. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. F29 boot-only activation and synthetic hard-cut hook before native settings/reader fixture processing; no reader behavior or presentation change. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. Main-loop battery capture and final sleep observation use the declared system bridge, renderer exclusion and existing storage/network admission. Native simulator-only scene registration includes the Library/Series capture fixtures; existing runtime composition and capability boundaries remain unchanged.",
       "role": "retained-runtime"
     },
     "src/network/AssetCompanionStore.cpp": {
