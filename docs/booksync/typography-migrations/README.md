@@ -59,3 +59,10 @@ the shared Card and WidgetAction outline tokens. WidgetAction needs a 2px gap
 plus 2px stroke; Card needs a 3px gap plus 2px stroke. Their outer radii grow
 with their bounds. The patch includes the consumer's focused geometry checks.
 Local scratch validation applies it; the #125 branch is never pushed.
+
+#121's interim RoundedSpecimen/TextSpecimen appearances remain compatible:
+when resolving its shared-helper conflict, recognize them as rounded/text
+controls and route both through drawFocus with the shared ActionKind. Keep its
+optional specimenFocus argument so existing C2 calls still compile; it no longer
+needs a separate stroke/gap calculation. Preserve its SDL gray capture and
+controller-owned initial focus. The scratch merge demonstrates that resolution.
