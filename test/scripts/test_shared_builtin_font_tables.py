@@ -51,9 +51,10 @@ class BuiltinFontTablesTest(unittest.TestCase):
 
             pooled, bitmap_header = share.pool_booksync_bitmaps({name: source[name] for name in share.FACE_INCLUDE.findall(source["all_faces.h"])})
             self.assertEqual((out / "BookSyncBitmapPools.generated.h").read_text(), bitmap_header)
+            compact = share.compact_booksync_glyphs(pooled)
             for filename in share.FACE_INCLUDE.findall(source["all_faces.h"]):
                 generated = (out / filename).read_text()
-                original_matches = {match[2]: match for match in share.TABLE.finditer(pooled[filename])}
+                original_matches = {match[2]: match for match in share.TABLE.finditer(compact[filename])}
 
                 def undo_alias(match):
                     name, alias = match.groups()
@@ -64,7 +65,7 @@ class BuiltinFontTablesTest(unittest.TestCase):
 
                 # Metadata sharing changes only aliases. BookSync byte-pool changes
                 # are checked independently by decoding every glyph below.
-                self.assertEqual(ALIAS.sub(undo_alias, generated), pooled[filename])
+                self.assertEqual(ALIAS.sub(undo_alias, generated), compact[filename])
 
             expected_manifest = source["all_faces.h"].replace("<builtinFonts/", '"').replace(".h>", '.h"')
             aggregate = (out / "BuiltinFontsShared.generated.h").read_text()

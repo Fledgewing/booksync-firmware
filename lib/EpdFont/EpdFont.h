@@ -13,6 +13,9 @@ class EpdFont {
   // Changes when an on-demand/scalable lookup returns no metadata. A render
   // bounds collector must stay conservative if a failed lookup could recover.
   static uint32_t glyphLookupFailureCount();
+  // Built-in compact and on-demand metadata must be consumed/copied before
+  // further lookups. Compact storage retains the four most recent misses
+  // per face; metric/drawing calls follow the renderer's RenderLock contract.
   const EpdGlyph* findGlyph(uint32_t cp) const;
   const EpdGlyph* getGlyph(uint32_t cp) const;
 

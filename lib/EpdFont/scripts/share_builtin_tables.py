@@ -1,7 +1,8 @@
 """Intern byte-identical built-in font tables without changing the source faces.
 
 Immutable metadata is interned across faces. BookSync 1-bit glyph payloads also
-share profile-local byte pools; only their offsets change in build outputs.
+share profile-local byte pools; metric records use a lossless nine-byte encoding
+in build outputs.
 Canonical assets, reader faces, metrics, IDs and .cpfont records stay untouched.
 """
 
@@ -96,6 +97,47 @@ def pool_booksync_bitmaps(faces):
     return result, header
 
 
+def compact_booksync_glyphs(faces):
+    """Pack exact metrics, preserving canonical assets and every bitmap byte."""
+    result = dict(faces)
+    for name, face in faces.items():
+        if not name.startswith("booksync_") or "* mode: 1-bit\n" not in face:
+            continue
+        glyphs = GLYPHS.search(face)
+        if not glyphs:
+            raise ValueError(f"Missing glyphs: {name}")
+        rows = [tuple(map(int, row.split(','))) for row in GLYPH_ROW.findall(glyphs[2])]
+        if len(rows) > 65535:
+            raise ValueError(f"Too many compact glyphs: {name}")
+        data = bytearray()
+        for w, h, advance, left, top, length, offset in rows:
+            if not (0 <= w <= 255 and 0 <= h <= 255 and 0 <= advance <= 65535
+                    and -128 <= left <= 127 and -128 <= top <= 127
+                    and length == (w * h + 7) // 8 and 0 <= offset < 1 << 24):
+                raise ValueError(f"Unrepresentable compact glyph in {name}")
+            data.extend(bytes((w, h)) + advance.to_bytes(2, 'little')
+                        + bytes((left & 255, top & 255)) + offset.to_bytes(3, 'little'))
+        symbol = glyphs[1].removesuffix('Glyphs')
+        lines = ['    ' + ', '.join(f'0x{v:02X}' for v in data[i:i+18]) + ','
+                 for i in range(0, len(data), 18)]
+        replacement = (f'static const uint8_t {symbol}PackedGlyphs[] = {{\n'
+                       + '\n'.join(lines) + '\n};\n'
+                       + f'static EpdCompactGlyphCache {symbol}GlyphCache{{}};\n'
+                       + f'static const EpdCompactGlyphStorage {symbol}CompactGlyphs = '
+                       + f'{{{symbol}PackedGlyphs, &{symbol}GlyphCache, {len(rows)}}};')
+        face = face.replace(glyphs[0], replacement)
+        start = f'static constexpr EpdFontData {symbol} = {{'
+        if start not in face:
+            raise ValueError(f'Missing font data: {name}')
+        face = face.replace(start, f'static constexpr EpdFontData {symbol} = EpdFontData{{')
+        face = face.replace('    ' + glyphs[1] + ',', '    nullptr, // metrics use compactGlyphs')
+        # Font record is the last declaration emitted by fontconvert.py.
+        end = face.rfind('};')
+        face = face[:end] + f'}}.withCompactGlyphs(&{symbol}CompactGlyphs);' + face[end+2:]
+        result[name] = face
+    return result
+
+
 def generate(source, output):
     """Generate a profile-local aggregate and return the number of shared tables."""
     manifest = (source / "all_faces.h").read_text(encoding="utf-8")
@@ -104,6 +146,7 @@ def generate(source, output):
         raise ValueError("no built-in font faces in all_faces.h")
     faces = {name: (source / name).read_text(encoding="utf-8") for name in names}
     faces, bitmap_header = pool_booksync_bitmaps(faces)
+    faces = compact_booksync_glyphs(faces)
     tables = {}
     keys = {}
 
