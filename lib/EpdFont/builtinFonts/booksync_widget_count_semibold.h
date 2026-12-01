@@ -3,12 +3,12 @@
  * name: booksync_widget_count_semibold
  * size: 10
  * mode: 1-bit
- * Command used: fontconvert.py booksync_widget_count_semibold 10 --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json --monochrome --additional-intervals 0x03B4,0x03B4 --no-default-intervals --additional-intervals 0x0020,0x017F --additional-intervals 0x2000,0x206F ../builtinFonts/source/Inter/Inter-SemiBold.ttf
+ * Command used: fontconvert.py booksync_widget_count_semibold 10 --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json --additional-intervals 0x2248,0x2248 --monochrome --additional-intervals 0x03B4,0x03B4 --no-default-intervals --additional-intervals 0x0020,0x017F --additional-intervals 0x2000,0x206F ../builtinFonts/source/Inter/Inter-SemiBold.ttf
  */
 #pragma once
 #include "EpdFontData.h"
 
-static const uint8_t booksync_widget_count_semiboldBitmaps[1072] = {
+static const uint8_t booksync_widget_count_semiboldBitmaps[1076] = {
     0x00, 0xF9, 0xB6, 0x80, 0x28, 0xA7, 0xD2, 0x4B, 0xF4, 0x94, 0x23, 0xAB, 0x4E, 0x1C, 0xB5, 0x71,
     0x00, 0xE2, 0xA4, 0xA8, 0xE8, 0x17, 0x25, 0x25, 0x47, 0x71, 0x65, 0x9C, 0xF6, 0x58, 0x9D, 0xE0,
     0x7A, 0xAA, 0xD0, 0xB5, 0x55, 0xE0, 0x23, 0x9C, 0x40, 0x21, 0x3E, 0x42, 0x10, 0xE0, 0xE0, 0x80,
@@ -76,6 +76,7 @@ static const uint8_t booksync_widget_count_semiboldBitmaps[1072] = {
     0xBC, 0x43, 0x20, 0xF3, 0x24, 0xCF, 0x20, 0xF1, 0x26, 0xCF, 0x51, 0x01, 0xF1, 0x88, 0x84, 0x46,
     0x3E, 0x96, 0x0F, 0x32, 0x4C, 0xF0, 0x72, 0x1C, 0xF8, 0xC6, 0x2E, 0xE0, 0xF8, 0xFF, 0xC0, 0xE0,
     0xE0, 0xB6, 0x80, 0xB6, 0x80, 0x55, 0x50, 0xFF, 0x80, 0x92, 0x26, 0xC6, 0x20, 0x46, 0x36, 0x40,
+    0xED, 0xC1, 0xDB, 0x80,
 };
 
 static const EpdGlyph booksync_widget_count_semiboldGlyphs[] = {
@@ -301,6 +302,7 @@ static const EpdGlyph booksync_widget_count_semiboldGlyphs[] = {
     { 7, 1, 144, 1, 1, 1, 1065 }, // U+2026
     { 4, 5, 65, 0, 6, 3, 1066 }, // U+2039
     { 4, 5, 65, 0, 6, 3, 1069 }, // U+203A
+    { 5, 5, 107, 1, 6, 4, 1072 }, // U+2248
 };
 
 static const EpdUnicodeInterval booksync_widget_count_semiboldIntervals[] = {
@@ -354,6 +356,7 @@ static const EpdUnicodeInterval booksync_widget_count_semiboldIntervals[] = {
     { 0x2022, 0x2022, 0xDA },
     { 0x2026, 0x2026, 0xDB },
     { 0x2039, 0x203A, 0xDC },
+    { 0x2248, 0x2248, 0xDE },
 };
 
 static const uint16_t booksync_widget_count_semiboldKernLeftCodepoints[] = {
@@ -374,7 +377,7 @@ static const uint16_t booksync_widget_count_semiboldKernLeftCodepoints[] = {
     0x013A, 0x013D, 0x013E, 0x0141, 0x0142, 0x0144, 0x0148, 0x0151, 0x0155, 0x0158, 0x0159, 0x015A,
     0x015B, 0x015E, 0x015F, 0x0160, 0x0161, 0x0163, 0x0164, 0x0165, 0x0169, 0x016B, 0x016E, 0x016F,
     0x0170, 0x0171, 0x0173, 0x017A, 0x017C, 0x017D, 0x017E, 0x03B4, 0x2018, 0x2019, 0x201C, 0x201D,
-    0x201E, 0x2022, 0x2026, 0x2039, 0x203A,
+    0x201E, 0x2022, 0x2026, 0x2039, 0x203A, 0x2248,
 };
 
 static const uint8_t booksync_widget_count_semiboldKernLeftClassIds[] = {
@@ -391,7 +394,7 @@ static const uint8_t booksync_widget_count_semiboldKernLeftClassIds[] = {
      44,  29,  46,  74,  12,  47,  12,  47,  12,  75,  12,  76,  77,  43,  43,  44,
      49,  34,  49,   2,  50,   2,  50,   2,  50,  51,  78,  51,  52,  52,  30,  52,
      30,  52,  52,  56,  56,  40,  56,  79,  80,  81,  80,  81,  82,  83,   9,  59,
-     62,
+     62,  20,
 };
 
 static const uint16_t booksync_widget_count_semiboldKernRightCodepoints[] = {
@@ -412,7 +415,7 @@ static const uint16_t booksync_widget_count_semiboldKernRightCodepoints[] = {
     0x0130, 0x0131, 0x013A, 0x013D, 0x013E, 0x0141, 0x0142, 0x0144, 0x0148, 0x0151, 0x0155, 0x0158,
     0x0159, 0x015A, 0x015B, 0x015E, 0x015F, 0x0160, 0x0161, 0x0163, 0x0164, 0x0165, 0x0169, 0x016B,
     0x016E, 0x016F, 0x0170, 0x0171, 0x0173, 0x017A, 0x017C, 0x017D, 0x017E, 0x03B4, 0x2018, 0x2019,
-    0x201C, 0x201D, 0x201E, 0x2022, 0x2026, 0x2039, 0x203A,
+    0x201C, 0x201D, 0x201E, 0x2022, 0x2026, 0x2039, 0x203A, 0x2248,
 };
 
 static const uint8_t booksync_widget_count_semiboldKernRightClassIds[] = {
@@ -429,7 +432,7 @@ static const uint8_t booksync_widget_count_semiboldKernRightClassIds[] = {
      43,  30,  43,  31,  43,  74,  30,  45,  30,  45,  30,  30,  30,  30,  30,  47,
      47,  43,  47,  30,  47,   5,  48,   5,  48,   5,  48,  49,  75,  49,  76,  50,
      34,  50,  34,  50,  50,  54,  54,  39,  54,  77,  78,  79,  78,  79,  80,  81,
-     82,  56,  60,
+     82,  56,  60,  26,
 };
 
 static const uint16_t booksync_widget_count_semiboldKernRowOffsets[] = {
@@ -605,7 +608,7 @@ static constexpr EpdFontData booksync_widget_count_semibold = {
     booksync_widget_count_semiboldBitmaps,
     booksync_widget_count_semiboldGlyphs,
     booksync_widget_count_semiboldIntervals,
-    50,
+    51,
     12,
     10,
     -3,
@@ -623,8 +626,8 @@ static constexpr EpdFontData booksync_widget_count_semibold = {
     booksync_widget_count_semiboldKernRowOffsets,
     booksync_widget_count_semiboldKernSparseCols,
     booksync_widget_count_semiboldKernSparseValues,
-    209,
-    211,
+    210,
+    212,
     83,
     82,
     nullptr,

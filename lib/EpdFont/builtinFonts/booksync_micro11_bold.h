@@ -3,12 +3,12 @@
  * name: booksync_micro11_bold
  * size: 11
  * mode: 1-bit
- * Command used: fontconvert.py booksync_micro11_bold 11 --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json --monochrome --additional-intervals 0x03B4,0x03B4 --no-default-intervals --additional-intervals 0x0020,0x017F --additional-intervals 0x2000,0x206F ../builtinFonts/source/Inter/Inter-Bold.ttf
+ * Command used: fontconvert.py booksync_micro11_bold 11 --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json --additional-intervals 0x2248,0x2248 --monochrome --additional-intervals 0x03B4,0x03B4 --no-default-intervals --additional-intervals 0x0020,0x017F --additional-intervals 0x2000,0x206F ../builtinFonts/source/Inter/Inter-Bold.ttf
  */
 #pragma once
 #include "EpdFontData.h"
 
-static const uint8_t booksync_micro11_boldBitmaps[1267] = {
+static const uint8_t booksync_micro11_boldBitmaps[1271] = {
     0x00, 0xFF, 0xCF, 0xFF, 0xF0, 0x24, 0x49, 0xF9, 0x66, 0x9F, 0x92, 0x24, 0x10, 0xF3, 0x57, 0x8F,
     0x87, 0x85, 0x6A, 0x78, 0x20, 0xE1, 0x51, 0x29, 0x1D, 0x00, 0xB8, 0x94, 0x8A, 0x87, 0x38, 0x91,
     0xE3, 0x8F, 0x7B, 0xF3, 0x3F, 0xFC, 0x6F, 0x6D, 0xB6, 0x6C, 0xD9, 0xB6, 0xDB, 0xD8, 0x27, 0xFE,
@@ -88,7 +88,7 @@ static const uint8_t booksync_micro11_boldBitmaps[1267] = {
     0x33, 0x31, 0x9F, 0x60, 0x3E, 0x63, 0x33, 0x1F, 0x48, 0xC0, 0x3F, 0x0C, 0x63, 0x0C, 0x63, 0x0F,
     0xC0, 0xDA, 0x89, 0xF1, 0x99, 0x8C, 0xF8, 0x79, 0x07, 0x1F, 0xCF, 0x3C, 0xDE, 0xF0, 0xFC, 0xFF,
     0xE0, 0x78, 0xE8, 0x5D, 0xB0, 0xDB, 0xA0, 0xBB, 0xA0, 0xFF, 0x80, 0xDB, 0xDB, 0x36, 0xC6, 0x30,
-    0x62, 0x32, 0x60,
+    0x62, 0x32, 0x60, 0xE6, 0x70, 0x39, 0x9C,
 };
 
 static const EpdGlyph booksync_micro11_boldGlyphs[] = {
@@ -314,6 +314,7 @@ static const EpdGlyph booksync_micro11_boldGlyphs[] = {
     { 8, 2, 166, 1, 2, 2, 1259 }, // U+2026
     { 4, 5, 74, 0, 6, 3, 1261 }, // U+2039
     { 4, 5, 74, 0, 6, 3, 1264 }, // U+203A
+    { 6, 5, 119, 1, 6, 4, 1267 }, // U+2248
 };
 
 static const EpdUnicodeInterval booksync_micro11_boldIntervals[] = {
@@ -367,6 +368,7 @@ static const EpdUnicodeInterval booksync_micro11_boldIntervals[] = {
     { 0x2022, 0x2022, 0xDA },
     { 0x2026, 0x2026, 0xDB },
     { 0x2039, 0x203A, 0xDC },
+    { 0x2248, 0x2248, 0xDE },
 };
 
 static const uint16_t booksync_micro11_boldKernLeftCodepoints[] = {
@@ -387,7 +389,7 @@ static const uint16_t booksync_micro11_boldKernLeftCodepoints[] = {
     0x013A, 0x013D, 0x013E, 0x0141, 0x0142, 0x0144, 0x0148, 0x0151, 0x0155, 0x0158, 0x0159, 0x015A,
     0x015B, 0x015E, 0x015F, 0x0160, 0x0161, 0x0163, 0x0164, 0x0165, 0x0169, 0x016B, 0x016E, 0x016F,
     0x0170, 0x0171, 0x0173, 0x017A, 0x017C, 0x017D, 0x017E, 0x03B4, 0x2018, 0x2019, 0x201C, 0x201D,
-    0x201E, 0x2022, 0x2026, 0x2039, 0x203A,
+    0x201E, 0x2022, 0x2026, 0x2039, 0x203A, 0x2248,
 };
 
 static const uint8_t booksync_micro11_boldKernLeftClassIds[] = {
@@ -404,7 +406,7 @@ static const uint8_t booksync_micro11_boldKernLeftClassIds[] = {
      44,  29,  46,  74,  12,  47,  12,  47,  12,  75,  12,  76,  77,  43,  43,  44,
      49,  34,  49,   2,  50,   2,  50,   2,  50,  51,  78,  51,  52,  52,  30,  52,
      30,  52,  52,  56,  56,  40,  56,  79,  80,  81,  80,  81,  82,  83,   9,  59,
-     62,
+     62,  20,
 };
 
 static const uint16_t booksync_micro11_boldKernRightCodepoints[] = {
@@ -425,7 +427,7 @@ static const uint16_t booksync_micro11_boldKernRightCodepoints[] = {
     0x012F, 0x0130, 0x0131, 0x013A, 0x013D, 0x013E, 0x0141, 0x0142, 0x0144, 0x0148, 0x0151, 0x0155,
     0x0158, 0x0159, 0x015A, 0x015B, 0x015E, 0x015F, 0x0160, 0x0161, 0x0163, 0x0164, 0x0165, 0x0169,
     0x016B, 0x016E, 0x016F, 0x0170, 0x0171, 0x0173, 0x017A, 0x017C, 0x017D, 0x017E, 0x03B4, 0x2018,
-    0x2019, 0x201C, 0x201D, 0x201E, 0x2022, 0x2026, 0x2039, 0x203A,
+    0x2019, 0x201C, 0x201D, 0x201E, 0x2022, 0x2026, 0x2039, 0x203A, 0x2248,
 };
 
 static const uint8_t booksync_micro11_boldKernRightClassIds[] = {
@@ -442,7 +444,7 @@ static const uint8_t booksync_micro11_boldKernRightClassIds[] = {
      31,  44,  31,  44,  32,  44,  75,  31,  46,  31,  46,  31,  31,  31,  31,  31,
      48,  48,  44,  48,  31,  48,   5,  49,   5,  49,   5,  49,  50,  76,  50,  77,
      51,  35,  51,  35,  51,  51,  55,  55,  40,  55,  78,  79,  80,  79,  80,  81,
-     82,  83,  57,  61,
+     82,  83,  57,  61,  27,
 };
 
 static const uint16_t booksync_micro11_boldKernRowOffsets[] = {
@@ -618,7 +620,7 @@ static constexpr EpdFontData booksync_micro11_bold = {
     booksync_micro11_boldBitmaps,
     booksync_micro11_boldGlyphs,
     booksync_micro11_boldIntervals,
-    50,
+    51,
     13,
     11,
     -3,
@@ -636,8 +638,8 @@ static constexpr EpdFontData booksync_micro11_bold = {
     booksync_micro11_boldKernRowOffsets,
     booksync_micro11_boldKernSparseCols,
     booksync_micro11_boldKernSparseValues,
-    209,
-    212,
+    210,
+    213,
     83,
     83,
     nullptr,

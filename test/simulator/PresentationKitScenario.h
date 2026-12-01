@@ -342,6 +342,8 @@ inline bool tick() {
                        BOOKSYNC_MICRO11_FONT_ID, BOOKSYNC_MICRO13_FONT_ID, BOOKSYNC_WIDGET_COUNT_FONT_ID}) {
     const auto& family = renderer.getFontMap().at(id);
     for (const auto style : {EpdFontFamily::REGULAR, EpdFontFamily::BOLD}) {
+      const auto approximation = family.findGlyphData(0x2248, style);
+      if (!approximation.glyph || approximation.fontData != family.getData(style)) std::_Exit(93);
       const auto glyph = family.findGlyphData(0x0416, style);
       if (!glyph.glyph || glyph.fontData == family.getData(style)) std::_Exit(91);
       renderer.clearScreen();

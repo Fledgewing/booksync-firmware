@@ -72,7 +72,7 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
     # Inter's body advances are about 2% wider than Avenir Next. Calibrate
     # outlines and advances together, retaining CSS size and zero tracking.
     local symbol_args=()
-    if [[ "$role" == caption ]]; then symbol_args=(--additional-intervals 0x2248,0x2248); fi
+    if [[ "$role" == caption || "$role" == micro* || "$role" == widget_count ]]; then symbol_args=(--additional-intervals 0x2248,0x2248); fi
     local width_args=()
     local raster_args=()
     if [[ "$role" == caption || "$role" == value || "$role" == back || "$role" == micro* || "$role" == widget_eyebrow || "$role" == widget_action || "$role" == widget_count ]]; then

@@ -2144,8 +2144,9 @@ class ShellActivity final : public Activity {
     else
       std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_LAST_MONTH_UNKNOWN));
     if (expandedYear) {
-      const int width = std::min(r.width * 2 / 3 - 20, renderer.getTextWidth(UI_10_FONT_ID, text) * 160 / 256 + 12);
-      paintStatText(UI_10_FONT_ID, r.x + r.width - 10 - width, r.y + line + 12, text, width, 160);
+      const int width = std::min(r.width / 2 - 10, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, text));
+      paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width - 12 - width, r.y + line + 12, text,
+                    r.width / 2 - 10, 256);
     } else
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 74 * std::min(r.height, 108) / 108, text,
                     summaryWidth + (yearTile ? 0 : 8), yearTile ? metadataScale : metadataScale * 9 / 10);

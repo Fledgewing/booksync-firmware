@@ -75,6 +75,8 @@ class BookSyncSubsetTest(unittest.TestCase):
             text = (FONT_DIR / f'booksync_{role}.h').read_text()
             self.assertIn('--monochrome', text, role)
             self.assertIn(ord('δ'), coverage(text), role)
+            if role.startswith(('micro', 'caption', 'widget_count')):
+                self.assertIn(ord('≈'), coverage(text), role)
 
     def test_guard_rejects_missing_copy_character(self):
         manifest = json.loads(subset.MANIFEST.read_text())

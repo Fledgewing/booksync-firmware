@@ -109,19 +109,23 @@
      if (expandedYear && widgets->statsYear(index))
        std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_YEAR_DETAIL_FORMAT), (unsigned long long)statsValue.hours,
                      (unsigned long long)widgets->statsYear(index)->unknown);
-@@ -2202,9 +2225,9 @@
+@@ -2201,10 +2224,11 @@
+                     (unsigned long long)(statsValue.best.value / 3600));
      else
        std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_LAST_MONTH_UNKNOWN));
-     if (expandedYear)
+-    if (expandedYear)
 -      paintStatText(SMALL_FONT_ID, r.x + r.width / 2, r.y + 48, text, r.width / 2 - 10, 128);
-+      paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width / 2, r.y + 48, text, r.width / 2 - 10, 256);
-     else
+-    else
 -      paintStatText(SMALL_FONT_ID, r.x + 10, r.y + (yearTile ? 81 : 78), text, summaryWidth + (yearTile ? 0 : 8), 128);
++    if (expandedYear) {
++      const int width = std::min(r.width / 2 - 10, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, text));
++      paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width - 12 - width, r.y + 48, text, r.width / 2 - 10, 256);
++    } else
 +      paintStatText(BookSyncPresentation::sansFace(10).id, r.x + 10, r.y + (yearTile ? 81 : 78), text, summaryWidth + (yearTile ? 0 : 8), 256);
      if (statsValue.stale) {
        std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
        if (expandedYear)
-@@ -2239,8 +2262,8 @@
+@@ -2239,8 +2263,8 @@
                                           StrId::STR_HOME_STATS_SEP, StrId::STR_HOME_STATS_NOV};
        for (unsigned month = 0; month < 12; month += 2) {
          if (yearRenderer.heatCell(statsValue, *heat, box, heat->monthStarts[month], mark))
@@ -132,7 +136,7 @@
        }
        if (expandedYear) {
          const int y = r.y + r.height - 22;
-@@ -2263,8 +2286,8 @@
+@@ -2263,8 +2287,8 @@
              }
            }
            const auto* caption = I18N.get(labels[n]);
@@ -178,3 +182,14 @@
 
  from approved_widget_art_pixels import assert_approved_art
  assert_approved_art(out/'overview-library.pgm',205,656,'battery')
+--- a/test/simulator/calendar_widgets.py
++++ b/test/simulator/calendar_widgets.py
+@@ -41,3 +41,8 @@
+     if profile == 'x4-classic-simulator':
+         data=(out/'known-expanded-focused.pgm').read_bytes().split(b'\n',3)[3]
+         assert all(data[y*480+7]<128 for y in range(335,505)), 'expanded specimen must retain its own outer focus contour'
++
++if profile != 'simulator-X3':
++    data=(out/'known.pgm').read_bytes().split(b'\n',3)[3]
++    right=max(x for y in range(350,370) for x in range(230,465) if data[y*480+x]<128)
++    assert abs(right-456)<=4, ('expanded Year detail must retain the CSS right edge',right)

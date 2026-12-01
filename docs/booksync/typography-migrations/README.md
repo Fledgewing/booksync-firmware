@@ -84,3 +84,6 @@ native 8px, matching f40w CSS.
 The clock uses the shared 34px semibold digits/colon-only subset, including
 CSS -0.04em tracking. Unknown clock states retain the general text face.
 Apply only in the consumer after rebasing; verification uses a scratch branch.
+
+Expanded Year detail measures the native caption and keeps the CSS right edge;
+the consumer regression checks that edge as well as the separate age band.

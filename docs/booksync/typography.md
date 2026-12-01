@@ -266,3 +266,6 @@ Small families retain the existing regular/bold language fallbacks outside
 their native Latin interval. A Cyrillic actual-ink regression checks all six
 new text families. The semibold count keeps a bold-class fallback for both
 style slots; clock remains digits/colon-only without a text fallback.
+
+Inline approximation signs stay native in the micro/count faces too. The
+regression distinguishes native symbol data from a larger language fallback.
