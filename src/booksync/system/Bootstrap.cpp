@@ -1980,10 +1980,12 @@ class ShellActivity final : public Activity {
         default:
           break;
       }
-      if (command.label == widgets::Label::Reading || command.label == widgets::Label::Resume) {
+      const bool headerLink = command.label == widgets::Label::AllBooks || command.label == widgets::Label::AllLists;
+      if (command.label == widgets::Label::Reading || command.label == widgets::Label::Resume || headerLink) {
         namespace kit = BookSyncPresentation;
         const auto role = command.label == widgets::Label::Reading ? kit::Type::WidgetEyebrow : kit::Type::WidgetAction;
-        kit::text(renderer, noticeFrame(), Rect{x, y, b.w, b.h}, value, role,
+        const int width = headerLink ? std::min(b.w, renderer.getTextWidth(kit::font(role), value, kit::weight(role))) : b.w;
+        kit::text(renderer, noticeFrame(), Rect{x + b.w - width, y, width, b.h}, value, role,
                   command.label == widgets::Label::Resume, black);
         continue;
       }

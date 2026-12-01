@@ -203,7 +203,7 @@ Computed styles from the pinned Orbify main mockup and widget specimens confirm:
 | Footer | 400 → 400 | 400 → 400 | 400 → 400 |
 | Card title / book title | 700 → 700 | 700 → 700 | retained bold; rich widget excluded |
 | Large numeric value | 700 → 700 | 700 → 700 | 700 → 700 |
-| Widget eyebrow / action | 600 → 600 | 600 → 600 | rich widget excluded |
+| Widget eyebrow / action / All header link | 600 → 600 | 600 → 600 | rich widget excluded |
 | Word serif term | 400 → 400 | 400 → 400 | rich widget excluded |
 
 `Type::Label` was incorrectly mapped to REGULAR and its Row family contained
@@ -220,7 +220,9 @@ chips remain regular, as their CSS requires; they are not primary actions.
 
 The audit also replaces the former 700 approximation for widget 600 roles with
 real OFL Semibold instances, and the mislabeled Bitter Medium 500 Word source
-with a separate UI Regular 400 instance. Reader sources stay unchanged. See
+with a separate UI Regular 400 instance. All (…) widget header links also use
+the existing shared 12px semibold role instead of a generic bold scaled face.
+Reader sources stay unchanged. See
 `lib/EpdFont/builtinFonts/source/BookSync-weight-instances.md` for reproducible
 instance parameters and checksums. No render-time buffers or allocations are added. The distinct 12px semibold action face adds one bounded renderer-registry entry at startup, using the existing map, plus static font/family descriptors; no per-screen or per-paint ownership is introduced.
 
