@@ -1,7 +1,6 @@
 #include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Light.h"
-
 #include "booksync/ui/widgets/TimeDrawing.h"
 namespace booksync::widgets {
 TimeCardState Light::lightState(const LightWidget& value) {

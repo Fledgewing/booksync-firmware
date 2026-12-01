@@ -12,9 +12,7 @@ StatsCardState Buddy::buddyState(const BuddyWidget& buddyValue) {
   return buddyValue.state;
 }
 bool Buddy::buddyBoxFits(WidgetBox box) { return !box.textOnly && box.width >= 212 && box.height >= 104; }
-WidgetCell Buddy::buddyRetryCell(WidgetBox box) {
-  return buddyBoxFits(box) ? widgetRetryCell(box) : WidgetCell{};
-}
+WidgetCell Buddy::buddyRetryCell(WidgetBox box) { return buddyBoxFits(box) ? widgetRetryCell(box) : WidgetCell{}; }
 bool Buddy::layoutBuddy(const BuddyWidget& buddyValue, WidgetBox box, BuddyDrawing& out) {
   out = {};
   if (!buddyBoxFits(box)) return false;

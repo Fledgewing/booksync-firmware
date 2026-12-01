@@ -1,6 +1,3 @@
-#include "booksync/ui/WidgetChrome.h"
-#include "booksync/ui/WidgetFocus.h"
-#include "booksync/ui/WidgetCopy.h"
 #include "Bootstrap.h"
 
 #include <BitmapHelpers.h>
@@ -22,6 +19,9 @@
 #include "NativeWord.h"
 #include "booksync/import/Activation.h"
 #include "booksync/services/ServerAdapter.h"
+#include "booksync/ui/WidgetChrome.h"
+#include "booksync/ui/WidgetCopy.h"
+#include "booksync/ui/WidgetFocus.h"
 #include "booksync/ui/WidgetText.h"
 #ifndef SIMULATOR
 #include <esp_mac.h>
@@ -1119,6 +1119,11 @@ class ShellActivity final : public Activity {
                                        StrId::STR_HOME_CONTROL_ROTATE, StrId::STR_SYNC};
     return I18N.get(labels[index < 4 ? index : 0]);
   }
+  void paintActionFocus(Rect rect, WidgetCell cell, int radius) const {
+    const auto f = widgetActionFocus(cell, radius);
+    renderer.drawRoundedRect(rect.x + f.cell.x, rect.y + f.cell.y, f.cell.width, f.cell.height, f.width, f.radius,
+                             true);
+  }
   void controlSymbol(uint8_t index, int x, int y) const {
     if (index == 0) {
       renderer.drawLine(x, y + 4, x + 3, y + 1);
@@ -1175,15 +1180,14 @@ class ShellActivity final : public Activity {
     }
     const auto state = value ? widgets::QuickControls::controlsState(*value) : TimeCardState::Unavailable;
     if (state != TimeCardState::Ready) {
-        deviceMessage(rect, drawing.message, deviceStateText(state, false));
+      deviceMessage(rect, drawing.message, deviceStateText(state, false));
       deviceText(rect, widgetRetryLabel(drawing.retryTarget), tr(STR_RETRY));
       return;
     }
     for (uint8_t i = 0; i < 4; ++i) {
       const auto& c = drawing.actions[i];
       renderer.drawRoundedRect(rect.x + c.x, rect.y + c.y, c.width, c.height, 1, 6, true);
-      if (selected && focusRow == i)
-        renderer.drawRect(rect.x + c.x - 3, rect.y + c.y - 3, c.width + 6, c.height + 6, 2, true);
+      if (selected && focusRow == i) paintActionFocus(rect, c, 6);
       controlSymbol(widgets::QuickControls::symbolIndex(i), rect.x + c.x + c.width - 17, rect.y + c.y + 4);
       const int top = c.height < 60 ? 8 : 18;
       deviceText(rect, {c.x + 4, c.y + top, c.width - 8, 18}, controlLabel(i), UI_10_FONT_ID, EpdFontFamily::BOLD, true,
@@ -1228,7 +1232,7 @@ class ShellActivity final : public Activity {
     renderer.drawLine(ix + 3, iy + 16, ix + 8, iy + 16);
     const auto state = value ? widgets::Light::lightState(*value) : TimeCardState::Unavailable;
     if (state != TimeCardState::Ready && state != TimeCardState::Off) {
-        if (state == TimeCardState::Unsupported && value->hardwareAbsent) {
+      if (state == TimeCardState::Unsupported && value->hardwareAbsent) {
         deviceText(rect, {10, 37, rect.width - 20, 25}, tr(STR_HOME_LIGHT_NONE), UI_10_FONT_ID, EpdFontFamily::BOLD,
                    false, 256);
         deviceText(rect, {10, 68, rect.width - 20, 17}, tr(STR_HOME_LIGHT_READER), SMALL_FONT_ID,
@@ -1241,8 +1245,7 @@ class ShellActivity final : public Activity {
     for (uint8_t i = 0; i < 2; ++i) {
       const auto& c = drawing.actions[i];
       renderer.drawRoundedRect(rect.x + c.x, rect.y + c.y, c.width, c.height, 1, 23, true);
-      if (selected && focusRow == i)
-        renderer.drawRect(rect.x + c.x - 3, rect.y + c.y - 3, c.width + 6, c.height + 6, 2, true);
+      if (selected && focusRow == i) paintActionFocus(rect, c, 23);
       const int x = rect.x + c.x + c.width / 2, y = rect.y + c.y + c.height / 2;
       renderer.drawLine(x - 7, y, x + 7, y, 2, true);
       if (i == 1) renderer.drawLine(x, y - 7, x, y + 7, 2, true);
@@ -1409,7 +1412,8 @@ class ShellActivity final : public Activity {
           std::snprintf(caption, sizeof(caption), tr(STR_HOME_MOON_LIT_FORMAT), unsigned(moon->illumination));
           break;
         case widgets::TimeLine::Next:
-          std::snprintf(caption, sizeof(caption), tr(STR_HOME_MOON_NEXT_FORMAT), moon->nextPhase == 2 ? tr(STR_HOME_MOON_QUARTER) : moonPhase(moon->nextPhase),
+          std::snprintf(caption, sizeof(caption), tr(STR_HOME_MOON_NEXT_FORMAT),
+                        moon->nextPhase == 2 ? tr(STR_HOME_MOON_QUARTER) : moonPhase(moon->nextPhase),
                         unsigned((moon->nextSeconds + 43200) / 86400));
           break;
         case widgets::TimeLine::Stale:
@@ -1422,10 +1426,9 @@ class ShellActivity final : public Activity {
           text = tr(STR_RETRY);
           break;
         default:
-          text = view.viewState == WidgetState::Off        ? stateText(WidgetState::Off)
-                 : view.viewState == WidgetState::NotSaved ? tr(STR_HOME_NOT_SAVED)
-                 : view.viewState == WidgetState::Unsupported
-                     ? stateText(WidgetState::Unsupported)
+          text = view.viewState == WidgetState::Off           ? stateText(WidgetState::Off)
+                 : view.viewState == WidgetState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
+                 : view.viewState == WidgetState::Unsupported ? stateText(WidgetState::Unsupported)
                  : view.viewState == WidgetState::Empty || view.viewState == WidgetState::Known
                      ? (kind == WidgetKind::Clock  ? tr(STR_HOME_CLOCK_EMPTY)
                         : kind == WidgetKind::Moon ? tr(STR_HOME_MOON_EMPTY)
@@ -1536,9 +1539,7 @@ class ShellActivity final : public Activity {
            : kind == WidgetKind::Shelf  ? tr(STR_HOME_SHELF)
                                         : tr(STR_HOME_BROWSE);
   }
-  const char* stateText(WidgetState state) const {
-    return I18N.get(widgetStateCopy(state));
-  }
+  const char* stateText(WidgetState state) const { return I18N.get(widgetStateCopy(state)); }
   void paintNativeLine(int font, int x, int y, const char* text, bool black = true,
                        EpdFontFamily::Style style = EpdFontFamily::REGULAR) const {
     const int height = std::min(renderer.getLineHeight(font), renderer.getTextClipBottom() - y);
@@ -2664,8 +2665,7 @@ class ShellActivity final : public Activity {
       if (d.retryTarget.width) {
         renderer.drawRoundedRect(rect.x + d.retryTarget.x, rect.y + d.retryTarget.y, d.retryTarget.width,
                                  d.retryTarget.height, 1, 6, true);
-        datedText(rect, widgetRetryLabel(d.retryTarget), tr(STR_RETRY),
-                  SMALL_FONT_ID, 192);
+        datedText(rect, widgetRetryLabel(d.retryTarget), tr(STR_RETRY), SMALL_FONT_ID, 192);
       }
       return;
     }
@@ -2707,8 +2707,11 @@ class ShellActivity final : public Activity {
         StrId::STR_MONTH_MAY_SHORT, StrId::STR_MONTH_JUN_SHORT, StrId::STR_MONTH_JUL_SHORT, StrId::STR_MONTH_AUG_SHORT,
         StrId::STR_MONTH_SEP_SHORT, StrId::STR_MONTH_OCT_SHORT, StrId::STR_MONTH_NOV_SHORT, StrId::STR_MONTH_DEC_SHORT};
     if (value->stopKnown)
-      std::snprintf(caption, sizeof(caption), value->stopIsChapter ? tr(STR_HOME_YEAR_AGO_DATE_CHAPTER_FORMAT) : tr(STR_HOME_YEAR_AGO_DATE_STOP_FORMAT), unsigned(value->day),
-                    I18N.get(months[value->month - 1]), int(value->year), static_cast<unsigned long>(value->stop));
+      std::snprintf(
+          caption, sizeof(caption),
+          value->stopIsChapter ? tr(STR_HOME_YEAR_AGO_DATE_CHAPTER_FORMAT) : tr(STR_HOME_YEAR_AGO_DATE_STOP_FORMAT),
+          unsigned(value->day), I18N.get(months[value->month - 1]), int(value->year),
+          static_cast<unsigned long>(value->stop));
     else
       std::snprintf(caption, sizeof(caption), tr(STR_HOME_YEAR_AGO_DATE_FORMAT), unsigned(value->day),
                     I18N.get(months[value->month - 1]), int(value->year));
@@ -2824,8 +2827,7 @@ class ShellActivity final : public Activity {
       if (drawing.retryTarget.width) {
         renderer.drawRoundedRect(rect.x + drawing.retryTarget.x, rect.y + drawing.retryTarget.y,
                                  drawing.retryTarget.width, drawing.retryTarget.height, 1, 6, true);
-        routeText(rect, widgetRetryLabel(drawing.retryTarget),
-                  tr(STR_RETRY));
+        routeText(rect, widgetRetryLabel(drawing.retryTarget), tr(STR_RETRY));
       }
       return;
     }
@@ -2963,8 +2965,7 @@ class ShellActivity final : public Activity {
         std::snprintf(text, sizeof(text), "%s",
                       card->complete ? tr(STR_HOME_STATS_KNOWN_TIME) : tr(STR_HOME_STATS_PARTIAL));
       if (kind == WidgetKind::Streak)
-        paintStatText(font, r.x + 10, r.y + 89 * unit / MainHeight, text, r.width - 20,
-                      160 * unit / MainHeight);
+        paintStatText(font, r.x + 10, r.y + 89 * unit / MainHeight, text, r.width - 20, 160 * unit / MainHeight);
       else if (card->stale || !card->complete)
         // Saved/partial coverage fits beside the value, retaining the chart's
         // full bar geometry instead of shortening it to make another text row.
@@ -2972,7 +2973,8 @@ class ShellActivity final : public Activity {
                       128 * unit / MainHeight);
       if (kind == WidgetKind::Streak && card->stale) {
         std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)card->ageDays);
-        paintStatText(font, r.x + r.width / 2, r.y + 35 * unit / MainHeight, text, r.width / 2 - 10, 128 * unit / MainHeight);
+        paintStatText(font, r.x + r.width / 2, r.y + 35 * unit / MainHeight, text, r.width / 2 - 10,
+                      128 * unit / MainHeight);
       }
       auto& drawing = statsDrawing;
       widgets::Week weekRenderer;
@@ -3326,8 +3328,9 @@ class ShellActivity final : public Activity {
       const char* origin = tr(STR_HOME_WORD_SOURCE);
 #endif
       char attribution[160];
-      std::snprintf(attribution, sizeof(attribution), wordValue->canLookup ? tr(STR_HOME_WORD_ORIGIN_LOOKUP_FORMAT) : "%s",
-                    origin, tr(STR_HOME_WORD_LOOKUP_LINK));
+      std::snprintf(attribution, sizeof(attribution),
+                    wordValue->canLookup ? tr(STR_HOME_WORD_ORIGIN_LOOKUP_FORMAT) : "%s", origin,
+                    tr(STR_HOME_WORD_LOOKUP_LINK));
       wordText(r, drawing.source, attribution, 160);
       if (wordValue->stale) {
         char text[64];
@@ -3431,10 +3434,15 @@ class ShellActivity final : public Activity {
   void buddyOwl(Rect r, WidgetCell owl) const {
     const int stroke = owl.width > 24 ? 3 : 2;
     // The approved i-buddy path, sampled before integer device scaling.
-    static constexpr int16_t outline[][2] = {{400,700}, {300,200}, {900,500}, {1000,444}, {1100,411}, {1200,400}, {1300,411}, {1400,444}, {1500,500}, {2100,200}, {2000,700}, {2040,908}, {2061,1100}, {2062,1275}, {2044,1433}, {2007,1575}, {1950,1700}, {1874,1808}, {1778,1900}, {1662,1975}, {1528,2033}, {1374,2075}, {1200,2100}, {1026,2075}, {872,2033}, {738,1975}, {622,1900}, {526,1808}, {450,1700}, {393,1575}, {356,1433}, {338,1275}, {339,1100}, {360,908}, {400,700}};
+    static constexpr int16_t outline[][2] = {
+        {400, 700},   {300, 200},   {900, 500},   {1000, 444},  {1100, 411},  {1200, 400},  {1300, 411},
+        {1400, 444},  {1500, 500},  {2100, 200},  {2000, 700},  {2040, 908},  {2061, 1100}, {2062, 1275},
+        {2044, 1433}, {2007, 1575}, {1950, 1700}, {1874, 1808}, {1778, 1900}, {1662, 1975}, {1528, 2033},
+        {1374, 2075}, {1200, 2100}, {1026, 2075}, {872, 2033},  {738, 1975},  {622, 1900},  {526, 1808},
+        {450, 1700},  {393, 1575},  {356, 1433},  {338, 1275},  {339, 1100},  {360, 908},   {400, 700}};
     const int x = r.x + owl.x, y = r.y + owl.y;
     for (unsigned i = 1; i < sizeof(outline) / sizeof(outline[0]); ++i)
-      renderer.drawLine(x + outline[i-1][0] * owl.width / 2400, y + outline[i-1][1] * owl.height / 2400,
+      renderer.drawLine(x + outline[i - 1][0] * owl.width / 2400, y + outline[i - 1][1] * owl.height / 2400,
                         x + outline[i][0] * owl.width / 2400, y + outline[i][1] * owl.height / 2400, stroke, true);
     renderer.drawLine(x + 6 * owl.width / 24, y + 10 * owl.height / 24, x + 9 * owl.width / 24,
                       y + 10 * owl.height / 24, stroke, true);
@@ -3461,11 +3469,9 @@ class ShellActivity final : public Activity {
       buddyText(r, drawing.message, tr(STR_HOME_BUDDY_MESSAGE), 128, true, UI_12_FONT_ID);
       char text[96];
       if (buddyValue->seconds < 60)
-        std::snprintf(text, sizeof(text), "%s",
-                      tr(STR_HOME_BUDDY_SUBMINUTE));
+        std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_BUDDY_SUBMINUTE));
       else
-        std::snprintf(text, sizeof(text),
-                      tr(STR_HOME_BUDDY_MINUTES_FORMAT),
+        std::snprintf(text, sizeof(text), tr(STR_HOME_BUDDY_MINUTES_FORMAT),
                       static_cast<unsigned long>(buddyValue->seconds / 60));
       buddyCaption(r, drawing.time, text, 160);
       if (buddyValue->stale) {
@@ -3494,10 +3500,11 @@ class ShellActivity final : public Activity {
     paintWidgetBody(index);
     const auto r = tileRect(index);
     const auto& p = widgets->page().widgets[index];
-    const auto style = widgetFocusStyle(p.kind, widgets->view(index).viewState, widgetBox(index), widgetSelected(index));
+    const auto style = widgetFocusStyle(p.kind, widgets->view(index).viewState, widgetBox(index), widgetSelected(index),
+                                        widgets->page().preset != HomePreset::Custom);
     if (style.cell.width)
-      renderer.drawRoundedRect(r.x + style.cell.x, r.y + style.cell.y, style.cell.width, style.cell.height,
-                               style.width, style.radius, true);
+      renderer.drawRoundedRect(r.x + style.cell.x, r.y + style.cell.y, style.cell.width, style.cell.height, style.width,
+                               style.radius, true);
   }
   void paintWidgetBody(uint8_t index) const {
     const auto r = tileRect(index);

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <gtest/gtest.h>
+
 #include <algorithm>
+
 #include "test/simulator/ApprovedWidgetSamples.h"
 TEST(ApprovedSamples, CapturesPreserveAuthoredEvidence) {
   using namespace approvedWidgetSamples;
@@ -8,7 +10,7 @@ TEST(ApprovedSamples, CapturesPreserveAuthoredEvidence) {
   EXPECT_EQ(std::count(YearMarks.begin(), YearMarks.end(), 0), 9);
   EXPECT_EQ(std::count(YearMarks.begin(), YearMarks.end(), 6), 35);
   EXPECT_EQ(HourMinutes[20], 18);
-  EXPECT_EQ(After18, 64); // Authored label, independent of the drawn sample bars.
+  EXPECT_EQ(After18, 64);  // Authored label, independent of the drawn sample bars.
   EXPECT_EQ(MoonIllumination, 24);
   EXPECT_EQ(MoonNextDays, 3);
   EXPECT_EQ(Glyph, 'A');

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "ApprovedWidgetSamples.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -8,6 +7,7 @@
 #include <cstring>
 #include <filesystem>
 
+#include "ApprovedWidgetSamples.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Highlight.h"
@@ -96,7 +96,8 @@ class Fixture final : public Library {
     std::snprintf(pick.record.identity.data(), pick.record.identity.size(), "native:verified-capture");
     std::snprintf(pick.record.passage.data(), pick.record.passage.size(), "%s", approvedWidgetSamples::Highlight);
     std::snprintf(pick.record.source.data(), pick.record.source.size(), "%s", approvedWidgetSamples::HighlightSource);
-    std::snprintf(pick.record.book.title.data(), pick.record.book.title.size(), "%s", approvedWidgetSamples::HighlightBook);
+    std::snprintf(pick.record.book.title.data(), pick.record.book.title.size(), "%s",
+                  approvedWidgetSamples::HighlightBook);
     pick.record.book.key = {{9, 1, 0, 4}, 2};
     HighlightProjection options;
     options.stale = options.ageKnown = scene == 7;

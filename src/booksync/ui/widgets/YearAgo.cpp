@@ -19,13 +19,15 @@ PersonalCardState YearAgo::datedState(const YearAgoWidget& value) {
   if ((value.secondsKnown && value.seconds / 60 > 9999) || (value.daysKnown && value.days > 9999))
     return PersonalCardState::Oversize;
   if (value.percentKnown && value.percent > 100) return PersonalCardState::Unavailable;
-  if (value.stopKnown && !value.stopIsChapter && value.pages && value.stop > value.pages) return PersonalCardState::Unavailable;
+  if (value.stopKnown && !value.stopIsChapter && value.pages && value.stop > value.pages)
+    return PersonalCardState::Unavailable;
   return PersonalCardState::Ready;
 }
 uint8_t YearAgo::historicalPercent(const YearAgoWidget& value) {
   if (value.percentKnown) return value.percent <= 100 ? value.percent : 255;
-  return value.stopKnown && !value.stopIsChapter && value.pages && value.stop <= value.pages ? uint8_t(uint64_t(value.stop) * 100 / value.pages)
-                                                                     : 255;
+  return value.stopKnown && !value.stopIsChapter && value.pages && value.stop <= value.pages
+             ? uint8_t(uint64_t(value.stop) * 100 / value.pages)
+             : 255;
 }
 bool YearAgo::layoutDated(const YearAgoWidget& value, WidgetBox box, YearAgoDrawing& out) {
   out = {};

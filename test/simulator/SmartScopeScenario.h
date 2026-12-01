@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "PanelCapture.h"
 #include <cstring>
 
 #include "AppCapabilities.h"
 #include "ApprovedWidgetCovers.h"
+#include "PanelCapture.h"
 #include "WidgetScenario.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/services/widgets/BookList.h"
@@ -63,7 +63,8 @@ class Fixture final : public Library {
   CoverReference coverReference(BookKey key) const override {
     const auto rank = key.ordinal % 100;
     const auto source = static_cast<WindowSource>(key.ordinal / 100);
-    const bool rows = source == WindowSource::AlsoReading || source == WindowSource::OnDevice || source == WindowSource::SmartScope;
+    const bool rows =
+        source == WindowSource::AlsoReading || source == WindowSource::OnDevice || source == WindowSource::SmartScope;
     const bool personal = source == WindowSource::WantToRead || source == WindowSource::UpNext;
     return approvedWidgetCovers::reference((personal ? 5 : 1) + (rank + (rows ? 1 : 0)) % 4, key.ordinal + 1);
   }

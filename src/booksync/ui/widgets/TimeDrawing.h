@@ -1,10 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "booksync/ui/WidgetChrome.h"
 #include "booksync/interface/TimeWidgets.h"
+#include "booksync/ui/WidgetChrome.h"
 #include "booksync/ui/WidgetHost.h"
 namespace booksync::widgets {
-enum class TimeLine : uint8_t { Title, Value, Date, TimeSource, TimePhase, Illumination, Next, Stale, State, Retry, GlyphCode, GlyphName, GlyphSource };
+enum class TimeLine : uint8_t {
+  Title,
+  Value,
+  Date,
+  TimeSource,
+  TimePhase,
+  Illumination,
+  Next,
+  Stale,
+  State,
+  Retry,
+  GlyphCode,
+  GlyphName,
+  GlyphSource
+};
 struct TimeMark {
   WidgetCell cell{};
   TimeLine line = TimeLine::Title;
@@ -41,7 +55,8 @@ inline TimeCardState boundedMoonCard(const MoonWidget& timeValue) {
 inline TimeCardState boundedGlyphCard(const GlyphWidget& glyphValue) {
   const auto state = boundedTimeCard(glyphValue.status, sizeof(glyphValue));
   if (state != TimeCardState::Ready) return state;
-  if (glyphValue.codepoint < 65 || glyphValue.codepoint > 90 || glyphValue.issue != GlyphIssue::NoIssue) return TimeCardState::Unavailable;
+  if (glyphValue.codepoint < 65 || glyphValue.codepoint > 90 || glyphValue.issue != GlyphIssue::NoIssue)
+    return TimeCardState::Unavailable;
   return state;
 }
 inline void timeLine(TimeDrawing& out, TimeLine line, int x, int y, int w, int h) {
@@ -56,7 +71,7 @@ inline bool timeFrame(TimeCardStatus status, uint32_t bytes, WidgetBox box, Time
   if (state != TimeCardState::Ready) {
     out.marks[out.count++] = {widgetMessageCell(box, false), TimeLine::State};
     if (state == TimeCardState::Oversize || state == TimeCardState::Unavailable) {
-      out.marks[out.count-1].cell = widgetMessageCell(box, true);
+      out.marks[out.count - 1].cell = widgetMessageCell(box, true);
       out.marks[out.count++] = {widgetRetryCell(box), TimeLine::Retry};
     }
   }

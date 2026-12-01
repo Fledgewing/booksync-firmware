@@ -185,6 +185,25 @@ class Fixture final : public Library {
   inline static timeWidgetScenario::Fixture clock;
   inline static syncWidgetScenario::Fixture sync;
 };
+inline void capture(Fixture& fixture, const char* output, unsigned scene) {
+  if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(72);
+  {
+    RenderLock lock;
+    const unsigned expected = 1 + scene;
+    if (fixture.page.page != scene || fixture.batches != expected || fixture.reads != expected) {
+      LOG_ERR("BSW", "Composed scene %u batch=%u reads=%u", scene, fixture.batches, fixture.reads);
+      std::fflush(nullptr);
+      std::_Exit(73);
+    }
+    std::filesystem::create_directories(output);
+    const char* names[] = {"overview-home", "overview-library", "overview-stats"};
+    const auto path = std::filesystem::path(output) / (std::string(names[scene]) + ".pgm");
+    FILE* file = std::fopen(path.c_str(), "wb");
+    if (!file) std::_Exit(74);
+    panelCapture::write(file, renderer);
+    std::fclose(file);
+  }
+}
 inline bool tick() {
   const char* output = std::getenv("BOOKSYNC_HOME_PARITY_CAPTURES");
   if (!output) return false;
@@ -196,9 +215,23 @@ inline bool tick() {
     approvedWidgetCovers::load(0, 1);
     approvedWidgetCovers::load(1, 8);
     fixture.configure(scene);
-    if (!mappedInputManager.hasTouch()) fixture.requestHomePage(scene);
     fixture.batches = fixture.reads = 0;
     showHomeScene(renderer, mappedInputManager, fixture);
+  }
+  if (!mappedInputManager.hasTouch()) {
+    // Reach each real page through the same button focus/page navigation as
+    // the device, rather than relabelling a page-zero fixture.
+    if (frame >= 12 && fixture.page.page < scene)
+      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+    if (frame < 100) return true;
+    capture(fixture, output, scene);
+    frame = 0;
+    if (++scene == 3) {
+      LOG_INF("BSW", "BookSync Home parity PASS: three Classic pages through real button navigation");
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
+    return true;
   }
   const int bottom = renderer.getScreenHeight() - 22;
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
@@ -206,18 +239,24 @@ inline bool tick() {
   if (mappedInputManager.hasTouch() && scene && (frame == 12 || (scene == 2 && frame == 22))) {
     const int page = frame == 22 ? 2 : 1;
     const int x = header.x + header.width - 49 + page * 16, y = header.y + 37;
+#if CROSSINK_APP_CAP_TOUCH
     mappedInputManager.simulatorInjectTouchDown(x, y);
     mappedInputManager.simulatorInjectTouchRelease(x, y);
+#endif
   }
   if (frame < 45) return true;
   if (frame == 46 && scene) {
+#if CROSSINK_APP_CAP_TOUCH
     mappedInputManager.simulatorInjectTouchDown(renderer.getScreenWidth() - 35, bottom);
     mappedInputManager.simulatorInjectTouchRelease(renderer.getScreenWidth() - 35, bottom);
+#endif
     return true;
   }
   if (frame == 50 && scene == 2) {
+#if CROSSINK_APP_CAP_TOUCH
     mappedInputManager.simulatorInjectTouchDown(280, bottom);
     mappedInputManager.simulatorInjectTouchRelease(280, bottom);
+#endif
     return true;
   }
   if (frame > 45 && frame < 55) return true;
@@ -233,26 +272,14 @@ inline bool tick() {
     }
     return true;
   }
-  if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(72);
-  {
-    RenderLock lock;
-    const unsigned expected = mappedInputManager.hasTouch() ? 1 + scene : 1;
-    if (fixture.page.page != scene || fixture.batches != expected || fixture.reads != expected) {
-      LOG_ERR("BSW", "Composed scene %u batch=%u reads=%u", scene, fixture.batches, fixture.reads);
-      std::fflush(nullptr);
-      std::_Exit(73);
-    }
-    std::filesystem::create_directories(output);
-    const char* names[] = {"overview-home", "overview-library", "overview-stats"};
-    const auto path = std::filesystem::path(output) / (std::string(names[scene]) + ".pgm");
-    FILE* file = std::fopen(path.c_str(), "wb");
-    if (!file) std::_Exit(74);
-    panelCapture::write(file, renderer);
-    std::fclose(file);
-  }
+  capture(fixture, output, scene);
   if (!mappedInputManager.hasTouch()) {
     frame = 0;
-    if (++scene == 3) { LOG_INF("BSW", "BookSync Home parity PASS: three Classic composed pages"); std::fflush(nullptr); std::_Exit(0); }
+    if (++scene == 3) {
+      LOG_INF("BSW", "BookSync Home parity PASS: three Classic composed pages");
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
     return true;
   }
   if (scene) return true;

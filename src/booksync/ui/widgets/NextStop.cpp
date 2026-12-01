@@ -3,9 +3,7 @@
 #include "booksync/ui/widgets/NextStop.h"
 namespace booksync::widgets {
 bool NextStop::routeBoxFits(WidgetBox box) { return !box.textOnly && box.width >= 350 && box.height >= 104; }
-WidgetCell NextStop::routeRetryCell(WidgetBox box) {
-  return routeBoxFits(box) ? widgetRetryCell(box) : WidgetCell{};
-}
+WidgetCell NextStop::routeRetryCell(WidgetBox box) { return routeBoxFits(box) ? widgetRetryCell(box) : WidgetCell{}; }
 RouteCardState NextStop::routeState(const NextStopWidget& routeValue) {
   if (routeValue.bytes > sizeof(routeValue)) return RouteCardState::Oversize;
   if (routeValue.bytes != sizeof(routeValue) || routeValue.state > RouteCardState::Oversize)

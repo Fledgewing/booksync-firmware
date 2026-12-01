@@ -10,8 +10,9 @@ StatsCardState Battery::batteryCardState(const BatteryWidgetValue& batteryValue)
     return StatsCardState::Unavailable;
   if (batteryValue.state == StatsCardState::Ready) {
     if (!batteryValue.percentage && ((batteryValue.usualSeconds.known && batteryValue.usualSeconds.value) ||
-        (batteryValue.readingRemaining.known && batteryValue.readingRemaining.value) ||
-        (batteryValue.standbyRemaining.known && batteryValue.standbyRemaining.value))) return StatsCardState::Unavailable;
+                                     (batteryValue.readingRemaining.known && batteryValue.readingRemaining.value) ||
+                                     (batteryValue.standbyRemaining.known && batteryValue.standbyRemaining.value)))
+      return StatsCardState::Unavailable;
     if (batteryValue.lastChargeLocalKnown &&
         (batteryValue.lastChargeWeekday > 6 || batteryValue.lastChargeHour > 23 || batteryValue.lastChargeMinute > 59))
       return StatsCardState::Unavailable;
@@ -27,9 +28,14 @@ StatsCardState Battery::batteryCardState(const BatteryWidgetValue& batteryValue)
   }
   return batteryValue.state;
 }
-bool Battery::batteryBoxFits(WidgetBox box) { if(box.textOnly)return false;
-  if(box.spanW || box.spanH){if(box.spanW==2 && box.spanH==2)return box.width>=440 && box.height>=216;if(box.spanW!=1 || box.spanH!=1)return false;}
-  return box.width>=212 && box.height>=104; }
+bool Battery::batteryBoxFits(WidgetBox box) {
+  if (box.textOnly) return false;
+  if (box.spanW || box.spanH) {
+    if (box.spanW == 2 && box.spanH == 2) return box.width >= 440 && box.height >= 216;
+    if (box.spanW != 1 || box.spanH != 1) return false;
+  }
+  return box.width >= 212 && box.height >= 104;
+}
 WidgetCell Battery::batteryRetryCell(WidgetBox box) {
   return batteryBoxFits(box) ? widgetRetryCell(box) : WidgetCell{};
 }
@@ -37,7 +43,7 @@ bool Battery::layoutBattery(const BatteryWidgetValue& batteryValue, WidgetBox bo
   out = {};
   if (!batteryBoxFits(box)) return false;
   out.title = {10, 6, box.width - 42, 18};
-  out.expanded = box.spanW ? box.spanW==2 && box.spanH==2 : box.width>=440 && box.height>=216;
+  out.expanded = box.spanW ? box.spanW == 2 && box.spanH == 2 : box.width >= 440 && box.height >= 216;
   const auto state = batteryValue.bytes ? batteryCardState(batteryValue) : StatsCardState::Unavailable;
   if (state == StatsCardState::Ready) {
     out.gauge = {10, 40, 42, 17};

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "ApprovedWidgetSamples.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -9,6 +8,7 @@
 #include <ctime>
 #include <filesystem>
 
+#include "ApprovedWidgetSamples.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Achievements.h"

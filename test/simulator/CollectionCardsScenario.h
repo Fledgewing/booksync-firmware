@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "PanelCapture.h"
 #include <I18n.h>
 #include <Utf8.h>
 
 #include <cstring>
 
 #include "AppCapabilities.h"
+#include "PanelCapture.h"
 #include "WidgetScenario.h"
 #include "booksync/services/widgets/Collections.h"
 #include "booksync/services/widgets/Continue.h"

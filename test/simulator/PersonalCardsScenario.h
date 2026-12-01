@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "PanelCapture.h"
 #include "AppCapabilities.h"
 #include "ApprovedWidgetCovers.h"
 #include "BookListScenario.h"
+#include "PanelCapture.h"
 #include "WidgetScenario.h"
 #include "booksync/services/widgets/PersonalWidgets.h"
 #include "booksync/ui/CompactGrid.h"
@@ -85,7 +85,9 @@ class Fixture final : public Library {
     requestBatch(savedBatch);
     return CommandStatus::Accepted;
   }
-  CoverReference coverReference(BookKey book) const override { return approvedWidgetCovers::reference(5 + book.ordinal % 4, book.ordinal + 1); }
+  CoverReference coverReference(BookKey book) const override {
+    return approvedWidgetCovers::reference(5 + book.ordinal % 4, book.ordinal + 1);
+  }
   bool readCover(CoverReference ref, CoverBitmap& out) const override {
     ++coverCopies;
     return approvedWidgetCovers::copy(5 + (ref.id - 1) % 4, out);
@@ -232,9 +234,10 @@ inline bool tick() {
       int topInset, rightInset, bottomInset, leftInset;
       renderer.getOrientedViewableTRBL(&topInset, &rightInset, &bottomInset, &leftInset);
       const uint8_t widget = cycle == 9 ? 1 : 0;
-      const auto box = CompactGrid::forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset,
-                                                 rightInset, bottomInset, leftInset, fixture.page.cols, fixture.page.rows)
-                           .compactTile(fixture.page.widgets[widget]);
+      const auto box =
+          CompactGrid::forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset, rightInset,
+                                    bottomInset, leftInset, fixture.page.cols, fixture.page.rows)
+              .compactTile(fixture.page.widgets[widget]);
       const int x = box.x + (cycle == 9   ? 100
                              : cycle == 8 ? box.width - 116
                                           : box.width - 46),

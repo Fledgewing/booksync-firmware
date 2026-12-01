@@ -31,7 +31,9 @@ inline void load(uint8_t first, uint8_t count) {
       auto* gray = std::fopen(grayPath, "rb");
       if (!gray) std::_Exit(135);
       unsigned width = 0, height = 0;
-      if (std::fscanf(gray, "P5\n%u %u\n255\n", &width, &height) != 2 || !width || !height || width > booksync::CoverWidth || height > booksync::CoverHeight) std::_Exit(136);
+      if (std::fscanf(gray, "P5\n%u %u\n255\n", &width, &height) != 2 || !width || !height ||
+          width > booksync::CoverWidth || height > booksync::CoverHeight)
+        std::_Exit(136);
       auto& bitmap = bitmaps[i];
       bitmap.width = width;
       bitmap.height = height;

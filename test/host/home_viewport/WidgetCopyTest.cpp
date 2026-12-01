@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+
 #include "booksync/ui/WidgetCopy.h"
 TEST(WidgetCopy, EveryWidgetUsesCompleteSharedOffAndUnsupportedReasons) {
   using namespace booksync;

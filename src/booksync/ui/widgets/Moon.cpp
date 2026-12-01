@@ -3,7 +3,9 @@
 #include "booksync/ui/widgets/Moon.h"
 namespace booksync::widgets {
 WidgetCell Moon::shadowRow(const MoonWidget& value, int16_t radius, int16_t y) {
-  if (radius <= 0 || y < -radius || y > radius || value.terminator < -1000 || value.terminator > 1000 || value.fraction >= 1000) return {};
+  if (radius <= 0 || y < -radius || y > radius || value.terminator < -1000 || value.terminator > 1000 ||
+      value.fraction >= 1000)
+    return {};
   int half = radius;
   while (half * half + y * y > radius * radius) --half;
   if (value.terminator == -1000) return {};

@@ -22,3 +22,13 @@ def check_hero_cover(path):
     assert len(runs) == 6, ('A NOVEL must retain six separate letters', runs)
     assert runs[1][0] - runs[0][1] >= 3, 'A NOVEL lost its word gap'
     assert all(end - start >= 3 for start, end in runs), 'cover letters collapsed into dots'
+
+
+def check_small_cover_panel(path, box):
+    """A real thumbnail must retain coverage grays; a rejected cache is BW only."""
+    magic, dimensions, maximum, pixels = path.read_bytes().split(b'\n', 3)
+    assert (magic, dimensions, maximum) == (b'P5', b'480 800', b'255')
+    x0, y0, x1, y1 = box
+    levels = {pixels[y*480+x] for y in range(y0,y1) for x in range(x0,x1)}
+    assert levels <= {0,96,200,255}, ('unexpected panel palette',levels)
+    assert {0,96,200,255} <= levels, 'small cover lost area coverage or prepared cache was rejected'

@@ -1,8 +1,7 @@
 #include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "booksync/ui/widgets/Word.h"
-
 #include "booksync/interface/BoundedText.h"
+#include "booksync/ui/widgets/Word.h"
 namespace booksync::widgets {
 StatsCardState Word::wordCardState(const WordWidget& wordValue) {
 #if BOOKSYNC_WIDGET_WORD
@@ -22,9 +21,7 @@ bool Word::wordBoxFits(WidgetBox box) { return !box.textOnly && box.width >= 212
 WidgetCell Word::wordLookupCell(WidgetBox box) {
   return wordBoxFits(box) ? WidgetCell{10, 74, box.width - 20, 26} : WidgetCell{};
 }
-WidgetCell Word::wordRetryCell(WidgetBox box) {
-  return wordBoxFits(box) ? widgetRetryCell(box) : WidgetCell{};
-}
+WidgetCell Word::wordRetryCell(WidgetBox box) { return wordBoxFits(box) ? widgetRetryCell(box) : WidgetCell{}; }
 bool Word::layoutWord(const WordWidget& wordValue, WidgetBox box, WordDrawing& out) {
   out = {};
   if (!wordBoxFits(box)) return false;

@@ -1,7 +1,6 @@
 #include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/QuickControls.h"
-
 #include "booksync/ui/widgets/TimeDrawing.h"
 namespace booksync::widgets {
 TimeCardState QuickControls::controlsState(const QuickControlsWidget& value) {
