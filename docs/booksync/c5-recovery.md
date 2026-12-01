@@ -54,15 +54,16 @@ Explicit Getting started and Upgrade news entries remain available in Settings.
 The connection action reuses the existing Library service picker; Review upgrade
 reuses the existing B2 presentation and sync intent.
 
-## Current review and validation (font weight included, stacked on #130)
+## Current review and validation (native small-font #130 stack)
 
-Latest build-policy verification: [strict C5 compiler frames](c5-strict-frames.md).
-It preserves the gallery below and records current firmware sizes after keeping
-the five owned strict units outside C3 LTO.
+The [strict C5 compiler-frame fix](c5-strict-frames.md) and the Index target
+source registration remain intact. Fresh captures and the stricter calibrated
+weight audit supersede the earlier all-match verdict; the five density misses
+and before/after crops are documented in the complete row review.
 
 The current strict audit applies `/Users/temporalis/booksync-review/acceptance.md`,
 including its 12-01 font-weight rule. Weight is explicitly judged on every row.
-**Visual counts: 12 matches, 0 differs, 0 blocked**.
+**Visual counts: 7 matches, 5 differs, 0 blocked**.
 All twelve states are reachable through the production Library, service, store
 and input routing. See [the complete row review](c5-parity-review.md).
 
@@ -72,15 +73,15 @@ not exist there), and live Pro/X3/Classic captures. Reset/card-failure evidence
 is synthetic; no fixture Library supplies scenes or successful operations.
 
 The parity-capture code and all three native binaries are
-`d6429a89bb9085750022d4a83a62f3eb5bff5009`, stacked on unmerged #130
-`e77f6b391ef2704ff6dd65a63570fd94505c23a0`. Later
+`47e29c34d299c9ce0e109f38a18004ae8f5525ae`, stacked on unmerged #130
+`b09a6e2f8f94dcfca86260a100d81e126968fbf0`. Later
 documentation-only commits leave application/library sources and assets
 unchanged. Recovery service prerequisites from #116 are included because #130
 does not contain them. SDK and Orbify pins are unchanged.
 
 Focused validation passes: 19 recovery/store and 10 shared-button host tests;
 UI/server boundaries (including 23 rejection tests, isolated UI compile/link
-and two offline stub boots); four font-subset/weight checks; shared component
+and two offline stub boots); five font-subset/weight checks; shared component
 geometry and actual row/action weight pixels on all three profiles;
 and 8 live recovery scenario modes plus 4 normal-reboot checks per profile.
 Nine additional modes per profile cover four Storage capacities and five modal
@@ -94,13 +95,13 @@ black/white working buffer.
 All three physical-target builds (default, x4-pro, x4-classic) and unchanged
 partition/map/retired-writer/emitted C5 frame gates pass. No device was accessed.
 
-| Weight-audit image (`d6429a89`, includes #130) | Binary bytes | Free app-slot bytes | Linked static RAM |
+| Current image (includes #130 b09) | Binary bytes | Free app-slot bytes | Linked static RAM |
 | --- | ---: | ---: | ---: |
-| C3 / X3–X4 | 6,397,488 | 156,112 | 93,060 |
-| X4 Pro | 6,303,776 | 249,824 | 154,592 |
-| X4 Classic | 6,017,536 | 536,064 | 150,896 |
+| X3/C3 | 6,399,888 | 153,712 | 93,068 |
+| X4 Pro | 6,369,296 | 184,304 | 154,888 |
+| X4 Classic | 6,083,008 | 470,592 | 151,192 |
 
-The X3 reserve requirement remains 131,072 bytes: **25,040 bytes above the gate**.
+The unchanged X3 floor is 131,072 B; the current image is **22,640 B above** it.
 
 Emitted service/runtime/store/recovery-screen/Storage-screen frames pass their
 unchanged 256/256/512/1,024/1,024-byte gates. These are per-function compiler

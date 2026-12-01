@@ -1,51 +1,52 @@
-# C5 strict visual and font-weight review
+# C5 audit after native small-font rebase
 
-**12 matches / 0 differs / 0 blocked** across twelve rows on Pro, X3 and Classic. This review applies the updated 12-01 acceptance: font **weight is a difference**; only face/glyph shape is exempt. Annotations are outside screen content, and shared screens are judged in the actual stack.
+**7 matches / 5 differs / 0 blocked**, twelve rows reviewed on Pro, X3 and Classic under the current acceptance.md. Font weight is evaluated using the calibrated density rule at 14px and above; below 14px, the source/native role table decides class.
 
-Evidence: `/Users/temporalis/booksync-review/captures/all/pr122/index.html`. Every image-bound verdict is in `reviews.json`; `validation/visual-review.md` gives row-specific notes. Three review sheets show all 36 pairs. No uncertain or unreviewed row is counted as a match.
+Capture/build source: `47e29c34d299c9ce0e109f38a18004ae8f5525ae`. Stacked on unmerged #130 `b09a6e2f8f94dcfca86260a100d81e126968fbf0`. The prior owner gallery is preserved at `/Users/temporalis/booksync-review/captures/all/pr122-before-b09-6be10474/`.
 
-## Source and shared code
-
-- Tested firmware/native source: `d6429a89bb9085750022d4a83a62f3eb5bff5009`.
-- Unmerged #130 stack: `e77f6b391ef2704ff6dd65a63570fd94505c23a0`.
-- PR #129 tool: `ab56eca3f75e9fea8970969e069369e2350bcf36`, actual path `tools/parity/`.
-- Mockup: Orbify `docs/design/booksync-firmware/mockups.html`, pinned at `c8c514c5feb7a77d5e68748cb1677024d670465d`; blob `4ddbc28a75f91084af18c7addcf9b5ad9f589285` equals the current source.
-- Before: freshly built exact #130 Home baseline; that base has no C5 route. No before-state screen is fabricated.
-
-Shared components, font assets and font IDs are identical to #130. Recovery uses the shared row/action painters; no local weight override exists. Summary, diagnostics and upgrade-news inherit Bold 700 row titles, including X3 prefixes, while trailing values remain Regular 400. The font inventory classifies the inherited renamed/new assets without changing typography. The #116 service prerequisite remains included because #130 does not contain it. Later documentation-only commits leave application/library sources and assets unchanged.
-
-## Weight evidence
-
-- `validation/mockup-weights.json`: computed CSS roles and body line counts for every one of the 36 device frames.
-- `validation/native-role-assets.json`: actual font-source OS/2 weights for eighteen C5 role assets; 700 bold and 400 regular.
-- Fresh shared-kit runs on all three profiles verify role selection, registered glyphs and painted row/action pixels (B ink: row 85, action 73). Geometry and focus checks also pass.
-- Actual C5 frames were reviewed for every heading, eyebrow, label, value and action. Boldness is not waived as a face difference. These twelve screens contain no widget-specific 600 or Word-term roles.
+Fresh gallery: `/Users/temporalis/booksync-review/captures/all/pr122/index.html`. `reviews.json` binds every judgment to all displayed image hashes. The #129 generator is unchanged at ab56eca3 (`tools/parity/`); Orbify source is pinned at c8c514c5, with the current mockup file still equal to blob 4ddbc28a75f91084af18c7addcf9b5ad9f589285. Before-navigation frames come from a newly built exact #130 baseline.
 
 ## Every row
 
-| Row | Result | Body lines: source = native, Pro/Classic | Weight check on all profiles |
-| --- | --- | --- | --- |
-| crash-summary | matches | 2 | Rows 700, values 400; heading/eyebrow/actions 700; body/footer 400. |
-| crash-empty | matches | 2 | heading/eyebrow/actions 700; body/footer 400. |
-| diagnostics | matches | 2 | Rows 700, values 400; heading/eyebrow/actions 700; body/footer 400. |
-| export-confirm | matches | 3 | heading/eyebrow/actions 700; body/footer 400. |
-| export-progress | matches | 1 | heading/eyebrow/actions 700; body/footer 400. |
-| export-done | matches | 2 | heading/eyebrow/actions 700; body/footer 400. |
-| export-failed | matches | 2 | heading/eyebrow/actions 700; body/footer 400. |
-| recovery-start | matches | 3 | heading/eyebrow/actions 700; body/footer 400. |
-| report-clear | matches | 2 | heading/eyebrow/actions 700; body/footer 400. |
-| first-run | matches | 2 | heading/eyebrow/actions 700; body/footer 400. |
-| upgrade-news | matches | 2 | Rows 700, values 400; heading/eyebrow/actions 700; body/footer 400. |
-| recovery-active | matches | 2 | heading/eyebrow/actions 700; body/footer 400. |
+| Row | Prior → current verdict | Current cause |
+| --- | --- | --- |
+| crash-summary | matches → matches | Copy, values, focus, body lines, clipping and measured roles pass. |
+| crash-empty | matches → matches | Copy, values, focus, body lines, clipping and measured roles pass. |
+| diagnostics | matches → differs | pro 'Save' 0.787x |
+| export-confirm | matches → matches | Copy, values, focus, body lines, clipping and measured roles pass. |
+| export-progress | matches → matches | Copy, values, focus, body lines, clipping and measured roles pass. |
+| export-done | matches → differs | pro 'Done' 0.747x |
+| export-failed | matches → differs | pro 'Try' 0.693x; x3 'Try' 0.778x; classic 'Try' 0.791x |
+| recovery-start | matches → matches | Copy, values, focus, body lines, clipping and measured roles pass. |
+| report-clear | matches → matches | Copy, values, focus, body lines, clipping and measured roles pass. |
+| first-run | matches → differs | pro 'Use' 0.744x |
+| upgrade-news | matches → matches | Copy, values, focus, body lines, clipping and measured roles pass. |
+| recovery-active | matches → differs | pro 'Home' 0.760x |
 
-All titles remain one line. Content, sample values, order, controls, initial focus and legibility match. No clipping, omitted controls or lost copy was found. Full-size checks additionally cover X3 summary, Classic diagnostics and Pro upgrade-news.
+The new hinted caption, Back and trailing-value faces introduce no clipped text, missing controls, changed focus or changed Pro/Classic body line count. The five changed verdicts come from the calibrated action-word density test, not from a new hinted-role regression. Each failing native word crop is byte-identical before and after this rebase; the shared action face remains 16px/700 and is unchanged in #130. A verified 700 source face alone is not used to waive a measured ratio below 0.8.
 
-Applied only the coordinator allowances: face/glyph shape, proportional X3 528×792 reflow, thin-rule/panel tone treatment and offsets up to 4px. Native images retain their actual dimensions and palette. Pro/Classic body line counts and all font weights are explicitly judged.
+## Verdict-change crops
 
-## Remaining differing rows
+| Row | Pro before crop | Pro after crop |
+| --- | --- | --- |
+| diagnostics | `/Users/temporalis/booksync-review/captures/all/pr122/validation/verdict-changes/diagnostics-pro-before.png` | `/Users/temporalis/booksync-review/captures/all/pr122/validation/verdict-changes/diagnostics-pro-after.png` |
+| export-done | `/Users/temporalis/booksync-review/captures/all/pr122/validation/verdict-changes/export-done-pro-before.png` | `/Users/temporalis/booksync-review/captures/all/pr122/validation/verdict-changes/export-done-pro-after.png` |
+| export-failed | `/Users/temporalis/booksync-review/captures/all/pr122/validation/verdict-changes/export-failed-pro-before.png` | `/Users/temporalis/booksync-review/captures/all/pr122/validation/verdict-changes/export-failed-pro-after.png` |
+| first-run | `/Users/temporalis/booksync-review/captures/all/pr122/validation/verdict-changes/first-run-pro-before.png` | `/Users/temporalis/booksync-review/captures/all/pr122/validation/verdict-changes/first-run-pro-after.png` |
+| recovery-active | `/Users/temporalis/booksync-review/captures/all/pr122/validation/verdict-changes/recovery-active-pro-before.png` | `/Users/temporalis/booksync-review/captures/all/pr122/validation/verdict-changes/recovery-active-pro-after.png` |
 
-| Row | Cause |
-| --- | --- |
-| None | No non-exempt difference found. |
+All affected profiles, word-only crops, ratios, source crops and exact equality checks are in `validation/verdict-changes.json` and `validation/weight-density/measurements.json`. Density uses tight foreground ink bounds, 50%-gray binarization and polarity normalization for white labels. Geometry-frame selection and crop coordinates are retained; representative first words are compared without rescaling.
 
-See [the implementation receipt](c5-recovery.md) for focused tests, all three firmware builds, reserve/frame gates, Storage behavior and the hardware follow-up. No devices, merges, releases or other PR-branch edits were performed.
+## Shared-font follow-up for #130
+
+The remaining density misses are in the existing main 16px action family, not C5 local styling. Keep the role at 16px/700 and improve its native rasterization to meet the calibrated 0.8 threshold for Save, Done, Try, Use and Home, including white-on-black Pro text. The generator entries/assets are `booksync_label_bold` and `booksync_label_compact_bold` in `lib/EpdFont/scripts/convert-builtin-fonts.sh` and the corresponding generated headers. Applying the native MONO hinting used by the new small roles is the concrete shared-font candidate to validate; regenerate through the official converter, retain size/weight/focus, then recheck word density, wrapping and reserves on all consumers. No local C5 emboldening, font-size override or shared-asset replacement is introduced here. #130 was not edited.
+
+The optional calibration clarification was not required to continue the audit: pending clarification, the conservative <0.8 rule is applied. This is not a claim that a regular face was selected for the labels.
+
+## Other checks and scope
+
+All 36 device/state pairs were visually inspected on three sheets, with original-pixel views and word crops for the measured roles. Sub-14px captions use the matching source/native regular/bold role class. No new C5 implementation regression was found. App components, font assets/IDs and focus code remain identical to #130; the only new integration change classifies inherited font inputs. Git found no patch-equivalent #122 commits already present upstream to drop.
+
+The C5 strict-frame and Index registrations remain intact. Focused host, frame, font and native live scenarios pass; current three-profile firmware and reserve evidence is under `validation/hinted-build/`. Final firmware values are recorded in the implementation receipt.
+
+Combined captures were not regenerated: this is the owner-PR audit, with #130 stacked. A future combined build must be pixel-identical to these owner captures except explained intentional cross-PR changes, per acceptance.md. No other feature branch was edited, no merge or release was made, and no device was touched.
