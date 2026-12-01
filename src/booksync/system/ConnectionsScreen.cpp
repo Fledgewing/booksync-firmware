@@ -48,18 +48,13 @@ class ConnectionsActivity final : public Activity {
     }
     return view.scene == S::WifiPassword || view.scene == S::WifiJoining ? view.network.data() : I18N.get(copy().body);
   }
-  int detailsTop() const {
-    const auto f = frame();
-    int y = f.content().y;
-    y += kit::paragraphHeight(renderer, f, f.content().width, I18N.get(copy().cap), kit::Type::Caption) + f.unit(8);
-    y += kit::paragraphHeight(renderer, f, f.content().width, I18N.get(copy().title), kit::Type::Title) + f.unit(16);
-    // Dynamic network sentences have at most one bounded SSID. Measure and draw
-    // share the same 192-byte scratch, smaller than the embedded stack limit.
+  kit::Flow contentFlow() const {
+    // Reuse the existing bounded SSID sentence scratch for shared measurement.
     char text[192];
     formatBody(text, sizeof(text));
-    y += kit::paragraphHeight(renderer, f, f.content().width, text) + f.unit(22);
-    return y;
+    return kit::flow(renderer, frame(), I18N.get(copy().title), text);
   }
+  int detailsTop() const { return contentFlow().rowsY; }
   void formatBody(char* out, size_t size) const {
     if (view.scene == S::WifiSave || view.scene == S::WifiReady || view.scene == S::WifiForget)
       std::snprintf(out, size, I18N.get(copy().body), view.network.data());
@@ -511,16 +506,14 @@ class ConnectionsActivity final : public Activity {
     renderer.clearScreen();
     const auto f = frame();
     kit::header(renderer, f, tr(STR_CONNECTIONS));
-    int y = f.content().y;
-    y = kit::paragraph(renderer, f, Rect{f.content().x, y, f.content().width, f.unit(60)}, I18N.get(copy().cap),
-                       kit::Type::Caption) +
-        f.unit(8);
-    y = kit::paragraph(renderer, f, Rect{f.content().x, y, f.content().width, f.unit(120)}, I18N.get(copy().title),
-                       kit::Type::Title) +
-        f.unit(16);
+    const auto flow = contentFlow();
+    kit::paragraph(renderer, f, Rect{f.content().x, f.content().y, f.content().width, f.unit(60)}, I18N.get(copy().cap),
+                   kit::Type::Section);
+    kit::paragraph(renderer, f, Rect{f.content().x, flow.titleY, f.content().width, f.unit(120)},
+                   I18N.get(copy().title), kit::Type::Title);
     char text[192];
     formatBody(text, sizeof(text));
-    kit::paragraph(renderer, f, Rect{f.content().x, y, f.content().width, f.unit(160)}, text);
+    kit::paragraph(renderer, f, Rect{f.content().x, flow.bodyY, f.content().width, f.unit(160)}, text);
     for (unsigned i = 0; i < rows(); ++i) {
       const char* label = "";
       const char* value = "";

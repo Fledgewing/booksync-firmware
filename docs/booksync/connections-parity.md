@@ -80,3 +80,13 @@ Done focused on button readers. The focused scenario presses Select through
 Turn on → Check → Done using the production activity and worker.
 On hardware, also check these initial actions and the Connect, Save and Choose
 markers while moving through network and relay rows; no cache reset is needed.
+
+
+The Connections branch is stacked on typography PR #130 at
+`edfb5e60069af71790bc743aa3d71559270253e4`. It preserves the Connections
+controllers, network admission and input behavior, and uses the shared Flow
+and tracked section caption roles for measurement and painting. Strict review
+now records all non-font visual differences, including fixture values and QR
+illustration/link differences, instead of treating those as matching rows.
+Hardware follow-up remains Settings → Connections: compare caption/title/body
+spacing, list and keyboard offsets, and Check/Cancel placement after pairing.
