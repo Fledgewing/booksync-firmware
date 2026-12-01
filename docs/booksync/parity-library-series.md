@@ -151,3 +151,10 @@ gallery and PR body. No device access is part of this verification.
 The five Series page states now place Download card heading ink alongside the icon instead of 12px above it. Saved/unknown helpers use the shared regular body face rather than the small caption face; ready/offline/incomplete retain their approved small caption. Count icons use the heading's 30px inset. Review destination values share the other file-value rows' right inset and spacing, measured using the rendered text width, and retain the same bottom divider.
 
 Focused Series capture checks examine actual rendered heading/helper ink, Count icon position and Destination right alignment on every profile, in addition to the unchanged strict geometry/focus/state checks. Verify manually on X3, Pro and Classic by opening those five Series states, Count (valid/invalid) and Review: card headings align with the icon, saved-state helper copy is body sized, Count icons align with the title, and Destination aligns with the file values. No cache reset is needed. No devices were accessed for this fix.
+
+
+### Native small-text stack (12-01)
+
+Stacked on #130 `b09a6e2f8f94dcfca86260a100d81e126968fbf0`. Preserve its native hinted small faces, Clock/WidgetCount roles, native resolver and probe contracts. Series retains Regular 400 count entry, Medium 500 cover captions and explicit centered actions. Both cached-cover and numbered-placeholder gray replay paths remain active.
+
+Strict inspection found a pre-existing lowercase “size unknown” caption in preview, offline preview, ten-book preview and review. The Series-specific translation now uses the specimens’ “Size unknown”; generated translations come from the ordinary generator. The focused Series capture check rejects the old capitalization. Verify those four states on Pro, Classic and X3 for the complete caption and retained focus; no cache reset is needed.

@@ -14,6 +14,8 @@
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
+- Series preview and review labels preserve the approved “Size unknown” wording.
+
 
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
 - Series download cards restore the approved heading inset and saved-state helper size; count dialog icons align with their headings and review destinations align to the right.

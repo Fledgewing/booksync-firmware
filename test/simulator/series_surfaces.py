@@ -57,6 +57,9 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
                            b['y'] < a['y'] + a['height'])
                 assert not overlap, (geometry.name, a, b)
         assert not any(' bytes' in b['text'] for b in boxes if b['layer'] == 1), geometry.name
+        for box in boxes:
+            if box['text'].casefold() == 'size unknown':
+                assert box['text'] == 'Size unknown', (geometry.name, 'specimen label capitalization', box)
     notice = json.loads((out/'series-incomplete-notice.geometry.json').read_text())
     warning = ' '.join(b['text'] for b in notice if b['layer'] == 1 and b['text'] not in ('Back', '› Back'))
     assert warning == 'Saved membership incomplete · Refresh the catalog before downloading', warning
