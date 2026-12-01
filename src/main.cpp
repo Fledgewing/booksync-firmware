@@ -294,6 +294,12 @@ EpdFontFamily booksyncDialogFamily =
 EpdFont booksyncSurfaceButtonBold(&booksync_surface_button_bold);
 EpdFontFamily booksyncSurfaceButtonFamily = EpdFontFamily(&booksyncSurfaceButtonBold, &booksyncSurfaceButtonBold)
                                               .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+EpdFont booksyncWidgetTitleBold(&booksync_widget_title_bold);
+EpdFontFamily booksyncWidgetTitleFamily = EpdFontFamily(&booksyncWidgetTitleBold, &booksyncWidgetTitleBold)
+                                            .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+EpdFont booksyncWidgetEyebrowBold(&booksync_widget_eyebrow_bold);
+EpdFontFamily booksyncWidgetEyebrowFamily = EpdFontFamily(&booksyncWidgetEyebrowBold, &booksyncWidgetEyebrowBold)
+                                            .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 EpdFont booksyncWidgetLabelBold(&booksync_widget_label_bold);
 EpdFontFamily booksyncWidgetLabelFamily = EpdFontFamily(&booksyncWidgetLabelBold, &booksyncWidgetLabelBold)
                                             .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
@@ -1429,6 +1435,8 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(BOOKSYNC_ROW_FONT_ID, booksyncRowFamily);
   renderer.insertFont(BOOKSYNC_SERIF_FONT_ID, booksyncSerifFamily);
   renderer.insertFont(BOOKSYNC_WIDGET_LABEL_FONT_ID, booksyncWidgetLabelFamily);
+  renderer.insertFont(BOOKSYNC_WIDGET_TITLE_FONT_ID, booksyncWidgetTitleFamily);
+  renderer.insertFont(BOOKSYNC_WIDGET_EYEBROW_FONT_ID, booksyncWidgetEyebrowFamily);
   renderer.insertFont(BOOKSYNC_SURFACE_BUTTON_FONT_ID, booksyncSurfaceButtonFamily);
   renderer.insertFont(BOOKSYNC_BACK_FONT_ID, booksyncBackFamily);
   renderer.insertFont(BOOKSYNC_SURFACE_CAPTION_FONT_ID, booksyncSurfaceCaptionFamily);

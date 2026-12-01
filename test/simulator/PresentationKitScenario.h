@@ -55,6 +55,13 @@ inline bool tick() {
     const int widgetLabelWidth = renderer.getTextWidth(kit::font(kit::Type::WidgetLabel), "Word of the day", EpdFontFamily::BOLD);
     std::printf("Widget label: width=%d target=117.05\n", widgetLabelWidth);
     if (widgetLabelWidth < 113 || widgetLabelWidth > 120) { std::fflush(nullptr); std::_Exit(53); }
+    const int bookWidth = renderer.getTextWidth(kit::font(kit::Type::WidgetTitle), "The Orchard Map", EpdFontFamily::BOLD);
+    const int resumeWidth = renderer.getTextWidth(kit::font(kit::Type::WidgetAction), "Resume", EpdFontFamily::BOLD);
+    const int eyebrowWidth = renderer.getTextAdvanceXCss(kit::font(kit::Type::WidgetEyebrow), "READING", EpdFontFamily::BOLD, 35);
+    std::printf("Widget roles: book=%d resume=%d eyebrow=%d\n", bookWidth, resumeWidth, eyebrowWidth);
+    if (bookWidth < 170 || bookWidth > 181 || resumeWidth < 43 || resumeWidth > 49 || eyebrowWidth < 50 || eyebrowWidth > 57) {
+      std::fflush(nullptr); std::_Exit(54);
+    }
     const int termWidth = renderer.getTextWidth(kit::font(kit::Type::Serif), "luminous", EpdFontFamily::REGULAR);
     std::printf("Word term: width=%d target=101.33\n", termWidth);
     if (termWidth < 98 || termWidth > 104) { std::fflush(nullptr); std::_Exit(50); }

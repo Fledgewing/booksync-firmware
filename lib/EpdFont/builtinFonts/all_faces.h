@@ -67,4 +67,6 @@
 #include <builtinFonts/booksync_title_bold.h>
 #include <builtinFonts/booksync_serif_regular.h>
 #include <builtinFonts/booksync_widget_label_bold.h>
+#include <builtinFonts/booksync_widget_title_bold.h>
+#include <builtinFonts/booksync_widget_eyebrow_bold.h>
 #endif

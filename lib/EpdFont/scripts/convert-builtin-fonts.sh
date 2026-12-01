@@ -76,6 +76,8 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
   generate_booksync_face body 9 Bold 144
   generate_booksync_face label 16 Bold 72
   generate_booksync_face widget_label 15 Bold 72
+  generate_booksync_face widget_title 21 Bold 72
+  generate_booksync_face widget_eyebrow 11 Bold 72
   generate_booksync_face row 17 Regular 72
   generate_booksync_face back 14 Bold 72
   generate_booksync_face value 7 Regular 144

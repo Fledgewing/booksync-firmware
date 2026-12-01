@@ -30,3 +30,7 @@ The updated C4 migration preserves its 136px button-keyboard reserve and
 explicitly requests the non-interactive paused USB badge. Update installation
 keeps its existing plain disabled Back status. These are separate appearances
 of the shared header, not changes to either controller’s input gate.
+
+Keep the shared 21px WidgetTitle for unscaled bold book titles; #125 previously
+remapped that call to the 18px body face. Reading and Resume select the shared
+11px tracked eyebrow and 12px action roles before its generic compact adapter.

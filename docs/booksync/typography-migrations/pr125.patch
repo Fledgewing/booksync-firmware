@@ -20,3 +20,10 @@
                             EpdFontFamily::BOLD);
      if (!fixture.page.textOnly && scene == 2) {
        const auto first = widgets::fitTextLine(renderer, BOOKSYNC_BODY_FONT_ID, "Look up a word while",
+--- a/src/booksync/system/Bootstrap.cpp
++++ b/src/booksync/system/Bootstrap.cpp
+@@ -1770,3 +1770,3 @@
+         int face = command.kind == widgets::Drawing::SerifTitle ? BITTER_10_FONT_ID
+-                   : command.bold                               ? BOOKSYNC_BODY_FONT_ID
++                   : command.bold                               ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetTitle)
+                                                                 : BOOKSYNC_VALUE_FONT_ID;

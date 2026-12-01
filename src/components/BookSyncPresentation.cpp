@@ -138,6 +138,20 @@ int font(Type type, bool textDevice) {
 #else
       return BOOKSYNC_WIDGET_LABEL_FONT_ID;
 #endif
+    case Type::WidgetTitle:
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+      return BOOKSYNC_BODY_FONT_ID;
+#else
+      return BOOKSYNC_WIDGET_TITLE_FONT_ID;
+#endif
+    case Type::WidgetEyebrow:
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+      return BOOKSYNC_CAPTION_FONT_ID;
+#else
+      return BOOKSYNC_WIDGET_EYEBROW_FONT_ID;
+#endif
+    case Type::WidgetAction:
+      return BOOKSYNC_CAPTION_FONT_ID;
     case Type::Serif:
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
       return UI_12_FONT_ID; // Word is excluded on C3; retain an existing fallback.
@@ -172,6 +186,9 @@ int lineHeight(Type type, bool textDevice) {
     case Type::Back: case Type::Value: case Type::SurfaceButton: return 18;
     case Type::Brand: return 23;
     case Type::WidgetLabel: return 19;
+    case Type::WidgetTitle: return 24;
+    case Type::WidgetAction: return 18;
+    case Type::WidgetEyebrow: return 14;
     case Type::SurfaceTitle: return 30;
     default: return 24;
   }
@@ -228,7 +245,7 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   if (!label || box.width <= 0 || box.height <= 0) return;
   const int id = roleFont(type, f);
   const auto style = weight(type);
-  const int8_t spacing = type == Type::Section ? 69 : type == Type::Dialog ? -26 : 0;
+  const int8_t spacing = type == Type::Section ? 69 : type == Type::Dialog ? -26 : type == Type::WidgetEyebrow ? 35 : 0;
   char visible[128];
   unsigned n = prefix(r, id, label, visible, box.width, style, spacing);
   if (label[n]) {
@@ -266,7 +283,7 @@ static int layoutParagraph(const GfxRenderer& r, const Frame& f, Rect box, const
   int y = box.y;
   while (*label && y + line <= box.y + box.height) {
     char visible[128];
-    unsigned n = prefix(r, id, label, visible, box.width, weight(type), type == Type::Section ? 69 : type == Type::Dialog ? -26 : 0);
+    unsigned n = prefix(r, id, label, visible, box.width, weight(type), type == Type::Section ? 69 : type == Type::Dialog ? -26 : type == Type::WidgetEyebrow ? 35 : 0);
     if (!n) break;
     if (label[n]) {
       unsigned word = n;

@@ -1747,7 +1747,7 @@ class ShellActivity final : public Activity {
       }
       if (command.kind == widgets::Drawing::Title || command.kind == widgets::Drawing::SerifTitle) {
         const int face = command.kind == widgets::Drawing::SerifTitle ? BITTER_10_FONT_ID
-                         : command.bold                               ? UI_10_FONT_ID
+                         : command.bold                               ? (command.scale ? UI_10_FONT_ID : BookSyncPresentation::font(BookSyncPresentation::Type::WidgetTitle))
                                                                       : SMALL_FONT_ID;
         if (command.scale)
           paintWidgetText(x, y, b.w, b.h, command.caption, black, face, command.scale, command.bold);
@@ -1980,11 +1980,16 @@ class ShellActivity final : public Activity {
         default:
           break;
       }
+      if (command.label == widgets::Label::Reading || command.label == widgets::Label::Resume) {
+        namespace kit = BookSyncPresentation;
+        const auto role = command.label == widgets::Label::Reading ? kit::Type::WidgetEyebrow : kit::Type::WidgetAction;
+        kit::text(renderer, noticeFrame(), Rect{x, y, b.w, b.h}, value, role,
+                  command.label == widgets::Label::Resume, black);
+        continue;
+      }
       int font = command.bold ? UI_10_FONT_ID : SMALL_FONT_ID;
       int scale = command.scale ? command.scale : 192;
       bool rightAligned = false;
-      if (command.label == widgets::Label::Reading) scale = 144;
-      if (command.label == widgets::Label::Resume) scale = 166;
       if (command.label == widgets::Label::Progress) {
         font = UI_10_FONT_ID;
         scale = 230;
