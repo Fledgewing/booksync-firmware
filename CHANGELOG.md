@@ -16,6 +16,8 @@
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
 
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
+- BookSync’s saved-index host checks build against Library’s native-cover composition without linking device drivers or the EPUB parser.
+
 - BookSync Series uses regular count-entry digits and medium-weight grouped book captions, while retaining bold row titles and queue totals.
 
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.

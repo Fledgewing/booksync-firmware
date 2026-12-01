@@ -75,9 +75,21 @@ add_executable(BookSyncIndexTest IndexTest.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Moon.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Glyph.cpp
   ${REPO_ROOT}/src/booksync/services/SdIndexSource.cpp)
-target_include_directories(BookSyncIndexTest BEFORE PRIVATE ${REPO_ROOT}/lib/Memory)
-target_include_directories(BookSyncIndexTest PRIVATE ../file_publish/stubs ${REPO_ROOT}/src ${REPO_ROOT}/lib/Memory)
-target_include_directories(BookSyncIndexTest PRIVATE ../file_publish/stubs ${REPO_ROOT}/src ${REPO_ROOT}/lib/Memory ${REPO_ROOT}/lib/uzlib/src)
+# Exercise the real Library composition, including its cover worker. Native
+# EPUB cache lookup and file classification stop at target-local host seams;
+# do not pull the EPUB parser, Arduino filesystem helpers or board drivers in.
+# Do not define X3 capability macros to compile the native cover code out.
+target_compile_definitions(BookSyncIndexTest PRIVATE
+  CROSSINK_APP_CAP_TOUCH=0 CROSSINK_APP_CAP_USB_DRIVE=0)
+target_include_directories(BookSyncIndexTest BEFORE PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+  ${REPO_ROOT}/test/host/file_publish/stubs
+  ${REPO_ROOT}/lib/Memory)
+target_include_directories(BookSyncIndexTest PRIVATE
+  ${REPO_ROOT}/include
+  ${REPO_ROOT}/src
+  ${REPO_ROOT}/lib/GfxRenderer
+  ${REPO_ROOT}/lib/uzlib/src)
 target_link_libraries(BookSyncIndexTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(BookSyncIndexTest)
 
@@ -86,4 +98,8 @@ if(NOT APPLE)
   target_link_libraries(BookSyncIndexTest PRIVATE OpenSSL::Crypto)
 endif()
 
-set_source_files_properties(${REPO_ROOT}/src/booksync/services/PersonalReading.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
+# Only the SHA provider borrows the simulator's host-crypto ABI. Defining
+# SIMULATOR for the whole target would bypass FakeCard directory barriers in
+# FilePublish and silently replace fault-injection storage with POSIX fsync.
+set_source_files_properties(${REPO_ROOT}/src/booksync/services/PersonalReading.cpp
+  PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
