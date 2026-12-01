@@ -308,7 +308,7 @@ class ShellActivity final : public Activity {
       return;
     }
     const bool small = font == SMALL_FONT_ID;
-    font = scale <= 210 ? (bold    ? BOOKSYNC_LABEL_FONT_ID
+    font = scale <= 210 ? (bold    ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel)
                            : small ? BOOKSYNC_CAPTION_FONT_ID
                                    : BOOKSYNC_VALUE_FONT_ID)
                         : BOOKSYNC_BODY_FONT_ID;
@@ -952,8 +952,17 @@ class ShellActivity final : public Activity {
       dustText(rect, {start, c.y + 18, textWidth, 17}, caption, 154, true);
       if (button) {
         const int x = rect.x + start + textWidth + 5, y = rect.y + c.y + 20;
-        renderer.drawLine(x, y, x + 3, y + 3);
-        renderer.drawLine(x + 3, y + 3, x, y + 6);
+        auto dustArrowSegment = [&](int x1, int y1, int x2, int y2) {
+          renderer.drawLine(x + x1 * 3 / 4, y + y1 * 3 / 4, x + x2 * 3 / 4, y + y2 * 3 / 4);
+        };
+        dustArrowSegment(2, 0, 9, 0);
+        dustArrowSegment(9, 0, 12, 4);
+        dustArrowSegment(12, 4, 12, 9);
+        dustArrowSegment(12, 9, 8, 12);
+        dustArrowSegment(8, 12, 2, 12);
+        dustArrowSegment(2, 12, 0, 8);
+        dustArrowSegment(9, 0, 9, 5);
+        dustArrowSegment(9, 5, 5, 3);
       }
     }
     if (value->status.stale) {

@@ -22,6 +22,7 @@
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
 
 - BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
+- Stack Home widget parity on the shared typography roles, retain text fitting and cover replay, and restore Dust’s approved refresh icon. The earlier chevron deviation is withdrawn.
 
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
@@ -38,8 +39,6 @@
 - Reserve Quick controls’ heading space for saved age so stale controls keep their full size.
 
 - Separate Light’s saved-age caption from its meter, retain the literal approved unsupported reason, and exercise Classic empty/off specimens independently of hardware absence.
-
-- Use the user-requested chevron on Gathering dust’s Next action; the [deviation record](docs/booksync/F40w-parity-deviations.md) distinguishes it from the pinned refresh icon.
 
 - Keep finish-forecast attribution inline and reserve the complete measured-pace suffix using rendered glyph advances.
 

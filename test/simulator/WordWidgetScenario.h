@@ -155,7 +155,7 @@ inline bool tick() {
     std::fclose(image);
 #if BOOKSYNC_WIDGET_WORD
     if (!fixture.page.textOnly && scene == 0)
-      captureTextReference(output, "title.reference", "Word of the day", BOOKSYNC_LABEL_FONT_ID, 256, false,
+      captureTextReference(output, "title.reference", "Word of the day", BOOKSYNC_WIDGET_LABEL_FONT_ID, 256, false,
                            EpdFontFamily::BOLD);
     if (!fixture.page.textOnly && scene == 2) {
       const auto first = widgets::fitTextLine(renderer, BOOKSYNC_BODY_FONT_ID, "Look up a word while",
