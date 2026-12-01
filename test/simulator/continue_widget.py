@@ -62,3 +62,8 @@ if profile != 'simulator-X3':
     expected = shape(out / 'finish.reference', (0, 0, 240, 18))
     for scene in ('known', 'stale'):
         assert shape(out / (scene + '.pgm'), (276, 246, 460, 260), True) == expected, 'complete Finish caption glyphs'
+
+if profile != 'simulator-X3':
+    for scene in ('empty','not-saved','off','unsupported','error','oversize'):
+        expected=shape(out/(scene+'.state.reference'),(0,0,240,64))
+        assert shape(out/(scene+'.pgm'),(24,118,452,137),True)==expected, 'complete reversed 12px state sentence on the black hero'

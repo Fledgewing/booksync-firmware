@@ -1118,14 +1118,14 @@ class ShellActivity final : public Activity {
     }
     renderer.endTextClip();
   }
-  void deviceMessage(Rect rect, WidgetCell cell, const char* text, bool cardClip = false) const {
+  void deviceMessage(Rect rect, WidgetCell cell, const char* text, bool cardClip = false, bool black = true) const {
     // Pinned strips specify 12px/400. The shared positioned text run retains
     // fractional advances; rounding each glyph separately clipped long reasons.
     int8_t tracking = 0;
     while (tracking > -16 && renderer.getTextAdvanceXCss(BOOKSYNC_CAPTION_FONT_ID, text,
             EpdFontFamily::REGULAR, tracking) > cell.width - 2) --tracking;
     if (!cardClip) renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-    renderer.drawTextCss(BOOKSYNC_CAPTION_FONT_ID, rect.x + cell.x, rect.y + cell.y, text, tracking, true,
+    renderer.drawTextCss(BOOKSYNC_CAPTION_FONT_ID, rect.x + cell.x, rect.y + cell.y, text, tracking, black,
                          EpdFontFamily::REGULAR);
     if (!cardClip) renderer.endTextClip();
   }
@@ -2137,7 +2137,7 @@ class ShellActivity final : public Activity {
           command.label == widgets::Label::EmptyLists || command.label == widgets::Label::EmptyRecommended ||
           command.label == widgets::Label::EmptyDiscover;
       if (stateSentence) {
-        deviceMessage(r, {b.x, b.y, b.w, b.h}, value);
+        deviceMessage(r, {b.x, b.y, b.w, b.h}, value, false, black);
         continue;
       }
 
