@@ -14,6 +14,7 @@
 ### Fixed
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
+- Include Index, native-cover, layout and file-publication contracts in Home’s complete host validation, alongside caption and packed-font checks.
 
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
 

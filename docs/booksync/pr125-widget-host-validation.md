@@ -16,7 +16,11 @@ cmake --build build/host --target booksync-widget-host-suite -j 6
 The aggregate discovers all executable targets in widget directories, the
 viewport directory, and directories compiling widget renderers or WidgetHost.
 This includes the concrete Library, C3/Full profile, renderer and projection
-checks:27 executables at this revision. It invokes every binary with all tests,
+checks. It also includes every target in the Index/native-cover, layout-editor
+and FilePublish directories touched by this PR:31 executables at this revision.
+The same command runs the caption-symbol regression, the production packed-glyph
+round-trip tests (all42 faces, scalable fonts off/on), and the isolated public
+UI include/link/boot contract. It invokes every binary with all tests,
 including disabled cases, without inheriting environment filters or sharding.
 It continues after a failing binary and fails for any failed, skipped, missing
 or zero-test report. Runner negative controls exercise these failure paths.
@@ -77,3 +81,18 @@ attribution/lookup touch row with and without context; no cache reset is needed.
 The simulator's Word action scenario also taps the actual visible attribution
 row rather than the obsolete fixed y155 point for no-context words. Error
 Retry taps retain their original position; action and long-word checks remain.
+
+## Lossless metric-packing stack
+
+Rebase on #130 b735ff767de190522463a8bc78a19ca955803a45. Keep the upstream
+9-byte built-in metric storage/decoder and canonical16-byte SD font ABI.
+No widget drawing change is intended. Run the complete command above, rebuild
+X3/Pro/Classic, regenerate with pristine#129, and compare every captured image
+file against752549bca0b5fcc68bc30823992f116b0cb2914c by SHA-256, including
+unmapped frames and native reference images. Re-audit any changed row strictly;
+byte-identical captures retain their previous visual verdicts with new hashes.
+
+The b735 stack validation passes863 tests across31 executables, seven Python
+checks (caption1, packed-glyph2, runner4), and the isolated include/link/boot
+contract. Every directly changed host test directory is present in the generated
+inventory. No assertion or firmware code fix was needed for this rebase.
