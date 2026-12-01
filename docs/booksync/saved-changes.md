@@ -54,15 +54,16 @@ reset. The selector and paths use a bounded boot workspace (at most 416 bytes),
 without a payload buffer, task, framebuffer or new heap allocation. Cached Home
 and reminder values are refreshed only after the whole reset is confirmed.
 
-Complete host validation (run from the firmware repository):
+Complete host validation (run from the firmware repository; CTest 3.29+):
 
 ```sh
 python3 tools/test/test-c2-host.py --build-dir ~/booksync-review/rb121-host --out ~/booksync-review/logs/pr121-full-host
 ```
 
 This builds every BookSync host executable plus shared action buttons and runs
-all their CTest cases, registered host guards, unregistered boundary/geometry
-cases, the complete CI harness/parser suite and the compact-glyph decoder suite.
+all their CTest cases, registered host guards, five local HTTP fixture scenarios,
+unregistered boundary/geometry cases, the complete CI harness/parser suite and
+the compact-glyph decoder suite. The HTTP fixture uses synthetic local inputs.
 It applies no case-name filters, rejects disabled/skipped tests, and writes the
 full target/case inventory, logs, JUnit and summary JSON. This supersedes the
 previous SavedChanges-only or three-target command.
