@@ -96,3 +96,14 @@ The b735 stack validation passes863 tests across31 executables, seven Python
 checks (caption1, packed-glyph2, runner4), and the isolated include/link/boot
 contract. Every directly changed host test directory is present in the generated
 inventory. No assertion or firmware code fix was needed for this rebase.
+
+## Public geometry boundary stack
+
+The complete command above also runs `python3 tools/test/test-ui-boundary.py`,
+`python3 tools/test/test-server-boundary.py` and
+`python3 tools/test/test-library-contract.py`. All three must pass with zero
+errors before the aggregate can pass. The stack on #130
+30303c1cbe03bb4ede38e9ceba923142ebbcd366 keeps its public
+`booksync/interface/Style.h` geometry import and reviewed font classifications.
+No checker, rejection fixture or exemption is changed. Compare every regenerated
+capture byte-for-byte with 6581f3b65c04f4e909297c8245ffc636a1b16e5b.
