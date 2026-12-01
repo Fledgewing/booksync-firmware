@@ -54,10 +54,11 @@ Explicit Getting started and Upgrade news entries remain available in Settings.
 The connection action reuses the existing Library service picker; Review upgrade
 reuses the existing B2 presentation and sync intent.
 
-## Current review and validation (12-01, stacked on #130)
+## Current review and validation (font weight included, stacked on #130)
 
 The current strict audit applies `/Users/temporalis/booksync-review/acceptance.md`,
-including its 12-01 addendum. **Visual counts: 12 matches, 0 differs, 0 blocked**.
+including its 12-01 font-weight rule. Weight is explicitly judged on every row.
+**Visual counts: 12 matches, 0 differs, 0 blocked**.
 All twelve states are reachable through the production Library, service, store
 and input routing. See [the complete row review](c5-parity-review.md).
 
@@ -67,15 +68,16 @@ not exist there), and live Pro/X3/Classic captures. Reset/card-failure evidence
 is synthetic; no fixture Library supplies scenes or successful operations.
 
 The final code and all three native binaries are
-`59cbe9dacfdd3030a404eb2fc7c3e05a65223f39`, stacked on unmerged #130
-`66b2b15dcc889a4f73797e6f53083b0a6a2a9642`. Later test/inventory and
+`d6429a89bb9085750022d4a83a62f3eb5bff5009`, stacked on unmerged #130
+`e77f6b391ef2704ff6dd65a63570fd94505c23a0`. Later
 documentation-only commits leave application/library sources and assets
 unchanged. Recovery service prerequisites from #116 are included because #130
 does not contain them. SDK and Orbify pins are unchanged.
 
 Focused validation passes: 19 recovery/store and 10 shared-button host tests;
 UI/server boundaries (including 23 rejection tests, isolated UI compile/link
-and two offline stub boots); shared component geometry on all three profiles;
+and two offline stub boots); four font-subset/weight checks; shared component
+geometry and actual row/action weight pixels on all three profiles;
 and 8 live recovery scenario modes plus 4 normal-reboot checks per profile.
 Nine additional modes per profile cover four Storage capacities and five modal
 Back/cancellation paths. The Storage mode includes failure → Storage → Back →
@@ -90,11 +92,12 @@ partition/map/retired-writer/emitted C5 frame gates pass. No device was accessed
 
 | Image (includes #130) | Binary bytes | Free app-slot bytes | Linked static RAM |
 | --- | ---: | ---: | ---: |
-| C3 / X3–X4 | 6,397,264 | 156,336 | 93,060 |
-| X4 Pro | 6,295,680 | 257,920 | 154,552 |
-| X4 Classic | 6,009,440 | 544,160 | 150,856 |
+| C3 / X3–X4 | 6,397,488 | 156,112 | 93,060 |
+| X4 Pro | 6,303,776 | 249,824 | 154,592 |
+| X4 Classic | 6,017,536 | 536,064 | 150,896 |
 
-The X3 reserve requirement remains 131,072 bytes: **25,264 bytes above the gate**.
+The X3 reserve requirement remains 131,072 bytes: **25,040 bytes above the gate**.
+
 Emitted service/runtime/store/recovery-screen/Storage-screen frames pass their
 unchanged 256/256/512/1,024/1,024-byte gates. These are per-function compiler
 frames, not whole-call-chain stack or runtime heap measurements. Binaries,
