@@ -54,3 +54,8 @@ if profile != 'simulator-X3':
         assert ink, 'Next refresh arrow missing'
         assert max(x for x,y in ink)-min(x for x,y in ink)>=8, 'Next must retain the mockup refresh arrow, not a chevron'
         assert max(y for x,y in ink)-min(y for x,y in ink)>=8, 'Next refresh arrow must remain complete'
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known', 'stale'):
+        assert_widget_action(out/(scene+'.pgm'), (333,125,374,145), out/'open.reference')

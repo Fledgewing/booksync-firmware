@@ -949,9 +949,12 @@ class ShellActivity final : public Activity {
       if (selected && focusRow == button)
         renderer.drawRoundedRect(rect.x + c.x + 2, rect.y + c.y + 2, c.width - 4, c.height - 4, 1, 21, true);
       const char* caption = button ? tr(STR_HOME_DUST_NEXT) : tr(STR_OPEN);
-      const int textWidth = std::min(dustAdvance(caption, 154, true), c.width - (button ? 28 : 12));
+      const int actionFont = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+      const auto actionWeight = BookSyncPresentation::weight(BookSyncPresentation::Type::WidgetAction);
+      const int textWidth = std::min(renderer.getTextWidth(actionFont, caption, actionWeight),
+                                     c.width - (button ? 28 : 12));
       const int start = c.x + (c.width - textWidth - (button ? 14 : 0)) / 2;
-      dustText(rect, {start, c.y + 18, textWidth, 17}, caption, 154, true);
+      paintTimeText(rect, {start, c.y + 18, textWidth + 2, 17}, caption, actionFont, 256, true);
       if (button) {
         const int x = rect.x + start + textWidth + 5, y = rect.y + c.y + 20;
         auto dustArrowSegment = [&](int x1, int y1, int x2, int y2) {
@@ -2114,6 +2117,11 @@ class ShellActivity final : public Activity {
       if (command.label == widgets::Label::RecommendedTitle) {
         font = BOOKSYNC_LABEL_FONT_ID;
         scale = 224;  // Fit the complete approved title beside the star.
+      }
+      if (command.label == widgets::Label::AuthorsLink || command.label == widgets::Label::SeriesLink ||
+          command.label == widgets::Label::CollectionsLink) {
+        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+        scale = 256;
       }
       if (numberValue || rightAligned) {
         const int measured =

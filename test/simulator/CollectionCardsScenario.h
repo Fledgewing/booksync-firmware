@@ -8,6 +8,7 @@
 #include "AppCapabilities.h"
 #include "PanelCapture.h"
 #include "WidgetScenario.h"
+#include "WidgetActionReference.h"
 #include "booksync/services/widgets/Collections.h"
 #include "booksync/services/widgets/Continue.h"
 #include "booksync/ui/CompactGrid.h"
@@ -432,6 +433,7 @@ inline bool tick() {
   frame = 0;
   if (++cycle == (text ? 1u : capacityOnly ? 38u : 39u)) {
     captionReference(output);
+    if (!text) widgetActionReference(output, "authors.reference", "Authors ›");
     LOG_INF(
         "BSWC",
         "BookSync collection cards PASS: %u scenes, both sizes, eight states, source destinations and sibling Resume",

@@ -52,3 +52,8 @@ if profile != 'simulator-X3':
             width, height, pixels = read_panel(path)
             left, top, right, bottom = box
             assert all(pixels[y*width+x] == 255 for y in range(top,bottom) for x in range(left,right)), (size, state, 'Storage free caption wrapped below its approved line')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for state in ('known', 'stale'):
+        assert_widget_action(out/('library-optional-'+state+'.pgm'), (40,246,150,266), out/'authors.reference')
