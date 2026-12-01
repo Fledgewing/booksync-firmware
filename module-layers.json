@@ -14142,6 +14142,7 @@
         "UpdateCopy.h",
         "UpdateRuntime.h",
         "UpdateScreen.h",
+        "Utf8.h",
         "activities/Activity.h",
         "activities/ActivityManager.h",
         "algorithm",

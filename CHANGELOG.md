@@ -28,6 +28,8 @@
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
 
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
+- BookSync update download, install and previous-version progress values use the approved large bold size.
+
 - BookSync update workers retain their strict compiler stack-frame checks on X3 builds.
 
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.

@@ -4,6 +4,7 @@
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <Utf8.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -41,6 +42,21 @@ class UpdateActivity final : public Activity {
   // CSS .number line box (30px * 1.3), then .progress margin and height.
   static constexpr int progressBarOffset = 39 + 24;
   static constexpr int progressBarHeight = 12;
+  void drawProgressValue(const kit::Frame& f, Rect box) const {
+    // Mockup .number: 30px sans, Bold 700, in a 39px line box. Reuse the
+    // registered 25px bold sans face; scale glyphs directly without a buffer.
+    const int font = kit::font(kit::Type::Title, true);
+    const auto style = EpdFontFamily::BOLD;
+    const int scale = f.unit(30) * 256 / 25;
+    const auto ink = renderer.getScaledTextInkBounds(font, percent, style, scale);
+    const int baseline = box.y + (box.height - (ink.bottom - ink.top)) / 2 - ink.top;
+    int x = box.x;
+    renderer.beginTextClip(box.x, box.y, box.width, box.height);
+    const auto* cursor = reinterpret_cast<const uint8_t*>(percent);
+    while (const auto cp = utf8NextCodepoint(&cursor))
+      x += renderer.drawScaledCodepoint(font, cp, style, x, baseline, scale);
+    renderer.endTextClip();
+  }
   kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   const char* heading() const {
     return details              ? tr(STR_C3_UP_DETAILS_TITLE)
@@ -238,7 +254,7 @@ class UpdateActivity final : public Activity {
         (panel.memo().screen == UpdateScreen::Download || panel.memo().screen == UpdateScreen::Install ||
          panel.memo().screen == UpdateScreen::RollbackProgress)) {
       std::snprintf(percent, sizeof(percent), tr(STR_C3_UP_PERCENT_FORMAT), progress);
-      kit::text(renderer, f, Rect(c.x, rowsY, c.width, f.unit(39)), percent, kit::Type::SurfaceTitle);
+      drawProgressValue(f, Rect(c.x, rowsY, c.width, f.unit(39)));
       const int y = rowsY + f.unit(progressBarOffset), h = f.unit(progressBarHeight);
       renderer.drawRect(c.x, y, c.width, h, true);
       // The filled portion meets the outline, as in CSS; no white inset halo.

@@ -5,7 +5,7 @@ Supplemental percentage samples are explicitly render-only.
 """
 from pathlib import Path
 import os,sys,subprocess,tempfile,json,hashlib
-from PIL import Image
+from PIL import Image,ImageOps
 from presentation_kit import check_geometry
 ROOT=Path(__file__).resolve().parents[2]
 profile=sys.argv[1];assert profile in ('x4-pro-simulator','x4-classic-simulator','simulator-X3')
@@ -35,7 +35,11 @@ for mode in modes:
      pixels=image.load();inside=[pixels[px,y+h//2] for px in range(x+2,x+w-2)]
      fill=max(0,min(w-4,w*percent//100-2))
      assert inside==[0]*fill+[255]*(w-4-fill),(sample,percent,fill)
+     # CSS .number is 30px Bold 700 (~23px ink), above the existing bar.
+     number=ImageOps.invert(image.convert('L').crop((x,y-63,x+w,y-24))).getbbox()
+     assert number and 22<=number[3]-number[1]<=24,(sample,'progress ink size',number)
     samples.append(dict(path=sample.name,percent=percent,filled_pixels=fill,interior_pixels=w-4,
+                        progress_ink_height=number[3]-number[1],
                         kind='render-only; Library progress unchanged',sha256=hashlib.sha256(sample.read_bytes()).hexdigest()))
    if current=='install':assert any(s['path']=='install-mid.pgm' and s['percent']==76 for s in samples)
    if current=='success':assert any(s['path']=='rollback-progress-mid.pgm' and s['percent']==60 for s in samples)
