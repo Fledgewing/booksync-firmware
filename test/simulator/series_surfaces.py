@@ -7,7 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from series_presentation_checks import check_emphasis, check_footer, check_header
+from series_presentation_checks import check_emphasis, check_footer, check_header, check_download_layout
 root=Path(__file__).resolve().parents[2]
 profile=sys.argv[1]
 if profile not in ('x4-pro-simulator','x4-classic-simulator','simulator-X3'):
@@ -48,6 +48,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
         check_header(capture, boxes)
         check_emphasis(capture, boxes, profile)
         check_footer(capture.stem, boxes, profile)
+        check_download_layout(capture, boxes)
         for index, a in enumerate(boxes):
             assert a['width'] > 0 and a['height'] > 0, (geometry.name, a)
             for b in boxes[index + 1:]:

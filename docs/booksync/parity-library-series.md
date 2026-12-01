@@ -144,3 +144,10 @@ alignments with the focused prefix, and the I18n test checks independent keys
 through the compiled generated lookup. Final gallery images are regenerated
 and reviewed under acceptance.md; final counts/build receipts stay with the
 gallery and PR body. No device access is part of this verification.
+
+
+### Series layout corrections from independent review
+
+The five Series page states now place Download card heading ink alongside the icon instead of 12px above it. Saved/unknown helpers use the shared regular body face rather than the small caption face; ready/offline/incomplete retain their approved small caption. Count icons use the heading's 30px inset. Review destination values share the other file-value rows' right inset and spacing, measured using the rendered text width, and retain the same bottom divider.
+
+Focused Series capture checks examine actual rendered heading/helper ink, Count icon position and Destination right alignment on every profile, in addition to the unchanged strict geometry/focus/state checks. Verify manually on X3, Pro and Classic by opening those five Series states, Count (valid/invalid) and Review: card headings align with the icon, saved-state helper copy is body sized, Count icons align with the title, and Destination aligns with the file values. No cache reset is needed. No devices were accessed for this fix.

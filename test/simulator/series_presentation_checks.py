@@ -75,3 +75,43 @@ def check_footer(state, boxes, profile):
     leading = ('‹ 1–3 of 8 ›' if state in PAGED else 'Tap to choose'
                if profile == 'x4-pro-simulator' else 'Back · Select · Previous · Next')
     assert labels == {leading, 'BookSync · Series'}, (profile, state, 'footer', labels)
+
+
+def check_download_layout(capture, boxes):
+    """Check specimen insets and alignment from actual rendered ink."""
+    state = capture.stem
+    width, height, pixels = read_pixels(capture)
+
+    def ink(box):
+        points = [(x, y) for y in range(box['y'], min(height, box['y'] + box['height']))
+                  for x in range(box['x'], min(width, box['x'] + box['width']))
+                  if pixels[y * width + x] == 0]
+        assert points, (state, box)
+        return (min(x for x, y in points), min(y for x, y in points),
+                max(x for x, y in points) + 1, max(y for x, y in points) + 1)
+
+    if state in PAGED:
+        heading = next(b for b in boxes if b['text'] in ('Download the next 3', 'Series downloads'))
+        # Specimen card-heading ink begins at 248..251 on all profiles.
+        assert 245 <= ink(heading)[1] <= 255, (state, 'card heading inset', ink(heading))
+        if state in ('series-saved', 'series-unknown'):
+            helper = next(b for b in boxes if b['y'] > heading['y'] and
+                          b['text'] in ('Every remaining book is on this device.',
+                                        'Device state not saved'))
+            bounds = ink(helper)
+            assert 299 <= bounds[1] <= 310, (state, 'helper position', bounds)
+            assert bounds[3] - bounds[1] >= 13, (state, 'body helper size', bounds)
+    if state in ('series-count', 'series-count-invalid'):
+        # The download icon shares the Count heading's 30px inset, not the
+        # generic modal's 18px inset. This crop contains only icon ink.
+        points = [(x, y) for y in range(94, 145) for x in range(width - 49, width - 20)
+                  if pixels[y * width + x] == 0]
+        assert points and 110 <= min(y for x, y in points) <= 118, (state, 'count icon inset', points[:1])
+    if state == 'series-review':
+        value = next(b for b in boxes if b['layer'] == 1 and b['text'] == 'Configured Books folder')
+        previous = next(b for b in boxes if b['layer'] == 1 and b['text'] == 'No supported file · will fail')
+        assert abs(value['y'] - previous['y'] - 49) <= 1, (state, 'destination row spacing', value, previous)
+        # Same right inset as the three file-value rows (16+18+5).
+        assert abs(value['x'] + value['width'] - (width - 39)) <= 1, (state, 'destination right alignment', value)
+        divider_y = value['y'] + 29
+        assert all(pixels[divider_y * width + x] == 0 for x in range(34, width - 33)), (state, 'destination divider')

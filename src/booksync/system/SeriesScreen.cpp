@@ -499,7 +499,7 @@ class SeriesActivity final : public Activity {
       std::snprintf(title, sizeof(title), tr(STR_SERIES_NEXT_TITLE_FORMAT), unsigned(plan.count));
     else
       std::snprintf(title, sizeof(title), "%s", tr(STR_SERIES_QUEUE));
-    text(Rect{card.x + seriesScale(12), card.y + seriesScale(11), card.width - seriesScale(60), seriesTextLine()},
+    text(Rect{card.x + seriesScale(12), card.y + seriesScale(23), card.width - seriesScale(60), seriesTextLine()},
          title, true);
     // The approved card's download icon stays at its top right.
     renderer.drawIcon(icon_booksync_download_23.bits, card.x + card.width - seriesScale(38), card.y + seriesScale(24),
@@ -511,9 +511,12 @@ class SeriesActivity final : public Activity {
                           : plan.earlierKnown         ? tr(STR_SERIES_EARLIER_PENDING)
                           : plan.remainingSaved       ? tr(STR_SERIES_REMAINING_SAVED)
                                                       : tr(STR_SERIES_NO_REMAINING);
-    text(Rect{card.x + seriesScale(12), card.y + seriesTextLine() + seriesScale(43), card.width - seriesScale(24),
-              seriesScale(24)},
-         summary, false, BOOKSYNC_CAPTION_FONT_ID);
+    // Saved/unknown cards use body copy; the next-book card uses a small caption.
+    const bool bodySummary = !plan.count && (plan.remainingSaved || !plan.deviceKnown);
+    text(Rect{card.x + seriesScale(12),
+              card.y + seriesTextLine() + seriesScale(bodySummary ? 54 : 43), card.width - seriesScale(24),
+              seriesScale(28)},
+         summary, false, bodySummary ? BOOKSYNC_BODY_FONT_ID : BOOKSYNC_CAPTION_FONT_ID);
     for (uint8_t i = 0; i < std::min<uint8_t>(plan.count, 3); ++i) {
       if (plan.next[i].positionKnown) {
         char number[24];
@@ -783,7 +786,8 @@ class SeriesActivity final : public Activity {
               title, series_.scene() == SeriesScene::Notice ? 8 : 2, true, titleFont());
     renderer.drawIcon(
         series_.scene() == SeriesScene::Notice ? icon_booksync_warning_23.bits : icon_booksync_download_23.bits,
-        r.x + r.width - seriesScale(43), r.y + seriesScale(18), 23);
+        r.x + r.width - seriesScale(43),
+        r.y + seriesScale(series_.scene() == SeriesScene::Count ? 30 : 18), 23);
     if (series_.scene() == SeriesScene::Count) {
       const Rect field{r.x + seriesScale(22), r.y + seriesScale(80), r.width - seriesScale(44), seriesScale(74)};
       renderer.drawRect(field.x, field.y, field.width, field.height, 1, true);
@@ -928,12 +932,17 @@ class SeriesActivity final : public Activity {
     }
     if (series_.scene() == SeriesScene::Review) {
       const auto a = actionRect(0);
-      const int y = a.y - rowHeight() + (rowHeight() - memberLine_) / 2;
+      const int y = a.y - rowHeight() - seriesScale(14) + (rowHeight() - memberLine_) / 2;
       text(Rect{r.x + seriesScale(18), y, r.width / 3, memberLine_}, tr(STR_SERIES_DESTINATION), true, memberFont());
-      text(Rect{r.x + r.width / 3 + seriesScale(18),
+      const char* destination = f.review[0].destination.data();
+      const int valueWidth =
+          std::min(r.width * 55 / 100, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, destination));
+      text(Rect{r.x + r.width - seriesScale(23) - valueWidth,
                 y + renderer.getFontAscenderSize(memberFont()) - renderer.getFontAscenderSize(BOOKSYNC_CAPTION_FONT_ID),
-                r.width * 2 / 3 - seriesScale(36), captionLine_},
-           f.review[0].destination.data(), false, BOOKSYNC_CAPTION_FONT_ID);
+                valueWidth, captionLine_},
+           destination, false, BOOKSYNC_CAPTION_FONT_ID);
+      renderer.drawLine(r.x + seriesScale(18), a.y - seriesScale(16), r.x + r.width - seriesScale(18),
+                        a.y - seriesScale(16));
     }
     for (uint8_t i = 0; i < actionCount(); ++i) {
       const auto a = actionRect(i);
