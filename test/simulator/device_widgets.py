@@ -78,5 +78,15 @@ if profile == 'x4-classic-simulator':
 assert 'STR_HOME_LIGHT_OFF_LEVEL: "Light off · 0%"' in (root/'lib/I18n/translations/english.yaml').read_text()
 
 if profile == 'x4-pro-simulator':
-    from widget_action_pixels import assert_widget_action
-    assert_widget_action(out/'off.pgm', (22,276,220,292), out/'off-copy.pgm')
+    from widget_action_pixels import shape
+    assert shape(out/'off.pgm', (22,276,220,292)) == shape(out/'off-copy.pgm', (0,0,240,64)), 'complete native 10px off footer'
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import shape
+    for scene in ('known','stale'):
+        assert shape(out/(scene+'.pgm'),(44,114,100,133))==shape(out/'control-title.reference',(0,0,240,64)), 'native 13px bold control title'
+        actual=shape(out/(scene+'.pgm'),(45,135,100,149))
+        assert actual==shape(out/'control-status.reference',(0,0,240,64)), 'native 10px regular control status'
+        data=(out/(scene+'.pgm')).read_bytes().split(b'\n',3)[3]
+        top=min(y for y in range(135,149) for x in range(45,100) if data[y*480+x]<128)
+        assert abs(top-138)<=4, 'control status must match the specimen band'

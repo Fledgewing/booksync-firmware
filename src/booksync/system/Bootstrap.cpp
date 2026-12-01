@@ -582,7 +582,7 @@ class ShellActivity final : public Activity {
                       static_cast<unsigned long>(value->status.ageDays));
       else
         std::snprintf(caption, sizeof(caption), "%s", tr(STR_HOME_SAVED_SNAPSHOT));
-      highlightLine(rect, drawing.stale, caption, false, SMALL_FONT_ID, false, 144);
+      paintMicroText(rect, drawing.stale, caption);
     }
   }
   bool retryVisible(uint8_t index) const {
@@ -770,7 +770,7 @@ class ShellActivity final : public Activity {
                       (unsigned long)value->status.ageDays);
       else
         std::snprintf(awardCaptionBuffer, sizeof(awardCaptionBuffer), "%s", tr(STR_HOME_SAVED_SNAPSHOT));
-      awardText(rect, drawing.savedCell, awardCaptionBuffer, 115);
+      paintMicroText(rect, drawing.savedCell, awardCaptionBuffer);
     }
   }
   int dustAdvance(const char* text, int scale, bool bold = false, int font = UI_10_FONT_ID) const {
@@ -973,7 +973,7 @@ class ShellActivity final : public Activity {
                       static_cast<unsigned long>(value->status.ageDays));
       else
         std::snprintf(dustCaption, sizeof(dustCaption), "%s", tr(STR_HOME_DUST_SAVED_SNAPSHOT));
-      dustText(rect, drawing.saved, dustCaption, 115);
+      paintMicroText(rect, drawing.saved, dustCaption);
     }
 #else
     (void)index;
@@ -1071,6 +1071,10 @@ class ShellActivity final : public Activity {
                                                        : tr(STR_HOME_WIDGET_DATA_ERROR);
           break;
       }
+      if (mark.line == widgets::SyncLine::Stale) {
+        paintMicroText(rect, c, text);
+        continue;
+      }
       if (mark.line == widgets::SyncLine::State) {
         deviceMessage(rect, c, text);
         continue;
@@ -1125,6 +1129,18 @@ class ShellActivity final : public Activity {
     if (!cardClip) renderer.endTextClip();
   }
 
+  void paintMicroText(Rect rect, WidgetCell cell, const char* text, bool black = true, bool cardClip = false) const {
+    if (cell.width <= 0 || cell.height <= 0) return;
+    const int font = BookSyncPresentation::sansFace(cell.height < 12 ? 8 : 10).id;
+    const auto fitted = widgets::fitTextLine(renderer, font, text, EpdFontFamily::REGULAR, 256, cell.height);
+    const int top = rect.y + cell.y + fitted.baseline - renderer.getFontAscenderSize(font);
+    int8_t tracking = 0;
+    while (tracking > -16 && renderer.getTextAdvanceXCss(font, text, EpdFontFamily::REGULAR, tracking) > cell.width - 2)
+      --tracking;
+    if (!cardClip) renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
+    renderer.drawTextCss(font, rect.x + cell.x, top, text, tracking, black, EpdFontFamily::REGULAR);
+    if (!cardClip) renderer.endTextClip();
+  }
   const char* controlLabel(uint8_t index) const {
     static constexpr StrId labels[] = {StrId::STR_HOME_CONTROL_WIFI, StrId::STR_HOME_CONTROL_NIGHT,
                                        StrId::STR_HOME_CONTROL_ROTATE, StrId::STR_SYNC};
@@ -1192,9 +1208,9 @@ class ShellActivity final : public Activity {
       renderer.drawRoundedRect(rect.x + c.x, rect.y + c.y, c.width, c.height, 1, 6, true);
       if (selected && focusRow == i) paintActionFocus(rect, c, 6);
       controlSymbol(widgets::QuickControls::symbolIndex(i), rect.x + c.x + c.width - 17, rect.y + c.y + 4);
-      const int top = c.height < 60 ? 8 : 18;
-      deviceText(rect, {c.x + 4, c.y + top, c.width - 8, 18}, controlLabel(i), UI_10_FONT_ID, EpdFontFamily::BOLD, true,
-                 166);
+      const int top = c.height < 60 ? 8 : 15;
+      deviceText(rect, {c.x + 4, c.y + top, c.width - 8, 18}, controlLabel(i),
+                 BookSyncPresentation::sansFace(13, false, true).id, EpdFontFamily::BOLD, true, 256);
       const char* label =
           i == 0   ? ((value->enabled & 1) ? (value->wifi ? tr(STR_HOME_CONTROL_ON) : tr(STR_HOME_CONTROL_OFF))
                                            : tr(STR_HOME_CONTROL_BUSY))
@@ -1204,14 +1220,14 @@ class ShellActivity final : public Activity {
                                                 : tr(STR_HOME_CONTROL_LANDSCAPE))
           : value->syncReady ? tr(STR_HOME_CONTROL_READY)
                              : tr(STR_HOME_CONTROL_NOT_READY);
-      deviceText(rect, {c.x + 4, c.y + c.height - 21, c.width - 8, 16}, label, SMALL_FONT_ID, EpdFontFamily::REGULAR,
-                 true);
+      deviceText(rect, {c.x + 4, c.y + c.height - 26, c.width - 8, 16}, label,
+                 BookSyncPresentation::sansFace(10).id, EpdFontFamily::REGULAR, true, 256);
     }
     if (drawing.stale.width) {
       char caption[64];
       std::snprintf(caption, sizeof(caption), tr(STR_HOME_SAVED_DAYS_FORMAT),
                     static_cast<unsigned long>(value->status.ageDays));
-      deviceText(rect, drawing.stale, caption);
+      paintMicroText(rect, drawing.stale, caption);
     }
   }
   void paintLightWidget(uint8_t index, Rect rect, bool selected) const {
@@ -1239,7 +1255,7 @@ class ShellActivity final : public Activity {
       char age[64];
       std::snprintf(age, sizeof(age), tr(STR_HOME_SAVED_DAYS_FORMAT),
                     static_cast<unsigned long>(value->status.ageDays));
-      deviceText(rect, drawing.stale, age);
+      paintMicroText(rect, drawing.stale, age);
     };
     if (state != TimeCardState::Ready && state != TimeCardState::Off) {
       if (state == TimeCardState::Unsupported && value->hardwareAbsent) {
@@ -1287,7 +1303,7 @@ class ShellActivity final : public Activity {
     const int fill = (meter.width - 2) * value->level / 100;
     if (fill) renderer.fillRect(rect.x + meter.x + 1, rect.y + meter.y + 1, fill, meter.height - 2);
     if (state == TimeCardState::Off && !value->status.stale)
-      deviceText(rect, widgetAgeCell(widgetBox(index)), tr(STR_HOME_LIGHT_OFF_LEVEL));
+      paintMicroText(rect, widgetAgeCell(widgetBox(index)), tr(STR_HOME_LIGHT_OFF_LEVEL));
     paintAge();
   }
   void paintTimeWidget(uint8_t index, Rect rect, bool selected) const {
@@ -1449,6 +1465,10 @@ class ShellActivity final : public Activity {
                      ? tr(STR_HOME_WIDGET_DATA_ERROR)
                      : stateText(view.viewState);
           break;
+      }
+      if (mark.line == widgets::TimeLine::Stale) {
+        paintMicroText(rect, c, text);
+        continue;
       }
       if (mark.line == widgets::TimeLine::State) {
         deviceMessage(rect, c, text);
@@ -2125,6 +2145,10 @@ class ShellActivity final : public Activity {
       if (command.label == widgets::Label::DiscoverTitle || command.label == widgets::Label::RecommendedTitle)
         scale = 192;
       if (command.label == widgets::Label::ReadingHistory) scale = 144;
+      if (command.label == widgets::Label::SavedAge || command.label == widgets::Label::SavedUnknown) {
+        paintMicroText(r, {b.x, b.y, b.w, b.h}, value, black);
+        continue;
+      }
       const bool stateSentence = command.label == widgets::Label::Off ||
           command.label == widgets::Label::Unsupported || command.label == widgets::Label::Error ||
           command.label == widgets::Label::OversizedData || command.label == widgets::Label::NotSaved ||
@@ -2212,7 +2236,7 @@ class ShellActivity final : public Activity {
         y = 23;
       }
     }
-    renderer.drawTextCss(font, r.x + left, r.y + y, text, 0, true, EpdFontFamily::REGULAR);
+    paintMicroText(r, {left, y, width, 14}, text, true, true);
   }
   void paintCalendarStats(uint8_t index, const StatsCard& statsValue, int line) const {
     const auto r = tileRect(index);
@@ -2804,7 +2828,7 @@ class ShellActivity final : public Activity {
                       static_cast<unsigned long>(value->status.ageDays));
       else
         std::snprintf(caption, sizeof(caption), "%s", tr(STR_HOME_YEAR_AGO_SAVED));
-      datedText(rect, d.stale, caption, SMALL_FONT_ID, 144);
+      paintMicroText(rect, d.stale, caption);
     }
   }
   void routeText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
@@ -2954,9 +2978,9 @@ class ShellActivity final : public Activity {
       if (routeValue->ageKnown) {
         std::snprintf(caption, sizeof(caption), tr(STR_HOME_ROUTE_SAVED_FORMAT),
                       static_cast<unsigned long>(routeValue->ageDays));
-        routeText(rect, drawing.stale, caption, 144);
+        paintMicroText(rect, drawing.stale, caption);
       } else
-        routeText(rect, drawing.stale, tr(STR_HOME_ROUTE_SAVED), 144);
+        paintMicroText(rect, drawing.stale, tr(STR_HOME_ROUTE_SAVED));
     }
   }
   void paintStatsWidget(uint8_t index) const {
@@ -3302,7 +3326,7 @@ class ShellActivity final : public Activity {
                       static_cast<unsigned long long>(batteryValue->ageDays));
       else
         std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_SAVED_HISTORY));
-      batteryText(r, drawing.saved, text, 144);
+      paintMicroText(r, drawing.saved, text);
     }
   }
   void wordText(Rect rect, WidgetCell cell, const char* text, int scale = 224, bool bold = false,
@@ -3423,7 +3447,7 @@ class ShellActivity final : public Activity {
                         static_cast<unsigned long long>(wordValue->ageDays));
         else
           std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_SAVED_HISTORY));
-        wordText(r, drawing.saved, text, 144);
+        paintMicroText(r, drawing.saved, text);
       }
     } else {
       const char* message = state == StatsCardState::Empty         ? tr(STR_HOME_WORD_EMPTY)
@@ -3557,14 +3581,14 @@ class ShellActivity final : public Activity {
       else
         std::snprintf(text, sizeof(text), tr(STR_HOME_BUDDY_MINUTES_FORMAT),
                       static_cast<unsigned long>(buddyValue->seconds / 60));
-      buddyCaption(r, drawing.time, text, 160);
+      paintMicroText(r, drawing.time, text);
       if (buddyValue->stale) {
         if (buddyValue->ageKnown)
           std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT),
                         static_cast<unsigned long long>(buddyValue->ageDays));
         else
           std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_SAVED_HISTORY));
-        buddyText(r, drawing.stale, text, 144);
+        paintMicroText(r, drawing.stale, text);
       }
     } else {
       const char* message = state == StatsCardState::Empty         ? tr(STR_HOME_BUDDY_EMPTY)

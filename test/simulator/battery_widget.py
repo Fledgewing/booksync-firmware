@@ -40,3 +40,9 @@ if profile != 'simulator-X3':
     for size, x in [('main',205), ('large',437)]:
         for state in ('known','zero','empty','not-saved','off','unsupported','oversize','unavailable','stale'):
             assert_approved_art(out/(size+'-'+state+'.pgm'),x,76,'battery')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import shape
+    expected=shape(out/'age.reference',(0,0,240,64))
+    assert shape(out/'main-stale.pgm',(110,77,203,93)) == expected, 'complete native saved-age badge without ellipsis'
+    assert shape(out/'large-stale.pgm',(22,274,230,289)) == expected, 'expanded saved age retains the same native face'

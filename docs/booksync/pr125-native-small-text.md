@@ -49,3 +49,13 @@ same positioned run for measurement and drawing. Keep short headings inline;
 long headings use the clear band between title and value. Footer ages retain
 12px right padding. Complete-ink references and white gaps to Goal title/value
 are checked on Pro/Classic. Preserve Pages provenance ink at the pinned y87.
+
+Compact saved ages use one positioned native10px regular run, or native8px
+inside short footer bands, rather than a resampled11px approximation. Keep
+complete Battery/Year-ago age text and Buddy's entire “On this reader” metadata.
+Dust reserves11px for the native8px face's nine rows of ink and keeps its
+metadata above that band; the minimum104px layout retains its bottom inset.
+Light's off footer uses the same native10px run. Quick-control titles select
+existing native13px bold and statuses native10px regular; their ink rows match
+the specimen while main/stale controls retain identical geometry. Independent
+complete-ink references cover these cases on both profiles.

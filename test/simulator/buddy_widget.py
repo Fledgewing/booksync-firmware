@@ -39,3 +39,9 @@ if profile != 'simulator-X3':
     from widget_action_pixels import assert_widget_action
     for scene in ('known', 'stale'):
         assert_widget_action(out/(scene+'.pgm'), (78, 114, 225, 135), out/'specimen-role.pgm')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import shape
+    expected=shape(out/'metadata.reference',(0,0,240,64))
+    for scene in ('known','stale'):
+        assert shape(out/(scene+'.pgm'),(78,139,226,159))==expected, 'complete native 10px time/provenance without a clipped final reader'

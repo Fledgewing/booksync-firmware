@@ -70,3 +70,7 @@ if profile == 'x4-classic-simulator':
         data=(out/(scene+'.pgm')).read_bytes().split(b'\n',3)[3]
         for x in (322,390):
             assert all(data[y*480+x]<128 for y in range(133,136)), (scene,'both Dust actions need the shared outer contour')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import shape
+    assert shape(out/'stale.pgm',(70,159,250,170)) == shape(out/'age.reference',(0,0,240,64)), 'complete native age in its separate footer band'

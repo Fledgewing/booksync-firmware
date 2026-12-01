@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "CaptureTextReference.h"
 #include "WidgetActionReference.h"
 #include <Logging.h>
 
@@ -192,7 +193,9 @@ inline bool tick() {
     std::fflush(nullptr);
     if (!fixture.page.textOnly) {
       widgetActionReference(output, "specimen-role.pgm", "No frontlight", BookSyncPresentation::Type::Body, 284, true);
-      widgetActionReference(output, "off-copy.pgm", "Light off · 0%", BookSyncPresentation::Type::Caption, 224);
+      captureTextReference(output, "off-copy.pgm", "Light off · 0%", BookSyncPresentation::sansFace(10).id, 256, false, EpdFontFamily::REGULAR, true);
+      captureTextReference(output, "control-title.reference", "Wi-Fi", BookSyncPresentation::sansFace(13, false, true).id, 256, false, EpdFontFamily::BOLD);
+      captureTextReference(output, "control-status.reference", "Off", BookSyncPresentation::sansFace(10).id, 256, false);
     }
     std::_Exit(0);
   }

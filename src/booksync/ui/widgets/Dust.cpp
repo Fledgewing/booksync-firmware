@@ -26,7 +26,10 @@ bool Dust::layoutDust(const DustWidget& value, WidgetBox box, DustDrawing& out) 
     out.poolCaption = {58, 80, openX - 68, 11};
     out.open = {openX, 39, 58, 50};
     out.next = {nextX, 39, 64, 50};
-    if (value.status.stale) out.saved = widgetAgeCell(box, 58, 10, 10);
+    if (value.status.stale) {
+      out.poolCaption.y = box.height < 108 ? box.height - 30 : 78;
+      out.saved = widgetAgeCell(box, 58, 10, 11);
+    }
   } else {
     out.title = {10, 33, box.width - 20, 42};
     const auto state = dustState(value);

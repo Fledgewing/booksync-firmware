@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "CaptureTextReference.h"
 #include <Logging.h>
 
 #include <algorithm>
@@ -266,6 +267,8 @@ inline bool tick() {
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
+    if (enabled && scene == 7)
+      captureTextReference(output, "age.reference", "Saved 2 days ago", BookSyncPresentation::sansFace(8).id, 256, false, EpdFontFamily::REGULAR, true);
     if (enabled && (scene == 0 || scene == 7))
       widgetActionReference(output, "open.reference", tr(STR_OPEN));
   }
