@@ -31,6 +31,8 @@
 
 - This week now shows the rolling seven days ending today. Graphical Home covers retain quiet four-level grayscale through the shared Library image pipeline, preserving small cover lettering.
 
+- Align Pages read’s divider and second column with the approved grid, and bound Library’s expanded divider to its count/caption group.
+
 - Reserve Quick controls’ heading space for saved age so stale controls keep their full size.
 
 - Separate Light’s saved-age caption from its meter, retain the literal approved unsupported reason, and exercise Classic empty/off specimens independently of hardware absence.

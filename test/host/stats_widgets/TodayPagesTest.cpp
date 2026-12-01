@@ -171,3 +171,14 @@ TEST(StatsToday, ReaderPrimaryRetainsAccountSecondaryAge) {
   EXPECT_FALSE(out.account.known);
   EXPECT_FALSE(out.stale);
 }
+
+TEST(TodayPagesGeometry, DividerFollowsTheApprovedSecondColumnThroughItsCaption) {
+  for (int height : {80, 104, 108, 224}) {
+    const auto d = widgets::Pages::divider({224, height});
+    EXPECT_EQ(d.x, 117);
+    const int unit = std::min(height,108);
+    EXPECT_EQ(d.y, unit * 32 / 108);
+    EXPECT_EQ(d.height, unit * 46 / 108);
+    EXPECT_LE(d.y + d.height, height);
+  }
+}

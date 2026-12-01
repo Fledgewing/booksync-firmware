@@ -72,7 +72,7 @@ void LibraryCard::paint(Canvas& canvas, const LibraryWidgetValues& summaryValue,
       canvas.microText({x, expanded ? 90 : 63, bothCounts ? half - 12 : box.width - 24, 17}, Label::OnCardCaption,
                        true);
     }
-    if (bothCounts) canvas.fill({box.width / 2 + 5, expanded ? 44 : 32, 1, expanded ? 64 : 44}, true);
+    if (bothCounts) canvas.fill({box.width / 2 + 5, expanded ? 44 : 32, 1, expanded ? 58 : 44}, true);
   }
   const int storageY = expanded ? 113 : box.height - 26;
   // Reserve the complete storage caption before allocating the progress track.

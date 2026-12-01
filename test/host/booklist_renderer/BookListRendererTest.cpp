@@ -195,3 +195,31 @@ TEST(BookListGeometry, ApprovedContextAndCoverCaptionsRetainTheirMeaning) {
     booksync::test::expectTextGeometry(canvas, 456, 224);
   }
 }
+
+#include "booksync/ui/widgets/Library.h"
+TEST(LibraryGeometry, ApprovedDividersFollowBothCountLinesAtEachCardSize) {
+  LibraryWidgetValues v;
+  v.state = CollectionWidgetState::Ready;
+  v.booksKnown = v.onCardKnown = true;
+  v.books = 2418;
+  v.onCard = 312;
+  for (bool stale : {false, true}) {
+    v.stale = stale;
+    for (bool expanded : {false, true}) {
+      widgets::Canvas canvas;
+      widgets::LibraryCard widget;
+      widget.paint(canvas, v, {expanded ? 456 : 224, expanded ? 224 : 108, 18}, 255, WidgetState::Known);
+      unsigned dividers = 0;
+      for (unsigned n = 0; n < canvas.count; ++n) {
+        const auto& c = canvas.commands[n];
+        if (c.kind == widgets::Drawing::Fill && c.box.w == 1) {
+          ++dividers;
+          EXPECT_EQ(c.box.x, expanded ? 233 : 117);
+          EXPECT_EQ(c.box.y, expanded ? 44 : 32);
+          EXPECT_EQ(c.box.h, expanded ? 58 : 44);
+        }
+      }
+      EXPECT_EQ(dividers, 1);
+    }
+  }
+}

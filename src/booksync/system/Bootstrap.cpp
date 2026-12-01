@@ -2395,6 +2395,8 @@ class ShellActivity final : public Activity {
     if (!todayTile) {
       const int unit = std::min(r.height, 108);
       const int half = (r.width - 30) / 2;
+      const auto divider = widgets::Pages::divider(box);
+      const int rightX = divider.x + 11, rightWidth = r.width - rightX - 10;
       char number[32], age[64];
       if (statsValue.value.known) {
         formatStatsCount(statsValue.value.value, number);
@@ -2402,14 +2404,13 @@ class ShellActivity final : public Activity {
       }
       if (statsValue.best.known) {
         formatStatsCount(statsValue.best.value, number);
-        paintStatText(UI_12_FONT_ID, r.x + r.width / 2 + 10, r.y + 31 * unit / 108, number, half, 288 * unit / 108,
-                      true);
+        paintStatText(UI_12_FONT_ID, r.x + rightX, r.y + 31 * unit / 108, number, rightWidth, 288 * unit / 108, true);
       }
-      renderer.drawLine(r.x + r.width / 2, r.y + 32 * unit / 108, r.x + r.width / 2, r.y + 76 * unit / 108);
+      renderer.drawLine(r.x + divider.x, r.y + divider.y, r.x + divider.x, r.y + divider.y + divider.height - 1);
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 64 * unit / 108, tr(STR_HOME_STATS_TODAY_LABEL), half,
                     128 * unit / 108);
-      paintStatText(UI_10_FONT_ID, r.x + r.width / 2 + 10, r.y + 64 * unit / 108, tr(STR_HOME_STATS_SAVED_HISTORY),
-                    half, 128 * unit / 108);
+      paintStatText(UI_10_FONT_ID, r.x + rightX, r.y + 64 * unit / 108, tr(STR_HOME_STATS_SAVED_HISTORY), rightWidth,
+                    128 * unit / 108);
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + (statsValue.stale ? 78 : 89) * unit / 108,
                     tr(STR_HOME_STATS_PAGE_VISITS_READER), r.width - 20, 128 * unit / 108);
       if (statsValue.stale) {
