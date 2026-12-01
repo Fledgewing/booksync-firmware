@@ -46,7 +46,7 @@ if profile != 'simulator-X3':
     bands = []
     for y in range(height):
         row = pixels[y * width:(y + 1) * width]
-        xs = [x for x, value in enumerate(row) if value == 170]
+        xs = [x for x, value in enumerate(row) if value == 200]
         if not xs:
             continue
         if not bands or y != bands[-1][-1] + 1:
@@ -54,11 +54,11 @@ if profile != 'simulator-X3':
         bands[-1].append(y)
     assert len(bands) == 3, ('expected three native gray placeholders', len(bands))
     for band in bands:
-        points = [(x, y) for y in band for x in range(width) if pixels[y * width + x] == 170]
+        points = [(x, y) for y in band for x in range(width) if pixels[y * width + x] == 200]
         left, right = min(x for x, _ in points), max(x for x, _ in points)
         interior = [pixels[y * width + x] for y in band for x in range(left, right + 1)]
-        assert set(interior) == {0, 170}, 'flat native gray and solid black digit only'
-        assert interior.count(0) > 4 and interior.count(170) > len(interior) * .9, 'digit ink and light background'
+        assert set(interior) == {0, 200}, 'flat native gray and solid black digit only'
+        assert interior.count(0) > 4 and interior.count(200) > len(interior) * .9, 'digit ink and light background'
     print('Native gray placeholders: three flat fills and crisp black digits PASS')
 from catalog_geometry import check
 check(out)
