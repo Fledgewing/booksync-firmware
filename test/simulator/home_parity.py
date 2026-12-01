@@ -41,10 +41,10 @@ for x, filled in zip((27, 59, 91, 124, 156, 188, 220), (False, False, True, True
 
 from widget_action_pixels import assert_widget_action
 for scene, unit, box in (
-    ('home','days',(48,344,140,368)),
+    ('home','days',(42,340,120,368)),
     ('home','ago',(302,463,365,486)),
-    ('stats','days',(280,578,350,600)),
-    ('stats','min',(300,691,370,714)),
+    ('stats','days',(274,574,340,600)),
+    ('stats','min',(297,691,350,714)),
     ('stats','left',(68,578,125,598)),
 ):
     assert_widget_action(out/('overview-'+scene+'.pgm'), box, out/(unit+'.reference'))

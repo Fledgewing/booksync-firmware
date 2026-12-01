@@ -63,4 +63,4 @@ print(f'BookSync F40w {profile}: twelve states at four chart spans PASS')
 if profile != 'simulator-X3':
     from widget_action_pixels import assert_widget_action
     for scene in ('known', 'stale'):
-        assert_widget_action(out/(scene+'.pgm'), (280, 117, 375, 138), out/'specimen-role.pgm')
+        assert_widget_action(out/(scene+'.pgm'), (274, 110, 340, 138), out/'specimen-role.pgm')
