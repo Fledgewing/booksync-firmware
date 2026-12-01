@@ -113,13 +113,13 @@ class SavedChangesActivity final : public Activity {
   uint8_t focus = 0;
   bool wasReading = true, savedBooksOpened = false;
   kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
-  kit::Flow layout() const {
+  kit::Flow savedFlow() const {
     return kit::flow(renderer, frame(), I18N.get(title(controller.scene())), I18N.get(body(controller.scene())),
                      rows());
   }
-  int titleTop() const { return layout().titleY; }
-  int bodyTop() const { return layout().bodyY; }
-  int rowsTop() const { return layout().rowsY; }
+  int titleTop() const { return savedFlow().titleY; }
+  int bodyTop() const { return savedFlow().bodyY; }
+  int rowsTop() const { return savedFlow().rowsY; }
   int rows() const {
     return controller.scene() == SavedChangesScene::Status      ? 2
            : controller.scene() == SavedChangesScene::Recovered ? 1
@@ -127,7 +127,7 @@ class SavedChangesActivity final : public Activity {
   }
   TouchActionButtons::Layout actionLayout() const {
     const auto f = frame();
-    return f.actions(layout().actionsY, controller.actions());
+    return f.actions(savedFlow().actionsY, controller.actions());
   }
 
  public:
