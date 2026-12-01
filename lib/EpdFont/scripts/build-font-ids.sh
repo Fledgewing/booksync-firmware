@@ -50,7 +50,7 @@ emit_hash_define BOOKSYNC_LABEL_FONT_ID ./booksync_label_bold.h
 emit_hash_define BOOKSYNC_VALUE_FONT_ID ./booksync_value_regular.h
 emit_hash_define BOOKSYNC_TITLE_FONT_ID ./booksync_title_bold.h
 emit_hash_define BOOKSYNC_SURFACE_FONT_ID ./booksync_surface_regular.h ./booksync_surface_bold.h
-emit_hash_define BOOKSYNC_DIALOG_FONT_ID ./booksync_dialog_bold.h
+emit_hash_define BOOKSYNC_DIALOG_FONT_ID ./booksync_dialog_bold.h ./booksync_dialog_compact_bold.h
 emit_hash_define BOOKSYNC_ROW_FONT_ID ./booksync_row_regular.h
 emit_hash_define BOOKSYNC_BACK_FONT_ID ./booksync_back_bold.h
 emit_hash_define BOOKSYNC_SURFACE_CAPTION_FONT_ID ./booksync_surface_caption_regular.h ./booksync_surface_caption_bold.h

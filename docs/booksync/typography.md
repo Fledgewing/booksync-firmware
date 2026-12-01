@@ -31,7 +31,10 @@ The installed Apple Avenir Next / Iowan copies are not licensed for shipping in
 this firmware. Both have OS/2 `fsType=4` (preview/print embedding); this does not
 grant firmware redistribution. Apple's macOS licence permits font display and
 printing under its terms, and Monotype treats embedded product use as a separate
-licence. No proprietary font data is added. See
+licence. A private local size audit found 108,894 bytes of standalone sections for
+the eight Avenir roles and 22,581 for Iowan 28px, before linker table sharing.
+This is not a linked replacement/reserve proof; licensing already disqualifies
+shipping those installed copies. No proprietary font data is added. See
 [Apple macOS licence](https://www.apple.com/legal/sla/docs/macOSSequoia.pdf),
 [Monotype embedded licensing](https://support.monotype.com/en/articles/7872341-licensing),
 and [Iowan licensing](https://www.myfonts.com/collections/iowan-old-style-font-paratype?tab=licensing).
@@ -46,9 +49,9 @@ rounding) give these representative gaps:
 
 | Sample | Mockup face | Chosen face | Gap |
 | --- | ---: | ---: | ---: |
-| Body sample, 18px | Avenir Next 595.76px | Inter 600.62px | +0.82% |
+| Existing changes are kept. New changes cannot be queued for sending., 18px | Avenir Next 595.76px | Inter 600.62px | +0.82% |
 | Keep current version, 16px bold | Avenir Next 162.05px | Inter 162.44px | +0.24% |
-| BookSync · 0.12, 12px | Avenir Next 82.88px | Inter 82.39px | -0.59% |
+| BookSync 0.12, 12px | Avenir Next 82.88px | Inter 82.39px | -0.59% |
 | No room for more saved changes, 28px bold | Iowan 441.29px | Bitter 434.53px | -1.53% |
 
 Native Bitter advance is 430px after per-glyph pixel rounding, inside the
@@ -75,8 +78,8 @@ matching the mockup's light grey without another framebuffer or allocation.
 
 ## Reserve and verification
 
-C3 retains only the compact Latin-1/punctuation dialog asset (9,937 bytes of
-standalone target sections); other scripts retain the existing UI fallback.
+C3 retains only a compact ASCII/punctuation dialog subset; other glyphs retain
+the existing UI fallback. S3 retains the fuller Latin-1/punctuation dialog.
 The S3-only row/back faces would add 18,765 + 17,619 standalone bytes, exceeding
 the pre-change X3 headroom above its 131,072-byte floor. They are capability
 gated together with the extra Library faces. Standalone section sums are not

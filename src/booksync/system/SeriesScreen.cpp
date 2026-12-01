@@ -84,9 +84,9 @@ class SeriesActivity final : public Activity {
   int seriesScale(int value) const {
     return std::max(1, std::min(value * safe().width / 480, value * safe().height / 800));
   }
-  int textFont() const { return UI_10_FONT_ID; }
+  int textFont() const { return BookSyncPresentation::sansFace(18, true).id; }
   int memberFont() const { return BOOKSYNC_LABEL_FONT_ID; }
-  int titleFont() const { return UI_12_FONT_ID; }
+  int titleFont() const { return BookSyncPresentation::font(BookSyncPresentation::Type::Dialog); }
   int seriesTextLine() const { return textLine_; }
   int seriesTop() const {
     const auto s = safe();
@@ -223,8 +223,16 @@ class SeriesActivity final : public Activity {
   }
   Rect seriesPanel() const {
     const auto s = safe();
-    if (series_.scene() == SeriesScene::Notice)
-      return BookSyncPresentation::dialogBounds(renderer, chrome(), notice());
+    if (series_.scene() == SeriesScene::Notice) {
+      char label[160];
+      const char* value = notice();
+      const auto& f = series_.flow();
+      if (f.notice == SeriesNotice::FileUnavailable && f.plan.next[f.fileRow].book.title[0]) {
+        std::snprintf(label, sizeof(label), tr(STR_SERIES_PAIR_FORMAT), f.plan.next[f.fileRow].book.title.data(), value);
+        value = label;
+      }
+      return BookSyncPresentation::dialogBounds(renderer, chrome(), value);
+    }
     const int available = bottom() - seriesTop() - seriesScale(20);
     int needed = sheetListTop() +
                  (std::min<int>(rowCount(), maxTableRows()) + (series_.scene() == SeriesScene::Review)) * rowHeight() +

@@ -176,3 +176,21 @@ TEST(GlyphBitmap, StrongerTextRetainsGrayEdgesAndSolidCores) {
     for (uint8_t ink = 1; ink < 3; ++ink) EXPECT_GE(textDarkness::coverage(ink, level), ink);
   }
 }
+
+#include "lib/GfxRenderer/ScaledGlyph.h"
+TEST(ScaledGlyph, MinificationRetainsThinStemAndIsolatedDot) {
+  // Two 2x2 destination footprints: a one-pixel dot and a vertical stem.
+  constexpr uint8_t pixels[] = {0x82, 0x22};  // 4x4: #... / ..#. / ..#. / ..#.
+  EXPECT_TRUE(scaledGlyph::ink(pixels, false, 4, 4, 0, 0, 128));
+  EXPECT_TRUE(scaledGlyph::ink(pixels, false, 4, 4, 1, 0, 128));
+  EXPECT_FALSE(scaledGlyph::ink(pixels, false, 4, 4, 0, 1, 128));
+  EXPECT_TRUE(scaledGlyph::ink(pixels, false, 4, 4, 1, 1, 128));
+}
+TEST(ScaledGlyph, TwoBitAndOneBitFullInkHaveIdenticalFootprints) {
+  constexpr uint8_t one[] = {0x81, 0x81};
+  constexpr uint8_t two[] = {0xc0, 0x03, 0xc0, 0x03};
+  for (int scale : {128, 144, 160, 192})
+    for (int y = 0; y < (4 * scale + 255) / 256; ++y)
+      for (int x = 0; x < (4 * scale + 255) / 256; ++x)
+        EXPECT_EQ(scaledGlyph::ink(one, false, 4, 4, x, y, scale), scaledGlyph::ink(two, true, 4, 4, x, y, scale));
+}

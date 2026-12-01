@@ -50,6 +50,17 @@ inline bool tick() {
   const int dialogHeight = kit::paragraphHeight(renderer, sf, kit::dialogTitle(sf, dialog).width, notice, kit::Type::Dialog);
   std::printf("dialog: lines=%d height=%d\n", dialogHeight / sf.unit(kit::lineHeight(kit::Type::Dialog)), dialog.height);
   if (!f.textDevice && dialogHeight != 2 * sf.unit(kit::lineHeight(kit::Type::Dialog))) { std::fflush(nullptr); std::_Exit(46); }
+  if (!f.textDevice) {
+    const auto layout = kit::flow(renderer, f, "No room for more saved changes",
+                                  "Existing changes are kept. New changes cannot be queued for sending.");
+    if (layout.titleY != 112 || layout.bodyY != 161 || layout.actionsY != 235) std::_Exit(47);
+  }
+  renderer.clearScreen();
+  kit::coverPlaceholder(renderer, Rect{32, 32, 34, 34});
+  int placeholderInk = 0;
+  for (int y = 33; y < 65; ++y)
+    for (int x = 33; x < 65; ++x) placeholderInk += renderer.isPixelBlack(x, y);
+  if (placeholderInk != 64) std::_Exit(48); // 1/16 of the 32x32 interior, not white.
   // Render the actual surface face, not a synthetic glyph. A connected dot
   // and stem (the retained UI face's low threshold) must not pass as a dot.
   for (const int pixels : {18, 20}) {

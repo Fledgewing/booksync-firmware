@@ -282,7 +282,11 @@ EpdFont booksyncValueRegular(&booksync_value_regular);
 EpdFontFamily booksyncValueFamily = EpdFontFamily(&booksyncValueRegular).withFallbackFonts(&smallFont, &smallFont);
 
 // Dialog glyphs are compact Latin with retained UI fallback, shared at startup.
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncDialogBold(&booksync_dialog_compact_bold);
+#else
 EpdFont booksyncDialogBold(&booksync_dialog_bold);
+#endif
 EpdFontFamily booksyncDialogFamily =
     EpdFontFamily(&booksyncDialogBold, &booksyncDialogBold).withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
