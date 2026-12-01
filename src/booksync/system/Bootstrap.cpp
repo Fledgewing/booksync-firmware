@@ -16,6 +16,7 @@
 
 #include "CrossPointState.h"
 #include "NativeWord.h"
+#include "RecoveryScreen.h"
 #include "booksync/import/Activation.h"
 #include "booksync/services/ServerAdapter.h"
 #ifndef SIMULATOR
@@ -36,6 +37,7 @@
 #include "ReadingGate.h"
 #include "RecentBooksStore.h"
 #include "ReminderSettingsScreen.h"
+#include "StorageScreen.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/LocalLibrary.h"
@@ -125,6 +127,28 @@ HomeSettingsActivity* homeSettingsScene = nullptr;
 class HomeSettingsActivity final : public Activity {
   uint8_t focus = 0;
   const bool returnEditor;
+  static constexpr uint8_t entryCount = 9;
+  unsigned rowsPerPage(int top, int bottom) const {
+    return std::max(1, std::min<int>(entryCount, (bottom - top - 40) / 56));
+  }
+  static StrId entryLabel(unsigned i) {
+    static const StrId labels[] = {StrId::STR_HOME_WIDGETS,
+                                   StrId::STR_REMINDERS,
+                                   StrId::STR_RECOVERY_CRASH_SUMMARY_TITLE,
+                                   StrId::STR_RECOVERY_CRASH_SUMMARY_ACTION_1,
+                                   StrId::STR_RECOVERY_RECOVERY_START_TITLE,
+                                   StrId::STR_RECOVERY_REPORT_CLEAR_TITLE,
+                                   StrId::STR_RECOVERY_FIRST_RUN_TITLE,
+                                   StrId::STR_RECOVERY_UPGRADE_NEWS_TITLE,
+                                   StrId::STR_RECOVERY_EXPORT_FAILED_ACTION_1};
+    return labels[i];
+  }
+  void selectRecoveryEntry(unsigned i) {
+    static constexpr RecoveryScene scenes[] = {RecoveryScene::Summary,      RecoveryScene::Options,
+                                               RecoveryScene::BasicConfirm, RecoveryScene::ClearConfirm,
+                                               RecoveryScene::FirstRun,     RecoveryScene::News};
+    showRecovery(renderer, mappedInput, homeLibrary(), scenes[i - 2]);
+  }
   void leaveSettings() {
     if (returnEditor)
       finish();
@@ -155,7 +179,8 @@ class HomeSettingsActivity final : public Activity {
     } else {
       if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down)) ||
           mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) {
-        focus ^= 1;
+        const int direction = mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up)) ? -1 : 1;
+        focus = (focus + entryCount + direction) % entryCount;
         requestUpdate();
       }
       int x = 0, y = 0;
@@ -168,13 +193,20 @@ class HomeSettingsActivity final : public Activity {
           leaveSettings();
           return;
         }
-        if (x >= safe.x + 24 && x < safe.x + safe.width - 24 && y >= top && y < top + 112) {
-          focus = (y - top) / 56;
+        const unsigned count = rowsPerPage(top, safe.y + safe.height);
+        const unsigned first = focus / count * count;
+        if (x >= safe.x + 24 && x < safe.x + safe.width - 24 && y >= top &&
+            y < top + int(std::min<unsigned>(count, entryCount - first)) * 56) {
+          focus = first + (y - top) / 56;
           activate = true;
         }
       }
       if (activate) {
-        if (focus == 1)
+        if (focus == 8)
+          showStorage(renderer, mappedInput, homeLibrary());
+        else if (focus >= 2)
+          selectRecoveryEntry(focus);
+        else if (focus == 1)
           selectRemindersEntry();
         else if (returnEditor) {
           setResult(OptionSelectionResult{0});
@@ -196,15 +228,18 @@ class HomeSettingsActivity final : public Activity {
     renderer.drawText(UI_10_FONT_ID, safe.x + 12, safe.y + 8, tr(STR_BACK));
     renderer.drawText(BITTER_14_FONT_ID, header.x + 12, header.y + 32, tr(STR_SETTINGS_TITLE));
     const int top = header.y + header.height + line + 32;
-    for (unsigned i = 0; i < 2; ++i) {
-      renderer.drawRect(safe.x + 24, top + i * 56, safe.width - 48, line + 18, focus == i ? 3 : 1);
-      const char* label = i ? tr(STR_REMINDERS) : tr(STR_HOME_WIDGETS);
+    const unsigned count = rowsPerPage(top, safe.y + safe.height);
+    const unsigned first = focus / count * count;
+    for (unsigned row = 0; row < std::min<unsigned>(count, entryCount - first); ++row) {
+      const unsigned i = first + row;
+      renderer.drawRect(safe.x + 24, top + row * 56, safe.width - 48, line + 18, focus == i ? 3 : 1, true);
+      const char* label = I18N.get(entryLabel(i));
       if constexpr (CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
         char numbered[96]{};
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
-        renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + i * 56 + 8, numbered);
+        renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + row * 56 + 8, numbered);
       } else
-        renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + i * 56 + 8, label);
+        renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + row * 56 + 8, label);
     }
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_HOME_PREV), tr(STR_HOME_NEXT));
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
@@ -4206,7 +4241,7 @@ class ShellActivity final : public Activity {
 #endif
  public:
   ShellActivity(GfxRenderer& renderer, MappedInputManager& input, HalDisplay::RefreshMode refresh,
-                Library& library = offlineLibrary(), bool editorOnly = false)
+                Library& library = offlineLibrary(), bool editorOnly = false, bool reviewUpgrade = false)
       : Activity("Home", renderer, input),
         library(library),
         home(library),
@@ -4216,6 +4251,7 @@ class ShellActivity final : public Activity {
         editor(library, input.hasTouch()),
 #endif
         initialRefresh(refresh) {
+    if (reviewUpgrade) notice.review();
   }
   bool isHomeActivity() const override { return !editorOnly; }
   bool allowsReminderOverlay() const override {
@@ -4352,6 +4388,11 @@ class ShellActivity final : public Activity {
                              Presentation::Message, {false, activityManager.isCurrentActivity(this), false})))
         requestUpdate();
       if (noticeInput()) return;
+      if (!editorOnly && !notice.visible() && activityManager.isCurrentActivity(this) &&
+          !activityManager.isReaderActivity() && library.recoveryNoticePending()) {
+        showRecovery(renderer, mappedInput, library, library.recoveryNotice());
+        return;
+      }
       if (editorInput()) return;
       // A valid empty page still owns navigation; Confirm cannot open a hidden book.
       if (widgets && widgets->page().revision) {
@@ -4614,6 +4655,7 @@ class ShellActivity final : public Activity {
 };
 }  // namespace
 void prepareUpgradeDetection() { priorReaderState = legacy::Activation::readerStatePresent(); }
+bool priorReaderInstallation() { return priorReaderState; }
 void initializeUpgrade() {
   uint8_t hardwareKey[6]{};
 #ifdef SIMULATOR
@@ -4692,6 +4734,15 @@ bool dismissUpgradeNotice() {
   return committed;
 }
 Library& homeLibrary() { return offlineLibrary(); }
+void showUpgradeReview(GfxRenderer& renderer, MappedInputManager& input) {
+  auto shell =
+      makeUniqueNoThrow<ShellActivity>(renderer, input, HalDisplay::FULL_REFRESH, offlineLibrary(), false, true);
+  if (!shell) {
+    LOG_ERR("BSR", "Cannot allocate upgrade review");
+    return;
+  }
+  activityManager.replaceActivity(std::move(shell));
+}
 void showHomeSettings(GfxRenderer& renderer, MappedInputManager& input) {
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS || CROSSINK_APP_CAP_REMINDERS
   // One fallible <=512-byte activity allocation: ActivityManager owns it across

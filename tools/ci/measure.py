@@ -73,6 +73,30 @@ def main():
         for path in paths:
             reminder_frames.append(path.read_text())
     (out / 'reminders-stack-usage.txt').write_text(''.join(reminder_frames))
+    # C3 emits these frames at LTO; S3 can emit ordinary object-code frames.
+    # Prefer final LTO records per source, with emitted TU records as fallback.
+    recovery_bounds = {'Recovery.cpp': 256, 'RecoveryStore.cpp': 512,
+                       'RecoveryRuntime.cpp': 256, 'RecoveryScreen.cpp': 1024,
+                       'StorageScreen.cpp': 1024}
+    recovery_records = {}
+    def recovery_lines(paths, wanted):
+        for path in paths:
+            for line in path.read_text().splitlines():
+                fields = line.split('\t')
+                source = fields[0].split(':', 1)[0].replace('\\', '/')
+                name = source.rsplit('/', 1)[-1]
+                if name not in wanted or '/booksync/' not in '/' + source:
+                    continue
+                if len(fields) != 3 or not fields[1].isdigit() or fields[2] != 'static' or int(fields[1]) > recovery_bounds[name]:
+                    raise SystemExit('recovery frame exceeds its static gate: ' + line)
+                recovery_records.setdefault(name, []).append(line + '\n')
+    recovery_lines(sorted(build.glob('firmware.elf.ltrans*.su')), recovery_bounds)
+    missing = set(recovery_bounds) - recovery_records.keys()
+    recovery_lines(sorted((build / 'src/booksync').rglob('*.su')), missing)
+    missing = set(recovery_bounds) - recovery_records.keys()
+    if missing:
+        raise SystemExit('missing final recovery stack evidence: ' + ', '.join(sorted(missing)))
+    (out / 'recovery-stack-usage.txt').write_text(''.join(''.join(recovery_records[name]) for name in sorted(recovery_bounds)))
     validate_partition_binary(build / 'partitions.bin', config)
     subprocess.run([sys.executable, str(root / 'tools/test/test-home-map.py'),
                     str(build / 'firmware.map')], check=True)

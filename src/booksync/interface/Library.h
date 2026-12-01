@@ -20,11 +20,13 @@
 #include "booksync/interface/NextStop.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/interface/Queries.h"
+#include "booksync/interface/Recovery.h"
 #include "booksync/interface/Reminders.h"
 #include "booksync/interface/Series.h"
 #include "booksync/interface/SeriesFlow.h"
 #include "booksync/interface/Sleep.h"
 #include "booksync/interface/StatsWidgets.h"
+#include "booksync/interface/StorageStatus.h"
 #include "booksync/interface/SyncWidget.h"
 #include "booksync/interface/TimeWidgets.h"
 #include "booksync/interface/Word.h"
@@ -36,6 +38,14 @@ class Library {
  public:
   virtual ~Library() = default;
   virtual Capabilities capabilities() const = 0;
+  virtual StorageStatus storageStatus() const { return {}; }
+  virtual RecoveryView recoveryView() const { return {}; }
+  virtual RecoveryView openRecovery(RecoveryScene) { return {}; }
+  virtual CommandStatus recoveryAction(RecoveryRequest) { return CommandStatus::Unavailable; }
+  virtual void retireRecovery(uint32_t) {}
+  virtual bool recoveryNoticePending() const { return false; }
+  virtual RecoveryScene recoveryNotice() const { return RecoveryScene::FirstRun; }
+
   virtual void remindersList(ReminderList& out) const { out.clear(); }
   virtual ReminderResult remindersMutate(const ReminderMutation&) { return {}; }
   virtual bool reminderSleepAvailable() const { return false; }
