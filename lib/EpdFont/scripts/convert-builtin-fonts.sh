@@ -88,6 +88,7 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
   }
   # CSS pixels: 6pt/9pt at 144 DPI are exactly 12px/18px. Retained UI
   # fallback faces supply scripts outside this compact Latin/punctuation set.
+  generate_booksync_face micro8 8 Regular 72
   for pixels in 9 10 11 13; do
     generate_booksync_face micro${pixels} "$pixels" Regular 72
     generate_booksync_face micro${pixels} "$pixels" Bold 72

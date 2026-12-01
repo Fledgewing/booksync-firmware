@@ -243,7 +243,7 @@ preserves the t crossbar, digit counters and one-pixel stems; it does not rescal
 an 18px/12px bitmap. The converter unpacks FreeType's byte-padded MONO rows by
 pitch before packing the renderer's continuous bits. This option is opt-in;
 reader font rasterization is unchanged. Caption 12px, value/back 14px and
-Library caption 12px use it too. Native 9/10/11/13px regular/bold faces and the
+Library caption 12px use it too. Native 8px chart labels, 9/10/11/13px regular/bold faces and the
 34px semibold clock are S3-only; X3 clamps legacy micro requests to its native
 12px caption, preserving its reserve. All faces use the copy-derived subset;
 probe delta is explicitly included and clock contains only 0123456789:.
@@ -251,7 +251,7 @@ probe delta is explicitly included and clock contains only 0123456789:.
 Lists uses a native 10px semibold count caption; Library storage is native 9px,
 so the complete free-space caption fits beside its track.
 
-There are six new fixed S3 font-registry entries and immutable flash bitmaps,
+There are seven new fixed S3 font-registry entries and immutable flash bitmaps,
 with no per-paint allocation or additional framebuffer. X3 has no new entries.
 The actual-render presentation scenario compares t/r, 6/delta, 8/B, rn/m,
 cl/d and 1/l, checks x-height and t stem/crossbar, and exports review probes.

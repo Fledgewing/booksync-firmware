@@ -69,6 +69,7 @@ class BookSyncSubsetTest(unittest.TestCase):
         roles = ['caption_regular', 'caption_bold', 'caption_compact_regular', 'caption_compact_bold',
                  'value_regular', 'value_compact_regular', 'back_bold', 'back_compact_bold',
                  'surface_caption_regular', 'surface_caption_bold', 'widget_eyebrow_semibold', 'widget_action_semibold', 'widget_count_semibold']
+        roles += ['micro8_regular']
         roles += [f'micro{size}_{weight}' for size in (9, 10, 11, 13) for weight in ('regular', 'bold')]
         for role in roles:
             text = (FONT_DIR / f'booksync_{role}.h').read_text()

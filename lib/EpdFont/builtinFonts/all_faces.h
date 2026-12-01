@@ -88,6 +88,7 @@
 #endif
 
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+#include <builtinFonts/booksync_micro8_regular.h>
 #include <builtinFonts/booksync_micro9_regular.h>
 #include <builtinFonts/booksync_micro9_bold.h>
 #include <builtinFonts/booksync_micro10_regular.h>

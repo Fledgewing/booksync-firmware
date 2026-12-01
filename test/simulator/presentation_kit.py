@@ -57,7 +57,7 @@ def main(profile):
     else:
         assert 'registered face PASS' in run.stdout, run.stdout
     assert 'Weight roles: row-title=BOLD button-label=BOLD' in run.stdout, run.stdout
-    assert run.stdout.count('distinct PASS') == (4 if profile == 'simulator-X3' else 17), run.stdout
+    assert run.stdout.count('distinct PASS') == (4 if profile == 'simulator-X3' else 18), run.stdout
     assert (out / 'legibility/probe.pgm').exists()
     assert (out / 'legibility/year-text-fixture.pgm').exists()
     assert 'Focus pixels:' in run.stdout, run.stdout

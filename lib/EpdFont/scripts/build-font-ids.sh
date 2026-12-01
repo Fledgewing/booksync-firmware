@@ -79,3 +79,4 @@ emit_hash_define BOOKSYNC_MICRO11_FONT_ID ./booksync_micro11_regular.h ./booksyn
 emit_hash_define BOOKSYNC_MICRO13_FONT_ID ./booksync_micro13_regular.h ./booksync_micro13_bold.h
 emit_hash_define BOOKSYNC_CLOCK_FONT_ID ./booksync_clock_semibold.h
 emit_hash_define BOOKSYNC_WIDGET_COUNT_FONT_ID ./booksync_widget_count_semibold.h
+emit_hash_define BOOKSYNC_MICRO8_FONT_ID ./booksync_micro8_regular.h

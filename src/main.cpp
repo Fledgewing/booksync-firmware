@@ -333,6 +333,8 @@ EpdFontFamily booksyncSurfaceButtonFamily = EpdFontFamily(&booksyncSurfaceButton
                                               .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
 // Fixed startup registrations only; bitmap storage is immutable flash.
+EpdFont booksyncMicro8Regular(&booksync_micro8_regular);
+EpdFontFamily booksyncMicro8Family(&booksyncMicro8Regular);
 EpdFont booksyncMicro9Regular(&booksync_micro9_regular), booksyncMicro9Bold(&booksync_micro9_bold);
 EpdFontFamily booksyncMicro9Family(&booksyncMicro9Regular, &booksyncMicro9Bold);
 EpdFont booksyncMicro10Regular(&booksync_micro10_regular), booksyncMicro10Bold(&booksync_micro10_bold);
@@ -1479,6 +1481,7 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(BOOKSYNC_TITLE_FONT_ID, booksyncTitleFamily);
   renderer.insertFont(BOOKSYNC_SURFACE_BUTTON_FONT_ID, booksyncSurfaceButtonFamily);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+  renderer.insertFont(BOOKSYNC_MICRO8_FONT_ID, booksyncMicro8Family);
   renderer.insertFont(BOOKSYNC_MICRO9_FONT_ID, booksyncMicro9Family);
   renderer.insertFont(BOOKSYNC_MICRO10_FONT_ID, booksyncMicro10Family);
   renderer.insertFont(BOOKSYNC_MICRO11_FONT_ID, booksyncMicro11Family);

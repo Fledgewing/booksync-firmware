@@ -127,7 +127,7 @@
          if (yearRenderer.heatCell(statsValue, *heat, box, heat->monthStarts[month], mark))
 -          paintStatText(SMALL_FONT_ID, r.x + mark.x, r.y + (expandedYear ? 96 : 31), I18N.get(labels[month / 2]), 42,
 -                        120);
-+          paintStatText(BookSyncPresentation::sansFace(9).id, r.x + mark.x, r.y + (expandedYear ? 98 : 33), I18N.get(labels[month / 2]), 42,
++          paintStatText(BookSyncPresentation::sansFace(8).id, r.x + mark.x, r.y + (expandedYear ? 98 : 33), I18N.get(labels[month / 2]), 42,
 +                        256);
        }
        if (expandedYear) {
@@ -175,6 +175,6 @@
  provenance=[y for y in range(732,750) for x in range(22,225) if stats[y*480+x]<128]
 -assert provenance and min(provenance)==737, 'Composed Pages provenance drifted'
 +assert provenance and min(provenance)==736, 'Composed Pages provenance drifted'
- 
+
  from approved_widget_art_pixels import assert_approved_art
  assert_approved_art(out/'overview-library.pgm',205,656,'battery')

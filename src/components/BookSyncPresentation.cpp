@@ -202,6 +202,7 @@ PixelFace sansFace(int pixels, bool surface, bool bold) {
   if (surface) return {BOOKSYNC_SURFACE_FONT_ID, 18};
 #endif
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+  if (pixels <= 8 && !bold) return {BOOKSYNC_MICRO8_FONT_ID, 8};
   if (pixels <= 9) return {BOOKSYNC_MICRO9_FONT_ID, 9};
   if (pixels == 10) return {BOOKSYNC_MICRO10_FONT_ID, 10};
   if (pixels == 11) return {BOOKSYNC_MICRO11_FONT_ID, 11};
