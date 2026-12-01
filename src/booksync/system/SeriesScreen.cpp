@@ -707,7 +707,8 @@ class SeriesActivity final : public Activity {
     const auto r = seriesPanel();
     renderer.fillRect(r.x, r.y, r.width, r.height, false);
     if (series_.scene() == SeriesScene::Notice)
-      renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, seriesScale(13), true);
+      renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1,
+                               CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? 0 : seriesScale(13), true);
     else if (series_.scene() != SeriesScene::Count)
       outline(r, 2);
     char buffer[160];
