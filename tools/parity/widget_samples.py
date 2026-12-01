@@ -33,7 +33,9 @@ def extract(source):
     after = int(re.search(r'(\d+)% after', card('when-you-read')).group(1))
     # Text is kept verbatim, including the mockup's independently authored 64%
     # label (its bars imply 67%). Never change production statistics to fit it.
-    strings = {'Highlight': passage, 'HighlightBook': 'The Orchard Map', 'HighlightSource': '',
+    light = source.split('id="light"',1)[1].split('</article>',1)[0]
+    light_reason = text(re.search(r'data-state="unsupported"><strong>Unsupported</strong><span>(.*?)</span>',light).group(1))
+    strings = {'LightUnsupported': light_reason, 'Highlight': passage, 'HighlightBook': 'The Orchard Map', 'HighlightSource': '',
                'YearAgoBook': 'The Orchard Map', 'BuddyMessage': 'A little, every day.',
                'LatestAward': 'A steady week', 'NextAward': 'Ten reading days'}
     for value in strings.values():

@@ -31,6 +31,8 @@
 
 - This week now shows the rolling seven days ending today. Graphical Home covers retain quiet four-level grayscale through the shared Library image pipeline, preserving small cover lettering.
 
+- Separate Light’s saved-age caption from its meter, retain the literal approved unsupported reason, and exercise Classic empty/off specimens independently of hardware absence.
+
 - Draw the approved chevron on Gathering dust’s Next action.
 
 - Keep finish-forecast attribution inline and reserve the complete measured-pace suffix using rendered glyph advances.

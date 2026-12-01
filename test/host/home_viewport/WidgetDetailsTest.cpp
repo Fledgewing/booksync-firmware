@@ -109,3 +109,18 @@ TEST(WidgetDetails, UnsupportedLightRetainsItsSavedAgeInsideCard) {
   EXPECT_GT(d.stale.width, 0);
   EXPECT_LE(d.stale.y + d.stale.height, 100);
 }
+
+TEST(WidgetDetails, StaleLightReservesAgeWithoutShrinkingActionsOrTouchingMeter) {
+  LightWidget v;
+  v.status.state = TimeCardState::Ready;
+  v.status.stale = true;
+  for (int h : {104, 108, 224}) {
+    widgets::LightDrawing d;
+    ASSERT_TRUE(widgets::Light::layoutLight(v, {224, h}, d));
+    EXPECT_GE(d.actions[0].y, d.title.y + d.title.height);
+    EXPECT_EQ(d.actions[0].height, 50);
+    EXPECT_LE(d.actions[0].y + d.actions[0].height + 3, d.meter.y);
+    EXPECT_LE(d.meter.y + d.meter.height + 4, d.stale.y);
+    EXPECT_LE(d.stale.y + d.stale.height, h - 8);
+  }
+}

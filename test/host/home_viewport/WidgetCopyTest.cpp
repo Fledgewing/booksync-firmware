@@ -13,3 +13,7 @@ TEST(WidgetCopy, ButtonOnlyHomeNeverOffersTouchInstructions) {
   EXPECT_EQ(booksync::homeFooterHint(false), StrId::STR_HOME_BUTTON_CARD_HINT);
   EXPECT_EQ(booksync::homeFooterHint(true), StrId::STR_HOME_TAP_CARD_COVER);
 }
+
+TEST(WidgetCopy, LightHasItsApprovedLiteralUnsupportedReason) {
+  EXPECT_EQ(booksync::lightUnsupportedCopy(), StrId::STR_HOME_LIGHT_UNSUPPORTED);
+}

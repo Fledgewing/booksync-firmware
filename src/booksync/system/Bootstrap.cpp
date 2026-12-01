@@ -1154,7 +1154,7 @@ class ShellActivity final : public Activity {
            : state == TimeCardState::Empty    ? (light ? tr(STR_HOME_LIGHT_EMPTY) : tr(STR_HOME_CONTROLS_EMPTY))
            : state == TimeCardState::NotSaved ? tr(STR_HOME_NOT_SAVED)
            : state == TimeCardState::Unsupported
-               ? (light ? stateText(WidgetState::Unsupported) : stateText(WidgetState::Unsupported))
+               ? (light ? I18N.get(lightUnsupportedCopy()) : stateText(WidgetState::Unsupported))
                : tr(STR_HOME_WIDGET_DATA_ERROR);
   }
   void paintControlsWidget(uint8_t index, Rect rect, bool selected) const {

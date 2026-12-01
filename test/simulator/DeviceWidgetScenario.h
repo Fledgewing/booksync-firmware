@@ -106,10 +106,15 @@ class Fixture final : public Library {
     if (sceneIndex == 3) native.light.on = false;
     if (!mappedInputManager.hasTouch()) {
       native.revision = 7;
-      native.light.supported = false;
+      // Main/stale prove real Classic hardware absence. Isolated empty/off
+      // specimens exercise their published states independently of hardware.
+      native.light.supported = sceneIndex == 1 || sceneIndex == 3;
     }
     projectQuickControls(native, {}, account, options, cards.controls);
     projectLightWidget(native, {}, options, cards.light);
+    if (sceneIndex == 4) cards.light.hardwareAbsent = false;  // Explicit unsupported-copy specimen.
+    if (sceneIndex == 1 && cards.light.status.state != TimeCardState::Empty) std::_Exit(10);
+    if (sceneIndex == 3 && cards.light.status.state != TimeCardState::Off) std::_Exit(11);
     if (sceneIndex == 0 && !page.textOnly &&
         (cards.light.status.state !=
          (mappedInputManager.hasTouch() ? TimeCardState::Ready : TimeCardState::Unsupported)))

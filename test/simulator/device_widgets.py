@@ -2,6 +2,7 @@
 """Approved Light/Controls states on X4; X3 proves the new widgets stay off."""
 from pathlib import Path
 import json
+import re
 import os
 import resource
 import subprocess
@@ -9,6 +10,12 @@ import sys
 import tempfile
 import time
 root = Path(__file__).resolve().parents[2]
+# Literal copy comes from the pinned HTML-derived test header, never src/.
+samples=(root/'test/simulator/ApprovedWidgetSamples.h').read_text()
+expected=json.loads(re.search(r'LightUnsupported = (".*?");',samples).group(1))
+actual=json.loads(re.search(r'^STR_HOME_LIGHT_UNSUPPORTED: (".*?")$',(root/'lib/I18n/translations/english.yaml').read_text(),re.M).group(1))
+assert actual==expected,'Light unsupported reason must match approved literal copy'
+
 profile = sys.argv[1]
 assert profile in ('x4-pro-simulator', 'x4-classic-simulator', 'simulator-X3')
 out = root / 'reports' / profile / 'device-widgets'
