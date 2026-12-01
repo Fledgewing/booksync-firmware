@@ -484,8 +484,8 @@ class ShellActivity final : public Activity {
     while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
     renderer.endTextClip();
   }
-  void highlightExcerpt(Rect rect, WidgetCell cell, const char* text, int font = BITTER_14_FONT_ID,
-                        int scale = 155) const {
+  void highlightExcerpt(Rect rect, WidgetCell cell, const char* text, int font = BookSyncPresentation::font(BookSyncPresentation::Type::Serif),
+                        int scale = 181) const {
     if (!cell.width || !cell.height) return;
     // Bounded display scratch; the complete 901-byte saved passage stays in the
     // cached value. Native font metrics determine both lines outside any I/O.
@@ -1345,20 +1345,21 @@ class ShellActivity final : public Activity {
     }
     if (glyph && drawing.glyph.width) {
       const auto& cell = drawing.glyph;
+      const int serif = BookSyncPresentation::font(BookSyncPresentation::Type::Serif);
       const char sample[] = {static_cast<char>(glyph->codepoint), 0};
-      const auto ink = renderer.getTextVerticalBounds(BITTER_16_FONT_ID, sample);
+      const auto ink = renderer.getTextVerticalBounds(serif, sample);
       const int height = ink.bottom - ink.top;
       if (height > 0) {
         int32_t advance = 0;
         int top = 0;
-        if (renderer.getCodepointMetrics(BITTER_16_FONT_ID, glyph->codepoint, EpdFontFamily::REGULAR, advance, top)) {
+        if (renderer.getCodepointMetrics(serif, glyph->codepoint, EpdFontFamily::REGULAR, advance, top)) {
           const int scale =
               std::min(44 * 256 / height, advance > 0 ? static_cast<int>((cell.width - 4) * 16 * 256 / advance) : 256);
           const int width = static_cast<int>(int64_t(advance) * scale / (16 * 256));
           const int baseline = rect.y + cell.y + (cell.height - height * scale / 256) / 2 +
-                               (renderer.getFontAscenderSize(BITTER_16_FONT_ID) - ink.top) * scale / 256;
+                               (renderer.getFontAscenderSize(serif) - ink.top) * scale / 256;
           renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
-          renderer.drawScaledCodepoint(BITTER_16_FONT_ID, glyph->codepoint, EpdFontFamily::REGULAR,
+          renderer.drawScaledCodepoint(serif, glyph->codepoint, EpdFontFamily::REGULAR,
                                        rect.x + cell.x + std::max(0, (cell.width - width) / 2), baseline, scale);
           renderer.endTextClip();
         }
@@ -1454,8 +1455,10 @@ class ShellActivity final : public Activity {
       if (glyph) {
         const bool title = mark.line == widgets::TimeLine::Title;
         const bool code = mark.line == widgets::TimeLine::GlyphCode;
-        const int size = title ? 192 : code ? 166 : mark.line == widgets::TimeLine::Stale ? 144 : 160;
-        paintTimeText(rect, c, text, title || code ? UI_10_FONT_ID : SMALL_FONT_ID, size, title || code);
+        const int size = title ? 192 : code ? 242 : mark.line == widgets::TimeLine::Stale ? 144 : 160;
+        const int font = code ? BookSyncPresentation::font(BookSyncPresentation::Type::Body)
+                              : title ? UI_10_FONT_ID : SMALL_FONT_ID;
+        paintTimeText(rect, c, text, font, size, title);
         continue;
       }
       if (mark.line == widgets::TimeLine::Illumination) {
@@ -1470,9 +1473,10 @@ class ShellActivity final : public Activity {
         const bool date = mark.line == widgets::TimeLine::Date;
         const bool value = mark.line == widgets::TimeLine::Value;
         const bool phase = mark.line == widgets::TimeLine::TimePhase;
-        const int font = value ? UI_12_FONT_ID : title || date || phase ? UI_10_FONT_ID : SMALL_FONT_ID;
+        const int font = value ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction)
+                               : title || date || phase ? UI_10_FONT_ID : SMALL_FONT_ID;
         const int scale = title                                                                                 ? 192
-                          : value                                                                               ? 363
+                          : value                                                                               ? 725
                           : date || phase                                                                       ? 154
                           : mark.line == widgets::TimeLine::Next                                                ? 160
                           : mark.line == widgets::TimeLine::TimeSource || mark.line == widgets::TimeLine::Stale ? 144
@@ -2069,8 +2073,8 @@ class ShellActivity final : public Activity {
         rightAligned = true;
       }
       if (command.label == widgets::Label::ListBooksNumber) {
-        font = UI_10_FONT_ID;
-        scale = 230;
+        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+        scale = 427;
         rightAligned = true;
       }
       if (command.label == widgets::Label::ListBooksCaption) {
@@ -2701,7 +2705,8 @@ class ShellActivity final : public Activity {
       }
       return;
     }
-    datedText(rect, d.book, value->book.title.data(), UI_10_FONT_ID, 166, true);
+    datedText(rect, d.book, value->book.title.data(),
+              BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction), 277, true);
     char caption[96];
     auto metric = [&](WidgetCell c, const char* number, const char* unit, int gap = 4) {
       int width = 0;

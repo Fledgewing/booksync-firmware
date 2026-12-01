@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -144,6 +145,8 @@ inline bool tick() {
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
+    if (!fixture.page.textOnly && (scene == 0 || scene == 7))
+      widgetActionReference(output, "time.reference", "14:32", BookSyncPresentation::Type::WidgetAction, 725);
   }
   frame = 0;
   if (++scene == 9 || fixture.page.textOnly) {

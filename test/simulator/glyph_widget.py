@@ -45,3 +45,8 @@ with tempfile.TemporaryDirectory(prefix='booksync-glyph-widget-', dir=out) as di
         'projection_requested_allocation_bytes': 0, 'esp32_internal_free_bytes': None,
         'esp32_largest_block_bytes': None, 'esp32_stack_high_water_bytes': None}, indent=2))
 print(f'BookSync Glyph {profile}: {len(scenes)} scenes PASS')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known', 'stale'):
+        assert_widget_action(out/(scene+'.pgm'), (90,105,205,129), out/'code.reference')

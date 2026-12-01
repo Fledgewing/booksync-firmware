@@ -8,4 +8,11 @@ def shape(path, box):
     left, top = min(x for x,y in ink), min(y for x,y in ink)
     return {(x-left,y-top) for x,y in ink}
 def assert_widget_action(path, box, reference):
-    assert shape(path,box)==shape(reference,(0,0,128,24)), (path, 'widget action must use shared 600 role')
+    assert shape(path,box)==shape(reference,(0,0,456,96)), (path, 'widget action must use shared 600 role')
+
+def assert_widget_prefix(path,box,reference):
+    expected=shape(reference,(0,0,456,96))
+    width=max(x for x,y in expected)+1
+    actual=shape(path,box)
+    actual={(x,y) for x,y in actual if x<width}
+    assert actual==expected,(path,'prefix must use shared regular 400 serif')

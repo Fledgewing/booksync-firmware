@@ -433,7 +433,11 @@ inline bool tick() {
   frame = 0;
   if (++cycle == (text ? 1u : capacityOnly ? 38u : 39u)) {
     captionReference(output);
-    if (!text) widgetActionReference(output, "authors.reference", "Authors ›");
+    if (!text) {
+      RenderLock lock;
+      widgetActionReference(output, "authors.reference", "Authors ›");
+      widgetActionReference(output, "count.reference", "84", BookSyncPresentation::Type::WidgetAction, 427);
+    }
     LOG_INF(
         "BSWC",
         "BookSync collection cards PASS: %u scenes, both sizes, eight states, source destinations and sibling Resume",

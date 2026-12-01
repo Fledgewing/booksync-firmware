@@ -57,3 +57,8 @@ if profile != 'simulator-X3':
     from widget_action_pixels import assert_widget_action
     for state in ('known', 'stale'):
         assert_widget_action(out/('library-optional-'+state+'.pgm'), (40,246,150,266), out/'authors.reference')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for state in ('known', 'stale'):
+        assert_widget_action(out/('lists-main-'+state+'.pgm'), (171,126,226,150), out/'count.reference')

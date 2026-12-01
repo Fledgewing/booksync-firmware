@@ -38,3 +38,8 @@ with tempfile.TemporaryDirectory(prefix='booksync-time-widgets-', dir=out) as di
         'projection_requested_allocation_bytes': 0, 'esp32_internal_free_bytes': None,
         'esp32_largest_block_bytes': None, 'esp32_stack_high_water_bytes': None}, indent=2))
 print(f'BookSync Clock/Moon {profile}: {len(scenes)} scenes PASS')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known', 'stale'):
+        assert_widget_action(out/(scene+'.pgm'), (22,102,223,136), out/'time.reference')
