@@ -1483,7 +1483,13 @@ class ShellActivity final : public Activity {
           continue;
         }
 #endif
-        paintTimeText(rect, c, text, font, scale, title || date || value || phase);
+        if (kind == WidgetKind::Clock && date) {
+          paintTimeText(rect, c, text, BOOKSYNC_CAPTION_FONT_ID, 256, true);
+        } else if (kind == WidgetKind::Clock && mark.line == widgets::TimeLine::TimeSource) {
+          paintTimeText(rect, c, text, BookSyncPresentation::sansFace(9).id, 256);
+        } else {
+          paintTimeText(rect, c, text, font, scale, title || date || value || phase);
+        }
       }
     }
   }

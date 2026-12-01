@@ -295,6 +295,12 @@ inline bool tick() {
       {BOOKSYNC_SURFACE_CAPTION_FONT_ID, 12, EpdFontFamily::BOLD},
 #endif
   };
+  for (const int legacyScale : {128, 144, 160, 192}) {
+    int id = SMALL_FONT_ID, scale = legacyScale;
+    kit::nativeSmallText(id, scale);
+    const int pixels = legacyScale <= 128 ? 10 : legacyScale <= 160 ? 11 : 12;
+    if (id != kit::sansFace(pixels).id || scale != 256) std::_Exit(89);
+  }
   for (const auto& p : probes) {
     for (const auto cp : {'t', 'r', '6', '8', 'B', 'm', 'd', '1', 'l', 'I', 'x'})
       if (!renderer.getFontMap().at(p.font).findGlyphData(cp, p.style).glyph) std::_Exit(80);
