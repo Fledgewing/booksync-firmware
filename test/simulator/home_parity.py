@@ -33,3 +33,8 @@ for scene in ('home', 'library', 'stats'):
     assert data[44*480+428] == 0, scene+' first marker must be filled'
     assert data[44*480+444] == 255, scene+' second marker must be hollow'
     assert data[44*480+460] == 255, scene+' third marker must be hollow'
+
+# Read the rendered centers, not fixture values: this rejects shifted/reordered dots.
+home = (out / 'overview-home.pgm').read_bytes().split(b'\n', 3)[3]
+for x, filled in zip((27, 59, 91, 124, 156, 188, 220), (False, False, True, True, True, True, True)):
+    assert (home[381 * 480 + x] < 128) == filled, ('approved streak sequence', x, profile)

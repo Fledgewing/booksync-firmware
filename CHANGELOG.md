@@ -20,6 +20,7 @@
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
 
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
+- Align Classic Light’s no-frontlight copy to its specimen and bind composed streak dots to the approved seven-day sample. Home focus uses the shared Classic outline geometry.
 
 - BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
 - Sync and reader controls share the approved circular refresh artwork at both icon sizes.

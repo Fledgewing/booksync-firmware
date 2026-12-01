@@ -40,6 +40,14 @@ with tempfile.TemporaryDirectory(prefix='booksync-device-widgets-', dir=out) as 
             p=out/(scene+'-light-focused.pgm');assert p.is_file(),scene
             data=p.read_bytes().split(b'\n',3)[3]
             assert sum(data[181*480+x]<128 for x in range(30,210))>=170, 'Classic Light needs an external rounded focus outline'
+        # Card-relative ink bounds from the pinned Classic Light specimen.
+        # Ignore title/icon and include both ready and retained stale copy.
+        for scene in ('known', 'stale'):
+            raw = (out / (scene + '-light-focused.pgm')).read_bytes().split(b'\n', 3)[3]
+            for lo, hi, expected_top in ((28, 65, 45), (65, 90, 77)):
+                ink = [y for y in range(lo, hi)
+                       if sum(raw[(186+y)*480+x] < 128 for x in range(27, 200)) >= 5]
+                assert ink and abs(min(ink) - expected_top) <= 1, ('Classic Light copy origin', scene, ink)
         data=(out/'stale-light-focused.pgm').read_bytes().split(b'\n',3)[3]
         assert sum(data[y*480+x]<128 for y in range(194,210) for x in range(112,202)) >= 40, 'Light must retain its saved age in the spare heading space'
     if profile != "simulator-X3":

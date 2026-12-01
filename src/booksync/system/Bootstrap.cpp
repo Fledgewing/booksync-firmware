@@ -1238,9 +1238,9 @@ class ShellActivity final : public Activity {
     };
     if (state != TimeCardState::Ready && state != TimeCardState::Off) {
       if (state == TimeCardState::Unsupported && value->hardwareAbsent) {
-        deviceText(rect, {10, 37, rect.width - 20, 25}, tr(STR_HOME_LIGHT_NONE), UI_10_FONT_ID, EpdFontFamily::BOLD,
+        deviceText(rect, {10, 40, rect.width - 20, 25}, tr(STR_HOME_LIGHT_NONE), UI_10_FONT_ID, EpdFontFamily::BOLD,
                    false, 256);
-        deviceText(rect, {10, 68, rect.width - 20, 17}, tr(STR_HOME_LIGHT_READER), SMALL_FONT_ID,
+        deviceText(rect, {10, 72, rect.width - 20, 17}, tr(STR_HOME_LIGHT_READER), SMALL_FONT_ID,
                    EpdFontFamily::REGULAR, false, 192);
       } else
         deviceMessage(rect, drawing.message, deviceStateText(state, true));

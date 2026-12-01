@@ -10,7 +10,8 @@ TEST(WidgetFocus, EveryInteractiveClassicCardHasRoundedOuterFocus) {
     if (f.cell.width) {
       EXPECT_EQ(f.cell.x, -5);
       EXPECT_EQ(f.cell.width, 234);
-      EXPECT_GT(f.radius, 0);
+      EXPECT_EQ(f.radius, 14);
+      EXPECT_EQ(f.width, 2);
     }
     EXPECT_GT(widgetFocusStyle(kind, WidgetState::Oversize, {224, 108, 0, false, false}, true).cell.width, 0);
     EXPECT_EQ(widgetFocusStyle(kind, WidgetState::Known, {224, 108, 0, false, true}, true).cell.width, 0);
@@ -22,9 +23,9 @@ TEST(WidgetFocus, EveryInteractiveClassicCardHasRoundedOuterFocus) {
 TEST(WidgetFocus, ActionFocusRetainsControlCornerShape) {
   using namespace booksync;
   const WidgetCell c{10, 30, 50, 50};
-  EXPECT_EQ(widgetActionFocus(c, 6).radius, 9);
-  EXPECT_EQ(widgetActionFocus(c, 23).radius, 26);
-  EXPECT_EQ(widgetActionFocus(c, 23).cell.width, 56);
+  EXPECT_EQ(widgetActionFocus(c, 6).radius, 10);
+  EXPECT_EQ(widgetActionFocus(c, 23).radius, 27);
+  EXPECT_EQ(widgetActionFocus(c, 23).cell.width, 58);
 }
 
 TEST(WidgetFocus, ComposedDashboardFirstCardKeepsFocusEvenForReadOnlyStats) {

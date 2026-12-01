@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "ApprovedWidgetSamples.h"
 #include "BatteryWidgetScenario.h"
 #include "BookListScenario.h"
 #include "CalendarWidgetScenario.h"
@@ -101,6 +102,11 @@ class Fixture final : public Library {
                            : id == StatsWidget::When || id == StatsWidget::Records ? records.stats
                                                                                    : goal.stats;
       stats.cards[n] = source.cards[n];
+      if (id == StatsWidget::Streak) {
+        // Composed specimen evidence is authored separately from the Week chart.
+        for (unsigned day = 0; day < approvedWidgetSamples::StreakDays.size(); ++day)
+          stats.cards[n].days[day] = {approvedWidgetSamples::StreakDays[day] ? 60u : 0u, true};
+      }
       if (id == StatsWidget::Week && (batch.statsWidgets & statsWidgetBit(id)) &&
           stats.cards[n].state == StatsCardState::Ready &&
           (stats.cards[n].currentDay != 6 || stats.cards[n].firstWeekday != (clockStatus().local.weekday + 1) % 7))

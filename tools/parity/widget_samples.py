@@ -17,6 +17,12 @@ def extract(source):
         return article.split('<section ', 1)[1].split('</section>', 1)[0]
     def text(markup):
         return html.unescape(re.sub('<[^>]+>', '', markup)).strip()
+    def streak_days(markup):
+        dots = re.search(r'<div class="streak-days">(.*?)</div>', markup)[1]
+        return [int('read' in classes.split()) for classes in re.findall(r'<i class="([^"]*)"', dots)]
+    streak = streak_days(card('reading-streak'))
+    overview = source.split('id="overview-home"', 1)[1].split('</article>', 1)[0]
+    assert streak == streak_days(overview) == [0, 0, 1, 1, 1, 1, 1]
     year = card('year-in-reading')
     marks = []
     for tag in re.findall(r'<circle\b[^>]+>', year):
@@ -48,7 +54,8 @@ def extract(source):
              '#pragma once', '#include <array>', 'namespace approvedWidgetSamples {',
              'inline constexpr std::array<unsigned char, 366> YearMarks = {' + ','.join(map(str, marks + [6] * 35)) + '};',
              'inline constexpr std::array<unsigned short, 24> HourMinutes = {' + ','.join(map(str,hours)) + '};',
-             f'inline constexpr unsigned After18 = {after};']
+             f'inline constexpr unsigned After18 = {after};',
+             'inline constexpr std::array<unsigned char, 7> StreakDays = {' + ','.join(map(str, streak)) + '};']
     import json
     lines += ['inline constexpr const char* ' + k + ' = ' + json.dumps(v,ensure_ascii=False) + ';' for k,v in strings.items()]
     lines += ['inline constexpr unsigned MoonIllumination = 24, MoonNextDays = 3, Glyph = 0x41;',
