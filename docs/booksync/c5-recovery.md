@@ -54,113 +54,63 @@ Explicit Getting started and Upgrade news entries remain available in Settings.
 The connection action reuses the existing Library service picker; Review upgrade
 reuses the existing B2 presentation and sync intent.
 
-## Review and verification
+## Current review and validation (stacked on #130)
 
-Captures are outside the repository under the requested `captures/sl-C5/` root.
-The index presents all twelve approved mockups, an actual baseline Settings
-frame (the C5 routes did not exist), and each live after state. The coordinator
-approved Pro and Classic captures and settled the export-failed Storage action:
-it opens the device Storage screen, also available at Settings → Storage.
-The inspected C4 branch has card services but no Storage screen, so this slice
-supplies the approved minimal read-only view. Scenario logs and measured text
-geometry accompany the original PGM/PNG framebuffers.
-Simulator reset evidence and card failure are synthetic; the Library, recovery
-service, store, input routing, rendering and Back behavior are production code.
-No fixture Library supplies a scene or fabricates a successful operation.
+The post-reboot strict audit supersedes earlier visual approvals and old temporary
+capture paths. All twelve states are reachable through the production Library,
+service, store and input routing. **Visual counts: 0 matches, 12 differs,
+0 blocked**, ignoring font face/metrics only. See [the row-by-row review](c5-parity-review.md).
+The previous “all rows closed” statement described functional implementation;
+it is not a claim of visual parity under this stricter review.
 
-Focused tests cover retention, dedup, deletion, corrupt/full storage, every
-publication cut, stale/duplicate/closed commands, export failure/retry and the
-basic verifier. The service/store uses bounded static control/codec data and no
-new task, payload heap allocation or framebuffer. Recovery has one fallible
-ActivityManager-owned allocation, bounded at 512 bytes, and the optional Storage
-child is separately bounded at 256 bytes, because their lifetimes span loop calls. Compiler/linked size gates do not measure hardware heap or
-whole-call-chain stack watermarks.
+Fresh gallery: `/Users/temporalis/booksync-review/captures/all/pr122/index.html`.
+It includes the approved mockup, an actual #130 Home baseline (the C5 routes do
+not exist there), and live Pro/X3/Classic captures. Reset/card-failure evidence
+is synthetic; no fixture Library supplies scenes or successful operations.
 
-## Parity and validation receipt
+The final code and all three native binaries are
+`9f075617a91a9252d76c7386c3f7b27536d779e8`, stacked on unmerged #130
+`edfb5e60069af71790bc743aa3d71559270253e4`. Later documentation-only commits
+do not change the tested code. Recovery service prerequisites from #116 are
+included because #130 does not contain them. SDK and Orbify pins are unchanged.
 
-The shared external gap table closes all twelve C5 implementation rows. The
-coordinator approved Pro and Classic captures and specified the Storage
-navigation. The failed report remains live underneath a read-only Storage
-child; Back restores the same owner/revision/report and Try again focus.
-Settings opens the same screen. There are no remaining C5 destination decisions.
-X3 and the added Storage captures are supplied for review.
+Focused validation passes: 19 recovery/store host tests; UI/server boundaries
+(including 22 rejection tests, isolated UI compile/link and two offline stub
+boots); 7 gallery-tool tests; shared component geometry on all three profiles;
+and 8 live recovery scenario modes plus 4 normal-reboot checks per profile.
+The Storage mode includes failure → Storage → Back → unchanged failed report →
+Try again, and ready/nearly-full/missing/unknown capacity cases. Gallery receipts
+bind every runner to the final executable hash. The simulator captures the SDL
+presented panel, including the actual gray planes, rather than the restored
+black/white working buffer.
 
-| States | Result |
-| --- | --- |
-| `crash-summary`, `crash-empty`, `diagnostics` | Live Library views and Back verified. |
-| `export-confirm`, `export-progress`, `export-done` | Actual local publication and modal Back verified. |
-| `export-failed` | Actual failure → shared Storage → exact failed report → successful Try again; Settings Storage and Back verified. |
-| `recovery-start`, `recovery-active` | Verified volatile policy, cancellation and normal next start. |
-| `report-clear` | Real deletion, preserved pending/book data, Back and restart verified. |
-| `first-run`, `upgrade-news` | Home gating, checkpoint, setup/review destinations and Back verified. |
+Both physical-target builds and unchanged partition/map/retired-writer/emitted
+C5 frame gates pass. No device was accessed.
 
-- Nineteen focused recovery/store host tests pass, including every publication
-  and deletion-cleanup cut, five-report retention, source identity from multiple
-  software builds, failed checkpoints, duplicate/stale/closed commands and the
-  basic verifier. The pinned SDK's production storage/stream host test also
-  passes its checked empty/error/cache-retry geometry cases.
-- The initial Pro, Classic and X3 receipt has sixteen live scenarios plus five
-  normal-reboot checks per profile. The affected `failed` scenario and new live
-  `storage` scenario are rerun on all three profiles for the coordinator follow-up.
-  The new scenario verifies the ledger is byte-identical during/after Storage
-  and Back restores identical failed-report framebuffer pixels on each profile,
-  repairs the synthetic card failure and retries successfully, then checks the
-  shared Settings entry and Back. The additional affected export scenario
-  refreshes the real catalog,
-  proves its generation advances and counts the preserved TXT without counting
-  the owned recovery export. No fixture Library supplies a state or success.
-- UI/server boundaries pass, including 22 rejection tests, isolated UI
-  compile/link and two offline stub boots. Text geometry passes for all profiles.
-- The external index contains 36 original mockup/baseline/live triples and all
-  scenario PGMs/PNGs/logs. Baseline Settings accurately lacks the C5 entries;
-  absent before-state screens are not fabricated. Source screenshots retain
-  original device/gallery dimensions and usable-area differences.
-
-The unchanged required free app-slot reserve is **131,072 bytes**; C3 retains
-**2,496 additional bytes**. The latest
-physical builds and `tools/ci/measure.py` include partition, map, retired-writer
-and emitted C5 stack-frame checks. These measurements cover this slice; combined
-parallel-slice images still need their own unchanged reserve gate.
-
-| Image | Bytes | Free slot bytes | Linked static RAM |
+| Image (includes #130) | Binary bytes | Free app-slot bytes | Linked static RAM |
 | --- | ---: | ---: | ---: |
-| C3 / X3–X4 | 6,420,032 | 133,568 | 92,860 |
-| X4 Pro | 6,225,232 | 328,368 | 154,104 |
+| C3 / X3–X4 | 6,419,424 | 134,176 | 93,060 |
+| X4 Pro | 6,418,640 | 134,960 | 154,552 |
 
-| Maximum emitted C5 frame | C3 | X4 Pro | Gate |
-| --- | ---: | ---: | ---: |
-| Service | 128 | 144 | 256 |
-| Runtime | 192 | 96 | 256 |
-| Store | 256 | 256 | 512 |
-| Screen | 256 | 352 | 1,024 |
-| Read-only Storage screen | 256 | 256 | 1,024 |
+The X3 reserve requirement remains 131,072 bytes: **3,104 bytes above the gate**.
+Maximum emitted service/runtime/store/recovery-screen/Storage-screen frames are
+128/192/256/400/256 bytes on C3 and 144/96/256/464/256 on Pro, all within their
+256/256/512/1,024/1,024-byte gates. These are per-function compiler frames,
+not whole-call-chain stack or runtime heap measurements. Binaries, hashes, maps,
+frame evidence and logs are under the gallery's `validation/` directory.
 
-C3 frame evidence comes from final LTO output; Pro's ordinary emitted frames
-are collected when those sources are not in LTO. These are per-function frames,
-not whole-call-chain stack high-water marks. No hardware heap, largest-block or
-PSRAM measurements are claimed. Hardware images embed committed source
-`7ed270f1`; subsequent receipt/documentation changes do not alter firmware code.
-Local test builds intentionally use the repository's 0.0.0 test identity; each
-report also records the compiled source prefix and C3/S3 profile.
+Recovery owns one fallible ActivityManager allocation bounded at 512 bytes;
+Storage owns a separate allocation bounded at 256 bytes because both survive
+across loop calls. No new task, payload heap or framebuffer is introduced.
+Light row separators reuse the existing renderer gray planes, with the normal
+black/white fallback when gray is unavailable.
 
-Capture index:
-`/private/tmp/claude-501/-Users-temporalis/c9178628-fdf5-46d3-a4c3-904de2daad4d/scratchpad/fx/X4-012-UI/captures/sl-C5/index.html`
-
-Service [#116](https://github.com/Fledgewing/booksync-firmware/pull/116) and
-UI [#122](https://github.com/Fledgewing/booksync-firmware/pull/122) remain draft.
-No device was accessed, no Orbify pin changed, and no upstream PR/issue/comment
-or merge was made. No diagnostic upload path exists.
-
-Maintainer hardware check only, after capture approval: on X4 Pro open Home →
-Settings → Previous restart and Recovery options. Export, inspect the local
-redacted file on a computer, remove a report, and test card failure/retry. Start
-basic mode, verify default Home/built-in fonts and that the settings lock remains
-in force; save another preference, restart normally, and confirm original Home
-and font selections remain saved. Check optional setup/Back and once-only news
-with a book open versus Home. Repeat with X3 buttons, expecting the bounded
-summary and no full core dump, and Classic button focus. Inspect internal heap,
-largest allocatable block and task stack high-water marks. No EPUB cache reset
-is required. No device has been accessed by this slice.
+Hardware follow-up only: Settings → Previous restart → Recovery options;
+export locally, inspect the allowlisted report, test failure/Storage/Back/retry,
+remove a report, and verify temporary basic settings revert on normal restart.
+Check optional setup/Back and once-only news, plus Classic/X3 focus. Inspect
+internal heap/largest block/task watermarks. No EPUB cache reset is needed.
+No device, merge, diagnostic upload or upstream post was performed.
 
 ## Settled Storage destination — coordinator follow-up
 
@@ -209,12 +159,3 @@ The capture index includes these states and their Back images on all profiles.
 No devices accessed. Hardware follow-up: open Storage with a healthy card,
 then a nearly-full or unavailable card; check the status/decimal capacity and
 Back. No EPUB cache reset.
-
-
-Polish validation: all nineteen host tests and all five affected live cases on
-each of Pro, Classic and X3 pass, including measured text fit and Back/report
-preservation. Firmware receipts were collected from the isolated checkout
-`/private/tmp/c5-polish-device-build` at `7ed270f1`; copied binaries, hashes, maps,
-compiler frames and logs are under the external validation root. Both firmware
-gates pass with the unchanged reserve. Storage's maximum emitted frame is
-256 bytes on both C3 and Pro; the snapshot remains <=24 bytes.
