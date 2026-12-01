@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/WidgetHost.h"
 
+#include <cstddef>
+
 #include "booksync/ui/widgets/Achievements.h"
 #include "booksync/ui/widgets/Battery.h"
 #include "booksync/ui/widgets/Browse.h"
@@ -899,7 +901,7 @@ CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
         catalogEntry.source = WindowSource::NamedList;
         catalogEntry.scopeId = page_.widgets[widget].scopeId;
         if (viewValue.scopeCaption)
-          for (size_t i = 0; i + 1 < catalogEntry.caption.size() && viewValue.scopeCaption[i]; ++i)
+          for (std::size_t i = 0; i + 1 < catalogEntry.caption.size() && viewValue.scopeCaption[i]; ++i)
             catalogEntry.caption[i] = viewValue.scopeCaption[i];
         return library_.browseCatalog(catalogEntry);
       }
