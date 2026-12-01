@@ -111,6 +111,8 @@ No reset model/port is mocked. The remote adapter remains synthetic for queue sy
 All nine new reset PNGs were visually inspected. The 18 queue/downgrade PNGs are
 byte-identical to the coordinator-approved captures. No scope decision remains.
 
+Historical pre-#130 measurements (current stacked measurements are in the linked review below):
+
 | Firmware environment | Image bytes | Free app-slot bytes | Linked static RAM bytes | Reserve/map/frame gates |
 | --- | ---: | ---: | ---: | --- |
 | `default` | 6,419,616 | 133,984 | 93,372 | PASS |
@@ -130,9 +132,10 @@ states on all three profiles. Final firmware reports are in
 No device, Orbify pin or upstream issue/PR/comment was touched. No merge performed.
 
 
-The post-#130 strict visual review supersedes the approximate match claim above.
-See [C2 review after stacking on #130](parity-c2-130.md): nine live rows, zero
-strict matches, nine remaining differences, zero blocked captures. Font face/metrics
-alone are ignored; physical canvas/bezel, non-text rasterization and two gray-rule
-tones are still reported. Current durable evidence is under
-`~/booksync-review/captures/all/pr121/`, not the reboot-lost scratchpad.
+The December 1 review on #130 `66b2b15d` supersedes the older strict verdict.
+See [C2 review on the updated #130 stack](parity-c2-130.md): nine matches,
+zero differs and zero blocked across 27 profile views under the coordinator's
+updated acceptance rules. Complete visible header Back controls are checked in
+all nine live states on every profile. Current captures and firmware measurements
+are under `~/booksync-review/captures/all/pr121/`; the metrics above are historical
+pre-#130 measurements, not the current stacked reserve result.

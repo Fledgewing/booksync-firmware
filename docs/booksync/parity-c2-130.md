@@ -1,103 +1,109 @@
-# C2 review after stacking on #130
+# C2 review on the updated #130 stack
 
-This review supersedes the earlier approximate nine-state parity claim. PR #121
-is stacked on unmerged #130 at `edfb5e60069af71790bc743aa3d71559270253e4`.
-Only font face/metrics alone are nonblocking. Every other visible discrepancy
-remains a difference: **0 matches / 9 differs / 0 blocked** across nine rows and
-27 mapped native profile views. All states are reachable in the live runner;
-"differs" is a visual verdict, not a missing service or unavailable capture.
+PR #121 is stacked on unmerged #130 at
+`66b2b15dcc889a4f73797e6f53083b0a6a2a9642`. This review supersedes the
+previous font-only verdict. The coordinator's `~/booksync-review/acceptance.md`,
+including its December 1 additions, governs this review: font faces/glyphs,
+proportional X3 reflow, thin-rule/native-gray rendering and offsets up to four
+pixels are exempt. Mockup approval stamps and specimen annotations are not
+screen content. Cross-PR screens require their stacked owners; these nine rows
+are C2-owned.
 
-## Changes
+**9 matches / 0 differs / 0 blocked**, across all 27 native profile views.
+Every row was visually compared on Pro, X3 and Classic. No remaining differing
+row or maintainer decision was identified. This is simulator acceptance under
+those rules, not physical-panel acceptance.
 
-- Apply #130's consumer migration to the existing shared Flow: correct the
-  title/body/row/action rhythm and remove the extra empty-row action gap. The
-  Pro/Classic queue-full title now occupies the specimen's single line.
-- Opt C2 into the CSS focus surrounds without changing existing callers:
-  Classic uses a five-pixel spread, three-pixel black ring and two-pixel white
-  gap; X3 uses a two-pixel outline offset by three pixels.
-- Replace black queue rules with native light gray through the existing
-  base/LSB/MSB overlay contract. Repaint the cheap BW scene afterwards; no new
-  framebuffer, task, payload buffer or heap allocation.
-- Export the actual presented SDL panel, including gray, rather than the
-  restored BW working buffer. Retain raw PGM, lossless PNG and runner receipts.
-- Reconcile inherited #130 font/helper inventory entries. Rename the C2 private
-  `layout()` helper to `savedFlow()` so it cannot collide with the UI guard's
-  private-product identifier check. The guard is retained, not weakened.
+## Header and shared-code integration
 
-Controllers, queue admission/retirement, atomic settings reset, native preferences,
-credentials, pairing and upgrade data retain their prior behavior.
+The rebase preserves #130's subset font assets and shared ActionKind stroke,
+focus gap and radius calculations. C2's interim Specimen enum/call signatures
+remain compatible but delegate to the shared calculations. C2's actual-panel
+capture and gray replay remain intact; no new framebuffer or runtime allocation.
 
-## Strict remaining differences
+`SavedChangesScreen.cpp` uses the same shared header in every scene. All nine
+states now have regression checks for the complete Back label's measured ink
+width and actual presented-panel ink, in addition to live Back navigation. An
+arrow alone cannot satisfy the label-width check.
 
-Every row retains these non-font differences:
+The independent written queue-full finding is not reproduced by its PNGs:
+direct inspection of its Pro and X3 after images shows the complete `‹ Back`
+capsule. Fresh C2 captures confirm the complete control on all three profiles.
+The evidence discrepancy and original image hashes are recorded in
+`validation/back-control-review.md`; no other PR's evidence was edited and no
+speculative layout change was made.
 
-- The real X3 canvas is **528x792**, versus **480x800** in its specimen. It has
-  wider rows/actions and different wrapping, and its footer starts at y=742
-  instead of y=750. Runtime dimensions remain authoritative; no rescaling or
-  cropped mockup-shaped replacement is used to hide this difference.
-- The bezel-safe Back rectangle starts at y=9 rather than the source's computed
-  y=6.40625. Presented SDL output also omits a two-pixel edge, which the capture
-  marks white. Safe bounds and the presented panel are retained.
-- Non-text rounded edges are binary-rasterized instead of CSS fractional
-  antialiasing. This is counted separately from exempt font differences.
+The stack also inventories #130's new font-subset inputs and shared style
+header. Product UI receives only the exact pure constexpr outline header in its
+isolated compile environment. Private component/service headers remain rejected;
+the focused regression checks prove that distinction.
 
-The two data-row screens also retain a tone difference: native light gray is
-**200/255**, whereas the source's `#c0c0c0` is **192/255**. Using the nearest native
-flat level fixes the previous black rules; it does not make their colors equal.
-These constraints are not newly approved deviations or strict matches.
+## Row audit
 
-| Row | Audited content/controls | Still differs |
+Every row has the complete visible header Back control and correct footer.
+Primary/initial focus is preserved on all three profiles. Body line counts match
+on Pro/Classic; X3's wider real viewport reflows proportionally without lost copy.
+
+| Row | Verdict | Checked content and controls |
 | --- | --- | --- |
-| queue-status | 18 waiting, 2 review; Sync now/Review | Canvas, bezel and non-text raster differences above; gray 200 vs 192 |
-| queue-near | Nearly-full warning; Connect/Back | Canvas, bezel and non-text raster differences above |
-| queue-full | Single-line Pro/Classic title; View recovery/Use saved books | Canvas, bezel and non-text raster differences above |
-| queue-reconcile | Checking text; single Back; real admitted-worker state | Canvas, bezel and non-text raster differences above |
-| queue-recovered | Confirmed recovery, 2 retained; Done | Canvas, bezel and non-text raster differences above; gray 200 vs 192 |
-| downgrade | Two-line Pro/Classic warning; Stay here/View recovery | Canvas, bezel and non-text raster differences above |
-| reset-confirm | Kept-data text; Keep settings/Reset settings | Canvas, bezel and non-text raster differences above |
-| reset-failed | Real staging failure, unchanged settings; Try again/Cancel | Canvas, bezel and non-text raster differences above |
-| reset-done | Confirmed defaults, protected data kept; Done | Canvas, bezel and non-text raster differences above |
+| queue-status | matches | 18 waiting, 2 needing review; Sync now / Review; native gray rules |
+| queue-near | matches | Nearly-full warning; Connect / Back |
+| queue-full | matches | One-line Pro/Classic title, two-line body; View recovery / Use saved books; full header Back |
+| queue-reconcile | matches | Live admitted-worker Checking state; single Back action |
+| queue-recovered | matches | Journal-confirmed recovery, 2 waiting; Done |
+| downgrade | matches | Two-line Pro/Classic warning; Stay here / View recovery |
+| reset-confirm | matches | Three-line Pro/Classic preservation copy; Keep settings / Reset settings; safe first focus |
+| reset-failed | matches | Actual staging failure, previous settings unchanged; Try again / Cancel |
+| reset-done | matches | Confirmed defaults and kept-data copy; Done |
 
-## Evidence and focused verification
+The atomic settings-only reset contract remains unchanged: only BookSync Home
+layout/widgets/options and reminders reset. Native preferences, PIN, reading
+files, original upgrade records, unsent changes, sign-ins, Wi-Fi and pairing are
+preserved. No UI code calls an external backend directly.
 
-Tool: #129 at `ab56eca3f75e9fea8970969e069369e2350bcf36`, unchanged, in its own
-worktree. Spec: Orbify `c8c514c5feb7a77d5e68748cb1677024d670465d`,
-`docs/design/booksync-firmware/mockups.html`. Actual base captures come from
-#130's exact head; its missing C2 routes are labeled as repeated Home baselines.
+## Evidence and focused validation
 
-Gallery: `~/booksync-review/captures/all/pr121/index.html`. Its manifest, provenance,
-raw captures, per-state geometry, scenario/program hashes, contact sheets,
-`strict-audit.json` and hash-bound `reviews.json` retain the complete review.
-Every row's seven mapped image hashes bind its written visual verdict.
+Gallery: `~/booksync-review/captures/all/pr121/index.html`.
+Unmodified #129 tool: `ab56eca3f75e9fea8970969e069369e2350bcf36`, in its own
+worktree. Mockups: Orbify `c8c514c5feb7a77d5e68748cb1677024d670465d`,
+`docs/design/booksync-firmware/mockups.html`. Exact #130 before images are
+explicitly labeled Home baselines because that base lacks the C2 routes.
 
-Focused checks: 24 host cases (TouchActionButtons, SavedChanges/controller,
-SettingsGeneration), UI/server boundaries including isolated UI link/offline
-boots, three live nine-state C2 runners, and the three-profile shared-kit renders
-(6 component renders, 8 frames and 57 measured text runs per profile). C2 runners
-also inspect actual rule pixels and focused-control stroke/gap pixels. Full
-suites, devices, uploads, merges and Orbify pin changes are excluded.
+Gallery source: `da661f65959403da6e86764eb51b7965fea758ce`. Firmware builds use
+`63ca4000c`; subsequent commits change only boundary inventory/tests and this
+report, with no production source/configuration difference. The final report
+commit does not regenerate or misattribute the captured binaries. Raw PGM,
+lossless PNG, program/scenario hashes, runner receipts, nine comparison sheets,
+63 verified mapped image references and nine hash-bound reviews remain outside
+the repository. The previous gallery is archived at `pr121-before-66b2/`.
+
+Focused validation:
+
+- 30 host cases: shared action geometry, SavedChanges/controller and atomic
+  SettingsGeneration reset failure/recovery.
+- UI/server boundaries; 23 rejection fixtures, isolated UI compile/link and two
+  offline boots. No general private-header access was granted.
+- Three simulator builds and shared-kit runners: six component renders, eight
+  frames and 57 measured text runs each; no overflow or overlap.
+- Three live nine-state C2 runners: journal/service/owner, full Back label and
+  navigation, gray/focus pixel checks, real reset failure, unchanged settings,
+  Cancel/retry and protected-data preservation.
+- Seven focused tests for the unmodified gallery tool.
+
+| Firmware | Image bytes | Free app-slot bytes | Above reserve bytes | Static RAM bytes | Reserve/map/frame gates |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `default` | 6,394,512 | 159,088 | 28,016 | 93,580 | PASS |
+| `x4-pro` | 6,291,104 | 262,496 | 131,424 | 155,072 | PASS |
+| `x4-classic` | 6,005,056 | 548,544 | 417,472 | 151,360 | PASS |
+
+The reserve floor remains 131,072 bytes; no budgets were relaxed. Static RAM and
+compiler frames are not runtime heap or stack measurements. Exact build inputs,
+binary hashes, map/retired-writer and frame reports are in `validation/firmware/`.
 
 Maintainer hardware follow-up only: Pro/Classic/X3 Settings → Saved changes;
-check gray rule contrast and button focus, Sync/Back and full-queue saved reading.
-Settings → Reset BookSync settings: Keep/Cancel preserve values, real storage
-failure retains previous settings, and retry/reboot preserve confirmed defaults.
-No reader-cache reset is required. Physical gray waveforms are not proven by SDL.
-
-
-Validated render/build source: `1db42eab0fda5519055e594333077e617706b770`.
-The final audit commit changes documentation only. The source includes #130's
-exact specified head; the SDK gitlink remains unchanged.
-
-| X3 build with #130 included | Bytes |
-| --- | ---: |
-| Image | 6,416,336 |
-| Free app slot | 137,264 |
-| Required free reserve | 131,072 |
-| Above reserve floor | 6,192 |
-| Linked static RAM | 93,580 |
-
-The default build's reserve, partition, map/retired-writer and frame gates pass.
-No budget was relaxed. Static RAM and compiler frames are not measured runtime
-heap/stack margins. Full reports, binary hashes and exact inputs are retained in
-`validation/x3-firmware/` within the gallery. The unmodified gallery tool's seven
-focused tests also pass.
+check full Back label and navigation, gray contrast, focus, sync cancellation and
+full-queue saved-book reading. Reset BookSync settings: Keep/Cancel preserve
+values; a real storage failure leaves settings unchanged; retry/reboot retains
+confirmed defaults and protected data. No cache reset is needed. No devices,
+flashing, releases, upstream PR/issues/comments, Orbify pin changes or merges
+were used.
