@@ -11,6 +11,7 @@
 
 #include "Bootstrap.h"
 #include "CardControlScreen.h"
+#include "ConnectionsScreen.h"
 #include "ControlActions.h"
 #include "FontAssetsScreen.h"
 #include "NetworkPhase.h"
@@ -43,7 +44,7 @@ static constexpr Copy copy[] = {{StrId::STR_C4_HUB_TITLE, StrId::STR_C4_HUB_BODY
                                 {StrId::STR_C4_LIGHT_TIME_TITLE, StrId::STR_C4_LIGHT_TIME_BODY},
                                 {StrId::STR_C4_SAVE_FAILED_TITLE, StrId::STR_C4_SAVE_FAILED_BODY}};
 #ifdef SIMULATOR
-Rect targets[10];
+Rect targets[12];
 uint8_t currentScene = 255, currentFocus = 0;
 #endif
 class SettingsControlActivity final : public Activity {
@@ -63,16 +64,16 @@ class SettingsControlActivity final : public Activity {
     if (panel.scene() == Scene::LightTime && panel.field()) return tr(STR_C4_TIME_END);
     return I18N.get(copy[unsigned(panel.scene())].title);
   }
-  kit::Flow layout() const {
-    return kit::flow(renderer, frame(), title(), body(), rows(), panel.scene() == Scene::Hub ? 52 : 62);
+  kit::Flow controlLayout() const {
+    return kit::flow(renderer, frame(), title(), body(), rows(), panel.scene() == Scene::Hub ? 40 : 62);
   }
-  int bodyTop() const { return layout().bodyY; }
-  int rowsTop() const { return layout().rowsY; }
+  int bodyTop() const { return controlLayout().bodyY; }
+  int rowsTop() const { return controlLayout().rowsY; }
   uint8_t rows() const {
     if (noLight()) return 0;
     switch (panel.scene()) {
       case Scene::Hub:
-        return 7;
+        return 9;
       case Scene::Display:
         return 3;
       case Scene::Calibration:
@@ -139,10 +140,10 @@ class SettingsControlActivity final : public Activity {
     }
     return panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ? frame().unit(96) : 0;
   }
-  int rowHeight() const { return frame().unit(panel.scene() == Scene::Hub ? 52 : 62); }
-  int actionTop() const { return layout().actionsY + previewHeight() - (previewHeight() ? frame().unit(4) : 0); }
+  int rowHeight() const { return frame().unit(panel.scene() == Scene::Hub ? 40 : 62); }
+  int actionTop() const { return controlLayout().actionsY + previewHeight() - (previewHeight() ? frame().unit(4) : 0); }
   Rect control(uint8_t index) const {
-    if (index < rows()) return frame().row(rowsTop() + index * rowHeight(), panel.scene() == Scene::Hub ? 52 : 62);
+    if (index < rows()) return frame().row(rowsTop() + index * rowHeight(), panel.scene() == Scene::Hub ? 40 : 62);
     // The preview owns the existing restore intent without adding a sixth row.
     if (panel.scene() == Scene::Calibration && index == 5)
       return Rect{frame().content().x, rowsTop() + rows() * rowHeight(), frame().content().width, previewHeight()};
@@ -157,7 +158,8 @@ class SettingsControlActivity final : public Activity {
         static constexpr StrId ids[] = {StrId::STR_C4_DISPLAY_TITLE,      StrId::STR_C4_LINES_TITLE,
                                         StrId::STR_C4_SHORTCUTS_TITLE,    StrId::STR_C4_LIGHT_SCHEDULE_TITLE,
                                         StrId::STR_C4_PIN_SETTINGS_TITLE, StrId::STR_C4_CARD_HUB,
-                                        StrId::STR_C4_FONT_ASSETS_TITLE};
+                                        StrId::STR_C4_FONT_ASSETS_TITLE, StrId::STR_WIFI_NETWORKS,
+                                        StrId::STR_CONNECTION_PRIVATE};
         return I18N.get(ids[index]);
       }
       case Scene::Display:
@@ -291,6 +293,10 @@ class SettingsControlActivity final : public Activity {
       focus = 0;
       return;
     }
+    if (panel.scene() == Scene::Hub && (index == 7 || index == 8)) {
+      showConnections(renderer, mappedInput, index == 8);
+      return;
+    }
     if (panel.scene() == Scene::Hub && index == 6) {
       showFontAssets(renderer, mappedInput);
       return;
@@ -411,7 +417,7 @@ class SettingsControlActivity final : public Activity {
                                   panel.scene() == Scene::LightTime
                               ? StrId::STR_C4_ENTER_DETAILS
                               : StrId::STR_C4_READY));
-    kit::paragraph(renderer, f, Rect{c.x, layout().titleY, c.width, f.unit(100)}, title(), kit::Type::Title);
+    kit::paragraph(renderer, f, Rect{c.x, controlLayout().titleY, c.width, f.unit(100)}, title(), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(100)}, body());
     for (uint8_t i = 0; i < rows(); ++i) {
       const bool selected = panel.scene() == Scene::Lines            ? i == panel.draft().lines
@@ -486,7 +492,7 @@ void showDeviceSettings(GfxRenderer& renderer, MappedInputManager& input) {
 #ifdef SIMULATOR
 bool settingsControlCenter(uint8_t index, int& x, int& y) {
   RenderLock lock;
-  if (index >= 10 || !targets[index].width) return false;
+  if (index >= 12 || !targets[index].width) return false;
   x = targets[index].x + targets[index].width / 2;
   y = targets[index].y + targets[index].height / 2;
   return true;

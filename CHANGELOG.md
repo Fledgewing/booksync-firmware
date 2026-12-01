@@ -33,6 +33,7 @@
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
 
 - Pairing uses a full-size sign-in QR panel with readable labeling and no tiny raw URL.
+- Device Settings exposes Wi-Fi and Private connection on every reader, including X3, while preserving settings-code protection and the X3 native-settings boundary.
 
 - BookSync Connections follows the shared body-weight role when measuring and drawing the name-entry instruction.
 - Simulator card-transfer captures preserve the initial Cancel focus before navigating to Start transfer.

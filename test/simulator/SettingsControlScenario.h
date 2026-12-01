@@ -9,6 +9,7 @@
 #include "booksync/system/SettingsControlRuntime.h"
 #include "booksync/system/SettingsControlScreen.h"
 #include "booksync/ui/settings/DeviceControls.h"
+#include "components/BookSyncPresentation.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 namespace settingsControlScenario {
@@ -127,6 +128,18 @@ inline bool tick() {
   if (f == 28) {
     require(activityManager.isCurrentActivityNamed("BookSync device settings"), "Home menu settings route");
     capture(directory, "hub");
+    const auto hub = BookSyncPresentation::frame(renderer, mappedInputManager.hasTouch(), gpio.deviceIsX3());
+    const unsigned hubControls = CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE ? 11 : 10;
+    int previousY = -1;
+    for (unsigned i = 0; i < hubControls; ++i) {
+      int x = 0, y = 0;
+      require(settingsControlCenter(i, x, y), "all hub rows and actions have live targets");
+      require(x >= hub.content().x && x < hub.content().x + hub.content().width && y > previousY &&
+                  y < hub.footer().y,
+              "hub targets stay ordered and above footer");
+      if (i > 0 && i < 9) require(y - previousY == hub.unit(40), "hub rows share 40px drawing and hit spacing");
+      previousY = y;
+    }
     light = homeLibrary().settingsControlView().saved.lightSupported;
   }
   if (wait) {

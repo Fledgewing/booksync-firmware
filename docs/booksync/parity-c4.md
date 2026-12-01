@@ -285,3 +285,34 @@ labels retain their weight and exactly one X3 primary-action prefix.
 The USB confirmation fixture snapshots its initial Cancel focus once before
 button navigation moves to Start transfer. It asserts that initial focus;
 production focus and card-transfer behavior are unchanged.
+
+### Connections integration handoff
+
+C4 now stacks on #124 `31e780e7014168ee35cf8463e615a89da1abf9c9`,
+which retains #130 `e77f6b391`. The nine-row owned hub keeps indices 0–6
+unchanged and appends Wi-Fi (7) and Private connection (8). All hub drawing,
+Flow and hit targets use 40px rows, occupying 360px instead of the former
+364px. Both rows call the public Connections factory. Settings authorization
+and the disabled X3 native escape remain unchanged.
+
+Pinned Orbify c8c514c5 draws the Wi-Fi and Private connection leaf screens;
+it contains no parent device-settings-hub specimen. Hub images are layout
+proof, not an invented mockup match. The normal Home/menu/Settings scenario
+must reach both destinations and return to the same hub on all profiles.
+The C4 leaf gallery is regenerated, with pixel identity checked against the
+owning C4 capture; Connections captures are checked against #124's owning
+images under the combined-build rule. Only the intentional hub rows change.
+
+The unchanged guards also enforce inventory and public include closure.
+Inherited #130 source/font assets are explicitly inventoried. Pure shared
+style tokens live in the public PresentationStyle value header; the retained
+component header forwards to it. Token values and rendering remain identical.
+Existing concrete output/input contracts and both C1/C4 frame checks survive
+the stack; no rejection rule is removed or relaxed.
+
+#128's Updates fixture needs index 9 after these two rows, as documented in
+#124's handoff. That branch is not edited here. Hardware follow-up (not run):
+Home → menu → Settings → Wi-Fi / Private connection → Back on X3, Pro and
+Classic. Expect both Connections destinations and return to the owned hub;
+all nine rows and retained actions must fit, with no native X3 Settings escape.
+No cache reset is needed.
