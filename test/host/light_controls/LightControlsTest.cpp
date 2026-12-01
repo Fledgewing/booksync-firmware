@@ -481,3 +481,21 @@ TEST(LightControlsLayout, CompactErrorTargetsNeverCoverTheirExplanations) {
   EXPECT_LE(c.message.x + c.message.width, c.retryTarget.x);
   EXPECT_FALSE(widgets::QuickControls::layoutControls(controls, {448, 103}, c));
 }
+
+TEST(DeviceDrawing, SavedAgeUsesReservedHeadingSpaceWithoutChangingControls) {
+  QuickControlsWidget v;
+  projectQuickControls(device(), {}, account(), {}, v);
+  widgets::ControlsDrawing ready, stale;
+  ASSERT_TRUE(widgets::QuickControls::layoutControls(v, {456, 108}, ready));
+  v.status.stale = true;
+  ASSERT_TRUE(widgets::QuickControls::layoutControls(v, {456, 108}, stale));
+  EXPECT_LE(stale.title.x + stale.title.width, stale.stale.x);
+  for (unsigned n = 0; n < 4; ++n) {
+    EXPECT_EQ(ready.actions[n].x, stale.actions[n].x);
+    EXPECT_EQ(ready.actions[n].y, stale.actions[n].y);
+    EXPECT_EQ(ready.actions[n].width, stale.actions[n].width);
+    EXPECT_EQ(ready.actions[n].height, 61);
+    EXPECT_EQ(stale.actions[n].height, 61);
+    EXPECT_LE(stale.stale.y + stale.stale.height, stale.actions[n].y);
+  }
+}
