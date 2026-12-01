@@ -1,0 +1,16 @@
+--- a/src/booksync/system/Bootstrap.cpp
++++ b/src/booksync/system/Bootstrap.cpp
+@@ -4809,10 +4809,10 @@
+         std::snprintf(status, sizeof(status), tr(STR_HOME_CLOCK_TIME_FORMAT), clock.local.hour, clock.local.minute);
+       else
+         std::snprintf(status, sizeof(status), "%s", tr(STR_HOME_CLOCK_EMPTY));
+-      const int timeWidth = std::min(130, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, status, EpdFontFamily::BOLD));
+-      const int timeTop = renderer.getTextVerticalBounds(BOOKSYNC_CAPTION_FONT_ID, status, EpdFontFamily::BOLD).top;
++      const int timeWidth = std::min(130, renderer.getTextWidth(BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction), status, EpdFontFamily::BOLD));
++      const int timeTop = renderer.getTextVerticalBounds(BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction), status, EpdFontFamily::BOLD).top;
+       paintWidgetText(header.x + header.width / 2 - timeWidth / 2, header.y - timeTop, timeWidth, 16, status, true,
+-                      BOOKSYNC_CAPTION_FONT_ID, 256, true);
++                      BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction), 256, true);
+       if (battery.percentKnown && battery.percent <= 100)
+         std::snprintf(status, sizeof(status), tr(STR_HOME_HEADER_BATTERY_FORMAT), battery.percent);
+       else

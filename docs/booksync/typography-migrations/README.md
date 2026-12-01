@@ -66,3 +66,10 @@ controls and route both through drawFocus with the shared ActionKind. Keep its
 optional specimenFocus argument so existing C2 calls still compile; it no longer
 needs a separate stroke/gap calculation. Preserve its SDL gray capture and
 controller-owned initial focus. The scratch merge demonstrates that resolution.
+
+
+For #125's compact Home header, apply `pr125-status-weight.patch` when rebasing.
+Its CSS `.status-time` is 600, while its consumer used the generic caption Bold
+700 directly. Measure, align and paint that time with the shared WidgetAction
+12px semibold role. Keep the battery caption regular. This consumer adapter is
+absent from main; the patch is applied only to the local #125 validation stack.
