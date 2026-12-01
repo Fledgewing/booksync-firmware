@@ -109,19 +109,13 @@ class FontAssetsActivity final : public Activity {
                     : memo.scene == FontAssetScene::Loading ? StrId::STR_C4_FONT_LOADING_BODY
                                                             : StrId::STR_C4_FONT_ERROR_BODY);
   }
-  int fontBodyTop() const {
-    auto f = fontFrame();
-    return f.content().y + f.unit(26) +
-           kit::paragraphHeight(renderer, f, f.content().width, fontTitle(), kit::Type::Title) + f.unit(16);
+  kit::Flow fontLayout() const {
+    return kit::flow(renderer, fontFrame(), fontTitle(), fontBody(),
+                     memo.scene == FontAssetScene::List ? memo.count + 1 : 0);
   }
-  int fontRowsTop() const {
-    auto f = fontFrame();
-    return fontBodyTop() + kit::paragraphHeight(renderer, f, f.content().width, fontBody()) + f.unit(22);
-  }
-  int fontActionsTop() const {
-    return fontRowsTop() + (memo.scene == FontAssetScene::List ? (memo.count + 1) * fontFrame().unit(62) : 0) +
-           fontFrame().unit(22);
-  }
+  int fontBodyTop() const { return fontLayout().bodyY; }
+  int fontRowsTop() const { return fontLayout().rowsY; }
+  int fontActionsTop() const { return fontLayout().actionsY; }
   uint8_t fontActionCount() const { return memo.scene == FontAssetScene::Loading ? 1 : 2; }
   uint8_t fontCount() const {
     return memo.scene == FontAssetScene::List ? memo.count + 2 + (memo.total > 3 ? 2 : 0) : fontActionCount();
@@ -242,7 +236,7 @@ class FontAssetsActivity final : public Activity {
                  I18N.get(memo.scene == FontAssetScene::List      ? StrId::STR_C4_READY
                           : memo.scene == FontAssetScene::Loading ? StrId::STR_C4_PLEASE_WAIT
                                                                   : StrId::STR_C4_ATTENTION));
-    kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(26), c.width, f.unit(110)}, fontTitle(), kit::Type::Title);
+    kit::paragraph(renderer, f, Rect{c.x, fontLayout().titleY, c.width, f.unit(110)}, fontTitle(), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, fontBodyTop(), c.width, f.unit(120)}, fontBody());
     if (memo.scene == FontAssetScene::List) {
       for (uint8_t i = 0; i < memo.count; ++i) {

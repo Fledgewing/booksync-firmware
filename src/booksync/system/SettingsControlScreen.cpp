@@ -62,15 +62,9 @@ class SettingsControlActivity final : public Activity {
     if (panel.scene() == Scene::LightTime && panel.field()) return tr(STR_C4_TIME_END);
     return I18N.get(copy[unsigned(panel.scene())].title);
   }
-  int bodyTop() const {
-    auto f = frame();
-    return f.content().y + f.unit(26) +
-           kit::paragraphHeight(renderer, f, f.content().width, title(), kit::Type::Title) + f.unit(16);
-  }
-  int rowsTop() const {
-    auto f = frame();
-    return bodyTop() + kit::paragraphHeight(renderer, f, f.content().width, body()) + f.unit(22);
-  }
+  kit::Flow layout() const { return kit::flow(renderer, frame(), title(), body(), rows()); }
+  int bodyTop() const { return layout().bodyY; }
+  int rowsTop() const { return layout().rowsY; }
   uint8_t rows() const {
     if (noLight()) return 0;
     switch (panel.scene()) {
@@ -130,13 +124,10 @@ class SettingsControlActivity final : public Activity {
     }
     return panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ? frame().unit(66) : 0;
   }
-  int rowHeight() const { return frame().unit(panel.scene() == Scene::Calibration ? 62 : 52); }
-  int actionTop() const {
-    return rowsTop() + rows() * rowHeight() + previewHeight() + (noLight() ? 0 : frame().unit(18));
-  }
+  int rowHeight() const { return frame().unit(62); }
+  int actionTop() const { return layout().actionsY + previewHeight(); }
   Rect control(uint8_t index) const {
-    if (index < rows())
-      return frame().row(rowsTop() + index * rowHeight(), panel.scene() == Scene::Calibration ? 62 : 52);
+    if (index < rows()) return frame().row(rowsTop() + index * rowHeight(), 62);
     // The preview owns the existing restore intent without adding a sixth row.
     if (panel.scene() == Scene::Calibration && index == 5)
       return Rect{frame().content().x, rowsTop() + rows() * rowHeight(), frame().content().width, previewHeight()};
@@ -404,7 +395,7 @@ class SettingsControlActivity final : public Activity {
                                   panel.scene() == Scene::LightTime
                               ? StrId::STR_C4_ENTER_DETAILS
                               : StrId::STR_C4_READY));
-    kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(26), c.width, f.unit(100)}, title(), kit::Type::Title);
+    kit::paragraph(renderer, f, Rect{c.x, layout().titleY, c.width, f.unit(100)}, title(), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(100)}, body());
     for (uint8_t i = 0; i < rows(); ++i) {
       const bool selected = panel.scene() == Scene::Lines            ? i == panel.draft().lines

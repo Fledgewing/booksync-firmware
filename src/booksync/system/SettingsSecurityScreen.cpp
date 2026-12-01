@@ -41,19 +41,12 @@ class SettingsSecurityActivity final : public Activity {
   bool entry() const {
     return memo.scene == Scene::Choose || memo.scene == Scene::Repeat || memo.scene == Scene::Unlock;
   }
-  int securityBodyTop() const {
-    const auto f = securityFrame();
-    return f.content().y + f.unit(26) +
-           kit::paragraphHeight(renderer, f, f.content().width, I18N.get(securityCopy[unsigned(memo.scene)].title),
-                                kit::Type::Title) +
-           f.unit(16);
+  kit::Flow securityLayout() const {
+    return kit::flow(renderer, securityFrame(), I18N.get(securityCopy[unsigned(memo.scene)].title),
+                     I18N.get(securityCopy[unsigned(memo.scene)].body));
   }
-  int securityRowsTop() const {
-    const auto f = securityFrame();
-    return securityBodyTop() +
-           kit::paragraphHeight(renderer, f, f.content().width, I18N.get(securityCopy[unsigned(memo.scene)].body)) +
-           f.unit(22);
-  }
+  int securityBodyTop() const { return securityLayout().bodyY; }
+  int securityRowsTop() const { return securityLayout().rowsY; }
   uint8_t securityActionCount() const {
     return memo.scene == Scene::Unavailable || memo.scene == Scene::Forgot ? 1 : 2;
   }
@@ -266,7 +259,7 @@ class SettingsSecurityActivity final : public Activity {
                           : memo.scene == Scene::Remove   ? StrId::STR_C4_CHOICE
                           : memo.scene == Scene::Settings ? StrId::STR_C4_READY
                                                           : StrId::STR_C4_ATTENTION));
-    kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(26), c.width, f.unit(100)},
+    kit::paragraph(renderer, f, Rect{c.x, securityLayout().titleY, c.width, f.unit(100)},
                    I18N.get(securityCopy[unsigned(memo.scene)].title), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, securityBodyTop(), c.width, f.unit(100)},
                    I18N.get(securityCopy[unsigned(memo.scene)].body));

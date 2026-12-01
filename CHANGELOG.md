@@ -47,6 +47,7 @@
 - BookSync Connections aligns keyboard footer labels and button-keyboard focus rings with the mockup.
 
 - BookSync Connections uses the shared typography flow for consistent caption, title, body and control spacing.
+- BookSync device, security, card and reader controls use the shared heading and spacing layout.
 
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 

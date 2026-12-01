@@ -157,19 +157,12 @@ class CardControlActivity final : public Activity {
   bool stopping = false, probeDue = false;
   const bool startupRecovery;
   kit::Frame cardFrame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
-  int cardBodyTop() const {
-    auto f = cardFrame();
-    return f.content().y + f.unit(26) +
-           kit::paragraphHeight(renderer, f, f.content().width, I18N.get(cardCopy[unsigned(memo.scene)].title),
-                                kit::Type::Title) +
-           f.unit(16);
+  kit::Flow cardLayout() const {
+    return kit::flow(renderer, cardFrame(), I18N.get(cardCopy[unsigned(memo.scene)].title),
+                     I18N.get(cardCopy[unsigned(memo.scene)].body));
   }
-  int cardActionsTop() const {
-    auto f = cardFrame();
-    return cardBodyTop() +
-           kit::paragraphHeight(renderer, f, f.content().width, I18N.get(cardCopy[unsigned(memo.scene)].body)) +
-           f.unit(28);
-  }
+  int cardBodyTop() const { return cardLayout().bodyY; }
+  int cardActionsTop() const { return cardLayout().actionsY; }
   uint8_t cardActions() const {
     return memo.scene == Scene::Returning ? 0
            : memo.scene == Scene::Confirm || memo.scene == Scene::Disconnect || memo.scene == Scene::Missing ||
@@ -383,14 +376,15 @@ class CardControlActivity final : public Activity {
       cardTargets[i] = i < cardActions() ? f.actions(cardActionsTop(), cardActions()).buttons[i] : Rect{};
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE), nullptr, false,
-                memo.scene == Scene::Returning ? tr(STR_C4_WAIT_HEADER) : nullptr, memo.scene != Scene::Returning);
+                memo.scene == Scene::Returning ? tr(STR_C4_WAIT_HEADER) : nullptr, memo.scene != Scene::Returning,
+                memo.scene == Scene::Returning);
     static constexpr StrId tags[] = {StrId::STR_C4_CHOICE,     StrId::STR_C4_PLEASE_WAIT,     StrId::STR_C4_WAITING,
                                      StrId::STR_C4_READY,      StrId::STR_C4_CHOICE,          StrId::STR_C4_ATTENTION,
                                      StrId::STR_C4_NEXT_STEPS, StrId::STR_C4_ATTENTION,       StrId::STR_C4_ATTENTION,
                                      StrId::STR_C4_NEXT_STEPS, StrId::STR_C4_UNAVAILABLE_CAP, StrId::STR_C4_PLEASE_WAIT,
                                      StrId::STR_C4_NEXT_STEPS};
     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, I18N.get(tags[unsigned(memo.scene)]));
-    kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(26), c.width, f.unit(110)},
+    kit::paragraph(renderer, f, Rect{c.x, cardLayout().titleY, c.width, f.unit(110)},
                    I18N.get(cardCopy[unsigned(memo.scene)].title), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, cardBodyTop(), c.width, f.unit(150)},
                    I18N.get(cardCopy[unsigned(memo.scene)].body));
