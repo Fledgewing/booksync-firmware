@@ -84,6 +84,36 @@ inline bool tick() {
   for (unsigned bit = 0; bit < buttonB.glyph->width * buttonB.glyph->height; ++bit)
     buttonInk += (buttonBits[bit / 8] >> (7 - bit % 8)) & 1;
   if (buttonInk < 64) std::_Exit(71);  // Inter Bold 16px B = 73; Regular = 59.
+  // Exercise the real components too: a correct registry alone would miss a
+  // future action/row call site accidentally selecting the meta-text role.
+  const Rect weightBox{64, 100, 240, 50};
+  const auto weightLayout = TouchActionButtons::horizontal(weightBox, 1);
+  const char* weightLabels[] = {"B"};
+  const auto weightFrame = [&]() {
+    if (const char* geometry = std::getenv("BOOKSYNC_KIT_GEOMETRY"))
+      if (FILE* file = std::fopen(geometry, "a")) {
+        std::fprintf(file, "frame 0 0 %d %d\n", renderer.getScreenWidth(), renderer.getScreenHeight());
+        std::fclose(file);
+      }
+  };
+  weightFrame();
+  renderer.clearScreen();
+  kit::drawActions(renderer, f, weightLayout, weightLabels, -1, -1);
+  const int buttonX = f.textDevice ? weightBox.x + 12
+      : weightBox.x + (weightBox.width - renderer.getTextWidth(BOOKSYNC_LABEL_FONT_ID, "B", EpdFontFamily::BOLD)) / 2;
+  unsigned paintedButtonInk = 0;
+  for (int y = weightBox.y + 5; y < weightBox.y + weightBox.height - 5; ++y)
+    for (int x = buttonX; x < buttonX + 14; ++x)
+      paintedButtonInk += renderer.isPixelBlack(x, y);
+  if (paintedButtonInk != buttonInk) std::_Exit(72);
+  weightFrame();
+  renderer.clearScreen();
+  kit::row(renderer, f, weightBox, "B", "");
+  unsigned paintedRowInk = 0;
+  for (int y = weightBox.y + 5; y < weightBox.y + weightBox.height - 5; ++y)
+    for (int x = weightBox.x + 10; x < weightBox.x + 24; ++x)
+      paintedRowInk += renderer.isPixelBlack(x, y);
+  if (paintedRowInk != rowInk) std::_Exit(73);
   std::printf("Weight roles: row-title=BOLD button-label=BOLD; resolved B ink row=%u button=%u; all roles PASS\n", rowInk, buttonInk);
   const char* notice = "No eligible books after this position. Nothing will wrap to the beginning.";
   const auto sf = kit::surfaceFrame(renderer, f.touch, f.textDevice);

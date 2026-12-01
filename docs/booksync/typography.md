@@ -224,7 +224,11 @@ with a separate UI Regular 400 instance. Reader sources stay unchanged. See
 `lib/EpdFont/builtinFonts/source/BookSync-weight-instances.md` for reproducible
 instance parameters and checksums. No render-time buffers or allocations are added. The distinct 12px semibold action face adds one bounded renderer-registry entry at startup, using the existing map, plus static font/family descriptors; no per-screen or per-paint ownership is introduced.
 
-For Series CSS weight 800, Helvetica Neue/Arial's available bold face resolves
-through the existing Liberation Sans Bold substitute (700); this was already a
-reported face substitution, not a new 800 font. Main mockups.html screen roles
-above have exact requested weights. Series uses its distinct surface typography.
+The browser's platform-font receipts also resolve the actual specimen faces:
+main rows/actions use AvenirNext-Bold, body uses AvenirNext-Regular, widget
+600 roles use AvenirNext-DemiBold, and titles use IowanOldStyle-Bold (X3 sans).
+Series CSS requests 800, but Chromium actually selects HelveticaNeue-Bold for
+both .series-title and .dialog strong. The native Liberation Sans Bold 700
+therefore matches the specimen's resolved bold weight; it is not an exemption
+for rendering regular text. The pinned CSS and CDP font receipts accompany
+this audit's capture artifacts.
