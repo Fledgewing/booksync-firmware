@@ -2,6 +2,7 @@
 #include "RecoveryScreen.h"
 
 #include <I18n.h>
+#include <BitmapHelpers.h>
 #include <Logging.h>
 #include <Memory.h>
 
@@ -89,22 +90,43 @@ class RecoveryActivity final : public Activity {
   uint8_t focus = 0;
   kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   const Copy& text() const { return copy[static_cast<unsigned>(cached.scene)]; }
-  int titleTop() const {
-    const auto f = frame();
-    return f.content().y + f.unit(26);
+  kit::Flow flow() const {
+    return kit::flow(renderer, frame(), I18N.get(text().title), I18N.get(text().body), text().rows);
   }
-  int bodyTop() const {
-    const auto f = frame();
-    return titleTop() + kit::paragraphHeight(renderer, f, f.content().width, I18N.get(text().title), kit::Type::Title) +
-           f.unit(16);
+  int titleTop() const { return flow().titleY; }
+  int bodyTop() const { return flow().bodyY; }
+  int rowsTop() const { return flow().rowsY; }
+  int actionTop() const { return flow().actionsY; }
+  void paintActions(const kit::Frame& f) const {
+    const auto controls = f.actions(actionTop(), text().actions);
+    const auto& t = text();
+    for (uint8_t i = 0; i < t.actions; ++i) {
+      const auto b = controls.buttons[i];
+      const int radius = f.textDevice ? 0 : b.height / 2;
+      const bool filled = f.touch && i == 0;
+      if (filled) renderer.fillRoundedRect(b.x, b.y, b.width, b.height, radius, Color::Black);
+      renderer.drawRoundedRect(b.x, b.y, b.width, b.height, f.textDevice ? 1 : 2, radius, true);
+      if (!f.touch && i == focus) {
+        const int outset = f.unit(5);
+        renderer.drawRoundedRect(b.x - outset, b.y - outset, b.width + 2 * outset, b.height + 2 * outset,
+                                 f.textDevice ? 2 : 3, radius ? radius + outset : 0, true);
+      }
+      char label[128];
+      std::snprintf(label, sizeof(label), "%s%s", f.textDevice && i == focus ? "› " : "",
+                    I18N.get(i ? t.secondary : t.primary));
+      kit::text(renderer, f, Rect{b.x + f.unit(12), b.y + 2, b.width - f.unit(24), b.height - 4}, label,
+                kit::Type::Button, !f.textDevice, !filled);
+    }
   }
-  int rowsTop() const {
+  void paintRules() const {
     const auto f = frame();
-    return bodyTop() + kit::paragraphHeight(renderer, f, f.content().width, I18N.get(text().body)) + f.unit(22);
-  }
-  int actionTop() const {
-    const auto f = frame();
-    return rowsTop() + text().rows * f.unit(62) + (text().rows ? f.unit(22) : 0);
+    const auto pixel = grayPlanePixel(2, renderer.getRenderMode() == GfxRenderer::GRAYSCALE_MSB,
+                                     renderer.grayPlanesAreAbsolute());
+    if (!pixel.write) return;
+    for (uint8_t i = 0; i < text().rows; ++i) {
+      const auto r = f.row(rowsTop() + i * f.unit(62));
+      renderer.drawLine(r.x, r.y + r.height - 1, r.x + r.width - 1, r.y + r.height - 1, pixel.black);
+    }
   }
   void dispatch(RecoveryAction action) {
     const auto previous = cached.scene;
@@ -194,8 +216,7 @@ class RecoveryActivity final : public Activity {
       if (index >= 0) dispatch(index ? RecoveryAction::Secondary : RecoveryAction::Primary);
     }
   }
-  void render(RenderLock&&) override {
-    if (!cached.live) return;
+  void paintFrame() {
     renderer.clearScreen();
     const auto f = frame();
     const auto c = f.content();
@@ -205,7 +226,7 @@ class RecoveryActivity final : public Activity {
     kit::paragraph(renderer, f, Rect{c.x, titleTop(), c.width, f.unit(110)}, I18N.get(t.title), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(160)}, I18N.get(t.body));
     if (t.rows) {
-      const bool limited = cached.limited && cached.scene == RecoveryScene::Summary;
+      const bool limited = f.textDevice && cached.limited && cached.scene == RecoveryScene::Summary;
       char numbered[96];
       const char* label = I18N.get(t.label1);
       if (f.textDevice) {
@@ -221,15 +242,36 @@ class RecoveryActivity final : public Activity {
       kit::row(renderer, f, f.row(rowsTop() + f.unit(62)), label,
                I18N.get(limited ? StrId::STR_RECOVERY_UNAVAILABLE : t.value2));
     }
-    const char* labels[] = {I18N.get(t.primary), I18N.get(t.secondary)};
-    kit::drawActions(renderer, f, f.actions(actionTop(), t.actions), labels, 0, focus);
+    paintActions(f);
     kit::footer(renderer, f, I18N.get(t.title), f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT));
 #ifdef SIMULATOR
     ++paints;
     for (uint8_t i = 0; i < 2; ++i) targets[i] = i < t.actions ? f.actions(actionTop(), t.actions).buttons[i] : Rect{};
     targets[2] = f.back();
 #endif
-    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  }
+  void render(RenderLock&&) override {
+    if (!cached.live) return;
+    renderer.setRenderMode(GfxRenderer::BW);
+    paintFrame();
+    if (!text().rows || !renderer.supportsTextGrayscale()) {
+      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+      return;
+    }
+    // Two horizontal rules replay through the existing gray planes. No new
+    // framebuffer, scratch allocation or retained row payload is needed.
+    renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
+    for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+      renderer.clearScreen(0x00);
+      renderer.setRenderMode(mode);
+      paintRules();
+      if (mode == GfxRenderer::GRAYSCALE_LSB) renderer.copyGrayscaleLsbBuffers();
+      else renderer.copyGrayscaleMsbBuffers();
+    }
+    renderer.displayGrayBuffer();
+    renderer.setRenderMode(GfxRenderer::BW);
+    paintFrame();
+    renderer.cleanupGrayscaleWithFrameBuffer();
   }
 };
 static_assert(sizeof(RecoveryActivity) <= 512);

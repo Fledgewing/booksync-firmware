@@ -2,6 +2,8 @@
 #pragma once
 #ifdef SIMULATOR
 #include <Logging.h>
+#include <SDL.h>
+#include <array>
 
 #include <cstdio>
 #include <cstdlib>
@@ -40,8 +42,26 @@ inline void capture(const char* directory, const char* label) {
   FILE* out = std::fopen(path.c_str(), "wb");
   require(out, "capture file");
   std::fprintf(out, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
-  for (int y = 0; y < renderer.getScreenHeight(); ++y)
-    for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, out);
+  // Capture the presented panel, not the restored monochrome working buffer.
+  display.presentIfNeeded();
+  SDL_Renderer* panel = nullptr;
+  for (uint32_t id = 1; id < 32; ++id)
+    if (auto* window = SDL_GetWindowFromID(id))
+      if (auto* candidate = SDL_GetRenderer(window)) panel = candidate;
+  const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
+  int w = 0, h = 0;
+  require(panel && !SDL_GetRendererOutputSize(panel, &w, &h) && w == width - 4 && h == height - 4 && w <= 1024,
+          "native panel dimensions");
+  // Host-only scanline; absent from every embedded build.
+  std::array<uint32_t, 1024> scanline{};
+  for (int y = 0; y < height; ++y) {
+    if (y >= 2 && y < height - 2) {
+      SDL_Rect row{0, y - 2, w, 1};
+      require(!SDL_RenderReadPixels(panel, &row, SDL_PIXELFORMAT_ARGB8888, scanline.data(), w * 4), "native panel pixels");
+    }
+    for (int x = 0; x < width; ++x)
+      std::fputc(x < 2 || x >= width - 2 || y < 2 || y >= height - 2 ? 255 : scanline[x - 2] & 255, out);
+  }
   std::fclose(out);
 }
 inline void press(unsigned control) {
