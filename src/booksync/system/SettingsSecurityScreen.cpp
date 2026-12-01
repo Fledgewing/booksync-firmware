@@ -270,9 +270,9 @@ class SettingsSecurityActivity final : public Activity {
                    I18N.get(securityCopy[unsigned(memo.scene)].title), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, securityBodyTop(), c.width, f.unit(100)},
                    I18N.get(securityCopy[unsigned(memo.scene)].body));
+    char numbered[128];
     if (entry()) {
       const char* mask[] = {"", "•", "••", "•••", "••••"};
-      char numbered[128];
       std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), 1u, tr(STR_C4_CODE));
       kit::row(renderer, f, securityControl(14), f.textDevice ? numbered : tr(STR_C4_CODE),
                mask[memo.entered <= 4 ? memo.entered : 0]);
@@ -321,10 +321,16 @@ class SettingsSecurityActivity final : public Activity {
                               2);
         }
       }
-    } else if (memo.scene == Scene::Settings)
-      kit::row(renderer, f, securityControl(14), tr(STR_C4_PIN_SETTINGS_TITLE),
+    } else if (memo.scene == Scene::Settings) {
+      const char* label = tr(STR_C4_PIN_SETTINGS_TITLE);
+      if (f.textDevice) {
+        std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), 1u, label);
+        label = numbered;
+      }
+      kit::row(renderer, f, securityControl(14), label,
                I18N.get(memo.configured ? StrId::STR_HOME_CONTROL_ON : StrId::STR_HOME_CONTROL_OFF),
                !f.touch && focus == 14);
+    }
     const char* labels[] = {securityActionLabel(0), securityActionLabel(1)};
     kit::drawActions(renderer, f,
                      f.actions(securityRowsTop() + (entry()                         ? f.unit(f.touch ? 84 : 216)
