@@ -336,6 +336,22 @@ inline bool tick() {
                 p.pixels, int(p.style), bottom - top + 1, vertical, crossbar);
   }
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+  // The copy-derived Latin subsets must retain the registered language
+  // fallbacks too. Cyrillic is deliberately outside each native interval.
+  for (const int id : {BOOKSYNC_MICRO8_FONT_ID, BOOKSYNC_MICRO9_FONT_ID, BOOKSYNC_MICRO10_FONT_ID,
+                       BOOKSYNC_MICRO11_FONT_ID, BOOKSYNC_MICRO13_FONT_ID, BOOKSYNC_WIDGET_COUNT_FONT_ID}) {
+    const auto& family = renderer.getFontMap().at(id);
+    for (const auto style : {EpdFontFamily::REGULAR, EpdFontFamily::BOLD}) {
+      const auto glyph = family.findGlyphData(0x0416, style);
+      if (!glyph.glyph || glyph.fontData == family.getData(style)) std::_Exit(91);
+      renderer.clearScreen();
+      renderer.drawScaledCodepoint(id, 0x0416, style, 40, 60, 256);
+      unsigned ink = 0;
+      for (int y = 36; y < 64; ++y) for (int x = 36; x < 84; ++x) ink += renderer.isPixelBlack(x, y);
+      if (!ink) std::_Exit(92);
+    }
+  }
+  std::puts("Small roles: retained language fallback glyph pixels PASS");
   if (kit::font(kit::Type::Clock) != BOOKSYNC_CLOCK_FONT_ID || kit::weight(kit::Type::Clock) != EpdFontFamily::BOLD || kit::lineHeight(kit::Type::Clock) != 37) std::_Exit(90);
   const auto& digits = renderer.getFontMap().at(kit::font(kit::Type::Clock));
   for (uint32_t cp = '0'; cp <= ':'; ++cp) if (!digits.findGlyphData(cp, EpdFontFamily::BOLD).glyph) std::_Exit(85);

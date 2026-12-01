@@ -334,17 +334,22 @@ EpdFontFamily booksyncSurfaceButtonFamily = EpdFontFamily(&booksyncSurfaceButton
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
 // Fixed startup registrations only; bitmap storage is immutable flash.
 EpdFont booksyncMicro8Regular(&booksync_micro8_regular);
-EpdFontFamily booksyncMicro8Family(&booksyncMicro8Regular);
+EpdFontFamily booksyncMicro8Family = EpdFontFamily(&booksyncMicro8Regular).withFallbackFonts(&smallFont, &ui10BoldFont);
 EpdFont booksyncMicro9Regular(&booksync_micro9_regular), booksyncMicro9Bold(&booksync_micro9_bold);
-EpdFontFamily booksyncMicro9Family(&booksyncMicro9Regular, &booksyncMicro9Bold);
+EpdFontFamily booksyncMicro9Family = EpdFontFamily(&booksyncMicro9Regular, &booksyncMicro9Bold)
+    .withFallbackFonts(&smallFont, &ui10BoldFont);
 EpdFont booksyncMicro10Regular(&booksync_micro10_regular), booksyncMicro10Bold(&booksync_micro10_bold);
-EpdFontFamily booksyncMicro10Family(&booksyncMicro10Regular, &booksyncMicro10Bold);
+EpdFontFamily booksyncMicro10Family = EpdFontFamily(&booksyncMicro10Regular, &booksyncMicro10Bold)
+    .withFallbackFonts(&smallFont, &ui10BoldFont);
 EpdFont booksyncMicro11Regular(&booksync_micro11_regular), booksyncMicro11Bold(&booksync_micro11_bold);
-EpdFontFamily booksyncMicro11Family(&booksyncMicro11Regular, &booksyncMicro11Bold);
+EpdFontFamily booksyncMicro11Family = EpdFontFamily(&booksyncMicro11Regular, &booksyncMicro11Bold)
+    .withFallbackFonts(&smallFont, &ui10BoldFont);
 EpdFont booksyncMicro13Regular(&booksync_micro13_regular), booksyncMicro13Bold(&booksync_micro13_bold);
-EpdFontFamily booksyncMicro13Family(&booksyncMicro13Regular, &booksyncMicro13Bold);
+EpdFontFamily booksyncMicro13Family = EpdFontFamily(&booksyncMicro13Regular, &booksyncMicro13Bold)
+    .withFallbackFonts(&smallFont, &ui10BoldFont);
 EpdFont booksyncWidgetCountSemiBold(&booksync_widget_count_semibold);
-EpdFontFamily booksyncWidgetCountFamily(&booksyncWidgetCountSemiBold, &booksyncWidgetCountSemiBold);
+EpdFontFamily booksyncWidgetCountFamily = EpdFontFamily(&booksyncWidgetCountSemiBold, &booksyncWidgetCountSemiBold)
+    .withFallbackFonts(&ui10BoldFont, &ui10BoldFont);
 EpdFont booksyncClockSemiBold(&booksync_clock_semibold);
 EpdFontFamily booksyncClockFamily(&booksyncClockSemiBold, &booksyncClockSemiBold);
 EpdFont booksyncWidgetTitleBold(&booksync_widget_title_bold);

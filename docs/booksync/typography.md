@@ -261,3 +261,8 @@ For eventual hardware verification (not performed by this task): open Home's
 Year in reading and overview clock on Pro/Classic, check 186 h known, unknown
 dates and known total at normal viewing distance; on X3 inspect Library row
 metadata and the full page footer. No cache reset is needed for built-in fonts.
+
+Small families retain the existing regular/bold language fallbacks outside
+their native Latin interval. A Cyrillic actual-ink regression checks all six
+new text families. The semibold count keeps a bold-class fallback for both
+style slots; clock remains digits/colon-only without a text fallback.
