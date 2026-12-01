@@ -397,7 +397,7 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
     r.drawRoundedRect(i.x, i.y, i.width, i.height, 1, i.width / 2, true);
     text(r, f, i, iconLabel, Type::Label, true);
   }
-  r.drawLine(h.x, h.y + h.height, h.x + h.width - 1, h.y + h.height);
+  r.drawLine(h.x, h.y + h.height - 1, h.x + h.width - 1, h.y + h.height - 1);
 }
 void footer(const GfxRenderer& r, const Frame& f, const char*, const char* leading, const char* trailing) {
   const auto b = f.footer();
