@@ -419,7 +419,7 @@ and ensure the Library Series tile still uses the F36c cover-card entry. No
 EPUB cache reset is needed. No devices, serial ports or flashing were accessed.
 
 
-### Current image verdicts
+### Pre-#130 image verdicts (superseded)
 
 All 62 regenerated seven-column rows were opened and compared across Pro,
 Classic and X3. The verdict file binds every mapped image hash. All six head
@@ -445,3 +445,122 @@ in the 6,553,600-byte app slot; the unchanged 131,072-byte reserve passes. Stati
 application RAM is 92,444 bytes; this is not a runtime heap/stack measurement.
 Firmware builds passed for `default`, `x4-pro` and `x4-classic`. Build logs and
 the X3 reserve report remain beside the external gallery.
+
+
+## Stacked on typography PR #130 (2026-11-30)
+
+Base: `edfb5e60069af71790bc743aa3d71559270253e4`, unmerged branch
+`fix/booksync-serif-heading`. The rebase follows that PR's migration notes:
+both cached covers and numbered placeholders retain their bounded gray-plane
+replay lists, title fallback and serif cover handling. No extra framebuffer or
+heap allocation is introduced. The shared dialog measurement replaces the old
+local notice measurement. No service or plugin-adapter boundary changed.
+
+Implementation: `1f679f950696cb15fd165609a64392b579dbc033`.
+Library now uses the shared logical scale with the full X3 content width,
+54px header, 48px footer, corrected Sources rows and rounded-card focus rings.
+Series uses the same panel origin as its status/header/footer, corrected next
+card offsets, 49px ordinary table rows and 50px choice rows with 6px gaps.
+Completed queue rows omit the choice gap. Row painting, scrolling and hit targets
+use the same row spans. Preview and Review action spacing follows the specimen. Count-field insets,
+paired actions and touch-keypad pitch follow the same exported HTML bounds;
+the grouped X3 entry retains four 39px text rows in each 232px card.
+
+The pre-#130 normalized verdicts above are superseded. In this review only
+font face/metrics are excluded; fixture values, geometry, content, tones,
+icons, focus and dimming remain visible differences. No approved deviations
+are claimed. The tool's corrected mappings for the two compact Series states
+remain in the external `rows.json`; PR #129's implementation is unchanged.
+
+Hardware follow-up, not performed: on X3, Pro and Classic open Library → Browse
+→ Series, verify three compact groups and Back history, then open Series from
+the Library tile for the separate cover-card entry. Check Sources alignment,
+filter chips, focus outlines, Series next-card/member positions, Preview,
+Review and completed/active queue row spacing. Trigger incomplete membership
+and confirm the warning ends with “downloading”. No cache reset is needed.
+
+
+### Strict visual verdicts after #130
+
+The strict review is **0 matches / 62 differs / 0 blocked**. Every row was
+opened across Pro, Classic and X3. Font face/metrics alone were ignored; no
+other discrepancy was normalized away. In particular, the physical X3 panel
+is 528×792 while its approved HTML specimen is 480×800: the wider content
+and higher footer remain visible differences, not an approved deviation.
+
+The requested state/content defects are fixed: `series-groups` retains three
+compact groups; `list-incomplete` retains saved incomplete membership and three
+unknown counts; the incomplete notice retains “downloading”; and #130 resolves
+the extra-line no-eligible warning. These rows still differ for the reasons in
+the table. The ten-book Preview now retains the seventh visible title inside
+the approved 326px table window. Its final row, scrollbar and hit testing use
+the same clipped bounds.
+
+Gallery, exact image hashes and individual reasons:
+`~/booksync-review/captures/all/pr117/index.html`, `manifest.json`, `reviews.json`.
+The full row table below supersedes all earlier normalized match claims.
+
+| Row | Result | Remaining non-font cause |
+| --- | --- | --- |
+| `library` | Differs | Dashboard cover tones/pattern artwork and shuffle/category icons differ. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `library-browse` | Differs | Browse/source borders are black rather than CSS #aaa. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `library-offline` | Differs | Dashboard cover tones/pattern artwork and shuffle/category icons differ. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `library-missing` | Differs | Dashboard shuffle/category icons differ. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `library-loading` | Differs | Dashboard shuffle/category icons differ. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `library-error` | Differs | Dashboard shuffle/category icons differ. Widget copy says “Could not load this widget” instead of “Couldn’t load this widget”. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `authors` | Differs | Pro/Classic numbered thumbnails are native gray 200 rather than CSS #eee (238); group reading-order marker rendering differs. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-groups` | Differs | Pro/Classic numbered thumbnails are native gray 200 rather than CSS #eee (238); group reading-order marker rendering differs. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `on-card` | Differs | Native row separators are black rather than CSS #aaa; Pro/Classic thumbnails are gray 200 rather than CSS #eee (238). X3 also spans 528×792 rather than the 480×800 specimen. |
+| `lists` | Differs | Browse/source borders are black rather than CSS #aaa. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `scope` | Differs | Native row separators are black rather than CSS #aaa; Pro/Classic thumbnails are gray 200 rather than CSS #eee (238). Footer is 1/17 rather than specimen 1/28. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `list-page` | Differs | Native row separators are black rather than CSS #aaa; Pro/Classic thumbnails are gray 200 rather than CSS #eee (238). Footer is 2/2004 rather than specimen 2/806. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `list-back` | Differs | Native row separators are black rather than CSS #aaa; Pro/Classic thumbnails are gray 200 rather than CSS #eee (238). Footer is 2/17 rather than specimen 2/28. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `list-empty` | Differs | X3 content spans its 528×792 panel rather than the 480×800 specimen, changing usable width and footer position. |
+| `list-missing` | Differs | X3 content spans its 528×792 panel rather than the 480×800 specimen, changing usable width and footer position. |
+| `list-incomplete` | Differs | Pro/Classic numbered thumbnails are native gray 200 rather than CSS #eee (238); group reading-order marker rendering differs. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `list-error` | Differs | X3 content spans its 528×792 panel rather than the 480×800 specimen, changing usable width and footer position. |
+| `lists-unsupported` | Differs | X3 content spans its 528×792 panel rather than the 480×800 specimen, changing usable width and footer position. |
+| `download-options` | Differs | Modal backdrop/shadow is stippled rather than continuous gray; Pro/Classic actions have fuller pill corners than the specimen. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `download-offline` | Differs | Modal backdrop/shadow is stippled rather than continuous gray; Pro/Classic actions have fuller pill corners than the specimen. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `download-preparing` | Differs | Native row separators are black rather than CSS #aaa; Pro/Classic thumbnails are gray 200 rather than CSS #eee (238). X3 also spans 528×792 rather than the 480×800 specimen. |
+| `download-progress` | Differs | Modal backdrop/shadow is stippled rather than continuous gray; Pro/Classic actions have fuller pill corners than the specimen. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `download-unknown` | Differs | Modal backdrop/shadow is stippled rather than continuous gray; Pro/Classic actions have fuller pill corners than the specimen. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `download-failed` | Differs | Modal backdrop/shadow is stippled rather than continuous gray; Pro/Classic actions have fuller pill corners than the specimen. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `download-canceled` | Differs | Modal backdrop/shadow is stippled rather than continuous gray; Pro/Classic actions have fuller pill corners than the specimen. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `download-unsupported` | Differs | Native row separators are black rather than CSS #aaa; Pro/Classic thumbnails are gray 200 rather than CSS #eee (238). X3 also spans 528×792 rather than the 480×800 specimen. |
+| `download-login` | Differs | Modal backdrop/shadow is stippled rather than continuous gray; Pro/Classic actions have fuller pill corners than the specimen. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `download-space` | Differs | Native row separators are black rather than CSS #aaa; Pro/Classic thumbnails are gray 200 rather than CSS #eee (238). X3 also spans 528×792 rather than the 480×800 specimen. |
+| `download-access` | Differs | Native row separators are black rather than CSS #aaa; Pro/Classic thumbnails are gray 200 rather than CSS #eee (238). X3 also spans 528×792 rather than the 480×800 specimen. |
+| `list-saved` | Differs | Native row separators are black rather than CSS #aaa; Pro/Classic thumbnails are gray 200 rather than CSS #eee (238). X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-group-context` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Native synthetic cover artwork/tone differs on Pro/Classic. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-ready` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Native synthetic cover artwork/tone differs on Pro/Classic. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-offline` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Native synthetic cover artwork/tone differs on Pro/Classic. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-incomplete` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Native synthetic cover artwork/tone differs on Pro/Classic. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-saved` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Native synthetic cover artwork/tone differs on Pro/Classic. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-unknown` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Native synthetic cover artwork/tone differs on Pro/Classic. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-loading` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-not-saved` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-empty` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-error` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-preview` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-offline-preview` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-gap` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-preview-ten` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. The native scroll indicator has no visible counterpart in the specimen. |
+| `series-count` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. On Classic/X3, Count Cancel lacks the specimen focus ring; X3 actions align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-count-invalid` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. On Classic/X3, Count Cancel lacks the specimen focus ring; X3 actions align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-files` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-review` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-connect-failed` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-file-unavailable` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-preview-error` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-incomplete-notice` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-unavailable` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-no-eligible` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-queue` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-paused` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-auth` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-resume` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-file-error` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-row-canceled` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. Canceled items retain outlined choice rows; specimen uses plain canceled rows. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-canceled` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. Canceled items retain outlined choice rows; specimen uses plain canceled rows. X3 also spans 528×792 rather than the 480×800 specimen. |
+| `series-complete` | Differs | Shared Series chrome uses black rules instead of CSS gray; search/battery icon rendering differs. Modal backdrop is a 1-bit stipple rather than continuous light-gray dimming; X3 action labels align left rather than center. X3 also spans 528×792 rather than the 480×800 specimen. |
