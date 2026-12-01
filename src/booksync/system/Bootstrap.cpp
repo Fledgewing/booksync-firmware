@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetFocus.h"
 #include "booksync/ui/WidgetCopy.h"
 #include "Bootstrap.h"
 
@@ -544,7 +545,6 @@ class ShellActivity final : public Activity {
     widgets::HighlightDrawing drawing;
     const bool fitted = value ? widgets::Highlight::layoutHighlight(*value, widgetBox(index), drawing) : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
-    if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
     highlightLine(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_HIGHLIGHT), true, UI_10_FONT_ID, false, 192);
     const int iconX = rect.x + rect.width - 25, iconY = rect.y + 8;
     for (int n = 0; n < 2; ++n) {
@@ -684,7 +684,6 @@ class ShellActivity final : public Activity {
     auto& drawing = awardDrawing;
     const bool fitted = value ? widgets::Achievements::layoutAwards(*value, widgetBox(index), drawing) : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
-    if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
     awardText(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_AWARDS), 192, true);
     const int iconX = rect.x + rect.width - 30, iconY = rect.y + 7;
     // The approved i-award symbol is a trophy, drawn in its 24-unit viewbox.
@@ -857,7 +856,6 @@ class ShellActivity final : public Activity {
   void paintDust(uint8_t index, Rect rect, bool selected) const {
     if constexpr (!BOOKSYNC_WIDGET_DUST) return;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
-    if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
 #if CROSSINK_APP_CAP_DUST_HISTORY
     const auto* value = widgets->dustCard(index);
     auto& drawing = dustDrawing;
@@ -993,7 +991,6 @@ class ShellActivity final : public Activity {
     widgets::SyncDrawing drawing;
     const bool fitted = value ? widgets::Sync::layoutSync(*value, widgetBox(index), drawing) : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
-    if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
     if (!fitted) {
       paintTimeText(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_SYNC_NOW), UI_10_FONT_ID, 192, true);
       paintFittedText(SMALL_FONT_ID, rect.x + 10, rect.y + 32,
@@ -1177,8 +1174,7 @@ class ShellActivity final : public Activity {
     }
     const auto state = value ? widgets::QuickControls::controlsState(*value) : TimeCardState::Unavailable;
     if (state != TimeCardState::Ready) {
-      if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
-      deviceMessage(rect, drawing.message, deviceStateText(state, false));
+        deviceMessage(rect, drawing.message, deviceStateText(state, false));
       deviceText(rect, drawing.retryTarget, tr(STR_RETRY));
       return;
     }
@@ -1231,8 +1227,7 @@ class ShellActivity final : public Activity {
     renderer.drawLine(ix + 3, iy + 16, ix + 8, iy + 16);
     const auto state = value ? widgets::Light::lightState(*value) : TimeCardState::Unavailable;
     if (state != TimeCardState::Ready && state != TimeCardState::Off) {
-      if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
-      if (state == TimeCardState::Unsupported && value->hardwareAbsent) {
+        if (state == TimeCardState::Unsupported && value->hardwareAbsent) {
         deviceText(rect, {10, 37, rect.width - 20, 25}, tr(STR_HOME_LIGHT_NONE), UI_10_FONT_ID, EpdFontFamily::BOLD,
                    false, 256);
         deviceText(rect, {10, 68, rect.width - 20, 17}, tr(STR_HOME_LIGHT_READER), SMALL_FONT_ID,
@@ -1296,7 +1291,6 @@ class ShellActivity final : public Activity {
                          : glyph ? widgets::Glyph::layoutTime(*glyph, widgetBox(index), drawing)
                                  : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
-    if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
     if (!laidOut) {
       paintTimeText(rect, {10, 6, rect.width - 20, 18}, kindTitle(kind), UI_10_FONT_ID, 192, true);
       paintFittedText(SMALL_FONT_ID, rect.x + 10, rect.y + 32,
@@ -2649,7 +2643,6 @@ class ShellActivity final : public Activity {
     auto& d = datedDrawing;
     const bool fitted = value ? widgets::YearAgo::layoutDated(*value, widgetBox(index), d) : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
-    if (selected) renderer.drawRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, true);
     datedText(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_YEAR_AGO), UI_10_FONT_ID, 192, true);
     const int ix = rect.x + rect.width - 25, iy = rect.y + 8;
     renderer.drawRect(ix, iy + 2, 17, 16, 1, true);
@@ -2807,8 +2800,6 @@ class ShellActivity final : public Activity {
     if constexpr (!BOOKSYNC_WIDGET_NEXT_STOP) return;
     const auto rect = tileRect(index);
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 9, true);
-    if (widgetSelected(index))
-      renderer.drawRoundedRect(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 4, 3, 8, true);
     const auto* routeValue = widgets->nextStopCard(index);
     auto& drawing = routeDrawing;
     const bool fitted = routeValue ? widgets::NextStop::layoutNextStop(*routeValue, widgetBox(index), drawing) : false;
@@ -2899,9 +2890,6 @@ class ShellActivity final : public Activity {
     renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, 9, true);
     // Approved statistics cards are read-only. Only a Retry state has a card
     // action that needs a selection outline on button-driven devices.
-    const bool retryable = view.viewState == WidgetState::Error || view.viewState == WidgetState::Oversize;
-    if (widgetSelected(index) && retryable)
-      renderer.drawRoundedRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 3, 8, true);
     renderer.beginTextClip(r.x + 8, r.y + 4, r.width - 16, r.height - 8);
     const bool calendarAge =
         card && card->stale && r.height < 180 && (kind == WidgetKind::Year || kind == WidgetKind::Monthly);
@@ -3119,7 +3107,6 @@ class ShellActivity final : public Activity {
     if constexpr (!BOOKSYNC_WIDGET_BATTERY) return;
     const auto r = tileRect(index);
     renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, 9, true);
-    if (widgetSelected(index)) renderer.drawRoundedRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 3, 8, true);
     const auto* batteryValue = widgets->batteryCard(index);
     if (!batteryValue) return;
     auto& drawing = batteryDrawing;
@@ -3313,7 +3300,6 @@ class ShellActivity final : public Activity {
     if constexpr (!BOOKSYNC_WIDGET_WORD) return;
     const auto r = tileRect(index);
     renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, 9, true);
-    if (widgetSelected(index)) renderer.drawRoundedRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 3, 8, true);
     const auto* wordValue = widgets->wordCard(index);
     if (!wordValue) return;
     auto& drawing = wordDrawing;
@@ -3466,7 +3452,6 @@ class ShellActivity final : public Activity {
     if constexpr (!BOOKSYNC_WIDGET_BUDDY) return;
     const auto r = tileRect(index);
     renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, 9, true);
-    if (widgetSelected(index)) renderer.drawRoundedRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 3, 8, true);
     const auto* buddyValue = widgets->buddyCard(index);
     if (!buddyValue) return;
     auto& drawing = buddyDrawing;
@@ -3509,6 +3494,15 @@ class ShellActivity final : public Activity {
     }
   }
   void paintWidget(uint8_t index) const {
+    paintWidgetBody(index);
+    const auto r = tileRect(index);
+    const auto& p = widgets->page().widgets[index];
+    const auto style = widgetFocusStyle(p.kind, widgets->view(index).viewState, widgetBox(index), widgetSelected(index));
+    if (style.cell.width)
+      renderer.drawRoundedRect(r.x + style.cell.x, r.y + style.cell.y, style.cell.width, style.cell.height,
+                               style.width, style.radius, true);
+  }
+  void paintWidgetBody(uint8_t index) const {
     const auto r = tileRect(index);
     if (r.width < 24 || r.height < 24) return;
     const auto& p = widgets->page().widgets[index];
@@ -3576,8 +3570,6 @@ class ShellActivity final : public Activity {
       return;
     }
 #if CROSSINK_APP_CAP_HOME_EDITOR && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-    if (!textOnly && selected && !mappedInput.hasTouch())
-      TouchActionButtons::drawFocus(renderer, r, BookSyncStyle::FocusKind::Card, BookSyncStyle::cardRadius);
     if (!textOnly && (p.kind == WidgetKind::Library || p.kind == WidgetKind::Lists)) {
       if (p.kind == WidgetKind::Library)
         libraryRenderer.paint(continueDrawing, widgets->libraryValues(), widgetBox(index), selected ? focusRow : 255,
@@ -3613,10 +3605,6 @@ class ShellActivity final : public Activity {
       renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, 12, true);
     else
       renderer.drawLine(r.x, r.y, r.x + r.width, r.y);
-    if (selected && !(p.kind == WidgetKind::Shelf && view.viewState == WidgetState::Known)) {
-      renderer.drawRect(r.x + 3, r.y + 3, r.width - 6, r.height - 6, 3, !hero);
-      renderer.drawRect(r.x + 8, r.y + 8, r.width - 16, r.height - 16, 1, !hero);
-    }
     auto boundedNativeText = [&](int face, int x, int y, const char* text, bool black = true,
                                  EpdFontFamily::Style style = EpdFontFamily::REGULAR) {
       paintNativeLine(face, x, y, text, black, style);
