@@ -22,6 +22,7 @@
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
 
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
+- Retain the complete header Back control across all saved-change and settings-reset states on each device profile.
 
 - BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
 - BookSync saved-change and reset screens use the shared heading/body/action spacing, the intended button focus surrounds, and native gray queue separators.

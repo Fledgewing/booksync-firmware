@@ -56,6 +56,13 @@ for name in ('queue-status', 'queue-near', 'queue-full', 'queue-reconcile',
     assert magic == b'P5' and maximum == b'255' and len(pixels) == width * height
     frame = (out / (name + '.geometry.txt')).read_text().rsplit('frame ', 1)[-1]
     boxes = [list(map(int, line.split()[1:5])) for line in frame.splitlines() if line.startswith('text ')]
+    # Every C2 state must retain the complete localized header Back control.
+    # An arrow alone has much less ink width; a geometry-only hit target would
+    # also pass navigation while silently losing its visible label.
+    runs = [list(map(int, line.split()[1:])) for line in frame.splitlines() if line.startswith('text ')]
+    back = [run for run in runs if run[0] == 12 and run[2:4] == [74, 44]]
+    assert len(back) == 1 and back[0][6] > 35, (name, 'missing complete header Back label')
+    assert any(pixels[y * width + x] == 0 for y in range(20, 42) for x in range(38, 70)), (name, 'missing Back ink')
     action_height = 44 if profile == 'simulator-X3' else 50
     actions = [box for box in boxes if box[0] == 30 and box[3] == action_height - 4]
     assert actions, (name, 'missing measured action')
