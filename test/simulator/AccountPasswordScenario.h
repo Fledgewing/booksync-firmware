@@ -57,6 +57,14 @@ inline bool tick() {
   };
   auto capture = [&](const char* name) {
     check(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered);
+    if (!std::strcmp(name, "account-busy")) {
+      int x = 0, y = 0;
+      // A service Busy snapshot alone did not prove the foreground had painted
+      // it before C3 admission parked the framebuffer. Editable fields must go.
+      check(accountFormControlCenter(0, x, y));
+      check(!accountFormControlCenter(2, x, y));
+      check(!accountFormControlCenter(5, x, y));
+    }
     RenderLock lock;
     const auto path = std::filesystem::path(std::getenv("BOOKSYNC_ACCOUNT_CAPTURE")) / (std::string(name) + ".pgm");
     std::filesystem::create_directories(path.parent_path());

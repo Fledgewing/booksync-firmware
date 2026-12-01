@@ -20,6 +20,11 @@ namespace booksync {
 namespace {
 namespace fui = freeink::ui;
 namespace kit = BookSyncPresentation;
+// Foreground presentation fence, guarded by RenderLock. These scalars describe
+// the completed frame; they do not retain another view or framebuffer.
+bool formVisible = false;
+uint64_t paintedForm = 0, paintedRevision = 0;
+AccountScene paintedScene = AccountScene::Out;
 #ifdef SIMULATOR
 uint32_t formPaints = 0;
 Rect formTargets[64];
@@ -257,12 +262,16 @@ class AccountFormActivity final : public Activity {
   void onEnter() override {
     Activity::onEnter();
     setNetworkReading(!installNetworkMemory());
+    formVisible = true;
+    paintedForm = paintedRevision = 0;
+    paintedScene = AccountScene::Out;
     form.enterForm();
     prepareQr();
     requestUpdate();
   }
   void onExit() override {
     form.retireForm();
+    formVisible = false;
     setNetworkReading(true);
 #ifdef SIMULATOR
     for (auto& target : formTargets) target = Rect{};
@@ -440,10 +449,16 @@ class AccountFormActivity final : public Activity {
                      scene == AccountScene::Manual ? control < 2 ? control : -1 : form.focus());
     kit::footer(renderer, f, title(), f.touch ? nullptr : tr(STR_SERIES_BUTTON_HINT));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    paintedForm = form.view().form;
+    paintedRevision = form.view().revision;
+    paintedScene = scene;
   }
 };
 static_assert(sizeof(AccountFormActivity) <= 4096);
 }  // namespace
+bool accountFormWorkFrameReady(uint64_t form, uint64_t revision) {
+  return !formVisible || (paintedScene == AccountScene::Busy && paintedForm == form && paintedRevision == revision);
+}
 void showAccountForm(GfxRenderer& renderer, MappedInputManager& input, Library& library) {
   // <=4 KiB foreground activity holds the entry, cached view and QR workspace;
   // too large for a task stack, freed by ActivityManager on exit. No extra framebuffer.

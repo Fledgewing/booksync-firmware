@@ -261,3 +261,12 @@ The held-period regression also caught a simulator input shim defect:
 contacts, which bypass the HAL. The SIMULATOR-only duration now uses the injected
 contact's start time. Physical input handling and firmware code are unaffected;
 the form regression exercises the same held-period route on all three profiles.
+
+Visual inspection of the new capture showed that waiting extra loops alone did
+not fix X3 Busy: C3 network admission parks the sole framebuffer before the
+foreground form gets its next poll/render. The account worker now waits for the
+visible form's exact Busy form/revision to finish rendering before taking work
+and entering admission. A small RenderLock-guarded presentation fence records
+only two IDs, the scene and visibility; no view copy, allocation or framebuffer
+is added. Headless work is unaffected. The live Busy check now also rejects any
+retained editable field or keyboard target, rather than trusting service state.

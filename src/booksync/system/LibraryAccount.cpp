@@ -7,6 +7,7 @@
 
 #include <atomic>
 
+#include "AccountScreen.h"
 #include "LibrarySync.h"
 #include "NetworkPhase.h"
 #include "Worker.h"
@@ -63,7 +64,9 @@ void libraryAccountTick() {
   {
     RenderLock lock;
     flow->observe(offlineLibrary().accountView(), now());
-    if (!flow->busy() || networkAdmission().busy() || !flow->takeWork()) return;
+    if (!flow->busy() || networkAdmission().busy()) return;
+    const auto& view = flow->signInView();
+    if (!accountFormWorkFrameReady(view.form, view.revision) || !flow->takeWork()) return;
   }
   // Admission may park/drain the renderer on C3. Never hold RenderLock while
   // asking its owner to release the sole framebuffer.
