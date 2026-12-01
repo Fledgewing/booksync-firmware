@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <Logging.h>
+#include <SDL.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -124,8 +125,27 @@ inline bool tick() {
     FILE* file = std::fopen(path.c_str(), "wb");
     if (!file) std::_Exit(4);
     std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
-    for (int y = 0; y < renderer.getScreenHeight(); ++y)
-      for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
+    // Capture the presented panel, including native gray overlays. The BW
+    // working framebuffer has already been restored for the next refresh.
+    display.presentIfNeeded();
+    SDL_Renderer* output = nullptr;
+    for (uint32_t id = 1; id < 32; ++id)
+      if (auto* window = SDL_GetWindowFromID(id))
+        if (auto* candidate = SDL_GetRenderer(window)) output = candidate;
+    const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
+    int w = 0, h = 0;
+    if (!output || SDL_GetRendererOutputSize(output, &w, &h) || w != width - 4 || h != height - 4 || w > 1024)
+      std::_Exit(61);
+    // Host-only scanline scratch; never part of the embedded firmware.
+    std::array<uint32_t, 1024> scanline{};
+    for (int y = 0; y < height; ++y) {
+      if (y >= 2 && y < height - 2) {
+        SDL_Rect row{0, y - 2, w, 1};
+        if (SDL_RenderReadPixels(output, &row, SDL_PIXELFORMAT_ARGB8888, scanline.data(), w * 4)) std::_Exit(62);
+      }
+      for (int x = 0; x < width; ++x)
+        std::fputc(x < 2 || x >= width - 2 || y < 2 || y >= height - 2 ? 255 : scanline[x - 2] & 255, file);
+    }
     std::fclose(file);
     const auto geometry =
         std::filesystem::path(output) / (std::string(catalogFixture::names[scene]) + ".geometry.json");

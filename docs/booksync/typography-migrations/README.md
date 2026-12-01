@@ -34,3 +34,13 @@ of the shared header, not changes to either controller’s input gate.
 Keep the shared 21px WidgetTitle for unscaled bold book titles; #125 previously
 remapped that call to the 18px body face. Reading and Resume select the shared
 11px tracked eyebrow and 12px action roles before its generic compact adapter.
+
+When #117 rebases, combine its cached-cover gray replay with #130's numbered
+placeholder replay: reset both bounded tile counts in paintFrame, enter the
+overlay pass when either is nonzero, and replay both tile lists in each plane.
+Preserve #117's bookTitle fallback and catalogHeader helpers alongside the new
+paintPlaceholder helper. Keep its serif fallback-cover branch. The local
+review merge demonstrates this resolution; do not discard either gray path.
+Catalog capture fixtures now read the actual SDL panel after presentIfNeeded,
+rather than the restored BW working buffer, and check three flat gray fills
+with solid black digits. Keep that fixture update in every consumer.
