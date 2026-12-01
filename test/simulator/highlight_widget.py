@@ -48,3 +48,8 @@ if profile != 'simulator-X3':
     from approved_widget_art_pixels import assert_approved_art
     for scene in ('known', 'stale', 'empty', 'off', 'unsupported', 'oversize'):
         assert_approved_art(out/(scene+'.pgm'), 437, 76, 'quote')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_subtitle
+    for scene in ('empty', 'not-saved', 'off', 'unsupported', 'oversize', 'unavailable'):
+        assert_widget_subtitle(out/(scene+'.pgm'), (22,99,458,120), out/(scene+'.state.reference'))

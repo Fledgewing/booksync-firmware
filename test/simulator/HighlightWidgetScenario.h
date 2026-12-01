@@ -151,6 +151,13 @@ inline bool tick() {
     std::fclose(image);
     if (!fixture.page.textOnly && (scene == 0 || scene == 7))
       widgetActionReference(output, "quote.reference", "“The", BookSyncPresentation::Type::Serif, 181);
+    if (!fixture.page.textOnly && scene >= 1 && scene <= 6) {
+      static constexpr const char* messages[] = {"", "No saved highlights.", "Not saved yet",
+          "Source off or widget hidden.", "Unavailable from this source / device.",
+          "Could not show this widget’s data.", "Could not show this widget’s data."};
+      const auto name = std::string(names[scene]) + ".state.reference";
+      widgetActionReference(output, name.c_str(), messages[scene], BookSyncPresentation::Type::Caption, 256, false, true);
+    }
   }
   frame = 0;
   if (++scene == 9 || fixture.page.textOnly) {

@@ -574,7 +574,7 @@ class ShellActivity final : public Activity {
                             : state == PersonalCardState::Unsupported ? stateText(WidgetState::Unsupported)
                             : state == PersonalCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
                                                                       : tr(STR_HOME_WIDGET_DATA_ERROR);
-      highlightExcerpt(rect, drawing.message, message, SMALL_FONT_ID, 224);
+      deviceMessage(rect, drawing.message, message);
       paintRetryBorder(rect, drawing.retryTarget);
       if (drawing.retryTarget.width) highlightLine(rect, widgetRetryLabel(drawing.retryTarget), tr(STR_RETRY));
       return;
