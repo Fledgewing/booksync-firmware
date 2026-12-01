@@ -40,7 +40,10 @@ with tempfile.TemporaryDirectory(prefix='booksync-c4-') as temp:
     if mode == 'fonts':
         folder = sd/'fonts/Card serif'
         folder.mkdir(parents=True)
-        shutil.copy2(root/'lib/EpdFont/scalableFonts/bitter_regular.ttf', folder/'Card-serif.ttf')
+        subprocess.run([sys.executable, str(root/'lib/EpdFont/scripts/fontconvert_sdcard.py'),
+                        '--intervals', 'ascii', '--size', '14', '--style', 'regular',
+                        str(root/'lib/EpdFont/scalableFonts/bitter_regular.ttf'),
+                        '-o', str(folder/'Card-serif_14.cpfont')], check=True, capture_output=True, text=True)
     env = dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',CROSSPOINT_SIM_SD=str(sd),
                BOOKSYNC_KIT_GEOMETRY=str(geometry))
     env['BOOKSYNC_C4_'+{'settings':'SETTINGS','security':'SECURITY','card':'CARD','fonts':'FONTS','reader':'READER','card-boot':'CARD_BOOT','power-off':'POWER_OFF'}[mode]] = str(out)

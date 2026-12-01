@@ -244,7 +244,8 @@ class SettingsControlActivity final : public Activity {
         }
       case Scene::LightTime: {
         const auto time = panel.field() ? d.lightEnd : d.lightStart;
-        std::snprintf(valueText, sizeof(valueText), tr(index ? STR_C4_PADDED_NUMBER_FORMAT : STR_C4_NUMBER_FORMAT),
+        std::snprintf(valueText, sizeof(valueText),
+                      I18N.get(index ? StrId::STR_C4_PADDED_NUMBER_FORMAT : StrId::STR_C4_NUMBER_FORMAT),
                       unsigned(time == 0xffff ? 0
                                : index        ? time % 60
                                               : time / 60));
