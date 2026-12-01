@@ -31,6 +31,8 @@
 
 - This week now shows the rolling seven days ending today. Graphical Home covers retain quiet four-level grayscale through the shared Library image pipeline, preserving small cover lettering.
 
+- Capture each approved overview with its own first page selected while testing real paging separately.
+
 - Use button navigation hints on button-only Home overview footers.
 
 - Restore the inset Retry button border on highlight, device, sync, and time widgets.

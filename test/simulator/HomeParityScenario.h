@@ -23,6 +23,7 @@ using namespace booksync;
 class Fixture final : public Library {
  public:
   HomePage page{};
+  unsigned specimen = 0;
   LibraryWindow window{};
   StatsWidgetBatch stats{};
   unsigned batches = 0;
@@ -33,7 +34,11 @@ class Fixture final : public Library {
   HomePage homePage() const override { return page; }
   bool requestHomePage(uint8_t index) override {
     Layout layout;
-    return layout.project(layout.defaults("x4"), "x4", index, page);
+    // Each approved overview is a separate example with its first dot active.
+    // Rotate only fixture page content; native page indices remain real.
+    if (!layout.project(layout.defaults("x4"), "x4", (index + specimen) % 3, page)) return false;
+    page.page = index;
+    return true;
   }
   ClockStatus clockStatus() const override {
     ClockStatus s;
@@ -165,7 +170,7 @@ class Fixture final : public Library {
   }
   void configure(unsigned scene) {
     sync.scene(0);  // Freeze the account before the host admits its first batch.
-    (void)scene;
+    specimen = scene;
     if (!requestHomePage(0)) std::_Exit(75);
   }
 
@@ -189,8 +194,8 @@ inline void capture(Fixture& fixture, const char* output, unsigned scene) {
   if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(72);
   {
     RenderLock lock;
-    const unsigned expected = 1 + scene;
-    if (fixture.page.page != scene || fixture.batches != expected || fixture.reads != expected) {
+    const unsigned expected = 1;
+    if (fixture.page.page != 0 || fixture.batches != expected || fixture.reads != expected) {
       LOG_ERR("BSW", "Composed scene %u batch=%u reads=%u", scene, fixture.batches, fixture.reads);
       std::fflush(nullptr);
       std::_Exit(73);
@@ -218,74 +223,40 @@ inline bool tick() {
     fixture.batches = fixture.reads = 0;
     showHomeScene(renderer, mappedInputManager, fixture);
   }
-  if (!mappedInputManager.hasTouch()) {
-    // Reach each real page through the same button focus/page navigation as
-    // the device, rather than relabelling a page-zero fixture.
-    if (frame >= 12 && fixture.page.page < scene)
-      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-    if (frame < 100) return true;
-    capture(fixture, output, scene);
-    frame = 0;
-    if (++scene == 3) {
-      LOG_INF("BSW", "BookSync Home parity PASS: three Classic pages through real button navigation");
-      std::fflush(nullptr);
-      std::_Exit(0);
-    }
-    return true;
-  }
-  const int bottom = renderer.getScreenHeight() - 22;
-  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-  const auto header = UITheme::getHeaderRect(renderer, 64, safe);
-  if (mappedInputManager.hasTouch() && scene && (frame == 12 || (scene == 2 && frame == 22))) {
-    const int page = frame == 22 ? 2 : 1;
-    const int x = header.x + header.width - 49 + page * 16, y = header.y + 37;
-#if CROSSINK_APP_CAP_TOUCH
-    mappedInputManager.simulatorInjectTouchDown(x, y);
-    mappedInputManager.simulatorInjectTouchRelease(x, y);
-#endif
-  }
   if (frame < 45) return true;
-  if (frame == 46 && scene) {
-#if CROSSINK_APP_CAP_TOUCH
-    mappedInputManager.simulatorInjectTouchDown(renderer.getScreenWidth() - 35, bottom);
-    mappedInputManager.simulatorInjectTouchRelease(renderer.getScreenWidth() - 35, bottom);
-#endif
+  if (frame == 45) {
+    capture(fixture, output, scene);
     return true;
   }
-  if (frame == 50 && scene == 2) {
-#if CROSSINK_APP_CAP_TOUCH
-    mappedInputManager.simulatorInjectTouchDown(280, bottom);
-    mappedInputManager.simulatorInjectTouchRelease(280, bottom);
-#endif
-    return true;
-  }
-  if (frame > 45 && frame < 55) return true;
-  if (frame == 55) {
-    if (fixture.page.page != 0) std::_Exit(76);
-  }
-  if (frame > 45) {
-    frame = 0;
-    if (++scene == 3) {
-      LOG_INF("BSW", "BookSync Home parity PASS: saved-free defaults, paging and Back");
-      std::fflush(nullptr);
-      std::_Exit(0);
-    }
-    return true;
-  }
-  capture(fixture, output, scene);
   if (!mappedInputManager.hasTouch()) {
-    frame = 0;
-    if (++scene == 3) {
-      LOG_INF("BSW", "BookSync Home parity PASS: three Classic composed pages");
-      std::fflush(nullptr);
-      std::_Exit(0);
+    // Exercise real paging after recording the independent page-zero specimen.
+    if (frame < 100 && fixture.page.page < 2)
+      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+    if (frame < 110) return true;
+    if (fixture.page.page != 2 || fixture.batches != 3 || fixture.reads != 3) std::_Exit(76);
+  } else {
+#if CROSSINK_APP_CAP_TOUCH
+    const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+    const auto header = UITheme::getHeaderRect(renderer, 64, safe);
+    const int bottom = renderer.getScreenHeight() - 22;
+    if (frame == 46 || frame == 50) {
+      const int page = frame == 46 ? 1 : 2;
+      const int x = header.x + header.width - 49 + page * 16, y = header.y + 37;
+      mappedInputManager.simulatorInjectTouchDown(x, y);
+      mappedInputManager.simulatorInjectTouchRelease(x, y);
     }
-    return true;
+    if (frame == 55 || frame == 60) {
+      const int x = frame == 55 ? renderer.getScreenWidth() - 35 : 280;
+      mappedInputManager.simulatorInjectTouchDown(x, bottom);
+      mappedInputManager.simulatorInjectTouchRelease(x, bottom);
+    }
+#endif
+    if (frame < 65) return true;
+    if (fixture.page.page != 0 || fixture.batches != 5 || fixture.reads != 5) std::_Exit(76);
   }
-  if (scene) return true;
   frame = 0;
   if (++scene == 3) {
-    LOG_INF("BSW", "BookSync Home parity PASS: three composed pages, one batch each");
+    LOG_INF("BSW", "BookSync Home parity PASS: independent first-page specimens and real paging");
     std::fflush(nullptr);
     std::_Exit(0);
   }

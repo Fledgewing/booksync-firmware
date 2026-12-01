@@ -25,3 +25,11 @@ with tempfile.TemporaryDirectory(prefix='booksync-home-parity-') as temporary:
     assert len(list(out.glob('*.pgm'))) == 3
 check_hero_cover(out / 'overview-home.pgm')
 print('BookSync Home parity: three actual default pages / paging, Home and Back PASS')
+
+for scene in ('home', 'library', 'stats'):
+    data=(out / ('overview-'+scene+'.pgm')).read_bytes().split(b'\n',3)[3]
+    # All three authored examples select their first marker. Real navigation
+    # to pages two/three is exercised after each specimen capture.
+    assert data[44*480+428] == 0, scene+' first marker must be filled'
+    assert data[44*480+444] == 255, scene+' second marker must be hollow'
+    assert data[44*480+460] == 255, scene+' third marker must be hollow'
