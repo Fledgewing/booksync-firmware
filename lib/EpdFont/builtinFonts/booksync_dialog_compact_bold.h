@@ -3,12 +3,12 @@
  * name: booksync_dialog_compact_bold
  * size: 23
  * mode: 1-bit
- * Command used: fontconvert.py booksync_dialog_compact_bold 23 --dpi 72 --bw-threshold 8 --no-default-intervals --additional-intervals 0x0020,0x007E --additional-intervals 0x2000,0x2027 ../builtinFonts/source/LiberationSans/LiberationSans-Bold.ttf
+ * Command used: fontconvert.py booksync_dialog_compact_bold 23 --dpi 72 --bw-threshold 8 --no-default-intervals --additional-intervals 0x0020,0x007E ../builtinFonts/source/LiberationSans/LiberationSans-Bold.ttf
  */
 #pragma once
 #include "EpdFontData.h"
 
-static const uint8_t booksync_dialog_compact_boldBitmaps[2329] = {
+static const uint8_t booksync_dialog_compact_boldBitmaps[2153] = {
     0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0x60, 0x0E, 0xEE, 0x77, 0x3B, 0x99, 0xCC, 0xE6, 0x33, 0x18, 0x0C,
     0x20, 0x63, 0x03, 0x18, 0x10, 0xC7, 0xFF, 0x3F, 0xF8, 0x63, 0x03, 0x18, 0x18, 0xC0, 0x86, 0x3F,
     0xFC, 0xFF, 0xE3, 0x18, 0x10, 0xC0, 0x84, 0x0C, 0x20, 0x02, 0x00, 0x10, 0x07, 0xF0, 0x7F, 0xC7,
@@ -143,18 +143,7 @@ static const uint8_t booksync_dialog_compact_boldBitmaps[2329] = {
     0x3E, 0x1E, 0x03, 0x80, 0xE0, 0x70, 0x38, 0x1C, 0x0E, 0x07, 0x03, 0xC1, 0xF0, 0x78, 0x77, 0x77,
     0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0xF8, 0x7C, 0x0F, 0x03, 0x81, 0xC0, 0xE0,
     0x70, 0x38, 0x1C, 0x0F, 0x03, 0xE1, 0xF1, 0xE0, 0xE0, 0x70, 0x38, 0x1C, 0x0E, 0x07, 0x07, 0x8F,
-    0x87, 0x80, 0x3C, 0x03, 0xFC, 0xD9, 0xFE, 0x03, 0xE0, 0x7E, 0xFD, 0xF8, 0x7F, 0xFD, 0xFF, 0xF0,
-    0x00, 0x00, 0x7F, 0xF3, 0xFF, 0x80, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFC, 0x00, 0x00, 0x00,
-    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFC, 0x00, 0x00, 0x00, 0x73, 0x39, 0x9C, 0xCE, 0x67, 0x33, 0x99,
-    0xCC, 0xE6, 0x73, 0x39, 0x9C, 0xCE, 0x67, 0x33, 0x99, 0xCC, 0xE6, 0x73, 0x00, 0x7F, 0xFC, 0x00,
-    0x00, 0x00, 0x1F, 0xFF, 0x76, 0x64, 0x77, 0x70, 0x77, 0x73, 0x36, 0x60, 0x77, 0x73, 0x36, 0x60,
-    0x77, 0x74, 0x66, 0x20, 0x33, 0x31, 0x98, 0xCC, 0x47, 0x3B, 0xBD, 0xDE, 0x73, 0xB9, 0xDC, 0xE6,
-    0x33, 0x19, 0x19, 0x8C, 0x73, 0xB9, 0xDC, 0xE6, 0x33, 0x19, 0x19, 0x8C, 0xF3, 0xF9, 0xFC, 0xF8,
-    0x64, 0x33, 0x18, 0x84, 0x0E, 0x01, 0xC0, 0x38, 0x07, 0x07, 0xFC, 0xFF, 0x83, 0x80, 0x60, 0x0C,
-    0x01, 0x80, 0x30, 0x06, 0x00, 0xC0, 0x18, 0x03, 0x00, 0x60, 0x0C, 0x00, 0x80, 0x10, 0x00, 0x0E,
-    0x01, 0xC0, 0x30, 0x06, 0x07, 0xFC, 0xFF, 0x83, 0x00, 0x60, 0x04, 0x00, 0x80, 0x10, 0x06, 0x00,
-    0xC0, 0xFF, 0x9F, 0xF0, 0x60, 0x0C, 0x01, 0xC0, 0x38, 0x00, 0x3C, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E,
-    0x3C, 0x70, 0xE1, 0xCE, 0x1C, 0x39, 0xC3, 0x87, 0x00,
+    0x87, 0x80, 0x3C, 0x03, 0xFC, 0xD9, 0xFE, 0x03, 0xE0,
 };
 
 static const EpdGlyph booksync_dialog_compact_boldGlyphs[] = {
@@ -253,99 +242,57 @@ static const EpdGlyph booksync_dialog_compact_boldGlyphs[] = {
     { 4, 22, 103, 1, 17, 11, 2110 }, // |
     { 9, 22, 143, 0, 17, 25, 2121 }, // }
     { 13, 4, 215, 0, 10, 7, 2146 }, // ~
-    { 0, 0, 184, 0, 0, 0, 2153 }, // U+2000
-    { 0, 0, 368, 0, 0, 0, 2153 }, // U+2001
-    { 0, 0, 184, 0, 0, 0, 2153 }, // U+2002
-    { 0, 0, 368, 0, 0, 0, 2153 }, // U+2003
-    { 0, 0, 123, 0, 0, 0, 2153 }, // U+2004
-    { 0, 0, 92, 0, 0, 0, 2153 }, // U+2005
-    { 0, 0, 61, 0, 0, 0, 2153 }, // U+2006
-    { 0, 0, 205, 0, 0, 0, 2153 }, // U+2007
-    { 0, 0, 102, 0, 0, 0, 2153 }, // U+2008
-    { 0, 0, 74, 0, 0, 0, 2153 }, // U+2009
-    { 0, 0, 31, 0, 0, 0, 2153 }, // U+200A
-    { 0, 0, 0, 0, 0, 0, 2153 }, // U+200B
-    { 0, 0, 0, 0, 0, 0, 2153 }, // U+200C
-    { 0, 0, 0, 0, 0, 0, 2153 }, // U+200D
-    { 0, 0, 0, 0, 0, 0, 2153 }, // U+200E
-    { 0, 0, 0, 0, 0, 0, 2153 }, // U+200F
-    { 7, 3, 123, 0, 7, 3, 2153 }, // U+2010
-    { 14, 3, 205, -1, 7, 6, 2156 }, // U+2012
-    { 13, 3, 205, 0, 7, 5, 2162 }, // U+2013
-    { 23, 3, 368, 0, 7, 9, 2167 }, // U+2014
-    { 23, 3, 368, 0, 7, 9, 2176 }, // U+2015
-    { 9, 17, 183, 1, 17, 20, 2185 }, // U+2016
-    { 14, 4, 203, -1, -2, 7, 2205 }, // U+2017
-    { 4, 7, 102, 1, 16, 4, 2212 }, // U+2018
-    { 4, 7, 102, 1, 16, 4, 2216 }, // U+2019
-    { 4, 7, 102, 1, 3, 4, 2220 }, // U+201A
-    { 4, 7, 102, 1, 16, 4, 2224 }, // U+201B
-    { 9, 7, 184, 1, 16, 8, 2228 }, // U+201C
-    { 9, 7, 184, 1, 16, 8, 2236 }, // U+201D
-    { 9, 7, 184, 1, 3, 8, 2244 }, // U+201E
-    { 9, 7, 184, 1, 16, 8, 2252 }, // U+201F
-    { 11, 19, 205, 1, 17, 27, 2260 }, // U+2020
-    { 11, 19, 205, 1, 17, 27, 2287 }, // U+2021
-    { 8, 7, 129, 0, 11, 7, 2314 }, // U+2022
-    { 19, 3, 368, 2, 3, 8, 2321 }, // U+2026
 };
 
 static const EpdUnicodeInterval booksync_dialog_compact_boldIntervals[] = {
     { 0x20, 0x7E, 0x0 },
-    { 0x2000, 0x2010, 0x5F },
-    { 0x2012, 0x2022, 0x70 },
-    { 0x2026, 0x2026, 0x81 },
 };
 
 static const uint16_t booksync_dialog_compact_boldKernLeftCodepoints[] = {
-    0x0020, 0x0031, 0x0041, 0x0046, 0x004C, 0x0050, 0x0052, 0x0054, 0x0056, 0x0057, 0x0059, 0x0066,
-    0x0072, 0x0076, 0x0077, 0x0079, 0x2018, 0x2019,
+    0x0020, 0x0031, 0x0041, 0x0046, 0x004C, 0x0050, 0x0052, 0x0054, 0x0056, 0x0057, 0x0059, 0x0072,
+    0x0076, 0x0077, 0x0079,
 };
 
 static const uint8_t booksync_dialog_compact_boldKernLeftClassIds[] = {
-      1,   2,   3,   4,   5,   6,   7,   8,   9,  10,  11,  12,  13,  14,  15,  14,
-     16,  17,
+      1,   2,   3,   4,   5,   6,   7,   8,   9,  10,  11,  12,  13,  14,  13,
 };
 
 static const uint16_t booksync_dialog_compact_boldKernRightCodepoints[] = {
     0x0020, 0x002C, 0x002D, 0x002E, 0x0031, 0x003A, 0x003B, 0x0041, 0x004F, 0x0054, 0x0056, 0x0057,
     0x0059, 0x0061, 0x0063, 0x0065, 0x0069, 0x006F, 0x0070, 0x0071, 0x0072, 0x0073, 0x0075, 0x0076,
-    0x0077, 0x0079, 0x2018, 0x2019,
+    0x0077, 0x0079,
 };
 
 static const uint8_t booksync_dialog_compact_boldKernRightClassIds[] = {
       1,   2,   3,   2,   4,   5,   5,   6,   7,   8,   9,  10,  11,  12,  13,  14,
-     15,  16,  17,  18,  19,  20,  21,  22,  23,  24,  25,  26,
+     15,  16,  17,  18,  19,  13,  20,  21,  22,  23,
 };
 
 static const uint16_t booksync_dialog_compact_boldKernRowOffsets[] = {
-        0,     2,     3,    12,    14,    21,    24,    27,    42,    53,    64,    77,    78,    80,    81,    82,
-       83,    86,
+        0,     2,     3,    11,    13,    19,    22,    25,    39,    50,    61,    74,    75,    76,    77,
 };
 
 static const uint8_t booksync_dialog_compact_boldKernSparseCols[] = {
-      5,  10,   3,   0,   7,   8,   9,  10,  21,  22,  23,  25,   1,   5,   0,   7,
-      8,   9,  10,  23,  25,   0,   1,   5,   8,   9,  10,   1,   2,   4,   5,   6,
-     11,  12,  13,  14,  15,  18,  19,  20,  22,  23,   1,   2,   4,   5,  11,  13,
-     14,  15,  18,  20,  23,   1,   2,   4,   5,  11,  13,  14,  15,  18,  20,  23,
-      0,   1,   2,   4,   5,  11,  13,  14,  15,  16,  17,  20,  21,  25,   1,  25,
-      1,   1,  24,   0,  19,  25,
+      5,  10,   3,   0,   7,   8,   9,  10,  20,  21,  22,   1,   5,   0,   7,   8,
+      9,  10,  22,   0,   1,   5,   8,   9,  10,   1,   2,   4,   5,   6,  11,  12,
+     13,  14,  15,  18,  19,  21,  22,   1,   2,   4,   5,  11,  13,  14,  15,  18,
+     19,  22,   1,   2,   4,   5,  11,  13,  14,  15,  18,  19,  22,   0,   1,   2,
+      4,   5,  11,  13,  14,  15,  16,  17,  19,  20,   1,   1,   1,
 };
 
 static const int8_t booksync_dialog_compact_boldKernSparseValues[] = {
-     -27,  -13,  -41,  -27,  -55,  -55,  -41,  -68,  -27,  -13,  -27,  -41,  -82,  -41,  -13,  -55,
-     -55,  -41,  -68,  -27,  -41,  -13,  -95,  -55,  -13,  -13,  -27,  -82,  -41,  -82,  -55,  -13,
-     -55,  -55,  -55,  -13,  -55,  -41,  -55,  -55,  -55,  -55,  -68,  -41,  -41,  -55,  -41,  -41,
-     -13,  -55,  -41,  -27,  -27,  -41,  -15,  -13,  -41,  -27,  -13,   -6,  -13,  -13,  -13,  -13,
-     -13,  -82,  -41,  -55,  -68,  -41,  -41,  -27,  -55,  -41,  -55,  -41,  -41,   13,  -41,   27,
-     -55,  -27,  -27,  -41,  -27,  -27,
+     -27,  -13,  -41,  -27,  -55,  -55,  -41,  -68,  -27,  -13,  -27,  -82,  -41,  -13,  -55,  -55,
+     -41,  -68,  -27,  -13,  -95,  -55,  -13,  -13,  -27,  -82,  -41,  -82,  -55,  -13,  -55,  -55,
+     -55,  -13,  -55,  -41,  -55,  -55,  -55,  -68,  -41,  -41,  -55,  -41,  -41,  -13,  -55,  -41,
+     -27,  -27,  -41,  -15,  -13,  -41,  -27,  -13,   -6,  -13,  -13,  -13,  -13,  -13,  -82,  -41,
+     -55,  -68,  -41,  -41,  -27,  -55,  -41,  -55,  -41,  -41,  -41,  -55,  -27,
 };
 
 static constexpr EpdFontData booksync_dialog_compact_bold = {
     booksync_dialog_compact_boldBitmaps,
     booksync_dialog_compact_boldGlyphs,
     booksync_dialog_compact_boldIntervals,
-    4,
+    1,
     26,
     21,
     -5,
@@ -363,10 +310,10 @@ static constexpr EpdFontData booksync_dialog_compact_bold = {
     booksync_dialog_compact_boldKernRowOffsets,
     booksync_dialog_compact_boldKernSparseCols,
     booksync_dialog_compact_boldKernSparseValues,
-    18,
-    28,
-    17,
+    15,
     26,
+    14,
+    23,
     nullptr,
     0,
 };

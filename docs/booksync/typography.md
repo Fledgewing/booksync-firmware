@@ -97,9 +97,10 @@ avoids per-screen face loading or paint-time allocations.
 
 ## Reserve and verification
 
-C3 retains only a compact ASCII/punctuation dialog subset (4,915 standalone
-section bytes); other glyphs retain
-the existing UI fallback. S3 retains the fuller Latin-1/punctuation dialog.
+C3 retains only a compact ASCII dialog subset; punctuation and other glyphs retain
+the existing UI fallback. This keeps the current #120 composition above the
+131,072-byte reserve floor; retaining the extra compact punctuation missed it by
+176 bytes. S3 retains the fuller Latin-1/punctuation dialog.
 The S3-only row/back faces would add 18,765 + 17,619 standalone bytes, exceeding
 the pre-change X3 headroom above its 131,072-byte floor. They are capability
 gated together with the extra Library faces. Standalone section sums are not

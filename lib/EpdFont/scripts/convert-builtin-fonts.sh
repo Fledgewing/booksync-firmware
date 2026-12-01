@@ -14,15 +14,16 @@ if [[ "${1:-}" == "--booksync-surfaces-only" ]]; then
   for spec in 'surface 18 Regular' 'surface 18 Bold' 'surface_button 15 Bold' 'surface_caption 12 Regular' 'surface_caption 12 Bold' 'dialog 23 Bold' 'dialog_compact 23 Bold'; do
     read -r role pixels style <<< "$spec"
     name="booksync_${role}_$(echo "$style" | tr '[:upper:]' '[:lower:]')"
-    # Dialog is retained on C3: Latin-1 plus punctuation, with UI fallbacks
-    # for other scripts. Surface faces are gated to the larger X4 images.
+    # C3 retains ASCII dialog glyphs; registered UI fallbacks supply punctuation
+    # and other scripts. Full surface/dialog faces are gated to S3.
     latin_end=0x017F
     punctuation_end=0x206F
     if [[ "$role" == dialog ]]; then latin_end=0x00FF; punctuation_end=0x203F; fi
-    if [[ "$role" == dialog_compact ]]; then latin_end=0x007E; punctuation_end=0x2027; fi
+    intervals=(--additional-intervals "0x2000,${punctuation_end}")
+    if [[ "$role" == dialog_compact ]]; then latin_end=0x007E; intervals=(); fi
     "${PYTHON:-python3}" fontconvert.py "$name" "$pixels" --dpi 72 --bw-threshold 8 \
       --no-default-intervals --additional-intervals "0x0020,${latin_end}" \
-      --additional-intervals "0x2000,${punctuation_end}" \
+      "${intervals[@]}" \
       "../builtinFonts/source/LiberationSans/LiberationSans-${style}.ttf" \
       > "../builtinFonts/${name}.h.tmp"
     mv "../builtinFonts/${name}.h.tmp" "../builtinFonts/${name}.h"
