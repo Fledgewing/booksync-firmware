@@ -155,20 +155,15 @@ class CatalogActivity final : public Activity {
   mutable char label_[160]{}, detail_[96]{}, count_[24]{}, total_[24]{};
   bool ownsLocal_ = false, textOnly_ = true, longConfirmHandled_ = false, inputFocus_ = false;
   Rect safe() const { return UITheme::getInstance().getScreenSafeArea(renderer, false, false); }
-  int catalogPixels(int value) const {
-    const auto bounds = safe();
-    const int scale = std::min({renderer.getScreenWidth() * 256 / 480, renderer.getScreenHeight() * 256 / 800,
-                                bounds.width * 256 / 448, bounds.height * 256 / 772});
-    return (value * scale + 128) / 256;
-  }
+  int catalogPixels(int value) const { return presentation().unit(value); }
   Rect catalogRect(int x, int y, int width, int height) const {
-    const auto s = safe();
-    const int originX = std::max(s.x - catalogPixels(16), std::min((renderer.getScreenWidth() - catalogPixels(480)) / 2,
-                                                                   s.x + s.width - catalogPixels(464)));
-    const int originY =
-        std::max(s.y - catalogPixels(14),
-                 std::min((renderer.getScreenHeight() - catalogPixels(800)) / 2, s.y + s.height - catalogPixels(786)));
-    return Rect{originX + catalogPixels(x), originY + catalogPixels(y), catalogPixels(width), catalogPixels(height)};
+    // Keep controls at the shared logical scale; the wider X3 uses its full
+    // content width rather than centering a second, narrower design canvas.
+    const int extra = renderer.getScreenWidth() - catalogPixels(480);
+    const auto horizontal = [&](int value) {
+      return catalogPixels(value) + extra * std::clamp(value - 16, 0, 448) / 448;
+    };
+    return Rect{horizontal(x), catalogPixels(y), horizontal(x + width) - horizontal(x), catalogPixels(height)};
   }
   bool catalogSymbol(uint32_t cp) const { return cp == 0x22ef || cp == 0x25cf || cp == 0x25d0 || cp == 0x25cb; }
   int catalogSymbolWidth(uint32_t cp, int pixels) const { return cp == 0x22ef ? pixels : pixels * 3 / 4 + 2; }
@@ -191,11 +186,12 @@ class CatalogActivity final : public Activity {
   BookSyncPresentation::Frame presentation() const {
     auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), textOnly_);
     f.surface = true;
+    f.footerPixels = 48;
     return f;
   }
   int headerBottom() const {
     const auto bounds = presentation().header();
-    return bounds.y + bounds.height;
+    return bounds.y + presentation().unit(54);
   }
   bool catalogFocused(uint8_t index) const {
     if (mappedInput.hasTouch() || catalog_->catalogFocus() != index) return false;
@@ -203,9 +199,10 @@ class CatalogActivity final : public Activity {
     return inputFocus_ || catalog_->catalogVisibleRows() || catalog_->catalogDialog() != CatalogSurface::Dialog::None ||
            panel == CatalogSurface::Panel::Dashboard || panel == CatalogSurface::Panel::Browse;
   }
-  void paintCatalogFocus(Rect r) const {
+  void paintCatalogFocus(Rect r, int radius = 0) const {
     const int inset = catalogPixels(textOnly_ ? 4 : 5);
-    renderer.drawRect(r.x - inset, r.y - inset, r.width + inset * 2, r.height + inset * 2, textOnly_ ? 2 : 3, true);
+    renderer.drawRoundedRect(r.x - inset, r.y - inset, r.width + inset * 2, r.height + inset * 2, textOnly_ ? 2 : 3,
+                             catalogPixels(radius), true);
   }
   int text(Rect r, const char* label, int size = 18, bool bold = false, int align = 0, int face = UI_10_FONT_ID,
            bool black = true, bool measure = false) const {
@@ -362,7 +359,7 @@ class CatalogActivity final : public Activity {
     // different ascenders, rather than independently centering their ink.
     text(Rect{h.x + f.unit(12), h.y + f.unit(20), f.unit(56), f.unit(26)}, back, 15);
     text(Rect{h.x + f.unit(74), h.y + f.unit(12), h.width - f.unit(86), f.unit(38)}, title, 23, true);
-    renderer.drawLine(h.x, h.y + h.height, h.x + h.width - 1, h.y + h.height);
+    renderer.drawLine(h.x, h.y + f.unit(54), h.x + h.width - 1, h.y + f.unit(54));
   }
   void paintCatalogCover(Rect r, const BookRow& book, uint8_t index, unsigned placeholder = 0) const {
     if (r.width <= 2 || r.height <= 2) return;
@@ -507,7 +504,7 @@ class CatalogActivity final : public Activity {
     text(catalogRect(16, 68, 448, 18), label, 13);
     const int shelfHeight = textOnly_ ? 172 : 194;
     for (uint8_t n = 0; n < 2; ++n) {
-      const int top = 98 + n * (shelfHeight + 12);
+      const int top = 97 + n * (shelfHeight + 12);
       const auto shelf = catalogRect(16, top, 448, shelfHeight);
       textContainer_ = shelf;
       if (textOnly_)
@@ -571,7 +568,7 @@ class CatalogActivity final : public Activity {
         renderer.drawRect(tile.x, tile.y, tile.width, tile.height);
       else
         renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 1, catalogPixels(12), true);
-      if (catalogFocused(n + 10)) paintCatalogFocus(tile);
+      if (catalogFocused(n + 10)) paintCatalogFocus(tile, textOnly_ ? 0 : 12);
       text(catalogRect(x + 11, y + 7, 164, 26), I18n::getInstance().get(titles[n]), 20, true);
       icon(tile, n);
       number(catalogRect(x + 11, y + 34, 190, 36), counts[n]);
@@ -617,10 +614,8 @@ class CatalogActivity final : public Activity {
   }
   void seriesGroups() const {
     namespace kit = BookSyncPresentation;
-    auto f = kit::frame(renderer, CROSSINK_APP_CAP_TOUCH, textOnly_);
-    const auto bounds = f.area;
-    f.area.y += f.unit(16);
-    f.area.height -= f.unit(16);
+    auto f = kit::surfaceFrame(renderer, CROSSINK_APP_CAP_TOUCH, textOnly_);
+    const Rect bounds{0, 0, renderer.getScreenWidth(), renderer.getScreenHeight()};
     const auto back = f.back();
 #ifdef SIMULATOR
     catalogBackLink = Rect{bounds.x + f.unit(12), back.y, f.unit(76), back.height};
@@ -637,19 +632,19 @@ class CatalogActivity final : public Activity {
     renderer.drawLine(backX, backY, backX + f.unit(7), backY + f.unit(9));
     kit::text(renderer, f, Rect{backX + f.unit(22), back.y, f.unit(50), back.height}, tr(STR_BACK), kit::Type::Value);
     hit(f.back(), 0, 8);
-    kit::text(renderer, f, Rect{bounds.x + f.unit(92), bounds.y + f.unit(21), bounds.width - f.unit(160), f.unit(48)},
+    kit::text(renderer, f, Rect{bounds.x + f.unit(92), f.header().y, bounds.width - f.unit(160), f.header().height},
               tr(STR_CATALOG_TITLE), kit::Type::SurfaceTitle);
     const auto search = f.icon();
     kit::headerAction(renderer, f, nullptr, true,
                       catalog_->catalogFocus() == catalog_->catalogVisibleRows() && !f.touch);
     hit(search, 0, 9);
-    renderer.drawLine(bounds.x, bounds.y + f.unit(80), bounds.x + bounds.width, bounds.y + f.unit(80));
-    kit::text(renderer, f, Rect{bounds.x + f.unit(16), bounds.y + f.unit(94), bounds.width - f.unit(32), f.unit(34)},
+    renderer.drawLine(bounds.x, bounds.y + f.unit(82), bounds.x + bounds.width, bounds.y + f.unit(82));
+    kit::text(renderer, f, Rect{bounds.x + f.unit(16), bounds.y + f.unit(96), bounds.width - f.unit(32), f.unit(34)},
               tr(STR_CATALOG_TITLE), kit::Type::SurfaceTitle);
     kit::text(renderer, f, Rect{bounds.x + f.unit(16), bounds.y + f.unit(132), bounds.width - f.unit(32), f.unit(20)},
               tr(STR_CATALOG_GROUPED_SERIES), kit::Type::Caption);
     const auto& result = catalog_->catalogResult();
-    int top = bounds.y + f.unit(158);
+    int top = bounds.y + f.unit(160);
     if (!result.count && !result.membershipComplete)
       kit::text(renderer, f, Rect{bounds.x + f.unit(16), top, bounds.width - f.unit(32), f.unit(48)},
                 tr(STR_CATALOG_PARTIAL_SAVED), kit::Type::Value);
@@ -660,10 +655,10 @@ class CatalogActivity final : public Activity {
       bool progressKnown = false;
       for (uint8_t i = 0; i < catalog_->catalogGroupProgressCount(group); ++i)
         progressKnown = progressKnown || catalog_->catalogGroupProgress(group, i) != QueryShow::Unknown;
-      const int cardHeight = f.textDevice ? f.unit(208) : f.unit(progressKnown ? 119 : 92) + coverHeight;
+      const int cardHeight = f.textDevice ? f.unit(232) : f.unit(progressKnown ? 119 : 95) + coverHeight;
       const Rect card{bounds.x + f.unit(16), top, cardWidth, cardHeight};
       renderer.drawRoundedRect(card.x, card.y, card.width, card.height, 1, f.textDevice ? 0 : f.unit(12), true);
-      const Rect header{card.x + f.unit(12), card.y + f.unit(10), inner, f.unit(50)};
+      const Rect header{card.x + f.unit(12), card.y + f.unit(11), inner, f.unit(50)};
       char all[48];
       if (result.membershipComplete)
         std::snprintf(all, sizeof(all), tr(STR_CATALOG_ALL_FORMAT), unsigned(entry.books));
@@ -713,7 +708,7 @@ class CatalogActivity final : public Activity {
       for (uint8_t item = 0; item < catalog_->catalogGroupPreviewCount(group); ++item) {
         const auto& book = catalog_->catalogGroupPreview(group, item);
         if (f.textDevice) {
-          const Rect row{header.x, previewTop + item * f.unit(34), inner, f.unit(34)};
+          const Rect row{header.x, previewTop + item * f.unit(39), inner, f.unit(39)};
           kit::text(renderer, f, row, bookTitle(book), kit::Type::Value);
           renderer.drawLine(row.x, row.y + row.height - 1, row.x + row.width, row.y + row.height - 1);
           hit(row, group * 4 + item, 7);
@@ -767,9 +762,9 @@ class CatalogActivity final : public Activity {
         const auto tile = catalogRect(x, y, 218, 91);
         textContainer_ = tile;
         renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 1, catalogPixels(8), true);
-        if (catalogFocused(i)) paintCatalogFocus(tile);
+        if (catalogFocused(i)) paintCatalogFocus(tile, 8);
         const auto root = catalog_->catalogBrowseRootAt(i);
-        text(catalogRect(x + 13, y + 13, 192, 25), rootTitle(root), 17);
+        text(catalogRect(x + 13, y + 13, 192, 25), rootTitle(root), 17, true);
         const auto value = catalog_->catalogRootCount(root);
         if (value.availability == Availability::Ready)
           formatCatalogCount(numberValue, sizeof(numberValue), value.value, true);
@@ -784,7 +779,7 @@ class CatalogActivity final : public Activity {
     }
     const bool groups = panel == Panel::Groups, sources = panel == Panel::Sources;
     if (!sources) {
-      auto filter = catalogRect(16, 68, groups ? 75 : 61, 48);
+      auto filter = catalogRect(16, 70, groups ? 73 : 59, 46);
       filter.y = std::max(filter.y, headerBottom() + 2);
       BookSyncPresentation::pill(renderer, presentation(), filter,
                                  groups ? tr(STR_CATALOG_FILTER_ACTIVE) : tr(STR_CATALOG_FILTER),
@@ -794,7 +789,7 @@ class CatalogActivity final : public Activity {
 #endif
       hit(filter, count, 5);
       if (groups) {
-        auto chip = catalogRect(101, 68, 122, 48);
+        auto chip = catalogRect(99, 70, 103, 46);
         chip.y = filter.y;
         BookSyncPresentation::pill(renderer, presentation(), chip,
                                    catalog_->catalogRoot() == CatalogRoot::Authors ? tr(STR_CATALOG_BY_AUTHOR_REMOVE)
@@ -851,13 +846,13 @@ class CatalogActivity final : public Activity {
     }
     for (uint8_t i = 0; i < count && (catalog_->catalogDialog() == CatalogSurface::Dialog::None || i < 3); ++i) {
       if (sources) {
-        const int y = 106 + i * 72;
+        const int y = 98 + i * 72;
         const auto row = catalogRect(16, y, 448, 60);
         textContainer_ = row;
         renderer.drawRoundedRect(row.x, row.y, row.width, row.height, 1, catalogPixels(8), true);
-        if (catalogFocused(i)) paintCatalogFocus(row);
+        if (catalogFocused(i)) paintCatalogFocus(row, 8);
         const auto& source = catalog_->catalogSourcesValue().rows[i];
-        text(catalogRect(29, y + 20, 255, 24), source.title.data(), 18);
+        text(catalogRect(29, y + 20, 255, 24), source.title.data(), 18, true);
         if (source.books.availability == Availability::Ready)
           std::snprintf(label, sizeof(label), tr(STR_CATALOG_SOURCE_BOOKS_FORMAT), unsigned(source.books.value));
         else
