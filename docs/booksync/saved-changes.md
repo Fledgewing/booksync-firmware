@@ -145,11 +145,13 @@ states on all three profiles. Final firmware reports are in
 No device, Orbify pin or upstream issue/PR/comment was touched. No merge performed.
 
 
-The native small-text review on #130 `b09a6e2f` supersedes the older verdict.
-See [C2 acceptance on the native small-text stack](parity-c2-130.md): nine
-matches, zero differs and zero blocked across 27 profile views, with no changed
-visual verdict. Updated calibrated weight and small-role rules were applied;
-wraps, clipping, control order and Pro/Classic body line counts still match.
-The gallery includes before/after main-content and footer crops for every row.
-Current evidence is under `~/booksync-review/captures/all/pr121/`; the earlier
-table above contains historical pre-#130 measurements.
+The glyph-metric packing validation on #130 `b735ff76` supersedes the earlier
+focused test report. See [C2 validation on lossless glyph-metric packing](parity-c2-130.md):
+117 executables exercised, 2,339 CTest entries, 53 additional Python cases and
+five local HTTP scenarios pass, with zero skips. One stale 24px Resume-radius
+assertion was corrected to the approved 23px geometry, and five size variants
+now require the actual control before checking separation. Production code is
+unchanged. All 27 PNGs and 27 raw PGM frames are byte-identical to the previous
+head, retaining nine matches / zero differs / zero blocked. Current reports and
+identity hashes are under `~/booksync-review/captures/all/pr121/`; the earlier
+firmware table above is historical pre-#130 evidence.

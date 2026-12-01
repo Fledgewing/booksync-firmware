@@ -1,15 +1,15 @@
-# C2 acceptance on the native small-text stack
+# C2 validation on lossless glyph-metric packing
 
 PR #121 is stacked on unmerged #130 at
-`b09a6e2f8f94dcfca86260a100d81e126968fbf0`. This review supersedes the
+`b735ff767de190522463a8bc78a19ca955803a45`. This review supersedes the
 previous typography-stack report and enforces the new December 1 rule:
 **font weight is a difference; only face/glyph shape is exempt**.
 The coordinator's remaining exemptions and annotation/cross-PR rules in
 `~/booksync-review/acceptance.md` also apply.
 
 **9 matches / 0 differs / 0 blocked**, across 27 native profile views.
-Every row/profile pair was visually inspected; the six data-row originals were
-also inspected at full size. No remaining differing row or maintainer decision
+Every row/profile pair retains its prior hash-bound visual verdict through
+byte identity; the original six data-row views were inspected at full size. No remaining differing row or maintainer decision
 was identified. This is simulator acceptance under the stated rules.
 
 ## Shared role weights
@@ -61,43 +61,68 @@ layout/widgets/options and reminders reset. Native preferences, PIN, reading
 files, original upgrade records, unsent changes, sign-ins, Wi-Fi and pairing stay
 preserved. UI commands continue through BookSync Library.
 
-## Verdict changes and before/after crops
+## Capture identity
 
-No visual verdict changed: all nine remain matches. There are no new wraps,
-clipped controls, wrong weight classes or lost metadata. The current calibrated
-weight rules apply: under roughly 14px, judge the CSS/native face class rather
-than darkness. All larger bold/regular role choices remain correct.
+All **27 PNG captures and 27 raw PGM frames are byte-identical** to the previous
+PR head `deba419174359764d0ee9b06d043104e0bc56dbd`. Every mockup image hash
+also remains identical. `validation/capture-identity.json` records per-row,
+per-profile before/after paths and SHA256s. There are no changed rows requiring
+an explanation or strict re-audit; the previous hash-bound visual verdicts
+remain valid: nine matches, zero differs, zero blocked.
 
-The archived gallery wrapper contained nine default blocked placeholders, while
-its preserved `reviews.json` and `strict-audit.json` recorded nine matches.
-Every archived review's image hashes still match its actual images. The verdict
-comparison therefore uses those original hash-bound visual reviews; the stale
-wrapper status is retained separately in `validation/verdict-changes.json`.
+The previous captures are preserved in `pr121-before-b735/`. New glyph-metric
+packing changes storage representation, not these rendered pixels. No C2
+production override or behavior fix was needed.
 
-Before/after crops for every row and profile, including main content and the
-footer, are indexed at `validation/comparison-crops/index.html`. For example:
+## Complete host suite and correction
 
-- `validation/comparison-crops/queue-status-pro-before-main.png`
-- `validation/comparison-crops/queue-status-pro-after-main.png`
-- `validation/comparison-crops/queue-status-classic-before-footer.png`
-- `validation/comparison-crops/queue-status-classic-after-footer.png`
+The documented command is now:
 
-Every crop retains source path, source hash and exact bounds in the comparison
-JSON. The old/new pixel differences are the intentional shared #130 hinted-face
-update. These are captures of the owning C2 PR on each specified base, not a
-substitute sibling-PR composition. No patch-equivalent C2 commit was present in
-#130, so the rebase had no duplicate commit to drop.
+```sh
+python3 tools/test/test-c2-host.py --build-dir ~/booksync-review/rb121-host --out ~/booksync-review/logs/pr121-full-host
+```
 
-## Evidence and focused checks
+It discovers and builds every BookSync host executable plus shared action
+buttons using CMake metadata, then runs every registered host case/guard and
+checks executable coverage. It also runs the unregistered HTTP fixture's five
+local modes, all standalone boundary/geometry cases, the complete CI
+harness/parser tests and the compact glyph decoder's all-registered-face tests.
+CTest 3.29+ is required for an exact case-list file. No case-name subset is used.
+
+Final result: **117 executables exercised, 2,339 CTest entries passed, 53
+additional Python cases passed, five local HTTP scenarios passed, zero skips**.
+The initial and final CTest inventories contain the same 2,339 cases. Logs,
+JUnit, target/case inventories, summary and executable-coverage proof are in
+`validation/host-suite/`; the first failing run is retained in
+`validation/host-suite-before-fix/`.
+
+The full run exposed one stale assertion:
+`ContinueRenderer.NativeMainRetainsContextAndReadableFilledResume` expected a
+24px Resume radius. Approved Orbify `f40w-widgets.html` specifies 23px, matching
+the shared renderer. The assertion now uses 23px while preserving the white
+108x50 fill, black readable caption and two context labels. The five existing
+size variants also now require the actual Resume border before checking
+progress separation, preventing the old 24px conditional from passing vacuously.
+No production code was changed and no test was removed or skipped.
+
+The coverage check additionally found `BookSyncHostPhaseE2E` has no CTest entry.
+The command now invokes its existing five-mode local socket fixture through
+explicit binary/output arguments. This is test-runner coverage wiring, not an
+application change or an external account/server test.
+
+## Evidence and builds
 
 Gallery: `~/booksync-review/captures/all/pr121/index.html`.
-Capture and firmware source: `5cf5ee2293b22cde8bccefc0d85e5892aff07d9e`.
-The final report commit changes documentation only. Unmodified #129 tool:
+Firmware/native program source: `95a9160b1788c4904ac92c56ce6292d1f3388605`.
+Capture receipt/index head: `ef2c1373d54ff8ac5daeb6d23952d62257bac05a`.
+Full-suite runner head: `2f8fc0db92253a48401d47be5422466f45079c5b`.
+All later changes are tests/documentation only; production source/configuration
+remains identical to the frozen firmware/native build. Unmodified #129 tool:
 `ab56eca3f75e9fea8970969e069369e2350bcf36`, in its own worktree. Mockups:
 Orbify `c8c514c5feb7a77d5e68748cb1677024d670465d`,
 `docs/design/booksync-firmware/mockups.html`. Exact #130 before images are
 explicitly labeled Home baselines because that base lacks C2 routes.
-The previous gallery is archived at `pr121-before-b09a/`.
+The previous gallery is archived at `pr121-before-b735/`.
 
 Raw PGM, lossless PNG, exact program/scenario hashes, runner receipts, nine
 comparison sheets, computed CSS weights and nine hash-bound reviews are outside
@@ -105,16 +130,15 @@ the repo. All 63 mapped image references verify. Every live C2 runner exercises
 journal/service/owner behavior, Back/Cancel/retry, full-queue saved reading,
 actual atomic reset failure and protected-data preservation.
 
-Focused validation: 30 shared-action/controller/reset host cases; UI/server
-boundaries with 23 rejection fixtures, isolated UI compile/link and two offline
-boots; three simulator builds; the three shared-kit weight/pixel runners and
-three live nine-state C2 runners. No full suite or unrelated scenario was run.
+All three simulator builds, shared-kit pixel/geometry runners and live nine-state
+C2 runners pass. Complete host results are above; the old focused 30-case run is
+superseded as the documented verification command.
 
 | Firmware | Image bytes | Free app-slot bytes | Above reserve bytes | Static RAM bytes | Reserve/map/frame gates |
 | --- | ---: | ---: | ---: | ---: | --- |
-| `default` | 6,396,384 | 157,216 | 26,144 | 93,580 | PASS |
-| `x4-pro` | 6,364,928 | 188,672 | 57,600 | 155,408 | PASS |
-| `x4-classic` | 6,078,800 | 474,800 | 343,728 | 151,696 | PASS |
+| `default` | 6,385,568 | 168,032 | 36,960 | 94,412 | PASS |
+| `x4-pro` | 6,319,584 | 234,016 | 102,944 | 157,768 | PASS |
+| `x4-classic` | 6,033,488 | 520,112 | 389,040 | 154,056 | PASS |
 
 The unchanged reserve floor is 131,072 bytes. All three builds include #130;
 partition, reserve, map/retired-writer and frame gates pass without relaxed
