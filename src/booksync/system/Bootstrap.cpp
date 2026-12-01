@@ -2196,6 +2196,24 @@ class ShellActivity final : public Activity {
 #endif
     return focus == index && !mappedInput.hasTouch();
   }
+  void paintStatsAge(uint8_t index, int y, const char* text) const {
+    const auto r = tileRect(index);
+    const int font = BookSyncPresentation::sansFace(10).id;
+    const int width = std::min(r.width - 20, renderer.getTextAdvanceXCss(font, text, EpdFontFamily::REGULAR, 0) + 2);
+    const bool header = y <= 12;
+    int left = r.width - (header ? 38 : 12) - width;
+    if (header) {
+      const int titleRight = 10 + renderer.getTextWidth(BOOKSYNC_LABEL_FONT_ID,
+          widgetTitle(widgets->page().widgets[index].kind), EpdFontFamily::BOLD);
+      if (left < titleRight + 8) {
+        // The clear band between heading and value keeps a long title and
+        // the complete native caption; neither needs to shrink or truncate.
+        left = 10;
+        y = 23;
+      }
+    }
+    renderer.drawTextCss(font, r.x + left, r.y + y, text, 0, true, EpdFontFamily::REGULAR);
+  }
   void paintCalendarStats(uint8_t index, const StatsCard& statsValue, int line) const {
     const auto r = tileRect(index);
     const bool yearTile = widgets->page().widgets[index].kind == WidgetKind::Year;
@@ -2443,11 +2461,11 @@ class ShellActivity final : public Activity {
                     128 * unit / 108);
       paintStatText(UI_10_FONT_ID, r.x + rightX, r.y + 64 * unit / 108, tr(STR_HOME_STATS_SAVED_HISTORY), rightWidth,
                     128 * unit / 108);
-      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 84 * unit / 108, tr(STR_HOME_STATS_PAGE_VISITS_READER), r.width - 20,
+      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 85 * unit / 108, tr(STR_HOME_STATS_PAGE_VISITS_READER), r.width - 20,
                     128 * unit / 108);
       if (statsValue.stale) {
         std::snprintf(age, sizeof(age), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
-        paintStatText(UI_10_FONT_ID, r.x + 112, r.y + 8 * unit / 108, age, r.width - 150, 128 * unit / 108);
+        paintStatsAge(index, 8 * unit / 108, age);
       }
       return;
     }
@@ -2496,7 +2514,7 @@ class ShellActivity final : public Activity {
     }
     if (statsValue.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
-      paintStatText(UI_10_FONT_ID, r.x + 112, r.y + positions.footerY, text, r.width - 150, 128 * unit / 108);
+      paintStatsAge(index, positions.footerY, text);
     }
   }
   void paintHoursStats(uint8_t index, const StatsCard& card) const {
@@ -2602,7 +2620,7 @@ class ShellActivity final : public Activity {
     paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + 10, r.y + 83 * unit / 108, text, r.width - 20, 224 * unit / 108);
     if (card.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)card.ageDays);
-      paintStatText(UI_10_FONT_ID, r.x + 112, r.y + 8 * unit / 108, text, r.width - 150, 128 * unit / 108);
+      paintStatsAge(index, 8 * unit / 108, text);
     }
   }
   void paintForecastStats(uint8_t index, const StatsCard& card) const {
@@ -2661,7 +2679,7 @@ class ShellActivity final : public Activity {
                   attribution.pace.width, 224);
     if (card.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)card.ageDays);
-      paintStatText(UI_10_FONT_ID, r.x + 112, r.y + positions.footerY, text, r.width - 150, 128 * unit / 108);
+      paintStatsAge(index, positions.footerY, text);
     }
   }
   void datedText(Rect rect, WidgetCell cell, const char* text, int font = SMALL_FONT_ID, int scale = 192,

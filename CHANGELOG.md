@@ -17,6 +17,8 @@
 
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
 
+- Keep complete Home saved-age captions clear of headings, icons and values after native font migration.
+
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
 - Keep Home widget state sentences on one readable subtitle line, separate saved-age labels from year totals, and restore Classic Dust and expanded-year contours.
 

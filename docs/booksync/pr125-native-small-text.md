@@ -37,3 +37,15 @@ Future hardware verification (not performed): on Pro/Classic inspect Home,
 Library overview clock, Year main/expanded/stale, tiny labels and all widget
 state copy; check complete captions and unchanged controls/focus. Repeat X3
 button navigation. No cache reset is required.
+
+The complete review also corrects legacy chart annotations to explicit native
+8px/400 (histogram share caption9px), and an eight-pixel expanded-Year legend
+footer offset that the earlier audit missed. Native Week/Monthly label references
+and the legend ink band are checked against the specimen.
+
+Daily/Pages/Goal/Forecast saved ages had a fixed74px field and measured kerned
+text before drawing independent glyph advances. Use native10px regular with the
+same positioned run for measurement and drawing. Keep short headings inline;
+long headings use the clear band between title and value. Footer ages retain
+12px right padding. Complete-ink references and white gaps to Goal title/value
+are checked on Pro/Classic. Preserve Pages provenance ink at the pinned y87.

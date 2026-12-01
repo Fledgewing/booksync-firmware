@@ -44,3 +44,17 @@ if profile != 'simulator-X3':
         data=(out/(scene+'.pgm')).read_bytes().split(b'\n',3)[3]
         ink=[y-70 for y in range(150,169) for x in range(255,458) if data[y*480+x]<128]
         assert ink and min(ink)==87, 'Pages provenance must start at specimen card y87'
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import shape
+    expected=shape(out/'age.reference',(0,0,240,64))
+    for left in (12,244):
+        candidates=((left+98,77,left+190,92),(left+9,95,left+111,107))
+        matches=[]
+        for box in candidates:
+            try:
+                matches.append(shape(out/'stale.pgm',box)==expected)
+            except AssertionError:
+                # A valid placement leaves the other candidate band empty.
+                pass
+        assert any(matches), 'complete native 10px age with clear title/icon/value bands'

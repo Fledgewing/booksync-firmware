@@ -34,3 +34,14 @@ if profile != 'simulator-X3':
         data=(out/(scene+'.pgm')).read_bytes().split(b'\n',3)[3]
         ink=[(x-244,y-70) for y in range(116,136) for x in range(300,350) if data[y*480+x]<128]
         assert ink and abs(min(x for x,y in ink)-61)<=1, 'Forecast unit lost its specimen value slot'
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import shape
+    expected=shape(out/'age.reference',(0,0,240,64))
+    assert shape(out/'stale.pgm',(21,95,123,107))==expected, 'Goal age must clear its long title and value'
+    assert shape(out/'stale.pgm',(344,98,458,133))==expected, 'Forecast must retain the complete saved age'
+
+if profile != 'simulator-X3':
+    data=(out/'stale.pgm').read_bytes().split(b'\n',3)[3]
+    for y in (94,106):
+        assert all(data[y*480+x]>128 for x in range(21,123)), 'Goal age needs clear ink gaps to heading and value'
