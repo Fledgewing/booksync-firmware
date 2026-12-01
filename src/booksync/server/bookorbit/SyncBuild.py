@@ -44,7 +44,12 @@ if phase == 'compile':
             'DustCapture.cpp', 'DustWorker.cpp', 'DustRuntime.cpp',
             'Word.cpp', 'WordWorker.cpp', 'Buddy.cpp', 'Highlight.cpp', 'NextStop.cpp',
             'services/widgets/Library.cpp', 'services/widgets/Lists.cpp',
-            'services/widgets/PersonalWidgets.cpp')
+            'services/widgets/PersonalWidgets.cpp',
+            # C5's 256/1024-byte compile-time gates must see machine-code frames.
+            # Keep only the owned recovery/Storage TUs outside application LTO.
+            'services/Recovery.cpp', 'services/StorageStatus.cpp',
+            'system/RecoveryRuntime.cpp', 'system/RecoveryScreen.cpp',
+            'system/StorageScreen.cpp')
         application = '/src/booksync/' in path and path.endswith('.cpp')
         if c3_flags and application and not path.endswith('/Cover.cpp') and not any(
                 path.endswith('/' + name) for name in preserved):
