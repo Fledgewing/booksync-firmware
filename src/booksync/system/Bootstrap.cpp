@@ -1,6 +1,8 @@
 #include "Bootstrap.h"
 
 #include <BitmapHelpers.h>
+#include <Epub.h>
+#include <FsHelpers.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <FreeInkUIIcon.h>
 #include <HalStorage.h>
