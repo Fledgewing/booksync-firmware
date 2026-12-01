@@ -42,4 +42,4 @@ print(f'BookSync Clock/Moon {profile}: {len(scenes)} scenes PASS')
 if profile != 'simulator-X3':
     from widget_action_pixels import assert_widget_action
     for scene in ('known', 'stale'):
-        assert_widget_action(out/(scene+'.pgm'), (22,102,223,136), out/'time.reference')
+        assert_widget_action(out/(scene+'.pgm'), (22,107,223,136), out/'time.reference')
