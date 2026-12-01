@@ -41,6 +41,13 @@ if profile == 'x4-pro-simulator':
     assert all(pixels[y * 480 + x] == 255 for y in range(104, 123) for x in range(105, 122)), 'Peak time and evening share overlap'
 
 if profile != "simulator-X3":
-    for scene, (left, right, y) in zip(("known", "stale"), [(22, 225, 156), (22, 225, 146)]):
+    for scene, (left, right, y) in zip(("known", "stale"), [(22, 225, 156), (22, 225, 156)]):
         pixels=(out/(scene+".pgm")).read_bytes().split(b"\n",3)[3]
         assert all(pixels[y*480+x] < 128 for x in range(left,right)), scene+": chart baseline must be a continuous rule"
+
+if profile != 'simulator-X3':
+    ready = (out / 'known.pgm').read_bytes().split(b'\n', 3)[3]
+    stale = (out / 'stale.pgm').read_bytes().split(b'\n', 3)[3]
+    assert all(ready[y*480+x] == stale[y*480+x] for y in range(125,157) for x in range(22,225)), 'Saved age changed the histogram geometry'
+    for pixels in (ready, stale):
+        assert any(all(pixels[y*480+x] < 128 for x in range(22,458)) for y in range(268,273)), 'Records separator is displaced from the approved footer boundary'
