@@ -274,7 +274,7 @@ retained editable field or keyboard target, rather than trusting service state.
 ## Stacked shared typography follow-up
 
 This branch is rebased onto unmerged #130, pinned at
-`e77f6b391ef2704ff6dd65a63570fd94505c23a0`. The footer resolution retains both
+`b09a6e2f8f94dcfca86260a100d81e126968fbf0`. The footer resolution retains both
 #130's selected-caption-face width measurement and this branch's room for the
 complete button hint. Account forms now use the shared `Flow` rather than the
 old duplicated 26px title offset. The touch keyboard divider includes its CSS
@@ -312,3 +312,12 @@ overrides to remove. Font weight is part of parity acceptance on every profile;
 only face/glyph shape is exempt. Presentation Kit checks actual painted row and
 button ink in addition to source-face weight metadata. The widget 600 and Word
 400 roles remain owned by #130 and are not remapped by this account screen.
+
+
+The native small-text follow-up keeps the Account footer at hinted native
+12px/400 and row values / Back at native 14px/400 or 700, selected by the shared
+role table. Account has no local bitmap scaling or weight override for these
+roles. Clock and rich-widget adapter migrations do not apply to this screen.
+The calibrated weight rule judges sub-14px text by its actual role face; larger
+uncertain samples use the specified 50%-threshold density comparison. Wrapping,
+clipping, copy, focus and controls remain mandatory on every profile.
