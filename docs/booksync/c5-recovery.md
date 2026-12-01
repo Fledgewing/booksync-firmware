@@ -63,22 +63,22 @@ python3 tools/test/test-c5-host.py
 ```
 
 This explicitly runs `test-ui-boundary.py`, `test-server-boundary.py` and
-`test-library-contract.py` (including the standalone contract run), then every
+`test-library-contract.py` (including the standalone contract run), and every
 test in the complete Recovery, Index and shared-button
 executables, plus the whole boundary/isolated-contract, CI harness/size and font
 subset/sharing/packed-glyph suites. It uses no GTest or unittest case filters.
 Use `--font-python /path/to/venv/bin/python` for a separate fontTools environment;
 `--build-dir` and `--out` select host build and evidence directories.
-The b735 stack passes **138 cases** (81 C++ and 57 Python), plus the server
+The 30303c1c stack passes **137 cases** (81 C++ and 56 Python), plus the server
 boundary and isolated UI compile/link/offline-boot checks. No assertions or
 production code needed changes. Per-suite commands/counts and all output are in
 `results.json` and the adjacent logs; any failed suite fails the command.
 
-## Current review and validation (lossless metric-packing #130 stack)
+## Current review and validation (public-style #130 stack)
 
-The [complete packing verification](c5-packed-verification.md) records the full
-host suite, regenerated capture identity (including six explained live-capacity
-changes) and current three-profile reserves.
+The [public-style integration receipt](c5-style-verification.md) records each
+requested check separately, the complete host suite, capture identity and
+current reserves. The earlier [packing receipt](c5-packed-verification.md) is historical.
 
 The [strict C5 compiler-frame fix](c5-strict-frames.md) and the Index target
 source registration remain intact. Fresh captures and the stricter calibrated
@@ -97,15 +97,15 @@ not exist there), and live Pro/X3/Classic captures. Reset/card-failure evidence
 is synthetic; no fixture Library supplies scenes or successful operations.
 
 The parity-capture code and all three native binaries are
-`38b537e84136c85d7fe761d13fa684555ca2bfe9`, stacked on unmerged #130
-`b735ff767de190522463a8bc78a19ca955803a45`. Later
+`1aa49e05ad2ba84184f85aaff6bc5de436dff6db`, stacked on unmerged #130
+`30303c1cbe03bb4ede38e9ceba923142ebbcd366`. Later
 documentation-only commits leave application/library sources and assets
 unchanged. Recovery service prerequisites from #116 are included because #130
 does not contain them. SDK and Orbify pins are unchanged.
 
-Complete validation passes: all 138 host cases listed above (including Index 52,
+Complete validation passes: all 137 host cases listed above (including Index 52,
 19 recovery/store and 10 shared-button cases);
-UI/server boundaries (including 23 rejection tests, isolated UI compile/link
+UI/server boundaries (including 22 rejection tests, isolated UI compile/link
 and two offline stub boots); all font-subset, shared-table and packed-glyph checks; shared component
 geometry and actual row/action weight pixels on all three profiles;
 and 8 live recovery scenario modes plus 4 normal-reboot checks per profile.
@@ -124,7 +124,7 @@ partition/map/retired-writer/emitted C5 frame gates pass. No device was accessed
 | --- | ---: | ---: | ---: |
 | X3/C3 | 6,389,072 | 164,528 | 93,900 |
 | X4 Pro | 6,323,952 | 229,648 | 157,248 |
-| X4 Classic | 6,037,712 | 515,888 | 153,552 |
+| X4 Classic | 6,037,696 | 515,904 | 153,552 |
 
 The unchanged X3 floor is 131,072 B; the current image is **33,456 B above** it.
 
