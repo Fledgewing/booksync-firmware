@@ -286,7 +286,10 @@ class UpdateActivity final : public Activity {
     progressSample = progress;
     render(std::move(lock));
     FILE* out = std::fopen(path, "wb");
-    if (!out) return false;
+    if (!out) {
+      LOG_ERR("C3UI", "Cannot open progress sample");
+      return false;
+    }
     const auto f = frame();
     const auto c = f.content();
     std::fprintf(out, "P5\n# render-only percent %u bar %d %d %d %d\n%d %d\n255\n", unsigned(progress), c.x,
@@ -294,7 +297,13 @@ class UpdateActivity final : public Activity {
                  renderer.getScreenHeight());
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, out);
-    return std::fclose(out) == 0;
+    const bool writeFailed = std::ferror(out) != 0;
+    const bool closeFailed = std::fclose(out) != 0;
+    if (writeFailed || closeFailed) {
+      LOG_ERR("C3UI", "Cannot write progress sample");
+      return false;
+    }
+    return true;
   }
 #endif
 };
