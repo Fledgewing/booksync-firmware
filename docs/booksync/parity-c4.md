@@ -281,3 +281,7 @@ only face/glyph shape is exempt. Hardware follow-up (not performed): compare
 row titles and action labels against regular trailing values on Pro, Classic
 and X3, including Dictionary and Search matches, then move focus and confirm
 labels retain their weight and exactly one X3 primary-action prefix.
+
+The USB confirmation fixture snapshots its initial Cancel focus once before
+button navigation moves to Start transfer. It asserts that initial focus;
+production focus and card-transfer behavior are unchanged.

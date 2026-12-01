@@ -35,6 +35,7 @@
 - Pairing uses a full-size sign-in QR panel with readable labeling and no tiny raw URL.
 
 - BookSync Connections follows the shared body-weight role when measuring and drawing the name-entry instruction.
+- Simulator card-transfer captures preserve the initial Cancel focus before navigating to Start transfer.
 
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
 

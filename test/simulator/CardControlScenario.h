@@ -42,7 +42,7 @@ inline bool tick() {
   const auto* out = std::getenv("BOOKSYNC_C4_CARD");
   if (!out) return false;
   static unsigned frame = 0, stage = 0, wait = 0;
-  static bool sent = false, checkedExtra = false, readOnlyCaptured = false;
+  static bool sent = false, checkedExtra = false, readOnlyCaptured = false, usbConfirmCaptured = false;
   mappedInputManager.simulatorClearInputFrame();
   auto key = [](MappedInputManager::Button b) { mappedInputManager.simulatorInjectRelease(b); };
   auto f = frame++;
@@ -205,7 +205,12 @@ inline bool tick() {
       return true;
     }
     require(cardControlScene() == uint8_t(CardScene::Confirm), "USB confirmation");
-    capture(out, "usb-confirm");
+    if (!usbConfirmCaptured) {
+      // Snapshot initial Cancel focus before cardPress moves to Start transfer.
+      capture(out, "usb-confirm");
+      require(mappedInputManager.hasTouch() || cardControlFocus() == 0, "USB confirmation initially focuses Cancel");
+      usbConfirmCaptured = true;
+    }
     simulateCardDrainHold(true);
     if (cardPress(1)) {
       stage = 15;
