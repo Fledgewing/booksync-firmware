@@ -50,7 +50,7 @@ bool fontCatalog(void*, uint16_t page, FontAssetsView& v) {
     const unsigned family = builtin ? 0 : i - 1 - unsigned(includeSans);
     row.key = builtin ? i : family + 2;
     const char* name =
-        builtin ? (i == 0 ? tr(STR_C4_BUILTIN_SERIF) : tr(STR_C4_BUILTIN_SANS)) : families[family].name.c_str();
+        builtin ? (i == 0 ? tr(STR_HOME_GLYPH_SERIF) : tr(STR_C4_BUILTIN_SANS)) : families[family].name.c_str();
     size_t length = std::min(std::strlen(name), row.name.size() - 1);
     while (length && (static_cast<unsigned char>(name[length]) & 0xc0) == 0x80) --length;
     std::memcpy(row.name.data(), name, length);
@@ -137,7 +137,7 @@ class FontAssetsActivity final : public Activity {
     if (memo.scene == FontAssetScene::Loading) return tr(STR_CANCEL);
     if (memo.scene == FontAssetScene::Error)
       return I18N.get(i ? StrId::STR_C4_CHOOSE_ANOTHER : StrId::STR_C4_USE_BUILTIN);
-    return I18N.get(i ? StrId::STR_BACK : StrId::STR_C4_RT_CHOOSE);
+    return I18N.get(i ? StrId::STR_BACK : StrId::STR_CONNECTION_RELAY_REGIONS_PRIMARY);
   }
   void dispatchFont(FontAssetAction a, uint16_t value = 0) {
     homeLibrary().fontAssetAction({memo.epoch, memo.revision, a, value});
@@ -239,9 +239,9 @@ class FontAssetsActivity final : public Activity {
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE));
     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
-                 I18N.get(memo.scene == FontAssetScene::List      ? StrId::STR_C4_READY
-                          : memo.scene == FontAssetScene::Loading ? StrId::STR_C4_PLEASE_WAIT
-                                                                  : StrId::STR_C4_ATTENTION));
+                 I18N.get(memo.scene == FontAssetScene::List      ? StrId::STR_ACCOUNT_READY
+                          : memo.scene == FontAssetScene::Loading ? StrId::STR_CONNECTION_WIFI_SCAN_CAPTION
+                                                                  : StrId::STR_CONNECTION_WIFI_FAILED_CAPTION));
     kit::paragraph(renderer, f, Rect{c.x, fontLayout().titleY, c.width, f.unit(110)}, fontTitle(), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, fontBodyTop(), c.width, f.unit(120)}, fontBody());
     if (memo.scene == FontAssetScene::List) {
@@ -271,7 +271,7 @@ class FontAssetsActivity final : public Activity {
       drawControlActions(renderer, f, f.actions(fontActionsTop() + f.unit(128), 2, false), pages, -1, -1);
     }
     kit::footer(renderer, f, fontTitle(), f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT),
-                tr(STR_C4_VERSION));
+                tr(STR_BOOKSYNC_FOOTER_BRAND));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     painted = memo.revision;
   }

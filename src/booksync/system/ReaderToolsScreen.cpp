@@ -205,7 +205,7 @@ class ReaderToolsActivity final : public Activity {
       case S::Menu:
         return tr(STR_C4_RT_MENU_TITLE);
       case S::DictionaryList:
-        return tr(STR_C4_RT_DICTIONARY_LIST_TITLE);
+        return tr(STR_DICTIONARY);
       case S::DictionaryEmpty:
         return tr(STR_C4_RT_DICTIONARY_EMPTY_TITLE);
       case S::DictionaryLookup:
@@ -345,22 +345,22 @@ class ReaderToolsActivity final : public Activity {
       case S::Menu:
         return tr(STR_BACK);
       case S::DictionaryList:
-        return I18N.get(i ? StrId::STR_BACK : StrId::STR_C4_RT_CHOOSE);
+        return I18N.get(i ? StrId::STR_BACK : StrId::STR_CONNECTION_RELAY_REGIONS_PRIMARY);
       case S::DictionaryEmpty:
-        return I18N.get(i ? StrId::STR_C4_RT_BOOK_BACK : StrId::STR_C4_CHECK_AGAIN);
+        return I18N.get(i ? StrId::STR_CONNECTION_NETWORK_REFUSED_PRIMARY : StrId::STR_C4_CHECK_AGAIN);
       case S::DictionaryLookup:
         return tr(STR_CANCEL);
       case S::DictionaryNoMatch:
       case S::DictionaryError:
-        return I18N.get(i ? StrId::STR_C4_RT_BOOK_BACK : StrId::STR_C4_RT_DICTIONARY);
+        return I18N.get(i ? StrId::STR_CONNECTION_NETWORK_REFUSED_PRIMARY : StrId::STR_C4_RT_DICTIONARY);
       case S::DictionaryChange:
         return I18N.get(i ? StrId::STR_CANCEL : StrId::STR_C4_RT_USE);
       case S::DictionaryDefinition:
         return I18N.get(i                       ? StrId::STR_C4_RT_DICTIONARY
                         : memo.nativeDefinition ? StrId::STR_C4_RT_CONTINUE
-                                                : StrId::STR_C4_RT_BOOK_BACK);
+                                                : StrId::STR_CONNECTION_NETWORK_REFUSED_PRIMARY);
       case S::SearchEntry:
-        return I18N.get(i ? StrId::STR_CANCEL : StrId::STR_C4_RT_SEARCH);
+        return I18N.get(i ? StrId::STR_CANCEL : StrId::STR_SEARCH);
       case S::LookupEntry:
         return I18N.get(i ? StrId::STR_CANCEL : StrId::STR_C4_RT_LOOKUP);
       case S::SearchProgress:
@@ -368,13 +368,13 @@ class ReaderToolsActivity final : public Activity {
       case S::SearchStop:
         return I18N.get(i ? StrId::STR_C4_RT_STOP : StrId::STR_C4_RT_KEEP);
       case S::SearchUnsupported:
-        return tr(STR_C4_RT_BOOK_BACK);
+        return tr(STR_CONNECTION_NETWORK_REFUSED_PRIMARY);
       case S::SearchEmpty:
-        return I18N.get(i ? StrId::STR_C4_RT_BOOK_BACK : StrId::STR_C4_EDIT_SEARCH);
+        return I18N.get(i ? StrId::STR_CONNECTION_NETWORK_REFUSED_PRIMARY : StrId::STR_C4_EDIT_SEARCH);
       case S::SearchMatches:
-        return I18N.get(i ? StrId::STR_C4_RT_BOOK_BACK : StrId::STR_C4_RT_OPEN_MATCH);
+        return I18N.get(i ? StrId::STR_CONNECTION_NETWORK_REFUSED_PRIMARY : StrId::STR_C4_RT_OPEN_MATCH);
       default:
-        return I18N.get(i ? StrId::STR_C4_RT_BOOK_BACK : StrId::STR_C4_RT_RETRY);
+        return I18N.get(i ? StrId::STR_CONNECTION_NETWORK_REFUSED_PRIMARY : StrId::STR_ACCOUNT_TRY_AGAIN);
     }
   }
   void toolDispatch(A a, uint16_t value = 0) {
@@ -551,22 +551,22 @@ class ReaderToolsActivity final : public Activity {
     for (uint8_t i = 0; i < 40; ++i) toolTargets[i] = i < toolCount() ? toolControl(i) : Rect{};
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE), nullptr, false, tr(STR_C4_RT_BOOK));
-    static constexpr StrId tags[] = {StrId::STR_C4_READY,
-                                     StrId::STR_C4_READY,
-                                     StrId::STR_C4_RT_DICTIONARY_EMPTY_CAP,
-                                     StrId::STR_C4_PLEASE_WAIT,
-                                     StrId::STR_C4_RT_DICTIONARY_EMPTY_CAP,
-                                     StrId::STR_C4_ATTENTION,
-                                     StrId::STR_C4_CHOICE,
-                                     StrId::STR_C4_READY,
-                                     StrId::STR_C4_ENTER_DETAILS,
-                                     StrId::STR_C4_PLEASE_WAIT,
-                                     StrId::STR_C4_RT_DICTIONARY_EMPTY_CAP,
-                                     StrId::STR_C4_ATTENTION,
+    static constexpr StrId tags[] = {StrId::STR_ACCOUNT_READY,
+                                     StrId::STR_ACCOUNT_READY,
+                                     StrId::STR_CONNECTION_WIFI_EMPTY_CAPTION,
+                                     StrId::STR_CONNECTION_WIFI_SCAN_CAPTION,
+                                     StrId::STR_CONNECTION_WIFI_EMPTY_CAPTION,
+                                     StrId::STR_CONNECTION_WIFI_FAILED_CAPTION,
+                                     StrId::STR_CONNECTION_WIFI_SAVE_CAPTION,
+                                     StrId::STR_ACCOUNT_READY,
+                                     StrId::STR_CONNECTION_WIFI_HIDDEN_CAPTION,
+                                     StrId::STR_CONNECTION_WIFI_SCAN_CAPTION,
+                                     StrId::STR_CONNECTION_WIFI_EMPTY_CAPTION,
+                                     StrId::STR_CONNECTION_WIFI_FAILED_CAPTION,
                                      StrId::STR_C4_RT_SEARCH_UNSUPPORTED_CAP,
-                                     StrId::STR_C4_CHOICE,
-                                     StrId::STR_C4_READY,
-                                     StrId::STR_C4_ENTER_DETAILS};
+                                     StrId::STR_CONNECTION_WIFI_SAVE_CAPTION,
+                                     StrId::STR_ACCOUNT_READY,
+                                     StrId::STR_CONNECTION_WIFI_HIDDEN_CAPTION};
     const char* cap = I18N.get(tags[unsigned(memo.scene)]);
     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, cap);
     kit::paragraph(renderer, f, Rect{c.x, toolLayout().titleY, toolTitleWidth(), f.unit(140)}, toolTitle(),
@@ -579,7 +579,7 @@ class ReaderToolsActivity final : public Activity {
       if (memo.scene == S::Menu)
         label = I18N.get(i == 0   ? StrId::STR_C4_RT_DICTIONARY
                          : i == 1 ? StrId::STR_C4_RT_LOOKUP
-                                  : StrId::STR_C4_RT_SEARCH);
+                                  : StrId::STR_SEARCH);
       else if (memo.scene == S::DictionaryList) {
         label = memo.dictionaries[i].name.data();
         value = picked == i ? tr(STR_SELECTED) : "";
@@ -587,7 +587,7 @@ class ReaderToolsActivity final : public Activity {
         std::snprintf(rowLabel, sizeof(rowLabel),
                       memo.matches[i].chapter ? tr(STR_C4_RT_CHAPTER_FORMAT) : tr(STR_C4_RT_MATCH_FORMAT),
                       unsigned(memo.matches[i].chapter ? memo.matches[i].chapter : memo.matches[i].key + 1));
-        std::snprintf(destination, sizeof(destination), tr(STR_C4_RT_PAGE_FORMAT), unsigned(memo.matches[i].page));
+        std::snprintf(destination, sizeof(destination), tr(STR_HOME_PAGE_DEFAULT_FORMAT), unsigned(memo.matches[i].page));
         label = rowLabel;
         value = memo.matches[i].page ? destination : tr(STR_HOME_UNAVAILABLE);
       } else if (toolEntry()) {
@@ -636,7 +636,7 @@ class ReaderToolsActivity final : public Activity {
     auto footerFrame = f;
     if (toolEntry() && f.touch) footerFrame.area.height -= f.unit(142);
     kit::footer(renderer, footerFrame, toolTitle(), f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT),
-                tr(STR_C4_VERSION));
+                tr(STR_BOOKSYNC_FOOTER_BRAND));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     painted = memo.revision;
   }

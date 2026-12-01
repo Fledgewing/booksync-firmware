@@ -254,12 +254,12 @@ class SettingsSecurityActivity final : public Activity {
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE));
     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
-                 I18N.get(memo.scene == Scene::Repeat     ? StrId::STR_C4_CHOICE
-                          : memo.scene == Scene::Forgot   ? StrId::STR_C4_NEXT_STEPS
-                          : entry()                       ? StrId::STR_C4_ENTER_DETAILS
-                          : memo.scene == Scene::Remove   ? StrId::STR_C4_CHOICE
-                          : memo.scene == Scene::Settings ? StrId::STR_C4_READY
-                                                          : StrId::STR_C4_ATTENTION));
+                 I18N.get(memo.scene == Scene::Repeat     ? StrId::STR_CONNECTION_WIFI_SAVE_CAPTION
+                          : memo.scene == Scene::Forgot   ? StrId::STR_CONNECTION_WIFI_CAPTIVE_CAPTION
+                          : entry()                       ? StrId::STR_CONNECTION_WIFI_HIDDEN_CAPTION
+                          : memo.scene == Scene::Remove   ? StrId::STR_CONNECTION_WIFI_SAVE_CAPTION
+                          : memo.scene == Scene::Settings ? StrId::STR_ACCOUNT_READY
+                                                          : StrId::STR_CONNECTION_WIFI_FAILED_CAPTION));
     kit::paragraph(renderer, f, Rect{c.x, securityLayout().titleY, c.width, f.unit(100)},
                    I18N.get(securityCopy[unsigned(memo.scene)].title), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, securityBodyTop(), c.width, f.unit(100)},
@@ -332,7 +332,7 @@ class SettingsSecurityActivity final : public Activity {
                                  securityActionCount()),
                        labels, 0, focus < 2 ? focus : -1);
     kit::footer(renderer, securityFooterFrame(), I18N.get(securityCopy[unsigned(memo.scene)].title),
-                f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT), tr(STR_C4_VERSION));
+                f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT), tr(STR_BOOKSYNC_FOOTER_BRAND));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   }
 };

@@ -30,7 +30,7 @@ struct Copy {
   StrId title, body;
 };
 static constexpr Copy copy[] = {{StrId::STR_C4_HUB_TITLE, StrId::STR_C4_HUB_BODY},
-                                {StrId::STR_C4_DISPLAY_TITLE, StrId::STR_C4_DISPLAY_BODY},
+                                {StrId::STR_C4_DISPLAY_TITLE, StrId::STR_C4_HUB_BODY},
                                 {StrId::STR_C4_CALIBRATION_TITLE, StrId::STR_C4_CALIBRATION_BODY},
                                 {StrId::STR_C4_CALIBRATION_EDIT_TITLE, StrId::STR_C4_CALIBRATION_EDIT_BODY},
                                 {StrId::STR_C4_CALIBRATION_CORNERS_TITLE, StrId::STR_C4_CALIBRATION_CORNERS_BODY},
@@ -159,11 +159,11 @@ class SettingsControlActivity final : public Activity {
                                         StrId::STR_C4_SHORTCUTS_TITLE,    StrId::STR_C4_LIGHT_SCHEDULE_TITLE,
                                         StrId::STR_C4_PIN_SETTINGS_TITLE, StrId::STR_C4_CARD_HUB,
                                         StrId::STR_C4_FONT_ASSETS_TITLE, StrId::STR_WIFI_NETWORKS,
-                                        StrId::STR_CONNECTION_PRIVATE};
+                                        StrId::STR_CONNECTION_PRIVATE_OFF_TITLE};
         return I18N.get(ids[index]);
       }
       case Scene::Display:
-        return I18N.get(index == 0 ? StrId::STR_C4_EDGES : index == 1 ? StrId::STR_C4_SUNLIGHT : StrId::STR_C4_REFRESH);
+        return I18N.get(index == 0 ? StrId::STR_C4_CALIBRATION_TITLE : index == 1 ? StrId::STR_C4_SUNLIGHT : StrId::STR_C4_REFRESH);
       case Scene::Calibration:
         return index < 4 ? I18N.get(edges[index])
                          : I18N.get(index == 4 ? StrId::STR_C4_CORNERS : StrId::STR_C4_RESTORE);
@@ -178,8 +178,8 @@ class SettingsControlActivity final : public Activity {
                         : index == 2 ? StrId::STR_C4_DECREASE
                                      : StrId::STR_C4_INCREASE);
       case Scene::Lines: {
-        static constexpr StrId ids[] = {StrId::STR_HOME_CONTROL_OFF, StrId::STR_C4_LIGHT, StrId::STR_C4_MEDIUM,
-                                        StrId::STR_C4_DARK};
+        static constexpr StrId ids[] = {StrId::STR_HOME_CONTROL_OFF, StrId::STR_RENDER_MODE_LIGHT, StrId::STR_MEDIUM,
+                                        StrId::STR_DARK};
         return I18N.get(ids[index]);
       }
       case Scene::Shortcuts:
@@ -191,7 +191,7 @@ class SettingsControlActivity final : public Activity {
                         : index == 1 ? StrId::STR_C4_READING_MENU
                                      : StrId::STR_C4_NOTHING);
       case Scene::LightSchedule: {
-        static constexpr StrId ids[] = {StrId::STR_C4_SCHEDULE, StrId::STR_C4_START, StrId::STR_C4_END,
+        static constexpr StrId ids[] = {StrId::STR_FRONTLIGHT_SCHEDULE, StrId::STR_START, StrId::STR_END,
                                         StrId::STR_C4_WAKE};
         return I18N.get(ids[index]);
       }
@@ -203,7 +203,7 @@ class SettingsControlActivity final : public Activity {
     const auto& d = panel.draft();
     switch (panel.scene()) {
       case Scene::Display:
-        if (index == 0) return tr(STR_C4_ADJUST);
+        if (index == 0) return tr(STR_CALIBRATION_ADJUST);
         if (index == 1)
           return I18N.get(!d.sunlightSupported ? StrId::STR_HOME_UNAVAILABLE
                           : d.sunlight         ? StrId::STR_HOME_CONTROL_ON
@@ -215,7 +215,7 @@ class SettingsControlActivity final : public Activity {
           return valueText;
         }
       case Scene::Calibration:
-        if (index >= 4) return tr(STR_C4_ADJUST);
+        if (index >= 4) return tr(STR_CALIBRATION_ADJUST);
         std::snprintf(valueText, sizeof(valueText), tr(STR_C4_NUMBER_FORMAT), unsigned(d.edges[index]));
         return valueText;
       case Scene::CalibrationEdit:
@@ -241,8 +241,8 @@ class SettingsControlActivity final : public Activity {
                                                                      : StrId::STR_HOME_CONTROL_OFF);
         {
           const auto time = index == 1 ? d.lightStart : d.lightEnd;
-          if (time == 0xffff) return tr(STR_C4_UNSET);
-          std::snprintf(valueText, sizeof(valueText), tr(STR_C4_TIME_FORMAT), unsigned(time / 60), unsigned(time % 60));
+          if (time == 0xffff) return tr(STR_ACCOUNT_NOT_SET);
+          std::snprintf(valueText, sizeof(valueText), tr(STR_HOME_CLOCK_TIME_FORMAT), unsigned(time / 60), unsigned(time % 60));
           return valueText;
         }
       case Scene::LightTime: {
@@ -280,7 +280,7 @@ class SettingsControlActivity final : public Activity {
       case Scene::CalibrationEdit:
       case Scene::CalibrationCorners:
       case Scene::LightTime:
-        return I18N.get(index ? StrId::STR_CANCEL : StrId::STR_C4_DONE);
+        return I18N.get(index ? StrId::STR_CANCEL : StrId::STR_DONE);
       default:
         return tr(STR_BACK);
     }
@@ -410,13 +410,13 @@ class SettingsControlActivity final : public Activity {
     const bool error = panel.scene() == Scene::CalibrationFailed || panel.scene() == Scene::SaveFailed;
     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
                  I18N.get(noLight()                                  ? StrId::STR_C4_UNAVAILABLE_CAP
-                          : error                                    ? StrId::STR_C4_ATTENTION
-                          : panel.scene() == Scene::CalibrationReset ? StrId::STR_C4_CHOICE
-                          : panel.scene() == Scene::LightClock       ? StrId::STR_C4_NEXT_STEPS
+                          : error                                    ? StrId::STR_CONNECTION_WIFI_FAILED_CAPTION
+                          : panel.scene() == Scene::CalibrationReset ? StrId::STR_CONNECTION_WIFI_SAVE_CAPTION
+                          : panel.scene() == Scene::LightClock       ? StrId::STR_CONNECTION_WIFI_CAPTIVE_CAPTION
                           : panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ||
                                   panel.scene() == Scene::LightTime
-                              ? StrId::STR_C4_ENTER_DETAILS
-                              : StrId::STR_C4_READY));
+                              ? StrId::STR_CONNECTION_WIFI_HIDDEN_CAPTION
+                              : StrId::STR_ACCOUNT_READY));
     kit::paragraph(renderer, f, Rect{c.x, controlLayout().titleY, c.width, f.unit(100)}, title(), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(100)}, body());
     for (uint8_t i = 0; i < rows(); ++i) {
@@ -473,7 +473,7 @@ class SettingsControlActivity final : public Activity {
                            ? focus - rows() - (panel.scene() == Scene::Calibration ? 1 : 0)
                            : -1);
     kit::footer(renderer, f, title(), f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT),
-                tr(STR_C4_VERSION));
+                tr(STR_BOOKSYNC_FOOTER_BRAND));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   }
 };

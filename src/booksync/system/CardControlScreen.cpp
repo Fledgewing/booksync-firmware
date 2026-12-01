@@ -146,9 +146,9 @@ static constexpr CardCopy cardCopy[] = {{StrId::STR_C4_USB_CONFIRM_TITLE, StrId:
                                         {StrId::STR_C4_USB_RETURN_TITLE, StrId::STR_C4_USB_RETURN_BODY},
                                         {StrId::STR_C4_SD_MISSING_TITLE, StrId::STR_C4_SD_MISSING_BODY},
                                         {StrId::STR_C4_SD_READONLY_TITLE, StrId::STR_C4_SD_READONLY_BODY},
-                                        {StrId::STR_C4_SD_FULL_TITLE, StrId::STR_C4_SD_FULL_BODY},
+                                        {StrId::STR_SERIES_CARD_FULL, StrId::STR_C4_SD_FULL_BODY},
                                         {StrId::STR_C4_CARD_READER_TITLE, StrId::STR_C4_CARD_READER_BODY},
-                                        {StrId::STR_C4_CARD_CHECKING_TITLE, StrId::STR_C4_CARD_CHECKING_BODY},
+                                        {StrId::STR_C4_CARD_CHECKING_TITLE, StrId::STR_C4_USB_PREPARE_BODY},
                                         {StrId::STR_C4_CARD_HELP_TITLE, StrId::STR_C4_CARD_HELP_BODY}};
 class CardControlActivity final : public Activity {
   Library& library;
@@ -192,7 +192,7 @@ class CardControlActivity final : public Activity {
       case Scene::Missing:
         return I18N.get(i ? StrId::STR_C4_POWER_OFF : StrId::STR_C4_CHECK_AGAIN);
       case Scene::ReadOnly:
-        return I18N.get(i ? StrId::STR_C4_STORAGE_HELP : StrId::STR_C4_SAVED_BOOKS);
+        return I18N.get(i ? StrId::STR_C4_CARD_HELP_TITLE : StrId::STR_ACCOUNT_SAVED_BOOKS);
       case Scene::Full:
         return I18N.get(i ? StrId::STR_BACK : StrId::STR_C4_STORAGE);
       default:
@@ -379,11 +379,11 @@ class CardControlActivity final : public Activity {
     kit::header(renderer, f, tr(STR_C4_SUBTITLE), nullptr, false,
                 memo.scene == Scene::Returning ? tr(STR_C4_WAIT_HEADER) : nullptr, memo.scene != Scene::Returning,
                 memo.scene == Scene::Returning);
-    static constexpr StrId tags[] = {StrId::STR_C4_CHOICE,     StrId::STR_C4_PLEASE_WAIT,     StrId::STR_C4_WAITING,
-                                     StrId::STR_C4_READY,      StrId::STR_C4_CHOICE,          StrId::STR_C4_ATTENTION,
-                                     StrId::STR_C4_NEXT_STEPS, StrId::STR_C4_ATTENTION,       StrId::STR_C4_ATTENTION,
-                                     StrId::STR_C4_NEXT_STEPS, StrId::STR_C4_UNAVAILABLE_CAP, StrId::STR_C4_PLEASE_WAIT,
-                                     StrId::STR_C4_NEXT_STEPS};
+    static constexpr StrId tags[] = {StrId::STR_CONNECTION_WIFI_SAVE_CAPTION,     StrId::STR_CONNECTION_WIFI_SCAN_CAPTION,     StrId::STR_CONNECTION_PAIR_SCAN_CAPTION,
+                                     StrId::STR_ACCOUNT_READY,      StrId::STR_CONNECTION_WIFI_SAVE_CAPTION,          StrId::STR_CONNECTION_WIFI_FAILED_CAPTION,
+                                     StrId::STR_CONNECTION_WIFI_CAPTIVE_CAPTION, StrId::STR_CONNECTION_WIFI_FAILED_CAPTION,       StrId::STR_CONNECTION_WIFI_FAILED_CAPTION,
+                                     StrId::STR_CONNECTION_WIFI_CAPTIVE_CAPTION, StrId::STR_C4_UNAVAILABLE_CAP, StrId::STR_CONNECTION_WIFI_SCAN_CAPTION,
+                                     StrId::STR_CONNECTION_WIFI_CAPTIVE_CAPTION};
     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, I18N.get(tags[unsigned(memo.scene)]));
     kit::paragraph(renderer, f, Rect{c.x, cardLayout().titleY, c.width, f.unit(110)},
                    I18N.get(cardCopy[unsigned(memo.scene)].title), kit::Type::Title);
@@ -395,7 +395,7 @@ class CardControlActivity final : public Activity {
                 memo.scene == Scene::Returning ? tr(STR_C4_PAUSED)
                 : f.touch                      ? tr(STR_BOOKSYNC_FOOTER_HINT)
                                                : tr(STR_SERIES_BUTTON_HINT),
-                tr(STR_C4_VERSION));
+                tr(STR_BOOKSYNC_FOOTER_BRAND));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     painted = memo.revision;
   }

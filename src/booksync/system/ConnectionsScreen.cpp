@@ -564,22 +564,22 @@ class ConnectionsActivity final : public Activity {
       if (view.scene == S::WifiList) {
         label = i < view.networkCount    ? view.networks[i].name.data()
                 : i == view.networkCount ? tr(STR_CONNECTION_OTHER)
-                                         : tr(STR_CONNECTION_MORE);
+                                         : tr(STR_MORE);
         if (i == view.networkCount) value = tr(STR_CONNECTION_ENTER_NAME);
         if (i < view.networkCount)
           value = view.networks[i].saved     ? tr(STR_CONNECTION_SAVED)
                   : view.networks[i].secured ? tr(STR_CONNECTION_PASSWORD)
                                              : "";
       } else if (view.scene == S::Relay) {
-        label = i == 0 ? tr(STR_CONNECTION_AUTO) : i == 1 ? tr(STR_CONNECTION_LIBRARY) : tr(STR_CONNECTION_FIXED);
+        label = i == 0 ? tr(STR_TTF_AUTO) : i == 1 ? tr(STR_CONNECTION_LIBRARY) : tr(STR_CONNECTION_FIXED);
         if (i == selected) value = tr(STR_SELECTED);
       } else if (view.scene == S::PrivateOff) {
         label = i == 0 ? tr(STR_CONNECTION_STATUS) : tr(STR_CONNECTION_PAIRING);
-        value = i == 0 ? tr(STR_CONNECTION_OFF) : tr(STR_CONNECTION_NOT_PAIRED);
+        value = i == 0 ? tr(STR_REMINDER_OFF) : tr(STR_CONNECTION_NOT_PAIRED);
       } else if (view.scene == S::PairConnected) {
         label = i == 0 ? tr(STR_CONNECTION_STATUS) : tr(STR_CONNECTION_ROUTE);
-        value = i == 0                                        ? tr(STR_CONNECTION_ON)
-                : view.route == ConnectionRoute::Automatic    ? tr(STR_CONNECTION_AUTO)
+        value = i == 0                                        ? tr(STR_REMINDER_ON)
+                : view.route == ConnectionRoute::Automatic    ? tr(STR_TTF_AUTO)
                 : view.route == ConnectionRoute::MatchLibrary ? tr(STR_CONNECTION_LIBRARY)
                                                               : tr(STR_CONNECTION_FIXED);
       } else if (view.scene == S::PairScan) {
@@ -588,7 +588,7 @@ class ConnectionsActivity final : public Activity {
       } else
         label = i == 0                  ? tr(STR_CONNECTION_NEAREST)
                 : i <= view.regionCount ? connectionRegionName(view.regions[i - 1].code.data())
-                                        : tr(STR_CONNECTION_MORE);
+                                        : tr(STR_MORE);
       if (f.textDevice) {
         std::snprintf(text, sizeof(text), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
         label = text;
@@ -675,10 +675,10 @@ class ConnectionsActivity final : public Activity {
         std::snprintf(text, sizeof(text), tr(STR_REMINDER_NUMBERED_FORMAT), 2, showLabel);
         showLabel = text;
       }
-      kit::row(renderer, f, extraBounds(), showLabel, passwordVisible ? tr(STR_CONNECTION_ON) : tr(STR_CONNECTION_OFF),
+      kit::row(renderer, f, extraBounds(), showLabel, passwordVisible ? tr(STR_REMINDER_ON) : tr(STR_REMINDER_OFF),
                !f.touch && focus == keyboardStart() - 1);
     } else if (extra())
-      kit::pill(renderer, f, extraBounds(), tr(STR_CONNECTION_FORGET));
+      kit::pill(renderer, f, extraBounds(), tr(STR_CONNECTION_WIFI_FORGET_SECONDARY));
     if (editing() && f.touch) {
       auto dockFrame = f;
       dockFrame.area.height = keyboardBounds().y - f.unit(13) - f.area.y;

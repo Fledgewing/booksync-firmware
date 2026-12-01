@@ -316,3 +316,12 @@ Home → menu → Settings → Wi-Fi / Private connection → Back on X3, Pro an
 Classic. Expect both Connections destinations and return to the owned hub;
 all nine rows and retained actions must fit, with no native X3 Settings escape.
 No cache reset is needed.
+
+The first combined build correctly rejected 2,101 generated live translation
+keys against the unchanged 2,048-key language-cache capacity. Unused keys were
+already stripped. Fifty-three exact-English duplicate labels now reuse existing
+semantic keys (32 C4, 20 Connections, and the shared Space key), leaving 2,048
+live keys. The source English file, format signatures, cache capacity, limits
+and validation remain unchanged. The explicit mapping is recorded in
+`handoffs/pr120-language-key-reuse.json`; generator compatibility tests and
+rendered pixel identity verify this integration repair.

@@ -547,7 +547,7 @@ class ReminderSettingsActivity final : public Activity {
       prepareScene(9);
       if constexpr (!CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
         static constexpr unsigned keys[] = {30, 32, 34, 37, 39};
-        const char* labels[] = {tr(STR_REMINDER_BACKSPACE), tr(STR_REMINDER_NUMBERS), tr(STR_REMINDER_SPACE),
+        const char* labels[] = {tr(STR_REMINDER_BACKSPACE), tr(STR_REMINDER_NUMBERS), tr(STR_ACCOUNT_SPACE),
                                 tr(STR_DONE), tr(STR_REMINDER_CASE)};
         int right = safe().x;
         for (unsigned i = 0; i < 5; ++i) {
@@ -1039,7 +1039,7 @@ class ReminderSettingsActivity final : public Activity {
           else if (i == 32)
             caption = numbers ? tr(STR_REMINDER_LETTERS) : tr(STR_REMINDER_NUMBERS);
           else if (i == 34)
-            caption = tr(STR_REMINDER_SPACE);
+            caption = tr(STR_ACCOUNT_SPACE);
           else if (i == 37)
             caption = tr(STR_DONE);
           else if (i == 39)
