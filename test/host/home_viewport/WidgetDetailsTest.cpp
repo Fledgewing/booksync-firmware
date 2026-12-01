@@ -81,9 +81,31 @@ TEST(WidgetDetails, WifiUsesApprovedRefreshSymbolAndChapterDoesNotInventPagePerc
 
 #include "booksync/ui/widgets/Highlight.h"
 TEST(WidgetDetails, HighlightAttributionAndOpenShareOneInlineFooter) {
-  HighlightWidget v;v.status.bytes=sizeof(v);v.status.state=PersonalCardState::Ready;v.status.total=1;
-  v.book.title[0]='B';v.passage[0]='Q';v.canOpen=true;v.book.key={{9,1,0,3},2};
-  widgets::HighlightDrawing d;ASSERT_TRUE(widgets::Highlight::layoutHighlight(v,{456,108},d));
-  EXPECT_EQ(d.attribution.width,436);EXPECT_EQ(d.openTarget.x,d.attribution.x);
-  EXPECT_LE(d.attribution.y+d.attribution.height,d.openTarget.y+d.openTarget.height);
+  HighlightWidget v;
+  v.status.bytes = sizeof(v);
+  v.status.state = PersonalCardState::Ready;
+  v.status.total = 1;
+  v.book.title[0] = 'B';
+  v.passage[0] = 'Q';
+  v.canOpen = true;
+  v.book.key = {{9, 1, 0, 3}, 2};
+  widgets::HighlightDrawing d;
+  ASSERT_TRUE(widgets::Highlight::layoutHighlight(v, {456, 108}, d));
+  EXPECT_EQ(d.attribution.width, 436);
+  EXPECT_EQ(d.openTarget.x, d.attribution.x);
+  EXPECT_LE(d.attribution.y + d.attribution.height, d.openTarget.y + d.openTarget.height);
+}
+
+#include "booksync/ui/widgets/Light.h"
+TEST(WidgetDetails, UnsupportedLightRetainsItsSavedAgeInsideCard) {
+  LightWidget value;
+  value.status.bytes = sizeof(value);
+  value.status.state = TimeCardState::Unsupported;
+  value.hardwareAbsent = true;
+  value.status.stale = true;
+  value.status.ageDays = 2;
+  widgets::LightDrawing d;
+  ASSERT_TRUE(widgets::Light::layoutLight(value, {224, 108}, d));
+  EXPECT_GT(d.stale.width, 0);
+  EXPECT_LE(d.stale.y + d.stale.height, 100);
 }

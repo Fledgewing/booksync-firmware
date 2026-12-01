@@ -6460,7 +6460,7 @@
           "note": ""
         },
         "classic": {
-          "path": "after/x4-classic-simulator/device-widgets-classic/known.pgm",
+          "path": "after/x4-classic-simulator/device-widgets-classic/known-light-focused.pgm",
           "note": ""
         },
         "x3": {
@@ -6494,7 +6494,7 @@
           "note": ""
         },
         "classic": {
-          "path": "after/x4-classic-simulator/device-widgets-classic/empty.pgm",
+          "path": "after/x4-classic-simulator/device-widgets-classic/empty-light-focused.pgm",
           "note": ""
         },
         "x3": {
@@ -6529,7 +6529,7 @@
           "note": ""
         },
         "classic": {
-          "path": "after/x4-classic-simulator/device-widgets-classic/off.pgm",
+          "path": "after/x4-classic-simulator/device-widgets-classic/off-light-focused.pgm",
           "note": ""
         },
         "x3": {
@@ -6564,7 +6564,7 @@
           "note": ""
         },
         "classic": {
-          "path": "after/x4-classic-simulator/device-widgets-classic/unsupported.pgm",
+          "path": "after/x4-classic-simulator/device-widgets-classic/unsupported-light-focused.pgm",
           "note": ""
         },
         "x3": {
@@ -6599,7 +6599,7 @@
           "note": ""
         },
         "classic": {
-          "path": "after/x4-classic-simulator/device-widgets-classic/stale.pgm",
+          "path": "after/x4-classic-simulator/device-widgets-classic/stale-light-focused.pgm",
           "note": ""
         },
         "x3": {
@@ -6634,7 +6634,7 @@
           "note": ""
         },
         "classic": {
-          "path": "after/x4-classic-simulator/device-widgets-classic/oversize.pgm",
+          "path": "after/x4-classic-simulator/device-widgets-classic/oversize-light-focused.pgm",
           "note": ""
         },
         "x3": {

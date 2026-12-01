@@ -539,7 +539,8 @@ class ShellActivity final : public Activity {
                     tr(STR_HOME_HIGHLIGHT_SAVED));
     if (value.canOpen) {
       const size_t used = std::strlen(caption);
-      std::snprintf(caption + used, sizeof(caption)-used, tr(STR_HOME_METADATA_LINK_SUFFIX_FORMAT), tr(STR_HOME_HIGHLIGHT_OPEN_LINK));
+      std::snprintf(caption + used, sizeof(caption) - used, tr(STR_HOME_METADATA_LINK_SUFFIX_FORMAT),
+                    tr(STR_HOME_HIGHLIGHT_OPEN_LINK));
     }
     caption[utf8SafeTruncateBuffer(caption, static_cast<int>(std::strlen(caption)))] = 0;
     highlightLine(rect, cell, caption, false, SMALL_FONT_ID, false, 160);
@@ -1230,6 +1231,13 @@ class ShellActivity final : public Activity {
       renderer.drawLine(ix + bulb[n - 1][0], iy + bulb[n - 1][1], ix + bulb[n][0], iy + bulb[n][1]);
     renderer.drawLine(ix + 3, iy + 16, ix + 8, iy + 16);
     const auto state = value ? widgets::Light::lightState(*value) : TimeCardState::Unavailable;
+    auto paintAge = [&]() {
+      if (!drawing.stale.width) return;
+      char age[64];
+      std::snprintf(age, sizeof(age), tr(STR_HOME_SAVED_DAYS_FORMAT),
+                    static_cast<unsigned long>(value->status.ageDays));
+      deviceText(rect, drawing.stale, age);
+    };
     if (state != TimeCardState::Ready && state != TimeCardState::Off) {
       if (state == TimeCardState::Unsupported && value->hardwareAbsent) {
         deviceText(rect, {10, 37, rect.width - 20, 25}, tr(STR_HOME_LIGHT_NONE), UI_10_FONT_ID, EpdFontFamily::BOLD,
@@ -1239,6 +1247,7 @@ class ShellActivity final : public Activity {
       } else
         deviceMessage(rect, drawing.message, deviceStateText(state, true));
       deviceText(rect, widgetRetryLabel(drawing.retryTarget), tr(STR_RETRY));
+      paintAge();
       return;
     }
     for (uint8_t i = 0; i < 2; ++i) {
@@ -1273,11 +1282,9 @@ class ShellActivity final : public Activity {
     renderer.drawRect(rect.x + meter.x, rect.y + meter.y, meter.width, meter.height, 1, true);
     const int fill = (meter.width - 2) * value->level / 100;
     if (fill) renderer.fillRect(rect.x + meter.x + 1, rect.y + meter.y + 1, fill, meter.height - 2);
-    if (drawing.stale.width) {
-      std::snprintf(caption, sizeof(caption), tr(STR_HOME_SAVED_DAYS_FORMAT),
-                    static_cast<unsigned long>(value->status.ageDays));
-      deviceText(rect, drawing.stale, caption);
-    }
+    if (state == TimeCardState::Off && !value->status.stale)
+      deviceText(rect, widgetAgeCell(widgetBox(index)), tr(STR_HOME_LIGHT_OFF));
+    paintAge();
   }
   void paintTimeWidget(uint8_t index, Rect rect, bool selected) const {
     if constexpr (!(BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH)) return;

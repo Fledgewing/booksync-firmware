@@ -16,12 +16,12 @@ bool Light::layoutLight(const LightWidget& value, WidgetBox box, LightDrawing& o
   if (box.textOnly || box.width < 212 || box.height < 104) return false;
   out.title = {10, 6, box.width - 42, 18};
   const auto state = lightState(value);
+  if (value.status.stale) out.stale = widgetAgeCell(box, 10, 10, 14);
   if (state == TimeCardState::Ready || state == TimeCardState::Off) {
     out.actions[0] = {10, 30, 50, 50};
     out.actions[1] = {box.width - 60, 30, 50, 50};
     out.value = {66, 30, box.width - 132, 50};
     out.meter = {10, 84, box.width - 20, 5};
-    if (value.status.stale) out.stale = widgetAgeCell(box, 10, 10, 14);
   } else {
     out.message = widgetMessageCell(box, false);
     if (state == TimeCardState::Oversize || state == TimeCardState::Unavailable) {

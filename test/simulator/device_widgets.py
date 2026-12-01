@@ -28,6 +28,13 @@ with tempfile.TemporaryDirectory(prefix='booksync-device-widgets-', dir=out) as 
     scenes = ('x3-off',) if profile == 'simulator-X3' else ('known', 'empty', 'not-saved', 'off', 'unsupported', 'oversize', 'unavailable', 'stale')
     for scene in scenes:
         assert (out / f'{scene}.pgm').stat().st_size > 1000, scene
+    if profile=='x4-classic-simulator':
+        for scene in scenes:
+            p=out/(scene+'-light-focused.pgm');assert p.is_file(),scene
+            data=p.read_bytes().split(b'\n',3)[3]
+            assert sum(data[181*480+x]<128 for x in range(30,210))>=170, 'Classic Light needs an external rounded focus outline'
+        data=(out/'stale-light-focused.pgm').read_bytes().split(b'\n',3)[3]
+        assert any(data[y*480+x]<128 for y in range(272,286) for x in range(24,180)), 'unsupported Light must retain saved age'
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     (out / 'metrics.json').write_text(json.dumps({'elapsed_seconds': elapsed,
         'native_peak_rss_bytes': rss if sys.platform == 'darwin' else rss * 1024,

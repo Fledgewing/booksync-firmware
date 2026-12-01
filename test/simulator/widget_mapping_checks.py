@@ -17,4 +17,7 @@ for state in ['main','empty','off','unsupported','stale','oversize']:
 for row in spec['rows']:
     if row['id'].startswith('f40w/recommended/'):
         assert row['after']['classic']['path'].endswith('-recommended-focused.pgm'),row['id']
+for row in spec['rows']:
+    if row['id'].startswith('f40w/light/'):
+        assert row['after']['classic']['path'].endswith('-light-focused.pgm'),row['id']
 print('202 rows: every X4 specimen has a mapped real Classic counterpart')

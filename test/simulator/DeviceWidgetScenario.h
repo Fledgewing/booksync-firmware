@@ -150,7 +150,14 @@ inline bool tick() {
     mappedInputManager.simulatorInjectTouchRelease(safe.x + 190, header.y + header.height + 116 + 58);
   }
 #endif
-  if (frame < 40) return true;
+  const bool lightFocus = !fixture.page.textOnly && !mappedInputManager.hasTouch();
+  if (lightFocus) {
+    const unsigned steps = scene == 0 || scene == 7 ? 4 : 1;
+    for (unsigned n = 0; n < steps; ++n)
+      if (frame == 42 + n * 2)
+        mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+  }
+  if (frame < 40 || (lightFocus && frame > 40 && frame < 56)) return true;
   if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(2);
   {
     RenderLock lock;
@@ -162,8 +169,8 @@ inline bool tick() {
     std::filesystem::create_directories(output);
     static constexpr const char* names[] = {"known",       "empty",    "not-saved",   "off",
                                             "unsupported", "oversize", "unavailable", "stale"};
-    const auto path =
-        std::filesystem::path(output) / (std::string(fixture.page.textOnly ? "x3-off" : names[scene]) + ".pgm");
+    const auto path = std::filesystem::path(output) / (std::string(fixture.page.textOnly ? "x3-off" : names[scene]) +
+                                                       (lightFocus && frame >= 56 ? "-light-focused" : "") + ".pgm");
     FILE* image = std::fopen(path.c_str(), "wb");
     if (!image) std::_Exit(4);
     std::fprintf(image, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
@@ -171,6 +178,7 @@ inline bool tick() {
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
   }
+  if (lightFocus && frame == 40) return true;
   frame = 0;
   if (++scene == 8 || fixture.page.textOnly) {
     LOG_INF("BST", "BookSync Light/Controls PASS: scenes=%u host=%u projection-alloc=0 paint-queries=0", scene,
