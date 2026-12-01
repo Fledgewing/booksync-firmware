@@ -86,6 +86,12 @@ TEST(StatsWeek, PartialKnownDaysAreNotZero) {
   EXPECT_EQ(card.state, StatsCardState::Ready);
   EXPECT_FALSE(card.days[0].known);
   EXPECT_FALSE(card.complete);
+  widgets::StatsDrawing drawing;
+  ASSERT_TRUE(widgets::Week::layoutStats(card, {456, 224, 18, false, true}, drawing));
+  EXPECT_FALSE(drawing.marks[0].known);
+  EXPECT_TRUE(drawing.marks[6].known);
+  EXPECT_TRUE(drawing.marks[6].latestDay);
+  EXPECT_GT(drawing.labelY, drawing.marks[6].y + drawing.marks[6].height);
 }
 TEST(StatsWeek, OverflowIsRefused) {
   StatsSnapshot stats;
@@ -137,9 +143,12 @@ TEST(StatsWeek, EveryEndingWeekdayKeepsAllSevenDaysAndTodayLast) {
       widgets::StatsDrawing drawing;
       for (auto box : {WidgetBox{224, 108, 18, false, true}, WidgetBox{456, 224, 18, false, true}}) {
         ASSERT_TRUE(widgets::Week::layoutStats(card, box, drawing));
+        EXPECT_EQ(drawing.marks.back().height, box.height * 33 / 108);
+        EXPECT_EQ(drawing.labelY, box.height * 88 / 108);
         for (unsigned i = 0; i < 7; ++i) {
           EXPECT_EQ(drawing.marks[i].latestDay, i == 6);
           EXPECT_FALSE(drawing.marks[i].future);
+          EXPECT_GT(drawing.labelY, drawing.marks[i].y + drawing.marks[i].height);
           EXPECT_TRUE(drawing.marks[i].known);
         }
       }

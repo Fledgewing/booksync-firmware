@@ -2914,7 +2914,11 @@ class ShellActivity final : public Activity {
     const int smallScale = 224 * unit / MainHeight;
     const int line = std::min(renderer.getLineHeight(font) * smallScale / 256, 18 * unit / MainHeight);
     renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, 9, true);
-    if (widgetSelected(index)) renderer.drawRoundedRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 3, 8, true);
+    // Approved statistics cards are read-only. Only a Retry state has a card
+    // action that needs a selection outline on button-driven devices.
+    const bool retryable = view.viewState == WidgetState::Error || view.viewState == WidgetState::Oversize;
+    if (widgetSelected(index) && retryable)
+      renderer.drawRoundedRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 3, 8, true);
     renderer.beginTextClip(r.x + 8, r.y + 4, r.width - 16, r.height - 8);
     const bool calendarAge =
         card && card->stale && r.height < 180 && (kind == WidgetKind::Year || kind == WidgetKind::Monthly);
@@ -2939,6 +2943,9 @@ class ShellActivity final : public Activity {
           : kind == WidgetKind::Forecast && view.viewState == WidgetState::NotSaved
               ? tr(STR_HOME_STATS_FORECAST_MISSING)
               : stateText(view.viewState);
+      if (kind == WidgetKind::Week && view.viewState == WidgetState::Unsupported)
+        message = tr(STR_HOME_AWARDS_UNSUPPORTED);
+      if (kind == WidgetKind::Week && view.viewState == WidgetState::Off) message = tr(STR_HOME_STATS_SOURCE_OFF);
       paragraph(message, r.x + 10, r.y + line + 8, r.width - 20, 2);
       if (card && card->stale && view.viewState == WidgetState::Empty) {
         char age[64];
@@ -2989,7 +2996,10 @@ class ShellActivity final : public Activity {
         paintStatText(font, r.x + 10, r.y + (card->stale ? 75 : 89) * unit / MainHeight, text, r.width - 20,
                       160 * unit / MainHeight);
       else if (card->stale || !card->complete)
-        paintStatText(font, r.x + 10, r.y + 48 * unit / MainHeight, text, r.width - 20, 160 * unit / MainHeight);
+        // Saved/partial coverage fits beside the value, retaining the chart's
+        // full bar geometry instead of shortening it to make another text row.
+        paintStatText(font, r.x + r.width / 2, r.y + 35 * unit / MainHeight, text, r.width / 2 - 10,
+                      128 * unit / MainHeight);
       if (kind == WidgetKind::Streak && card->stale) {
         std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)card->ageDays);
         paintStatText(font, r.x + 10, r.y + 91 * unit / MainHeight, text, r.width - 20, 144 * unit / MainHeight);
@@ -3015,8 +3025,8 @@ class ShellActivity final : public Activity {
           const auto* label = labels[(card->firstWeekday + day) % 7];
           const int scale = 128 * unit / MainHeight;
           const int width = renderer.getTextWidth(font, label) * scale / 256;
-          paintStatText(font, r.x + drawing.marks[day].x + (drawing.marks[day].width - width) / 2,
-                        r.y + 88 * unit / MainHeight, label, drawing.marks[day].width, scale);
+          paintStatText(font, r.x + drawing.marks[day].x + (drawing.marks[day].width - width) / 2, r.y + drawing.labelY,
+                        label, drawing.marks[day].width, scale);
         }
       }
       if (drawn)
@@ -3030,9 +3040,12 @@ class ShellActivity final : public Activity {
               renderer.drawRoundedRect(x, y, mark.width, mark.height, 1, mark.width / 2, true);
               if (!mark.known) paintStatText(font, x + 2, y - 1, "?", mark.width - 2, 128 * unit / MainHeight);
             }
-          } else if (!mark.known)
+          } else if (!mark.known) {
             renderer.drawRect(x, y - 3, mark.width, 4);
-          else if (mark.active) {
+            // Unknown evidence is not a saved zero day. Keep its question mark
+            // above the baseline and its civil weekday label below it.
+            paintStatText(font, x + mark.width / 2 - 3, y - 12, "?", 8, 128 * unit / MainHeight);
+          } else if (mark.active) {
             if (mark.latestDay)
               renderer.fillRect(x, y, mark.width, mark.height);
             else

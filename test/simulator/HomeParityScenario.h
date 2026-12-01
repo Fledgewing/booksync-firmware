@@ -38,8 +38,8 @@ class Fixture final : public Library {
   ClockStatus clockStatus() const override {
     ClockStatus s;
     s.evidence = ClockEvidence::Synchronized;
-    s.utcSeconds = 1795991520;
-    s.local = {2026, 11, 29, 0, 14, 32, 0};
+    s.utcSeconds = 1795789920;
+    s.local = {2026, 11, 27, 5, 14, 32, 0};
     return s;
   }
   DeviceSnapshot deviceStatus() const override {
@@ -96,6 +96,11 @@ class Fixture final : public Library {
                            : id == StatsWidget::When || id == StatsWidget::Records ? records.stats
                                                                                    : goal.stats;
       stats.cards[n] = source.cards[n];
+      if (id == StatsWidget::Week && (batch.statsWidgets & statsWidgetBit(id)) &&
+          stats.cards[n].state == StatsCardState::Ready &&
+          (stats.cards[n].currentDay != 6 || stats.cards[n].firstWeekday != (clockStatus().local.weekday + 1) % 7))
+        std::_Exit(75);  // Composed clock and rolling provider must agree on today.
+
       if (stats.cards[n].source == StatsCardSource::Account || stats.cards[n].accountLinked) {
         stats.cards[n].provenance.owner = 7;
         stats.cards[n].provenance.accountEpoch = 9;

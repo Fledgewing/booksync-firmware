@@ -344,7 +344,7 @@ the approved bold caption face. These changes add no runtime allocation.
 
 The ce302997 blanket result is withdrawn. Rolling-week semantics and small cover lettering were visible mismatches and were missed. Current strict row verdicts will be bound to the regenerated images in the external gallery; no historical table verdict should be treated as current evidence.
 
-`projectWeek` now retains all seven civil days ending today, with today in slot six and labels derived from the first civil day. Regression checks cover every ending weekday, both chart sizes, stale/partial/known-zero evidence and the approved Friday sample (0, 0, 18, 24, 12, 30, 16 minutes).
+`projectWeek` now retains all seven civil days ending today, with today in slot six and labels derived from the first civil day. Regression checks cover every ending weekday, all four chart spans (1×1, 2×1, 1×2, 2×2), labels below each chart, unchanged stale bar geometry, stale/partial/known-zero evidence and the approved Friday sample (0, 0, 18, 24, 12, 30, 16 minutes).
 
 Home uses PR #117's `CoverRaster` area weights, tone curve and quiet four-level quantization, its native-cache worker and the reader/Library gray-plane display contract. The legacy 1-bit read API remains compatible. The simulator hero fixture retains source grayscale instead of pre-dithered 1-bit pixels, and evidence reads the actual SDL panel. A regression checks both panel gray levels and the six separate A NOVEL glyphs.
 
