@@ -1,7 +1,8 @@
 """Intern byte-identical built-in font tables without changing the source faces.
 
-Only immutable metadata tables are eligible. Glyph and bitmap arrays, font
-descriptors, font IDs and downloadable .cpfont records remain untouched.
+Immutable metadata is interned across faces. BookSync 1-bit glyph payloads also
+share profile-local byte pools; only their offsets change in build outputs.
+Canonical assets, reader faces, metrics, IDs and .cpfont records stay untouched.
 """
 
 import argparse
@@ -9,6 +10,8 @@ import hashlib
 from pathlib import Path
 import re
 import tempfile
+import subprocess
+import sys
 
 # Match fontconvert.py's static arrays, not arbitrary C++ objects. Keep the
 # declared element type and the entire normalized initializer in the key.
@@ -37,6 +40,62 @@ def write_changed(path, text):
                 temp_path.unlink(missing_ok=True)
 
 
+BITMAP = re.compile(r"static const uint8_t (booksync_\w+Bitmaps)\[\d+\] = \{\n(.*?)^\};", re.M | re.S)
+GLYPHS = re.compile(r"static const EpdGlyph (booksync_\w+Glyphs)\[\] = \{\n(.*?)^\};", re.M | re.S)
+GLYPH_ROW = re.compile(r"\{\s*(-?\d+(?:\s*,\s*-?\d+){6})\s*\}")
+
+
+def pool_booksync_bitmaps(faces):
+    """Use EpdGlyph.dataOffset to intern exact packed bytes without runtime work.
+
+    Separate C3/S3 pools keep linker GC from pulling S3-only glyphs into C3.
+    Large fragments are inserted first so short punctuation can reuse substrings.
+    No compressed-font alignment, metrics or kerning data is changed.
+    """
+    groups = {"c3": {}, "s3": {}}
+    for name, face in faces.items():
+        if not name.startswith("booksync_") or "* mode: 1-bit\n" not in face:
+            continue
+        bitmap, glyphs = BITMAP.search(face), GLYPHS.search(face)
+        if not bitmap or not glyphs:
+            raise ValueError(f"Cannot pool BookSync bitmap face {name}")
+        data = bytes(int(value, 16) for value in re.findall(r"0x([0-9A-Fa-f]{2})", bitmap[2]))
+        rows = [tuple(map(int, row.split(','))) for row in GLYPH_ROW.findall(glyphs[2])]
+        fragments = [data[row[6]:row[6] + row[5]] for row in rows]
+        if any(len(fragment) != row[5] for fragment, row in zip(fragments, rows)):
+            raise ValueError(f"Invalid BookSync bitmap offset in {name}")
+        groups["c3" if "_compact_" in name else "s3"][name] = bitmap, glyphs, rows, fragments
+    declarations = []
+    result = dict(faces)
+    for profile, entries in groups.items():
+        if not entries:
+            continue
+        pool = bytearray()
+        offsets = {b"": 0}
+        fragments = {value for entry in entries.values() for value in entry[3] if value}
+        for fragment in sorted(fragments, key=lambda value: (-len(value), value)):
+            offset = pool.find(fragment)
+            if offset < 0:
+                offset = len(pool)
+                pool.extend(fragment)
+            offsets[fragment] = offset
+        symbol = f"booksync_{profile}_bitmaps"
+        lines = ["    " + ", ".join(f"0x{value:02X}" for value in pool[i:i + 16]) + "," for i in range(0, len(pool), 16)]
+        declarations.append(f"static const uint8_t {symbol}[] = {{\n" + "\n".join(lines) + "\n};\n")
+        for name, (bitmap, glyphs, rows, pieces) in entries.items():
+            replacements = iter(offsets[value] for value in pieces)
+            def rewrite_row(match):
+                values = list(map(int, match[1].split(',')))
+                values[6] = next(replacements)
+                return "{ " + ", ".join(map(str, values)) + " }"
+            updated = GLYPH_ROW.sub(rewrite_row, glyphs[0])
+            face = faces[name].replace(glyphs[0], updated)
+            face = face.replace(bitmap[0], f"static constexpr auto& {bitmap[1]} = booksync_font_bitmaps::{symbol};")
+            result[name] = face
+    header = "#pragma once\n#include <stdint.h>\nnamespace booksync_font_bitmaps {\n" + "\n".join(declarations) + "}\n"
+    return result, header
+
+
 def generate(source, output):
     """Generate a profile-local aggregate and return the number of shared tables."""
     manifest = (source / "all_faces.h").read_text(encoding="utf-8")
@@ -44,6 +103,7 @@ def generate(source, output):
     if not names:
         raise ValueError("no built-in font faces in all_faces.h")
     faces = {name: (source / name).read_text(encoding="utf-8") for name in names}
+    faces, bitmap_header = pool_booksync_bitmaps(faces)
     tables = {}
     keys = {}
 
@@ -68,6 +128,7 @@ def generate(source, output):
         declarations.append(f"static const {element_type} {symbol}[] = {{\n{initializer}}};\n")
 
     output.mkdir(parents=True, exist_ok=True)
+    write_changed(output / "BookSyncBitmapPools.generated.h", bitmap_header)
     write_changed(
         output / "BuiltinFontTables.generated.h",
         "#pragma once\n#include <EpdFontData.h>\n\n"
@@ -90,7 +151,7 @@ def generate(source, output):
     manifest = FACE_INCLUDE.sub(r'#include "\1"', manifest)
     write_changed(
         output / "BuiltinFontsShared.generated.h",
-        '#pragma once\n#include "BuiltinFontTables.generated.h"\n'
+        '#pragma once\n#include "BuiltinFontTables.generated.h"\n#include "BookSyncBitmapPools.generated.h"\n'
         + manifest.removeprefix("#pragma once\n"),
     )
     return len(shared)
@@ -108,6 +169,7 @@ except NameError:
 else:
     if (env.GetProjectOption("custom_firmware_device_type", "") == "x3-x4"
             or env.GetProjectOption("board_build.mcu", "") == "esp32s3"):
+        subprocess.run([sys.executable, str(Path(env.subst("$PROJECT_DIR")) / "scripts/booksync_font_subset.py")], check=True)
         source = Path(env.subst("$PROJECT_DIR")) / "lib/EpdFont/builtinFonts"
         output = Path(env.subst("$BUILD_DIR")) / "crossink_builtin_fonts"
         count = generate(source, output)

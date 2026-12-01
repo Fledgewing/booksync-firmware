@@ -145,3 +145,42 @@ the mockup's #eee is between native levels). Monochrome fallback uses staggered 
 white number halo. Bounded eight-tile metadata lives in the foreground activity;
 repainting its cheap BW scene restores the sole framebuffer after overlays.
 No font assets, device access, or reader-cache reset are involved in this follow-up.
+
+## Copy-derived subsets and immutable bitmap sharing
+
+`scripts/booksync_font_subset.py` derives the Unicode inventory from every
+supported UI copy table, the frozen language names, printable ASCII for dynamic
+titles/values, and approved mockup symbols. Generation intersects that inventory
+with each role's existing native coverage. Other scripts continue through the
+unchanged retained UI/reader fallback fonts. The copy guard runs during physical
+font-table generation; new copy cannot silently introduce a missing inventory
+glyph. `test_booksync_font_subset.py` also verifies every requested native glyph
+against the source face and the generated intervals, with a failing-copy control.
+
+The renderable glyph bitmaps, sizes, advances, baselines, threshold and kerning
+remain unchanged. All registered sizes/weights have consumers; none is removed
+by aliasing it to a visually different role. Unused glyphs and control records
+are removed instead. `share_builtin_tables.py` also interns exact 1-bit glyph
+byte strings, including identical substrings, across BookSync roles. It rewrites
+only their dataOffset values in build outputs. Separate C3/S3 pools let linker
+GC discard S3-only bytes on X3. Every pooled glyph is checked byte-for-byte with
+its original metrics, and canonical generated assets are not edited by pooling.
+
+This keeps the renderer's native 1-bit path: immutable flash pointers, no new
+codec, no decompression buffers, no paint-time allocation and no additional RAM.
+The renderer's compressed format is 2-bit with runtime group/scanline scratch;
+it is not a compressed 1-bit path. Retained fonts, font IDs, the SDK and reader
+resources are unchanged. Regenerate using the three existing `--booksync-*`
+converter entry points, then run the two touched Python font targets and the
+Presentation Kit scenario on all three profiles.
+
+`BookSyncStyle.h` records main Action, WidgetAction and Card outline geometry.
+Main actions quantize the CSS 1.5px border to 2px. Classic actions have a 3px
+black ring after a 2px white gap, with the outer capsule radius expanded by 5px.
+X3 keeps square 2px rings after a 3px gap. Widget actions/cards retain their
+distinct CSS stroke, gap and radii. Host tests check submitted draw geometry;
+the Presentation Kit checks the actual border/ring/gap pixels.
+
+F36c Series actions keep their own 1.2px border (1-bit width 1), 24px
+radius and 2px focus after a 2px gap. Their style remains separate from the
+main Classic action shadow; the regression covers both CSS contracts.

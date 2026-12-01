@@ -53,8 +53,17 @@ int indexAt(const Layout& layout, const int x, const int y, const int touchPaddi
   return -1;
 }
 
+void drawFocus(const GfxRenderer& renderer, Rect bounds, BookSyncStyle::FocusKind kind, int radius,
+               bool textDevice, bool black) {
+  const auto style = BookSyncStyle::focus(kind, radius, textDevice);
+  renderer.drawRoundedRect(bounds.x - style.outset, bounds.y - style.outset,
+                           bounds.width + 2 * style.outset, bounds.height + 2 * style.outset,
+                           style.width, style.radius, black);
+}
+
 void draw(const GfxRenderer& renderer, const Layout& layout, const char* const* labels, const int primaryIndex,
-          const int selectedIndex, int fontId, const Appearance appearance, const bool touch) {
+          const int selectedIndex, int fontId, const Appearance appearance, const bool touch,
+          const BookSyncStyle::ActionKind kind) {
   if (labels == nullptr) return;
   if (fontId == 0) fontId = UI_10_FONT_ID;
 
@@ -74,11 +83,15 @@ void draw(const GfxRenderer& renderer, const Layout& layout, const char* const* 
       continue;
     }
     const bool filled = touch && static_cast<int>(i) == primaryIndex;
-    const int radius = appearance == Appearance::Rounded ? button.height / 2 : 0;
+    const bool surface = kind == BookSyncStyle::ActionKind::Surface;
+    const int radius = appearance == Appearance::Rounded
+                           ? (surface ? BookSyncStyle::surfaceActionRadius : button.height / 2) : 0;
+    const int border = surface ? BookSyncStyle::surfaceActionBorder : BookSyncStyle::actionBorder;
     if (filled) renderer.fillRoundedRect(button.x, button.y, button.width, button.height, radius, Color::Black);
-    renderer.drawRoundedRect(button.x, button.y, button.width, button.height, 1, radius, true);
+    renderer.drawRoundedRect(button.x, button.y, button.width, button.height, border, radius, true);
     if (branded && !touch && selected)
-      renderer.drawRoundedRect(button.x - 4, button.y - 4, button.width + 8, button.height + 8, 2, radius, true);
+      drawFocus(renderer, button, surface ? BookSyncStyle::FocusKind::SurfaceAction : BookSyncStyle::FocusKind::Action,
+                radius, appearance == Appearance::Text);
     const char* label = labels[i] != nullptr ? labels[i] : "";
     const EpdFontFamily::Style style = EpdFontFamily::BOLD;
     const int textWidth = renderer.getTextWidth(fontId, label, style);

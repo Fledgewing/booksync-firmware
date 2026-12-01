@@ -44,3 +44,18 @@ review merge demonstrates this resolution; do not discard either gray path.
 Catalog capture fixtures now read the actual SDL panel after presentIfNeeded,
 rather than the restored BW working buffer, and check three flat gray fills
 with solid black digits. Keep that fixture update in every consumer.
+
+## Subset and outline follow-up
+
+The current #117, #119, #120, #121, #125 and #128 heads already stack on
+`edfb5e600`; the older Flow patches above are historical and should not be
+applied twice. Rebase these consumers onto the font/stroke follow-up. Regenerate
+BookSync font headers from the shared copy-derived subset when resolving font
+asset conflicts; preserve #125's native caption approximation sign.
+
+After stacking #125 `aa2d423ce`, apply `pr125-focus.patch`: its newer WidgetFocus
+adapter is absent from main. This keeps its read-only/focus policy and selects
+the shared Card and WidgetAction outline tokens. WidgetAction needs a 2px gap
+plus 2px stroke; Card needs a 3px gap plus 2px stroke. Their outer radii grow
+with their bounds. The patch includes the consumer's focused geometry checks.
+Local scratch validation applies it; the #125 branch is never pushed.

@@ -22,7 +22,7 @@ if [[ "${1:-}" == "--booksync-surfaces-only" ]]; then
     intervals=(--additional-intervals "0x2000,${punctuation_end}")
     if [[ "$role" == dialog_compact ]]; then latin_end=0x007E; intervals=(); fi
     if [[ "$role" == surface_button_compact ]]; then latin_end=0x007E; intervals=(--additional-intervals 0x2039,0x203A); fi
-    "${PYTHON:-python3}" fontconvert.py "$name" "$pixels" --dpi 72 --bw-threshold 8 \
+    "${PYTHON:-python3}" fontconvert.py "$name" "$pixels" --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json \
       --no-default-intervals --additional-intervals "0x0020,${latin_end}" \
       "${intervals[@]}" \
       "../builtinFonts/source/LiberationSans/LiberationSans-${style}.ttf" \
@@ -35,7 +35,7 @@ fi
 # BookSync titles use the mockup's 28 CSS pixels, not the retained reader's
 # 14pt at 150 DPI (29.17px). Keep reader assets and converter defaults intact.
 if [[ "${1:-}" == "--booksync-title-only" ]]; then
-  "${PYTHON:-python3}" fontconvert.py booksync_title_bold 14 --dpi 144 --bw-threshold 8 \
+  "${PYTHON:-python3}" fontconvert.py booksync_title_bold 14 --dpi 144 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json \
     --no-default-intervals --additional-intervals 0x0020,0x017F \
     --additional-intervals 0x2000,0x206F \
     ../builtinFonts/source/Bitter/Bitter-Bold.ttf \
@@ -43,14 +43,14 @@ if [[ "${1:-}" == "--booksync-title-only" ]]; then
   mv ../builtinFonts/booksync_title_bold.h.tmp ../builtinFonts/booksync_title_bold.h
   # The same C3 binary serves older X4 serif screens. Keep their English
   # titles at 28px too; registered UI fallbacks supply other characters.
-  "${PYTHON:-python3}" fontconvert.py booksync_title_compact_bold 14 --dpi 144 --bw-threshold 8 \
+  "${PYTHON:-python3}" fontconvert.py booksync_title_compact_bold 14 --dpi 144 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json \
     --no-default-intervals --additional-intervals 0x0020,0x007E \
     ../builtinFonts/source/Bitter/Bitter-Bold.ttf \
     > ../builtinFonts/booksync_title_compact_bold.h.tmp
   mv ../builtinFonts/booksync_title_compact_bold.h.tmp ../builtinFonts/booksync_title_compact_bold.h
   # Word's CSS role is regular 24px. Calibrate the licensed serif's width
   # separately from bold screen headings; retain reader font assets.
-  "${PYTHON:-python3}" fontconvert.py booksync_serif_regular 24 --dpi 72 --bw-threshold 8 --horizontal-scale 0.94 \
+  "${PYTHON:-python3}" fontconvert.py booksync_serif_regular 24 --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json --horizontal-scale 0.94 \
     --no-default-intervals --additional-intervals 0x0020,0x017F \
     --additional-intervals 0x2000,0x206F \
     ../builtinFonts/source/Bitter/Bitter-Regular.ttf \
@@ -69,9 +69,11 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
     local name="booksync_${role}${variant}_$(echo "$style" | tr '[:upper:]' '[:lower:]')"
     # Inter's body advances are about 2% wider than Avenir Next. Calibrate
     # outlines and advances together, retaining CSS size and zero tracking.
+    local symbol_args=()
+    if [[ "$role" == caption ]]; then symbol_args=(--additional-intervals 0x2248,0x2248); fi
     local width_args=()
     if [[ "$role" == body ]]; then width_args=(--horizontal-scale 0.98); fi
-    "${PYTHON:-python3}" fontconvert.py "$name" "$size" --dpi "$dpi" --bw-threshold 8 "${width_args[@]}" \
+    "${PYTHON:-python3}" fontconvert.py "$name" "$size" --dpi "$dpi" --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json "${width_args[@]}" "${symbol_args[@]}" \
       --no-default-intervals --additional-intervals "0x0020,${latin_end}" \
       --additional-intervals "0x2000,${punctuation_end}" \
       "../builtinFonts/source/Inter/Inter-${style}.ttf" \

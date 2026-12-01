@@ -3,7 +3,7 @@
  * name: booksync_title_compact_bold
  * size: 14
  * mode: 1-bit
- * Command used: fontconvert.py booksync_title_compact_bold 14 --dpi 144 --bw-threshold 8 --no-default-intervals --additional-intervals 0x0020,0x007E ../builtinFonts/source/Bitter/Bitter-Bold.ttf
+ * Command used: fontconvert.py booksync_title_compact_bold 14 --dpi 144 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json --no-default-intervals --additional-intervals 0x0020,0x007E ../builtinFonts/source/Bitter/Bitter-Bold.ttf
  */
 #pragma once
 #include "EpdFontData.h"

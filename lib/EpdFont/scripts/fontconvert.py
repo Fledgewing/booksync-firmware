@@ -1,5 +1,6 @@
 #!python3
 import zlib
+import json
 import sys
 import re
 import math
@@ -28,6 +29,7 @@ parser.add_argument("--pnum", dest="pnum", action="store_true", help="Use propor
 parser.add_argument("--darken-aa", dest="darken_aa", action="store_true", help="Use darker 2-bit anti-aliasing thresholds for reader fonts.")
 parser.add_argument("--dpi", type=int, default=150, help="Rasterization DPI; retained faces default to 150.")
 parser.add_argument("--bw-threshold", type=int, choices=range(1, 16), default=2, help="1-bit coverage threshold (1..15); default 2 preserves existing faces.")
+parser.add_argument("--codepoints-file", help="Intersect requested intervals with a JSON codepoints list (UI subsets only).")
 parser.add_argument("--no-default-intervals", action="store_true", help="Export only explicitly requested intervals, without default characters or controls.")
 parser.add_argument("--horizontal-scale", type=float, default=1.0,
                     help="Scale bitmap outlines, advances and kerning horizontally; default 1 preserves retained faces.")
@@ -323,11 +325,16 @@ for i_start, i_end in unmerged_intervals:
         continue
     unvalidated_intervals.append((i_start, i_end))
 
+requested_codepoints = None
+if args.codepoints_file:
+    with open(args.codepoints_file, encoding="utf-8") as source:
+        requested_codepoints = set(json.load(source)["codepoints"])
+
 for i_start, i_end in unvalidated_intervals:
     start = i_start
     for code_point in range(i_start, i_end + 1):
         face = load_glyph(code_point)
-        if face is None and not is_synthetic_blank_codepoint(code_point):
+        if (requested_codepoints is not None and code_point not in requested_codepoints) or (face is None and not is_synthetic_blank_codepoint(code_point)):
             if start < code_point:
                 intervals.append((start, code_point - 1))
             start = code_point + 1

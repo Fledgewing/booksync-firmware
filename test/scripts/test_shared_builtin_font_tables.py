@@ -49,9 +49,11 @@ class BuiltinFontTablesTest(unittest.TestCase):
             self.assertEqual(unique_shared, len(tables))
             self.assertEqual(len(tables), len({(kind, normalize(value)) for kind, value in tables.values()}))
 
+            pooled, bitmap_header = share.pool_booksync_bitmaps({name: source[name] for name in share.FACE_INCLUDE.findall(source["all_faces.h"])})
+            self.assertEqual((out / "BookSyncBitmapPools.generated.h").read_text(), bitmap_header)
             for filename in share.FACE_INCLUDE.findall(source["all_faces.h"]):
                 generated = (out / filename).read_text()
-                original_matches = {match[2]: match for match in share.TABLE.finditer(source[filename])}
+                original_matches = {match[2]: match for match in share.TABLE.finditer(pooled[filename])}
 
                 def undo_alias(match):
                     name, alias = match.groups()
@@ -60,14 +62,14 @@ class BuiltinFontTablesTest(unittest.TestCase):
                     self.assertEqual((kind, normalize(initializer)), (original[1], normalize(original[3])))
                     return original[0]
 
-                # Every nonshared byte, including glyphs, bitmaps, counts and
-                # names, must stay identical. The only allowed edits are table aliases.
-                self.assertEqual(ALIAS.sub(undo_alias, generated), source[filename])
+                # Metadata sharing changes only aliases. BookSync byte-pool changes
+                # are checked independently by decoding every glyph below.
+                self.assertEqual(ALIAS.sub(undo_alias, generated), pooled[filename])
 
             expected_manifest = source["all_faces.h"].replace("<builtinFonts/", '"').replace(".h>", '.h"')
             aggregate = (out / "BuiltinFontsShared.generated.h").read_text()
             self.assertEqual(
-                aggregate.replace('#include "BuiltinFontTables.generated.h"\n', ""),
+                aggregate.replace('#include "BuiltinFontTables.generated.h"\n', "").replace('#include "BookSyncBitmapPools.generated.h"\n', ""),
                 expected_manifest,
             )
 
@@ -77,6 +79,27 @@ class BuiltinFontTablesTest(unittest.TestCase):
 
         self.assertEqual({entry.name: entry.read_text() for entry in FONT_DIR.glob("*.h")}, source)
         self.assertEqual((ROOT / "src/fontIds.h").read_bytes(), ids_before)
+
+    def test_every_pooled_glyph_retains_metrics_and_exact_pixels(self):
+        faces = {path.name: path.read_text() for path in FONT_DIR.glob("booksync_*.h")}
+        pooled, header = share.pool_booksync_bitmaps(faces)
+        pools = {name: bytes(int(value, 16) for value in re.findall(r"0x([0-9A-F]{2})", body))
+                 for name, body in re.findall(r"static const uint8_t (\w+)\[\] = \{\n(.*?)\n\};", header, re.S)}
+        for name, original in faces.items():
+            with self.subTest(face=name):
+                bitmap = bytes(int(value, 16) for value in re.findall(r"0x([0-9A-F]{2})", share.BITMAP.search(original)[2]))
+                old = [tuple(map(int, row.split(','))) for row in share.GLYPH_ROW.findall(share.GLYPHS.search(original)[2])]
+                new = [tuple(map(int, row.split(','))) for row in share.GLYPH_ROW.findall(share.GLYPHS.search(pooled[name])[2])]
+                pool_name = 'booksync_c3_bitmaps' if '_compact_' in name else 'booksync_s3_bitmaps'
+                self.assertIn('booksync_font_bitmaps::' + pool_name, pooled[name])
+                self.assertEqual(len(old), len(new))
+                for a, b in zip(old, new):
+                    self.assertEqual(a[:6], b[:6])
+                    self.assertEqual(bitmap[a[6]:a[6] + a[5]], pools[pool_name][b[6]:b[6] + b[5]])
+        for profile in ['c3', 's3']:
+            raw = sum(len(bytes(int(value, 16) for value in re.findall(r"0x([0-9A-F]{2})", share.BITMAP.search(text)[2])))
+                      for name, text in faces.items() if ('_compact_' in name) == (profile == 'c3'))
+            self.assertLess(len(pools['booksync_' + profile + '_bitmaps']), raw)
 
     def test_type_is_part_of_identity_and_bitmap_is_not_eligible(self):
         with tempfile.TemporaryDirectory() as temp:

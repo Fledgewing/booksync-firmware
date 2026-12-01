@@ -3422,7 +3422,7 @@ class ShellActivity final : public Activity {
     }
 #if CROSSINK_APP_CAP_HOME_EDITOR && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
     if (!textOnly && selected && !mappedInput.hasTouch())
-      renderer.drawRoundedRect(r.x - 3, r.y - 3, r.width + 6, r.height + 6, 2, 12, true);
+      TouchActionButtons::drawFocus(renderer, r, BookSyncStyle::FocusKind::Card, BookSyncStyle::cardRadius);
     if (!textOnly && (p.kind == WidgetKind::Library || p.kind == WidgetKind::Lists)) {
       if (p.kind == WidgetKind::Library)
         libraryRenderer.paint(continueDrawing, widgets->libraryValues(), widgetBox(index), selected ? focusRow : 255,

@@ -82,6 +82,21 @@ inline bool tick() {
                                   "Existing changes are kept. New changes cannot be queued for sending.");
     if (layout.titleY != 112 || layout.bodyY != 161 || layout.actionsY != 235) std::_Exit(47);
   }
+  renderer.clearScreen();
+  const Rect strokeBox{64, 100, 240, 50};
+  const auto strokeLayout = TouchActionButtons::horizontal(strokeBox, 1);
+  const char* strokeLabels[] = {""};
+  TouchActionButtons::draw(renderer, strokeLayout, strokeLabels, -1, 0, 0,
+                           f.textDevice ? TouchActionButtons::Appearance::Text : TouchActionButtons::Appearance::Rounded,
+                           f.touch);
+  for (int y = 100; y < 103; ++y)
+    if (renderer.isPixelBlack(184, y) != (y < 102)) std::_Exit(62);
+  for (int y = 95; y < 100; ++y) {
+    const bool expected = !f.touch && y < (f.textDevice ? 97 : 98);
+    if (renderer.isPixelBlack(184, y) != expected) std::_Exit(63);
+  }
+  if (!f.touch && renderer.isPixelBlack(59, 95) != f.textDevice) std::_Exit(64);
+  std::puts("Focus pixels: 2px border, Classic 3px/2px gap, X3 square 2px/3px gap PASS");
   for (bool surface : {false, true}) {
     auto footerFrame = f;
     footerFrame.surface = surface;

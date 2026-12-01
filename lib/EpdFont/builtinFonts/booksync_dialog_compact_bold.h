@@ -3,7 +3,7 @@
  * name: booksync_dialog_compact_bold
  * size: 23
  * mode: 1-bit
- * Command used: fontconvert.py booksync_dialog_compact_bold 23 --dpi 72 --bw-threshold 8 --no-default-intervals --additional-intervals 0x0020,0x007E ../builtinFonts/source/LiberationSans/LiberationSans-Bold.ttf
+ * Command used: fontconvert.py booksync_dialog_compact_bold 23 --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json --no-default-intervals --additional-intervals 0x0020,0x007E ../builtinFonts/source/LiberationSans/LiberationSans-Bold.ttf
  */
 #pragma once
 #include "EpdFontData.h"
