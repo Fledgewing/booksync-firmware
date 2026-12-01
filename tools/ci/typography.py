@@ -35,10 +35,11 @@ def main():
     results = []
     head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
 
-    def save():
+    def save(complete=False):
         (out / 'results.json').write_text(json.dumps({
             'head': head, 'command': sys.argv, 'steps': results,
-            'passed': all(row['status'] == 'PASS' for row in results),
+            'complete': complete,
+            'passed': complete and all(row['status'] == 'PASS' for row in results),
         }, indent=2) + '\n')
 
     def run(name, command, dependencies=True, log=None):
@@ -92,7 +93,7 @@ def main():
             run('legibility-' + profile, [python, 'test/simulator/presentation_kit.py', profile], built)
         else:
             run('reserve-' + profile, [python, 'tools/ci/measure.py', profile], built)
-    save()
+    save(complete=True)
     failures = [row['name'] for row in results if row['status'] != 'PASS']
     print('Complete typography gate: ' + ('FAIL: ' + ', '.join(failures) if failures else 'PASS'), flush=True)
     return bool(failures)
