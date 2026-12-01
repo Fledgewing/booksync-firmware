@@ -56,6 +56,10 @@ reuses the existing B2 presentation and sync intent.
 
 ## Current review and validation (font weight included, stacked on #130)
 
+Latest build-policy verification: [strict C5 compiler frames](c5-strict-frames.md).
+It preserves the gallery below and records current firmware sizes after keeping
+the five owned strict units outside C3 LTO.
+
 The current strict audit applies `/Users/temporalis/booksync-review/acceptance.md`,
 including its 12-01 font-weight rule. Weight is explicitly judged on every row.
 **Visual counts: 12 matches, 0 differs, 0 blocked**.
@@ -67,7 +71,7 @@ It includes the approved mockup, an actual #130 Home baseline (the C5 routes do
 not exist there), and live Pro/X3/Classic captures. Reset/card-failure evidence
 is synthetic; no fixture Library supplies scenes or successful operations.
 
-The final code and all three native binaries are
+The parity-capture code and all three native binaries are
 `d6429a89bb9085750022d4a83a62f3eb5bff5009`, stacked on unmerged #130
 `e77f6b391ef2704ff6dd65a63570fd94505c23a0`. Later
 documentation-only commits leave application/library sources and assets
@@ -90,7 +94,7 @@ black/white working buffer.
 All three physical-target builds (default, x4-pro, x4-classic) and unchanged
 partition/map/retired-writer/emitted C5 frame gates pass. No device was accessed.
 
-| Image (includes #130) | Binary bytes | Free app-slot bytes | Linked static RAM |
+| Weight-audit image (`d6429a89`, includes #130) | Binary bytes | Free app-slot bytes | Linked static RAM |
 | --- | ---: | ---: | ---: |
 | C3 / X3–X4 | 6,397,488 | 156,112 | 93,060 |
 | X4 Pro | 6,303,776 | 249,824 | 154,592 |
