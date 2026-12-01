@@ -80,7 +80,7 @@ class SeriesActivity final : public Activity {
   // Three 48x72 two-bit covers (+1296 B in this existing activity allocation),
   // preserving panel tones without a second framebuffer or paint-time allocation.
   std::array<std::array<uint8_t, 864>, 3> covers_{};
-  mutable std::array<Rect, 3> coverRects_{};
+  mutable std::array<Rect, 3> coverRects_{{Rect{}, Rect{}, Rect{}}};
   std::array<CoverReference, 3> references_{};
   std::array<BookKey, 3> keys_{};
   CoverBitmap bitmap_{};
