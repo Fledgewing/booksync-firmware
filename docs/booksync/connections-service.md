@@ -84,6 +84,10 @@ Adapter/HTTP, Tailnet, Version and Language Cache. It also runs retired-writer,
 UI/server boundary rejection and include/link closure contracts, plus the full
 SecureNet parser, hostname-evidence and record-reservation host tests. There
 are no case-name filters. `--cmake-arg=-DNAME=VALUE` can reuse dependency caches.
+At #130 head `b735ff767`, the shared UI inventory and isolated include closure
+fail on #130 alone as well as this stack. The command retains a failing exit
+status while completing independent suites. The exact shared fix is recorded
+in [the #130 boundary handoff](handoffs/pr130-ui-boundary.md).
 
 Also run `test/simulator/connections.py`, `home_menu.py`,
 `connections_navigation.py` and `wifi_service_lease.py` on each of

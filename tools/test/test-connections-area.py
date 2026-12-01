@@ -40,24 +40,42 @@ def main():
         source = (ROOT / 'test' / area / 'CMakeLists.txt').read_text()
         targets.extend(re.findall(r'add_executable\(\s*(\w+)', source))
     run('cmake', '--build', build, '--parallel', args.jobs, '--target', *targets)
+    failures = []
+
+    def check(*command, **kwargs):
+        # Finish independent suites even when one guard fails; still fail the
+        # command overall. A dependency failure must not hide unrun tests.
+        try:
+            run(*command, **kwargs)
+        except subprocess.CalledProcessError:
+            failures.append(list(map(str, command)))
+
     cases = {}
     for area in AREAS:
         inventory = json.loads(subprocess.check_output(
             ['ctest', '--test-dir', str(build / area), '--show-only=json-v1'], text=True))
         cases[area] = inventory['tests']
-        run('ctest', '--test-dir', build / area, '--output-on-failure', '--no-tests=error')
-    run(sys.executable, ROOT / 'test/host/test_native_writers_retired.py')
-    # Includes the rejection fixtures and isolated public/UI compile/link gate.
-    run(sys.executable, ROOT / 'tools/test/test-booksync-boundaries.py')
+        check('ctest', '--test-dir', build / area, '--output-on-failure', '--no-tests=error')
+    check(sys.executable, ROOT / 'test/host/test_native_writers_retired.py')
+    check(sys.executable, ROOT / 'tools/test/test-ui-boundary.py')
+    # Run these independently too: the UI scanner intentionally stops before
+    # its nested rejection/link checks if its production inventory fails.
+    check(sys.executable, '-m', 'unittest', 'discover', '-s', 'test/host',
+          '-p', 'test_booksync_boundaries.py')
+    check(sys.executable, ROOT / 'tools/test/test-library-contract.py')
+    check(sys.executable, ROOT / 'tools/test/test-server-boundary.py')
     sdk = ROOT / 'freeink-sdk/libs/network/SecureNet/test/host'
-    run('sh', sdk / 'run.sh')
-    run(sys.executable, sdk / 'test_hostname_evidence.py')
-    run(sys.executable, sdk / 'test_record_reservation.py',
+    check('sh', sdk / 'run.sh')
+    check(sys.executable, sdk / 'test_hostname_evidence.py')
+    check(sys.executable, sdk / 'test_record_reservation.py',
         env=dict(os.environ, WOLFSSL_INTERNAL_SOURCE=str(args.wolfssl_internal.resolve())))
     (build / 'connections-host-results.json').write_text(json.dumps(
-        {'targets': targets, 'ctest_cases': cases, 'status': 'PASS'}, indent=2) + '\n')
-    print(f'Connections complete host suites PASS: {sum(map(len, cases.values()))} '
-          f'CTest cases across {len(targets)} executables; boundary and SecureNet gates PASS', flush=True)
+        {'targets': targets, 'ctest_cases': cases, 'failures': failures,
+         'status': 'FAIL' if failures else 'PASS'}, indent=2) + '\n')
+    print(f'Connections complete host suites: {sum(map(len, cases.values()))} '
+          f'CTest cases across {len(targets)} executables; {len(failures)} failed commands', flush=True)
+    if failures:
+        raise SystemExit(1)
 
 
 if __name__ == '__main__':
