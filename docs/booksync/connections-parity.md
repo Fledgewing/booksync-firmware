@@ -118,3 +118,14 @@ hardware qualification is later authorized. No cache reset is needed.
 
 The Pro/Classic captive heading retains its specimen two-line layout so the
 body and actions keep their vertical positions with the shared serif face.
+
+
+The weight follow-up stacks on #130 at
+`e77f6b391ef2704ff6dd65a63570fd94505c23a0`. Connections retains shared Bold 700
+row titles and action labels, with Regular 400 body, row values, keyboard labels
+and footer text. Its bounded name-entry tracking adjustment uses the shared Body
+weight for measurement, baseline data and painting. Font weight is checked as a
+parity criterion on every device pair; only font face/glyph shape is exempt.
+Hardware follow-up: Settings → Connections, compare Wi-Fi/route row titles and
+action labels against the regular metadata/body/footer while navigating focus.
+No cache reset is needed.

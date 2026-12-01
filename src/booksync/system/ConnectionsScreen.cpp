@@ -61,7 +61,7 @@ class ConnectionsActivity final : public Activity {
     // The specimen's name-entry instruction is one line. Tighten by at most
     // half a pixel per glyph; longer translations retain ordinary wrapping.
     for (int8_t tracking = 0; tracking >= -32; --tracking)
-      if (renderer.getTextAdvanceXCss(font, body(), EpdFontFamily::REGULAR, tracking) <= width) return tracking;
+      if (renderer.getTextAdvanceXCss(font, body(), kit::weight(kit::Type::Body), tracking) <= width) return tracking;
     return 0;
   }
   kit::Flow contentFlow() const {
@@ -551,9 +551,10 @@ class ConnectionsActivity final : public Activity {
     const int8_t tracking = entryBodyTracking();
     if (tracking) {
       const int font = kit::font(kit::Type::Body);
-      const auto data = renderer.getFontMap().find(font)->second.getData(EpdFontFamily::REGULAR);
+      const auto style = kit::weight(kit::Type::Body);
+      const auto data = renderer.getFontMap().find(font)->second.getData(style);
       const int y = flow.bodyY + (f.unit(26) - (data->ascender - data->descender)) / 2;
-      renderer.drawTextCss(font, f.content().x, y, text, tracking);
+      renderer.drawTextCss(font, f.content().x, y, text, tracking, true, style);
     } else
       kit::paragraph(renderer, f, Rect{f.content().x, flow.bodyY, f.content().width, f.unit(160)}, text);
     for (unsigned i = 0; i < rows(); ++i) {
