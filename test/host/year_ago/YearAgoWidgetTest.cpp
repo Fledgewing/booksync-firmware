@@ -113,7 +113,8 @@ TEST(YearAgoLayout, StaleAgeFitsWithoutCoveringTheSavedStop) {
   v.status.stale = true;
   widgets::YearAgoDrawing d;
   ASSERT_TRUE(widgets::YearAgo::layoutDated(v, {220, 104}, d));
-  EXPECT_LE(d.datedCaptionCell.y + d.datedCaptionCell.height, d.stale.y);
+  EXPECT_EQ(d.datedCaptionCell.y, 80);
+  EXPECT_LT(d.stale.y + d.stale.height, d.book.y);
   EXPECT_EQ(d.retryTarget.width, 0);
 }
 TEST(YearAgoLayout, UnsupportedSmallOrTextOnlyTilesExposeNoAction) {

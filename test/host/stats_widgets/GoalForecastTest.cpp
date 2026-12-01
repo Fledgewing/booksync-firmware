@@ -283,3 +283,23 @@ TEST(GoalForecastGeometry, AttributionUsesActualTitleAdvanceAndAlwaysReservesCom
     }
   }
 }
+
+TEST(GoalForecastGeometry, ApprovedTrackAndDatesKeepTheirRowsWhenStale) {
+  StatsCard card;
+  card.state = StatsCardState::Ready;
+  StatsGoal goal;
+  goal.percent = 75;
+  widgets::StatsMark bar;
+  ASSERT_TRUE(widgets::Goal::progressBar(card, goal, {224, 108}, bar));
+  EXPECT_EQ(bar.y, 73);
+  EXPECT_EQ(bar.height, 5);
+  widgets::StatsSummary ready, stale;
+  ASSERT_TRUE(widgets::Forecast::summaryPositions(card, {224, 108}, ready));
+  card.stale = true;
+  ASSERT_TRUE(widgets::Forecast::summaryPositions(card, {224, 108}, stale));
+  EXPECT_EQ(ready.captionY, 70);
+  EXPECT_EQ(stale.captionY, ready.captionY);
+  EXPECT_EQ(stale.sourceY, ready.sourceY);
+  EXPECT_GT(stale.footerY, stale.numberY);
+  EXPECT_LT(stale.footerY + 12, stale.captionY);
+}

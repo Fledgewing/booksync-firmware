@@ -22,16 +22,16 @@ bool NextStop::layoutNextStop(const NextStopWidget& routeValue, WidgetBox box, N
   out.title = {10, 6, box.width - 42, 18};
   const auto state = routeState(routeValue);
   if (state == RouteCardState::Ready) {
-    const int width = (box.width - 52) / 3;
-    const int x2 = 10 + width + 16, x3 = x2 + width + 16;
-    out.currentHeading = {10, 34, width, 14};
-    out.nextHeading = {x2, 34, width, 14};
-    out.endHeading = {x3, 34, width, 14};
-    out.current = {10, 53, width, 34};
+    const int width = (box.width - 66) / 3;
+    const int x2 = 10 + width + 32, x3 = x2 + width + 32;
+    out.currentHeading = {10, 47, width, 14};
+    out.nextHeading = {x2, 38, width, 14};
+    out.endHeading = {x3, 47, box.width - x3 - 10, 14};
+    out.current = {10, 63, width, 18};
     out.next = {x2, 53, width, 34};
-    out.endCaption = {x3, 53, width, 25};
-    out.firstArrowX = 10 + width + 3;
-    out.secondArrowX = x2 + width + 3;
+    out.endCaption = {x3, 63, box.width - x3 - 10, 18};
+    out.firstArrowX = 10 + width + 13;
+    out.secondArrowX = x2 + width + 13;
     if (routeValue.stale) out.stale = widgetAgeCell(box, 10, 10, 14);
   } else {
     out.message = widgetMessageCell(box, false);

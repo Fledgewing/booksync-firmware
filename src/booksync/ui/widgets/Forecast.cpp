@@ -13,8 +13,7 @@ bool Forecast::summaryPositions(const StatsCard& value, WidgetBox box, StatsSumm
   out = {};
   if (boundedStatsCard(value) != StatsCardState::Ready || box.textOnly || box.width < 120 || box.height < 80)
     return false;
-  out = {box.height * 23 / 108, box.height * 57 / 108, box.height * 90 / 108,
-         box.height * (value.stale ? 73 : 85) / 108};
+  out = {box.height * 31 / 108, box.height * 70 / 108, box.height * 47 / 108, box.height * 85 / 108};
   return true;
 }
 }  // namespace booksync::widgets

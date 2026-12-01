@@ -51,12 +51,12 @@ bool Battery::layoutBattery(const BatteryWidgetValue& batteryValue, WidgetBox bo
     out.estimate = {10, 69, box.width - 20, 14};
     out.source = {10, 86, box.width - 20, 12};
     if (out.expanded) {
-      out.gauge = {10, 48, 42, 17};
-      out.percentageCell = {58, 37, 120, 35};
-      out.estimate = {10, 86, 180, 36};
-      out.source = {10, 125, 180, 12};
-      out.details = {210, 34, box.width - 220, 140};
-      out.lastCharge = {10, batteryValue.stale ? 184 : 190, box.width - 20, 14};
+      out.gauge = {10, 53, 42, 17};
+      out.percentageCell = {58, 42, 120, 35};
+      out.estimate = {10, 88, 180, 14};
+      out.source = {10, 109, 180, 12};
+      out.details = {206, 47, box.width - 216, 125};
+      out.lastCharge = {10, 182, box.width - 20, 14};
     }
     if (batteryValue.stale) {
       out.saved = widgetAgeCell(box);

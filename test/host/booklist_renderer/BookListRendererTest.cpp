@@ -223,3 +223,25 @@ TEST(LibraryGeometry, ApprovedDividersFollowBothCountLinesAtEachCardSize) {
     }
   }
 }
+
+TEST(LibraryGeometry, StorageTrackEndsAtTheApprovedCaptionGap) {
+  LibraryWidgetValues v;
+  v.state = CollectionWidgetState::Ready;
+  v.storageKnown = true;
+  v.freeBytes = 4200000000ULL;
+  v.storageUsedPercent = 87;
+  for (int width : {224, 456}) {
+    widgets::Canvas canvas;
+    widgets::LibraryCard widget;
+    widget.paint(canvas, v, {width, width == 224 ? 108 : 224, 18}, 255, WidgetState::Known);
+    unsigned tracks = 0;
+    for (unsigned n = 0; n < canvas.count; ++n) {
+      const auto& c = canvas.commands[n];
+      if (c.kind == widgets::Drawing::Border && c.box.h == 5) {
+        ++tracks;
+        EXPECT_EQ(c.box.w, width - 76);
+      }
+    }
+    EXPECT_EQ(tracks, 1);
+  }
+}

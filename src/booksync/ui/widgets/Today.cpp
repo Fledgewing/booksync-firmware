@@ -5,8 +5,7 @@ bool Today::summaryPositions(const StatsCard& statsValue, WidgetBox box, StatsSu
   out = {};
   if (boundedStatsCard(statsValue) != StatsCardState::Ready || box.textOnly || box.width < 120 || box.height < 80)
     return false;
-  out = {box.height * 20 / 108, box.height * 52 / 108, box.height * 85 / 108,
-         box.height * (statsValue.stale ? 66 : 85) / 108};
+  out = {box.height * 28 / 108, box.height * 70 / 108, box.height * 8 / 108, box.height * 85 / 108};
   return true;
 }
 }  // namespace booksync::widgets

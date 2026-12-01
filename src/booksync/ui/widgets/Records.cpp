@@ -7,7 +7,7 @@ bool Records::recordCell(const StatsCard& statsValue, WidgetBox box, unsigned in
       index >= 5)
     return false;
   out = {10 + int(index) * (box.width - 12) / 5,
-         box.height * 26 / 108,
+         box.height * 34 / 108,
          (box.width - 52) / 5,
          box.height * 45 / 108,
          true,

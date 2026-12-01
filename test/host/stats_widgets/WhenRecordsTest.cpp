@@ -212,10 +212,10 @@ TEST(WhenRecordsGeometry, StaleHistogramPreservesFullBarHeightsAndReservesCaptio
     ASSERT_TRUE(widgets::When::hourColumn(card, hours, {224, 108}, h, stale));
     card.stale = false;
     EXPECT_EQ(stale.height, ready.height);
-    EXPECT_EQ(stale.y, ready.y - 10);
-    EXPECT_LE(stale.y + stale.height, 77);
+    EXPECT_EQ(stale.y, ready.y);
+    EXPECT_LE(stale.y + stale.height, 87);
   }
   const auto rule = widgets::When::baseline({224, 108}, true);
-  EXPECT_EQ(rule.y, 76);
-  EXPECT_LT(rule.y, 80);  // weekday/hour labels precede saved age at y90
+  EXPECT_EQ(rule.y, 86);
+  EXPECT_EQ(rule.y, widgets::When::baseline({224, 108}, false).y);
 }

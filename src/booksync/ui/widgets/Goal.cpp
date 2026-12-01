@@ -7,9 +7,9 @@ bool Goal::progressBar(const StatsCard& value, const StatsGoal& goal, WidgetBox 
       goal.percent > 100)
     return false;
   out = {10,
-         box.height * 58 / 108,
+         box.height * 73 / 108,
          (box.width - 20) * goal.percent / 100,
-         box.height * 7 / 108,
+         box.height * 5 / 108,
          true,
          goal.percent != 0,
          false,

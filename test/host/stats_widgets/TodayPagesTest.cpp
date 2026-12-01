@@ -182,3 +182,18 @@ TEST(TodayPagesGeometry, DividerFollowsTheApprovedSecondColumnThroughItsCaption)
     EXPECT_LE(d.y + d.height, height);
   }
 }
+
+TEST(TodayPagesGeometry, ProvenanceKeepsApprovedRowsWhenAgeAppears) {
+  StatsCard card;
+  card.state = StatsCardState::Ready;
+  widgets::StatsSummary ready, stale;
+  ASSERT_TRUE(widgets::Today::summaryPositions(card, {224, 108}, ready));
+  card.stale = true;
+  ASSERT_TRUE(widgets::Today::summaryPositions(card, {224, 108}, stale));
+  EXPECT_EQ(ready.numberY, 28);
+  EXPECT_EQ(ready.captionY, 70);
+  EXPECT_EQ(ready.sourceY, 85);
+  EXPECT_EQ(stale.captionY, ready.captionY);
+  EXPECT_EQ(stale.sourceY, ready.sourceY);
+  EXPECT_LT(stale.footerY, stale.numberY);
+}

@@ -2420,11 +2420,11 @@ class ShellActivity final : public Activity {
                     128 * unit / 108);
       paintStatText(UI_10_FONT_ID, r.x + rightX, r.y + 64 * unit / 108, tr(STR_HOME_STATS_SAVED_HISTORY), rightWidth,
                     128 * unit / 108);
-      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + (statsValue.stale ? 78 : 89) * unit / 108,
-                    tr(STR_HOME_STATS_PAGE_VISITS_READER), r.width - 20, 128 * unit / 108);
+      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 89 * unit / 108, tr(STR_HOME_STATS_PAGE_VISITS_READER), r.width - 20,
+                    128 * unit / 108);
       if (statsValue.stale) {
         std::snprintf(age, sizeof(age), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
-        paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 92 * unit / 108, age, r.width - 20, 128 * unit / 108);
+        paintStatText(UI_10_FONT_ID, r.x + 112, r.y + 8 * unit / 108, age, r.width - 150, 128 * unit / 108);
       }
       return;
     }
@@ -2473,7 +2473,7 @@ class ShellActivity final : public Activity {
     }
     if (statsValue.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
-      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + positions.footerY, text, r.width - 20, metadataScale);
+      paintStatText(UI_10_FONT_ID, r.x + 112, r.y + positions.footerY, text, r.width - 150, 128 * unit / 108);
     }
   }
   void paintHoursStats(uint8_t index, const StatsCard& card) const {
@@ -2506,13 +2506,12 @@ class ShellActivity final : public Activity {
         renderer.drawLine(x, y, x + mark.width, y);
       if (hour % 6 == 0) {
         std::snprintf(text, sizeof(text), "%02u", hour);
-        paintStatText(UI_10_FONT_ID, x, r.y + (card.stale ? 80 : 90) * unit / 108, text, 24 * unit / 108,
-                      datedCaptionCell);
+        paintStatText(UI_10_FONT_ID, x, r.y + 90 * unit / 108, text, 24 * unit / 108, datedCaptionCell);
       }
     }
     if (card.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)card.ageDays);
-      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 90 * unit / 108, text, r.width - 20, datedCaptionCell);
+      paintStatText(UI_10_FONT_ID, r.x + r.width / 2, r.y + 25 * unit / 108, text, r.width / 2 - 10, datedCaptionCell);
     }
   }
   void paintRecordsStats(uint8_t index, const StatsCard& card) const {
@@ -2540,11 +2539,11 @@ class ShellActivity final : public Activity {
         std::snprintf(text, sizeof(text), "%s", number);
       }
       paintStatText(UI_12_FONT_ID, r.x + cell.x, r.y + cell.y, text, cell.width, 224 * unit / 108, true);
-      paintStatText(UI_10_FONT_ID, r.x + cell.x, r.y + 54 * unit / 108, I18N.get(labels[column]), cell.width,
+      paintStatText(UI_10_FONT_ID, r.x + cell.x, r.y + 64 * unit / 108, I18N.get(labels[column]), cell.width,
                     datedCaptionCell);
     }
-    renderer.drawLine(r.x + 10, r.y + 74 * unit / 108, r.x + r.width - 10, r.y + 74 * unit / 108);
-    paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 84 * unit / 108,
+    renderer.drawLine(r.x + 10, r.y + 85 * unit / 108, r.x + r.width - 10, r.y + 85 * unit / 108);
+    paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 90 * unit / 108,
                   card.accountLinked ? tr(STR_HOME_STATS_RECORD_SOURCES) : tr(STR_HOME_STATS_RECORD_NATIVE),
                   r.width - 20, 160 * unit / 108);
     if (card.stale) {
@@ -2561,9 +2560,9 @@ class ShellActivity final : public Activity {
     char number[32], text[80];
     formatStatsCount(card.value.value, number);
     const int width = std::min(r.width * 2 / 3, renderer.getTextWidth(UI_12_FONT_ID, number) * unit / 108);
-    paintStatText(UI_12_FONT_ID, r.x + 10, r.y + 21 * unit / 108, number, r.width * 2 / 3, 256 * unit / 108);
+    paintStatText(UI_12_FONT_ID, r.x + 10, r.y + 31 * unit / 108, number, r.width * 2 / 3, 256 * unit / 108);
     std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_GOAL_TARGET_FORMAT), (unsigned long long)card.best.value);
-    paintStatText(UI_10_FONT_ID, r.x + 16 + width, r.y + 31 * unit / 108, text, r.width - width - 26, 192 * unit / 108);
+    paintStatText(UI_10_FONT_ID, r.x + 16 + width, r.y + 41 * unit / 108, text, r.width - width - 26, 192 * unit / 108);
     widgets::StatsMark bar;
     if (widgets::Goal::progressBar(card, *goal, widgetBox(index), bar)) {
       renderer.drawRect(r.x + bar.x, r.y + bar.y, r.width - 20, bar.height);
@@ -2573,10 +2572,10 @@ class ShellActivity final : public Activity {
                   goal->ahead ? tr(STR_HOME_STATS_GOAL_AHEAD_FORMAT) : tr(STR_HOME_STATS_GOAL_BEHIND_FORMAT),
                   unsigned(goal->year), unsigned(goal->paceTenths / 10), unsigned(goal->paceTenths % 10),
                   (unsigned long long)goal->difference);
-    paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + 10, r.y + 76 * unit / 108, text, r.width - 20, 224 * unit / 108);
+    paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + 10, r.y + 83 * unit / 108, text, r.width - 20, 224 * unit / 108);
     if (card.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)card.ageDays);
-      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 90 * unit / 108, text, r.width - 20, 144 * unit / 108);
+      paintStatText(UI_10_FONT_ID, r.x + 112, r.y + 8 * unit / 108, text, r.width - 150, 128 * unit / 108);
     }
   }
   void paintForecastStats(uint8_t index, const StatsCard& card) const {
@@ -2631,7 +2630,7 @@ class ShellActivity final : public Activity {
                   attribution.pace.width, 224);
     if (card.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)card.ageDays);
-      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + positions.footerY, text, r.width - 20, 144 * unit / 108);
+      paintStatText(UI_10_FONT_ID, r.x + 112, r.y + positions.footerY, text, r.width - 150, 128 * unit / 108);
     }
   }
   void datedText(Rect rect, WidgetCell cell, const char* text, int font = SMALL_FONT_ID, int scale = 192,
@@ -3208,7 +3207,7 @@ class ShellActivity final : public Activity {
       const auto details = drawing.details;
       const int half = details.width / 2;
       for (unsigned row = 0; row < 5; ++row) {
-        const int y = details.y + int(row) * 28;
+        const int y = details.y + int(row) * 25;
         batteryText(r, {details.x, y, half, 20}, I18N.get(labels[row]), 192);
         const auto metric = *values[row];
         if (!metric.known)
@@ -3231,7 +3230,9 @@ class ShellActivity final : public Activity {
         } else
           std::snprintf(text, sizeof(text), tr(STR_HOME_BATTERY_USED_FORMAT),
                         static_cast<unsigned long>((metric.value + 50) / 100));
-        batteryText(r, {details.x + half, y, details.width - half, 20}, text, 192, true);
+        const int valueWidth = renderer.getTextWidth(
+            BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel), text, EpdFontFamily::BOLD);
+        batteryText(r, {r.width - 10 - valueWidth, y, valueWidth, 20}, text, 192, true);
       }
       if (batteryValue->lastChargeLocalKnown) {
         static constexpr StrId days[] = {StrId::STR_HOME_BATTERY_SUN, StrId::STR_HOME_BATTERY_MON,
@@ -3842,9 +3843,9 @@ class ShellActivity final : public Activity {
       const auto area = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
       const auto panel = editor.panel();
       const int top =
-          area.y + textEditorUnit(panel == Panel::Select || panel == Panel::Add                                  ? 91
-                                  : panel == Panel::Error && editor.editorFailure() == LayoutEditStatus::NoSpace ? 181
-                                                                                                                 : 208);
+          area.y + textEditorUnit(panel == Panel::Select || panel == Panel::Add                                  ? 88
+                                  : panel == Panel::Error && editor.editorFailure() == LayoutEditStatus::NoSpace ? 178
+                                                                                                                 : 205);
       const int height = textEditorUnit(54);
       const int capacity = std::max(1, (area.y + area.height - textEditorUnit(86) - top) / height);
       const int first = editor.focus() >= capacity ? editor.focus() - capacity + 1 : 0;
@@ -3897,12 +3898,12 @@ class ShellActivity final : public Activity {
       const int x = area.x + textEditorUnit(23), width = area.width - textEditorUnit(46);
       const int scale = textEditorUnit(256);
       if (body)
-        paintWidgetText(x, area.y + textEditorUnit(109), width, textEditorUnit(81), body, true, BOOKSYNC_BODY_FONT_ID,
+        paintWidgetText(x, area.y + textEditorUnit(106), width, textEditorUnit(81), body, true, BOOKSYNC_BODY_FONT_ID,
                         scale, false, false, 0, textEditorUnit(27));
       if (panel == Panel::Waiting) return;
       for (uint8_t i = 0; i < editor.rows(); ++i) {
         const auto r = textEditorRow(i);
-        if (r.y < area.y + textEditorUnit(91) || r.y + r.height > area.y + area.height - textEditorUnit(86)) continue;
+        if (r.y < area.y + textEditorUnit(88) || r.y + r.height > area.y + area.height - textEditorUnit(86)) continue;
         const bool selected = i == editor.focus();
         if (selected)
           renderer.fillRect(r.x, r.y, r.width, r.height, true);
@@ -4887,7 +4888,7 @@ class ShellActivity final : public Activity {
         if (editing && widgets->page().textOnly) {
 #if CROSSINK_APP_CAP_HOME_EDITOR
       const auto area = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-      paintWidgetText(area.x + textEditorUnit(23), area.y + textEditorUnit(43), area.width - textEditorUnit(46),
+      paintWidgetText(area.x + textEditorUnit(23), area.y + textEditorUnit(40), area.width - textEditorUnit(46),
                       textEditorUnit(28), title, true, UI_12_FONT_ID, textEditorUnit(256), true);
 #endif
     } else {
@@ -4996,7 +4997,9 @@ class ShellActivity final : public Activity {
                                : tr(STR_HOME_EDITOR_OPEN_HINT);
         const auto area = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
         if (widgets->page().textOnly)
-          paintWidgetText(area.x + textEditorUnit(23), area.y + area.height - textEditorUnit(60),
+          paintWidgetText(area.x + textEditorUnit(23),
+                          area.y + std::min(area.height, area.width * 517 / 356) -
+                              textEditorUnit(panel == EditorAddRemove::Panel::Error ? 42 : 60),
                           area.width - textEditorUnit(46), textEditorUnit(36), hint, true, BOOKSYNC_CAPTION_FONT_ID,
                           textEditorUnit(320), false, false, 0, textEditorUnit(18));
         else

@@ -363,3 +363,17 @@ TEST(NextStopLayout, ErrorExplanationFitsBesideRetryAtCompactDensity) {
   EXPECT_LE(drawing.message.x + drawing.message.width, drawing.retryTarget.x);
   EXPECT_EQ(drawing.retryTarget.height, 50);
 }
+
+TEST(NextStopDrawing, RouteGroupsUseSpecimenColumnsAndVerticallyCenteredCaptions) {
+  NextStopWidget value;
+  projectNextStopWidget(route(), {}, value);
+  widgets::NextStopDrawing d;
+  ASSERT_TRUE(widgets::NextStop::layoutNextStop(value, {456, 108}, d));
+  EXPECT_EQ(d.currentHeading.y, 47);
+  EXPECT_EQ(d.nextHeading.y, 38);
+  EXPECT_EQ(d.endHeading.y, 47);
+  EXPECT_EQ(d.next.x, 172);
+  EXPECT_EQ(d.endCaption.x, 334);
+  EXPECT_EQ(d.firstArrowX, 153);
+  EXPECT_EQ(d.secondArrowX, 315);
+}

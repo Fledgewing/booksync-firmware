@@ -22,6 +22,8 @@
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
 
 - BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
+- Align Home statistics, route groups and expanded battery details with the approved card geometry. Saved age no longer displaces provenance or chart baselines; the X3 editor keeps its specimen footer height.
+
 - Stack Home widget parity on the shared typography roles, retain text fitting and cover replay, and restore Dust’s approved refresh icon. The earlier chevron deviation is withdrawn.
 
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
