@@ -51,6 +51,14 @@ inline bool tick() {
   std::printf("dialog: lines=%d height=%d\n", dialogHeight / sf.unit(kit::lineHeight(kit::Type::Dialog)), dialog.height);
   if (!f.textDevice && dialogHeight != 2 * sf.unit(kit::lineHeight(kit::Type::Dialog))) { std::fflush(nullptr); std::_Exit(46); }
   if (!f.textDevice) {
+    // Pinned f40w CSS: Iowan regular 24px; source advance is 101.33px.
+    const int termWidth = renderer.getTextWidth(kit::font(kit::Type::Serif), "luminous", EpdFontFamily::REGULAR);
+    std::printf("Word term: width=%d target=101.33\n", termWidth);
+    if (termWidth < 98 || termWidth > 104) { std::fflush(nullptr); std::_Exit(50); }
+    const char* rollback = "Use the previous verified version saved on this reader. New saved changes may need this version to be sent.";
+    const int rollbackHeight = kit::paragraphHeight(renderer, f, c.width, rollback);
+    std::printf("rollback body: lines=%d\n", rollbackHeight / kit::lineHeight(kit::Type::Body));
+    if (rollbackHeight != 2 * kit::lineHeight(kit::Type::Body)) { std::fflush(nullptr); std::_Exit(49); }
     const auto layout = kit::flow(renderer, f, "No room for more saved changes",
                                   "Existing changes are kept. New changes cannot be queued for sending.");
     if (layout.titleY != 112 || layout.bodyY != 161 || layout.actionsY != 235) std::_Exit(47);

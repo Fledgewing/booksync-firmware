@@ -12,11 +12,12 @@
 #define UI_10_FONT_ID (219014595)
 #define UI_12_FONT_ID (1073124561)
 #define SMALL_FONT_ID (-995923120)
-#define BOOKSYNC_BODY_FONT_ID (1585020332)
+#define BOOKSYNC_BODY_FONT_ID (1061868767)
 #define BOOKSYNC_CAPTION_FONT_ID (1856584492)
 #define BOOKSYNC_LABEL_FONT_ID (-804561528)
 #define BOOKSYNC_VALUE_FONT_ID (477757613)
 #define BOOKSYNC_TITLE_FONT_ID (1662912162)
+#define BOOKSYNC_SERIF_FONT_ID (322382645)
 #define BOOKSYNC_SURFACE_FONT_ID (180949588)
 #define BOOKSYNC_DIALOG_FONT_ID (-2054237637)
 #define BOOKSYNC_ROW_FONT_ID (-1708724897)
@@ -42,6 +43,7 @@ static_assert(BOOKSYNC_CAPTION_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(BOOKSYNC_LABEL_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(BOOKSYNC_VALUE_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(BOOKSYNC_TITLE_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(BOOKSYNC_SERIF_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(BOOKSYNC_SURFACE_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(BOOKSYNC_DIALOG_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(BOOKSYNC_ROW_FONT_ID != 0, "Font ID collision with sentinel");

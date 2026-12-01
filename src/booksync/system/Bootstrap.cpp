@@ -3180,7 +3180,8 @@ class ShellActivity final : public Activity {
     iconStroke(17, 8, 17, 16);
     const auto state = wordValue ? widgets::Word::wordCardState(*wordValue) : StatsCardState::NotSaved;
     if (state == StatsCardState::Ready) {
-      wordText(r, drawing.word, wordValue->word.data(), 219, false, BITTER_14_FONT_ID);
+      wordText(r, drawing.word, wordValue->word.data(), 256, false,
+               BookSyncPresentation::font(BookSyncPresentation::Type::Serif));
       wordCaption(r, drawing.source, tr(STR_HOME_WORD_SOURCE), 160);
       if (drawing.lookup.width) {
         const auto cell = drawing.lookup;

@@ -29,7 +29,11 @@ parser.add_argument("--darken-aa", dest="darken_aa", action="store_true", help="
 parser.add_argument("--dpi", type=int, default=150, help="Rasterization DPI; retained faces default to 150.")
 parser.add_argument("--bw-threshold", type=int, choices=range(1, 16), default=2, help="1-bit coverage threshold (1..15); default 2 preserves existing faces.")
 parser.add_argument("--no-default-intervals", action="store_true", help="Export only explicitly requested intervals, without default characters or controls.")
+parser.add_argument("--horizontal-scale", type=float, default=1.0,
+                    help="Scale bitmap outlines, advances and kerning horizontally; default 1 preserves retained faces.")
 args = parser.parse_args()
+if not 0 < args.horizontal_scale <= 4:
+    parser.error("--horizontal-scale must be greater than zero and at most four")
 
 import freetype
 from fontTools.ttLib import TTFont
@@ -37,6 +41,10 @@ from fontTools.ttLib import TTFont
 GlyphProps = namedtuple("GlyphProps", ["width", "height", "advance_x", "left", "top", "data_length", "data_offset", "code_point"])
 
 font_stack = [freetype.Face(f) for f in args.fontstack]
+if args.horizontal_scale != 1.0:
+    transform = freetype.Matrix(round(args.horizontal_scale * 65536), 0, 0, 65536)
+    for face in font_stack:
+        face.set_transform(transform, freetype.Vector(0, 0))
 is2Bit = args.is2Bit
 size = args.size
 font_name = args.name
@@ -457,7 +465,7 @@ for i_start, i_end in intervals:
             height = bitmap.rows,
             # We use linearHoriAdvance (16.16 fixed-point, unhinted) instead of
             # advance.x (26.6 fixed-point, grid-fitted to whole pixels by hinter)
-            advance_x = fp4_from_ft16_16(face.glyph.linearHoriAdvance),
+            advance_x = fp4_from_ft16_16(round(face.glyph.linearHoriAdvance * args.horizontal_scale)),
             left = face.glyph.bitmap_left,
             top = face.glyph.bitmap_top,
             data_length = len(packed),
@@ -620,7 +628,7 @@ kern_map = {}  # (leftCp, rightCp) -> adjust
 for face_idx, cps in face_idx_cps.items():
     font_path = args.fontstack[face_idx]
     subs = pnum_kern_subs.get(face_idx) if args.pnum else None
-    kern_map.update(extract_kerning_fonttools(font_path, cps, ppem, pnum_subs=subs))
+    kern_map.update(extract_kerning_fonttools(font_path, cps, ppem * args.horizontal_scale, pnum_subs=subs))
 
 print(f"kerning: {len(kern_map)} pairs extracted", file=sys.stderr)
 

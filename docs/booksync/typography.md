@@ -8,15 +8,16 @@ provenance remain in the parity gallery, not the firmware image.
 | Shared role | Mockup | Firmware |
 | --- | --- | --- |
 | Pro/Classic title | Iowan Old Style, 28px bold, 32.48px line, 0 tracking | Bitter 28px bold; 33px line |
-| Body | Avenir Next 18px regular, 26.1px line | Inter 18px regular; 26px line |
+| Body | Avenir Next 18px regular, 26.1px line | BookSync Inter 18px regular, 0.98 horizontal scale; 26px line |
 | Row label | Avenir Next 17px regular | Inter 17px regular; 22px line (C3: retained 18px) |
 | Value | Avenir Next 14px regular | Inter 14px regular; 18px line |
 | Button | Avenir Next 16px bold, 20.8px line | Inter 16px bold; 21px line |
 | Back | Avenir Next 14px bold | Inter 14px bold; 18px line (C3: retained 16px) |
-| Brand | Avenir Next 18px bold | Inter 18px bold; 23px line |
+| Brand | Avenir Next 18px bold | BookSync Inter 18px bold, 0.98 horizontal scale; 23px line |
 | Footer | Avenir Next 12px regular, 15.6px line | Inter 12px regular; 16px line |
 | Section | Avenir Next 12px bold, 1.08px tracking | Inter 12px bold, 1px tracking; 16px line |
 | Library/Series sans | Arial / Helvetica Neue, various CSS pixel sizes | Liberation Sans regular/bold, scaled from 12/18/23px; C3 reuses Inter except dialog |
+| Word term | Iowan regular 24px, 26.4px line | BookSync Bitter regular 24px, 0.94 horizontal scale; 26px line (S3 only) |
 | Series notice | Helvetica Neue 23px weight 800, 27.6px line, -0.4px tracking | Liberation Sans Bold 23px, 28px line, -0.5px tracking |
 
 Unlisted tracking is zero, matching CSS normal tracking. Fractional line heights round to panel pixels. The renderer's tracking unit is
@@ -49,10 +50,19 @@ rounding) give these representative gaps:
 
 | Sample | Mockup face | Chosen face | Gap |
 | --- | ---: | ---: | ---: |
-| Existing changes are kept. New changes cannot be queued for sending., 18px | Avenir Next 588.92px | Inter 600.62px | +1.99% |
+| Existing changes are kept. New changes cannot be queued for sending., 18px | Avenir Next 588.92px | BookSync Inter 588.61px | -0.05% |
 | Keep current version, 16px bold | Avenir Next 162.05px | Inter 162.44px | +0.24% |
 | BookSync 0.12, 12px | Avenir Next 81.01px | Inter 82.39px | +1.70% |
 | No room for more saved changes, 28px bold | Iowan 441.29px | Bitter 434.53px | -1.53% |
+
+Uncalibrated Inter body advance is 600.62px (+1.99%). The BookSync body
+converter scales raster outlines, advances and kerning together by 0.98 at
+generation time. CSS height, weight and zero tracking remain unchanged; no
+runtime scaling state or buffer is added. The rollback body now retains its
+approved two lines. The Word term likewise uses a separate 24px regular serif at threshold 8, rather
+than reducing the retained 29.17px reader face. Its 0.94 horizontal factor gives
+101.38px for “luminous” versus Iowan’s 101.33px (+0.05%); uncalibrated Bitter
+is 107.86px. Retained reader/UI faces stay intact.
 
 Native Bitter advance is 430px after per-glyph pixel rounding, inside the
 444px design content width. Inter was closer than the available Noto Sans and

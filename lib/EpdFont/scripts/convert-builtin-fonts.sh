@@ -39,6 +39,14 @@ if [[ "${1:-}" == "--booksync-title-only" ]]; then
     ../builtinFonts/source/Bitter/Bitter-Bold.ttf \
     > ../builtinFonts/booksync_title_bold.h.tmp
   mv ../builtinFonts/booksync_title_bold.h.tmp ../builtinFonts/booksync_title_bold.h
+  # Word's CSS role is regular 24px. Calibrate the licensed serif's width
+  # separately from bold screen headings; retain reader font assets.
+  "${PYTHON:-python3}" fontconvert.py booksync_serif_regular 24 --dpi 72 --bw-threshold 8 --horizontal-scale 0.94 \
+    --no-default-intervals --additional-intervals 0x0020,0x017F \
+    --additional-intervals 0x2000,0x206F \
+    ../builtinFonts/source/Bitter/Bitter-Regular.ttf \
+    > ../builtinFonts/booksync_serif_regular.h.tmp
+  mv ../builtinFonts/booksync_serif_regular.h.tmp ../builtinFonts/booksync_serif_regular.h
   exit 0
 fi
 
@@ -48,7 +56,11 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
   generate_booksync_face() {
     local role="$1" size="$2" style="$3" dpi="$4"
     local name="booksync_${role}_$(echo "$style" | tr '[:upper:]' '[:lower:]')"
-    "${PYTHON:-python3}" fontconvert.py "$name" "$size" --dpi "$dpi" --bw-threshold 8 \
+    # Inter's body advances are about 2% wider than Avenir Next. Calibrate
+    # outlines and advances together, retaining CSS size and zero tracking.
+    local width_args=()
+    if [[ "$role" == body ]]; then width_args=(--horizontal-scale 0.98); fi
+    "${PYTHON:-python3}" fontconvert.py "$name" "$size" --dpi "$dpi" --bw-threshold 8 "${width_args[@]}" \
       --no-default-intervals --additional-intervals 0x0020,0x017F \
       --additional-intervals 0x2000,0x206F \
       "../builtinFonts/source/Inter/Inter-${style}.ttf" \
