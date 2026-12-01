@@ -23,7 +23,7 @@
                          : BOOKSYNC_BODY_FONT_ID;
      scale = 256;
    }
-@@ -619,12 +613,12 @@
+@@ -619,8 +613,6 @@
      // Ages, units and other tiny rows use the same native caption face as
      // Continue metadata; do not bypass it just because the cell is short.
      compactTextFace(font, scale, bold);
@@ -32,33 +32,28 @@
      const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
      const auto fitted = widgets::fitTextLine(renderer, font, text, style, scale, cell.height);
      scale = fitted.scale;
-     int x = rect.x + cell.x;
-+    const int origin = x;
-+    int clockPen64 = 0;
-     const int right = x + cell.width;
+@@ -629,6 +621,13 @@
      const int baseline = rect.y + cell.y + fitted.baseline;
      const auto* cursor = reinterpret_cast<const unsigned char*>(text);
-@@ -637,6 +631,12 @@
-       const int pixels = (advance * scale / 256 + 8) / 16;
-       if (x + pixels > right) break;
-       x += renderer.drawScaledCodepoint(font, cp, style, x, baseline, scale);
+     renderer.beginTextClip(x, rect.y + cell.y, cell.width, cell.height);
 +#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-+      if (font == BOOKSYNC_CLOCK_FONT_ID) {
-+        clockPen64 += pixels * 64 - 87; // CSS 34px * -.04em.
-+        x = origin + (clockPen64 + 32) / 64;
-+      }
++    if (font == BOOKSYNC_CLOCK_FONT_ID && scale == 256) {
++      renderer.drawTextCss(font, x, baseline - renderer.getFontAscenderSize(font), text, -87, true, style);
++      renderer.endTextClip();
++      return;
++    }
 +#endif
-     }
-     renderer.endTextClip();
-   }
-@@ -1489,7 +1489,19 @@
+     while (*cursor) {
+       const auto cp = utf8NextCodepoint(&cursor);
+       int32_t advance = 0;
+@@ -1489,7 +1488,19 @@
          // Caption12 has a 16px line advance; retain its native size in the
          // phase's spare row rather than shrinking it to the old 15px cell.
          const WidgetCell textCell{c.x, c.y, c.width, phase ? 16 : c.height};
 -        paintTimeText(rect, textCell, text, font, scale, title || date || value || phase);
 +#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
 +        if (value && kind == WidgetKind::Clock && BookSyncPresentation::clockDigits(text)) {
-+          paintTimeText(rect, c, text, BOOKSYNC_CLOCK_FONT_ID, 256, true);
++          paintTimeText(rect, c, text, BookSyncPresentation::font(BookSyncPresentation::Type::Clock), 256, true);
 +          continue;
 +        }
 +#endif
@@ -72,7 +67,7 @@
        }
      }
    }
-@@ -1586,9 +1598,9 @@
+@@ -1586,9 +1597,9 @@
                         bool bold = false, bool alignRight = false, int rightReserve = 0, int linePitch = 0) const {
      if (font == UI_10_FONT_ID) {
        const int pixels = (22 * scale + 128) / 256;
@@ -84,7 +79,7 @@
      }
      const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
      const int line = linePitch > 0 ? linePitch : renderer.getLineHeight(font) * scale / 256;
-@@ -2189,8 +2201,8 @@
+@@ -2189,8 +2200,8 @@
                                        : 32),
                    text, summaryWidth, (yearTile ? 288 : 266) * std::min(r.height, 108) / 108);
      if (!expandedYear)
@@ -95,7 +90,7 @@
      if (expandedYear && widgets->statsYear(index))
        std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_YEAR_DETAIL_FORMAT), (unsigned long long)statsValue.hours,
                      (unsigned long long)widgets->statsYear(index)->unknown);
-@@ -2202,9 +2214,9 @@
+@@ -2202,9 +2213,9 @@
      else
        std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_LAST_MONTH_UNKNOWN));
      if (expandedYear)
@@ -107,18 +102,18 @@
      if (statsValue.stale) {
        std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
        if (expandedYear)
-@@ -2239,8 +2251,8 @@
+@@ -2239,8 +2250,8 @@
                                           StrId::STR_HOME_STATS_SEP, StrId::STR_HOME_STATS_NOV};
        for (unsigned month = 0; month < 12; month += 2) {
          if (yearRenderer.heatCell(statsValue, *heat, box, heat->monthStarts[month], mark))
 -          paintStatText(SMALL_FONT_ID, r.x + mark.x, r.y + (expandedYear ? 96 : 31), I18N.get(labels[month / 2]), 42,
 -                        120);
-+          paintStatText(BookSyncPresentation::sansFace(9).id, r.x + mark.x, r.y + (expandedYear ? 96 : 31), I18N.get(labels[month / 2]), 42,
++          paintStatText(BookSyncPresentation::sansFace(9).id, r.x + mark.x, r.y + (expandedYear ? 98 : 33), I18N.get(labels[month / 2]), 42,
 +                        256);
        }
        if (expandedYear) {
          const int y = r.y + r.height - 22;
-@@ -2263,8 +2275,8 @@
+@@ -2263,8 +2274,8 @@
              }
            }
            const auto* caption = I18N.get(labels[n]);
@@ -129,3 +124,38 @@
          }
        }
      } else {
+--- a/test/simulator/TimeWidgetScenario.h
++++ b/test/simulator/TimeWidgetScenario.h
+@@ -146,7 +146,7 @@
+       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
+     std::fclose(image);
+     if (!fixture.page.textOnly && (scene == 0 || scene == 7))
+-      widgetActionReference(output, "time.reference", "14:32", BookSyncPresentation::Type::WidgetAction, 725);
++      widgetActionReference(output, "time.reference", "14:32", BookSyncPresentation::Type::Clock, 256);
+   }
+   frame = 0;
+   if (++scene == 9 || fixture.page.textOnly) {
+--- a/test/simulator/WidgetActionReference.h
++++ b/test/simulator/WidgetActionReference.h
+@@ -15,7 +15,9 @@
+   renderer.clearScreen();
+   const int font = BookSyncPresentation::font(role);
+   const auto style = forceBold ? EpdFontFamily::BOLD : BookSyncPresentation::weight(role);
+-  if (positionedRun) {
++  if (role == BookSyncPresentation::Type::Clock) {
++    renderer.drawTextCss(font, 2, 70 - renderer.getFontAscenderSize(font), label, -87, true, style);
++  } else if (positionedRun) {
+     renderer.drawTextCss(font, 2, 70 - renderer.getFontAscenderSize(font), label, 0, true, style);
+   } else {
+     int pen = 2;
+--- a/test/simulator/home_parity.py
++++ b/test/simulator/home_parity.py
+@@ -51,7 +51,7 @@
+ stats=(out/'overview-stats.pgm').read_bytes().split(b'\n',3)[3]
+ assert all(stats[393*480+x]<128 for x in range(22,225)), 'Composed When chart lost its specimen baseline'
+ provenance=[y for y in range(732,750) for x in range(22,225) if stats[y*480+x]<128]
+-assert provenance and min(provenance)==737, 'Composed Pages provenance drifted'
++assert provenance and min(provenance)==736, 'Composed Pages provenance drifted'
+ 
+ from approved_widget_art_pixels import assert_approved_art
+ assert_approved_art(out/'overview-library.pgm',205,656,'battery')

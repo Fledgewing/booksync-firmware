@@ -7,7 +7,7 @@
 // Presentation only: callers supply translated labels and cached values. No
 // Library/device-status reads, storage, allocations, or second framebuffer.
 namespace BookSyncPresentation {
-enum class Type : uint8_t { Title, Body, Label, Value, Caption, Section, Brand, SurfaceTitle, Button, Back, Dialog, Serif, WidgetLabel, SurfaceButton, WidgetTitle, WidgetAction, WidgetEyebrow };
+enum class Type : uint8_t { Title, Body, Label, Value, Caption, Section, Brand, SurfaceTitle, Button, Back, Dialog, Serif, WidgetLabel, SurfaceButton, WidgetTitle, WidgetAction, WidgetEyebrow, Clock };
 struct Frame {
   Rect area;
   bool touch;

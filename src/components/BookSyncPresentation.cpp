@@ -140,6 +140,12 @@ int font(Type type, bool textDevice) {
 #else
       return BOOKSYNC_WIDGET_ACTION_FONT_ID;
 #endif
+    case Type::Clock:
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+      return UI_12_FONT_ID; // Rich clocks are excluded on C3.
+#else
+      return BOOKSYNC_CLOCK_FONT_ID;
+#endif
     case Type::Serif:
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
       return UI_12_FONT_ID; // Word is excluded on C3; retain an existing fallback.
@@ -177,6 +183,7 @@ int lineHeight(Type type, bool textDevice) {
     case Type::WidgetTitle: return 24;
     case Type::WidgetAction: return 18;
     case Type::WidgetEyebrow: return 14;
+    case Type::Clock: return 37;
     case Type::SurfaceTitle: return 30;
     default: return 24;
   }
@@ -266,7 +273,7 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   if (!label || box.width <= 0 || box.height <= 0) return;
   const int id = roleFont(type, f);
   const auto style = weight(type);
-  const int8_t spacing = type == Type::Section ? 69 : type == Type::Dialog ? -26 : type == Type::WidgetEyebrow ? 35 : 0;
+  const int8_t spacing = type == Type::Section ? 69 : type == Type::Dialog ? -26 : type == Type::WidgetEyebrow ? 35 : type == Type::Clock ? -87 : 0;
   char visible[128];
   unsigned n = prefix(r, id, label, visible, box.width, style, spacing);
   if (label[n]) {

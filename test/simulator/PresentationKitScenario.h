@@ -334,7 +334,8 @@ inline bool tick() {
                 p.pixels, int(p.style), bottom - top + 1, vertical, crossbar);
   }
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-  const auto& digits = renderer.getFontMap().at(BOOKSYNC_CLOCK_FONT_ID);
+  if (kit::font(kit::Type::Clock) != BOOKSYNC_CLOCK_FONT_ID || kit::weight(kit::Type::Clock) != EpdFontFamily::BOLD || kit::lineHeight(kit::Type::Clock) != 37) std::_Exit(90);
+  const auto& digits = renderer.getFontMap().at(kit::font(kit::Type::Clock));
   for (uint32_t cp = '0'; cp <= ':'; ++cp) if (!digits.findGlyphData(cp, EpdFontFamily::BOLD).glyph) std::_Exit(85);
   if (digits.findGlyphData('A', EpdFontFamily::BOLD).glyph || !kit::clockDigits("12:34") || kit::clockDigits("unknown")) std::_Exit(86);
   const auto digit = digits.getGlyphData('6', EpdFontFamily::BOLD);

@@ -556,12 +556,17 @@ class ShellActivity final : public Activity {
     BookSyncPresentation::nativeSmallText(font, scale, bold);
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     int x = rect.x + cell.x;
-    const int origin = x;
-    int clockPen64 = 0;
     const int right = x + cell.width;
     const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
     const auto* cursor = reinterpret_cast<const unsigned char*>(text);
     renderer.beginTextClip(x, rect.y + cell.y, cell.width, cell.height);
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+    if (font == BOOKSYNC_CLOCK_FONT_ID && scale == 256) {
+      renderer.drawTextCss(font, x, baseline - renderer.getFontAscenderSize(font), text, -87, true, style);
+      renderer.endTextClip();
+      return;
+    }
+#endif
     while (*cursor) {
       const auto cp = utf8NextCodepoint(&cursor);
       int32_t advance = 0;
@@ -570,12 +575,6 @@ class ShellActivity final : public Activity {
       const int pixels = (advance * scale / 256 + 8) / 16;
       if (x + pixels > right) break;
       x += renderer.drawScaledCodepoint(font, cp, style, x, baseline, scale);
-#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-      if (font == BOOKSYNC_CLOCK_FONT_ID) {
-        clockPen64 += pixels * 64 - 87; // CSS 34px * -.04em.
-        x = origin + (clockPen64 + 32) / 64;
-      }
-#endif
     }
     renderer.endTextClip();
   }
@@ -1479,7 +1478,7 @@ class ShellActivity final : public Activity {
                                                                                                                 : 192;
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
         if (value && kind == WidgetKind::Clock && BookSyncPresentation::clockDigits(text)) {
-          paintTimeText(rect, c, text, BOOKSYNC_CLOCK_FONT_ID, 256, true);
+          paintTimeText(rect, c, text, BookSyncPresentation::font(BookSyncPresentation::Type::Clock), 256, true);
           continue;
         }
 #endif
