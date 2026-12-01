@@ -94,14 +94,29 @@ or replaced with dead controls.
 
 ## Verification
 
-Run only the touched target and affected scenarios:
+Run the complete host area, without GTest or CTest case filters:
 
 ```
-cmake -S test -B <host-build>
-cmake --build <host-build> --target BookSyncUpdateInstallTest -j 8
-<host-build>/host/update_install/BookSyncUpdateInstallTest
-python3 tools/test/test-ui-boundary.py
-python3 tools/ci/test_size.py
+python3 tools/test/test-update-host.py --jobs 6
+```
+
+This configures `build/host`, discovers every executable in the update,
+signature, version, HTTP/runtime, admission and file-publication directories,
+and includes all C4/C5, dictionary and language-cache host targets changed by
+this PR's stack. It runs every registered case in each directory, the complete
+changed Python suites, the full compact-font decoder/subset/sharing suites,
+and the unchanged UI/server and Library closure guards.
+The command explicitly runs all three required guard entry points:
+`python3 tools/test/test-ui-boundary.py`,
+`python3 tools/test/test-server-boundary.py`, and
+`python3 tools/test/test-library-contract.py`. Each must return zero errors;
+the standalone Library contract runs even though the UI guard also invokes it.
+`build/host/update-host-summary.json` records all targets, case names, commands
+and failures. A nonzero result must be fixed; no case is deleted or skipped.
+
+Then verify the native scenarios and physical build/reserve evidence:
+
+```
 pio run -e <profile>
 python3 test/simulator/update_install.py <simulator-profile>
 python3 test/simulator/update.py <simulator-profile>

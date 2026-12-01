@@ -4709,12 +4709,12 @@
       "role": "hal-wrapper"
     },
     "lib/hal/HalHttp.cpp": {
-      "role": "retained-hal",
       "includes": [
         "HalHttp.h",
         "HalHttpOpen.h"
       ],
-      "rationale": "Generic bounded HTTP cursor implementation stays in the HAL. Physical SDK streaming has its own visible 2304-byte frame gate on the existing 6144-byte worker; native profiles share the exact inline body."
+      "rationale": "Generic bounded HTTP cursor implementation stays in the HAL. Physical SDK streaming has its own visible 2304-byte frame gate on the existing 6144-byte worker; native profiles share the exact inline body.",
+      "role": "retained-hal"
     },
     "lib/hal/HalHttp.h": {
       "includes": [
@@ -4731,11 +4731,11 @@
       "role": "hal-wrapper"
     },
     "lib/hal/HalHttpOpen.h": {
-      "role": "retained-hal",
       "includes": [
         "HalHttp.h"
       ],
-      "rationale": "Generic bounded HTTP cursor implementation stays in the HAL. Physical SDK streaming has its own visible 2304-byte frame gate on the existing 6144-byte worker; native profiles share the exact inline body."
+      "rationale": "Generic bounded HTTP cursor implementation stays in the HAL. Physical SDK streaming has its own visible 2304-byte frame gate on the existing 6144-byte worker; native profiles share the exact inline body.",
+      "role": "retained-hal"
     },
     "lib/hal/HalPowerManager.cpp": {
       "includes": [
@@ -10921,6 +10921,13 @@
       "rationale": "F40w production personal prerequisite: bounded original-native saved passage source and cached Library publication; exact identities, frozen generation, full row/byte budgets, no paint I/O or second writer.",
       "role": "interface"
     },
+    "src/booksync/interface/PresentationStyle.h": {
+      "includes": [
+        "booksync/interface/Style.h"
+      ],
+      "rationale": "Compatibility for the earlier public presentation-style path; forwards only to the canonical public Style.h values from #130. No duplicate geometry, native dependency, I/O, service or private handle.",
+      "role": "interface"
+    },
     "src/booksync/interface/Queries.h": {
       "includes": [
         "Models.h"
@@ -13599,8 +13606,6 @@
       "role": "system"
     },
     "src/booksync/system/RecoveryScreen.cpp": {
-      "rationale": "C5 main-loop Library-only foreground presentation and volatile recovery policy over the bounded tested restart service; no paint I/O, raw logs, credentials, reader interruption or transport. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
-      "role": "system",
       "includes": [
         "I18n.h",
         "Logging.h",
@@ -13613,15 +13618,17 @@
         "booksync/system/Bootstrap.h",
         "components/BookSyncPresentation.h",
         "cstdio"
-      ]
+      ],
+      "rationale": "C5 main-loop Library-only foreground presentation and volatile recovery policy over the bounded tested restart service; no paint I/O, raw logs, credentials, reader interruption or transport. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
+      "role": "system"
     },
     "src/booksync/system/RecoveryScreen.h": {
-      "rationale": "C5 main-loop Library-only foreground presentation and volatile recovery policy over the bounded tested restart service; no paint I/O, raw logs, credentials, reader interruption or transport. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
-      "role": "system",
       "includes": [
         "booksync/interface/Library.h",
         "memory"
-      ]
+      ],
+      "rationale": "C5 main-loop Library-only foreground presentation and volatile recovery policy over the bounded tested restart service; no paint I/O, raw logs, credentials, reader interruption or transport. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
+      "role": "system"
     },
     "src/booksync/system/ReminderClaimRetry.h": {
       "rationale": "R1 bounded occurrence-identity retry admission prevents repeated failed durable claims at input-loop frequency; no storage, scheduler task, UI, protocol or heap.",
@@ -13869,8 +13876,6 @@
       "role": "system"
     },
     "src/booksync/system/StorageScreen.cpp": {
-      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
-      "role": "system",
       "includes": [
         "I18n.h",
         "Logging.h",
@@ -13881,14 +13886,16 @@
         "booksync/interface/Library.h",
         "components/BookSyncPresentation.h",
         "cstdio"
-      ]
+      ],
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
+      "role": "system"
     },
     "src/booksync/system/StorageScreen.h": {
-      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
-      "role": "system",
       "includes": [
         "memory"
-      ]
+      ],
+      "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
+      "role": "system"
     },
     "src/booksync/system/SyncRuntime.cpp": {
       "includes": [
@@ -13927,16 +13934,16 @@
       "includes": [
         "UpdateCopy.h"
       ],
-      "role": "system",
-      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement."
+      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement.",
+      "role": "system"
     },
     "src/booksync/system/UpdateCopy.h": {
       "includes": [
         "I18nKeys.h",
         "booksync/interface/Updates.h"
       ],
-      "role": "system",
-      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement."
+      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement.",
+      "role": "system"
     },
     "src/booksync/system/UpdateDescriptor.cpp": {
       "includes": [
@@ -14151,15 +14158,15 @@
         "components/BookSyncPresentation.h",
         "cstdio"
       ],
-      "role": "system",
-      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return."
+      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
+      "role": "system"
     },
     "src/booksync/system/UpdateScreen.h": {
       "includes": [
         "cstdint"
       ],
-      "role": "system",
-      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement."
+      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement.",
+      "role": "system"
     },
     "src/booksync/system/UpdateStage.cpp": {
       "includes": [
@@ -14323,15 +14330,15 @@
       "includes": [
         "Panel.h"
       ],
-      "role": "ui",
-      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement."
+      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement.",
+      "role": "ui"
     },
     "src/booksync/ui/updates/Panel.h": {
       "includes": [
         "booksync/interface/Library.h"
       ],
-      "role": "ui",
-      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement."
+      "rationale": "C3 update presentation uses Library snapshots and revision-bound commands; native activity owns foreground lifecycle and frame acknowledgement.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Achievements.cpp": {
       "rationale": "F40w approved compact read-only account achievements renderer; bounded geometry and visible Retry target only, Library-facing cached values.",
@@ -14378,12 +14385,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/Continue.cpp": {
-      "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O. Focus geometry is concrete public Style.h data, with no private component dependency.",
-      "role": "ui",
       "includes": [
         "booksync/interface/Style.h",
         "booksync/ui/widgets/Continue.h"
-      ]
+      ],
+      "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O. Focus geometry is concrete public Style.h data, with no private component dependency.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Continue.h": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",
