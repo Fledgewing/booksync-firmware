@@ -137,8 +137,33 @@ forge App Attest, or make upstream requests/comments to fill this gap.
 
 ## Verification without device access
 
-Run the touched account/form/adapter host targets and UI/server boundary guards,
-then build/run the live script for `x4-pro-simulator`,
+Run the complete account-area host suite (requires CMake, a C++20 compiler,
+OpenSSL, pkg-config/libcurl and Python with `fonttools` installed):
+
+```sh
+python3 tools/test/test-account-suite.py
+```
+
+The runner discovers every executable in the account, account-surface,
+credentials, device-index, live-adapter, service-choice, phase-HTTP and retained
+credential consumer directories, plus the action-button and existing shared-UI
+integration targets. The previous complete gate's executable families remain a
+minimum even when shared code moves upstream. It also includes
+every target compiling a production or test source changed from the pinned review base,
+changed CMake directories, and all sibling executables (`--base-ref` overrides that
+base). It builds and runs each
+whole executable, including disabled cases, without a case filter or sharding.
+It also runs all cases in the boundary, retired-writer, presentation-geometry,
+font-subset, shared-table and compact-glyph Python modules, followed by the full
+UI/server closure and offline-contract gates. Failures do not hide later targets;
+skipped cases fail the command. The real host worker runs all five phase-HTTP
+socket-fixture scenarios; inherited external-server settings are cleared so the
+command cannot silently use a real server or reduce this to two scenarios.
+Per-target logs, JSON results and the total
+case counts are written to `build/account-host/account-suite-results/`.
+Use `--build-dir` and `--out` for explicit external artifact directories.
+
+Then build/run the live script for `x4-pro-simulator`,
 `x4-classic-simulator`, `simulator-X3`. Build `default`, `x4-pro`, `x4-classic`
 and run their existing size/reserve gates. `default` is the constrained C3
 X3/X4 environment; the repo's named `x4-classic` environment is an S3 button board.
@@ -274,7 +299,7 @@ retained editable field or keyboard target, rather than trusting service state.
 ## Stacked shared typography follow-up
 
 This branch is rebased onto unmerged #130, pinned at
-`b09a6e2f8f94dcfca86260a100d81e126968fbf0`. The footer resolution retains both
+`30303c1cbe03bb4ede38e9ceba923142ebbcd366`. The footer resolution retains both
 #130's selected-caption-face width measurement and this branch's room for the
 complete button hint. Account forms now use the shared `Flow` rather than the
 old duplicated 26px title offset. The touch keyboard divider includes its CSS
@@ -321,3 +346,28 @@ roles. Clock and rich-widget adapter migrations do not apply to this screen.
 The calibrated weight rule judges sub-14px text by its actual role face; larger
 uncertain samples use the specified 50%-threshold density comparison. Wrapping,
 clipping, copy, focus and controls remain mandatory on every profile.
+
+
+The lossless metric-packing follow-up changes storage/decoding only. Account
+captures must remain byte-identical to the prior owning PR head, not merely
+visually similar. Run the complete host suite above before the three native and
+firmware profiles. Any changed capture requires explanation and a strict row
+review; a passing focused filter does not establish complete-suite coverage.
+
+
+The public geometry header, compatibility wrappers, font-input classification,
+four refreshed include lists and Continue radius assertion correction are owned
+solely by #130. This branch uses `booksync/interface/Style.h` through those
+wrappers and carries no duplicate outline header or shared inventory repair.
+Its remaining inventory changes classify only the Account feature's own inputs.
+
+The documented account command explicitly runs all three standalone guards:
+
+- `python3 tools/test/test-ui-boundary.py`
+- `python3 tools/test/test-server-boundary.py`
+- `python3 tools/test/test-library-contract.py`
+
+Each guard has its own exit result and retained log in the complete-suite report.
+All must pass with zero errors; the source boundary checker and its rejection
+fixtures are never modified or exempted. The account suite still runs every case
+in each selected executable and includes all consumers of its changed sources.

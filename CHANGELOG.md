@@ -14,6 +14,7 @@
 ### Fixed
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
+- Account sign-in validation runs the complete host suite, including saved-credential and device-index integrations.
 
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
 

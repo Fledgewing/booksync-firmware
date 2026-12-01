@@ -10,6 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 CXX = os.environ.get('CXX', 'c++')
+HOST_BUILD = Path(os.environ.get('BOOKSYNC_HOST_BUILD', ROOT / 'build/host')).resolve()
 def forbidden_symbols(objects):
     # Resolve cross-file UI helpers before checking the remaining external edges.
     names = list(map(str, objects))
@@ -60,11 +61,11 @@ with tempfile.TemporaryDirectory(prefix='booksync-contract-') as temp:
     app = temp / 'offline-boot'
     crc = temp / 'native-clipping-crc.o'
     subprocess.run([CXX, '-x', 'c', '-std=c11', '-I' + str(ROOT / 'lib/uzlib/src'), '-c', str(ROOT / 'lib/uzlib/src/uzlib_checksums.c'), '-o', str(crc)], check=True)
-    json_include = ROOT / 'build/host/_deps/arduinojson-src/src'
+    json_include = HOST_BUILD / '_deps/arduinojson-src/src'
     if not (json_include / 'ArduinoJson.h').is_file():
-        cache = ROOT / 'build/host/CMakeCache.txt'
+        cache = HOST_BUILD / 'CMakeCache.txt'
         if not cache.is_file():
-            subprocess.run(['cmake', '-S', str(ROOT / 'test'), '-B', str(ROOT / 'build/host')], check=True, capture_output=True)
+            subprocess.run(['cmake', '-S', str(ROOT / 'test'), '-B', str(HOST_BUILD)], check=True, capture_output=True)
         override = re.search(r'^FETCHCONTENT_SOURCE_DIR_ARDUINOJSON:[^=]+=(.+)$', cache.read_text(), re.M)
         if override:
             json_include = Path(override[1]) / 'src'
