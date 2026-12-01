@@ -31,6 +31,7 @@
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
 
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
+- Card transfer keeps the outlined “Please wait” header bold while controls are paused.
 
 - Pairing uses a full-size sign-in QR panel with readable labeling and no tiny raw URL.
 - Device Settings exposes Wi-Fi and Private connection on every reader, including X3, while preserving settings-code protection and the X3 native-settings boundary.

@@ -401,13 +401,14 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
     text(r, f, Rect{x, h.y + f.unit(3), right - x, f.unit(50)}, subtitle, Type::SurfaceTitle);
   } else {
     auto b = f.back();
+    const auto backType = backEnabled || disabledBadge ? Type::Back : Type::Caption;
     if (backOverride)
-      b.width = std::max(b.width, r.getTextWidth(font(backEnabled ? Type::Back : Type::Caption), backOverride) + f.unit(32));
+      b.width = std::max(b.width, textWidth(r, font(backType), backOverride, weight(backType), 0) + f.unit(32));
     if (disabledBadge && !backEnabled) b.width = std::min(b.width, h.width / 2);
     if (backEnabled || disabledBadge) r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
     char backLabel[128];
     std::snprintf(backLabel, sizeof(backLabel), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-    text(r, f, b, backOverride ? backOverride : backLabel, backEnabled ? Type::Back : Type::Caption, true);
+    text(r, f, b, backOverride ? backOverride : backLabel, backType, true);
     const int x = b.x + b.width + f.unit(14);
     text(r, f, Rect{x, h.y + f.unit(8), right - x, f.unit(24)}, tr(STR_BOOKSYNC_NAME), Type::Brand);
     text(r, f, Rect{x, h.y + f.unit(32), right - x, f.unit(16)}, subtitle, Type::Caption);
