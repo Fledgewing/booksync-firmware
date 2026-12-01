@@ -42,7 +42,7 @@ inline bool tick() {
   const auto* out = std::getenv("BOOKSYNC_C4_CARD");
   if (!out) return false;
   static unsigned frame = 0, stage = 0, wait = 0;
-  static bool sent = false, checkedExtra = false;
+  static bool sent = false, checkedExtra = false, readOnlyCaptured = false;
   mappedInputManager.simulatorClearInputFrame();
   auto key = [](MappedInputManager::Button b) { mappedInputManager.simulatorInjectRelease(b); };
   auto f = frame++;
@@ -124,7 +124,10 @@ inline bool tick() {
   }
   if (stage == 8) {
     require(cardControlScene() == uint8_t(CardScene::ReadOnly), "readonly card");
-    capture(out, "sd-readonly");
+    if (!readOnlyCaptured) {
+      capture(out, "sd-readonly");
+      readOnlyCaptured = true;
+    }
     if (cardPress(1)) {
       stage = 9;
       wait = 5;

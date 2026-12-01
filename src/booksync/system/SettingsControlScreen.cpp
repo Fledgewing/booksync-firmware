@@ -124,12 +124,10 @@ class SettingsControlActivity final : public Activity {
       const int available = f.footer().y - rowsTop() - rows() * rowHeight() - actions - f.unit(22);
       return std::max(0, std::min(f.unit(96), available));
     }
-    return panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ? frame().unit(66) : 0;
+    return panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ? frame().unit(96) : 0;
   }
   int rowHeight() const { return frame().unit(panel.scene() == Scene::Hub ? 52 : 62); }
-  int actionTop() const {
-    return layout().actionsY + previewHeight() - (panel.scene() == Scene::Calibration ? frame().unit(4) : 0);
-  }
+  int actionTop() const { return layout().actionsY + previewHeight() - (previewHeight() ? frame().unit(4) : 0); }
   Rect control(uint8_t index) const {
     if (index < rows()) return frame().row(rowsTop() + index * rowHeight(), panel.scene() == Scene::Hub ? 52 : 62);
     // The preview owns the existing restore intent without adding a sixth row.
@@ -421,9 +419,8 @@ class SettingsControlActivity final : public Activity {
       renderer.drawRect(d.edges[3], d.edges[0], renderer.getScreenWidth() - d.edges[3] - d.edges[1],
                         renderer.getScreenHeight() - d.edges[0] - d.edges[2], 1);
       const Rect r{c.x, rowsTop() + rows() * rowHeight(), c.width, previewHeight()};
-      const int inset = panel.scene() == Scene::Calibration ? 0 : f.unit(4);
-      const int left = r.x + inset, right = r.x + r.width - 1 - inset;
-      const int top = r.y + f.unit(panel.scene() == Scene::Calibration ? 14 : 4), bottom = r.y + r.height - f.unit(4);
+      const int left = r.x, right = r.x + r.width - 1;
+      const int top = r.y + f.unit(14), bottom = r.y + r.height - f.unit(4);
       for (int x = left; x < right; x += f.unit(8)) {
         const int end = std::min(x + f.unit(4), right);
         renderer.drawLine(x, top, end, top);
@@ -439,10 +436,8 @@ class SettingsControlActivity final : public Activity {
       static constexpr StrId hints[] = {StrId::STR_C4_PREVIEW, StrId::STR_C4_PREVIEW_HELP,
                                         StrId::STR_C4_PREVIEW_CORNERS};
       for (unsigned line = 0; line < 3; ++line)
-        kit::text(
-            renderer, f,
-            Rect{r.x, r.y + f.unit((panel.scene() == Scene::Calibration ? 26 : 6) + line * 18), r.width, f.unit(18)},
-            I18N.get(hints[line]), kit::Type::Caption, true);
+        kit::text(renderer, f, Rect{r.x, r.y + f.unit(26 + line * 18), r.width, f.unit(18)}, I18N.get(hints[line]),
+                  kit::Type::Caption, true);
     }
     const char* labels[2] = {actionLabel(0), actionLabel(1)};
     kit::drawActions(renderer, f, f.actions(actionTop(), controlActionCount()), labels, 0,

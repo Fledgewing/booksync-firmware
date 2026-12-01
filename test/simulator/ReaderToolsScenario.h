@@ -31,6 +31,7 @@ inline bool tick() {
   static unsigned stage = 0, wait = 0, letter = 0, round = 0;
   static uint32_t page = 0, matchPage = 0;
   static ReaderToolsView v;
+  static bool dictionaryCaptured = false, matchesCaptured = false;
   mappedInputManager.simulatorClearInputFrame();
   auto back = []() { mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back); };
   if (wait) {
@@ -76,7 +77,10 @@ inline bool tick() {
     expect(S::DictionaryList);
     require(v.dictionaryCount == 2 && v.dictionaries[0].selected && !v.dictionaries[1].selected,
             "reader default is the only selected dictionary before a book override");
-    if (mappedInputManager.hasTouch() || readerToolFocus() == 0) capture(out, "dictionary-list");
+    if (!dictionaryCaptured) {
+      capture(out, "dictionary-list");
+      dictionaryCaptured = true;
+    }
     if (press(1)) {
       stage = 5;
       wait = 3;
@@ -276,7 +280,10 @@ inline bool tick() {
         return true;
       }
       expect(S::SearchMatches);
-      if (mappedInputManager.hasTouch() || readerToolFocus() == 0) capture(out, "search-matches");
+      if (!matchesCaptured) {
+        capture(out, "search-matches");
+        matchesCaptured = true;
+      }
       require(v.matchCount >= 2 && v.matches[1].page > page, "later exact match has a native page locator");
       matchPage = v.matches[1].page;
       if (press(1)) {

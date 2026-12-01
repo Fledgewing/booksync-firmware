@@ -27,7 +27,7 @@ inline bool tick() {
   if (!out) return false;
   static unsigned frame = 0, stage = 0, wait = 0;
   static uint64_t retiredEpoch = 0;
-  static bool reopened = false, cancelledWarm = false;
+  static bool reopened = false, cancelledWarm = false, errorCaptured = false;
   static uint8_t beforeFamily = 0;
   mappedInputManager.simulatorClearInputFrame();
   auto key = [](MappedInputManager::Button b) { mappedInputManager.simulatorInjectRelease(b); };
@@ -119,7 +119,10 @@ inline bool tick() {
   if (stage == 3) {
     require(fontAssetScene() == uint8_t(FontAssetScene::Error), "font error");
     require(SETTINGS.sdFontFamilyName[0] == 0, "built-in fallback");
-    capture(out, "font-error");
+    if (!errorCaptured) {
+      capture(out, "font-error");
+      errorCaptured = true;
+    }
     if (press(1)) {
       stage = 4;
       wait = 6;

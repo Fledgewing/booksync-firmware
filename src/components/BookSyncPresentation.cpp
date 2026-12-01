@@ -342,7 +342,7 @@ int paragraphHeight(const GfxRenderer& r, const Frame& f, int width, const char*
 }
 
 void keyboardKey(const GfxRenderer& r, const Frame& f, Rect key, const char* label, bool focused, KeySymbol symbol) {
-  r.drawRoundedRect(key.x, key.y, key.width, key.height, focused ? 2 : 1, f.unit(4), true);
+  r.drawRoundedRect(key.x, key.y, key.width, key.height, focused ? 2 : 1, f.unit(5), true);
   if (symbol == KeySymbol::None) {
     text(r, f, key, label, Type::Caption, true);
     return;
