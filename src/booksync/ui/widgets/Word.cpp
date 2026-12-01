@@ -20,7 +20,7 @@ StatsCardState Word::wordCardState(const WordWidget& wordValue) {
 }
 bool Word::wordBoxFits(WidgetBox box) { return !box.textOnly && box.width >= 212 && box.height >= 104; }
 WidgetCell Word::wordLookupCell(WidgetBox box) {
-  return wordBoxFits(box) ? WidgetCell{box.width - 80, box.height - 54, 70, 50} : WidgetCell{};
+  return wordBoxFits(box) ? WidgetCell{10, 74, box.width - 20, 26} : WidgetCell{};
 }
 WidgetCell Word::wordRetryCell(WidgetBox box) {
   return wordBoxFits(box) ? widgetRetryCell(box) : WidgetCell{};
@@ -38,7 +38,7 @@ bool Word::layoutWord(const WordWidget& wordValue, WidgetBox box, WordDrawing& o
     constexpr bool context = false;
 #endif
     out.definition = {10, 59, box.width - 20, 15};
-    out.source = {10, context ? 78 : 62, box.width - (wordValue.canLookup ? 100 : 20), 14};
+    out.source = {10, context ? 78 : 62, box.width - 20, 14};
     if (wordValue.canLookup) out.lookup = wordLookupCell(box);
     if (wordValue.stale) out.saved = widgetAgeCell(box, 10, 90);
   } else {

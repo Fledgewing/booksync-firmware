@@ -19,7 +19,8 @@ bool Sync::layoutSync(const SyncWidget& cardValue, WidgetBox box, SyncDrawing& o
   const auto state = syncState(cardValue);
   if (state == TimeCardState::Ready) {
     out.marks[out.count++] = {{10, 30, box.width - 20, 36}, SyncLine::Age};
-    out.marks[out.count++] = {{10, 67, box.width - 20, 13}, cardValue.status.stale ? SyncLine::Stale : SyncLine::Check};
+    out.marks[out.count++] = {{10, 67, cardValue.status.stale ? 94 : box.width - 20, 13}, SyncLine::Check};
+    if (cardValue.status.stale) out.marks[out.count++] = {{110, 67, box.width - 120, 13}, SyncLine::Stale};
   } else
     out.marks[out.count++] = {{10, 28, box.width - 20, 40}, SyncLine::State};
   if ((state == TimeCardState::Ready || state == TimeCardState::Empty || state == TimeCardState::NotSaved) &&

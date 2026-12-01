@@ -102,6 +102,7 @@ class Fixture final : public Library {
     value.percentKnown = true;
     value.percent = approvedWidgetSamples::YearAgoPercent;
     value.stop = approvedWidgetSamples::YearAgoChapter;
+    value.stopIsChapter = true;
     value.pages = 20;
     value.secondsKnown = value.daysKnown = value.stopKnown = scene != 9;
     if (scene == 10) value.seconds = value.days = value.stop = 0;

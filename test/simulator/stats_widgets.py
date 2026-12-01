@@ -56,6 +56,6 @@ with tempfile.TemporaryDirectory(prefix='booksync-stats-widgets-') as directory:
                 assert sum(partial[y * 480 + x] == 0 for y in range(bottom - 13, bottom - 5)
                            for x in range(left, right)) >= 3, 'unknown day must retain its question mark, not look like a saved zero'
 
-        known_best, stale_best = best_row('known', 159), best_row('stale', 145)
+        known_best, stale_best = best_row('known', 159), best_row('stale', 159)
         assert b'\0' in known_best and known_best == stale_best, 'Stale lost the saved best-streak row'
 print(f'BookSync F40w {profile}: twelve states at four chart spans PASS')

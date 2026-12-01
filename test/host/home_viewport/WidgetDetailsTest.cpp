@@ -1,0 +1,41 @@
+#include <gtest/gtest.h>
+#include "booksync/ui/widgets/Battery.h"
+#include "booksync/ui/widgets/Clock.h"
+#include "booksync/ui/widgets/Sync.h"
+#include "booksync/ui/widgets/Word.h"
+using namespace booksync;
+TEST(WidgetDetails, BatteryKeepsCompactGaugeAndBothProvenanceRowsWhenStale) {
+  BatteryWidgetValue v; v.state=StatsCardState::Ready; v.percentageKnown=true;v.percentage=72;v.stale=true;
+  widgets::BatteryDrawing d; ASSERT_TRUE(widgets::Battery::layoutBattery(v,{224,108},d));
+  EXPECT_EQ(d.gauge.width,42);EXPECT_EQ(d.gauge.height,17);
+  EXPECT_GT(d.source.width,0);EXPECT_GT(d.saved.width,0);
+  EXPECT_LE(d.estimate.y+d.estimate.height,d.source.y);
+  EXPECT_LE(d.source.y+d.source.height,d.saved.y);
+}
+TEST(WidgetDetails, ClockAndSyncKeepSourceAlongsideSavedAge) {
+  ClockWidget clock; clock.status.stale=true;clock.status.state=TimeCardState::Ready;
+  clock.reading={ClockEvidence::Synchronized,1795789920,0,{2026,11,27,5,14,32,0}};
+  widgets::TimeDrawing td; ASSERT_TRUE(widgets::Clock::layoutTime(clock,{224,108},td));
+  bool source=false,age=false;
+  for(unsigned n=0;n<td.count;++n){source|=td.marks[n].line==widgets::TimeLine::TimeSource;age|=td.marks[n].line==widgets::TimeLine::Stale;}
+  EXPECT_TRUE(source);EXPECT_TRUE(age);
+  SyncWidget sync;sync.status.bytes=sizeof(sync);sync.status.state=TimeCardState::Ready;sync.status.stale=true;
+  widgets::SyncDrawing sd;ASSERT_TRUE(widgets::Sync::layoutSync(sync,{224,108},sd));source=age=false;
+  for(unsigned n=0;n<sd.count;++n){source|=sd.marks[n].line==widgets::SyncLine::Check;age|=sd.marks[n].line==widgets::SyncLine::Stale;}
+  EXPECT_TRUE(source);EXPECT_TRUE(age);
+}
+TEST(WidgetDetails, WordFooterAndLookupShareTheFullAttributionRow) {
+  WordWidget word; word.state=StatsCardState::Ready;word.revision=1;word.total=1;word.word[0]='A';word.canLookup=true;
+  widgets::WordDrawing d;ASSERT_TRUE(widgets::Word::layoutWord(word,{224,108},d));
+  EXPECT_EQ(d.source.x,10);EXPECT_EQ(d.source.width,204);EXPECT_EQ(d.lookup.x,10);EXPECT_EQ(d.lookup.width,204);
+}
+
+#include "booksync/ui/widgets/QuickControls.h"
+#include "booksync/ui/widgets/YearAgo.h"
+TEST(WidgetDetails, WifiUsesApprovedRefreshSymbolAndChapterDoesNotInventPagePercent) {
+  EXPECT_EQ(widgets::QuickControls::symbolIndex(0),widgets::QuickControls::symbolIndex(2));
+  EXPECT_NE(widgets::QuickControls::symbolIndex(1),widgets::QuickControls::symbolIndex(2));
+  YearAgoWidget value;value.stopKnown=true;value.stopIsChapter=true;value.stop=4;value.pages=20;
+  EXPECT_EQ(widgets::YearAgo::historicalPercent(value),255);
+  value.percentKnown=true;value.percent=42;EXPECT_EQ(widgets::YearAgo::historicalPercent(value),42);
+}

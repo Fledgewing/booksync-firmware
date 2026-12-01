@@ -40,13 +40,13 @@ bool Battery::layoutBattery(const BatteryWidgetValue& batteryValue, WidgetBox bo
   out.expanded = box.spanW ? box.spanW==2 && box.spanH==2 : box.width>=440 && box.height>=216;
   const auto state = batteryValue.bytes ? batteryCardState(batteryValue) : StatsCardState::Unavailable;
   if (state == StatsCardState::Ready) {
-    out.gauge = {10, 37, 50, 25};
-    out.percentageCell = {66, 29, box.width - 76, 35};
+    out.gauge = {10, 40, 42, 17};
+    out.percentageCell = {58, 29, box.width - 68, 35};
     out.estimate = {10, 69, box.width - 20, 14};
     out.source = {10, 86, box.width - 20, 12};
     if (out.expanded) {
-      out.gauge = {10, 45, 50, 25};
-      out.percentageCell = {66, 37, 120, 35};
+      out.gauge = {10, 48, 42, 17};
+      out.percentageCell = {58, 37, 120, 35};
       out.estimate = {10, 86, 180, 36};
       out.source = {10, 125, 180, 12};
       out.details = {210, 34, box.width - 220, 140};
@@ -54,7 +54,10 @@ bool Battery::layoutBattery(const BatteryWidgetValue& batteryValue, WidgetBox bo
     }
     if (batteryValue.stale) {
       out.saved = widgetAgeCell(box);
-      if (!out.expanded) out.source = {};
+      if (!out.expanded) {
+        out.estimate = {10, 61, box.width - 20, 12};
+        out.source = {10, 75, box.width - 20, 11};
+      }
     }
   } else {
     out.message = widgetMessageCell(box, false);

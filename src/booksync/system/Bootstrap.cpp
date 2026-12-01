@@ -1184,7 +1184,7 @@ class ShellActivity final : public Activity {
       renderer.drawRoundedRect(rect.x + c.x, rect.y + c.y, c.width, c.height, 1, 6, true);
       if (selected && focusRow == i)
         renderer.drawRect(rect.x + c.x - 3, rect.y + c.y - 3, c.width + 6, c.height + 6, 2, true);
-      controlSymbol(i, rect.x + c.x + c.width - 17, rect.y + c.y + 4);
+      controlSymbol(widgets::QuickControls::symbolIndex(i), rect.x + c.x + c.width - 17, rect.y + c.y + 4);
       const int top = c.height < 60 ? 8 : 18;
       deviceText(rect, {c.x + 4, c.y + top, c.width - 8, 18}, controlLabel(i), UI_10_FONT_ID, EpdFontFamily::BOLD, true,
                  166);
@@ -1409,7 +1409,7 @@ class ShellActivity final : public Activity {
           std::snprintf(caption, sizeof(caption), tr(STR_HOME_MOON_LIT_FORMAT), unsigned(moon->illumination));
           break;
         case widgets::TimeLine::Next:
-          std::snprintf(caption, sizeof(caption), tr(STR_HOME_MOON_NEXT_FORMAT), moonPhase(moon->nextPhase),
+          std::snprintf(caption, sizeof(caption), tr(STR_HOME_MOON_NEXT_FORMAT), moon->nextPhase == 2 ? tr(STR_HOME_MOON_QUARTER) : moonPhase(moon->nextPhase),
                         unsigned((moon->nextSeconds + 43200) / 86400));
           break;
         case widgets::TimeLine::Stale:
@@ -2707,7 +2707,7 @@ class ShellActivity final : public Activity {
         StrId::STR_MONTH_MAY_SHORT, StrId::STR_MONTH_JUN_SHORT, StrId::STR_MONTH_JUL_SHORT, StrId::STR_MONTH_AUG_SHORT,
         StrId::STR_MONTH_SEP_SHORT, StrId::STR_MONTH_OCT_SHORT, StrId::STR_MONTH_NOV_SHORT, StrId::STR_MONTH_DEC_SHORT};
     if (value->stopKnown)
-      std::snprintf(caption, sizeof(caption), tr(STR_HOME_YEAR_AGO_DATE_STOP_FORMAT), unsigned(value->day),
+      std::snprintf(caption, sizeof(caption), value->stopIsChapter ? tr(STR_HOME_YEAR_AGO_DATE_CHAPTER_FORMAT) : tr(STR_HOME_YEAR_AGO_DATE_STOP_FORMAT), unsigned(value->day),
                     I18N.get(months[value->month - 1]), int(value->year), static_cast<unsigned long>(value->stop));
     else
       std::snprintf(caption, sizeof(caption), tr(STR_HOME_YEAR_AGO_DATE_FORMAT), unsigned(value->day),
@@ -2963,7 +2963,7 @@ class ShellActivity final : public Activity {
         std::snprintf(text, sizeof(text), "%s",
                       card->complete ? tr(STR_HOME_STATS_KNOWN_TIME) : tr(STR_HOME_STATS_PARTIAL));
       if (kind == WidgetKind::Streak)
-        paintStatText(font, r.x + 10, r.y + (card->stale ? 75 : 89) * unit / MainHeight, text, r.width - 20,
+        paintStatText(font, r.x + 10, r.y + 89 * unit / MainHeight, text, r.width - 20,
                       160 * unit / MainHeight);
       else if (card->stale || !card->complete)
         // Saved/partial coverage fits beside the value, retaining the chart's
@@ -2972,7 +2972,7 @@ class ShellActivity final : public Activity {
                       128 * unit / MainHeight);
       if (kind == WidgetKind::Streak && card->stale) {
         std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)card->ageDays);
-        paintStatText(font, r.x + 10, r.y + 91 * unit / MainHeight, text, r.width - 20, 144 * unit / MainHeight);
+        paintStatText(font, r.x + r.width / 2, r.y + 35 * unit / MainHeight, text, r.width / 2 - 10, 128 * unit / MainHeight);
       }
       auto& drawing = statsDrawing;
       widgets::Week weekRenderer;
@@ -3131,10 +3131,10 @@ class ShellActivity final : public Activity {
       return;
     }
     const auto gauge = drawing.gauge;
-    renderer.drawRoundedRect(r.x + gauge.x, r.y + gauge.y, gauge.width - 5, gauge.height, 1, 3, true);
-    renderer.fillRect(r.x + gauge.x + gauge.width - 5, r.y + gauge.y + gauge.height / 3, 4, gauge.height / 3);
+    renderer.drawRect(r.x + gauge.x, r.y + gauge.y, gauge.width - 5, gauge.height, 2, true);
+    renderer.fillRect(r.x + gauge.x + gauge.width - 3, r.y + gauge.y + 5, 3, 7);
     const int fill = (gauge.width - 11) * batteryValue->percentage / 100;
-    if (fill) renderer.fillRect(r.x + gauge.x + 3, r.y + gauge.y + 3, fill, gauge.height - 6);
+    if (fill) renderer.fillRect(r.x + gauge.x + 4, r.y + gauge.y + 4, fill, gauge.height - 8);
     auto& text = batteryTextBuffer;
     std::snprintf(text, sizeof(text), "%u", unsigned(batteryValue->percentage));
     batteryText(r, drawing.percentageCell, text, 331, true, UI_12_FONT_ID);
@@ -3321,14 +3321,14 @@ class ShellActivity final : public Activity {
 #if BOOKSYNC_WIDGET_WORD
       if (wordValue->definition[0])
         wordText(r, drawing.definition, wordValue->definition.data(), 208, false, BOOKSYNC_CAPTION_FONT_ID);
-      wordText(r, drawing.source, wordValue->origin[0] ? wordValue->origin.data() : tr(STR_HOME_WORD_SOURCE), 160);
+      const char* origin = wordValue->origin[0] ? wordValue->origin.data() : tr(STR_HOME_WORD_SOURCE);
 #else
-      wordText(r, drawing.source, tr(STR_HOME_WORD_SOURCE), 160);
+      const char* origin = tr(STR_HOME_WORD_SOURCE);
 #endif
-      if (drawing.lookup.width) {
-        const auto cell = drawing.lookup;
-        wordText(r, {cell.x + 5, drawing.source.y, cell.width - 10, 14}, tr(STR_HOME_WORD_LOOKUP_LINK), 160);
-      }
+      char attribution[160];
+      std::snprintf(attribution, sizeof(attribution), wordValue->canLookup ? tr(STR_HOME_WORD_ORIGIN_LOOKUP_FORMAT) : "%s",
+                    origin, tr(STR_HOME_WORD_LOOKUP_LINK));
+      wordText(r, drawing.source, attribution, 160);
       if (wordValue->stale) {
         char text[64];
         if (wordValue->ageKnown)
@@ -3429,15 +3429,13 @@ class ShellActivity final : public Activity {
     return widgets::Buddy::buddyBoxFits(widgetBox(index)) ? true : false;
   }
   void buddyOwl(Rect r, WidgetCell owl) const {
-    const int stroke = owl.width > 24 ? 2 : 1;
-    static constexpr int8_t outline[][2] = {
-        {4, 7},   {3, 2},  {9, 5},  {10, 5},  {10, 4},  {11, 4},  {12, 4},  {13, 4},  {14, 4},  {14, 5},
-        {15, 5},  {21, 2}, {20, 7}, {21, 10}, {21, 13}, {20, 15}, {20, 17}, {18, 19}, {17, 20}, {15, 21},
-        {12, 21}, {9, 21}, {7, 20}, {6, 19},  {4, 17},  {4, 15},  {3, 13},  {3, 10},  {4, 7}};
+    const int stroke = owl.width > 24 ? 3 : 2;
+    // The approved i-buddy path, sampled before integer device scaling.
+    static constexpr int16_t outline[][2] = {{400,700}, {300,200}, {900,500}, {1000,444}, {1100,411}, {1200,400}, {1300,411}, {1400,444}, {1500,500}, {2100,200}, {2000,700}, {2040,908}, {2061,1100}, {2062,1275}, {2044,1433}, {2007,1575}, {1950,1700}, {1874,1808}, {1778,1900}, {1662,1975}, {1528,2033}, {1374,2075}, {1200,2100}, {1026,2075}, {872,2033}, {738,1975}, {622,1900}, {526,1808}, {450,1700}, {393,1575}, {356,1433}, {338,1275}, {339,1100}, {360,908}, {400,700}};
     const int x = r.x + owl.x, y = r.y + owl.y;
     for (unsigned i = 1; i < sizeof(outline) / sizeof(outline[0]); ++i)
-      renderer.drawLine(x + outline[i - 1][0] * owl.width / 24, y + outline[i - 1][1] * owl.height / 24,
-                        x + outline[i][0] * owl.width / 24, y + outline[i][1] * owl.height / 24, stroke, true);
+      renderer.drawLine(x + outline[i-1][0] * owl.width / 2400, y + outline[i-1][1] * owl.height / 2400,
+                        x + outline[i][0] * owl.width / 2400, y + outline[i][1] * owl.height / 2400, stroke, true);
     renderer.drawLine(x + 6 * owl.width / 24, y + 10 * owl.height / 24, x + 9 * owl.width / 24,
                       y + 10 * owl.height / 24, stroke, true);
     renderer.drawLine(x + 15 * owl.width / 24, y + 10 * owl.height / 24, x + 18 * owl.width / 24,
@@ -3464,10 +3462,10 @@ class ShellActivity final : public Activity {
       char text[96];
       if (buddyValue->seconds < 60)
         std::snprintf(text, sizeof(text), "%s",
-                      buddyValue->stale ? tr(STR_HOME_BUDDY_SAVED_SUBMINUTE) : tr(STR_HOME_BUDDY_SUBMINUTE));
+                      tr(STR_HOME_BUDDY_SUBMINUTE));
       else
         std::snprintf(text, sizeof(text),
-                      buddyValue->stale ? tr(STR_HOME_BUDDY_SAVED_FORMAT) : tr(STR_HOME_BUDDY_MINUTES_FORMAT),
+                      tr(STR_HOME_BUDDY_MINUTES_FORMAT),
                       static_cast<unsigned long>(buddyValue->seconds / 60));
       buddyCaption(r, drawing.time, text, 160);
       if (buddyValue->stale) {

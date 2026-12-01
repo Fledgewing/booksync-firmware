@@ -223,7 +223,7 @@ TEST(StatsDrawing, ApprovedStreakDotsSpanTheCardAndLeaveBestBelow) {
   EXPECT_EQ(drawing.marks.front().y, 74);
   card.stale = true;
   ASSERT_TRUE(widgets::Streak::layoutStats(card, {224, 108, 18, false, false}, drawing));
-  EXPECT_EQ(drawing.marks.front().y, 60);
+  EXPECT_EQ(drawing.marks.front().y, 74);
   card.stale = false;
   card.days[3] = {60, true};
   ASSERT_TRUE(widgets::Week::layoutStats(card, {224, 108, 18, false, false}, drawing));

@@ -1,4 +1,4 @@
-add_executable(BookSyncHomeViewportTest HomeViewportTest.cpp WidgetCopyTest.cpp WidgetFocusTest.cpp WidgetChromeTest.cpp WidgetChromeLayoutsTest.cpp
+add_executable(BookSyncHomeViewportTest HomeViewportTest.cpp WidgetCopyTest.cpp WidgetFocusTest.cpp WidgetChromeTest.cpp WidgetChromeLayoutsTest.cpp WidgetDetailsTest.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Battery.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Word.cpp
   ${REPO_ROOT}/src/booksync/ui/widgets/Buddy.cpp

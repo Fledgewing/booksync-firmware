@@ -1844,3 +1844,8 @@ STR_HOME_EDITOR_KEEP_HINT: "Previous / Next: focus · Select: choose · Back: ke
 STR_HOME_EDITOR_ERROR_HINT: "Select / Back: Home widgets"
 STR_HOME_TODAY_NOT_SAVED: "Today is not saved yet."
 STR_HOME_EDITOR_CONTINUE: "Continue reading"
+
+STR_HOME_WORD_ORIGIN_LOOKUP_FORMAT: "%s · %s"
+
+STR_HOME_YEAR_AGO_DATE_CHAPTER_FORMAT: "%u %s %d · Stopped at Chapter %lu"
+STR_HOME_MOON_QUARTER: "Quarter"
