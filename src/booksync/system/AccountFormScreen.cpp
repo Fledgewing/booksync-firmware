@@ -38,19 +38,16 @@ class AccountFormActivity final : public Activity {
   bool qrReady = false, shifted = false, symbols = false, expandedKeys = false;
   uint8_t control = 0;
   kit::Frame presentation() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
-  int formContentTop() const {
+  kit::Flow contentFlow() const {
     const auto f = presentation();
-    return f.content().y + f.unit(26);
+    const auto scene = form.view().scene;
+    const bool hasRows = scene == AccountScene::Out || scene == AccountScene::In || scene == AccountScene::Limited ||
+                         scene == AccountScene::Manual;
+    return kit::flow(renderer, f, title(), body(), hasRows ? 3 : 0);
   }
-  int bodyTop() const {
-    const auto f = presentation();
-    return formContentTop() + kit::paragraphHeight(renderer, f, f.content().width, title(), kit::Type::Title) +
-           f.unit(16);
-  }
-  int detailsTop() const {
-    const auto f = presentation();
-    return bodyTop() + kit::paragraphHeight(renderer, f, f.content().width, body()) + f.unit(22);
-  }
+  int formContentTop() const { return contentFlow().titleY; }
+  int bodyTop() const { return contentFlow().bodyY; }
+  int detailsTop() const { return contentFlow().rowsY; }
   Rect keyboardBounds() const {
     const auto f = presentation();
     const int height = f.unit(expandedKeys ? 172 : 118);
@@ -63,14 +60,9 @@ class AccountFormActivity final : public Activity {
     return f.row(detailsTop() + index * f.unit(62));
   }
   int actionTop() const {
-    const auto f = presentation();
     const auto scene = form.view().scene;
-    int y = detailsTop();
-    if (scene == AccountScene::Out || scene == AccountScene::In || scene == AccountScene::Limited ||
-        scene == AccountScene::Manual)
-      y += f.unit(186 + 22);
-    if (scene == AccountScene::Phone && form.view().link[0]) y = linkTop() + linkHeight() + f.unit(22);
-    return y;
+    if (scene == AccountScene::Phone && form.view().link[0]) return linkTop() + linkHeight() + presentation().unit(22);
+    return contentFlow().actionsY;
   }
   int qrScale() const { return std::strlen(form.view().link.data()) > 128 ? 1 : 3; }
   int qrTop() const { return detailsTop(); }
@@ -387,16 +379,17 @@ class AccountFormActivity final : public Activity {
                  false, control >= 5 && form.field() == i);
       }
       if (f.touch) {
-        const int y = keyboardBounds().y - f.unit(12);
+        const int y = keyboardBounds().y - f.unit(13);
         renderer.drawLine(f.area.x, y, f.area.x + f.area.width - 1, y);
       }
       for (uint8_t i = 0; i < keyCount(); ++i) {
         const auto r = keyBounds(i);
         const auto* key = keyAt(i);
-        renderer.drawRoundedRect(r.x, r.y, r.width, r.height, control == i + 5 ? 2 : 1, f.unit(5), true);
-        if (!f.touch && !expandedKeys && i == 0 && control == 0)
-          renderer.drawRoundedRect(r.x - f.unit(3), r.y - f.unit(3), r.width + f.unit(6), r.height + f.unit(6), 2,
-                                   f.unit(5), true);
+        renderer.drawRoundedRect(r.x, r.y, r.width, r.height, expandedKeys && control == i + 5 ? 2 : 1, f.unit(5),
+                                 true);
+        if (!f.touch && !expandedKeys && (control == i + 5 || (i == 0 && control == 0)))
+          renderer.drawRoundedRect(r.x - f.unit(5), r.y - f.unit(5), r.width + f.unit(10), r.height + f.unit(10), 3,
+                                   f.unit(10), true);
         if (!expandedKeys && (i == 19 || i == 29)) {
           const int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
           if (i == 29) {

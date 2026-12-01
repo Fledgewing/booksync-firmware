@@ -270,3 +270,22 @@ and entering admission. A small RenderLock-guarded presentation fence records
 only two IDs, the scene and visibility; no view copy, allocation or framebuffer
 is added. Headless work is unaffected. The live Busy check now also rejects any
 retained editable field or keyboard target, rather than trusting service state.
+
+## Stacked shared typography follow-up
+
+This branch is rebased onto unmerged #130, pinned at
+`edfb5e60069af71790bc743aa3d71559270253e4`. The footer resolution retains both
+#130's selected-caption-face width measurement and this branch's room for the
+complete button hint. Account forms now use the shared `Flow` rather than the
+old duplicated 26px title offset. The touch keyboard divider includes its CSS
+border pixel, and the local button-keyboard focus outline follows the specimen's
+3px outline with 2px separation. Input and sign-in controllers are unchanged.
+
+The refreshed gallery compares the exact #130 base to this account branch,
+against the same pinned Orbify source and unchanged #129 tool. Strict review
+ignores font face and metric differences only. Other visible differences stay
+reported, including the absent mockup approval annotation, shared row-rule and
+action-focus rendering, and the X3 physical viewport. These are not newly
+approved deviations. Phone, waiting and extra-step production routes remain
+blocked on the same server contract decision. Earlier seven-match claims are
+historical and do not establish a strict full-row match for this stacked head.
