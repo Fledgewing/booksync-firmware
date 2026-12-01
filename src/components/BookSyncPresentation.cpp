@@ -75,7 +75,8 @@ unsigned prefix(const GfxRenderer& r, int id, const char* label, char (&out)[128
 void setGeometrySink(GeometrySink sink) { geometrySink = sink; }
 #endif
 EpdFontFamily::Style weight(Type type) {
-  return type == Type::Body || type == Type::Value || type == Type::Caption || type == Type::Serif
+  return type == Type::Body || type == Type::Value || type == Type::Caption || type == Type::CoverCaption ||
+                 type == Type::Serif
              ? EpdFontFamily::REGULAR
              : EpdFontFamily::BOLD;
 }
@@ -128,6 +129,8 @@ int font(Type type, bool textDevice) {
       return BOOKSYNC_BACK_FONT_ID;
     case Type::SurfaceButton:
       return BOOKSYNC_SURFACE_BUTTON_FONT_ID;
+    case Type::CoverCaption:
+      return BOOKSYNC_COVER_CAPTION_FONT_ID;
     case Type::WidgetLabel:
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
       return BOOKSYNC_LABEL_FONT_ID;
@@ -192,7 +195,7 @@ int lineHeight(Type type, bool textDevice) {
     case Type::Title: return textDevice ? 30 : 33;
     case Type::Dialog: return 28;
     case Type::Body: case Type::Serif: return 26;
-    case Type::Caption: case Type::Section: return 16;
+    case Type::Caption: case Type::CoverCaption: case Type::Section: return 16;
     case Type::Label: return 22;
     case Type::Button: return 21;
     case Type::Back: case Type::Value: case Type::SurfaceButton: return 18;

@@ -111,3 +111,18 @@ classified Label as Regular is removed. Screen-specific title/action calls
 keep their explicit bold selection and metadata stays regular. Font weight
 is now checked on every pair; only face/glyph shape is exempt. Final evidence
 is in `weights-sheets/` and the hash-bound gallery reviews.
+
+The weight audit found three real differing rows before the source fix:
+`series-count` and `series-count-invalid` used a bold numbers-only face for
+CSS Regular 400 entry values; `series-group-context` used Regular 400 for
+CSS Medium 500 cover captions (12px Pro/Classic, 15px X3 text rows). Chromium
+CDP resolves the latter to HelveticaNeue-Medium. Both now have their own
+correct source weights. Number entry is centered by actual ink bounds; totals
+keep the existing bold face. No shared #130 role is overridden.
+
+The new digit face is numeric-only. The caption faces reuse the copy-derived
+subset. All data and font/family descriptors are static; one bounded renderer
+map entry is added at startup, with no per-paint allocation or new framebuffer.
+The C3 links only its compact 15px face; S3 links only the 12px caption face.
+Source-weight/coverage tests and all three physical reserve checks cover this
+addition. Reader font assets and settings are unchanged.

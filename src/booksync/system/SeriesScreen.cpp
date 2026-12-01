@@ -792,9 +792,11 @@ class SeriesActivity final : public Activity {
                         field.height + seriesScale(10), 2, true);
 #endif
       const int numberWidth = renderer.getTextWidth(SERIES_NUMBER_FONT_ID, series_.countText());
-      text(Rect{field.x + (field.width - numberWidth) / 2, field.y + seriesScale(10), numberWidth,
+      const auto numberInk = renderer.getTextVerticalBounds(SERIES_NUMBER_FONT_ID, series_.countText());
+      text(Rect{field.x + (field.width - numberWidth) / 2,
+                field.y + (field.height - numberInk.top - numberInk.bottom) / 2, numberWidth,
                 renderer.getLineHeight(SERIES_NUMBER_FONT_ID)},
-           series_.countText(), true, SERIES_NUMBER_FONT_ID);
+           series_.countText(), false, SERIES_NUMBER_FONT_ID);
 #if CROSSINK_APP_CAP_TOUCH
       renderer.drawLine(r.x, bottom() - seriesScale(231), r.x + r.width - 1, bottom() - seriesScale(231));
       static const char* digits[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", nullptr, "0", nullptr};

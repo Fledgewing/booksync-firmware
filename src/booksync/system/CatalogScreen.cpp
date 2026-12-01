@@ -663,14 +663,14 @@ class CatalogActivity final : public Activity {
         const auto& book = catalog_->catalogGroupPreview(group, item);
         if (f.textDevice) {
           const Rect row{header.x, previewTop + item * f.unit(39), inner, f.unit(39)};
-          kit::text(renderer, f, row, bookTitle(book), kit::Type::Value);
+          kit::text(renderer, f, row, bookTitle(book), kit::Type::CoverCaption);
           renderer.drawLine(row.x, row.y + row.height - 1, row.x + row.width, row.y + row.height - 1);
           hit(row, group * 4 + item, 7);
         } else {
           const Rect cover{header.x + item * (coverWidth + gap), previewTop, coverWidth, coverHeight};
           paintCatalogCover(cover, book, group * 4 + item);
           kit::text(renderer, f, Rect{cover.x, cover.y + cover.height + f.unit(4), cover.width, f.unit(16)},
-                    bookTitle(book), kit::Type::Caption);
+                    bookTitle(book), kit::Type::CoverCaption);
           hit(Rect{cover.x, cover.y, cover.width, cover.height + f.unit(24)}, group * 4 + item, 7);
         }
       }
