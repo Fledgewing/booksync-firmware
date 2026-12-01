@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """B3 through the production Library, admitted worker, F32, renderer and input.
-Only transport and flash hardware are synthetic; reboot uses a fresh process.
+Live flow uses synthetic transport/flash; reboot uses a fresh process.
+Supplemental percentage samples are explicitly render-only.
 """
 from pathlib import Path
 import os,sys,subprocess,tempfile,json,hashlib
@@ -32,7 +33,7 @@ for mode in modes:
     percent,x,y,w,h=map(int,[fields[3],*fields[5:]])
     with Image.open(sample) as image:
      pixels=image.load();inside=[pixels[px,y+h//2] for px in range(x+2,x+w-2)]
-     fill=(w-4)*percent//100
+     fill=max(0,min(w-4,w*percent//100-2))
      assert inside==[0]*fill+[255]*(w-4-fill),(sample,percent,fill)
     samples.append(dict(path=sample.name,percent=percent,filled_pixels=fill,interior_pixels=w-4,
                         kind='render-only; Library progress unchanged',sha256=hashlib.sha256(sample.read_bytes()).hexdigest()))

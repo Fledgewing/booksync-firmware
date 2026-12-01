@@ -241,7 +241,8 @@ class UpdateActivity final : public Activity {
       kit::text(renderer, f, Rect(c.x, rowsY, c.width, f.unit(39)), percent, kit::Type::SurfaceTitle);
       const int y = rowsY + f.unit(progressBarOffset), h = f.unit(progressBarHeight);
       renderer.drawRect(c.x, y, c.width, h, true);
-      renderer.fillRect(c.x + 2, y + 2, std::max(0, (c.width - 4) * int(progress) / 100), std::max(0, h - 4), true);
+      // The filled portion meets the outline, as in CSS; no white inset halo.
+      renderer.fillRect(c.x, y, c.width * int(progress) / 100, h, true);
     }
     if (panel.updateMenu()) {
       for (unsigned i = 0; i < buttons.count; ++i) {
