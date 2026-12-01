@@ -18,6 +18,8 @@
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
 
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
+- Match Home widget unit sizes, chart captions, provenance, quote/calendar artwork, Buddy message legibility and Light state copy to their approved specimens.
+
 - Align Home achievement captions and glyph metadata with their specimens; use shared semibold and regular widget roles for labels, values, excerpts and Home status time.
 
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.

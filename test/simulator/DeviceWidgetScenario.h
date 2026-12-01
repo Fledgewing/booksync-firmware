@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -189,6 +190,10 @@ inline bool tick() {
     LOG_INF("BST", "BookSync Light/Controls PASS: scenes=%u host=%u projection-alloc=0 paint-queries=0", scene,
             unsigned(sizeof(WidgetHost)));
     std::fflush(nullptr);
+    if (!fixture.page.textOnly) {
+      widgetActionReference(output, "specimen-role.pgm", "No frontlight", BookSyncPresentation::Type::Body, 284, true);
+      widgetActionReference(output, "off-copy.pgm", "Light off · 0%", BookSyncPresentation::Type::Caption, 224);
+    }
     std::_Exit(0);
   }
   return true;

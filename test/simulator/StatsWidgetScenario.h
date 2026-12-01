@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -169,6 +170,9 @@ inline bool tick() {
     }
     LOG_INF("BSW", "BookSync F40w week/streak PASS: twelve states at four sizes, one batch, X3 off");
     std::fflush(nullptr);
+    if (!fixture.page.textOnly)
+      widgetActionReference(output, "specimen-role.pgm", "days",
+                            BookSyncPresentation::Type::Value, 256, false);
     std::_Exit(0);
   }
   return true;

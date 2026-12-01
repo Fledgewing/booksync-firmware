@@ -11,10 +11,10 @@ extern GfxRenderer renderer;
 // compact-caption adapter. Compare normalized ink to catch a 700 override.
 inline void widgetActionReference(const char* output, const char* name, const char* label,
                                   BookSyncPresentation::Type role = BookSyncPresentation::Type::WidgetAction,
-                                  int scale = 256) {
+                                  int scale = 256, bool forceBold = false) {
   renderer.clearScreen();
   const int font = BookSyncPresentation::font(role);
-  const auto style = BookSyncPresentation::weight(role);
+  const auto style = forceBold ? EpdFontFamily::BOLD : BookSyncPresentation::weight(role);
   int pen = 2;
   const auto* cursor = reinterpret_cast<const uint8_t*>(label);
   while (const uint32_t cp = utf8NextCodepoint(&cursor))

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include "ApprovedWidgetSamples.h"
 #include "BatteryWidgetScenario.h"
 #include "BookListScenario.h"
@@ -264,6 +265,11 @@ inline bool tick() {
   if (++scene == 3) {
     LOG_INF("BSW", "BookSync Home parity PASS: independent first-page specimens and real paging");
     std::fflush(nullptr);
+    for (const auto* unit : {"days", "min", "ago", "left"}) {
+      char name[32];
+      std::snprintf(name, sizeof(name), "%s.reference", unit);
+      widgetActionReference(output, name, unit, BookSyncPresentation::Type::Value);
+    }
     std::_Exit(0);
   }
   return true;

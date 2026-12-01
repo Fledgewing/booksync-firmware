@@ -59,3 +59,8 @@ with tempfile.TemporaryDirectory(prefix='booksync-stats-widgets-') as directory:
         known_best, stale_best = best_row('known', 159), best_row('stale', 159)
         assert b'\0' in known_best and known_best == stale_best, 'Stale lost the saved best-streak row'
 print(f'BookSync F40w {profile}: twelve states at four chart spans PASS')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known', 'stale'):
+        assert_widget_action(out/(scene+'.pgm'), (280, 117, 375, 138), out/'specimen-role.pgm')

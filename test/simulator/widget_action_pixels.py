@@ -1,4 +1,4 @@
-"""Compare actual widget-label ink with the shared 600 reference face."""
+"""Compare actual widget ink with its independently painted shared role and scale."""
 def shape(path, box):
     header, size, maximum, data = path.read_bytes().split(b'\n', 3)
     width, height = map(int, size.split())
@@ -8,7 +8,7 @@ def shape(path, box):
     left, top = min(x for x,y in ink), min(y for x,y in ink)
     return {(x-left,y-top) for x,y in ink}
 def assert_widget_action(path, box, reference):
-    assert shape(path,box)==shape(reference,(0,0,456,96)), (path, 'widget action must use shared 600 role')
+    assert shape(path,box)==shape(reference,(0,0,456,96)), (path, 'widget ink must use the expected shared role and pixel size')
 
 def assert_widget_prefix(path,box,reference):
     expected=shape(reference,(0,0,456,96))

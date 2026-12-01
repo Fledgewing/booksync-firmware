@@ -3,3 +3,5 @@
 #   --manifest src/components/icons/widgetIcons.manifest \
 #   --sizes 13,21 --out src/components/icons/widgetIcons.h
 circular-refresh
+quote-hooks
+calendar-days

@@ -69,3 +69,14 @@ if profile == 'x4-pro-simulator':
     ready = (out / 'known.pgm').read_bytes().split(b'\n', 3)[3]
     stale = (out / 'stale.pgm').read_bytes().split(b'\n', 3)[3]
     assert all(ready[y*480+x] == stale[y*480+x] for y in range(216,275) for x in range(22,226)), 'Saved age moved or resized the Light controls/meter'
+
+if profile == 'x4-classic-simulator':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known', 'stale'):
+        assert_widget_action(out/(scene+'-light-focused.pgm'), (22,224,220,252), out/'specimen-role.pgm')
+# State body copy is literal, independent of the annotation heading/prose.
+assert 'STR_HOME_LIGHT_OFF_LEVEL: "Light off · 0%"' in (root/'lib/I18n/translations/english.yaml').read_text()
+
+if profile == 'x4-pro-simulator':
+    from widget_action_pixels import assert_widget_action
+    assert_widget_action(out/'off.pgm', (22,276,220,292), out/'off-copy.pgm')

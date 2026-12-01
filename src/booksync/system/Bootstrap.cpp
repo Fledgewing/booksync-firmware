@@ -559,11 +559,7 @@ class ShellActivity final : public Activity {
     const bool fitted = value ? widgets::Highlight::layoutHighlight(*value, widgetBox(index), drawing) : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
     highlightLine(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_HIGHLIGHT), true, UI_10_FONT_ID, false, 192);
-    const int iconX = rect.x + rect.width - 25, iconY = rect.y + 8;
-    for (int n = 0; n < 2; ++n) {
-      renderer.drawRect(iconX + n * 8, iconY, 5, 6, 1, true);
-      renderer.drawLine(iconX + n * 8 + 4, iconY + 6, iconX + n * 8 + 1, iconY + 10);
-    }
+    paintWidgetIcon(icon_quote_hooks_21, rect.x + rect.width - 31, rect.y + 6);
     if (!fitted) {
       highlightLine(rect, {10, 31, rect.width - 20, 18},
                     value ? tr(STR_HOME_WIDGET_SMALL_TILE) : tr(STR_HOME_NOT_SAVED));
@@ -1082,8 +1078,8 @@ class ShellActivity final : public Activity {
         constexpr int scale = 331;  // 31 px from the native 24 px sans family.
         const int width = renderer.getTextWidth(UI_12_FONT_ID, text, EpdFontFamily::BOLD) * scale / 256;
         paintTimeText(rect, c, text, UI_12_FONT_ID, scale, true);
-        paintTimeText(rect, {c.x + width + 5, c.y + 16, c.width - width - 5, 18}, tr(STR_HOME_SYNC_AGO), SMALL_FONT_ID,
-                      224);
+        paintTimeText(rect, {c.x + width + 5, c.y + 16, c.width - width - 5, 18}, tr(STR_HOME_SYNC_AGO),
+                      BOOKSYNC_VALUE_FONT_ID, 256);
       } else {
         const int scale = mark.line == widgets::SyncLine::Title    ? 192
                           : mark.line == widgets::SyncLine::Action ? 154
@@ -1241,8 +1237,8 @@ class ShellActivity final : public Activity {
     };
     if (state != TimeCardState::Ready && state != TimeCardState::Off) {
       if (state == TimeCardState::Unsupported && value->hardwareAbsent) {
-        deviceText(rect, {10, 40, rect.width - 20, 25}, tr(STR_HOME_LIGHT_NONE), UI_10_FONT_ID, EpdFontFamily::BOLD,
-                   false, 256);
+        deviceText(rect, {10, 40, rect.width - 20, 25}, tr(STR_HOME_LIGHT_NONE), BOOKSYNC_BODY_FONT_ID,
+                   EpdFontFamily::BOLD, false, 284);  // Specimen 20px / existing 18px Body, bold.
         deviceText(rect, {10, 72, rect.width - 20, 17}, tr(STR_HOME_LIGHT_READER), SMALL_FONT_ID,
                    EpdFontFamily::REGULAR, false, 192);
       } else
@@ -1285,7 +1281,7 @@ class ShellActivity final : public Activity {
     const int fill = (meter.width - 2) * value->level / 100;
     if (fill) renderer.fillRect(rect.x + meter.x + 1, rect.y + meter.y + 1, fill, meter.height - 2);
     if (state == TimeCardState::Off && !value->status.stale)
-      deviceText(rect, widgetAgeCell(widgetBox(index)), tr(STR_HOME_LIGHT_OFF));
+      deviceText(rect, widgetAgeCell(widgetBox(index)), tr(STR_HOME_LIGHT_OFF_LEVEL));
     paintAge();
   }
   void paintTimeWidget(uint8_t index, Rect rect, bool selected) const {
@@ -2422,7 +2418,7 @@ class ShellActivity final : public Activity {
                     128 * unit / 108);
       paintStatText(UI_10_FONT_ID, r.x + rightX, r.y + 64 * unit / 108, tr(STR_HOME_STATS_SAVED_HISTORY), rightWidth,
                     128 * unit / 108);
-      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 89 * unit / 108, tr(STR_HOME_STATS_PAGE_VISITS_READER), r.width - 20,
+      paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 84 * unit / 108, tr(STR_HOME_STATS_PAGE_VISITS_READER), r.width - 20,
                     128 * unit / 108);
       if (statsValue.stale) {
         std::snprintf(age, sizeof(age), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
@@ -2440,9 +2436,9 @@ class ShellActivity final : public Activity {
     const int numberWidth = std::min(
         r.width * 2 / 3, renderer.getTextWidth(UI_12_FONT_ID, number, EpdFontFamily::BOLD) * numberScale / 256);
     paintStatText(UI_12_FONT_ID, r.x + 10, r.y + positions.numberY, number, r.width * 2 / 3, numberScale);
-    paintStatText(UI_10_FONT_ID, r.x + 16 + numberWidth, r.y + positions.numberY + 10 * unit / 108,
+    paintStatText(BOOKSYNC_VALUE_FONT_ID, r.x + 16 + numberWidth, r.y + positions.numberY + 17 * unit / 108,
                   todayTile ? tr(STR_HOME_STATS_MIN) : tr(STR_HOME_STATS_TODAY_LABEL), r.width - numberWidth - 26,
-                  scale);
+                  256 * unit / 108);
     if (todayTile) {
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + positions.captionY,
                     statsValue.source == StatsCardSource::Account ? tr(STR_HOME_STATS_ACCOUNT_TIME)
@@ -2490,7 +2486,10 @@ class ShellActivity final : public Activity {
       std::snprintf(text, sizeof(text), "?");
     paintStatText(UI_12_FONT_ID, r.x + 10, r.y + 28 * unit / 108, text, r.width / 2 - 16, 224 * unit / 108, true);
     std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_AFTER18_FORMAT), unsigned(hours->after18));
-    paintStatText(UI_10_FONT_ID, r.x + r.width / 2, r.y + 38 * unit / 108, text, r.width / 2 - 10, 128 * unit / 108);
+    const int shareScale = 192 * unit / 108;  // 9px specimen caption.
+    const int shareWidth = renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, text) * shareScale / 256;
+    paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width - 10 - shareWidth, r.y + 44 * unit / 108,
+                  text, shareWidth + 2, shareScale);
     const auto baseline = widgets::When::baseline(widgetBox(index), card.stale);
     renderer.drawLine(r.x + baseline.x, r.y + baseline.y, r.x + baseline.x + baseline.width - 1, r.y + baseline.y);
     widgets::StatsMark mark;
@@ -2508,7 +2507,7 @@ class ShellActivity final : public Activity {
         renderer.drawLine(x, y, x + mark.width, y);
       if (hour % 6 == 0) {
         std::snprintf(text, sizeof(text), "%02u", hour);
-        paintStatText(UI_10_FONT_ID, x, r.y + 90 * unit / 108, text, 24 * unit / 108, datedCaptionCell);
+        paintStatText(UI_10_FONT_ID, x, r.y + 93 * unit / 108, text, 24 * unit / 108, datedCaptionCell);
       }
     }
     if (card.stale) {
@@ -2592,10 +2591,14 @@ class ShellActivity final : public Activity {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_FORECAST_HOURS_FORMAT), (unsigned long long)card.hours);
     else
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_FORECAST_MINUTES_FORMAT), unsigned(card.minutes));
-    const int numberWidth = std::min(r.width * 2 / 3, renderer.getTextWidth(UI_12_FONT_ID, text) * unit / 108);
+    // Keep the specimen's 44px value slot even when the retained numeral
+    // face is narrower. Longer values still advance the unit normally.
+    const int numberWidth = std::min(
+        r.width * 2 / 3,
+        std::max(44 * unit / 108, renderer.getTextWidth(UI_12_FONT_ID, text, EpdFontFamily::BOLD) * unit / 108));
     paintStatText(UI_12_FONT_ID, r.x + 10, r.y + positions.numberY, text, r.width * 2 / 3, 256 * unit / 108);
-    paintStatText(UI_10_FONT_ID, r.x + 16 + numberWidth, r.y + positions.numberY + 10 * unit / 108,
-                  tr(STR_HOME_STATS_LEFT), r.width - numberWidth - 26, 224 * unit / 108);
+    paintStatText(BOOKSYNC_VALUE_FONT_ID, r.x + 16 + numberWidth, r.y + positions.numberY + 15 * unit / 108,
+                  tr(STR_HOME_STATS_LEFT), r.width - numberWidth - 26, 256 * unit / 108);
     if (detail->dateKnown && detail->month >= 1 && detail->month <= 12 && detail->day >= 1 && detail->day <= 31) {
       static constexpr StrId weekdays[] = {StrId::STR_HOME_STATS_SUNDAY,   StrId::STR_HOME_STATS_MONDAY,
                                            StrId::STR_HOME_STATS_TUESDAY,  StrId::STR_HOME_STATS_WEDNESDAY,
@@ -2680,11 +2683,7 @@ class ShellActivity final : public Activity {
     const bool fitted = value ? widgets::YearAgo::layoutDated(*value, widgetBox(index), d) : false;
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, 1, 8, true);
     datedText(rect, {10, 6, rect.width - 42, 18}, tr(STR_HOME_YEAR_AGO), UI_10_FONT_ID, 192, true);
-    const int ix = rect.x + rect.width - 25, iy = rect.y + 8;
-    renderer.drawRect(ix, iy + 2, 17, 16, 1, true);
-    renderer.drawLine(ix, iy + 7, ix + 17, iy + 7);
-    renderer.drawLine(ix + 4, iy, ix + 4, iy + 5);
-    renderer.drawLine(ix + 12, iy, ix + 12, iy + 5);
+    paintWidgetIcon(icon_calendar_days_21, rect.x + rect.width - 31, rect.y + 6);
     if (!fitted) {
       datedText(rect, {10, 32, rect.width - 20, 40}, tr(STR_HOME_YEAR_AGO_SMALL), SMALL_FONT_ID, 224);
       return;
@@ -2987,9 +2986,9 @@ class ShellActivity final : public Activity {
         const int numberWidth =
             std::min(r.width * 2 / 3, renderer.getTextWidth(UI_12_FONT_ID, text) * unit / MainHeight);
         paintStatText(UI_12_FONT_ID, r.x + 10, r.y + numberY, text, r.width * 2 / 3, 256 * unit / MainHeight);
-        paintStatText(font, r.x + 16 + numberWidth, r.y + numberY + 10 * unit / MainHeight,
+        paintStatText(BOOKSYNC_VALUE_FONT_ID, r.x + 16 + numberWidth, r.y + numberY + 17 * unit / MainHeight,
                       card->value.value == 1 ? tr(STR_STATS_DAY) : tr(STR_STATS_DAYS), r.width - numberWidth - 26,
-                      smallScale);
+                      256 * unit / MainHeight);
       }
       if (kind == WidgetKind::Streak) {
         if (card->best.known)
@@ -3505,7 +3504,7 @@ class ShellActivity final : public Activity {
     const auto state = buddyValue ? widgets::Buddy::buddyState(*buddyValue) : StatsCardState::Unavailable;
     if (state == StatsCardState::Ready) {
       buddyOwl(r, drawing.owl);
-      buddyText(r, drawing.message, tr(STR_HOME_BUDDY_MESSAGE), 128, true, UI_12_FONT_ID);
+      buddyText(r, drawing.message, tr(STR_HOME_BUDDY_MESSAGE), 224, true, BOOKSYNC_LABEL_FONT_ID);
       char text[96];
       if (buddyValue->seconds < 60)
         std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_BUDDY_SUBMINUTE));

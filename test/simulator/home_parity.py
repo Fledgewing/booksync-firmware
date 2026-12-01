@@ -38,3 +38,17 @@ for scene in ('home', 'library', 'stats'):
 home = (out / 'overview-home.pgm').read_bytes().split(b'\n', 3)[3]
 for x, filled in zip((27, 59, 91, 124, 156, 188, 220), (False, False, True, True, True, True, True)):
     assert (home[381 * 480 + x] < 128) == filled, ('approved streak sequence', x, profile)
+
+from widget_action_pixels import assert_widget_action
+for scene, unit, box in (
+    ('home','days',(48,344,140,368)),
+    ('home','ago',(302,463,365,486)),
+    ('stats','days',(280,578,350,600)),
+    ('stats','min',(300,691,370,714)),
+    ('stats','left',(68,578,125,598)),
+):
+    assert_widget_action(out/('overview-'+scene+'.pgm'), box, out/(unit+'.reference'))
+stats=(out/'overview-stats.pgm').read_bytes().split(b'\n',3)[3]
+assert all(stats[393*480+x]<128 for x in range(22,225)), 'Composed When chart lost its specimen baseline'
+provenance=[y for y in range(732,750) for x in range(22,225) if stats[y*480+x]<128]
+assert provenance and min(provenance)==737, 'Composed Pages provenance drifted'

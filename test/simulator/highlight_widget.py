@@ -43,3 +43,8 @@ if profile != 'simulator-X3':
     from widget_action_pixels import assert_widget_prefix
     for scene in ('known', 'stale'):
         assert_widget_prefix(out/(scene+'.pgm'), (22,99,150,120), out/'quote.reference')
+
+if profile != 'simulator-X3':
+    from approved_widget_art_pixels import assert_approved_art
+    for scene in ('known', 'stale', 'empty', 'off', 'unsupported', 'oversize'):
+        assert_approved_art(out/(scene+'.pgm'), 437, 76, 'quote')

@@ -33,3 +33,14 @@ if profile != 'simulator-X3':
         assert all(pixels[y*480+361] == 0 for y in range(102,148)), 'Pages divider must span both count/caption lines at the approved column boundary'
         assert all(pixels[y*480+360] == 255 for y in range(102,148)), 'Pages divider must remain a single rule with a clear gutter'
         assert any(pixels[y*480+x] == 0 for y in range(104,136) for x in range(372,458)), 'Saved history belongs beside today'
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known', 'stale'):
+        assert_widget_action(out/(scene+'.pgm'), (65, 111, 150, 134), out/'specimen-role.pgm')
+
+if profile != 'simulator-X3':
+    for scene in ('known', 'stale'):
+        data=(out/(scene+'.pgm')).read_bytes().split(b'\n',3)[3]
+        ink=[y-70 for y in range(150,169) for x in range(255,458) if data[y*480+x]<128]
+        assert ink and min(ink)==87, 'Pages provenance must start at specimen card y87'

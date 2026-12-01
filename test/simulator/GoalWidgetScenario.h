@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -201,7 +202,10 @@ inline bool tick() {
       if (!fixture.selectedLast) std::_Exit(8);
       LOG_INF("BSW", "BookSync F40w goal/forecast PASS: twelve states, one batch, X3 off, Add last entry");
       std::fflush(nullptr);
-      std::_Exit(0);
+    if (!fixture.page.textOnly)
+      widgetActionReference(output, "specimen-role.pgm", "left",
+                            BookSyncPresentation::Type::Value, 256, false);
+    std::_Exit(0);
     }
   }
   if (frame < (scene == 11 && !fixture.page.textOnly ? 60u : 35u)) return true;
@@ -238,6 +242,9 @@ inline bool tick() {
   if (++scene == 12) {
     LOG_INF("BSW", "BookSync F40w goal/forecast PASS: twelve states, one batch, X3 off");
     std::fflush(nullptr);
+    if (!fixture.page.textOnly)
+      widgetActionReference(output, "specimen-role.pgm", "left",
+                            BookSyncPresentation::Type::Value, 256, false);
     std::_Exit(0);
   }
   return true;

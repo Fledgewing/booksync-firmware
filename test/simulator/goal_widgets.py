@@ -23,3 +23,14 @@ with tempfile.TemporaryDirectory(prefix='booksync-goal-widgets-') as directory:
     for scene in ('known', 'empty', 'not-saved', 'off', 'unsupported', 'stale', 'oversize', 'oversize-secondary', 'error', 'known-zero', 'stale-empty', 'wrong-book', 'add-list-final'):
         assert (out / f'{scene}.pgm').stat().st_size > 1000
 print(f'BookSync F40w {profile}: twelve states PASS')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known', 'stale'):
+        assert_widget_action(out/(scene+'.pgm'), (300, 114, 345, 135), out/'specimen-role.pgm')
+
+if profile != 'simulator-X3':
+    for scene in ('known', 'stale'):
+        data=(out/(scene+'.pgm')).read_bytes().split(b'\n',3)[3]
+        ink=[(x-244,y-70) for y in range(116,136) for x in range(300,350) if data[y*480+x]<128]
+        assert ink and abs(min(x for x,y in ink)-61)<=1, 'Forecast unit lost its specimen value slot'

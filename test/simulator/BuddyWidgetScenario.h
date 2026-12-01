@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -133,6 +134,9 @@ inline bool tick() {
   if (fixture.page.textOnly || ++scene == 10) {
     LOG_INF("BSN", "BookSync Reading buddy PASS: scenes=%u paint-io=0", fixture.page.textOnly ? 1 : 10);
     std::fflush(nullptr);
+    if (!fixture.page.textOnly)
+      widgetActionReference(output, "specimen-role.pgm", "A little, every day.",
+                            BookSyncPresentation::Type::Button, 224, false);
     std::_Exit(0);
   }
   frame = 0;

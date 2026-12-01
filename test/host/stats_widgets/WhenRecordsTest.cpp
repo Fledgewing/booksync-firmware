@@ -213,9 +213,9 @@ TEST(WhenRecordsGeometry, StaleHistogramPreservesFullBarHeightsAndReservesCaptio
     card.stale = false;
     EXPECT_EQ(stale.height, ready.height);
     EXPECT_EQ(stale.y, ready.y);
-    EXPECT_LE(stale.y + stale.height, 87);
+    EXPECT_LE(stale.y + stale.height, 92);
   }
   const auto rule = widgets::When::baseline({224, 108}, true);
-  EXPECT_EQ(rule.y, 86);
+  EXPECT_EQ(rule.y, 91);
   EXPECT_EQ(rule.y, widgets::When::baseline({224, 108}, false).y);
 }

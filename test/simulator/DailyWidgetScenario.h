@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -178,6 +179,9 @@ inline bool tick() {
   if (++scene == 11) {
     LOG_INF("BSW", "BookSync F40w today/pages PASS: eleven states, one batch, X3 off");
     std::fflush(nullptr);
+    if (!fixture.page.textOnly)
+      widgetActionReference(output, "specimen-role.pgm", "min",
+                            BookSyncPresentation::Type::Value, 256, false);
     std::_Exit(0);
   }
   return true;
