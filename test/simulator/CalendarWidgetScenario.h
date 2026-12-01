@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "CaptureTextReference.h"
+#include "components/BookSyncPresentation.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -166,6 +168,8 @@ inline bool tick() {
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
     std::fclose(file);
+    if (!x3 && scene == 0)
+      captureTextReference(output, "month-label.reference", "J", BookSyncPresentation::sansFace(8).id, 256, false);
   }
   frame = 0;
   if (!fixture.page.textOnly && (scene == 0 || scene == 5) && !expandedFocus) {

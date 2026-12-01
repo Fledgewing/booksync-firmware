@@ -2327,8 +2327,8 @@ class ShellActivity final : public Activity {
         else
           std::snprintf(text, sizeof(text), "?");
         const int valueY = mark.known ? mark.y - 11 : mark.y + mark.height - 11;
-        paintStatText(SMALL_FONT_ID, x + 3, r.y + valueY, text, mark.width, 120);
-        paintStatText(SMALL_FONT_ID, x + 3, r.y + r.height * 87 / 108, I18N.get(labels[month]), mark.width, 120);
+        paintStatText(BookSyncPresentation::sansFace(8).id, x + 3, r.y + valueY, text, mark.width, 256);
+        paintStatText(BookSyncPresentation::sansFace(8).id, x + 3, r.y + r.height * 87 / 108, I18N.get(labels[month]), mark.width, 256);
       }
     }
   }
@@ -2511,9 +2511,10 @@ class ShellActivity final : public Activity {
       std::snprintf(text, sizeof(text), "?");
     paintStatText(UI_12_FONT_ID, r.x + 10, r.y + 28 * unit / 108, text, r.width / 2 - 16, 224 * unit / 108, true);
     std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_AFTER18_FORMAT), unsigned(hours->after18));
-    const int shareScale = 192 * unit / 108;  // 9px specimen caption.
-    const int shareWidth = renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, text) * shareScale / 256;
-    paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width - 10 - shareWidth, r.y + 44 * unit / 108,
+    const int shareFont = BookSyncPresentation::sansFace(9).id;
+    const int shareScale = 256;  // Native 9px specimen caption.
+    const int shareWidth = renderer.getTextWidth(shareFont, text) * shareScale / 256;
+    paintStatText(shareFont, r.x + r.width - 10 - shareWidth, r.y + 44 * unit / 108,
                   text, shareWidth + 2, shareScale);
     const auto baseline = widgets::When{}.baseline(widgetBox(index), card.stale);
     renderer.drawLine(r.x + baseline.x, r.y + baseline.y, r.x + baseline.x + baseline.width - 1, r.y + baseline.y);
@@ -2532,7 +2533,7 @@ class ShellActivity final : public Activity {
         renderer.drawLine(x, y, x + mark.width, y);
       if (hour % 6 == 0) {
         std::snprintf(text, sizeof(text), "%02u", hour);
-        paintStatText(UI_10_FONT_ID, x, r.y + 93 * unit / 108, text, 24 * unit / 108, datedCaptionCell);
+        paintStatText(BookSyncPresentation::sansFace(8).id, x, r.y + 93 * unit / 108, text, 24 * unit / 108, 256);
       }
     }
     if (card.stale) {
@@ -3060,9 +3061,10 @@ class ShellActivity final : public Activity {
                                 tr(STR_HOME_STATS_SAT)};
         for (unsigned day = 0; day < 7; ++day) {
           const auto* label = labels[(card->firstWeekday + day) % 7];
-          const int scale = 128 * unit / MainHeight;
-          const int width = renderer.getTextWidth(font, label) * scale / 256;
-          paintStatText(font, r.x + drawing.marks[day].x + (drawing.marks[day].width - width) / 2, r.y + drawing.labelY,
+          const int labelFont = BookSyncPresentation::sansFace(8).id;
+          const int scale = 256;
+          const int width = renderer.getTextWidth(labelFont, label);
+          paintStatText(labelFont, r.x + drawing.marks[day].x + (drawing.marks[day].width - width) / 2, r.y + drawing.labelY,
                         label, drawing.marks[day].width, scale);
         }
       }
@@ -3075,13 +3077,13 @@ class ShellActivity final : public Activity {
               renderer.fillRoundedRect(x, y, mark.width, mark.height, mark.width / 2, Black);
             else {
               renderer.drawRoundedRect(x, y, mark.width, mark.height, 1, mark.width / 2, true);
-              if (!mark.known) paintStatText(font, x + 2, y - 1, "?", mark.width - 2, 128 * unit / MainHeight);
+              if (!mark.known) paintStatText(BookSyncPresentation::sansFace(8).id, x + 2, y - 1, "?", mark.width - 2, 256);
             }
           } else if (!mark.known) {
             renderer.drawRect(x, y - 3, mark.width, 4);
             // Unknown evidence is not a saved zero day. Keep its question mark
             // above the baseline and its civil weekday label below it.
-            paintStatText(font, x + mark.width / 2 - 3, y - 12, "?", 8, 128 * unit / MainHeight);
+            paintStatText(BookSyncPresentation::sansFace(8).id, x + mark.width / 2 - 3, y - 12, "?", 8, 256);
           } else if (mark.active) {
             if (mark.latestDay)
               renderer.fillRect(x, y, mark.width, mark.height);

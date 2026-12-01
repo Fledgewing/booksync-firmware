@@ -69,3 +69,7 @@ if profile != 'simulator-X3':
     from widget_action_pixels import assert_widget_subtitle
     for scene in ('empty','off','unsupported','oversize'):
         assert_widget_subtitle(out/(scene+'.pgm'), (22,100,226,119), out/(scene+'.reference'))
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import shape
+    assert shape(out/'known.pgm',(24,158,49,172)) == shape(out/'weekday.reference',(0,0,240,64)), 'weekday uses native 8px regular specimen role'

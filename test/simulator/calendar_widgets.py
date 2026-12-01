@@ -46,3 +46,7 @@ if profile != 'simulator-X3':
     data=(out/'known.pgm').read_bytes().split(b'\n',3)[3]
     right=max(x for y in range(350,370) for x in range(230,465) if data[y*480+x]<128)
     assert abs(right-456)<=4, ('expanded Year detail must retain the CSS right edge',right)
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import shape
+    assert shape(out/'known.pgm',(129,273,150,286)) == shape(out/'month-label.reference',(0,0,240,64)), 'month label uses native 8px regular specimen role'

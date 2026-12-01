@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "WidgetActionReference.h"
+#include "CaptureTextReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -174,6 +175,7 @@ inline bool tick() {
       widgetActionReference(output, "specimen-role.pgm", "days",
                             BookSyncPresentation::Type::Value, 256, false);
     if (!fixture.page.textOnly) {
+      captureTextReference(output, "weekday.reference", "S", BookSyncPresentation::sansFace(8).id, 256, false);
       widgetActionReference(output, "off.reference", "Source off or widget hidden.", BookSyncPresentation::Type::Caption, 256, false, true);
       widgetActionReference(output, "unsupported.reference", "Unavailable from this source / device.", BookSyncPresentation::Type::Caption, 256, false, true);
       widgetActionReference(output, "oversize.reference", "Could not show this widget's data.", BookSyncPresentation::Type::Caption, 256, false, true);
