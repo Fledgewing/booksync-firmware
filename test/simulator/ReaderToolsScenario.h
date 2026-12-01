@@ -76,7 +76,7 @@ inline bool tick() {
     expect(S::DictionaryList);
     require(v.dictionaryCount == 2 && v.dictionaries[0].selected && !v.dictionaries[1].selected,
             "reader default is the only selected dictionary before a book override");
-    capture(out, "dictionary-list");
+    if (mappedInputManager.hasTouch() || readerToolFocus() == 0) capture(out, "dictionary-list");
     if (press(1)) {
       stage = 5;
       wait = 3;
@@ -276,7 +276,7 @@ inline bool tick() {
         return true;
       }
       expect(S::SearchMatches);
-      capture(out, "search-matches");
+      if (mappedInputManager.hasTouch() || readerToolFocus() == 0) capture(out, "search-matches");
       require(v.matchCount >= 2 && v.matches[1].page > page, "later exact match has a native page locator");
       matchPage = v.matches[1].page;
       if (press(1)) {

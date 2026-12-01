@@ -503,7 +503,7 @@ class ReaderToolsActivity final : public Activity {
       changed = tools.workTools(toolPorts()) || changed;
     homeLibrary().readReaderTools(memo);
     if (before != memo.scene) {
-      focus = 0;
+      focus = memo.scene == S::DictionaryDefinition ? toolRows() : 0;
       picked = 0;
       changed = true;
     }
