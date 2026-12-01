@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Moon.h"
 namespace booksync::widgets {
@@ -21,7 +22,7 @@ bool Moon::layoutTime(const MoonWidget& timeValue, WidgetBox box, TimeDrawing& o
   timeLine(out, TimeLine::TimePhase, 76, 30, box.width - 86, 15);
   timeLine(out, TimeLine::Illumination, 76, 46, box.width - 86, 28);
   timeLine(out, TimeLine::Next, 76, timeValue.status.stale ? 74 : 78, box.width - 86, 12);
-  if (timeValue.status.stale) timeLine(out, TimeLine::Stale, 10, box.height - 14, box.width - 20, 14);
+  if (timeValue.status.stale) timeLine(out, TimeLine::Stale, 10, widgetAgeCell(box).y, box.width - 20, 12);
   return true;
 }
 }  // namespace booksync::widgets

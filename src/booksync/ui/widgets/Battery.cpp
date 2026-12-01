@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Battery.h"
 namespace booksync::widgets {
@@ -30,7 +31,7 @@ bool Battery::batteryBoxFits(WidgetBox box) { if(box.textOnly)return false;
   if(box.spanW || box.spanH){if(box.spanW==2 && box.spanH==2)return box.width>=440 && box.height>=216;if(box.spanW!=1 || box.spanH!=1)return false;}
   return box.width>=212 && box.height>=104; }
 WidgetCell Battery::batteryRetryCell(WidgetBox box) {
-  return batteryBoxFits(box) ? WidgetCell{box.width - 70, box.height - 50, 60, 50} : WidgetCell{};
+  return batteryBoxFits(box) ? widgetRetryCell(box) : WidgetCell{};
 }
 bool Battery::layoutBattery(const BatteryWidgetValue& batteryValue, WidgetBox box, BatteryDrawing& out) {
   out = {};
@@ -52,13 +53,13 @@ bool Battery::layoutBattery(const BatteryWidgetValue& batteryValue, WidgetBox bo
       out.lastCharge = {10, batteryValue.stale ? 184 : 190, box.width - 20, 14};
     }
     if (batteryValue.stale) {
-      out.saved = {10, box.height - 14, box.width - 20, 12};
+      out.saved = widgetAgeCell(box);
       if (!out.expanded) out.source = {};
     }
   } else {
-    out.message = {10, 31, box.width - 20, 40};
+    out.message = widgetMessageCell(box, false);
     if (state == StatsCardState::Unavailable || state == StatsCardState::Oversize) {
-      out.message.width = box.width - 90;
+      out.message = widgetMessageCell(box, true);
       out.retryTarget = batteryRetryCell(box);
     }
   }

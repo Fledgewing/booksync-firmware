@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Clock.h"
 namespace booksync::widgets {

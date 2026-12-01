@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Word.h"
 
@@ -22,7 +23,7 @@ WidgetCell Word::wordLookupCell(WidgetBox box) {
   return wordBoxFits(box) ? WidgetCell{box.width - 80, box.height - 54, 70, 50} : WidgetCell{};
 }
 WidgetCell Word::wordRetryCell(WidgetBox box) {
-  return wordBoxFits(box) ? WidgetCell{box.width - 70, box.height - 50, 60, 50} : WidgetCell{};
+  return wordBoxFits(box) ? widgetRetryCell(box) : WidgetCell{};
 }
 bool Word::layoutWord(const WordWidget& wordValue, WidgetBox box, WordDrawing& out) {
   out = {};
@@ -39,11 +40,11 @@ bool Word::layoutWord(const WordWidget& wordValue, WidgetBox box, WordDrawing& o
     out.definition = {10, 59, box.width - 20, 15};
     out.source = {10, context ? 78 : 62, box.width - (wordValue.canLookup ? 100 : 20), 14};
     if (wordValue.canLookup) out.lookup = wordLookupCell(box);
-    if (wordValue.stale) out.saved = {10, box.height - 14, box.width - 100, 12};
+    if (wordValue.stale) out.saved = widgetAgeCell(box, 10, 90);
   } else {
-    out.message = {10, 31, box.width - 20, 40};
+    out.message = widgetMessageCell(box, false);
     if (state == StatsCardState::Unavailable || state == StatsCardState::Oversize) {
-      out.message.width = box.width - 90;
+      out.message = widgetMessageCell(box, true);
       out.retryTarget = wordRetryCell(box);
     }
   }

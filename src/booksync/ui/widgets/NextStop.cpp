@@ -1,9 +1,10 @@
+#include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/NextStop.h"
 namespace booksync::widgets {
 bool NextStop::routeBoxFits(WidgetBox box) { return !box.textOnly && box.width >= 350 && box.height >= 104; }
 WidgetCell NextStop::routeRetryCell(WidgetBox box) {
-  return routeBoxFits(box) ? WidgetCell{box.width - 70, box.height - 50, 60, 50} : WidgetCell{};
+  return routeBoxFits(box) ? widgetRetryCell(box) : WidgetCell{};
 }
 RouteCardState NextStop::routeState(const NextStopWidget& routeValue) {
   if (routeValue.bytes > sizeof(routeValue)) return RouteCardState::Oversize;
@@ -33,11 +34,11 @@ bool NextStop::layoutNextStop(const NextStopWidget& routeValue, WidgetBox box, N
     out.endCaption = {x3, 53, width, 25};
     out.firstArrowX = 10 + width + 3;
     out.secondArrowX = x2 + width + 3;
-    if (routeValue.stale) out.stale = {10, box.height - 16, box.width - 20, 14};
+    if (routeValue.stale) out.stale = widgetAgeCell(box, 10, 10, 14);
   } else {
-    out.message = {10, 31, box.width - 20, 40};
+    out.message = widgetMessageCell(box, false);
     if (state == RouteCardState::Unavailable || state == RouteCardState::Oversize) {
-      out.message.width = box.width - 90;
+      out.message = widgetMessageCell(box, true);
       out.retryTarget = routeRetryCell(box);
     }
   }

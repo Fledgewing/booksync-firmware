@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Buddy.h"
 namespace booksync::widgets {
@@ -12,7 +13,7 @@ StatsCardState Buddy::buddyState(const BuddyWidget& buddyValue) {
 }
 bool Buddy::buddyBoxFits(WidgetBox box) { return !box.textOnly && box.width >= 212 && box.height >= 104; }
 WidgetCell Buddy::buddyRetryCell(WidgetBox box) {
-  return buddyBoxFits(box) ? WidgetCell{box.width - 70, box.height - 50, 60, 50} : WidgetCell{};
+  return buddyBoxFits(box) ? widgetRetryCell(box) : WidgetCell{};
 }
 bool Buddy::layoutBuddy(const BuddyWidget& buddyValue, WidgetBox box, BuddyDrawing& out) {
   out = {};
@@ -23,12 +24,12 @@ bool Buddy::layoutBuddy(const BuddyWidget& buddyValue, WidgetBox box, BuddyDrawi
     out.owl = {10, 40, 46, 46};
     out.message = {66, 46, box.width - 76, 18};
     out.time = {66, 69, box.width - 76, 20};
-    if (buddyValue.stale) out.stale = {10, box.height - 14, box.width - 20, 12};
+    if (buddyValue.stale) out.stale = widgetAgeCell(box);
   } else {
-    out.message = {10, 31, box.width - 20, 42};
+    out.message = widgetMessageCell(box, false);
     if (state == StatsCardState::Unavailable || state == StatsCardState::Oversize) {
       out.retryTarget = buddyRetryCell(box);
-      out.message.width = box.width - 90;
+      out.message = widgetMessageCell(box, true);
     }
   }
   return true;

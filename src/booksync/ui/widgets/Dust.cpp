@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Dust.h"
 namespace booksync::widgets {
@@ -25,13 +26,13 @@ bool Dust::layoutDust(const DustWidget& value, WidgetBox box, DustDrawing& out) 
     out.poolCaption = {58, 80, openX - 68, 11};
     out.open = {openX, 39, 58, 50};
     out.next = {nextX, 39, 64, 50};
-    if (value.status.stale) out.saved = {58, box.height - 12, box.width - 68, 10};
+    if (value.status.stale) out.saved = widgetAgeCell(box, 58, 10, 10);
   } else {
     out.title = {10, 33, box.width - 20, 42};
     const auto state = dustState(value);
     if (state == TimeCardState::Unavailable || state == TimeCardState::Oversize) {
       out.title.width = box.width - 90;
-      out.retryTarget = {box.width - 70, box.height - 50, 60, 50};
+      out.retryTarget = widgetRetryCell(box);
     }
   }
   return true;

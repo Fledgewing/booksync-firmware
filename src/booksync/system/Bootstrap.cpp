@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetChrome.h"
 #include "booksync/ui/WidgetFocus.h"
 #include "booksync/ui/WidgetCopy.h"
 #include "Bootstrap.h"
@@ -564,7 +565,7 @@ class ShellActivity final : public Activity {
                             : state == PersonalCardState::NotSaved    ? tr(STR_HOME_NOT_SAVED)
                                                                       : tr(STR_HOME_WIDGET_DATA_ERROR);
       highlightExcerpt(rect, drawing.message, message, SMALL_FONT_ID, 224);
-      highlightLine(rect, drawing.retryTarget, tr(STR_RETRY));
+      if (drawing.retryTarget.width) highlightLine(rect, widgetRetryLabel(drawing.retryTarget), tr(STR_RETRY));
       return;
     }
     highlightExcerpt(rect, drawing.passage, value->passage.data());
@@ -710,7 +711,7 @@ class ShellActivity final : public Activity {
       if (drawing.retryTarget.width) {
         const auto c = drawing.retryTarget;
         renderer.drawRoundedRect(rect.x + c.x, rect.y + c.y, c.width, c.height, 1, 6, true);
-        awardText(rect, {c.x + 8, c.y + 17, c.width - 16, 18}, tr(STR_RETRY), 166);
+        awardText(rect, widgetRetryLabel(c), tr(STR_RETRY), 166);
       }
       return;
     }
@@ -882,7 +883,7 @@ class ShellActivity final : public Activity {
       if (drawing.retryTarget.width) {
         const auto c = drawing.retryTarget;
         renderer.drawRoundedRect(rect.x + c.x, rect.y + c.y, c.width, c.height, 1, 6, true);
-        dustText(rect, {c.x + 8, c.y + 17, c.width - 16, 18}, tr(STR_RETRY), 166);
+        dustText(rect, widgetRetryLabel(c), tr(STR_RETRY), 166);
       }
       return;
     }
@@ -1012,7 +1013,7 @@ class ShellActivity final : public Activity {
     const auto state = value ? widgets::Sync::syncState(*value) : TimeCardState::Unavailable;
     for (uint8_t i = 0; i < drawing.count; ++i) {
       const auto& mark = drawing.marks[i];
-      const auto& c = mark.cell;
+      const auto c = mark.line == widgets::SyncLine::Retry ? widgetRetryLabel(mark.cell) : mark.cell;
       char caption[96]{};
       const char* text = caption;
       int font = SMALL_FONT_ID;
@@ -1175,7 +1176,7 @@ class ShellActivity final : public Activity {
     const auto state = value ? widgets::QuickControls::controlsState(*value) : TimeCardState::Unavailable;
     if (state != TimeCardState::Ready) {
         deviceMessage(rect, drawing.message, deviceStateText(state, false));
-      deviceText(rect, drawing.retryTarget, tr(STR_RETRY));
+      deviceText(rect, widgetRetryLabel(drawing.retryTarget), tr(STR_RETRY));
       return;
     }
     for (uint8_t i = 0; i < 4; ++i) {
@@ -1234,7 +1235,7 @@ class ShellActivity final : public Activity {
                    EpdFontFamily::REGULAR, false, 192);
       } else
         deviceMessage(rect, drawing.message, deviceStateText(state, true));
-      deviceText(rect, drawing.retryTarget, tr(STR_RETRY));
+      deviceText(rect, widgetRetryLabel(drawing.retryTarget), tr(STR_RETRY));
       return;
     }
     for (uint8_t i = 0; i < 2; ++i) {
@@ -1354,7 +1355,7 @@ class ShellActivity final : public Activity {
     }
     for (uint8_t i = 0; i < drawing.count; ++i) {
       const auto& mark = drawing.marks[i];
-      const auto& c = mark.cell;
+      const auto c = mark.line == widgets::TimeLine::Retry ? widgetRetryLabel(mark.cell) : mark.cell;
       char caption[96]{};
       const char* text = caption;
       switch (mark.line) {
@@ -2665,7 +2666,7 @@ class ShellActivity final : public Activity {
       if (d.retryTarget.width) {
         renderer.drawRoundedRect(rect.x + d.retryTarget.x, rect.y + d.retryTarget.y, d.retryTarget.width,
                                  d.retryTarget.height, 1, 6, true);
-        datedText(rect, {d.retryTarget.x + 6, d.retryTarget.y + 17, d.retryTarget.width - 12, 18}, tr(STR_RETRY),
+        datedText(rect, widgetRetryLabel(d.retryTarget), tr(STR_RETRY),
                   SMALL_FONT_ID, 192);
       }
       return;
@@ -2825,7 +2826,7 @@ class ShellActivity final : public Activity {
       if (drawing.retryTarget.width) {
         renderer.drawRoundedRect(rect.x + drawing.retryTarget.x, rect.y + drawing.retryTarget.y,
                                  drawing.retryTarget.width, drawing.retryTarget.height, 1, 6, true);
-        routeText(rect, {drawing.retryTarget.x + 4, drawing.retryTarget.y + 17, drawing.retryTarget.width - 8, 18},
+        routeText(rect, widgetRetryLabel(drawing.retryTarget),
                   tr(STR_RETRY));
       }
       return;
@@ -3127,7 +3128,7 @@ class ShellActivity final : public Activity {
       if (drawing.retryTarget.width) {
         const auto cell = drawing.retryTarget;
         renderer.drawRoundedRect(r.x + cell.x, r.y + cell.y, cell.width, cell.height, 1, 9, true);
-        batteryText(r, {cell.x + 7, cell.y + 17, cell.width - 14, 20}, tr(STR_RETRY), 192);
+        batteryText(r, widgetRetryLabel(cell), tr(STR_RETRY), 192);
       }
       return;
     }
@@ -3349,7 +3350,7 @@ class ShellActivity final : public Activity {
       if (drawing.retryTarget.width) {
         const auto cell = drawing.retryTarget;
         renderer.drawRoundedRect(r.x + cell.x, r.y + cell.y, cell.width, cell.height, 1, 9, true);
-        wordText(r, {cell.x + 7, cell.y + 17, cell.width - 14, 20}, tr(STR_RETRY), 192);
+        wordText(r, widgetRetryLabel(cell), tr(STR_RETRY), 192);
       }
     }
   }
@@ -3489,7 +3490,7 @@ class ShellActivity final : public Activity {
       if (drawing.retryTarget.width) {
         const auto cell = drawing.retryTarget;
         renderer.drawRoundedRect(r.x + cell.x, r.y + cell.y, cell.width, cell.height, 1, 9, true);
-        buddyText(r, {cell.x + 7, cell.y + 17, cell.width - 14, 20}, tr(STR_RETRY), 192);
+        buddyText(r, widgetRetryLabel(cell), tr(STR_RETRY), 192);
       }
     }
   }

@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/YearAgo.h"
 namespace booksync::widgets {
@@ -37,13 +38,13 @@ bool YearAgo::layoutDated(const YearAgoWidget& value, WidgetBox box, YearAgoDraw
     out.days = {15 + width, 49, width, 23};
     out.percent = {20 + width * 2, 49, width, 23};
     out.datedCaptionCell = {10, value.status.stale ? 75 : 80, box.width - 20, 12};
-    if (value.status.stale) out.stale = {10, box.height - 14, box.width - 20, 12};
+    if (value.status.stale) out.stale = widgetAgeCell(box);
   } else {
-    out.message = {10, 31, box.width - 20, 42};
+    out.message = widgetMessageCell(box, false);
     const auto state = datedState(value);
     if (state == PersonalCardState::Oversize || state == PersonalCardState::Unavailable) {
-      out.message.width = box.width - 90;
-      out.retryTarget = {box.width - 70, box.height - 50, 60, 50};
+      out.message = widgetMessageCell(box, true);
+      out.retryTarget = widgetRetryCell(box);
     }
   }
   return true;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "booksync/ui/WidgetChrome.h"
 #include "booksync/interface/TimeWidgets.h"
 #include "booksync/ui/WidgetHost.h"
 namespace booksync::widgets {
@@ -53,10 +54,10 @@ inline bool timeFrame(TimeCardStatus status, uint32_t bytes, WidgetBox box, Time
   timeLine(out, TimeLine::Title, 10, 6, box.width - 42, 18);
   const auto state = boundedTimeCard(status, bytes);
   if (state != TimeCardState::Ready) {
-    timeLine(out, TimeLine::State, 10, 30, box.width - 20, box.height - 40);
+    out.marks[out.count++] = {widgetMessageCell(box, false), TimeLine::State};
     if (state == TimeCardState::Oversize || state == TimeCardState::Unavailable) {
-      out.marks[out.count-1].cell.width=box.width-90;
-      timeLine(out, TimeLine::Retry, box.width - 70, box.height - 50, 60, 50);
+      out.marks[out.count-1].cell = widgetMessageCell(box, true);
+      out.marks[out.count++] = {widgetRetryCell(box), TimeLine::Retry};
     }
   }
   return true;

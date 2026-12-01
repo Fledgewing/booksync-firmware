@@ -31,6 +31,8 @@
 
 - This week now shows the rolling seven days ending today. Graphical Home covers retain quiet four-level grayscale through the shared Library image pipeline, preserving small cover lettering.
 
+- Widget Retry targets, wrapped state reasons and saved-age captions share an inset that keeps their ink and borders inside the card.
+
 - Classic Home widgets use one rounded outer focus style across capability profiles; read-only specimens retain their approved exception.
 
 - Every Home widget shares the complete source-off and source/device-unavailable explanations.

@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Light.h"
 
@@ -21,12 +22,12 @@ bool Light::layoutLight(const LightWidget& value, WidgetBox box, LightDrawing& o
     out.actions[1] = {box.width - 60, 30, 50, 50};
     out.value = {66, 30, box.width - 132, 50};
     out.meter = {10, 84, box.width - 20, 5};
-    if (value.status.stale) out.stale = {10, box.height - 17, box.width - 20, 14};
+    if (value.status.stale) out.stale = widgetAgeCell(box, 10, 10, 14);
   } else {
-    out.message = {10, 30, box.width - 20, 40};
+    out.message = widgetMessageCell(box, false);
     if (state == TimeCardState::Oversize || state == TimeCardState::Unavailable) {
-      out.message.width = box.width - 90;
-      out.retryTarget = {box.width - 70, box.height - 50, 60, 50};
+      out.message = widgetMessageCell(box, true);
+      out.retryTarget = widgetRetryCell(box);
     }
   }
   return true;
