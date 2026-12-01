@@ -1,4 +1,6 @@
 #include "ActivityManager.h"
+#include "booksync/system/RecoveryRuntime.h"
+#include "booksync/system/RecoveryScreen.h"
 
 #include "booksync/system/ClockRuntime.h"
 #include "booksync/system/NetworkPhase.h"
@@ -38,11 +40,13 @@
 #include "ReleaseNotes.h"
 #include "SilentRestart.h"
 #include "booksync/system/Bootstrap.h"
+#include "booksync/system/SettingsSecurityRuntime.h"
+#include "booksync/system/SettingsSecurityScreen.h"
+#include "booksync/system/SettingsControlScreen.h"
 #include "boot_sleep/SleepActivity.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "home/AlertActivity.h"
-#include "home/CrashActivity.h"
 #include "home/RecentBookProgress.h"
 #include "network/CrossPointWebServerActivity.h"
 #include "network/NearbyBookTransferActivity.h"
@@ -504,7 +508,8 @@ void ActivityManager::renderTaskLoop() {
     TouchRegistry::getInstance().setEnabled(mappedInput.hasTouch());
     TouchRegistry::getInstance().beginFrame();
     const bool reminderSuppressed = booksync::reminderOwnsFrame();
-    if (currentActivity && booksync::networkDisplayReady() && !reminderSuppressed) {
+    if (currentActivity && !currentActivity->networkEntryRefused && booksync::networkDisplayReady() &&
+        !reminderSuppressed) {
       currentActivity->reminderFrame_.beginRender();
       HalPowerManager::Lock powerLock;  // Ensure we don't go into low-power mode while rendering
       // Apply Night Mode to each activity's normal-polarity frame. SleepActivity
@@ -545,8 +550,13 @@ void ActivityManager::renderTaskLoop() {
 }
 
 void ActivityManager::loop() {
+  booksync::workRecovery();
   booksync::publishRuntimeClock();
   booksync::networkAdmissionTick();
+  if (currentActivity && currentActivity->networkEntryRefused) {
+    processPendingActivities();
+    return;
+  }
   if (currentActivity && currentActivity->requiresExclusiveStorageLoop()) {
     currentActivity->loop();
     // USB Drive normally restarts the device rather than replacing itself. The
@@ -660,14 +670,17 @@ void ActivityManager::loop() {
 }
 
 void ActivityManager::processPendingActivities() {
-  // Navigation cannot enter a reader or paint a new activity while C3 storage
-  // belongs to transport. Cancel/drain first, retaining the pending navigation.
-  if ((pendingAction != PendingAction::None || (afterReturnActivity && afterReturnOwnerExited)) &&
-      booksync::networkAdmission().busy() && !booksync::networkAdmission().finish())
-    return;
   // A deferred full-stack replace waits until its requester has popped and every
   // result handler has settled, then runs as an ordinary Replace.
   while (pendingAction != PendingAction::None || (afterReturnActivity && afterReturnOwnerExited)) {
+    // Recheck every action: a pop result handler can queue a reader/replace
+    // during this same loop. Only nested foreground navigation keeps the phase.
+    if (booksync::networkAdmission().busy() &&
+        (!booksync::foregroundNetworkActive() || pendingAction == PendingAction::Replace ||
+         (pendingActivity && pendingActivity->isBookReaderActivity()) ||
+         (afterReturnActivity && afterReturnOwnerExited)) &&
+        !booksync::networkAdmission().finish())
+      return;
     if (pendingAction == PendingAction::None) {
       afterReturnOwnerExited = false;
       TouchRegistry::getInstance().clear();
@@ -704,6 +717,7 @@ void ActivityManager::processPendingActivities() {
         currentActivity = std::move(stackActivities.back());
         currentActivity->markReminderFrameBlocked();
         stackActivities.pop_back();
+        updateNetworkReadingPolicy();
         mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
         restoredActivityNeedsRender = true;
 
@@ -771,7 +785,7 @@ void ActivityManager::processPendingActivities() {
         exitActivity(lock);
         // Clear the stack
         while (!stackActivities.empty()) {
-          stackActivities.back()->onExit();
+          if (!stackActivities.back()->networkEntryRefused) stackActivities.back()->onExit();
           stackActivities.pop_back();
         }
       } else if (pendingAction == PendingAction::Push) {
@@ -836,9 +850,6 @@ void ActivityManager::processPendingActivities() {
     APP_STATE.hasPendingAlert.store(false, std::memory_order_relaxed);
     pushActivity(std::make_unique<AlertActivity>(renderer, mappedInput));
   }
-
-  // Owned first-run/upgrade presentation is deferred to F43; never overlay
-  // the offline shell with native product release notes.
 
   if (currentActivity && mappedInput.isMenuMode() != currentActivity->usesMenuButtonOrientation()) {
     RenderLock lock;
@@ -960,15 +971,33 @@ void ActivityManager::exitActivity(const RenderLock& lock) {
   // Note: lock must be held by the caller
   if (currentActivity) {
     TouchRegistry::getInstance().clear();
-    currentActivity->onExit();
+    if (!currentActivity->networkEntryRefused) currentActivity->onExit();
     currentActivity.reset();
   }
+}
+
+void ActivityManager::updateNetworkReadingPolicy() {
+  bool readerOpen = currentActivity && currentActivity->isBookReaderActivity();
+  for (const auto& activity : stackActivities) readerOpen |= activity->isBookReaderActivity();
+  booksync::setNetworkReading(readerOpen || !booksync::installNetworkMemory());
 }
 
 void ActivityManager::enterCurrentActivity() {
   {
     RenderLock lock;
     mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
+  }
+  updateNetworkReadingPolicy();
+  const auto job = currentActivity->networkJob();
+  if (job != TAILNET_JOB_NONE) {
+    currentActivity->foregroundNetworkHeld = booksync::acquireForegroundNetwork(job);
+    if (!currentActivity->foregroundNetworkHeld) {
+      // No derived setup/loop or cleanup may run after admission was refused.
+      currentActivity->networkEntryRefused = true;
+      enteringActivity = false;
+      currentActivity->finish();
+      return;
+    }
   }
   currentActivity->onEnter();
   RenderLock lock;
@@ -1082,10 +1111,32 @@ bool ActivityManager::resumeFileTransferFromNetworkBoot(const uint32_t payload) 
 
 void ActivityManager::goToSettings(const bool dismissOnUpSwipe, const bool openLanguageDownloads,
                                    const bool touchscreenRecovery) {
-  auto settings = std::make_unique<SettingsActivity>(renderer, mappedInput, dismissOnUpSwipe);
+  booksync::refreshSettingsSecurity();
+  if (booksync::settingsSecurityLocked()) {
+    if (!currentActivity) return;
+    auto gate = booksync::createSettingsSecurityGate(renderer, mappedInput);
+    if (gate)
+      currentActivity->startActivityForResult(std::move(gate), [this, dismissOnUpSwipe, openLanguageDownloads,
+                                                                touchscreenRecovery](const ActivityResult& result) {
+        const auto* selected = std::get_if<OptionSelectionResult>(&result.data);
+        if (!result.isCancelled && selected && selected->index == 1)
+          goToSettings(dismissOnUpSwipe, openLanguageDownloads, touchscreenRecovery);
+      });
+    return;
+  }
+#if CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE
+  // ActivityManager owns this screen beyond the navigation call.
+  auto settings = makeUniqueNoThrow<SettingsActivity>(renderer, mappedInput, dismissOnUpSwipe);
+  if (!settings) {
+    LOG_ERR("ACT", "Cannot allocate device Settings");
+    return;
+  }
   if (openLanguageDownloads) settings->openLanguageDownloadsOnEnter();
   if (touchscreenRecovery) settings->enableTouchscreenRecovery();
   replaceActivity(std::move(settings));
+#else
+  booksync::showDeviceSettings(renderer, mappedInput);
+#endif
 }
 
 void ActivityManager::goToFileBrowser(std::string) { goHome(); }
@@ -1150,7 +1201,7 @@ bool ActivityManager::goToSleep(bool fromTimeout) {
   TouchRegistry::getInstance().clear();
   exitActivity(lock);
   while (!stackActivities.empty()) {
-    stackActivities.back()->onExit();
+    if (!stackActivities.back()->networkEntryRefused) stackActivities.back()->onExit();
     stackActivities.pop_back();
   }
   pendingHomeReaderTarget = nullptr;
@@ -1175,7 +1226,9 @@ void ActivityManager::goToFullScreenMessage(StrId title, StrId message) {
 void ActivityManager::goHome(HomeMenuItem, const HalDisplay::RefreshMode initialRefreshMode) {
   booksync::showHome(renderer, mappedInput, initialRefreshMode);
 }
-void ActivityManager::goToCrashReport() { replaceActivity(std::make_unique<CrashActivity>(renderer, mappedInput)); }
+void ActivityManager::goToCrashReport() {
+  booksync::showRecovery(renderer, mappedInput, booksync::homeLibrary(), booksync::RecoveryScene::Summary);
+}
 
 void ActivityManager::pushActivity(std::unique_ptr<Activity>&& activity) {
   if (booksync::reminderOwnsFrame()) return;

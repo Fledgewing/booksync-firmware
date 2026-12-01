@@ -255,7 +255,12 @@ Result parseDocument(Input input, const Schema& schema, Workspace* work, Metadat
     if (!key) continue;
     Key known{};
     const uint64_t h = hash(key);
-    const bool found = key[0] != '_' && findKey(schema, h, known) && std::strcmp(known.name, key) == 0;
+    bool found = key[0] != '_' && findKey(schema, h, known);
+    if (found) {
+      const size_t prefixSize = known.prefix ? std::strlen(known.prefix) : 0;
+      found = (!prefixSize || std::strncmp(known.prefix, key, prefixSize) == 0) &&
+              std::strcmp(known.name, key + prefixSize) == 0;
+    }
     result = remember(*work, h, found ? &known : nullptr);
     if (result != Result::Ok) return result;
     if (key[0] == '_') {
@@ -432,11 +437,15 @@ bool formatSignature(const char* text, uint8_t* signature, size_t& count) {
 }
 }  // namespace
 
-uint64_t hash(const char* text) {
+uint64_t hashParts(const char* prefix, const char* suffix) {
   uint64_t value = 14695981039346656037ull;
-  for (const auto* p = reinterpret_cast<const uint8_t*>(text); *p; ++p) value = (value ^ *p) * 1099511628211ull;
+  for (const auto* part : {prefix, suffix}) {
+    if (!part) continue;
+    for (const auto* p = reinterpret_cast<const uint8_t*>(part); *p; ++p) value = (value ^ *p) * 1099511628211ull;
+  }
   return value;
 }
+uint64_t hash(const char* text) { return hashParts(nullptr, text); }
 bool validCode(const char* code) {
   const size_t n = std::strlen(code);
   if (!n || n >= CODE_SIZE || !letter(code[0])) return false;

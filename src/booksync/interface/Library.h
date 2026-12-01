@@ -1,13 +1,14 @@
 #pragma once
-
 #include "Capabilities.h"
 #include "Commands.h"
 #include "Models.h"
+#include "booksync/interface/ReaderTools.h"
 #include "booksync/interface/AccountForm.h"
 #include "booksync/interface/AccountView.h"
 #include "booksync/interface/Achievements.h"
 #include "booksync/interface/BatteryWidget.h"
 #include "booksync/interface/Buddy.h"
+#include "booksync/interface/CardControls.h"
 #include "booksync/interface/CatalogView.h"
 #include "booksync/interface/Clock.h"
 #include "booksync/interface/Covers.h"
@@ -15,18 +16,24 @@
 #include "booksync/interface/DeviceWidgets.h"
 #include "booksync/interface/Downloads.h"
 #include "booksync/interface/Dust.h"
+#include "booksync/interface/FontAssets.h"
 #include "booksync/interface/HomeLayout.h"
 #include "booksync/interface/LayoutEdit.h"
 #include "booksync/interface/NextStop.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/interface/Queries.h"
+#include "booksync/interface/Recovery.h"
 #include "booksync/interface/Reminders.h"
 #include "booksync/interface/Series.h"
 #include "booksync/interface/SeriesFlow.h"
+#include "booksync/interface/SettingsControls.h"
+#include "booksync/interface/SettingsSecurity.h"
 #include "booksync/interface/Sleep.h"
 #include "booksync/interface/StatsWidgets.h"
+#include "booksync/interface/StorageStatus.h"
 #include "booksync/interface/SyncWidget.h"
 #include "booksync/interface/TimeWidgets.h"
+#include "booksync/interface/Updates.h"
 #include "booksync/interface/Word.h"
 
 namespace booksync {
@@ -36,6 +43,14 @@ class Library {
  public:
   virtual ~Library() = default;
   virtual Capabilities capabilities() const = 0;
+  virtual StorageStatus storageStatus() const { return {}; }
+  virtual RecoveryView recoveryView() const { return {}; }
+  virtual RecoveryView openRecovery(RecoveryScene) { return {}; }
+  virtual CommandStatus recoveryAction(RecoveryRequest) { return CommandStatus::Unavailable; }
+  virtual void retireRecovery(uint32_t) {}
+  virtual bool recoveryNoticePending() const { return false; }
+  virtual RecoveryScene recoveryNotice() const { return RecoveryScene::FirstRun; }
+
   virtual void remindersList(ReminderList& out) const { out.clear(); }
   virtual ReminderResult remindersMutate(const ReminderMutation&) { return {}; }
   virtual bool reminderSleepAvailable() const { return false; }
@@ -53,6 +68,8 @@ class Library {
   virtual void remindersActivity(ReminderActivity) {}
   virtual ReminderAuthorization remindersAuthorize(ReminderClaim) { return {}; }
   virtual Snapshot snapshot() const = 0;
+  virtual UpdateView updateView() const { return {}; }
+  virtual bool updateCommand(UpdateRequest) { return false; }
   virtual SleepView sleepView() const { return {}; }
   virtual void readPersonalWidgets(PersonalWidgetBatch& out) const { out.clear(); }
   virtual void readAchievements(AchievementWidget& out) const { out.clear(); }
@@ -62,8 +79,20 @@ class Library {
   virtual void readDeviceWidgets(DeviceWidgetBatch& out) const { out = {}; }
   virtual bool requestDeviceStatus() { return false; }
   virtual DeviceSnapshot deviceStatus() const { return {}; }
+  virtual void readReaderTools(ReaderToolsView& out) const { out = {}; }
+  virtual CommandStatus readerToolAction(ReaderToolRequest) { return CommandStatus::Unavailable; }
+  virtual FontAssetsView fontAssetsView() const { return {}; }
+  virtual CommandStatus fontAssetAction(FontAssetRequest) { return CommandStatus::Unavailable; }
+  virtual CardView cardControlView() const { return {}; }
+  virtual CommandStatus cardControlAction(CardRequest) { return CommandStatus::Unavailable; }
+  virtual SecurityView settingsSecurityView() const { return {}; }
+  virtual CommandStatus settingsSecurityAction(SecurityRequest) { return CommandStatus::Unavailable; }
+  virtual SettingsControlView settingsControlView() const { return {}; }
+  virtual CommandStatus saveSettingsControl(SettingsControlRequest) { return CommandStatus::Unavailable; }
+  virtual void retireSettingsControl(uint64_t) {}
   virtual DeviceResult deviceResult() const { return {}; }
   virtual CommandStatus deviceCommand(DeviceCommand) { return CommandStatus::Unavailable; }
+  virtual SyncStatus syncStatus() const { return SyncStatus::Idle; }
   virtual SyncWidget syncWidget() const { return {}; }
   virtual void readTimeWidgets(TimeWidgetBatch& out) const { out = {}; }
   virtual AccountView accountView() const { return {}; }

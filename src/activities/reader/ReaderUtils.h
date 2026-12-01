@@ -30,10 +30,12 @@ constexpr int8_t TOP_STATUS_BAR_TEXT_PADDING = 0;
 
 inline bool isNavigationLongPressAction(const uint8_t action) {
   return action == CrossPointSettings::LONG_MENU_HOME_READER || action == CrossPointSettings::LONG_MENU_BACK_HOME ||
-         action == CrossPointSettings::LONG_MENU_TOGGLE_PAGE_TURN_GESTURES;
+         action == CrossPointSettings::LONG_MENU_TOGGLE_PAGE_TURN_GESTURES ||
+         action == CrossPointSettings::LONG_MENU_READING_MENU;
 }
 
 inline bool dispatchNavigationLongPressAction(const uint8_t action) {
+  if (action == CrossPointSettings::LONG_MENU_READING_MENU) return dispatchReaderMenuShortcut();
   if (action == CrossPointSettings::LONG_MENU_TOGGLE_PAGE_TURN_GESTURES)
     return dispatchShortcutAction(CrossPointSettings::TOGGLE_PAGE_TURN_GESTURES);
   if (!isNavigationLongPressAction(action)) return false;

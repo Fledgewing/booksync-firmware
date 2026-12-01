@@ -1,5 +1,6 @@
 #include "Dictionary.h"
 
+#include <AtomicFile.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -166,12 +167,64 @@ std::string Dictionary::readDictPath(const char* cachePath) {
   return readConfiguredDictPath(cachePath);
 }
 
+namespace {
+const atomic_file::Operations dictionaryFileOps{
+    nullptr, [](void*, const char* p) { return Storage.exists(p); },
+    [](void*, const char* p) { return Storage.remove(p); },
+    [](void*, const char* a, const char* b) { return Storage.rename(a, b); }};
+bool recoverBookDictionary(const char* path) {
+  char backup[132];
+  if (std::snprintf(backup, sizeof(backup), "%s.bak", path) >= int(sizeof(backup))) return false;
+  if (atomic_file::recover(dictionaryFileOps, path, backup)) return true;
+  LOG_ERR("DICT", "Book dictionary recovery failed");
+  return false;
+}
+}  // namespace
+bool Dictionary::saveBookDictPath(const char* cachePath, const char* folderPath) {
+  struct Paths {
+    char current[128], temporary[132], backup[132];
+  };
+  // One <=400-byte workspace for a confirmed save; it exceeds the small task
+  // frame budget and is released automatically on every failure path.
+  auto paths = makeUniqueNoThrow<Paths>();
+  if (!paths) {
+    LOG_ERR("DICT", "Book dictionary transaction allocation failed");
+    return false;
+  }
+  if (!cachePath || !folderPath || std::strlen(folderPath) > 255 ||
+      std::snprintf(paths->current, sizeof(paths->current), "%s/dictionary.bin", cachePath) >=
+          int(sizeof(paths->current)))
+    return false;
+  std::snprintf(paths->temporary, sizeof(paths->temporary), "%s.tmp", paths->current);
+  std::snprintf(paths->backup, sizeof(paths->backup), "%s.bak", paths->current);
+  if (!recoverBookDictionary(paths->current)) return false;
+  HalFile file;
+  if (!Storage.openFileForWrite("DICT", paths->temporary, file)) {
+    LOG_ERR("DICT", "Book dictionary staging open failed");
+    return false;
+  }
+  const auto size = std::strlen(folderPath);
+  const bool written = file.write(reinterpret_cast<const uint8_t*>(folderPath), size) == size && file.sync();
+  file.close();
+  if (!written) {
+    LOG_ERR("DICT", "Book dictionary write failed");
+    return false;
+  }
+  if (!atomic_file::publish(dictionaryFileOps, paths->current, paths->temporary, paths->backup)) {
+    LOG_ERR("DICT", "Book dictionary publication failed");
+    return false;
+  }
+
+  return true;
+}
+
 std::string Dictionary::readConfiguredDictPath(const char* cachePath) {
   char binPath[128];
 
   // Try per-book dictionary.bin first when cachePath is provided.
   if (cachePath && cachePath[0] != '\0') {
     snprintf(binPath, sizeof(binPath), "%s/%s", cachePath, DICT_BIN);
+    if (!recoverBookDictionary(binPath)) return "";
     HalFile f;
     if (Storage.openFileForRead("DICT", binPath, f)) {
       const int sz = static_cast<int>(f.fileSize());
@@ -270,13 +323,18 @@ bool Dictionary::isValidDictionary() {
 
 DictInfo Dictionary::readInfo(const char* folderPath) {
   DictInfo info;
-  if (folderPath == nullptr || folderPath[0] == '\0') return info;
+  readInfoInto(folderPath, info);
+  return info;
+}
+void Dictionary::readInfoInto(const char* folderPath, DictInfo& info) {
+  info = {};
+  if (folderPath == nullptr || folderPath[0] == '\0') return;
 
   std::string folder(folderPath);
   std::string ifoPath = DictPaths(folder).ifo();
 
   HalFile file;
-  if (!Storage.openFileForRead("DICT", ifoPath.c_str(), file)) return info;
+  if (!Storage.openFileForRead("DICT", ifoPath.c_str(), file)) return;
 
   // Validate header line byte by byte — no line buffer needed.
   static constexpr const char HEADER[] = "StarDict's dict ifo file";
@@ -285,7 +343,7 @@ DictInfo Dictionary::readInfo(const char* folderPath) {
     if (b < 0 || static_cast<char>(b) != HEADER[i]) {
       LOG_ERR("DICT", "Invalid .ifo header in %s", folderPath);
       file.close();
-      return info;
+      return;
     }
   }
   // Skip remainder of header line.
@@ -383,7 +441,7 @@ DictInfo Dictionary::readInfo(const char* folderPath) {
   if (info.idxoffsetbits != 64) info.idxoffsetbits = 32;
 
   info.valid = true;
-  return info;
+  return;
 }
 
 // ---------------------------------------------------------------------------

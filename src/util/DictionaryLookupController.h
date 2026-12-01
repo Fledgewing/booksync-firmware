@@ -66,7 +66,12 @@ class DictionaryLookupController {
   // Start a lookup. Transitions Idle → LookingUp and notifies the shared
   // background worker.
   // If recordHistory is true (default), adds the word to lookup history on success.
-  void startLookup(const std::string& word, bool recordHistory = true, bool allowFallback = true);
+  void startLookup(const std::string& word, bool recordHistory = true, bool allowFallback = true,
+                   bool ownedPresentation = false);
+
+  enum class OwnedResult : uint8_t { Pending, Found, Missing, Error, Cancelled };
+  // Adopt the retained worker result without native prompts, input handling or painting.
+  OwnedResult pollOwnedLookup();
 
   // Like startLookup but marks the result as Suggestion (word came from fuzzy suggestions list).
   void startLookupAsSuggestion(const std::string& word);

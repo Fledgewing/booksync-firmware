@@ -22,6 +22,8 @@
 #include <filesystem>
 
 #include "../../test/simulator/AccountScenario.h"
+#include "../../test/simulator/RecoveryScenario.h"
+#include "../../test/simulator/UpdateUiScenario.h"
 #include "../../test/simulator/AccountSurfaceScenario.h"
 #include "../../test/simulator/AchievementSourceScenario.h"
 #include "../../test/simulator/AchievementsWidgetScenario.h"
@@ -88,6 +90,7 @@
 #include "../../test/simulator/SyncWidgetScenario.h"
 #include "../../test/simulator/TimeWidgetScenario.h"
 #include "../../test/simulator/UpdateInstallScenario.h"
+#include "../../test/simulator/UpdateFlowScenario.h"
 #include "../../test/simulator/UpdateScenario.h"
 #include "../../test/simulator/UpgradeNoticeScenario.h"
 #include "../../test/simulator/VersionScenario.h"
@@ -130,7 +133,14 @@
 #include <memory>
 #include <vector>
 
+#include "../../test/simulator/HomeMenuScenario.h"
+#include "../../test/simulator/SettingsControlScenario.h"
+#include "../../test/simulator/CardControlScenario.h"
+#include "../../test/simulator/ReaderToolsScenario.h"
+#include "../../test/simulator/FontAssetsScenario.h"
+#include "../../test/simulator/SettingsSecurityScenario.h"
 #include "../../test/simulator/ReminderUiScenario.h"
+#include "../../test/simulator/WifiServiceLeaseScenario.h"
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -12220,6 +12230,15 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  if (updateUiScenario::tick()) return;
+  if (readerToolsScenario::tick()) return;
+  if (cardControlScenario::tick()) return;
+  if (fontAssetsScenario::tick()) return;
+  if (settingsControlScenario::tick()) return;
+  if (settingsSecurityScenario::tick()) return;
+  if (homeMenuScenario::tick()) return;
+  if (WifiServiceLeaseScenario::tick()) return;
+  if (recoveryScenario::tick()) return;
   if (compactViewportScenario::tick()) return;
   if (batteryWidgetScenario::tick()) return;
   if (yearAgoWidgetScenario::tick()) return;
@@ -12306,6 +12325,7 @@ void prepareSimulatorSmokeState() {
   runCredentialsScenario();
   runDeviceIndexScenario();
   runLayoutScenario();
+  runUpdateFlowScenario();
   runUpdateInstallScenario();
   runClockProvenanceScenario();
   runDeviceBridgeScenario();

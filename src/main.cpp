@@ -125,6 +125,8 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "booksync/system/Bootstrap.h"
 #include "booksync/system/LibrarySync.h"
+#include "booksync/system/RecoveryRuntime.h"
+#include "booksync/system/UpdateScreen.h"
 #include "components/UITheme.h"
 #include "components/icons/tablerFilledIcons.h"
 #include "fontIds.h"
@@ -823,6 +825,8 @@ bool handleGlobalPowerButtonAction(const CrossPointSettings::SHORT_PWRBTN action
   }
   return false;
 }
+
+bool dispatchReaderMenuShortcut() { return activityManager.openReaderMenuFromShortcut(); }
 
 bool dispatchShortcutAction(const CrossPointSettings::SHORT_PWRBTN action) {
   if (action == CrossPointSettings::SHORT_PWRBTN::READING_STATS && !SETTINGS.shouldTrackReadingStats()) return false;
@@ -1741,6 +1745,7 @@ void setup() {
   if (!FilePublication::recoverAtBoot()) LOG_ERR("MAIN", "Interrupted SD transfer needs recovery");
   if (!booksync::recoverLibraryCopiesAtBoot()) LOG_ERR("MAIN", "Copy filename recovery remains pending");
   booksync::initializeUpgrade();
+  booksync::initializeRecovery(rebootedFromPanic, static_cast<uint8_t>(rawResetReason));
 #ifdef SIMULATOR
   runSimulatorUpgradeBootScenario();
 #endif
@@ -1855,7 +1860,7 @@ void setup() {
   bool quickResumeFrameVisible = false;
 
   setupDisplayAndFonts(SleepWakePolicy::shouldInitializeSeamlessly(resume, isUc8279X3, hasValidSleepFrame),
-                       resume != BootResume::Network, useReaderRenderStack);
+                       resume != BootResume::Network && !rebootedFromPanic, useReaderRenderStack);
   logBootHeap("display and font resolver ready");
 
   switch (resume) {
@@ -1921,15 +1926,23 @@ void setup() {
 
   if (recoveryFirmwareMode) {
     // Skip normal home/reader routing: jump straight into the SD firmware picker.
+#if CROSSINK_APP_CAP_VERIFIED_UPDATES
+    booksync::showUpdates(renderer, mappedInputManager);
+#else
     activityManager.replaceActivity(
         std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInputManager, /*recoveryMode=*/true));
+#endif
   } else if (rebootedFromPanic) {
-    // If we rebooted from a panic, go to crash report screen to show the panic info
-    activityManager.goToCrashReport();
+    // Preserve the saved reader target but avoid automatically repeating a crash.
+    // Reports are user-opened from Home Settings; no crash overlay interrupts reading.
+    activityManager.goHome();
   } else if (resume == BootResume::Network) {
     bool launched = false;
     switch (static_cast<NetworkBootTarget>(snapshotTarget)) {
       case NetworkBootTarget::OTA: {
+#if CROSSINK_APP_CAP_VERIFIED_UPDATES
+        launched = booksync::showUpdates(renderer, mappedInputManager);
+#else
         auto otaActivity = makeUniqueNoThrow<OtaUpdateActivity>(renderer, mappedInputManager);
         if (otaActivity) {
           activityManager.replaceActivity(std::move(otaActivity));
@@ -1938,6 +1951,7 @@ void setup() {
           LOG_ERR("MAIN", "OOM: OTA activity after minimal boot (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
                   ESP.getMaxAllocHeap());
         }
+#endif
         break;
       }
       case NetworkBootTarget::OPDS:

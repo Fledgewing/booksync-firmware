@@ -13,6 +13,7 @@
 #include "ReaderProgressSaveDebouncer.h"
 #include "activities/Activity.h"
 #include "booksync/reader/Bridge.h"
+#include "booksync/system/ReaderToolsScreen.h"
 #include "components/OptionPopup.h"
 #if CROSSINK_APP_CAP_TOUCH
 #include "activities/reader/ReaderPinchGesture.h"
@@ -20,6 +21,8 @@
 
 class TxtReaderActivity final : public Activity {
   booksync::reader::Bridge booksyncCapture;
+  booksync::ReaderToolsOwner toolsSession;
+  HalFile toolsSearchFile;
   void observeBookSync(bool closed = false, bool refreshNative = false);
 
   PluginReaderEvents pluginEvents;
@@ -146,6 +149,7 @@ class TxtReaderActivity final : public Activity {
     pagesUntilFullRefresh = -1;
     return true;
   }
+  bool openReaderSettingsMenu() override;
   bool isReaderActivity() const override { return true; }
   bool checkpointReminderSleep() override;
   bool isBookReaderActivity() const override { return true; }

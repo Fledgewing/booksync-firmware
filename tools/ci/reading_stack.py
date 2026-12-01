@@ -120,3 +120,49 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/WordWorker.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Buddy.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Highlight.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/NextStop.cpp")
+
+# C4's pure transactions keep all search/catalog workspaces in their owners.
+for source in ("SettingsControls.cpp", "SettingsSecurity.cpp", "CardControls.cpp", "FontAssets.cpp", "ReaderTools.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, "*/services/" + source)
+# Collect native adapter frames separately; keypad/render and retained font APIs
+# have cold call-site needs that are not pure transaction workspaces.
+for source in ("SettingsControlRuntime.cpp", "SettingsControlScreen.cpp", "SettingsSecurityRuntime.cpp",
+               "SettingsSecurityScreen.cpp", "CardControlScreen.cpp", "FontAssetsScreen.cpp", "ReaderToolsScreen.cpp"):
+    env.AddBuildMiddleware(finish_frames, "*/" + source)
+# C5 keeps ledger/control data bounded and reuses a 96-byte store codec. The
+# export validator compares two 96-byte lines (expected/current) under 512 B;
+# presentation shares the existing 1 KiB foreground UI frame gate.
+env.AddBuildMiddleware(bounded_reading_frame, "*/services/Recovery.cpp")
+env.AddBuildMiddleware(bounded_native_application_frame, "*/RecoveryStore.cpp")
+env.AddBuildMiddleware(bounded_reading_frame, "*/RecoveryRuntime.cpp")
+env.AddBuildMiddleware(bounded_reminder_frame, "*/RecoveryScreen.cpp")
+
+# Coordinator-approved read-only Storage shares C5's foreground frame bounds.
+env.AddBuildMiddleware(bounded_reading_frame, "*/services/StorageStatus.cpp")
+env.AddBuildMiddleware(bounded_reminder_frame, "*/StorageScreen.cpp")
+# C3 update selection is member storage, never a Release-sized stack temporary.
+env.AddBuildMiddleware(bounded_reading_frame, "*/UpdateFlow.cpp")
+env.AddBuildMiddleware(finish_frames, "*/system/Update.cpp")
+
+# Update image/slot workspaces remain members; SDK bounce buffers are <=128B.
+for source in ("UpdateDescriptor.cpp", "UpdateImage.cpp", "UpdateNative.cpp", "UpdateProof.cpp", "HalUpdateIo.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, "*/" + source)
+
+for source in ("UpdateFetch.cpp", "UpdateStage.cpp", "SavedWifi.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, "*/" + source)
+# SDK HTTP callback/control objects follow the existing network 512-byte budget.
+env.AddBuildMiddleware(bounded_native_application_frame, "*/UpdateNetwork.cpp")
+
+env.AddBuildMiddleware(bounded_reading_frame, "*/UpdateRuntime.cpp")
+
+# The shared SDK HTTP reader uses one fixed 2048-byte body chunk on the existing
+# 6144-byte network worker. Keep that cost visible and bounded separately from
+# application workspaces; do not relax UpdateRuntime/UpdateNetwork frame gates.
+def bounded_http_sdk_frame(node_env, node):
+    return node_env.Object(node, CCFLAGS=node_env["CCFLAGS"] + [
+        "-fstack-usage", "-Wstack-usage=2304", "-Werror=stack-usage=2304",
+    ])
+env.AddBuildMiddleware(bounded_http_sdk_frame, "*/HalHttp.cpp")
+
+# Emit and enforce the owned update activity's presentation/control frames.
+env.AddBuildMiddleware(bounded_native_application_frame, "*/UpdateScreen.cpp")

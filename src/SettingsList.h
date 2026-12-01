@@ -545,6 +545,10 @@ inline void appendShortcutOptions(SettingInfo& setting, const ShortcutOptionCata
   setting.enumValues.reserve(QuickActions::shortcutActionOrder.size() + 3 + extraOptions);
   setting.enumRawValues.reserve(QuickActions::shortcutActionOrder.size() + 3 + extraOptions);
 
+  if (catalog == ShortcutOptionCatalog::LongPress) {
+    setting.enumValues.push_back(StrId::STR_READER_MENU);
+    setting.enumRawValues.push_back(CrossPointSettings::LONG_MENU_READING_MENU);
+  }
   if (catalog == ShortcutOptionCatalog::HomeButton) {
     setting.enumValues.push_back(StrId::STR_BACK_HOME);
     setting.enumRawValues.push_back(CrossPointSettings::HOME_BUTTON_BACK_HOME);

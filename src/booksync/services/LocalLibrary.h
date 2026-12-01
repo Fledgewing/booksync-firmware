@@ -4,18 +4,63 @@
 #include <string>
 #include <string_view>
 
+#include "booksync/interface/CardControls.h"
 #include "booksync/interface/Commands.h"
 #include "booksync/interface/Delivery.h"
+#include "booksync/interface/FontAssets.h"
 #include "booksync/interface/Models.h"
 #include "booksync/interface/PersonalWidgets.h"
+#include "booksync/interface/ReaderTools.h"
+#include "booksync/interface/SettingsControls.h"
+#include "booksync/interface/SettingsSecurity.h"
+#include "booksync/interface/SyncWidget.h"
 #include "booksync/services/widgets/BookList.h"
 #include "booksync/services/widgets/Collections.h"
 #include "booksync/storage/Identity.h"
 namespace booksync {
+struct ReaderToolAccess {
+  void* context = nullptr;
+  void (*read)(void*, ReaderToolsView&) = nullptr;
+  CommandStatus (*action)(void*, ReaderToolRequest) = nullptr;
+};
+void bindReaderToolAccess(ReaderToolAccess);
+void bindSettingsAuthorization(bool (*)());
+struct FontAssetAccess {
+  void* context = nullptr;
+  FontAssetsView (*read)(void*) = nullptr;
+  CommandStatus (*action)(void*, FontAssetRequest) = nullptr;
+};
+void bindFontAssetAccess(FontAssetAccess);
+struct CardControlAccess {
+  void* context = nullptr;
+  CardView (*read)(void*) = nullptr;
+  CommandStatus (*action)(void*, CardRequest) = nullptr;
+};
+void bindCardControlAccess(CardControlAccess);
+struct SettingsSecurityAccess {
+  void* context = nullptr;
+  SecurityView (*read)(void*) = nullptr;
+  CommandStatus (*action)(void*, SecurityRequest) = nullptr;
+};
+void bindSettingsSecurityAccess(SettingsSecurityAccess);
+struct SettingsControlAccess {
+  void* context = nullptr;
+  SettingsControlView (*read)(void*) = nullptr;
+  CommandStatus (*save)(void*, const SettingsControlRequest&) = nullptr;
+  void (*retire)(void*, uint64_t) = nullptr;
+};
+void bindSettingsControlAccess(SettingsControlAccess);
+class Recovery;
+struct StorageStatus;
+// Foreground read-only HAL sampling, never called from snapshot/paint.
+void bindStorageStatus(StorageStatus (*read)());
+// Composition root borrows the tested recovery service; null keeps offline boots independent.
+void bindRecovery(Recovery*);
 struct LibrarySyncPorts {
   void* context = nullptr;
   bool (*select)(void*, uint8_t) = nullptr;
   bool (*request)(void*, DeliveryTicket) = nullptr;
+  SyncStatus (*status)(void*) = nullptr;
 };
 // Main-loop composition only. Selection must persist before public adoption;
 // request queues work and performs no transport or filesystem operation.

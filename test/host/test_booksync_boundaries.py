@@ -176,6 +176,26 @@ class Boundaries(unittest.TestCase):
             self.assertTrue(boundary.ui_source_errors('src/booksync/import/Probe.cpp', '#include <'+include+'>'))
         self.assertFalse(boundary.ui_source_errors('src/booksync/import/Probe.cpp', '#include <mbedtls/sha256.h>'))
 
+    def test_reader_projection_reference_is_only_an_output_value(self):
+        path = 'src/booksync/interface/Probe.h'
+        self.assertFalse(boundary.ui_source_errors(path, 'void read(ReaderToolsView& out);'))
+        for source in ('ReaderToolsView* out;', 'ReaderToolsView& member;',
+                       'struct ReaderToolsView; void read(ReaderToolsView& out);',
+                       'void read(PrivateReaderTools& out);'):
+            self.assertTrue(boundary.ui_source_errors(path, source))
+
+    def test_language_casts_are_not_private_service_identifiers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            private = root / 'src/booksync/services'
+            private.mkdir(parents=True)
+            (root / 'src/booksync/interface').mkdir()
+            (private / 'Probe.cpp').write_text('int secretPort(); unsigned cast() { return int(2); }')
+            names = boundary.private_product_symbols(root)
+            self.assertNotIn('int', names)
+            self.assertNotIn('unsigned', names)
+            self.assertIn('secretPort', names)
+
 
 if __name__ == '__main__':
     unittest.main()

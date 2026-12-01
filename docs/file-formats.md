@@ -3365,3 +3365,99 @@ copy-link evidence, not a lifecycle phase acknowledgement. New position
 compatibility remains false until a fresh remote match. No binary layouts or
 native cache versions change. Completed descriptor retirement follows durable
 identity linking and verified backup retirement.
+
+## Local restart reports (BookSync recovery v2)
+
+`/.booksync/recovery.v2` is a 96-byte, little-endian allowlist ledger. Bytes
+0–3 are `BSR2`; 4–7 contain the next report ID; 8 and 9 are welcome/news
+checkpoints; 10–11 are zero. Five newest-first 16-byte entries begin at byte 12:
+report ID (u32), boot nonce (u32), reset category/profile (u8), firmware major/minor/patch (three u8 values), and the first eight source-SHA hex digits (u32). The category occupies the low five bits; the high three bits are profile 0 unknown, 1 C3, or 2 S3.
+Bytes 92–95 contain FNV-1a of bytes 0–91. Empty entries are zero; IDs decrease
+and stay below the next ID. No raw panic text, core dump, account data, book
+paths, network addresses or credentials enter this format. X3 uses the same
+bounded summary, with no claim of a full core dump.
+
+The store uses FilePublish `.tmp`/`.bak` publication and current-only validation.
+Unreadable or interrupted first publication fails closed and preserves evidence;
+backup data never resurrects a deleted report. Report mutations invalidate the previous
+allowlisted `/BookSync/recovery/reports.txt` export and remove reserved backups.
+Welcome/news checkpoints preserve an unchanged export; boot reconciles stale export artifacts before reporting readiness.
+Export contains at most five report IDs, boot nonces, reset categories and their captured firmware/source/profile identities. An unknown identity is labeled unavailable. Existing prototype v1 files are preserved and fail closed; they are never mistaken for a fresh install or overwritten. It is
+local, explicitly requested, and never uploaded. Settings, books, reading records,
+queues and sign-ins are outside this store. No EPUB cache reset is needed.
+
+## BookSync signed update descriptor (BUD1, version 1)
+
+Each supported image contains exactly one valid 168-byte descriptor. Its entire
+contents are covered by the existing detached whole-artifact signature. CRC32
+only detects framing corruption; it grants no trust. Board/layout evidence from
+unsigned files is never sufficient for installation. Readers reject duplicates.
+
+| Offset | Bytes | Meaning |
+|---:|---:|---|
+| 0 | 16 | `BKSYNC-OTA-V1:` followed by A5 5A |
+| 16 | 1 | Version 1 |
+| 17 | 1 | Board: 1 Pro, 2 Classic, 3 ESP32-C3 X3/X4 |
+| 18 | 2 | Reserved zero |
+| 20 | 32 | SHA-256 of actual 0xC00-byte ESP-IDF partition table, including MD5 record and erased-byte padding |
+| 52 | 32 | Conservative data-interpreting code/build-input identity; zero means unknown compatibility |
+| 84 | 32 | Explicit current-data-compatible previous artifact SHA-256; zero means no return authorization |
+| 116 | 48 | NUL-terminated BookSync product identity |
+| 164 | 4 | Little-endian CRC32 of bytes 0–163 |
+
+The packer uses the repository's explicit partition CSV and rejects unsupported
+syntax/flags. Its bytes are cross-checked against ESP-IDF's independent encoder.
+A root-verified newer image may authorize only the exact previous hash and only
+when both images have identical nonzero code identities, board and layout.
+`BOOKSYNC_UPDATE_RETURN_SHA256` is an explicit public compatibility attestation
+input to the build; it cannot replace the immutable verification root. Code
+identity alone never authorizes return. Build overrides, dirty inputs or SDKs
+prevent a return attestation from becoming usable. No shared data is reset.
+
+## BookSync per-slot update proof (BSUPR1)
+
+`/.booksync/update.slot{0,1}.proof` uses atomic `.tmp`/`.bak` siblings and has a
+fixed 436-byte representation. The current file must be complete and CRC-valid;
+loading never resurrects an old backup as authority. These are public signatures
+and artifact names, not credentials or URLs.
+
+| Offset | Bytes | Meaning |
+|---:|---:|---|
+| 0 | 8 | `BSUPR1` followed by CR LF |
+| 8 | 128 | NUL-terminated immutable release tag |
+| 136 | 96 | NUL-terminated signed artifact basename |
+| 232 | 32 | Artifact SHA-256 |
+| 264 | 164 | Existing delegated-root certificate and artifact signature |
+| 428 | 4 | Little-endian artifact byte count |
+| 432 | 4 | Little-endian CRC32 of bytes 0–431 |
+
+The proof is committed for the inactive slot before its first erase. Every use
+rechecks root/signature policy against the actual slot's complete image bytes;
+CRC is never treated as authentication. A stale/missing proof disables return.
+BSU1 boot receipts retain their existing format and next-boot reconciliation.
+
+
+## BookSync staged update selection (BUSTG1)
+
+`/.booksync/update.selection` uses same-volume atomic `.tmp`/`.bak` siblings and
+936 bytes. It is a provisional cache, never install/return authority. Loading
+uses only a complete current file. Every reopened offer must recheck the actual
+staged image through F32, including its root signature, board/layout and current
+admission; no checksum, URL or filename can grant trust.
+
+| Offset | Bytes | Meaning |
+|---:|---:|---|
+| 0 | 8 | `BUSTG1` followed by CR LF |
+| 8 | 128 | NUL-terminated release tag |
+| 136 | 48 | NUL-terminated product version |
+| 184 | 512 | NUL-terminated public HTTPS artifact URL; no credentials |
+| 696 | 65 | NUL-terminated artifact SHA-256 hex |
+| 761 | 164 | Existing delegated certificate and artifact signature |
+| 925 | 4 | Little-endian expected artifact length |
+| 929 | 1 | Prerelease flag (0/1) |
+| 930 | 2 | Reserved zero |
+| 932 | 4 | Little-endian CRC32 over bytes 0–931 |
+
+The selection is saved only after complete artifact verification/publication.
+If a cut leaves a new image beside an old selection, their hashes will differ
+and confirmation stays unavailable. No saved book or credential is modified.

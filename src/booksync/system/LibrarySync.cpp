@@ -5,17 +5,18 @@
 #include <Logging.h>
 #include <StatsIdentity.h>
 #include <TrustedTime.h>
-#include <WifiCredentialStore.h>
 
 #include <atomic>
 #include <ctime>
 
 #include "../../../lib/hal/HalSyncNetwork.h"
 #include "NetworkPhase.h"
+#include "SavedWifi.h"
 #include "SyncRuntime.h"
 #include "Upgrade.h"
 #include "Worker.h"
 #include "activities/RenderLock.h"
+#include "activities/Activity.h"
 #include "booksync/reader/Bridge.h"
 #include "booksync/services/Account.h"
 #include "booksync/services/LocalLibrary.h"
@@ -36,19 +37,9 @@ SyncPublication publication;
 SyncWorkResult result = SyncWorkResult::Unavailable;
 std::array<char, 32> device{};
 bool active = false;
+SyncStatus status = SyncStatus::Idle;
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
-bool connect() {
-  if (HalSyncNetwork::connected()) return true;
-  const auto last = WIFI_STORE.getLastConnectedSsid();
-  const auto preferred = WIFI_STORE.findCredential(last);
-  if (preferred && HalSyncNetwork::join(preferred->ssid.c_str(), preferred->password.c_str(), permit)) return true;
-  for (size_t i = 0; permit() && i < WIFI_STORE.getCredentialCount(); ++i) {
-    const auto saved = WIFI_STORE.getCredentialAt(i);
-    if (saved && saved->ssid != last && HalSyncNetwork::join(saved->ssid.c_str(), saved->password.c_str(), permit))
-      return true;
-  }
-  return false;
-}
+bool connect() { return connectSavedWifi(permit); }
 void run(void*) {
   result = SyncWorkResult::Unavailable;
   publication = {};
@@ -68,7 +59,7 @@ SyncContext context() {
   state.selected = selected != 0;
   state.credentials = value.syncReady;
   state.activated = retainedUpgradeReady();
-  state.reading = networkAdmission().isReading();
+  state.reading = networkAdmission().isReading() || activityManager.requiresExclusiveStorageLoop();
   state.wifi = HalSyncNetwork::connected();
   return state;
 }
@@ -83,6 +74,7 @@ bool start(void*, const SyncContext& state) {
   request = {state.owner, device.data(), permit, HalSyncNetwork::entropy, nullptr, wallClock, connect};
   if (tls && catalog && startNetworkWorker(run, nullptr)) {
     active = true;
+    status = SyncStatus::Running;
     return true;
   }
   tls.reset();
@@ -101,6 +93,10 @@ SyncCompletion poll(void*) {
   // Cache adoption is serialized here after all clients/files have closed.
   // No worker ever calls a Library publisher or retained consumer.
   LOG_INF("BSS", "Library sync settled: result=%u catalog=%u", unsigned(result), publication.catalog);
+  status = canceled.load()                      ? SyncStatus::Failed
+           : result == SyncWorkResult::Complete ? SyncStatus::Complete
+           : result == SyncWorkResult::More     ? SyncStatus::Waiting
+                                                : SyncStatus::Failed;
   if (canceled.load()) return SyncCompletion::Unavailable;
   {
     RenderLock lock;
@@ -122,13 +118,16 @@ bool select(void*, uint8_t value) {
   }
   if (!choice.save(value)) return false;
   selected = value;
+  status = SyncStatus::Idle;
   reader::setCaptureContext({});
   runtime.observe(context());
   return true;
 }
 bool submit(void*, DeliveryTicket owner) {
   runtime.observe(context());
-  return runtime.request(owner);
+  if (!runtime.request(owner)) return false;
+  if (!runtime.running()) status = SyncStatus::Waiting;
+  return true;
 }
 }  // namespace
 bool recoverLibraryCopiesAtBoot() {
@@ -149,7 +148,8 @@ void initializeLibrarySync(Account& value, ServerAdapter& service) {
   auto view = offlineLibrary().accountView();
   view.selectedService = selected;
   publishAccountView(view);
-  bindLibrarySync({nullptr, select, submit});
+  status = SyncStatus::Idle;
+  bindLibrarySync({nullptr, select, submit, [](void*) { return status; }});
 }
 void librarySyncTick() {
   if (account) runtime.tick(context());

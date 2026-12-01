@@ -22,7 +22,7 @@ class DictionaryRegistry {
   // Scan the SD card, populate entries_ (sorted by folder name). Returns true if any found.
   bool discover();
   // Read-only discovery for lookups. Returns true on a complete scan, including an empty catalog.
-  bool scan(const DictLookupCallbacks& callbacks);
+  bool scan(const DictLookupCallbacks& callbacks, size_t limit = 0, size_t skip = 0, bool* more = nullptr);
   void clear();
 
   const std::vector<DictionaryEntry>& getEntries() const { return entries_; }

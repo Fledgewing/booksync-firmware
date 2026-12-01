@@ -16,6 +16,7 @@
 
 #include "CrossPointState.h"
 #include "NativeWord.h"
+#include "RecoveryScreen.h"
 #include "booksync/import/Activation.h"
 #include "booksync/services/ServerAdapter.h"
 #ifndef SIMULATOR
@@ -25,6 +26,9 @@
 #include "BatteryRuntime.h"
 #include "CatalogScreen.h"
 #include "DeviceRuntime.h"
+#include "SettingsControlScreen.h"
+#include "SettingsSecurityScreen.h"
+#include "SettingsSecurityRuntime.h"
 #include "LibrarySync.h"
 #include "NetworkPhase.h"
 #include "activities/network/WifiSelectionActivity.h"
@@ -36,6 +40,7 @@
 #include "ReadingGate.h"
 #include "RecentBooksStore.h"
 #include "ReminderSettingsScreen.h"
+#include "StorageScreen.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/LocalLibrary.h"
@@ -116,15 +121,40 @@ void publishRetainedAccountView() {
 std::atomic<bool> identityAdmitted{false}, upgradeAdmitted{false};
 bool noticePending = false, recoveryRequired = false, priorReaderState = false;
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS || CROSSINK_APP_CAP_REMINDERS
-// The bounded BookSync Settings entry owns only approved available actions.
-// Do not route through the retired native Settings registry/action graph.
+// Home actions use the Library interface; device configuration keeps its native Settings route.
 class HomeSettingsActivity;
 #ifdef SIMULATOR
 HomeSettingsActivity* homeSettingsScene = nullptr;
 #endif
 class HomeSettingsActivity final : public Activity {
   uint8_t focus = 0;
+  SyncStatus sync = SyncStatus::Idle;
+  bool syncUnavailable = false, wasReading = true;
   const bool returnEditor;
+  static constexpr uint8_t entryCount = 11;
+  unsigned rowsPerPage(int top, int bottom) const {
+    return std::max(1, std::min<int>(entryCount, (bottom - top - 40) / 56));
+  }
+  static StrId entryLabel(unsigned i) {
+    static const StrId labels[] = {StrId::STR_HOME_WIDGETS,
+                                   StrId::STR_REMINDERS,
+                                   StrId::STR_SETTINGS_TITLE,
+                                   StrId::STR_HOME_SYNC_NOW,
+                                   StrId::STR_RECOVERY_CRASH_SUMMARY_TITLE,
+                                   StrId::STR_RECOVERY_CRASH_SUMMARY_ACTION_1,
+                                   StrId::STR_RECOVERY_RECOVERY_START_TITLE,
+                                   StrId::STR_RECOVERY_REPORT_CLEAR_TITLE,
+                                   StrId::STR_RECOVERY_FIRST_RUN_TITLE,
+                                   StrId::STR_RECOVERY_UPGRADE_NEWS_TITLE,
+                                   StrId::STR_RECOVERY_EXPORT_FAILED_ACTION_1};
+    return labels[i];
+  }
+  void selectRecoveryEntry(unsigned i) {
+    static constexpr RecoveryScene scenes[] = {RecoveryScene::Summary,      RecoveryScene::Options,
+                                               RecoveryScene::BasicConfirm, RecoveryScene::ClearConfirm,
+                                               RecoveryScene::FirstRun,     RecoveryScene::News};
+    showRecovery(renderer, mappedInput, homeLibrary(), scenes[i - 4]);
+  }
   void leaveSettings() {
     if (returnEditor)
       finish();
@@ -132,30 +162,79 @@ class HomeSettingsActivity final : public Activity {
       activityManager.goHome();
   }
 
+  void performHomeSettingsAction() {
+    if (focus == 10) {
+      showStorage(renderer,mappedInput,homeLibrary());
+    } else if (focus >= 4) {
+      selectRecoveryEntry(focus);
+    } else if (focus == 3) {
+      // A child Home editor can retire admission before returning here.
+      setNetworkReading(!installNetworkMemory());
+      // A repeated press while this request is pending does not queue more work.
+      if (sync != SyncStatus::Waiting && sync != SyncStatus::Running)
+        syncUnavailable = homeLibrary().submit(Intent::Sync) != CommandStatus::Accepted;
+      sync = homeLibrary().syncStatus();
+      // C3 lends its sole framebuffer to the network phase. Paint the
+      // starting message before next main-loop admission can park it.
+      activityManager.requestUpdateAndWait();
+    } else if (focus == 2) {
+      showDeviceSettings(renderer, mappedInput);
+    } else if (focus == 1)
+      selectRemindersEntry();
+    else if (returnEditor) {
+      setResult(OptionSelectionResult{0});
+      finish();
+    } else {
+      auto editor = createHomeEditor(renderer, mappedInput);
+      if (editor) startActivityForResult(std::move(editor), [](const ActivityResult&) {});
+    }
+  }
+
  public:
   HomeSettingsActivity(GfxRenderer& renderer, MappedInputManager& input, bool returnEditor = false)
-      : Activity("Settings", renderer, input), returnEditor(returnEditor) {}
+      : Activity("Home menu", renderer, input), returnEditor(returnEditor) {}
   void selectRemindersEntry() { showReminderSettings(renderer, mappedInput); }
   void onEnter() override {
     Activity::onEnter();
 #ifdef SIMULATOR
     homeSettingsScene = this;
 #endif
+    // X3 replaces Home, whose exit retires network admission. This menu is
+    // also a non-reading foreground and must admit its Library sync intent.
+    wasReading = networkAdmission().isReading();
+    setNetworkReading(!installNetworkMemory());
     requestUpdate();
   }
   void onExit() override {
 #ifdef SIMULATOR
     if (homeSettingsScene == this) homeSettingsScene = nullptr;
 #endif
+    setNetworkReading(wasReading);
     Activity::onExit();
   }
   void loop() override {
+    if (!networkDisplayReady()) return;
+    const auto current = homeLibrary().syncStatus();
+    if (sync != current) {
+      sync = current;
+      requestUpdate();
+    }
+    const auto swipe=mappedInput.wasSwipe();
+    if (swipe==MappedInputManager::SwipeDir::Up || swipe==MappedInputManager::SwipeDir::Down) {
+      const auto safe=UITheme::getInstance().getScreenSafeArea(renderer,true,false);
+      const auto header=UITheme::getHeaderRect(renderer,UITheme::getInstance().getMetrics().headerHeight,safe);
+      const int top=header.y+header.height+renderer.getLineHeight(UI_10_FONT_ID)+32;
+      const unsigned count=rowsPerPage(top,safe.y+safe.height), first=focus/count*count;
+      focus=swipe==MappedInputManager::SwipeDir::Up ? std::min<unsigned>(entryCount-1,first+count) : first>=count ? first-count : 0;
+      requestUpdate();
+    }
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       leaveSettings();
     } else {
       if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down)) ||
           mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) {
-        focus ^= 1;
+        const int direction = mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up)) ? -1 : 1;
+        focus = (focus + entryCount + direction) % entryCount;
         requestUpdate();
       }
       int x = 0, y = 0;
@@ -168,27 +247,28 @@ class HomeSettingsActivity final : public Activity {
           leaveSettings();
           return;
         }
-        if (x >= safe.x + 24 && x < safe.x + safe.width - 24 && y >= top && y < top + 112) {
-          focus = (y - top) / 56;
+        const unsigned count=rowsPerPage(top,safe.y+safe.height);
+        const unsigned first=focus/count*count;
+        if (x >= safe.x + 24 && x < safe.x + safe.width - 24 && y >= top &&
+            y < top + int(std::min<unsigned>(count,entryCount-first))*56) {
+          focus = first+(y - top) / 56;
           activate = true;
         }
       }
-      if (activate) {
-        if (focus == 1)
-          selectRemindersEntry();
-        else if (returnEditor) {
-          setResult(OptionSelectionResult{0});
-          finish();
-        } else {
-          auto editor = createHomeEditor(renderer, mappedInput);
-          if (editor) startActivityForResult(std::move(editor), [](const ActivityResult&) {});
-        }
-      }
+      if (activate && focus < 3 && settingsSecurityLocked()) {
+        auto gate = createSettingsSecurityGate(renderer, mappedInput);
+        if (gate)
+          startActivityForResult(std::move(gate), [this](const ActivityResult& result) {
+            const auto* selected = std::get_if<OptionSelectionResult>(&result.data);
+            if (!result.isCancelled && selected && selected->index == 1) performHomeSettingsAction();
+          });
+      } else if (activate)
+        performHomeSettingsAction();
     }
   }
   bool allowsReminderOverlay() const override { return true; }
   void render(RenderLock&&) override {
-    // Static navigation only: no Library reads, work, scans or native settings.
+    // Paint uses only menu-local values; Library intent/polling stays in loop().
     renderer.clearScreen();
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
     const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
@@ -196,16 +276,26 @@ class HomeSettingsActivity final : public Activity {
     renderer.drawText(UI_10_FONT_ID, safe.x + 12, safe.y + 8, tr(STR_BACK));
     renderer.drawText(BITTER_14_FONT_ID, header.x + 12, header.y + 32, tr(STR_SETTINGS_TITLE));
     const int top = header.y + header.height + line + 32;
-    for (unsigned i = 0; i < 2; ++i) {
-      renderer.drawRect(safe.x + 24, top + i * 56, safe.width - 48, line + 18, focus == i ? 3 : 1);
-      const char* label = i ? tr(STR_REMINDERS) : tr(STR_HOME_WIDGETS);
+    const unsigned count = rowsPerPage(top, safe.y + safe.height);
+    const unsigned first = focus / count * count;
+    for (unsigned row = 0; row < std::min<unsigned>(count, entryCount - first); ++row) {
+      const unsigned i = first + row;
+      renderer.drawRect(safe.x + 24, top + row * 56, safe.width - 48, line + 18, focus == i ? 3 : 1, true);
+      const char* label = I18N.get(entryLabel(i));
       if constexpr (CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
         char numbered[96]{};
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
-        renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + i * 56 + 8, numbered);
+        renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + row * 56 + 8, numbered);
       } else
-        renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + i * 56 + 8, label);
+        renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + row * 56 + 8, label);
     }
+    const char* message = syncUnavailable                ? tr(STR_HOME_SYNC_SETUP)
+                          : sync == SyncStatus::Waiting  ? tr(STR_HOME_SYNC_WAITING)
+                          : sync == SyncStatus::Running  ? tr(STR_HOME_SYNC_RUNNING)
+                          : sync == SyncStatus::Complete ? tr(STR_HOME_SYNC_COMPLETE)
+                          : sync == SyncStatus::Failed   ? tr(STR_SYNC_FAILED_MSG)
+                                                         : "";
+    renderer.drawText(UI_10_FONT_ID, safe.x + 24, top + rowsPerPage(top,safe.y+safe.height) * 56 + 8, message);
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_HOME_PREV), tr(STR_HOME_NEXT));
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
@@ -3747,7 +3837,7 @@ class ShellActivity final : public Activity {
   HalDisplay::RefreshMode initialRefresh;
 
 #if CROSSINK_APP_CAP_HOME_EDITOR
-  bool canEdit() const { return widgets && widgets->page().revision; }
+  bool canEdit() const { return widgets && widgets->page().revision && !settingsSecurityLocked(); }
   const char* editorLabel(uint8_t row) const {
     using Panel = EditorAddRemove::Panel;
     const auto panel = editor.panel();
@@ -4206,7 +4296,7 @@ class ShellActivity final : public Activity {
 #endif
  public:
   ShellActivity(GfxRenderer& renderer, MappedInputManager& input, HalDisplay::RefreshMode refresh,
-                Library& library = offlineLibrary(), bool editorOnly = false)
+                Library& library = offlineLibrary(), bool editorOnly = false, bool reviewUpgrade = false)
       : Activity("Home", renderer, input),
         library(library),
         home(library),
@@ -4216,6 +4306,7 @@ class ShellActivity final : public Activity {
         editor(library, input.hasTouch()),
 #endif
         initialRefresh(refresh) {
+    if (reviewUpgrade) notice.review();
   }
   bool isHomeActivity() const override { return !editorOnly; }
   bool allowsReminderOverlay() const override {
@@ -4252,6 +4343,7 @@ class ShellActivity final : public Activity {
       }
     bindWordLookup(std::string_view(Layout::deviceClass()) != "x3");
     publishHomeBook(lastAvailable, title);
+    resumeSavedReadingAfterHomeEntry();
 
     widgets = makeUniqueNoThrow<WidgetHost>(library);
     if (widgets)
@@ -4281,7 +4373,20 @@ class ShellActivity final : public Activity {
     Activity::onExit();
   }
   void loop() override {
+#if CROSSINK_APP_CAP_HOME_EDITOR
+    if (!editorOnly && editor.panel() == EditorAddRemove::Panel::Closed) relockSettingsSecurity();
+#else
+    if (!editorOnly) relockSettingsSecurity();
+#endif
+
     if (!networkDisplayReady()) return;
+    // An explicit Library reading request takes precedence over optional Home
+    // notices. Entry already validated the saved path; consume the intent once.
+    if (!editorOnly && takeHomeOpenRequest()) {
+      activityManager.goToReader(bookPath);
+      return;
+    }
+
     bool localWorked = false;
     // Keep the local index's SD work outside the admitted network worker phase.
     if (!networkAdmission().busy()) {
@@ -4352,6 +4457,11 @@ class ShellActivity final : public Activity {
                              Presentation::Message, {false, activityManager.isCurrentActivity(this), false})))
         requestUpdate();
       if (noticeInput()) return;
+      if (!editorOnly && !notice.visible() && activityManager.isCurrentActivity(this) &&
+          !activityManager.isReaderActivity() && library.recoveryNoticePending()) {
+        showRecovery(renderer, mappedInput, library, library.recoveryNotice());
+        return;
+      }
       if (editorInput()) return;
       // A valid empty page still owns navigation; Confirm cannot open a hidden book.
       if (widgets && widgets->page().revision) {
@@ -4490,7 +4600,6 @@ class ShellActivity final : public Activity {
       }
     }
     if (takeIndexedOpenRequest(indexedPath)) activityManager.goToReader(indexedPath);
-    if (takeHomeOpenRequest()) activityManager.goToReader(bookPath);
   }
   void render(RenderLock&&) override {
     // Keep Settings visible until its child has a complete editor projection.
@@ -4614,6 +4723,7 @@ class ShellActivity final : public Activity {
 };
 }  // namespace
 void prepareUpgradeDetection() { priorReaderState = legacy::Activation::readerStatePresent(); }
+bool priorReaderInstallation() { return priorReaderState; }
 void initializeUpgrade() {
   uint8_t hardwareKey[6]{};
 #ifdef SIMULATOR
@@ -4692,6 +4802,15 @@ bool dismissUpgradeNotice() {
   return committed;
 }
 Library& homeLibrary() { return offlineLibrary(); }
+void showUpgradeReview(GfxRenderer& renderer, MappedInputManager& input) {
+  auto shell =
+      makeUniqueNoThrow<ShellActivity>(renderer, input, HalDisplay::FULL_REFRESH, offlineLibrary(), false, true);
+  if (!shell) {
+    LOG_ERR("BSR", "Cannot allocate upgrade review");
+    return;
+  }
+  activityManager.replaceActivity(std::move(shell));
+}
 void showHomeSettings(GfxRenderer& renderer, MappedInputManager& input) {
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS || CROSSINK_APP_CAP_REMINDERS
   // One fallible <=512-byte activity allocation: ActivityManager owns it across
@@ -4728,6 +4847,8 @@ std::unique_ptr<Activity> createHomeEditor(GfxRenderer& renderer, MappedInputMan
 #endif
 }
 void showHome(GfxRenderer& renderer, MappedInputManager& input, HalDisplay::RefreshMode refresh) {
+  refreshSettingsSecurity();
+  relockSettingsSecurity();
   // Activity lifetime must outlive this call and is owned by ActivityManager.
   auto shell = makeUniqueNoThrow<ShellActivity>(renderer, input, refresh);
   if (!shell) {

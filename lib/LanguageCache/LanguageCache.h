@@ -11,7 +11,9 @@ constexpr size_t HEADER_SIZE = 256;
 constexpr size_t OWNER_SIZE = 16;
 constexpr size_t CODE_SIZE = 32;
 constexpr size_t NAME_SIZE = 96;
-constexpr size_t MAX_KEYS = 2048;
+// Combined settings/recovery/update vocabulary exceeds 2048 keys. The two
+// bounded validation bitsets grow by 16 bytes; the cache wire layout is unchanged.
+constexpr size_t MAX_KEYS = 2176;
 constexpr uint16_t MISSING = 0xffff;
 constexpr size_t MAX_SOURCE_SIZE = 256 * 1024;
 constexpr char DIRECTORY[] = "/.crossink/languages";
@@ -32,6 +34,7 @@ struct Key {
   const char* name;
   uint16_t id;
   bool formatted;
+  const char* prefix = nullptr;  // Optional flash prefix; name holds its suffix.
 };
 
 // All callbacks run on cold paths; no ownership is transferred.
@@ -72,6 +75,8 @@ enum class Result : uint8_t {
 };
 const char* resultName(Result result);
 uint64_t hash(const char* text);
+// Cold schema paths hash shared names without allocating a reconstructed string.
+uint64_t hashParts(const char* prefix, const char* suffix);
 bool validUtf8(const char* text, size_t length);
 bool validCode(const char* code);
 bool compatibleFormat(const char* english, const char* translated);

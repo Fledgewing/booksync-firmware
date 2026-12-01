@@ -43,6 +43,11 @@ if phase == 'compile':
             'Achievements.cpp', 'AchievementsWorker.cpp',
             'DustCapture.cpp', 'DustWorker.cpp', 'DustRuntime.cpp',
             'Word.cpp', 'WordWorker.cpp', 'Buddy.cpp', 'Highlight.cpp', 'NextStop.cpp',
+            'SettingsControls.cpp', 'SettingsSecurity.cpp', 'CardControls.cpp', 'FontAssets.cpp', 'ReaderTools.cpp',
+            # Update workspaces retain their strict 256-byte compile-time gates.
+            'UpdateFlow.cpp', 'UpdateFetch.cpp', 'UpdateProof.cpp',
+            'UpdateDescriptor.cpp', 'UpdateImage.cpp', 'SavedWifi.cpp',
+            'UpdateStage.cpp', 'UpdateNative.cpp', 'UpdateRuntime.cpp',
             'services/widgets/Library.cpp', 'services/widgets/Lists.cpp',
             'services/widgets/PersonalWidgets.cpp')
         application = '/src/booksync/' in path and path.endswith('.cpp')

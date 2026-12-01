@@ -19,7 +19,8 @@ enum class Result : uint8_t {
   Busy,
   ReceiptStorage,
   Failed,
-  Unavailable
+  Unavailable,
+  Root
 };
 struct Image {
   Board board = Board::C3;
@@ -61,17 +62,19 @@ struct Ports {
   bool (*writeAndSelectBoot)(void*, bool previous, const Image&);
   void (*restart)(void*);
 };
-// F32 policy/port seam, intentionally not connected to a feed or hardware writer.
+// F32 serial install policy. UpdateFlow owns presentation commands; ports own bytes.
 // Ports/Device outlive this owner; no tasks or heap allocations. Call only from
 // the serial main-loop owner, after F11 drains all network/display ownership.
 class Update final {
  public:
-  Update(Ports ports, Device device, Diagnostics& diagnostics)
+  Update(const Ports& ports, const Device& device, Diagnostics& diagnostics)
       : ports_(ports), device_(device), diagnostics_(diagnostics) {}
   Update(const Update&) = delete;
   Update& operator=(const Update&) = delete;
   __attribute__((used, noinline)) Result install(const Feed::Release& release, version::Identity installed,
                                                  update_pick::Channel channel);
+  // Read-only preflight. Installation repeats all checks against freshly locked bytes.
+  Result inspect(const Feed::Release&, version::Identity, update_pick::Channel);
   bool canReturn();
   __attribute__((used, noinline)) Result returnPrevious();
   // Deferred restart gets a fresh ReadingGate/F11/F29 check on every call.
@@ -82,6 +85,7 @@ class Update final {
  private:
   Result ready() const;
   Result fits(const Image& image) const;
+  Result validate(const Image&, const Feed::Release&) const;
   Result execute(const Image& image, bool previous);
   Ports ports_;
   Device device_;

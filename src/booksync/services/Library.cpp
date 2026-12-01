@@ -15,9 +15,11 @@
 #include "OfflineLibrary.h"
 #include "PersonalWorker.h"
 #include "Queries.h"
+#include "Recovery.h"
 #include "RemindersFacade.h"
 #include "SavedLookupPoolSource.h"
 #include "SdIndexSource.h"
+#include "UpdateBinding.h"
 #include "WordWorker.h"
 #include "booksync/storage/LayoutStore.h"
 #include "widgets/AchievementsWorker.h"
@@ -112,6 +114,9 @@ static_assert(sizeof(LocalState) <= 30 * 1024);
 std::unique_ptr<LocalState> local;
 SleepView currentSleep{};
 DeviceBridge* devices = nullptr;
+Recovery* recoveryService = nullptr;
+StorageStatus currentStorage{};
+StorageStatus (*readStorage)() = nullptr;
 bool deviceWanted = false;
 DustCapture* (*dustSource)() = nullptr;
 void (*dustChanged)() = nullptr;
@@ -125,6 +130,15 @@ bool personalHistoricDayKnown = false;
 bool wordLookupEnabled = false;
 AccountView accountPresentation{};
 LibrarySyncPorts syncPorts{};
+bool resumeAfterHome = false;
+SettingsControlAccess settingsControls{};
+SettingsSecurityAccess settingsSecurity{};
+CardControlAccess cardControls{};
+FontAssetAccess fontAssets{};
+ReaderToolAccess readerTools{};
+bool (*settingsAuthorization)() = nullptr;
+bool settingsMutationAllowed() { return !settingsAuthorization || settingsAuthorization(); }
+UpdateBinding updatePorts{};
 std::array<char, 129> savedServer{}, savedAccount{};
 DeliveryTicket savedCatalogOwner{};
 bool savedCatalogOnline = false;
@@ -222,6 +236,25 @@ void publishBuddy(LocalState& state) {
 }
 class OfflineLibrary final : public Library {
  public:
+  bool recoveryNoticePending() const override {
+    return recoveryService && (recoveryService->firstRunPending() || recoveryService->newsPending());
+  }
+  RecoveryScene recoveryNotice() const override {
+    return recoveryService && recoveryService->firstRunPending() ? RecoveryScene::FirstRun : RecoveryScene::News;
+  }
+  RecoveryView recoveryView() const override {
+    return recoveryService ? recoveryService->recoveryView() : RecoveryView{};
+  }
+  RecoveryView openRecovery(RecoveryScene scene) override {
+    return recoveryService ? recoveryService->open(scene) : RecoveryView{};
+  }
+  CommandStatus recoveryAction(RecoveryRequest request) override {
+    return recoveryService && recoveryService->submit(request) ? CommandStatus::Accepted : CommandStatus::Unavailable;
+  }
+  void retireRecovery(uint32_t owner) override {
+    if (recoveryService) recoveryService->retire(owner);
+  }
+
   bool available = false;
   bool openRequested = false;
   BookRow lastBook{};
@@ -259,10 +292,20 @@ class OfflineLibrary final : public Library {
     support.clockKnown = currentClock.known();
     return {true, true, false, support};
   }
+  UpdateView updateView() const override {
+    return updatePorts.view ? updatePorts.view(updatePorts.context) : UpdateView{};
+  }
+  bool updateCommand(UpdateRequest r) override {
+    return updatePorts.command && updatePorts.command(updatePorts.context, r);
+  }
+  SyncStatus syncStatus() const override {
+    return syncPorts.status ? syncPorts.status(syncPorts.context) : SyncStatus::Idle;
+  }
   SyncWidget syncWidget() const override { return local ? local->sync : SyncWidget{}; }
   void readTimeWidgets(TimeWidgetBatch& out) const override { out = local ? local->time : TimeWidgetBatch{}; }
   AccountView accountView() const override { return accountPresentation; }
   CommandStatus selectService(ServiceSelection selection) override {
+    if (!settingsMutationAllowed()) return CommandStatus::Unavailable;
     const auto& current = accountPresentation;
     if (selection.ticket.owner != current.ticket.owner || selection.ticket.epoch != current.ticket.epoch)
       return CommandStatus::Unavailable;
@@ -303,6 +346,7 @@ class OfflineLibrary final : public Library {
       out.clear();
   }
   ReminderResult remindersMutate(const ReminderMutation& m) override {
+    if (!settingsMutationAllowed()) return {ReminderStatus::ReadOnly};
     return reminders ? reminders->mutate(m) : ReminderResult{};
   }
   void remindersActivity(ReminderActivity activityValue) override {
@@ -570,6 +614,8 @@ class OfflineLibrary final : public Library {
     return true;
   }
   CommandStatus editLayout(LayoutEdit edit) override {
+    if (!settingsMutationAllowed()) return CommandStatus::Unavailable;
+    if ((recoveryService && recoveryService->basic())) return CommandStatus::Unavailable;
     if (!local || local->editResult.status == LayoutEditStatus::Pending) return CommandStatus::Unavailable;
     local->edit = edit;
     local->editResult = {LayoutEditStatus::Pending, edit.revision};
@@ -597,12 +643,61 @@ class OfflineLibrary final : public Library {
     deviceWanted = devices != nullptr;
     return deviceWanted;
   }
+  void readReaderTools(ReaderToolsView& out) const override {
+    if (readerTools.read)
+      readerTools.read(readerTools.context, out);
+    else
+      out = {};
+  }
+  CommandStatus readerToolAction(ReaderToolRequest r) override {
+    return readerTools.action ? readerTools.action(readerTools.context, r) : CommandStatus::Unavailable;
+  }
+  FontAssetsView fontAssetsView() const override {
+    return fontAssets.read ? fontAssets.read(fontAssets.context) : FontAssetsView{};
+  }
+  CommandStatus fontAssetAction(FontAssetRequest request) override {
+    return fontAssets.action ? fontAssets.action(fontAssets.context, request) : CommandStatus::Unavailable;
+  }
+  CardView cardControlView() const override {
+    return cardControls.read ? cardControls.read(cardControls.context) : CardView{};
+  }
+  CommandStatus cardControlAction(CardRequest request) override {
+    return cardControls.action ? cardControls.action(cardControls.context, request) : CommandStatus::Unavailable;
+  }
+  SecurityView settingsSecurityView() const override {
+    return settingsSecurity.read ? settingsSecurity.read(settingsSecurity.context) : SecurityView{};
+  }
+  CommandStatus settingsSecurityAction(SecurityRequest request) override {
+    return settingsSecurity.action ? settingsSecurity.action(settingsSecurity.context, request)
+                                   : CommandStatus::Unavailable;
+  }
+  SettingsControlView settingsControlView() const override {
+    return settingsControls.read ? settingsControls.read(settingsControls.context) : SettingsControlView{};
+  }
+  CommandStatus saveSettingsControl(SettingsControlRequest request) override {
+    if (!settingsMutationAllowed()) return CommandStatus::Unavailable;
+    return settingsControls.save ? settingsControls.save(settingsControls.context, request)
+                                 : CommandStatus::Unavailable;
+  }
+  void retireSettingsControl(uint64_t epoch) override {
+    if (settingsControls.retire) settingsControls.retire(settingsControls.context, epoch);
+  }
   DeviceSnapshot deviceStatus() const override { return devices ? devices->snapshot() : DeviceSnapshot{}; }
   DeviceResult deviceResult() const override { return devices ? devices->result() : DeviceResult{}; }
   CommandStatus deviceCommand(DeviceCommand command) override {
     return devices ? devices->submit(command) : CommandStatus::Unavailable;
   }
+  StorageStatus storageStatus() const override { return currentStorage; }
   CommandStatus submit(Intent intent) override {
+    if (intent == Intent::ResumeSavedReading) {
+      resumeAfterHome = true;
+      return CommandStatus::Accepted;
+    }
+    if (intent == Intent::OpenStorage) {
+      if (!readStorage) return CommandStatus::Unavailable;
+      currentStorage = readStorage();
+      return CommandStatus::Accepted;
+    }
     if (intent == Intent::Sync) {
       if (!accountPresentation.selectedService || !accountPresentation.syncReady || !syncPorts.request)
         return CommandStatus::Unavailable;
@@ -643,6 +738,14 @@ OfflineLibrary& shellLibrary() {
 }
 }  // namespace
 Library& offlineLibrary() { return shellLibrary(); }
+void resumeSavedReadingAfterHomeEntry() {
+  if (!resumeAfterHome) return;
+  resumeAfterHome = false;
+  shellLibrary().openRequested = shellLibrary().available;
+}
+void bindStorageStatus(StorageStatus (*read)()) { readStorage = read; }
+void bindRecovery(Recovery* value) { recoveryService = value; }
+void bindUpdates(UpdateBinding ports) { updatePorts = ports; }
 void publishSleepView(SleepView value) { currentSleep = value; }
 void bindReminderConnect(void (*callback)()) { reminderConnectHook = callback; }
 void bindReminderActivity(void (*callback)(ReminderActivity)) { reminderActivityHook = callback; }
@@ -879,6 +982,12 @@ void bindDustSource(DustCapture* (*source)(), void (*changed)()) {
   dustSource = source;
   dustChanged = changed;
 }
+void bindSettingsAuthorization(bool (*check)()) { settingsAuthorization = check; }
+void bindReaderToolAccess(ReaderToolAccess access) { readerTools = access; }
+void bindFontAssetAccess(FontAssetAccess access) { fontAssets = access; }
+void bindCardControlAccess(CardControlAccess access) { cardControls = access; }
+void bindSettingsSecurityAccess(SettingsSecurityAccess access) { settingsSecurity = access; }
+void bindSettingsControlAccess(SettingsControlAccess access) { settingsControls = access; }
 void bindDeviceBridge(DeviceBridge* bridge) {
   devices = bridge;
   deviceWanted = false;
@@ -979,11 +1088,16 @@ void workLocalLibrary() {
   }
   if (state.layoutPending) {
     state.layoutPending = false;
-    state.layout.load();
-    if (!state.layout.project(state.wantedPage, state.page)) {
-      LOG_ERR("BSL", "Cannot project selected Home page; retaining source and using default");
+    if ((recoveryService && recoveryService->basic())) {
       state.wantedPage = 0;
       state.layout.projectDefault(state.page);
+    } else {
+      state.layout.load();
+      if (!state.layout.project(state.wantedPage, state.page)) {
+        LOG_ERR("BSL", "Cannot project selected Home page; retaining source and using default");
+        state.wantedPage = 0;
+        state.layout.projectDefault(state.page);
+      }
     }
   }
   state.editResult.revision = state.page.revision;

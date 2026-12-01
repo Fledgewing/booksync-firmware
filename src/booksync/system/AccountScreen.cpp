@@ -116,7 +116,7 @@ class ServiceChoiceActivity final : public Activity {
     renderer.clearScreen();
     const auto f = presentation();
     const auto c = f.content();
-    kit::header(renderer, f, tr(STR_ACCOUNT_CHOOSE_SERVICE));
+    kit::header(renderer, f, tr(STR_ACCOUNT_SETUP_CONTEXT));
     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, tr(STR_ACCOUNT_READY));
     kit::paragraph(renderer, f, Rect{c.x, titleTop(), c.width, f.unit(100)}, tr(STR_ACCOUNT_CHOOSE_SERVICE),
                    kit::Type::Title);
@@ -126,7 +126,7 @@ class ServiceChoiceActivity final : public Activity {
                i == 1                    ? tr(STR_ACCOUNT_NO_SIGNIN)
                : choice.view().available ? tr(STR_ACCOUNT_AVAILABLE)
                                          : tr(STR_HOME_UNAVAILABLE),
-               choice.focus() < 2 && choice.focus() == i, false, choice.selected() == i);
+               choice.focus() < 2 && choice.focus() == i, false, !f.touch && choice.selected() == i);
     const char* labels[] = {label(2), label(3)};
     kit::drawActions(renderer, f, f.actions(rowsTop() + f.unit(146), 2), labels, 0,
                      choice.focus() >= 2 ? choice.focus() - 2 : -1);

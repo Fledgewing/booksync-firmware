@@ -117,7 +117,7 @@ static wifi_tier_t tierForJob(tailnet_service_job_t job) {
   wifi_tier_t tier = {"small", TAILNET_WIFI_STATIC_RX, TAILNET_WIFI_DYNAMIC_RX, TAILNET_WIFI_DYNAMIC_TX,
                       TAILNET_WIFI_RX_MGMT};
 #if TAILNET_WIFI_PARKED_TIER
-  if (job != TAILNET_JOB_NONE) {
+  if (job != TAILNET_JOB_NONE && tailnet_display_park()) {
     const wifi_tier_t parked = {"parked", TAILNET_WIFI_PARKED_STATIC_RX, TAILNET_WIFI_PARKED_DYNAMIC_RX,
                                 TAILNET_WIFI_PARKED_DYNAMIC_TX, TAILNET_WIFI_PARKED_RX_MGMT};
     tier = parked;

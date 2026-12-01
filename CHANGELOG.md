@@ -2,10 +2,22 @@
 
 ### Added
 
+- BookSync Updates checks the Preview feed, verifies downloads for this reader, installs with visible progress, and reports the next boot. Compatible signed previous versions can be selected without removing saved books. X4 Pro, Classic and X3 use the owned Settings flow.
+
+- BookSync adds owned device controls, a settings code, card/USB ownership screens, saved-font selection and reader dictionary tools. TXT search runs in bounded steps, preserves the reading place on cancel and opens exact matches; unsupported formats explain their limitation.
+- BookSync Settings adds restart reports, recovery export and one-start basic settings, plus optional getting started and Home-only upgrade news. Reports stay local and exclude sign-in secrets; saved reading and settings remain intact.
+
+- BookSync gains a local restart-report service with five-report retention, redacted card export, deletion and durable getting-started checkpoints.
+
 - BookSync sync checks verified local EPUB copies for same-edition updates while reading is closed. Replacement keeps native progress, bookmarks, highlights and settings at the original path, with offline rollback recovery after interruption.
 - BookSync Library sync runs on its network worker after choosing the service and saving credentials, with Wi-Fi, manual Sync and bounded periodic triggers. It retains the saved catalog offline and scopes new native statistics, annotations and state to their original account. Remote positions are retained pending reader integration; finish delivery remains disabled pending its native intent and apply ports.
 
 ### Changed
+
+- Language metadata uses compact flash records and shares identical English text, keeping the complete Settings, recovery and Updates vocabulary within the C3 firmware reserve without changing saved language caches.
+
+- SD language installation shares repeated translation-key prefixes and derives metadata hashes only when opening/installing languages, reducing firmware tables while preserving existing files, exact key validation and cached translations.
+- Storage uses the shared READY / NEEDS ATTENTION status captions and decimal free/total GB sizes. Missing, unreadable and nearly full cards need attention.
 
 - BookSync Home builds a profile-specific widget registry: X3 retains Continue reading, Book list and Browse within the unchanged firmware reserve; X4 keeps the approved compact widget set. The Home editor offers only built widgets.
 
@@ -16,14 +28,37 @@
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
 
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
+- BookSync update download, install and previous-version progress values use the approved large bold size.
+
+- BookSync update workers retain their strict compiler stack-frame checks on X3 builds.
 
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
+- BookSync font coverage checks now include the minus sign used by device controls when stacking update support.
 
 - BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
+- Update screens use shared title/body/action spacing and retain visible progress and paused controls with the shared typography.
 
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+- BookSync installation and previous-version selection show a percentage and progress bar; installation, return and restart display paused controls instead of Back navigation.
+
+- Back to book opens the saved reader ahead of optional Home notices. Update child screens release their session and revalidate on return; a press from Installing cannot dismiss a newly reported result.
+
+- BookSync Home offers full device Settings and Sync now on X4 Pro, X4 Classic and X3, with visible sync progress and results.
+- User-started Wi-Fi selection, clock sync, downloads and file transfers hold typed network service leases across nested screens. Foreground C3 Wi-Fi retains the display with small radio buffers; reading still refuses networking.
+- BookSync Reminders and Rest your eyes use separated headings, readable two-line rows, branded Back navigation and rounded actions on X4 Pro.
+- BookSync service choice uses the approved getting-started context and keeps touch rows free of button focus outlines.
+- Failed recovery exports now open the read-only Storage screen. Back keeps the original failed report and Try again remains available. Storage also opens from Settings.
+
+- Exported recovery reports stay out of the saved-book catalog.
+
+- A panic restart returns to Home without reopening the failing reader/font path or replacing reading with a crash overlay. The saved book target is preserved, and restart reports open from Settings.
+- BookSync update downloads authenticate the complete feed and staged image, retain validated downloads for later installation, and drain their existing worker on cancellation. The owned Settings screens use these verified results.
+
+- BookSync update prerequisites validate signed board/layout metadata and read back the inactive firmware slot before boot selection. Return requires an exact signed compatibility authorization; the owned update flow displays the verified results.
+
+- BookSync update preflight distinguishes a missing trust root and rechecks staged bytes before confirmation and installation. The service and hardware port feed the owned update screens.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.

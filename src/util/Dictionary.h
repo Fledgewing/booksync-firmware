@@ -133,6 +133,8 @@ class Dictionary {
   // Parse the .ifo file in folderPath and return metadata.
   // Also checks for .syn and .dict.dz presence.
   static DictInfo readInfo(const char* folderPath);
+  static void readInfoInto(const char* folderPath, DictInfo& out);
+  static bool saveBookDictPath(const char* cachePath, const char* folderPath);
 
   // Prepare sampled offsets for headwords and synonyms that lack a desktop index.
   // Lookups can fall back to sequential scans if writing an index fails.
