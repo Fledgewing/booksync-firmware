@@ -317,9 +317,9 @@ CatalogCount CatalogSurface::catalogPageCount() const {
       total = current_.offset + result_.count;
     else if (!total) {
       if (catalogScoped()) return {};
-      const auto published = catalogRootCount(current_.root);
-      if (published.availability != Availability::Ready) return {};
-      total = published.value;
+      const auto rootCountValue = catalogRootCount(current_.root);
+      if (rootCountValue.availability != Availability::Ready) return {};
+      total = rootCountValue.value;
     }
   }
   const auto rows = catalogPageRows();
