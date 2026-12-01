@@ -54,14 +54,12 @@ Explicit Getting started and Upgrade news entries remain available in Settings.
 The connection action reuses the existing Library service picker; Review upgrade
 reuses the existing B2 presentation and sync intent.
 
-## Current review and validation (stacked on #130)
+## Current review and validation (12-01, stacked on #130)
 
-The post-reboot strict audit supersedes earlier visual approvals and old temporary
-capture paths. All twelve states are reachable through the production Library,
-service, store and input routing. **Visual counts: 0 matches, 12 differs,
-0 blocked**, ignoring font face/metrics only. See [the row-by-row review](c5-parity-review.md).
-The previous “all rows closed” statement described functional implementation;
-it is not a claim of visual parity under this stricter review.
+The current strict audit applies `/Users/temporalis/booksync-review/acceptance.md`,
+including its 12-01 addendum. **Visual counts: 12 matches, 0 differs, 0 blocked**.
+All twelve states are reachable through the production Library, service, store
+and input routing. See [the complete row review](c5-parity-review.md).
 
 Fresh gallery: `/Users/temporalis/booksync-review/captures/all/pr122/index.html`.
 It includes the approved mockup, an actual #130 Home baseline (the C5 routes do
@@ -69,35 +67,39 @@ not exist there), and live Pro/X3/Classic captures. Reset/card-failure evidence
 is synthetic; no fixture Library supplies scenes or successful operations.
 
 The final code and all three native binaries are
-`9f075617a91a9252d76c7386c3f7b27536d779e8`, stacked on unmerged #130
-`edfb5e60069af71790bc743aa3d71559270253e4`. Later documentation-only commits
-do not change the tested code. Recovery service prerequisites from #116 are
-included because #130 does not contain them. SDK and Orbify pins are unchanged.
+`59cbe9dacfdd3030a404eb2fc7c3e05a65223f39`, stacked on unmerged #130
+`66b2b15dcc889a4f73797e6f53083b0a6a2a9642`. Later test/inventory and
+documentation-only commits leave application/library sources and assets
+unchanged. Recovery service prerequisites from #116 are included because #130
+does not contain them. SDK and Orbify pins are unchanged.
 
-Focused validation passes: 19 recovery/store host tests; UI/server boundaries
-(including 22 rejection tests, isolated UI compile/link and two offline stub
-boots); 7 gallery-tool tests; shared component geometry on all three profiles;
+Focused validation passes: 19 recovery/store and 10 shared-button host tests;
+UI/server boundaries (including 23 rejection tests, isolated UI compile/link
+and two offline stub boots); shared component geometry on all three profiles;
 and 8 live recovery scenario modes plus 4 normal-reboot checks per profile.
-The Storage mode includes failure → Storage → Back → unchanged failed report →
-Try again, and ready/nearly-full/missing/unknown capacity cases. Gallery receipts
+Nine additional modes per profile cover four Storage capacities and five modal
+Back/cancellation paths. The Storage mode includes failure → Storage → Back →
+unchanged failed report → Try again; the supplemental cases cover
+ready/nearly-full/missing/unknown capacity. Gallery receipts
 bind every runner to the final executable hash. The simulator captures the SDL
 presented panel, including the actual gray planes, rather than the restored
 black/white working buffer.
 
-Both physical-target builds and unchanged partition/map/retired-writer/emitted
-C5 frame gates pass. No device was accessed.
+All three physical-target builds (default, x4-pro, x4-classic) and unchanged
+partition/map/retired-writer/emitted C5 frame gates pass. No device was accessed.
 
 | Image (includes #130) | Binary bytes | Free app-slot bytes | Linked static RAM |
 | --- | ---: | ---: | ---: |
-| C3 / X3–X4 | 6,419,424 | 134,176 | 93,060 |
-| X4 Pro | 6,418,640 | 134,960 | 154,552 |
+| C3 / X3–X4 | 6,397,264 | 156,336 | 93,060 |
+| X4 Pro | 6,295,680 | 257,920 | 154,552 |
+| X4 Classic | 6,009,440 | 544,160 | 150,856 |
 
-The X3 reserve requirement remains 131,072 bytes: **3,104 bytes above the gate**.
-Maximum emitted service/runtime/store/recovery-screen/Storage-screen frames are
-128/192/256/400/256 bytes on C3 and 144/96/256/464/256 on Pro, all within their
-256/256/512/1,024/1,024-byte gates. These are per-function compiler frames,
-not whole-call-chain stack or runtime heap measurements. Binaries, hashes, maps,
-frame evidence and logs are under the gallery's `validation/` directory.
+The X3 reserve requirement remains 131,072 bytes: **25,264 bytes above the gate**.
+Emitted service/runtime/store/recovery-screen/Storage-screen frames pass their
+unchanged 256/256/512/1,024/1,024-byte gates. These are per-function compiler
+frames, not whole-call-chain stack or runtime heap measurements. Binaries,
+hashes, maps, exact frame evidence and logs are under the gallery's
+`validation/` directory.
 
 Recovery owns one fallible ActivityManager allocation bounded at 512 bytes;
 Storage owns a separate allocation bounded at 256 bytes because both survive
@@ -155,7 +157,8 @@ Four additional live Settings → Storage → Back scenarios per profile capture
 ready, nearly full, missing and unknown-free/known-total states. They use explicit
 simulator hardware facts through the production Library/projector/screen, not a
 fixture Library. The original report-failure Storage/Back/retry flow is rerun.
-The capture index includes these states and their Back images on all profiles.
+The gallery's `supplemental/index.html` includes these states and their Back
+images on all profiles.
 No devices accessed. Hardware follow-up: open Storage with a healthy card,
 then a nearly-full or unavailable card; check the status/decimal capacity and
 Back. No EPUB cache reset.
