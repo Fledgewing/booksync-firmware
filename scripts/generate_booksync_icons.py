@@ -29,5 +29,23 @@ with sync_playwright() as p:
             key=f'icon_{alias}_{size}'
             lines.append(f'static const uint8_t {key}_bits[] = {{'+','.join(map(str,data))+'};')
             lines.append(f'static const freeink::Icon {key} = {{{size},{size},{size//2},{key}_bits}};')
+    # The reading-order legend uses Arial 13px, including its symbol fallback.
+    # Keep the approved glyphs' distinct size (the half disc is larger).
+    for name, glyph in [('read', '●'), ('reading', '◐'), ('unread', '○')]:
+        page.set_content('<style>body{margin:0;background:white}span{font:13px Arial;line-height:16px}</style><span>'+glyph+'</span>')
+        mask = Image.open(BytesIO(page.screenshot())).convert('L').point(lambda v: 255 if v < 128 else 0)
+        mask = mask.crop(mask.getbbox())
+        data = []
+        for column in range(mask.width):
+            for yb in range(0, mask.height, 8):
+                byte = 0
+                for bit in range(8):
+                    y = yb + bit
+                    if y >= mask.height or not mask.getpixel((mask.width - 1 - column, y)):
+                        byte |= 128 >> bit
+                data.append(byte)
+        key = f'icon_booksync_{name}'
+        lines.append(f'static const uint8_t {key}_bits[] = {{'+','.join(map(str,data))+'};')
+        lines.append(f'static const freeink::Icon {key} = {{{mask.width},{mask.height},{mask.height//2},{key}_bits}};')
     browser.close()
 (root/'src/components/icons/booksyncIcons.h').write_text('\n'.join(lines)+'\n')

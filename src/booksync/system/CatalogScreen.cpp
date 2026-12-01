@@ -167,20 +167,18 @@ class CatalogActivity final : public Activity {
     return Rect{horizontal(x), catalogPixels(y), horizontal(x + width) - horizontal(x), catalogPixels(height)};
   }
   bool catalogSymbol(uint32_t cp) const { return cp == 0x22ef || cp == 0x25cf || cp == 0x25d0 || cp == 0x25cb; }
-  int catalogSymbolWidth(uint32_t cp, int pixels) const { return cp == 0x22ef ? pixels : pixels * 3 / 5 + 1; }
+  int catalogSymbolWidth(uint32_t cp, int pixels) const {
+    return cp == 0x22ef ? pixels : (cp == 0x25d0 ? 13 : 8) * pixels / 13;
+  }
   int paintCatalogSymbol(uint32_t cp, int x, int baseline, int pixels) const {
     const int advance = catalogSymbolWidth(cp, pixels);
     if (cp == 0x22ef) {
       for (int i = 0; i < 3; ++i) renderer.fillRect(x + pixels * (2 + i * 3) / 10, baseline - pixels / 4, 3, 3, true);
     } else {
-      const int radius = std::max(2, (advance - 3) / 2), top = baseline - radius * 2 - 1;
-      for (int y = 0; y <= radius * 2; ++y)
-        for (int a = 0; a <= radius * 2; ++a) {
-          const int dx = a - radius, dy = y - radius, square = dx * dx + dy * dy;
-          if (square <= radius * radius &&
-              (cp == 0x25cf || square >= (radius - 1) * (radius - 1) || (cp == 0x25d0 && dx <= 0)))
-            renderer.drawPixel(x + a, top + y);
-        }
+      const auto& marker = cp == 0x25cf   ? icon_booksync_read
+                           : cp == 0x25d0 ? icon_booksync_reading
+                                          : icon_booksync_unread;
+      renderer.drawIcon(marker.bits, x + 1, baseline - (cp == 0x25d0 ? 10 : 6), marker.w, marker.h);
     }
     return advance;
   }
@@ -317,7 +315,12 @@ class CatalogActivity final : public Activity {
     const int width = renderer.getTextWidth(face.id, value) * scale / 256;
     const Rect label{r.x + 1, r.y + (r.height - catalogPixels(24)) / 2, r.width - 2, catalogPixels(24)};
     const Rect halo{r.x + (r.width - width) / 2 - 2, label.y, width + 4, label.height};
-    BookSyncPresentation::coverPlaceholder(renderer, r, halo, gray);
+    // Under a veil the light cover fill quantizes to white; keep the digit
+    // mask so dimming does not turn both the fill and digit into the same gray.
+    if (gray && catalog_->catalogDialog() != CatalogSurface::Dialog::None)
+      renderer.fillRect(r.x + 1, r.y + 1, r.width - 2, r.height - 2, false);
+    else
+      BookSyncPresentation::coverPlaceholder(renderer, r, halo, gray);
     // Scaled glyph drawing intentionally ignores grayscale modes. Here the
     // solid black digit is a mask in each plane, so paint that mask as BW.
     const auto mode = renderer.getRenderMode();
@@ -387,8 +390,7 @@ class CatalogActivity final : public Activity {
       else if (pattern == 3 && !placeholder)
         renderer.drawRect(r.x + 4, r.y + 4, r.width - 8, r.height - 8);
       if (placeholder) {
-        const bool gray = placeholderCount_ < placeholders_.size() && renderer.supportsTextGrayscale() &&
-                          catalog_->catalogDialog() == CatalogSurface::Dialog::None;
+        const bool gray = placeholderCount_ < placeholders_.size() && renderer.supportsTextGrayscale();
         if (gray) placeholders_[placeholderCount_++] = {r, placeholder};
         paintPlaceholder(r, placeholder, gray);
       } else {
@@ -405,7 +407,7 @@ class CatalogActivity final : public Activity {
       grayTiles_[grayTileCount_++] = {r, index};
     paintCachedImage(r, index);
   }
-  bool grayAllowed() const { return !textOnly_ && catalog_->catalogDialog() == CatalogSurface::Dialog::None; }
+  bool grayAllowed() const { return !textOnly_ && renderer.supportsTextGrayscale(); }
   void paintCachedImage(Rect r, uint8_t index) const {
     const auto& bitmap = bitmaps_[index];
     const auto size = cover::fit(bitmap.width, bitmap.height, r.width - 2, r.height - 2);
@@ -421,7 +423,8 @@ class CatalogActivity final : public Activity {
         const auto level =
             bitmap.width == size.width && bitmap.height == size.height ? uint8_t(gray / 85) : cover::four(gray, x, y);
         if (mode == GfxRenderer::BW) {
-          if (level < 3) renderer.drawPixel(left + x, top + y);
+          if (level < (catalog_->catalogDialog() == CatalogSurface::Dialog::None ? 3 : 2))
+            renderer.drawPixel(left + x, top + y);
         } else {
           const auto pixel =
               grayPlanePixel(level, mode == GfxRenderer::GRAYSCALE_MSB, renderer.grayPlanesAreAbsolute());

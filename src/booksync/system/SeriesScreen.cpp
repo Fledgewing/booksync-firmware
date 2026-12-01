@@ -73,6 +73,8 @@ class SeriesActivity final : public Activity {
   Series series_;
   SeriesRequest initial_{};
   uint8_t focus_ = 0, scroll_ = 0;
+  // Keep the selected member's context outline when a modal owns input focus.
+  uint8_t memberFocus_ = 1;
   uint32_t lastPoll_ = 0;
   bool painted_ = false;
   int textLine_ = 0, smallLine_ = 0, titleLine_ = 0, captionLine_ = 0, memberLine_ = 0;
@@ -80,7 +82,7 @@ class SeriesActivity final : public Activity {
   // Three 48x72 two-bit covers (+1296 B in this existing activity allocation),
   // preserving panel tones without a second framebuffer or paint-time allocation.
   std::array<std::array<uint8_t, 864>, 3> covers_{};
-  mutable std::array<Rect, 3> coverRects_{{Rect{}, Rect{}, Rect{}}};
+  mutable std::array<Rect, 3> coverRects_{{ Rect{}, Rect{}, Rect {} }};
   std::array<CoverReference, 3> references_{};
   std::array<BookKey, 3> keys_{};
   CoverBitmap bitmap_{};
@@ -149,7 +151,7 @@ class SeriesActivity final : public Activity {
     char chunk[96]{};
     for (uint8_t row = 0; row < maxLines && *value && (row + 1) * height <= area.height; ++row) {
       uint8_t n = 0, lastSpace = 0;
-      while (value[n]) {
+      while (value[n] && value[n] != '\n') {
         const auto lead = static_cast<uint8_t>(value[n]);
         const uint8_t bytes = lead < 0x80 ? 1 : (lead & 0xe0) == 0xc0 ? 2 : (lead & 0xf0) == 0xe0 ? 3 : 4;
         if (n + bytes >= sizeof(chunk)) break;
@@ -168,8 +170,8 @@ class SeriesActivity final : public Activity {
         n += copied;
       }
       if (!n) break;
-      uint8_t consumed = n;
-      if (value[n] && lastSpace) {
+      uint8_t consumed = n + (value[n] == '\n');
+      if (value[n] && value[n] != '\n' && lastSpace) {
         chunk[lastSpace] = 0;
         consumed = lastSpace + 1;
       }
@@ -529,7 +531,7 @@ class SeriesActivity final : public Activity {
            : !series_.downloadEnabled() ? tr(STR_SERIES_UNAVAILABLE_SOURCE)
            : plan.count                 ? tr(STR_SERIES_DOWNLOAD_NEXT)
                                         : tr(STR_SERIES_DOWNLOADS_MORE),
-           !CROSSINK_APP_CAP_TOUCH && focus_ == 0, !series_.downloadEnabled());
+           !CROSSINK_APP_CAP_TOUCH && series_.scene() == SeriesScene::Page && focus_ == 0, !series_.downloadEnabled());
     text(Rect{s.x + seriesScale(16), membersY(), seriesScale(130), memberLine_}, tr(STR_SERIES_MEMBERS), true,
          memberFont());
     char range[72];
@@ -554,7 +556,7 @@ class SeriesActivity final : public Activity {
     for (uint8_t i = 0; i < std::min<uint16_t>(members.count, 3); ++i) {
       const auto r = pageRow(i);
       const auto& row = members.entries[i];
-      if (!CROSSINK_APP_CAP_TOUCH && focus_ == i + 1) outline(r, 2);
+      if (!CROSSINK_APP_CAP_TOUCH && memberFocus_ == i + 1) outline(r, 2);
       renderer.drawLine(r.x, r.y + r.height, r.x + r.width, r.y + r.height);
       char number[24];
       if (row.seriesPositionKnown)
@@ -645,7 +647,8 @@ class SeriesActivity final : public Activity {
   bool focusable(uint8_t control) const { return control < controlCount(); }
   uint8_t firstFocus() const {
     if (series_.scene() == SeriesScene::Count) return 0;
-    if (series_.scene() == SeriesScene::Page) return series_.members().count ? 1 : 0;
+    if (series_.scene() == SeriesScene::Page)
+      return series_.members().count && !series_.plan().remainingSaved && series_.plan().deviceKnown ? 1 : 0;
     if (series_.scene() == SeriesScene::Preview || series_.scene() == SeriesScene::Review) return rowCount();
     if (series_.scene() == SeriesScene::Queue) {
       for (uint8_t i = 0; i < rowCount(); ++i)
@@ -783,7 +786,11 @@ class SeriesActivity final : public Activity {
         r.x + r.width - seriesScale(43), r.y + seriesScale(18), 25);
     if (series_.scene() == SeriesScene::Count) {
       const Rect field{r.x + seriesScale(22), r.y + seriesScale(80), r.width - seriesScale(44), seriesScale(74)};
-      renderer.drawRect(field.x, field.y, field.width, field.height, CROSSINK_APP_CAP_TOUCH ? 1 : 2, true);
+      renderer.drawRect(field.x, field.y, field.width, field.height, 1, true);
+#if !CROSSINK_APP_CAP_TOUCH
+      renderer.drawRect(field.x - seriesScale(5), field.y - seriesScale(5), field.width + seriesScale(10),
+                        field.height + seriesScale(10), 2, true);
+#endif
       const int numberWidth = renderer.getTextWidth(SERIES_NUMBER_FONT_ID, series_.countText());
       text(Rect{field.x + (field.width - numberWidth) / 2, field.y + seriesScale(10), numberWidth,
                 renderer.getLineHeight(SERIES_NUMBER_FONT_ID)},
@@ -928,7 +935,8 @@ class SeriesActivity final : public Activity {
     }
     for (uint8_t i = 0; i < actionCount(); ++i) {
       const auto a = actionRect(i);
-      action(a, actionLabel(i, buffer, sizeof(buffer)), !CROSSINK_APP_CAP_TOUCH && focus_ == rows + i);
+      action(a, actionLabel(i, buffer, sizeof(buffer)),
+             series_.scene() != SeriesScene::Count && !CROSSINK_APP_CAP_TOUCH && focus_ == rows + i);
     }
   }
   void paintMemberCover(Rect c, unsigned i, GfxRenderer::RenderMode mode) const {
@@ -938,7 +946,7 @@ class SeriesActivity final : public Activity {
         const unsigned sx = x * 48 / c.width, sy = y * 72 / c.height;
         const uint8_t level = (covers_[i][sy * 12 + sx / 4] >> (6 - 2 * (sx % 4))) & 3;
         if (mode == GfxRenderer::BW) {
-          if (level != 3) renderer.drawPixel(c.x + x, c.y + y);
+          if (level < (series_.scene() == SeriesScene::Page ? 3 : 2)) renderer.drawPixel(c.x + x, c.y + y);
         } else {
           const auto pixel =
               grayPlanePixel(level, mode == GfxRenderer::GRAYSCALE_MSB, renderer.grayPlanesAreAbsolute());
@@ -1148,6 +1156,7 @@ class SeriesActivity final : public Activity {
       alignFocusScroll();
       changed = true;
     }
+    if (series_.scene() == SeriesScene::Page && focus_ > 0 && focus_ <= series_.members().count) memberFocus_ = focus_;
     if (!series_.live())
       activityManager.popActivity();
     else if (changed)
@@ -1186,6 +1195,7 @@ class SeriesActivity final : public Activity {
       }
     }
 
+    if (series_.scene() == SeriesScene::Page && focus_ != firstFocus()) return false;
     if (series_.scene() == SeriesScene::Files && focus_ != 0) return false;
     if (series_.scene() == SeriesScene::Count && focus_ != 0) return false;
     if (series_.scene() == SeriesScene::Count) {

@@ -1087,3 +1087,15 @@ TEST(CatalogStateMachine, CompactSeriesRetainsThreeGroupsAndIncompleteCounts) {
     EXPECT_EQ(ui.catalogRoot(), CatalogRoot::All);
   }
 }
+
+TEST(CatalogStateMachine, ApprovedFixtureFooterTotalsUseTheOrdinaryPager) {
+  for (const unsigned scene : {10u, 11u, 12u}) {
+    catalogFixture::SceneLibrary library;
+    library.configureScene(scene);
+    CatalogSurface ui(library);
+    ui.enterCatalog();
+    catalogFixture::arrange(ui, library);
+    EXPECT_EQ(ui.catalogPageCount().value, scene == 11 ? 806u : 28u);
+    EXPECT_EQ(ui.catalogOffset(), scene == 10 ? 0u : 5u);
+  }
+}
