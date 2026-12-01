@@ -46,12 +46,23 @@
 #include <builtinFonts/inter_12_regular.h>
 #include <builtinFonts/inter_8_regular.h>
 
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+#include <builtinFonts/booksync_caption_compact_regular.h>
+#include <builtinFonts/booksync_caption_compact_bold.h>
+#include <builtinFonts/booksync_body_compact_regular.h>
+#include <builtinFonts/booksync_body_compact_bold.h>
+#include <builtinFonts/booksync_label_compact_bold.h>
+#include <builtinFonts/booksync_value_compact_regular.h>
+
+#else
 #include <builtinFonts/booksync_caption_regular.h>
 #include <builtinFonts/booksync_caption_bold.h>
 #include <builtinFonts/booksync_body_regular.h>
 #include <builtinFonts/booksync_body_bold.h>
 #include <builtinFonts/booksync_label_bold.h>
 #include <builtinFonts/booksync_value_regular.h>
+
+#endif
 
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
 #include <builtinFonts/booksync_dialog_compact_bold.h>

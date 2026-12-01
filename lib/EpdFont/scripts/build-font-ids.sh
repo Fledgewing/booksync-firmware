@@ -44,13 +44,13 @@ emit_hash_define BITTER_16_FONT_ID \
 emit_hash_define UI_10_FONT_ID ./inter_10_regular.h ./inter_10_bold.h ./ui_symbols_10.h
 emit_hash_define UI_12_FONT_ID ./inter_12_regular.h ./inter_12_bold.h ./ui_symbols_10.h
 emit_hash_define SMALL_FONT_ID ./inter_8_regular.h
-emit_hash_define BOOKSYNC_BODY_FONT_ID ./booksync_body_regular.h ./booksync_body_bold.h
-emit_hash_define BOOKSYNC_CAPTION_FONT_ID ./booksync_caption_regular.h ./booksync_caption_bold.h
-emit_hash_define BOOKSYNC_LABEL_FONT_ID ./booksync_label_bold.h
+emit_hash_define BOOKSYNC_BODY_FONT_ID ./booksync_body_regular.h ./booksync_body_bold.h ./booksync_body_compact_regular.h ./booksync_body_compact_bold.h
+emit_hash_define BOOKSYNC_CAPTION_FONT_ID ./booksync_caption_regular.h ./booksync_caption_bold.h ./booksync_caption_compact_regular.h ./booksync_caption_compact_bold.h
+emit_hash_define BOOKSYNC_LABEL_FONT_ID ./booksync_label_bold.h ./booksync_label_compact_bold.h
 emit_hash_define BOOKSYNC_WIDGET_LABEL_FONT_ID ./booksync_widget_label_bold.h
 emit_hash_define BOOKSYNC_WIDGET_TITLE_FONT_ID ./booksync_widget_title_bold.h
 emit_hash_define BOOKSYNC_WIDGET_EYEBROW_FONT_ID ./booksync_widget_eyebrow_bold.h
-emit_hash_define BOOKSYNC_VALUE_FONT_ID ./booksync_value_regular.h
+emit_hash_define BOOKSYNC_VALUE_FONT_ID ./booksync_value_regular.h ./booksync_value_compact_regular.h
 emit_hash_define BOOKSYNC_TITLE_FONT_ID ./booksync_title_bold.h
 emit_hash_define BOOKSYNC_SERIF_FONT_ID ./booksync_serif_regular.h
 emit_hash_define BOOKSYNC_SURFACE_FONT_ID ./booksync_surface_regular.h ./booksync_surface_bold.h

@@ -101,12 +101,16 @@ avoids per-screen face loading or paint-time allocations.
 
 ## Reserve and verification
 
+C3 uses Latin-1/punctuation subsets for the six body/caption/button/value
+faces. Extended Latin and other scripts continue through their existing UI
+fallbacks, verified by rendering Ł. This avoids repeating extended glyphs in
+every role and admits #128’s tighter temporary composition without changing
+English glyphs or adding RAM. Pro/Classic retain the fuller role sets.
+
 C3 retains only a compact ASCII dialog subset; punctuation and other glyphs retain
-the existing UI fallback. This keeps the current #120 composition above the
-131,072-byte reserve floor; retaining the extra compact punctuation missed it by
-176 bytes. S3 retains the fuller Latin-1/punctuation dialog.
+the existing UI fallback. S3 retains the fuller Latin-1/punctuation dialog.
 The S3-only row/back faces would add 18,765 + 17,619 standalone bytes, exceeding
-the pre-change X3 headroom above its 131,072-byte floor. They are capability
+the temporary #128 composition’s headroom above its 131,072-byte floor. They are capability
 gated together with the extra Library faces. Standalone section sums are not
 final linked-image costs; the final firmware build and reserve gate decide.
 

@@ -268,18 +268,34 @@ EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, 
 // FK shares four compact UI families across every BookSync presentation.
 // Immutable bitmaps stay in flash; four renderer-map registrations are
 // the only added runtime ownership, with no per-screen font allocation.
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncBodyRegular(&booksync_body_compact_regular), booksyncBodyBold(&booksync_body_compact_bold);
+#else
 EpdFont booksyncBodyRegular(&booksync_body_regular), booksyncBodyBold(&booksync_body_bold);
+#endif
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncCaptionRegular(&booksync_caption_compact_regular), booksyncCaptionBold(&booksync_caption_compact_bold);
+#else
 EpdFont booksyncCaptionRegular(&booksync_caption_regular), booksyncCaptionBold(&booksync_caption_bold);
+#endif
 EpdFontFamily booksyncBodyFamily =
     EpdFontFamily(&booksyncBodyRegular, &booksyncBodyBold).withFallbackFonts(&smallFont, &ui10BoldFont);
 EpdFontFamily booksyncCaptionFamily =
     EpdFontFamily(&booksyncCaptionRegular, &booksyncCaptionBold).withFallbackFonts(&smallFont, &smallFont);
 
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncLabelBold(&booksync_label_compact_bold);
+#else
 EpdFont booksyncLabelBold(&booksync_label_bold);
+#endif
 EpdFontFamily booksyncLabelFamily =
     EpdFontFamily(&booksyncLabelBold, &booksyncLabelBold).withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncValueRegular(&booksync_value_compact_regular);
+#else
 EpdFont booksyncValueRegular(&booksync_value_regular);
+#endif
 EpdFontFamily booksyncValueFamily = EpdFontFamily(&booksyncValueRegular).withFallbackFonts(&smallFont, &smallFont);
 
 // Dialog glyphs are compact Latin with retained UI fallback, shared at startup.
