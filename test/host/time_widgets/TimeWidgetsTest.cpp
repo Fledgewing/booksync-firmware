@@ -405,3 +405,19 @@ TEST(TimeGeometry, ClockDateAndSourceStayInPlaceWhenAgeAppears) {
     if (ready.marks[i].line == widgets::TimeLine::TimeSource) EXPECT_EQ(ready.marks[i].cell.y, 90);
   }
 }
+
+TEST(TimeGeometry, ClockAgeHasRoomForTheCompleteCaptionWithoutMovingItsDate) {
+  ClockWidget value;
+  projectClockWidget(known(), {}, value);
+  value.status.stale = true;
+  widgets::TimeDrawing drawing;
+  ASSERT_TRUE(widgets::Clock::layoutTime(value, {224, 108}, drawing));
+  bool found = false;
+  for (unsigned i = 0; i < drawing.count; ++i) {
+    if (drawing.marks[i].line != widgets::TimeLine::Stale) continue;
+    found = true;
+    EXPECT_GE(drawing.marks[i].cell.width, 100);
+    EXPECT_EQ(drawing.marks[i].cell.y, 24);
+  }
+  EXPECT_TRUE(found);
+}
