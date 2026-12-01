@@ -51,10 +51,10 @@ emit_hash_define BOOKSYNC_WIDGET_LABEL_FONT_ID ./booksync_widget_label_bold.h
 emit_hash_define BOOKSYNC_WIDGET_TITLE_FONT_ID ./booksync_widget_title_bold.h
 emit_hash_define BOOKSYNC_WIDGET_EYEBROW_FONT_ID ./booksync_widget_eyebrow_bold.h
 emit_hash_define BOOKSYNC_VALUE_FONT_ID ./booksync_value_regular.h ./booksync_value_compact_regular.h
-emit_hash_define BOOKSYNC_TITLE_FONT_ID ./booksync_title_bold.h
+emit_hash_define BOOKSYNC_TITLE_FONT_ID ./booksync_title_bold.h ./booksync_title_compact_bold.h
 emit_hash_define BOOKSYNC_SERIF_FONT_ID ./booksync_serif_regular.h
 emit_hash_define BOOKSYNC_SURFACE_FONT_ID ./booksync_surface_regular.h ./booksync_surface_bold.h
-emit_hash_define BOOKSYNC_SURFACE_BUTTON_FONT_ID ./booksync_surface_button_bold.h
+emit_hash_define BOOKSYNC_SURFACE_BUTTON_FONT_ID ./booksync_surface_button_bold.h ./booksync_surface_button_compact_bold.h
 emit_hash_define BOOKSYNC_DIALOG_FONT_ID ./booksync_dialog_bold.h ./booksync_dialog_compact_bold.h
 emit_hash_define BOOKSYNC_ROW_FONT_ID ./booksync_row_regular.h ./booksync_row_compact_regular.h
 emit_hash_define BOOKSYNC_BACK_FONT_ID ./booksync_back_bold.h ./booksync_back_compact_bold.h

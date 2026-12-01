@@ -11,7 +11,7 @@ esac
 
 # OFL metric-compatible Arial/Helvetica substitute for Library/Series surfaces.
 if [[ "${1:-}" == "--booksync-surfaces-only" ]]; then
-  for spec in 'surface 18 Regular' 'surface 18 Bold' 'surface_button 15 Bold' 'surface_caption 12 Regular' 'surface_caption 12 Bold' 'dialog 23 Bold' 'dialog_compact 23 Bold'; do
+  for spec in 'surface 18 Regular' 'surface 18 Bold' 'surface_button 15 Bold' 'surface_button_compact 15 Bold' 'surface_caption 12 Regular' 'surface_caption 12 Bold' 'dialog 23 Bold' 'dialog_compact 23 Bold'; do
     read -r role pixels style <<< "$spec"
     name="booksync_${role}_$(echo "$style" | tr '[:upper:]' '[:lower:]')"
     # C3 retains ASCII dialog glyphs; registered UI fallbacks supply punctuation
@@ -21,6 +21,7 @@ if [[ "${1:-}" == "--booksync-surfaces-only" ]]; then
     if [[ "$role" == dialog ]]; then latin_end=0x00FF; punctuation_end=0x203F; fi
     intervals=(--additional-intervals "0x2000,${punctuation_end}")
     if [[ "$role" == dialog_compact ]]; then latin_end=0x007E; intervals=(); fi
+    if [[ "$role" == surface_button_compact ]]; then latin_end=0x007E; intervals=(--additional-intervals 0x2039,0x203A); fi
     "${PYTHON:-python3}" fontconvert.py "$name" "$pixels" --dpi 72 --bw-threshold 8 \
       --no-default-intervals --additional-intervals "0x0020,${latin_end}" \
       "${intervals[@]}" \
@@ -40,6 +41,13 @@ if [[ "${1:-}" == "--booksync-title-only" ]]; then
     ../builtinFonts/source/Bitter/Bitter-Bold.ttf \
     > ../builtinFonts/booksync_title_bold.h.tmp
   mv ../builtinFonts/booksync_title_bold.h.tmp ../builtinFonts/booksync_title_bold.h
+  # The same C3 binary serves older X4 serif screens. Keep their English
+  # titles at 28px too; registered UI fallbacks supply other characters.
+  "${PYTHON:-python3}" fontconvert.py booksync_title_compact_bold 14 --dpi 144 --bw-threshold 8 \
+    --no-default-intervals --additional-intervals 0x0020,0x007E \
+    ../builtinFonts/source/Bitter/Bitter-Bold.ttf \
+    > ../builtinFonts/booksync_title_compact_bold.h.tmp
+  mv ../builtinFonts/booksync_title_compact_bold.h.tmp ../builtinFonts/booksync_title_compact_bold.h
   # Word's CSS role is regular 24px. Calibrate the licensed serif's width
   # separately from bold screen headings; retain reader font assets.
   "${PYTHON:-python3}" fontconvert.py booksync_serif_regular 24 --dpi 72 --bw-threshold 8 --horizontal-scale 0.94 \

@@ -17,14 +17,14 @@ provenance remain in the parity gallery, not the firmware image.
 | Brand | Avenir Next 18px bold | BookSync Inter 18px bold, 0.98 horizontal scale; 23px line |
 | Footer | Avenir Next 12px regular, 15.6px line | Inter 12px regular; 16px line |
 | Section | Avenir Next 12px bold, 1.08px tracking | Inter 12px bold, 1.078125px tracking; 16px line |
-| Library/Series sans | Arial / Helvetica Neue, various CSS pixel sizes | Liberation Sans regular/bold, scaled from 12/18/23px; C3 reuses Inter except dialog |
+| Library/Series sans | Arial / Helvetica Neue, various CSS pixel sizes | Liberation Sans regular/bold, scaled from 12/18/23px; C3 reuses Inter for body/captions |
 | Widget book title | Avenir Next 21px bold, 24.15px line | Inter 21px bold; 24px line (S3 only) |
 | Widget progress value | Avenir Next 18px bold, 22.5px line | shared Inter body 18px bold; native line/ink fitting |
 | Widget action | Avenir Next 12px weight 600, 18px line | retained Inter 12px bold; 18px line |
 | Widget eyebrow | Avenir Next 11px weight 600, 13.75px line, 0.55px tracking | Inter 11px bold; 14px line, 0.546875px tracking (S3 only) |
 | Widget label | Avenir Next 15px bold, 18.75px line | Inter 15px bold; 19px line (C3: retained 16px) |
 | Word term | Iowan regular 24px, 26.4px line | BookSync Bitter regular 24px, 0.94 horizontal scale; 26px line (S3 only) |
-| Library/Series action | Helvetica Neue/Arial 15px bold | Liberation Sans 15px bold (C3: retained Inter 16px) |
+| Library/Series action | Helvetica Neue/Arial 15px bold | Liberation Sans 15px bold |
 | Series notice | Helvetica Neue 23px weight 800, 27.6px line, -0.4px tracking | Liberation Sans Bold 23px, 28px line, -0.40625px tracking |
 
 Unlisted tracking is zero, matching CSS normal tracking. Fractional line heights
@@ -32,7 +32,9 @@ round to panel pixels. The kit opts into CSS tracking at 1/64px, including
 spaces: 69/64px for the section's 1.08px, and -26/64px for the notice's -0.4px.
 Existing reader callers retain half-pixel letter-pair tracking. The notice uses
 the mockup's 380px text width, 18px inset and 32px icon/gap reservation.
-The X3 text title retains its existing registered UI face.
+The X3 text title retains its registered 25px UI face. Older C3 X4 serif
+screens also use the dedicated 28px role; they no longer borrow the 29.17px
+reader face.
 
 ## Face choice and redistribution
 
@@ -108,13 +110,14 @@ fallbacks, verified by rendering Ł and the fraction slash. This avoids repeatin
 every role and admits #128’s tighter temporary composition without changing
 English glyphs or adding RAM. Pro/Classic retain the fuller role sets.
 
-C3 retains only a compact ASCII dialog subset; punctuation and other glyphs retain
+C3 uses compact ASCII serif-title and dialog sets, plus ASCII/chevrons for
+its 15px Library/Series action face; other glyphs retain
 the existing UI fallback. S3 retains the fuller Latin-1/punctuation dialog.
 The C3 row/back roles also ship compact Latin-1/punctuation faces, so the
 17px labels and 14px Back metrics match the shared roles on every profile.
 Their two bounded startup registrations add immutable family objects and map
-entries; there is no paint-time allocation. The extra Library/Series face
-families remain S3-only; C3 uses its existing Inter roles. Standalone section
+entries; there is no paint-time allocation. The additional Library/Series body and caption faces remain S3-only; C3
+uses its existing Inter roles for them. Standalone section
 sums are not final linked-image costs; the final firmware and temporary #128
 composition reserve gates decide.
 

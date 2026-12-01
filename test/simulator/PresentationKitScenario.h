@@ -17,12 +17,16 @@ inline bool tick() {
   const auto f = kit::frame(renderer, mappedInputManager.hasTouch(), gpio.deviceIsX3());
   const auto c = f.content();
   if (f.textDevice) {
-    // The same C3 image can boot an older X4, which requests a serif title.
-    // A role excluded from C3 registration must not return a missing font.
+    // The same C3 image can boot an older X4. It needs the 28px serif
+    // role even when reader resources have not been loaded.
+    auto classic = f;
+    classic.textDevice = false;
     const int id = kit::font(kit::Type::Title, false);
-    const int width = renderer.getTextWidth(id, "No room for more saved changes", EpdFontFamily::BOLD);
-    if (width <= 0 || renderer.getLineHeight(id) <= 0) std::_Exit(44);
-    std::printf("C3 X4 title fallback: width=%d, registered face PASS\n", width);
+    const char* heading = "No room for more saved changes";
+    const int width = renderer.getTextWidth(id, heading, EpdFontFamily::BOLD);
+    const int height = kit::paragraphHeight(renderer, classic, 444, heading, kit::Type::Title);
+    if (width <= 0 || width > 444 || height != 33 || renderer.getLineHeight(id) <= 0) std::_Exit(44);
+    std::printf("C3 X4 title: width=%d lines=1, registered face PASS\n", width);
   }
   // Pinned Orbify mockups.html c8c514c5: .title is bold 28px with no
   // tracking, inside 480 - 2*18 = 444px. Exercise production measurement
