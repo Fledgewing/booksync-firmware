@@ -92,6 +92,7 @@
 - Match Reading goal, Finish forecast and Reading streak numeral sizes, and retain the Reading buddy owl’s full outline and feature strokes.
 
 - Run UI, server and isolated include contracts with Home’s complete host validation.
+- BookSync download dialogs show selection only in the foreground; X4 Series reading counters use the approved spacing. The starter Home simulator fixture supplies its known six-hour sync result when composed with a Sync tile.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 - Include Index, native-cover, layout and file-publication contracts in Home’s complete host validation, alongside caption and packed-font checks.

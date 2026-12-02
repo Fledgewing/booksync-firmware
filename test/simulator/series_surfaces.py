@@ -45,6 +45,14 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
         boxes = json.loads(geometry.read_text())
         if not boxes: raise SystemExit(f'empty text geometry: {geometry.name}')
         capture = geometry.with_name(geometry.name.replace('.geometry.json', '.pgm'))
+        # Audit round 4: measure the number itself and its caption, not the
+        # whole counter group. Shared #117 typography publishes x188/x206;
+        # the older #135-only renderer publishes x186/x203 at its own head.
+        if profile != 'simulator-X3' and capture.stem in {
+                'series-ready', 'series-offline', 'series-incomplete', 'series-saved', 'series-unknown'}:
+            reading = next(b for b in boxes if b['text'] == 'reading' and b['layer'] == 0)
+            number = next(b for b in boxes if b['text'] == '1' and b['y'] < reading['y'])
+            assert number['x'] == 188 and reading['x'] == 206, (profile, capture.stem, number, reading)
         check_header(capture, boxes)
         check_emphasis(capture, boxes, profile)
         check_footer(capture.stem, boxes, profile)
