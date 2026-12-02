@@ -134,21 +134,24 @@ inline bool tick() {
     std::_Exit(5);
   }
   if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(2);
-  if (scene != 0 || fixture.page.textOnly || knownCapture) {
+  {
     RenderLock lock;
     if (fixture.batches != 1 || fixture.reads != 1) {
       LOG_ERR("BSW", "Home did repeated batch work: %u/%u", fixture.batches, fixture.reads);
       std::_Exit(3);
     }
-    std::filesystem::create_directories(output);
-    const char* names[] = {"known", "empty", "independent-errors", "not-saved"};
-    const auto file = std::filesystem::path(output) / (std::string(names[scene]) + ".pgm");
-    FILE* image = std::fopen(file.c_str(), "wb");
-    if (!image) std::_Exit(4);
-    std::fprintf(image, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
-    for (int y = 0; y < renderer.getScreenHeight(); ++y)
-      for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
-    std::fclose(image);
+    // Keep the original final batch/read checkpoint after navigation too.
+    if (scene != 0 || fixture.page.textOnly || knownCapture) {
+      std::filesystem::create_directories(output);
+      const char* names[] = {"known", "empty", "independent-errors", "not-saved"};
+      const auto file = std::filesystem::path(output) / (std::string(names[scene]) + ".pgm");
+      FILE* image = std::fopen(file.c_str(), "wb");
+      if (!image) std::_Exit(4);
+      std::fprintf(image, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
+      for (int y = 0; y < renderer.getScreenHeight(); ++y)
+        for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
+      std::fclose(image);
+    }
   }
   if (knownCapture) return true;
   frame = 0;
