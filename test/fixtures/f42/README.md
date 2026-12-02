@@ -9,3 +9,7 @@ battery, notice, navigation or focus UI. The gallery changes the artwork's aspec
 ratio for its two band heights, hence the three assets. Native UI draws all extras
 and the missing-cover notice independently. The runner converts these assets to
 cached 1-bit BMPs in a disposable SD root. No private book art is included.
+
+The scene runner dithers the artwork, then thresholds only the two small embedded
+caption regions onto solid backing. This keeps white glyphs and their counters
+crisp on the 1-bit display. No native UI or production cover decoder is replaced.

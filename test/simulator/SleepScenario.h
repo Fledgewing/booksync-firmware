@@ -78,7 +78,7 @@ static bool sleepScenesTick() {
   Epub cached("/Books/Synthetic.epub", "/.crosspoint");
   Storage.mkdir(cached.getCachePath().c_str());
   const auto cachedPath = cached.getCoverBmpPath();
-  auto source = Storage.open("/art-current.bmp", O_RDONLY);
+  auto source = Storage.open("/entry-current.bmp", O_RDONLY);
   auto destination = Storage.open(cachedPath.c_str(), O_WRONLY | O_CREAT | O_TRUNC);
   if (!source || !destination) std::_Exit(7);
   uint8_t chunk[128];

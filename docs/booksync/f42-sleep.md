@@ -50,8 +50,9 @@ setting. It does not prove production reachability.
 3. **Native fallback / X3 specimen (three rows):** the actual retained native
    screen contains the CrossInk logo and Sleeping label, while the mockup draws
    a moon and explanatory native-retained text. The contract says retain native.
-   Strict image parity reports these rows as differences. Implementation preserves
-   the explicitly requested native behavior; this is not a request to replace it.
+   Audit-round-4 coordinator ruling accepts these three rows: the moon and
+   native-retained wording are annotations, not replacement screen content.
+   Keep the native screen unchanged.
 
 ## Memory and verification
 
@@ -95,3 +96,19 @@ and confirm its native screen and wake behavior. A delayed fake transport must
 produce the drain-deadline log while retaining the reader, worker and SD/display
 ownership; normal release must permit a later sleep attempt. No EPUB cache reset
 is required, except deliberately removing a cover for the error-path check.
+
+## Audit round 4
+
+All 27 PR-head baseline scene captures are byte-identical to combined head
+`76853d308aba11d1d4868d2f75c5fe64f5a3e2ae`; no other PR interacts with these rows.
+The 16 Pro/Classic art-caption findings reproduce in the synthetic fixture's
+Pillow conversion to a 1-bit BMP. The scene runner now thresholds the two small
+embedded captions onto solid backing after dithering the artwork. This is fixture
+preparation, not a change to production cover decoding. `SleepArtCaptions` covers
+all three artwork assets and checks that art outside those regions is unchanged.
+The separate native cache-entry fixture keeps its original bytes.
+
+The two reported full-width missing-cover separators do not reproduce: both
+PR-head and combined PGMs have ink at x16–463, y350. Against the specimen's
+x18–462, this is within the acceptance rule's 4 px allowance. The scene runner
+now asserts the endpoints as well as the existing text-band measurements.

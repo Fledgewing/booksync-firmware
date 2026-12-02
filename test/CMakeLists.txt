@@ -374,3 +374,6 @@ add_subdirectory(host/native_archive)
 add_subdirectory(host/service_choice)
 
 add_subdirectory(host/sync_check)
+
+add_test(NAME SleepArtCaptions
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_sleep_art.py)
