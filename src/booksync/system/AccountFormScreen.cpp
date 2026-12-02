@@ -346,7 +346,7 @@ class AccountFormActivity final : public Activity {
                   : key->value == fui::QWERTY_KEY_BACKSPACE ? tr(STR_ACCOUNT_DELETE)
                   : key->value == fui::QWERTY_KEY_ENTER     ? tr(STR_ACCOUNT_NEXT_FIELD)
                                                             : tr(STR_ACCOUNT_SPACE);
-        kit::text(renderer, f, Rect{r.x + 3, r.y + 2, r.width - 6, r.height - 4}, label, kit::Type::Body, true);
+        kit::text(renderer, f, Rect{r.x + 3, r.y + 2, r.width - 6, r.height - 4}, label, kit::Type::Body, true, true, true);
       }
     }
     if (scene == AccountScene::Phone && form.view().link[0]) {

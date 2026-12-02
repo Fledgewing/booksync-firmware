@@ -105,7 +105,16 @@ inline bool tick() {
   for (int y = weightBox.y + 5; y < weightBox.y + weightBox.height - 5; ++y)
     for (int x = buttonX; x < buttonX + 14; ++x)
       paintedButtonInk += renderer.isPixelBlack(x, y);
-  if (paintedButtonInk != buttonInk) std::_Exit(72);
+  unsigned reinforcedButtonInk = 0;
+  for (unsigned y = 0; y < buttonB.glyph->height; ++y)
+    for (unsigned x = 0; x <= buttonB.glyph->width; ++x) {
+      const auto bit = [&](unsigned column) {
+        const unsigned offset = y * buttonB.glyph->width + column;
+        return (buttonBits[offset / 8] >> (7 - offset % 8)) & 1;
+      };
+      reinforcedButtonInk += (x < buttonB.glyph->width && bit(x)) || (x && bit(x - 1));
+    }
+  if (paintedButtonInk != reinforcedButtonInk) std::_Exit(72);
   weightFrame();
   renderer.clearScreen();
   kit::row(renderer, f, weightBox, "B", "");
@@ -115,6 +124,49 @@ inline bool tick() {
       paintedRowInk += renderer.isPixelBlack(x, y);
   if (paintedRowInk != rowInk) std::_Exit(73);
   std::printf("Weight roles: row-title=BOLD button-label=BOLD; resolved B ink row=%u button=%u; all roles PASS\n", rowInk, buttonInk);
+  // Tight same-word foreground density, threshold 128 in the 1-bit buffer.
+  // Immutable mockup witnesses: Try in #119/#128 (max 0.385508), Filter
+  // in #117 (0.397728). Both polarity paths must clear the same 0.8 floor.
+  const auto density = [&](Rect box, bool black) {
+    int left = box.x + box.width, top = box.y + box.height, right = box.x, bottom = box.y;
+    unsigned ink = 0;
+    for (int y = box.y; y < box.y + box.height; ++y)
+      for (int x = box.x; x < box.x + box.width; ++x)
+        if (renderer.isPixelBlack(x, y) == black) {
+          ++ink;
+          left = std::min(left, x);
+          right = std::max(right, x + 1);
+          top = std::min(top, y);
+          bottom = std::max(bottom, y + 1);
+        }
+    return ink ? float(ink) / ((right - left) * (bottom - top)) : 0.0f;
+  };
+  for (bool surface : {false, true}) {
+    auto actionFrame = f;
+    actionFrame.surface = surface;
+    for (int primary : {-1, 0}) {
+      weightFrame();
+      renderer.clearScreen();
+      const char* labels[] = {"Try"};
+      kit::actionPills(renderer, actionFrame, weightLayout, labels, primary, -1);
+      const float value = density(Rect{weightBox.x + 12, weightBox.y + 7,
+                                       weightBox.width - 24, weightBox.height - 14},
+                                  !(f.touch && primary == 0));
+      std::printf("Action density: surface=%d primary=%d density=%.6f ratio=%.6f\n",
+                  surface, primary, value, value / 0.385508f);
+      if (value / 0.385508f < 0.8f) std::_Exit(74);
+    }
+  }
+  weightFrame();
+  renderer.clearScreen();
+  kit::pill(renderer, f, weightBox, "Filter");
+  if (density(Rect{weightBox.x + 12, weightBox.y + 7, weightBox.width - 24,
+                   weightBox.height - 14}, true) / 0.397728f < 0.8f) std::_Exit(75);
+  weightFrame();
+  renderer.clearScreen();
+  kit::keyboardKey(renderer, f, weightBox, "H");
+  if (density(Rect{weightBox.x + 12, weightBox.y + 7, weightBox.width - 24,
+                   weightBox.height - 14}, true) / 0.488637f < 0.8f) std::_Exit(76);
   const char* notice = "No eligible books after this position. Nothing will wrap to the beginning.";
   const auto sf = kit::surfaceFrame(renderer, f.touch, f.textDevice);
   const auto dialog = kit::dialogBounds(renderer, sf, notice);

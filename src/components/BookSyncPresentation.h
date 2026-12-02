@@ -54,7 +54,7 @@ void coverPlaceholder(const GfxRenderer& renderer, Rect bounds, Rect halo = Rect
 // Single-line labels ellipsize at a UTF-8 boundary. Paragraphs wrap into the
 // supplied container. Both use a bounded 128-byte stack scratch buffer.
 void text(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label, Type type,
-          bool centered = false, bool black = true);
+          bool centered = false, bool black = true, bool reinforce = false);
 int paragraph(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label,
               Type type = Type::Body);
 int paragraphHeight(const GfxRenderer& renderer, const Frame& frame, int width, const char* label,
@@ -70,6 +70,10 @@ void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen,
 // compose outline with their existing wrapped labels; pill uses the kit value face.
 void outline(const GfxRenderer& renderer, const Frame& frame, Rect bounds, bool focused = false, bool rounded = true);
 void pill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false);
+// Shared key shapes and bounded text, also used by downstream reader controls.
+enum class KeySymbol : uint8_t { None, Erase, Accept };
+void keyboardKey(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false,
+                 KeySymbol symbol = KeySymbol::None);
 void backCapsule(const GfxRenderer& renderer, const Frame& frame);
 void headerAction(const GfxRenderer& renderer, const Frame& frame, const char* label, bool search = false,
                   bool focused = false);

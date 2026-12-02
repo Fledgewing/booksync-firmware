@@ -26,10 +26,10 @@ int textWidth(const GfxRenderer& r, int id, const char* label, EpdFontFamily::St
 // Record actual measured ink before clipping, so the simulator test detects
 // overflow instead of hiding it. This instrumentation is absent on devices.
 void record(const GfxRenderer& r, Rect box, int id, int x, int y, const char* label, EpdFontFamily::Style style,
-            int8_t spacing = 0) {
+            int8_t spacing = 0, bool reinforce = false) {
 #ifdef SIMULATOR
   const auto bounds = r.getTextVerticalBounds(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing);
-  const Rect ink{x, y + bounds.top, textWidth(r, id, label, style, spacing),
+  const Rect ink{x, y + bounds.top, textWidth(r, id, label, style, spacing) + int(reinforce),
                  bounds.bottom - bounds.top};
   if (geometrySink)
     geometrySink(ink, label,
@@ -39,17 +39,18 @@ void record(const GfxRenderer& r, Rect box, int id, int x, int y, const char* la
     if (FILE* f = std::fopen(path, "a")) {
       const auto ink = r.getTextVerticalBounds(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing);
       std::fprintf(f, "text %d %d %d %d %d %d %d %d\n", box.x, box.y, box.width, box.height, x, y + ink.top,
-                   textWidth(r, id, label, style, spacing), ink.bottom - ink.top);
+                   textWidth(r, id, label, style, spacing) + int(reinforce), ink.bottom - ink.top);
       std::fclose(f);
     }
   }
 #endif
 }
 void draw(const GfxRenderer& r, Rect box, int id, int x, int y, const char* label, EpdFontFamily::Style style,
-          bool black, int8_t spacing = 0) {
-  record(r, box, id, x, y, label, style, spacing);
+          bool black, int8_t spacing = 0, bool reinforce = false) {
+  record(r, box, id, x, y, label, style, spacing, reinforce);
   r.beginTextClip(box.x, box.y, box.width, box.height);
   r.drawTextCss(id, x, y, label, spacing, black, style);
+  if (reinforce) r.drawTextCss(id, x + 1, y, label, spacing, black, style);
   r.endTextClip();
 }
 unsigned prefix(const GfxRenderer& r, int id, const char* label, char (&out)[128], int width,
@@ -277,7 +278,7 @@ int roleFont(Type type, const Frame& f) {
   return font(type, f.textDevice);
 }
 }  // namespace
-void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool centered, bool black) {
+void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool centered, bool black, bool reinforce) {
   if (!label || box.width <= 0 || box.height <= 0) return;
   const int id = roleFont(type, f);
   const auto style = weight(type);
@@ -312,7 +313,10 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   int y = box.y + (box.height - (data->ascender - data->descender)) / 2;
   if (y + ink.top < box.y) y = box.y - ink.top;
   if (y + ink.bottom > box.y + box.height) y = box.y + box.height - ink.bottom;
-  draw(r, box, id, x, y, visible, style, black, spacing);
+  // Filled and outlined actions share the same ink weight on every profile.
+  // Compact pills opt in below without thickening unrelated values/captions.
+  reinforce = reinforce || type == Type::Button || type == Type::SurfaceButton;
+  draw(r, box, id, x, y, visible, style, black, spacing, reinforce);
 }
 static int layoutParagraph(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool paint) {
   const int id = roleFont(type, f), line = f.unit(lineHeight(type, f.textDevice));
@@ -361,7 +365,7 @@ void headerAction(const GfxRenderer& r, const Frame& f, const char* label, bool 
 void backLink(const GfxRenderer& r, const Frame& f) {
   char label[128];
   std::snprintf(label, sizeof(label), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-  text(r, f, f.backLink(), label, Type::Caption);
+  text(r, f, f.backLink(), label, Type::Caption, false, true, true);
 }
 void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const char* iconLabel, bool pageTitle,
             const char* backOverride, bool backEnabled, bool disabledBadge) {
@@ -409,6 +413,26 @@ void footer(const GfxRenderer& r, const Frame& f, const char*, const char* leadi
   const int width = std::min(available, textWidth(r, roleFont(Type::Caption, f), brand, weight(Type::Caption), 0));
   text(r, f, Rect{b.x + b.width - pad - width, left.y, width, left.height}, brand, Type::Caption);
 }
+void keyboardKey(const GfxRenderer& r, const Frame& f, Rect key, const char* label, bool focused, KeySymbol symbol) {
+  r.drawRoundedRect(key.x, key.y, key.width, key.height, focused ? 2 : 1, f.unit(5), true);
+  if (symbol == KeySymbol::None) {
+    text(r, f, key, label, Type::Caption, true, true, true);
+    return;
+  }
+  const int x = key.x + key.width / 2, y = key.y + key.height / 2;
+  if (symbol == KeySymbol::Accept) {
+    r.drawLine(x - f.unit(7), y, x - f.unit(2), y + f.unit(5));
+    r.drawLine(x - f.unit(2), y + f.unit(5), x + f.unit(8), y - f.unit(6));
+  } else {
+    r.drawLine(x - f.unit(9), y, x - f.unit(3), y - f.unit(6));
+    r.drawLine(x - f.unit(3), y - f.unit(6), x + f.unit(9), y - f.unit(6));
+    r.drawLine(x + f.unit(9), y - f.unit(6), x + f.unit(9), y + f.unit(6));
+    r.drawLine(x + f.unit(9), y + f.unit(6), x - f.unit(3), y + f.unit(6));
+    r.drawLine(x - f.unit(3), y + f.unit(6), x - f.unit(9), y);
+    r.drawLine(x, y - f.unit(3), x + f.unit(6), y + f.unit(3));
+    r.drawLine(x, y + f.unit(3), x + f.unit(6), y - f.unit(3));
+  }
+}
 void outline(const GfxRenderer& r, const Frame& f, Rect b, bool focused, bool rounded) {
   TouchActionButtons::Layout layout;
   layout.container = b;
@@ -421,7 +445,7 @@ void outline(const GfxRenderer& r, const Frame& f, Rect b, bool focused, bool ro
 }
 void pill(const GfxRenderer& r, const Frame& f, Rect b, const char* label, bool focused) {
   outline(r, f, b, focused);
-  text(r, f, b, label, Type::Value, true);
+  text(r, f, b, label, Type::Value, true, true, true);
 }
 void section(const GfxRenderer& r, const Frame& f, Rect box, const char* label) {
   text(r, f, box, label, Type::Section);
@@ -449,11 +473,11 @@ void choicePill(const GfxRenderer& r, const Frame& f, Rect b, const char* label,
   TouchActionButtons::draw(
       r, layout, empty, -1, focused ? 0 : -1, font(Type::Label),
       f.textDevice ? TouchActionButtons::Appearance::Text : TouchActionButtons::Appearance::Rounded, f.touch);
-  const int pad = f.unit(12), valueWidth = std::min(b.width * 55 / 100, r.getTextWidth(font(Type::Caption), value));
+  const int pad = f.unit(12), valueWidth = std::min(b.width * 55 / 100, r.getTextWidth(font(Type::Caption), value) + 1);
   char title[128];
   std::snprintf(title, sizeof(title), "%s%s", f.textDevice && focused ? "› " : "", label);
   text(r, f, Rect{b.x + pad, b.y + 2, b.width - valueWidth - 3 * pad, b.height - 4}, title, Type::Label);
-  text(r, f, Rect{b.x + b.width - pad - valueWidth, b.y + 2, valueWidth, b.height - 4}, value, Type::Caption);
+  text(r, f, Rect{b.x + b.width - pad - valueWidth, b.y + 2, valueWidth, b.height - 4}, value, Type::Caption, false, true, true);
 }
 void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons::Layout& layout,
                  const char* const* labels, int primary, int focused) {
