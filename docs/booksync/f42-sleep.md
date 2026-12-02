@@ -57,9 +57,9 @@ setting. It does not prove production reachability.
 
 There is no new worker, framebuffer, image decoder, persistent store or heap
 allocation. X4's existing heap-owned SleepActivity holds a 244-byte value payload;
-that field and the new painter compile out on X3/C3. Text preparation uses one
-bounded 244-byte value scratch, including the 241-byte UTF-8 buffer needed for
-60 four-byte scalars. Scaled text uses an explicit monochrome-mask opt-in for
+that field and the new painter compile out on X3/C3. Text preparation uses bounded 244-byte
+values, including the 241-byte UTF-8 buffer needed for 60 four-byte scalars; the
+public by-value seam may require an additional 244-byte argument copy. Scaled text uses an explicit monochrome-mask opt-in for
 native grayscale replay; existing renderer callers retain their behavior.
 Hardware heap/largest-block and task high-water marks cannot be inferred from a
 native simulator. Compiler stack reports remain in the physical build outputs.

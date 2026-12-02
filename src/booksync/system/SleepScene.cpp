@@ -112,7 +112,7 @@ int sleepExtras(GfxRenderer& r, const booksync::SleepExtras& extras, bool paint)
   const bool battery = extras.batteryKnown && extras.batteryPercent <= 100;
   if (!text[0] && !battery) return 0;
   char percent[8]{};
-  if (battery) std::snprintf(percent, sizeof(percent), "%u%%", unsigned(extras.batteryPercent));
+  if (battery) std::snprintf(percent, sizeof(percent), tr(STR_SERIES_PERCENT_FORMAT), unsigned(extras.batteryPercent));
   const int width = r.getScreenWidth(), height = r.getScreenHeight();
   const int batteryWidth = battery ? labelWidth(r, percent) + 36 : 0;
   const int textWidth = std::min(width * 71 / 100, width - 34 - batteryWidth);
