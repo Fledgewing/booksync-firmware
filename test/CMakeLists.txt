@@ -391,3 +391,4 @@ include(host/WidgetHostSuite.cmake)
 add_subdirectory(credential_decode)
 
 add_subdirectory(host/about)
+add_subdirectory(retired_native)

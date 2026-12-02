@@ -410,6 +410,7 @@ void drawBookCover(const GfxRenderer& renderer, const Rect& coverRect, const Rec
 }
 }  // namespace
 
+#if CROSSINK_APP_CAP_NATIVE_RETIRED_THEMES
 void MinimalTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle,
                               const bool readerContext, const bool showStatus, const bool filenameTitle) const {
   (void)subtitle;
@@ -467,11 +468,14 @@ bool MinimalTheme::tabIndexFromPoint(const GfxRenderer& renderer, const Rect rec
   return tabSlotIndexFromPoint(rect, static_cast<int>(tabs.size()), x, y, index);
 }
 
+#endif
+
 int MinimalTheme::compactFileBrowserRowHeightFor(const GfxRenderer& renderer) {
   const int textHeight = renderer.getLineHeight(UI_10_FONT_ID) * 2 + kFileBrowserRowVerticalPadding;
   return std::max(kFileBrowserIconSize + kFileBrowserRowVerticalPadding, textHeight);
 }
 
+#if CROSSINK_APP_CAP_NATIVE_RETIRED_THEMES
 int MinimalTheme::compactFileBrowserRowHeight(const GfxRenderer& renderer) const {
   return compactFileBrowserRowHeightFor(renderer);
 }
@@ -494,6 +498,8 @@ void MinimalTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCoun
   drawCompactFileBrowserList(renderer, rect, itemCount, selectedIndex, rowTitle, rowSubtitle, rowIcon, rowValue,
                              rowDimmed, showSelection);
 }
+
+#endif
 
 void MinimalTheme::drawCompactFileBrowserList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
                                               const std::function<std::string(int index)>& rowTitle,
@@ -633,6 +639,7 @@ Rect MinimalTheme::buttonMenuPanelRect(const GfxRenderer& renderer, const int bu
   return Rect{panelX, panelY, panelW, panelH};
 }
 
+#if CROSSINK_APP_CAP_NATIVE_RETIRED_THEMES
 void MinimalTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
                                    const char* btn4, const bool allowInvertedText) const {
   if (gpio.hasTouch()) {
@@ -692,6 +699,8 @@ void MinimalTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, cons
 
   renderer.setOrientation(origOrientation);
 }
+
+#endif
 
 Rect MinimalTheme::getHomeCoverRect(const GfxRenderer& renderer) {
   const auto& metrics = UITheme::getInstance().getMetrics();

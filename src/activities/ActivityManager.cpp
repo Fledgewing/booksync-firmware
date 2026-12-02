@@ -35,7 +35,11 @@
 #include "CrossPointState.h"
 #include "FilenameFontSystem.h"
 #include "GlobalActions.h"
+#include <RetiredNativeCapabilities.h>
+
+#if CROSSINK_APP_CAP_NATIVE_OPDS
 #include "OpdsServerStore.h"
+#endif
 #include "RecentBooksStore.h"
 #include "ReleaseNotes.h"
 #include "SilentRestart.h"
@@ -1155,9 +1159,12 @@ bool ActivityManager::goToOpdsServer(uint32_t, bool) {
 
 void ActivityManager::goToReader(std::string path, const bool suppressBackRelease, const bool allowFastInitialRefresh,
                                  const bool cleanImageBaseOnEntry, const bool keepWakeFrame) {
+#if CROSSINK_APP_CAP_NATIVE_OPDS
   // OPDS credentials are unrelated to local reading and may contain several
   // heap-backed strings. Home reloads them lazily when it becomes active.
   OPDS_STORE.release();
+#endif
+
   replaceActivity(std::make_unique<ReaderActivity>(renderer, mappedInput, std::move(path), suppressBackRelease,
                                                    allowFastInitialRefresh, cleanImageBaseOnEntry, keepWakeFrame));
 }

@@ -1,5 +1,7 @@
 #include "WebDAVHandler.h"
 
+#include <RetiredNativeCapabilities.h>
+
 #include <Arduino.h>
 #include <BookKey.h>
 #include <Epub.h>
@@ -62,6 +64,9 @@ const char* FIXED_DATE = "Thu, 01 Jan 2024 00:00:00 GMT";
 
 bool WebDAVHandler::canHandle(WebServer& server, HTTPMethod method, const String& uri) {
   (void)server;
+#if !CROSSINK_APP_CAP_NATIVE_PLUGIN_HOST || !CROSSINK_APP_CAP_NATIVE_OPDS
+  if (RetiredNative::isWebPath(uri.c_str())) return false;
+#endif
   (void)uri;
   switch (method) {
     case HTTP_OPTIONS:
@@ -82,6 +87,9 @@ bool WebDAVHandler::canHandle(WebServer& server, HTTPMethod method, const String
 }
 
 bool WebDAVHandler::canRaw(WebServer& server, const String& uri) {
+#if !CROSSINK_APP_CAP_NATIVE_PLUGIN_HOST || !CROSSINK_APP_CAP_NATIVE_OPDS
+  if (RetiredNative::isWebPath(uri.c_str())) return false;
+#endif
   (void)uri;
   return server.method() == HTTP_PUT;
 }

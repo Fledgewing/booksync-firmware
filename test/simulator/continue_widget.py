@@ -14,6 +14,12 @@ def check_known_pixels(path, classic):
     assert all(white(x, 64) for x in range(16,464)), 'header ink must clear the external focus outline'
     if classic:
         assert sum(not white(x,65) for x in range(30,450)) >= 400, 'Classic hero must have the approved external focus outline'
+    # Classic's retained card focus outset starts at y=65. Its header gap is
+    # y=62..64; y=65..66 are the outline itself, not overlapping header text.
+    gap_start = 62 if classic else 64
+    assert all(white(x, y) for y in range(gap_start, gap_start + 3) for x in range(16, 464)), 'header text must clear the tile focus outline'
+    if classic:
+        assert not white(210, 65), 'Classic tile focus must retain its five-pixel outset'
     assert all(white(x, y) for y in (195, 201) for x in range(156, 404)), 'approved seven-pixel progress bar'
     ink = [x for y in range(227, 257) for x in range(170, 250) if not white(x, y)]
     assert ink and abs((min(ink) + max(ink)) / 2 - 210) <= 2, 'Resume label must be centered'

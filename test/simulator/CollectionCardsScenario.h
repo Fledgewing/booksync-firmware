@@ -311,6 +311,48 @@ inline void capture(Fixture& fixture, const char* output, const std::string& nam
   std::fclose(file);
 }
 // Independent unclipped caption sample for the native pixel regression.
+inline void captionReference(const char* output) {
+  RenderLock lock;
+  renderer.clearScreen();
+  const auto* cursor = reinterpret_cast<const uint8_t*>(tr(STR_HOME_BOOKS_CAPTION));
+  int pen = 2;
+  const int baseline = renderer.getFontAscenderSize(SMALL_FONT_ID) * 144 / 256;
+  uint32_t prior = 0;
+  while (const uint32_t cp = utf8NextCodepoint(&cursor)) {
+    if (prior) pen += renderer.getKerning(SMALL_FONT_ID, prior, cp, EpdFontFamily::REGULAR) * 144 / 256;
+    pen += renderer.drawScaledCodepoint(SMALL_FONT_ID, cp, EpdFontFamily::REGULAR, pen, baseline, 144, true);
+    prior = cp;
+  }
+  const auto path = std::filesystem::path(output) / "books-caption.reference";
+  FILE* file = std::fopen(path.c_str(), "wb");
+  if (!file) std::_Exit(116);
+  std::fputs("P5\n64 17\n255\n", file);
+  for (int y = 0; y < 17; ++y)
+    for (int x = 0; x < 64; ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
+  std::fclose(file);
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+  // Keep the old sample immutable, and independently exercise the approved
+  // native 13px count caption used by the current X4 presentation kit.
+  renderer.clearScreen();
+  cursor = reinterpret_cast<const uint8_t*>(tr(STR_HOME_BOOKS_CAPTION));
+  pen = 2;
+  prior = 0;
+  constexpr int nativeFont = BOOKSYNC_WIDGET_COUNT_FONT_ID;
+  const int nativeBaseline = renderer.getFontAscenderSize(nativeFont);
+  while (const uint32_t cp = utf8NextCodepoint(&cursor)) {
+    if (prior) pen += renderer.getKerning(nativeFont, prior, cp, EpdFontFamily::REGULAR);
+    pen += renderer.drawScaledCodepoint(nativeFont, cp, EpdFontFamily::REGULAR, pen, nativeBaseline, 256, true);
+    prior = cp;
+  }
+  const auto nativePath = std::filesystem::path(output) / "books-caption-native.reference";
+  file = std::fopen(nativePath.c_str(), "wb");
+  if (!file) std::_Exit(116);
+  std::fputs("P5\n64 17\n255\n", file);
+  for (int y = 0; y < 17; ++y)
+    for (int x = 0; x < 64; ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
+  std::fclose(file);
+#endif
+}
 inline bool tick() {
   const auto* output = std::getenv("BOOKSYNC_COLLECTION_CARDS_CAPTURES");
   if (!output) return false;
