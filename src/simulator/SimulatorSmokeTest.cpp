@@ -10323,8 +10323,15 @@ class SimulatorSmokeTest {
         // Native Home/catalog entry scenes are retired. Keep the hardware
         // settings, reader menu, sleep and reading checks below; F04's separate
         // Library-driven scenario proves owned Home/open/Back on every profile.
-        activityManager.goToSettings();
-        queueStep("Settings from owned Home", SmokeStep::Settings);
+        // This retained test exercises native Settings tab navigation. C4's
+        // owned route (including X3, which has no native escape) is tested by
+        // SettingsControlScenario and ConnectionsNavigationScenario separately.
+        {
+          auto settings = makeUniqueNoThrow<SettingsActivity>(renderer, mappedInputManager);
+          if (!settings) fail("Cannot allocate native Settings navigation fixture");
+          activityManager.replaceActivity(std::move(settings));
+        }
+        queueStep("Native Settings navigation fixture", SmokeStep::Settings);
         break;
 
       case SmokeStep::FileBrowser:
