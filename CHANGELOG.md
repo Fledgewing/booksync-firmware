@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- Home specimen captures keep Sync now focused and use the correct Recently added total.
+
 - Keep Home focus/page-navigation regression fixtures and Continue/Recommended pixel oracles aligned with the approved default layout.
 
 - Match Reading goal, Finish forecast and Reading streak numeral sizes, and retain the Reading buddy owl’s full outline and feature strokes.

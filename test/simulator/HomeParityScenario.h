@@ -165,7 +165,11 @@ class Fixture final : public Library {
       if (!source) continue;
       const auto sourceSpan = source->windows[0];
       span = sourceSpan;
+      // The composed Library specimen has eight recent additions; the isolated
+      // Book list fixture intentionally keeps its separate six-book sample.
+      if (batch.windows[i].source == WindowSource::Recent) span.total = 8;
       span.request = batch.windows[i];
+      if (span.request.source == WindowSource::Recent && span.total != 8) std::_Exit(76);
       span.first = window.count;
       for (unsigned n = 0; n < span.count; ++n) {
         if (window.count >= LibraryRows) std::_Exit(71);
