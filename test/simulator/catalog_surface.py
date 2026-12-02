@@ -143,3 +143,15 @@ for (left, right), reference in zip(spans, (100 / 250, 196 / 540)):
                              (max(yy for xx, yy in points) - min(yy for xx, yy in points) + 1))
     assert density / reference >= .8, ('File-choice label ink', density, reference)
 print('File-choice action labels: both words clear unchanged 0.8 density floor PASS')
+
+if profile == 'simulator-X3':
+    # Tight 9 in the Authors All (9) link: the former 44/(8*11) misses
+    # the specimen's 44/(7*10) density by the unchanged 0.8 floor.
+    _, dimensions, _, pixels = (out / 'authors.pgm').read_bytes().split(b'\n', 3)
+    width, height = map(int, dimensions.split())
+    points = [(x, y) for y in range(484, 495) for x in range(489, 498) if pixels[y * width + x] < 128]
+    assert points
+    density = len(points) / ((max(x for x, y in points) - min(x for x, y in points) + 1) *
+                             (max(y for x, y in points) - min(y for x, y in points) + 1))
+    assert density / (44 / 70) >= .8, ('All link digit ink', density)
+    print('All link digit: unchanged 0.8 density floor PASS')

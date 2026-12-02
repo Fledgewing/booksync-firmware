@@ -11,7 +11,7 @@
 
 ### Fixed
 
-- Library file-choice button size labels and number keys use the bold face for readable action text.
+- Library file-choice size labels and number keys use the bold face; All links retain heavier action ink.
 
 - Grouped Series selected headings use square focus corners.
 

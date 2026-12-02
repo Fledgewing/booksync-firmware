@@ -207,7 +207,7 @@ class CatalogActivity final : public Activity {
                              catalogPixels(radius), true);
   }
   int text(Rect r, const char* label, int size = 18, bool bold = false, int align = 0, int face = UI_10_FONT_ID,
-           bool black = true, bool measure = false) const {
+           bool black = true, bool measure = false, bool reinforce = false) const {
     if (!label || !*label || r.width <= 0 || r.height <= 0) return 0;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const int pixels = catalogPixels(size);
@@ -246,7 +246,8 @@ class CatalogActivity final : public Activity {
         width = spaceWidth;
       }
       part[length] = 0;
-      const int x = align == 1 ? r.x + (r.width - width) / 2 : align == 2 ? r.x + r.width - width : r.x;
+      const int inkWidth = width + int(reinforce);
+      const int x = align == 1 ? r.x + (r.width - inkWidth) / 2 : align == 2 ? r.x + r.width - inkWidth : r.x;
       const int baseline = y + (line * 10 + pixels * 7 + 10) / 20;
       if (y + line > r.y + r.height) break;
 #ifdef SIMULATOR
@@ -255,14 +256,19 @@ class CatalogActivity final : public Activity {
       const int inkTop = std::min(y, baseline + (bounds.top - ascender) * scale / 256);
       const int inkBottom = std::max(y + line, baseline + ((bounds.bottom - ascender) * scale + 255) / 256);
       if (!measure)
-        recordCatalogText(Rect{x, inkTop, width, inkBottom - inkTop}, r, textContainer_, part, geometryLayer, baseline);
+        recordCatalogText(Rect{x, inkTop, inkWidth, inkBottom - inkTop}, r, textContainer_, part, geometryLayer, baseline);
 #endif
       const auto* glyph = reinterpret_cast<const unsigned char*>(part);
       int pen = x;
       while (!measure && *glyph) {
         const auto cp = utf8NextCodepoint(&glyph);
-        pen += catalogSymbol(cp) ? paintCatalogSymbol(cp, pen, baseline, pixels)
-                                 : renderer.drawScaledCodepoint(face, cp, style, pen, baseline, scale, black);
+        if (catalogSymbol(cp)) {
+          pen += paintCatalogSymbol(cp, pen, baseline, pixels);
+        } else {
+          const int advance = renderer.drawScaledCodepoint(face, cp, style, pen, baseline, scale, black);
+          if (reinforce) renderer.drawScaledCodepoint(face, cp, style, pen + 1, baseline, scale, black);
+          pen += advance;
+        }
       }
       y += line;
       if (*cursor == '\n') ++cursor;
@@ -307,7 +313,7 @@ class CatalogActivity final : public Activity {
       std::snprintf(value, sizeof(value), all ? tr(STR_CATALOG_ALL_FORMAT) : "%u", unsigned(count.value));
     else
       std::snprintf(value, sizeof(value), "%s", all ? tr(STR_CATALOG_ALL_UNKNOWN) : "—");
-    text(r, value, all ? 14 : textOnly_ ? 29 : 31, true, all ? 2 : 0);
+    text(r, value, all ? 14 : textOnly_ ? 29 : 31, true, all ? 2 : 0, UI_10_FONT_ID, true, false, all);
   }
   void paintPlaceholder(Rect r, unsigned number, bool gray) const {
     char value[16];
