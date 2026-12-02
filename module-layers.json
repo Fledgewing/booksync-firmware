@@ -10746,6 +10746,7 @@
         "booksync/interface/AccountView.h",
         "booksync/interface/Achievements.h",
         "booksync/interface/BatteryWidget.h",
+        "booksync/interface/BookRemoval.h",
         "booksync/interface/BookStatus.h",
         "booksync/interface/Buddy.h",
         "booksync/interface/CatalogView.h",
@@ -11723,6 +11724,7 @@
         "BatteryWorker.h",
         "BitmapHelpers.h",
         "BookFileAccess.h",
+        "BookRemoval.h",
         "BookStatus.h",
         "Clock.h",
         "CoverRaster.h",
@@ -17197,6 +17199,35 @@
         "Finish.h",
         "booksync/interface/BookStatus.h",
         "booksync/services/CatalogSource.h"
+      ]
+    },
+    "src/booksync/interface/BookRemoval.h": {
+      "role": "interface",
+      "rationale": "Library-owned removal intent and cached token result; serialized payload-only F07 transaction with exact closed-file proof, retained sidecars, restart recovery and bounded Undo.",
+      "includes": [
+        "Delivery.h",
+        "Models.h"
+      ]
+    },
+    "src/booksync/services/BookRemoval.cpp": {
+      "role": "services",
+      "rationale": "Library-owned removal intent and cached token result; serialized payload-only F07 transaction with exact closed-file proof, retained sidecars, restart recovery and bounded Undo.",
+      "includes": [
+        "BookFileAccess.h",
+        "BookRemoval.h",
+        "Logging.h",
+        "Memory.h",
+        "cstdio",
+        "cstring"
+      ]
+    },
+    "src/booksync/services/BookRemoval.h": {
+      "role": "services",
+      "rationale": "Library-owned removal intent and cached token result; serialized payload-only F07 transaction with exact closed-file proof, retained sidecars, restart recovery and bounded Undo.",
+      "includes": [
+        "booksync/interface/BookRemoval.h",
+        "booksync/storage/LifecycleJournal.h",
+        "booksync/storage/SourceFile.h"
       ]
     }
   },

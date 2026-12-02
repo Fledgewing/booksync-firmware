@@ -16,7 +16,8 @@ class MatchBindings final {
       : scope_(scope), admitted_(admitted), context_(context), closed_(closed) {}
   bool remember(const storage::JournalEntry& confirmed, char* scratch, size_t capacity);
   bool bind(const CatalogRow&, storage::IndexRecord&, char* scratch, size_t capacity, uint64_t* file = nullptr);
-  storage::MatchStatus retainedCopyClaim(const CatalogRow&, std::string_view file, DownloadSpec&, char*, size_t);
+  storage::MatchStatus retainedCopyClaim(const CatalogRow&, std::string_view file, DownloadSpec&, char*, size_t,
+                                         bool keepRevision = false);
   bool replaced(const DownloadSpec&, char* scratch, size_t capacity);
   bool acquired(const DownloadSpec&, char* scratch, size_t capacity);
 

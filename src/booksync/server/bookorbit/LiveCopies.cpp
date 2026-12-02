@@ -233,6 +233,34 @@ bool LiveCopies::recovered(storage::ScopeView scope, const CatalogRow& row, Down
   }
   return false;
 }
+bool LiveCopies::claim(storage::ScopeView scope, const CatalogRow& row, storage::IndexRecord& out) {
+  if (!bookWriterIdle()) return false;
+  struct Workspace {
+    MatchBindings bindings;
+    DownloadSpec spec;
+    std::array<char, 6000> scratch{};
+    explicit Workspace(storage::ScopeView scope) : bindings(scope, localIdle, nullptr, localClosed) {}
+  };
+  auto work = makeUniqueNoThrow<Workspace>(scope);
+  if (!work) {
+    LOG_ERR("BSRM", "Local copy claim workspace unavailable");
+    return false;
+  }
+  out = {};
+  bool found = false;
+  for (unsigned i = 0; i < row.fileCount && i < row.files.size(); ++i) {
+    const auto match = work->bindings.retainedCopyClaim(row, row.files[i].alias.data(), work->spec,
+                                                        work->scratch.data(), work->scratch.size(), true);
+    if (match == storage::MatchStatus::Missing) continue;
+    if (match != storage::MatchStatus::Unique ||
+        (found && (std::strcmp(out.path.data(), work->spec.path.data()) || out.source != work->spec.identity)))
+      return false;
+    std::snprintf(out.path.data(), out.path.size(), "%s", work->spec.path.data());
+    out.source = work->spec.identity;
+    found = true;
+  }
+  return found && out.path[0] && storage::valid(out.source);
+}
 bool LiveCopies::resolve(storage::ScopeView scope, const CatalogRow& row, storage::IndexRecord& out) {
   if (networkAdmission().busy()) return false;
   // Cold exact-book open lookup, not paint or a scan. Receipt/fingerprint

@@ -55,6 +55,7 @@ add_executable(BookSyncIndexTest IndexTest.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Buddy.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/NextStop.cpp
   ${REPO_ROOT}/src/booksync/reader/ChapterCapture.cpp
+  ${REPO_ROOT}/src/booksync/services/BookRemoval.cpp
   ${REPO_ROOT}/src/booksync/services/BookStatus.cpp
   ${REPO_ROOT}/src/booksync/services/BookFileAccess.cpp
   ${REPO_ROOT}/src/booksync/services/Finish.cpp

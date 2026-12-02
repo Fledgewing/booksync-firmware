@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include "booksync/interface/PersonalWidgets.h"
+#include "booksync/services/BookFileAccess.h"
 #include "booksync/services/DeviceIndex.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
@@ -1155,4 +1156,65 @@ TEST_F(IndexTest, LibraryAcquisitionQueuesExactSavedOrdinalAndRejectsRetiredOwne
   bindLibraryAcquisition(nullptr);
   leaveLocalLibrary();
   publishAccountView({});
+}
+
+TEST_F(IndexTest, LibraryRemovalQueuesWorkAndPublishesCachedOpaqueTokens) {
+  leaveLocalLibrary();
+  publishAccountView({});
+  // Production uses hardware entropy. This fixture issues deterministic fresh bytes.
+  static uint8_t sequence = 0;
+  sequence = 0;
+  bindBookFileAccess({[](const char*) { return true; },
+                      [](uint8_t* p, size_t n, void*) {
+                        for (size_t i = 0; i < n; ++i) p[i] = ++sequence;
+                        return true;
+                      },
+                      nullptr, []() { return true; }});
+  Index native({"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
+               "/.booksync/device.a", "/.booksync/device.b");
+  ASSERT_TRUE(native.begin({7, 1, 0, 0}));
+  IndexRecord book;
+  std::strcpy(book.path.data(), "/book.epub");
+  std::strcpy(book.title.data(), "Synthetic book");
+  ASSERT_TRUE(native.append(book));
+  ASSERT_TRUE(native.commit());
+  card.files["/book.epub"] = "local bytes";
+  enterLocalLibrary();
+  auto& library = offlineLibrary();
+  BookRemovalRequest request;
+  request.book = {native.provenance(), 0};
+  request.foreground = 41;
+  request.operation = 1;
+  auto events = card.events.size();
+  ASSERT_EQ(library.bookRemoval(request), CommandStatus::Accepted);
+  EXPECT_EQ(card.events.size(), events);
+  EXPECT_EQ(library.bookRemovalResult().outcome, BookRemovalOutcome::None);
+  workLocalLibrary();
+  auto ready = library.bookRemovalResult();
+  ASSERT_EQ(ready.outcome, BookRemovalOutcome::Ready);
+  events = card.events.size();
+  library.bookRemovalResult();
+  EXPECT_EQ(card.events.size(), events);
+  request.action = BookRemovalAction::Remove;
+  request.token = ready.token;
+  ++request.operation;
+  ASSERT_EQ(library.bookRemoval(request), CommandStatus::Accepted);
+  EXPECT_TRUE(Storage.exists("/book.epub"));
+  workLocalLibrary();
+  EXPECT_EQ(library.bookRemovalResult().outcome, BookRemovalOutcome::Removed);
+  EXPECT_FALSE(Storage.exists("/book.epub"));
+  request.action = BookRemovalAction::Undo;
+  ++request.foreground;
+  ++request.operation;
+  ASSERT_EQ(library.bookRemoval(request), CommandStatus::Accepted);
+  workLocalLibrary();
+  EXPECT_EQ(library.bookRemovalResult().outcome, BookRemovalOutcome::Stale);
+  --request.foreground;
+  ++request.operation;
+  ASSERT_EQ(library.bookRemoval(request), CommandStatus::Accepted);
+  workLocalLibrary();
+  EXPECT_EQ(library.bookRemovalResult().outcome, BookRemovalOutcome::Undone);
+  EXPECT_EQ(card.files.at("/book.epub"), "local bytes");
+  leaveLocalLibrary();
+  bindBookFileAccess({});
 }

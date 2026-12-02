@@ -10,6 +10,7 @@
 
 #include "BatteryWorker.h"
 #include "BookFileAccess.h"
+#include "BookRemoval.h"
 #include "BookStatus.h"
 #include "Clock.h"
 #include "CoverRaster.h"
@@ -101,7 +102,14 @@ struct LocalStatusState {
   explicit LocalStatusState(BookStatusSource& source) : engine(source) {}
 };
 static_assert(sizeof(LocalStatusState) <= 21 * 1024);
+struct LocalRemovalState {
+  BookRemoval engine;
+  BookRemovalRequest request{};
+  BookRemovalResult published{};
+  bool pending = false, retiring = false;
+};
 struct LocalState {
+  std::unique_ptr<LocalRemovalState> removal;
   std::unique_ptr<LocalStatusState> status;
   std::unique_ptr<AcquisitionWorkspace> acquisition;
 
@@ -636,6 +644,27 @@ class OfflineLibrary final : public Library {
     else
       out.clear();
   }
+  CommandStatus bookRemoval(BookRemovalRequest request) override {
+    if (!local || !request.foreground || !request.operation ||
+        request.owner.owner != accountPresentation.ticket.owner ||
+        request.owner.epoch != accountPresentation.ticket.epoch || (local->removal && local->removal->pending) ||
+        (acquisition && acquisition->busy()))
+      return CommandStatus::Unavailable;
+    if (!local->removal) local->removal = makeUniqueNoThrow<LocalRemovalState>();
+    if (!local->removal) {
+      LOG_ERR("BSRM", "Removal foreground workspace unavailable");
+      return CommandStatus::Unavailable;
+    }
+    local->removal->request = request;
+    local->removal->pending = true;
+    return CommandStatus::Accepted;
+  }
+  BookRemovalResult bookRemovalResult() const override {
+    if (!local || !local->removal || local->removal->published.owner.owner != accountPresentation.ticket.owner ||
+        local->removal->published.owner.epoch != accountPresentation.ticket.epoch)
+      return {};
+    return local->removal->published;
+  }
   CommandStatus bookStatus(BookStatusRequest request) override {
     if (!local || !request.foreground || !request.operation ||
         request.owner.owner != accountPresentation.ticket.owner ||
@@ -1028,7 +1057,26 @@ bool bindHomePersonalSources(PersonalHomeSources source) {
 }
 bool libraryStatusHeld() { return local && local->status && local->status->engine.held(); }
 void retireLibraryStatus(DeliveryTicket owner, uint64_t foreground) {
-  if (local && local->status) local->status->engine.retire(owner, foreground);
+  if (local && local->status && local->status->request.owner.owner == owner.owner &&
+      local->status->request.owner.epoch == owner.epoch && local->status->request.foreground == foreground) {
+    local->status->engine.retire(owner, foreground);
+    local->status.reset();  // Release the cold F20 codecs before native parsing.
+  }
+}
+void retireLibraryRemoval(DeliveryTicket owner, uint64_t foreground) {
+  if (!local || !local->removal) return;
+  auto& work = *local->removal;
+  const auto& result = work.engine.result();
+  if (work.request.owner.owner != owner.owner || work.request.owner.epoch != owner.epoch ||
+      work.request.foreground != foreground)
+    return;
+  if (!work.engine.holdsPayload()) {
+    local->removal.reset();
+    return;
+  }
+  if (result.operation == UINT64_MAX) return;
+  work.request = {owner, result.book, foreground, result.operation + 1, result.token, BookRemovalAction::Release};
+  work.pending = work.retiring = true;
 }
 bool savedBookStatus(const CatalogRow& row, ReadingStatus& status) {
   auto* source = selectedRemote() && local->savedStatsSource ? local->savedStatsSource->bookStatusSource() : nullptr;
@@ -1418,6 +1466,37 @@ void workLocalLibrary() {
   }
   if (!local) return;
   auto& state = *local;
+  if (state.removal && state.removal->pending && bookWriterIdle()) {
+    auto& work = *state.removal;
+    work.pending = false;
+    const storage::ScopeView scope = selectedRemote() ? storage::ScopeView{savedServer.data(), savedAccount.data()}
+                                                      : storage::ScopeView{"device", "local"};
+    if (work.request.action == BookRemovalAction::Preview) {
+      auto& index = selectedRemote() ? state.remote->index() : state.index;
+      bool found = index.read(work.request.book, state.openRecord);
+      if (found && !state.openRecord.path[0] && selectedRemote()) {
+        if (!state.acquisition) state.acquisition = makeUniqueNoThrow<AcquisitionWorkspace>();
+        found = state.acquisition && state.savedStatsSource &&
+                state.remote->read(work.request.book, state.acquisition->row) &&
+                state.savedStatsSource->localCopyClaim(scope, state.acquisition->row, state.openRecord);
+      }
+      if (found && state.openRecord.path[0])
+        work.published = work.engine.previewRemoval(work.request, scope, state.openRecord.path.data(),
+                                                    state.openRecord.source.revision);
+      else {
+        work.published = {};
+        work.published.owner = work.request.owner;
+        work.published.book = work.request.book;
+        work.published.foreground = work.request.foreground;
+        work.published.operation = work.request.operation;
+        work.published.outcome = BookRemovalOutcome::Blocked;
+      }
+    } else
+      work.published = work.engine.execute(work.request, scope);
+    state.model.invalidate(Invalidation::Files);
+    state.model.notifyQueryPublication();
+    if (work.retiring && work.published.outcome == BookRemovalOutcome::Released) state.removal.reset();
+  }
   if (state.status && state.status->pending && bookWriterIdle()) {
     auto& work = *state.status;
     work.pending = false;

@@ -3409,3 +3409,9 @@ the existing BookReadingStats v7 writer and slot sequence; no native progress,
 annotation, cache or BookReadingStats binary layout is changed.
 
 Native status application retains a scoped F07 receipt (`BSNA`, 85 bytes): full source identity (64 bytes), F20 event id (8), native stats version (8), and completion flag (1), after the four-byte marker. A replacement receipt is durable before older receipts are reclaimed. This detects subsequent native saves without changing the native statistics format.
+
+### Local removal receipt (BSRM)
+
+The scoped F07 removal journal retains one payload-only transaction per original path. Its 1,197-byte payload has marker `BSRM` (4), original NUL-terminated path (1,025), held payload path (128), full SHA-256 (32), and little-endian nonce (8). Scope and original path produce only the journal routing digest, never book identity. The held filename is independently checked against the receipt nonce and routing digest. Only the payload moves; native sidecars are untouched. Both parent directories use the existing F06 durability barrier, whose path bound limits removal previews to paths shorter than 192 bytes.
+
+A durable receipt precedes rename. Recovery checks the complete receipt, source bytes and both destinations: an original copy with no held payload is an unstarted move/completed Undo; an absent original and exact held payload is a recoverable removal; conflicting bytes or two existing copies fail closed. Recovered foreground tokens are fresh. Undo restores to an empty original path; release deletes only the exact held payload. Receipt cleanup follows the durable filesystem result, so interrupted cleanup is reconciled without a second mutation.

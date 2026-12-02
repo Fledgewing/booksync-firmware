@@ -286,6 +286,19 @@ TEST_F(LiveAcquisitionTest, RecoveredPausedJobIsPublishedAndExactStartResumesIt)
 }  // namespace
 namespace booksync {
 Admission& networkAdmission() { return admission; }
+TEST_F(LiveAcquisitionTest, RetainedRemovalClaimDoesNotRequireOpeningTheBook) {
+  ASSERT_EQ(run().state, DownloadState::Complete);
+  ASSERT_TRUE(admission.finish());
+  storage::IndexRecord record;
+  ASSERT_TRUE(copies.claim(scope.scopeTokens(), row, record));
+  EXPECT_TRUE(storage::valid(record.source));
+  const auto original = record;
+  card.files.erase(record.path.data());
+  ASSERT_TRUE(copies.claim(scope.scopeTokens(), row, record));
+  EXPECT_EQ(record.path, original.path);
+  EXPECT_EQ(record.source, original.source);
+  EXPECT_FALSE(copies.claim({"foreign", "account"}, row, record));
+}
 }  // namespace booksync
 std::string KOReaderDocumentId::calculate(const std::string&, uint32_t*) {
   ADD_FAILURE() << "Replacement digest used by first acquisition";

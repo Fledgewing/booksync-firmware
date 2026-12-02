@@ -29,6 +29,7 @@ void bindLibrarySync(LibrarySyncPorts);
 void bindLibraryAcquisition(Acquisition*);
 bool libraryStatusHeld();
 void retireLibraryStatus(DeliveryTicket, uint64_t foreground);
+void retireLibraryRemoval(DeliveryTicket, uint64_t foreground);
 bool savedBookStatus(const CatalogRow&, ReadingStatus&);
 bool acquisitionSelection(BookKey, AcquisitionRequest&);
 bool resolveSavedCopy(BookKey, storage::IndexRecord&);

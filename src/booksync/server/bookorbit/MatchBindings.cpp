@@ -120,7 +120,7 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
   return true;
 }
 storage::MatchStatus MatchBindings::retainedCopyClaim(const CatalogRow& row, std::string_view file, DownloadSpec& out,
-                                                      char* scratch, size_t capacity) {
+                                                      char* scratch, size_t capacity, bool keepRevision) {
   if (!route(row.alias.data())) return storage::MatchStatus::Invalid;
   storage::LifecycleJournal registry(paths(), {256 * 1024, 8});
   if (registry.recover() != storage::JournalResult::Ok) return storage::MatchStatus::Invalid;
@@ -148,7 +148,7 @@ storage::MatchStatus MatchBindings::retainedCopyClaim(const CatalogRow& row, std
     out.proof.fill(0);
     if (matched.hash.size() != 32) return storage::MatchStatus::Invalid;
     std::memcpy(out.proof.data(), matched.hash.data(), 32);
-    out.identity.revision = {};  // New bytes still require the existing verifier.
+    if (!keepRevision) out.identity.revision = {};  // New bytes still require the existing verifier.
     found = true;
   }
   if (next != storage::JournalResult::NotFound) return storage::MatchStatus::Invalid;
