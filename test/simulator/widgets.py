@@ -22,4 +22,12 @@ with tempfile.TemporaryDirectory(prefix='booksync-widgets-') as directory:
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines()), 'Home used an unprepared font'
     for scene in ('known', 'empty', 'independent-errors', 'not-saved'):
         assert (out / f'{scene}.pgm').stat().st_size > 1000
+# The known specimen is captured at Sync now, before the separate shelf
+# navigation assertion. Check focus ink and the absence of the old shelf ink.
+if profile == 'x4-classic-simulator':
+    _, dimensions, _, pixels = (out / 'known.pgm').read_bytes().split(b'\n', 3)
+    width, height = map(int, dimensions.split())
+    assert (width, height) == (480, 800)
+    assert all(pixels[y * width + x] == 0 for y in range(460, 500) for x in (239, 240)), 'Sync now lost focus'
+    assert all(pixels[y * width + x] == 255 for y in range(545, 560) for x in (8, 9)), 'Also reading retained focus'
 print(f'BookSync F34 {profile}: four scenes PASS')
