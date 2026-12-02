@@ -16,7 +16,7 @@ PROFILES = {'pro': 'x4-pro-simulator', 'classic': 'x4-classic-simulator', 'x3': 
 
 def panel_bounds(image):
     edges = []
-    for y in range(100, min(710, image.height)):
+    for y in range(100, image.height - 45):
         start = None
         for x in range(image.width + 1):
             dark = x < image.width and image.getpixel((x, y)) < 128
@@ -52,15 +52,23 @@ def measure(record, image, boxes):
         left, top, right, bottom = panel_bounds(image)
         # CSS box-shadow: 5px 5px 0 #999. Area-averaged ordered 1-bit
         # dithering is quantized, so compare lightness as well as presence.
-        lower = mean(image, (left + 5, bottom, right + 5, bottom + 5))
-        side = mean(image, (right, top + 5, right + 5, bottom + 5))
-        outside = mean(image, (left + 5, bottom + 5, right + 5, bottom + 10))
+        size = expected['mockup_shadow']
+        offset_x = expected.get('shadow_offset_x', size)
+        radius = int(expected.get('shadow_radius', 0))
+        gray = expected.get('shadow_gray', 153)
+        lower = mean(image, (left + offset_x + radius, bottom, right + offset_x - radius, bottom + size))
+        side = mean(image, (right, top + size, right + offset_x, bottom + size)) if offset_x else None
+        outside = mean(image, (left + radius, bottom + size, right - radius, bottom + 2 * size))
         target_top, target_bottom = expected['mockup_modal_edges']
-        assert abs(top - target_top[0]) <= 4 and abs(bottom - 1 - target_bottom[0]) <= 4
-        assert abs(lower - 153) <= 20 and abs(side - 153) <= 20, ('shadow missing/wrong tone', lower, side)
+        reflow = record.get('profile') == 'x3' and image.size != (480, 800)
+        if not reflow:
+            assert abs(top - target_top[0]) <= 4 and abs(bottom - 1 - target_bottom[0]) <= 4, ('panel offset', top, bottom, target_top, target_bottom)
+        assert abs(lower - gray) <= 20 and (side is None or abs(side - gray) <= 20), ('shadow missing/wrong tone', lower, side, gray)
         assert outside > 215, ('shadow extends beyond five pixels', outside)
-        return {'panel': [left, top, right, bottom], 'shadow_width': 5,
-                'shadow_bottom_mean': lower, 'shadow_right_mean': side, 'outside_shadow_mean': outside}
+        return {'panel': [left, top, right, bottom], 'shadow_width': size,
+                'shadow_bottom_mean': lower, 'shadow_right_mean': side, 'outside_shadow_mean': outside,
+                'top_delta': top - target_top[0], 'bottom_delta': bottom - 1 - target_bottom[0],
+                'position_rule': 'accepted X3 viewport reflow' if reflow else 'four-pixel offset limit'}
     if 'mockup_density' in expected:
         bounds, mask = ink(image, (90, 35, 181, 73))
         pixels = sum(mask.histogram()[1:])

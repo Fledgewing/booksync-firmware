@@ -220,8 +220,8 @@ are stored as mockup-derived expected boxes in
 `test/simulator/fixtures/catalog-series-audit3.json`; `parity_elements.py`
 measures native capture pixels, rather than trusting layout traces or role names.
 Both capture runners enforce their own subset after every state is rendered.
-The full host command includes five negative controls for missing/oversized
-shadows, a five-pixel offset, insufficient weight density missing outlines and an extra clipped-row divider.
+The full host command includes six checks, including negative controls for missing/oversized
+shadows, a five-pixel offset, insufficient weight density missing outlines and an extra clipped-row divider, plus a production C++ rounded-mask check.
 
 My previous audit relied on role selection and visual whole-screen inspection,
 without recording each element's coordinates, lightness and calibrated density.
@@ -241,3 +241,31 @@ retains full-row vertical alignment instead of centering in its remaining slice.
 The grouped Library heading retains its bold face and gains a local one-pixel
 horizontal stroke to meet the measured density floor. No font coverage, fixture
 value, navigation control, guard, prior assertion or reserve floor is relaxed.
+
+
+The non-text ledger also found the shared F36c dialog's 3px / #0003 bottom
+shadow missing in 20 Series variants, beyond the independent list. Those
+shadows and the specified 13px Pro/Classic dialog corners are restored at the
+shared Series sheet source; Count layers retain their explicit shadow-free,
+square form. Rounded foreground and shadow masks use one common predicate so
+the existing gray planes dim only the backdrop, including the clipped corners.
+The predicate's production C++ rectangle default, reflection symmetry and edge
+bounds are tested without a renderer dependency. No framebuffer or heap buffer
+is added. The existing ordered cover dither renders gray on 1-bit panels.
+
+The expanded measurement ledger has 116 element checks in 94 changed profile
+pairs, including all 56 independent findings. Every other owner capture must
+remain byte-identical to head 979d90e84. Native crops and full-frame comparison
+sheets cover all changed pairs; default kit component captures must also remain
+identical. The measured CSS fixtures are independently extracted from the pinned
+Orbify source, and every non-text change is included in the ledger rather than
+being hidden by a blanket match verdict.
+
+
+Three-pixel strips can alias a single phase of the 4x4 cover dither. Shadow
+sampling rotates that existing matrix's vertical phase across four-pixel groups,
+so every horizontal scanline samples its full gray distribution. Pixel tests
+retain the same tone bound; the renderer is fixed rather than accepting a
+nearly white shadow. The native X3 viewport's safe reflow remains exempt as in
+acceptance.md; its actual panel coordinate deltas are recorded, while shadow
+presence, extent/lightness and all existing strict-frame checks still apply.

@@ -739,12 +739,27 @@ class SeriesActivity final : public Activity {
   }
   void sheet() const {
     const auto r = seriesPanel();
-    renderer.fillRect(r.x, r.y, r.width, r.height, false);
+    const bool panelShadow = series_.scene() != SeriesScene::Count;
+    const int radius = CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? 0 : seriesScale(13);
+    if (panelShadow) {
+      // F36c's shared dialog has a 0px / 3px / #0003 shadow. Use the same
+      // ordered gray raster as cover tiles; preserve it in both gray planes.
+      const int offset = seriesScale(3);
+      const Rect shadow{r.x, r.y + offset, r.width, r.height};
+      for (int y = r.y + r.height - radius; y < r.y + r.height + offset; ++y)
+        for (int x = r.x; x < r.x + r.width; ++x)
+          if (BookSyncPresentation::containsRoundedPixel(shadow, radius, x, y) &&
+              !BookSyncPresentation::containsRoundedPixel(r, radius, x, y))
+            renderer.drawPixel(x, y, cover::ditherBlack(204, x, y + ((x >> 2) & 3)));
+      renderer.fillRoundedRect(r.x, r.y, r.width, r.height, radius, Color::White);
+    } else {
+      renderer.fillRect(r.x, r.y, r.width, r.height, false);
+    }
     if (series_.scene() == SeriesScene::Notice)
       renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1,
                                CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? 0 : seriesScale(13), true);
     else if (series_.scene() != SeriesScene::Count)
-      outline(r, 2);
+      renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 2, radius, true);
     char buffer[160];
     const auto& f = series_.flow();
     const char* title = tr(STR_SERIES_QUEUE);
@@ -1335,9 +1350,12 @@ class SeriesActivity final : public Activity {
         paintFrame();
         const bool modal = series_.scene() != SeriesScene::Page;
         const int top = chrome().header().y + chrome().header().height;
+        const auto panel = modal ? seriesPanel() : Rect{};
+        const int radius = modal && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? seriesScale(13) : 0;
+        const Rect shadow = modal ? Rect{panel.x, panel.y + seriesScale(3), panel.width, panel.height} : Rect{};
         BookSyncPresentation::encodePlane(renderer,
                                           modal ? Rect{0, top, renderer.getScreenWidth(), bottom() - top} : Rect{},
-                                          modal ? seriesPanel() : Rect{}, mode == GfxRenderer::GRAYSCALE_MSB);
+                                          panel, mode == GfxRenderer::GRAYSCALE_MSB, shadow, radius, radius);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
         if (!modal)
           for (unsigned i = 0; i < std::min<unsigned>(3, series_.members().count); ++i)

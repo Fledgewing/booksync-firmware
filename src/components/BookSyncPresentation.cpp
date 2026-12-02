@@ -278,14 +278,21 @@ void dimBackdrop(const GfxRenderer& r, Rect area) {
     for (int x = area.x; x < area.x + area.width; ++x)
       if ((x & 3) || (y & 3)) r.drawPixel(x, y, false);
 }
-void encodePlane(const GfxRenderer& r, Rect backdrop, Rect foreground, bool msb, Rect shadow) {
+bool containsRoundedPixel(Rect b, int radius, int x, int y) {
+  if (x < b.x || x >= b.x + b.width || y < b.y || y >= b.y + b.height) return false;
+  const int r = std::clamp(radius, 0, std::min(b.width, b.height) / 2);
+  const int dx = std::max({b.x + r - x, 0, x - (b.x + b.width - r - 1)});
+  const int dy = std::max({b.y + r - y, 0, y - (b.y + b.height - r - 1)});
+  return dx * dx + dy * dy <= r * r;
+}
+void encodePlane(const GfxRenderer& r, Rect backdrop, Rect foreground, bool msb, Rect shadow,
+                 int foregroundRadius, int shadowRadius) {
   for (int y = 0; y < r.getScreenHeight(); ++y)
     for (int x = 0; x < r.getScreenWidth(); ++x) {
       const bool dim = x >= backdrop.x && x < backdrop.x + backdrop.width && y >= backdrop.y &&
                        y < backdrop.y + backdrop.height &&
-                       !(x >= foreground.x && x < foreground.x + foreground.width && y >= foreground.y &&
-                         y < foreground.y + foreground.height) &&
-                       !(x >= shadow.x && x < shadow.x + shadow.width && y >= shadow.y && y < shadow.y + shadow.height);
+                       !containsRoundedPixel(foreground, foregroundRadius, x, y) &&
+                       !containsRoundedPixel(shadow, shadowRadius, x, y);
       const auto pixel = grayPlanePixel(r.isPixelBlack(x, y) ? (dim ? 2 : 0) : 3, msb, r.grayPlanesAreAbsolute());
       r.drawPixel(x, y, pixel.write ? pixel.black : true);
     }

@@ -58,7 +58,9 @@ Rect dialogAction(const Frame& frame, Rect bounds);
 // Reuse the current BW ink mask in-place for modal gray planes; no backup framebuffer.
 void dimBackdrop(const GfxRenderer& renderer, Rect area);
 // A pre-dithered shadow is a foreground mask too; do not dim it a second time.
-void encodePlane(const GfxRenderer& renderer, Rect backdrop, Rect foreground, bool msb, Rect shadow = Rect());
+bool containsRoundedPixel(Rect bounds, int radius, int x, int y);
+void encodePlane(const GfxRenderer& renderer, Rect backdrop, Rect foreground, bool msb, Rect shadow = Rect(),
+                 int foregroundRadius = 0, int shadowRadius = 0);
 void coverPlaceholder(const GfxRenderer& renderer, Rect bounds, Rect halo = Rect(), bool gray = false);
 // Single-line labels ellipsize at a UTF-8 boundary. Paragraphs wrap into the
 // supplied container. Both use a bounded 128-byte stack scratch buffer.

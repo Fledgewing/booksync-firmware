@@ -2,6 +2,9 @@
 import importlib.util
 from pathlib import Path
 import unittest
+import os
+import subprocess
+import tempfile
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,6 +68,33 @@ class ParityElementsTest(unittest.TestCase):
         draw.line((34, 514, 444, 514), fill=0)
         with self.assertRaisesRegex(AssertionError, 'extra clipped-row divider'):
             elements.measure(record, image, boxes)
+
+    def test_production_rounded_masks_preserve_rectangle_defaults(self):
+        source = (ROOT / 'src/components/BookSyncPresentation.cpp').read_text()
+        body = 'bool containsRoundedPixel' + source.split('bool containsRoundedPixel', 1)[1].split('\nvoid encodePlane', 1)[0]
+        harness = '''#include <algorithm>
+#include <cassert>
+struct Rect { int x,y,width,height; };
+''' + body + '''
+int main() {
+  const Rect b{16,196,448,453};
+  for (int y=195; y<=649; ++y) for (int x=15; x<=464; ++x) {
+    const bool rectangle=x>=16 && x<464 && y>=196 && y<649;
+    assert(containsRoundedPixel(b,0,x,y)==rectangle);
+    assert(containsRoundedPixel(b,13,x,y)==containsRoundedPixel(b,13,479-x,844-y));
+    if (!rectangle) assert(!containsRoundedPixel(b,13,x,y));
+  }
+  assert(!containsRoundedPixel(b,13,16,196));
+  assert(containsRoundedPixel(b,13,40,648));
+  assert(!containsRoundedPixel(Rect{0,0,0,0},0,0,0));
+}
+'''
+        with tempfile.TemporaryDirectory() as directory:
+            cpp = Path(directory) / 'mask.cpp'
+            binary = Path(directory) / 'mask'
+            cpp.write_text(harness)
+            subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++20', str(cpp), '-o', str(binary)], check=True)
+            subprocess.run([str(binary)], check=True)
 
 
 if __name__ == '__main__':

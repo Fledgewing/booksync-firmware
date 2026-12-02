@@ -951,6 +951,1446 @@
         ],
         "offset_exemption": 4
       }
+    },
+    {
+      "row": "series-preview",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            220,
+            16,
+            464
+          ],
+          [
+            624,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-preview",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            220,
+            16,
+            464
+          ],
+          [
+            624,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-preview",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            220,
+            16,
+            464
+          ],
+          [
+            624,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-offline-preview",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            220,
+            16,
+            464
+          ],
+          [
+            624,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-offline-preview",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            220,
+            16,
+            464
+          ],
+          [
+            624,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-offline-preview",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            220,
+            16,
+            464
+          ],
+          [
+            624,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-gap",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            240,
+            16,
+            464
+          ],
+          [
+            604,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-gap",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            240,
+            16,
+            464
+          ],
+          [
+            604,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-gap",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            240,
+            16,
+            464
+          ],
+          [
+            604,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-preview-ten",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            131,
+            16,
+            464
+          ],
+          [
+            713,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-preview-ten",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            131,
+            16,
+            464
+          ],
+          [
+            713,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-preview-ten",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            131,
+            16,
+            464
+          ],
+          [
+            713,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-files",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            297,
+            16,
+            464
+          ],
+          [
+            547,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-files",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            297,
+            16,
+            464
+          ],
+          [
+            547,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-files",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            297,
+            16,
+            464
+          ],
+          [
+            547,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-review",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            255,
+            16,
+            464
+          ],
+          [
+            589,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-review",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            255,
+            16,
+            464
+          ],
+          [
+            589,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-review",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            255,
+            16,
+            464
+          ],
+          [
+            589,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-connect-failed",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            353,
+            16,
+            464
+          ],
+          [
+            491,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-connect-failed",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            353,
+            16,
+            464
+          ],
+          [
+            491,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-connect-failed",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            353,
+            16,
+            464
+          ],
+          [
+            491,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-file-unavailable",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            339,
+            16,
+            464
+          ],
+          [
+            505,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-file-unavailable",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            339,
+            16,
+            464
+          ],
+          [
+            505,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-file-unavailable",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            339,
+            16,
+            464
+          ],
+          [
+            505,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-preview-error",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            353,
+            16,
+            464
+          ],
+          [
+            491,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-preview-error",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            353,
+            16,
+            464
+          ],
+          [
+            491,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-preview-error",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            353,
+            16,
+            464
+          ],
+          [
+            491,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-incomplete-notice",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            325,
+            16,
+            464
+          ],
+          [
+            519,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-incomplete-notice",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            325,
+            16,
+            464
+          ],
+          [
+            519,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-incomplete-notice",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            325,
+            16,
+            464
+          ],
+          [
+            519,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-unavailable",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            339,
+            16,
+            464
+          ],
+          [
+            505,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-unavailable",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            339,
+            16,
+            464
+          ],
+          [
+            505,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-unavailable",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            339,
+            16,
+            464
+          ],
+          [
+            505,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-no-eligible",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            339,
+            16,
+            464
+          ],
+          [
+            505,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-no-eligible",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            339,
+            16,
+            464
+          ],
+          [
+            505,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-no-eligible",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            339,
+            16,
+            464
+          ],
+          [
+            505,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-queue",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            196,
+            16,
+            464
+          ],
+          [
+            648,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-queue",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            196,
+            16,
+            464
+          ],
+          [
+            648,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-queue",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            196,
+            16,
+            464
+          ],
+          [
+            648,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-paused",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            153,
+            16,
+            464
+          ],
+          [
+            691,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-paused",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            153,
+            16,
+            464
+          ],
+          [
+            691,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-paused",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            153,
+            16,
+            464
+          ],
+          [
+            691,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-auth",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            153,
+            16,
+            464
+          ],
+          [
+            691,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-auth",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            153,
+            16,
+            464
+          ],
+          [
+            691,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-auth",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            153,
+            16,
+            464
+          ],
+          [
+            691,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-resume",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            153,
+            16,
+            464
+          ],
+          [
+            691,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-resume",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            153,
+            16,
+            464
+          ],
+          [
+            691,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-resume",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            153,
+            16,
+            464
+          ],
+          [
+            691,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-file-error",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            196,
+            16,
+            464
+          ],
+          [
+            648,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-file-error",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            196,
+            16,
+            464
+          ],
+          [
+            648,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-file-error",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            196,
+            16,
+            464
+          ],
+          [
+            648,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-row-canceled",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            200,
+            16,
+            464
+          ],
+          [
+            644,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-row-canceled",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            200,
+            16,
+            464
+          ],
+          [
+            644,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-row-canceled",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            200,
+            16,
+            464
+          ],
+          [
+            644,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-canceled",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            233,
+            16,
+            464
+          ],
+          [
+            611,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-canceled",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            233,
+            16,
+            464
+          ],
+          [
+            611,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-canceled",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            233,
+            16,
+            464
+          ],
+          [
+            611,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-complete",
+      "profile": "pro",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            233,
+            16,
+            464
+          ],
+          [
+            611,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-complete",
+      "profile": "x3",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 0,
+        "mockup_modal_edges": [
+          [
+            233,
+            16,
+            464
+          ],
+          [
+            611,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
+    },
+    {
+      "row": "series-complete",
+      "profile": "classic",
+      "category": "additional non-text Series dialog shadow",
+      "expected": {
+        "mockup_shadow": 3,
+        "shadow_offset_x": 0,
+        "shadow_gray": 204,
+        "shadow_radius": 13,
+        "mockup_modal_edges": [
+          [
+            233,
+            16,
+            464
+          ],
+          [
+            611,
+            16,
+            464
+          ]
+        ],
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+      }
     }
   ]
 }

@@ -911,10 +911,10 @@ class CatalogActivity final : public Activity {
     const int shadow = catalogPixels(5);
     for (int y = modal.y + shadow; y < modal.y + modal.height + shadow; ++y)
       for (int x = modal.x + modal.width; x < modal.x + modal.width + shadow; ++x)
-        renderer.drawPixel(x, y, cover::ditherBlack(153, x, y));
+        renderer.drawPixel(x, y, cover::ditherBlack(153, x, y + ((x >> 2) & 3)));
     for (int y = modal.y + modal.height; y < modal.y + modal.height + shadow; ++y)
       for (int x = modal.x + shadow; x < modal.x + modal.width; ++x)
-        renderer.drawPixel(x, y, cover::ditherBlack(153, x, y));
+        renderer.drawPixel(x, y, cover::ditherBlack(153, x, y + ((x >> 2) & 3)));
     renderer.fillRect(modal.x, modal.y, modal.width, modal.height, false);
     renderer.drawRect(modal.x, modal.y, modal.width, modal.height, 2, true);
     textContainer_ = modal;
