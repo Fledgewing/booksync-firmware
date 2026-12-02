@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <RetiredNativeCapabilities.h>
 
 #include "components/themes/lyra/LyraTheme.h"
 
@@ -47,6 +48,7 @@ class MinimalTheme : public LyraTheme {
                                          bool showSelection = true, bool uniformRowHeight = false,
                                          bool allowTwoLineTitles = true);
 
+#if CROSSINK_APP_CAP_NATIVE_RETIRED_THEMES
   void drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle = nullptr,
                   bool readerContext = false, bool showStatus = true, bool filenameTitle = false) const override;
   void drawTabBar(const GfxRenderer& renderer, Rect rect, const std::vector<TabInfo>& tabs,
@@ -62,6 +64,8 @@ class MinimalTheme : public LyraTheme {
                 bool showSelection = true) const override;
   void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3, const char* btn4,
                        bool allowInvertedText = false) const override;
+#endif
+
   void drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,
                            int selectorIndex, bool& coverRendered, bool& coverBufferStored, bool& bufferRestored,
                            const std::function<bool()>& storeCoverBuffer, const BookReadingStats* stats = nullptr,
@@ -75,6 +79,9 @@ class MinimalTheme : public LyraTheme {
   void drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                       const std::function<const char*(int index)>& buttonLabel,
                       const std::function<UIIcon(int index)>& rowIcon) const;
+#if CROSSINK_APP_CAP_NATIVE_RETIRED_THEMES
   bool usesCompactFileBrowserRows() const override { return true; }
   int compactFileBrowserRowHeight(const GfxRenderer& renderer) const override;
+#endif
+
 };

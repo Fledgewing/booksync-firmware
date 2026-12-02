@@ -5089,6 +5089,11 @@
       "rationale": "Retained build/generator input; inventoried and scanned alongside generated resources. Build dependency changes require review.",
       "role": "retained-build-input"
     },
+    "scripts/check_retired_native.py": {
+      "includes": [],
+      "rationale": "Host verification driver for the retired native trim: exact boundary guards, complete host/CTest, clean physical reserve measurements and complete simulator capture identity. No product runtime dependency, device access or boundary exceptions.",
+      "role": "retained-build-input"
+    },
     "scripts/convert_icon.py": {
       "includes": [],
       "rationale": "Retained build/generator input; inventoried and scanned alongside generated resources. Build dependency changes require review.",
@@ -13639,6 +13644,7 @@
         "MappedInputManager.h",
         "Memory.h",
         "RecentBooksStore.h",
+        "RetiredNativeCapabilities.h",
         "UITheme.h",
         "algorithm",
         "components/themes/BaseTheme.h",
@@ -14133,6 +14139,7 @@
     },
     "src/components/themes/minimal/MinimalTheme.h": {
       "includes": [
+        "RetiredNativeCapabilities.h",
         "components/themes/lyra/LyraTheme.h",
         "cstdint"
       ],
