@@ -113,6 +113,7 @@ struct LocalRemovalState {
 // Foreground workspace allocated once while detail is open. Worker scratch is
 // reused; the multi-KiB catalog record cannot live on the 4 KiB task stack.
 struct DetailWorkspace {
+  BookStatusAction statusAction = BookStatusAction::Set;
   ReadingStatus desired = ReadingStatus::Unknown;
   BookDetail published{};
   DetailRequest pending{};
@@ -818,15 +819,15 @@ class OfflineLibrary final : public Library {
     if (request.action == DetailAction::MarkRead || request.action == DetailAction::MarkUnread ||
         request.action == DetailAction::Undo || request.action == DetailAction::Retry) {
       auto& detail = *local->detail;
+      if (request.action == DetailAction::MarkRead || request.action == DetailAction::MarkUnread)
+        detail.statusAction = BookStatusAction::Set;
+      if (request.action == DetailAction::Undo) detail.statusAction = BookStatusAction::Undo;
       if (request.action == DetailAction::MarkRead) detail.desired = ReadingStatus::Finished;
       if (request.action == DetailAction::MarkUnread) detail.desired = ReadingStatus::Unread;
       if (detail.desired == ReadingStatus::Unknown && request.action != DetailAction::Undo)
         return CommandStatus::Unavailable;
-      BookStatusRequest intent{
-          request.owner,   request.book,
-          request.request, request.operation,
-          request.token,   request.action == DetailAction::Undo ? BookStatusAction::Undo : BookStatusAction::Set,
-          detail.desired};
+      BookStatusRequest intent{request.owner, request.book, request.request, request.operation,
+                               request.token, detail.statusAction, detail.desired};
       const auto accepted = bookStatus(intent);
       if (accepted != CommandStatus::Accepted) return accepted;
     } else if (request.action == DetailAction::PreviewRemoval || request.action == DetailAction::Remove) {

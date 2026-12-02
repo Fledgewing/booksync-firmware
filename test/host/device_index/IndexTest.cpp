@@ -1303,6 +1303,7 @@ TEST_F(IndexTest, NativeOpenFacadeDistinguishesMissingAndParseFailureAndRejectsO
 namespace {
 class DetailStatusSource final : public BookStatusSource {
  public:
+  bool failApply = false;
   ReadingStatus status = ReadingStatus::Reading;
   bool supports(ReadingStatus value) const override { return value != ReadingStatus::Unknown; }
   bool prepare(ScopeView scope, const CatalogRow&, BookStatusPlan& plan) override {
@@ -1318,6 +1319,7 @@ class DetailStatusSource final : public BookStatusSource {
     return true;
   }
   bool apply(const BookStatusPlan&, ReadingStatus desired, uint64_t) override {
+    if (failApply) return false;
     status = desired;
     return true;
   }
@@ -1416,7 +1418,14 @@ TEST_F(IndexTest, DetailActionsUseJournaledStatusAndProtectedRemovalProducers) {
   EXPECT_EQ(detail.scene, DetailScene::Status);
   EXPECT_EQ(detail.status, QueryShow::Unread);
   EXPECT_EQ(adapter.status.status, ReadingStatus::Unread);
+  adapter.status.failApply = true;
   command(DetailAction::Undo);
+  EXPECT_EQ(detail.scene, DetailScene::StatusError);
+  EXPECT_TRUE(libraryStatusHeld());
+  adapter.status.failApply = false;
+  command(DetailAction::Retry);
+  EXPECT_EQ(detail.scene, DetailScene::Local);
+  EXPECT_FALSE(libraryStatusHeld());
   EXPECT_EQ(adapter.status.status, ReadingStatus::Finished);
   command(DetailAction::PreviewRemoval);
   ASSERT_EQ(detail.scene, DetailScene::Remove);
