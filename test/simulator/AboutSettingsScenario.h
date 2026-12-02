@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <HalScreenCalibration.h>
 #include <Memory.h>
 
 #include <cstdlib>
@@ -237,6 +238,12 @@ inline bool tick() {
       break;
     case 14:
       require(settingsControlScene() == uint8_t(ControlScene::Calibration), "direct calibration row");
+      // These are real uncalibrated simulator defaults, not zero-valued specimen data.
+      require((HalScreenCalibration::defaults().edges == std::array<uint8_t, 4>{{9, 3, 3, 3}}),
+              "uncalibrated simulator defaults are 9/3/3/3");
+      require(renderer.getViewableInsets() == HalScreenCalibration::defaults(), "fresh SD uses default calibration");
+      require(homeLibrary().settingsControlView().saved.edges == renderer.getViewableInsets().edges,
+              "direct calibration displays the real device values");
       capture("calibration-direct");
       key(MappedInputManager::Button::Back);
       ++phase;
