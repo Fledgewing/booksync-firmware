@@ -177,6 +177,26 @@ class LiveBookStatusTest : public testing::Test {
     FAIL() << "Status delivery did not settle";
   }
 };
+TEST_F(LiveBookStatusTest, OnlyConfiguredProducersAdvertiseCapabilitiesWithoutIo) {
+  EXPECT_FALSE(adapter.capabilities().delivery);
+  EXPECT_FALSE(adapter.capabilities().bookStatus);
+  LiveAdapter configured(
+      http,
+      [](LiveAdapter&, Account&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, SyncPublication&) {
+        return SyncWorkResult::Unavailable;
+      },
+      []() -> std::unique_ptr<LiveCopyCoordinator> {
+        ADD_FAILURE() << "Capability lookup invoked factory";
+        return {};
+      },
+      [](LiveAdapter&) -> std::unique_ptr<BookStatusSource> {
+        ADD_FAILURE() << "Capability lookup invoked factory";
+        return {};
+      });
+  EXPECT_TRUE(configured.capabilities().delivery);
+  EXPECT_TRUE(configured.capabilities().bookStatus);
+  EXPECT_TRUE(http.calls.empty());
+}
 TEST_F(LiveBookStatusTest, RemoteOnlyBookUsesF20WithoutInventingANativePosition) {
   auto result = set();
   ASSERT_EQ(result.outcome, BookStatusOutcome::Saved);

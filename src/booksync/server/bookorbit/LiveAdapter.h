@@ -92,7 +92,11 @@ class LiveAdapter final : public ServerAdapter {
   // Account sign-out preserves independent user connectors. This adapter does
   // not advertise or create a web account session.
   void clearAuth() override {}
-  Capabilities capabilities() const override { return {true, true, false}; }
+  Capabilities capabilities() const override {
+    Capabilities value{true, true, bool(copyFactory_ && runner_)};
+    value.bookStatus = statusFactory_ && runner_;
+    return value;
+  }
   Snapshot cachedSnapshot() const override { return {}; }
   bool selectSyncSession(uint32_t owner) override;
   void endSyncSession() override;
