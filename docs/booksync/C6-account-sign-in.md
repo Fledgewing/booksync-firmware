@@ -151,17 +151,34 @@ integration targets. The previous complete gate's executable families remain a
 minimum even when shared code moves upstream. It also includes
 every target compiling a production or test source changed from the pinned review base,
 changed CMake directories, and all sibling executables (`--base-ref` overrides that
-base). It builds and runs each
-whole executable, including disabled cases, without a case filter or sharding.
+base). It builds every selected executable and runs all of its registered CTest
+commands, including their fixture arguments, working directories, environment
+and GTest disabled-case settings. Registration indices keep duplicate test names
+in different binaries distinct. Standalone assertion programs do not need GTest
+JSON: CTest's JUnit record proves execution and carries the real result.
 It also runs all cases in the boundary, retired-writer, presentation-geometry,
 font-subset, shared-table and compact-glyph Python modules, followed by the full
-UI/server closure and offline-contract gates. Failures do not hide later targets;
-skipped cases fail the command. The real host worker runs all five phase-HTTP
+UI/server closure and offline-contract gates. Failures do not hide later targets.
+Only the 11 exact retained conditional skips recorded by #130/combo5 may skip:
+five backend-specific cases in each HTTP downloader binary and the optional
+Adobe supplied-book font fixture. Each is reported by target, case and reason;
+every additional skip fails, including all Account-owned tests. No tests are
+deleted, disabled or filtered out to achieve a pass.
+The real host worker runs all five phase-HTTP
 socket-fixture scenarios; inherited external-server settings are cleared so the
 command cannot silently use a real server or reduce this to two scenarios.
-Per-target logs, JSON results and the total
+The other unregistered helper, `scalable_font_subset_compare`, uses its documented
+two-font-directory driver when selected; the original fonts are extracted from
+the recorded `origin/main` commit, or supplied with `--font-baseline-dir`.
+Any other target without a registration or driver fails dispatch.
+Per-target logs, JUnit/JSON results and the total
 case counts are written to `build/account-host/account-suite-results/`.
 Use `--build-dir` and `--out` for explicit external artifact directories.
+Use `--root <combined-worktree>` to execute this runner against a combined stack
+without editing or committing in that worktree. Reports record both the stack
+head and the runner head/hash. The runner's own five regression cases compile
+real standalone, argument-taking and GTest programs and verify CTest dispatch,
+baseline reporting, Account skip rejection and assertion-failure propagation.
 
 Then build/run the live script for `x4-pro-simulator`,
 `x4-classic-simulator`, `simulator-X3`. Build `default`, `x4-pro`, `x4-classic`
