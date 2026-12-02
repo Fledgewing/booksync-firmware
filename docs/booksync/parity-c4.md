@@ -28,7 +28,8 @@ painting. Paint uses cached projections. No UI calls a server adapter.
   hands the card to HAL, and returns through the retained flush/restart path.
   Failed flush retains host ownership. Missing/read-only/full checks have separate
   states. The owned USB flow follows the HAL capability on Pro and Classic; X3 explains how
-  to remove the card. S3's existing native Settings escape remains available.
+  to remove the card. The native Settings escape remains temporarily available on S3 pending the
+  inventory gate in the December 1 retirement decision below.
 - Card checks run on entry or explicit retry, rather than writing a probe each
   tick. A failed SD boot enters the same owned recovery screen. Retry remounts
   and uses the retained restart helper without saving default preferences; Back
@@ -172,8 +173,12 @@ PLAN.md:337–338 requires approval for additional unillustrated states. The com
 Settings hub, reader-tools menu, dictionary word entry, storage help/checking
 wrappers are captured in the index for that approval. Fail-closed unreadable-code/generic settings-save error
 presentations also need that review; their source is included in this draft. C3 omits the full native
-Settings escape to retain its flash reserve; S3 keeps it. This scope choice also
-needs explicit maintainer acceptance before release.
+Settings escape to retain its flash reserve. The former decision that S3 keeps
+it is superseded by the approved 2026-12-01 retirement on every profile.
+Disablement remains blocked by the explicit inventory gate: useful rows without
+an approved BookSync home must receive a disposition first. See
+[the retirement inventory](retire-native-settings.md) for the rows and questions;
+the existing escape is preserved until those questions are answered.
 
 1. `pin-forgot`: Q4 approves **verified** recovery but defines no verifier or
    authority. The informational Back-only screen cannot remove the code. Choose
@@ -373,3 +378,13 @@ live keys. The source English file, format signatures, cache capacity, limits
 and validation remain unchanged. The explicit mapping is recorded in
 `handoffs/pr120-language-key-reuse.json`; generator compatibility tests and
 rendered pixel identity verify this integration repair.
+
+### December 1 native Settings retirement decision
+
+The maintainer approved retiring the native Settings escape on every profile,
+including Pro and Classic, superseding the earlier S3 exception. Calibration
+already has an owned Settings flow; a direct hub entry and owned About are
+approved. The [inventory](retire-native-settings.md) identifies additional useful
+controls needing a destination decision. Per the requested stop gate, this
+documentation patch preserves runtime behavior pending those answers. Earlier
+hub/capture notes describe historical builds, not approval to retain the escape.

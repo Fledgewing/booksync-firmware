@@ -60,3 +60,13 @@ is not hardware acceptance; these stubs add no runtime allocation peaks. Hardwar
 verification is for the maintainer: offline boot on each reader, open an existing
 local EPUB, turn pages, return and resume at the saved position; expect the same
 native UI and no BookSync request. No cache reset is needed for this slice.
+
+## Native Settings retirement (2026-12-01)
+
+The approved product direction is to retire the native Settings escape on all
+profiles; there is no permanent S3 exception. The [inventory gate](retire-native-settings.md)
+currently preserves existing runtime routes until useful uncovered rows receive
+a disposition. Owned screens must continue to use bounded BookSync interfaces;
+native About data and calibration I/O belong behind system adapters, not UI
+includes of native activities. No guard exemption or boundary relaxation is
+authorized by this decision.
