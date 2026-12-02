@@ -1,0 +1,12 @@
+# Approved Orbify c8c514c5 F36a/F36c SVGs, under assets/booksync-icons.
+# python scripts/generate_booksync_icons.py
+booksync_shuffle = shuffle
+booksync_clock = clock
+booksync_catalog = catalog
+booksync_author = author
+booksync_series = series
+booksync_card = card
+booksync_back = back
+booksync_search = search
+booksync_download = download
+booksync_warning = warning

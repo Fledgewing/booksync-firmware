@@ -27,14 +27,14 @@ with tempfile.TemporaryDirectory(prefix='booksync-catalog-') as directory:
     assert requests, 'missing allocation bounds'
     peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     (out/'metrics.json').write_text(json.dumps({
-        'states':30,'seconds':round(time.monotonic()-start,3),
+        'states':32,'seconds':round(time.monotonic()-start,3),
         'peak_native_rss_bytes':int(peak if sys.platform=='darwin' else peak*1024),
         'bounded_ui_requested_bytes':max(int(a)+int(b) for a,b in requests),
         'internal_heap':'unavailable on native simulator',
         'largest_block':'unavailable on native simulator',
         'task_stack_watermark':'unavailable on native simulator',
         'hardware_acceptance':False},indent=2)+'\n')
-    assert len(list(out.glob('*.pgm'))) == 30
+    assert len(list(out.glob('*.pgm'))) == 32
     assert all(p.stat().st_size>1000 for p in out.glob('*.pgm'))
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
 # Check actual panel pixels: numbered covers must be flat gray with black
@@ -62,4 +62,52 @@ if profile != 'simulator-X3':
     print('Native gray placeholders: three flat fills and crisp black digits PASS')
 from catalog_geometry import check
 check(out)
-print(f'F36a {profile}: 30 approved states PASS')
+
+# A complete zero result has real empty copy; an unknown collection total never
+# masquerades as zero. These checks inspect the production text trace.
+empty = json.loads((out/'library-empty.geometry.json').read_text())
+labels = [v['label'] for v in empty['texts']]
+assert labels.count('No books here yet.') == 2, labels
+assert not any('Not saved' in x or '—' in x for x in labels), labels
+unknown = json.loads((out/'library-counts-unknown.geometry.json').read_text())
+assert not any('collections' in v['label'] for v in unknown['texts'])
+assert log.count('Catalog Back PASS:') == 32
+
+# The retained F36a Series specimens must stay distinct from the F36c cards.
+for name in ('series-groups', 'list-incomplete'):
+    scene = json.loads((out/f'{name}.geometry.json').read_text())
+    labels = [v['label'] for v in scene['texts']]
+    assert all(group in labels for group in ('Harbour sequence', 'Tide stories', 'Not in a series')), labels
+    if name == 'list-incomplete':
+        assert labels.count('Count unknown') == 3, labels
+        assert 'Saved membership incomplete' in labels, labels
+print(f'F36a {profile}: 30 approved states + 2 empty/count cases / every Back PASS')
+
+# Independently measured mockup element boxes/density; inspect actual pixels.
+from parity_elements import audit as audit_elements
+profile_key = {'x4-pro-simulator': 'pro', 'x4-classic-simulator': 'classic', 'simulator-X3': 'x3'}[profile]
+element_result = audit_elements(root / 'reports' / profile, profile_key, 'catalog-surface')
+(out / 'audit3-elements.json').write_text(json.dumps(element_result, indent=2) + '\n')
+assert not element_result['failures'], element_result['failures']
+
+from audit4_checks import check as check_audit4
+print('Audit4 Download checks:', check_audit4(out, profile, 'catalog-surface'))
+
+# Audit round 4: a download dialog owns focus. The old dimmed row outline
+# left black stipple in this otherwise empty gutter beside Glasswater.
+if profile != 'x4-pro-simulator':
+    for scene in ('options', 'offline', 'progress', 'unknown', 'failed', 'canceled', 'login'):
+        _, dimensions, _, pixels = (out / f'download-{scene}.pgm').read_bytes().split(b'\n', 3)
+        width, height = map(int, dimensions.split())
+        trace = json.loads((out / f'download-{scene}.geometry.json').read_text())
+        title = next(t for t in trace['texts'] if t['layer'] == 0 and t['label'] == 'Glasswater')
+        # The row container moves when shared Library geometry is stacked.
+        # Probe its external focus gutter, keeping the original two-pixel
+        # width and complete vertical range; title ink is inside the row.
+        left = title['container'][0] - 4
+        assert 0 <= left < left + 1 < width
+        gutter = range(left, left + 2)
+        assert all(pixels[y * width + x] == 255 for y in range(160, 238) for x in gutter), \
+            (profile, scene, 'background selection remains under download dialog')
+        assert any(c['layer'] == 1 and c.get('focused') for c in trace['controls']), \
+            (profile, scene, 'foreground dialog lost its focus')

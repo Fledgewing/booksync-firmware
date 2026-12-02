@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "BookSyncPresentation.h"
 
-#include <I18n.h>
 #include <BitmapHelpers.h>
+#include <I18n.h>
 #include <Logging.h>
 
 #include <algorithm>
@@ -14,6 +14,7 @@
 #include "AppCapabilities.h"
 #include "UITheme.h"
 #include "fontIds.h"
+#include "icons/booksyncIcons.h"
 namespace BookSyncPresentation {
 namespace {
 #ifdef SIMULATOR
@@ -26,11 +27,10 @@ int textWidth(const GfxRenderer& r, int id, const char* label, EpdFontFamily::St
 // Record actual measured ink before clipping, so the simulator test detects
 // overflow instead of hiding it. This instrumentation is absent on devices.
 void record(const GfxRenderer& r, Rect box, int id, int x, int y, const char* label, EpdFontFamily::Style style,
-            int8_t spacing = 0) {
+            int8_t spacing = 0, bool reinforce = false) {
 #ifdef SIMULATOR
   const auto bounds = r.getTextVerticalBounds(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing);
-  const Rect ink{x, y + bounds.top, textWidth(r, id, label, style, spacing),
-                 bounds.bottom - bounds.top};
+  const Rect ink{x, y + bounds.top, textWidth(r, id, label, style, spacing) + int(reinforce), bounds.bottom - bounds.top};
   if (geometrySink)
     geometrySink(ink, label,
                  ink.x >= box.x && ink.y >= box.y && ink.x + ink.width <= box.x + box.width &&
@@ -39,17 +39,18 @@ void record(const GfxRenderer& r, Rect box, int id, int x, int y, const char* la
     if (FILE* f = std::fopen(path, "a")) {
       const auto ink = r.getTextVerticalBounds(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing);
       std::fprintf(f, "text %d %d %d %d %d %d %d %d\n", box.x, box.y, box.width, box.height, x, y + ink.top,
-                   textWidth(r, id, label, style, spacing), ink.bottom - ink.top);
+                   textWidth(r, id, label, style, spacing) + int(reinforce), ink.bottom - ink.top);
       std::fclose(f);
     }
   }
 #endif
 }
 void draw(const GfxRenderer& r, Rect box, int id, int x, int y, const char* label, EpdFontFamily::Style style,
-          bool black, int8_t spacing = 0) {
-  record(r, box, id, x, y, label, style, spacing);
+          bool black, int8_t spacing = 0, bool reinforce = false) {
+  record(r, box, id, x, y, label, style, spacing, reinforce);
   r.beginTextClip(box.x, box.y, box.width, box.height);
   r.drawTextCss(id, x, y, label, spacing, black, style);
+  if (reinforce) r.drawTextCss(id, x + 1, y, label, spacing, black, style);
   r.endTextClip();
 }
 unsigned prefix(const GfxRenderer& r, int id, const char* label, char (&out)[128], int width,
@@ -75,15 +76,23 @@ unsigned prefix(const GfxRenderer& r, int id, const char* label, char (&out)[128
 void setGeometrySink(GeometrySink sink) { geometrySink = sink; }
 #endif
 EpdFontFamily::Style weight(Type type) {
-  return type == Type::Body || type == Type::Value || type == Type::Caption || type == Type::Serif
+  return type == Type::Body || type == Type::Value || type == Type::Caption || type == Type::CoverCaption ||
+                 type == Type::Serif
              ? EpdFontFamily::REGULAR
              : EpdFontFamily::BOLD;
 }
 Rect Frame::header() const { return Rect{area.x, area.y, area.width, unit(58)}; }
-Rect Frame::back() const { return Rect{area.x + unit(12), std::max(area.y + unit(7), int(safeTop)), unit(74), unit(44)}; }
+Rect Frame::back() const {
+  return Rect{area.x + unit(12), std::max(area.y + unit(7), int(safeTop)), unit(74), unit(44)};
+}
 Rect Frame::backLink() const { return Rect{area.x + unit(12), area.y + unit(3), unit(50), unit(50)}; }
-Rect Frame::icon() const { return Rect{area.x + area.width - unit(54), area.y + unit(7), unit(44), unit(44)}; }
-Rect Frame::footer() const { return Rect{area.x, area.y + area.height - unit(footerPixels), area.width, unit(footerPixels)}; }
+Rect Frame::icon() const {
+  return surface ? Rect{area.x + area.width - unit(66), area.y + unit(4), unit(50), unit(50)}
+                 : Rect{area.x + area.width - unit(54), area.y + unit(7), unit(44), unit(44)};
+}
+Rect Frame::footer() const {
+  return Rect{area.x, area.y + area.height - unit(footerPixels), area.width, unit(footerPixels)};
+}
 Rect Frame::content() const {
   const int left = std::max(area.x + unit(18), int(safeLeft));
   const int right = std::min(area.x + area.width - unit(18), int(safeRight));
@@ -100,8 +109,13 @@ TouchActionButtons::Layout Frame::actions(int y, uint8_t count, bool stacked) co
 }
 Frame frame(const GfxRenderer& r, bool touch, bool textDevice) {
   const auto safe = UITheme::getInstance().getScreenSafeArea(r, false, false);
-  return {Rect{0, 0, r.getScreenWidth(), r.getScreenHeight()}, touch, textDevice,
-          int16_t(safe.y), int16_t(safe.x + safe.width), int16_t(safe.y + safe.height), int16_t(safe.x)};
+  return {Rect{0, 0, r.getScreenWidth(), r.getScreenHeight()},
+          touch,
+          textDevice,
+          int16_t(safe.y),
+          int16_t(safe.x + safe.width),
+          int16_t(safe.y + safe.height),
+          int16_t(safe.x)};
 }
 int font(Type type, bool textDevice) {
   switch (type) {
@@ -116,6 +130,8 @@ int font(Type type, bool textDevice) {
       return BOOKSYNC_BACK_FONT_ID;
     case Type::SurfaceButton:
       return BOOKSYNC_SURFACE_BUTTON_FONT_ID;
+    case Type::CoverCaption:
+      return BOOKSYNC_COVER_CAPTION_FONT_ID;
     case Type::WidgetLabel:
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
       return BOOKSYNC_LABEL_FONT_ID;
@@ -154,7 +170,7 @@ int font(Type type, bool textDevice) {
 #endif
     case Type::Serif:
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-      return UI_12_FONT_ID; // Word is excluded on C3; retain an existing fallback.
+      return UI_12_FONT_ID;  // Word is excluded on C3; retain an existing fallback.
 #else
       return BOOKSYNC_SERIF_FONT_ID;
 #endif
@@ -180,7 +196,7 @@ int lineHeight(Type type, bool textDevice) {
     case Type::Title: return textDevice ? 30 : 33;
     case Type::Dialog: return 28;
     case Type::Body: case Type::Serif: return 26;
-    case Type::Caption: case Type::Section: return 16;
+    case Type::Caption: case Type::CoverCaption: case Type::Section: return 16;
     case Type::Label: return 22;
     case Type::Button: return 21;
     case Type::Back: case Type::Value: case Type::SurfaceButton: return 18;
@@ -239,7 +255,7 @@ Frame surfaceFrame(const GfxRenderer& r, bool touch, bool textDevice) {
 Flow flow(const GfxRenderer& r, const Frame& f, const char* heading, const char* body, unsigned rows, int rowPixels) {
   Flow result{};
   const auto c = f.content();
-  result.titleY = c.y + f.unit(28); // 15.6px caption + 12px title margin.
+  result.titleY = c.y + f.unit(28);  // 15.6px caption + 12px title margin.
   result.bodyY = result.titleY + paragraphHeight(r, f, c.width, heading, Type::Title) + f.unit(16);
   result.rowsY = result.bodyY + (body && *body ? paragraphHeight(r, f, c.width, body) + f.unit(22) : 0);
   result.actionsY = result.rowsY + rows * f.unit(rowPixels) + (rows ? f.unit(22) : 0);
@@ -250,8 +266,37 @@ Rect dialogBounds(const GfxRenderer& r, const Frame& f, const char* label) {
   const int h = paragraphHeight(r, f, width - f.unit(68), label, Type::Dialog) + f.unit(112);
   return Rect{f.area.x + f.unit(16), (f.header().y + f.header().height + f.footer().y - h + 1) / 2, width, h};
 }
-Rect dialogTitle(const Frame& f, Rect b) { return Rect{b.x + f.unit(18), b.y + f.unit(18), b.width - f.unit(68), b.height - f.unit(112)}; }
-Rect dialogAction(const Frame& f, Rect b) { return Rect{b.x + f.unit(18), b.y + b.height - f.unit(68), b.width - f.unit(36), f.unit(50)}; }
+Rect dialogTitle(const Frame& f, Rect b) {
+  return Rect{b.x + f.unit(18), b.y + f.unit(18), b.width - f.unit(68), b.height - f.unit(112)};
+}
+Rect dialogAction(const Frame& f, Rect b) {
+  return Rect{b.x + f.unit(18), b.y + b.height - f.unit(68), b.width - f.unit(36), f.unit(50)};
+}
+void dimBackdrop(const GfxRenderer& r, Rect area) {
+  if (r.supportsTextGrayscale()) return;  // Keep the original ink as the gray base mask.
+  for (int y = area.y; y < area.y + area.height; ++y)
+    for (int x = area.x; x < area.x + area.width; ++x)
+      if ((x & 3) || (y & 3)) r.drawPixel(x, y, false);
+}
+bool containsRoundedPixel(Rect b, int radius, int x, int y) {
+  if (x < b.x || x >= b.x + b.width || y < b.y || y >= b.y + b.height) return false;
+  const int r = std::clamp(radius, 0, std::min(b.width, b.height) / 2);
+  const int dx = std::max({b.x + r - x, 0, x - (b.x + b.width - r - 1)});
+  const int dy = std::max({b.y + r - y, 0, y - (b.y + b.height - r - 1)});
+  return dx * dx + dy * dy <= r * r;
+}
+void encodePlane(const GfxRenderer& r, Rect backdrop, Rect foreground, bool msb, Rect shadow,
+                 int foregroundRadius, int shadowRadius) {
+  for (int y = 0; y < r.getScreenHeight(); ++y)
+    for (int x = 0; x < r.getScreenWidth(); ++x) {
+      const bool dim = x >= backdrop.x && x < backdrop.x + backdrop.width && y >= backdrop.y &&
+                       y < backdrop.y + backdrop.height &&
+                       !containsRoundedPixel(foreground, foregroundRadius, x, y) &&
+                       !containsRoundedPixel(shadow, shadowRadius, x, y);
+      const auto pixel = grayPlanePixel(r.isPixelBlack(x, y) ? (dim ? 2 : 0) : 3, msb, r.grayPlanesAreAbsolute());
+      r.drawPixel(x, y, pixel.write ? pixel.black : true);
+    }
+}
 void coverPlaceholder(const GfxRenderer& r, Rect b, Rect halo, bool gray) {
   const auto mode = r.getRenderMode();
   if (mode != GfxRenderer::BW) {
@@ -260,7 +305,7 @@ void coverPlaceholder(const GfxRenderer& r, Rect b, Rect halo, bool gray) {
     return;
   }
   r.fillRect(b.x + 1, b.y + 1, b.width - 2, b.height - 2, gray);
-  if (gray) return; // Black base is lightened by the native grayscale overlay.
+  if (gray) return;  // Black base is lightened by the native grayscale overlay.
   // Single-pixel, staggered 1/16 coverage approximates #eee on monochrome panels.
   for (int y = b.y + 1; y < b.y + b.height - 1; ++y)
     for (int x = b.x + 1; x < b.x + b.width - 1; ++x)
@@ -277,7 +322,7 @@ int roleFont(Type type, const Frame& f) {
   return font(type, f.textDevice);
 }
 }  // namespace
-void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool centered, bool black) {
+void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool centered, bool black, bool reinforce) {
   if (!label || box.width <= 0 || box.height <= 0) return;
   const int id = roleFont(type, f);
   const auto style = weight(type);
@@ -299,9 +344,7 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
     }
   }
   const auto ink = r.getTextVerticalBounds(id, visible, style, BidiUtils::BidiBaseDir::AUTO, spacing);
-  const int x =
-      box.x +
-      (centered ? (box.width - textWidth(r, id, visible, style, spacing)) / 2 : 0);
+  const int x = box.x + (centered ? (box.width - textWidth(r, id, visible, style, spacing)) / 2 : 0);
   const auto found = r.getFontMap().find(id);
   if (found == r.getFontMap().end()) {
     LOG_ERR("BSUI", "Missing typography face %d", id);
@@ -312,14 +355,18 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   int y = box.y + (box.height - (data->ascender - data->descender)) / 2;
   if (y + ink.top < box.y) y = box.y - ink.top;
   if (y + ink.bottom > box.y + box.height) y = box.y + box.height - ink.bottom;
-  draw(r, box, id, x, y, visible, style, black, spacing);
+  draw(r, box, id, x, y, visible, style, black, spacing, reinforce);
 }
 static int layoutParagraph(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool paint) {
   const int id = roleFont(type, f), line = f.unit(lineHeight(type, f.textDevice));
   int y = box.y;
   while (*label && y + line <= box.y + box.height) {
     char visible[128];
-    unsigned n = prefix(r, id, label, visible, box.width, weight(type), type == Type::Section ? 69 : type == Type::Dialog ? -26 : type == Type::WidgetEyebrow ? 35 : 0);
+    unsigned n = prefix(r, id, label, visible, box.width, weight(type),
+                        type == Type::Section         ? 69
+                        : type == Type::Dialog        ? -26
+                        : type == Type::WidgetEyebrow ? 35
+                                                      : 0);
     if (!n) break;
     if (label[n]) {
       unsigned word = n;
@@ -352,9 +399,7 @@ void headerAction(const GfxRenderer& r, const Frame& f, const char* label, bool 
   const auto i = f.icon();
   r.drawRoundedRect(i.x, i.y, i.width, i.height, focused ? 2 : 1, i.width / 2, true);
   if (search) {
-    const int diameter = f.unit(16), x = i.x + f.unit(10), y = i.y + f.unit(10);
-    r.drawRoundedRect(x, y, diameter, diameter, 1, diameter / 2, true);
-    r.drawLine(x + diameter - 1, y + diameter - 1, x + diameter + f.unit(7), y + diameter + f.unit(7));
+    r.drawIcon(icon_booksync_search_25.bits, i.x + (i.width - 25) / 2, i.y + (i.height - 25) / 2, 25);
   } else
     text(r, f, i, label, Type::Label, true);
 }
@@ -382,7 +427,8 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
   } else {
     auto b = f.back();
     if (backOverride)
-      b.width = std::max(b.width, r.getTextWidth(font(backEnabled ? Type::Back : Type::Caption), backOverride) + f.unit(32));
+      b.width =
+          std::max(b.width, r.getTextWidth(font(backEnabled ? Type::Back : Type::Caption), backOverride) + f.unit(32));
     if (disabledBadge && !backEnabled) b.width = std::min(b.width, h.width / 2);
     if (backEnabled || disabledBadge) r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
     char backLabel[128];
@@ -456,7 +502,7 @@ void choicePill(const GfxRenderer& r, const Frame& f, Rect b, const char* label,
   text(r, f, Rect{b.x + b.width - pad - valueWidth, b.y + 2, valueWidth, b.height - 4}, value, Type::Caption);
 }
 void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused) {
+                 const char* const* labels, int primary, int focused, ActionAlignment alignment, int labelOffsetY) {
   // The retained helper owns shapes/focus and shared hit-test geometry; the
   // kit owns bounded typography, including long translated action labels.
   const char* empty[] = {"", "", "", ""};
@@ -464,19 +510,20 @@ void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons:
       r, layout, empty, primary, focused, font(Type::Label),
       f.textDevice ? TouchActionButtons::Appearance::Text : TouchActionButtons::Appearance::Rounded, f.touch,
       f.surface ? BookSyncStyle::ActionKind::Surface : BookSyncStyle::ActionKind::Screen);
+  const bool centered = alignment == ActionAlignment::Centered || !f.textDevice;
   for (uint8_t i = 0; i < layout.count; ++i) {
     const auto b = layout.buttons[i];
     char label[128];
     const bool arrow = !f.touch && (f.textDevice || f.surface) && i == focused;
     std::snprintf(label, sizeof(label), "%s%s", arrow ? "› " : "", labels[i]);
     const auto type = f.surface ? Type::SurfaceButton : Type::Button;
-    text(r, f, Rect{b.x + f.unit(12), b.y + 2, b.width - f.unit(24), b.height - 4}, label, type, !f.textDevice,
+    text(r, f, Rect{b.x + f.unit(12), b.y + 2 + labelOffsetY, b.width - f.unit(24), b.height - 4}, label, type, centered,
          !(f.touch && i == primary));
   }
 }
 void drawActions(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused) {
-  actionPills(renderer, frame, layout, labels, primary, focused);
+                 const char* const* labels, int primary, int focused, ActionAlignment alignment) {
+  actionPills(renderer, frame, layout, labels, primary, focused, alignment);
 }
 }  // namespace BookSyncPresentation
 

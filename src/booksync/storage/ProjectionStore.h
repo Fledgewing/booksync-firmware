@@ -19,7 +19,8 @@ class ProjectionStore {
   bool accepts(ScopeView scope) const;
   bool begin();
   bool append(const CatalogRow& catalog, const IndexRecord& row);
-  bool commit();
+  bool commit(CatalogTotals totals = {});
+  CatalogTotals totals() const { return totals_; }
   void cancel();
   bool read(BookKey key, CatalogRow& row);
   ~ProjectionStore() { cancel(); }
@@ -37,6 +38,7 @@ class ProjectionStore {
   std::array<std::array<char, 96>, 7> paths_{};
   Index index_;
   FsFile catalog_;
+  CatalogTotals totals_{};
   uint32_t pendingGeneration_ = 0, pendingCount_ = 0;
   bool failed_ = false, exactStatus_ = false;
   bool validCatalog();

@@ -10,6 +10,15 @@
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 namespace presentationKitScenario {
+inline char alignmentLabel[128]{};
+inline Rect alignmentInk{};
+inline bool alignmentFound = false;
+inline void actionInk(Rect ink, const char* label, bool fits) {
+  if (std::strcmp(label, alignmentLabel) == 0 && fits && ink.width > 0) {
+    alignmentInk = ink;
+    alignmentFound = true;
+  }
+}
 inline bool fullPager = false;
 inline void pagerInk(Rect ink, const char* label, bool fits) {
   if (std::strcmp(label, "‹ 1 / 6 ›") == 0 && fits && ink.width > 0) fullPager = true;
@@ -413,7 +422,25 @@ inline bool tick() {
       kit::row(renderer, f, f.row(c.y + f.unit(62)), tr(STR_ACCOUNT_SYNC), tr(STR_ACCOUNT_AVAILABLE), false, true);
     } else if (i == 2 || i == 3) {
       const char* labels[] = {tr(STR_ACCOUNT_SIGN_IN), tr(STR_CANCEL)};
-      kit::drawActions(renderer, f, f.actions(c.y + f.unit(100), 2, i == 2), labels, 0, 0);
+      const auto layout = f.actions(c.y + f.unit(100), 2, i == 2);
+      std::snprintf(alignmentLabel, sizeof(alignmentLabel), "%s%s", f.textDevice && !f.touch ? "› " : "", labels[0]);
+      alignmentFound = false;
+      kit::setGeometrySink(actionInk);
+      if (i == 2)
+        kit::drawActions(renderer, f, layout, labels, 0, 0);
+      else
+        kit::drawActions(renderer, f, layout, labels, 0, 0, kit::ActionAlignment::Centered);
+      kit::setGeometrySink(nullptr);
+      if (!alignmentFound) std::_Exit(75);
+      const auto button = layout.buttons[0];
+      const bool centered = i == 3 || !f.textDevice;
+      if (centered) {
+        if (std::abs(2 * (alignmentInk.x - button.x) + alignmentInk.width - button.width) > 1) std::_Exit(76);
+      } else if (alignmentInk.x != button.x + f.unit(12)) {
+        std::_Exit(77);
+      }
+      std::printf("Action alignment: mode=%s centered=%d prefix=%d PASS\n", i == 2 ? "default" : "Series",
+                  centered, f.textDevice && !f.touch);
     } else if (i == 4) {
       int y = kit::paragraph(renderer, f, Rect{c.x, c.y, c.width, f.unit(80)}, tr(STR_ACCOUNT_YOUR_SERVER),
                              kit::Type::Title);

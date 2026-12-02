@@ -7,7 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from series_presentation_checks import check_emphasis, check_footer, check_header
+from series_presentation_checks import check_emphasis, check_footer, check_header, check_download_layout
 root=Path(__file__).resolve().parents[2]
 profile=sys.argv[1]
 if profile not in ('x4-pro-simulator','x4-classic-simulator','simulator-X3'):
@@ -33,6 +33,10 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
     log=result.stdout+result.stderr;(out/'scenario.log').write_text(log)
     if result.returncode or 'BookSync F36c surfaces PASS' not in log:
         raise SystemExit(f'F36c surfaces failed: {profile}\n{log[-4000:]}')
+    if log.count('Series Back PASS:') != 31:
+        raise SystemExit('missing per-state Series Back proof')
+    unknown = json.loads((out/'status-unknown.json').read_text())
+    assert unknown and not any(b['text'] in ('22:00', '100%') for b in unknown)
     if log.count('Series text geometry PASS:') != 32:
         raise SystemExit('missing geometry proof for one or more Series states')
     geometry_files = sorted(out.glob('*.geometry.json'))
@@ -44,6 +48,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
         check_header(capture, boxes)
         check_emphasis(capture, boxes, profile)
         check_footer(capture.stem, boxes, profile)
+        check_download_layout(capture, boxes)
         for index, a in enumerate(boxes):
             assert a['width'] > 0 and a['height'] > 0, (geometry.name, a)
             for b in boxes[index + 1:]:
@@ -52,8 +57,24 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
                            b['y'] < a['y'] + a['height'])
                 assert not overlap, (geometry.name, a, b)
         assert not any(' bytes' in b['text'] for b in boxes if b['layer'] == 1), geometry.name
+        for box in boxes:
+            if box['text'].casefold() == 'size unknown':
+                assert box['text'] == 'Size unknown', (geometry.name, 'specimen label capitalization', box)
+    notice = json.loads((out/'series-incomplete-notice.geometry.json').read_text())
+    warning = ' '.join(b['text'] for b in notice if b['layer'] == 1 and b['text'] not in ('Back', '› Back'))
+    assert warning == 'Saved membership incomplete · Refresh the catalog before downloading', warning
     captures=list(out.glob('*.pgm'))
     if len(captures)!=32:raise SystemExit(f'expected 31 Series states and one Library context: {len(captures)}')
 (out/'metrics.json').write_text(json.dumps({'profile':profile,'commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),'program_sha256':hashlib.sha256((root/'.pio/build'/profile/'program').read_bytes()).hexdigest(),'series_captures':31,'library_group_context_captures':1,
     'entry_back_navigation_passed':True,'geometry_negative_probe_rejected':True,'geometry_states_checked':32,'text_box_overlaps':0,'clipped_text_boxes':0,'paint_library_reads':0,'implicit_reader_opens':0,'physical_heap_stack':'Unavailable in native simulator; hardware acceptance remains separate.'},indent=2)+'\n')
 print(f'BookSync F36c {profile}: 31 Series states + full Library group context PASS')
+
+# Independently measured mockup element boxes/density; inspect actual pixels.
+from parity_elements import audit as audit_elements
+profile_key = {'x4-pro-simulator': 'pro', 'x4-classic-simulator': 'classic', 'simulator-X3': 'x3'}[profile]
+element_result = audit_elements(root / 'reports' / profile, profile_key, 'series-surfaces')
+(out / 'audit3-elements.json').write_text(json.dumps(element_result, indent=2) + '\n')
+assert not element_result['failures'], element_result['failures']
+
+from audit4_checks import check as check_audit4
+print('Audit4 Series checks:', check_audit4(out, profile, 'series-surfaces'))

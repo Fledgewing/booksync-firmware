@@ -7,7 +7,7 @@
 // Presentation only: callers supply translated labels and cached values. No
 // Library/device-status reads, storage, allocations, or second framebuffer.
 namespace BookSyncPresentation {
-enum class Type : uint8_t { Title, Body, Label, Value, Caption, Section, Brand, SurfaceTitle, Button, Back, Dialog, Serif, WidgetLabel, SurfaceButton, WidgetTitle, WidgetAction, WidgetEyebrow, Clock, WidgetCount };
+enum class Type : uint8_t { Title, Body, Label, Value, Caption, Section, Brand, SurfaceTitle, Button, Back, Dialog, Serif, WidgetLabel, SurfaceButton, WidgetTitle, WidgetAction, WidgetEyebrow, Clock, WidgetCount, CoverCaption };
 struct Frame {
   Rect area;
   bool touch;
@@ -37,24 +37,35 @@ Frame frame(const GfxRenderer& renderer, bool touch, bool textDevice);
 EpdFontFamily::Style weight(Type type);
 int font(Type type, bool textDevice = false);
 int lineHeight(Type type, bool textDevice = false);
-struct PixelFace { int id; int sourcePixels; };
+struct PixelFace {
+  int id;
+  int sourcePixels;
+};
 PixelFace sansFace(int pixels, bool surface = false, bool bold = false);
 // Adapt legacy UI point sizes once, then draw small roles at their native pixels.
 void nativeSmallText(int& font, int& scale, bool bold = false);
 bool clockDigits(const char* text);
 // CSS section/title/body margins and collapsed paragraph/action spacing.
-struct Flow { int titleY, bodyY, rowsY, actionsY; };
-Flow flow(const GfxRenderer& renderer, const Frame& frame, const char* title, const char* body,
-          unsigned rows = 0, int rowPixels = 62);
+struct Flow {
+  int titleY, bodyY, rowsY, actionsY;
+};
+Flow flow(const GfxRenderer& renderer, const Frame& frame, const char* title, const char* body, unsigned rows = 0,
+          int rowPixels = 62);
 Frame surfaceFrame(const GfxRenderer& renderer, bool touch, bool textDevice);
 Rect dialogBounds(const GfxRenderer& renderer, const Frame& frame, const char* title);
 Rect dialogTitle(const Frame& frame, Rect bounds);
 Rect dialogAction(const Frame& frame, Rect bounds);
+// Reuse the current BW ink mask in-place for modal gray planes; no backup framebuffer.
+void dimBackdrop(const GfxRenderer& renderer, Rect area);
+// A pre-dithered shadow is a foreground mask too; do not dim it a second time.
+bool containsRoundedPixel(Rect bounds, int radius, int x, int y);
+void encodePlane(const GfxRenderer& renderer, Rect backdrop, Rect foreground, bool msb, Rect shadow = Rect(),
+                 int foregroundRadius = 0, int shadowRadius = 0);
 void coverPlaceholder(const GfxRenderer& renderer, Rect bounds, Rect halo = Rect(), bool gray = false);
 // Single-line labels ellipsize at a UTF-8 boundary. Paragraphs wrap into the
 // supplied container. Both use a bounded 128-byte stack scratch buffer.
 void text(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label, Type type,
-          bool centered = false, bool black = true);
+          bool centered = false, bool black = true, bool reinforce = false);
 int paragraph(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label,
               Type type = Type::Body);
 int paragraphHeight(const GfxRenderer& renderer, const Frame& frame, int width, const char* label,
@@ -62,7 +73,8 @@ int paragraphHeight(const GfxRenderer& renderer, const Frame& frame, int width, 
 // Surface headers use the plain Back link; branded account headers keep the capsule.
 void backLink(const GfxRenderer& renderer, const Frame& frame);
 void header(const GfxRenderer& renderer, const Frame& frame, const char* subtitle, const char* iconLabel = nullptr,
-            bool pageTitle = false, const char* backOverride = nullptr, bool backEnabled = true, bool disabledBadge = false);
+            bool pageTitle = false, const char* backOverride = nullptr, bool backEnabled = true,
+            bool disabledBadge = false);
 // Same per-screen label API as F36c #74; omitted labels retain account defaults.
 void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen, const char* leading = nullptr,
             const char* trailing = nullptr);
@@ -82,8 +94,14 @@ void choicePill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, co
                 bool focused = false);
 void row(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, const char* value,
          bool focused = false, bool chevron = false, bool selected = false);
+// DeviceDefault keeps X3 labels left-aligned and other devices centered.
+// Series specimens explicitly opt into centered labels, including any prefix.
+enum class ActionAlignment : uint8_t { DeviceDefault, Centered };
+// Per-screen label correction; zero preserves the shared baseline and all outlines.
 void actionPills(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused);
+                 const char* const* labels, int primary, int focused,
+                 ActionAlignment alignment = ActionAlignment::DeviceDefault, int labelOffsetY = 0);
 void drawActions(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused);
+                 const char* const* labels, int primary, int focused,
+                 ActionAlignment alignment = ActionAlignment::DeviceDefault);
 }  // namespace BookSyncPresentation

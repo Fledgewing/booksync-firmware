@@ -78,10 +78,46 @@ def back_link_violations(data, width, height, pixels):
     return []
 
 
+def ink_bounds(box, width, height, pixels):
+    x, y, w, h = box
+    points = [(a, b) for b in range(max(0, y), min(height, y+h))
+              for a in range(max(0, x), min(width, x+w)) if pixels[b*width+a] == 0]
+    if not points:
+        return None
+    return (min(a for a, b in points), min(b for a, b in points),
+            max(a for a, b in points), max(b for a, b in points))
+
+
+def saved_list_violations(state, data, width, height, pixels):
+    errors = []
+    if state in ('lists', 'scope', 'list-back'):
+        labels = [v for v in data['texts'] if v['label'] == '‹ Back' and v['layer'] == 0]
+        if len(labels) != 1:
+            errors.append('missing complete header Back label')
+        else:
+            ink = ink_bounds(labels[0]['ink'], width, height, pixels)
+            # A chevron by itself must not stand in for the complete Back control.
+            if not ink or ink[2] - ink[0] < 25:
+                errors.append('header Back control has missing word ink')
+    if state == 'lists':
+        for title, value in [('Short reads', '84 books ›'), ('Unread fiction', '132 books ›'),
+                             ('Weekend shelf', '26 books ›')]:
+            left = [v for v in data['texts'] if v['label'] == title]
+            right = [v for v in data['texts'] if v['label'] == value]
+            if len(left) != 1 or len(right) != 1:
+                errors.append('missing saved-list title or count: ' + title)
+                continue
+            a = ink_bounds(left[0]['ink'], width, height, pixels)
+            b = ink_bounds(right[0]['ink'], width, height, pixels)
+            if not a or not b or b[0] - a[2] < 12:
+                errors.append('saved-list title/count lack a clear gap: ' + title)
+    return errors
+
+
 def check(directory):
     paths = sorted(Path(directory).glob('*.geometry.json'))
-    if len(paths) != 30:
-        raise AssertionError(f'expected 30 production scene traces, got {len(paths)}')
+    if len(paths) != 32:
+        raise AssertionError(f'expected 32 production scene traces, got {len(paths)}')
     errors = []
     boxes = controls = 0
     for path in paths:
@@ -98,6 +134,7 @@ def check(directory):
         assert pgm[0] == b'P5' and pgm[2] == b'255'
         width, height = map(int, pgm[1].split())
         assert len(pgm[3]) == width * height
+        errors += [path.stem + ': ' + value for value in saved_list_violations(path.stem.removesuffix('.geometry'), data, width, height, pgm[3])]
         errors += [path.stem + ': ' + value for value in control_violations(data, width, height, pgm[3])]
         if 'back_link' in data:
             errors += [path.stem + ': ' + value for value in back_link_violations(data, width, height, pgm[3])]
@@ -116,6 +153,30 @@ def check(directory):
 class GuardTests(unittest.TestCase):
     def value(self, ink, layer=0, slot=(0, 0, 100, 100)):
         return dict(label='measured text', ink=ink, slot=slot, container=(0, 0, 100, 100), layer=layer)
+    def test_saved_header_rejects_arrow_without_back_word(self):
+        v = self.value((2, 2, 44, 20)); v['label'] = '‹ Back'
+        data = dict(texts=[v]); pixels = bytearray([255] * 6400)
+        for x in range(3, 9): pixels[4*80+x] = 0
+        self.assertTrue(saved_list_violations('scope', data, 80, 80, pixels))
+        pixels[4*80+40] = 0
+        self.assertFalse(saved_list_violations('scope', data, 80, 80, pixels))
+
+    def test_saved_lists_reject_labels_running_together(self):
+        values = []
+        pixels = bytearray([255] * 6400)
+        for row, (title, count) in enumerate([('Short reads', '84 books ›'),
+                                             ('Unread fiction', '132 books ›'),
+                                             ('Weekend shelf', '26 books ›')]):
+            for label, x in [(title, 1), (count, 40)]:
+                v = self.value((x, row*10, 20, 8)); v['label'] = label; values.append(v)
+                pixels[(row*10+3)*80+x+5] = 0
+        back = self.value((1, 40, 45, 8)); back['label'] = '‹ Back'; values.append(back)
+        pixels[43*80+2] = pixels[43*80+40] = 0
+        self.assertFalse(saved_list_violations('lists', dict(texts=values), 80, 80, pixels))
+        values[1]['ink'] = (10, 0, 20, 8)
+        pixels[3*80+15] = 0
+        self.assertTrue(saved_list_violations('lists', dict(texts=values), 80, 80, pixels))
+
     def test_raster_rejects_square_controls_and_missing_outline(self):
         data = dict(texts=[self.value((0, 0, 1, 1))], controls=[dict(bounds=(1, 1, 6, 6), layer=0)])
         pixels = bytearray([255] * 64)

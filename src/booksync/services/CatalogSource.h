@@ -44,6 +44,12 @@ struct CatalogRow {
   bool fractionKnown = false, artworkKnown = false, artworkPresent = false;
   bool titleTruncated = false;
 };
+// Server-owned catalog-wide counts, captured with a completed enumeration.
+// These are entity totals, never primary-series membership counts.
+struct CatalogTotals {
+  uint32_t books = 0, authors = 0, series = 0, collections = 0, libraries = 0, lists = 0, reading = 0;
+  bool known = false;
+};
 enum class CatalogStep : uint8_t { Record, End, Error };
 enum class CatalogError : uint8_t { None, Unavailable, PermissionLost, Invalid, Oversized, RestartRequired, Canceled };
 class CatalogSource {
@@ -52,6 +58,7 @@ class CatalogSource {
   virtual CatalogStep next(CatalogRow&) = 0;
   virtual CatalogError error() const = 0;
   virtual void cancel() = 0;
+  virtual CatalogTotals totals() const { return {}; }
 };
 // F21 owns scoped alias persistence and independent identity/path resolution.
 // This bridge feeds F13 without inventing paths or IDs from server hints. The

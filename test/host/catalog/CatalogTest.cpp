@@ -8,7 +8,7 @@
 #include "booksync/server/bookorbit/Catalog.h"
 #include "booksync/services/CatalogSource.h"
 using namespace booksync;
-struct Reply final : server::CatalogTransport {
+struct Reply : server::CatalogTransport {
   std::string body, request;
   size_t pos = 0, chunk = 1, cut = SIZE_MAX;
   int code = 200, terminal = 200;
@@ -226,7 +226,7 @@ TEST(Catalog, NormalizesMetadataAndCompleteness) {
   EXPECT_FALSE(row.artworkPresent);
   EXPECT_STREQ(row.seriesAlias.data(), "9");
   EXPECT_EQ(catalog.next(row), CatalogStep::End);
-  EXPECT_EQ(reply.request, "/koreader/plugin/catalog/books?size=100&page=1");
+  EXPECT_EQ(reply.request, "/koreader/plugin/catalog/dashboard");
   reply.body = R"({"items":[],"total":1})";
   ASSERT_TRUE(catalog.start({{}, {}, server::CatalogFeed::Metadata}));
   EXPECT_EQ(catalog.next(row), CatalogStep::Error);
@@ -358,7 +358,7 @@ TEST(Catalog, MetadataPagesPreserveServerOrderAndRejectChangedTotals) {
   EXPECT_EQ(count, 101u);
   EXPECT_EQ(catalog.error(), CatalogError::None);
   EXPECT_STREQ(row.alias.data(), "1");
-  EXPECT_EQ(reply.request, "/koreader/plugin/catalog/books?size=100&page=2");
+  EXPECT_EQ(reply.request, "/koreader/plugin/catalog/dashboard");
   reply.page = 0;
   reply.changed = true;
   ASSERT_TRUE(catalog.start({{}, {}, server::CatalogFeed::Metadata}));
@@ -434,5 +434,55 @@ TEST(Catalog, PercentageNumbersAreBoundedAndHandleExponents) {
     ASSERT_TRUE(catalog.start({{}, {}, server::CatalogFeed::Metadata}));
     static CatalogRow row;
     EXPECT_EQ(catalog.next(row), CatalogStep::Error) << token;
+  }
+}
+
+TEST(Catalog, LiveSummaryRequiresCompleteBoundedCountsAndMatchingEnumeration) {
+  struct SummaryReply final : Reply {
+    std::string dashboard;
+    int open(std::string_view path) override {
+      body = path.ends_with("dashboard") ? dashboard : R"({"items":[{"id":1,"title":"Saved"}],"total":1})";
+      return Reply::open(path);
+    }
+  } reply;
+  for (
+      const auto& summary :
+      {std::string(
+           R"({"totalBooks":1,"browseCounts":{"authors":2,"series":3,"collections":4,"libraries":5,"smartScopes":6,"inProgress":1}})"),
+       std::string(
+           R"({"totalBooks":2,"browseCounts":{"authors":2,"series":3,"collections":4,"libraries":5,"smartScopes":6,"inProgress":1}})"),
+       std::string(R"({"totalBooks":1,"browseCounts":{"authors":2,"series":3,"collections":4}})"),
+       std::string(
+           R"({"totalBooks":1,"browseCounts":{"authors":4294967296,"series":3,"collections":4,"libraries":5,"smartScopes":6,"inProgress":1}})")}) {
+    reply.dashboard = summary;
+    server::Catalog catalog(reply);
+    ASSERT_TRUE(catalog.start({{}, {}, server::CatalogFeed::Metadata}));
+    static CatalogRow row;
+    ASSERT_EQ(catalog.next(row), CatalogStep::Record);
+    ASSERT_EQ(catalog.next(row), CatalogStep::End);
+    EXPECT_EQ(catalog.error(), CatalogError::None);
+    const auto totals = catalog.totals();
+    const bool valid = summary.find("totalBooks\":1") != std::string::npos &&
+                       summary.find("smartScopes") != std::string::npos &&
+                       summary.find("4294967296") == std::string::npos;
+    EXPECT_EQ(totals.known, valid);
+    if (valid) {
+      EXPECT_EQ(totals.authors, 2u);
+      EXPECT_EQ(totals.series, 3u);
+      EXPECT_EQ(totals.collections, 4u);
+    }
+  }
+}
+
+TEST(Catalog, MissingNullAndEmptyTitlesRemainUnidentifiedInsteadOfUsingAnAlias) {
+  for (const auto& body : {page(R"({"id":7})"), page(R"({"id":7,"title":null})"), page(R"({"id":7,"title":""})")}) {
+    Reply reply;
+    reply.body = body;
+    server::Catalog source(reply);
+    ASSERT_TRUE(source.start({}));
+    static CatalogRow row;
+    ASSERT_EQ(source.next(row), CatalogStep::Record);
+    EXPECT_EQ(row.title[0], 0);
+    EXPECT_STREQ(row.alias.data(), "7");
   }
 }

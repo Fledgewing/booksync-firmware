@@ -23,3 +23,11 @@ SHA-256 checksums bind the exact upstream inputs and vendored instances:
 - `BitterVariable.ttf`: `ef2b9a711fb02f1e5823b34da1b7450e0fc76793b7d733a8b41006e24916d4a7`
 - `Inter-SemiBold.ttf`: `31563ee52f65cd053995ab1798d0bf8eecbad4fddcfbb01bc9103173277dd59a`
 - `Bitter-UIRegular.ttf`: `752ce64a75bf5d7317934d102aef8b8a46a7c2d938ab22a5678fe4463b844245`
+
+#117 group-cover captions additionally use Inter Medium 500, optical size 18,
+instantiated with the same method and pinned InterVariable.ttf checksum above.
+They use 12px on Pro/Classic and compact 15px on X3. Count-entry digits use
+the retained true Inter Regular 400 source, numeric-only at 16pt / 150 DPI
+with threshold 8; the retained Bold numeric asset still serves statistics.
+
+- `Inter-Medium.ttf`: `cd538f4c0beb5f7f83d5d3971e1d7dcfaa30e5384503f18573d0dd0d2dca5621`

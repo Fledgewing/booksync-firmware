@@ -11,19 +11,57 @@
 
 ### Fixed
 
+- Grouped Series selected headings use square focus corners.
+
+- Library dialog regression captures retain background and foreground focus checks across shared layout variants.
+
+- Library download dialogs hide the inactive list’s focus marker; Series reading totals align with the other counters.
+
+- Library download dialogs restore their gray offset shadows; Series action labels, queue captions and long-preview rows align with the approved specimens, and grouped Library headings retain sufficient bold ink.
+
+- BookSync Library and Series verification keeps native cover dependencies behind host seams and enforces the isolated UI boundaries.
+
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
+- Series preview and review labels preserve the approved “Size unknown” wording.
+
 
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
+- Series download cards restore the approved heading inset and saved-state helper size; count dialog icons align with their headings and review destinations align to the right.
+
+- BookSync Series keeps its approved centered X3 actions alongside other screens’ left-aligned actions; Library and Home keep their own approved error wording.
+
+- BookSync Library pagination remains compatible with combined integration boundary checks without changing displayed counts.
+
+- BookSync’s saved-index host checks build against Library’s native-cover composition without linking device drivers or the EPUB parser.
+
+- BookSync Series uses regular count-entry digits and medium-weight grouped book captions, while retaining bold row titles and queue totals.
 
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
 
 - BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
+- BookSync Library and Series use the approved icons, synthetic artwork, light-gray modal dimming, centered actions and Cancel focus; canceled queue rows remain plain.
+
+- BookSync Library and Series align their content, focus outlines and row spacing with the approved screens after the shared typography update.
 
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+- BookSync Series retains compact three-group browsing and count-unknown saved membership, and shows the complete refresh-before-downloading warning on X3.
+
+- BookSync Library uses four-level gray for cover thumbnails, with small-size tone tuning and readable title captions.
+
+- BookSync Library preserves cover proportions and filters cached dithering before final-size rendering; grayscale cached covers retain midtones.
+
+- BookSync Library uses cached native covers or titled serif placeholders, clean numbered row thumbnails, aligned Back/title baselines and known author page totals.
+- Missing book titles and hash identifiers use the neutral “Untitled” label.
+
+- BookSync Library publishes synced server-wide author, series and collection totals and verified linked-copy counts, retaining saved totals offline. Primary-series groups show honest partial labels.
+
+- BookSync Library shows an explicit empty shelf for a complete zero result and omits unverified collection counts. Simulator checks exercise Back from every Library state.
+- BookSync Series and its grouped Library entry show known clock and battery values in the approved status strip without inventing unknown values.
+- BookSync Series keeps Review/Start actions outlined, keeps the ordinary Review action visible for invalid counts, uses compact file-choice rows, and aligns error/Retry spacing with the approved screens.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.

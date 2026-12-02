@@ -28,7 +28,8 @@
 #define BOOKSYNC_ROW_FONT_ID (-100537773)
 #define BOOKSYNC_BACK_FONT_ID (-1232834533)
 #define BOOKSYNC_SURFACE_CAPTION_FONT_ID (-595831870)
-#define SERIES_NUMBER_FONT_ID (297910061)
+#define BOOKSYNC_COVER_CAPTION_FONT_ID (-276641264)
+#define SERIES_NUMBER_FONT_ID (-149051139)
 
 // Font ID 0 is reserved as the "not found" sentinel.
 // Guard against any hash accidentally producing 0.
@@ -59,6 +60,7 @@ static_assert(BOOKSYNC_DIALOG_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(BOOKSYNC_ROW_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(BOOKSYNC_BACK_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(BOOKSYNC_SURFACE_CAPTION_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(BOOKSYNC_COVER_CAPTION_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(SERIES_NUMBER_FONT_ID != 0, "Font ID collision with sentinel");
 #define BOOKSYNC_MICRO9_FONT_ID (1686304814)
 #define BOOKSYNC_MICRO10_FONT_ID (1730671596)

@@ -15,6 +15,14 @@ import gen_i18n
 
 
 class I18nTest(unittest.TestCase):
+    def test_home_and_library_error_copy_are_independent(self):
+        english = gen_i18n.parse_yaml_file(str(ROOT / "lib/I18n/translations/english.yaml"))
+        keys = ["STR_HOME_WIDGET_ERROR", "STR_LIBRARY_LOAD_ERROR"]
+        self.assertEqual(english[keys[0]], "Could not load this widget")
+        self.assertEqual(english[keys[1]], "Couldn’t load this widget")
+        self.check_runtime(["EN"], ["English"], keys,
+                           {key: [english[key]] for key in keys}, builtin={"EN"})
+
     def test_translation_completeness_and_formats(self):
         directory = ROOT / "lib/I18n/translations"
         english = gen_i18n.parse_yaml_file(str(directory / "english.yaml"))

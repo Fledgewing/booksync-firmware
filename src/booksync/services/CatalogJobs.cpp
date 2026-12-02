@@ -85,7 +85,7 @@ bool CatalogJobs::tick(DeliveryTicket current) {
     }
     if (step == CatalogStep::End) {
       const auto before = store_.index().provenance();
-      const bool committed = store_.commit();
+      const bool committed = store_.commit(request_.source->totals());
       // F06 may expose a complete generation despite reporting a failed final
       // directory barrier. Invalidate if reconciliation selected that generation.
       if (store_.index().provenance() != before) model_.invalidate(Invalidation::Generation);

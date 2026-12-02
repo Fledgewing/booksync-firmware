@@ -153,7 +153,7 @@ bool LiveSync::catalog() {
     const auto step = source->next(frame->row);
     if (!workerPermitted(this) || step == CatalogStep::Error) break;
     if (step == CatalogStep::End) {
-      committed = frame->store.commit();
+      committed = frame->store.commit(source->totals());
       break;
     }
     frame->record = {};

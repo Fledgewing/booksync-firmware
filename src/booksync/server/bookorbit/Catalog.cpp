@@ -50,6 +50,7 @@ bool Catalog::start(CatalogRequest request) {
   error_ = CatalogError::None;
   done_ = false;
   count_ = 0;
+  totals_ = {};
   lastId_ = 0;
   cursor_.fill(0);
   feed_ = request.feed;
@@ -594,7 +595,7 @@ bool Catalog::row(CatalogRow& out) {
         ok = identifier(out.alias.data(), out.alias.size(), &id);
         break;
       case Title:
-        ok = copy(out.title.data(), out.title.size(), true, &out.titleTruncated);
+        ok = peek() == 'n' ? literal("null") : copy(out.title.data(), out.title.size(), true, &out.titleTruncated);
         break;
       case Authors:
         ok = strings(out.authors[0].data(), out.authors[0].size(), out.authors.size(), out.authorCount);
@@ -685,8 +686,7 @@ bool Catalog::row(CatalogRow& out) {
     if (!expect(',')) return false;
   } while (true);
   rowStart_ = 0;
-  if (!(seen & 2u) || !out.title[0] || (feed_ == CatalogFeed::Inventory && id <= lastId_))
-    return fail(CatalogError::Invalid);
+  if (!(seen & 2u) || (feed_ == CatalogFeed::Inventory && id <= lastId_)) return fail(CatalogError::Invalid);
   lastId_ = id;
   if (++count_ > storage::Index::MaxBooks || ++pageRows_ > (feed_ == CatalogFeed::Inventory ? 200u : 100u))
     return fail(CatalogError::Oversized);
@@ -745,6 +745,125 @@ bool Catalog::envelope(bool initial) {
     if (!expect(',')) return false;
   }
 }
+bool Catalog::dashboardTotals() {
+  const auto savedError = error_;
+  open_ = true;
+  const int code = transport_.open("/koreader/plugin/catalog/dashboard");
+  bytes_ = pos_ = available_ = rowStart_ = 0;
+  bool ok = code == 200;
+  unsigned seen = 0;
+  if (ok) ok = expect('{');
+  while (ok) {
+    space();
+    if (peek() == '}') {
+      take();
+      break;
+    }
+    if (!string()) {
+      ok = false;
+      break;
+    }
+    const bool books = !std::strcmp(text_.data(), "totalBooks");
+    const bool browse = !std::strcmp(text_.data(), "browseCounts");
+    if (!expect(':')) {
+      ok = false;
+      break;
+    }
+    if (books) {
+      uint64_t n = 0;
+      ok = !(seen & 1) && unsignedNumber(n) && n == count_;
+      totals_.books = n;
+      seen |= 1;
+    } else if (browse) {
+      ok = !(seen & 2) && expect('{');
+      seen |= 2;
+      unsigned fields = 0;
+      while (ok) {
+        space();
+        if (peek() == '}') {
+          take();
+          break;
+        }
+        if (!string()) {
+          ok = false;
+          break;
+        }
+        uint32_t* target = nullptr;
+        unsigned bit = 0;
+        if (!std::strcmp(text_.data(), "authors")) {
+          target = &totals_.authors;
+          bit = 1;
+        } else if (!std::strcmp(text_.data(), "series")) {
+          target = &totals_.series;
+          bit = 2;
+        } else if (!std::strcmp(text_.data(), "collections")) {
+          target = &totals_.collections;
+          bit = 4;
+        } else if (!std::strcmp(text_.data(), "libraries")) {
+          target = &totals_.libraries;
+          bit = 8;
+        } else if (!std::strcmp(text_.data(), "smartScopes")) {
+          target = &totals_.lists;
+          bit = 16;
+        } else if (!std::strcmp(text_.data(), "inProgress")) {
+          target = &totals_.reading;
+          bit = 32;
+        }
+        if (!expect(':')) {
+          ok = false;
+          break;
+        }
+        if (target) {
+          uint64_t n = 0;
+          ok = !(fields & bit) && unsignedNumber(n) && n <= UINT32_MAX;
+          *target = n;
+          fields |= bit;
+        } else
+          ok = skip();
+        space();
+        if (peek() == '}') {
+          take();
+          break;
+        }
+        if (!expect(',')) {
+          ok = false;
+          break;
+        }
+        space();
+        if (peek() == '}') {
+          ok = false;
+          break;
+        }
+      }
+      ok = ok && fields == 63;
+    } else
+      ok = skip();
+    space();
+    if (peek() == '}') {
+      take();
+      break;
+    }
+    if (!expect(',')) {
+      ok = false;
+      break;
+    }
+    space();
+    if (peek() == '}') {
+      ok = false;
+      break;
+    }
+  }
+  if (ok) {
+    space();
+    ok = peek() < 0 && error_ == CatalogError::None && transport_.finish() == 200;
+  }
+  transport_.close();
+  open_ = false;
+  error_ = savedError;  // Optional badges cannot erase an otherwise complete catalog.
+  totals_.known = ok && seen == 3;
+  if (!totals_.known) LOG_ERR("BSC", "Catalog totals unavailable: status=%d fields=%u", code, seen);
+  return totals_.known;
+}
 CatalogStep Catalog::next(CatalogRow& out) {
   if (error_ != CatalogError::None) return CatalogStep::Error;
   if (done_) return CatalogStep::End;
@@ -786,6 +905,9 @@ CatalogStep Catalog::next(CatalogRow& out) {
     }
     expectedTotal_ = total_;
     if (count_ == total_) {
+      // Optional normalized summary: older servers can still sync books. Never
+      // adopt a summary whose book total disagrees with this enumeration.
+      if (!dashboardTotals()) totals_ = {};
       done_ = true;
       return CatalogStep::End;
     }

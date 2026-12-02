@@ -37,7 +37,9 @@ inline constexpr const char* names[] = {"library",
                                         "download-login",
                                         "download-space",
                                         "download-access",
-                                        "list-saved"};
+                                        "list-saved",
+                                        "library-empty",
+                                        "library-counts-unknown"};
 inline constexpr const char* shelfTitles[] = {"Glasswater", "Paper Coast", "Quiet Harbour", "Moon Atlas"};
 inline constexpr const char* bookTitles[] = {"Glasswater", "The Paper Coast", "A Quiet Harbour", "Moon Atlas",
                                              "Winter Map"};
@@ -93,6 +95,11 @@ class SceneLibrary final : public Library {
     if (scene >= 3 && scene <= 5) {
       summary.books.availability = summary.authors.availability = summary.series.availability = Availability::NotSaved;
     }
+    if (scene == 30) {
+      summary.books.value = summary.authors.value = summary.series.value = 0;
+      summary.collections.value = 0;
+    }
+    if (scene == 31) summary.collections = {};
     choices = {};
     choices.availability = scene == 20   ? Availability::NotSaved
                            : scene == 25 ? Availability::Unsupported
@@ -140,6 +147,9 @@ class SceneLibrary final : public Library {
   bool requestBatch(WindowBatchRequest batch) override {
     ++batches;
     dashboardCovers = true;
+#ifdef SIMULATOR
+    if (std::getenv("BOOKSYNC_CATALOG_PLACEHOLDERS")) dashboardCovers = false;
+#endif
     window = {};
     window.publication = ++sequence;
     window.provenance = summary.provenance;
@@ -152,13 +162,19 @@ class SceneLibrary final : public Library {
       span.availability = scene == 3   ? Availability::NotSaved
                           : scene == 5 ? Availability::Unavailable
                                        : Availability::Ready;
-      span.total = n ? 10020 : 24;
+      span.total = scene == 30 ? 0 : n ? 10020 : 24;
       span.bytes = sizeof(WindowSpan);
-      if (span.availability == Availability::Ready)
+      if (span.availability == Availability::Ready && scene != 30)
         for (uint8_t i = 0; i < 4; ++i) {
           auto& book = window.rows[window.count++];
           book.key = {summary.provenance, window.count};
           std::snprintf(book.title.data(), book.title.size(), "%s", shelfTitles[i]);
+#ifdef SIMULATOR
+          if (std::getenv("BOOKSYNC_CATALOG_PLACEHOLDERS") && i == 0) book.title.fill(0);
+          if (std::getenv("BOOKSYNC_CATALOG_PLACEHOLDERS") && i == 1)
+            std::snprintf(book.title.data(), book.title.size(), "%s",
+                          "Synthetic copy 0123456789abcdef0123456789abcdef");
+#endif
           window.fileAvailability[window.count - 1] = FileAvailability::OnCard;
           ++span.count;
           span.bytes += sizeof(BookRow);
@@ -183,7 +199,7 @@ class SceneLibrary final : public Library {
                           : scene == 16 ? Availability::Unavailable
                                         : Availability::Ready;
     result.membershipComplete = scene != 15;
-    result.matchedBooks = scene == 13 ? 0 : scene == 8 ? 6 : q.scope[0] ? 84 : 10020;
+    result.matchedBooks = scene == 13 ? 0 : scene == 8 ? 6 : q.scope[0] ? 140 : scene == 11 ? 4030 : 10020;
     result.count = scene == 13 || scene == 14 || scene == 16 ? 0
                    : q.kind == QueryKind::Groups             ? (q.limit < 3 ? q.limit : 3)
                                                              : q.limit;
@@ -268,10 +284,21 @@ class SceneLibrary final : public Library {
   CoverReference coverReference(BookKey key) const override {
     return dashboardCovers ? CoverReference{key.ordinal + 1, 98, 110} : CoverReference{};
   }
-  bool readCover(CoverReference ref, CoverBitmap& out) const override {
+  bool readGrayscaleCover(CoverReference ref, CoverBitmap& out) const override {
     out.width = 98;
     out.height = 110;
-    for (unsigned i = 0; i < 1430; ++i) out.pixels[i] = catalogArtwork[(ref.id + 2) % 4][i];
+    out.bitsPerPixel = 2;
+    for (unsigned i = 0; i < 2750; ++i) out.pixels[i] = catalogArtwork[(ref.id + 2) % 4][i];
+    return true;
+  }
+  bool readCover(CoverReference ref, CoverBitmap& out) const override {
+    readGrayscaleCover(ref, out);
+    const auto& source = catalogArtwork[(ref.id + 2) % 4];
+    out.pixels.fill(0xff);
+    out.bitsPerPixel = 1;
+    for (unsigned y = 0; y < 110; ++y)
+      for (unsigned x = 0; x < 98; ++x)
+        if (((source[y * 25 + x / 4] >> (6 - 2 * (x % 4))) & 3) < 2) out.pixels[y * 13 + x / 8] &= ~(0x80 >> (x % 8));
     return true;
   }
 #endif
@@ -307,6 +334,10 @@ class SceneLibrary final : public Library {
 };
 inline void arrange(CatalogSurface& ui, SceneLibrary& library) {
   const auto scene = library.scene;
+  if (scene >= 30) {
+    ui.pollCatalog();
+    return;
+  }
   if (scene == 1)
     ui.browseCatalogIndex();
   else if (scene == 6)

@@ -14,6 +14,7 @@ constexpr size_t FileBytes = 64 * 2 + 65 + 16 + 513 * 3 + 24 * 2 + 3 + 8;
 constexpr size_t RowBytes =
     64 + 96 * 2 + 32 + 96 * 8 + 16 * 8 + FileBytes * 4 + 3 + 64 + 40 * 3 + 513 * 2 + 8 + 1 + 5 + 4;
 constexpr size_t HeaderBytes = 288;
+constexpr size_t TotalsBytes = 36;  // v4 trailer, covered by its own checksum.
 constexpr uint32_t CacheEpoch = 1;  // Durable cache domain, never a process-local account epoch.
 struct Codec {
   FsFile& file;
@@ -117,9 +118,9 @@ bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = tr
   return c.ok && (writing || sum == expected);
 }
 bool header(FsFile& file, uint64_t namespaceId, const char* server, const char* account, uint32_t generation,
-            bool writing, bool* exactStatus = nullptr) {
+            bool writing, bool* exactStatus = nullptr, bool* hasTotals = nullptr) {
   Codec c{file, writing};
-  uint64_t magic = 0x33504342, scope = namespaceId, g = generation, bytes = RowBytes;
+  uint64_t magic = 0x34504342, scope = namespaceId, g = generation, bytes = RowBytes;
   uint64_t serverLength = std::strlen(server), accountLength = std::strlen(account), reserved = 0;
   c.number(magic, 4);
   c.number(scope, 8);
@@ -132,10 +133,27 @@ bool header(FsFile& file, uint64_t namespaceId, const char* server, const char* 
   c.number(reserved, 2);
   uint64_t sum = c.hash, expected = sum;
   c.number(sum, 4);
-  if (exactStatus) *exactStatus = magic == 0x33504342;
-  return c.ok && (magic == 0x32504342 || magic == 0x33504342) && scope == namespaceId && g == generation &&
-         bytes == RowBytes && serverLength == std::strlen(server) && accountLength == std::strlen(account) &&
-         !reserved && (writing || sum == expected);
+  if (exactStatus) *exactStatus = magic == 0x33504342 || magic == 0x34504342;
+  if (hasTotals) *hasTotals = magic == 0x34504342;
+  return c.ok && (magic == 0x32504342 || magic == 0x33504342 || magic == 0x34504342) && scope == namespaceId &&
+         g == generation && bytes == RowBytes && serverLength == std::strlen(server) &&
+         accountLength == std::strlen(account) && !reserved && (writing || sum == expected);
+}
+bool totalsCodec(FsFile& file, CatalogTotals& totals, bool writing) {
+  Codec c{file, writing};
+  for (auto* field : {&totals.books, &totals.authors, &totals.series, &totals.collections, &totals.libraries,
+                      &totals.lists, &totals.reading}) {
+    uint64_t n = *field;
+    c.number(n, 4);
+    if (!writing) *field = n;
+  }
+  uint64_t flags = totals.known;
+  c.number(flags, 4);
+  c.ok = c.ok && flags <= 1;
+  if (!writing) totals.known = flags;
+  uint64_t sum = c.hash, expected = sum;
+  c.number(sum, 4);
+  return c.ok && (writing || sum == expected);
 }
 bool token(std::string_view value) { return !value.empty() && value.size() <= 128 && value.find('\0') == value.npos; }
 }  // namespace
@@ -217,16 +235,18 @@ bool ProjectionStore::append(const CatalogRow& row, const IndexRecord& record) {
   ++pendingCount_;
   return true;
 }
-bool ProjectionStore::commit() {
+bool ProjectionStore::commit(CatalogTotals totals) {
   if (!catalog_ || failed_) {
     LOG_ERR("BSC", "Incomplete catalog stream cannot commit");
     cancel();
     return false;
   }
-  const bool synced = catalog_.sync();
+  if (totals.known && totals.books != pendingCount_) totals = {};
+  const bool encoded = totalsCodec(catalog_, totals, true);
+  const bool synced = encoded && catalog_.sync();
   // Inspect the length after flushing: native HAL implementations may use
   // buffered stdio, whose descriptor size can lag writes until sync().
-  const bool complete = synced && catalog_.fileSize() == HeaderBytes + size_t(pendingCount_) * RowBytes;
+  const bool complete = synced && catalog_.fileSize() == HeaderBytes + size_t(pendingCount_) * RowBytes + TotalsBytes;
   const bool closed = catalog_.close();
   if (!synced || !complete || !closed) {
     LOG_ERR("BSC", "Catalog stream sync/close failed");
@@ -236,7 +256,10 @@ bool ProjectionStore::commit() {
   // F13's manifest is the sole commit pointer for BOTH streams. Raw records
   // have reached stable storage first; no second manifest can tear independently.
   const bool committed = index_.commit();
-  if (committed) exactStatus_ = true;
+  if (committed) {
+    exactStatus_ = true;
+    totals_ = totals;
+  }
   return committed;
 }
 void ProjectionStore::cancel() {
@@ -246,8 +269,15 @@ void ProjectionStore::cancel() {
 bool ProjectionStore::validCatalog() {
   const auto p = index_.provenance();
   auto file = Storage.open(paths_[5 + (p.generation % 2)].data(), O_RDONLY);
-  const bool valid = file && file.fileSize() == HeaderBytes + size_t(index_.count()) * RowBytes &&
-                     header(file, namespace_, server_.data(), account_.data(), p.generation, false, &exactStatus_);
+  totals_ = {};
+  bool hasTotals = false;
+  const size_t end = HeaderBytes + size_t(index_.count()) * RowBytes;
+  const bool valid =
+      file &&
+      header(file, namespace_, server_.data(), account_.data(), p.generation, false, &exactStatus_, &hasTotals) &&
+      file.fileSize() == end + (hasTotals ? TotalsBytes : 0) &&
+      (!hasTotals ||
+       (file.seekSet(end) && totalsCodec(file, totals_, false) && (!totals_.known || totals_.books == index_.count())));
   const bool closed = file.close();
   if (!valid || !closed) LOG_ERR("BSC", "Catalog stream integrity/scope failed; bytes retained");
   return valid && closed;

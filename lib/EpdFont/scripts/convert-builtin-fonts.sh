@@ -106,6 +106,8 @@ if [[ "${1:-}" == "--booksync-only" ]]; then
   generate_booksync_face widget_eyebrow 11 SemiBold 72
   generate_booksync_face widget_action 12 SemiBold 72
   generate_booksync_face widget_count 10 SemiBold 72
+  generate_booksync_face cover_caption 12 Medium 72
+  generate_booksync_face cover_caption 15 Medium 72 _compact
   generate_booksync_face row 17 Bold 72
   generate_booksync_face back 14 Bold 72
   generate_booksync_face value 7 Regular 144
@@ -367,6 +369,10 @@ fi
 # Compact statistics face: numeric-only, no reader/font preference changes.
 python fontconvert.py inter_16_numbers 16 ../builtinFonts/source/Inter/Inter-Bold.ttf \
   --no-default-intervals --additional-intervals 0x30,0x39 > ../builtinFonts/inter_16_numbers.h
+
+# Count-entry value is Regular 400; totals keep the bold numbers above.
+python fontconvert.py inter_16_numbers_regular 16 ../builtinFonts/source/Inter/Inter-Regular.ttf \
+  --dpi 150 --bw-threshold 8 --no-default-intervals --additional-intervals 0x30,0x39 > ../builtinFonts/inter_16_numbers_regular.h
 
 echo "Running compression verification..."
 python verify_compression.py ../builtinFonts/

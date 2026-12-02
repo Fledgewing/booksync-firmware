@@ -32,6 +32,7 @@ struct CatalogJobsFixture : testing::Test {
       return f.fault == CatalogError::None ? CatalogStep::End : CatalogStep::Error;
     }
     CatalogError error() const override { return f.fault; }
+    CatalogTotals totals() const override { return {f.total, 7, 3, 2, 1, 4, 6, true}; }
     void cancel() override { ++f.canceled; }
   } source{*this};
   CatalogJobs jobs{store, model, admission};
@@ -530,4 +531,18 @@ TEST_F(CatalogJobsFixture, InventoryCacheDomainCannotReplacePresentationOrForeig
   EXPECT_TRUE(inventory.accepts(StableScope));
   EXPECT_FALSE(inventory.accepts(OtherScope));
   EXPECT_NE(inventory.index().provenance(), recovered.index().provenance());
+}
+
+TEST_F(CatalogJobsFixture, CatalogTotalsRecoverWithSameGenerationAndRemainAccountScoped) {
+  const auto run = jobs.start(request(), {7, 1});
+  finish(run);
+  EXPECT_TRUE(store.totals().known);
+  EXPECT_EQ(store.totals().authors, 7u);
+  storage::ProjectionStore recovered{7, 2, StableScope};
+  ASSERT_TRUE(recovered.recover());
+  EXPECT_TRUE(recovered.totals().known);
+  EXPECT_EQ(recovered.totals().collections, 2u);
+  storage::ProjectionStore foreign{7, 2, OtherScope};
+  ASSERT_TRUE(foreign.recover());
+  EXPECT_FALSE(foreign.totals().known);
 }

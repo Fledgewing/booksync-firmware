@@ -52,6 +52,7 @@ class BookSyncSubsetTest(unittest.TestCase):
                  'label_bold': 700, 'label_compact_bold': 700,
                  'widget_label_bold': 700, 'widget_title_bold': 700,
                  'widget_count_semibold': 600, 'clock_semibold': 600, 'widget_eyebrow_semibold': 600, 'widget_action_semibold': 600,
+                 'cover_caption_medium': 500, 'cover_caption_compact_medium': 500,
                  'serif_regular': 400, 'body_regular': 400,
                  'caption_regular': 400, 'value_regular': 400}
         for role, expected in roles.items():
@@ -77,6 +78,15 @@ class BookSyncSubsetTest(unittest.TestCase):
             self.assertIn(ord('δ'), coverage(text), role)
             if role.startswith(('micro', 'caption', 'widget_count')):
                 self.assertIn(ord('≈'), coverage(text), role)
+    def test_count_digits_keep_distinct_regular_and_bold_sources(self):
+        for name, expected in [('inter_16_numbers_regular', 400), ('inter_16_numbers', 700)]:
+            with self.subTest(face=name):
+                text = (FONT_DIR / (name + '.h')).read_text()
+                command = next(line for line in text.splitlines() if 'Command used:' in line)
+                source = next(token for token in command.split() if token.endswith('.ttf'))
+                with TTFont((ROOT / 'lib/EpdFont/scripts' / source).resolve()) as font:
+                    self.assertEqual(font['OS/2'].usWeightClass, expected)
+                self.assertEqual(coverage(text), set(range(ord('0'), ord('9') + 1)))
 
     def test_guard_rejects_missing_copy_character(self):
         manifest = json.loads(subset.MANIFEST.read_text())

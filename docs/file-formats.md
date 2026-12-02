@@ -3365,3 +3365,14 @@ copy-link evidence, not a lifecycle phase acknowledgement. New position
 compatibility remains false until a fresh remote match. No binary layouts or
 native cache versions change. Completed descriptor retirement follows durable
 identity linking and verified backup retirement.
+
+### BookSync catalog projection v4
+
+The `BCP4` header keeps the 288-byte v3 scoped header and row layout. A 36-byte
+trailer follows the last row: seven little-endian uint32 totals (books, authors,
+series, collections, libraries, saved lists, reading), a uint32 known flag (0/1),
+and an FNV-1a checksum of the preceding 32 bytes. Totals come from the normalized
+server catalog summary after metadata enumeration and are accepted only when
+its book count agrees. The existing index manifest publishes rows and trailer
+as one generation. Readers retain v2/v3 support; their totals are unknown until
+the next successful sync. No EPUB cache format changes.

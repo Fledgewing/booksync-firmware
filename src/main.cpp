@@ -40,6 +40,12 @@
 #endif
 #include <builtinFonts/all.h>
 #include <builtinFonts/inter_16_numbers.h>
+#include <builtinFonts/inter_16_numbers_regular.h>
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+#include <builtinFonts/booksync_cover_caption_compact_medium.h>
+#else
+#include <builtinFonts/booksync_cover_caption_medium.h>
+#endif
 #include <uzlib.h>
 
 #if FREEINK_DEVICE_PICCO
@@ -250,7 +256,8 @@ EpdFontFamily bitter16FontFamily(&bitter16RegularFont, &bitter16BoldFont, &bitte
 
 #endif
 EpdFont seriesNumberFont(&inter_16_numbers);
-EpdFontFamily seriesNumberFontFamily(&seriesNumberFont);
+EpdFont seriesNumberRegularFont(&inter_16_numbers_regular);
+EpdFontFamily seriesNumberFontFamily(&seriesNumberRegularFont, &seriesNumberFont);
 
 EpdFont smallFont(&inter_8_regular);
 EpdFontFamily smallFontFamily(&smallFont);
@@ -331,6 +338,13 @@ EpdFontFamily booksyncTitleFamily = EpdFontFamily(&booksyncTitleBold, &booksyncT
 #endif
 EpdFontFamily booksyncSurfaceButtonFamily = EpdFontFamily(&booksyncSurfaceButtonBold, &booksyncSurfaceButtonBold)
                                               .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncCoverCaptionMedium(&booksync_cover_caption_compact_medium);
+#else
+EpdFont booksyncCoverCaptionMedium(&booksync_cover_caption_medium);
+#endif
+EpdFontFamily booksyncCoverCaptionFamily =
+    EpdFontFamily(&booksyncCoverCaptionMedium).withFallbackFonts(&smallFont, &smallFont);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
 // Fixed startup registrations only; bitmap storage is immutable flash.
 EpdFont booksyncMicro8Regular(&booksync_micro8_regular);
@@ -1501,6 +1515,7 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(BOOKSYNC_WIDGET_ACTION_FONT_ID, booksyncWidgetActionFamily);
   renderer.insertFont(BOOKSYNC_SURFACE_CAPTION_FONT_ID, booksyncSurfaceCaptionFamily);
 #endif
+  renderer.insertFont(BOOKSYNC_COVER_CAPTION_FONT_ID, booksyncCoverCaptionFamily);
   renderer.insertFont(SERIES_NUMBER_FONT_ID, seriesNumberFontFamily);
   // Network screens can return Home without another reboot. Keep the lookup
   // callback available for the next reader, without loading font data here.

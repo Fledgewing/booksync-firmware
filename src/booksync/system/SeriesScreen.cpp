@@ -13,11 +13,15 @@
 #include <cstdlib>
 #endif
 
+#include <BitmapHelpers.h>
+
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "booksync/services/CoverRaster.h"
 #include "booksync/ui/Series.h"
 #include "components/BookSyncPresentation.h"
 #include "components/UITheme.h"
+#include "components/icons/booksyncIcons.h"
 #include "fontIds.h"
 namespace booksync {
 namespace {
@@ -65,33 +69,32 @@ bool textGeometryInvariant() {
 #endif
 class SeriesActivity final : public Activity {
   Library& library_;
+  SeriesHeaderStatus headerStatus_{};
   Series series_;
   SeriesRequest initial_{};
   uint8_t focus_ = 0, scroll_ = 0;
+  // Keep the selected member's context outline when a modal owns input focus.
+  uint8_t memberFocus_ = 1;
   uint32_t lastPoll_ = 0;
   bool painted_ = false;
   int textLine_ = 0, smallLine_ = 0, titleLine_ = 0, captionLine_ = 0, memberLine_ = 0;
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-  // Three prepared 48x72 covers plus one reusable F25 bitmap. No second framebuffer.
-  std::array<std::array<uint8_t, 432>, 3> covers_{};
+  // Three 48x72 two-bit covers (+1296 B in this existing activity allocation),
+  // preserving panel tones without a second framebuffer or paint-time allocation.
+  std::array<std::array<uint8_t, 864>, 3> covers_{};
+  mutable std::array<Rect, 3> coverRects_{{ Rect{}, Rect{}, Rect {} }};
   std::array<CoverReference, 3> references_{};
   std::array<BookKey, 3> keys_{};
   CoverBitmap bitmap_{};
 #endif
-  Rect safe() const { return UITheme::getInstance().getScreenSafeArea(renderer, false, false); }
-  // Normalize approved design coordinates to the current safe viewport; these
-  // reference units are not physical panel dimensions.
-  int seriesScale(int value) const {
-    return std::max(1, std::min(value * safe().width / 480, value * safe().height / 800));
-  }
+  Rect seriesCanvas() const { return Rect{0, 0, renderer.getScreenWidth(), renderer.getScreenHeight()}; }
+  // Use the same panel origin and logical scale as the shared surface chrome.
+  int seriesScale(int value) const { return chrome().unit(value); }
   int textFont() const { return UI_10_FONT_ID; }
   int memberFont() const { return BOOKSYNC_LABEL_FONT_ID; }
   int titleFont() const { return UI_12_FONT_ID; }
   int seriesTextLine() const { return textLine_; }
-  int seriesTop() const {
-    const auto s = safe();
-    return s.y + seriesScale(80);
-  }
+  int seriesTop() const { return chrome().header().y + chrome().header().height + seriesScale(6); }
   BookSyncPresentation::Frame chrome() const {
     return BookSyncPresentation::surfaceFrame(renderer, CROSSINK_APP_CAP_TOUCH, CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS);
   }
@@ -129,8 +132,15 @@ class SeriesActivity final : public Activity {
     layout.count = 1;
     layout.buttons[0] = area;
     const char* labels[] = {label};
+    const bool raisedLabel = (series_.scene() == SeriesScene::Page &&
+                              series_.members().availability == Availability::Ready && series_.members().count) ||
+                             (series_.scene() == SeriesScene::Notice &&
+                              (series_.flow().notice == SeriesNotice::FileUnavailable ||
+                               series_.flow().notice == SeriesNotice::Incomplete));
+    const int labelOffset = !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && raisedLabel ? -seriesScale(6) : 0;
     BookSyncPresentation::actionPills(renderer, chrome(), layout, labels, primary && !disabled ? 0 : -1,
-                                      focused && !disabled ? 0 : -1);
+                                      focused && !disabled ? 0 : -1, BookSyncPresentation::ActionAlignment::Centered,
+                                      labelOffset);
     if (disabled) {
       for (int y = area.y; y < area.y + area.height; ++y)
         for (int x = area.x; x < area.x + area.width; ++x)
@@ -148,7 +158,7 @@ class SeriesActivity final : public Activity {
     char chunk[96]{};
     for (uint8_t row = 0; row < maxLines && *value && (row + 1) * height <= area.height; ++row) {
       uint8_t n = 0, lastSpace = 0;
-      while (value[n]) {
+      while (value[n] && value[n] != '\n') {
         const auto lead = static_cast<uint8_t>(value[n]);
         const uint8_t bytes = lead < 0x80 ? 1 : (lead & 0xe0) == 0xc0 ? 2 : (lead & 0xf0) == 0xe0 ? 3 : 4;
         if (n + bytes >= sizeof(chunk)) break;
@@ -167,8 +177,8 @@ class SeriesActivity final : public Activity {
         n += copied;
       }
       if (!n) break;
-      uint8_t consumed = n;
-      if (value[n] && lastSpace) {
+      uint8_t consumed = n + (value[n] == '\n');
+      if (value[n] && value[n] != '\n' && lastSpace) {
         chunk[lastSpace] = 0;
         consumed = lastSpace + 1;
       }
@@ -182,19 +192,19 @@ class SeriesActivity final : public Activity {
                              CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? 0 : seriesScale(10), true);
   }
   int smallLine() const { return smallLine_; }
-  int cardTop() const { return totalsBarY(seriesTop() + seriesScale(70)) + seriesScale(19); }
-  int cardListTop() const { return cardTop() + seriesTextLine() + smallLine() + seriesScale(60); }
+  int cardTop() const { return totalsBarY(seriesTop() + seriesScale(72)) + seriesScale(19); }
+  int cardListTop() const { return cardTop() + seriesTextLine() + smallLine() + seriesScale(47); }
   int cardTitleStep() const {
 #ifdef SIMULATOR
     // Regression probe recreates the former fixed-pitch overlap; never in hardware images.
     if (std::getenv("BOOKSYNC_SERIES_GEOMETRY_NEGATIVE")) return seriesScale(18);
 #endif
-    return smallLine() + seriesScale(3);
+    return smallLine() + seriesScale(2);
   }
   int cardButtonY() const {
     const auto count = std::min<uint8_t>(series_.plan().count, 3);
-    return count ? cardListTop() + count * (smallLine() + seriesScale(3)) + seriesScale(8)
-                 : cardListTop() + seriesScale(20);
+    return count ? cardListTop() + count * (smallLine() + seriesScale(2)) + seriesScale(5)
+                 : cardListTop() + seriesScale(25);
   }
   int membersY() const { return cardButtonY() + seriesScale(50) + seriesScale(22); }
   int memberTextHeight(bool reading) const {
@@ -203,55 +213,58 @@ class SeriesActivity final : public Activity {
   }
   int memberHeight() const {
     const int minimum = memberTextHeight(true) + 4;
-    const int preferred = std::max(CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? 72 : 90, minimum);
+    const int preferred = std::max(CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? 72 : 91, minimum);
     const int count = std::max<int>(1, std::min<uint16_t>(3, series_.members().count));
     const int available = (bottom() - membersY() - memberLine_ - seriesScale(5)) / count;
     return std::min(preferred, std::max(minimum, available));
   }
   Rect pageRow(uint8_t i) const {
-    const auto s = safe();
+    const auto s = seriesCanvas();
     return Rect{s.x + seriesScale(16), membersY() + memberLine_ + seriesScale(5) + i * memberHeight(),
                 s.width - seriesScale(32), memberHeight()};
   }
   Rect retryButton() const {
-    const auto s = safe();
-    return Rect{s.x + seriesScale(16), seriesTop() + seriesScale(98), seriesScale(150), seriesScale(50)};
+    const auto s = seriesCanvas();
+    return Rect{s.x + seriesScale(16), seriesTop() + seriesScale(76), seriesScale(150), seriesScale(50)};
   }
   Rect downloadButton() const {
-    const auto s = safe();
+    const auto s = seriesCanvas();
     return Rect{s.x + seriesScale(28), cardButtonY(), s.width - seriesScale(56), seriesScale(50)};
   }
   Rect seriesPanel() const {
-    const auto s = safe();
+    const auto s = seriesCanvas();
     if (series_.scene() == SeriesScene::Notice) {
       char label[160];
       const char* value = notice();
       const auto& f = series_.flow();
       if (f.notice == SeriesNotice::FileUnavailable && f.plan.next[f.fileRow].book.title[0]) {
-        std::snprintf(label, sizeof(label), tr(STR_SERIES_PAIR_FORMAT), f.plan.next[f.fileRow].book.title.data(), value);
+        std::snprintf(label, sizeof(label), tr(STR_SERIES_PAIR_FORMAT), f.plan.next[f.fileRow].book.title.data(),
+                      value);
         value = label;
       }
       return BookSyncPresentation::dialogBounds(renderer, chrome(), value);
     }
-    const int available = bottom() - seriesTop() - seriesScale(20);
+    const int panelTop = chrome().header().y + chrome().header().height;
+    const int available = bottom() - panelTop - seriesScale(20);
     int needed = sheetListTop() +
-                 (std::min<int>(rowCount(), maxTableRows()) + (series_.scene() == SeriesScene::Review)) * rowHeight() +
-                 (series_.scene() == SeriesScene::Review ? 1 : actionCount()) * seriesScale(59) + seriesScale(30);
-    if (series_.scene() == SeriesScene::Count) return Rect{s.x, seriesTop(), s.width, bottom() - seriesTop()};
+                 std::min(seriesScale(326), tableHeight(0, std::min<int>(rowCount(), maxTableRows()))) +
+                 (series_.scene() == SeriesScene::Review ? rowHeight() : 0) +
+                 (series_.scene() == SeriesScene::Review ? 1 : actionCount()) * seriesScale(59) + seriesScale(23);
+    if (series_.scene() == SeriesScene::Count) return Rect{s.x, panelTop, s.width, bottom() - panelTop};
     const int height = std::min(available, needed);
     const int y = series_.scene() == SeriesScene::Count && CROSSINK_APP_CAP_TOUCH
                       ? bottom() - seriesScale(10) - height
-                      : seriesTop() + seriesScale(10) + (available - height) / 2;
+                      : panelTop + seriesScale(10) + (available - height) / 2;
     return Rect{s.x + seriesScale(16), y, s.width - seriesScale(32), height};
   }
   Rect keyboard() const {
-    const auto s = safe();
-    return Rect{s.x + seriesScale(94), bottom() - seriesScale(224), s.width - seriesScale(188), seriesScale(216)};
+    const auto s = seriesCanvas();
+    return Rect{s.x + seriesScale(94), bottom() - seriesScale(222), s.width - seriesScale(188), seriesScale(216)};
   }
   Rect keyRect(uint8_t i) const {
     const auto k = keyboard();
-    return Rect{k.x + (i % 3) * k.width / 3, k.y + (i / 3) * k.height / 4, k.width / 3 - seriesScale(4),
-                k.height / 4 - seriesScale(4)};
+    return Rect{k.x + (i % 3) * (k.width + seriesScale(6)) / 3, k.y + (i / 3) * seriesScale(54),
+                (k.width - seriesScale(12)) / 3, seriesScale(48)};
   }
   uint8_t rowCount() const {
     switch (series_.scene()) {
@@ -283,33 +296,59 @@ class SeriesActivity final : public Activity {
     }
   }
   int rowHeight() const {
-    const int content = std::max(50, seriesTextLine() + seriesScale(22));
-    return content +
-           ((series_.scene() == SeriesScene::Files || series_.scene() == SeriesScene::Queue) ? seriesScale(6) : 0);
+    const int content = std::max(seriesScale(49), seriesTextLine() + seriesScale(22));
+    return (series_.scene() == SeriesScene::Files || series_.scene() == SeriesScene::Queue)
+               ? std::max(content, seriesScale(50)) + seriesScale(6)
+               : content;
   }
-  int maxTableRows() const { return std::max(1, seriesScale(326) / rowHeight()); }
-  int sheetListTop() const { return series_.scene() == SeriesScene::Queue ? seriesScale(172) : seriesScale(60); }
+  int maxTableRows() const { return std::max(1, (seriesScale(326) + rowHeight() - 1) / rowHeight()); }
+  int rowSpan(uint8_t i) const {
+    if (series_.scene() != SeriesScene::Queue) return rowHeight();
+    const auto state = series_.flow().queue.items[i].state;
+    return rowHeight() - ((state == SeriesItemState::Complete || state == SeriesItemState::Unsupported ||
+                           state == SeriesItemState::Canceled)
+                              ? seriesScale(7)
+                              : 0);
+  }
+  int tableHeight(uint8_t first, uint8_t count) const {
+    int height = 0;
+    for (uint8_t i = first; i < first + count; ++i) height += rowSpan(i);
+    return height;
+  }
+  int sheetListTop() const {
+    return series_.scene() == SeriesScene::Queue ? seriesScale(151 + (series_.flow().queue.paused ? 26 : 0))
+                                                 : seriesScale(58);
+  }
   int visibleRows() const {
     const auto r = seriesPanel();
     const int end = actionRect(0).y - r.y - seriesScale(6) - (series_.scene() == SeriesScene::Review ? rowHeight() : 0);
-    const int available = end - sheetListTop();
-    return std::min(maxTableRows(), std::max(1, available / rowHeight()));
+    const int available = std::min(seriesScale(326), end - sheetListTop());
+    int count = 0, height = 0;
+    // The approved fixed-height table retains the final title in a partial
+    // row. Keep enough room for its complete native ink and six-pixel gap.
+    while (scroll_ + count < rowCount() && count < maxTableRows() && available - height >= smallLine() + seriesScale(6))
+      height += rowSpan(scroll_ + count++);
+    return std::max(1, count);
   }
   Rect sheetRow(uint8_t i) const {
     const auto r = seriesPanel();
-    return Rect{r.x + seriesScale(12), r.y + sheetListTop() + (int(i) - scroll_) * rowHeight(),
-                r.width - seriesScale(24), rowHeight()};
+    return Rect{r.x + seriesScale(18), r.y + sheetListTop() + tableHeight(scroll_, i - scroll_),
+                r.width - seriesScale(36), std::min(rowSpan(i), seriesScale(326) - tableHeight(scroll_, i - scroll_))};
   }
   Rect actionRect(uint8_t i) const {
     const auto r = seriesPanel();
     if (series_.scene() == SeriesScene::Notice) return BookSyncPresentation::dialogAction(chrome(), r);
-    if (series_.scene() == SeriesScene::Count || series_.scene() == SeriesScene::Review) {
-      const int y = series_.scene() == SeriesScene::Count ? r.y + seriesScale(CROSSINK_APP_CAP_TOUCH ? 170 : 218)
-                                                          : r.y + r.height - seriesScale(68);
+    if (series_.scene() == SeriesScene::Count) {
+      return Rect{r.x + seriesScale(22) + i * (r.width - seriesScale(35)) / 2,
+                  r.y + seriesScale(CROSSINK_APP_CAP_TOUCH ? 168 : 214), (r.width - seriesScale(53)) / 2,
+                  seriesScale(50)};
+    }
+    if (series_.scene() == SeriesScene::Review) {
+      const int y = r.y + r.height - seriesScale(68);
       return Rect{r.x + seriesScale(18) + i * (r.width - seriesScale(27)) / 2, y, (r.width - seriesScale(45)) / 2,
                   seriesScale(50)};
     }
-    return Rect{r.x + seriesScale(18), r.y + r.height - seriesScale(18) - (actionCount() - i) * seriesScale(59),
+    return Rect{r.x + seriesScale(18), r.y + r.height - seriesScale(9) - (actionCount() - i) * seriesScale(59),
                 r.width - seriesScale(36), seriesScale(50)};
   }
   static bool inside(Rect r, int x, int y) { return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height; }
@@ -370,15 +409,15 @@ class SeriesActivity final : public Activity {
   }
   Rect headerSearchTarget() const { return chrome().icon(); }
   void header() const {
-    auto s = safe();
-    s.y += seriesScale(16);
+    auto s = seriesCanvas();
+    drawSeriesHeaderStatus(renderer, s.x, s.y, s.width, headerStatus_);
+    s.y += seriesScale(24);
     const auto target = headerSearchTarget();
     const int cy = target.y + target.height / 2;
     const auto back = chrome().back();
     const int backX = s.x + seriesScale(16);
-    renderer.drawLine(backX + seriesScale(7), cy - seriesScale(9), backX, cy);
-    renderer.drawLine(backX, cy, backX + seriesScale(7), cy + seriesScale(9));
-    BookSyncPresentation::text(renderer, chrome(), Rect{s.x + seriesScale(38), back.y, seriesScale(50), back.height},
+    renderer.drawIcon(icon_booksync_back_25.bits, backX, cy - 12, 25);
+    BookSyncPresentation::text(renderer, chrome(), Rect{s.x + seriesScale(44), back.y, seriesScale(44), back.height},
                                tr(STR_BACK), BookSyncPresentation::Type::Value);
     const auto titleInk = renderer.getTextVerticalBounds(titleFont(), tr(STR_SERIES_TITLE), EpdFontFamily::BOLD);
     text(Rect{s.x + seriesScale(92), cy - (titleInk.top + titleInk.bottom) / 2, s.width - seriesScale(160),
@@ -390,15 +429,19 @@ class SeriesActivity final : public Activity {
     renderer.drawLine(s.x, s.y + seriesScale(58), s.x + s.width, s.y + seriesScale(58));
   }
   int totalsBarY(int y) const {
-    return y + std::max(renderer.getLineHeight(SERIES_NUMBER_FONT_ID), smallLine() + seriesScale(8)) + seriesScale(6);
+    return y + std::max(renderer.getLineHeight(SERIES_NUMBER_FONT_ID), smallLine() + seriesScale(8)) + seriesScale(3);
   }
   void totals(int y) const {
-    const auto s = safe();
+    const auto s = seriesCanvas();
     const auto& plan = series_.plan();
     const uint32_t values[] = {plan.total, plan.read, plan.reading};
     const char* labels[] = {tr(STR_SERIES_BOOKS), tr(STR_SERIES_READ), tr(STR_SERIES_READING)};
     for (uint8_t i = 0; i < 3; ++i) {
-      const int x = s.x + seriesScale(16) + i * seriesScale(90);
+      // The compact Pro/Classic stats place the reading column at logical x188.
+      // Retain the existing X3 reflow and inactive sheet backdrops.
+      const int readingInset =
+          i == 2 && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && series_.scene() == SeriesScene::Page ? seriesScale(8) : 0;
+      const int x = s.x + seriesScale(16) + i * seriesScale(90) - readingInset;
       char n[16];
       std::snprintf(n, sizeof(n), "%lu", static_cast<unsigned long>(values[i]));
       const int width = seriesScale(90);
@@ -433,7 +476,7 @@ class SeriesActivity final : public Activity {
     }
   }
   void page() const {
-    const auto s = safe();
+    const auto s = seriesCanvas();
     const auto& plan = series_.plan();
     const auto& members = series_.members();
     if (members.availability != Availability::Ready || !members.count) {
@@ -441,7 +484,7 @@ class SeriesActivity final : public Activity {
                             : members.availability == Availability::NotSaved ? tr(STR_SERIES_NOT_SAVED)
                             : members.availability == Availability::Ready    ? tr(STR_SERIES_EMPTY)
                                                                              : tr(STR_SERIES_PAGE_ERROR);
-      text(Rect{s.x + seriesScale(16), seriesTop() + seriesScale(20), s.width - seriesScale(32), seriesScale(100)},
+      text(Rect{s.x + seriesScale(16), seriesTop() + seriesScale(36), s.width - seriesScale(32), seriesScale(40)},
            message);
       if (series_.retryEnabled()) {
         const auto retry = retryButton();
@@ -458,7 +501,7 @@ class SeriesActivity final : public Activity {
                                                      : plan.author.data();
     text(Rect{s.x + seriesScale(16), seriesTop() + seriesScale(44), s.width - seriesScale(32), seriesScale(24)},
          subtitle, false, BOOKSYNC_CAPTION_FONT_ID);
-    if (plan.countsKnown || plan.availability == Availability::Ready) totals(seriesTop() + seriesScale(70));
+    if (plan.countsKnown || plan.availability == Availability::Ready) totals(seriesTop() + seriesScale(72));
     const Rect card{s.x + seriesScale(16), cardTop(), s.width - seriesScale(32),
                     cardButtonY() + seriesScale(60) - cardTop()};
     outline(card);
@@ -467,16 +510,11 @@ class SeriesActivity final : public Activity {
       std::snprintf(title, sizeof(title), tr(STR_SERIES_NEXT_TITLE_FORMAT), unsigned(plan.count));
     else
       std::snprintf(title, sizeof(title), "%s", tr(STR_SERIES_QUEUE));
-    text(Rect{card.x + seriesScale(12), card.y + seriesScale(24), card.width - seriesScale(60), seriesTextLine()},
+    text(Rect{card.x + seriesScale(12), card.y + seriesScale(23), card.width - seriesScale(60), seriesTextLine()},
          title, true);
     // The approved card's download icon stays at its top right.
-    const int ix = card.x + card.width - seriesScale(30), iy = card.y + seriesScale(26);
-    renderer.drawLine(ix, iy, ix, iy + seriesScale(18), 2, true);
-    renderer.drawLine(ix - seriesScale(7), iy + seriesScale(11), ix, iy + seriesScale(18));
-    renderer.drawLine(ix, iy + seriesScale(18), ix + seriesScale(7), iy + seriesScale(11));
-    renderer.drawLine(ix - seriesScale(8), iy + seriesScale(18), ix - seriesScale(8), iy + seriesScale(25));
-    renderer.drawLine(ix - seriesScale(8), iy + seriesScale(25), ix + seriesScale(8), iy + seriesScale(25));
-    renderer.drawLine(ix + seriesScale(8), iy + seriesScale(25), ix + seriesScale(8), iy + seriesScale(18));
+    renderer.drawIcon(icon_booksync_download_23.bits, card.x + card.width - seriesScale(38), card.y + seriesScale(24),
+                      23);
     const char* summary = plan.count                  ? tr(STR_SERIES_KEEP_READY)
                           : plan.membershipIncomplete ? tr(STR_SERIES_MEMBERSHIP_INCOMPLETE)
                           : !plan.deviceKnown         ? tr(STR_SERIES_DEVICE_UNKNOWN)
@@ -484,9 +522,12 @@ class SeriesActivity final : public Activity {
                           : plan.earlierKnown         ? tr(STR_SERIES_EARLIER_PENDING)
                           : plan.remainingSaved       ? tr(STR_SERIES_REMAINING_SAVED)
                                                       : tr(STR_SERIES_NO_REMAINING);
-    text(Rect{card.x + seriesScale(12), card.y + seriesTextLine() + seriesScale(48), card.width - seriesScale(24),
-              seriesScale(24)},
-         summary, false, BOOKSYNC_CAPTION_FONT_ID);
+    // Saved/unknown cards use body copy; the next-book card uses a small caption.
+    const bool bodySummary = !plan.count && (plan.remainingSaved || !plan.deviceKnown);
+    text(Rect{card.x + seriesScale(12),
+              card.y + seriesTextLine() + seriesScale(bodySummary ? 54 : 43), card.width - seriesScale(24),
+              seriesScale(28)},
+         summary, false, bodySummary ? BOOKSYNC_BODY_FONT_ID : BOOKSYNC_CAPTION_FONT_ID);
     for (uint8_t i = 0; i < std::min<uint8_t>(plan.count, 3); ++i) {
       if (plan.next[i].positionKnown) {
         char number[24];
@@ -504,7 +545,7 @@ class SeriesActivity final : public Activity {
            : !series_.downloadEnabled() ? tr(STR_SERIES_UNAVAILABLE_SOURCE)
            : plan.count                 ? tr(STR_SERIES_DOWNLOAD_NEXT)
                                         : tr(STR_SERIES_DOWNLOADS_MORE),
-           !CROSSINK_APP_CAP_TOUCH && focus_ == 0, !series_.downloadEnabled());
+           !CROSSINK_APP_CAP_TOUCH && series_.scene() == SeriesScene::Page && focus_ == 0, !series_.downloadEnabled());
     text(Rect{s.x + seriesScale(16), membersY(), seriesScale(130), memberLine_}, tr(STR_SERIES_MEMBERS), true,
          memberFont());
     char range[72];
@@ -529,7 +570,7 @@ class SeriesActivity final : public Activity {
     for (uint8_t i = 0; i < std::min<uint16_t>(members.count, 3); ++i) {
       const auto r = pageRow(i);
       const auto& row = members.entries[i];
-      if (!CROSSINK_APP_CAP_TOUCH && focus_ == i + 1) outline(r, 2);
+      if (!CROSSINK_APP_CAP_TOUCH && memberFocus_ == i + 1) outline(r, 2);
       renderer.drawLine(r.x, r.y + r.height, r.x + r.width, r.y + r.height);
       char number[24];
       if (row.seriesPositionKnown)
@@ -543,14 +584,10 @@ class SeriesActivity final : public Activity {
       int left = r.x + seriesScale(4) + numberWidth + 10;
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
       const Rect c{left, r.y + (r.height - seriesScale(72)) / 2, seriesScale(48), seriesScale(72)};
-      if (references_[i].id) {
-        for (int y = 0; y < c.height; ++y)
-          for (int x = 0; x < c.width; ++x) {
-            const unsigned sx = c.width > 1 ? x * 47 / (c.width - 1) : 0,
-                           sy = c.height > 1 ? y * 71 / (c.height - 1) : 0;
-            if (!(covers_[i][sy * 6 + sx / 8] & (0x80 >> (sx % 8)))) renderer.drawPixel(c.x + x, c.y + y);
-          }
-      } else
+      coverRects_[i] = c;
+      if (references_[i].id)
+        paintMemberCover(c, i, GfxRenderer::BW);
+      else
         renderer.drawRect(c.x, c.y, c.width, c.height);
       left += c.width + 10;
 #endif
@@ -623,8 +660,9 @@ class SeriesActivity final : public Activity {
   // activate() and the controller independently reject disabled row actions.
   bool focusable(uint8_t control) const { return control < controlCount(); }
   uint8_t firstFocus() const {
-    if (series_.scene() == SeriesScene::Count) return 1;
-    if (series_.scene() == SeriesScene::Page) return series_.members().count ? 1 : 0;
+    if (series_.scene() == SeriesScene::Count) return 0;
+    if (series_.scene() == SeriesScene::Page)
+      return series_.members().count && !series_.plan().remainingSaved && series_.plan().deviceKnown ? 1 : 0;
     if (series_.scene() == SeriesScene::Preview || series_.scene() == SeriesScene::Review) return rowCount();
     if (series_.scene() == SeriesScene::Queue) {
       for (uint8_t i = 0; i < rowCount(); ++i)
@@ -705,12 +743,27 @@ class SeriesActivity final : public Activity {
   }
   void sheet() const {
     const auto r = seriesPanel();
-    renderer.fillRect(r.x, r.y, r.width, r.height, false);
+    const bool panelShadow = series_.scene() != SeriesScene::Count;
+    const int radius = CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? 0 : seriesScale(13);
+    if (panelShadow) {
+      // F36c's shared dialog has a 0px / 3px / #0003 shadow. Use the same
+      // ordered gray raster as cover tiles; preserve it in both gray planes.
+      const int offset = seriesScale(3);
+      const Rect shadow{r.x, r.y + offset, r.width, r.height};
+      for (int y = r.y + r.height - radius; y < r.y + r.height + offset; ++y)
+        for (int x = r.x; x < r.x + r.width; ++x)
+          if (BookSyncPresentation::containsRoundedPixel(shadow, radius, x, y) &&
+              !BookSyncPresentation::containsRoundedPixel(r, radius, x, y))
+            renderer.drawPixel(x, y, cover::ditherBlack(204, x, y + ((x >> 2) & 3)));
+      renderer.fillRoundedRect(r.x, r.y, r.width, r.height, radius, Color::White);
+    } else {
+      renderer.fillRect(r.x, r.y, r.width, r.height, false);
+    }
     if (series_.scene() == SeriesScene::Notice)
       renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1,
                                CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? 0 : seriesScale(13), true);
     else if (series_.scene() != SeriesScene::Count)
-      outline(r, 2);
+      renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 2, radius, true);
     char buffer[160];
     const auto& f = series_.flow();
     const char* title = tr(STR_SERIES_QUEUE);
@@ -748,41 +801,34 @@ class SeriesActivity final : public Activity {
         break;
     }
     if (series_.scene() == SeriesScene::Notice)
-      BookSyncPresentation::paragraph(renderer, chrome(), BookSyncPresentation::dialogTitle(chrome(), r),
-                                      title, BookSyncPresentation::Type::Dialog);
+      BookSyncPresentation::paragraph(renderer, chrome(), BookSyncPresentation::dialogTitle(chrome(), r), title,
+                                      BookSyncPresentation::Type::Dialog);
+    else if (series_.scene() == SeriesScene::Count)
+      wrapped(Rect{r.x + seriesScale(22), r.y + seriesScale(30), r.width - seriesScale(70), seriesScale(68)}, title, 2,
+              true, titleFont());
     else
-    wrapped(Rect{r.x + seriesScale(12), r.y + seriesScale(12), r.width - seriesScale(50),
-                 series_.scene() == SeriesScene::Notice ? r.height - seriesScale(90) : seriesScale(68)},
-            title, series_.scene() == SeriesScene::Notice ? 8 : 2, true, titleFont());
-    if (series_.scene() == SeriesScene::Notice) {
-      const int x = r.x + r.width - seriesScale(24), y = r.y + seriesScale(14);
-      renderer.drawLine(x, y, x - seriesScale(10), y + seriesScale(20));
-      renderer.drawLine(x - seriesScale(10), y + seriesScale(20), x + seriesScale(10), y + seriesScale(20));
-      renderer.drawLine(x + seriesScale(10), y + seriesScale(20), x, y);
-      renderer.drawLine(x, y + seriesScale(7), x, y + seriesScale(12), 2);
-      renderer.fillRect(x, y + seriesScale(15), 2, 2);
-    } else {
-      renderer.drawLine(r.x + r.width - seriesScale(24), r.y + seriesScale(14), r.x + r.width - seriesScale(24),
-                        r.y + seriesScale(32), 2, true);
-      renderer.drawLine(r.x + r.width - seriesScale(30), r.y + seriesScale(26), r.x + r.width - seriesScale(24),
-                        r.y + seriesScale(32));
-      renderer.drawLine(r.x + r.width - seriesScale(24), r.y + seriesScale(32), r.x + r.width - seriesScale(18),
-                        r.y + seriesScale(26));
-      renderer.drawLine(r.x + r.width - seriesScale(32), r.y + seriesScale(31), r.x + r.width - seriesScale(32),
-                        r.y + seriesScale(38));
-      renderer.drawLine(r.x + r.width - seriesScale(32), r.y + seriesScale(38), r.x + r.width - seriesScale(16),
-                        r.y + seriesScale(38));
-      renderer.drawLine(r.x + r.width - seriesScale(16), r.y + seriesScale(38), r.x + r.width - seriesScale(16),
-                        r.y + seriesScale(31));
-    }
+      wrapped(Rect{r.x + seriesScale(18), r.y + seriesScale(18), r.width - seriesScale(56),
+                   series_.scene() == SeriesScene::Notice ? r.height - seriesScale(90) : seriesScale(68)},
+              title, series_.scene() == SeriesScene::Notice ? 8 : 2, true, titleFont());
+    renderer.drawIcon(
+        series_.scene() == SeriesScene::Notice ? icon_booksync_warning_23.bits : icon_booksync_download_23.bits,
+        r.x + r.width - seriesScale(43),
+        r.y + seriesScale(series_.scene() == SeriesScene::Count ? 30 : 18), 23);
     if (series_.scene() == SeriesScene::Count) {
-      const Rect field{r.x + seriesScale(16), r.y + seriesScale(70), r.width - seriesScale(32), seriesScale(74)};
-      renderer.drawRect(field.x, field.y, field.width, field.height, CROSSINK_APP_CAP_TOUCH ? 1 : 2, true);
+      const Rect field{r.x + seriesScale(22), r.y + seriesScale(80), r.width - seriesScale(44), seriesScale(74)};
+      renderer.drawRect(field.x, field.y, field.width, field.height, 1, true);
+#if !CROSSINK_APP_CAP_TOUCH
+      renderer.drawRect(field.x - seriesScale(5), field.y - seriesScale(5), field.width + seriesScale(10),
+                        field.height + seriesScale(10), 2, true);
+#endif
       const int numberWidth = renderer.getTextWidth(SERIES_NUMBER_FONT_ID, series_.countText());
-      text(Rect{field.x + (field.width - numberWidth) / 2, field.y + seriesScale(10), numberWidth,
+      const auto numberInk = renderer.getTextVerticalBounds(SERIES_NUMBER_FONT_ID, series_.countText());
+      text(Rect{field.x + (field.width - numberWidth) / 2,
+                field.y + (field.height - numberInk.top - numberInk.bottom) / 2, numberWidth,
                 renderer.getLineHeight(SERIES_NUMBER_FONT_ID)},
-           series_.countText(), true, SERIES_NUMBER_FONT_ID);
+           series_.countText(), false, SERIES_NUMBER_FONT_ID);
 #if CROSSINK_APP_CAP_TOUCH
+      renderer.drawLine(r.x, bottom() - seriesScale(231), r.x + r.width - 1, bottom() - seriesScale(231));
       static const char* digits[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", nullptr, "0", nullptr};
       for (uint8_t i = 0; i < 12; ++i) {
         const auto k = keyRect(i);
@@ -819,17 +865,17 @@ class SeriesActivity final : public Activity {
       const char* labels[] = {tr(STR_SERIES_SAVED), tr(STR_SERIES_SKIPPED), tr(STR_SERIES_FAILED),
                               tr(STR_SERIES_REQUESTED)};
       for (uint8_t i = 0; i < 4; ++i) {
-        const int width = (r.width - seriesScale(24)) / 4;
-        const int x = r.x + seriesScale(12) + i * width;
+        const int width = (r.width - seriesScale(36)) / 4;
+        const int x = r.x + seriesScale(18) + i * width;
         char number[8];
         std::snprintf(number, sizeof(number), "%u", i == 3 ? f.queue.count : counts[i]);
-        text(Rect{x, r.y + seriesScale(76), width, renderer.getLineHeight(SERIES_NUMBER_FONT_ID)}, number, true,
+        text(Rect{x, r.y + seriesScale(85), width, renderer.getLineHeight(SERIES_NUMBER_FONT_ID)}, number, true,
              SERIES_NUMBER_FONT_ID);
-        text(Rect{x, r.y + seriesScale(122), width, smallLine()}, labels[i], false, BOOKSYNC_CAPTION_FONT_ID);
+        text(Rect{x, r.y + seriesScale(CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? 131 : 125), width, smallLine()}, labels[i], false, BOOKSYNC_CAPTION_FONT_ID);
       }
     }
     if (series_.scene() == SeriesScene::Queue && f.queue.paused) {
-      text(Rect{r.x + seriesScale(12), r.y + seriesScale(148), r.width - seriesScale(24), smallLine()},
+      text(Rect{r.x + seriesScale(18), r.y + seriesScale(148), r.width - seriesScale(36), smallLine()},
            !f.online                ? tr(STR_SERIES_QUEUE_OFFLINE)
            : series_.signInNeeded() ? tr(STR_SERIES_QUEUE_AUTH)
                                     : tr(STR_SERIES_QUEUE_RETAINED),
@@ -852,7 +898,8 @@ class SeriesActivity final : public Activity {
       const bool choice =
           series_.scene() == SeriesScene::Files ||
           (series_.scene() == SeriesScene::Queue && f.queue.items[i].state != SeriesItemState::Complete &&
-           f.queue.items[i].state != SeriesItemState::Unsupported);
+           f.queue.items[i].state != SeriesItemState::Unsupported &&
+           f.queue.items[i].state != SeriesItemState::Canceled);
       const int contentHeight = row.height - (choice ? seriesScale(6) : 0);
       if (!choice && !CROSSINK_APP_CAP_TOUCH && focus_ == i)
         renderer.drawRoundedRect(row.x, row.y, row.width, contentHeight, 2,
@@ -892,48 +939,64 @@ class SeriesActivity final : public Activity {
           std::snprintf(buffer, sizeof(buffer), "%s", state);
       }
       if (choice) {
-        BookSyncPresentation::choicePill(renderer, chrome(), Rect{row.x, row.y, row.width, contentHeight}, itemTitle,
-                                         buffer, !CROSSINK_APP_CAP_TOUCH && focus_ == i);
-      } else {
-        const int detailWidth = std::min(row.width * 55 / 100, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, buffer));
-        const int textY = row.y + (contentHeight - smallLine()) / 2;
-        text(Rect{row.x + seriesScale(5), textY, row.width - detailWidth - seriesScale(22), smallLine()}, itemTitle,
-             true, BOOKSYNC_LABEL_FONT_ID);
-        text(Rect{row.x + row.width - seriesScale(5) - detailWidth,
-                  textY + renderer.getFontAscenderSize(BOOKSYNC_LABEL_FONT_ID) -
-                      renderer.getFontAscenderSize(BOOKSYNC_CAPTION_FONT_ID),
-                  detailWidth, smallLine()},
-             buffer, false, BOOKSYNC_CAPTION_FONT_ID);
+        // File/queue choices are compact table rows in F36c, not action pills.
+        renderer.drawRoundedRect(row.x, row.y, row.width, contentHeight, !CROSSINK_APP_CAP_TOUCH && focus_ == i ? 2 : 1,
+                                 CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? 0 : seriesScale(6), true);
       }
-      if (!choice)
+      const int detailWidth = std::min(row.width * 55 / 100, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, buffer));
+      // CSS clips the last row without re-centering its contents in the
+      // remaining viewport slice. Keep full-row alignment for long previews.
+      const bool clippedPreview = !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS &&
+                                  series_.scene() == SeriesScene::Preview && rowCount() > 3;
+      const int textY = row.y + ((clippedPreview ? rowSpan(i) : contentHeight) - smallLine()) / 2;
+      text(Rect{row.x + seriesScale(5), textY, row.width - detailWidth - seriesScale(22), smallLine()}, itemTitle, true,
+           BOOKSYNC_LABEL_FONT_ID);
+      text(Rect{row.x + row.width - seriesScale(5) - detailWidth,
+                textY + renderer.getFontAscenderSize(BOOKSYNC_LABEL_FONT_ID) -
+                    renderer.getFontAscenderSize(BOOKSYNC_CAPTION_FONT_ID),
+                detailWidth, smallLine()},
+           buffer, false, BOOKSYNC_CAPTION_FONT_ID);
+      // A partial CSS row has its border below the table viewport; do not
+      // move that border upward to the clipped slice's bottom edge.
+      if (!choice && !(clippedPreview && row.height < rowSpan(i)))
         renderer.drawLine(row.x, row.y + row.height - seriesScale(2), row.x + row.width,
                           row.y + row.height - seriesScale(2));
     }
     if (series_.scene() == SeriesScene::Review) {
       const auto a = actionRect(0);
-      const int y = a.y - rowHeight() + (rowHeight() - memberLine_) / 2;
+      const int y = a.y - rowHeight() - seriesScale(14) + (rowHeight() - memberLine_) / 2;
       text(Rect{r.x + seriesScale(18), y, r.width / 3, memberLine_}, tr(STR_SERIES_DESTINATION), true, memberFont());
-      text(Rect{r.x + r.width / 3 + seriesScale(18),
+      const char* destination = f.review[0].destination.data();
+      const int valueWidth =
+          std::min(r.width * 55 / 100, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, destination));
+      text(Rect{r.x + r.width - seriesScale(23) - valueWidth,
                 y + renderer.getFontAscenderSize(memberFont()) - renderer.getFontAscenderSize(BOOKSYNC_CAPTION_FONT_ID),
-                r.width * 2 / 3 - seriesScale(36), captionLine_},
-           f.review[0].destination.data(), false, BOOKSYNC_CAPTION_FONT_ID);
-    }
-    if (rows > visibleRows()) {
-      const int x = r.x + r.width - seriesScale(6);
-      const int h = visibleRows() * rowHeight();
-      renderer.drawLine(x, r.y + sheetListTop(), x, r.y + sheetListTop() + h);
-      renderer.fillRect(x - seriesScale(2), r.y + sheetListTop() + scroll_ * h / rows, seriesScale(4),
-                        std::max(seriesScale(8), h * visibleRows() / rows));
+                valueWidth, captionLine_},
+           destination, false, BOOKSYNC_CAPTION_FONT_ID);
+      renderer.drawLine(r.x + seriesScale(18), a.y - seriesScale(16), r.x + r.width - seriesScale(18),
+                        a.y - seriesScale(16));
     }
     for (uint8_t i = 0; i < actionCount(); ++i) {
       const auto a = actionRect(i);
-      const bool disabled = series_.scene() == SeriesScene::Count && i == 1 && !series_.countValid();
-      const bool primary = series_.scene() == SeriesScene::Count    ? i == 1
-                           : series_.scene() == SeriesScene::Review ? i == 0
-                                                                    : false;
       action(a, actionLabel(i, buffer, sizeof(buffer)),
-             !CROSSINK_APP_CAP_TOUCH && series_.scene() != SeriesScene::Count && focus_ == rows + i, disabled, primary);
+             series_.scene() != SeriesScene::Count && !CROSSINK_APP_CAP_TOUCH && focus_ == rows + i);
     }
+  }
+  void paintMemberCover(Rect c, unsigned i, GfxRenderer::RenderMode mode) const {
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+    for (int y = 0; y < c.height; ++y)
+      for (int x = 0; x < c.width; ++x) {
+        const unsigned sx = x * 48 / c.width, sy = y * 72 / c.height;
+        const uint8_t level = (covers_[i][sy * 12 + sx / 4] >> (6 - 2 * (sx % 4))) & 3;
+        if (mode == GfxRenderer::BW) {
+          if (level < (series_.scene() == SeriesScene::Page ? 3 : 2)) renderer.drawPixel(c.x + x, c.y + y);
+        } else {
+          const auto pixel =
+              grayPlanePixel(level, mode == GfxRenderer::GRAYSCALE_MSB, renderer.grayPlanesAreAbsolute());
+          renderer.drawPixel(c.x + x, c.y + y, pixel.write ? pixel.black : true);
+        }
+      }
+#endif
   }
   bool prepareCovers() {
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
@@ -948,15 +1011,16 @@ class SeriesActivity final : public Activity {
       }
       library_.requestCover(key);
       const auto reference = library_.coverReference(key);
-      if (reference.id && !(reference == references_[i]) && library_.readCover(reference, bitmap_) && bitmap_.width &&
-          bitmap_.height && bitmap_.width <= CoverWidth && bitmap_.height <= CoverHeight) {
+      if (reference.id && !(reference == references_[i]) && library_.readGrayscaleCover(reference, bitmap_) &&
+          bitmap_.width && bitmap_.height && bitmap_.width <= CoverWidth && bitmap_.height <= CoverHeight) {
         covers_[i].fill(0xff);
-        const unsigned stride = (bitmap_.width + 7) / 8;
         for (unsigned y = 0; y < 72; ++y)
           for (unsigned x = 0; x < 48; ++x) {
-            const unsigned sx = x * (bitmap_.width - 1) / 47, sy = y * (bitmap_.height - 1) / 71;
-            if (!(bitmap_.pixels[sy * stride + sx / 8] & (0x80 >> (sx % 8))))
-              covers_[i][y * 6 + x / 8] &= ~(0x80 >> (x % 8));
+            const auto gray = cover::gray(bitmap_, x, y, cover::Size{48, 72});
+            const uint8_t level = gray < 128 ? 0 : gray < 245 ? 2 : 3;
+            auto& byte = covers_[i][y * 12 + x / 4];
+            const unsigned shift = 6 - 2 * (x % 4);
+            byte = (byte & ~(3 << shift)) | (level << shift);
           }
         references_[i] = reference;
         changed = true;
@@ -981,6 +1045,7 @@ class SeriesActivity final : public Activity {
     scenarioActivity = this;
 #endif
     Activity::onEnter();
+    headerStatus_ = readSeriesHeaderStatus(library_);
     // Nominal advance can omit a descender pixel; reserve the measured glyph band.
     const auto measuredLine = [&](int font) {
       GfxRenderer::TextVerticalBounds body, extent;
@@ -1008,19 +1073,21 @@ class SeriesActivity final : public Activity {
   }
   void loop() override {
     RenderLock lock;
-    bool changed = false;
+    const auto status = readSeriesHeaderStatus(library_);
+    bool changed = status != headerStatus_;
+    headerStatus_ = status;
     const auto previous = series_.scene();
     const auto previousFile = series_.flow().fileRow;
     const auto previousMembers = series_.members().count;
     const auto now = millis();
     if (now - lastPoll_ >= 1000 || series_.pending() || series_.loading()) {
       lastPoll_ = now;
-      changed = series_.pollSeries();
+      changed = series_.pollSeries() || changed;
     }
     changed = prepareCovers() || changed;
     int x = 0, y = 0;
     const bool tapped = mappedInput.wasScreenTapped(x, y);
-    const auto s = safe();
+    const auto s = seriesCanvas();
     if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
         (tapped && inside(Rect{s.x, s.y + seriesScale(16), seriesScale(100), seriesScale(58)}, x, y))) {
       series_.backSeries();
@@ -1028,14 +1095,16 @@ class SeriesActivity final : public Activity {
     } else if (series_.scene() == SeriesScene::Count) {
       if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) {
         series_.stepSeriesCount(1);
+        focus_ = 1;
         changed = true;
       }
       if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down))) {
         series_.stepSeriesCount(-1);
+        focus_ = 1;
         changed = true;
       }
       if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-        series_.submitSeriesCount();
+        activate(focus_);
         changed = true;
       }
       if (tapped) {
@@ -1130,12 +1199,14 @@ class SeriesActivity final : public Activity {
       alignFocusScroll();
       changed = true;
     }
+    if (series_.scene() == SeriesScene::Page && focus_ > 0 && focus_ <= series_.members().count) memberFocus_ = focus_;
     if (!series_.live())
       activityManager.popActivity();
     else if (changed)
       requestUpdate();
   }
 #ifdef SIMULATOR
+  int scenarioScene() const { return static_cast<int>(series_.scene()); }
   bool scenarioInvariant() {
     if (!focusable(focus_) || !textGeometryInvariant()) return false;
     if (series_.scene() == SeriesScene::Page && series_.members().count) {
@@ -1147,14 +1218,36 @@ class SeriesActivity final : public Activity {
     }
     if (rowCount() && series_.scene() != SeriesScene::Page) {
       const uint8_t last = std::min<unsigned>(rowCount(), scroll_ + visibleRows()) - 1;
-      if (sheetRow(last).y + rowHeight() + seriesScale(6) > actionRect(0).y) {
+      if (sheetRow(last).y + sheetRow(last).height + seriesScale(6) > actionRect(0).y) {
         LOG_ERR("BSS", "Series list window overlaps action area");
         return false;
       }
+      for (uint8_t i = scroll_; i < rowCount() && i < scroll_ + visibleRows(); ++i) {
+        const auto state = series_.flow().queue.items[i].state;
+        const bool choice = series_.scene() == SeriesScene::Files ||
+                            (series_.scene() == SeriesScene::Queue && state != SeriesItemState::Complete &&
+                             state != SeriesItemState::Unsupported && state != SeriesItemState::Canceled);
+        if (choice) {
+          const auto row = sheetRow(i);
+          // A six-pixel table corner reaches the top edge here; a capsule does not.
+          if (!renderer.isPixelBlack(row.x + seriesScale(8), row.y)) {
+            LOG_ERR("BSS", "Series table row has action-pill geometry");
+            return false;
+          }
+        }
+      }
     }
 
+    if (series_.scene() == SeriesScene::Page && focus_ != firstFocus()) return false;
     if (series_.scene() == SeriesScene::Files && focus_ != 0) return false;
-    if (series_.scene() == SeriesScene::Count && focus_ != 1) return false;
+    if (series_.scene() == SeriesScene::Count && focus_ != 0) return false;
+    if (series_.scene() == SeriesScene::Count) {
+      // Invalid input keeps the same ordinary Review action; submitting is a no-op.
+      const auto review = actionRect(1);
+      for (int x = review.x + review.width / 2 - seriesScale(10); x <= review.x + review.width / 2 + seriesScale(10);
+           ++x)
+        if (!renderer.isPixelBlack(x, review.y)) return false;
+    }
     if ((series_.scene() == SeriesScene::Preview || series_.scene() == SeriesScene::Review) &&
         rowCount() > visibleRows()) {
       const auto savedFocus = focus_, savedScroll = scroll_;
@@ -1210,7 +1303,7 @@ class SeriesActivity final : public Activity {
     requestUpdate();
   }
 #endif
-  void render(RenderLock&&) override {
+  void paintFrame() {
     if (!series_.live()) return;
 #ifdef SIMULATOR
     ++paints;
@@ -1220,12 +1313,9 @@ class SeriesActivity final : public Activity {
     header();
     page();
     if (series_.scene() != SeriesScene::Page) {
-      // A 1-bit veil preserves the cached page with one framebuffer. Only
-      // existing pixels at a fixed pattern are whitened; no backdrop copy.
-      const auto area = safe();
-      for (int y = seriesTop(); y < bottom(); ++y)
-        for (int x = area.x; x < area.x + area.width; ++x)
-          if ((x & 3) || (y & 3)) renderer.drawPixel(x, y, false);
+      BookSyncPresentation::dimBackdrop(
+          renderer, Rect{0, chrome().header().y + chrome().header().height, renderer.getScreenWidth(),
+                         bottom() - chrome().header().y - chrome().header().height});
 #ifdef SIMULATOR
       textLayer_ = 1;
 #endif
@@ -1248,12 +1338,83 @@ class SeriesActivity final : public Activity {
 #ifdef SIMULATOR
     BookSyncPresentation::setGeometrySink(nullptr);
 #endif
-    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  }
+  void render(RenderLock&&) override {
+    if (!series_.live()) return;
+    renderer.setRenderMode(GfxRenderer::BW);
+    paintFrame();
+    bool gray = renderer.supportsTextGrayscale() && series_.scene() != SeriesScene::Count;
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+    gray = gray && series_.scene() != SeriesScene::Page;
+#endif
+    if (gray) {
+      renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
+      for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+        renderer.setRenderMode(GfxRenderer::BW);
+        paintFrame();
+        const bool modal = series_.scene() != SeriesScene::Page;
+        const int top = chrome().header().y + chrome().header().height;
+        const auto panel = modal ? seriesPanel() : Rect{};
+        const int radius = modal && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? seriesScale(13) : 0;
+        const Rect shadow = modal ? Rect{panel.x, panel.y + seriesScale(3), panel.width, panel.height} : Rect{};
+        BookSyncPresentation::encodePlane(renderer,
+                                          modal ? Rect{0, top, renderer.getScreenWidth(), bottom() - top} : Rect{},
+                                          panel, mode == GfxRenderer::GRAYSCALE_MSB, shadow, radius, radius);
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+        if (!modal)
+          for (unsigned i = 0; i < std::min<unsigned>(3, series_.members().count); ++i)
+            if (references_[i].id) paintMemberCover(coverRects_[i], i, mode);
+#endif
+        renderer.setRenderMode(mode);
+        if (mode == GfxRenderer::GRAYSCALE_LSB)
+          renderer.copyGrayscaleLsbBuffers();
+        else
+          renderer.copyGrayscaleMsbBuffers();
+      }
+      renderer.displayGrayBuffer();
+      renderer.setRenderMode(GfxRenderer::BW);
+      paintFrame();
+      renderer.cleanupGrayscaleWithFrameBuffer();
+    } else
+      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     painted_ = true;
   }
 };
 static_assert(sizeof(SeriesActivity) <= 56 * 1024);
 }  // namespace
+SeriesHeaderStatus readSeriesHeaderStatus(const Library& library) {
+  SeriesHeaderStatus value;
+  const auto clock = library.clockStatus();
+  if (clock.hasDateTime() && clock.local.hour < 24 && clock.local.minute < 60) {
+    value.timeKnown = true;
+    value.hour = clock.local.hour;
+    value.minute = clock.local.minute;
+  }
+  const auto battery = library.deviceStatus().battery;
+  if (battery.supported && battery.percentKnown && battery.percent <= 100) {
+    value.batteryKnown = true;
+    value.percent = uint8_t(battery.percent);
+  }
+  return value;
+}
+void drawSeriesHeaderStatus(GfxRenderer& renderer, int x, int y, int width, const SeriesHeaderStatus& status) {
+  namespace kit = BookSyncPresentation;
+  const kit::Frame frame{Rect{x, y, width, 16}, false, false};
+  char label[12];
+  if (status.timeKnown) {
+    std::snprintf(label, sizeof(label), tr(STR_HOME_CLOCK_TIME_FORMAT), unsigned(status.hour), unsigned(status.minute));
+    kit::text(renderer, frame, Rect{x + frame.unit(14), y, frame.unit(60), frame.unit(16)}, label, kit::Type::Caption);
+  }
+  if (status.batteryKnown) {
+    std::snprintf(label, sizeof(label), tr(STR_SERIES_PERCENT_FORMAT), unsigned(status.percent));
+    const int gx = x + width - frame.unit(22), gy = y + frame.unit(7);
+    const int labelWidth = renderer.getTextWidth(kit::font(kit::Type::Caption), label);
+    kit::text(renderer, frame, Rect{gx - frame.unit(4) - labelWidth, y, labelWidth, frame.unit(16)}, label,
+              kit::Type::Caption);
+    for (int row = 0; row < frame.unit(5); ++row)
+      renderer.drawLine(gx + 2 - row / 2, gy + row, gx + frame.unit(8) - row / 2, gy + row);
+  }
+}
 void showSeries(GfxRenderer& renderer, MappedInputManager& input, Library& library, const char* key, BookKey current,
                 bool known) {
   // The bounded cached windows/flow/cover workspace is too large for a task
@@ -1285,6 +1446,7 @@ void seriesScenarioBeginGeometry() {
 bool seriesScenarioInvariant() {
   return scenarioActivity ? scenarioActivity->scenarioInvariant() : textGeometryInvariant();
 }
+int seriesScenarioScene() { return scenarioActivity ? scenarioActivity->scenarioScene() : -1; }
 void seriesScenarioGeometry(const char* path) {
   FILE* file = std::fopen(path, "wb");
   if (!file) {

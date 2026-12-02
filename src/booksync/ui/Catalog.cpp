@@ -49,6 +49,7 @@ void CatalogSurface::enterCatalog(bool textOnly, CatalogRoute entry) {
             : Panel::Sources;
     focus_ = 0;
   }
+  current_.seriesCards = entry_.destination == CatalogDestination::Series;
   requestCatalogPage();
 }
 void CatalogSurface::retireCatalog() {
@@ -163,11 +164,12 @@ void CatalogSurface::requestCatalogPage() {
     state_ = State::Unsupported;
   }
 }
-void CatalogSurface::browseCatalog(CatalogRoot root) {
+void CatalogSurface::browseCatalog(CatalogRoot root, bool seriesCards) {
   if (!catalogLive() || !pushCatalogLocation()) return;
   retainedShelfRows_ = 0;
   current_ = {};
   current_.root = root;
+  current_.seriesCards = root == CatalogRoot::Series && seriesCards;
   panel_ = root == CatalogRoot::Authors || root == CatalogRoot::Series ? Panel::Groups
            : root == CatalogRoot::Lists || root == CatalogRoot::Collections || root == CatalogRoot::Libraries
                ? Panel::Sources
@@ -307,6 +309,22 @@ void CatalogSurface::stepCatalog(int direction) {
 uint32_t CatalogSurface::catalogTotal() const {
   return panel_ == Panel::Sources ? sources_.total : result_.matchedBooks;
 }
+CatalogCount CatalogSurface::catalogPageCount() const {
+  uint32_t total = catalogTotal();
+  if (panel_ == Panel::Groups) {
+    total = result_.optionTotal;
+    if (!total && result_.availability == Availability::Ready && !result_.hasMore)
+      total = current_.offset + result_.count;
+    else if (!total) {
+      if (catalogScoped()) return {};
+      const auto rootCountValue = catalogRootCount(current_.root);
+      if (rootCountValue.availability != Availability::Ready) return {};
+      total = rootCountValue.value;
+    }
+  }
+  const auto rows = catalogPageRows();
+  return {std::max<uint32_t>(1, total / rows + (total % rows != 0)), Availability::Ready};
+}
 bool CatalogSurface::catalogHasMore() const {
   return panel_ == Panel::Sources ? sources_.hasMore || sources_.count > catalogPageRows() : result_.hasMore;
 }
@@ -355,8 +373,7 @@ void CatalogSurface::loadCatalogCovers() {
   for (uint8_t i = 0; i < bitmapCount_; ++i) {
     const auto key =
         (panel_ == Panel::Dashboard || catalogSeriesGroups()) ? covers_.rows[i].key : result_.entries[i].book.key;
-    if (!catalogKeyValid(key) || ((panel_ == Panel::Dashboard || catalogSeriesGroups()) && !covers_.rows[i].title[0]))
-      continue;
+    if (!catalogKeyValid(key)) continue;
     if (i >= requestedCovers_ && admitted < 4) {
       library_.requestCover(key);
       requestedCovers_ = i + 1;
@@ -552,9 +569,10 @@ bool CatalogSurface::pollCatalog() {
       }
     }
     if (state_ == State::Error && retainedCount_ && catalogKeyValid({retainedProvenance_, 0}) &&
-        current_.root == retainedLocation_.root && current_.offset == retainedLocation_.offset &&
-        current_.scope == retainedLocation_.scope && current_.author == retainedLocation_.author &&
-        current_.series == retainedLocation_.series && current_.withoutSeries == retainedLocation_.withoutSeries &&
+        current_.root == retainedLocation_.root && current_.seriesCards == retainedLocation_.seriesCards &&
+        current_.offset == retainedLocation_.offset && current_.scope == retainedLocation_.scope &&
+        current_.author == retainedLocation_.author && current_.series == retainedLocation_.series &&
+        current_.withoutSeries == retainedLocation_.withoutSeries &&
         current_.withoutAuthor == retainedLocation_.withoutAuthor) {
       result_.count = retainedCount_;
       result_.matchedBooks = retainedTotal_;
@@ -595,7 +613,7 @@ bool CatalogSurface::pollCatalog() {
     prepareCatalogChoices();
     changed = true;
   }
-  if (selected_.title[0] && catalogKeyValid(selected_.key)) {
+  if (selected_.key.provenance.accountEpoch && catalogKeyValid(selected_.key)) {
     const auto status = library_.bookDownloadStatus(selected_.key);
     if (status.sequence != job_.sequence || status.state != job_.state || status.id != job_.id) {
       const uint64_t unit = status.totalKnown && status.total ? status.total / 20 + 1 : 256 * 1024;
@@ -891,7 +909,10 @@ CommandStatus CatalogSurface::activateCatalog() {
     else if (focus_ == 10)
       browseCatalogIndex();
     else if (focus_ < 14)
-      browseCatalog(focus_ == 11 ? CatalogRoot::Authors : focus_ == 12 ? CatalogRoot::Series : CatalogRoot::OnCard);
+      browseCatalog(focus_ == 11   ? CatalogRoot::Authors
+                    : focus_ == 12 ? CatalogRoot::Series
+                                   : CatalogRoot::OnCard,
+                    true);
     return CommandStatus::Accepted;
   }
   if (panel_ == Panel::Browse) {

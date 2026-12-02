@@ -21,6 +21,9 @@ inline bool tick() {
   mappedInputManager.simulatorClearInputFrame();
   static catalogFixture::SceneLibrary library;
   static unsigned frame = 0, scene = 0;
+  static booksync::CatalogSurface::Dialog capturedDialog;
+  static booksync::CatalogSurface::Panel capturedPanel;
+  static uint32_t capturedOffset;
   if (++frame == 1) {
     library.configureScene(scene);
     booksync::showCatalogScene(renderer, mappedInputManager, library);
@@ -111,7 +114,43 @@ inline bool tick() {
       std::_Exit(9);
     controller->selectCatalogControl(0);
   }
-  if (frame < 25) return true;
+  // Exercise Back through the actual input loop for every captured state.
+  if (frame == 26) {
+    mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+    return true;
+  }
+  if (frame == 29) {
+    RenderLock lock;
+    const auto* controller = booksync::catalogSceneController();
+    using Panel = booksync::CatalogSurface::Panel;
+    using Dialog = booksync::CatalogSurface::Dialog;
+    if (capturedDialog != Dialog::None) {
+      if (!controller || controller->catalogDialog() != Dialog::None || controller->catalogPanel() != capturedPanel ||
+          controller->catalogOffset() != capturedOffset || controller->catalogFocus() != 1)
+        std::_Exit(10);
+    } else if (capturedPanel == Panel::Dashboard) {
+      if (controller && controller->catalogLive()) std::_Exit(11);
+    } else {
+      const bool scoped = scene == 10 || scene == 12 || scene == 13 || scene == 14 || scene == 16;
+      if (!controller || controller->catalogPanel() != (scoped ? Panel::Sources : Panel::Dashboard) ||
+          controller->catalogOffset())
+        std::_Exit(12);
+    }
+    LOG_INF("BSC", "Catalog Back PASS: %s", catalogFixture::names[scene]);
+    frame = 0;
+    if (std::getenv("BOOKSYNC_CATALOG_PLACEHOLDERS")) {
+      LOG_INF("BSC", "BookSync titled placeholders and Untitled fallback PASS");
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
+    if (++scene == std::size(catalogFixture::names)) {
+      LOG_INF("BSC", "BookSync F36a PASS: 30 approved states + 2 empty/count cases; Back PASS for every state");
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
+    return true;
+  }
+  if (frame != 25) return true;
   const auto reads = library.reads;
   if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(2);
   {
@@ -151,13 +190,10 @@ inline bool tick() {
         std::filesystem::path(output) / (std::string(catalogFixture::names[scene]) + ".geometry.json");
     if (!booksync::writeCatalogGeometry(geometry.c_str())) std::_Exit(8);
   }
-  frame = 0;
-  if (++scene == 30) {
-    LOG_INF("BSC", "BookSync F36a PASS: 30 approved states, no paint work or automatic connection; controller=%u",
-            unsigned(sizeof(booksync::CatalogSurface)));
-    std::fflush(nullptr);
-    std::_Exit(0);
-  }
+  const auto* controller = booksync::catalogSceneController();
+  capturedDialog = controller->catalogDialog();
+  capturedPanel = controller->catalogPanel();
+  capturedOffset = controller->catalogOffset();
   return true;
 }
 }  // namespace catalogSurfaceScenario

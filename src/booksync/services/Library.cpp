@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <AppCapabilities.h>
+#include <BitmapHelpers.h>
+#include <Epub.h>
+#include <FsHelpers.h>
 #include <Logging.h>
 #include <Memory.h>
 
@@ -6,6 +10,7 @@
 
 #include "BatteryWorker.h"
 #include "Clock.h"
+#include "CoverRaster.h"
 #include "DeviceBridge.h"
 #include "DustWorker.h"
 #include "LayoutGeometry.h"
@@ -39,6 +44,39 @@ struct LocalQueryState {
   explicit LocalQueryState(storage::ProjectionStore& store) : source(store), worker(source.source()) {}
 };
 static_assert(sizeof(LocalQueryState) <= 48 * 1024);
+struct CatalogShelves {
+  LibraryWindow window{};
+  QueryRequest request{};
+  QueryResult result{};
+  uint8_t stage = 0;
+};
+static_assert(sizeof(CatalogShelves) <= 24 * 1024);
+// Native cached BMPs only. No network, image generation or paint-time file work.
+struct CachedCovers {
+  struct Entry {
+    BookKey key{};
+    CoverBitmap bitmap{};
+    uint64_t id = 0;
+    uint32_t retryAt = 0;
+    bool used = false, pending = false;
+  };
+  std::array<Entry, 8> entries{};
+  std::array<uint8_t, 2048> row{};
+  std::array<uint8_t, 256> palette{};
+  std::array<uint32_t, CoverWidth> sums{};
+  std::array<char, 640> path{};
+  uint32_t offset = 0, stride = 0, width = 0, height = 0, tick = 0;
+  uint16_t line = 0, sampleLine = 0;
+  uint8_t bpp = 0, active = 0, victim = 0;
+  bool decoding = false, topDown = false, legacyTone = false;
+};
+static_assert(sizeof(CachedCovers) <= 32 * 1024);
+uint64_t nextCachedCover = 0;
+uint32_t coverNumber(const uint8_t* p, unsigned bytes) {
+  uint32_t value = 0;
+  for (unsigned i = 0; i < bytes; ++i) value |= uint32_t(p[i]) << (i * 8);
+  return value;
+}
 struct LocalWordState {
   SavedLookupPoolSource source;
   WordWorker worker;
@@ -76,12 +114,16 @@ struct LocalState {
   BookKey openKey{};
   std::unique_ptr<BookListProjection> bookListScratch;  // <=1 KiB, allocated once for an X4 preview only.
   std::unique_ptr<LocalQueryState> query;
+  std::unique_ptr<CatalogShelves> shelves;
+  std::unique_ptr<CachedCovers> covers;
   std::unique_ptr<SavedListsPage> listPage;  // <=1.5 KiB, only while the Lists destination is used.
   CatalogSourceRequest pendingCatalogSources{};
   CatalogSources catalogSources{};
   bool catalogSourcesPending = false;
 
   std::unique_ptr<storage::ProjectionStore> remote;
+  uint32_t linkedOrdinal = 0, linkedCount = 0;
+  bool linkedReady = false, linkedFailed = false;
   std::unique_ptr<StatsWorker> stats;
   std::unique_ptr<BatteryWorker> battery;
   BatteryWidgetValue batteryValue{};
@@ -139,6 +181,10 @@ void recoverRemote() {
                         accountPresentation.ticket.owner == savedCatalogOwner.owner &&
                         accountPresentation.ticket.epoch == savedCatalogOwner.epoch;
   if (!eligible && !local->remote) return;
+  local->linkedOrdinal = local->linkedCount = 0;
+  local->linkedReady = local->linkedFailed = false;
+  local->shelves.reset();
+  local->covers.reset();
   local->query.reset();
   local->queryChanged = true;
   local->remote.reset();
@@ -340,6 +386,74 @@ class OfflineLibrary final : public Library {
     }
     return value;
   }
+  CommandStatus requestCover(BookKey key) override {
+    if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) return CommandStatus::Unavailable;
+    if (!local || std::string_view(Layout::deviceClass()) == "x3") return CommandStatus::Unavailable;
+    auto& index = selectedRemote() ? local->remote->index() : local->index;
+    if (!index.ready() || key.provenance != index.provenance() || key.ordinal >= index.count())
+      return CommandStatus::Unavailable;
+    if (!local->covers) {
+      // <=32 KiB cache and fixed row scratch exceed the stack. Graphical
+      // foreground lifetime only; reuse eight slots, never allocate per row.
+      local->covers = makeUniqueNoThrow<CachedCovers>();
+      if (!local->covers) {
+        LOG_ERR("BSC", "Cannot allocate cached cover workspace");
+        return CommandStatus::Unavailable;
+      }
+    }
+    auto& cache = *local->covers;
+    for (auto& entry : cache.entries)
+      if (entry.used && entry.key == key) {
+        if (!entry.id && (!cache.decoding || &entry != &cache.entries[cache.active])) entry.pending = true;
+        return CommandStatus::Accepted;
+      }
+    if (cache.decoding && cache.victim == cache.active) cache.victim = (cache.victim + 1) % cache.entries.size();
+    auto& entry = cache.entries[cache.victim];
+    entry.key = key;
+    entry.id = 0;
+    entry.used = entry.pending = true;
+    entry.bitmap.width = entry.bitmap.height = 0;
+    cache.victim = (cache.victim + 1) % cache.entries.size();
+    return CommandStatus::Accepted;
+  }
+  CoverReference coverReference(BookKey key) const override {
+    if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) return {};
+    if (local && local->covers)
+      for (const auto& entry : local->covers->entries)
+        if (entry.used && entry.key == key && entry.id) return {entry.id, entry.bitmap.width, entry.bitmap.height};
+    return {};
+  }
+  bool readCover(CoverReference ref, CoverBitmap& out) const override {
+    if (!readGrayscaleCover(ref, out)) return false;
+    if (out.bitsPerPixel == 2) {
+      // Forward in-place compaction is safe: each output byte follows reads
+      // of its two source bytes. Preserve the legacy 1-bit API without a copy.
+      const unsigned stride = (out.width + 7) / 8;
+      for (unsigned y = 0; y < out.height; ++y)
+        for (unsigned byte = 0; byte < stride; ++byte) {
+          uint8_t value = 255;
+          for (unsigned n = 0; n < 8 && byte * 8 + n < out.width; ++n)
+            if (cover::ditherBlack(cover::pixel(out, byte * 8 + n, y), byte * 8 + n, y)) value &= ~(0x80 >> n);
+          out.pixels[y * stride + byte] = value;
+        }
+      out.bitsPerPixel = 1;
+    }
+    return true;
+  }
+  bool readGrayscaleCover(CoverReference ref, CoverBitmap& out) const override {
+    if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) {
+      out.width = out.height = 0;
+      return false;
+    }
+    if (local && local->covers && ref.id)
+      for (const auto& entry : local->covers->entries)
+        if (entry.id == ref.id && ref.width == entry.bitmap.width && ref.height == entry.bitmap.height) {
+          out = entry.bitmap;
+          return true;
+        }
+    out.width = out.height = 0;
+    return false;
+  }
   CatalogSummary catalogSummary() const override {
     CatalogSummary value;
     if (local) {
@@ -352,6 +466,16 @@ class OfflineLibrary final : public Library {
       const auto& index = local->remote->index();
       value.provenance = index.provenance();
       value.books = {index.count(), index.ready() ? Availability::Ready : Availability::NotSaved};
+      const auto totals = local->remote->totals();
+      if (totals.known) {
+        value.authors = {totals.authors, Availability::Ready};
+        value.series = {totals.series, Availability::Ready};
+        value.collections = {totals.collections, Availability::Ready};
+        value.libraries = {totals.libraries, Availability::Ready};
+        value.lists = {totals.lists, Availability::Ready};
+        value.reading = {totals.reading, Availability::Ready};
+      }
+      if (local->linkedReady) value.linked = {local->linkedCount, Availability::Ready};
       value.online = savedCatalogOnline;
       value.stale = !savedCatalogOnline;
       value.sourceLabel = accountPresentation.serviceLabel;
@@ -378,6 +502,34 @@ class OfflineLibrary final : public Library {
       deviceWanted = true;
       if (devices) devices->acknowledgeResult();
     }
+    // The Library dashboard owns these two saved-catalog selections. Home's
+    // registered widget providers and native windows keep their existing path.
+    const bool dashboard =
+        selectedRemote() && local->remote->index().ready() && batch.count == 2 &&
+        batch.windows[0].source == WindowSource::Random && batch.windows[1].source == WindowSource::Recent &&
+        batch.windows[0].presentation == WindowPresentation::Full &&
+        batch.windows[1].presentation == WindowPresentation::Full && !batch.personalWidgets && !batch.statsWidgets &&
+        !batch.timeWidgets && !batch.battery && !batch.achievements && !batch.dust && !batch.word && !batch.buddy &&
+        !batch.syncWidget && !batch.deviceWidgets && !batch.nextStop;
+    if (local->shelves) {
+      local->shelves.reset();
+      local->query.reset();
+    }
+    if (dashboard) {
+      // <=24 KiB of cached window/query scratch cannot fit on the task stack.
+      // One allocation per dashboard owner; released on navigation/account exit.
+      local->shelves = makeUniqueNoThrow<CatalogShelves>();
+      local->query = makeUniqueNoThrow<LocalQueryState>(*local->remote);
+      if (!local->shelves || !local->query) {
+        LOG_ERR("BSC", "Cannot allocate saved catalog shelf workspace");
+        local->shelves.reset();
+        local->query.reset();
+        return false;
+      }
+      local->pending = batch;
+      local->requested = false;
+      return true;
+    }
     for (uint8_t i = 0; i < batch.count; ++i) {
       const auto source = batch.windows[i].source;
       if (batch.windows[i].presentation != WindowPresentation::Preview || source == WindowSource::Random ||
@@ -396,6 +548,7 @@ class OfflineLibrary final : public Library {
   }
   bool requestQuery(const QueryRequest& request) override {
     if (!local) return false;
+    local->shelves.reset();
     if (!local->query) {
       // Optional query-lifetime workspace <=48 KiB, too large for the worker
       // stack. No allocation on ordinary Home entry or per scanned record.
@@ -582,12 +735,20 @@ class OfflineLibrary final : public Library {
   }
   LayoutEditResult layoutEditResult() const override { return local ? local->editResult : LayoutEditResult{}; }
   void readWindow(LibraryWindow& out) const override {
-    if (local)
+    if (local && local->shelves) {
+      if (local->shelves->stage == 2)
+        out = local->shelves->window;
+      else
+        out = {};
+    } else if (local)
       local->model.copyWindow(out);
     else
       out = {};
   }
-  LibraryWindow window() const override { return local ? local->model.window() : LibraryWindow{}; }
+  LibraryWindow window() const override {
+    if (local && local->shelves) return local->shelves->stage == 2 ? local->shelves->window : LibraryWindow{};
+    return local ? local->model.window() : LibraryWindow{};
+  }
   Subscription subscribe() const override { return local ? local->model.subscribe() : Subscription{}; }
   bool changed(Subscription value) const override { return local && local->model.changed(value); }
   void readDeviceWidgets(DeviceWidgetBatch& out) const override {
@@ -958,6 +1119,141 @@ void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
     state.model.notifyQueryPublication();
   }
 }
+// Serialized worker, at most eight cached-image rows per tick. Close the
+// reader on every tick before another Library worker can use storage.
+void workCachedCover(LocalState& state) {
+  if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) return;
+  if (!state.covers || state.openReady) return;
+  auto& cache = *state.covers;
+  ++cache.tick;
+  auto& index = selectedRemote() ? state.remote->index() : state.index;
+  if (!cache.decoding) {
+    unsigned slot = 0;
+    while (slot < cache.entries.size()) {
+      const auto& entry = cache.entries[slot];
+      if (entry.pending || (entry.used && !entry.id && entry.retryAt && int32_t(cache.tick - entry.retryAt) >= 0))
+        break;
+      ++slot;
+    }
+    if (slot == cache.entries.size()) return;
+    cache.active = slot;
+    auto& entry = cache.entries[slot];
+    entry.pending = false;
+    entry.retryAt = 0;
+    if (!index.read(entry.key, state.openRecord) || (selectedRemote() && !storage::valid(state.openRecord.source)) ||
+        !state.openRecord.path[0] || !FsHelpers::hasEpubExtension(std::string_view(state.openRecord.path.data()))) {
+      // Local binding can arrive after the dashboard publication (e.g. after
+      // Home recreated the index). Retry at most once per 256 worker ticks.
+      entry.retryAt = (cache.tick + 256) | 1;
+      return;
+    }
+    // Reuse the native EPUB cache identity and legacy-path resolver. These
+    // bounded path strings are cold intent setup, never a row/paint hot path.
+    const auto root = Epub::resolveCachePathForFilePath(state.openRecord.path.data(), "/.crosspoint");
+    FsFile file;
+    for (const char* suffix : {"/cover_absolute_v2.bmp", "/cover_v2.bmp", "/thumb_128x192_v2.bmp"}) {
+      std::snprintf(cache.path.data(), cache.path.size(), "%s%s", root.c_str(), suffix);
+      if (Storage.exists(cache.path.data())) {
+        file = Storage.open(cache.path.data(), O_RDONLY);
+        if (file) {
+          cache.legacyTone = std::strcmp(suffix, "/cover_v2.bmp") == 0;
+          break;
+        }
+      }
+    }
+    if (!file) {
+      entry.retryAt = (cache.tick + 256) | 1;  // Native cache may be generated after this intent.
+      return;
+    }
+    uint8_t header[54]{};
+    bool ok = file.read(header, sizeof(header)) == sizeof(header) && header[0] == 'B' && header[1] == 'M' &&
+              coverNumber(header + 14, 4) >= 40 && coverNumber(header + 14, 4) <= 124 &&
+              coverNumber(header + 26, 2) == 1 && coverNumber(header + 30, 4) == 0;
+    cache.offset = coverNumber(header + 10, 4);
+    cache.width = coverNumber(header + 18, 4);
+    const int32_t signedHeight = int32_t(coverNumber(header + 22, 4));
+    cache.topDown = signedHeight < 0;
+    cache.height = signedHeight == INT32_MIN ? 0 : uint32_t(signedHeight < 0 ? -signedHeight : signedHeight);
+    cache.bpp = coverNumber(header + 28, 2);
+    ok = ok && cache.width && cache.width <= 2048 && cache.height && cache.height <= 2048 &&
+         (cache.bpp == 1 || cache.bpp == 2 || cache.bpp == 4 || cache.bpp == 8);
+    cache.stride = ((cache.width * cache.bpp + 31) / 32) * 4;
+    const unsigned colors = cache.bpp <= 8 ? 1u << cache.bpp : 0;
+    const auto paletteAt = 14 + coverNumber(header + 14, 4);
+    ok = ok && cache.offset <= 65536 && cache.stride <= cache.row.size() && paletteAt <= cache.offset &&
+         cache.offset - paletteAt >= colors * 4 &&
+         cache.offset + uint64_t(cache.stride) * cache.height <= file.fileSize();
+    if (ok) ok = file.seekSet(paletteAt);
+    for (unsigned i = 0; ok && i < colors; ++i) {
+      uint8_t color[4]{};
+      ok = file.read(color, 4) == 4;
+      cache.palette[i] = (uint32_t(color[0]) * 29 + uint32_t(color[1]) * 150 + uint32_t(color[2]) * 77) >> 8;
+      // Native legacy caches encode calibrated panel levels, not linear gray.
+      // Recover their reconstruction values before the small-tile tone curve.
+      if (cache.legacyTone && cache.bpp == 2)
+        cache.palette[i] = uint32_t(legacyTonePalette.levels[i]) * 255 / legacyTonePalette.levels[3];
+    }
+    ok = file.close() && ok;
+    if (!ok) {
+      LOG_ERR("BSC", "Cached cover BMP invalid; using placeholder");
+      return;
+    }
+    entry.bitmap.pixels.fill(255);
+    const auto size = cover::fit(cache.width, cache.height, CoverTileWidth, CoverTileHeight);
+    entry.bitmap.bitsPerPixel = 2;
+    entry.bitmap.width = size.width;
+    entry.bitmap.height = size.height;
+    cache.line = cache.sampleLine = 0;
+    cache.sums.fill(0);
+    cache.decoding = true;
+  }
+  auto& entry = cache.entries[cache.active];
+  auto file = Storage.open(cache.path.data(), O_RDONLY);
+  bool ok = bool(file);
+  // Eight source-row reads per tick, even for a full-size cached cover.
+  const auto width = entry.bitmap.width, height = entry.bitmap.height;
+  for (unsigned n = 0; ok && n < 8 && cache.line < height; ++n) {
+    const uint32_t y0 = uint32_t(cache.line) * cache.height, y1 = uint32_t(cache.line + 1) * cache.height;
+    const auto sy = cache.sampleLine;
+    ok = file.seekSet(cache.offset + (cache.topDown ? sy : cache.height - 1 - sy) * cache.stride) &&
+         file.read(cache.row.data(), cache.stride) == int(cache.stride);
+    if (!ok) break;
+    const auto wy = cover::overlap(y0, y1, sy, height);
+    for (unsigned x = 0; x < width; ++x) {
+      const uint32_t x0 = x * cache.width, x1 = (x + 1) * cache.width;
+      uint32_t sum = 0;
+      for (auto sx = x0 / width; sx < (x1 + width - 1) / width; ++sx) {
+        const auto bit = sx * cache.bpp;
+        const auto color = (cache.row[bit / 8] >> (8 - cache.bpp - bit % 8)) & ((1u << cache.bpp) - 1);
+        sum += cache.palette[color] * cover::overlap(x0, x1, sx, width);
+      }
+      cache.sums[x] += sum * wy;
+    }
+    if (++cache.sampleLine == (y1 + height - 1) / height) {
+      const auto area = cache.width * cache.height;
+      for (unsigned x = 0; x < width; ++x) {
+        const auto level = cover::four(cover::lift(uint8_t((cache.sums[x] + area / 2) / area)), x, cache.line);
+        const auto at = cache.line * ((width + 3) / 4) + x / 4;
+        const auto shift = 6 - (x % 4) * 2;
+        entry.bitmap.pixels[at] = (entry.bitmap.pixels[at] & ~(3 << shift)) | (level << shift);
+      }
+      ++cache.line;
+      cache.sampleLine = uint32_t(cache.line) * cache.height / height;
+      cache.sums.fill(0);
+    }
+  }
+  ok = file.close() && ok;
+  if (!ok || cache.line == height) {
+    cache.decoding = false;
+    if (ok && nextCachedCover != UINT64_MAX)
+      entry.id = ++nextCachedCover;
+    else {
+      entry.bitmap.width = entry.bitmap.height = 0;
+      LOG_ERR("BSC", "Cached cover read failed");
+    }
+    state.model.notifyQueryPublication();
+  }
+}
 void workLocalLibrary() {
   if (noticeDismissalPending) {
     noticeDismissalPending = false;
@@ -966,6 +1262,7 @@ void workLocalLibrary() {
   }
   if (!local) return;
   auto& state = *local;
+  workCachedCover(state);
   if (state.editResult.status == LayoutEditStatus::Pending) {
     state.editResult.status = state.layout.edit(state.editor, state.edit);
     state.wantedPage = state.edit.kind == LayoutEditKind::Reset && state.editResult.status == LayoutEditStatus::Saved
@@ -1014,6 +1311,24 @@ void workLocalLibrary() {
     state.source.close();
     state.requested =
         state.pending.count != 0 || state.pending.personalWidgets || (BOOKSYNC_WIDGET_DUST && state.pending.dust);
+  }
+  if (selectedRemote() && state.remote->index().ready() && !scanning && !state.openReady && !state.linkedReady &&
+      !state.linkedFailed) {
+    auto& index = state.remote->index();
+    for (unsigned n = 0; n < 16 && state.linkedOrdinal < index.count(); ++n, ++state.linkedOrdinal) {
+      if (!index.read({index.provenance(), state.linkedOrdinal}, state.openRecord)) {
+        LOG_ERR("BSC", "Linked catalog count interrupted");
+        state.linkedFailed = true;
+        break;
+      }
+      if (storage::valid(state.openRecord.source) && state.openRecord.path[0] &&
+          Storage.exists(state.openRecord.path.data()))
+        ++state.linkedCount;
+    }
+    if (!state.linkedFailed && state.linkedOrdinal == index.count()) {
+      state.linkedReady = true;
+      state.model.notifyQueryPublication();
+    }
   }
   if (state.requested) {
     state.requested = false;
@@ -1186,13 +1501,85 @@ void workLocalLibrary() {
   }
   if (BOOKSYNC_WIDGET_DUST && !state.worker.busy() && state.dust && state.dust->tick(currentClock))
     state.model.notifyQueryPublication();
+  if (state.shelves && state.shelves->stage == 0 && state.query && selectedRemote() && !state.openReady) {
+    auto& shelf = *state.shelves;
+    auto& out = shelf.window;
+    auto& index = state.remote->index();
+    out.provenance = index.provenance();
+    out.total = index.count();
+    out.availability = Availability::Ready;
+    out.stale = !savedCatalogOnline;
+    out.windowCount = 2;
+    out.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows;
+    for (unsigned n = 0; n < 2; ++n) {
+      out.windows[n].request = state.pending.windows[n];
+      out.windows[n].total = index.count();
+      out.windows[n].bytes = sizeof(WindowSpan);
+      out.windows[n].availability = Availability::Ready;
+      out.windows[n].stale = out.stale;
+    }
+    // A frozen, evenly spread catalog sample, salted by the published generation.
+    // It is discovery, never a fabricated recommendation or server ranking.
+    auto& discover = out.windows[0];
+    const uint32_t count = std::min<uint32_t>(index.count(), std::min<uint16_t>(4, discover.request.limit));
+    const uint32_t seed = index.provenance().generation * 2654435761u ^ uint32_t(index.provenance().owner);
+    for (uint32_t i = 0; i < count; ++i) {
+      const auto rank = (seed % index.count() + i * index.count() / count) % index.count();
+      const BookKey key{index.provenance(), rank};
+      if (!index.summary(key, out.rows[out.count]) || !index.read(key, state.openRecord)) {
+        out.availability = discover.availability = Availability::Unavailable;
+        break;
+      }
+      out.fileAvailability[out.count] = storage::valid(state.openRecord.source) && state.openRecord.path[0] &&
+                                                Storage.exists(state.openRecord.path.data())
+                                            ? FileAvailability::OnCard
+                                            : FileAvailability::ServerOnly;
+      ++out.count;
+      ++discover.count;
+      discover.bytes += sizeof(BookRow);
+      out.bytes += sizeof(BookRow);
+    }
+    shelf.request.requestId = ++state.queryRequestId;
+    shelf.request.limit = std::min<uint16_t>(4, out.windows[1].request.limit);
+    shelf.request.filter.sort = QuerySort::Added;
+    shelf.request.filter.descending = true;
+    state.query->worker.start(shelf.request);
+    shelf.stage = 1;
+  }
   if (state.query && state.query->worker.busy()) {
     state.query->worker.tick();
     if (!state.query->worker.busy()) state.queryChanged = true;
   }
+  if (state.shelves && state.shelves->stage == 1 && state.query && !state.query->worker.busy()) {
+    auto& shelf = *state.shelves;
+    auto& out = shelf.window;
+    state.query->worker.copyResult(shelf.result);
+    const auto& result = shelf.result;
+    auto& recent = out.windows[1];
+    recent.first = out.count;
+    recent.availability = result.availability;
+    if (result.availability == Availability::Ready && result.provenance == out.provenance) {
+      for (uint16_t i = 0; i < result.count && i < 4 && out.count < LibraryRows; ++i) {
+        out.rows[out.count] = result.entries[i].book;
+        out.fileAvailability[out.count] =
+            result.entries[i].onDevice == QueryTruth::Yes ? FileAvailability::OnCard : FileAvailability::ServerOnly;
+        ++out.count;
+        ++recent.count;
+        recent.bytes += sizeof(BookRow);
+        out.bytes += sizeof(BookRow);
+      }
+    } else {
+      out.availability = recent.availability = Availability::Unavailable;
+    }
+    shelf.stage = 2;
+    state.query.reset();  // Release the <=48 KiB scan workspace before the dashboard rests.
+    state.queryChanged = true;
+  }
   if (state.queryChanged) {
     state.queryChanged = false;
     state.model.notifyQueryPublication();
+    if (state.shelves && state.shelves->stage == 2)
+      state.shelves->window.publication = state.model.subscribe().sequence;
   }
 }
 bool takeIndexedOpenRequest(std::string& path) {
