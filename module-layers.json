@@ -16791,6 +16791,11 @@
       "rationale": "F10 owned transport and neutral worker admission; no Library writes or UI routing. MicroLink internals isolated by immutable gitlink.",
       "role": "transport"
     },
+    "tailnet/packet_sources.py": {
+      "includes": [],
+      "rationale": "D1: counted build-local CPU packet allocation transformations and strict capability-gated PSRAM storage preserve internal Wi-Fi/DMA reserve; existing consumers retain ownership/free ABI. No dependency checkout edits, DMA or stack domain changes.",
+      "role": "transport"
+    },
     "tailnet/provenance.json": {
       "includes": [],
       "rationale": "F10 owned transport and neutral worker admission; no Library writes or UI routing. MicroLink internals isolated by immutable gitlink.",
@@ -16898,6 +16903,24 @@
         "stdint.h"
       ],
       "rationale": "F10 owned transport and neutral worker admission; no Library writes or UI routing. MicroLink internals isolated by immutable gitlink. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission.",
+      "role": "transport"
+    },
+    "tailnet/shim/TailnetPacketMemory.c": {
+      "includes": [
+        "TailnetPacketMemory.h",
+        "esp_heap_caps.h",
+        "stdint.h",
+        "stdlib.h",
+        "string.h"
+      ],
+      "rationale": "D1: counted build-local CPU packet allocation transformations and strict capability-gated PSRAM storage preserve internal Wi-Fi/DMA reserve; existing consumers retain ownership/free ABI. No dependency checkout edits, DMA or stack domain changes.",
+      "role": "transport"
+    },
+    "tailnet/shim/TailnetPacketMemory.h": {
+      "includes": [
+        "stddef.h"
+      ],
+      "rationale": "D1: counted build-local CPU packet allocation transformations and strict capability-gated PSRAM storage preserve internal Wi-Fi/DMA reserve; existing consumers retain ownership/free ABI. No dependency checkout edits, DMA or stack domain changes.",
       "role": "transport"
     },
     "tailnet/shim/TailnetResolver.cpp": {

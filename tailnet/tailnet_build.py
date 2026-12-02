@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Owned BookSync Tailnet build. MicroLink is pinned in .gitmodules; no overlay/OTA/UI policy."""
 import os
+import runpy
+from pathlib import Path
 Import("env")
 root = env.subst("$PROJECT_DIR")
 here = os.path.join(root, "tailnet")
@@ -9,6 +11,7 @@ wg_dir = os.path.join(ml_dir, "components", "wireguard_lwip", "src")
 shim_dir = os.path.join(here, "shim")
 config_h = os.path.join(here, "ml_config.h")
 pioenv = env.subst("$PIOENV")
+packet_api = runpy.run_path(os.path.join(here, "packet_sources.py"))
 SIMULATOR = "simulator" in pioenv
 # The build matrix declares this capability; MCU family alone is not proof of PSRAM.
 has_psram = not SIMULATOR and "-DFREEINK_FB_PSRAM=1" in env.get("BUILD_FLAGS", [])
@@ -133,8 +136,11 @@ def _process_project_deps_with_tailnet(env):
         output.write(strict)
     ml_env.Append(CPPPATH=[shim_dir])
     for name in ML_SRCS:
+        source = strict_path if name == "microlink.c" else os.path.join(ml_dir, "src", name)
+        if has_psram and name in packet_api["SOURCES"]:
+            source = str(packet_api["prepare"](Path(source), Path(build_dir) / "packet-src" / name))
         objs.append(ml_env.Object(os.path.join(build_dir, "ml", name.replace(".c", ".o")),
-                                  strict_path if name == "microlink.c" else os.path.join(ml_dir, "src", name)))
+                                  source))
     for name in WG_SRCS:
         objs.append(ml_env.Object(os.path.join(build_dir, "wg", name.replace(".c", ".o")),
                                   os.path.join(wg_dir, name)))
@@ -183,12 +189,25 @@ def _process_project_deps_with_tailnet(env):
                           # TailnetLwipLock.c: no new socket before the TCP/IP stack exists
                           # (Wi-Fi never started: the core lock is NULL and lwIP asserts)
                           "-Wl,--wrap=lwip_socket"])
+    if has_psram:
+        # Software lwIP heap only; the radio DMA allocator and task stacks are unchanged.
+        env.Append(LINKFLAGS=["-Wl,--wrap=mem_malloc", "-Wl,--wrap=mem_calloc"])
     if SWITCH_VALUES.get("TAILNET_TASK_STACK_WRAP"):
         # TailnetStacks.c: task stack sizes by name, and the timer task's. CrossInk 2.x
         # wraps xTaskCreatePinnedToCore itself; its wrapper calls the shim's hooks (CrossInk
         # patch 0020) instead of a second wrapper.
         env.Append(LINKFLAGS=["-Wl,--wrap=vApplicationGetTimerTaskMemory"])
 
+
+if has_psram:
+    def external_socket_rx(node_env, node):
+        source = Path(node.srcnode().get_abspath())
+        output = Path(env.subst("$BUILD_DIR")) / "tailnet/packet-src/NetworkClient.cpp"
+        generated = packet_api["prepare_network"](source, output)
+        compile_env = node_env.Clone()
+        compile_env.Append(CPPPATH=[str(source.parent)])
+        return compile_env.Object(target=node.get_path() + ".booksync.o", source=str(generated))
+    env.AddBuildMiddleware(external_socket_rx, "*Network/src/NetworkClient.cpp")
 
 if not SIMULATOR:
     env.AddMethod(_process_project_deps_with_tailnet, "ProcessProjectDeps")
