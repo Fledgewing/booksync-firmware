@@ -386,7 +386,8 @@ bool Source::native(storage::ScopeView scope, const storage::JournalEntry* entry
         choices.read(lastEvent, canceled, work->scratch.data(), work->scratch.size()) == storage::JournalResult::Ok &&
         canceled.adapter == scope.server && canceled.owner == scope.account && canceled.document == entry->document &&
         canceled.checkpoint == "BSFC1" && !canceled.attempting && Finish::decode(canceled.payload, restored) &&
-        restored.before.status == intent.desired.status;
+        restored.before.status == intent.desired.status &&
+        lastCompleted == (intent.desired.status == ReadingStatus::Finished);
     if (!work->statePaths(proof, "status-native")) return failure("restored choice receipt");
   }
   if (!write) return ownEvent;

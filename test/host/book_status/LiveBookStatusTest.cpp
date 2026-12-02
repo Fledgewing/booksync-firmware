@@ -309,6 +309,40 @@ TEST_F(LiveBookStatusTest, UndoOfNewerChoiceStillDeliversTheRestoredEarlierInten
   EXPECT_EQ(http.status, "read");
   EXPECT_TRUE(BookReadingStats::load("/cache/book.epub").isCompleted);
 }
+TEST_F(LiveBookStatusTest, FailedNativeUndoHoldsAndRetriesTheSameRestoration) {
+  bindLocal(false);
+  DeferredStatusSource deferred(*source);
+  deferred.defer = false;
+  BookStatus attempted(deferred);
+  auto first = attempted.execute(request, scope.scopeTokens(), row);
+  ASSERT_EQ(first.outcome, BookStatusOutcome::Saved);
+  request.desired = ReadingStatus::WantToRead;
+  ++request.operation;
+  auto second = attempted.execute(request, scope.scopeTokens(), row);
+  ASSERT_EQ(second.outcome, BookStatusOutcome::Saved);
+  deferred.defer = true;
+  request.action = BookStatusAction::Undo;
+  request.token = second.token;
+  ++request.operation;
+  auto failed = attempted.execute(request, scope.scopeTokens(), row);
+  ASSERT_EQ(failed.outcome, BookStatusOutcome::Error);
+  EXPECT_TRUE(failed.held);
+  EXPECT_TRUE(failed.canUndo);
+  EXPECT_EQ(failed.token, second.token);
+  storage::LifecycleJournal journal({paths[0].data(), paths[1].data(), paths[2].data()});
+  ASSERT_EQ(journal.recover(), storage::JournalResult::Ok);
+  storage::JournalEntry original;
+  ASSERT_EQ(journal.read(first.token, original, scratch.data(), scratch.size()), storage::JournalResult::Ok);
+  EXPECT_FALSE(source->admits(scope.scopeTokens(), original));
+  EXPECT_FALSE(BookReadingStats::load("/cache/book.epub").isCompleted);
+  deferred.defer = false;
+  ++request.operation;
+  ASSERT_EQ(attempted.execute(request, scope.scopeTokens(), row).outcome, BookStatusOutcome::Undone);
+  EXPECT_FALSE(attempted.held());
+  drain();
+  EXPECT_EQ(http.status, "read");
+  EXPECT_TRUE(BookReadingStats::load("/cache/book.epub").isCompleted);
+}
 TEST_F(LiveBookStatusTest, RemoteOnlyBookUsesF20WithoutInventingANativePosition) {
   auto result = set();
   ASSERT_EQ(result.outcome, BookStatusOutcome::Saved);

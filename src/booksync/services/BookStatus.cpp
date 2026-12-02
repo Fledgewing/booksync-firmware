@@ -57,6 +57,7 @@ BookStatusResult BookStatus::execute(const BookStatusRequest& request, storage::
   next.operation = request.operation;
   next.revision = result_.revision + 1;
   next.outcome = BookStatusOutcome::Error;
+  next.token = request.action == BookStatusAction::Undo ? request.token : 0;
   if (request.action == BookStatusAction::Set && !source_.supports(request.desired)) {
     next.outcome = BookStatusOutcome::Blocked;
     return next;
@@ -136,6 +137,7 @@ BookStatusResult BookStatus::execute(const BookStatusRequest& request, storage::
     LOG_ERR("BSF", "Book status native apply retained for recovery");
     next.token = intent;
     next.status = desired;
+    next.held = next.canUndo = request.action == BookStatusAction::Undo;
     result_ = next;
     return next;
   }
