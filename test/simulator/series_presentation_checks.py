@@ -40,6 +40,14 @@ def check_header(capture, boxes):
         assert len(values) == 1 and values[0]['y'] + values[0]['height'] < back['y'], (capture.stem, label)
     width, height, pixels = read_pixels(capture)
     assert back['x'] + back['width'] < title['x']
+    # Same-word specimen: Back has 95 ink pixels in 28x9 tight bounds.
+    # The old Value role renders only 101/(31*11), below the 0.8 floor.
+    ink = [(x, y) for y in range(back['y'], back['y'] + back['height'])
+           for x in range(back['x'], back['x'] + back['width']) if pixels[y * width + x] < 128]
+    assert ink, (capture.stem, 'Back label ink missing')
+    density = len(ink) / ((max(x for x, y in ink) - min(x for x, y in ink) + 1) *
+                          (max(y for x, y in ink) - min(y for x, y in ink) + 1))
+    assert density / (95 / (28 * 9)) >= .8, (capture.stem, 'Back label weight', density)
     # Only the link's measured glyph ink belongs in this part of the header.
     # A surrounding capsule leaves black pixels in the whitespace and fails.
     arrow_ink = False

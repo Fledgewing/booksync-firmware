@@ -70,6 +70,8 @@
 
 - Library file-choice size labels and number keys use the bold face; All links retain heavier action ink.
 
+- Library and Series Back actions, file-choice size labels and number keys use the bold face; All links retain heavier action ink.
+
 - Grouped Series selected headings use square focus corners.
 
 - BookSync outlined and filled action labels share the heavier ink weight on every profile; compact pills retain readable label stems.

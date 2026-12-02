@@ -418,7 +418,7 @@ class SeriesActivity final : public Activity {
     const int backX = s.x + seriesScale(16);
     renderer.drawIcon(icon_booksync_back_25.bits, backX, cy - 12, 25);
     BookSyncPresentation::text(renderer, chrome(), Rect{s.x + seriesScale(44), back.y, seriesScale(44), back.height},
-                               tr(STR_BACK), BookSyncPresentation::Type::Value);
+                               tr(STR_BACK), BookSyncPresentation::Type::Back);
     const auto titleInk = renderer.getTextVerticalBounds(titleFont(), tr(STR_SERIES_TITLE), EpdFontFamily::BOLD);
     text(Rect{s.x + seriesScale(92), cy - (titleInk.top + titleInk.bottom) / 2, s.width - seriesScale(160),
               std::max(titleLine_, titleInk.bottom)},

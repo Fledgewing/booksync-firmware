@@ -597,7 +597,7 @@ class CatalogActivity final : public Activity {
     drawSeriesHeaderStatus(renderer, bounds.x, bounds.y, bounds.width, headerStatus_);
     const int backX = bounds.x + f.unit(16), backY = back.y + back.height / 2;
     renderer.drawIcon(icon_booksync_back_25.bits, backX, backY - 12, 25);
-    kit::text(renderer, f, Rect{backX + f.unit(28), back.y, f.unit(44), back.height}, tr(STR_BACK), kit::Type::Value);
+    kit::text(renderer, f, Rect{backX + f.unit(28), back.y, f.unit(44), back.height}, tr(STR_BACK), kit::Type::Back);
     hit(f.back(), 0, 8);
     // Keep the approved bold role; reinforce only this grouped heading's
     // one-bit ink, whose measured density was below the calibrated floor.
