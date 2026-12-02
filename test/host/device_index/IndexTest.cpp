@@ -1324,3 +1324,228 @@ TEST_F(IndexTest, LibraryRemovalQueuesWorkAndPublishesCachedOpaqueTokens) {
   leaveLocalLibrary();
   bindBookFileAccess({});
 }
+namespace {
+TEST_F(IndexTest, DetailEmptyMetadataPagesUseTheSavedProjectionAndDoNoPaintIo) {
+  Index runtime{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
+                "/.booksync/device.a",
+                "/.booksync/device.b"};
+  ASSERT_TRUE(runtime.begin({1, 1, 0, 0}));
+  row(0);
+  ASSERT_TRUE(runtime.append(record));
+  ASSERT_TRUE(runtime.commit());
+  card.files[record.path.data()] = "synthetic book";
+  enterLocalLibrary();
+  auto& library = offlineLibrary();
+  DetailRequest request;
+  request.book = {runtime.provenance(), 0};
+  request.owner = library.accountView().ticket;
+  request.request = 11;
+  request.operation = 1;
+  EXPECT_EQ(library.detailAction(request), CommandStatus::Accepted);
+  workLocalLibrary();
+  auto detail = library.detailCore();
+  ASSERT_EQ(detail.availability, Availability::Ready);
+  EXPECT_TRUE(detail.canOpen);
+  EXPECT_FALSE(detail.descriptionKnown);
+  EXPECT_FALSE(detail.ratingKnown);
+  EXPECT_FALSE(detail.savedAgeKnown);
+  EXPECT_EQ(detail.pages, 2);
+  request.action = DetailAction::Metadata;
+  request.page = 1;
+  request.operation++;
+  request.revision = detail.revision;
+  ASSERT_EQ(library.detailAction(request), CommandStatus::Accepted);
+  workLocalLibrary();
+  detail = library.detailCore();
+  EXPECT_EQ(detail.scene, DetailScene::Metadata);
+  EXPECT_EQ(detail.page, 1);
+  EXPECT_EQ(detail.revision, 2);
+  card.events.clear();
+  for (unsigned paint = 0; paint < 20; ++paint) {
+    library.detailCore();
+    library.detailBookRow();
+    library.detailText(DetailTextField::Description, 0);
+  }
+  EXPECT_TRUE(card.events.empty());
+  EXPECT_EQ(library.detailAction(request), CommandStatus::Unavailable);  // stale page revision
+  leaveLocalLibrary();
+}
+TEST_F(IndexTest, NativeOpenFacadeDistinguishesMissingAndParseFailureAndRejectsOldCompletion) {
+  Index runtime{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
+                "/.booksync/device.a",
+                "/.booksync/device.b"};
+  ASSERT_TRUE(runtime.begin({1, 1, 0, 0}));
+  row(0);
+  ASSERT_TRUE(runtime.append(record));
+  ASSERT_TRUE(runtime.commit());
+  const BookKey book{runtime.provenance(), 0};
+  enterLocalLibrary();
+  auto& library = offlineLibrary();
+  ASSERT_EQ(library.open(book), CommandStatus::Accepted);
+  workLocalLibrary();
+  EXPECT_EQ(library.nativeOpenResult().state, NativeOpenState::Missing);
+  card.files[record.path.data()] = "not a valid epub";
+  ASSERT_EQ(library.open(book), CommandStatus::Accepted);
+  workLocalLibrary();
+  auto outcome = library.nativeOpenResult();
+  EXPECT_EQ(outcome.state, NativeOpenState::Resolved);
+  outcome.state = NativeOpenState::Failed;
+  auto wrong = outcome;
+  --wrong.sequence;
+  publishIndexedOpenResult(wrong);
+  EXPECT_EQ(library.nativeOpenResult().state, NativeOpenState::Resolved);
+  publishIndexedOpenResult(outcome);
+  EXPECT_EQ(library.nativeOpenResult().state, NativeOpenState::Failed);
+  library.retireOpen(book);
+  outcome.state = NativeOpenState::Opened;
+  publishIndexedOpenResult(outcome);
+  EXPECT_EQ(library.nativeOpenResult().state, NativeOpenState::None);
+  leaveLocalLibrary();
+}
+}  // namespace
+
+#include "booksync/services/BookStatus.h"
+#include "booksync/services/ServerAdapter.h"
+namespace {
+class DetailStatusSource final : public BookStatusSource {
+ public:
+  bool failApply = false;
+  ReadingStatus status = ReadingStatus::Reading;
+  bool supports(ReadingStatus value) const override { return value != ReadingStatus::Unknown; }
+  bool prepare(ScopeView scope, const CatalogRow&, BookStatusPlan& plan) override {
+    plan = {};
+    plan.scope = scope;
+    plan.before.status = status;
+    std::strcpy(plan.paths[0].data(), "/detail-status.journal");
+    std::strcpy(plan.paths[1].data(), "/detail-status.journal.tmp");
+    std::strcpy(plan.paths[2].data(), "/detail-status.journal.bak");
+    std::strcpy(plan.document.data(), "saved-book");
+    std::memcpy(plan.proof.data(), "opaque", 6);
+    plan.proofBytes = 6;
+    return true;
+  }
+  bool apply(const BookStatusPlan&, ReadingStatus desired, uint64_t) override {
+    if (failApply) return false;
+    status = desired;
+    return true;
+  }
+  bool acceptsUndo(const BookStatusPlan&, const JournalEntry&) override { return true; }
+  bool readingStatusView(ScopeView, const CatalogRow&, ReadingStatus& out) override {
+    out = status;
+    return true;
+  }
+};
+class DetailAdapter final : public ServerAdapter {
+ public:
+  DetailStatusSource status;
+  Capabilities capabilities() const override {
+    Capabilities value;
+    value.delivery = value.bookStatus = true;
+    return value;
+  }
+  Snapshot cachedSnapshot() const override { return {}; }
+  CommandStatus deliver(const SyncWriterToken&, Intent) override { return CommandStatus::Unavailable; }
+  BookStatusSource* bookStatusSource() override { return &status; }
+  bool localCopyClaim(ScopeView, const CatalogRow&, IndexRecord& out) override {
+    out = {};
+    std::strcpy(out.path.data(), "/detail.epub");
+    return true;
+  }
+  bool resolveCopy(ScopeView scope, const CatalogRow& row, IndexRecord& out) override {
+    return localCopyClaim(scope, row, out);
+  }
+};
+TEST_F(IndexTest, DetailActionsUseJournaledStatusAndProtectedRemovalProducers) {
+  leaveLocalLibrary();
+  publishAccountView({});
+  static uint8_t sequence = 0;
+  sequence = 0;
+  bindBookFileAccess({[](const char*) { return true; },
+                      [](uint8_t* p, size_t n, void*) {
+                        for (size_t i = 0; i < n; ++i) p[i] = ++sequence;
+                        return true;
+                      },
+                      nullptr, []() { return true; }});
+  constexpr DeliveryTicket owner{9, 6};
+  constexpr ScopeView scope{"detail-server", "detail-account"};
+  ProjectionStore store(owner.owner, owner.epoch, scope);
+  CatalogRow catalog;
+  std::strcpy(catalog.alias.data(), "saved-book");
+  std::strcpy(catalog.title.data(), "Synthetic detail");
+  catalog.reading = CatalogReading::InProgress;
+  ASSERT_TRUE(store.begin());
+  IndexRecord remote;
+  remote.title = catalog.title;
+  ASSERT_TRUE(store.append(catalog, remote));
+  ASSERT_TRUE(store.commit());
+  AccountView account;
+  account.ticket = owner;
+  account.service = account.selectedService = 1;
+  account.available = account.syncReady = true;
+  publishAccountView(account);
+  publishSyncCatalog(scope, owner, true);
+  DetailAdapter adapter;
+  enterLocalLibrary(&adapter);
+  card.files["/detail.epub"] = "book";
+  card.files["/detail.epub.bookmarks"] = "keep";
+  auto& library = offlineLibrary();
+  DetailRequest request;
+  request.owner = owner;
+  request.book = {store.index().provenance(), 0};
+  request.request = 44;
+  request.operation = 1;
+  ASSERT_EQ(library.detailAction(request), CommandStatus::Accepted);
+  workLocalLibrary();
+  auto detail = library.detailCore();
+  ASSERT_TRUE(detail.canOpen);
+  ASSERT_TRUE(detail.canStatus);
+  ASSERT_TRUE(detail.canRemove);
+  auto command = [&](DetailAction action) {
+    request.action = action;
+    request.revision = detail.revision;
+    request.token = detail.token;
+    ++request.operation;
+    const auto events = card.events.size();
+    EXPECT_EQ(library.detailAction(request), CommandStatus::Accepted);
+    EXPECT_EQ(card.events.size(), events);
+    workLocalLibrary();
+    detail = library.detailCore();
+  };
+  command(DetailAction::MarkRead);
+  EXPECT_EQ(detail.scene, DetailScene::Status);
+  EXPECT_EQ(adapter.status.status, ReadingStatus::Finished);
+  EXPECT_TRUE(libraryStatusHeld());
+  command(DetailAction::Undo);
+  EXPECT_EQ(detail.scene, DetailScene::Local);
+  EXPECT_EQ(adapter.status.status, ReadingStatus::Reading);
+  EXPECT_FALSE(libraryStatusHeld());
+  command(DetailAction::MarkRead);
+  command(DetailAction::MarkUnread);
+  EXPECT_EQ(detail.scene, DetailScene::Status);
+  EXPECT_EQ(detail.status, QueryShow::Unread);
+  EXPECT_EQ(adapter.status.status, ReadingStatus::Unread);
+  adapter.status.failApply = true;
+  command(DetailAction::Undo);
+  EXPECT_EQ(detail.scene, DetailScene::StatusError);
+  EXPECT_TRUE(libraryStatusHeld());
+  adapter.status.failApply = false;
+  command(DetailAction::Retry);
+  EXPECT_EQ(detail.scene, DetailScene::Local);
+  EXPECT_FALSE(libraryStatusHeld());
+  EXPECT_EQ(adapter.status.status, ReadingStatus::Finished);
+  command(DetailAction::PreviewRemoval);
+  ASSERT_EQ(detail.scene, DetailScene::Remove);
+  ASSERT_NE(detail.token, 0);
+  command(DetailAction::Remove);
+  ASSERT_EQ(detail.scene, DetailScene::Removed);
+  EXPECT_FALSE(Storage.exists("/detail.epub"));
+  EXPECT_EQ(card.files.at("/detail.epub.bookmarks"), "keep");
+  library.retireBookDetail(request.request);
+  workLocalLibrary();
+  for (const auto& [path, bytes] : card.files) EXPECT_FALSE(path.ends_with(".payload"));
+  EXPECT_EQ(card.files.at("/detail.epub.bookmarks"), "keep");
+  leaveLocalLibrary();
+  publishAccountView({});
+  bindBookFileAccess({});
+}
+}  // namespace

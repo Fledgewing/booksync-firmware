@@ -40,6 +40,6 @@ void drawFocus(const GfxRenderer& renderer, Rect bounds, BookSyncStyle::FocusKin
 
 void draw(const GfxRenderer& renderer, const Layout& layout, const char* const* labels, int primaryIndex = -1,
           int selectedIndex = -1, int fontId = 0, Appearance appearance = Appearance::Standard, bool touch = true,
-          BookSyncStyle::ActionKind kind = BookSyncStyle::ActionKind::Screen);
+          BookSyncStyle::ActionKind kind = BookSyncStyle::ActionKind::Screen, int radiusOverride = -1);
 
 }  // namespace TouchActionButtons

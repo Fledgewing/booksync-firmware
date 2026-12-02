@@ -202,7 +202,19 @@ void ReaderActivity::onEnter() {
   }
 
   if (initialBookPath.empty()) {
-    goToLibrary();  // Start from root when entering via Browse
+    if (openObserver.completed) {
+      openObserver.report(ReaderOpenResult::Missing);
+      onGoBack();
+    } else {
+      goToLibrary();  // Start from root when entering via Browse
+    }
+    return;
+  }
+
+  if (openObserver.completed && !Storage.exists(initialBookPath.c_str())) {
+    LOG_ERR("READER", "Requested book file is missing");
+    openObserver.report(ReaderOpenResult::Missing);
+    onGoBack();
     return;
   }
 
@@ -211,6 +223,7 @@ void ReaderActivity::onEnter() {
 
   if (isImagePreviewFile(initialBookPath)) {
     GUI.drawPopup(renderer, tr(STR_LOADING));
+    openObserver.report(ReaderOpenResult::Opened);
     onGoToBmpViewer(initialBookPath);
     return;
   }
@@ -219,24 +232,33 @@ void ReaderActivity::onEnter() {
   if (isXtcFile(initialBookPath)) {
     auto xtc = loadXtc(initialBookPath);
     if (!xtc) {
+      openObserver.report(Storage.exists(initialBookPath.c_str()) ? ReaderOpenResult::Failed
+                                                                  : ReaderOpenResult::Missing);
       onGoBack();
       return;
     }
+    openObserver.report(ReaderOpenResult::Opened);
     onGoToXtcReader(std::move(xtc));
   } else if (isTxtFile(initialBookPath)) {
     auto txt = loadTxt(initialBookPath);
     if (!txt) {
+      openObserver.report(Storage.exists(initialBookPath.c_str()) ? ReaderOpenResult::Failed
+                                                                  : ReaderOpenResult::Missing);
       onGoBack();
       return;
     }
+    openObserver.report(ReaderOpenResult::Opened);
     onGoToTxtReader(std::move(txt));
   } else {
     auto result = loadEpub(initialBookPath);
     if (!result.epub) {
-      queueEpubOpenAlert(result.failure);
+      if (!openObserver.completed) queueEpubOpenAlert(result.failure);
+      openObserver.report(Storage.exists(initialBookPath.c_str()) ? ReaderOpenResult::Failed
+                                                                  : ReaderOpenResult::Missing);
       onGoBack();
       return;
     }
+    openObserver.report(ReaderOpenResult::Opened);
     onGoToEpubReader(std::move(result.epub), std::move(result.readerSettings));
   }
 }

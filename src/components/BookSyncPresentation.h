@@ -68,6 +68,8 @@ void text(const GfxRenderer& renderer, const Frame& frame, Rect container, const
           bool centered = false, bool black = true, bool reinforce = false);
 int paragraph(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label,
               Type type = Type::Body);
+// Detail bookline uses shared serif/sans faces at 22/16px, without new assets.
+void detailText(const GfxRenderer&, const Frame&, Rect, const char*, int pixels, bool centered);
 int paragraphHeight(const GfxRenderer& renderer, const Frame& frame, int width, const char* label,
                     Type type = Type::Body);
 // Surface headers use the plain Back link; branded account headers keep the capsule.
@@ -104,7 +106,7 @@ enum class ActionAlignment : uint8_t { DeviceDefault, Centered };
 // Per-screen label correction; zero preserves the shared baseline and all outlines.
 void actionPills(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
                  const char* const* labels, int primary, int focused,
-                 ActionAlignment alignment = ActionAlignment::DeviceDefault, int labelOffsetY = 0, bool specimenFocus = false);
+                 ActionAlignment alignment = ActionAlignment::DeviceDefault, int labelOffsetY = 0, bool specimenFocus = false, bool reinforceLabel = false, int radiusOverride = -1);
 void drawActions(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
                  const char* const* labels, int primary, int focused,
                  ActionAlignment alignment = ActionAlignment::DeviceDefault, bool specimenFocus = false);

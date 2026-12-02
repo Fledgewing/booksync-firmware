@@ -10,6 +10,7 @@
 #include "booksync/interface/Delivery.h"
 #include "booksync/interface/FontAssets.h"
 #include "booksync/interface/Models.h"
+#include "booksync/interface/NativeOpen.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/interface/ReaderTools.h"
 #include "booksync/interface/SettingsControls.h"
@@ -120,6 +121,8 @@ void publishUpgradeState(bool pending, bool recovery, bool (*dismiss)());
 // Main-loop composition root borrows frozen F39 values; clear before owner
 // release. The existing capture owner remains the only sync writer.
 bool bindHomeCollectionSources(const LibraryWidgetInput*, ListsWidgetSource, ReadingScope);
+bool takeBookDetailRequest(BookKey&);
+bool takeDetailSeriesRequest(std::array<char, 64>&);
 bool takeCatalogRequest();
 bool takeCatalogAccountRequest();
 bool localLibraryActive();
@@ -148,4 +151,6 @@ void invalidateLocalCapture();
 bool takeCatalogBrowseRequest(CatalogRoute& route);
 bool takeSourceBrowseRequest(WindowSource& source);
 bool takeIndexedOpenRequest(std::string& path);
+// Main-loop native route completion; stale/account-retired requests are ignored.
+void publishIndexedOpenResult(NativeOpenResult);
 }  // namespace booksync

@@ -33,6 +33,7 @@
 #include "../../test/simulator/ActivationScenario.h"
 #include "../../test/simulator/BatterySourceScenario.h"
 #include "../../test/simulator/BatteryWidgetScenario.h"
+#include "../../test/simulator/BookDetailScenario.h"
 #include "../../test/simulator/BookListProjectionScenario.h"
 #include "../../test/simulator/BookListScenario.h"
 #include "../../test/simulator/BuddyWidgetScenario.h"
@@ -12338,6 +12339,7 @@ void runSimulatorSmokeTestTick() {
   if (reminderUiScenario::tick()) return;
   if (presentationKitScenario::tick()) return;
   if (timeWidgetScenario::tick()) return;
+  if (detailSurfaceScenario::tick()) return;
   if (catalogSurfaceScenario::tick()) return;
   if (seriesSurfaceScenario::tick()) return;
   if (upgradeNoticeScenario::tick()) return;
