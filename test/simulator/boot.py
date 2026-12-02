@@ -21,6 +21,9 @@ out = root / 'reports' / profile
 out.mkdir(parents=True, exist_ok=True)
 env = os.environ.copy()
 env['BOOKSYNC_CI_CAPTURE'] = '1'
+# Independent retained navigation/reader fixtures start after optional setup.
+# The dedicated Recovery scenario bypasses this real-service acknowledgement.
+env['BOOKSYNC_CI_POST_SETUP'] = '1'
 env['SDL_VIDEODRIVER'] = 'dummy'
 env['SDL_AUDIODRIVER'] = 'dummy'
 env['CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES'] = str(out / 'captures')

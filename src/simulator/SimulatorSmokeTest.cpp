@@ -12296,6 +12296,20 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  // Recovery owns its own first-run/news assertions. Other full-corpus fixtures
+  // explicitly opt into starting after setup through the real service.
+  if (recoveryScenario::tick()) return;
+  if (std::getenv("BOOKSYNC_CI_POST_SETUP")) {
+    if (booksync::homeLibrary().recoveryNoticePending()) {
+      if (!booksync::simulator::acknowledgeRecoveryNoticesForFixture()) {
+        LOG_ERR("SMOKE", "Cannot acknowledge optional recovery fixture notices");
+        std::fflush(nullptr);
+        std::_Exit(2);
+      }
+      return;
+    }
+    if (activityManager.isCurrentActivityNamed("Recovery")) return;
+  }
 #if BOOKSYNC_OWNED_SETTINGS_LEAVES
   if (aboutSettingsScenario::tick()) return;
 #endif
@@ -12310,7 +12324,6 @@ void runSimulatorSmokeTestTick() {
   if (settingsSecurityScenario::tick()) return;
   if (homeMenuScenario::tick()) return;
   if (liveCatalogScenario::tick()) return;
-  if (recoveryScenario::tick()) return;
   if (largeTextScenario::tick()) return;
   if (smallTextScenario::tick()) return;
   if (smartScopeScenario::tick()) return;
