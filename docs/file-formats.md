@@ -3376,3 +3376,18 @@ server catalog summary after metadata enumeration and are accepted only when
 its book count agrees. The existing index manifest publishes rows and trailer
 as one generation. Readers retain v2/v3 support; their totals are unknown until
 the next successful sync. No EPUB cache format changes.
+
+## BookSync settings generation (version 1)
+
+`/.booksync/settings-generation` is a 16-byte little-endian envelope: magic
+`0x31534742` (u32), version `1` (u32), nonzero generation (u32), and
+`magic XOR version XOR generation` (u32). FilePublish uses `.tmp` and `.bak`
+siblings, validates the whole envelope, and never selects staging. Missing selector
+means generation zero and legacy `home-layout.json`/`reminders` paths. A nonzero
+generation selects `/.booksync/settings-XXXXXXXX-home-layout.json` and
+`/.booksync/settings-XXXXXXXX-reminders`, with lowercase eight-digit hex generation
+and normal `.tmp`/`.bak` siblings. It governs only Home/widgets/options and reminders.
+Reset chooses fresh missing paths and atomically publishes their shared selector;
+missing-file defaults apply to both. Prior generations are retained, never pruned
+by reset. No native preferences, reading/cache data, identity, upgrade/import or
+pending journal format is changed. Unknown/damaged selectors are retained.

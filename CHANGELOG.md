@@ -3,6 +3,9 @@
 ### Added
 
 - BookSync supports manual native server account sign-in, saved-session checking and refresh, expiry and retry through its Library adapter. Passwords are transient; sessions use the existing credential store. Back rejects late results. Phone approval awaits a supported issuer contract.
+- Reset BookSync settings restores Home widgets/options and reminders together, with confirmation, retry and failure states. Native reading/device preferences, PIN, files, original upgrade records, unsent changes, sign-ins, Wi-Fi and pairing are preserved.
+
+- BookSync Settings offers Saved changes, capacity warnings, reconciliation status and an older-software warning on X4 Pro, Classic and X3. Counts come from validated journals, review uses the existing sync owner, and full queues keep unconfirmed work and access to saved books.
 
 - BookSync sync checks verified local EPUB copies for same-edition updates while reading is closed. Replacement keeps native progress, bookmarks, highlights and settings at the original path, with offline rollback recovery after interruption.
 - BookSync Library sync runs on its network worker after choosing the service and saving credentials, with Wi-Fi, manual Sync and bounded periodic triggers. It retains the saved catalog offline and scopes new native statistics, annotations and state to their original account. Remote positions are retained pending reader integration; finish delivery remains disabled pending its native intent and apply ports.
@@ -39,6 +42,7 @@
 - BookSync Series uses regular count-entry digits and medium-weight grouped book captions, while retaining bold row titles and queue totals.
 
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
+- Retain the complete header Back control across all saved-change and settings-reset states on each device profile.
 
 - BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
 - BookSync Library and Series use the approved icons, synthetic artwork, light-gray modal dimming, centered actions and Cancel focus; canceled queue rows remain plain.
@@ -47,6 +51,7 @@
 - Account paragraphs retain the approved wrapping on wider X3 canvases, keeping status rows and actions at their intended positions.
 
 - Account screens follow the shared typography's title/body/action margins and correct the docked keyboard divider and button-keyboard focus offsets.
+- BookSync saved-change and reset screens use the shared heading/body/action spacing, the intended button focus surrounds, and native gray queue separators.
 
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 

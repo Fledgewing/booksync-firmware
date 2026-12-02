@@ -10,8 +10,8 @@ enum class LayoutSource { Current, Backup, Default };
 class LayoutStore {
  public:
   LayoutStore(PublishPaths paths, const char* deviceClass, Layout::SpanValidator spans = nullptr,
-              void* context = nullptr)
-      : paths_(paths), device_(deviceClass), spans_(spans), context_(context) {}
+              void* context = nullptr, bool ownedSettings = false)
+      : paths_(paths), device_(deviceClass), spans_(spans), context_(context), ownedSettings_(ownedSettings) {}
   LayoutSource load();
   bool save(LayoutInput input);
   LayoutEditStatus edit(LayoutEditor& editor, LayoutEdit request);
@@ -27,6 +27,7 @@ class LayoutStore {
   const char* selected_ = nullptr;
   Layout::SpanValidator spans_;
   void* context_;
+  bool ownedSettings_ = false;
   Layout validator_{};
   char copy_[128]{};
   static bool validateFile(FsFile&, void*);

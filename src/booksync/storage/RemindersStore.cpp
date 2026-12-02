@@ -4,6 +4,8 @@
 #include <Logging.h>
 
 #include <cstring>
+
+#include "SettingsGeneration.h"
 namespace booksync::storage {
 namespace {
 constexpr uint32_t Magic = 0x524d5342, Version = 1, Payload = 2482, Bytes = Payload + 16;
@@ -141,6 +143,7 @@ bool RemindersStore::read(FsFile& file, ReminderData* data) {
   }
   return c.ok && c.hash == checksum;
 }
+bool RemindersStore::selectOwned() { return ownedSettings().paths(SettingsFile::Reminders, paths_); }
 ReminderStorage RemindersStore::load(ReminderData& data) {
   if (!Storage.ready()) {
     LOG_ERR("BSR", "Reminder storage unavailable");

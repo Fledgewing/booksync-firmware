@@ -6,6 +6,7 @@ those inputs CI uses a socket fixture, still linking production HAL/SDK framing.
 These probes cover typed wire operations; F46c2 covers Library runtime ownership.
 """
 from pathlib import Path
+import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -16,12 +17,21 @@ import tempfile
 import threading
 
 root = Path(__file__).resolve().parents[2]
-profile = sys.argv[1]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('profile', choices=('host', 'simulator-X3', 'x4-pro-simulator', 'x4-classic-simulator'))
+parser.add_argument('--program', type=Path)
+parser.add_argument('--out', type=Path)
+args = parser.parse_args()
+profile = args.profile
 if profile not in ('host', 'simulator-X3', 'x4-pro-simulator', 'x4-classic-simulator'):
     raise SystemExit('Unrecognized simulator profile')
 out = Path(os.environ.get('BOOKSYNC_PHASE_OUT', root / 'reports' / ('host-phase' if profile == 'host' else profile)))
 host_build = Path(os.environ.get('BOOKSYNC_HOST_BUILD', root / 'build/host'))
 program = host_build / 'host/phase_http/BookSyncHostPhaseE2E' if profile == 'host' else root / '.pio/build' / profile / 'program'
+if args.program:
+    program = args.program.resolve()
+if args.out:
+    out = args.out.resolve()
 out.mkdir(parents=True, exist_ok=True)
 external = bool(os.environ.get('BOOKSYNC_PHASE_ORIGIN'))
 user = os.environ.get('BOOKSYNC_PHASE_USER', 'synthetic-user')

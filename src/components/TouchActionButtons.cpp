@@ -83,20 +83,23 @@ void draw(const GfxRenderer& renderer, const Layout& layout, const char* const* 
       continue;
     }
     const bool filled = touch && static_cast<int>(i) == primaryIndex;
+    const bool rounded = appearance == Appearance::Rounded || appearance == Appearance::RoundedSpecimen;
+    const bool text = appearance == Appearance::Text || appearance == Appearance::TextSpecimen;
     const bool surface = kind == BookSyncStyle::ActionKind::Surface;
-    const int radius = appearance == Appearance::Rounded
+    const int radius = rounded
                            ? (surface ? BookSyncStyle::surfaceActionRadius : button.height / 2) : 0;
     const int border = surface ? BookSyncStyle::surfaceActionBorder : BookSyncStyle::actionBorder;
     if (filled) renderer.fillRoundedRect(button.x, button.y, button.width, button.height, radius, Color::Black);
     renderer.drawRoundedRect(button.x, button.y, button.width, button.height, border, radius, true);
     if (branded && !touch && selected)
       drawFocus(renderer, button, surface ? BookSyncStyle::FocusKind::SurfaceAction : BookSyncStyle::FocusKind::Action,
-                radius, appearance == Appearance::Text);
+                radius, text);
+
     const char* label = labels[i] != nullptr ? labels[i] : "";
     const EpdFontFamily::Style style = EpdFontFamily::BOLD;
     const int textWidth = renderer.getTextWidth(fontId, label, style);
     const int textY = button.y + (button.height - renderer.getLineHeight(fontId)) / 2;
-    const int textX = appearance == Appearance::Text ? button.x + 12 : button.x + (button.width - textWidth) / 2;
+    const int textX = text ? button.x + 12 : button.x + (button.width - textWidth) / 2;
     renderer.beginTextClip(button.x + 6, button.y + 2, button.width - 12, button.height - 4);
     renderer.drawText(fontId, textX, textY, label, !filled, style);
     renderer.endTextClip();

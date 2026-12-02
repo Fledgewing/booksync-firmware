@@ -100,8 +100,8 @@ enum class ActionAlignment : uint8_t { DeviceDefault, Centered };
 // Per-screen label correction; zero preserves the shared baseline and all outlines.
 void actionPills(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
                  const char* const* labels, int primary, int focused,
-                 ActionAlignment alignment = ActionAlignment::DeviceDefault, int labelOffsetY = 0);
+                 ActionAlignment alignment = ActionAlignment::DeviceDefault, int labelOffsetY = 0, bool specimenFocus = false);
 void drawActions(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
                  const char* const* labels, int primary, int focused,
-                 ActionAlignment alignment = ActionAlignment::DeviceDefault);
+                 ActionAlignment alignment = ActionAlignment::DeviceDefault, bool specimenFocus = false);
 }  // namespace BookSyncPresentation

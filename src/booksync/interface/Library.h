@@ -3,6 +3,7 @@
 #include "Capabilities.h"
 #include "Commands.h"
 #include "Models.h"
+#include "booksync/interface/SavedChanges.h"
 #include "booksync/interface/AccountForm.h"
 #include "booksync/interface/AccountView.h"
 #include "booksync/interface/Achievements.h"
@@ -52,6 +53,8 @@ class Library {
   virtual ReminderPresentation remindersPresentation(ReminderClaim) const { return {}; }
   virtual void remindersActivity(ReminderActivity) {}
   virtual ReminderAuthorization remindersAuthorize(ReminderClaim) { return {}; }
+  virtual SavedChangesView savedChanges() const { return {}; }
+  virtual CommandStatus savedChangesAction(SavedChangesRequest) { return CommandStatus::Unavailable; }
   virtual Snapshot snapshot() const = 0;
   virtual SleepView sleepView() const { return {}; }
   virtual void readPersonalWidgets(PersonalWidgetBatch& out) const { out.clear(); }

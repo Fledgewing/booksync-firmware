@@ -13,6 +13,7 @@
 #include "../../../lib/hal/HalSyncNetwork.h"
 #include "LibraryAccount.h"
 #include "NetworkPhase.h"
+#include "SavedChangesRuntime.h"
 #include "SyncRuntime.h"
 #include "Upgrade.h"
 #include "Worker.h"
@@ -100,6 +101,7 @@ SyncCompletion poll(void*) {
   catalog.reset();
   if (!networkAdmission().finish()) return SyncCompletion::Pending;
   active = false;
+  savedChangesSyncSettled(publication.confirmedChanges);
   // Cache adoption is serialized here after all clients/files have closed.
   // No worker ever calls a Library publisher or retained consumer.
   LOG_INF("BSS", "Library sync settled: result=%u catalog=%u", unsigned(result), publication.catalog);

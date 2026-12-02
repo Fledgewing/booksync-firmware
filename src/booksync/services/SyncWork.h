@@ -19,6 +19,7 @@ struct SyncWorkRequest {
 enum class SyncWorkResult : uint8_t { Complete, More, Unavailable };
 struct SyncPublication {
   std::array<char, 129> server{}, account{};
+  uint32_t confirmedChanges = 0;  // Outgoing records durably retired by this admitted worker.
   bool catalog = false;
   uint64_t lastCheckUtc = 0;
   storage::ScopeView scope() const { return {server.data(), account.data()}; }

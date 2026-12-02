@@ -27,7 +27,7 @@ struct Layout {
   const Rect* data() const { return buttons; }
 };
 
-enum class Appearance : uint8_t { Standard, Rounded, Text };
+enum class Appearance : uint8_t { Standard, Rounded, Text, RoundedSpecimen, TextSpecimen };
 
 Layout horizontal(Rect container, uint8_t count, int gap = kDefaultGap);
 Layout vertical(Rect container, uint8_t count, int buttonHeight = kDefaultHeight, int gap = kDefaultGap);
