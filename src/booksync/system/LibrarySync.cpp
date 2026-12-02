@@ -170,7 +170,8 @@ void initializeLibrarySync(Account& value, ServerAdapter& service) {
   bindLibraryAcquisition(&acquisition);
   bindBookFileAccess({[](const char* path) {
                         return networkAdmission().busy() ? !networkAdmission().isReading()
-                                                         : !activityManager.hasOpenBookPath(path);
+                                                         : !(adapter && adapter->copyProtected(path)) &&
+                                                               !activityManager.hasOpenBookPath(path);
                       },
                       HalSyncNetwork::entropy, wallClock, []() { return !networkAdmission().busy(); }});
 }

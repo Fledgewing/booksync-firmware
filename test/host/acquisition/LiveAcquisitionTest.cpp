@@ -283,6 +283,21 @@ TEST_F(LiveAcquisitionTest, RecoveredPausedJobIsPublishedAndExactStartResumesIt)
   EXPECT_EQ(done.state, DownloadState::Complete);
   EXPECT_EQ(http.binaries, 1u);
 }
+TEST_F(LiveAcquisitionTest, PausedLinkDescriptorStillProtectsItsReservedPath) {
+  ASSERT_EQ(run({nullptr,[](void*,DownloadStatus status){if(status.state==DownloadState::Linking)card.readOnly=true;},nullptr}).state,DownloadState::Linking);
+  card.readOnly=false;
+  std::string path;
+  for(const auto& [name,bytes]:card.files) if(name.ends_with(".epub")) path=name;
+  ASSERT_FALSE(path.empty());EXPECT_TRUE(copies.reservesFile(path.c_str()));EXPECT_FALSE(copies.reservesFile("/other.epub"));
+  ASSERT_TRUE(admission.finish());card.restart();ASSERT_TRUE(copies.recover(request.owner));EXPECT_TRUE(copies.reservesFile(path.c_str()));
+}
+TEST_F(LiveAcquisitionTest, UnknownCopyRecoveryProtectsFilesUntilAuthorityIsRestored) {
+  ASSERT_TRUE(admission.finish());
+  card.files["/.booksync/copy.journal"] = "corrupt";
+  LiveCopies unknown;
+  EXPECT_FALSE(unknown.recover(request.owner));
+  EXPECT_TRUE(unknown.reservesFile("/book.epub"));
+}
 }  // namespace
 namespace booksync {
 Admission& networkAdmission() { return admission; }

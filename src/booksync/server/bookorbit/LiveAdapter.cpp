@@ -132,6 +132,9 @@ bool LiveAdapter::recoveredDownload(storage::ScopeView scope, const CatalogRow& 
                                     uint8_t& ordinal) const {
   return copies_ && copies_->recovered(scope, row, out, ordinal);
 }
+bool LiveAdapter::copyProtected(const char* path) const {
+  return copyFactory_ && (!copies_ || copies_->reservesFile(path));
+}
 bool LiveAdapter::localCopyClaim(storage::ScopeView scope, const CatalogRow& row, storage::IndexRecord& out) {
   return copies_ && copies_->claim(scope, row, out);
 }

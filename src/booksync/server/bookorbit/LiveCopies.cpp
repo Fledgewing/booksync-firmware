@@ -233,6 +233,12 @@ bool LiveCopies::recovered(storage::ScopeView scope, const CatalogRow& row, Down
   }
   return false;
 }
+bool LiveCopies::reservesFile(const char* path) const {
+  if (!ready_) return true;  // Unknown/corrupt retained job cannot authorize removal.
+  const auto status = jobs_.status(owner_);
+  return path && status.id && status.state != DownloadState::Complete && status.state != DownloadState::Missing &&
+         !std::strcmp(path, jobs_.selection().path.data());
+}
 bool LiveCopies::claim(storage::ScopeView scope, const CatalogRow& row, storage::IndexRecord& out) {
   if (!bookWriterIdle()) return false;
   struct Workspace {

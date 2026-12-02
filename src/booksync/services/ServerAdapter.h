@@ -80,6 +80,7 @@ class ServerAdapter : public AuthAdapter {
   virtual bool recoveredDownload(storage::ScopeView, const CatalogRow&, DownloadStatus&, uint8_t&) const {
     return false;
   }
+  virtual bool copyProtected(const char*) const { return false; }
   virtual bool localCopyClaim(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) { return false; }
   virtual bool resolveCopy(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) { return false; }
   virtual DownloadStatus acquire(Account&, const SyncWorkRequest&, const AcquisitionRequest&, AcquisitionObserver) {
