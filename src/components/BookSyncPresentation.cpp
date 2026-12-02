@@ -365,7 +365,7 @@ void headerAction(const GfxRenderer& r, const Frame& f, const char* label, bool 
 void backLink(const GfxRenderer& r, const Frame& f) {
   char label[128];
   std::snprintf(label, sizeof(label), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-  text(r, f, f.backLink(), label, Type::Caption);
+  text(r, f, f.backLink(), label, Type::Caption, false, true, true);
 }
 void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const char* iconLabel, bool pageTitle,
             const char* backOverride, bool backEnabled, bool disabledBadge) {

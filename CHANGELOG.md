@@ -11,7 +11,7 @@
 
 ### Fixed
 
-- BookSync outlined and filled action labels share the heavier ink weight on every profile; compact pills retain readable label stems.
+- BookSync outlined and filled action labels share the heavier ink weight on every profile; compact pills and plain Back actions retain readable label stems.
 
 - Pro primary action labels use heavier ink for better contrast.
 
