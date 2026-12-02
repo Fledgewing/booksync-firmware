@@ -23,6 +23,8 @@
 
 ### Fixed
 
+- Saved Wi-Fi joins allow the same 15-second association window as manual joins.
+
 - On PSRAM-equipped readers, Tailscale software packets and socket receive buffers preserve the internal RAM needed by Wi-Fi during Library refresh.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.

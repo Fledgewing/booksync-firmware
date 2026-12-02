@@ -32,3 +32,9 @@ target_link_libraries(PacketMemoryTest PRIVATE GTest::gtest_main)
 gtest_discover_tests(PacketMemoryTest)
 
 add_test(NAME PacketSourceContract COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/packet_source_test.py)
+
+add_executable(NetworkSequenceTest NetworkSequenceTest.cpp
+  ${REPO_ROOT}/src/booksync/system/Admission.cpp ${REPO_ROOT}/tailnet/shim/TailnetNetPhase.cpp)
+target_include_directories(NetworkSequenceTest PRIVATE network_stubs ${REPO_ROOT} ${REPO_ROOT}/src ${REPO_ROOT}/tailnet/shim)
+target_link_libraries(NetworkSequenceTest PRIVATE GTest::gtest_main)
+gtest_discover_tests(NetworkSequenceTest)
