@@ -27,6 +27,9 @@ def main():
             fit = cover.evaluate('''element => {
                 const size = 14;
                 element.style.fontSize = `${size}px`;
+                // The 2px border remains the guard; use its full inner width
+                // so LANTERN stays a whole word at the readable minimum.
+                element.style.paddingLeft = element.style.paddingRight = '0px';
                 element.style.lineHeight = '1.2';
                 const style = getComputedStyle(element);
                 const width = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
@@ -45,10 +48,10 @@ def main():
                 }
                 element.replaceChildren(...lines.flatMap((line, i) =>
                     i ? [document.createElement('br'), document.createTextNode(line)] : [document.createTextNode(line)]));
-                return {size, width, inkWidth: Math.max(...lines.map(line => canvas.measureText(line).width)), lines};
+                return {size: parseFloat(getComputedStyle(element).fontSize), width, inkWidth: Math.max(...lines.map(line => canvas.measureText(line).width)), lines};
             }''')
             assert fit['size'] >= 14, fit
-            assert ''.join(fit['lines']) == 'THELANTERNROOM', fit
+            assert fit['lines'] == ['THE', 'LANTERN', 'ROOM'], fit
             assert fit['inkWidth'] <= fit['width'], fit
             # Check actual DOM text rectangles too, rather than trusting only
             # advance widths (glyph ink may extend beyond their advances).
