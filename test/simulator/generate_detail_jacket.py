@@ -22,23 +22,33 @@ def main():
             page.goto(args.mockup.resolve().as_uri())
             page.add_style_tag(content='.frame{zoom:1}')
             cover = page.locator('#detail-local .pro .cover')
-            # The specimen overflows LANTERN. Keep its explicit line breaks,
-            # but step the face down until every complete line fits the padding.
+            # A jacket must stay readable at its final native size. Preserve
+            # the full title by wrapping words, never by shrinking the font.
             fit = cover.evaluate('''element => {
+                const size = 14;
+                element.style.fontSize = `${size}px`;
+                element.style.lineHeight = '1.2';
                 const style = getComputedStyle(element);
                 const width = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
                 const canvas = document.createElement('canvas').getContext('2d');
-                const lines = element.innerText.split('\\n');
-                let size = parseFloat(style.fontSize);
-                const measure = () => {
-                    canvas.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
-                    return Math.max(...lines.map(line => canvas.measureText(line).width));
-                };
-                while (size > 1 && measure() > width) --size;
-                element.style.fontSize = `${size}px`;
-                return {size, width, inkWidth: measure(), lines};
+                canvas.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
+                const lines = [];
+                for (const word of element.innerText.split(/\\s+/)) {
+                    let line = '';
+                    for (const letter of word) {
+                        if (line && canvas.measureText(line + letter).width > width) {
+                            lines.push(line); line = '';
+                        }
+                        line += letter;
+                    }
+                    if (line) lines.push(line);
+                }
+                element.replaceChildren(...lines.flatMap((line, i) =>
+                    i ? [document.createElement('br'), document.createTextNode(line)] : [document.createTextNode(line)]));
+                return {size, width, inkWidth: Math.max(...lines.map(line => canvas.measureText(line).width)), lines};
             }''')
-            assert fit['lines'] == ['THE', 'LANTERN', 'ROOM'], fit
+            assert fit['size'] >= 14, fit
+            assert ''.join(fit['lines']) == 'THELANTERNROOM', fit
             assert fit['inkWidth'] <= fit['width'], fit
             # Check actual DOM text rectangles too, rather than trusting only
             # advance widths (glyph ink may extend beyond their advances).

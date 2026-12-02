@@ -18,6 +18,8 @@
 
 ### Fixed
 
+- Book details synthetic jacket text wraps at a readable minimum size instead of shrinking.
+
 - Book details preview artwork keeps the complete jacket title inside its border.
 
 - Book details reuse Library transfer commands, expose bounded metadata paging and distinguish missing files from native reader open failures.
