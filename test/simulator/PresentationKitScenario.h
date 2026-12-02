@@ -191,6 +191,11 @@ inline bool tick() {
   kit::pill(renderer, f, weightBox, "Filter");
   if (density(Rect{weightBox.x + 12, weightBox.y + 7, weightBox.width - 24,
                    weightBox.height - 14}, true) / 0.397728f < 0.8f) std::_Exit(75);
+  weightFrame();
+  renderer.clearScreen();
+  kit::keyboardKey(renderer, f, weightBox, "H");
+  if (density(Rect{weightBox.x + 12, weightBox.y + 7, weightBox.width - 24,
+                   weightBox.height - 14}, true) / 0.488637f < 0.8f) std::_Exit(76);
   const char* notice = "No eligible books after this position. Nothing will wrap to the beginning.";
   const auto sf = kit::surfaceFrame(renderer, f.touch, f.textDevice);
   const auto dialog = kit::dialogBounds(renderer, sf, notice);

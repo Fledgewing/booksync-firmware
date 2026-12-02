@@ -90,6 +90,9 @@
 - Reject unreadable saved credentials instead of displaying or retaining binary password data; re-enter the affected login.
 
 - Account host validation uses registered test commands for standalone and fixture-driven programs, and reports known conditional coverage without hiding new skips or failures.
+
+- Connections keyboard labels use the shared heavier key-label ink.
+
 - Private pairing retains its large, unobscured low-error-correction QR, with a readable sign-in caption below the tile and clear of Check.
 
 - Saved Wi-Fi joins allow the same 15-second association window as manual joins.
@@ -103,6 +106,11 @@
 
 - X4 Pro and Classic prepare Cover sleep artwork when opening a book, then use only that saved artwork at sleep, with the native default when it is missing or damaged; X3 keeps native sleep.
 - BookSync Library sync stops after a rejected sign-in, asks for sign-in again, and backs off for one minute after server throttling. Further books and phases share the same stop condition. Rejected credentials stay blocked across restart until they change.
+
+
+- BookSync outlined and filled action labels share the heavier ink weight on every profile; compact pills, keyboard labels and plain Back actions retain readable label stems.
+
+- Pro primary action labels use heavier ink for better contrast.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 - Account sign-in validation runs the complete host suite, including saved-credential and device-index integrations.

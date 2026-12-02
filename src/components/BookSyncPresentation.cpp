@@ -414,7 +414,7 @@ int paragraphHeight(const GfxRenderer& r, const Frame& f, int width, const char*
 void keyboardKey(const GfxRenderer& r, const Frame& f, Rect key, const char* label, bool focused, KeySymbol symbol) {
   r.drawRoundedRect(key.x, key.y, key.width, key.height, focused ? 2 : 1, f.unit(5), true);
   if (symbol == KeySymbol::None) {
-    text(r, f, key, label, Type::Caption, true);
+    text(r, f, key, label, Type::Caption, true, true, true);
     return;
   }
   const int x = key.x + key.width / 2, y = key.y + key.height / 2;
@@ -525,7 +525,7 @@ void headerAction(const GfxRenderer& r, const Frame& f, const char* label, bool 
 void backLink(const GfxRenderer& r, const Frame& f) {
   char label[128];
   std::snprintf(label, sizeof(label), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-  text(r, f, f.backLink(), label, Type::Caption);
+  text(r, f, f.backLink(), label, Type::Caption, false, true, true);
 }
 void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const char* iconLabel, bool pageTitle,
             const char* backOverride, bool backEnabled, bool disabledBadge) {

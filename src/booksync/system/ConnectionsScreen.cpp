@@ -636,7 +636,7 @@ class ConnectionsActivity final : public Activity {
             renderer.drawLine(cx - 2, cy + 3, cx + 4, cy - 3);
           }
         } else
-          kit::text(renderer, f, r, i == 27 ? " " : label, kit::Type::Caption, true);
+          kit::text(renderer, f, r, i == 27 ? " " : label, kit::Type::Caption, true, true, true);
 #ifdef SIMULATOR
         targets[i + 10] = r;
 #endif

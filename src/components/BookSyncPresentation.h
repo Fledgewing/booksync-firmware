@@ -84,7 +84,7 @@ void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen,
 // compose outline with their existing wrapped labels; pill uses the kit value face.
 void outline(const GfxRenderer& renderer, const Frame& frame, Rect bounds, bool focused = false, bool rounded = true);
 void pill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false);
-// Approved erase/confirm keyboard symbols, independent of font glyph coverage.
+// Shared keyboard text and symbols retain bounded, profile-aware rendering.
 enum class KeySymbol : uint8_t { None, Erase, Accept };
 void keyboardKey(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false,
                  KeySymbol symbol = KeySymbol::None);
