@@ -86,26 +86,34 @@ AuthError Account::acceptLogin(CredentialCapture& input, DeliveryTicket expected
   const auto result = restore ? adapter.restoreLogin(input, authorization) : adapter.authenticate(input);
   if (result.error != AuthError::None) return result.error;
   if (!result.owner) return AuthError::InvalidResponse;
+  if (input.kind() == LoginKind::Account) return adoptStagedAccount(result, expected);
   // Even reauthentication of the same owner retires all old result tickets.
   ++state.ticket.epoch;
-  if (input.kind() == LoginKind::Account) {
-    state.accountOwner = result.owner;
-    state.signedIn = true;
-    if (state.syncOrigin != LoginOrigin::User)
-      setConnector(LoginKind::Sync, result.syncOwner, result.syncOwner ? LoginOrigin::Account : LoginOrigin::None);
-    if (state.acquisitionOrigin != LoginOrigin::User)
-      setConnector(LoginKind::Acquisition, result.acquisitionOwner,
-                   result.acquisitionOwner ? LoginOrigin::Account : LoginOrigin::None);
-  } else {
-    setConnector(input.kind(), result.owner, LoginOrigin::User);
-  }
+  setConnector(input.kind(), result.owner, LoginOrigin::User);
+  publishOwner();
+  return AuthError::None;
+}
+AuthError Account::adoptStagedAccount(AuthResult verified, DeliveryTicket expected) {
+  if (!current(expected)) return AuthError::Stale;
+  if (state.ticket.epoch == std::numeric_limits<uint64_t>::max()) return AuthError::Exhausted;
+  if (!adapter.authCapabilities().account) return AuthError::Unsupported;
+  if (verified.error != AuthError::None) return verified.error;
+  if (!verified.owner) return AuthError::InvalidResponse;
+  ++state.ticket.epoch;
+  state.accountOwner = verified.owner;
+  state.signedIn = true;
+  if (state.syncOrigin != LoginOrigin::User)
+    setConnector(LoginKind::Sync, verified.syncOwner, verified.syncOwner ? LoginOrigin::Account : LoginOrigin::None);
+  if (state.acquisitionOrigin != LoginOrigin::User)
+    setConnector(LoginKind::Acquisition, verified.acquisitionOwner,
+                 verified.acquisitionOwner ? LoginOrigin::Account : LoginOrigin::None);
   publishOwner();
   return AuthError::None;
 }
 AuthError Account::signOut(DeliveryTicket expected) {
   if (!current(expected)) return AuthError::Stale;
   // Clear locally even at epoch exhaustion. Admission then remains closed forever.
-  adapter.clearAuth();
+  if (!adapter.revokeAccount()) return AuthError::Unavailable;
   state.signedIn = false;
   state.accountOwner = 0;
   if (state.syncOrigin == LoginOrigin::Account) setConnector(LoginKind::Sync, 0, LoginOrigin::None);

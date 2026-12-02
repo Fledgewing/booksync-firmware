@@ -12,6 +12,8 @@ struct AccountView {
   uint8_t service = 0, selectedService = 0;
   bool available = false, signedIn = false;
   bool accountSupported = false, syncSupported = false, catalogSupported = false;
+  // Display availability: supported signed-in account or independent connector.
+  // Workers separately check credential readiness; this grants no transport login.
   bool syncReady = false, catalogReady = false;
 };
 struct ServiceSelection {

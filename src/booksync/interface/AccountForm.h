@@ -17,6 +17,7 @@ struct AccountFormView {
   // Form IDs never repeat; revisions increase for every visible publication.
   uint64_t form = 0, revision = 0;
   AccountScene scene = AccountScene::Out;
+  bool phoneSupported = false;
   // Service-validated public approval link only; never a session credential.
   std::array<char, 256> link{};
 };

@@ -29,6 +29,7 @@ class Fixture final : public Library {
     ++writes;
     if (request.action == AccountAction::Begin) {
       formClosed = false;
+      formValue.phoneSupported = true;
       formValue.form++;
       formValue.account = value;
       formValue.origin = value.ticket;
@@ -193,7 +194,42 @@ inline bool formTick() {
   }
   if (f == 356) {
     if (closedPaints != accountFormPaints() || closedReads != fixture.reads) std::_Exit(32);
-    LOG_INF("BSA", "BookSync F37b PASS: 14 captures, picker navigation, 2 closures, 0 paint work");
+    fixture.formValue.scene = AccountScene::Manual;
+    ++fixture.formValue.revision;
+    showAccountForm(renderer, mappedInputManager, fixture);
+  }
+  // The compact approval grid must still offer the complete SDK credential
+  // keyboard. Exercise the real held-period input path on touch and buttons.
+  static unsigned long heldAt = 0;
+  static unsigned releasedAt = 0;
+  if (!touchForm && f >= 364 && f <= 396) key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+  if (f == 400) {
+    int x = 0, y = 0;
+    if (accountFormControlCenter(35, x, y)) std::_Exit(38);  // beyond the compact grid
+    heldAt = millis();
+#if CROSSINK_APP_CAP_TOUCH
+    if (touchForm) {
+      if (!accountFormControlCenter(33, x, y)) std::_Exit(39);
+      mappedInputManager.simulatorInjectTouchDown(x, y);
+    } else
+#endif
+      mappedInputManager.simulatorInjectPress(MappedInputManager::Button::Confirm);
+  }
+  if (heldAt && !releasedAt && millis() - heldAt >= 650) {
+#if CROSSINK_APP_CAP_TOUCH
+    if (touchForm) {
+      int x = 0, y = 0;
+      if (!accountFormControlCenter(33, x, y)) std::_Exit(40);
+      mappedInputManager.simulatorInjectTouchRelease(x, y);
+    } else
+#endif
+      key(MappedInputManager::Button::Confirm);
+    releasedAt = f;
+  }
+  if (releasedAt && f >= releasedAt + 4) {
+    int x = 0, y = 0;
+    if (!accountFormControlCenter(35, x, y)) std::_Exit(41);
+    LOG_INF("BSA", "BookSync F37b PASS: 14 captures, picker navigation, 2 closures, 0 paint work, full SDK keys");
     std::_Exit(0);
   }
   return true;

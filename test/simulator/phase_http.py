@@ -19,8 +19,9 @@ root = Path(__file__).resolve().parents[2]
 profile = sys.argv[1]
 if profile not in ('host', 'simulator-X3', 'x4-pro-simulator', 'x4-classic-simulator'):
     raise SystemExit('Unrecognized simulator profile')
-out = root / 'reports' / ('host-phase' if profile == 'host' else profile)
-program = root / 'build/host/host/phase_http/BookSyncHostPhaseE2E' if profile == 'host' else root / '.pio/build' / profile / 'program'
+out = Path(os.environ.get('BOOKSYNC_PHASE_OUT', root / 'reports' / ('host-phase' if profile == 'host' else profile)))
+host_build = Path(os.environ.get('BOOKSYNC_HOST_BUILD', root / 'build/host'))
+program = host_build / 'host/phase_http/BookSyncHostPhaseE2E' if profile == 'host' else root / '.pio/build' / profile / 'program'
 out.mkdir(parents=True, exist_ok=True)
 external = bool(os.environ.get('BOOKSYNC_PHASE_ORIGIN'))
 user = os.environ.get('BOOKSYNC_PHASE_USER', 'synthetic-user')

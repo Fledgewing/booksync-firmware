@@ -10,6 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 CXX = os.environ.get('CXX', 'c++')
+HOST_BUILD = Path(os.environ.get('BOOKSYNC_HOST_BUILD', ROOT / 'build/host')).resolve()
 def forbidden_symbols(objects):
     # Resolve cross-file UI helpers before checking the remaining external edges.
     names = list(map(str, objects))
@@ -60,21 +61,21 @@ with tempfile.TemporaryDirectory(prefix='booksync-contract-') as temp:
     app = temp / 'offline-boot'
     crc = temp / 'native-clipping-crc.o'
     subprocess.run([CXX, '-x', 'c', '-std=c11', '-I' + str(ROOT / 'lib/uzlib/src'), '-c', str(ROOT / 'lib/uzlib/src/uzlib_checksums.c'), '-o', str(crc)], check=True)
-    json_include = ROOT / 'build/host/_deps/arduinojson-src/src'
+    json_include = HOST_BUILD / '_deps/arduinojson-src/src'
     if not (json_include / 'ArduinoJson.h').is_file():
-        cache = ROOT / 'build/host/CMakeCache.txt'
+        cache = HOST_BUILD / 'CMakeCache.txt'
         if not cache.is_file():
-            subprocess.run(['cmake', '-S', str(ROOT / 'test'), '-B', str(ROOT / 'build/host')], check=True, capture_output=True)
+            subprocess.run(['cmake', '-S', str(ROOT / 'test'), '-B', str(HOST_BUILD)], check=True, capture_output=True)
         override = re.search(r'^FETCHCONTENT_SOURCE_DIR_ARDUINOJSON:[^=]+=(.+)$', cache.read_text(), re.M)
         if override:
             json_include = Path(override[1]) / 'src'
     # Service HAL fault stub throws on simulated power cuts; UI above retains -fno-exceptions.
     subprocess.run(common + ['-fexceptions', '-DSIMULATOR', '-Wno-unused-parameter', '-I' + str(ROOT / 'src'), '-I' + str(ROOT / 'test/host/file_publish/stubs'), '-I' + str(ROOT / 'lib/Memory'), '-I' + str(ROOT / 'lib/uzlib/src'), '-I' + str(json_include), str(crc), str(ROOT / 'test/host/booksync_contract.cpp'),
-                   str(ROOT / 'src/booksync/services/Library.cpp'), str(ROOT / 'src/booksync/services/DeviceBridge.cpp'),
+                   str(ROOT / 'src/booksync/services/Library.cpp'), str(ROOT / 'src/booksync/services/AccountSignIn.cpp'), str(ROOT / 'src/booksync/services/DeviceBridge.cpp'),
                    *[str(ROOT / ('src/booksync/' + source)) for source in (
                        'services/Reminders.cpp','services/RemindersFacade.cpp','services/Delivery.cpp','server/bookorbit/LiveAdapter.cpp','server/bookorbit/Catalog.cpp','services/Queries.cpp','storage/ProjectionStore.cpp','services/Account.cpp','server/bookorbit/Auth.cpp','services/DeviceIndex.cpp','services/ReadModel.cpp','services/SdIndexSource.cpp','services/widgets/Today.cpp','services/widgets/Pages.cpp','services/widgets/Week.cpp','services/widgets/Streak.cpp','services/widgets/StatsWorker.cpp','services/ReadingStats.cpp','storage/PageJournal.cpp','services/widgets/Year.cpp','services/widgets/Monthly.cpp','services/widgets/When.cpp','services/widgets/Records.cpp','services/widgets/Goal.cpp','services/widgets/Forecast.cpp','services/NativePersonalSource.cpp','services/SavedNativePassages.cpp','services/PersonalWorker.cpp','services/PersonalReading.cpp','services/Clock.cpp','services/widgets/Clock.cpp','services/widgets/Moon.cpp','services/widgets/Continue.cpp','services/widgets/BookList.cpp','services/widgets/Library.cpp','services/widgets/Lists.cpp','services/widgets/PersonalWidgets.cpp','services/NativeHistory.cpp','services/LayoutEditor.cpp','services/LayoutGeometry.cpp','services/Layout.cpp','storage/LayoutStore.cpp','storage/Index.cpp','storage/FilePublish.cpp','storage/Identity.cpp','storage/LifecycleJournal.cpp','storage/NativeArchive.cpp','reader/Capture.cpp','reader/CaptureBinding.cpp','reader/Locator.cpp','services/DustWorker.cpp','services/DustCapture.cpp','storage/SourceFile.cpp','services/BatteryCapture.cpp','services/BatteryWorker.cpp','services/widgets/Battery.cpp','services/Battery.cpp','storage/BatteryJournal.cpp','services/NativeYearAgo.cpp','server/bookorbit/AchievementSummary.cpp','server/bookorbit/AchievementCache.cpp','services/widgets/Achievements.cpp','services/widgets/AchievementsWorker.cpp','services/widgets/Glyph.cpp','services/widgets/Word.cpp','services/WordWorker.cpp','services/LookupPool.cpp','services/LookupHistorySource.cpp','services/SavedLookupPoolSource.cpp','services/widgets/Buddy.cpp','services/widgets/Highlight.cpp','services/widgets/Sync.cpp','services/widgets/Light.cpp','services/widgets/QuickControls.cpp','services/widgets/NextStop.cpp','reader/ChapterCapture.cpp','reader/IdentityClaim.cpp'
                     )],
-                   str(ROOT / 'src/booksync/server/bookorbit/Factory.cpp'), str(ROOT / 'test/host/live_adapter/OfflineHttp.cpp'), str(obj), *([] if sys.platform == 'darwin' else ['-lcrypto']), '-o', str(app)], check=True)
+                   str(ROOT / 'src/booksync/server/bookorbit/Factory.cpp'), str(ROOT / 'test/host/live_adapter/OfflineHttp.cpp'), str(ROOT / 'test/host/live_adapter/OfflineAccount.cpp'), str(obj), *([] if sys.platform == 'darwin' else ['-lcrypto']), '-o', str(app)], check=True)
     for boot in range(2):
         subprocess.run([str(app)], check=True)
 print('BookSync Library: UI-only compile/link and two offline stub boots PASS')

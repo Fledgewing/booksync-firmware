@@ -2,7 +2,10 @@
 
 #include <Logging.h>
 #include <MD5Builder.h>
+#include <Memory.h>
 #include <ObfuscationUtils.h>
+
+#include <cstring>
 
 namespace {
 // Default sync server URL. crosspoint-sync speaks the full KOSync protocol, so
@@ -20,6 +23,27 @@ constexpr uint8_t CONFIG_VERSION = 3;
 
 void KOReaderCredentialStore::toJson(JsonDocument& doc) const {
   doc["cfgVersion"] = CONFIG_VERSION;
+  if (accountSession) {
+    const auto& s = *accountSession;
+    auto session = doc["accountSession"].to<JsonObject>();
+    session["version"] = 1;
+    session["server"] = s.server.data();
+    session["user"] = s.user.data();
+    const auto wrap = [&](const char* token) {
+      std::string scoped(s.server.data());
+      scoped += '\n';
+      scoped += token;
+      auto encoded = obfuscation::obfuscateToBase64(scoped);
+      for (auto& c : scoped) *static_cast<volatile char*>(&c) = 0;
+      return encoded;
+    };
+    session["access_obf"] = wrap(s.access.data());
+    session["refresh_obf"] = wrap(s.refresh.data());
+    session["accessExpires"] = s.accessExpires.data();
+    session["refreshExpires"] = s.refreshExpires.data();
+    session["sessionId"] = s.sessionId;
+    session["userId"] = s.userId;
+  }
   // Serialize fields directly: public getters lazy-load and saveToFile() already
   // holds the store mutex. Calling a getter here could recursively load while locked.
   doc["username"] = username;
@@ -44,6 +68,54 @@ void KOReaderCredentialStore::toJson(JsonDocument& doc) const {
 }
 
 bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
+  accountSession.reset();
+  accountSessionUnreadable = false;
+  auto saved = doc["accountSession"];
+  if (saved.is<JsonObjectConst>() && saved["version"] == 1) {
+    // <=2048 bytes, present-session lifetime; absent accounts cost one pointer.
+    auto session = makeUniqueNoThrow<AccountSession>();
+    bool valid = bool(session);
+    const auto copy = [&](auto& out, const char* value) {
+      if (!value || std::strlen(value) >= out.size()) return false;
+      std::memcpy(out.data(), value, std::strlen(value));
+      return true;
+    };
+    obfuscation::DecodeStatus accessStatus{}, refreshStatus{};
+    auto accessWrapped = obfuscation::deobfuscateScopedTokenFromBase64(saved["access_obf"] | "", 1537, &accessStatus);
+    auto refreshWrapped = obfuscation::deobfuscateScopedTokenFromBase64(saved["refresh_obf"] | "", 769, &refreshStatus);
+    const std::string_view origin = saved["server"] | "";
+    const auto unwrap = [&](const std::string& wrapped) -> std::string_view {
+      if (wrapped.size() <= origin.size() || wrapped.compare(0, origin.size(), origin) ||
+          wrapped[origin.size()] != '\n')
+        return {};
+      return std::string_view(wrapped).substr(origin.size() + 1);
+    };
+    const auto access = unwrap(accessWrapped), refresh = unwrap(refreshWrapped);
+    if (valid) {
+      valid = accessStatus == obfuscation::DecodeStatus::VALIDATED &&
+              refreshStatus == obfuscation::DecodeStatus::VALIDATED && !access.empty() && !refresh.empty() &&
+              access.find_first_of(std::string_view("\r\n\0", 3)) == access.npos &&
+              refresh.find_first_of(std::string_view("\r\n\0", 3)) == refresh.npos &&
+              copy(session->server, saved["server"] | "") && session->server[0] &&
+              copy(session->user, saved["user"] | "") && session->user[0] &&
+              copy(session->access, accessWrapped.c_str() + origin.size() + 1) &&
+              copy(session->refresh, refreshWrapped.c_str() + origin.size() + 1) &&
+              copy(session->accessExpires, saved["accessExpires"] | "") &&
+              copy(session->refreshExpires, saved["refreshExpires"] | "");
+      session->sessionId = saved["sessionId"] | uint64_t(0);
+      session->userId = saved["userId"] | uint64_t(0);
+      valid = valid && session->sessionId && session->userId;
+    }
+    for (auto& c : accessWrapped) *static_cast<volatile char*>(&c) = 0;
+    for (auto& c : refreshWrapped) *static_cast<volatile char*>(&c) = 0;
+    if (valid)
+      accountSession = std::move(session);
+    else {
+      accountSessionUnreadable = true;
+      LOG_ERR("KRS", "Account session unavailable or unreadable");
+    }
+  }
+  if (!saved.isNull() && !accountSession) accountSessionUnreadable = true;
   std::string user = doc["username"] | "";
 
   bool needsResave = false;
@@ -121,12 +193,12 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
     needsResave = true;
   }
 
-  if (needsResave) {
+  if (needsResave && !accountSessionUnreadable) {
     LOG_DBG("KRS", "Resaving KOReader credentials to update format");
     requestResave();
   }
 
-  return true;
+  return !accountSessionUnreadable;
 }
 
 void KOReaderCredentialStore::setCredentials(const std::string& user, const std::string& pass) {
@@ -255,4 +327,31 @@ bool KOReaderCredentialStore::setCustomHeader(size_t index, const std::string& n
   }
   customHeaders[index] = {name, name.empty() ? std::string{} : value};
   return true;
+}
+
+bool KOReaderCredentialStore::commitAccountSession(std::unique_ptr<AccountSession>& candidate) {
+  ensureLoaded();
+  std::lock_guard<std::mutex> lock(storeMutex);
+  if (accountSessionUnreadable) return false;
+  auto previous = std::move(accountSession);
+  accountSession = std::move(candidate);
+  JsonDocument doc;
+  toJson(doc);
+  if (writeDocToFile(getFilePath(), doc)) return true;
+  candidate = std::move(accountSession);
+  accountSession = std::move(previous);
+  LOG_ERR("KRS", "Account session checkpoint failed");
+  return false;
+}
+
+bool KOReaderCredentialStore::saveToFile() const {
+  ensureLoaded();
+  std::lock_guard<std::mutex> lock(storeMutex);
+  if (accountSessionUnreadable) {
+    LOG_ERR("KRS", "Unreadable credential store preserved");
+    return false;
+  }
+  JsonDocument doc;
+  toJson(doc);
+  return writeDocToFile(getFilePath(), doc);
 }

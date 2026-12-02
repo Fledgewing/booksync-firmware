@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -133,6 +134,26 @@ class NativeWritersRetired(unittest.TestCase):
             subprocess.run(['c++', str(source), '-o', str(base / 'probe')], check=True)
             for profile in ('default', 'x4-classic'):
                 guard.check(base / 'probe', environment=profile)
+
+
+class C6FinalFrames(unittest.TestCase):
+    def test_staged_auth_frames_keep_the_existing_512_byte_limit(self):
+        sys.path.insert(0, str(ROOT / 'tools/ci'))
+        from retired_writers import annotation_stack_usage
+        with tempfile.TemporaryDirectory() as directory:
+            build = Path(directory)
+            evidence = build / 'firmware.elf.ltrans0.su'
+            providers = ''.join(f'/repo/src/booksync/server/bookorbit/{name}:1:1:provider\t128\tstatic\n'
+                                for name in ('AnnotationNativeSD.cpp', 'AnnotationWorkspaceSD.cpp'))
+            for source in ('services/Account.cpp', 'services/AccountSignIn.cpp', 'system/LibraryAccount.cpp',
+                           'server/bookorbit/AccountPassword.cpp', 'server/bookorbit/AccountHttp.cpp'):
+                with self.subTest(source=source):
+                    record = f'/repo/src/booksync/{source}:1:1:account\t{{size}}\tstatic\n'
+                    evidence.write_text(providers + record.format(size=512))
+                    annotation_stack_usage(build)
+                    evidence.write_text(providers + record.format(size=513))
+                    with self.assertRaisesRegex(RuntimeError, '512-byte gate'):
+                        annotation_stack_usage(build)
 
 
 if __name__ == '__main__':

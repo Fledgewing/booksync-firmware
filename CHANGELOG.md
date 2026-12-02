@@ -2,6 +2,8 @@
 
 ### Added
 
+- BookSync supports manual native server account sign-in, saved-session checking and refresh, expiry and retry through its Library adapter. Passwords are transient; sessions use the existing credential store. Back rejects late results. Phone approval awaits a supported issuer contract.
+
 - BookSync sync checks verified local EPUB copies for same-edition updates while reading is closed. Replacement keeps native progress, bookmarks, highlights and settings at the original path, with offline rollback recovery after interruption.
 - BookSync Library sync runs on its network worker after choosing the service and saving credentials, with Wi-Fi, manual Sync and bounded periodic triggers. It retains the saved catalog offline and scopes new native statistics, annotations and state to their original account. Remote positions are retained pending reader integration; finish delivery remains disabled pending its native intent and apply ports.
 
@@ -11,7 +13,14 @@
 
 ### Fixed
 
+- Keep valid saved account sessions readable after restart while rejecting undecodable credentials and unvalidated session envelopes.
+
+- Reject unreadable saved credentials instead of displaying or retaining binary password data; re-enter the affected login.
+
+- Account host validation uses registered test commands for standalone and fixture-driven programs, and reports known conditional coverage without hiding new skips or failures.
+
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
+- Account sign-in validation runs the complete host suite, including saved-credential and device-index integrations.
 
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
 
@@ -20,10 +29,16 @@
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
 
 - BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
+- Account paragraphs retain the approved wrapping on wider X3 canvases, keeping status rows and actions at their intended positions.
+
+- Account screens follow the shared typography's title/body/action margins and correct the docked keyboard divider and button-keyboard focus offsets.
 
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+- Account screens use button navigation hints on Classic/X3, the approved manual keyboard grid, and the approved expiration copy. Busy-state review captures wait for the live signing-in screen.
+
+- Signed-in Library accounts show Sync and Catalog as available when the server adapter supports them, while preserving separate connector authorization.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.

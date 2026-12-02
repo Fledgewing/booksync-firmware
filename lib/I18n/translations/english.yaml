@@ -1826,3 +1826,5 @@ STR_HOME_ROUTE_SAVED: "Saved snapshot"
 STR_HOME_ROUTE_UNAVAILABLE: "Could not refresh"
 STR_HOME_ROUTE_ABOUT_MINUTES_FORMAT: "About %lu min"
 STR_HOME_ROUTE_ABOUT_HOURS_FORMAT: "About %lu h"
+
+STR_ACCOUNT_SESSION_EXPIRED_BODY: "Your saved sign-in has expired. Sign in again to your server."

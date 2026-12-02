@@ -60,6 +60,44 @@ class CredentialsTest : public testing::Test {
   }
 };
 }  // namespace
+// Independently create a modern envelope containing synthetic binary garbage.
+// This models a bad legacy decode subsequently checkpointed by an ordinary save.
+std::string binaryCredentialFixture() {
+  std::string plain = std::string("S2-") + char(0xff) + char(1) + "dummy";
+  uint32_t hash = 2166136261u;
+  for (auto b : key) hash = (hash ^ b) * 16777619u;
+  for (auto b : plain) hash = (hash ^ static_cast<uint8_t>(b)) * 16777619u;
+  std::string bytes = "CPV1";
+  for (unsigned i = 0; i < 4; ++i) bytes += char(hash >> (8 * i));
+  bytes += plain;
+  for (size_t i = 0; i < bytes.size(); ++i) bytes[i] ^= key[i % 6];
+  constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string encoded;
+  for (size_t i = 0; i < bytes.size(); i += 3) {
+    const unsigned value = (unsigned(static_cast<uint8_t>(bytes[i])) << 16) |
+                          (i + 1 < bytes.size() ? unsigned(static_cast<uint8_t>(bytes[i + 1])) << 8 : 0) |
+                          (i + 2 < bytes.size() ? static_cast<uint8_t>(bytes[i + 2]) : 0);
+    encoded += alphabet[(value >> 18) & 63];
+    encoded += alphabet[(value >> 12) & 63];
+    encoded += i + 1 < bytes.size() ? alphabet[(value >> 6) & 63] : '=';
+    encoded += i + 2 < bytes.size() ? alphabet[value & 63] : '=';
+  }
+  return "{\"username\":\"dummy-user\",\"serverUrl\":\"synthetic-origin\",\"password_obf\":\"" + encoded + "\"}";
+}
+TEST_F(CredentialsTest, ValidatedBinaryPasswordNeverBecomesRetainedLogin) {
+  const auto raw = binaryCredentialFixture();
+  seed(raw);
+  EXPECT_NE(importer->stage(CredentialFamily::LibrarySync, "/legacy", paths), ImportResult::Imported);
+  EXPECT_FALSE(card.files.count(paths.current));
+  EXPECT_TRUE(card.files.at("/legacy") == raw);  // No credential bytes in failure output.
+  Transport transport;
+  server::Auth adapter(transport);
+  Account account(adapter);
+  EXPECT_NE(importer->restore(CredentialFamily::LibrarySync, paths, account), ImportResult::Restored);
+  EXPECT_FALSE(account.snapshot().syncReady);
+  EXPECT_EQ(transport.network, 0u);
+  EXPECT_EQ(transport.restores, 0u);
+}
 TEST_F(CredentialsTest, F03EmptyOriginRetainedAndNeverBecomesWebLogin) {
   seed(fixture("bookorbit.json"));
   ASSERT_EQ(importer->stage(CredentialFamily::LibrarySync, "/legacy", paths), ImportResult::Imported);

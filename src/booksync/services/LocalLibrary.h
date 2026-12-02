@@ -12,6 +12,10 @@
 #include "booksync/services/widgets/Collections.h"
 #include "booksync/storage/Identity.h"
 namespace booksync {
+class AccountSignIn;
+// Borrowed main-loop controller. Unbind only after its admitted worker joins.
+void bindLibraryAccountSignIn(AccountSignIn*, uint32_t (*monotonicMs)());
+
 struct LibrarySyncPorts {
   void* context = nullptr;
   bool (*select)(void*, uint8_t) = nullptr;
