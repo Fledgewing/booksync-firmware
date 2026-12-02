@@ -40,3 +40,11 @@ if(NOT APPLE)
   target_link_libraries(BookSyncPersonalLibraryTest PRIVATE OpenSSL::Crypto)
 endif()
 gtest_discover_tests(BookSyncPersonalLibraryTest)
+
+# Reusing Index's production sources also requires its host include/capability
+# closure; otherwise standalone Home verification cannot compile Library.cpp.
+get_target_property(personal_library_includes BookSyncIndexTest INCLUDE_DIRECTORIES)
+target_include_directories(BookSyncPersonalLibraryTest BEFORE PRIVATE ${personal_library_includes})
+get_target_property(personal_library_definitions BookSyncIndexTest COMPILE_DEFINITIONS)
+target_compile_definitions(BookSyncPersonalLibraryTest PRIVATE ${personal_library_definitions})
+set_source_files_properties(${REPO_ROOT}/src/booksync/services/Library.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
