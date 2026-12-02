@@ -1,6 +1,109 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Included in the existing reader-friend harness; never a production UI path.
+// Preview every approved specimen through native drawing. Recommended and
+// optional-extra rows are renderer previews until Library has their producers.
+static bool sleepScenesTick() {
+  const char* output = std::getenv("BOOKSYNC_SLEEP_CAPTURES");
+  if (!output) return false;
+  RenderLock lock;
+  const auto capture = [output](const char* name) {
+    const auto path = std::filesystem::path(output) / (std::string(name) + ".pgm");
+    FILE* image = std::fopen(path.c_str(), "wb");
+    if (!image) std::_Exit(2);
+    const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
+    std::fprintf(image, "P5\n%d %d\n255\n", width, height);
+    for (int y = 0; y < height; ++y)
+      for (int x = 0; x < width; ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
+    std::fclose(image);
+  };
+  SETTINGS.pluginsEnabled = 0;
+  SETTINGS.sleepScreen = CrossPointSettings::COVER;
+  SETTINGS.sleepScreenCoverMode = CrossPointSettings::FIT;
+  SETTINGS.sleepScreenCoverFilter = CrossPointSettings::BLACK_AND_WHITE;
+  SETTINGS.quickResumeSleepScreen = CrossPointSettings::QUICK_RESUME_NEVER;
+  renderer.setOrientation(GfxRenderer::Portrait);
+  SleepActivity screen(renderer, mappedInputManager, false, "/Books/Synthetic.epub");
+#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP
+  for (const char* scene :
+       {"current", "recommended", "missing", "fallback", "bar", "two-line", "top", "bottom", "left", "right"}) {
+    renderer.clearScreen();
+    if (!std::strcmp(scene, "fallback")) {
+      screen.renderDefaultSleepScreen();
+    } else if (!std::strcmp(scene, "missing")) {
+      BookSyncPresentation::sleepMissing(renderer, tr(STR_BOOKSYNC_SLEEP_COVERS_NOT_READY),
+                                         tr(STR_BOOKSYNC_SLEEP_NEXT_SYNC));
+    } else {
+      booksync::SleepExtras extras;
+      const bool bar = !std::strcmp(scene, "bar"), two = !std::strcmp(scene, "two-line");
+      if (bar || two)
+        extras.style = booksync::SleepExtraStyle::Bar;
+      else if (!std::strcmp(scene, "top"))
+        extras.style = booksync::SleepExtraStyle::Top;
+      else if (!std::strcmp(scene, "bottom"))
+        extras.style = booksync::SleepExtraStyle::Bottom;
+      else if (!std::strcmp(scene, "left"))
+        extras.style = booksync::SleepExtraStyle::Left;
+      else if (!std::strcmp(scene, "right"))
+        extras.style = booksync::SleepExtraStyle::Right;
+      std::snprintf(extras.text.data(), extras.text.size(), "%s",
+                    bar   ? "Please return to the reading room"
+                    : two ? "Please return this reader to the reading room after use…"
+                          : "A little more quiet");
+      extras.batteryKnown = true;
+      extras.batteryPercent = 82;
+      auto file = Storage.open((std::string("/art-") + scene + ".bmp").c_str(), O_RDONLY);
+      Bitmap bitmap(file);
+      SleepActivity fixture(renderer, mappedInputManager, std::string("/Books/Synthetic.epub"), extras);
+      if (!file || bitmap.parseHeaders() != BmpReaderError::Ok || !fixture.renderBitmapSleepScreen(bitmap))
+        std::_Exit(3);
+      file.close();
+      if (renderer.getOrientation() != GfxRenderer::Portrait) std::_Exit(4);
+    }
+    capture(scene);
+  }
+#else
+  screen.renderDefaultSleepScreen();
+  capture("x3");
+  booksync::SleepExtras extras;
+  extras.style = booksync::SleepExtraStyle::Bar;
+  extras.batteryKnown = true;
+  extras.batteryPercent = 82;
+  if (BookSyncPresentation::sleepExtras(renderer, extras) != 0) std::_Exit(5);
+#endif
+  // Actual Cover entry with a missing cache must fall back without creating it.
+#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP
+  screen.onEnter();
+  capture("current-missing");
+  if (!screen.hasMonochromeFrame()) std::_Exit(6);
+  Epub cached("/Books/Synthetic.epub", "/.crosspoint");
+  Storage.mkdir(cached.getCachePath().c_str());
+  const auto cachedPath = cached.getCoverBmpPath();
+  auto source = Storage.open("/entry-current.bmp", O_RDONLY);
+  auto destination = Storage.open(cachedPath.c_str(), O_WRONLY | O_CREAT | O_TRUNC);
+  if (!source || !destination) std::_Exit(7);
+  uint8_t chunk[128];
+  while (source.available()) {
+    const int n = source.read(chunk, sizeof(chunk));
+    if (n <= 0 || destination.write(chunk, n) != size_t(n)) std::_Exit(8);
+  }
+  source.close();
+  destination.close();
+  screen.onEnter();
+  capture("current-entry");
+  auto broken = Storage.open(cachedPath.c_str(), O_WRONLY | O_TRUNC);
+  if (!broken || broken.write("bad", 3) != 3) std::_Exit(9);
+  broken.close();
+  screen.onEnter();
+  capture("current-corrupt");
+  Storage.remove(cachedPath.c_str());
+#endif
+  LOG_INF("SLEEPTEST", "BookSync sleep scenes PASS: no controls or focus, orientation restored, X3 native");
+  std::fflush(nullptr);
+  std::_Exit(0);
+}
+
 static bool sleepScenarioTick() {
+  if (sleepScenesTick()) return true;
   const char* mode = std::getenv("BOOKSYNC_SLEEP_SCENARIO");
   if (!mode) return false;
   using namespace booksync;
@@ -25,7 +128,13 @@ static bool sleepScenarioTick() {
         finish(false, "cold boot did not preserve native Home/crash ownership");
       activityManager.goToReader("/Books/Synthetic.epub", true);
     } else if (!resuming) {
+#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP
+      SETTINGS.sleepScreen = CrossPointSettings::COVER;
+      SETTINGS.sleepScreenCoverMode = CrossPointSettings::FIT;
+      SETTINGS.sleepScreenCoverFilter = CrossPointSettings::BLACK_AND_WHITE;
+#else
       SETTINGS.sleepScreen = CrossPointSettings::BLANK;
+#endif
       activityManager.goToReader("/Books/Synthetic.epub", true);
     }
     ++phase;
@@ -46,6 +155,10 @@ static bool sleepScenarioTick() {
                  !homeLibrary().sleepView().captured,
              "reboot resumes native anchor with no old sleep ownership");
     }
+#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP
+    if (SleepCoverAssets::cachedCoverPathFor("/Books/Synthetic.epub", false).empty())
+      finish(false, "current cover was not prepared before entering the reader");
+#endif
     if (phase == 1) {
       reader.pageTurn(true, "sleep_fixture");
       ++phase;

@@ -3285,6 +3285,11 @@ GfxRenderer::TextVerticalBounds GfxRenderer::getScaledTextInkBounds(int fontId, 
 
 int GfxRenderer::drawScaledCodepoint(int fontId, const uint32_t cp, const EpdFontFamily::Style style, const int x,
                                      const int baselineY, int scale256, const bool pixelState) const {
+  return drawScaledCodepoint(fontId, cp, style, x, baselineY, scale256, pixelState, false);
+}
+
+int GfxRenderer::drawScaledCodepoint(int fontId, const uint32_t cp, const EpdFontFamily::Style style, const int x,
+                                     const int baselineY, int scale256, const bool pixelState, const bool monochromeMask) const {
   const auto size = bitmapTextSize(fontId);
   fontId = size.sourceId;
   scale256 = size.scale(scale256);
@@ -3325,7 +3330,7 @@ int GfxRenderer::drawScaledCodepoint(int fontId, const uint32_t cp, const EpdFon
     return ((bitmap[pos >> 3] >> (7 - (pos & 7))) & 1) ? 3 : 0;
   };
 
-  if (renderMode != BW) return advance;
+  if (renderMode != BW && !monochromeMask) return advance;
   const int dstW = (srcW * scale256 + 255) / 256;
   const int dstH = (srcH * scale256 + 255) / 256;
   const int left = x + glyph->left * scale256 / 256;

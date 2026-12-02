@@ -1826,3 +1826,6 @@ STR_HOME_ROUTE_SAVED: "Saved snapshot"
 STR_HOME_ROUTE_UNAVAILABLE: "Could not refresh"
 STR_HOME_ROUTE_ABOUT_MINUTES_FORMAT: "About %lu min"
 STR_HOME_ROUTE_ABOUT_HOURS_FORMAT: "About %lu h"
+
+STR_BOOKSYNC_SLEEP_COVERS_NOT_READY: "Covers not ready"
+STR_BOOKSYNC_SLEEP_NEXT_SYNC: "Saved covers update at your next sync."

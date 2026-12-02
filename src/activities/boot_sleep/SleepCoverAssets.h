@@ -4,14 +4,16 @@
 
 #include <string>
 
+class Epub;
 class GfxRenderer;
 class Txt;
 class Xtc;
 
 namespace SleepCoverAssets {
 
+bool prepareEpub(const Epub& epub, GfxRenderer& renderer);
 bool prepareXtc(const Xtc& xtc);
-bool prepareTxt(const Txt& txt);
+bool prepareTxt(const Txt& txt, ImageToneProfile toneProfile = ImageToneProfile::Legacy);
 bool prepareFullCoverForPath(const std::string& bookPath, bool cropped, const GfxRenderer* renderer = nullptr,
                              ImageToneProfile toneProfile = ImageToneProfile::Legacy);
 bool prepareMinimalCoverForPath(const std::string& bookPath, const GfxRenderer& renderer, bool statsSleep = false);

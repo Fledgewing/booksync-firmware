@@ -309,3 +309,36 @@ TEST(ScaledFallback, MatchesDrawingFromTheOwningFont) {
   }
 }
 }  // namespace
+
+TEST(ScaledSleepMask, OptInReplaysIdenticalMonochromeInkWithoutChangingGrayMode) {
+  fakeheap::reset(false);
+  const uint8_t pixels[] = {0xff, 0x80};
+  const EpdGlyph glyph{3, 3, 48, 0, 3, 0, 0};
+  const EpdUnicodeInterval interval{'A', 'A', 0};
+  EpdFontData data{};
+  data.bitmap = pixels;
+  data.glyph = &glyph;
+  data.intervals = &interval;
+  data.intervalCount = 1;
+  data.advanceY = 4;
+  data.ascender = 3;
+  EpdFont font(&data);
+  HalDisplay display(80, 80);
+  GfxRenderer renderer(display);
+  renderer.begin();
+  renderer.insertFont(1, EpdFontFamily(&font));
+  renderer.clearScreen();
+  renderer.drawScaledCodepoint(1, 'A', EpdFontFamily::REGULAR, 10, 20, 284);
+  const auto bytes = renderer.getScreenWidth() * renderer.getScreenHeight() / 8;
+  const std::vector<uint8_t> expected(renderer.getFrameBuffer(), renderer.getFrameBuffer() + bytes);
+  for (auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+    renderer.setRenderMode(mode);
+    renderer.clearScreen();
+    renderer.drawScaledCodepoint(1, 'A', EpdFontFamily::REGULAR, 10, 20, 284);
+    EXPECT_TRUE(
+        std::all_of(renderer.getFrameBuffer(), renderer.getFrameBuffer() + bytes, [](uint8_t b) { return b == 255; }));
+    renderer.drawScaledCodepoint(1, 'A', EpdFontFamily::REGULAR, 10, 20, 284, true, true);
+    EXPECT_EQ(renderer.getRenderMode(), mode);
+    EXPECT_TRUE(std::equal(expected.begin(), expected.end(), renderer.getFrameBuffer()));
+  }
+}

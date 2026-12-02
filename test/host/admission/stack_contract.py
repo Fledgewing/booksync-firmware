@@ -51,6 +51,17 @@ class StackContract(unittest.TestCase):
         self.assertIn('return SleepReadiness::Ready', bridge)
         loop = source[source.index('void loop() {'):]
         self.assertLess(loop.index('networkAdmissionTick()'), loop.index('enterDeepSleep(sleepWaitingFromTimeout)'))
+    def test_current_artwork_is_prepared_before_reader_owns_resources(self):
+        source = (ROOT/'src/activities/reader/ReaderActivity.cpp').read_text()
+        flow = source.split('void ReaderActivity::onGoToEpubReader(', 1)[1].split('void ReaderActivity::onGoToBmpViewer', 1)[0]
+        self.assertLess(flow.index('SleepCoverAssets::prepareEpub'), flow.index('make_unique<EpubReaderActivity>'))
+        self.assertIn('#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP', flow)
+        sleep = (ROOT/'src/activities/boot_sleep/SleepActivity.cpp').read_text()
+        self.assertIn('#if !CROSSINK_APP_CAP_BOOKSYNC_SLEEP\n  if (coverBmpPath.empty()', sleep)
+    def test_drain_budget_is_measured_after_durable_local_capture(self):
+        bridge = (ROOT/'src/booksync/system/SleepRuntime.cpp').read_text()
+        self.assertLess(bridge.index('activityManager.prepareForSleep()'), bridge.index('millis()'))
+        self.assertLess(bridge.index('millis()'), bridge.index('coordinator.begin(now'))
     def test_reminder_visibility_pauses_for_the_entire_sleep_attempt(self):
         source = (ROOT/'src/main.cpp').read_text()
         sleep = source.split('void enterDeepSleep(bool fromTimeout) {', 1)[1].split('void setupDisplayAndFonts', 1)[0]

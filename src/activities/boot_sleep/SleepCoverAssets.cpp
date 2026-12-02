@@ -2,6 +2,7 @@
 
 #include <Epub.h>
 #include <FsHelpers.h>
+#include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <Txt.h>
 #include <Xtc.h>
@@ -38,6 +39,21 @@ int readerFontIdForRenderer(const GfxRenderer* renderer) { return renderer ? SET
 
 namespace SleepCoverAssets {
 
+bool prepareEpub(const Epub& epub, GfxRenderer& renderer) {
+  if (!shouldPrepareFullCover()) return true;
+  // Use the already-loaded book before reader sections/fonts own memory. Never
+  // reopen a second reader for the same book or prepare artwork during sleep.
+  const auto orientation = renderer.getOrientation();
+  renderer.setOrientation(GfxRenderer::Portrait);
+  const bool cropped = SETTINGS.sleepScreenCoverMode == CrossPointSettings::CROP;
+  const auto tone = SETTINGS.sleepScreenCoverFilter == CrossPointSettings::NO_FILTER
+                        ? imageToneProfile(renderer.supportsAbsoluteGrayscale())
+                        : ImageToneProfile::Legacy;
+  const bool ready = epub.generateCoverBmp(cropped, &renderer, SETTINGS.getReaderFontId(), tone);
+  renderer.setOrientation(orientation);
+  return ready;
+}
+
 bool prepareXtc(const Xtc& xtc) {
   bool success = true;
   if (shouldPrepareFullCover()) {
@@ -48,11 +64,11 @@ bool prepareXtc(const Xtc& xtc) {
   return success;
 }
 
-bool prepareTxt(const Txt& txt) {
+bool prepareTxt(const Txt& txt, ImageToneProfile toneProfile) {
   if (!shouldPrepareFullCover() && !shouldPrepareMinimalCover() && !shouldPrepareDashboardCover()) {
     return true;
   }
-  return txt.generateCoverBmp();
+  return txt.generateCoverBmp(toneProfile);
 }
 
 bool prepareFullCoverForPath(const std::string& bookPath, const bool cropped, const GfxRenderer* renderer,

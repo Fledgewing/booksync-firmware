@@ -5,6 +5,7 @@
 #include <I18n.h>
 #include <Memory.h>
 
+#include "AppCapabilities.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "Epub.h"
@@ -14,6 +15,7 @@
 #include "TxtReaderActivity.h"
 #include "Xtc.h"
 #include "XtcReaderActivity.h"
+#include "activities/boot_sleep/SleepCoverAssets.h"
 #include "activities/util/BmpViewerActivity.h"
 #include "activities/util/FullScreenMessageActivity.h"
 #include "components/UITheme.h"
@@ -148,6 +150,10 @@ void ReaderActivity::goToLibrary(const std::string& fromBookPath) {
 
 void ReaderActivity::onGoToEpubReader(std::unique_ptr<Epub> epub,
                                       EpubReaderActivity::BookReaderSettingsData readerSettings) {
+#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP
+  if (!SleepCoverAssets::prepareEpub(*epub, renderer))
+    LOG_ERR("SLP", "Current sleep cover not prepared; native fallback remains available");
+#endif
   const auto epubPath = epub->getPath();
   currentBookPath = epubPath;
   // A retained-frame fast refresh is only supplied by the direct sleep-wake
@@ -165,6 +171,10 @@ void ReaderActivity::onGoToBmpViewer(const std::string& path) {
 }
 
 void ReaderActivity::onGoToXtcReader(std::unique_ptr<Xtc> xtc) {
+#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP
+  if (!SleepCoverAssets::prepareXtc(*xtc))
+    LOG_ERR("SLP", "Current XTC sleep cover not prepared; native fallback remains available");
+#endif
   const auto xtcPath = xtc->getPath();
   currentBookPath = xtcPath;
   activityManager.replaceActivity(std::make_unique<XtcReaderActivity>(
@@ -172,6 +182,12 @@ void ReaderActivity::onGoToXtcReader(std::unique_ptr<Xtc> xtc) {
 }
 
 void ReaderActivity::onGoToTxtReader(std::unique_ptr<Txt> txt) {
+#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP
+  const auto tone = SETTINGS.sleepScreenCoverFilter == CrossPointSettings::NO_FILTER
+                        ? imageToneProfile(renderer.supportsAbsoluteGrayscale()) : ImageToneProfile::Legacy;
+  if (!SleepCoverAssets::prepareTxt(*txt, tone))
+    LOG_ERR("SLP", "Current text sleep cover not prepared; native fallback remains available");
+#endif
   const auto txtPath = txt->getPath();
   currentBookPath = txtPath;
   activityManager.replaceActivity(std::make_unique<TxtReaderActivity>(

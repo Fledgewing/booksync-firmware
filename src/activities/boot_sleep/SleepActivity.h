@@ -2,7 +2,9 @@
 #include <string>
 #include <utility>
 
+#include "AppCapabilities.h"
 #include "activities/Activity.h"
+#include "booksync/interface/Sleep.h"
 
 class Bitmap;
 
@@ -16,6 +18,13 @@ class SleepActivity final : public Activity {
         currentBookPath(std::move(currentBookPath)),
         fromTimeout(fromTimeout),
         sleepPopupOrientation(sleepPopupOrientation) {}
+#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP
+  SleepActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string currentBookPath,
+                booksync::SleepExtras extras)
+      : SleepActivity(renderer, mappedInput, false, std::move(currentBookPath)) {
+    sleepExtras = booksync::boundedSleepExtras(extras);
+  }
+#endif
   void onEnter() override;
   void showSleepPopup();
   // Whether this screen is independent of the outgoing activity's saves.
@@ -25,6 +34,7 @@ class SleepActivity final : public Activity {
  private:
 #ifdef SIMULATOR
   friend struct UpstreamFeatureSmokeTest;
+  friend struct EpubReaderCompletionSmokeTest;
 #endif
   void renderDefaultSleepScreen() const;
   void renderCustomSleepScreen() const;
@@ -44,6 +54,11 @@ class SleepActivity final : public Activity {
   void renderLastScreenSleepScreen() const;
   void renderBlankSleepScreen() const;
   void renderOverlaySleepScreen(Bitmap* cover = nullptr) const;
+#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP
+  // Frozen once with the sleep activity; optional preferences have no producer
+  // yet and therefore default off. 244 bytes, no independent allocation.
+  booksync::SleepExtras sleepExtras{};
+#endif
   mutable bool monochromeFrame = false;
   bool canSnapshotOverlayBackground = false;
   bool overlayBackgroundAvailable = false;
