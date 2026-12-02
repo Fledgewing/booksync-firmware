@@ -398,7 +398,14 @@ class SeriesActivity final : public Activity {
     const uint32_t values[] = {plan.total, plan.read, plan.reading};
     const char* labels[] = {tr(STR_SERIES_BOOKS), tr(STR_SERIES_READ), tr(STR_SERIES_READING)};
     for (uint8_t i = 0; i < 3; ++i) {
-      const int x = s.x + seriesScale(16) + i * seriesScale(90);
+      // Scale the two column steps before subtracting to preserve pixel rounding.
+      // The foreground reading counter follows the approved compact spacing.
+      // Keep the dimmed modal backdrop and the retained X3 layout unchanged.
+      const int readingInset =
+          !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && series_.scene() == SeriesScene::Page && i == 2
+              ? seriesScale(90) - seriesScale(82)
+              : 0;
+      const int x = s.x + seriesScale(16) + i * seriesScale(90) - readingInset;
       char n[16];
       std::snprintf(n, sizeof(n), "%lu", static_cast<unsigned long>(values[i]));
       const int width = seriesScale(90);

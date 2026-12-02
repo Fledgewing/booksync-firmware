@@ -7,9 +7,13 @@
 
 ### Changed
 
+- BookSync omits retired native plugin web delivery, OPDS web APIs and unused theme UI from firmware; old theme choices fall back to Lyra while local plugin capture and sleep artwork remain available.
+
 - BookSync Home builds a profile-specific widget registry: X3 retains Continue reading, Book list and Browse within the unchanged firmware reserve; X4 keeps the approved compact widget set. The Home editor offers only built widgets.
 
 ### Fixed
+
+- BookSync download dialogs show selection only in the foreground; X4 Series reading counters use the approved spacing. The starter Home simulator fixture supplies its known six-hour sync result when composed with a Sync tile.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 

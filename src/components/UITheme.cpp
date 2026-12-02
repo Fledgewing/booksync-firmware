@@ -1,5 +1,7 @@
 #include "UITheme.h"
 
+#include <RetiredNativeCapabilities.h>
+
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
@@ -103,6 +105,15 @@ bool UITheme::hasCoverGridHome() {
 }
 
 void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
+#if !CROSSINK_APP_CAP_NATIVE_RETIRED_THEMES
+  const auto retained = RetiredNative::themeOrLyra(type);
+  if (retained != type) {
+    // Normalize the in-memory setting too: layout consumers inspect this field.
+    // The next ordinary settings save persists it, without a boot-time SD write.
+    if (SETTINGS.uiTheme == type) SETTINGS.uiTheme = retained;
+    type = retained;
+  }
+#endif
   if (type == CrossPointSettings::UI_THEME::COVER_GRID && !supportsCoverGrid()) {
     type = CrossPointSettings::UI_THEME::LYRA;
   }
@@ -118,6 +129,7 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
       currentTheme = std::make_unique<LyraTheme>();
       currentMetrics = &LyraMetrics::values;
       break;
+#if CROSSINK_APP_CAP_NATIVE_RETIRED_THEMES
     case CrossPointSettings::UI_THEME::ROUNDEDRAFF:
       LOG_DBG("UI", "Using RoundedRaff theme");
       currentTheme = std::make_unique<RoundedRaffTheme>();
@@ -161,6 +173,8 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
       currentTheme = std::make_unique<DashboardTheme>();
       currentMetrics = &DashboardMetrics::values;
       break;
+#endif
+
     default:
       LOG_ERR("UI", "Unknown theme %d, falling back to Classic", static_cast<int>(type));
       currentTheme = std::make_unique<BaseTheme>();

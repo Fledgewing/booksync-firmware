@@ -1,5 +1,7 @@
 #pragma once
 
+#include <RetiredNativeCapabilities.h>
+
 #include <ArduinoJson.h>
 #include <HalStorage.h>
 #include <WebServer.h>
@@ -151,15 +153,19 @@ class CrossPointWebServer {
     FontUploadState() { buffer.resize(BUFFER_SIZE); }
   } fontUpload;
 
+#if CROSSINK_APP_CAP_NATIVE_OPDS
   // OPDS server handlers
   void handleGetOpdsServers() const;
   void handlePostOpdsServer();
   void handleDeleteOpdsServer();
 
+#endif
+
   // Wi-Fi credential handlers
   void handleGetWifiNetworks() const;
   void handlePostWifiNetwork();
   void handleDeleteWifiNetwork();
+#if CROSSINK_APP_CAP_NATIVE_PLUGIN_HOST
   // Missing or malformed JSON sends a 400 response and returns false.
   bool readJsonBody(JsonDocument& out) const;
   void sendJson(const JsonDocument& doc) const;
@@ -216,12 +222,17 @@ class CrossPointWebServer {
   void handlePluginJobComplete();       // POST /api/plugin-jobs/complete -> executor posts the outcome
   void handlePluginJobStatus();         // GET  /api/plugin-jobs/status   -> external caller polls
 
+#endif
+
   // An outbound transfer blocks the serving task for its whole duration, so
   // the WebSocket server and discovery UDP cannot answer anyone until it
   // finishes; their buffers are worth more as TLS headroom (4.4KB heap floor
   // measured with them resident during a large transfer).
   void suspendTransferServices();
   void resumeTransferServices();
+#if CROSSINK_APP_CAP_NATIVE_PLUGIN_HOST
   void releasePluginRequest();
   void streamFileToClient(HalFile& file) const;
+#endif
+
 };

@@ -44,7 +44,10 @@
 #include "AppVersion.h"
 #include "CrossPointSettings.h"
 #include "FontInstaller.h"
+#if CROSSINK_APP_CAP_NATIVE_OPDS
 #include "OpdsServerStore.h"
+#endif
+
 #include "ProtectedPaths.h"
 #include "QuickActions.h"
 #include "SdCardFontSystem.h"
@@ -57,7 +60,10 @@
 #include "html/FontsPageHtml.generated.h"
 #include "html/HomePageHtml.generated.h"
 #include "html/LogoPng.generated.h"
+#if CROSSINK_APP_CAP_NATIVE_PLUGIN_HOST
 #include "html/PluginHostJs.generated.h"
+#endif
+
 #include "html/SettingsPageHtml.generated.h"
 #include "html/StyleCss.generated.h"
 #include "html/js/jszip_minJs.generated.h"
@@ -462,6 +468,9 @@ void CrossPointWebServer::begin() {
   // Run before WebDAV's catch-all GET handler; never redirect body methods.
   if (apMode) {
     server->addMiddleware([](WebServer& request, Middleware::Callback next) {
+#if !CROSSINK_APP_CAP_NATIVE_PLUGIN_HOST || !CROSSINK_APP_CAP_NATIVE_OPDS
+      if (RetiredNative::isWebPath(request.uri().c_str())) return next();
+#endif
       if ((request.method() != HTTP_GET && request.method() != HTTP_HEAD) ||
           !UrlUtils::isForeignHost(request.header("Host").c_str()))
         return next();
@@ -479,6 +488,7 @@ void CrossPointWebServer::begin() {
   server->on("/style.css", HTTP_GET, [this] { handleStyleCss(); });
   server->on("/logo.png", HTTP_GET, [this] { handleLogo(); });
 
+#if CROSSINK_APP_CAP_NATIVE_PLUGIN_HOST
   server->on("/plugin-host.js", HTTP_GET, [this] {
     server->sendHeader("Content-Encoding", "gzip");
     server->send_P(200, "application/javascript", PluginHostJs, PluginHostJsCompressedSize);
@@ -524,6 +534,8 @@ void CrossPointWebServer::begin() {
         pluginFsUpload.errorStatus = 423;
         pluginFsUpload.error = "file transfer in progress";
       });
+#endif
+
   server->on("/api/status", HTTP_GET, [this] { handleStatus(); });
   server->on("/api/files", HTTP_GET, [this] { handleFileListData(); });
   server->on("/download", HTTP_GET, [this] { handleDownload(); });
@@ -580,6 +592,7 @@ void CrossPointWebServer::begin() {
     if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handleFontDelete();
   });
 
+#if CROSSINK_APP_CAP_NATIVE_OPDS
   // OPDS server endpoints
   server->on("/api/opds", HTTP_GET, [this] { handleGetOpdsServers(); });
   server->on("/api/opds", HTTP_POST, [this] {
@@ -588,6 +601,8 @@ void CrossPointWebServer::begin() {
   server->on("/api/opds/delete", HTTP_POST, [this] {
     if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handleDeleteOpdsServer();
   });
+
+#endif
 
   // Wi-Fi credential endpoints
   server->on("/api/wifi", HTTP_GET, [this] { handleGetWifiNetworks(); });
@@ -673,9 +688,12 @@ void CrossPointWebServer::stop() {
 
   if (upload.file) abortUpload(upload);
   if (fontUpload.file) abortFontUpload();
+#if CROSSINK_APP_CAP_NATIVE_PLUGIN_HOST
   if (pluginFsUpload.file.isOpen()) pluginFsUpload.file.close();
   if (!pluginFsUpload.tmp.empty()) Storage.remove(pluginFsUpload.tmp.c_str());
   pluginFsUpload = PluginFsUploadState{};
+#endif
+
   running = false;  // Set this FIRST to prevent handleClient from using server
 
   LOG_DBG("WEB", "[MEM] Free heap before stop: %d bytes", ESP.getFreeHeap());
@@ -703,7 +721,9 @@ void CrossPointWebServer::stop() {
   delay(10);
 
   server.reset();
+#if CROSSINK_APP_CAP_NATIVE_PLUGIN_HOST
   pluginJobs.reset();
+#endif
 
   // Note: Static upload variables (uploadFileName, uploadPath, uploadError) are declared
   // later in the file and will be cleared when they go out of scope or on next upload
@@ -2129,6 +2149,7 @@ void CrossPointWebServer::handlePostSettings() {
   sdFontSystem.releaseRegistry();
 }
 
+#if CROSSINK_APP_CAP_NATIVE_OPDS
 // ---- OPDS Server API ----
 
 void CrossPointWebServer::handleGetOpdsServers() const {
@@ -2269,6 +2290,8 @@ void CrossPointWebServer::handleDeleteOpdsServer() {
   LOG_DBG("WEB", "Deleted OPDS server at index %d", idx);
   server->send(200, "text/plain", "OK");
 }
+
+#endif
 
 // ---- Wi-Fi Credentials API ----
 
@@ -2933,6 +2956,9 @@ void CrossPointWebServer::resumeTransferServices() {
           (unsigned)ESP.getMaxAllocHeap());
 }
 
+#if CROSSINK_APP_CAP_NATIVE_PLUGIN_HOST
 void CrossPointWebServer::releasePluginRequest() {
   static_cast<CrossPointHttpServer*>(server.get())->releaseRequestArguments();
 }
+
+#endif

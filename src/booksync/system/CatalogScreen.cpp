@@ -188,7 +188,10 @@ class CatalogActivity final : public Activity {
     const auto bounds = presentation().header();
     return bounds.y + bounds.height;
   }
+  bool paintingDialog_ = false;
   bool catalogFocused(uint8_t index) const {
+    // Only the foreground layer owns selection while a dialog is open.
+    if (catalog_->catalogDialog() != CatalogSurface::Dialog::None && !paintingDialog_) return false;
     if (mappedInput.hasTouch() || catalog_->catalogFocus() != index) return false;
     const auto panel = catalog_->catalogPanel();
     return inputFocus_ || catalog_->catalogVisibleRows() || catalog_->catalogDialog() != CatalogSurface::Dialog::None ||
@@ -1134,6 +1137,7 @@ class CatalogActivity final : public Activity {
     if (takeIndexedOpenRequest(path)) activityManager.goToReader(path);
   }
   void paintFrame() {
+    paintingDialog_ = false;
     hitCount_ = 0;
     placeholderCount_ = 0;
     renderer.clearScreen();
@@ -1176,7 +1180,10 @@ class CatalogActivity final : public Activity {
     else
       list();
     paintCatalogFooter();
-    if (catalog_->catalogDialog() != CatalogSurface::Dialog::None) paintCatalogDialog();
+    if (catalog_->catalogDialog() != CatalogSurface::Dialog::None) {
+      paintingDialog_ = true;
+      paintCatalogDialog();
+    }
   }
   void render(RenderLock&&) override {
     if (!catalog_ || !catalog_->catalogLive()) return;
