@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 
+#include "booksync/interface/About.h"
 #include "booksync/interface/CardControls.h"
 #include "booksync/interface/Commands.h"
 #include "booksync/interface/Delivery.h"
@@ -43,6 +44,13 @@ struct SettingsSecurityAccess {
   CommandStatus (*action)(void*, SecurityRequest) = nullptr;
 };
 void bindSettingsSecurityAccess(SettingsSecurityAccess);
+struct AboutAccess {
+  void* context = nullptr;
+  AboutRow (*read)(void*, AboutField) = nullptr;
+  AboutStatus (*status)(void*) = nullptr;
+  bool (*request)(void*, bool) = nullptr;
+};
+void bindAboutAccess(AboutAccess);
 struct SettingsControlAccess {
   void* context = nullptr;
   SettingsControlView (*read)(void*) = nullptr;

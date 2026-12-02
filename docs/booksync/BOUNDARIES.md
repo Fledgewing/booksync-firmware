@@ -61,12 +61,14 @@ verification is for the maintainer: offline boot on each reader, open an existin
 local EPUB, turn pages, return and resume at the saved position; expect the same
 native UI and no BookSync request. No cache reset is needed for this slice.
 
-## Native Settings retirement (2026-12-01)
+## Native Settings retention and migration (2026-12-01)
 
-The approved product direction is to retire the native Settings escape on all
-profiles; there is no permanent S3 exception. The [inventory gate](retire-native-settings.md)
-currently preserves existing runtime routes until useful uncovered rows receive
-a disposition. Owned screens must continue to use bounded BookSync interfaces;
-native About data and calibration I/O belong behind system adapters, not UI
-includes of native activities. No guard exemption or boundary relaxation is
-authorized by this decision.
+0.12 keeps native Settings: S3 retains its escape, and every profile keeps the
+native Settings web routes. The [inventory](retire-native-settings.md) plans
+class-(c) migration for a later release. Owned About publishes bounded cached
+rows and export intents through `Library`; its foreground system adapter owns
+`HalDeviceInfo`/`AppVersion` access and calls the retained support exporter only
+outside painting and the render lock. Calibration uses the existing checked
+Library transaction and HAL adapter. Native catalog entries route to these owned
+screens, so the duplicate native leaf activities are excluded from overlay
+builds. No guard exemption or boundary relaxation is introduced.

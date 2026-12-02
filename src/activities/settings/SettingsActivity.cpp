@@ -14,7 +14,9 @@
 #include <cstring>
 #include <iterator>
 
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
 #include "AboutActivity.h"
+#endif
 #include "AppCapabilities.h"
 #include "AppVersion.h"
 #include "BackupStatsActivity.h"
@@ -35,14 +37,22 @@
 #include "TtfRenderOptionsActivity.h"
 #endif
 #include "AssetDownloadActivity.h"
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
 #include "FrontlightTimePickerActivity.h"
+#endif
 #include "KeyboardLayoutsActivity.h"
 #include "MappedInputManager.h"
 #include "OpdsServerListActivity.h"
 #include "QuickActions.h"
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+#include "booksync/system/AboutScreen.h"
+#include "booksync/system/SettingsControlScreen.h"
+#endif
 #include "QuickActionsActivity.h"
 #include "ReleaseNotesActivity.h"
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
 #include "ScreenCalibrationActivity.h"
+#endif
 #include "SdCardFontSystem.h"
 #include "SdFirmwareUpdateActivity.h"
 #include "SettingsList.h"
@@ -1434,6 +1444,12 @@ void SettingsActivity::toggleCurrentSetting() {
     openSleepTimeoutPicker();
     return;
   }
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+  if (setting.valuePtr == &CrossPointSettings::frontlightScheduleEnabled) {
+    booksync::showDeviceSettings(renderer, mappedInput, booksync::SettingsControlEntry::LightSchedule);
+    return;
+  }
+#endif
   if (setting.value16Ptr == &CrossPointSettings::frontlightScheduleStart ||
       setting.value16Ptr == &CrossPointSettings::frontlightScheduleEnd) {
     openFrontlightScheduleTimePicker(setting.value16Ptr, setting.nameId);
@@ -1524,6 +1540,10 @@ void SettingsActivity::toggleCurrentSetting() {
 
     switch (setting.action) {
       case SettingAction::ScreenCalibration: {
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+        booksync::showDeviceSettings(renderer, mappedInput, booksync::SettingsControlEntry::Calibration);
+        break;
+#else
         auto activity = makeUniqueNoThrow<ScreenCalibrationActivity>(renderer, mappedInput);
         if (!activity) {
           LOG_ERR("SET", "Failed to allocate screen calibration");
@@ -1535,6 +1555,7 @@ void SettingsActivity::toggleCurrentSetting() {
           requestUpdate();
         });
         break;
+#endif
       }
       case SettingAction::ReleaseNotes: {
         auto notes =
@@ -1554,6 +1575,10 @@ void SettingsActivity::toggleCurrentSetting() {
         break;
       }
       case SettingAction::About: {
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+        booksync::showAbout(renderer, mappedInput);
+        break;
+#else
         // The bounded activity owns its snapshot and UI host only while open.
         auto about = makeUniqueNoThrow<AboutActivity>(renderer, mappedInput);
         if (!about) {
@@ -1562,6 +1587,7 @@ void SettingsActivity::toggleCurrentSetting() {
         }
         startActivityForResult(std::move(about), [this](const ActivityResult&) { requestUpdate(); });
         break;
+#endif
       }
       case SettingAction::RemapFrontButtons:
         startActivityForResult(std::make_unique<ButtonRemapActivity>(renderer, mappedInput, false), resultHandler);
@@ -1769,6 +1795,12 @@ void SettingsActivity::openLineHeightPicker() {
 
 void SettingsActivity::openFrontlightScheduleTimePicker(uint16_t CrossPointSettings::* const valuePtr,
                                                         const StrId titleId) {
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+  (void)titleId;
+  booksync::showDeviceSettings(renderer, mappedInput,
+      valuePtr == &CrossPointSettings::frontlightScheduleStart ? booksync::SettingsControlEntry::LightStart
+                                                              : booksync::SettingsControlEntry::LightEnd);
+#else
   const uint16_t storedValue = SETTINGS.*valuePtr;
   startActivityForResult(std::make_unique<FrontlightTimePickerActivity>(renderer, mappedInput, titleId, storedValue),
                          [this, valuePtr](const ActivityResult& result) {
@@ -1778,6 +1810,7 @@ void SettingsActivity::openFrontlightScheduleTimePicker(uint16_t CrossPointSetti
                            }
                            requestUpdate();
                          });
+#endif
 }
 
 void SettingsActivity::openIdleTimeThresholdPicker() {

@@ -1,6 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/settings/DeviceControls.h"
 namespace booksync {
+void ControlPanel::enterControlsPanel(SettingsControlEntry entry) {
+  memo_ = library_.settingsControlView();
+  draft_ = memo_.saved;
+  entry_ = entry;
+  live_ = true;
+  scene_ = ControlScene::Hub;
+  calibrationReturn_ = ControlScene::Display;
+  if (entry == SettingsControlEntry::Calibration)
+    scene_ = ControlScene::Calibration;
+  else if (entry != SettingsControlEntry::Hub) {
+    scene_ = ControlScene::LightSchedule;
+    if (draft_.lightSupported && (entry == SettingsControlEntry::LightStart || entry == SettingsControlEntry::LightEnd))
+      activateControlPanel(entry == SettingsControlEntry::LightStart ? 1 : 2);
+  }
+}
+void ControlPanel::openCalibration() {
+  draft_ = memo_.saved;
+  calibrationReturn_ = ControlScene::Hub;
+  scene_ = ControlScene::Calibration;
+}
+
 bool ControlPanel::pollControlsPanel() {
   if (!live_) return false;
   const auto v = library_.settingsControlView();
@@ -16,6 +37,8 @@ bool ControlPanel::pollControlsPanel() {
   if (v.write == SettingsWrite::Saved) {
     draft_ = v.saved;
     scene_ = pendingReturn_;
+    if (entry_ != SettingsControlEntry::Hub && (scene_ == ControlScene::Hub || scene_ == ControlScene::Display))
+      retireControlsPanel();
   } else if (v.write == SettingsWrite::ClockRequired)
     scene_ = ControlScene::LightClock;
   else if (v.write == SettingsWrite::Failed || v.write == SettingsWrite::Stale || v.write == SettingsWrite::Invalid)
@@ -30,6 +53,14 @@ void ControlPanel::saveControlDraft(SettingsGroup group, ControlScene destinatio
 }
 void ControlPanel::open(ControlScene scene) { scene_ = scene; }
 void ControlPanel::back() {
+  if ((entry_ == SettingsControlEntry::Calibration && scene_ == ControlScene::Calibration) ||
+      (entry_ != SettingsControlEntry::Hub && scene_ == ControlScene::LightSchedule) ||
+      ((entry_ == SettingsControlEntry::LightStart || entry_ == SettingsControlEntry::LightEnd) &&
+       scene_ == ControlScene::LightTime)) {
+    draft_ = memo_.saved;
+    retireControlsPanel();
+    return;
+  }
   switch (scene_) {
     case ControlScene::Hub:
       retireControlsPanel();
@@ -45,7 +76,7 @@ void ControlPanel::back() {
       break;
     case ControlScene::Calibration:
       draft_ = memo_.saved;
-      scene_ = ControlScene::Display;
+      scene_ = calibrationReturn_;
       break;
     case ControlScene::ShortcutChoice:
       draft_ = memo_.saved;
@@ -60,6 +91,7 @@ void ControlPanel::back() {
       scene_ = ControlScene::Hub;
       break;
   }
+  if (entry_ != SettingsControlEntry::Hub && scene_ == ControlScene::Hub) retireControlsPanel();
 }
 void ControlPanel::activateControlPanel(uint8_t index) {
   if (!live_ || memo_.write == SettingsWrite::Pending) return;
@@ -76,9 +108,10 @@ void ControlPanel::activateControlPanel(uint8_t index) {
         scene_ = ControlScene::LightSchedule;
       break;
     case ControlScene::Display:
-      if (index == 0)
+      if (index == 0) {
+        calibrationReturn_ = ControlScene::Display;
         scene_ = ControlScene::Calibration;
-      else if (index == 1) {
+      } else if (index == 1) {
         if (draft_.sunlightSupported) {
           draft_.sunlight = !draft_.sunlight;
           saveControlDraft(SettingsGroup::Display, scene_);
@@ -101,7 +134,7 @@ void ControlPanel::activateControlPanel(uint8_t index) {
       } else if (index == 5)
         scene_ = ControlScene::CalibrationReset;
       else if (index == 6)
-        saveControlDraft(SettingsGroup::Calibration, ControlScene::Display);
+        saveControlDraft(SettingsGroup::Calibration, calibrationReturn_);
       else
         back();
       break;
@@ -133,10 +166,13 @@ void ControlPanel::activateControlPanel(uint8_t index) {
     case ControlScene::CalibrationFailed:
       if (index == 0) {
         scene_ = ControlScene::Calibration;
-        saveControlDraft(SettingsGroup::Calibration, ControlScene::Display);
+        saveControlDraft(SettingsGroup::Calibration, calibrationReturn_);
       } else {
         draft_ = memo_.saved;
-        scene_ = ControlScene::Display;
+        if (entry_ == SettingsControlEntry::Calibration)
+          retireControlsPanel();
+        else
+          scene_ = calibrationReturn_;
       }
       break;
     case ControlScene::Lines:
@@ -192,9 +228,12 @@ void ControlPanel::activateControlPanel(uint8_t index) {
     case ControlScene::LightTime:
       if (index < 2)
         adjust(index == 0 ? 60 : 1);
-      else if (index == 2)
-        scene_ = ControlScene::LightSchedule;
-      else
+      else if (index == 2) {
+        if (entry_ == SettingsControlEntry::LightStart || entry_ == SettingsControlEntry::LightEnd)
+          saveControlDraft(SettingsGroup::LightSchedule, ControlScene::Hub);
+        else
+          scene_ = ControlScene::LightSchedule;
+      } else
         back();
       break;
     case ControlScene::SaveFailed:

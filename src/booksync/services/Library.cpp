@@ -128,6 +128,7 @@ bool wordLookupEnabled = false;
 AccountView accountPresentation{};
 LibrarySyncPorts syncPorts{};
 SettingsControlAccess settingsControls{};
+AboutAccess aboutAccess{};
 SettingsSecurityAccess settingsSecurity{};
 CardControlAccess cardControls{};
 FontAssetAccess fontAssets{};
@@ -661,6 +662,15 @@ class OfflineLibrary final : public Library {
     return settingsSecurity.action ? settingsSecurity.action(settingsSecurity.context, request)
                                    : CommandStatus::Unavailable;
   }
+  AboutRow aboutRow(AboutField field) const override {
+    return aboutAccess.read ? aboutAccess.read(aboutAccess.context, field) : AboutRow{};
+  }
+  AboutStatus aboutStatus() const override {
+    return aboutAccess.status ? aboutAccess.status(aboutAccess.context) : AboutStatus{};
+  }
+  bool requestAboutExport(bool book) override {
+    return aboutAccess.request && aboutAccess.request(aboutAccess.context, book);
+  }
   SettingsControlView settingsControlView() const override {
     return settingsControls.read ? settingsControls.read(settingsControls.context) : SettingsControlView{};
   }
@@ -960,6 +970,7 @@ void bindReaderToolAccess(ReaderToolAccess access) { readerTools = access; }
 void bindFontAssetAccess(FontAssetAccess access) { fontAssets = access; }
 void bindCardControlAccess(CardControlAccess access) { cardControls = access; }
 void bindSettingsSecurityAccess(SettingsSecurityAccess access) { settingsSecurity = access; }
+void bindAboutAccess(AboutAccess access) { aboutAccess = access; }
 void bindSettingsControlAccess(SettingsControlAccess access) { settingsControls = access; }
 void bindDeviceBridge(DeviceBridge* bridge) {
   devices = bridge;

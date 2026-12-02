@@ -22,10 +22,8 @@ enum class ControlScene : uint8_t {
 class ControlPanel {
  public:
   explicit ControlPanel(Library& library) : library_(library) {}
-  void enterControlsPanel() {
-    memo_ = library_.settingsControlView();
-    draft_ = memo_.saved;
-  }
+  auto enterControlsPanel(SettingsControlEntry entry = SettingsControlEntry::Hub) -> void;
+  auto openCalibration() -> void;
   auto pollControlsPanel() -> bool;
   void retireControlsPanel() {
     library_.retireSettingsControl(memo_.epoch);
@@ -46,6 +44,8 @@ class ControlPanel {
   SettingsControlView memo_{};
   SettingsValues draft_{}, childBefore_{};
   ControlScene scene_ = ControlScene::Hub, pendingReturn_ = ControlScene::Hub;
+  SettingsControlEntry entry_ = SettingsControlEntry::Hub;
+  ControlScene calibrationReturn_ = ControlScene::Display;
   uint8_t field_ = 0;
   bool live_ = true;
   auto saveControlDraft(SettingsGroup, ControlScene) -> void;

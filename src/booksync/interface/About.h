@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <array>
+#include <cstdint>
+namespace booksync {
+enum class AboutField : uint8_t {
+  Device,
+  Firmware,
+  Build,
+  FreeInkSdk,
+  Chip,
+  Cpu,
+  Flash,
+  Display,
+  Resolution,
+  Touch,
+  FrontlightInfo,
+  Rtc,
+  Imu,
+  SdTransport,
+  SdCapacity,
+  Psram,
+  InternalFree,
+  InternalMinimum,
+  InternalLargest,
+  PsramFree,
+  PsramLargest,
+  Uptime,
+  Reset,
+  Sdk,
+  Count
+};
+// A single bounded value, formatted from the entry-time snapshot. No hardware
+// handles, filesystem paths, settings, identifiers or book contents cross UI.
+struct AboutRow {
+  AboutField field = AboutField::Device;
+  std::array<char, 96> value{};
+};
+enum class AboutExportState : uint8_t { Idle, Pending, Saved, BackupRetained, RecoveryRequired, Failed };
+struct AboutStatus {
+  AboutExportState exportState = AboutExportState::Idle;
+  bool bookAvailable = false;
+};
+static_assert(sizeof(AboutRow) <= 100);
+}  // namespace booksync

@@ -14,6 +14,9 @@ geometry = out/'geometry.txt'
 geometry.write_text('')
 with tempfile.TemporaryDirectory(prefix='booksync-c4-') as temp:
     sd = Path(temp)/'fs_'; sd.mkdir()
+    if mode in ('about','about-layout'):
+        (sd/'Books').mkdir()
+        shutil.copy2(root/'test/epubs/test_reader_rendering_matrix.epub',sd/'Books/Synthetic.epub')
     if mode=='reader':
         (sd/'Books').mkdir()
         shutil.copy2(root/'test/epubs/test_reader_rendering_matrix.epub',sd/'Books/Synthetic.epub')
@@ -46,13 +49,13 @@ with tempfile.TemporaryDirectory(prefix='booksync-c4-') as temp:
                         '-o', str(folder/'Card-serif_14.cpfont')], check=True, capture_output=True, text=True)
     env = dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',CROSSPOINT_SIM_SD=str(sd),
                BOOKSYNC_KIT_GEOMETRY=str(geometry))
-    env['BOOKSYNC_C4_'+{'settings':'SETTINGS','security':'SECURITY','card':'CARD','fonts':'FONTS','reader':'READER','card-boot':'CARD_BOOT','power-off':'POWER_OFF'}[mode]] = str(out)
+    env[('BOOKSYNC_ABOUT_LAYOUT' if mode=='about-layout' else 'BOOKSYNC_ABOUT_SETTINGS' if mode=='about' else 'BOOKSYNC_C4_'+{'settings':'SETTINGS','security':'SECURITY','card':'CARD','fonts':'FONTS','reader':'READER','card-boot':'CARD_BOOT','power-off':'POWER_OFF'}[mode])] = str(out)
     env['CROSSINK_SETTINGS_PIN_PATH'] = str(Path(temp)/'settings-pin')
     result = subprocess.run([str(Path(os.environ.get('PLATFORMIO_BUILD_DIR',root/'.pio/build'))/profile/'program')],cwd=temp,env=env,
                             capture_output=True,text=True,timeout=300)
     (out/'scenario.log').write_text(result.stdout+result.stderr)
-    assert result.returncode == 0 and {'settings':'Settings controls PASS','security':'Settings security PASS','card':'Card controls PASS','fonts':'Font assets PASS','reader':'Reader tools PASS','card-boot':'Card startup PASS','power-off':'Card power-off PASS'}[mode] in result.stdout+result.stderr, out/'scenario.log'
-    assert len(list(out.glob('*.pgm'))) >= {'settings':13,'security':9,'card':10,'fonts':3,'reader':14,'card-boot':1,'power-off':1}[mode]
+    assert result.returncode == 0 and {'about-layout':'About layout PASS','about':'About settings PASS','settings':'Settings controls PASS','security':'Settings security PASS','card':'Card controls PASS','fonts':'Font assets PASS','reader':'Reader tools PASS','card-boot':'Card startup PASS','power-off':'Card power-off PASS'}[mode] in result.stdout+result.stderr, out/'scenario.log'
+    assert len(list(out.glob('*.pgm'))) >= {'about-layout':26,'about':16,'settings':13,'security':9,'card':10,'fonts':3,'reader':14,'card-boot':1,'power-off':1}[mode]
     for path in out.glob('*.pgm'):
         magic,dim,maximum,data = path.read_bytes().split(b'\n',3)
         assert magic == b'P5' and maximum == b'255'

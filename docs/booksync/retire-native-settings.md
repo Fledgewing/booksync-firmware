@@ -1,17 +1,23 @@
-# Native Settings retirement inventory — 2026-12-01
+# Native Settings: 0.12 retention and later migration plan
 
 Audited base: `68c049400`, `feat/012-c4-device-controls` (PR #120).
-The maintainer approved retiring the native Settings escape on **every** profile
-on 2026-12-01. This supersedes C4's earlier permanent S3 escape decision.
-Implementation is stopped at the requested inventory gate: useful rows beyond
-About and calibration need a destination decision. The existing capability and
-routes remain unchanged pending answers; this is not completed retirement.
+The maintainer's final 2026-12-01 decision keeps native Settings for **0.12**:
+S3 retains its on-device escape; all profiles retain `/settings`, `/api/settings`
+and `/api/status-bars`. X3 retains its existing escape capability policy. This
+supersedes the earlier all-profile retirement direction. Class-(c) rows below
+are planned for migration in a later release; they are not silently dropped.
+
+This PR adds BookSync About (diagnostics and support export, with the retained
+privacy confirmation) and a direct Calibration hub row. Native About,
+calibration and frontlight schedule/time entries reuse owned screens. Only the
+three duplicate leaf implementations are excluded from overlay builds. Release
+Notes stays unchanged with #128. Native About has no licences/credits section.
 
 ## Classification
 
 - **a**: already covered by BookSync Settings, with the destination cited.
 - **b**: plugins/themes/OPDS retirement owned by `chore/012-trim-retired-native`.
-- **c**: needs a BookSync Settings home or explicit disposition. A retained
+- **c**: planned later-release migration to a BookSync Settings home. A retained
   reader control is not automatically global Settings parity.
 
 Each semicolon-separated item below is a separate leaf row/action with the same
@@ -27,7 +33,7 @@ web filters in `src/network/CrossPointWebServer.cpp:151–220`.
 
 | Native parent / leaves and actions | Class | Existing home / required decision and evidence |
 | --- | --- | --- |
-| Display → Screen calibration: top; right; bottom; left; top corners; bottom corners; edit; restore defaults; Save; Cancel | a | Settings → Display → Calibration already exists, including drafts, reset and failure flow: `src/booksync/system/SettingsControlScreen.cpp:80–170`, `src/booksync/ui/settings/DeviceControls.cpp:32–95`, `src/booksync/system/SettingsControlRuntime.cpp`. A direct hub row is an approved follow-up, not a missing calibration engine. |
+| Display → Screen calibration: top; right; bottom; left; top corners; bottom corners; edit; restore defaults; Save; Cancel | a | Settings → Display → Calibration already exists, including drafts, reset and failure flow: `src/booksync/system/SettingsControlScreen.cpp:80–170`, `src/booksync/ui/settings/DeviceControls.cpp:32–95`, `src/booksync/system/SettingsControlRuntime.cpp`. The direct hub row and native catalog route reuse that same flow. |
 | Display → Refresh frequency; sunlight fading fix | a | Settings → Display (`src/booksync/system/SettingsControlScreen.cpp:162–167`); unsupported sunlight is shown truthfully. |
 | Display → Sleep screen → wallpaper; cover fit/crop; cover filter; quick resume timeout | c | Global sleep presentation has no equivalent in the C4 Settings interface. Native builder: `src/SettingsList.h:1134–1152`. |
 | Display → Frontlight → restore on wake; schedule enabled; start time; end time; time-picker Save/Cancel | a | Settings → Light schedule, capability explanation and clock prerequisite: `src/booksync/system/SettingsControlScreen.cpp`, `src/booksync/interface/SettingsControls.h:8–15`. |
@@ -56,19 +62,18 @@ web filters in `src/network/CrossPointWebServer.cpp:151–220`.
 | System → Files/cache → show hidden; hide extensions; one/two-line browser; remove read from recents; move finished to read; clear reading cache (confirm/cancel) | c | `src/SettingsList.h:1203–1222`; first three also reachable directly from File Browser's native Settings activity. |
 | System → Reading statistics → track enabled; idle threshold; all-time statistics → automatic backup; backup now (confirm/cancel/result); reset all-time statistics (confirm/cancel) | c | `src/SettingsList.h:1224–1243`; retain data and maintenance access pending disposition. |
 | System → Advanced → Wi-Fi transmit power | c | `src/SettingsList.h:1174–1179`; Connections does not prove transmit-power parity. |
+| Reminders tab → reminder settings and schedule editing | a | Native category delegates to `showReminderSettings` (`src/activities/settings/SettingsActivity.cpp:519–523`); owned implementation: `src/booksync/system/ReminderSettingsScreen.cpp`, `src/booksync/ui/reminders/Settings.cpp`. |
 | System → Wi-Fi; Private connection | a | Owned hub rows 7/8 call `showConnections`: `src/booksync/system/SettingsControlScreen.cpp:295–298`. |
 | System → Check updates; SD firmware update; release notes; notes → download languages | c | #128 owns Updates on another branch; it is not in this PR #120 base. Native routes at `src/activities/settings/SettingsActivity.cpp:1540–1556,1612–1617`. Do not silently delete while awaiting integration/disposition. |
-| System → About → device; firmware; build; SDK revision; chip; CPU; flash; display/controller; resolution; touch; frontlight; RTC; IMU; SD transport/capacity; PSRAM; internal free/minimum/largest; PSRAM free/largest; uptime; reset reason; IDF SDK | c (approved) | New owned About home approved. Reuse `HalDeviceInfo::capture()` and `AppVersion` (`src/activities/settings/AboutActivity.cpp:20–91,99,209–365`) through bounded BookSync projections. UID is EEGO-only. |
-| About → export support information → device only / include last EPUB → confirm/cancel → save/failure/recovery result | c | `src/activities/settings/AboutActivity.cpp:152–207`; does the approved About migration include this action? Do not silently lose it. |
-| Licences/credits | c (approved intent) | The audited About implementation has diagnostics/export, without a licences/credits leaf. Confirm the intended retained source before adding content; do not invent native data. |
+| System → About → device; firmware; build; SDK revision; chip; CPU; flash; display/controller; resolution; touch; frontlight; RTC; IMU; SD transport/capacity; PSRAM; internal free/minimum/largest; PSRAM free/largest; uptime; reset reason; IDF SDK | a | Settings → About uses `src/booksync/system/AboutRuntime.cpp` / `AboutScreen.cpp` and `src/booksync/ui/settings/About.cpp`. Reuses `HalDeviceInfo::capture()` and `AppVersion` (`src/activities/settings/AboutActivity.cpp:20–91,99,209–365`) through bounded BookSync projections. UID is EEGO-only. |
+| About → export support information → device only / include last EPUB → confirm/cancel → save/failure/recovery result | a | Settings → About → Export retains scope/Cancel/privacy confirmation and `SupportInfoExport::save()` via `AboutRuntime` outside paint and the render lock. Native reference: `src/activities/settings/AboutActivity.cpp:152–207`. |
 
 ## Web inventory
 
 All profiles currently register `/settings` GET, `/api/settings` GET/POST and
 `/api/status-bars` GET/POST at `src/network/CrossPointWebServer.cpp:559–568`.
 The HTML page renders the catalog and submits changes; it is not a separate
-product API. Settings POST saves validated catalog changes. No route is removed
-in this stopped inventory patch, so no new 404 behavior is claimed.
+product API. Settings POST saves validated catalog changes. No route is removed: all three native web endpoints remain supported for 0.12.
 
 | Web row/action | Class | Destination / evidence |
 | --- | --- | --- |
@@ -82,49 +87,69 @@ in this stopped inventory patch, so no new 404 behavior is claimed.
 | `/api/settings`: clock offset/format; date format/separator; clock-synced reset (forces later resync) | c | `src/SettingsList.cpp:380–401`. |
 | `/api/status-bars`: top/bottom left/center/right slots; hidden; centered; separator; battery style; percentage format; progress mode/thickness; XTC mode; display slots/battery style/text size; reader text size; preview | c | Structured editor `src/network/CrossPointWebServer.cpp:1734–1869`; legacy catalog status fields are filtered from `/api/settings`, not additional duplicates. |
 
-## Questions blocking disablement
+## Maintainer disposition
 
-1. Which owned Settings homes should retain language/downloads, keyboard layouts,
-   device name, sleep timeout, clock/date preferences and Wi-Fi transmit power?
-2. Should global reader/status-bar preferences, button/gesture/tilt mapping, sleep
-   presentation, file policies, cache clearing and statistics backup/reset move
-   into owned Settings, remain accessible through another approved route, or be
-   explicitly retired? Reader-only access needs explicit acceptance for global defaults.
-3. Does approved About include support export and its privacy confirmation?
-   What retained source supplies the requested licences/credits?
-4. Should Updates/SD update/release notes wait for #128 integration? What owns
-   direct light controls and the web-only Nearby folder preference?
+- Keep native Settings and web Settings for 0.12. Move class-(c) rows in a later
+  release; this table is the migration plan, not a request to remove them now.
+- Add About now, including support export and its existing privacy confirmation.
+  Skip licences/credits because native About has no such section.
+- Add the direct Calibration hub row now and share the existing owned flow.
+- Redirect the three equivalent native leaves and exclude their duplicate
+  activity sources. Leave Release Notes alone; #128 owns Updates separately.
+- Keep plugins, themes and OPDS implementation outside this PR.
 
-## Verification and deferred evidence
+## Verification
 
-This change edits documentation only. No rows, captures, routes, translations,
-partitions or binaries change. A/B/new-screen deltas are **not measured**; no
-fresh-build reserve claim is made. Before/after captures under
-`~/booksync-review/captures/all/retire-native/{before,after}/` are deferred until
-implementation is authorized by the inventory answers. Existing captures were
-not regenerated or compared, and no pixel-identity acceptance is claimed.
+Measurements, full host/guard results and simulator capture comparisons are
+recorded in PR #131. Builds run sequentially with an isolated PlatformIO core;
+`tools/ci/measure.py` must verify the unchanged 131,072-byte reserve on X3, Pro
+and Classic. No device is accessed. About uses a single bounded foreground
+activity allocation; its cached snapshot, page rows and controller are released
+on exit. The retained exporter owns its existing short-lived export workspace.
+No new task, framebuffer or persistence format is introduced.
+
+The full host gate runs 5,055 registered CTest entries with zero failures and
+11 retained conditional skips (transport capability cases and an optional
+supplied-book font fixture). All new About/routing/calibration tests run without
+skips. The three guards pass with zero errors, including the 24 rejection tests,
+UI-only compilation/link closure and two offline boots; the eight additional
+complete Python suites contain 39 cases. All 27 live after scenarios pass across
+X3, Pro and Classic, including About in portrait and landscape. The unchanged
+C4 capture comparison has 175 byte-identical PNGs and only seven intentional
+hub differences: hub/rules-saved on all profiles and schedule-cancelled on Pro.
+
+
+Captures: `~/booksync-review/captures/all/retire-native/{before,after}/`.
+Hub appearances intentionally change to add Calibration and About. Existing
+calibration and other C4 leaf screens retain their presentation; only the new
+About screens and hub appearances are intended to differ.
 
 The generator already strips unused keys in PlatformIO (`scripts/gen_i18n.py:1098`),
 but its regex scans raw source, including disabled preprocessor branches
 (`scripts/gen_i18n.py:233–267`). Gating without deleting native sources therefore
-will not itself remove their exclusive translation strings. Exact retained KB
-requires fresh linked catalogs/ELFs after implementation; it is not measured
-here. Do not change the generator to address this in this task.
+will not itself remove their exclusive translation strings. The catalog remains 195,428 bytes in the generated flash report. Eight keys
+exclusive to these native source files retain at least 208 bytes (0.20 KiB) of
+unique English text, excluding offset metadata and guarded simulator references.
+This is a source-attribution lower bound, not a claimed linked-byte saving.
+Source filtering alone does not remove those references. Do not change the generator to address this in this task.
 
-Full implementation verification command (run after the stop gate is resolved):
+Full verification command:
 
 ```sh
 python3 tools/test/test-booksync-c4.py
 ```
 
-This includes the full root CTest suite and all three independent guards. New
-navigation/About/calibration-interface/404/no-native-constructor tests and fresh
-sequential profile builds plus `python3 tools/ci/measure.py default`, `x4-pro`,
-and `x4-classic` remain required for implementation acceptance. Preserve the
-131,072-byte reserve, reader TTF helpers and every unrelated capture.
+This includes the full root CTest suite and all three independent guards.
+The About host target exercises projection data, page navigation, privacy
+confirmation and queued export. Settings host tests cover direct calibration and
+native time entry return/persistence. Route tests verify every profile excludes
+the three duplicate activities, calls owned factories and retains web routes.
+Fresh profile builds plus `python3 tools/ci/measure.py default`, `x4-pro`, and
+`x4-classic` provide partition/map/reserve evidence. No boundary guard or
+rejection fixture is modified.
 
 Hardware follow-up, for the maintainer only: on X3, Pro and Classic, enter
 Settings, inspect About and every diagnostics page, cancel/save/restore
 calibration with buttons and touch where available, restart to check persistence,
-and request each retired route expecting 404. No device was accessed; this
-inventory patch needs no cache reset.
+and request the retained native web Settings routes expecting their normal responses. No device was accessed; no
+reader cache reset is needed.
