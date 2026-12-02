@@ -3,6 +3,8 @@
 #include <cstring>
 
 #include "ApprovedWidgetCovers.h"
+#include "CaptureTextReference.h"
+#include "PanelCapture.h"
 #include "WidgetScenario.h"
 #include "booksync/services/widgets/Continue.h"
 namespace continueScenario {
@@ -30,7 +32,9 @@ class Fixture final : public Library {
     return CommandStatus::Accepted;
   }
   CoverReference coverReference(BookKey) const override {
-    return (scene == 0 || scene == 8) ? CoverReference{1, CoverWidth, CoverHeight} : CoverReference{};
+    return (scene == 0 || scene == 7 || scene == 8)
+               ? CoverReference{1, approvedWidgetCovers::bitmaps[0].width, approvedWidgetCovers::bitmaps[0].height}
+               : CoverReference{};
   }
   bool readCover(CoverReference, CoverBitmap& out) const override {
     ++coverReads;
@@ -102,8 +106,8 @@ inline bool tick() {
               fixture.opens);
       std::_Exit(3);
     }
-    if (fixture.coverReads != (!fixture.page.textOnly && (scene == 0 || scene == 8) ? 1u : 0u) ||
-        fixture.coverRequests != (!fixture.page.textOnly && scene == 7 ? 1u : 0u))
+    if (fixture.coverReads != (!fixture.page.textOnly && (scene == 0 || scene == 7 || scene == 8) ? 1u : 0u) ||
+        fixture.coverRequests != 0u)
       std::_Exit(6);
     std::filesystem::create_directories(output);
     const char* names[] = {"known", "empty",    "not-saved", "off",       "unsupported",
@@ -111,10 +115,18 @@ inline bool tick() {
     const auto file = std::filesystem::path(output) / (std::string(names[scene]) + ".pgm");
     FILE* image = std::fopen(file.c_str(), "wb");
     if (!image) std::_Exit(4);
-    std::fprintf(image, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
-    for (int y = 0; y < renderer.getScreenHeight(); ++y)
-      for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
+    panelCapture::write(image, renderer);
     std::fclose(image);
+    if (!fixture.page.textOnly && scene == 0)
+      captureTextReference(output, "finish.reference", "Finish · Sunday", BookSyncPresentation::sansFace(10).id, 256, false, EpdFontFamily::REGULAR, true);
+    if (!fixture.page.textOnly && scene >= 1 && scene <= 6) {
+      static constexpr const char* captions[] = {"", "Open a book to start.", "Not saved yet",
+          "Source off or widget hidden.", "Unavailable from this source / device.",
+          "Could not load this widget", "Could not show this widget’s data."};
+      const auto reference = std::string(names[scene]) + ".state.reference";
+      captureTextReference(output, reference.c_str(), captions[scene], BOOKSYNC_CAPTION_FONT_ID, 256, false,
+                           EpdFontFamily::REGULAR, true);
+    }
   }
   frame = 0;
   if (++scene == 9) {

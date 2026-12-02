@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Highlight.h"
 namespace booksync::widgets {
@@ -22,14 +23,14 @@ bool Highlight::layoutHighlight(const HighlightWidget& highlightValue, WidgetBox
   if (state == PersonalCardState::Ready) {
     const int width = box.width - 20;
     out.passage = {10, 29, width, 42};
-    out.attribution = {10, highlightValue.status.stale ? 72 : 78, box.width - (highlightValue.canOpen ? 120 : 20), 12};
-    if (highlightValue.canOpen) out.openTarget = {box.width - 100, box.height - 54, 90, 50};
-    if (highlightValue.status.stale) out.stale = {10, box.height - 14, box.width - 20, 12};
+    out.attribution = {10, highlightValue.status.stale ? 72 : 78, box.width - 20, 12};
+    if (highlightValue.canOpen) out.openTarget = {10, box.height - 54, box.width - 20, 50};
+    if (highlightValue.status.stale) out.stale = widgetAgeCell(box);
   } else {
-    out.message = {10, 30, box.width - 20, 40};
+    out.message = widgetMessageCell(box, false);
     if (state == PersonalCardState::Oversize || state == PersonalCardState::Unavailable) {
-      out.message.width = box.width - 90;
-      out.retryTarget = {box.width - 70, box.height - 50, 60, 50};
+      out.message = widgetMessageCell(box, true);
+      out.retryTarget = widgetRetryCell(box);
     }
   }
   return true;

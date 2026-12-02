@@ -4,12 +4,12 @@
 #include "booksync/ui/WidgetHost.h"
 namespace booksync::widgets {
 struct WordDrawing {
-  WidgetCell title{}, word{}, source{}, saved{}, lookup{}, message{}, retryTarget{};
+  WidgetCell title{}, word{}, definition{}, source{}, saved{}, lookup{}, message{}, retryTarget{};
 };
 struct Word {
   static StatsCardState wordCardState(const WordWidget&);
   static auto wordBoxFits(WidgetBox) -> bool;
-  static WidgetCell wordLookupCell(WidgetBox);
+  static WidgetCell wordLookupCell(WidgetBox, const WordWidget&);
   static WidgetCell wordRetryCell(WidgetBox);
   static auto layoutWord(const WordWidget&, WidgetBox, WordDrawing&) -> bool;
 };

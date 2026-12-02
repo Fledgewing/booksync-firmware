@@ -1,0 +1,8 @@
+{
+  "source": "f40w-widgets.html #discover .screen.pro .cover nth(0) interior",
+  "orbifyCommit": "c8c514c5feb7a77d5e68748cb1677024d670465d",
+  "width": 101,
+  "height": 143,
+  "format": "8-bit grayscale PGM; no resize or dither",
+  "sha256": "d6052658e18f86cf9c33ad5e3710db4885a2c4ac3f8c90a6084034bf64826130"
+}

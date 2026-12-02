@@ -132,7 +132,11 @@ struct WidgetPlacement {
   WidgetKind kind = WidgetKind::Continue;
   WindowSource source = WindowSource::Recent;
   uint8_t x = 0, y = 0, w = 2, h = 2, style = 0;
+#if BOOKSYNC_WIDGET_NAMED_LIST
+  uint64_t scopeId = 0;
+#endif
 };
+enum class HomePreset : uint8_t { Custom, Home, Library, Stats };
 // Worker-projected installed widgets only. Unknown instances remain in storage.
 struct HomePage {
   std::array<WidgetPlacement, HomeWidgets> widgets{};
@@ -141,5 +145,6 @@ struct HomePage {
   uint32_t revision = 0;
   bool textOnly = false;
   uint8_t page = 0, pages = 1, cols = 2, rows = 7, count = 0;
+  HomePreset preset = HomePreset::Custom;
 };
 }  // namespace booksync

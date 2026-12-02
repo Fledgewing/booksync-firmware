@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Achievements.h"
 namespace booksync::widgets {
@@ -36,13 +37,13 @@ bool Achievements::layoutAwards(const AchievementWidget& value, WidgetBox box, A
     out.sourceCell = {10, 78, 75, 14};
     out.trackCell = {right, 80, box.width - right - 10, 5};
     if (value.progressKnown) out.fillPercent = uint8_t(value.progress / value.threshold * 100 + 0.5);
-    if (value.status.stale) out.savedCell = {10, box.height - 14, box.width - 20, 12};
+    if (value.status.stale) out.savedCell = widgetAgeCell(box);
   } else {
-    out.message = {10, 33, box.width - 20, 42};
+    out.message = widgetMessageCell(box, false);
     const auto state = awardState(value);
     if (state == TimeCardState::Unavailable || state == TimeCardState::Oversize) {
-      out.message.width = box.width - 90;
-      out.retryTarget = {box.width - 70, box.height - 50, 60, 50};
+      out.message = widgetMessageCell(box, true);
+      out.retryTarget = widgetRetryCell(box);
     }
   }
   return true;

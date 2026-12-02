@@ -1,9 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "booksync/interface/TimeWidgets.h"
+#include "booksync/ui/WidgetChrome.h"
 #include "booksync/ui/WidgetHost.h"
 namespace booksync::widgets {
-enum class TimeLine : uint8_t { Title, Value, Date, TimeSource, TimePhase, Illumination, Next, Stale, State, Retry, GlyphCode, GlyphName, GlyphSource };
+enum class TimeLine : uint8_t {
+  Title,
+  Value,
+  Date,
+  TimeSource,
+  TimePhase,
+  Illumination,
+  Next,
+  Stale,
+  State,
+  Retry,
+  GlyphCode,
+  GlyphName,
+  GlyphSource
+};
 struct TimeMark {
   WidgetCell cell{};
   TimeLine line = TimeLine::Title;
@@ -40,7 +55,8 @@ inline TimeCardState boundedMoonCard(const MoonWidget& timeValue) {
 inline TimeCardState boundedGlyphCard(const GlyphWidget& glyphValue) {
   const auto state = boundedTimeCard(glyphValue.status, sizeof(glyphValue));
   if (state != TimeCardState::Ready) return state;
-  if (glyphValue.codepoint < 65 || glyphValue.codepoint > 90 || glyphValue.issue != GlyphIssue::NoIssue) return TimeCardState::Unavailable;
+  if (glyphValue.codepoint < 65 || glyphValue.codepoint > 90 || glyphValue.issue != GlyphIssue::NoIssue)
+    return TimeCardState::Unavailable;
   return state;
 }
 inline void timeLine(TimeDrawing& out, TimeLine line, int x, int y, int w, int h) {
@@ -53,10 +69,10 @@ inline bool timeFrame(TimeCardStatus status, uint32_t bytes, WidgetBox box, Time
   timeLine(out, TimeLine::Title, 10, 6, box.width - 42, 18);
   const auto state = boundedTimeCard(status, bytes);
   if (state != TimeCardState::Ready) {
-    timeLine(out, TimeLine::State, 10, 30, box.width - 20, box.height - 40);
+    out.marks[out.count++] = {widgetMessageCell(box, false), TimeLine::State};
     if (state == TimeCardState::Oversize || state == TimeCardState::Unavailable) {
-      out.marks[out.count-1].cell.width=box.width-90;
-      timeLine(out, TimeLine::Retry, box.width - 70, box.height - 50, 60, 50);
+      out.marks[out.count - 1].cell = widgetMessageCell(box, true);
+      out.marks[out.count++] = {widgetRetryCell(box), TimeLine::Retry};
     }
   }
   return true;

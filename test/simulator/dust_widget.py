@@ -46,3 +46,31 @@ rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     'esp32_internal_free_bytes': None, 'esp32_largest_block_bytes': None,
     'esp32_stack_high_water_bytes': None}, indent=2))
 print(f'BookSync Gathering dust {profile}: {len(scenes)} independent scenes PASS')
+
+if profile != 'simulator-X3':
+    for scene in ('known','stale'):
+        pixels=(out/(scene+'.pgm')).read_bytes().split(b'\n',3)[3]
+        ink=[(x,y) for y in range(128,140) for x in range(430,450) if pixels[y*480+x]<128]
+        assert ink, 'Next refresh arrow missing'
+        assert max(x for x,y in ink)-min(x for x,y in ink)>=8, 'Next must retain the mockup refresh arrow, not a chevron'
+        assert max(y for x,y in ink)-min(y for x,y in ink)>=8, 'Next refresh arrow must remain complete'
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known', 'stale'):
+        assert_widget_action(out/(scene+'.pgm'), (333,125,374,145), out/'open.reference')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known','stale'):
+        assert_widget_action(out/(scene+'.pgm'),(70,100,285,120),out/'book-title.reference')
+
+if profile == 'x4-classic-simulator':
+    for scene in ('known', 'stale'):
+        data=(out/(scene+'.pgm')).read_bytes().split(b'\n',3)[3]
+        for x in (322,390):
+            assert all(data[y*480+x]<128 for y in range(133,136)), (scene,'both Dust actions need the shared outer contour')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import shape
+    assert shape(out/'stale.pgm',(70,159,250,170)) == shape(out/'age.reference',(0,0,240,64)), 'complete native age in its separate footer band'

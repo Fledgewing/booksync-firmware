@@ -86,6 +86,12 @@ TEST(StatsWeek, PartialKnownDaysAreNotZero) {
   EXPECT_EQ(card.state, StatsCardState::Ready);
   EXPECT_FALSE(card.days[0].known);
   EXPECT_FALSE(card.complete);
+  widgets::StatsDrawing drawing;
+  ASSERT_TRUE(widgets::Week::layoutStats(card, {456, 224, 18, false, true}, drawing));
+  EXPECT_FALSE(drawing.marks[0].known);
+  EXPECT_TRUE(drawing.marks[6].known);
+  EXPECT_TRUE(drawing.marks[6].latestDay);
+  EXPECT_GT(drawing.labelY, drawing.marks[6].y + drawing.marks[6].height);
 }
 TEST(StatsWeek, OverflowIsRefused) {
   StatsSnapshot stats;
@@ -119,24 +125,61 @@ TEST(StatsDrawing, MainSizeAndBounds) {
   }
 }
 
-TEST(StatsWeek, MondayStartsANewCalendarWeekAndFutureDaysStayBlank) {
+TEST(StatsWeek, EveryEndingWeekdayKeepsAllSevenDaysAndTodayLast) {
   StatsSnapshot stats;
   StatsProjection options;
   StatsCard card;
-  stats.firstDay = 4 - ReadingStats::Days + 1;  // Monday 5 January 1970.
-  stats.days[363] = {999, true};
-  stats.days[364] = {60, true};
+  stats.daysCoverage = {ReadingOrigin::ThisReader, {}, 1, 100, true, true};
+  for (unsigned i = 0; i < 7; ++i) stats.days[ReadingStats::Days - 7 + i] = {(i + 1) * 60, true};
+  for (int today = 0; today < 7; ++today) {
+    stats.firstDay = today - ReadingStats::Days + 1;  // Epoch Thursday through Wednesday.
+    for (bool stale : {false, true}) {
+      options.stale = stale;
+      projectWeek(stats, options, card);
+      EXPECT_EQ(card.value.value, 28 * 60);
+      EXPECT_EQ(card.currentDay, 6);
+      EXPECT_EQ(card.firstWeekday, (today + 5) % 7);  // Oldest civil day, Sunday=0.
+      for (unsigned i = 0; i < 7; ++i) EXPECT_EQ(card.days[i].value, (i + 1) * 60);
+      widgets::StatsDrawing drawing;
+      for (auto box : {WidgetBox{224, 108, 18, false, true}, WidgetBox{456, 224, 18, false, true}}) {
+        ASSERT_TRUE(widgets::Week::layoutStats(card, box, drawing));
+        EXPECT_EQ(drawing.marks.back().height, box.height * 33 / 108);
+        EXPECT_EQ(drawing.labelY, box.height * 88 / 108);
+        for (unsigned i = 0; i < 7; ++i) {
+          EXPECT_EQ(drawing.marks[i].latestDay, i == 6);
+          EXPECT_FALSE(drawing.marks[i].future);
+          EXPECT_GT(drawing.labelY, drawing.marks[i].y + drawing.marks[i].height);
+          EXPECT_TRUE(drawing.marks[i].known);
+        }
+      }
+    }
+  }
+}
+
+TEST(StatsWeek, FridayApprovedSampleUsesSaturdayThroughFridayAndPreservesPartialEmptyStates) {
+  StatsSnapshot stats;
+  StatsProjection options;
+  StatsCard card;
+  stats.firstDay = 20784 - ReadingStats::Days + 1;
+  stats.daysCoverage = {ReadingOrigin::ThisReader, {}, 1, 100, true, true};
+  constexpr unsigned minutes[] = {0, 0, 18, 24, 12, 30, 16};
+  for (unsigned i = 0; i < 7; ++i) stats.days[ReadingStats::Days - 7 + i] = {minutes[i] * 60, true};
   projectWeek(stats, options, card);
-  EXPECT_EQ(card.value.value, 60);
-  EXPECT_EQ(card.currentDay, 0);
-  EXPECT_EQ(card.firstWeekday, 1);
-  EXPECT_EQ(card.minutes, 1);
-  EXPECT_FALSE(card.days[1].known);
-  widgets::StatsDrawing drawing;
-  ASSERT_TRUE(widgets::Week::layoutStats(card, {224, 108, 18, false, true}, drawing));
-  EXPECT_TRUE(drawing.marks[0].latestDay);
-  EXPECT_FALSE(drawing.marks[0].future);
-  EXPECT_TRUE(drawing.marks[1].future);
+  EXPECT_EQ(card.firstWeekday, 6);
+  EXPECT_EQ(card.hours, 1);
+  EXPECT_EQ(card.minutes, 40);
+  EXPECT_TRUE(card.complete);
+  stats.days[ReadingStats::Days - 7] = {};
+  projectWeek(stats, options, card);
+  EXPECT_EQ(card.firstWeekday, 6);
+  EXPECT_EQ(card.currentDay, 6);
+  EXPECT_FALSE(card.days[0].known);
+  EXPECT_FALSE(card.complete);
+  stats.days.fill({0, true});
+  projectWeek(stats, options, card);
+  EXPECT_EQ(card.state, StatsCardState::Empty);
+  EXPECT_EQ(card.firstWeekday, 6);
+  EXPECT_EQ(card.currentDay, 6);
 }
 
 TEST(StatsStreak, KnownZeroCurrentStreakKeepsSavedBestVisible) {
@@ -180,7 +223,7 @@ TEST(StatsDrawing, ApprovedStreakDotsSpanTheCardAndLeaveBestBelow) {
   EXPECT_EQ(drawing.marks.front().y, 74);
   card.stale = true;
   ASSERT_TRUE(widgets::Streak::layoutStats(card, {224, 108, 18, false, false}, drawing));
-  EXPECT_EQ(drawing.marks.front().y, 60);
+  EXPECT_EQ(drawing.marks.front().y, 74);
   card.stale = false;
   card.days[3] = {60, true};
   ASSERT_TRUE(widgets::Week::layoutStats(card, {224, 108, 18, false, false}, drawing));

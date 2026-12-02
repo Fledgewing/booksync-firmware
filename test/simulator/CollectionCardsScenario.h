@@ -6,7 +6,10 @@
 #include <cstring>
 
 #include "AppCapabilities.h"
+#include "PanelCapture.h"
 #include "WidgetScenario.h"
+#include "WidgetActionReference.h"
+#include "CaptureTextReference.h"
 #include "booksync/services/widgets/Collections.h"
 #include "booksync/services/widgets/Continue.h"
 #include "booksync/ui/CompactGrid.h"
@@ -29,8 +32,8 @@ struct Fixture final : Library {
   ListsWidgetMeta listMeta{};
   LibraryWidgetInput summary{};
   CatalogRoute route{};
-  unsigned scene = 0, batches = 0, copies = 0, queryRequests = 0, listRequests = 0, queryCopies = 0, listCopies = 0,
-           listRows = 0, resumes = 0, covers = 0, coverIntents = 0, newWidgetRequests = 0;
+  unsigned scene = 0, coverage = 0, batches = 0, copies = 0, queryRequests = 0, listRequests = 0, queryCopies = 0,
+           listCopies = 0, listRows = 0, resumes = 0, covers = 0, coverIntents = 0, newWidgetRequests = 0;
   unsigned seriesGroups = 0, seriesPreviews = 0;
   uint64_t sequence = 0;
   inline static uint64_t nextSequence = 0;
@@ -97,13 +100,17 @@ struct Fixture final : Library {
     for (auto& book : data.rows) book = {};
     summary = {};
     summary.provenance = {4, 3, 17, 0};
-    summary.state = States[scene];
+    summary.state = scene == 1 ? PersonalState::NotSaved : States[scene];
     summary.books = {scene == 1 ? 0u : 2418u, true};
     summary.onCard = {scene == 1 ? 0u : 312u, true};
     summary.authors = {scene == 1 ? 0u : 410u, true};
     summary.series = {scene == 1 ? 0u : 92u, true};
     summary.collections = {scene == 1 ? 0u : 9u, true};
-    summary.storageKnown = true;
+    // Real first-run coverage: native files can be known before a server catalog
+    // or a storage measurement. Neither unknown field is a zero/dash count.
+    if (coverage == 1 || coverage == 3) summary.books = {};
+    if (coverage == 3) summary.onCard = {};
+    summary.storageKnown = coverage == 0 || coverage == 3;
     summary.freeBytes = 4200000000;
     summary.totalBytes = 32000000000;
     summary.bytes = scene == 6 ? LibraryBytes + 1 : 0;
@@ -300,45 +307,28 @@ inline void capture(Fixture& fixture, const char* output, const std::string& nam
   const auto path = std::filesystem::path(output) / (name + ".pgm");
   FILE* file = std::fopen(path.c_str(), "wb");
   if (!file) std::_Exit(113);
-  std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
-  for (int y = 0; y < renderer.getScreenHeight(); ++y)
-    for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
+  panelCapture::write(file, renderer);
   std::fclose(file);
 }
 // Independent unclipped caption sample for the native pixel regression.
-inline void captionReference(const char* output) {
-  RenderLock lock;
-  renderer.clearScreen();
-  const auto* cursor = reinterpret_cast<const uint8_t*>(tr(STR_HOME_BOOKS_CAPTION));
-  int pen = 2;
-  const int baseline = renderer.getFontAscenderSize(SMALL_FONT_ID) * 144 / 256;
-  uint32_t prior = 0;
-  while (const uint32_t cp = utf8NextCodepoint(&cursor)) {
-    if (prior) pen += renderer.getKerning(SMALL_FONT_ID, prior, cp, EpdFontFamily::REGULAR) * 144 / 256;
-    pen += renderer.drawScaledCodepoint(SMALL_FONT_ID, cp, EpdFontFamily::REGULAR, pen, baseline, 144, true);
-    prior = cp;
-  }
-  const auto path = std::filesystem::path(output) / "books-caption.reference";
-  FILE* file = std::fopen(path.c_str(), "wb");
-  if (!file) std::_Exit(116);
-  std::fputs("P5\n64 17\n255\n", file);
-  for (int y = 0; y < 17; ++y)
-    for (int x = 0; x < 64; ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
-  std::fclose(file);
-}
 inline bool tick() {
   const auto* output = std::getenv("BOOKSYNC_COLLECTION_CARDS_CAPTURES");
   if (!output) return false;
   mappedInputManager.simulatorClearInputFrame();
   static Fixture fixtures[2];
-  static unsigned frame = 0, cycle = 0;
+  const bool capacityOnly = std::getenv("BOOKSYNC_COLLECTION_CAPACITY_ONLY") != nullptr;
+  const bool typographyOnly = std::getenv("BOOKSYNC_COLLECTION_TYPOGRAPHY_ONLY") != nullptr;
+  static constexpr unsigned typographyCycles[] = {16, 23, 24, 31};  // Main/expanded, ready/stale.
+  static unsigned proof = 0;
+  static unsigned frame = 0, cycle = typographyOnly ? typographyCycles[0] : capacityOnly ? 37 : 0;
   const bool text = !std::strcmp(Layout::deviceClass(), "x3");
   const bool extra = cycle >= 32;
   const unsigned extraIndex = extra ? cycle - 32 : 0;
-  const unsigned kind = extra ? (extraIndex < 3 ? 0 : 1) : cycle / 16;
-  const unsigned expanded = extra ? (extraIndex == 3 ? 0 : 1) : cycle % 16 / 8;
+  const bool partial = cycle >= 37;
+  const unsigned kind = partial ? 0 : extra ? (extraIndex < 3 ? 0 : 1) : cycle / 16;
+  const unsigned expanded = partial ? 0 : extra ? (extraIndex == 3 ? 0 : 1) : cycle % 16 / 8;
   const unsigned state = extra ? 0 : cycle % 8;
-  const uint8_t target = extra ? (extraIndex < 3 ? extraIndex + 1 : extraIndex == 3 ? 1 : 3) : 0;
+  const uint8_t target = partial ? 0 : extra ? (extraIndex < 3 ? extraIndex + 1 : extraIndex == 3 ? 1 : 3) : 0;
   auto& fixture = fixtures[cycle % 2];
   if (frame++ == 0) {
     fixture.page = {};
@@ -347,6 +337,7 @@ inline bool tick() {
     fixture.page.rows = text ? 7 : 6;
     fixture.page.textOnly = text;
     fixture.scene = state;
+    fixture.coverage = capacityOnly ? 3 : partial ? cycle - 36 : 0;
     fixture.page.widgets[0] = {kind ? WidgetKind::Lists : WidgetKind::Library,
                                WindowSource::OnDevice,
                                0,
@@ -364,11 +355,14 @@ inline bool tick() {
     showHomeScene(renderer, mappedInputManager, fixture);
   }
   const std::string name =
-      text    ? "new-widgets-off"
+      text           ? "new-widgets-off"
+      : capacityOnly ? "library-capacity-only"
+      : partial      ? (cycle == 37 ? "library-local-only" : "library-storage-unknown")
       : extra ? "destination-" + std::to_string(extraIndex)
               : std::string(kind ? "lists" : "library") + (expanded ? "-optional-" : "-main-") + StateNames[state];
   if (frame == 28) capture(fixture, output, name);
-  const bool navigate = !text && (extra || state == 0 || state == 1 || state == 7);
+  // Library's approved empty specimen is unsaved, so it has no destination yet.
+  const bool navigate = !text && (extra || state == 0 || (state == 1 && kind != 0) || state == 7);
   bool touchNavigation = false;
 #if CROSSINK_APP_CAP_TOUCH
   touchNavigation = mappedInputManager.hasTouch();
@@ -421,13 +415,20 @@ inline bool tick() {
   }
   if (navigate) capture(fixture, output, name + "-back");
   frame = 0;
-  if (++cycle == (text ? 1u : 37u)) {
-    captionReference(output);
+  cycle = typographyOnly ? (++proof < 4 ? typographyCycles[proof] : 39) : cycle + 1;
+  if (cycle == (text ? 1u : capacityOnly ? 38u : 39u)) {
+    if (!text) {
+      RenderLock lock;
+      widgetActionReference(output, "authors.reference", "Authors ›");
+      widgetActionReference(output, "count.reference", "84", BookSyncPresentation::Type::WidgetAction, 427);
+    }
     LOG_INF(
         "BSWC",
         "BookSync collection cards PASS: %u scenes, both sizes, eight states, source destinations and sibling Resume",
-        cycle);
+        typographyOnly ? 4 : capacityOnly ? 1 : cycle);
     std::fflush(nullptr);
+    captureTextReference(output, "books.reference", "books", BookSyncPresentation::font(BookSyncPresentation::Type::WidgetCount), 256, true);
+    widgetActionReference(output, "expanded-count.reference", "84 ›", BookSyncPresentation::Type::Value, 274);
     std::_Exit(0);
   }
   return true;

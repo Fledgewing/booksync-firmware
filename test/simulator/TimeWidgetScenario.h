@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 
+#include "ApprovedWidgetSamples.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Clock.h"
@@ -86,6 +88,15 @@ class Fixture final : public Library {
     const TimeProjection options{states[sceneIndex], sceneIndex == 7 ? 2u : 0u, true, sceneIndex == 7};
     projectClockWidget(clock, options, time.clock);
     projectMoonWidget(clock, options, time.moon);
+    // Approved illustrative moon; not an ephemeris for the fixture clock date.
+    if (sceneIndex == 0 || sceneIndex == 7) {
+      time.moon.phase = 1;
+      time.moon.illumination = approvedWidgetSamples::MoonIllumination;
+      time.moon.nextPhase = 2;
+      time.moon.nextSeconds = approvedWidgetSamples::MoonNextDays * 86400;
+      time.moon.terminator = 520;
+      time.moon.fraction = 163;
+    }
     if (sceneIndex == 5 || sceneIndex == 8) {
       ++time.clock.status.bytes;
       ++time.moon.status.bytes;
@@ -134,12 +145,18 @@ inline bool tick() {
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
+    if (!fixture.page.textOnly && (scene == 0 || scene == 7))
+      widgetActionReference(output, "time.reference", "14:32", BookSyncPresentation::Type::Clock, 256);
   }
   frame = 0;
   if (++scene == 9 || fixture.page.textOnly) {
     LOG_INF("BST", "BookSync Clock/Moon PASS: scenes=%u host=%u projection-alloc=0 paint-queries=0", scene,
             unsigned(sizeof(WidgetHost)));
     std::fflush(nullptr);
+    if (!fixture.page.textOnly) {
+      widgetActionReference(output, "moon-unit.reference", "% lit", BookSyncPresentation::Type::Caption, 256, true);
+      widgetActionReference(output, "moon-phase.reference", "Waxing crescent", BookSyncPresentation::Type::Caption, 256, true);
+    }
     std::_Exit(0);
   }
   return true;

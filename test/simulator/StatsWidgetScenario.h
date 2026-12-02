@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
+#include "CaptureTextReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -20,6 +22,8 @@ class Fixture final : public Library {
   HomePage page{};
   LibraryWindow windowValue{};
   StatsWidgetBatch stats{};
+  bool secondaryOversize = false;
+  unsigned sizeIndex = 0;
   unsigned scene = 0, batches = 0;
   mutable unsigned windowReads = 0, statsReads = 0;
   Capabilities capabilities() const override { return {}; }
@@ -50,7 +54,7 @@ class Fixture final : public Library {
     static StatsSnapshot values;
     values.days.fill({0, true});
     values.firstDay = 20784 - ReadingStats::Days + 1;  // Synthetic Friday.
-    static constexpr uint16_t Minutes[] = {0, 0, 20, 10, 25, 30, 15};
+    static constexpr uint16_t Minutes[] = {0, 0, 18, 24, 12, 30, 16};
     for (unsigned i = 0; i < 7; ++i) values.days[358 + i] = {uint64_t(Minutes[i]) * 60, true};
     values.streak = {5, true};
     values.bestStreak = {12, true};
@@ -84,9 +88,16 @@ class Fixture final : public Library {
     }
     if (scene == 7) options.availability = StatsCardState::Unavailable;
     if (scene == 10) values.bestStreak = {};
+    if (scene == 11) {
+      values.days[ReadingStats::Days - 7] = {};
+      values.days[ReadingStats::Days - 6] = {};
+    }
     projectWeek(values, options, stats.cards[0]);
     projectStreak(values, options, stats.cards[1]);
-    if (scene == 6) ++stats.cards[0].bytes;  // Isolated malformed payload, sibling streak remains usable.
+    if (scene == 6) {
+      // Isolate each malformed payload so its sibling stays usable.
+      ++stats.cards[secondaryOversize ? 1 : 0].bytes;
+    }
     return true;
   }
 };
@@ -103,8 +114,15 @@ inline bool tick() {
     fixture.page.textOnly = std::string_view(Layout::deviceClass()) == "x3";
     if (!fixture.page.textOnly) {
       fixture.page.count = 2;
-      fixture.page.widgets[0] = {WidgetKind::Week, WindowSource::Unknown, 0, 0, 1, 1};
-      fixture.page.widgets[1] = {WidgetKind::Streak, WindowSource::Unknown, 1, 0, 1, 1};
+      const uint8_t width = fixture.sizeIndex & 1 ? 2 : 1;
+      const uint8_t height = fixture.sizeIndex & 2 ? 2 : 1;
+      fixture.page.widgets[0] = {WidgetKind::Week, WindowSource::Unknown, 0, 0, width, height};
+      fixture.page.widgets[1] = {WidgetKind::Streak,
+                                 WindowSource::Unknown,
+                                 uint8_t(width == 1 ? 1 : 0),
+                                 uint8_t(width == 1 ? 0 : height),
+                                 1,
+                                 1};
     }
     fixture.scene = scene;
     fixture.batches = fixture.windowReads = fixture.statsReads = 0;
@@ -127,9 +145,12 @@ inline bool tick() {
       std::_Exit(3);
     }
     std::filesystem::create_directories(output);
-    const char* names[] = {"known",    "empty", "not-saved",  "off",         "unsupported", "stale",
-                           "oversize", "error", "known-zero", "stale-empty", "best-unknown"};
-    const auto path = std::filesystem::path(output) / (std::string(names[scene]) + ".pgm");
+    const char* names[] = {"known",    "empty", "not-saved",  "off",         "unsupported",  "stale",
+                           "oversize", "error", "known-zero", "stale-empty", "best-unknown", "partial"};
+    static constexpr const char* sizes[] = {"", "-wide", "-tall", "-expanded"};
+    const auto path = std::filesystem::path(output) /
+                      (std::string(scene == 6 && fixture.secondaryOversize ? "oversize-secondary" : names[scene]) +
+                       sizes[fixture.sizeIndex] + ".pgm");
     FILE* file = std::fopen(path.c_str(), "wb");
     if (!file) std::_Exit(4);
     std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
@@ -138,9 +159,28 @@ inline bool tick() {
     std::fclose(file);
   }
   frame = 0;
-  if (++scene == 11) {
-    LOG_INF("BSW", "BookSync F40w week/streak PASS: eleven states, one batch, X3 off");
+  if (scene == 6 && !fixture.secondaryOversize) {
+    fixture.secondaryOversize = true;
+    return true;
+  }
+  fixture.secondaryOversize = false;
+  if (++scene == 12) {
+    if (!fixture.page.textOnly && ++fixture.sizeIndex < 4) {
+      scene = 0;
+      return true;
+    }
+    LOG_INF("BSW", "BookSync F40w week/streak PASS: twelve states at four sizes, one batch, X3 off");
     std::fflush(nullptr);
+    if (!fixture.page.textOnly)
+      widgetActionReference(output, "specimen-role.pgm", "days",
+                            BookSyncPresentation::Type::Value, 256, false);
+    if (!fixture.page.textOnly) {
+      captureTextReference(output, "weekday.reference", "S", BookSyncPresentation::sansFace(8).id, 256, false);
+      widgetActionReference(output, "off.reference", "Source off or widget hidden.", BookSyncPresentation::Type::Caption, 256, false, true);
+      widgetActionReference(output, "unsupported.reference", "Unavailable from this source / device.", BookSyncPresentation::Type::Caption, 256, false, true);
+      widgetActionReference(output, "oversize.reference", "Could not show this widget's data.", BookSyncPresentation::Type::Caption, 256, false, true);
+      widgetActionReference(output, "empty.reference", "No reading saved this week.", BookSyncPresentation::Type::Caption, 256, false, true);
+    }
     std::_Exit(0);
   }
   return true;

@@ -41,6 +41,7 @@ class HalStorage {
   bool shutdown();
   bool syncFilesystem();
   uint64_t totalBytes() const;
+  // UINT64_MAX means unavailable; check used <= total before subtracting.
   uint64_t usedBytes();
   std::vector<String> listFiles(const char* path = "/", int maxFiles = 200);
   // Read the entire file at `path` into a String. Returns empty string on failure.

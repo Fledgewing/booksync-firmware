@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/YearAgo.h"
 namespace booksync::widgets {
@@ -18,13 +19,15 @@ PersonalCardState YearAgo::datedState(const YearAgoWidget& value) {
   if ((value.secondsKnown && value.seconds / 60 > 9999) || (value.daysKnown && value.days > 9999))
     return PersonalCardState::Oversize;
   if (value.percentKnown && value.percent > 100) return PersonalCardState::Unavailable;
-  if (value.stopKnown && value.pages && value.stop > value.pages) return PersonalCardState::Unavailable;
+  if (value.stopKnown && !value.stopIsChapter && value.pages && value.stop > value.pages)
+    return PersonalCardState::Unavailable;
   return PersonalCardState::Ready;
 }
 uint8_t YearAgo::historicalPercent(const YearAgoWidget& value) {
   if (value.percentKnown) return value.percent <= 100 ? value.percent : 255;
-  return value.stopKnown && value.pages && value.stop <= value.pages ? uint8_t(uint64_t(value.stop) * 100 / value.pages)
-                                                                     : 255;
+  return value.stopKnown && !value.stopIsChapter && value.pages && value.stop <= value.pages
+             ? uint8_t(uint64_t(value.stop) * 100 / value.pages)
+             : 255;
 }
 bool YearAgo::layoutDated(const YearAgoWidget& value, WidgetBox box, YearAgoDrawing& out) {
   out = {};
@@ -36,14 +39,14 @@ bool YearAgo::layoutDated(const YearAgoWidget& value, WidgetBox box, YearAgoDraw
     out.minutes = {10, 49, width, 23};
     out.days = {15 + width, 49, width, 23};
     out.percent = {20 + width * 2, 49, width, 23};
-    out.datedCaptionCell = {10, value.status.stale ? 75 : 80, box.width - 20, 12};
-    if (value.status.stale) out.stale = {10, box.height - 14, box.width - 20, 12};
+    out.datedCaptionCell = {10, 80, box.width - 20, 12};
+    if (value.status.stale) out.stale = {102, 8, box.width - 134, 12};
   } else {
-    out.message = {10, 31, box.width - 20, 42};
+    out.message = widgetMessageCell(box, false);
     const auto state = datedState(value);
     if (state == PersonalCardState::Oversize || state == PersonalCardState::Unavailable) {
-      out.message.width = box.width - 90;
-      out.retryTarget = {box.width - 70, box.height - 50, 60, 50};
+      out.message = widgetMessageCell(box, true);
+      out.retryTarget = widgetRetryCell(box);
     }
   }
   return true;

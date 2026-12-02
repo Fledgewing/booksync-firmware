@@ -244,13 +244,51 @@ TEST(BatteryDrawing, InvalidHistoricClockAndUnboundedValuesAreIsolatedBeforePain
 }
 
 TEST(BatteryDrawing, SavedCustomGridsKeepTheRequestedSizeAndCannotExposeAnUndrawnRetry) {
- BatteryWidgetValue out;projectBatteryWidget(saved(),live(),out);widgets::BatteryDrawing d;
- EXPECT_FALSE(widgets::Battery::layoutBattery(out,{448,184,16,false,true,1,2,2},d));EXPECT_EQ(d.retryTarget.width,0);
- ASSERT_TRUE(widgets::Battery::layoutBattery(out,{448,104,16,false,false,1,1,1},d));EXPECT_FALSE(d.expanded);
- EXPECT_FALSE(widgets::Battery::layoutBattery(out,{448,104,16,false,true,1,2,1},d));
+  BatteryWidgetValue out;
+  projectBatteryWidget(saved(), live(), out);
+  widgets::BatteryDrawing d;
+  EXPECT_FALSE(widgets::Battery::layoutBattery(out, {448, 184, 16, false, true, 1, 2, 2}, d));
+  EXPECT_EQ(d.retryTarget.width, 0);
+  ASSERT_TRUE(widgets::Battery::layoutBattery(out, {448, 104, 16, false, false, 1, 1, 1}, d));
+  EXPECT_FALSE(d.expanded);
+  EXPECT_FALSE(widgets::Battery::layoutBattery(out, {448, 104, 16, false, true, 1, 2, 1}, d));
 }
 
 TEST(BatteryDrawing, ContradictoryKnownZeroEstimateCannotReachPaint) {
- BatteryWidgetValue out;projectBatteryWidget(saved(),live(),out);out.percentage=0;EXPECT_EQ(widgets::Battery::batteryCardState(out),StatsCardState::Unavailable);
- out.usualSeconds={0,true};out.readingRemaining={0,true};out.standbyRemaining={0,true};EXPECT_EQ(widgets::Battery::batteryCardState(out),StatsCardState::Ready);
+  BatteryWidgetValue out;
+  projectBatteryWidget(saved(), live(), out);
+  out.percentage = 0;
+  EXPECT_EQ(widgets::Battery::batteryCardState(out), StatsCardState::Unavailable);
+  out.usualSeconds = {0, true};
+  out.readingRemaining = {0, true};
+  out.standbyRemaining = {0, true};
+  EXPECT_EQ(widgets::Battery::batteryCardState(out), StatsCardState::Ready);
+}
+
+TEST(BatteryGeometry, ExpandedMetricsUseApprovedRowsAndRetainSource) {
+  BatteryWidgetValue value;
+  value.state = StatsCardState::Ready;
+  value.percentageKnown = true;
+  value.percentage = 72;
+  widgets::BatteryDrawing d;
+  ASSERT_TRUE(widgets::Battery::layoutBattery(value, {456, 224}, d));
+  EXPECT_EQ(d.source.y, 109);
+  EXPECT_EQ(d.details.y, 47);
+  EXPECT_EQ(d.details.height, 125);
+  EXPECT_EQ(d.lastCharge.y, 182);
+}
+
+TEST(BatteryGeometry, CompactAgeDoesNotMoveTheEstimateOrSource) {
+  BatteryWidgetValue value;
+  value.state = StatsCardState::Ready;
+  value.percentageKnown = true;
+  value.percentage = 72;
+  widgets::BatteryDrawing ready, stale;
+  ASSERT_TRUE(widgets::Battery::layoutBattery(value, {224, 108}, ready));
+  value.stale = true;
+  ASSERT_TRUE(widgets::Battery::layoutBattery(value, {224, 108}, stale));
+  EXPECT_EQ(ready.estimate.y, stale.estimate.y);
+  EXPECT_EQ(ready.source.y, stale.source.y);
+  EXPECT_LT(stale.saved.y + stale.saved.height, stale.gauge.y);
+  EXPECT_GE(stale.saved.width, 90);
 }

@@ -107,7 +107,7 @@ TEST(PersonalRenderer, RecommendedOneFortyTwoBySixtyFourCoverAndActualHistoryLab
         EXPECT_EQ(c.box.y, 32);
       }
       if (c.kind == widgets::Drawing::SerifTitle) {
-        EXPECT_EQ(c.box.x, touch ? 63 : 62);
+        EXPECT_EQ(c.box.x, 63);  // Approved title origin on both profiles.
         EXPECT_EQ(c.box.y, touch ? 45 : 44);
       }
       if (c.kind == widgets::Drawing::Text && c.label == widgets::Label::ReadingHistory) {

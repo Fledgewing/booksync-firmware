@@ -1,4 +1,4 @@
-add_executable(BookSyncBookListRendererTest BookListRendererTest.cpp ArtworkCacheTest.cpp BookListHostTest.cpp
+add_executable(BookSyncBookListRendererTest BookListRendererTest.cpp ArtworkCacheTest.cpp CoverRasterTest.cpp BookListHostTest.cpp
   ${REPO_ROOT}/src/booksync/ui/WidgetHost.cpp
 ${REPO_ROOT}/src/booksync/ui/widgets/Battery.cpp
 ${REPO_ROOT}/src/booksync/ui/widgets/YearAgo.cpp

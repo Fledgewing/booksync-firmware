@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -147,6 +148,9 @@ inline bool tick() {
     LOG_INF("BST", "BookSync Sync widget PASS: scenes=%u host=%u projection-alloc=0 paint-queries=0", scene,
             unsigned(sizeof(WidgetHost)));
     std::fflush(nullptr);
+    if (!fixture.page.textOnly)
+      widgetActionReference(output, "specimen-role.pgm", "ago",
+                            BookSyncPresentation::Type::Value, 256, false);
     std::_Exit(0);
   }
   return true;

@@ -134,3 +134,25 @@ TEST(WordLayout, ApprovedMainSizeAndProfileExclusion) {
   EXPECT_EQ(kind, WidgetKind::Word);
   EXPECT_FALSE(Layout::installedKind("word", true, kind));
 }
+
+TEST(WordHost, VisibleLookupRowIsClickableWithOrWithoutContextOnBothProfiles) {
+  for (bool context : {false,true}) for (bool touch : {false,true}) {
+    WordLibrary lib;
+    if (context) lib.wordValue.definition[0] = 'A';
+    WidgetHost host(lib);
+    host.enter();
+    ASSERT_TRUE(host.pollWidgets());
+    const WidgetBox box{224,108,16,false,touch};
+    widgets::WordDrawing drawing;
+    ASSERT_TRUE(widgets::Word::layoutWord(lib.wordValue, box, drawing));
+    const auto source = drawing.source;
+    for (int x : {source.x, source.x + source.width - 1})
+      for (int y : {source.y, source.y + source.height - 1})
+        EXPECT_EQ(host.hitWidgetRow(0, box, x,y), 0);
+    EXPECT_EQ(host.hitWidgetRow(0, box, drawing.lookup.x, drawing.lookup.y - 1), 255);
+    EXPECT_EQ(host.hitWidgetRow(0, box, drawing.lookup.x, drawing.lookup.y + drawing.lookup.height), 255);
+    EXPECT_EQ(lib.commands, 0u);
+    EXPECT_EQ(host.dispatchWidget(0), CommandStatus::Accepted);
+    EXPECT_EQ(lib.commands, 1u);
+  }
+}

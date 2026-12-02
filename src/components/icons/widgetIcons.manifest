@@ -1,0 +1,9 @@
+# Approved BookSync widget artwork. Regenerate with:
+# python3 scripts/generate_icons.py --library booksync \
+#   --manifest src/components/icons/widgetIcons.manifest \
+#   --sizes 13,21,46 --out src/components/icons/widgetIcons.h
+circular-refresh
+quote-hooks
+calendar-days
+battery-outline
+buddy-owl

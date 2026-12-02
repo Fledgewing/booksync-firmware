@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "booksync/ui/EditorAddRemove.h"
 #include <Logging.h>
 
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 
+#include "ApprovedWidgetSamples.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Records.h"
 #include "booksync/services/widgets/When.h"
 #include "booksync/system/Bootstrap.h"
+#include "booksync/ui/EditorAddRemove.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 extern GfxRenderer renderer;
@@ -24,6 +25,7 @@ class Fixture final : public Library {
   HomePage page{};
   LibraryWindow windowValue{};
   StatsWidgetBatch stats{};
+  bool secondaryOversize = false;
   unsigned scene = 0, batches = 0;
   bool selectedLast = false;
   CommandStatus editLayout(LayoutEdit request) override {
@@ -66,8 +68,7 @@ class Fixture final : public Library {
     values.hours.fill(0);
     values.hoursAvailable = true;
     values.hoursKnown = 0xffffff;
-    static constexpr uint16_t minutes[] = {0, 0, 0, 0, 0, 0, 2, 3, 2, 1, 2, 3, 4, 2, 1, 2, 2, 3, 6, 10, 18, 14, 7, 1};
-    for (unsigned h = 0; h < 24; ++h) values.hours[h] = uint64_t(minutes[h]) * 60;
+    for (unsigned h = 0; h < 24; ++h) values.hours[h] = uint64_t(approvedWidgetSamples::HourMinutes[h]) * 60;
     values.recordedPages = {48210, true};
     values.longestSession = {11520, true};
     values.bestDayPages = {412, true};
@@ -105,8 +106,12 @@ class Fixture final : public Library {
       values.recordedPages = values.longestSession = values.bestDayPages = values.bestStreak = {};
     }
     projectWhen(values, options, stats.cards[unsigned(StatsWidget::When)], stats.hours);
+    if (scene == 0 || scene == 5) stats.hours.after18 = approvedWidgetSamples::After18;
     projectRecords(values, options, stats.cards[unsigned(StatsWidget::Records)], stats.records);
-    if (scene == 6) ++stats.cards[unsigned(StatsWidget::When)].bytes;
+    if (scene == 6) {
+      // Isolate each malformed payload so its sibling stays usable.
+      ++stats.cards[secondaryOversize ? unsigned(StatsWidget::Records) : unsigned(StatsWidget::When)].bytes;
+    }
     return true;
   }
 };
@@ -207,7 +212,9 @@ inline bool tick() {
     std::filesystem::create_directories(output);
     const char* names[] = {"known",    "empty", "not-saved",  "off",         "unsupported",  "stale",
                            "oversize", "error", "known-zero", "stale-empty", "account-only", "add-list-final"};
-    const auto path = std::filesystem::path(output) / (std::string(names[scene]) + ".pgm");
+    const auto path =
+        std::filesystem::path(output) /
+        (std::string(scene == 6 && fixture.secondaryOversize ? "oversize-secondary" : names[scene]) + ".pgm");
     FILE* file = std::fopen(path.c_str(), "wb");
     if (!file) std::_Exit(4);
     std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
@@ -217,6 +224,11 @@ inline bool tick() {
   }
   if (scene == 11 && !fixture.page.textOnly) return true;
   frame = 0;
+  if (scene == 6 && !fixture.secondaryOversize) {
+    fixture.secondaryOversize = true;
+    return true;
+  }
+  fixture.secondaryOversize = false;
   if (++scene == 12) {
     LOG_INF("BSW", "BookSync F40w hours/records PASS: twelve states, one batch, X3 off");
     std::fflush(nullptr);

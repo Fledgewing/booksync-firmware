@@ -171,3 +171,29 @@ TEST(StatsToday, ReaderPrimaryRetainsAccountSecondaryAge) {
   EXPECT_FALSE(out.account.known);
   EXPECT_FALSE(out.stale);
 }
+
+TEST(TodayPagesGeometry, DividerFollowsTheApprovedSecondColumnThroughItsCaption) {
+  for (int height : {80, 104, 108, 224}) {
+    const auto d = widgets::Pages::divider({224, height});
+    EXPECT_EQ(d.x, 117);
+    const int unit = std::min(height, 108);
+    EXPECT_EQ(d.y, unit * 32 / 108);
+    EXPECT_EQ(d.height, unit * 46 / 108);
+    EXPECT_LE(d.y + d.height, height);
+  }
+}
+
+TEST(TodayPagesGeometry, ProvenanceKeepsApprovedRowsWhenAgeAppears) {
+  StatsCard card;
+  card.state = StatsCardState::Ready;
+  widgets::StatsSummary ready, stale;
+  ASSERT_TRUE(widgets::Today::summaryPositions(card, {224, 108}, ready));
+  card.stale = true;
+  ASSERT_TRUE(widgets::Today::summaryPositions(card, {224, 108}, stale));
+  EXPECT_EQ(ready.numberY, 28);
+  EXPECT_EQ(ready.captionY, 70);
+  EXPECT_EQ(ready.sourceY, 85);
+  EXPECT_EQ(stale.captionY, ready.captionY);
+  EXPECT_EQ(stale.sourceY, ready.sourceY);
+  EXPECT_LT(stale.footerY, stale.numberY);
+}

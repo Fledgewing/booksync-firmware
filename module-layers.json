@@ -10637,6 +10637,10 @@
       "rationale": "Bounded Library-facing measured battery publication and approved card.",
       "role": "interface"
     },
+    "src/booksync/interface/BoundedText.h": {
+      "role": "interface",
+      "rationale": "Bounded UTF-8 validation over a concrete string_view value; no opaque pointer API or native dependency."
+    },
     "src/booksync/interface/Buddy.h": {
       "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library.",
       "role": "interface"
@@ -11491,6 +11495,10 @@
     "src/booksync/services/CoverJobs.h": {
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
       "role": "services"
+    },
+    "src/booksync/services/CoverRaster.h": {
+      "role": "services",
+      "rationale": "Pure worker-side cached-cover sampling and dither arithmetic, shared with native composition; no backend transport or rendering dependency."
     },
     "src/booksync/services/CoverSource.h": {
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
@@ -12809,6 +12817,18 @@
       "rationale": "F31: shared product/source identity and pure update selection; no network, writer, UI or installer.",
       "role": "system"
     },
+    "src/booksync/system/WidgetCopy.h": {
+      "role": "system",
+      "rationale": "Native Home translation/render adapter; may depend on I18n, shared style or GfxRenderer here, outside the isolated value-only UI closure."
+    },
+    "src/booksync/system/WidgetFocus.h": {
+      "role": "system",
+      "rationale": "Native Home translation/render adapter; may depend on I18n, shared style or GfxRenderer here, outside the isolated value-only UI closure."
+    },
+    "src/booksync/system/WidgetText.h": {
+      "role": "system",
+      "rationale": "Native Home translation/render adapter; may depend on I18n, shared style or GfxRenderer here, outside the isolated value-only UI closure."
+    },
     "src/booksync/system/Worker.cpp": {
       "rationale": "F11 single joined worker with explicitly internal RAM stack, bounded task lifetime and high-water reporting; callbacks never present UI.",
       "role": "system"
@@ -12856,6 +12876,10 @@
     "src/booksync/ui/Sleep.h": {
       "rationale": "F42 bounded main-loop sleep pass, immutable Library-only cached presentation and safe ownership retirement; no transport, extra framebuffer or new artwork.",
       "role": "ui"
+    },
+    "src/booksync/ui/WidgetChrome.h": {
+      "role": "ui",
+      "rationale": "Pure Home card geometry using only public values and UI headers; independently compiled and linked by the unchanged UI closure contract."
     },
     "src/booksync/ui/WidgetHost.cpp": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",
@@ -13826,6 +13850,26 @@
       "rationale": "Generated input; edit its source generator/manifests, never this output.",
       "role": "generated"
     },
+    "src/components/icons/svg/battery-outline.svg": {
+      "role": "retained-ui",
+      "rationale": "Home widget artwork generated from the exact SVG source manifest; renderer-only assets, no service or adapter dependency.",
+      "includes": []
+    },
+    "src/components/icons/svg/calendar-days.svg": {
+      "role": "retained-ui",
+      "rationale": "Home widget artwork generated from the exact SVG source manifest; renderer-only assets, no service or adapter dependency.",
+      "includes": []
+    },
+    "src/components/icons/svg/circular-refresh.svg": {
+      "role": "retained-ui",
+      "rationale": "Home widget artwork generated from the exact SVG source manifest; renderer-only assets, no service or adapter dependency.",
+      "includes": []
+    },
+    "src/components/icons/svg/quote-hooks.svg": {
+      "role": "retained-ui",
+      "rationale": "Home widget artwork generated from the exact SVG source manifest; renderer-only assets, no service or adapter dependency.",
+      "includes": []
+    },
     "src/components/icons/syncIcons.h": {
       "includes": [
         "Icon.h"
@@ -13885,6 +13929,19 @@
       "includes": [],
       "rationale": "Generated input; edit its source generator/manifests, never this output.",
       "role": "generated"
+    },
+    "src/components/icons/widgetIcons.h": {
+      "role": "retained-ui",
+      "rationale": "Home widget artwork generated from the exact SVG source manifest; renderer-only assets, no service or adapter dependency.",
+      "includes": [
+        "Icon.h"
+      ],
+      "generated_by": "scripts/generate_icons.py"
+    },
+    "src/components/icons/widgetIcons.manifest": {
+      "role": "retained-ui",
+      "rationale": "Home widget artwork generated from the exact SVG source manifest; renderer-only assets, no service or adapter dependency.",
+      "includes": []
     },
     "src/components/themes/BaseTheme.cpp": {
       "includes": [
@@ -15300,6 +15357,8 @@
         "../../test/simulator/GlyphWidgetScenario.h",
         "../../test/simulator/GoalWidgetScenario.h",
         "../../test/simulator/HighlightWidgetScenario.h",
+        "../../test/simulator/HomeParityScenario.h",
+        "../../test/simulator/LargeTextScenario.h",
         "../../test/simulator/LayoutScenario.h",
         "../../test/simulator/LibrarySyncScenario.h",
         "../../test/simulator/LifecycleAnnotationsScenario.h",
@@ -15330,6 +15389,8 @@
         "../../test/simulator/SeriesQueueScenario.h",
         "../../test/simulator/SeriesSurfaceScenario.h",
         "../../test/simulator/SleepScenario.h",
+        "../../test/simulator/SmallTextScenario.h",
+        "../../test/simulator/SmartScopeScenario.h",
         "../../test/simulator/StatsWidgetScenario.h",
         "../../test/simulator/SyncOwnerScenario.h",
         "../../test/simulator/SyncWidgetScenario.h",
@@ -16917,6 +16978,11 @@
       "includes": [],
       "rationale": "Native portal source; scanned alongside generated output for backend leakage.",
       "role": "retained-resource"
+    },
+    "src/components/icons/svg/buddy-owl.svg": {
+      "role": "retained-ui",
+      "rationale": "Home widget artwork generated from the exact SVG source manifest; renderer-only assets, no service or adapter dependency.",
+      "includes": []
     }
   },
   "generators": {

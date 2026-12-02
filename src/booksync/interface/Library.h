@@ -108,6 +108,8 @@ class Library {
     out = {};
     return false;
   }
+  // Optional cached four-level view; monochrome providers remain compatible.
+  virtual bool readGrayscaleCover(CoverReference ref, CoverBitmap& out) const { return readCover(ref, out); }
   virtual CommandStatus browseCatalog(CatalogRoute) { return CommandStatus::Unavailable; }
   virtual bool requestListBooks(const QueryRequest&, ListKey) { return false; }
   virtual CommandStatus anotherDiscover() { return CommandStatus::Unavailable; }

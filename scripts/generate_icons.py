@@ -12,6 +12,7 @@ import tempfile
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SDK_GENERATOR = PROJECT_ROOT / "freeink-sdk/libs/assets/Icons/tools/gen_icons.py"
 SVG_DIRS = {
+    "booksync": PROJECT_ROOT / "src/components/icons/svg",
     "lucide": PROJECT_ROOT / "freeink-sdk/libs/assets/Icons/lucide/icons",
     "tabler": PROJECT_ROOT / "assets/tabler-icons/icons/outline",
     "tabler-filled": PROJECT_ROOT / "assets/tabler-icons/icons/filled",

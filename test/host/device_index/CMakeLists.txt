@@ -87,3 +87,28 @@ if(NOT APPLE)
 endif()
 
 set_source_files_properties(${REPO_ROOT}/src/booksync/services/PersonalReading.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
+
+# Native host capabilities are explicit; cache-root resolution is injected by
+# the native composition binding, while decoding uses the real bitmap palette.
+target_include_directories(BookSyncIndexTest PRIVATE ${REPO_ROOT}/include ${REPO_ROOT}/lib/GfxRenderer)
+target_compile_definitions(BookSyncIndexTest PRIVATE CROSSINK_APP_CAP_TOUCH=0 CROSSINK_APP_CAP_USB_DRIVE=0)
+
+# Exercise the same Library/decoder source closure with an S3-sized bitmap.
+# IndexTest retains its X3 profile and existing assertions.
+get_target_property(native_cover_sources BookSyncIndexTest SOURCES)
+list(REMOVE_ITEM native_cover_sources IndexTest.cpp)
+add_executable(BookSyncNativeCoverTest CoverWorkerTest.cpp ${native_cover_sources})
+target_include_directories(BookSyncNativeCoverTest BEFORE PRIVATE ${REPO_ROOT}/lib/Memory)
+target_include_directories(BookSyncNativeCoverTest PRIVATE ../file_publish/stubs ${REPO_ROOT}/src
+  ${REPO_ROOT}/include ${REPO_ROOT}/lib/GfxRenderer ${REPO_ROOT}/lib/uzlib/src)
+target_compile_definitions(BookSyncNativeCoverTest PRIVATE SIMULATOR_DEVICE_X4_CLASSIC=1
+  FREEINK_FB_PSRAM=1 CROSSINK_APP_CAP_TOUCH=0 CROSSINK_APP_CAP_USB_DRIVE=0)
+target_link_libraries(BookSyncNativeCoverTest PRIVATE crosspoint_test_common GTest::gtest_main)
+if(NOT APPLE)
+  target_link_libraries(BookSyncNativeCoverTest PRIVATE OpenSSL::Crypto)
+endif()
+gtest_discover_tests(BookSyncNativeCoverTest)
+
+# Only Library needs simulator allocation/capability policy. FilePublish must
+# retain the host HAL volume barrier, not the simulator POSIX directory barrier.
+set_source_files_properties(${REPO_ROOT}/src/booksync/services/Library.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)

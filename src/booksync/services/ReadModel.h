@@ -14,6 +14,13 @@ class ReadModel {
  public:
   explicit ReadModel(storage::Index& index) : index_(index), lifetime_(++nextLifetime_) {}
   bool materialize(WindowRequest request);
+  // Worker-owned capacity snapshot. Three scalars extend the existing Home
+  // workspace by at most 24 bytes; no allocation or storage call during paint.
+  void setLocalStorage(uint64_t total, uint64_t used) {
+    storageKnown_ = total && used <= total;
+    storageTotal_ = storageKnown_ ? total : 0;
+    storageFree_ = storageKnown_ ? total - used : 0;
+  }
   void setContinue(const BookRow& row, bool available, const PersonalCard* resolved = nullptr);
   void copyWindow(LibraryWindow& out) const { out = window_; }
   void setBookListScratch(BookListProjection* scratch) { bookListScratch_ = scratch; }
@@ -85,6 +92,8 @@ class ReadModel {
   void retire(Subscription& value) const { value.live = false; }
 
  private:
+  uint64_t storageTotal_ = 0, storageFree_ = 0;
+  bool storageKnown_ = false;
   storage::Index& index_;
   LibraryWindow window_{};
   BookRow continue_{};

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <AppCapabilities.h>
+#include <BitmapHelpers.h>
 #include <Logging.h>
 #include <Memory.h>
 
@@ -6,6 +8,7 @@
 
 #include "BatteryWorker.h"
 #include "Clock.h"
+#include "CoverRaster.h"
 #include "DeviceBridge.h"
 #include "DustWorker.h"
 #include "LayoutGeometry.h"
@@ -39,6 +42,33 @@ struct LocalQueryState {
   explicit LocalQueryState(storage::ProjectionStore& store) : source(store), worker(source.source()) {}
 };
 static_assert(sizeof(LocalQueryState) <= 48 * 1024);
+// Native cached BMPs only. No network, image generation or paint-time file work.
+struct CachedCovers {
+  struct Entry {
+    BookKey key{};
+    CoverBitmap bitmap{};
+    uint64_t id = 0;
+    uint32_t retryAt = 0;
+    bool used = false, pending = false;
+  };
+  std::array<Entry, 8> entries{};
+  std::array<uint8_t, 2048> row{};
+  std::array<uint8_t, 256> palette{};
+  std::array<uint32_t, CoverWidth> sums{};
+  std::array<char, 640> path{};
+  uint32_t offset = 0, stride = 0, width = 0, height = 0, tick = 0;
+  uint16_t line = 0, sampleLine = 0;
+  uint8_t bpp = 0, active = 0, victim = 0;
+  bool decoding = false, topDown = false, legacyTone = false;
+};
+static_assert(sizeof(CachedCovers) <= 56 * 1024);
+uint64_t nextCachedCover = 0;
+NativeCoverRoot nativeCoverRoot = nullptr;
+uint32_t coverNumber(const uint8_t* p, unsigned bytes) {
+  uint32_t value = 0;
+  for (unsigned i = 0; i < bytes; ++i) value |= uint32_t(p[i]) << (i * 8);
+  return value;
+}
 struct LocalWordState {
   SavedLookupPoolSource source;
   WordWorker worker;
@@ -76,6 +106,7 @@ struct LocalState {
   BookKey openKey{};
   std::unique_ptr<BookListProjection> bookListScratch;  // <=1 KiB, allocated once for an X4 preview only.
   std::unique_ptr<LocalQueryState> query;
+  HeapObject<CachedCovers> covers;
   std::unique_ptr<SavedListsPage> listPage;  // <=1.5 KiB, only while the Lists destination is used.
   CatalogSourceRequest pendingCatalogSources{};
   CatalogSources catalogSources{};
@@ -339,6 +370,78 @@ class OfflineLibrary final : public Library {
       value.accountEpoch = local->index.provenance().accountEpoch;
     }
     return value;
+  }
+  CommandStatus requestCover(BookKey key) override {
+    if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) return CommandStatus::Unavailable;
+    if (!local || std::string_view(Layout::deviceClass()) == "x3") return CommandStatus::Unavailable;
+    auto& index = selectedRemote() ? local->remote->index() : local->index;
+    if (!index.ready() || key.provenance != index.provenance() || key.ordinal >= index.count())
+      return CommandStatus::Unavailable;
+    if (!local->covers) {
+      // <=56 KiB (S3) cache/row scratch exceed the task stack. Foreground
+      // lifetime only, in PSRAM; reuse eight entries and allocate once.
+#ifdef SIMULATOR
+      constexpr auto pool = MemoryPool::None;
+#else
+      constexpr auto pool = MemoryPool::Psram;
+#endif
+      if (!local->covers.init(pool)) {
+        LOG_ERR("BSC", "Cannot allocate cached cover workspace");
+        return CommandStatus::Unavailable;
+      }
+    }
+    auto& cache = *local->covers.get();
+    for (auto& entry : cache.entries)
+      if (entry.used && entry.key == key) {
+        if (!entry.id && (!cache.decoding || &entry != &cache.entries[cache.active])) entry.pending = true;
+        return CommandStatus::Accepted;
+      }
+    if (cache.decoding && cache.victim == cache.active) cache.victim = (cache.victim + 1) % cache.entries.size();
+    auto& entry = cache.entries[cache.victim];
+    entry.key = key;
+    entry.id = 0;
+    entry.used = entry.pending = true;
+    entry.bitmap.width = entry.bitmap.height = 0;
+    cache.victim = (cache.victim + 1) % cache.entries.size();
+    return CommandStatus::Accepted;
+  }
+  CoverReference coverReference(BookKey key) const override {
+    if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) return {};
+    if (local && local->covers)
+      for (const auto& entry : local->covers->entries)
+        if (entry.used && entry.key == key && entry.id) return {entry.id, entry.bitmap.width, entry.bitmap.height};
+    return {};
+  }
+  bool readCover(CoverReference ref, CoverBitmap& out) const override {
+    if (!readGrayscaleCover(ref, out)) return false;
+    if (out.bitsPerPixel == 2) {
+      // Forward in-place compaction is safe: each output byte follows reads
+      // of its two source bytes. Preserve the legacy 1-bit API without a copy.
+      const unsigned stride = (out.width + 7) / 8;
+      for (unsigned y = 0; y < out.height; ++y)
+        for (unsigned byte = 0; byte < stride; ++byte) {
+          uint8_t value = 255;
+          for (unsigned n = 0; n < 8 && byte * 8 + n < out.width; ++n)
+            if (cover::ditherBlackPixel(cover::pixel(out, byte * 8 + n, y), byte * 8 + n, y)) value &= ~(0x80 >> n);
+          out.pixels[y * stride + byte] = value;
+        }
+      out.bitsPerPixel = 1;
+    }
+    return true;
+  }
+  bool readGrayscaleCover(CoverReference ref, CoverBitmap& out) const override {
+    if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) {
+      out.width = out.height = 0;
+      return false;
+    }
+    if (local && local->covers && ref.id)
+      for (const auto& entry : local->covers->entries)
+        if (entry.id == ref.id && ref.width == entry.bitmap.width && ref.height == entry.bitmap.height) {
+          out = entry.bitmap;
+          return true;
+        }
+    out.width = out.height = 0;
+    return false;
   }
   CatalogSummary catalogSummary() const override {
     CatalogSummary value;
@@ -713,6 +816,7 @@ bool bindHomeBookListSource(BookListSource source, ReadingScope scope, uint16_t 
   local->requested = true;
   return true;
 }
+void bindNativeCoverRoot(NativeCoverRoot resolver) { nativeCoverRoot = resolver; }
 void bindWordLookup(bool enabled) { wordLookupEnabled = enabled; }
 void cancelWordLookupRequest() {
   if (local) local->wordLookup = 0;
@@ -958,6 +1062,145 @@ void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
     state.model.notifyQueryPublication();
   }
 }
+// Serialized worker, at most eight cached-image rows per tick. Close the
+// reader on every tick before another Library worker can use storage.
+void workCachedCover(LocalState& state) {
+  if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) return;
+  if (!state.covers || state.openReady || !nativeCoverRoot) return;
+  auto& cache = *state.covers.get();
+  ++cache.tick;
+  auto& index = selectedRemote() ? state.remote->index() : state.index;
+  if (!cache.decoding) {
+    unsigned slot = 0;
+    while (slot < cache.entries.size()) {
+      const auto& entry = cache.entries[slot];
+      if (entry.pending || (entry.used && !entry.id && entry.retryAt && int32_t(cache.tick - entry.retryAt) >= 0))
+        break;
+      ++slot;
+    }
+    if (slot == cache.entries.size()) return;
+    cache.active = slot;
+    auto& entry = cache.entries[slot];
+    entry.pending = false;
+    entry.retryAt = 0;
+    if (!index.read(entry.key, state.openRecord) || (selectedRemote() && !storage::valid(state.openRecord.source)) ||
+        !state.openRecord.path[0] || !nativeCoverRoot) {
+      // Local binding can arrive after the dashboard publication (e.g. after
+      // Home recreated the index). Retry at most once per 256 worker ticks.
+      entry.retryAt = (cache.tick + 256) | 1;
+      return;
+    }
+    // Reuse the native EPUB cache identity and legacy-path resolver. These
+    // bounded path strings are cold intent setup, never a row/paint hot path.
+    const auto root = nativeCoverRoot(state.openRecord.path.data());
+    if (root.empty()) {
+      entry.retryAt = (cache.tick + 256) | 1;
+      return;
+    }
+    FsFile file;
+    for (const char* suffix : {"/cover_absolute_v2.bmp", "/cover_v2.bmp", "/thumb_128x192_v2.bmp"}) {
+      std::snprintf(cache.path.data(), cache.path.size(), "%s%s", root.c_str(), suffix);
+      if (Storage.exists(cache.path.data())) {
+        file = Storage.open(cache.path.data(), O_RDONLY);
+        if (file) {
+          cache.legacyTone = std::strcmp(suffix, "/cover_v2.bmp") == 0;
+          break;
+        }
+      }
+    }
+    if (!file) {
+      entry.retryAt = (cache.tick + 256) | 1;  // Native cache may be generated after this intent.
+      return;
+    }
+    uint8_t header[54]{};
+    bool ok = file.read(header, sizeof(header)) == sizeof(header) && header[0] == 'B' && header[1] == 'M' &&
+              coverNumber(header + 14, 4) >= 40 && coverNumber(header + 14, 4) <= 124 &&
+              coverNumber(header + 26, 2) == 1 && coverNumber(header + 30, 4) == 0;
+    cache.offset = coverNumber(header + 10, 4);
+    cache.width = coverNumber(header + 18, 4);
+    const int32_t signedHeight = int32_t(coverNumber(header + 22, 4));
+    cache.topDown = signedHeight < 0;
+    cache.height = signedHeight == INT32_MIN ? 0 : uint32_t(signedHeight < 0 ? -signedHeight : signedHeight);
+    cache.bpp = coverNumber(header + 28, 2);
+    ok = ok && cache.width && cache.width <= 2048 && cache.height && cache.height <= 2048 &&
+         (cache.bpp == 1 || cache.bpp == 2 || cache.bpp == 4 || cache.bpp == 8);
+    cache.stride = ((cache.width * cache.bpp + 31) / 32) * 4;
+    const unsigned colors = cache.bpp <= 8 ? 1u << cache.bpp : 0;
+    const auto paletteAt = 14 + coverNumber(header + 14, 4);
+    ok = ok && cache.offset <= 65536 && cache.stride <= cache.row.size() && paletteAt <= cache.offset &&
+         cache.offset - paletteAt >= colors * 4 &&
+         cache.offset + uint64_t(cache.stride) * cache.height <= file.fileSize();
+    if (ok) ok = file.seekSet(paletteAt);
+    for (unsigned i = 0; ok && i < colors; ++i) {
+      uint8_t color[4]{};
+      ok = file.read(color, 4) == 4;
+      cache.palette[i] = (uint32_t(color[0]) * 29 + uint32_t(color[1]) * 150 + uint32_t(color[2]) * 77) >> 8;
+      // Native legacy caches encode calibrated panel levels, not linear gray.
+      // Recover their reconstruction values before the small-tile tone curve.
+      if (cache.legacyTone && cache.bpp == 2)
+        cache.palette[i] = uint32_t(legacyTonePalette.levels[i]) * 255 / legacyTonePalette.levels[3];
+    }
+    ok = file.close() && ok;
+    if (!ok) {
+      LOG_ERR("BSC", "Cached cover BMP invalid; using placeholder");
+      return;
+    }
+    entry.bitmap.pixels.fill(255);
+    const auto size = cover::fit(cache.width, cache.height, CoverTileWidth, CoverTileHeight);
+    entry.bitmap.bitsPerPixel = 2;
+    entry.bitmap.width = size.width;
+    entry.bitmap.height = size.height;
+    cache.line = cache.sampleLine = 0;
+    cache.sums.fill(0);
+    cache.decoding = true;
+  }
+  auto& entry = cache.entries[cache.active];
+  auto file = Storage.open(cache.path.data(), O_RDONLY);
+  bool ok = bool(file);
+  // Eight source-row reads per tick, even for a full-size cached cover.
+  const auto width = entry.bitmap.width, height = entry.bitmap.height;
+  for (unsigned n = 0; ok && n < 8 && cache.line < height; ++n) {
+    const uint32_t y0 = uint32_t(cache.line) * cache.height, y1 = uint32_t(cache.line + 1) * cache.height;
+    const auto sy = cache.sampleLine;
+    ok = file.seekSet(cache.offset + (cache.topDown ? sy : cache.height - 1 - sy) * cache.stride) &&
+         file.read(cache.row.data(), cache.stride) == static_cast<int>(cache.stride);
+    if (!ok) break;
+    const auto wy = cover::overlap(y0, y1, sy, height);
+    for (unsigned x = 0; x < width; ++x) {
+      const uint32_t x0 = x * cache.width, x1 = (x + 1) * cache.width;
+      uint32_t sum = 0;
+      for (auto sx = x0 / width; sx < (x1 + width - 1) / width; ++sx) {
+        const auto bit = sx * cache.bpp;
+        const auto color = (cache.row[bit / 8] >> (8 - cache.bpp - bit % 8)) & ((1u << cache.bpp) - 1);
+        sum += cache.palette[color] * cover::overlap(x0, x1, sx, width);
+      }
+      cache.sums[x] += sum * wy;
+    }
+    if (++cache.sampleLine == (y1 + height - 1) / height) {
+      const auto area = cache.width * cache.height;
+      for (unsigned x = 0; x < width; ++x) {
+        const auto level = cover::four(cover::lift(uint8_t((cache.sums[x] + area / 2) / area)), x, cache.line);
+        const auto at = cache.line * ((width + 3) / 4) + x / 4;
+        const auto shift = 6 - (x % 4) * 2;
+        entry.bitmap.pixels[at] = (entry.bitmap.pixels[at] & ~(3 << shift)) | (level << shift);
+      }
+      ++cache.line;
+      cache.sampleLine = uint32_t(cache.line) * cache.height / height;
+      cache.sums.fill(0);
+    }
+  }
+  ok = file.close() && ok;
+  if (!ok || cache.line == height) {
+    cache.decoding = false;
+    if (ok && nextCachedCover != UINT64_MAX)
+      entry.id = ++nextCachedCover;
+    else {
+      entry.bitmap.width = entry.bitmap.height = 0;
+      LOG_ERR("BSC", "Cached cover read failed");
+    }
+    state.model.notifyQueryPublication();
+  }
+}
 void workLocalLibrary() {
   if (noticeDismissalPending) {
     noticeDismissalPending = false;
@@ -966,6 +1209,7 @@ void workLocalLibrary() {
   }
   if (!local) return;
   auto& state = *local;
+  workCachedCover(state);
   if (state.editResult.status == LayoutEditStatus::Pending) {
     state.editResult.status = state.layout.edit(state.editor, state.edit);
     state.wantedPage = state.edit.kind == LayoutEditKind::Reset && state.editResult.status == LayoutEditStatus::Saved
@@ -1084,6 +1328,16 @@ void workLocalLibrary() {
       state.word.reset();
     publishBuddy(state);
     state.model.setContinue(shellLibrary().lastBook, shellLibrary().available);
+    if constexpr (BOOKSYNC_WIDGET_LIBRARY) {
+      for (uint8_t i = 0; i < state.pending.count; ++i)
+        if (state.pending.windows[i].source == WindowSource::LibrarySummary) {
+          // Only a visible Library card requests capacity. HAL serializes access;
+          // the SDK caches the cluster count for 20 seconds. Never query in paint.
+          const auto total = Storage.totalBytes();
+          state.model.setLocalStorage(total, total ? Storage.usedBytes() : UINT64_MAX);
+          break;
+        }
+    }
     state.model.materializeBatch(state.pending);
     // One failed widget must not suppress the native position overlay for its
     // ready siblings. beginHistory still checks exact native scope/identity.

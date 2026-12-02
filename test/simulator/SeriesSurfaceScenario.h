@@ -188,7 +188,8 @@ struct Fixture : Library {
     out.pixels.fill(0xff);
     out.width = CoverWidth;
     out.height = CoverHeight;
-    out.pixels = Jackets[(reference.id - 1) % Jackets.size()];
+    const auto& jacket = Jackets[(reference.id - 1) % Jackets.size()];
+    std::copy(jacket.begin(), jacket.end(), out.pixels.begin());
     return true;
   }
   CommandStatus seriesAction(const SeriesFlowRequest& request) override {

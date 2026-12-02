@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "CaptureTextReference.h"
+#include "components/BookSyncPresentation.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -8,8 +10,8 @@
 #include <filesystem>
 
 #include "activities/Activity.h"
-#include "booksync/services/Layout.h"
 #include "booksync/interface/BatteryWidget.h"
+#include "booksync/services/Layout.h"
 #include "booksync/system/Bootstrap.h"
 #include "booksync/ui/WidgetHost.h"
 extern GfxRenderer renderer;
@@ -65,25 +67,53 @@ class Fixture final : public Library {
     return true;
   }
   void scene(unsigned index) {
-    const unsigned state=index%10;const bool large=index>=10;
-    page={};page.revision=1;page.cols=2;page.rows=state==9?7:6;
-    page.textOnly=std::strcmp(Layout::deviceClass(),"x3")==0;
-    page.count=page.textOnly?1:2;page.pages=1;
-    if(!page.textOnly)page.widgets[0]={WidgetKind::Battery,WindowSource::Unknown,0,0,uint8_t(large?2:1),uint8_t(large?2:1)};
-    page.widgets[page.count-1]={WidgetKind::Browse,WindowSource::OnDevice,0,uint8_t(large?2:1),2,1};
-    battery.clear();battery.state=StatsCardState::Ready;battery.percentageKnown=true;battery.percentage=state==1?0:72;
-    battery.usualSeconds={345600,true};battery.readingRemaining={81000,true};battery.standbyRemaining={1036800,true};
-    battery.readingRate={320,true};battery.standbyRate={25,true};battery.weekUsed={2800,true};battery.lastChargeAge={259200,true};
-    if(state==1){battery.usualSeconds={0,true};battery.readingRemaining={0,true};battery.standbyRemaining={0,true};}
-    battery.lastChargeLocalKnown=true;battery.lastChargeWeekday=5;battery.lastChargeHour=19;battery.lastChargeMinute=24;
-    if(state==2){battery.clear();battery.state=StatsCardState::Empty;}
-    if(state==3)battery.state=StatsCardState::NotSaved;
-    if(state==4)battery.state=StatsCardState::Off;
-    if(state==5)battery.state=StatsCardState::Unsupported;
-    if(state==7)battery.state=StatsCardState::Unavailable;
-    if(state==8){battery.stale=battery.ageKnown=true;battery.ageDays=2;}
-    if(state==6 || state==9)++battery.bytes;
-    batches=reads=batteryReads=commands=0;
+    const unsigned state = index % 10;
+    const bool large = index >= 10;
+    page = {};
+    page.revision = 1;
+    page.cols = 2;
+    page.rows = state == 9 ? 7 : 6;
+    page.textOnly = std::strcmp(Layout::deviceClass(), "x3") == 0;
+    page.count = page.textOnly ? 1 : 2;
+    page.pages = 1;
+    if (!page.textOnly)
+      page.widgets[0] = {WidgetKind::Battery,    WindowSource::Unknown, 0, 0,
+                         uint8_t(large ? 2 : 1), uint8_t(large ? 2 : 1)};
+    page.widgets[page.count - 1] = {WidgetKind::Browse, WindowSource::OnDevice, 0, uint8_t(large ? 2 : 1), 2, 1};
+    battery.clear();
+    battery.state = StatsCardState::Ready;
+    battery.percentageKnown = true;
+    battery.percentage = state == 1 ? 0 : 72;
+    battery.usualSeconds = {194400, true};
+    battery.readingRemaining = {63000, true};
+    battery.standbyRemaining = {432000, true};
+    battery.readingRate = {410, true};
+    battery.standbyRate = {60, true};
+    battery.weekUsed = {7600, true};
+    battery.lastChargeAge = {494520, true};
+    if (state == 1) {
+      battery.usualSeconds = {0, true};
+      battery.readingRemaining = {0, true};
+      battery.standbyRemaining = {0, true};
+    }
+    battery.lastChargeLocalKnown = true;
+    battery.lastChargeWeekday = 0;
+    battery.lastChargeHour = 21;
+    battery.lastChargeMinute = 10;
+    if (state == 2) {
+      battery.clear();
+      battery.state = StatsCardState::Empty;
+    }
+    if (state == 3) battery.state = StatsCardState::NotSaved;
+    if (state == 4) battery.state = StatsCardState::Off;
+    if (state == 5) battery.state = StatsCardState::Unsupported;
+    if (state == 7) battery.state = StatsCardState::Unavailable;
+    if (state == 8) {
+      battery.stale = battery.ageKnown = true;
+      battery.ageDays = 2;
+    }
+    if (state == 6 || state == 9) ++battery.bytes;
+    batches = reads = batteryReads = commands = 0;
   }
 };
 inline bool tick() {
@@ -96,11 +126,11 @@ inline bool tick() {
     fixture.scene(scene);
     showHomeScene(renderer, mappedInputManager, fixture);
   }
-  if (frame == 20 && (scene%10 == 6 || scene%10 == 9) && !fixture.page.textOnly) {
+  if (frame == 20 && (scene % 10 == 6 || scene % 10 == 9) && !fixture.page.textOnly) {
 #if CROSSINK_APP_CAP_TOUCH
     if (mappedInputManager.hasTouch()) {
-      mappedInputManager.simulatorInjectTouchDown(scene>=10?414:180,scene>=10?260:155);
-      mappedInputManager.simulatorInjectTouchRelease(scene>=10?414:180,scene>=10?260:155);
+      mappedInputManager.simulatorInjectTouchDown(scene >= 10 ? 414 : 180, scene >= 10 ? 260 : 155);
+      mappedInputManager.simulatorInjectTouchRelease(scene >= 10 ? 414 : 180, scene >= 10 ? 260 : 155);
     } else
 #endif
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
@@ -109,7 +139,7 @@ inline bool tick() {
   if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(2);
   {
     RenderLock lock;
-    const unsigned expected = !fixture.page.textOnly && scene%10 == 6 ? 2 : 1;
+    const unsigned expected = !fixture.page.textOnly && scene % 10 == 6 ? 2 : 1;
     if (fixture.batches != expected || fixture.reads != expected ||
         fixture.batteryReads != (fixture.page.textOnly ? 0 : expected) || fixture.commands) {
       LOG_ERR("BSN", "Battery publication/input isolation failed: %u/%u/%u", fixture.batches, fixture.reads,
@@ -117,16 +147,19 @@ inline bool tick() {
       std::_Exit(3);
     }
     std::filesystem::create_directories(output);
-    static constexpr const char* names[] = {"known",       "zero", "empty",       "not-saved", "off",
-                                            "unsupported", "oversize",     "unavailable", "stale",     "small"};
-    const auto path =
-        std::filesystem::path(output) / (std::string(fixture.page.textOnly ? "x3-off" : (scene>=10 ? "large-" : "main-")) + (fixture.page.textOnly ? "" : names[scene%10]) + ".pgm");
+    static constexpr const char* names[] = {"known",       "zero",     "empty",       "not-saved", "off",
+                                            "unsupported", "oversize", "unavailable", "stale",     "small"};
+    const auto path = std::filesystem::path(output) /
+                      (std::string(fixture.page.textOnly ? "x3-off" : (scene >= 10 ? "large-" : "main-")) +
+                       (fixture.page.textOnly ? "" : names[scene % 10]) + ".pgm");
     FILE* image = std::fopen(path.c_str(), "wb");
     if (!image) std::_Exit(4);
     std::fprintf(image, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
+    if (!fixture.page.textOnly && scene == 8)
+      captureTextReference(output, "age.reference", "Saved 2 days ago", BookSyncPresentation::sansFace(10).id, 256, false, EpdFontFamily::REGULAR, true);
   }
   if (fixture.page.textOnly || ++scene == 20) {
     LOG_INF("BSN", "BookSync Battery PASS: scenes=%u paint-io=0", fixture.page.textOnly ? 1 : 20);

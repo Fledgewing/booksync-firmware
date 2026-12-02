@@ -5,12 +5,18 @@ import os
 import subprocess
 import sys
 import tempfile
+from cover_panel_checks import check_hero_cover
 def check_known_pixels(path, classic):
     # Independent approved 456x224 hero coordinates in the X4 480x800 fixture.
     magic, size, maximum, pixels = path.read_bytes().split(b'\n', 3)
     assert magic == b'P5' and size == b'480 800' and maximum == b'255'
     def white(x, y): return pixels[y * 480 + x] > 128
-    assert all(white(x, y) for y in range(64, 67) for x in range(16, 464)), 'header text must clear the tile focus outline'
+    # The approved header divider is y=63, then one white row at y=64,
+    # then Classic focus at y=65. Do not mistake the divider for stray text.
+    assert sum(not white(x,63) for x in range(16,464)) >= 440, 'approved header divider must remain visible'
+    assert all(white(x, 64) for x in range(16,464)), 'header ink must clear the external focus outline'
+    if classic:
+        assert sum(not white(x,65) for x in range(30,450)) >= 400, 'Classic hero must have the approved external focus outline'
     assert all(white(x, y) for y in (195, 201) for x in range(156, 404)), 'approved seven-pixel progress bar'
     ink = [x for y in range(227, 257) for x in range(170, 250) if not white(x, y)]
     assert ink and abs((min(ink) + max(ink)) / 2 - 210) <= 2, 'Resume label must be centered'
@@ -37,3 +43,30 @@ with tempfile.TemporaryDirectory(prefix='booksync-widgets-') as directory:
         assert (out / f'{scene}.pgm').stat().st_size > 1000
 if profile != 'simulator-X3': check_known_pixels(out/'known.pgm', profile == 'x4-classic-simulator')
 print(f'BookSync Continue {profile}: nine scenes PASS')
+
+if profile != 'simulator-X3':
+    # A stale saved projection keeps the same cached jacket, rather than T.
+    check_hero_cover(out / 'known.pgm')
+    def jacket(scene):
+        pixels = (out / (scene + '.pgm')).read_bytes().split(b'\n', 3)[3]
+        return bytes(pixels[y * 480 + x] for y in range(95, 268) for x in range(27, 140))
+    assert jacket('known') == jacket('stale'), 'stale Continue must retain its cached cover'
+
+if profile != 'simulator-X3':
+    def shape(path, box, inverse=False):
+        _, dimensions, _, pixels = path.read_bytes().split(b'\n', 3)
+        width, _ = map(int, dimensions.split())
+        x0, y0, x1, y1 = box
+        points = {(x, y) for y in range(y0, y1) for x in range(x0, x1)
+                  if (pixels[y * width + x] > 128) == inverse}
+        assert points
+        left, top = min(x for x, y in points), min(y for x, y in points)
+        return {(x-left, y-top) for x, y in points}
+    expected = shape(out / 'finish.reference', (0, 0, 240, 18))
+    for scene in ('known', 'stale'):
+        assert shape(out / (scene + '.pgm'), (276, 246, 460, 260), True) == expected, 'complete Finish caption glyphs'
+
+if profile != 'simulator-X3':
+    for scene in ('empty','not-saved','off','unsupported','error','oversize'):
+        expected=shape(out/(scene+'.state.reference'),(0,0,240,64))
+        assert shape(out/(scene+'.pgm'),(24,118,452,137),True)==expected, 'complete reversed 12px state sentence on the black hero'

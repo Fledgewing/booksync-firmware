@@ -22,7 +22,7 @@ int32_t seekJpeg(JPEGFILE* f, int32_t pos) {
 // Reject unsupported SOF modes and oversized dimensions before JPEGDEC parses
 // tables. Segment lengths are checked against the capped file, without scanning
 // entropy data or allocating a payload buffer.
-bool baseline(FsFile& file, uint32_t size) {
+bool baselineJpeg(FsFile& file, uint32_t size) {
   uint8_t head[6];
   if (file.read(head, 2) != 2 || head[0] != 0xff || head[1] != 0xd8) return false;
   uint32_t pos = 2;
@@ -91,7 +91,7 @@ bool CoverDecode::decode(const char* path, CoverBitmap& out, bool (*permitted)(v
     return false;
   }
   const auto size = file.fileSize();
-  if (!size || size > MaxInput || !baseline(file, static_cast<uint32_t>(size))) {
+  if (!size || size > MaxInput || !baselineJpeg(file, static_cast<uint32_t>(size))) {
     file.close();
     LOG_ERR("BSC", "Cover input/header rejected");
     return false;

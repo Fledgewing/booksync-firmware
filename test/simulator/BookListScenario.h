@@ -4,6 +4,7 @@
 
 #include "AppCapabilities.h"
 #include "ApprovedWidgetCovers.h"
+#include "PanelCapture.h"
 #include "WidgetScenario.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/services/widgets/BookList.h"
@@ -56,7 +57,14 @@ class Fixture final : public Library {
     selected = source;
     return offlineLibrary().browseSource(source);
   }
-  CoverReference coverReference(BookKey key) const override { return {key.ordinal + 1, CoverWidth, 180}; }
+  CoverReference coverReference(BookKey key) const override {
+    const auto rank = key.ordinal % 100;
+    const auto source = static_cast<WindowSource>(key.ordinal / 100);
+    const bool rows =
+        source == WindowSource::AlsoReading || source == WindowSource::OnDevice || source == WindowSource::NamedList;
+    const bool personal = source == WindowSource::WantToRead || source == WindowSource::UpNext;
+    return approvedWidgetCovers::reference((personal ? 5 : 1) + (rank + (rows ? 1 : 0)) % 4, key.ordinal + 1);
+  }
   bool readCover(CoverReference reference, CoverBitmap& out) const override {
     ++coverCopies;
     const auto ordinal = reference.id - 1;
@@ -173,9 +181,7 @@ inline void capture(Fixture& fixture, const char* output, const std::string& nam
   auto path = std::filesystem::path(output) / (name + ".pgm");
   FILE* file = std::fopen(path.c_str(), "wb");
   if (!file) std::_Exit(103);
-  std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
-  for (int y = 0; y < renderer.getScreenHeight(); ++y)
-    for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
+  panelCapture::write(file, renderer);
   std::fclose(file);
 }
 inline bool tick() {

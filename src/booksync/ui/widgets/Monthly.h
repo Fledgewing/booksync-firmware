@@ -4,6 +4,7 @@
 namespace booksync::widgets {
 class Monthly {
  public:
+  static WidgetCell baseline(WidgetBox box, bool stale = false);
   static auto monthColumn(const StatsCard&, const StatsMonths&, WidgetBox, unsigned, StatsMark&) -> bool;
 };
 }  // namespace booksync::widgets

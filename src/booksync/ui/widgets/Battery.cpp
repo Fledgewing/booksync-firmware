@@ -1,3 +1,4 @@
+#include "booksync/ui/WidgetChrome.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Battery.h"
 namespace booksync::widgets {
@@ -9,8 +10,9 @@ StatsCardState Battery::batteryCardState(const BatteryWidgetValue& batteryValue)
     return StatsCardState::Unavailable;
   if (batteryValue.state == StatsCardState::Ready) {
     if (!batteryValue.percentage && ((batteryValue.usualSeconds.known && batteryValue.usualSeconds.value) ||
-        (batteryValue.readingRemaining.known && batteryValue.readingRemaining.value) ||
-        (batteryValue.standbyRemaining.known && batteryValue.standbyRemaining.value))) return StatsCardState::Unavailable;
+                                     (batteryValue.readingRemaining.known && batteryValue.readingRemaining.value) ||
+                                     (batteryValue.standbyRemaining.known && batteryValue.standbyRemaining.value)))
+      return StatsCardState::Unavailable;
     if (batteryValue.lastChargeLocalKnown &&
         (batteryValue.lastChargeWeekday > 6 || batteryValue.lastChargeHour > 23 || batteryValue.lastChargeMinute > 59))
       return StatsCardState::Unavailable;
@@ -26,39 +28,44 @@ StatsCardState Battery::batteryCardState(const BatteryWidgetValue& batteryValue)
   }
   return batteryValue.state;
 }
-bool Battery::batteryBoxFits(WidgetBox box) { if(box.textOnly)return false;
-  if(box.spanW || box.spanH){if(box.spanW==2 && box.spanH==2)return box.width>=440 && box.height>=216;if(box.spanW!=1 || box.spanH!=1)return false;}
-  return box.width>=212 && box.height>=104; }
+bool Battery::batteryBoxFits(WidgetBox box) {
+  if (box.textOnly) return false;
+  if (box.spanW || box.spanH) {
+    if (box.spanW == 2 && box.spanH == 2) return box.width >= 440 && box.height >= 216;
+    if (box.spanW != 1 || box.spanH != 1) return false;
+  }
+  return box.width >= 212 && box.height >= 104;
+}
 WidgetCell Battery::batteryRetryCell(WidgetBox box) {
-  return batteryBoxFits(box) ? WidgetCell{box.width - 70, box.height - 50, 60, 50} : WidgetCell{};
+  return batteryBoxFits(box) ? widgetRetryCell(box) : WidgetCell{};
 }
 bool Battery::layoutBattery(const BatteryWidgetValue& batteryValue, WidgetBox box, BatteryDrawing& out) {
   out = {};
   if (!batteryBoxFits(box)) return false;
   out.title = {10, 6, box.width - 42, 18};
-  out.expanded = box.spanW ? box.spanW==2 && box.spanH==2 : box.width>=440 && box.height>=216;
+  out.expanded = box.spanW ? box.spanW == 2 && box.spanH == 2 : box.width >= 440 && box.height >= 216;
   const auto state = batteryValue.bytes ? batteryCardState(batteryValue) : StatsCardState::Unavailable;
   if (state == StatsCardState::Ready) {
-    out.gauge = {10, 37, 50, 25};
-    out.percentageCell = {66, 29, box.width - 76, 35};
+    out.gauge = {10, 40, 42, 17};
+    out.percentageCell = {58, 29, box.width - 68, 35};
     out.estimate = {10, 69, box.width - 20, 14};
     out.source = {10, 86, box.width - 20, 12};
     if (out.expanded) {
-      out.gauge = {10, 45, 50, 25};
-      out.percentageCell = {66, 37, 120, 35};
-      out.estimate = {10, 86, 180, 36};
-      out.source = {10, 125, 180, 12};
-      out.details = {210, 34, box.width - 220, 140};
-      out.lastCharge = {10, batteryValue.stale ? 184 : 190, box.width - 20, 14};
+      out.gauge = {10, 53, 42, 17};
+      out.percentageCell = {58, 42, 120, 35};
+      out.estimate = {10, 88, 180, 14};
+      out.source = {10, 109, 180, 12};
+      out.details = {206, 47, box.width - 216, 125};
+      out.lastCharge = {10, 182, box.width - 20, 14};
     }
     if (batteryValue.stale) {
-      out.saved = {10, box.height - 14, box.width - 20, 12};
-      if (!out.expanded) out.source = {};
+      out.saved = widgetAgeCell(box);
+      if (!out.expanded) out.saved = {100, 8, box.width - 134, 12};
     }
   } else {
-    out.message = {10, 31, box.width - 20, 40};
+    out.message = widgetMessageCell(box, false);
     if (state == StatsCardState::Unavailable || state == StatsCardState::Oversize) {
-      out.message.width = box.width - 90;
+      out.message = widgetMessageCell(box, true);
       out.retryTarget = batteryRetryCell(box);
     }
   }
