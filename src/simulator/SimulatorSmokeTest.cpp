@@ -142,6 +142,7 @@
 #include <vector>
 
 #include "../../test/simulator/HomeMenuScenario.h"
+#include "../../test/simulator/RecoveryFixtureSetup.h"
 #include "../../test/simulator/ConnectionsScenario.h"
 #include "../../test/simulator/ConnectionsNavigationScenario.h"
 #include "../../test/simulator/SettingsControlScenario.h"
@@ -9607,6 +9608,10 @@ class SimulatorSmokeTest {
     switch (step) {
       case SmokeStep::Start:
         LOG_INF("SMOKE", "Starting simulator smoke test");
+        // General navigation fixtures start after optional setup/news. Dedicated
+        // Recovery scenarios exercise those screens before this harness runs.
+        if (!booksync::simulator::acknowledgeRecoveryNoticesForFixture())
+          fail("Cannot acknowledge optional recovery notices for navigation fixture");
         if (std::getenv("BOOKSYNC_NATIVE_WRITER_PROOF")) {
           // Exercise the quiet reader with a connected fake radio and legacy
           // account flags enabled. Socket I/O is independently audited/refused.
