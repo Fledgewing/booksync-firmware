@@ -100,6 +100,7 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
     // Missing/changed source remains a server-only row, never a guessed path.
     std::memcpy(candidate_.data(), opened.path.data(), opened.path.size());
     candidate_[opened.path.size()] = 0;
+    if (closed_ && !closed_(context_, candidate_.data())) return false;
     storage::Revision actual;
     if (!probe->fingerprint(candidate_.data(), actual) || actual != matched.source.revision) continue;
     if (++candidates == 1) {
@@ -118,8 +119,8 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
   }
   return true;
 }
-storage::MatchStatus MatchBindings::retained(const CatalogRow& row, std::string_view file, DownloadSpec& out,
-                                             char* scratch, size_t capacity) {
+storage::MatchStatus MatchBindings::retainedCopyClaim(const CatalogRow& row, std::string_view file, DownloadSpec& out,
+                                                      char* scratch, size_t capacity) {
   if (!route(row.alias.data())) return storage::MatchStatus::Invalid;
   storage::LifecycleJournal registry(paths(), {256 * 1024, 8});
   if (registry.recover() != storage::JournalResult::Ok) return storage::MatchStatus::Invalid;
@@ -144,6 +145,9 @@ storage::MatchStatus MatchBindings::retained(const CatalogRow& row, std::string_
     out.path.fill(0);
     std::memcpy(out.path.data(), opened.path.data(), opened.path.size());
     out.identity = matched.source;
+    out.proof.fill(0);
+    if (matched.hash.size() != 32) return storage::MatchStatus::Invalid;
+    std::memcpy(out.proof.data(), matched.hash.data(), 32);
     out.identity.revision = {};  // New bytes still require the existing verifier.
     found = true;
   }

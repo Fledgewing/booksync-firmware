@@ -3376,3 +3376,36 @@ server catalog summary after metadata enumeration and are accepted only when
 its book count agrees. The existing index manifest publishes rows and trailer
 as one generation. Readers retain v2/v3 support; their totals are unknown until
 the next successful sync. No EPUB cache format changes.
+
+### F20 arbitrary-book extension (BSFI payload version 2)
+
+The F07 LifecycleJournal v2 envelope is unchanged. BSFI payload version 1
+continues to require an exact preceding native position event. Version 2 uses
+the same 37-byte layout with position zero: the Library producer proved that
+there is no native position to deliver. It starts with Match acknowledged and
+an opaque, scoped Book binding. It never invents an edition or revision. The
+new WantToRead status is appended as enum value 7; existing values do not move.
+
+The plugin's BSBF v1 binding is 128 bytes: marker/version/flags (8), backend
+book/file ordinals (16), independently issued canonical source IDs/revision
+(64), native stats-slot token (8), and retained companion digest (32). A
+remote-only binding has no file, edition, revision or native-position flag.
+Bindings are checked against exact scope and immutable alias authority.
+
+BSFP v1 records an actual closed native position before the BSFI event. Its
+192-byte header contains BSFP (4), BSBF (128), observed UTC (8), native mapped
+fraction (IEEE double, 8), locator byte length (2), two raw native slot lengths
+(2) and raw slot bytes (40); exact mapped locator bytes follow. BSFD plus the
+128-byte binding is issued only after confirmed position transport, then
+checkpointed before acknowledgement. Unknown transport outcomes cannot be
+replayed from equal current values. BFH1 may wrap these opaque bindings as
+well as legacy BSM1 matches; the native provider validates their full contents.
+
+Book UUID authority uses a one-entry F07 journal under a scoped alias lookup
+path, with BSBI plus 16 independent entropy bytes. The complete scope and alias
+are embedded and checked. Routing hashes never become Book UUIDs. Status-first
+and acquisition-first operations share this authority. Native completion uses
+the existing BookReadingStats v7 writer and slot sequence; no native progress,
+annotation, cache or BookReadingStats binary layout is changed.
+
+Native status application retains a scoped F07 receipt (`BSNA`, 85 bytes): full source identity (64 bytes), F20 event id (8), native stats version (8), and completion flag (1), after the four-byte marker. A replacement receipt is durable before older receipts are reclaimed. This detects subsequent native saves without changing the native statistics format.

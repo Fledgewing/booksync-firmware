@@ -1382,6 +1382,16 @@ bool ActivityManager::skipLoopDelay() const { return currentActivity && currentA
 
 uint8_t ActivityManager::inputPollDelayMs() const { return currentActivity ? currentActivity->inputPollDelayMs() : 10; }
 
+bool ActivityManager::hasOpenBookPath(std::string_view path) const {
+  if (pendingActivity && pendingActivity->isBookReaderActivity() && pendingActivity->getCurrentBookPath() == path)
+    return true;
+  if (currentActivity && currentActivity->isBookReaderActivity() && currentActivity->getCurrentBookPath() == path)
+    return true;
+  for (const auto& activity : stackActivities)
+    if (activity && activity->isBookReaderActivity() && activity->getCurrentBookPath() == path) return true;
+  return false;
+}
+
 std::string ActivityManager::getCurrentBookPath() const {
   if (currentActivity) {
     const std::string path = currentActivity->getCurrentBookPath();

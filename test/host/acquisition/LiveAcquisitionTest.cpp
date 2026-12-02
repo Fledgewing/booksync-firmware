@@ -6,6 +6,7 @@
 
 #include "booksync/server/bookorbit/LiveCopies.h"
 #include "booksync/server/bookorbit/SyncScopes.h"
+#include "booksync/services/BookFileAccess.h"
 #include "booksync/storage/ProjectionStore.h"
 #include "booksync/storage/SourceFile.h"
 #include "booksync/system/NetworkPhase.h"
@@ -64,6 +65,8 @@ class LiveAcquisitionTest : public testing::Test {
   CatalogRow row;
   void SetUp() override {
     card = {};
+    bindBookFileAccess(
+        {[](const char*) { return true; }, entropy, []() { return uint64_t(1700000000); }, []() { return true; }});
     connected = true;
     entropyByte = 0;
     admission.setReading(false);

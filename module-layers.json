@@ -6478,6 +6478,7 @@
         "freertos/task.h",
         "memory",
         "string",
+        "string_view",
         "util/QuickLockTrigger.h",
         "util/ScreenshotInfo.h",
         "vector"
@@ -10736,7 +10737,38 @@
     },
     "src/booksync/interface/Library.h": {
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
-      "role": "interface"
+      "role": "interface",
+      "includes": [
+        "Capabilities.h",
+        "Commands.h",
+        "Models.h",
+        "booksync/interface/AccountForm.h",
+        "booksync/interface/AccountView.h",
+        "booksync/interface/Achievements.h",
+        "booksync/interface/BatteryWidget.h",
+        "booksync/interface/BookStatus.h",
+        "booksync/interface/Buddy.h",
+        "booksync/interface/CatalogView.h",
+        "booksync/interface/Clock.h",
+        "booksync/interface/Covers.h",
+        "booksync/interface/Device.h",
+        "booksync/interface/DeviceWidgets.h",
+        "booksync/interface/Downloads.h",
+        "booksync/interface/Dust.h",
+        "booksync/interface/HomeLayout.h",
+        "booksync/interface/LayoutEdit.h",
+        "booksync/interface/NextStop.h",
+        "booksync/interface/PersonalWidgets.h",
+        "booksync/interface/Queries.h",
+        "booksync/interface/Reminders.h",
+        "booksync/interface/Series.h",
+        "booksync/interface/SeriesFlow.h",
+        "booksync/interface/Sleep.h",
+        "booksync/interface/StatsWidgets.h",
+        "booksync/interface/SyncWidget.h",
+        "booksync/interface/TimeWidgets.h",
+        "booksync/interface/Word.h"
+      ]
     },
     "src/booksync/interface/Models.h": {
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded.",
@@ -10955,11 +10987,26 @@
     },
     "src/booksync/server/bookorbit/AnnotationLocator.cpp": {
       "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
-      "role": "server"
+      "role": "server",
+      "includes": [
+        "AnnotationLocator.h",
+        "ChapterTextAnchor.h",
+        "Logging.h",
+        "Memory.h",
+        "cstring"
+      ]
     },
     "src/booksync/server/bookorbit/AnnotationLocator.h": {
       "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
-      "role": "server"
+      "role": "server",
+      "includes": [
+        "BookmarkStore.h",
+        "ClippingStore.h",
+        "activities/reader/ProgressRecord.h",
+        "array",
+        "memory",
+        "string_view"
+      ]
     },
     "src/booksync/server/bookorbit/AnnotationNativeLink.cpp": {
       "rationale": "F46 consolidated physical budget root retains the concrete native provider, producer archive and SD workspace; obsolete allocating projection roots are retired and live ELF symbols are checked.",
@@ -11063,6 +11110,7 @@
     },
     "src/booksync/server/bookorbit/Factory.cpp": {
       "includes": [
+        "LiveBookStatus.h",
         "LiveSync.h"
       ],
       "rationale": "F15 adapter-private auth wiring; default transport advertises no auth capability until authorized plugin transport is integrated. No credential store or attestation emulation.",
@@ -11089,11 +11137,19 @@
     },
     "src/booksync/server/bookorbit/LifecycleFinish.cpp": {
       "rationale": "F46c1 private F20 operation adapter: guarded typed endpoint writes, durable known-result checkpoint before acknowledgement, account/source admission and no replay of uncertain mutations. Physical budget root has no startup caller.",
-      "role": "server"
+      "role": "server",
+      "includes": [
+        "LifecycleFinish.h",
+        "Logging.h",
+        "cstring"
+      ]
     },
     "src/booksync/server/bookorbit/LifecycleFinish.h": {
       "rationale": "F46c1 private F20 operation adapter: guarded typed endpoint writes, durable known-result checkpoint before acknowledgement, account/source admission and no replay of uncertain mutations. Physical budget root has no startup caller.",
-      "role": "server"
+      "role": "server",
+      "includes": [
+        "PhaseHttp.h"
+      ]
     },
     "src/booksync/server/bookorbit/LifecycleMatch.cpp": {
       "rationale": "F18a adapter-private bounded match protocol and F08 evidence; only a borrowed SyncOwner token may call transport. F15 sync identity and epoch gate admission; no UI dependency or outgoing activation.",
@@ -11152,6 +11208,7 @@
         "Catalog.h",
         "array",
         "booksync/services/AchievementSummary.h",
+        "booksync/services/BookStatus.h",
         "booksync/services/ServerAdapter.h",
         "memory"
       ],
@@ -11160,6 +11217,7 @@
     },
     "src/booksync/server/bookorbit/LiveCopies.cpp": {
       "includes": [
+        "BookAuthority.h",
         "Download.h",
         "KOReaderDocumentId.h",
         "LiveCopies.h",
@@ -11167,6 +11225,7 @@
         "MatchBindings.h",
         "Memory.h",
         "SyncScopes.h",
+        "booksync/services/BookFileAccess.h",
         "booksync/storage/ProjectionStore.h",
         "booksync/system/NetworkPhase.h",
         "cstdio",
@@ -11187,6 +11246,7 @@
       "includes": [
         "AnnotationNativeSD.h",
         "KOReaderDocumentId.h",
+        "LiveBookStatus.h",
         "LiveSync.h",
         "Logging.h",
         "MatchBindings.h",
@@ -11224,6 +11284,7 @@
     "src/booksync/server/bookorbit/LiveSyncPhases.cpp": {
       "includes": [
         "AnnotationNativeSD.h",
+        "LiveBookStatus.h",
         "LiveSync.h",
         "Logging.h",
         "Memory.h",
@@ -11612,11 +11673,21 @@
     },
     "src/booksync/services/Finish.cpp": {
       "rationale": "F20 bounded finish/status/rating journal, confirmed-position barrier and durable Undo receipts; only SyncOwner can deliver; no UI or protocol.",
-      "role": "services"
+      "role": "services",
+      "includes": [
+        "Finish.h",
+        "Logging.h",
+        "SyncOwner.h",
+        "cstring"
+      ]
     },
     "src/booksync/services/Finish.h": {
       "rationale": "F20 bounded finish/status/rating journal, confirmed-position barrier and durable Undo receipts; only SyncOwner can deliver; no UI or protocol.",
-      "role": "services"
+      "role": "services",
+      "includes": [
+        "ServerAdapter.h",
+        "booksync/interface/BookStatus.h"
+      ]
     },
     "src/booksync/services/HistorySource.h": {
       "rationale": "F13 borrowed bounded cursor values from native capture and F08 identities, explicitly scoped by owner and account epoch.",
@@ -11651,6 +11722,8 @@
         "AppCapabilities.h",
         "BatteryWorker.h",
         "BitmapHelpers.h",
+        "BookFileAccess.h",
+        "BookStatus.h",
         "Clock.h",
         "CoverRaster.h",
         "DeviceBridge.h",
@@ -11688,6 +11761,7 @@
     },
     "src/booksync/services/LocalLibrary.h": {
       "includes": [
+        "booksync/interface/BookStatus.h",
         "booksync/interface/Commands.h",
         "booksync/interface/Delivery.h",
         "booksync/interface/Models.h",
@@ -12628,10 +12702,13 @@
         "Upgrade.h",
         "WifiCredentialStore.h",
         "Worker.h",
+        "activities/Activity.h",
+        "activities/ActivityManager.h",
         "activities/RenderLock.h",
         "atomic",
         "booksync/reader/Bridge.h",
         "booksync/services/Account.h",
+        "booksync/services/BookFileAccess.h",
         "booksync/services/LocalLibrary.h",
         "booksync/services/OfflineLibrary.h",
         "booksync/services/ServerAdapter.h",
@@ -17021,6 +17098,106 @@
       ],
       "rationale": "Library first-acquisition intent, bounded cross-worker publication and owner-isolated cancellation; reuses the existing serial network worker and DownloadJobs, without server protocol access.",
       "role": "services"
+    },
+    "src/booksync/interface/BookStatus.h": {
+      "role": "interface",
+      "rationale": "Bounded arbitrary-book status/Undo intent and result; stable persisted F20 enum values, no paths or adapter handles.",
+      "includes": [
+        "Delivery.h",
+        "Models.h"
+      ]
+    },
+    "src/booksync/server/bookorbit/BookAuthority.cpp": {
+      "role": "server",
+      "rationale": "Private scoped alias authority uses existing F07/F06 publication; immutable complete scope/alias are checked before identity adoption.",
+      "includes": [
+        "BookAuthority.h",
+        "Logging.h",
+        "booksync/services/BookFileAccess.h",
+        "booksync/storage/SourceFile.h",
+        "cstdio",
+        "cstring"
+      ]
+    },
+    "src/booksync/server/bookorbit/BookAuthority.h": {
+      "role": "server",
+      "rationale": "Private scoped alias authority shares independent Book UUIDs between status and acquisition before an edition exists; routing hash is never identity.",
+      "includes": [
+        "booksync/storage/Identity.h",
+        "booksync/storage/LifecycleJournal.h"
+      ]
+    },
+    "src/booksync/server/bookorbit/BookStatusFactory.cpp": {
+      "role": "server",
+      "rationale": "Plugin composition binds the existing exact EPUB annotation mapper for closed native positions; private caches preserve native sidecars.",
+      "includes": [
+        "AnnotationLocator.h",
+        "LiveBookStatus.h",
+        "Logging.h",
+        "Memory.h",
+        "booksync/services/BookFileAccess.h"
+      ]
+    },
+    "src/booksync/server/bookorbit/LiveBookStatus.cpp": {
+      "role": "server",
+      "rationale": "Concrete plugin resolution and F20 status producer/delivery: exact account binding, real saved native position, existing guarded status transport, and native completion apply.",
+      "includes": [
+        "BookAuthority.h",
+        "LifecycleFinish.h",
+        "LiveBookStatus.h",
+        "Logging.h",
+        "MatchBindings.h",
+        "Memory.h",
+        "NativeStateStore.h",
+        "SyncScopes.h",
+        "activities/reader/BookReadingStats.h",
+        "booksync/services/BookFileAccess.h",
+        "booksync/system/NetworkPhase.h",
+        "cstdio",
+        "cstring",
+        "sync/BookSyncFile.h"
+      ]
+    },
+    "src/booksync/server/bookorbit/LiveBookStatus.h": {
+      "role": "server",
+      "rationale": "Plugin-private book proof, closed native position and F20 phase composition; server routes and wire identity remain behind neutral Library ports.",
+      "includes": [
+        "LiveAdapter.h",
+        "PhaseHttp.h",
+        "activities/reader/ProgressRecord.h"
+      ]
+    },
+    "src/booksync/services/BookFileAccess.cpp": {
+      "role": "services",
+      "rationale": "Bounded borrowed callbacks installed by system composition; no file or network work in cached getters.",
+      "includes": [
+        "BookFileAccess.h"
+      ]
+    },
+    "src/booksync/services/BookFileAccess.h": {
+      "role": "services",
+      "rationale": "Neutral main-loop file protection, independent entropy and trusted observation-time ports shared by book producers; no platform API or UI policy.",
+      "includes": [
+        "cstddef",
+        "cstdint"
+      ]
+    },
+    "src/booksync/services/BookStatus.cpp": {
+      "role": "services",
+      "rationale": "Library-owned F20 local admission, held Undo and stale foreground tokens; reuses the lifecycle journal and sole sync owner.",
+      "includes": [
+        "BookStatus.h",
+        "Logging.h"
+      ]
+    },
+    "src/booksync/services/BookStatus.h": {
+      "role": "services",
+      "rationale": "Library-owned F20 local admission, held Undo and stale foreground tokens; borrows neutral private resolution and native apply ports.",
+      "includes": [
+        "Finish.h",
+        "booksync/interface/BookStatus.h",
+        "booksync/services/CatalogSource.h"
+      ]
     }
   },
   "generators": {

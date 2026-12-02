@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 
+#include "booksync/interface/BookStatus.h"
 #include "booksync/interface/Commands.h"
 #include "booksync/interface/Delivery.h"
 #include "booksync/interface/Models.h"
@@ -13,6 +14,7 @@
 #include "booksync/services/widgets/Collections.h"
 #include "booksync/storage/Identity.h"
 namespace booksync {
+struct CatalogRow;
 namespace storage {
 struct IndexRecord;
 }
@@ -25,6 +27,9 @@ struct LibrarySyncPorts {
 // request queues work and performs no transport or filesystem operation.
 void bindLibrarySync(LibrarySyncPorts);
 void bindLibraryAcquisition(Acquisition*);
+bool libraryStatusHeld();
+void retireLibraryStatus(DeliveryTicket, uint64_t foreground);
+bool savedBookStatus(const CatalogRow&, ReadingStatus&);
 bool acquisitionSelection(BookKey, AcquisitionRequest&);
 bool resolveSavedCopy(BookKey, storage::IndexRecord&);
 void publishAcquisitionConnection(DeliveryTicket, bool);

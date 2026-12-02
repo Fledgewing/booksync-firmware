@@ -8,6 +8,8 @@ gtest_discover_tests(AcquisitionTest)
 get_target_property(evidence_sources NativeEvidenceTest SOURCES)
 list(FILTER evidence_sources INCLUDE REGEX "/src/booksync/")
 add_executable(LiveAcquisitionTest LiveAcquisitionTest.cpp ${evidence_sources}
+  ${REPO_ROOT}/src/booksync/server/bookorbit/BookAuthority.cpp
+  ${REPO_ROOT}/src/booksync/services/BookFileAccess.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/LiveCopies.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/LiveAdapter.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/Download.cpp

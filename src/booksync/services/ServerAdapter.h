@@ -12,6 +12,7 @@ namespace booksync {
 class SyncOwner;
 struct FinishRequest;
 class CatalogSource;
+class BookStatusSource;
 struct CatalogRow;
 namespace storage {
 struct IndexRecord;
@@ -67,6 +68,7 @@ class ServerAdapter : public AuthAdapter {
   virtual bool requestAchievementSummary(uint32_t) { return false; }
   virtual bool cachedAchievementSummary(uint32_t, AchievementSummary&, uint64_t&, bool&) const { return false; }
   // Borrowed worker cursor, absent until authenticated catalog transport is available.
+  virtual BookStatusSource* bookStatusSource() { return nullptr; }
   virtual CatalogSource* catalogSource() { return nullptr; }
   // Serialized worker session selection; connector tokens are process-local.
   // No credential or protocol value crosses this boundary. A failed selection

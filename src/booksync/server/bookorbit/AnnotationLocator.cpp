@@ -57,6 +57,18 @@ bool EpubAnnotationLocator::load() {
   }
   return true;
 }
+bool EpubAnnotationLocator::nativePosition(const progress_record::Fields& native, char* output, size_t capacity,
+                                           double& fraction) {
+  if (!native.hasVisibleTextOffset || !load() || native.spineIndex >= book_->getSpineItemsCount() ||
+      !anchors_->locate(view_, native.spineIndex, native.visibleTextOffset, ChapterTextAnchor::Edge::Start, output,
+                        capacity, ChapterTextAnchor::Coordinates::Current))
+    return unavailable();
+  ChapterTextAnchor::Point point;
+  if (!anchors_->resolve(view_, output, point, ChapterTextAnchor::Coordinates::Current) || !point.total)
+    return unavailable();
+  fraction = book_->calculateProgress(native.spineIndex, static_cast<float>(point.offset) / point.total);
+  return fraction >= 0 && fraction <= 1;
+}
 void EpubAnnotationLocator::release() {
   anchors_.reset();
   view_.reset();

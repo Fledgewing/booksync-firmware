@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <map>
 #include <string>
 #include <utility>
@@ -10,6 +11,7 @@ constexpr int O_RDONLY = 0;
 constexpr int O_WRONLY = 1;
 constexpr int O_CREAT = 2;
 constexpr int O_TRUNC = 4;
+constexpr int O_RDWR = 8;
 struct PowerCut {};
 struct FakeCard {
   std::map<std::string, std::string> files, disk;
@@ -69,7 +71,10 @@ class HalFile {
     if (!card.event("write:before") || card.readOnly) return 0;
     const bool cut = card.writes++ == card.cutWrite;
     const size_t n = cut ? static_cast<size_t>(card.prefix) : (card.full ? size / 2 : size);
-    card.files[path].append(static_cast<const char*>(data), n);
+    auto& bytes = card.files[path];
+    if (offset + n > bytes.size()) bytes.resize(offset + n);
+    if (n) std::memcpy(bytes.data() + offset, data, n);
+    offset += n;
     if (card.eager) card.disk = card.files;
     if (cut) {
       card.dead = true;
@@ -78,6 +83,7 @@ class HalFile {
     if (!card.event("write:after")) return 0;
     return n;
   }
+  void flush() {}
   bool sync() {
     if (card.dead) return false;
     if (!card.event("file-sync:before") || card.readOnly || card.full) return false;
@@ -135,17 +141,25 @@ class HalStorage {
   }
   bool exists(const char* path) { return card.files.count(path); }
   FsFile open(const char* path, int flags = O_RDONLY) {
-    if (!card.event("open") || (card.oneReader && !(flags & O_WRONLY) && card.readers)) return {};
-    if (flags & O_WRONLY) {
+    if (!card.event("open") || (card.oneReader && !(flags & (O_WRONLY | O_RDWR)) && card.readers)) return {};
+    if (flags & (O_WRONLY | O_RDWR)) {
       if (card.readOnly || card.full) return {};
       if (flags & O_TRUNC)
         card.files[path].clear();
       else if (!exists(path) && !(flags & O_CREAT))
         return {};
+      card.files.try_emplace(path);
       card.metadata();
     } else if (!exists(path))
       return {};
-    return FsFile(path, !(flags & O_WRONLY));
+    return FsFile(path, !(flags & (O_WRONLY | O_RDWR)));
+  }
+  bool openFileForRead(const char*, const char* path, HalFile& file) {
+    file = open(path, O_RDONLY);
+    return bool(file);
+  }
+  bool openFileForRead(const char* tag, const std::string& path, HalFile& file) {
+    return openFileForRead(tag, path.c_str(), file);
   }
   bool openFileForWrite(const char*, const char* path, HalFile& file) {
     file = open(path, O_WRONLY | O_CREAT | O_TRUNC);

@@ -40,6 +40,10 @@ struct BookReadingStats {
   // Alternates checksum-checked device-qualified stats_v7 files and .bak snapshots in place.
   // Returns false if the new snapshot could not be saved.
   bool save(const std::string& cachePath) const;
+  // Shared end-of-book / Library completion writer. Other counters and dates
+  // remain those of this loaded object; no progress or annotation mutation.
+  bool saveCompletion(const std::string& cachePath, bool completed);
+  static bool completionToken(const std::string& cachePath, uint64_t& token);
 
   // Deletes all supported versioned snapshots and transaction files,
   // and legacy cachePath/stats.bin. Missing files are

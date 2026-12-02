@@ -9,6 +9,8 @@
 #include <cstring>
 
 #include "BatteryWorker.h"
+#include "BookFileAccess.h"
+#include "BookStatus.h"
 #include "Clock.h"
 #include "CoverRaster.h"
 #include "DeviceBridge.h"
@@ -91,7 +93,16 @@ struct AcquisitionWorkspace {
   bool pending = false;
 };
 static_assert(sizeof(AcquisitionWorkspace) <= 12 * 1024);
+struct LocalStatusState {
+  BookStatus engine;
+  BookStatusRequest request{};
+  BookStatusResult published{};
+  bool pending = false;
+  explicit LocalStatusState(BookStatusSource& source) : engine(source) {}
+};
+static_assert(sizeof(LocalStatusState) <= 21 * 1024);
 struct LocalState {
+  std::unique_ptr<LocalStatusState> status;
   std::unique_ptr<AcquisitionWorkspace> acquisition;
 
   storage::Index index{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
@@ -195,6 +206,7 @@ void recoverRemote() {
   if (!eligible && !local->remote) return;
   local->linkedOrdinal = local->linkedCount = 0;
   local->linkedReady = local->linkedFailed = false;
+  local->status.reset();
   local->shelves.reset();
   local->covers.reset();
   local->query.reset();
@@ -624,6 +636,40 @@ class OfflineLibrary final : public Library {
     else
       out.clear();
   }
+  CommandStatus bookStatus(BookStatusRequest request) override {
+    if (!local || !request.foreground || !request.operation ||
+        request.owner.owner != accountPresentation.ticket.owner ||
+        request.owner.epoch != accountPresentation.ticket.epoch)
+      return CommandStatus::Unavailable;
+    if (request.action == BookStatusAction::Release && local->status) {
+      local->status->published = local->status->engine.release(request);
+      return CommandStatus::Accepted;
+    }
+    if (!selectedRemote() || !local->savedStatsSource ||
+        local->remote->index().provenance() != request.book.provenance ||
+        request.book.ordinal >= local->remote->index().count() || (local->status && local->status->pending))
+      return CommandStatus::Unavailable;
+    if (local->status && request.foreground == local->status->published.foreground &&
+        request.operation <= local->status->published.operation)
+      return CommandStatus::Unavailable;
+    auto* source = local->savedStatsSource->bookStatusSource();
+    if (!source) return CommandStatus::Unsupported;
+    if (!local->status) local->status = makeUniqueNoThrow<LocalStatusState>(*source);
+    if (!local->acquisition) local->acquisition = makeUniqueNoThrow<AcquisitionWorkspace>();
+    if (!local->status || !local->acquisition) {
+      LOG_ERR("BSF", "Book status workspace unavailable");
+      return CommandStatus::Unavailable;
+    }
+    local->status->request = request;
+    local->status->pending = true;
+    return CommandStatus::Accepted;
+  }
+  BookStatusResult bookStatusResult() const override {
+    if (!local || !local->status || local->status->published.owner.owner != accountPresentation.ticket.owner ||
+        local->status->published.owner.epoch != accountPresentation.ticket.epoch)
+      return {};
+    return local->status->published;
+  }
   void readDownloadChoices(BookKey key, DownloadChoices& out) const override {
     out = {};
     out.key = key;
@@ -979,6 +1025,14 @@ bool bindHomePersonalSources(PersonalHomeSources source) {
   local->model.setPersonalWidgetSources(source.discover, source.recommended, source.scope, source.discoverList);
   local->requested = true;
   return true;
+}
+bool libraryStatusHeld() { return local && local->status && local->status->engine.held(); }
+void retireLibraryStatus(DeliveryTicket owner, uint64_t foreground) {
+  if (local && local->status) local->status->engine.retire(owner, foreground);
+}
+bool savedBookStatus(const CatalogRow& row, ReadingStatus& status) {
+  auto* source = selectedRemote() && local->savedStatsSource ? local->savedStatsSource->bookStatusSource() : nullptr;
+  return source && source->readingStatusView({savedServer.data(), savedAccount.data()}, row, status);
 }
 void bindLibraryAcquisition(Acquisition* value) { acquisition = value; }
 bool acquisitionSelection(BookKey key, AcquisitionRequest& out) {
@@ -1364,6 +1418,22 @@ void workLocalLibrary() {
   }
   if (!local) return;
   auto& state = *local;
+  if (state.status && state.status->pending && bookWriterIdle()) {
+    auto& work = *state.status;
+    work.pending = false;
+    if (selectedRemote() && state.acquisition && state.remote->read(work.request.book, state.acquisition->row))
+      work.published =
+          work.engine.execute(work.request, {savedServer.data(), savedAccount.data()}, state.acquisition->row);
+    else {
+      work.published = {};
+      work.published.owner = work.request.owner;
+      work.published.book = work.request.book;
+      work.published.foreground = work.request.foreground;
+      work.published.operation = work.request.operation;
+      work.published.outcome = BookStatusOutcome::Error;
+    }
+    state.model.notifyQueryPublication();
+  }
   if (state.acquisition && state.acquisition->pending) {
     auto& work = *state.acquisition;
     work.pending = false;

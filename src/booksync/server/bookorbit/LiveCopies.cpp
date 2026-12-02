@@ -8,15 +8,18 @@
 #include <cstdio>
 #include <cstring>
 
+#include "BookAuthority.h"
 #include "Download.h"
 #include "MatchBindings.h"
 #include "SyncScopes.h"
+#include "booksync/services/BookFileAccess.h"
 #include "booksync/storage/ProjectionStore.h"
 #include "booksync/system/NetworkPhase.h"
 namespace booksync::server {
 namespace {
 bool copyAdmitted(void*) { return networkAdmission().permitted(); }
-bool localIdle(void*) { return networkAdmission().storageIdle(); }
+bool localIdle(void*) { return !networkAdmission().busy(); }
+bool localClosed(void*, const char* path) { return bookFileClosed(path); }
 bool closed(void*, const char*) { return !networkAdmission().isReading(); }
 uint64_t freeBytes(void*) {
   const auto total = Storage.totalBytes(), used = Storage.usedBytes();
@@ -231,10 +234,10 @@ bool LiveCopies::recovered(storage::ScopeView scope, const CatalogRow& row, Down
   return false;
 }
 bool LiveCopies::resolve(storage::ScopeView scope, const CatalogRow& row, storage::IndexRecord& out) {
-  if (!networkAdmission().storageIdle()) return false;
+  if (networkAdmission().busy()) return false;
   // Cold exact-book open lookup, not paint or a scan. Receipt/fingerprint
   // workspace cannot fit on the task stack; both checked buffers retire here.
-  auto bindings = makeUniqueNoThrow<MatchBindings>(scope, localIdle, nullptr);
+  auto bindings = makeUniqueNoThrow<MatchBindings>(scope, localIdle, nullptr, localClosed);
   auto scratch = makeUniqueNoThrow<char[]>(6000);
   if (!bindings || !scratch) {
     LOG_ERR("BSA", "Local copy resolver unavailable");
@@ -347,8 +350,8 @@ DownloadStatus LiveCopies::acquire(LiveAdapter& adapter, HttpPort& http, const H
     if (!bindings->bind(pass->row, pass->local, pass->scratch.data(), pass->scratch.size()))
       return failed(DownloadError::StorageFailure);
     if (storage::valid(pass->local.source)) return {0, 1, 0, 0, DownloadState::Complete};
-    const auto retained = bindings->retained(pass->row, selectedFile.alias.data(), pass->spec, pass->scratch.data(),
-                                             pass->scratch.size());
+    const auto retained = bindings->retainedCopyClaim(pass->row, selectedFile.alias.data(), pass->spec,
+                                                      pass->scratch.data(), pass->scratch.size());
     if (retained != storage::MatchStatus::Missing && retained != storage::MatchStatus::Unique)
       return failed(DownloadError::Invalid);
     bindings.reset();
@@ -362,14 +365,16 @@ DownloadStatus LiveCopies::acquire(LiveAdapter& adapter, HttpPort& http, const H
     // UUIDs are independent entropy, never backend aliases/path/hash. The job
     // durably freezes them before any byte acquisition; retries retain them.
     if (retained == storage::MatchStatus::Missing) {
-      if (!request.entropy(spec.identity.book.bytes.data(), 16, request.context) ||
-          !request.entropy(spec.identity.edition.bytes.data(), 16, request.context) ||
-          spec.identity.book.bytes == spec.identity.edition.bytes)
+      // Shared pre-edition authority keeps status-first and acquisition-first
+      // actions on the same Book UUID. Only the edition is issued here.
+      auto authority = makeUniqueNoThrow<BookAuthority>();
+      if (!authority ||
+          !authority->resolve(scope, pass->row.alias.data(), spec.identity.book, pass->scratch.data(),
+                              pass->scratch.size()) ||
+          !request.entropy(spec.identity.edition.bytes.data(), 16, request.context))
         return failed(DownloadError::Unavailable);
-      for (auto* uuid : {&spec.identity.book.bytes, &spec.identity.edition.bytes}) {
-        (*uuid)[6] = ((*uuid)[6] & 15) | 64;
-        (*uuid)[8] = ((*uuid)[8] & 63) | 128;
-      }
+      spec.identity.edition.bytes[6] = (spec.identity.edition.bytes[6] & 15) | 64;
+      spec.identity.edition.bytes[8] = (spec.identity.edition.bytes[8] & 63) | 128;
       if (spec.identity.book.bytes == spec.identity.edition.bytes) return failed(DownloadError::Unavailable);
     }
     std::memcpy(spec.server.data(), scope.server.data(), scope.server.size());

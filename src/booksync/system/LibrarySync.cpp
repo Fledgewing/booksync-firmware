@@ -15,9 +15,12 @@
 #include "SyncRuntime.h"
 #include "Upgrade.h"
 #include "Worker.h"
+#include "activities/Activity.h"
+#include "activities/ActivityManager.h"
 #include "activities/RenderLock.h"
 #include "booksync/reader/Bridge.h"
 #include "booksync/services/Account.h"
+#include "booksync/services/BookFileAccess.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/services/ServerAdapter.h"
@@ -165,9 +168,15 @@ void initializeLibrarySync(Account& value, ServerAdapter& service) {
   publishAccountView(view);
   bindLibrarySync({nullptr, select, submit});
   bindLibraryAcquisition(&acquisition);
+  bindBookFileAccess({[](const char* path) {
+                        return networkAdmission().busy() ? !networkAdmission().isReading()
+                                                         : !activityManager.hasOpenBookPath(path);
+                      },
+                      HalSyncNetwork::entropy, wallClock, []() { return !networkAdmission().busy(); }});
 }
 void librarySyncTick() {
   if (!account) return;
+  if (!active && libraryStatusHeld()) return;
   if (acquiring) {
     poll(nullptr);
     return;

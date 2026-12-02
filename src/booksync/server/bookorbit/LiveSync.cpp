@@ -12,6 +12,7 @@
 #include <cstdlib>
 #endif
 #include "AnnotationNativeSD.h"
+#include "LiveBookStatus.h"
 #include "MatchBindings.h"
 #include "NativeDelivery.h"
 #include "NativeProgress.h"
@@ -113,8 +114,9 @@ bool LiveSync::select() {
   if (!queuePaths_.set("/.booksync/queue-", scopeKey_.data(), ".journal")) return false;
   journal_ = makeUniqueNoThrow<storage::LifecycleJournal>(queuePaths_.publicationPaths());
   journalScratch_ = makeUniqueNoThrow<char[]>(SyncOwner::ScratchBytes);
+  statusScratch_ = makeUniqueNoThrow<char[]>(SyncOwner::ScratchBytes);
   output_ = makeUniqueNoThrow<char[]>(storage::LifecycleJournal::MaxCheckpoint);
-  if (!journal_ || !journalScratch_ || !output_) {
+  if (!journal_ || !journalScratch_ || !statusScratch_ || !output_) {
     LOG_ERR("BSS", "Cannot allocate bounded sync journal owner");
     return false;
   }
@@ -198,8 +200,18 @@ bool LiveSync::drain(bool inspection) {
     }
   };
 #endif
+  auto* source = adapter_.bookStatusSource();
+  struct Proof final : FinishPositionProof {
+    BookStatusSource* source;
+    storage::ScopeView scope;
+    Proof(BookStatusSource* source, storage::ScopeView scope) : source(source), scope(scope) {}
+    bool delivered(const storage::JournalEntry& entry) const override {
+      return source && source->positionDelivered(scope, entry);
+    }
+  } proof(source, scope_.scopeTokens());
+  Finish finish(*journal_, proof, statusScratch_.get(), SyncOwner::ScratchBytes);
   SyncOwner owner(*journal_, adapter_, scope_.server.data(), scope_.account.data(), journalScratch_.get(),
-                  SyncOwner::ScratchBytes, observer);
+                  SyncOwner::ScratchBytes, observer, nullptr, &finish);
   if (owner.activate() != SyncResult::Ready) return false;
   while (workerPermitted(this)) {
     uint64_t id = 0;
@@ -209,27 +221,40 @@ bool LiveSync::drain(bool inspection) {
     if (next != storage::JournalResult::Ok ||
         journal_->read(id, entry, journalScratch_.get(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
       return false;
-    if (!reader::Capture::decodeOpen(entry.payload, walk->opened) || !walk->opened.bound ||
-        walk->opened.binding.scope != scope_.scopeTokens())
-      return false;
-    const auto book = walk->opened.binding.source.book;
+    const bool statusEntry = Finish::recognizes(entry.payload);
+    const bool positionEntry = isBookPosition(entry.payload);
+    if (statusEntry && Finish::settled(entry)) {
+      walk->after = id;
+      continue;
+    }
+    storage::BookId book;
+    if (statusEntry || positionEntry) {
+      if (!bookStatusIdentity(entry, *journal_, statusScratch_.get(), SyncOwner::ScratchBytes, book)) return false;
+    } else {
+      if (!reader::Capture::decodeOpen(entry.payload, walk->opened) || !walk->opened.bound ||
+          walk->opened.binding.scope != scope_.scopeTokens())
+        return false;
+      book = walk->opened.binding.source.book;
+    }
     if (std::find(walk->blocked.begin(), walk->blocked.begin() + walk->count, book) !=
         walk->blocked.begin() + walk->count) {
       walk->after = id;
       continue;
     }
-    if (entry.acknowledged == 1 && entry.checkpoint.substr(0, 4) == "BSM1") {
+    if (!statusEntry && !positionEntry && entry.acknowledged == 1 && entry.checkpoint.substr(0, 4) == "BSM1") {
       auto bindings = makeUniqueNoThrow<MatchBindings>(scope_.scopeTokens(), workerPermitted, this);
       auto scratch = makeUniqueNoThrow<char[]>(SyncOwner::ScratchBytes);
       if (!bindings || !scratch || !bindings->remember(entry, scratch.get(), SyncOwner::ScratchBytes)) return false;
     }
-    if (!entry.acknowledged && !entry.attempting && !freeze(entry)) {
+    if (!statusEntry && !positionEntry && !entry.acknowledged && !entry.attempting && !freeze(entry)) {
       if (inspection) pending_ = true;
       walk->blocked[walk->count++] = book;
       walk->after = id;
       continue;
     }
-    if (entry.acknowledged == storage::LifecycleJournal::AllPhases && !delivery_->beforeFinish(entry)) return false;
+    if (!statusEntry && !positionEntry && entry.acknowledged == storage::LifecycleJournal::AllPhases &&
+        !delivery_->beforeFinish(entry))
+      return false;
     const auto acknowledged = entry.acknowledged;
     matchAbsent_ = false;
     const auto result = owner.stepAfter(walk->after);
@@ -319,10 +344,18 @@ bool LiveSync::inspectSource(const char* path, uint16_t format, const storage::S
   while ((next = journal_->next(scope_.server.data(), scope_.account.data(), queued, queued)) ==
          storage::JournalResult::Ok) {
     if (journal_->read(queued, inspection->entry, journalScratch_.get(), SyncOwner::ScratchBytes) !=
-            storage::JournalResult::Ok ||
-        !reader::Capture::decodeOpen(inspection->entry.payload, inspection->opened))
+        storage::JournalResult::Ok)
       return false;
-    if (inspection->opened.binding.source.book == identity.book) return true;
+    if (Finish::recognizes(inspection->entry.payload) || isBookPosition(inspection->entry.payload)) {
+      if (Finish::settled(inspection->entry)) continue;
+      storage::BookId statusBook;
+      if (!bookStatusIdentity(inspection->entry, *journal_, statusScratch_.get(), SyncOwner::ScratchBytes, statusBook))
+        return false;
+      if (statusBook == identity.book) return true;
+    } else {
+      if (!reader::Capture::decodeOpen(inspection->entry.payload, inspection->opened)) return false;
+      if (inspection->opened.binding.source.book == identity.book) return true;
+    }
   }
   if (next != storage::JournalResult::NotFound) return false;
   // Each exact closed source owns one durable inspection envelope. An unmatched
@@ -394,10 +427,14 @@ SyncWorkResult runLiveSync(LiveAdapter& adapter, Account& account, HttpPort& htt
     return SyncWorkResult::Unavailable;
   }
   adapter.phaseContext_ = session.get();
+  adapter.finishCall_ = [](void* raw, const SyncWriterToken& token, const FinishRequest& request) {
+    return static_cast<LiveSync*>(raw)->finish(token, request);
+  };
   adapter.phaseCall_ = [](void* raw, const SyncWriterToken& token, const PhaseRequest& phase) {
     return static_cast<LiveSync*>(raw)->phase(token, phase);
   };
   const auto result = session->run();
+  adapter.finishCall_ = nullptr;
   adapter.phaseCall_ = nullptr;
   adapter.phaseContext_ = nullptr;
   return result;

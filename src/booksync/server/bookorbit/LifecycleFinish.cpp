@@ -46,7 +46,9 @@ bool LifecycleFinish::decode(std::string_view bytes, std::string_view& matched, 
     return false;
   MatchCheckpoint identity;
   const auto value = bytes.substr(HeaderBytes);
-  if (!LifecycleMatch::decode(value, identity)) return false;
+  if (!LifecycleMatch::decode(value, identity) && !((value.size() == 128 && value.substr(0, 4) == "BSBF") ||
+                                                    (value.size() == 132 && value.substr(0, 8) == "BSFDBSBF")))
+    return false;
   matched = value;
   entry = get(bytes.data() + 8, 8);
   phase = static_cast<storage::LifecyclePhase>(bytes[5]);
@@ -80,7 +82,7 @@ PhaseOutcome LifecycleFinish::run(const SyncWriterToken& token, const FinishRequ
     return PhaseOutcome::Unavailable;
   const bool known = matched.substr(0, 4) == "BFH1";
   if (known && !decode(entry.checkpoint, matched, receipt, receiptPhase)) return PhaseOutcome::Unavailable;
-  if (!LifecycleMatch::decode(matched, identity) || !native_.admits(entry, identity) || !current() ||
+  if (!native_.resolve(matched, identity) || !native_.admits(entry, identity) || !current() ||
       HeaderBytes + matched.size() > capacity_ ||
       HeaderBytes + matched.size() > storage::LifecycleJournal::MaxCheckpoint)
     return PhaseOutcome::Unavailable;
@@ -107,7 +109,7 @@ PhaseOutcome LifecycleFinish::run(const SyncWriterToken& token, const FinishRequ
   }
   if (!native_.admits(entry, identity) || !current()) return PhaseOutcome::Unavailable;
   if (request.phase == storage::LifecyclePhase::Stats) {
-    if (intent.desired.status == ReadingStatus::Finished && !intent.day.empty()) {
+    if (intent.desired.status == ReadingStatus::Finished && !intent.day.empty() && !identity.hash.empty()) {
       StateQuery query{identity.hash};
       query.status = "complete";
       query.statusModified = intent.day;

@@ -138,3 +138,13 @@ Local evidence is under `~/booksync-review/library-producers-evidence/`:
 `result.json`, final host/guard logs, `f36b-default/size.json`, actual image,
 ELF and map. The standalone early preflight under `preflight/` predates the
 final source and must not be used as its size claim.
+
+## Continued implementation with the approved trim measurement
+
+PR #135 is included only in a detached measurement composition, never in this branch. The completed P1 composition leaves 179,456 bytes free on X3; adding P2 leaves 161,376 (18,080 bytes). The original 131,072-byte reserve remains enforced.
+
+P2 lives in `services/BookStatus` behind `Library::bookStatus` / `bookStatusResult`. The neutral `BookStatusSource` resolves opaque proof in the plugin; the Library service admits the existing F20 journal before native application. Real native positions use the existing XML locator and precede status. Remote-only books explicitly record absence of native position (F20 v2), without fabricating an edition or progress. Held Undo gates the sole worker; release and stale foreground checks remain local. The plugin delegates guarded status delivery to `LifecycleFinish` / `PhaseHttp`, including Want to read. Unsupported Rereading remains refused. Native completion uses `BookReadingStats::saveCompletion`, preserving native sidecars and detecting later native saves.
+
+Validation: full CTest 5,027 tests, zero failures, 11 existing skips; all three canonical guards pass. Additional plugin coverage exercises native completion, exact position ordering, sidecars, native ABA, and authentication failure with retained retryable intent.
+
+Hardware follow-up (not performed): choose a noncurrent book in Details, save a reading status, Undo before leaving, then repeat after a native reader save. Verify original progress and bookmarks remain, and stale Undo cannot overwrite the newer save. No cache reset is required. P3 and F36b wiring remain pending.
