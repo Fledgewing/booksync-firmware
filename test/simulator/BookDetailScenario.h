@@ -104,6 +104,7 @@ struct Fixture : Library {
     value.canOpen = !(selected == DetailScene::Remote || selected == DetailScene::OfflineRemote ||
                       (selected >= DetailScene::Consent && selected <= DetailScene::LinkError) ||
                       selected == DetailScene::Removed || selected == DetailScene::Missing);
+    value.canUndo = true;
     value.canDownload = value.canStatus = value.canRemove = selected != DetailScene::Limited;
     value.canRemove = value.canRemove && value.canOpen;
     value.online =

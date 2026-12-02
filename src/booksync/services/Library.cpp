@@ -1859,6 +1859,7 @@ void workLocalLibrary() {
           result.book == request.book && result.owner.owner == request.owner.owner &&
           result.owner.epoch == request.owner.epoch) {
         out.token = result.token;
+        out.canUndo = result.canUndo;
         if (result.outcome == BookStatusOutcome::Saved)
           out.scene = DetailScene::Status;
         else if (result.outcome == BookStatusOutcome::Undone)

@@ -4,7 +4,7 @@ Book details is stacked on `feat/012-library-producers` (#136), whose base remai
 
 The page uses Library's first-acquisition worker and typed connection, authentication, capacity, verification, linking and cancellation results. The same public job handle is retained across resume. Completed copies resolve through the durable match receipt before native Open.
 
-Status actions translate to `Library::bookStatus`, with exact foreground/operation correlation. F20 admits the actual native position before status; local admission precedes native completion, and the single worker remains held while Undo is offered. Leaving Details releases the hold. Stale Undo is rejected before journal cancellation. Saved native statistics and all other sidecars remain intact.
+Status actions translate to `Library::bookStatus`, with exact foreground/operation correlation. F20 admits the actual native position before status; local admission precedes native completion, and the single worker remains held while Undo is offered. Leaving Details releases the hold. Undo is offered only when the prior status can be restored through the platform writer. Stale Undo is rejected before journal cancellation. Saved native statistics and all other sidecars remain intact.
 
 Removal actions translate to `Library::bookRemoval`. Preview and confirmation revalidate an opaque token against exact closed bytes, open readers, the active worker and `.tmp`/`.bak` replacement siblings. The payload-only transaction retains native sidecars. The service provides Undo for the held copy; the approved F36b Removed screen remains unchanged. Leaving that screen schedules release of the held payload. Both operations have restart recovery and never overwrite a newer destination.
 

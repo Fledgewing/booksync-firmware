@@ -386,7 +386,7 @@ void BookDetailSurface::controls() {
       appendDetailControl(C::Back);
       break;
     case S::Status:
-      appendDetailControl(C::Undo);
+      if (value_.canUndo) appendDetailControl(C::Undo);
       appendDetailControl(C::Done);
       break;
     case S::Remove:

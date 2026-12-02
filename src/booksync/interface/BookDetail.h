@@ -75,7 +75,7 @@ struct DetailCore {
   DetailScene scene = DetailScene::Offline;
   Availability availability = Availability::NotSaved;
   QueryShow status = QueryShow::Unknown;
-  bool canOpen = false, canDownload = false, canStatus = false, canRemove = false;
+  bool canOpen = false, canDownload = false, canStatus = false, canRemove = false, canUndo = false;
   bool online = false, descriptionKnown = false, ratingKnown = false, progressKnown = false;
 };
 enum class DetailTextField : uint8_t { Author, Series, SeriesKey, Description, Sequence };

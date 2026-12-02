@@ -75,7 +75,7 @@ struct Fake : Library {
       value.operation = request.operation;
       value.revision = 1;
       value.availability = Availability::Ready;
-      value.canOpen = value.canDownload = value.canStatus = value.canRemove = true;
+      value.canOpen = value.canDownload = value.canStatus = value.canRemove = value.canUndo = true;
       value.status = QueryShow::Reading;
       value.scene = DetailScene::Local;
     }
@@ -637,5 +637,15 @@ TEST(Detail, AdmittedConnectionFailurePublishesTypedRecoveryInsteadOfWaitingFore
     EXPECT_EQ(surface.scene(),
               error == DownloadError::Authentication ? DetailScene::AuthError : DetailScene::ConnectError);
   }
+}
+TEST(Detail, StatusWithoutAnUndoCapabilityOffersOnlyDone) {
+  Fake f;
+  BookDetailSurface surface(f);
+  surface.enterDetail(key());
+  f.value.canUndo = false;
+  f.publish(DetailScene::Status);
+  ASSERT_TRUE(surface.pollDetail());
+  ASSERT_EQ(surface.count(), 1);
+  EXPECT_EQ(surface.detailButton(0).action, DetailControl::Done);
 }
 }  // namespace
