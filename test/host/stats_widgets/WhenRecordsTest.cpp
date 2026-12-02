@@ -197,3 +197,25 @@ TEST(WhenRecordsGeometry, ApprovedRecordColumnsKeepEightPixelGutters) {
     EXPECT_GE(previous.x + previous.width, 445);
   }
 }
+
+TEST(WhenRecordsGeometry, StaleHistogramPreservesFullBarHeightsAndReservesCaptionSpace) {
+  StatsCard card;
+  card.state = StatsCardState::Ready;
+  StatsHours hours;
+  hours.peakKnown = true;
+  hours.peakHour = 20;
+  for (unsigned h = 0; h < 24; ++h) hours.totals[h] = {h == 20 ? 18u : 3u, true};
+  for (unsigned h = 0; h < 24; ++h) {
+    widgets::StatsMark ready, stale;
+    ASSERT_TRUE(widgets::When::hourColumn(card, hours, {224, 108}, h, ready));
+    card.stale = true;
+    ASSERT_TRUE(widgets::When::hourColumn(card, hours, {224, 108}, h, stale));
+    card.stale = false;
+    EXPECT_EQ(stale.height, ready.height);
+    EXPECT_EQ(stale.y, ready.y);
+    EXPECT_LE(stale.y + stale.height, 92);
+  }
+  const auto rule = widgets::When::baseline({224, 108}, true);
+  EXPECT_EQ(rule.y, 91);
+  EXPECT_EQ(rule.y, widgets::When::baseline({224, 108}, false).y);
+}

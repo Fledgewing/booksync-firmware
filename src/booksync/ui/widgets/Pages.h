@@ -4,6 +4,7 @@
 namespace booksync::widgets {
 class Pages {
  public:
+  static WidgetCell divider(WidgetBox);
   static auto summaryPositions(const StatsCard&, WidgetBox, StatsSummary&) -> bool;
 };
 }  // namespace booksync::widgets

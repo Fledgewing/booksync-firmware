@@ -250,3 +250,119 @@ TEST(BookListProjection, FileEvidenceRemainsIndependentAndRetiresWithItsSnapshot
   EXPECT_EQ(out.state, PersonalState::NotSaved);
   for (auto file : out.files) EXPECT_EQ(file, FileAvailability::Unknown);
 }
+
+namespace {
+struct ScopedLibrary {
+  static constexpr uint64_t Id = 0x0123456789abcdefULL;
+  BookListMeta meta{};
+  unsigned reads = 0;
+  uint64_t seen = 0;
+  bool retire = false;
+  unsigned peeks = 0;
+  ScopedLibrary() {
+    meta.provenance = {4, 3, 17, 0};
+    meta.saved = meta.total = 8;
+    meta.countKnown = meta.complete = true;
+    meta.state = PersonalState::Ready;
+    meta.scopeId = Id;
+    std::snprintf(meta.scopeCaption.data(), meta.scopeCaption.size(), "Quiet paths");
+  }
+  BookListSource source() {
+    BookListSource out;
+    out.context = this;
+    out.scopePeek = [](void* p, uint64_t id) {
+      auto& f = *static_cast<ScopedLibrary*>(p);
+      f.seen = id;
+      auto meta = f.meta;
+      if (++f.peeks > 1 && f.retire) ++meta.provenance.accountEpoch;
+      return meta;
+    };
+    out.scopeRead = [](void* p, uint64_t id, uint32_t rank, BookRow& row) {
+      auto& f = *static_cast<ScopedLibrary*>(p);
+      f.seen = id;
+      ++f.reads;
+      row = {};
+      row.key = {f.meta.provenance, 900 - rank};
+      std::snprintf(row.title.data(), row.title.size(), "Scoped book %u", rank);
+      return rank < f.meta.saved;
+    };
+    return out;
+  }
+  WindowRequest request() {
+    WindowRequest out{0, 3, LibraryBytes, WindowSource::NamedList, WindowPresentation::Preview};
+    out.scopeId = Id;
+    return out;
+  }
+};
+}  // namespace
+TEST(NamedList, OpaqueIdentitySelectsProviderOrderAndIsNotAVisibleRowOrdinal) {
+  ScopedLibrary f;
+  BookListProjection out;
+  ASSERT_TRUE(projectBookList(f.source(), f.request(), account, 2026, out));
+  EXPECT_EQ(f.seen, ScopedLibrary::Id);
+  EXPECT_EQ(f.reads, 3u);
+  EXPECT_EQ(out.total, 8u);
+  EXPECT_EQ(out.books[0].key.ordinal, 900u);
+  EXPECT_EQ(out.books[2].key.ordinal, 898u);
+  EXPECT_STREQ(out.scopeCaption.data(), "Quiet paths");
+  auto another = f.request();
+  ++another.scopeId;
+  EXPECT_FALSE(another == f.request());
+}
+TEST(NamedList, SixStatesAndRetirementRemainIndependentOfBuiltInPresets) {
+  for (auto state : {PersonalState::Ready, PersonalState::Empty, PersonalState::Off, PersonalState::Unsupported,
+                     PersonalState::Oversized}) {
+    ScopedLibrary f;
+    f.meta.state = state;
+    if (state == PersonalState::Empty) f.meta.total = f.meta.saved = 0;
+    BookListProjection out;
+    projectBookList(f.source(), f.request(), account, 2026, out);
+    EXPECT_EQ(out.state, state);
+    EXPECT_STREQ(out.scopeCaption.data(), "Quiet paths");
+    EXPECT_EQ(f.reads, state == PersonalState::Ready ? 3u : 0u);
+  }
+  ScopedLibrary f;
+  f.meta.stale = f.meta.ageKnown = true;
+  f.meta.ageDays = 2;
+  BookListProjection out;
+  ASSERT_TRUE(projectBookList(f.source(), f.request(), account, 2026, out));
+  EXPECT_TRUE(out.stale);
+  EXPECT_EQ(out.ageDays, 2u);
+  EXPECT_EQ(out.count, 3);
+  f.retire = true;
+  f.peeks = 0;
+  EXPECT_TRUE(projectBookList(f.source(), f.request(), account, 2026, out));
+  EXPECT_EQ(out.state, PersonalState::NotSaved);
+  EXPECT_EQ(out.count, 0);
+}
+TEST(NamedList, UnregisteredWrongIdentityMalformedCaptionAndWrongAccountNeverBecomeAnotherList) {
+  ScopedLibrary f;
+  BookListProjection out;
+  EXPECT_TRUE(projectBookList({}, f.request(), account, 2026, out));
+  EXPECT_EQ(out.state, PersonalState::Unsupported);
+  f.meta.scopeId++;
+  EXPECT_FALSE(projectBookList(f.source(), f.request(), account, 2026, out));
+  EXPECT_EQ(f.reads, 0u);
+  f.meta.scopeId = ScopedLibrary::Id;
+  f.meta.scopeCaption.fill('x');
+  EXPECT_FALSE(projectBookList(f.source(), f.request(), account, 2026, out));
+  EXPECT_EQ(f.reads, 0u);
+  f.meta.scopeCaption.fill(0);
+  f.meta.provenance.accountEpoch++;
+  EXPECT_TRUE(projectBookList(f.source(), f.request(), account, 2026, out));
+  EXPECT_EQ(out.state, PersonalState::NotSaved);
+  EXPECT_EQ(f.reads, 0u);
+}
+
+#include "booksync/interface/BoundedText.h"
+TEST(BoundedLibraryText, TerminatorAndUtf8RemainRequiredByValueView) {
+  using booksync::validLibraryText;
+  EXPECT_TRUE(validLibraryText({"A\xc3\xa9\0", 4}));
+  EXPECT_TRUE(validLibraryText({"\xf0\x9f\x93\x96\0", 5}));
+  EXPECT_FALSE(validLibraryText({"no terminator", 13}));
+  EXPECT_FALSE(validLibraryText({"\xc0\x80\0", 3}));
+  EXPECT_FALSE(validLibraryText({"\xed\xa0\x80\0", 4}));
+  EXPECT_FALSE(validLibraryText({"\xf4\x90\x80\x80\0", 5}));
+  EXPECT_FALSE(validLibraryText({"\xc3\0", 2}));
+  EXPECT_FALSE(validLibraryText({"bad\n\0", 5}));
+}

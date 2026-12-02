@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -7,6 +8,7 @@
 #include <cstring>
 #include <filesystem>
 
+#include "ApprovedWidgetSamples.h"
 #include "activities/Activity.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/services/Layout.h"
@@ -98,11 +100,14 @@ class Fixture final : public Library {
     value.day = 27;
     value.seconds = 1080;
     value.days = 3;
-    value.stop = 7;
+    value.percentKnown = true;
+    value.percent = approvedWidgetSamples::YearAgoPercent;
+    value.stop = approvedWidgetSamples::YearAgoChapter;
+    value.stopIsChapter = true;
     value.pages = 20;
     value.secondsKnown = value.daysKnown = value.stopKnown = scene != 9;
     if (scene == 10) value.seconds = value.days = value.stop = 0;
-    std::snprintf(value.book.title.data(), value.book.title.size(), "Synthetic saved book");
+    std::snprintf(value.book.title.data(), value.book.title.size(), "%s", approvedWidgetSamples::YearAgoBook);
     value.status.stale = value.status.ageKnown = scene == 7;
     value.status.ageDays = scene == 7 ? 2 : 0;
     batches = reads = personalReads = opens = commands = 0;
@@ -149,12 +154,15 @@ inline bool tick() {
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
+    if (!fixture.page.textOnly && (scene == 0 || scene == 7))
+      widgetActionReference(output, "book.reference", "The Orchard Map", BookSyncPresentation::Type::WidgetAction, 277);
   }
   frame = 0;
   if (++scene == 11 || fixture.page.textOnly) {
     LOG_INF("BST", "BookSync Year ago PASS: scenes=%u host=%u projection-alloc=0 paint-queries=0", scene,
             unsigned(sizeof(WidgetHost)));
     std::fflush(nullptr);
+    widgetActionReference(output, "unit.reference", "min", BookSyncPresentation::Type::Caption, 213, true);
     std::_Exit(0);
   }
   return true;

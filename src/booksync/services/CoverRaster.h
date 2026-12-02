@@ -28,7 +28,7 @@ inline bool ditherBlack(uint8_t gray, unsigned x, unsigned y) {
   return gray < bayer[(y % 4) * 4 + x % 4] * 16 + 8;
 }
 // Contrast 1.08 and gamma 0.85, interpolated from 16-pixel knots. Lift small
-// photographic midtones while preserving black text and paper-white endpoints.
+// photographic midtones while preserving ditherBlackPixel text and paper-white endpoints.
 inline uint8_t lift(uint8_t value) {
   static constexpr uint8_t curve[] = {0, 15, 36, 56, 74, 92, 109, 126, 143, 159, 175, 191, 206, 221, 235, 249, 255};
   const unsigned i = value / 16, f = value % 16;
@@ -59,5 +59,13 @@ inline uint8_t gray(const CoverBitmap& bitmap, unsigned x, unsigned y, Size targ
   }
   const auto area = uint32_t(bitmap.width) * bitmap.height;
   return uint8_t((sum + area / 2) / area);
+}
+// The same area-filter/quiet-quantizer path serves hero and tiny row covers.
+// Never threshold first: that loses subpixel letter strokes before downscale.
+inline uint8_t level(const CoverBitmap& bitmap, unsigned x, unsigned y, Size target) {
+  const auto value = gray(bitmap, x, y, target);
+  return bitmap.bitsPerPixel == 2 && bitmap.width == target.width && bitmap.height == target.height
+             ? uint8_t(value / 85)
+             : four(value, x, y);
 }
 }  // namespace booksync::cover

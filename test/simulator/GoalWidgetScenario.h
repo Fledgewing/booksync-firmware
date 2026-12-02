@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "booksync/ui/EditorAddRemove.h"
+#include "CaptureTextReference.h"
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -13,6 +14,7 @@
 #include "booksync/services/widgets/Forecast.h"
 #include "booksync/services/widgets/Goal.h"
 #include "booksync/system/Bootstrap.h"
+#include "booksync/ui/EditorAddRemove.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 extern GfxRenderer renderer;
@@ -24,6 +26,7 @@ class Fixture final : public Library {
   HomePage page{};
   LibraryWindow windowValue{};
   StatsWidgetBatch stats{};
+  bool secondaryOversize = false;
   unsigned scene = 0, batches = 0;
   bool selectedLast = false;
   CommandStatus editLayout(LayoutEdit request) override {
@@ -108,8 +111,15 @@ class Fixture final : public Library {
       forecast.observed.ordinal++;
     }
     projectGoal(values, options, stats.cards[unsigned(StatsWidget::Goal)], stats.goal);
+    if (scene == 1) {
+      forecast.card.progress = {36, true};
+      forecast.measuredVisits = 4;
+    }
     projectForecast(forecast, options, stats.cards[unsigned(StatsWidget::Forecast)], stats.forecast);
-    if (scene == 6) ++stats.cards[unsigned(StatsWidget::Goal)].bytes;
+    if (scene == 6) {
+      // Isolate each malformed payload so its sibling stays usable.
+      ++stats.cards[secondaryOversize ? unsigned(StatsWidget::Forecast) : unsigned(StatsWidget::Goal)].bytes;
+    }
     return true;
   }
 };
@@ -193,7 +203,10 @@ inline bool tick() {
       if (!fixture.selectedLast) std::_Exit(8);
       LOG_INF("BSW", "BookSync F40w goal/forecast PASS: twelve states, one batch, X3 off, Add last entry");
       std::fflush(nullptr);
-      std::_Exit(0);
+    if (!fixture.page.textOnly)
+      widgetActionReference(output, "specimen-role.pgm", "left",
+                            BookSyncPresentation::Type::Value, 256, false);
+    std::_Exit(0);
     }
   }
   if (frame < (scene == 11 && !fixture.page.textOnly ? 60u : 35u)) return true;
@@ -210,19 +223,31 @@ inline bool tick() {
     std::filesystem::create_directories(output);
     const char* names[] = {"known",    "empty", "not-saved",  "off",         "unsupported", "stale",
                            "oversize", "error", "known-zero", "stale-empty", "wrong-book",  "add-list-final"};
-    const auto path = std::filesystem::path(output) / (std::string(names[scene]) + ".pgm");
+    const auto path =
+        std::filesystem::path(output) /
+        (std::string(scene == 6 && fixture.secondaryOversize ? "oversize-secondary" : names[scene]) + ".pgm");
     FILE* file = std::fopen(path.c_str(), "wb");
     if (!file) std::_Exit(4);
     std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
     std::fclose(file);
+    if (!fixture.page.textOnly && scene == 5)
+      captureTextReference(output, "age.reference", "Saved 2 days ago", BookSyncPresentation::sansFace(10).id, 256, false, EpdFontFamily::REGULAR, true);
   }
   if (scene == 11 && !fixture.page.textOnly) return true;
   frame = 0;
+  if (scene == 6 && !fixture.secondaryOversize) {
+    fixture.secondaryOversize = true;
+    return true;
+  }
+  fixture.secondaryOversize = false;
   if (++scene == 12) {
     LOG_INF("BSW", "BookSync F40w goal/forecast PASS: twelve states, one batch, X3 off");
     std::fflush(nullptr);
+    if (!fixture.page.textOnly)
+      widgetActionReference(output, "specimen-role.pgm", "left",
+                            BookSyncPresentation::Type::Value, 256, false);
     std::_Exit(0);
   }
   return true;

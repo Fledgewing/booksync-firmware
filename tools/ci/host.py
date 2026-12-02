@@ -24,4 +24,7 @@ else:
     print('F01 not landed: boundary guards pending', flush=True)
 run('cmake', '-S', 'test', '-B', 'build/host')
 run('cmake', '--build', 'build/host', '-j', '2')
+# Explicitly run every widget executable; CTest test-name collisions must not
+# conceal a failing widget case. The aggregate continues through all binaries.
+run('cmake', '--build', 'build/host', '--target', 'booksync-widget-host-suite', '-j', '2')
 run('ctest', '--test-dir', 'build/host', '--output-on-failure')

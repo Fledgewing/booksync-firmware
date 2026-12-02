@@ -260,7 +260,15 @@ bool HalStorage::syncFilesystem() {
 
 uint64_t HalStorage::totalBytes() const { return SDCard.sdTotalBytes(); }
 
-uint64_t HalStorage::usedBytes() { HAL_STORAGE_WRAPPED_CALL(sdUsedBytes); }
+uint64_t HalStorage::usedBytes() {
+  StorageLock lock;
+  uint64_t used = 0;
+  if (!SDCard.sdUsedBytes(used)) {
+    LOG_ERR("SD", "Could not measure used storage");
+    return UINT64_MAX;
+  }
+  return used;
+}
 
 bool HalStorage::usedBytes(uint64_t& out) {
   StorageLock lock;

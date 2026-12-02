@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "CaptureTextReference.h"
+#include "components/BookSyncPresentation.h"
 #include <Logging.h>
 
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 
+#include "ApprovedWidgetSamples.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Calendar.h"
@@ -19,6 +22,7 @@ class Fixture final : public Library {
   HomePage page{};
   LibraryWindow windowValue{};
   StatsWidgetBatch stats{};
+  bool secondaryOversize = false;
   unsigned scene = 0, batches = 0;
   mutable unsigned windowReads = 0, statsReads = 0;
   Capabilities capabilities() const override { return {}; }
@@ -89,7 +93,21 @@ class Fixture final : public Library {
     }
     projectYear(values, options, stats.cards[unsigned(StatsWidget::Year)], stats.year);
     projectMonthly(values, options, stats.cards[unsigned(StatsWidget::Monthly)], stats.months);
-    if (scene == 6) ++stats.cards[unsigned(StatsWidget::Year)].bytes;  // Monthly sibling remains usable.
+    if (scene == 0 || scene == 5) {
+      auto& year = stats.cards[unsigned(StatsWidget::Year)];
+      year.best = {257, true};
+      year.hours = 186;
+      stats.year.unknown = 9;
+      stats.cards[unsigned(StatsWidget::Monthly)].hours = 36;
+      stats.year.marks = approvedWidgetSamples::YearMarks;
+      static constexpr uint8_t hours[] = {3, 4, 0, 2, 5, 3, 4, 2, 4, 6, 3, 0};
+      for (unsigned month = 0; month < 12; ++month)
+        stats.months.totals[month] = {uint64_t(hours[month]) * 3600, month != 2 && month != 11};
+    }
+    if (scene == 6) {
+      // Isolate each malformed payload so its sibling stays usable.
+      ++stats.cards[secondaryOversize ? unsigned(StatsWidget::Monthly) : unsigned(StatsWidget::Year)].bytes;
+    }
     return true;
   }
 };
@@ -99,6 +117,7 @@ inline bool tick() {
   mappedInputManager.simulatorClearInputFrame();
   static Fixture fixture;
   static unsigned frame = 0, scene = 0;
+  static bool expandedFocus = false;
   if (frame++ == 0) {
     fixture.page = {};
     fixture.page.rows = 6;
@@ -109,12 +128,18 @@ inline bool tick() {
       fixture.page.widgets[0] = {WidgetKind::Year, WindowSource::Unknown, 0, 0, 2, 1};
       fixture.page.widgets[1] = {WidgetKind::Monthly, WindowSource::Unknown, 0, 1, 2, 1};
       fixture.page.widgets[2] = {WidgetKind::Year, WindowSource::Unknown, 0, 2, 2, 2};
+      if (expandedFocus) {
+        // Same spatial page, with the specimen target as the initial selection.
+        const auto compact = fixture.page.widgets[0];
+        fixture.page.widgets[0] = fixture.page.widgets[2];
+        fixture.page.widgets[2] = compact;
+      }
     }
     fixture.scene = scene;
     fixture.batches = fixture.windowReads = fixture.statsReads = 0;
     showHomeScene(renderer, mappedInputManager, fixture);
   }
-  if (scene == 0 && !fixture.page.textOnly) {
+  if (scene == 0 && !expandedFocus && !fixture.page.textOnly) {
     if (frame == 15 || frame == 25) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
     if (frame == 20)
       mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
@@ -133,15 +158,30 @@ inline bool tick() {
     std::filesystem::create_directories(output);
     const char* names[] = {"known", "empty",    "not-saved", "off",       "unsupported",
                            "stale", "oversize", "error",     "leap-year", "stale-empty"};
-    const auto path = std::filesystem::path(output) / (std::string(names[scene]) + ".pgm");
+    const auto path =
+        std::filesystem::path(output) /
+        (std::string(scene == 6 && fixture.secondaryOversize ? "oversize-secondary" : names[scene]) +
+         (expandedFocus ? "-expanded-focused" : "") + ".pgm");
     FILE* file = std::fopen(path.c_str(), "wb");
     if (!file) std::_Exit(4);
     std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
     std::fclose(file);
+    if (!x3 && scene == 0)
+      captureTextReference(output, "month-label.reference", "J", BookSyncPresentation::sansFace(8).id, 256, false);
   }
   frame = 0;
+  if (!fixture.page.textOnly && (scene == 0 || scene == 5) && !expandedFocus) {
+    expandedFocus = true;
+    return true;
+  }
+  expandedFocus = false;
+  if (scene == 6 && !fixture.secondaryOversize) {
+    fixture.secondaryOversize = true;
+    return true;
+  }
+  fixture.secondaryOversize = false;
   if (++scene == 10) {
     LOG_INF("BSW", "BookSync F40w year/month PASS: ten states, one batch, X3 off");
     std::fflush(nullptr);

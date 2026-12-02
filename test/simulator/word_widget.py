@@ -35,3 +35,32 @@ with tempfile.TemporaryDirectory(prefix='booksync-word-', dir=out) as directory:
         'projection_requested_allocation_bytes': 0, 'esp32_internal_free_bytes': None,
         'esp32_largest_block_bytes': None, 'esp32_stack_high_water_bytes': None}, indent=2))
 print(f'BookSync Word {profile}: {len(scenes)} scenes PASS')
+
+if profile == 'x4-pro-simulator':
+    # A published Word value must reach its actual renderer, not the Browse fallback.
+    def black_pixels(scene, box):
+        _, dimensions, _, pixels = (out / f'{scene}.pgm').read_bytes().split(b'\n', 3)
+        assert dimensions == b'480 800'
+        x0, y0, x1, y1 = box
+        return sum(pixels[y * 480 + x] == 0 for y in range(y0, y1) for x in range(x0, x1))
+    assert black_pixels('known', (22, 100, 220, 128)) > 120, 'Word body was not painted'
+    assert black_pixels('known', (215, 78, 233, 95)) > 15, 'Word icon was not painted'
+
+if profile != 'simulator-X3':
+    def caption_shape(path, box):
+        _, dimensions, _, pixels = path.read_bytes().split(b'\n', 3)
+        width, _ = map(int, dimensions.split())
+        x0, y0, x1, y1 = box
+        points = {(x, y) for y in range(y0, y1) for x in range(x0, x1) if pixels[y * width + x] < 128}
+        assert points
+        left, top = min(x for x, y in points), min(y for x, y in points)
+        return {(x-left, y-top) for x, y in points}
+    expected = caption_shape(out / 'definition.reference', (0, 0, 240, 18))
+    for scene in ('known', 'stale'):
+        assert caption_shape(out / (scene + '.pgm'), (22, 129, 226, 144)) == expected, 'definition must be complete and unclipped'
+
+if profile != 'simulator-X3':
+    title = caption_shape(out / 'title.reference', (0, 0, 240, 64))
+    for scene in ('known','long-word','empty','not-saved','off','unsupported','oversize','unavailable','stale'):
+        assert caption_shape(out / (scene + '.pgm'), (22, 76, 204, 94)) == title, scene + ': complete title descenders'
+    assert caption_shape(out/'empty.pgm', (22,100,226,118)) == caption_shape(out/'empty.reference',(0,0,240,64)), 'one complete 12px regular empty-state sentence'

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <gtest/gtest.h>
+#include "test/host/WidgetGeometryAssertions.h"
 
 #include "booksync/services/widgets/Buddy.h"
 #include "booksync/ui/widgets/Buddy.h"
@@ -129,7 +130,7 @@ TEST(BuddyDrawing, MalformedPayloadIsIsolatedFromReadyValues) {
   widgets::BuddyDrawing d;
   ASSERT_TRUE(widgets::Buddy::layoutBuddy(v, {224, 108, 16, false, false}, d));
   EXPECT_EQ(d.owl.width, 0);
-  EXPECT_EQ(d.retryTarget.height, 50);
+  test::expectRetryBelowMessage({224,108,16,false,false}, d.message, d.retryTarget);
 }
 TEST(BuddyDrawing, X3AndSmallCardsHaveNoInvisibleRetryTarget) {
   BuddyWidget v;

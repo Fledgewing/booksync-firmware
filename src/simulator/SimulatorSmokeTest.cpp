@@ -61,6 +61,8 @@
 #include "../../test/simulator/GlyphWidgetScenario.h"
 #include "../../test/simulator/GoalWidgetScenario.h"
 #include "../../test/simulator/HighlightWidgetScenario.h"
+#include "../../test/simulator/HomeParityScenario.h"
+#include "../../test/simulator/LargeTextScenario.h"
 #include "../../test/simulator/LayoutScenario.h"
 #include "../../test/simulator/LibrarySyncScenario.h"
 #include "../../test/simulator/LifecycleAnnotationsScenario.h"
@@ -87,6 +89,8 @@
 #include "../../test/simulator/SeriesPlanScenario.h"
 #include "../../test/simulator/SeriesQueueScenario.h"
 #include "../../test/simulator/SeriesSurfaceScenario.h"
+#include "../../test/simulator/SmallTextScenario.h"
+#include "../../test/simulator/SmartScopeScenario.h"
 #include "../../test/simulator/StatsWidgetScenario.h"
 #include "../../test/simulator/SyncOwnerScenario.h"
 #include "../../test/simulator/SyncWidgetScenario.h"
@@ -12245,6 +12249,10 @@ void runSimulatorSmokeTestTick() {
   if (homeMenuScenario::tick()) return;
   if (liveCatalogScenario::tick()) return;
   if (recoveryScenario::tick()) return;
+  if (largeTextScenario::tick()) return;
+  if (smallTextScenario::tick()) return;
+  if (smartScopeScenario::tick()) return;
+  if (homeParityScenario::tick()) return;
   if (compactViewportScenario::tick()) return;
   if (batteryWidgetScenario::tick()) return;
   if (yearAgoWidgetScenario::tick()) return;

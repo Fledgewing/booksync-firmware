@@ -3,6 +3,9 @@
 #include "AppCapabilities.h"
 #include "ApprovedWidgetCovers.h"
 #include "BookListScenario.h"
+#include "PanelCapture.h"
+#include "CaptureTextReference.h"
+#include "components/BookSyncPresentation.h"
 #include "WidgetScenario.h"
 #include "booksync/services/widgets/PersonalWidgets.h"
 #include "booksync/ui/CompactGrid.h"
@@ -84,10 +87,12 @@ class Fixture final : public Library {
     requestBatch(savedBatch);
     return CommandStatus::Accepted;
   }
-  CoverReference coverReference(BookKey book) const override { return {book.ordinal + 1, CoverWidth, 180}; }
+  CoverReference coverReference(BookKey book) const override {
+    return approvedWidgetCovers::reference(book.ordinal >= 1000 ? 9 : 5 + book.ordinal % 4, book.ordinal + 1);
+  }
   bool readCover(CoverReference ref, CoverBitmap& out) const override {
     ++coverCopies;
-    return approvedWidgetCovers::copy(5 + (ref.id - 1) % 4, out);
+    return approvedWidgetCovers::copy(ref.id > 1000 ? 9 : 5 + (ref.id - 1) % 4, out);
   }
   CommandStatus requestCover(BookKey) override {
     ++coverIntents;
@@ -125,6 +130,10 @@ class Fixture final : public Library {
       if (personal.busy()) std::_Exit(123);
       projectRecommendedWidget(personal.result(), capture, {static_cast<uint16_t>(scene == 6 ? 0 : 1), LibraryBytes},
                                recommended);
+      // The source authors a compact Recommended cover variant (no tiny
+      // footer). Give that synthetic edition its own opaque cache key so it
+      // cannot replace Discover's larger rendition of the same title.
+      if (recommended.count) recommended.books[0].key.ordinal += 1000;
     } else {
       discover.clear();
       recommended.clear();
@@ -189,9 +198,7 @@ inline void save(Fixture& fixture, const char* output, const std::string& name) 
   auto path = std::filesystem::path(output) / (name + ".pgm");
   FILE* file = std::fopen(path.c_str(), "wb");
   if (!file) std::_Exit(126);
-  std::fprintf(file, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
-  for (int y = 0; y < renderer.getScreenHeight(); ++y)
-    for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
+  panelCapture::write(file, renderer);
   std::fclose(file);
 }
 inline bool tick() {
@@ -204,7 +211,7 @@ inline bool tick() {
   const bool text = std::strcmp(Layout::deviceClass(), "x3") == 0;
   auto& fixture = fixtures[cycle % 2];
   if (frame++ == 0) {
-    if (!text) approvedWidgetCovers::load(5, 4);
+    if (!text) { approvedWidgetCovers::load(5, 4); approvedWidgetCovers::load(9, 1); }
     fixture.page = {};
     fixture.page.revision = 1;
     fixture.page.rows = text ? 7 : 6;
@@ -233,9 +240,10 @@ inline bool tick() {
       int topInset, rightInset, bottomInset, leftInset;
       renderer.getOrientedViewableTRBL(&topInset, &rightInset, &bottomInset, &leftInset);
       const uint8_t widget = cycle == 9 ? 1 : 0;
-      const auto box = CompactGrid::forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset,
-                                                 rightInset, bottomInset, leftInset, fixture.page.cols, fixture.page.rows)
-                           .compactTile(fixture.page.widgets[widget]);
+      const auto box =
+          CompactGrid::forHomePanel(renderer.getScreenWidth(), renderer.getScreenHeight(), topInset, rightInset,
+                                    bottomInset, leftInset, fixture.page.cols, fixture.page.rows)
+              .compactTile(fixture.page.widgets[widget]);
       const int x = box.x + (cycle == 9   ? 100
                              : cycle == 8 ? box.width - 116
                                           : box.width - 46),
@@ -286,6 +294,11 @@ inline bool tick() {
   if (all) save(fixture, output, name + "-back");
   frame = 0;
   if (++cycle == (text ? 1u : 10u)) {
+    if (!text) {
+      RenderLock lock;
+      captureTextReference(output, "history.reference", "From your reading history",
+                           BookSyncPresentation::sansFace(10).id, 256, true);
+    }
     LOG_INF("BSPC",
             "BookSync personal cards PASS: %u scenes, real F39 projections, Another, All, Back and X3 exclusion",
             cycle);

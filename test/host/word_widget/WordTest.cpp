@@ -108,8 +108,14 @@ TEST(WordDrawing, NativeLookupHasOneFittedFiftyPixelTarget) {
   widgets::WordDrawing d;
   ASSERT_TRUE(widgets::Word::layoutWord(out, {220, 104, 16, false, true}, d));
   EXPECT_GE(d.lookup.width, 50);
-  EXPECT_EQ(d.lookup.height, 50);
-  EXPECT_LE(d.source.x + d.source.width, d.lookup.x);
+  // Inline lookup shares the attribution row, not a separate boxed button.
+  EXPECT_EQ(d.lookup.height, 26);
+  EXPECT_LE(d.lookup.x, d.source.x);
+  EXPECT_GE(d.lookup.x + d.lookup.width, d.source.x + d.source.width);
+  EXPECT_LE(d.lookup.y, d.source.y);
+  EXPECT_GE(d.lookup.y + d.lookup.height, d.source.y + d.source.height);
+  EXPECT_LE(d.word.y + d.word.height, d.lookup.y);
+  EXPECT_LE(d.lookup.y + d.lookup.height, 104 - 4);
 }
 TEST(WordDrawing, UnsupportedNativeLookupDoesNotCreateACommand) {
   WordWidget out;
@@ -126,4 +132,23 @@ TEST(WordDrawing, X3AndTooSmallCardsHaveNoInvisibleCommands) {
   EXPECT_EQ(d.retryTarget.width, 0);
   EXPECT_FALSE(widgets::Word::layoutWord(out, {224, 90, 16, false, false}, d));
   EXPECT_EQ(d.lookup.width, 0);
+}
+
+TEST(WordContext, OptionalPluginFieldsAreBoundedUtf8AndClearWithTheWord) {
+  WordWidget value;
+  value.state = StatsCardState::Ready;
+  value.revision = 1;
+  value.total = 1;
+  std::snprintf(value.word.data(), value.word.size(), "luminous");
+  std::snprintf(value.definition.data(), value.definition.size(), "A luminous path crossed the garden.");
+  std::snprintf(value.origin.data(), value.origin.size(), "The Orchard Map");
+  EXPECT_EQ(widgets::Word::wordCardState(value), StatsCardState::Ready);
+  value.origin.fill('x');
+  EXPECT_EQ(widgets::Word::wordCardState(value), StatsCardState::Unavailable);
+  value.origin.fill(0);
+  value.definition[0] = char(0xc0);
+  EXPECT_EQ(widgets::Word::wordCardState(value), StatsCardState::Unavailable);
+  value.clear();
+  EXPECT_FALSE(value.definition[0]);
+  EXPECT_FALSE(value.origin[0]);
 }

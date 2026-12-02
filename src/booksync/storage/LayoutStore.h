@@ -16,7 +16,7 @@ class LayoutStore {
   bool save(LayoutInput input);
   LayoutEditStatus edit(LayoutEditor& editor, LayoutEdit request);
   bool project(uint8_t page, HomePage& output);
-  bool projectDefault(HomePage& output) { return validator_.project(Layout::defaults(), device_, 0, output); }
+  bool projectDefault(HomePage& output) { return validator_.project(Layout::defaults(device_), device_, 0, output); }
   // Validated selected path, or null for defaults(). Caller must exclude writers
   // while streaming it. No open handle is retained across calls.
   const char* selectedPath() const { return selected_; }
@@ -25,6 +25,8 @@ class LayoutStore {
   PublishPaths paths_;
   const char* device_;
   const char* selected_ = nullptr;
+  bool firstRun_ = true;
+  LayoutInput fallback() const { return Layout::defaults(firstRun_ ? device_ : "x3"); }
   Layout::SpanValidator spans_;
   void* context_;
   bool ownedSettings_ = false;

@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include "test/host/WidgetGeometryAssertions.h"
 
 #include "booksync/services/DeviceBridge.h"
 #include "booksync/services/widgets/Light.h"
@@ -471,13 +472,44 @@ TEST(LightControlsLayout, CompactErrorTargetsNeverCoverTheirExplanations) {
   light.status.state = TimeCardState::Oversize;
   widgets::LightDrawing l;
   ASSERT_TRUE(widgets::Light::layoutLight(light, {220, 104}, l));
-  EXPECT_LE(l.message.x + l.message.width, l.retryTarget.x);
+  test::expectRetryBelowMessage({220,104}, l.message, l.retryTarget);
   EXPECT_FALSE(widgets::Light::layoutLight(light, {220, 103}, l));
   QuickControlsWidget controls;
   controls.status.bytes = sizeof(controls);
   controls.status.state = TimeCardState::Oversize;
   widgets::ControlsDrawing c;
   ASSERT_TRUE(widgets::QuickControls::layoutControls(controls, {448, 104}, c));
-  EXPECT_LE(c.message.x + c.message.width, c.retryTarget.x);
+  test::expectRetryBelowMessage({448,104}, c.message, c.retryTarget);
   EXPECT_FALSE(widgets::QuickControls::layoutControls(controls, {448, 103}, c));
+}
+
+TEST(DeviceDrawing, SavedAgeUsesReservedHeadingSpaceWithoutChangingControls) {
+  QuickControlsWidget v;
+  projectQuickControls(device(), {}, account(), {}, v);
+  widgets::ControlsDrawing ready, stale;
+  ASSERT_TRUE(widgets::QuickControls::layoutControls(v, {456, 108}, ready));
+  v.status.stale = true;
+  ASSERT_TRUE(widgets::QuickControls::layoutControls(v, {456, 108}, stale));
+  EXPECT_LE(stale.title.x + stale.title.width, stale.stale.x);
+  for (unsigned n = 0; n < 4; ++n) {
+    EXPECT_EQ(ready.actions[n].x, stale.actions[n].x);
+    EXPECT_EQ(ready.actions[n].y, stale.actions[n].y);
+    EXPECT_EQ(ready.actions[n].width, stale.actions[n].width);
+    EXPECT_EQ(ready.actions[n].height, 61);
+    EXPECT_EQ(stale.actions[n].height, 61);
+    EXPECT_LE(stale.stale.y + stale.stale.height, stale.actions[n].y);
+  }
+}
+
+TEST(DeviceDrawing, LightAgeDoesNotMoveTheReadyActionsOrMeter) {
+  LightWidget value;
+  value.status.state = TimeCardState::Ready;
+  widgets::LightDrawing ready, stale;
+  ASSERT_TRUE(widgets::Light::layoutLight(value, {224, 108}, ready));
+  value.status.stale = true;
+  ASSERT_TRUE(widgets::Light::layoutLight(value, {224, 108}, stale));
+  EXPECT_EQ(ready.actions[0].y, stale.actions[0].y);
+  EXPECT_EQ(ready.meter.y, stale.meter.y);
+  EXPECT_LT(stale.stale.y + stale.stale.height, stale.actions[0].y);
+  EXPECT_GE(stale.stale.width, 90);
 }

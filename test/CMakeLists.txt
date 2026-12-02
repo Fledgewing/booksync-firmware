@@ -387,4 +387,5 @@ add_subdirectory(host/card_controls)
 add_subdirectory(host/font_assets)
 
 add_subdirectory(host/reader_tools)
+include(host/WidgetHostSuite.cmake)
 add_subdirectory(credential_decode)

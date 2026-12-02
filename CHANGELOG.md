@@ -17,6 +17,7 @@
 
 - BookSync Connections has a bounded service contract for Wi-Fi, private pairing and relay choices; retired screens reject late commands and results.
 - BookSync adds owned device controls, a settings code, card/USB ownership screens, saved-font selection and reader dictionary tools. TXT search runs in bounded steps, preserves the reading place on cancel and opens exact matches; unsupported formats explain their limitation.
+- New X4 Home layouts start with the approved Home, Library and Stats pages; existing saved layouts remain unchanged. Library plugins can provide named smart scopes and optional Word definitions and book origins.
 
 - BookSync sync checks verified local EPUB copies for same-edition updates while reading is closed. Replacement keeps native progress, bookmarks, highlights and settings at the original path, with offline rollback recovery after interruption.
 - BookSync Library sync runs on its network worker after choosing the service and saving credentials, with Wi-Fi, manual Sync and bounded periodic triggers. It retains the saved catalog offline and scopes new native statistics, annotations and state to their original account. Remote positions are retained pending reader integration; finish delivery remains disabled pending its native intent and apply ports.
@@ -50,10 +51,22 @@
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 - Account sign-in validation runs the complete host suite, including saved-credential and device-index integrations.
+- Match Reading goal, Finish forecast and Reading streak numeral sizes, and retain the Reading buddy owl’s full outline and feature strokes.
+
+- Run UI, server and isolated include contracts with Home’s complete host validation.
+
+- BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
+- Include Index, native-cover, layout and file-publication contracts in Home’s complete host validation, alongside caption and packed-font checks.
 
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
 - Series preview and review labels preserve the approved “Size unknown” wording.
 
+
+- Keep Word’s lookup touch area on its attribution row without saved context, and keep Buddy metadata clear of its saved-age footer.
+
+- Run every Home widget host test through one command and keep Retry and Glyph geometry checks aligned with the approved layouts.
+
+- Keep Home saved-age and Finish captions, Buddy metadata and Quick control labels complete and legible after native font migration.
 
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
 - Series download cards restore the approved heading inset and saved-state helper size; count dialog icons align with their headings and review destinations align to the right.
@@ -106,6 +119,31 @@
 - BookSync device controls restore specimen focus, code placeholders, calibration previews and card-font choices.
 
 - BookSync device, security, card and reader controls use the shared heading and spacing layout; dictionary definitions open with Back to book focused.
+- Keep Home widget state sentences on one readable subtitle line, separate saved-age labels from year totals, and restore Classic Dust and expanded-year contours.
+
+- Keep Home widget rendering independent of native translation and styling headers, use backend-neutral named-list interfaces, and restore isolated Library/cover worker host builds.
+
+- Preserve the approved outlined battery header icon, bold Moon and Year-ago units, semibold Lists captions and bold Achievements denominator.
+
+- Match Home widget unit sizes, chart captions, provenance, quote/calendar artwork, Buddy message legibility and Light state copy to their approved specimens.
+
+- Align Home achievement captions and glyph metadata with their specimens; use shared semibold and regular widget roles for labels, values, excerpts and Home status time.
+
+- BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
+- Align Classic Light’s no-frontlight copy to its specimen and bind composed streak dots to the approved seven-day sample. Home focus uses the shared Classic outline geometry.
+
+- BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
+- Sync and reader controls share the approved circular refresh artwork at both icon sizes.
+
+- Keep Library’s free-space caption on one line beside its approved-length storage track.
+
+- Saved ages keep Battery estimates, Light controls and Moon forecasts in their ready rows, and Year ago keeps its complete age caption.
+
+- Keep the complete saved-age caption visible on Clock and render the approximation sign at native caption size.
+
+- Align Home statistics, route groups and expanded battery details with the approved card geometry. Saved age no longer displaces provenance or chart baselines; the X3 editor keeps its specimen footer height.
+
+- Stack Home widget parity on the shared typography roles, retain text fitting and cover replay, and restore Dust’s approved refresh icon. The earlier chevron deviation is withdrawn.
 
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
@@ -148,6 +186,56 @@
 - User-started Wi-Fi selection, clock sync, downloads and file transfers hold typed network service leases across nested screens. Foreground C3 Wi-Fi retains the display with small radio buffers; reading still refuses networking.
 - BookSync Reminders and Rest your eyes use separated headings, readable two-line rows, branded Back navigation and rounded actions on X4 Pro.
 - BookSync service choice uses the approved getting-started context and keeps touch rows free of button focus outlines.
+
+- BookSync Home matches the approved page labels and markers, keeps widget failure reasons readable beside Retry, and uses separator rows and prose navigation in the text editor. Recommended keeps its complete title on both X4 profiles. Parity fixtures now exercise the requested widgets and unsaved states.
+
+- This week now shows the rolling seven days ending today. Graphical Home covers retain quiet four-level grayscale through the shared Library image pipeline, preserving small cover lettering.
+
+- Preserve histogram bar heights when displaying saved age instead of compressing the data chart.
+
+- Align Pages read’s divider and second column with the approved grid, and bound Library’s expanded divider to its count/caption group.
+
+- Reserve Quick controls’ heading space for saved age so stale controls keep their full size.
+
+- Separate Light’s saved-age caption from its meter, retain the literal approved unsupported reason, and exercise Classic empty/off specimens independently of hardware absence.
+
+- Keep finish-forecast attribution inline and reserve the complete measured-pace suffix using rendered glyph advances.
+
+- Draw continuous histogram and monthly chart baselines across zero, unknown, and inter-bar slots.
+
+- Capture each approved overview with its own first page selected while testing real paging separately.
+
+- Use button navigation hints on button-only Home overview footers.
+
+- Restore the inset Retry button border on highlight, device, sync, and time widgets.
+
+- Light retains saved age with a device-unavailable reason, names its zero-percent off state, and has focused Classic parity captures.
+
+- Highlight attribution keeps one Saved highlight label and an inline Open book link, with saved chapter metadata only when it exists.
+
+- The parity gallery captures all six Classic smart-scope states and all three Classic composed pages instead of leaving those comparisons unavailable.
+
+- Home uses the compact battery gauge, approved control symbol and inline Word lookup caption. Stale Battery, Sync, Clock, Buddy and Streak retain their original provenance and chart evidence alongside the saved age.
+
+- Small Home covers retain grayscale until the final-size area filter and quiet quantizer; capture fixtures preserve the approved cover lettering instead of pre-dithering it.
+
+- Widget Retry targets, wrapped state reasons and saved-age captions share an inset that keeps their ink and borders inside the card.
+
+- Classic Home widgets use one rounded outer focus style across capability profiles; read-only specimens retain their approved exception.
+
+- Every Home widget shares the complete source-off and source/device-unavailable explanations.
+
+- Home simulator specimens use the pinned approved widget samples, including exact heatmap evidence, quoted text and illustrative moon/glyph values; production providers remain independent of capture data.
+
+- This week now shows the rolling seven days ending today, retaining bar geometry when stale and scaling weekday labels with expanded charts. Read-only statistics cards keep selection outlines for Retry states. Graphical Home covers retain quiet four-level grayscale through the shared Library image pipeline, preserving small cover lettering.
+
+- BookSync Home matches the approved page labels and markers, keeps widget failure reasons readable beside Retry, and scales the X3 text editor to the approved spacing, separator rows and prose navigation. Recommended keeps its complete title on both X4 profiles. Parity fixtures now exercise the requested widgets and unsaved states.
+
+- BookSync widget text retains complete ascenders and descenders in large titles, values and wrapped messages on Pro, Classic and the retained X3 text paths. Shared font metrics place text inside its existing clip instead of cutting letter bottoms.
+
+- Home captions retain small letter strokes and correct fallback glyphs, stale Continue reading keeps its cover, and overview pages retain their clock, battery and navigation hints. Monthly charts outline past months and fill the current month; year charts use the compact dot style.
+
+- BookSync Home separates editor controls from the placement grid and gives touch page actions two readable rows. Compact widgets use the existing compact BookSync text faces; Library keeps local counts useful before catalog data arrives, publishes card capacity outside rendering, names unavailable storage, and retains complete storage captions. Removal asks for confirmation with Keep focused first; Word of the day now paints its word instead of a Browse fallback.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.

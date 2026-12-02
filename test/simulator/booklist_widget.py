@@ -2,6 +2,7 @@
 """F40w Book list: all nine presets/states and native All/Back; X3 retained text."""
 from pathlib import Path
 import os, subprocess, sys, tempfile
+from cover_panel_checks import check_small_cover_panel
 def check_badge_pixels(directory):
     # The approved Orchard Map artwork has an empty top-right corner. Only
     # independently published on-card evidence may add a circle/check there.
@@ -28,5 +29,8 @@ with tempfile.TemporaryDirectory(prefix='booksync-booklist-ui-') as directory:
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
     expected=1 if profile=='simulator-X3' else 126
     assert len(list(out.glob('*.pgm')))==expected
-if profile != 'simulator-X3': check_badge_pixels(out)
+if profile != 'simulator-X3':
+    check_badge_pixels(out)
+    check_small_cover_panel(out/'all-finished-known.pgm',(25,123,123,264))
+    check_small_cover_panel(out/'also-reading-known.pgm',(25,127,51,168))
 print(f'BookSync Book list {profile}: preset/state/All/Back scenes PASS')

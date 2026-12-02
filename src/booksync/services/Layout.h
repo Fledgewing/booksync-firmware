@@ -28,7 +28,7 @@ class Layout {
   bool validate(LayoutInput input, const char* deviceClass, SpanValidator spans = nullptr, void* context = nullptr);
   bool project(LayoutInput input, const char* deviceClass, uint8_t page, HomePage& output);
   uint32_t revision() const { return revision_; }
-  static LayoutInput defaults();
+  static LayoutInput defaults(const char* deviceClass = nullptr);
   static const char* deviceClass();
   static bool installedKind(std::string_view, bool textOnly, WidgetKind&);
 
@@ -66,5 +66,6 @@ class Layout {
   bool text(Span span, char* output);
   bool geometry(Span object, Geometry& result, bool partial);
   bool shape(Span root, const char* deviceClass);
+  bool scopeIdentity(Span settings, Span changed, uint64_t& key);
 };
 }  // namespace booksync

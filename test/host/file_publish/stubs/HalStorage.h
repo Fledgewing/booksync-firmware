@@ -120,6 +120,9 @@ class HalFile {
 using FsFile = HalFile;
 class HalStorage {
  public:
+  uint64_t totalBytes() const { return 0; }
+  uint64_t usedBytes() const { return UINT64_MAX; }
+
   bool ready() const { return card.present; }
   bool mkdir(const char*) { return true; }
   bool ensureDirectoryExists(const char* path) {

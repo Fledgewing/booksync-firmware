@@ -9,6 +9,7 @@ struct StatsMark {
 };
 struct StatsDrawing {
   std::array<StatsMark, 7> marks{};
+  int labelY = 0;  // Weekday labels scale with the chart, not compact heading text.
   bool dots = false;
 };
 static_assert(sizeof(StatsDrawing) <= 160);

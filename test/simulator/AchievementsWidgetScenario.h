@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -8,6 +9,7 @@
 #include <ctime>
 #include <filesystem>
 
+#include "ApprovedWidgetSamples.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Achievements.h"
@@ -91,8 +93,8 @@ class Fixture final : public Library {
     saved.progressKnown = true;
     saved.progress = 7;
     saved.threshold = 10;
-    std::snprintf(saved.latest.data(), saved.latest.size(), "A steady week");
-    std::snprintf(saved.next.data(), saved.next.size(), "Ten reading days");
+    std::snprintf(saved.latest.data(), saved.latest.size(), "%s", approvedWidgetSamples::LatestAward);
+    std::snprintf(saved.next.data(), saved.next.size(), "%s", approvedWidgetSamples::NextAward);
     std::snprintf(saved.unit.data(), saved.unit.size(), "days");
     std::snprintf(saved.awardedAt.data(), saved.awardedAt.size(), "2026-11-24T12:00:00Z");
     clock = {ClockEvidence::Synchronized, 1795867200, 0, {2026, 11, 28, 6, 12, 0, 0}};
@@ -168,6 +170,7 @@ inline bool tick() {
   if (fixture.page.textOnly || ++scene == 14) {
     LOG_INF("BSAW", "BookSync Achievements PASS: scenes=%u paint-io=0", fixture.page.textOnly ? 1 : 14);
     std::fflush(nullptr);
+    widgetActionReference(output, "total.reference", "/ 12", BookSyncPresentation::Type::Body, 242, true);
     std::_Exit(0);
   }
   frame = 0;

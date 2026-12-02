@@ -47,3 +47,11 @@ if(NOT APPLE)
  target_link_libraries(BookSyncAchievementsLibraryTest PRIVATE OpenSSL::Crypto)
 endif()
 gtest_discover_tests(BookSyncAchievementsLibraryTest)
+
+# These Pro Library executables reuse Index's sources, so also declare the
+# native capability and bitmap include closure required by that source graph.
+target_include_directories(BookSyncAchievementsLibraryTest PRIVATE ${REPO_ROOT}/include ${REPO_ROOT}/lib/GfxRenderer)
+target_compile_definitions(BookSyncAchievementsLibraryTest PRIVATE CROSSINK_APP_CAP_TOUCH=1 CROSSINK_APP_CAP_USB_DRIVE=1)
+# Source properties are directory-scoped; copying Index's source list does not
+# copy this policy. Keep FilePublish on its real host fault-injection branch.
+set_source_files_properties(${REPO_ROOT}/src/booksync/services/Library.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)

@@ -1,4 +1,4 @@
-add_executable(StatsWidgetsTest StatsWidgetsTest.cpp CalendarTest.cpp TodayPagesTest.cpp WhenRecordsTest.cpp GoalForecastTest.cpp StatsWorkerTest.cpp
+add_executable(StatsWidgetsTest StatsWidgetsTest.cpp ApprovedSamplesTest.cpp CalendarTest.cpp TodayPagesTest.cpp WhenRecordsTest.cpp GoalForecastTest.cpp StatsWorkerTest.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Goal.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/Forecast.cpp
   ${REPO_ROOT}/src/booksync/services/widgets/StatsWorker.cpp

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -7,6 +8,7 @@
 #include <cstring>
 #include <filesystem>
 
+#include "ApprovedWidgetSamples.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Highlight.h"
@@ -93,11 +95,10 @@ class Fixture final : public Library {
     pick.coverage.saved = true;
     pick.coverage.origin = ReadingOrigin::ThisReader;
     std::snprintf(pick.record.identity.data(), pick.record.identity.size(), "native:verified-capture");
-    std::snprintf(pick.record.passage.data(), pick.record.passage.size(),
-                  "I kept the path beside the river, where the still water held the sky. This synthetic saved passage "
-                  "continues beyond the compact excerpt.");
-    std::snprintf(pick.record.source.data(), pick.record.source.size(), "Synthetic chapter");
-    std::snprintf(pick.record.book.title.data(), pick.record.book.title.size(), "Synthetic saved book");
+    std::snprintf(pick.record.passage.data(), pick.record.passage.size(), "%s", approvedWidgetSamples::Highlight);
+    std::snprintf(pick.record.source.data(), pick.record.source.size(), "%s", approvedWidgetSamples::HighlightSource);
+    std::snprintf(pick.record.book.title.data(), pick.record.book.title.size(), "%s",
+                  approvedWidgetSamples::HighlightBook);
     pick.record.book.key = {{9, 1, 0, 4}, 2};
     HighlightProjection options;
     options.stale = options.ageKnown = scene == 7;
@@ -148,6 +149,15 @@ inline bool tick() {
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
+    if (!fixture.page.textOnly && (scene == 0 || scene == 7))
+      widgetActionReference(output, "quote.reference", "“The", BookSyncPresentation::Type::Serif, 181);
+    if (!fixture.page.textOnly && scene >= 1 && scene <= 6) {
+      static constexpr const char* messages[] = {"", "No saved highlights.", "Not saved yet",
+          "Source off or widget hidden.", "Unavailable from this source / device.",
+          "Could not show this widget’s data.", "Could not show this widget’s data."};
+      const auto name = std::string(names[scene]) + ".state.reference";
+      widgetActionReference(output, name.c_str(), messages[scene], BookSyncPresentation::Type::Caption, 256, false, true);
+    }
   }
   frame = 0;
   if (++scene == 9 || fixture.page.textOnly) {

@@ -13,6 +13,7 @@ struct WidgetView {
   bool ageKnown = false;
   const FileAvailability* files = nullptr;
   uint16_t year = 0;
+  const char* scopeCaption = nullptr;
 };
 struct WidgetBox {
   int width = 0, height = 0, line = 0;

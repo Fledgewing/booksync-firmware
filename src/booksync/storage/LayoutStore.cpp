@@ -36,6 +36,7 @@ LayoutSource LayoutStore::load() {
       selected_ = paths_.backup;
       return LayoutSource::Backup;
     default:
+      firstRun_ = !Storage.exists(paths_.current) && !Storage.exists(paths_.backup);
       LOG_INF("BSL", "Using default Home layout; saved bytes retained");
       return LayoutSource::Default;
   }
@@ -89,7 +90,7 @@ bool LayoutStore::save(LayoutInput input) {
 
 namespace booksync::storage {
 bool LayoutStore::project(uint8_t page, HomePage& output) {
-  if (!selected_) return validator_.project(Layout::defaults(), device_, page, output);
+  if (!selected_) return validator_.project(fallback(), device_, page, output);
   FsFile file = Storage.open(selected_, O_RDONLY);
   if (!file) {
     LOG_ERR("BSL", "Cannot open selected layout projection");
@@ -116,7 +117,7 @@ LayoutEditStatus LayoutStore::edit(LayoutEditor& editor, LayoutEdit request) {
     FsFile file;
     bool close() { return file.close(); }
   } source{selected_, {}};
-  LayoutInput input = Layout::defaults();
+  LayoutInput input = fallback();
   if (source.path) {
     source.file = Storage.open(source.path, O_RDONLY);
     if (!source.file) {

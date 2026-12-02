@@ -55,7 +55,7 @@ class CoverJobs {
   bool scoped_ = false, pending_ = false, running_ = false, draining_ = false, obsolete_ = false;
 };
 // One fallible allocation by the composition root for a Home service lifetime,
-// <=40 KiB, replacing stack/static storage and reused for every cover. Includes
-// JPEGDEC and four 3 KiB thumbnails; no payload-sized/per-chunk allocations.
-static_assert(sizeof(CoverJobs) <= 40 * 1024);
+// C3 <=40 KiB; S3 permits four larger grayscale bitmaps. JPEGDEC and fixed
+// cache are reused; no payload-sized/per-chunk allocations.
+static_assert(sizeof(CoverJobs) <= 40 * 1024 + 4 * (CoverBytes - 3072));
 }  // namespace booksync

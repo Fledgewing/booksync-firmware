@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "CaptureTextReference.h"
 #include <Logging.h>
 
 #include <algorithm>
@@ -13,6 +14,7 @@
 #include "booksync/services/Layout.h"
 #include "booksync/system/Bootstrap.h"
 #include "booksync/ui/widgets/Dust.h"
+#include "WidgetActionReference.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 namespace dustWidgetScenario {
@@ -265,11 +267,16 @@ inline bool tick() {
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
+    if (enabled && scene == 7)
+      captureTextReference(output, "age.reference", "Saved 2 days ago", BookSyncPresentation::sansFace(8).id, 256, false, EpdFontFamily::REGULAR, true);
+    if (enabled && (scene == 0 || scene == 7))
+      widgetActionReference(output, "open.reference", tr(STR_OPEN));
   }
   if (fixture.page.textOnly || std::getenv("BOOKSYNC_DUST_SCENE_INDEX") || ++scene == 18) {
     LOG_INF("BSDU", "BookSync Gathering dust PASS: scenes=%u paint-io=0",
             fixture.page.textOnly || std::getenv("BOOKSYNC_DUST_SCENE_INDEX") ? 1 : 18);
     std::fflush(nullptr);
+    widgetActionReference(output, "book-title.reference", "The Slow Road", BookSyncPresentation::Type::Button, 208);
     std::_Exit(0);
   }
   frame = 0;

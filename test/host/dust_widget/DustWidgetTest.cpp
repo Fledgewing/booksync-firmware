@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "booksync/ui/widgets/Dust.h"
+#include "booksync/ui/WidgetChrome.h"
 using namespace booksync;
 namespace {
 DustWidget known() {
@@ -96,5 +97,7 @@ TEST(DustWidget, StaleCaptionHasItsOwnLineBelowMetadata) {
   widgets::DustDrawing drawing;
   ASSERT_TRUE(widgets::Dust::layoutDust(value, {448, 104, 20, false, true}, drawing));
   EXPECT_GE(drawing.saved.y, drawing.poolCaption.y + drawing.poolCaption.height);
+  EXPECT_EQ(drawing.saved.height, 11);
+  EXPECT_LE(drawing.saved.y + drawing.saved.height + WidgetInset, 104);
   EXPECT_LE(drawing.saved.y + drawing.saved.height, 104);
 }

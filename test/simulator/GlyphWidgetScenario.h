@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 
+#include "ApprovedWidgetSamples.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Glyph.h"
@@ -81,6 +83,7 @@ class Fixture final : public Library {
     const ClockStatus clock{ClockEvidence::Synchronized, 1795789920, 0, {2026, 11, 27, 5, 14, 32, 0}};
     const TimeProjection options{states[sceneIndex], sceneIndex == 7 ? 2u : 0u, true, sceneIndex == 7};
     projectGlyphWidget(clock, sceneIndex != 4, options, time.glyph);
+    if (sceneIndex == 0 || sceneIndex == 7) time.glyph.codepoint = approvedWidgetSamples::Glyph;
     if (sceneIndex == 5) {
       ++time.glyph.status.bytes;
     }
@@ -117,6 +120,8 @@ inline bool tick() {
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
+    if (!fixture.page.textOnly && (scene == 0 || scene == 7))
+      widgetActionReference(output, "code.reference", "U+0041", BookSyncPresentation::Type::Body, 242);
   }
   frame = 0;
   if (++scene == 8 || fixture.page.textOnly) {

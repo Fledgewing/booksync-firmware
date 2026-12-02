@@ -271,3 +271,35 @@ TEST(StatsForecast, BoundNativeLocatorAndPaceCannotCrossAccounts) {
   projectForecast(source, options, out, detail);
   EXPECT_TRUE(detail.dateKnown);
 }
+
+TEST(GoalForecastGeometry, AttributionUsesActualTitleAdvanceAndAlwaysReservesCompletePace) {
+  for (int width : {224, 456}) {
+    for (int titleAdvance : {45, 90, 500}) {
+      const auto d = widgets::Forecast::attributionCells({width, 108}, 85, titleAdvance, 72, 3);
+      EXPECT_EQ(d.pace.x, d.title.x + d.title.width + 3);
+      EXPECT_EQ(d.pace.width, 74);
+      EXPECT_LE(d.pace.x + d.pace.width, width - 10);
+      if (titleAdvance == 45) EXPECT_EQ(d.title.width, 45);
+    }
+  }
+}
+
+TEST(GoalForecastGeometry, ApprovedTrackAndDatesKeepTheirRowsWhenStale) {
+  StatsCard card;
+  card.state = StatsCardState::Ready;
+  StatsGoal goal;
+  goal.percent = 75;
+  widgets::StatsMark bar;
+  ASSERT_TRUE(widgets::Goal::progressBar(card, goal, {224, 108}, bar));
+  EXPECT_EQ(bar.y, 73);
+  EXPECT_EQ(bar.height, 5);
+  widgets::StatsSummary ready, stale;
+  ASSERT_TRUE(widgets::Forecast::summaryPositions(card, {224, 108}, ready));
+  card.stale = true;
+  ASSERT_TRUE(widgets::Forecast::summaryPositions(card, {224, 108}, stale));
+  EXPECT_EQ(ready.captionY, 70);
+  EXPECT_EQ(stale.captionY, ready.captionY);
+  EXPECT_EQ(stale.sourceY, ready.sourceY);
+  EXPECT_GT(stale.footerY, stale.numberY);
+  EXPECT_LT(stale.footerY + 12, stale.captionY);
+}

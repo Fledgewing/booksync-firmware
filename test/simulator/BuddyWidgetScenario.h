@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "CaptureTextReference.h"
+#include "WidgetActionReference.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -129,10 +131,15 @@ inline bool tick() {
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
+    if (!fixture.page.textOnly && (scene == 0 || scene == 8))
+      captureTextReference(output, "metadata.reference", "24 min today · On this reader", BookSyncPresentation::sansFace(10).id, 256, false, EpdFontFamily::REGULAR, true);
   }
   if (fixture.page.textOnly || ++scene == 10) {
     LOG_INF("BSN", "BookSync Reading buddy PASS: scenes=%u paint-io=0", fixture.page.textOnly ? 1 : 10);
     std::fflush(nullptr);
+    if (!fixture.page.textOnly)
+      widgetActionReference(output, "specimen-role.pgm", "A little, every day.",
+                            BookSyncPresentation::Type::Button, 224, false);
     std::_Exit(0);
   }
   frame = 0;

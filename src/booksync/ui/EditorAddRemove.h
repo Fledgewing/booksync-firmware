@@ -95,5 +95,5 @@ class EditorAddRemove {
   auto updateSizePreview() -> void;
   auto send(LayoutEditKind kind, WidgetKind widget = WidgetKind::Continue) -> void;
 };
-static_assert(sizeof(EditorAddRemove) <= 384);
+static_assert(sizeof(EditorAddRemove) <= (BOOKSYNC_WIDGET_NAMED_LIST ? 512 : 384));
 }  // namespace booksync

@@ -9,7 +9,7 @@ bool Streak::layoutStats(const StatsCard& statsValue, WidgetBox box, StatsDrawin
   const int size = box.height * 10 / 108;
   for (unsigned i = 0; i < 7; ++i)
     out.marks[i] = {10 + int(i) * (box.width - 20 - size) / 6,
-                    box.height * (statsValue.stale ? 60 : 74) / 108,
+                    box.height * 74 / 108,
                     size,
                     size,
                     statsValue.days[i].known,

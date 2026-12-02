@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <AppCapabilities.h>
 #include <BitmapHelpers.h>
-#include <Epub.h>
-#include <FsHelpers.h>
 #include <Logging.h>
 #include <Memory.h>
 
@@ -74,8 +72,9 @@ struct CachedCovers {
   uint8_t bpp = 0, active = 0, victim = 0;
   bool decoding = false, topDown = false, legacyTone = false;
 };
-static_assert(sizeof(CachedCovers) <= 32 * 1024);
+static_assert(sizeof(CachedCovers) <= 56 * 1024);
 uint64_t nextCachedCover = 0;
+NativeCoverRoot nativeCoverRoot = nullptr;
 uint32_t coverNumber(const uint8_t* p, unsigned bytes) {
   uint32_t value = 0;
   for (unsigned i = 0; i < bytes; ++i) value |= uint32_t(p[i]) << (i * 8);
@@ -122,7 +121,7 @@ struct LocalState {
   std::unique_ptr<BookListProjection> bookListScratch;  // <=1 KiB, allocated once for an X4 preview only.
   std::unique_ptr<LocalQueryState> query;
   std::unique_ptr<CatalogShelves> shelves;
-  std::unique_ptr<CachedCovers> covers;
+  HeapObject<CachedCovers> covers;
   std::unique_ptr<SavedListsPage> listPage;  // <=1.5 KiB, only while the Lists destination is used.
   CatalogSourceRequest pendingCatalogSources{};
   CatalogSources catalogSources{};
@@ -473,15 +472,19 @@ class OfflineLibrary final : public Library {
     if (!index.ready() || key.provenance != index.provenance() || key.ordinal >= index.count())
       return CommandStatus::Unavailable;
     if (!local->covers) {
-      // <=32 KiB cache and fixed row scratch exceed the stack. Graphical
-      // foreground lifetime only; reuse eight slots, never allocate per row.
-      local->covers = makeUniqueNoThrow<CachedCovers>();
-      if (!local->covers) {
+      // <=56 KiB (S3) cache/row scratch exceed the task stack. Foreground
+      // lifetime only, in PSRAM; reuse eight entries and allocate once.
+#ifdef SIMULATOR
+      constexpr auto pool = MemoryPool::None;
+#else
+      constexpr auto pool = MemoryPool::Psram;
+#endif
+      if (!local->covers.init(pool)) {
         LOG_ERR("BSC", "Cannot allocate cached cover workspace");
         return CommandStatus::Unavailable;
       }
     }
-    auto& cache = *local->covers;
+    auto& cache = *local->covers.get();
     for (auto& entry : cache.entries)
       if (entry.used && entry.key == key) {
         if (!entry.id && (!cache.decoding || &entry != &cache.entries[cache.active])) entry.pending = true;
@@ -1004,6 +1007,7 @@ bool bindHomeBookListSource(BookListSource source, ReadingScope scope, uint16_t 
   local->requested = true;
   return true;
 }
+void bindNativeCoverRoot(NativeCoverRoot resolver) { nativeCoverRoot = resolver; }
 void bindWordLookup(bool enabled) { wordLookupEnabled = enabled; }
 void cancelWordLookupRequest() {
   if (local) local->wordLookup = 0;
@@ -1266,8 +1270,8 @@ void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
 // reader on every tick before another Library worker can use storage.
 void workCachedCover(LocalState& state) {
   if constexpr (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS) return;
-  if (!state.covers || state.openReady) return;
-  auto& cache = *state.covers;
+  if (!state.covers || state.openReady || !nativeCoverRoot) return;
+  auto& cache = *state.covers.get();
   ++cache.tick;
   auto& index = selectedRemote() ? state.remote->index() : state.index;
   if (!cache.decoding) {
@@ -1284,7 +1288,7 @@ void workCachedCover(LocalState& state) {
     entry.pending = false;
     entry.retryAt = 0;
     if (!index.read(entry.key, state.openRecord) || (selectedRemote() && !storage::valid(state.openRecord.source)) ||
-        !state.openRecord.path[0] || !FsHelpers::hasEpubExtension(std::string_view(state.openRecord.path.data()))) {
+        !state.openRecord.path[0] || !nativeCoverRoot) {
       // Local binding can arrive after the dashboard publication (e.g. after
       // Home recreated the index). Retry at most once per 256 worker ticks.
       entry.retryAt = (cache.tick + 256) | 1;
@@ -1292,7 +1296,11 @@ void workCachedCover(LocalState& state) {
     }
     // Reuse the native EPUB cache identity and legacy-path resolver. These
     // bounded path strings are cold intent setup, never a row/paint hot path.
-    const auto root = Epub::resolveCachePathForFilePath(state.openRecord.path.data(), "/.crosspoint");
+    const auto root = nativeCoverRoot(state.openRecord.path.data());
+    if (root.empty()) {
+      entry.retryAt = (cache.tick + 256) | 1;
+      return;
+    }
     FsFile file;
     for (const char* suffix : {"/cover_absolute_v2.bmp", "/cover_v2.bmp", "/thumb_128x192_v2.bmp"}) {
       std::snprintf(cache.path.data(), cache.path.size(), "%s%s", root.c_str(), suffix);
@@ -1359,7 +1367,7 @@ void workCachedCover(LocalState& state) {
     const uint32_t y0 = uint32_t(cache.line) * cache.height, y1 = uint32_t(cache.line + 1) * cache.height;
     const auto sy = cache.sampleLine;
     ok = file.seekSet(cache.offset + (cache.topDown ? sy : cache.height - 1 - sy) * cache.stride) &&
-         file.read(cache.row.data(), cache.stride) == int(cache.stride);
+         file.read(cache.row.data(), cache.stride) == static_cast<int>(cache.stride);
     if (!ok) break;
     const auto wy = cover::overlap(y0, y1, sy, height);
     for (unsigned x = 0; x < width; ++x) {
@@ -1547,6 +1555,16 @@ void workLocalLibrary() {
       state.word.reset();
     publishBuddy(state);
     state.model.setContinue(shellLibrary().lastBook, shellLibrary().available);
+    if constexpr (BOOKSYNC_WIDGET_LIBRARY) {
+      for (uint8_t i = 0; i < state.pending.count; ++i)
+        if (state.pending.windows[i].source == WindowSource::LibrarySummary) {
+          // Only a visible Library card requests capacity. HAL serializes access;
+          // the SDK caches the cluster count for 20 seconds. Never query in paint.
+          const auto total = Storage.totalBytes();
+          state.model.setLocalStorage(total, total ? Storage.usedBytes() : UINT64_MAX);
+          break;
+        }
+    }
     state.model.materializeBatch(state.pending);
     // One failed widget must not suppress the native position overlay for its
     // ready siblings. beginHistory still checks exact native scope/identity.

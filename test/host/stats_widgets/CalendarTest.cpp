@@ -147,7 +147,7 @@ TEST(StatsCalendarDrawing, MainOptionalAndHostileBounds) {
   for (int height : {108, 224}) {
     for (unsigned day = 0; day < 366; ++day) {
       ASSERT_TRUE(widgets::Year::heatCell(statsValue, heat, {456, height, 18, false, true}, day, mark));
-      EXPECT_GE(mark.x, height >= 180 ? 12 : 96);
+      EXPECT_GE(mark.x, height >= 180 ? 12 : 94);
       EXPECT_GE(mark.y, 0);
       EXPECT_LE(mark.x + mark.width, 456);
       EXPECT_LE(mark.y + mark.height, height - 8);
@@ -158,7 +158,8 @@ TEST(StatsCalendarDrawing, MainOptionalAndHostileBounds) {
     EXPECT_GE(mark.x, 110);
     EXPECT_GE(mark.y, 0);
     EXPECT_LE(mark.x + mark.width, 456);
-    EXPECT_LE(mark.y + mark.height, 72);
+    EXPECT_LE(mark.y + mark.height, 85);
+    EXPECT_EQ(mark.height, 46);
   }
   EXPECT_FALSE(widgets::Year::heatCell(statsValue, heat, {224, 108, 18, false, false}, 0, mark));
   EXPECT_FALSE(widgets::Year::heatCell(statsValue, heat, {456, 108, 18, true, false}, 0, mark));
@@ -166,4 +167,21 @@ TEST(StatsCalendarDrawing, MainOptionalAndHostileBounds) {
   EXPECT_FALSE(widgets::Year::heatCell(statsValue, heat, {456, 108, 18, false, true}, 0, mark));
   months.currentMonth = 12;
   EXPECT_FALSE(widgets::Monthly::monthColumn(statsValue, months, {456, 108, 18, false, false}, 0, mark));
+}
+
+TEST(StatsCalendarDrawing, SmallMonthlyTotalsScaleToTheFullChartAndCurrentMonthIsExplicit) {
+  StatsCard card;
+  card.state = StatsCardState::Ready;
+  StatsMonths months;
+  months.currentMonth = 10;
+  months.totals[0] = {3, true};
+  months.totals[1] = {6, true};
+  months.totals[10] = {3, true};
+  widgets::StatsMark mark;
+  ASSERT_TRUE(widgets::Monthly::monthColumn(card, months, {456, 108, 18, false, false}, 0, mark));
+  EXPECT_EQ(mark.height, 23);
+  EXPECT_FALSE(mark.latestDay);
+  ASSERT_TRUE(widgets::Monthly::monthColumn(card, months, {456, 108, 18, false, false}, 10, mark));
+  EXPECT_EQ(mark.height, 23);
+  EXPECT_TRUE(mark.latestDay);
 }

@@ -34,6 +34,7 @@ struct YearAgoWidget {
   int16_t year = 0;
   uint8_t month = 0, day = 0, percent = 0;
   bool secondsKnown = false, daysKnown = false, stopKnown = false, percentKnown = false;
+  bool stopIsChapter = false;
   void clear() {
     status = {};
     book = {};
@@ -41,7 +42,7 @@ struct YearAgoWidget {
     days = stop = pages = 0;
     year = 0;
     month = day = percent = 0;
-    secondsKnown = daysKnown = stopKnown = percentKnown = false;
+    secondsKnown = daysKnown = stopKnown = percentKnown = stopIsChapter = false;
   }
 };
 struct RecommendedWidget {

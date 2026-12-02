@@ -41,6 +41,7 @@ class HalStorage {
   bool shutdown();
   bool syncFilesystem();
   uint64_t totalBytes() const;
+  // UINT64_MAX means unavailable; check used <= total before subtracting.
   uint64_t usedBytes();
   // Checked geometry: false keeps an unreadable card distinct from empty.
   bool usedBytes(uint64_t& out);

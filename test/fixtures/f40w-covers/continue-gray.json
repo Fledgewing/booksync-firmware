@@ -1,0 +1,15 @@
+{
+  "source": "Orbify docs/design/booksync-firmware/f40w-widgets.html #continue-reading .screen.pro .cover",
+  "orbifyCommit": "c8c514c5feb7a77d5e68748cb1677024d670465d",
+  "captureSha256": "e3e817a155ed1b9b10face5bc04e0c39aaaff618195bb5955b679715520bbd74",
+  "crop": [
+    26,
+    38,
+    140,
+    210
+  ],
+  "width": 114,
+  "height": 172,
+  "format": "8-bit gray PGM; production CoverRaster lift/four applied by fixture before publication",
+  "sha256": "50d378c0e0daf8a05f99f16440a89793169ed8f9f76b32a6207e8b02fe17b642"
+}

@@ -34,3 +34,18 @@ with tempfile.TemporaryDirectory(prefix='booksync-year-ago-widget-', dir=out) as
         'projection_requested_allocation_bytes': 0, 'esp32_internal_free_bytes': None,
         'esp32_largest_block_bytes': None, 'esp32_stack_high_water_bytes': None}, indent=2))
 print(f'BookSync Year ago {profile}: {len(scenes)} scenes PASS')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known', 'stale'):
+        assert_widget_action(out/(scene+'.pgm'), (22,99,225,116), out/'book.reference')
+
+if profile != 'simulator-X3':
+    from approved_widget_art_pixels import assert_approved_art
+    for scene in ('known', 'stale', 'empty', 'off', 'unsupported', 'oversize'):
+        assert_approved_art(out/(scene+'.pgm'), 205, 76, 'calendar')
+
+if profile != 'simulator-X3':
+    from widget_action_pixels import assert_widget_action
+    for scene in ('known', 'stale'):
+        assert_widget_action(out/(scene+'.pgm'), (46, 125, 85, 145), out/'unit.reference')

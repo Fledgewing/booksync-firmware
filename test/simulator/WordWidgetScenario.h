@@ -2,18 +2,21 @@
 #pragma once
 #include <Logging.h>
 #include <Memory.h>
-#include "booksync/system/NativeWord.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 
+#include "CaptureTextReference.h"
+#include "booksync/ui/widgets/Word.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Word.h"
 #include "booksync/system/Bootstrap.h"
+#include "booksync/system/NativeWord.h"
 #include "booksync/ui/WidgetHost.h"
+#include "booksync/system/WidgetText.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 namespace wordWidgetScenario {
@@ -84,6 +87,13 @@ class Fixture final : public Library {
     page.widgets[page.count - 1] = {WidgetKind::Browse, WindowSource::OnDevice, 0, 1, 2, 1};
     wordValue.clear();wordValue.revision=7;wordValue.total=3;wordValue.canLookup=true;wordValue.state=StatsCardState::Ready;
     std::snprintf(wordValue.word.data(),wordValue.word.size(),"luminous");
+#if BOOKSYNC_WIDGET_WORD
+    if ((index == 0 || index == 8) && !std::getenv("BOOKSYNC_WORD_NO_CONTEXT")) {
+      std::snprintf(wordValue.definition.data(), wordValue.definition.size(), "“A luminous path crossed the garden.”");
+      std::snprintf(wordValue.origin.data(), wordValue.origin.size(), "The Orchard Map");
+    }
+
+#endif
     if(index==1){std::memset(wordValue.word.data(),'x',96);wordValue.word[96]=0;}
     if(index==2)wordValue.state=StatsCardState::Empty;
     if(index==3)wordValue.state=StatsCardState::NotSaved;
@@ -116,8 +126,15 @@ inline bool tick() {
   if (frame == 20 && (scene == 0 || scene == 1 || scene == 6 || scene == 9) && !fixture.page.textOnly) {
 #if CROSSINK_APP_CAP_TOUCH
     if (mappedInputManager.hasTouch()) {
-      mappedInputManager.simulatorInjectTouchDown(180, 155);
-      mappedInputManager.simulatorInjectTouchRelease(180, 155);
+      int targetY = 155;  // Error Retry stays in the lower-right chrome slot.
+      if (scene == 0 || scene == 1) {
+        widgets::WordDrawing drawing;
+        if (!widgets::Word::layoutWord(fixture.wordValue, {224,108}, drawing)) std::_Exit(12);
+        // Tap the visible inline caption, including the no-context row.
+        targetY = 70 + drawing.source.y + drawing.source.height / 2;
+      }
+      mappedInputManager.simulatorInjectTouchDown(180, targetY);
+      mappedInputManager.simulatorInjectTouchRelease(180, targetY);
     } else
 #endif
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
@@ -144,6 +161,19 @@ inline bool tick() {
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
+#if BOOKSYNC_WIDGET_WORD
+    if (!fixture.page.textOnly && scene == 0)
+      captureTextReference(output, "title.reference", "Word of the day", BOOKSYNC_WIDGET_LABEL_FONT_ID, 256, false,
+                           EpdFontFamily::BOLD);
+    if (!fixture.page.textOnly && scene == 2) {
+      captureTextReference(output, "empty.reference", "Look up a word while reading.", BOOKSYNC_CAPTION_FONT_ID, 256, false, EpdFontFamily::REGULAR, true);
+    }
+#endif
+#if BOOKSYNC_WIDGET_WORD
+    if (!fixture.page.textOnly && scene == 0 && fixture.wordValue.definition[0])
+      captureTextReference(output, "definition.reference", fixture.wordValue.definition.data(),
+                           BOOKSYNC_CAPTION_FONT_ID, 208, false);
+#endif
   }
   if (fixture.page.textOnly) {
     LOG_INF("BSN", "BookSync Word PASS: scenes=%u paint-io=0", fixture.page.textOnly ? 1 : 10);
