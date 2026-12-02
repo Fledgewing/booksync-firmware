@@ -644,7 +644,7 @@ class CatalogActivity final : public Activity {
       const Rect allBox{header.x + header.width - allWidth, header.y, allWidth, header.height};
       if (!f.touch && catalog_->catalogFocus() == group)
         renderer.drawRoundedRect(header.x - f.unit(4), header.y - f.unit(4), header.width + f.unit(8),
-                                 header.height + f.unit(8), 2, f.textDevice ? 0 : f.unit(8), true);
+                                 header.height + f.unit(8), 2, 0, true);
       if (!f.touch && catalog_->catalogFocus() == catalog_->catalogVisibleRows() + 3 + group)
         renderer.drawRoundedRect(allBox.x - f.unit(4), allBox.y - f.unit(4), allBox.width + f.unit(8),
                                  allBox.height + f.unit(8), 2, f.textDevice ? 0 : f.unit(8), true);

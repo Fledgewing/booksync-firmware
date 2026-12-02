@@ -60,6 +60,8 @@
 
 ### Fixed
 
+- Grouped Series selected headings use square focus corners.
+
 - Pro primary action labels use heavier ink for better contrast.
 
 - Library dialog regression captures retain background and foreground focus checks across shared layout variants.
