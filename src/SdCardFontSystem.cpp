@@ -1,4 +1,5 @@
 #include "SdCardFontSystem.h"
+#include "booksync/system/RecoveryRuntime.h"
 #if CROSSINK_SCALABLE_FONTS
 #include <HalScalableFont.h>
 #include <ScalableBuiltins.h>
@@ -154,7 +155,7 @@ void SdCardFontSystem::ensureLoaded(GfxRenderer& renderer) {
   bool registryWasDirty = registryDirty_.load(std::memory_order_acquire) || fontReloadPending_ ||
                           loadedRegistryRevision_ != registry_.revision();
 
-  const char* wantedFamily = SETTINGS.sdFontFamilyName;
+  const char* wantedFamily = booksync::basicRecoveryActive() ? "" : SETTINGS.sdFontFamilyName;
   const std::string& currentFamily = manager_.currentFamilyName();
   uint8_t targetPointSize = SETTINGS.getSdFontTargetPointSize();
 

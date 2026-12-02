@@ -22,6 +22,7 @@
 #include <filesystem>
 
 #include "../../test/simulator/AccountScenario.h"
+#include "../../test/simulator/RecoveryScenario.h"
 #include "../../test/simulator/AccountSurfaceScenario.h"
 #include "../../test/simulator/AccountSignInScenario.h"
 #include "../../test/simulator/AccountPasswordScenario.h"
@@ -12224,6 +12225,7 @@ SimulatorSmokeTest smokeTest;
 
 void runSimulatorSmokeTestTick() {
   if (liveCatalogScenario::tick()) return;
+  if (recoveryScenario::tick()) return;
   if (compactViewportScenario::tick()) return;
   if (batteryWidgetScenario::tick()) return;
   if (yearAgoWidgetScenario::tick()) return;

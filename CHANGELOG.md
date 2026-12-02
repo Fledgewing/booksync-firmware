@@ -6,11 +6,18 @@
 - Reset BookSync settings restores Home widgets/options and reminders together, with confirmation, retry and failure states. Native reading/device preferences, PIN, files, original upgrade records, unsent changes, sign-ins, Wi-Fi and pairing are preserved.
 
 - BookSync Settings offers Saved changes, capacity warnings, reconciliation status and an older-software warning on X4 Pro, Classic and X3. Counts come from validated journals, review uses the existing sync owner, and full queues keep unconfirmed work and access to saved books.
+- Add a complete C5 host-suite command covering all Recovery and Index tests and their build/font contracts.
+
+- BookSync Settings adds restart reports, recovery export and one-start basic settings, plus optional getting started and Home-only upgrade news. Reports stay local and exclude sign-in secrets; saved reading and settings remain intact.
+
+- BookSync gains a local restart-report service with five-report retention, redacted card export, deletion and durable getting-started checkpoints.
 
 - BookSync sync checks verified local EPUB copies for same-edition updates while reading is closed. Replacement keeps native progress, bookmarks, highlights and settings at the original path, with offline rollback recovery after interruption.
 - BookSync Library sync runs on its network worker after choosing the service and saving credentials, with Wi-Fi, manual Sync and bounded periodic triggers. It retains the saved catalog offline and scopes new native statistics, annotations and state to their original account. Remote positions are retained pending reader integration; finish delivery remains disabled pending its native intent and apply ports.
 
 ### Changed
+
+- Storage uses the shared READY / NEEDS ATTENTION status captions and decimal free/total GB sizes. Missing, unreadable and nearly full cards need attention.
 
 - BookSync Home builds a profile-specific widget registry: X3 retains Continue reading, Book list and Browse within the unchanged firmware reserve; X4 keeps the approved compact widget set. The Home editor offers only built widgets.
 
@@ -52,6 +59,15 @@
 
 - Account screens follow the shared typography's title/body/action margins and correct the docked keyboard divider and button-keyboard focus offsets.
 - BookSync saved-change and reset screens use the shared heading/body/action spacing, the intended button focus surrounds, and native gray queue separators.
+- Fix recovery dependencies in the host Library index test.
+
+- Keep recovery and read-only Storage compiler stack-frame checks active on X3.
+
+- BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
+- Recovery controls use the shared Classic stroke and focus geometry.
+
+- BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
+- Recovery screens share the approved title/body/action spacing, preserve the Classic summary wording, and use the specified button outlines and light-gray row rules.
 
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
@@ -73,6 +89,11 @@
 - Account screens use button navigation hints on Classic/X3, the approved manual keyboard grid, and the approved expiration copy. Busy-state review captures wait for the live signing-in screen.
 
 - Signed-in Library accounts show Sync and Catalog as available when the server adapter supports them, while preserving separate connector authorization.
+- Failed recovery exports now open the read-only Storage screen. Back keeps the original failed report and Try again remains available. Storage also opens from Settings.
+
+- Exported recovery reports stay out of the saved-book catalog.
+
+- A panic restart returns to Home without reopening the failing reader/font path or replacing reading with a crash overlay. The saved book target is preserved, and restart reports open from Settings.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.

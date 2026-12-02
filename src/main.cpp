@@ -130,6 +130,7 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "booksync/system/Bootstrap.h"
+#include "booksync/system/RecoveryRuntime.h"
 #include "booksync/system/LibrarySync.h"
 #include "booksync/system/SavedChangesRuntime.h"
 #include "components/UITheme.h"
@@ -1757,6 +1758,7 @@ void setup() {
   if (!FilePublication::recoverAtBoot()) LOG_ERR("MAIN", "Interrupted SD transfer needs recovery");
   if (!booksync::recoverLibraryCopiesAtBoot()) LOG_ERR("MAIN", "Copy filename recovery remains pending");
   booksync::initializeUpgrade();
+  booksync::initializeRecovery(rebootedFromPanic, static_cast<uint8_t>(rawResetReason));
 #ifdef SIMULATOR
   runSimulatorUpgradeBootScenario();
 #endif
@@ -1871,7 +1873,7 @@ void setup() {
   bool quickResumeFrameVisible = false;
 
   setupDisplayAndFonts(SleepWakePolicy::shouldInitializeSeamlessly(resume, isUc8279X3, hasValidSleepFrame),
-                       resume != BootResume::Network, useReaderRenderStack);
+                       resume != BootResume::Network && !rebootedFromPanic, useReaderRenderStack);
   logBootHeap("display and font resolver ready");
 
   switch (resume) {
@@ -1940,8 +1942,9 @@ void setup() {
     activityManager.replaceActivity(
         std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInputManager, /*recoveryMode=*/true));
   } else if (rebootedFromPanic) {
-    // If we rebooted from a panic, go to crash report screen to show the panic info
-    activityManager.goToCrashReport();
+    // Preserve the saved reader target but avoid automatically repeating a crash.
+    // Reports are user-opened from Home Settings; no crash overlay interrupts reading.
+    activityManager.goHome();
   } else if (resume == BootResume::Network) {
     bool launched = false;
     switch (static_cast<NetworkBootTarget>(snapshotTarget)) {

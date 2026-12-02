@@ -31,6 +31,7 @@ class UpgradeNotice {
     visible_ = true;
     return true;
   }
+  void review() { service_ = library_.accountView().serviceLabel; service_.back() = 0; visible_ = true; }
   bool visible() const { return visible_; }
   uint8_t focus() const { return focus_; }
   const char* serviceName() const { return service_.data(); }
