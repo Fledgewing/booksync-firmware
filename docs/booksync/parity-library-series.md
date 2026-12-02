@@ -292,7 +292,9 @@ remain in the controller. One boolean lives in the existing activity allocation;
 there is no new allocation, framebuffer, or per-paint buffer.
 
 `SeriesScreen.cpp` moves only the active page's third counter and its label eight
-logical pixels left on Pro/Classic, from numeral ink x195 to x187. The first two
+logical pixels left on Pro/Classic, from numeral ink x197 to x189. The audit’s
+absolute x195/x187 coordinates are two pixels left of the actual ink; direct
+50%-threshold measurement of the supplied mockup confirms x189. The first two
 counters, X3 reflow and inactive sheet backdrops retain their prior pixels.
 
 `test/simulator/audit4_checks.py` checks every affected production frame, including

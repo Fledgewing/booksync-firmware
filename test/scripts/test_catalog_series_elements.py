@@ -133,7 +133,7 @@ class Audit4Test(unittest.TestCase):
     def test_reading_counter_rejects_original_eight_pixel_offset(self):
         for delta in (0, 8):
             image = Image.new('L', (480, 800), 255)
-            ImageDraw.Draw(image).rectangle((187 + delta, 168, 196 + delta, 190), fill=0)
+            ImageDraw.Draw(image).rectangle((189 + delta, 168, 198 + delta, 190), fill=0)
             boxes = [{'text': '1', 'x': 188 + delta, 'y': 160},
                      {'text': 'reading', 'x': 206 + delta, 'y': 181}]
             if delta == 0:
