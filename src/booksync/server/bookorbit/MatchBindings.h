@@ -16,6 +16,7 @@ class MatchBindings final {
   bool remember(const storage::JournalEntry& confirmed, char* scratch, size_t capacity);
   bool bind(const CatalogRow&, storage::IndexRecord&, char* scratch, size_t capacity, uint64_t* file = nullptr);
   bool replaced(const DownloadSpec&, char* scratch, size_t capacity);
+  bool acquired(const DownloadSpec&, char* scratch, size_t capacity);
 
  private:
   storage::ScopeView scope_;
@@ -30,6 +31,7 @@ class MatchBindings final {
     reader::OpenCapture opened{}, priorOpened{};
     storage::JournalEntry entry{};
   } workspace_;
+  bool link(const DownloadSpec&, char*, size_t, bool first);
   bool storeReceipt(const storage::JournalEntry&, char* scratch, size_t capacity, std::string_view document);
   bool route(std::string_view book);
   storage::PublishPaths paths() const { return {paths_[0].data(), paths_[1].data(), paths_[2].data()}; }

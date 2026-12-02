@@ -59,6 +59,11 @@ class LiveCopyCoordinator {
  public:
   virtual ~LiveCopyCoordinator() = default;
   virtual bool recover(DeliveryTicket) = 0;
+  virtual bool resolve(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) { return false; }
+  virtual DownloadStatus acquire(LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&,
+                                 const AcquisitionRequest&, AcquisitionObserver) {
+    return {};
+  }
   virtual bool run(LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, storage::ScopeView,
                    bool resumeOnly) = 0;
 };
@@ -93,6 +98,8 @@ class LiveAdapter final : public ServerAdapter {
   CatalogSource* catalogSource() override;
   AuthError sessionError() const override;
   bool recoverSyncCopies(DeliveryTicket) override;
+  bool resolveCopy(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) override;
+  DownloadStatus acquire(Account&, const SyncWorkRequest&, const AcquisitionRequest&, AcquisitionObserver) override;
   SyncWorkResult synchronize(Account&, const SyncWorkRequest&, SyncPublication&) override;
   PhaseOutcome syncPhase(const SyncWriterToken& token, const PhaseRequest& request) override {
     return phaseCall_ ? phaseCall_(phaseContext_, token, request) : PhaseOutcome::Unavailable;

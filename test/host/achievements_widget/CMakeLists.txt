@@ -47,3 +47,8 @@ if(NOT APPLE)
  target_link_libraries(BookSyncAchievementsLibraryTest PRIVATE OpenSSL::Crypto)
 endif()
 gtest_discover_tests(BookSyncAchievementsLibraryTest)
+
+# Inherit the native seams required by the shared real Library source list.
+get_target_property(detail_index_includes BookSyncIndexTest INCLUDE_DIRECTORIES)
+target_include_directories(BookSyncAchievementsLibraryTest BEFORE PRIVATE ${detail_index_includes})
+target_compile_definitions(BookSyncAchievementsLibraryTest PRIVATE CROSSINK_APP_CAP_TOUCH=0 CROSSINK_APP_CAP_USB_DRIVE=0)

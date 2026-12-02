@@ -60,6 +60,15 @@ int main() {
   account.available = false;
   publishAccountView(account);
   assert(library.selectService({{9, 6}, 7}) == CommandStatus::Unsupported);
+  DownloadChoices downloadChoices;
+  library.readDownloadChoices({}, downloadChoices);
+  assert(downloadChoices.availability != Availability::Ready);
+  assert(library.connectForDownload({}) == CommandStatus::Unavailable);
+  assert(library.download({}, 0) == CommandStatus::Unavailable);
+  assert(!library.bookDownloadStatus({}).id);
+  assert(!library.downloadStatus(1).id);
+  assert(library.resumeDownload(1) == CommandStatus::Unavailable);
+  assert(library.cancelDownload(1) == CommandStatus::Unavailable);
   FakeLibrary fake;
   Home projected(fake);
   for (int paint = 0; paint < 4; ++paint) assert(projected.snapshot().canOpenLastBook);

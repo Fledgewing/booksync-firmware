@@ -34,3 +34,8 @@ target_include_directories(BookSyncDustLibraryTest BEFORE PRIVATE ${REPO_ROOT}/l
 target_include_directories(BookSyncDustLibraryTest PRIVATE ../file_publish/stubs ${REPO_ROOT}/src ${REPO_ROOT}/lib/uzlib/src)
 target_link_libraries(BookSyncDustLibraryTest PRIVATE crosspoint_test_common GTest::gtest_main OpenSSL::Crypto)
 gtest_discover_tests(BookSyncDustLibraryTest)
+
+# Inherit the native seams required by the shared real Library source list.
+get_target_property(detail_index_includes BookSyncIndexTest INCLUDE_DIRECTORIES)
+target_include_directories(BookSyncDustLibraryTest BEFORE PRIVATE ${detail_index_includes})
+target_compile_definitions(BookSyncDustLibraryTest PRIVATE CROSSINK_APP_CAP_TOUCH=0 CROSSINK_APP_CAP_USB_DRIVE=0)

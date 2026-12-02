@@ -8,10 +8,14 @@
 #include "booksync/interface/Delivery.h"
 #include "booksync/interface/Models.h"
 #include "booksync/interface/PersonalWidgets.h"
+#include "booksync/services/Acquisition.h"
 #include "booksync/services/widgets/BookList.h"
 #include "booksync/services/widgets/Collections.h"
 #include "booksync/storage/Identity.h"
 namespace booksync {
+namespace storage {
+struct IndexRecord;
+}
 struct LibrarySyncPorts {
   void* context = nullptr;
   bool (*select)(void*, uint8_t) = nullptr;
@@ -20,6 +24,10 @@ struct LibrarySyncPorts {
 // Main-loop composition only. Selection must persist before public adoption;
 // request queues work and performs no transport or filesystem operation.
 void bindLibrarySync(LibrarySyncPorts);
+void bindLibraryAcquisition(Acquisition*);
+bool acquisitionSelection(BookKey, AcquisitionRequest&);
+bool resolveSavedCopy(BookKey, storage::IndexRecord&);
+void publishAcquisitionConnection(DeliveryTicket, bool);
 // Main-loop adoption only after worker join, with rendering excluded. This
 // recovers a stable scoped projection; paint reads cached values only.
 void publishSyncCatalog(storage::ScopeView, DeliveryTicket, bool online, uint64_t lastCheckUtc = 0);

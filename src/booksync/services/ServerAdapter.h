@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Acquisition.h"
 #include "SyncWork.h"
 #include "booksync/interface/Capabilities.h"
 #include "booksync/interface/Commands.h"
@@ -11,6 +12,10 @@ namespace booksync {
 class SyncOwner;
 struct FinishRequest;
 class CatalogSource;
+struct CatalogRow;
+namespace storage {
+struct IndexRecord;
+}
 class DownloadSource;
 struct RemoteReadingStats;
 struct ReadingForecast;
@@ -70,6 +75,10 @@ class ServerAdapter : public AuthAdapter {
   virtual void endSyncSession() {}
   virtual bool startCatalog(std::string_view) { return false; }
   virtual AuthError sessionError() const { return AuthError::Unavailable; }
+  virtual bool resolveCopy(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) { return false; }
+  virtual DownloadStatus acquire(Account&, const SyncWorkRequest&, const AcquisitionRequest&, AcquisitionObserver) {
+    return {0, 1, 0, 0, DownloadState::Failed, DownloadError::Unavailable};
+  }
   virtual DownloadSource* downloadSource() { return nullptr; }
   // Main-loop local recovery before reader exposure/admission. No networking.
   virtual bool recoverSyncCopies(DeliveryTicket) { return true; }

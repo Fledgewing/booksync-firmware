@@ -21,6 +21,7 @@ struct FakeCard {
   int handles = 0, maxHandles = 0, readers = 0, maxReaders = 0;
   bool oneReader = false;
   size_t reportedSize = 0;
+  uint64_t capacityBytes = 1024ull * 1024 * 1024;
   bool event(const std::string& name) {
     events.push_back(name);
     const int n = static_cast<int>(events.size()) - 1;
@@ -99,7 +100,9 @@ class HalFile {
     offset += size;
     return static_cast<int>(size);
   }
-  struct DirectoryPosition { size_t offset = 0; };
+  struct DirectoryPosition {
+    size_t offset = 0;
+  };
   size_t position() const { return offset; }
   DirectoryPosition directoryPosition() const { return {offset}; }
   bool seekDirectoryPosition(DirectoryPosition saved) { return seekSet(saved.offset); }
@@ -114,12 +117,17 @@ class HalFile {
     return true;
   }
   int available() const { return opened ? int(fileSize() - offset) : 0; }
-  uint32_t modificationTime() { const auto saved=card.modificationTimes.find(path); return saved==card.modificationTimes.end()?0:saved->second; }
+  uint32_t modificationTime() {
+    const auto saved = card.modificationTimes.find(path);
+    return saved == card.modificationTimes.end() ? 0 : saved->second;
+  }
   size_t fileSize() const { return card.reportedSize ? card.reportedSize : card.files.at(path).size(); }
 };
 using FsFile = HalFile;
 class HalStorage {
  public:
+  uint64_t totalBytes() const { return card.capacityBytes; }
+  uint64_t usedBytes() const { return card.full ? 1 : 0; }
   bool ready() const { return card.present; }
   bool mkdir(const char*) { return true; }
   bool ensureDirectoryExists(const char* path) {

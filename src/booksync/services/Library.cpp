@@ -82,7 +82,18 @@ struct LocalWordState {
   WordWorker worker;
 };
 static_assert(sizeof(LocalWordState) <= 4096);
+// Allocated once on first explicit file-choice request; the saved catalog row
+// exceeds the worker stack and is reused for every selection until Home exits.
+struct AcquisitionWorkspace {
+  CatalogRow row{};
+  DownloadChoices choices{};
+  AcquisitionRequest request{};
+  bool pending = false;
+};
+static_assert(sizeof(AcquisitionWorkspace) <= 12 * 1024);
 struct LocalState {
+  std::unique_ptr<AcquisitionWorkspace> acquisition;
+
   storage::Index index{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
                        "/.booksync/device.a",
                        "/.booksync/device.b"};
@@ -167,6 +178,7 @@ bool personalHistoricDayKnown = false;
 bool wordLookupEnabled = false;
 AccountView accountPresentation{};
 LibrarySyncPorts syncPorts{};
+Acquisition* acquisition = nullptr;
 std::array<char, 129> savedServer{}, savedAccount{};
 DeliveryTicket savedCatalogOwner{};
 bool savedCatalogOnline = false;
@@ -612,6 +624,70 @@ class OfflineLibrary final : public Library {
     else
       out.clear();
   }
+  void readDownloadChoices(BookKey key, DownloadChoices& out) const override {
+    out = {};
+    out.key = key;
+    if (!local || !selectedRemote()) {
+      out.availability = Availability::Unavailable;
+      return;
+    }
+    if (!local->acquisition) local->acquisition = makeUniqueNoThrow<AcquisitionWorkspace>();
+    if (!local->acquisition) {
+      LOG_ERR("BSA", "Cannot allocate bounded acquisition workspace (%u bytes)",
+              unsigned(sizeof(AcquisitionWorkspace)));
+      out.availability = Availability::Unavailable;
+      return;
+    }
+    auto& work = *local->acquisition;
+    if (!(work.choices.key == key)) {
+      work.choices = {};
+      work.choices.key = key;
+      work.pending = true;
+    }
+    out = work.choices;
+  }
+  DownloadStatus bookDownloadStatus(BookKey key) const override {
+    return acquisition && selectedRemote() ? acquisition->status(key, accountPresentation.ticket) : DownloadStatus{};
+  }
+  DownloadStatus downloadStatus(uint64_t id) const override {
+    return acquisition && selectedRemote() ? acquisition->status(id, accountPresentation.ticket) : DownloadStatus{};
+  }
+  CommandStatus connectForDownload(BookKey key) override {
+    if (!local || !acquisition || !selectedRemote()) return CommandStatus::Unavailable;
+    if (!local->acquisition) local->acquisition = makeUniqueNoThrow<AcquisitionWorkspace>();
+    if (!local->acquisition) {
+      LOG_ERR("BSA", "Acquisition workspace unavailable");
+      return CommandStatus::Unavailable;
+    }
+    if (!acquisitionSelection(key, local->acquisition->request)) return CommandStatus::Unavailable;
+    local->acquisition->request.action = AcquisitionAction::Connect;
+    return acquisition->request(local->acquisition->request);
+  }
+  CommandStatus download(BookKey key, uint8_t ordinal) override {
+    if (!local || !local->acquisition || !acquisition || !savedCatalogOnline ||
+        !acquisitionSelection(key, local->acquisition->request))
+      return CommandStatus::Unavailable;
+    auto& work = *local->acquisition;
+    bool found = false;
+    if (work.choices.key == key && work.choices.availability == Availability::Ready)
+      for (unsigned i = 0; i < work.choices.count; ++i) found |= work.choices.rows[i].ordinal == ordinal;
+    if (!found) return CommandStatus::Unavailable;
+    work.request.action = AcquisitionAction::Start;
+    work.request.ordinal = ordinal;
+    return acquisition->request(work.request);
+  }
+  CommandStatus resumeDownload(uint64_t id) override {
+    if (!local || !local->acquisition || !acquisition || !selectedRemote()) return CommandStatus::Unavailable;
+    auto& request = local->acquisition->request;
+    if (!acquisition->status(id, accountPresentation.ticket).id) return CommandStatus::Unavailable;
+    request.action = AcquisitionAction::Resume;
+    request.job = id;
+    return acquisition->request(request);
+  }
+  CommandStatus cancelDownload(uint64_t id) override {
+    return acquisition && selectedRemote() ? acquisition->cancel(id, accountPresentation.ticket)
+                                           : CommandStatus::Unavailable;
+  }
   CatalogRoute requestedCatalog{};
   bool catalogPending = false;
   CommandStatus browseCatalog(CatalogRoute route) override {
@@ -903,6 +979,32 @@ bool bindHomePersonalSources(PersonalHomeSources source) {
   local->model.setPersonalWidgetSources(source.discover, source.recommended, source.scope, source.discoverList);
   local->requested = true;
   return true;
+}
+void bindLibraryAcquisition(Acquisition* value) { acquisition = value; }
+bool acquisitionSelection(BookKey key, AcquisitionRequest& out) {
+  if (!selectedRemote() || !local->remote->index().ready() || key.provenance != local->remote->index().provenance() ||
+      key.ordinal >= local->remote->index().count())
+    return false;
+  out = {};
+  out.owner = accountPresentation.ticket;
+  out.book = key;
+  out.server = savedServer;
+  out.account = savedAccount;
+  return true;
+}
+bool resolveSavedCopy(BookKey key, storage::IndexRecord& out) {
+  if (!selectedRemote() || !local->savedStatsSource) return false;
+  if (!local->acquisition) local->acquisition = makeUniqueNoThrow<AcquisitionWorkspace>();
+  if (!local->acquisition) {
+    LOG_ERR("BSA", "Copy resolver workspace unavailable");
+    return false;
+  }
+  return local->remote->read(key, local->acquisition->row) &&
+         local->savedStatsSource->resolveCopy({savedServer.data(), savedAccount.data()}, local->acquisition->row, out);
+}
+void publishAcquisitionConnection(DeliveryTicket owner, bool online) {
+  if (owner.owner == accountPresentation.ticket.owner && owner.epoch == accountPresentation.ticket.epoch)
+    savedCatalogOnline = online;
 }
 void bindLibrarySync(LibrarySyncPorts ports) { syncPorts = ports; }
 void publishSyncCatalog(storage::ScopeView scope, DeliveryTicket owner, bool online, uint64_t lastCheckUtc) {
@@ -1262,6 +1364,27 @@ void workLocalLibrary() {
   }
   if (!local) return;
   auto& state = *local;
+  if (state.acquisition && state.acquisition->pending) {
+    auto& work = *state.acquisition;
+    work.pending = false;
+    auto& choices = work.choices;
+    choices.availability = Availability::Unavailable;
+    if (selectedRemote() && state.remote->read(choices.key, work.row)) {
+      choices.availability = Availability::Ready;
+      for (unsigned i = 0; i < work.row.fileCount && i < work.row.files.size(); ++i) {
+        const auto& file = work.row.files[i];
+        if (std::strcmp(file.format.data(), "epub") ||
+            (file.rendition[0] && std::strcmp(file.rendition.data(), "original")) || !file.alias[0] ||
+            !file.version[0] || std::strlen(file.digest.data()) != 32)
+          continue;
+        auto& choice = choices.rows[choices.count++];
+        std::memcpy(choice.label.data(), "EPUB", 5);
+        choice.ordinal = i;
+        choice.bytes = file.bytes;
+        choice.bytesKnown = file.sizeKnown;
+      }
+    }
+  }
   workCachedCover(state);
   if (state.editResult.status == LayoutEditStatus::Pending) {
     state.editResult.status = state.layout.edit(state.editor, state.edit);
@@ -1293,8 +1416,9 @@ void workLocalLibrary() {
   if (state.resolveOpen) {
     state.resolveOpen = false;
     auto& index = selectedRemote() ? state.remote->index() : state.index;
-    state.openReady = index.read(state.openKey, state.openRecord) && state.openRecord.path[0] &&
-                      Storage.exists(state.openRecord.path.data());
+    const bool indexed = index.read(state.openKey, state.openRecord);
+    if (indexed && !state.openRecord.path[0] && selectedRemote()) resolveSavedCopy(state.openKey, state.openRecord);
+    state.openReady = indexed && state.openRecord.path[0] && Storage.exists(state.openRecord.path.data());
     if (!state.openReady) {
       LOG_ERR("BSI", "Indexed file unavailable; scheduling bounded device-index refresh");
       state.model.invalidate(Invalidation::Files);

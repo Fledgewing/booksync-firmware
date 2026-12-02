@@ -10713,7 +10713,10 @@
     },
     "src/booksync/interface/Downloads.h": {
       "rationale": "F23 verified resumable single-worker downloads: immutable public status, neutral selection/source, F11 admission and durable same-path staging; protocol resolution stays private to the adapter.",
-      "role": "interface"
+      "role": "interface",
+      "includes": [
+        "cstdint"
+      ]
     },
     "src/booksync/interface/Dust.h": {
       "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
@@ -11040,11 +11043,23 @@
     },
     "src/booksync/server/bookorbit/Download.cpp": {
       "rationale": "F23 verified resumable single-worker downloads: immutable public status, neutral selection/source, F11 admission and durable same-path staging; protocol resolution stays private to the adapter.",
-      "role": "server"
+      "role": "server",
+      "includes": [
+        "Download.h",
+        "Logging.h",
+        "algorithm",
+        "cstring",
+        "limits",
+        "mbedtls/md5.h",
+        "openssl/md5.h"
+      ]
     },
     "src/booksync/server/bookorbit/Download.h": {
       "rationale": "F23 verified resumable single-worker downloads: immutable public status, neutral selection/source, F11 admission and durable same-path staging; protocol resolution stays private to the adapter.",
-      "role": "server"
+      "role": "server",
+      "includes": [
+        "booksync/services/DownloadSource.h"
+      ]
     },
     "src/booksync/server/bookorbit/Factory.cpp": {
       "includes": [
@@ -11151,6 +11166,7 @@
         "Logging.h",
         "MatchBindings.h",
         "Memory.h",
+        "SyncScopes.h",
         "booksync/storage/ProjectionStore.h",
         "booksync/system/NetworkPhase.h",
         "cstdio",
@@ -11226,7 +11242,10 @@
         "Logging.h",
         "MatchBindings.h",
         "Memory.h",
+        "NativeEvidence.h",
         "booksync/reader/Capture.h",
+        "booksync/reader/PreparedCapture.h",
+        "booksync/storage/SourceAuthority.h",
         "cstdio",
         "cstring"
       ],
@@ -11238,6 +11257,7 @@
         "LifecycleMatch.h",
         "booksync/reader/Capture.h",
         "booksync/services/CatalogSource.h",
+        "booksync/services/DownloadSource.h",
         "booksync/storage/SourceFile.h"
       ],
       "rationale": "F46c2 scoped successful worker-check receipt; complete exact scope and known time are atomically saved without paint-path work.",
@@ -11504,7 +11524,10 @@
     },
     "src/booksync/services/CopyJobs.h": {
       "rationale": "F24 bounded neutral copy classification uses scoped F08/F18 evidence and the single F23 worker/journal for verified replacement, recovery and durable identity linking; no UI or adapter dependency.",
-      "role": "services"
+      "role": "services",
+      "includes": [
+        "DownloadJobs.h"
+      ]
     },
     "src/booksync/services/CoverDecode.cpp": {
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
@@ -11625,10 +11648,15 @@
     },
     "src/booksync/services/Library.cpp": {
       "includes": [
+        "AppCapabilities.h",
         "BatteryWorker.h",
+        "BitmapHelpers.h",
         "Clock.h",
+        "CoverRaster.h",
         "DeviceBridge.h",
         "DustWorker.h",
+        "Epub.h",
+        "FsHelpers.h",
         "LayoutGeometry.h",
         "LocalLibrary.h",
         "Logging.h",
@@ -11664,6 +11692,7 @@
         "booksync/interface/Delivery.h",
         "booksync/interface/Models.h",
         "booksync/interface/PersonalWidgets.h",
+        "booksync/services/Acquisition.h",
         "booksync/services/widgets/BookList.h",
         "booksync/services/widgets/Collections.h",
         "booksync/storage/Identity.h",
@@ -11883,6 +11912,7 @@
     },
     "src/booksync/services/ServerAdapter.h": {
       "includes": [
+        "Acquisition.h",
         "SyncWork.h",
         "booksync/interface/Capabilities.h",
         "booksync/interface/Commands.h",
@@ -16972,6 +17002,25 @@
       "includes": [],
       "rationale": "Native portal source; scanned alongside generated output for backend leakage.",
       "role": "retained-resource"
+    },
+    "src/booksync/services/Acquisition.h": {
+      "includes": [
+        "array",
+        "atomic",
+        "booksync/interface/CatalogView.h",
+        "booksync/interface/Commands.h",
+        "booksync/interface/Delivery.h",
+        "booksync/interface/Downloads.h"
+      ],
+      "rationale": "Library first-acquisition intent, bounded cross-worker publication and owner-isolated cancellation; reuses the existing serial network worker and DownloadJobs, without server protocol access.",
+      "role": "services"
+    },
+    "src/booksync/services/Acquisition.cpp": {
+      "includes": [
+        "Acquisition.h"
+      ],
+      "rationale": "Library first-acquisition intent, bounded cross-worker publication and owner-isolated cancellation; reuses the existing serial network worker and DownloadJobs, without server protocol access.",
+      "role": "services"
     }
   },
   "generators": {

@@ -124,6 +124,21 @@ bool LiveAdapter::recoverSyncCopies(DeliveryTicket owner) {
   }
   return copies_->recover(owner);
 }
+bool LiveAdapter::resolveCopy(storage::ScopeView scope, const CatalogRow& row, storage::IndexRecord& out) {
+  return copies_ && copies_->resolve(scope, row, out);
+}
+DownloadStatus LiveAdapter::acquire(Account& account, const SyncWorkRequest& request,
+                                    const AcquisitionRequest& selection, AcquisitionObserver observer) {
+  const auto current = account.snapshot();
+  if (!copies_ || !request.permitted || !request.permitted() || !request.entropy || request.device.empty() ||
+      current.ticket.owner != selection.owner.owner || current.ticket.epoch != selection.owner.epoch ||
+      request.owner.owner != selection.owner.owner || request.owner.epoch != selection.owner.epoch ||
+      !current.syncReady || !selectSyncSession(current.syncOwner))
+    return {0, 1, 0, 0, DownloadState::Failed, DownloadError::Unavailable};
+  const auto result = copies_->acquire(*this, http_, *selected_, request, selection, observer);
+  endSyncSession();
+  return result;
+}
 SyncWorkResult LiveAdapter::synchronize(Account& account, const SyncWorkRequest& request,
                                         SyncPublication& publication) {
   publication = {};

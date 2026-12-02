@@ -119,6 +119,12 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
   return true;
 }
 bool MatchBindings::replaced(const DownloadSpec& spec, char* scratch, size_t capacity) {
+  return link(spec, scratch, capacity, false);
+}
+bool MatchBindings::acquired(const DownloadSpec& spec, char* scratch, size_t capacity) {
+  return link(spec, scratch, capacity, true);
+}
+bool MatchBindings::link(const DownloadSpec& spec, char* scratch, size_t capacity, bool first) {
   if (scope_ != storage::ScopeView{spec.server.data(), spec.account.data()} || !storage::valid(spec.identity) ||
       !route(spec.book.data()))
     return false;
@@ -139,12 +145,16 @@ bool MatchBindings::replaced(const DownloadSpec& spec, char* scratch, size_t cap
     char file[24], book[24];
     std::snprintf(book, sizeof(book), "%llu", static_cast<unsigned long long>(matched.bookId));
     std::snprintf(file, sizeof(file), "%llu", static_cast<unsigned long long>(matched.bookFileId));
+    if (first && (opened.binding.scope != scope_ || opened.path != spec.path.data() ||
+                  matched.source.book != spec.identity.book || matched.source.edition != spec.identity.edition ||
+                  spec.file.data() != std::string_view(file) || spec.book.data() != std::string_view(book)))
+      return false;
     if (opened.binding.scope == scope_ && opened.path == spec.path.data() &&
         matched.source.book == spec.identity.book && matched.source.edition == spec.identity.edition &&
         spec.file.data() == std::string_view(file) && spec.book.data() == std::string_view(book))
       found = true;
   }
-  if (next != storage::JournalResult::NotFound || !found) return false;
+  if (next != storage::JournalResult::NotFound || (!first && !found)) return false;
   struct Link {
     std::array<char, 3500> bytes{};
     std::array<char, 1064> proof{};

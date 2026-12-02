@@ -35,7 +35,10 @@ SyncWorkRequest request;
 SyncPublication publication;
 SyncWorkResult result = SyncWorkResult::Unavailable;
 std::array<char, 32> device{};
-bool active = false;
+bool active = false, acquiring = false;
+Acquisition acquisition;
+AcquisitionRequest acquisitionRequest;
+DownloadStatus acquisitionResult;
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
 bool connect() {
   if (HalSyncNetwork::connected()) return true;
@@ -52,7 +55,10 @@ bool connect() {
 void run(void*) {
   result = SyncWorkResult::Unavailable;
   publication = {};
-  if (permit()) result = adapter->synchronize(*account, request, publication);
+  if (acquiring) {
+    acquisitionResult = adapter->acquire(*account, request, acquisitionRequest, acquisition.observer());
+  } else if (permit())
+    result = adapter->synchronize(*account, request, publication);
 }
 uint64_t wallClock() {
   if (trustedtime::clockStatus() == trustedtime::ClockSource::Unknown) return 0;
@@ -101,6 +107,14 @@ SyncCompletion poll(void*) {
   // Cache adoption is serialized here after all clients/files have closed.
   // No worker ever calls a Library publisher or retained consumer.
   LOG_INF("BSS", "Library sync settled: result=%u catalog=%u", unsigned(result), publication.catalog);
+  if (acquiring) {
+    acquiring = false;
+    acquisition.settled(acquisitionResult);
+    RenderLock lock;
+    publishAcquisitionConnection(request.owner, !canceled.load() && acquisitionResult.error == DownloadError::None);
+    if (acquisitionResult.state == DownloadState::Complete && acquisitionResult.id) invalidateLocalCapture();
+    return SyncCompletion::Unavailable;
+  }
   if (canceled.load()) return SyncCompletion::Unavailable;
   {
     RenderLock lock;
@@ -150,11 +164,31 @@ void initializeLibrarySync(Account& value, ServerAdapter& service) {
   view.selectedService = selected;
   publishAccountView(view);
   bindLibrarySync({nullptr, select, submit});
+  bindLibraryAcquisition(&acquisition);
 }
 void librarySyncTick() {
-  if (account) runtime.tick(context());
+  if (!account) return;
+  if (acquiring) {
+    poll(nullptr);
+    return;
+  }
+  if (!active && !runtime.running() && acquisition.take(acquisitionRequest)) {
+    const auto state = context();
+    if (!state.selected || !state.credentials || state.reading || state.owner.owner != acquisitionRequest.owner.owner ||
+        state.owner.epoch != acquisitionRequest.owner.epoch) {
+      acquisition.settled({0, 1, 0, 0, DownloadState::Failed, DownloadError::Unavailable});
+      return;
+    }
+    acquiring = true;
+    if (!start(nullptr, state)) {
+      acquiring = false;
+      acquisition.settled({0, 1, 0, 0, DownloadState::Failed, DownloadError::Busy});
+    }
+    return;
+  }
+  runtime.tick(context());
 }
-bool librarySyncBusy() { return active || runtime.running(); }
+bool librarySyncBusy() { return active || runtime.running() || acquisition.busy(); }
 bool drainLibrarySync() {
   if (!active) return true;
   canceled.store(true);
