@@ -70,6 +70,10 @@ void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen,
 // compose outline with their existing wrapped labels; pill uses the kit value face.
 void outline(const GfxRenderer& renderer, const Frame& frame, Rect bounds, bool focused = false, bool rounded = true);
 void pill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false);
+// Shared key shapes and bounded text, also used by downstream reader controls.
+enum class KeySymbol : uint8_t { None, Erase, Accept };
+void keyboardKey(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false,
+                 KeySymbol symbol = KeySymbol::None);
 void backCapsule(const GfxRenderer& renderer, const Frame& frame);
 void headerAction(const GfxRenderer& renderer, const Frame& frame, const char* label, bool search = false,
                   bool focused = false);

@@ -413,6 +413,26 @@ void footer(const GfxRenderer& r, const Frame& f, const char*, const char* leadi
   const int width = std::min(available, textWidth(r, roleFont(Type::Caption, f), brand, weight(Type::Caption), 0));
   text(r, f, Rect{b.x + b.width - pad - width, left.y, width, left.height}, brand, Type::Caption);
 }
+void keyboardKey(const GfxRenderer& r, const Frame& f, Rect key, const char* label, bool focused, KeySymbol symbol) {
+  r.drawRoundedRect(key.x, key.y, key.width, key.height, focused ? 2 : 1, f.unit(5), true);
+  if (symbol == KeySymbol::None) {
+    text(r, f, key, label, Type::Caption, true, true, true);
+    return;
+  }
+  const int x = key.x + key.width / 2, y = key.y + key.height / 2;
+  if (symbol == KeySymbol::Accept) {
+    r.drawLine(x - f.unit(7), y, x - f.unit(2), y + f.unit(5));
+    r.drawLine(x - f.unit(2), y + f.unit(5), x + f.unit(8), y - f.unit(6));
+  } else {
+    r.drawLine(x - f.unit(9), y, x - f.unit(3), y - f.unit(6));
+    r.drawLine(x - f.unit(3), y - f.unit(6), x + f.unit(9), y - f.unit(6));
+    r.drawLine(x + f.unit(9), y - f.unit(6), x + f.unit(9), y + f.unit(6));
+    r.drawLine(x + f.unit(9), y + f.unit(6), x - f.unit(3), y + f.unit(6));
+    r.drawLine(x - f.unit(3), y + f.unit(6), x - f.unit(9), y);
+    r.drawLine(x, y - f.unit(3), x + f.unit(6), y + f.unit(3));
+    r.drawLine(x, y + f.unit(3), x + f.unit(6), y - f.unit(3));
+  }
+}
 void outline(const GfxRenderer& r, const Frame& f, Rect b, bool focused, bool rounded) {
   TouchActionButtons::Layout layout;
   layout.container = b;
