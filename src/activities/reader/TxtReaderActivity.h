@@ -159,6 +159,7 @@ class TxtReaderActivity final : public Activity {
   bool handleShortcutAction(uint8_t action) override;
   bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN action) override;
   std::string getCurrentBookPath() const override { return txt ? txt->getPath() : std::string{}; }
+  bool protectsBookPath(std::string_view path) const override { return txt && path == txt->getPath(); }
   std::string getCurrentBookTitle() const override { return txt ? txt->getTitle() : std::string{}; }
   bool getFrontlightPanelBookDetails(FrontlightPanelBookDetails& details) override;
   void onFrontlightPanelOpened() override { saveProgressBeforeRestart(); }

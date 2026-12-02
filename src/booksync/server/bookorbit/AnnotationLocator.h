@@ -7,6 +7,8 @@
 #include <memory>
 #include <string_view>
 
+#include "activities/reader/ProgressRecord.h"
+
 class Epub;
 class ChapterTextAnchor;
 namespace booksync::server {
@@ -31,6 +33,7 @@ class EpubAnnotationLocator final : public AnnotationLocator {
   bool nativeHighlight(const Clipping&, char*, char*, size_t) override;
   bool bookmark(std::string_view, Bookmark&) override;
   bool highlight(std::string_view, std::string_view, Clipping&) override;
+  bool nativePosition(const progress_record::Fields&, char*, size_t, double&);
   void release() override;
 
  private:

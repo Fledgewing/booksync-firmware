@@ -34,8 +34,8 @@ struct LiveAdapter::Cursor final : CatalogTransport {
   int finish() override { return http.finish(); }
   void close() override { http.close(); }
 };
-LiveAdapter::LiveAdapter(HttpPort& http, SyncRunner runner, CopyFactory copies)
-    : copyFactory_(copies), http_(http), runner_(runner) {}
+LiveAdapter::LiveAdapter(HttpPort& http, SyncRunner runner, CopyFactory copies, StatusFactory status)
+    : statusFactory_(status), copyFactory_(copies), http_(http), runner_(runner) {}
 LiveAdapter::~LiveAdapter() { endSyncSession(); }
 AuthReply LiveAdapter::stage(LoginKind kind, std::string_view origin, std::string_view user, std::string_view secret,
                              bool derived, std::string_view identity, std::string_view authorization) {
@@ -115,6 +115,10 @@ bool LiveAdapter::selectSyncSession(uint32_t owner) {
   }
   return false;
 }
+BookStatusSource* LiveAdapter::bookStatusSource() {
+  if (!status_ && statusFactory_) status_ = statusFactory_(*this);
+  return status_.get();
+}
 bool LiveAdapter::recoverSyncCopies(DeliveryTicket owner) {
   if (!copyFactory_) return true;
   if (!copies_) copies_ = copyFactory_();
@@ -123,6 +127,31 @@ bool LiveAdapter::recoverSyncCopies(DeliveryTicket owner) {
     return false;
   }
   return copies_->recover(owner);
+}
+bool LiveAdapter::recoveredDownload(storage::ScopeView scope, const CatalogRow& row, DownloadStatus& out,
+                                    uint8_t& ordinal) const {
+  return copies_ && copies_->recovered(scope, row, out, ordinal);
+}
+bool LiveAdapter::copyProtected(const char* path) const {
+  return copyFactory_ && (!copies_ || copies_->reservesFile(path));
+}
+bool LiveAdapter::localCopyClaim(storage::ScopeView scope, const CatalogRow& row, storage::IndexRecord& out) {
+  return copies_ && copies_->claim(scope, row, out);
+}
+bool LiveAdapter::resolveCopy(storage::ScopeView scope, const CatalogRow& row, storage::IndexRecord& out) {
+  return copies_ && copies_->resolve(scope, row, out);
+}
+DownloadStatus LiveAdapter::acquire(Account& account, const SyncWorkRequest& request,
+                                    const AcquisitionRequest& selection, AcquisitionObserver observer) {
+  const auto current = account.snapshot();
+  if (!copies_ || !request.permitted || !request.permitted() || !request.entropy || request.device.empty() ||
+      current.ticket.owner != selection.owner.owner || current.ticket.epoch != selection.owner.epoch ||
+      request.owner.owner != selection.owner.owner || request.owner.epoch != selection.owner.epoch ||
+      !current.syncReady || !selectSyncSession(current.syncOwner))
+    return {0, 1, 0, 0, DownloadState::Failed, DownloadError::Unavailable};
+  const auto result = copies_->acquire(*this, http_, *selected_, request, selection, observer);
+  endSyncSession();
+  return result;
 }
 SyncWorkResult LiveAdapter::synchronize(Account& account, const SyncWorkRequest& request,
                                         SyncPublication& publication) {

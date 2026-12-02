@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include "booksync/interface/PersonalWidgets.h"
+#include "booksync/services/BookFileAccess.h"
 #include "booksync/services/DeviceIndex.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
@@ -1088,4 +1089,132 @@ TEST(LibrarySync, IntentUsesRegisteredSchedulerAndPersistsChoiceBeforePublicatio
   EXPECT_EQ(library.accountView().selectedService, 1);
   bindLibrarySync({});
   publishAccountView({});
+}
+
+#include "booksync/storage/ProjectionStore.h"
+TEST_F(IndexTest, LibraryAcquisitionQueuesExactSavedOrdinalAndRejectsRetiredOwners) {
+  leaveLocalLibrary();
+  constexpr DeliveryTicket owner{9, 6};
+  constexpr ScopeView scope{"server-a", "account-a"};
+  ProjectionStore store(owner.owner, owner.epoch, scope);
+  CatalogRow catalog;
+  std::strcpy(catalog.alias.data(), "7");
+  std::strcpy(catalog.title.data(), "Synthetic remote book");
+  catalog.fileCount = 1;
+  auto& file = catalog.files[0];
+  std::strcpy(file.alias.data(), "9");
+  std::strcpy(file.format.data(), "epub");
+  std::strcpy(file.version.data(), "v1");
+  std::strcpy(file.digest.data(), "900150983cd24fb0d6963f7d28e17f72");
+  ASSERT_TRUE(store.begin());
+  IndexRecord remote;
+  remote.title = catalog.title;
+  ASSERT_TRUE(store.append(catalog, remote));
+  ASSERT_TRUE(store.commit());
+  const BookKey key{store.index().provenance(), 0};
+  AccountView account;
+  account.ticket = owner;
+  account.service = account.selectedService = 1;
+  account.available = account.syncReady = true;
+  publishAccountView(account);
+  publishSyncCatalog(scope, owner, true);
+  enterLocalLibrary();
+  Acquisition acquisition;
+  bindLibraryAcquisition(&acquisition);
+  auto& library = offlineLibrary();
+  DownloadChoices choices;
+  library.readDownloadChoices(key, choices);
+  ASSERT_EQ(choices.availability, Availability::NotSaved);
+  workLocalLibrary();
+  library.readDownloadChoices(key, choices);
+  ASSERT_EQ(choices.availability, Availability::Ready);
+  ASSERT_EQ(choices.count, 1);
+  const auto events = card.events.size();
+  library.readDownloadChoices(key, choices);
+  EXPECT_EQ(card.events.size(), events);
+  EXPECT_EQ(library.download(key, 1), CommandStatus::Unavailable);
+  ASSERT_EQ(library.download(key, 0), CommandStatus::Accepted);
+  const auto publicJob = library.bookDownloadStatus(key).id;
+  EXPECT_NE(publicJob, 0u);
+  AcquisitionRequest selected;
+  ASSERT_TRUE(acquisition.take(selected));
+  EXPECT_EQ(selected.book, key);
+  EXPECT_EQ(selected.ordinal, 0);
+  EXPECT_STREQ(selected.server.data(), "server-a");
+  EXPECT_EQ(library.cancelDownload(publicJob + 1), CommandStatus::Unavailable);
+  EXPECT_EQ(library.cancelDownload(publicJob), CommandStatus::Accepted);
+  acquisition.settled({44, 1, 3, 3, DownloadState::Linking, DownloadError::StorageFailure});
+  ASSERT_EQ(library.resumeDownload(publicJob), CommandStatus::Accepted);
+  ASSERT_TRUE(acquisition.take(selected));
+  EXPECT_EQ(selected.job, 44u);
+  acquisition.settled({44, 2, 3, 3, DownloadState::Complete});
+  EXPECT_EQ(library.downloadStatus(publicJob).state, DownloadState::Complete);
+  account.ticket.epoch++;
+  publishAccountView(account);
+  EXPECT_EQ(library.cancelDownload(publicJob), CommandStatus::Unavailable);
+  EXPECT_EQ(library.downloadStatus(publicJob).id, 0u);
+  bindLibraryAcquisition(nullptr);
+  leaveLocalLibrary();
+  publishAccountView({});
+}
+
+TEST_F(IndexTest, LibraryRemovalQueuesWorkAndPublishesCachedOpaqueTokens) {
+  leaveLocalLibrary();
+  publishAccountView({});
+  // Production uses hardware entropy. This fixture issues deterministic fresh bytes.
+  static uint8_t sequence = 0;
+  sequence = 0;
+  bindBookFileAccess({[](const char*) { return true; },
+                      [](uint8_t* p, size_t n, void*) {
+                        for (size_t i = 0; i < n; ++i) p[i] = ++sequence;
+                        return true;
+                      },
+                      nullptr, []() { return true; }});
+  Index native({"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
+               "/.booksync/device.a", "/.booksync/device.b");
+  ASSERT_TRUE(native.begin({7, 1, 0, 0}));
+  IndexRecord book;
+  std::strcpy(book.path.data(), "/book.epub");
+  std::strcpy(book.title.data(), "Synthetic book");
+  ASSERT_TRUE(native.append(book));
+  ASSERT_TRUE(native.commit());
+  card.files["/book.epub"] = "local bytes";
+  enterLocalLibrary();
+  auto& library = offlineLibrary();
+  BookRemovalRequest request;
+  request.book = {native.provenance(), 0};
+  request.foreground = 41;
+  request.operation = 1;
+  auto events = card.events.size();
+  ASSERT_EQ(library.bookRemoval(request), CommandStatus::Accepted);
+  EXPECT_EQ(card.events.size(), events);
+  EXPECT_EQ(library.bookRemovalResult().outcome, BookRemovalOutcome::None);
+  workLocalLibrary();
+  auto ready = library.bookRemovalResult();
+  ASSERT_EQ(ready.outcome, BookRemovalOutcome::Ready);
+  events = card.events.size();
+  library.bookRemovalResult();
+  EXPECT_EQ(card.events.size(), events);
+  request.action = BookRemovalAction::Remove;
+  request.token = ready.token;
+  ++request.operation;
+  ASSERT_EQ(library.bookRemoval(request), CommandStatus::Accepted);
+  EXPECT_TRUE(Storage.exists("/book.epub"));
+  workLocalLibrary();
+  EXPECT_EQ(library.bookRemovalResult().outcome, BookRemovalOutcome::Removed);
+  EXPECT_FALSE(Storage.exists("/book.epub"));
+  request.action = BookRemovalAction::Undo;
+  ++request.foreground;
+  ++request.operation;
+  ASSERT_EQ(library.bookRemoval(request), CommandStatus::Accepted);
+  workLocalLibrary();
+  EXPECT_EQ(library.bookRemovalResult().outcome, BookRemovalOutcome::Stale);
+  --request.foreground;
+  ++request.operation;
+  ASSERT_EQ(library.bookRemoval(request), CommandStatus::Accepted);
+  workLocalLibrary();
+  EXPECT_EQ(library.bookRemovalResult().outcome, BookRemovalOutcome::Undone);
+  EXPECT_EQ(card.files.at("/book.epub"), "local bytes");
+  leaveLocalLibrary();
+  bindBookFileAccess({});
 }

@@ -7,6 +7,8 @@
 #include "booksync/interface/AccountView.h"
 #include "booksync/interface/Achievements.h"
 #include "booksync/interface/BatteryWidget.h"
+#include "booksync/interface/BookRemoval.h"
+#include "booksync/interface/BookStatus.h"
 #include "booksync/interface/Buddy.h"
 #include "booksync/interface/CatalogView.h"
 #include "booksync/interface/Clock.h"
@@ -80,6 +82,10 @@ class Library {
   // Selection is a saved book key and manifest ordinal; path/identity/transport
   // resolution remains private. UI may poll cached values outside paint and
   // retire its F12 delivery when leaving the originating view.
+  virtual CommandStatus bookRemoval(BookRemovalRequest) { return CommandStatus::Unavailable; }
+  virtual BookRemovalResult bookRemovalResult() const { return {}; }
+  virtual CommandStatus bookStatus(BookStatusRequest) { return CommandStatus::Unavailable; }
+  virtual BookStatusResult bookStatusResult() const { return {}; }
   virtual CommandStatus download(BookKey, uint8_t) { return CommandStatus::Unavailable; }
   virtual DownloadStatus downloadStatus(uint64_t) const { return {}; }
   virtual CommandStatus resumeDownload(uint64_t) { return CommandStatus::Unavailable; }

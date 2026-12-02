@@ -4,6 +4,7 @@
 namespace booksync::server {
 // This offline fixture deliberately provides no worker or copy execution.
 std::unique_ptr<LiveCopyCoordinator> liveCopyCoordinator() { return {}; }
+std::unique_ptr<BookStatusSource> liveBookStatus(LiveAdapter&) { return {}; }
 SyncWorkResult runLiveSync(LiveAdapter&, Account&, HttpPort&, const HttpLogin&, const SyncWorkRequest&,
                            SyncPublication& out) {
   out = {};

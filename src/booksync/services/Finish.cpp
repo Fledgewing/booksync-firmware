@@ -21,7 +21,7 @@ void put(char* p, uint64_t n) {
   for (unsigned i = 0; i < 8; ++i) p[i] = char(n >> (8 * i));
 }
 bool valid(FinishValues v) {
-  return unsigned(v.status) <= unsigned(ReadingStatus::Rereading) && v.rating <= 5 && (v.ratingKnown || !v.rating);
+  return unsigned(v.status) <= unsigned(ReadingStatus::WantToRead) && v.rating <= 5 && (v.ratingKnown || !v.rating);
 }
 bool dayValid(std::string_view day) {
   if (day.empty()) return true;
@@ -33,7 +33,7 @@ bool dayValid(std::string_view day) {
 void encode(char* p, const FinishIntent& v) {
   std::memset(p, 0, PayloadBytes);
   std::memcpy(p, "BSFI", 4);
-  p[4] = 1;
+  p[4] = v.bookOnly ? 2 : 1;
   put(p + 5, v.position);
   put(p + 13, v.undoOf);
   p[21] = char(v.before.status);
@@ -51,15 +51,18 @@ JournalResult finishFailure(JournalResult r) {
 }  // namespace
 bool Finish::ready() const { return scratch_ && capacity_ >= SyncOwner::ScratchBytes; }
 bool Finish::decode(std::string_view p, FinishIntent& out) {
-  if (p.size() != PayloadBytes || !recognizes(p) || p[4] != 1 || uint8_t(p[22]) > 1 || uint8_t(p[25]) > 1) return false;
+  if (p.size() != PayloadBytes || !recognizes(p) || (p[4] != 1 && p[4] != 2) || uint8_t(p[22]) > 1 ||
+      uint8_t(p[25]) > 1)
+    return false;
   FinishIntent v{get(p.data() + 5),
                  get(p.data() + 13),
                  {ReadingStatus(uint8_t(p[21])), bool(p[22]), uint8_t(p[23])},
                  {ReadingStatus(uint8_t(p[24])), bool(p[25]), uint8_t(p[26])},
                  p.substr(27, 10)};
   if (v.day == std::string_view("\0\0\0\0\0\0\0\0\0\0", 10)) v.day = {};
-  if (!v.position || !valid(v.before) || !valid(v.desired) || !dayValid(v.day) ||
-      (v.desired.status == ReadingStatus::Unknown && !v.desired.ratingKnown))
+  v.bookOnly = p[4] == 2;
+  if ((!v.position && !v.bookOnly) || (v.position && v.bookOnly) || !valid(v.before) || !valid(v.desired) ||
+      !dayValid(v.day) || (v.desired.status == ReadingStatus::Unknown && !v.desired.ratingKnown))
     return false;
   out = v;
   return true;
@@ -88,6 +91,17 @@ JournalResult Finish::enqueue(uint64_t position, std::string_view adapter, std::
   // state exchange until final position delivery. Its checkpoint is transferred
   // only after outgoing delivery proof; a fetch cannot authorize finish.
   return journal_.enqueue({0, adapter, account, document, {payload, sizeof(payload)}, {}, 0}, id);
+}
+JournalResult Finish::enqueueBook(std::string_view adapter, std::string_view account, std::string_view document,
+                                  FinishValues before, FinishValues desired, std::string_view proof, uint64_t& id) {
+  if (!ready() || !valid(before) || !valid(desired) || desired.status == ReadingStatus::Unknown || proof.empty() ||
+      proof.size() > LifecycleJournal::MaxCheckpoint || journal_.verify() != JournalResult::Ok)
+    return finishFailure(JournalResult::Invalid);
+  char payload[PayloadBytes];
+  encode(payload, {0, 0, before, desired, {}, true});
+  // Caller proved no native position exists. The opaque book binding replaces
+  // Match only; it cannot authorize replay of a file/edition position.
+  return journal_.enqueue({0, adapter, account, document, {payload, sizeof(payload)}, proof, 1}, id);
 }
 JournalResult Finish::undo(uint64_t id, std::string_view adapter, std::string_view account, uint64_t& undoId) {
   if (!ready() || journal_.verify() != JournalResult::Ok) return finishFailure(JournalResult::RecoveryRequired);
@@ -125,7 +139,8 @@ JournalResult Finish::undo(uint64_t id, std::string_view adapter, std::string_vi
   if (journal_.read(id, original, scratch_, capacity_) != JournalResult::Ok || !decode(original.payload, intent))
     return finishFailure(JournalResult::IoError);
   bool cancelSafe = false;
-  if (!original.attempting && original.acknowledged == 0) {
+  if (intent.bookOnly && !original.attempting && original.acknowledged == 1) cancelSafe = true;
+  if (!intent.bookOnly && !original.attempting && original.acknowledged == 0) {
     JournalEntry position;
     r = journal_.read(intent.position, position, scratch_, capacity_);
     if (r != JournalResult::Ok) return finishFailure(r);
@@ -148,7 +163,7 @@ JournalResult Finish::undo(uint64_t id, std::string_view adapter, std::string_vi
   const FinishValues restore{
       intent.desired.status == ReadingStatus::Unknown ? ReadingStatus::Unknown : intent.before.status,
       intent.desired.ratingKnown, intent.desired.ratingKnown ? intent.before.rating : uint8_t(0)};
-  encode(payload, {intent.position, id, intent.desired, restore, {}});
+  encode(payload, {intent.position, id, intent.desired, restore, {}, intent.bookOnly});
   // Original receipt remains until compensation settles, including an unknown write.
   return journal_.enqueue({0, adapter, account, original.document, {payload, sizeof(payload)}, original.checkpoint, 1},
                           undoId);

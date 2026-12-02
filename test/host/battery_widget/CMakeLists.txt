@@ -51,3 +51,9 @@ ${REPO_ROOT}/src/booksync/services/widgets/BookList.cpp
 ${REPO_ROOT}/src/booksync/services/widgets/Library.cpp
 ${REPO_ROOT}/src/booksync/services/widgets/Lists.cpp
 ${REPO_ROOT}/src/booksync/services/widgets/PersonalWidgets.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
+
+# These targets reuse Index's real Library sources and must inherit its native
+# host seams as well; retained cover code remains compiled on both profiles.
+get_target_property(detail_index_includes BookSyncIndexTest INCLUDE_DIRECTORIES)
+target_include_directories(BookSyncBatteryLibraryTest BEFORE PRIVATE ${detail_index_includes})
+target_compile_definitions(BookSyncBatteryLibraryTest PRIVATE CROSSINK_APP_CAP_TOUCH=0 CROSSINK_APP_CAP_USB_DRIVE=0)

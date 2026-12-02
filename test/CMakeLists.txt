@@ -374,3 +374,7 @@ add_subdirectory(host/native_archive)
 add_subdirectory(host/service_choice)
 
 add_subdirectory(host/sync_check)
+
+add_subdirectory(host/acquisition)
+add_subdirectory(host/book_status)
+add_subdirectory(host/book_removal)

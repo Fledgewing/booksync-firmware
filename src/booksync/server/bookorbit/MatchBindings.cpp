@@ -100,6 +100,7 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
     // Missing/changed source remains a server-only row, never a guessed path.
     std::memcpy(candidate_.data(), opened.path.data(), opened.path.size());
     candidate_[opened.path.size()] = 0;
+    if (closed_ && !closed_(context_, candidate_.data())) return false;
     storage::Revision actual;
     if (!probe->fingerprint(candidate_.data(), actual) || actual != matched.source.revision) continue;
     if (++candidates == 1) {
@@ -118,7 +119,48 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
   }
   return true;
 }
+storage::MatchStatus MatchBindings::retainedCopyClaim(const CatalogRow& row, std::string_view file, DownloadSpec& out,
+                                                      char* scratch, size_t capacity, bool keepRevision) {
+  if (!route(row.alias.data())) return storage::MatchStatus::Invalid;
+  storage::LifecycleJournal registry(paths(), {256 * 1024, 8});
+  if (registry.recover() != storage::JournalResult::Ok) return storage::MatchStatus::Invalid;
+  bool found = false;
+  uint64_t id = 0;
+  storage::JournalResult next;
+  while ((next = registry.next(scope_.server, scope_.account, id, id)) == storage::JournalResult::Ok) {
+    auto& entry = workspace_.entry;
+    auto& matched = workspace_.matched;
+    auto& opened = workspace_.opened;
+    if (registry.read(id, entry, scratch, capacity) != storage::JournalResult::Ok ||
+        !LifecycleMatch::decode(entry.checkpoint, matched) || !reader::Capture::decodeOpen(entry.payload, opened) ||
+        !opened.bound || opened.binding.scope != scope_ || matched.source != opened.binding.source)
+      return storage::MatchStatus::Invalid;
+    char alias[24];
+    std::snprintf(alias, sizeof(alias), "%llu", static_cast<unsigned long long>(matched.bookFileId));
+    if (file != alias) continue;
+    if (opened.path.size() >= out.path.size()) return storage::MatchStatus::Invalid;
+    if (found && (out.path.data() != opened.path || out.identity.book != matched.source.book ||
+                  out.identity.edition != matched.source.edition))
+      return storage::MatchStatus::Ambiguous;
+    out.path.fill(0);
+    std::memcpy(out.path.data(), opened.path.data(), opened.path.size());
+    out.identity = matched.source;
+    out.proof.fill(0);
+    if (matched.hash.size() != 32) return storage::MatchStatus::Invalid;
+    std::memcpy(out.proof.data(), matched.hash.data(), 32);
+    if (!keepRevision) out.identity.revision = {};  // New bytes still require the existing verifier.
+    found = true;
+  }
+  if (next != storage::JournalResult::NotFound) return storage::MatchStatus::Invalid;
+  return found ? storage::MatchStatus::Unique : storage::MatchStatus::Missing;
+}
 bool MatchBindings::replaced(const DownloadSpec& spec, char* scratch, size_t capacity) {
+  return link(spec, scratch, capacity, false);
+}
+bool MatchBindings::acquired(const DownloadSpec& spec, char* scratch, size_t capacity) {
+  return link(spec, scratch, capacity, true);
+}
+bool MatchBindings::link(const DownloadSpec& spec, char* scratch, size_t capacity, bool first) {
   if (scope_ != storage::ScopeView{spec.server.data(), spec.account.data()} || !storage::valid(spec.identity) ||
       !route(spec.book.data()))
     return false;
@@ -139,12 +181,16 @@ bool MatchBindings::replaced(const DownloadSpec& spec, char* scratch, size_t cap
     char file[24], book[24];
     std::snprintf(book, sizeof(book), "%llu", static_cast<unsigned long long>(matched.bookId));
     std::snprintf(file, sizeof(file), "%llu", static_cast<unsigned long long>(matched.bookFileId));
+    if (first && (opened.binding.scope != scope_ || opened.path != spec.path.data() ||
+                  matched.source.book != spec.identity.book || matched.source.edition != spec.identity.edition ||
+                  spec.file.data() != std::string_view(file) || spec.book.data() != std::string_view(book)))
+      return false;
     if (opened.binding.scope == scope_ && opened.path == spec.path.data() &&
         matched.source.book == spec.identity.book && matched.source.edition == spec.identity.edition &&
         spec.file.data() == std::string_view(file) && spec.book.data() == std::string_view(book))
       found = true;
   }
-  if (next != storage::JournalResult::NotFound || !found) return false;
+  if (next != storage::JournalResult::NotFound || (!first && !found)) return false;
   struct Link {
     std::array<char, 3500> bytes{};
     std::array<char, 1064> proof{};

@@ -3376,3 +3376,44 @@ server catalog summary after metadata enumeration and are accepted only when
 its book count agrees. The existing index manifest publishes rows and trailer
 as one generation. Readers retain v2/v3 support; their totals are unknown until
 the next successful sync. No EPUB cache format changes.
+
+### F20 arbitrary-book extension (BSFI payload version 2)
+
+The F07 LifecycleJournal v2 envelope is unchanged. BSFI payload version 1
+continues to require an exact preceding native position event. Version 2 uses
+the same 37-byte layout with position zero: the Library producer proved that
+there is no native position to deliver. It starts with Match acknowledged and
+an opaque, scoped Book binding. It never invents an edition or revision. The
+new WantToRead status is appended as enum value 7; existing values do not move.
+
+The plugin's BSBF v1 binding is 128 bytes: marker/version/flags (8), backend
+book/file ordinals (16), independently issued canonical source IDs/revision
+(64), native stats-slot token (8), and retained companion digest (32). A
+remote-only binding has no file, edition, revision or native-position flag.
+Bindings are checked against exact scope and immutable alias authority.
+
+BSFP v1 records an actual closed native position before the BSFI event. Its
+192-byte header contains BSFP (4), BSBF (128), observed UTC (8), native mapped
+fraction (IEEE double, 8), locator byte length (2), two raw native slot lengths
+(2) and raw slot bytes (40); exact mapped locator bytes follow. BSFD plus the
+128-byte binding is issued only after confirmed position transport, then
+checkpointed before acknowledgement. Unknown transport outcomes cannot be
+replayed from equal current values. BFH1 may wrap these opaque bindings as
+well as legacy BSM1 matches; the native provider validates their full contents.
+
+Book UUID authority uses a one-entry F07 journal under a scoped alias lookup
+path, with BSBI plus 16 independent entropy bytes. The complete scope and alias
+are embedded and checked. Routing hashes never become Book UUIDs. Status-first
+and acquisition-first operations share this authority. Native completion uses
+the existing BookReadingStats v7 writer and slot sequence; no native progress,
+annotation, cache or BookReadingStats binary layout is changed.
+
+Native status application retains a scoped F07 receipt (`BSNA`, 85 bytes): full source identity (64 bytes), F20 event id (8), native stats version (8), and completion flag (1), after the four-byte marker. A replacement receipt is durable before older receipts are reclaimed. This detects subsequent native saves without changing the native statistics format.
+
+### Local removal receipt (BSRM)
+
+The scoped F07 removal journal retains one payload-only transaction per original path. Its 1,197-byte payload has marker `BSRM` (4), original NUL-terminated path (1,025), held payload path (128), full SHA-256 (32), and little-endian nonce (8). Scope and original path produce only the journal routing digest, never book identity. The held filename is independently checked against the receipt nonce and routing digest. Only the payload moves; native sidecars are untouched. Both parent directories use the existing F06 durability barrier, whose path bound limits removal previews to paths shorter than 192 bytes.
+
+A durable receipt precedes rename. Recovery checks the complete receipt, source bytes and both destinations: an original copy with no held payload is an unstarted move/completed Undo; an absent original and exact held payload is a recoverable removal; conflicting bytes or two existing copies fail closed. Recovered foreground tokens are fresh. Undo restores to an empty original path; release deletes only the exact held payload. Receipt cleanup follows the durable filesystem result, so interrupted cleanup is reconciled without a second mutation.
+
+The F20 position-delivery checkpoint `BSFD` is 174 bytes: marker (4), the `BSBF` binding (128), both exact native position slots (40), and their byte lengths (2). This evidence survives retirement of the delivered position row, so subsequent native position changes—including identical coordinates with a newer native sequence—reject stale Undo/status application. An admitted status whose native apply failed retries the same F20 id and frozen proof; it never appends a replacement behind the unapplied event. The worker can recover an unapplied choice only while the native version and position fence remain current.

@@ -89,7 +89,10 @@ bool Download::open(const DownloadSpec& spec, uint64_t offset, const char* valid
   // Metadata resolution can own a client even on failure. Release it before
   // opening the body; close never clears the captured account credentials.
   transport_.close();
-  if (!resolved) return false;
+  if (!resolved) {
+    error_ = transport_.error();
+    return false;
+  }
   if (target_.identity.book != spec.identity.book || target_.identity.edition != spec.identity.edition ||
       (hasRevision(target_.identity.revision) && hasRevision(spec.identity.revision) &&
        target_.identity.revision != spec.identity.revision) ||
@@ -118,6 +121,7 @@ bool Download::open(const DownloadSpec& spec, uint64_t offset, const char* valid
   if (offset && !strong(validator, 128)) offset = 0;
   opened_ = true;  // Failed opens may still own a client.
   if (!transport_.open(path, offset, offset ? validator : "", headers_)) {
+    error_ = transport_.error();
     close();
     return false;
   }

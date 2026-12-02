@@ -8,5 +8,6 @@ struct Capabilities {
   bool catalog = false;
   bool delivery = false;
   ReminderCapabilities reminders{};
+  bool bookStatus = false;
 };
 }  // namespace booksync

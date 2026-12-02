@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Acquisition.h"
 #include "SyncWork.h"
 #include "booksync/interface/Capabilities.h"
 #include "booksync/interface/Commands.h"
@@ -11,6 +12,11 @@ namespace booksync {
 class SyncOwner;
 struct FinishRequest;
 class CatalogSource;
+class BookStatusSource;
+struct CatalogRow;
+namespace storage {
+struct IndexRecord;
+}
 class DownloadSource;
 struct RemoteReadingStats;
 struct ReadingForecast;
@@ -62,6 +68,7 @@ class ServerAdapter : public AuthAdapter {
   virtual bool requestAchievementSummary(uint32_t) { return false; }
   virtual bool cachedAchievementSummary(uint32_t, AchievementSummary&, uint64_t&, bool&) const { return false; }
   // Borrowed worker cursor, absent until authenticated catalog transport is available.
+  virtual BookStatusSource* bookStatusSource() { return nullptr; }
   virtual CatalogSource* catalogSource() { return nullptr; }
   // Serialized worker session selection; connector tokens are process-local.
   // No credential or protocol value crosses this boundary. A failed selection
@@ -70,6 +77,15 @@ class ServerAdapter : public AuthAdapter {
   virtual void endSyncSession() {}
   virtual bool startCatalog(std::string_view) { return false; }
   virtual AuthError sessionError() const { return AuthError::Unavailable; }
+  virtual bool recoveredDownload(storage::ScopeView, const CatalogRow&, DownloadStatus&, uint8_t&) const {
+    return false;
+  }
+  virtual bool copyProtected(const char*) const { return false; }
+  virtual bool localCopyClaim(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) { return false; }
+  virtual bool resolveCopy(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) { return false; }
+  virtual DownloadStatus acquire(Account&, const SyncWorkRequest&, const AcquisitionRequest&, AcquisitionObserver) {
+    return {0, 1, 0, 0, DownloadState::Failed, DownloadError::Unavailable};
+  }
   virtual DownloadSource* downloadSource() { return nullptr; }
   // Main-loop local recovery before reader exposure/admission. No networking.
   virtual bool recoverSyncCopies(DeliveryTicket) { return true; }
