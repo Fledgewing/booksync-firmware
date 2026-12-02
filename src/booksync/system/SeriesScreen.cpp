@@ -847,10 +847,11 @@ class SeriesActivity final : public Activity {
           renderer.drawLine(x - seriesScale(8), y, x - seriesScale(2), y + seriesScale(6), 2);
           renderer.drawLine(x - seriesScale(2), y + seriesScale(6), x + seriesScale(9), y - seriesScale(8), 2);
         } else {
-          const int width = renderer.getTextWidth(BOOKSYNC_VALUE_FONT_ID, digits[i]);
-          const auto ink = renderer.getTextVerticalBounds(BOOKSYNC_VALUE_FONT_ID, digits[i]);
+          // Numeric action keys use the retained bold face; Value has only regular.
+          const int width = renderer.getTextWidth(BOOKSYNC_BACK_FONT_ID, digits[i], EpdFontFamily::BOLD);
+          const auto ink = renderer.getTextVerticalBounds(BOOKSYNC_BACK_FONT_ID, digits[i], EpdFontFamily::BOLD);
           text(Rect{k.x + (k.width - width) / 2, k.y + (k.height - ink.top - ink.bottom) / 2, width, memberLine_},
-               digits[i], false, BOOKSYNC_VALUE_FONT_ID);
+               digits[i], true, BOOKSYNC_BACK_FONT_ID);
         }
       }
 #else
