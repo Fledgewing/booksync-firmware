@@ -1231,6 +1231,8 @@ void mirrorWakeShortPressToNvs() {
 #endif
 }
 
+void requestDeepSleep() { activitySleepRequested = true; }
+
 // Enter deep sleep mode
 #if FREEINK_DEVICE_PICCO
 struct SleepChargeOverlay {
@@ -1325,8 +1327,6 @@ static bool holdSleepWhileUsbPowered(bool monochrome = false) {
   return buttonPressed;
 }
 #endif
-
-void requestDeepSleep() { activitySleepRequested = true; }
 
 void enterDeepSleep(bool fromTimeout) {
   booksync::reminderHidden(true);

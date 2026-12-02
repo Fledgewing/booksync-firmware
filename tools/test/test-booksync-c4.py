@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Build and run complete C4 host targets; no case filters or skipped tests."""
+"""Build every host target and run every registered CTest entry plus C4 guards."""
 import argparse
+from collections import Counter
 import hashlib
 import json
 import os
@@ -11,7 +12,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
-# Each directory is run in full, including future cases in its targets.
+# These owned areas additionally reject conditional skips; CTest itself runs globally.
 SUITES = {
     'host/settings_controls': ['BookSyncSettingsControlsTest'],
     'host/settings_security': ['BookSyncSettingsSecurityTest'],
@@ -46,7 +47,7 @@ EXTRA_SUITES = [
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--build-dir', type=Path, default=ROOT / 'build/booksync-c4')
+    parser.add_argument('--build-dir', type=Path, default=ROOT / 'build/host')
     parser.add_argument('--jobs', type=int, default=min(4, os.cpu_count() or 1))
     args = parser.parse_args()
     build = (ROOT / args.build_dir).resolve()
@@ -54,7 +55,9 @@ def main():
     logs.mkdir(parents=True, exist_ok=True)
     results = []
     test_env = dict(os.environ)
-    for setting in ('GTEST_FILTER', 'GTEST_TOTAL_SHARDS', 'GTEST_SHARD_INDEX'):
+    for setting in ('GTEST_FILTER', 'GTEST_TOTAL_SHARDS', 'GTEST_SHARD_INDEX',
+                    'CTEST_TEST_INCLUDE_REGEX', 'CTEST_TEST_EXCLUDE_REGEX',
+                    'CTEST_LABELS_INCLUDE_REGEX', 'CTEST_LABELS_EXCLUDE_REGEX'):
         test_env.pop(setting, None)
 
     def run(name, command):
@@ -77,60 +80,71 @@ def main():
                                   '-DCMAKE_BUILD_TYPE=Release', '-DPython3_EXECUTABLE=' + sys.executable])
     if configure['exit_code']:
         return 1
-    targets = [target for suite in SUITES.values() for target in suite]
-    built = run('build', ['cmake', '--build', str(build), '--parallel', str(args.jobs), '--target', *targets])
+    # main.cpp and shared retained files have consumers outside the C4 directories.
+    # Build the default ALL target and run CTest at its root; never select a subset.
+    built = run('build', ['cmake', '--build', str(build), '--parallel', str(args.jobs)])
     if built['exit_code']:
         return 1
-    count = 0
-    for directory in SUITES:
-        name = directory.replace('/', '-')
-        test_dir = build / directory
-        inventory = subprocess.run(['ctest', '--test-dir', str(test_dir), '--show-only=json-v1'],
-                                   cwd=ROOT, env=test_env, text=True, capture_output=True, check=True)
-        registered = json.loads(inventory.stdout)['tests']
-        planned = {test['name'] for test in registered}
-        # Cached CMake discovery must not hide cases from a formerly filtered
-        # run. Compare its commands with each actual executable's full list.
-        discovery_complete = True
-        if 'gtest_discover_tests' in (ROOT / 'test' / directory / 'CMakeLists.txt').read_text():
-            executable_cases = set()
-            for target in SUITES[directory]:
-                listing = subprocess.run([str(test_dir / target), '--gtest_list_tests'],
-                                         cwd=ROOT, env=test_env, text=True, capture_output=True, check=True)
-                suite = ''
-                for line in listing.stdout.splitlines():
-                    label = line.split('#', 1)[0].strip()
-                    if not line.startswith(' ') and label.endswith('.'):
-                        suite = label
-                    elif line.startswith('  ') and label:
-                        executable_cases.add(suite + label)
-            filters = {arg.split('=', 1)[1] for test in registered for arg in test['command']
-                       if arg.startswith('--gtest_filter=')}
-            discovery_complete = filters == executable_cases
-        junit = logs / (name + '.xml')
-        record = run(name, ['ctest', '--test-dir', str(test_dir), '--output-on-failure',
-                            '--no-tests=error', '--output-junit', str(junit)])
-        cases = list(ET.parse(junit).getroot().iter('testcase')) if junit.exists() else []
-        actual = {case.attrib['name'] for case in cases}
-        skipped = [case.attrib['name'] for case in cases if case.find('skipped') is not None]
-        complete = (discovery_complete and bool(planned) and actual == planned
-                    and len(cases) == len(planned) and not skipped)
-        record.update(test_count=len(cases), registered_count=len(planned), skipped=skipped,
-                      complete=complete)
-        if not complete:
-            record['exit_code'] = record['exit_code'] or 1
-            print(f'{name}: incomplete or skipped cases; expected={sorted(planned)}, actual={sorted(actual)}', flush=True)
-        count += len(cases)
-        print(f"{name}: {len(cases)} cases, exit {record['exit_code']}", flush=True)
+    inventory = subprocess.run(['ctest', '--test-dir', str(build), '--show-only=json-v1'],
+                               cwd=ROOT, env=test_env, text=True, capture_output=True, check=True)
+    (logs / 'ctest-inventory.json').write_text(inventory.stdout)
+    registered = json.loads(inventory.stdout)['tests']
+    planned = Counter(test['name'] for test in registered)
+    assert 'SleepChargeOverlayRegression' in planned
+    # Check every GTest executable against its unfiltered discovery, including
+    # retained/shared targets; cached focused discovery must not hide cases.
+    executable_filters = {}
+    owned_names = set()
+    for test in registered:
+        command = test['command']
+        for arg in command:
+            if arg.startswith('--gtest_filter='):
+                executable_filters.setdefault(command[0], set()).add(arg.split('=', 1)[1])
+        properties = {prop['name']: prop['value'] for prop in test['properties']}
+        working = Path(properties.get('WORKING_DIRECTORY', build))
+        directory = working.relative_to(build).as_posix() if working.is_relative_to(build) else None
+        if directory in SUITES:
+            owned_names.add(test['name'])
+    mismatches = {}
+    for executable, filters in executable_filters.items():
+        listing = subprocess.run([executable, '--gtest_list_tests'], cwd=ROOT, env=test_env,
+                                 text=True, capture_output=True, check=True)
+        suite = ''
+        cases = set()
+        for line in listing.stdout.splitlines():
+            label = line.split('#', 1)[0].strip()
+            if not line.startswith(' ') and label.endswith('.'):
+                suite = label
+            elif line.startswith('  ') and label:
+                cases.add(suite + label)
+        if filters != cases:
+            mismatches[executable] = {'missing': sorted(cases - filters),
+                                      'extra': sorted(filters - cases)}
+    (logs / 'discovery.json').write_text(json.dumps(mismatches, indent=2) + '\n')
+    junit = logs / 'host-all.xml'
+    record = run('host-all', ['ctest', '--test-dir', str(build), '--output-on-failure',
+                               '--no-tests=error', '--output-junit', str(junit)])
+    cases = list(ET.parse(junit).getroot().iter('testcase')) if junit.exists() else []
+    actual = Counter(case.attrib['name'] for case in cases)
+    skipped = [case.attrib['name'] for case in cases if case.find('skipped') is not None]
+    owned_skipped = sorted(owned_names.intersection(skipped))
+    complete = bool(planned) and actual == planned and not mismatches and not owned_skipped
+    record.update(test_count=len(cases), registered_count=len(registered), skipped=skipped,
+                  owned_skipped=owned_skipped, complete=complete)
+    if not complete:
+        record['exit_code'] = record['exit_code'] or 1
+        print('Incomplete discovery/execution or skipped owned cases; inspect inventory, discovery and JUnit.', flush=True)
+    count = len(cases)
+    print(f"All host CTest: {count} entries; {len(skipped)} conditional skips; exit {record['exit_code']}", flush=True)
     failures = [record['name'] for record in results if record['exit_code']]
     extra_names = {Path(script).stem for script in EXTRA_SUITES}
     python_cases = sum(record['python_cases'] for record in results if record['name'] in extra_names)
     summary = {'head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
                'runner_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-               'ctest_cases': count, 'python_cases': python_cases, 'targets': targets, 'results': results,
+               'ctest_cases': count, 'python_cases': python_cases, 'gtest_executables': len(executable_filters), 'conditional_skips': skipped, 'results': results,
                'failures': failures, 'passed': not failures}
     (logs / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
-    print(f'C4 complete host suite: {count} CTest cases; {python_cases} Python cases in {len(EXTRA_SUITES)} additional complete suites; failures={failures}', flush=True)
+    print(f'Complete root host suite: {count} CTest cases; {python_cases} Python cases in {len(EXTRA_SUITES)} additional complete suites; failures={failures}', flush=True)
     return bool(failures)
 
 

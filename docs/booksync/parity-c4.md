@@ -81,12 +81,18 @@ a C++20 compiler, CMake and CTest with `--output-junit` support:
 python3 tools/test/test-booksync-c4.py
 ```
 
-This configures and builds all 23 C4/dependency targets, then runs every registered
-case in all 15 suite directories: settings/controller, security, card ownership,
-font assets, reader tools, dictionary/DictZip/layout/history, language cache,
-calibration, light schedule, input release, action buttons and the complete
-Continue widget/grid target. It explicitly runs each guard below independently,
-plus the complete font subset/weight, shared-table, compact-metric decoder,
+This configures the root `build/host`, builds **every** default host target and
+runs **every** registered CTest entry from the root, including shared retained
+regressions and all `src/main.cpp` consumers such as `SleepChargeOverlayRegression`.
+It does not select tests by C4 directory, name, label or case filter:
+
+```sh
+cmake -S test -B build/host
+cmake --build build/host --parallel 4
+ctest --test-dir build/host --output-on-failure
+```
+
+The command also runs all three independent guards and the complete font,
 presentation-geometry and upstream-port suites:
 
 ```sh
@@ -96,16 +102,26 @@ python3 tools/test/test-library-contract.py
 ```
 
 All three guards must pass with zero errors. They run before the CMake steps,
-so a host dependency failure cannot suppress them. No case filter or shard is retained; each GTest executable's unfiltered
-list is checked against CTest discovery, and skipped or missing cases fail.
-All suites run even if an earlier test suite fails. Logs, JUnit reports and the
-machine-readable count/result summary are written under
-`build/booksync-c4/c4-full-suite/` (use `--build-dir` to select another build tree).
+so a host dependency failure cannot suppress them. Inherited GTest filters,
+shards and CTest regex filters are cleared. Every registered GTest executable's
+unfiltered list is checked against CTest discovery, and the complete root JUnit
+inventory must equal the planned entries. Conditional skips in retained tests
+are reported explicitly; skipped cases in the owned C4 areas still fail the
+command. No test is removed, disabled or excluded.
+
+Logs, full command inventory, discovery checks, JUnit and the result summary are
+written under `build/host/c4-full-suite/` (`--build-dir` selects another build tree).
 
 The all-source translation fixture checks every key and locale in batches bounded
 by the production catalog capacity; the oversized-schema negative control keeps
 the production capacity guard enforced. No unused translation is dropped from
 this runtime coverage.
+The date-formatting target generates keys from its own date/I18n consumers,
+retaining every month/format assertion and every locale while respecting the
+unchanged catalog bound. Its per-locale YAML fixture copies metadata and exactly
+the generated schema keys, preserving values and the unknown-key guard.
+The asset-download target uses the production stripped key set and tracks its
+source dependencies; all installer assertions remain unchanged.
 
 Language prefix generation, allocation and integration tests preserve schema
 hashes and byte-identical SD language caches. UI guard tests retain isolated
