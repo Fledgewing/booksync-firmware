@@ -90,3 +90,13 @@
 #else
 #define CROSSINK_APP_CAP_DUST_HISTORY 0
 #endif
+
+// F42 cached sleep scenes are approved for X4 Pro/Classic only. X3/C3
+// keeps the native sleep implementation, including its existing fallbacks.
+#if (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) || \
+    (defined(FREEINK_DEVICE_X4CLASSIC) && FREEINK_DEVICE_X4CLASSIC) || \
+    defined(SIMULATOR_DEVICE_X4_PRO) || defined(SIMULATOR_DEVICE_X4_CLASSIC)
+#define CROSSINK_APP_CAP_BOOKSYNC_SLEEP 1
+#else
+#define CROSSINK_APP_CAP_BOOKSYNC_SLEEP 0
+#endif

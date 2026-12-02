@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- X4 Pro and Classic prepare Cover sleep artwork when opening a book, then use only that saved artwork at sleep, with the native default when it is missing or damaged; X3 keeps native sleep.
+
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.

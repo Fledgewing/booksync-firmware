@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""F42 native scene previews and missing-cover error path; no device/network use.
+
+The synthetic artwork PNGs are cover assets extracted from the approved gallery,
+not screenshots of native UI. Optional/recommended scenes remain explicitly
+blocked for production until the missing persisted preference/source ports exist.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+PROFILES = ('x4-pro-simulator', 'x4-classic-simulator', 'simulator-X3')
+SCENES = ('current', 'recommended', 'missing', 'fallback', 'bar', 'two-line', 'top', 'bottom', 'left', 'right')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('profile', choices=PROFILES)
+    parser.add_argument('--out', type=Path)
+    args = parser.parse_args()
+    out = (args.out or ROOT / 'reports' / args.profile / 'sleep-scenes').resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    program = ROOT / '.pio/build' / args.profile / 'program'
+    with tempfile.TemporaryDirectory(prefix='f42-scenes-') as directory:
+        sd = Path(directory) / 'fs_'
+        sd.mkdir()
+        for scene in SCENES:
+            if scene in ('missing', 'fallback'):
+                continue
+            asset = scene if scene in ('bar', 'two-line') else 'current'
+            # A native 1-bit cover image exercises the cached-BMP path, including
+            # decoders absent from generic simulator mock renderers.
+            with Image.open(ROOT / 'test/fixtures/f42' / f'art-{asset}.png') as source:
+                source.convert('1').save(sd / f'art-{scene}.bmp')
+        environment = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
+                           CROSSPOINT_SIM_SD=str(sd), BOOKSYNC_SLEEP_CAPTURES=str(out))
+        run = subprocess.run([str(program)], cwd=directory, env=environment,
+                             text=True, capture_output=True, timeout=90)
+        (out / 'scenario.log').write_text(run.stdout + run.stderr)
+        if run.returncode or 'BookSync sleep scenes PASS' not in run.stdout + run.stderr:
+            raise SystemExit(f'F42 scene preview failed; see {out / "scenario.log"}')
+        # The actual missing-current Cover entry must never create cache data.
+        generated = list((sd / '.crosspoint').glob('epub_*/cover*.bmp'))
+        assert not generated, generated
+    names = ('x3',) if args.profile == 'simulator-X3' else (*SCENES, 'current-missing', 'current-entry', 'current-corrupt')
+    for name in names:
+        with Image.open(out / f'{name}.pgm') as image:
+            assert image.size == ((528, 792) if args.profile == 'simulator-X3' else (480, 800)), image.size
+            image.save(out / f'{name}.png')
+    if args.profile != 'simulator-X3':
+        for fallback in ('current-missing', 'current-corrupt'):
+            assert (out / 'fallback.pgm').read_bytes() == (out / f'{fallback}.pgm').read_bytes(), 'wrong native fallback'
+    (out / 'receipt.json').write_text(json.dumps(dict(
+        profile=args.profile, result='PASS', captures=list(names),
+        program_sha256=hashlib.sha256(program.read_bytes()).hexdigest(),
+        scope='native scene rendering; optional/recommended fixtures do not imply production reachability',
+        production_blocked=['recommendation cache/provider', 'persisted optional extras preferences'],
+        focus='none; no controls or Back target on sleep',
+        x3='native retained; extras compile out'), indent=2) + '\n')
+    print(f'F42 {args.profile}: {len(names)} native captures PASS')
+
+
+if __name__ == '__main__':
+    main()
