@@ -370,12 +370,29 @@ bool Source::native(storage::ScopeView scope, const storage::JournalEntry* entry
     ++count;
   }
   if (step != storage::JournalResult::NotFound || count != receipts.pending()) return false;
-  const bool ownEvent = lastEvent == id && lastToken == nativeToken;
+  FinishIntent intent;
+  if (entry && !Finish::decode(entry->payload, intent)) return false;
+  bool ownEvent = lastEvent == id && lastToken == nativeToken;
+  if (!ownEvent && entry && lastEvent > id && lastToken == nativeToken &&
+      (!write || desired == intent.desired.status)) {
+    // A held newer choice can be canceled back to this earlier pending one.
+    // Prove that exact restoration from F20, never just equal native flags.
+    if (!adapter_.localQueue(scope, work->paths)) return failure("restored choice scope");
+    storage::LifecycleJournal choices({work->paths[0].data(), work->paths[1].data(), work->paths[2].data()});
+    storage::JournalEntry canceled;
+    FinishIntent restored;
+    ownEvent =
+        choices.recover() == storage::JournalResult::Ok &&
+        choices.read(lastEvent, canceled, work->scratch.data(), work->scratch.size()) == storage::JournalResult::Ok &&
+        canceled.adapter == scope.server && canceled.owner == scope.account && canceled.document == entry->document &&
+        canceled.checkpoint == "BSFC1" && !canceled.attempting && Finish::decode(canceled.payload, restored) &&
+        restored.before.status == intent.desired.status;
+    if (!work->statePaths(proof, "status-native")) return failure("restored choice receipt");
+  }
   if (!write) return ownEvent;
   const bool completed = desired == ReadingStatus::Finished;
   const bool own = ownEvent && lastCompleted == completed;
-  FinishIntent intent;
-  if (entry && !Finish::decode(entry->payload, intent)) return false;
+  if (!own && lastEvent > id) return failure("superseded local choice");
   const uint64_t original = intent.undoOf ? intent.undoOf : id;
   const bool undo = entry && (intent.undoOf || entry->checkpoint == "BSFC1");
   const bool priorOwn = lastEvent == original && lastToken == nativeToken;

@@ -292,6 +292,23 @@ TEST_F(LiveBookStatusTest, UndoCannotClaimAnUnwritablePriorStatus) {
   EXPECT_EQ(engine.execute(request, scope.scopeTokens(), row).outcome, BookStatusOutcome::Stale);
   EXPECT_TRUE(http.calls.empty());
 }
+TEST_F(LiveBookStatusTest, UndoOfNewerChoiceStillDeliversTheRestoredEarlierIntent) {
+  bindLocal(false);
+  auto first = set();
+  ASSERT_EQ(first.outcome, BookStatusOutcome::Saved);
+  request.desired = ReadingStatus::WantToRead;
+  ++request.operation;
+  auto second = set();
+  ASSERT_EQ(second.outcome, BookStatusOutcome::Saved);
+  request.action = BookStatusAction::Undo;
+  request.token = second.token;
+  ++request.operation;
+  ASSERT_EQ(engine.execute(request, scope.scopeTokens(), row).outcome, BookStatusOutcome::Undone);
+  EXPECT_TRUE(BookReadingStats::load("/cache/book.epub").isCompleted);
+  drain();
+  EXPECT_EQ(http.status, "read");
+  EXPECT_TRUE(BookReadingStats::load("/cache/book.epub").isCompleted);
+}
 TEST_F(LiveBookStatusTest, RemoteOnlyBookUsesF20WithoutInventingANativePosition) {
   auto result = set();
   ASSERT_EQ(result.outcome, BookStatusOutcome::Saved);
