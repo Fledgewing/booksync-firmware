@@ -26,10 +26,10 @@ int textWidth(const GfxRenderer& r, int id, const char* label, EpdFontFamily::St
 // Record actual measured ink before clipping, so the simulator test detects
 // overflow instead of hiding it. This instrumentation is absent on devices.
 void record(const GfxRenderer& r, Rect box, int id, int x, int y, const char* label, EpdFontFamily::Style style,
-            int8_t spacing = 0) {
+            int8_t spacing = 0, bool reinforce = false) {
 #ifdef SIMULATOR
   const auto bounds = r.getTextVerticalBounds(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing);
-  const Rect ink{x, y + bounds.top, textWidth(r, id, label, style, spacing),
+  const Rect ink{x, y + bounds.top, textWidth(r, id, label, style, spacing) + int(reinforce),
                  bounds.bottom - bounds.top};
   if (geometrySink)
     geometrySink(ink, label,
@@ -39,17 +39,18 @@ void record(const GfxRenderer& r, Rect box, int id, int x, int y, const char* la
     if (FILE* f = std::fopen(path, "a")) {
       const auto ink = r.getTextVerticalBounds(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing);
       std::fprintf(f, "text %d %d %d %d %d %d %d %d\n", box.x, box.y, box.width, box.height, x, y + ink.top,
-                   textWidth(r, id, label, style, spacing), ink.bottom - ink.top);
+                   textWidth(r, id, label, style, spacing) + int(reinforce), ink.bottom - ink.top);
       std::fclose(f);
     }
   }
 #endif
 }
 void draw(const GfxRenderer& r, Rect box, int id, int x, int y, const char* label, EpdFontFamily::Style style,
-          bool black, int8_t spacing = 0) {
-  record(r, box, id, x, y, label, style, spacing);
+          bool black, int8_t spacing = 0, bool reinforce = false) {
+  record(r, box, id, x, y, label, style, spacing, reinforce);
   r.beginTextClip(box.x, box.y, box.width, box.height);
   r.drawTextCss(id, x, y, label, spacing, black, style);
+  if (reinforce) r.drawTextCss(id, x + 1, y, label, spacing, black, style);
   r.endTextClip();
 }
 unsigned prefix(const GfxRenderer& r, int id, const char* label, char (&out)[128], int width,
@@ -312,11 +313,10 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   int y = box.y + (box.height - (data->ascender - data->descender)) / 2;
   if (y + ink.top < box.y) y = box.y - ink.top;
   if (y + ink.bottom > box.y + box.height) y = box.y + box.height - ink.bottom;
-  draw(r, box, id, x, y, visible, style, black, spacing);
   // Pro primary labels need one pixel more ink than the retained bold face.
   // Reuse the same bounded glyph drawing; other roles and profiles keep their pixels.
-  if (f.touch && !black && (type == Type::Button || type == Type::SurfaceButton))
-    draw(r, box, id, x + 1, y, visible, style, black, spacing);
+  const bool reinforce = f.touch && !black && (type == Type::Button || type == Type::SurfaceButton);
+  draw(r, box, id, x, y, visible, style, black, spacing, reinforce);
 }
 static int layoutParagraph(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool paint) {
   const int id = roleFont(type, f), line = f.unit(lineHeight(type, f.textDevice));
