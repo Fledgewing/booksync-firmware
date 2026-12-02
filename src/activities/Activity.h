@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "ActivityManager.h"  // for using the ActivityManager singleton
@@ -130,6 +131,9 @@ class Activity {
   virtual bool handleShortcutAction(uint8_t) { return false; }
   virtual bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN) { return false; }
   virtual std::string getCurrentBookPath() const { return {}; }
+  // Closed-file guards query this between bounded hash reads. Compare borrowed
+  // paths rather than allocating a new string for every chunk.
+  virtual bool protectsBookPath(std::string_view) const { return false; }
   virtual std::string getCurrentBookTitle() const { return {}; }
   virtual bool getFrontlightPanelBookDetails(FrontlightPanelBookDetails&) { return false; }
   virtual bool isEpubReaderActivity() const { return false; }

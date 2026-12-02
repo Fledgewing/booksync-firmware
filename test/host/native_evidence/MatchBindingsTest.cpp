@@ -188,3 +188,42 @@ TEST_F(MatchBindingsTest, LocalCopyReceiptNeverClaimsARemoteLifecycleAcknowledge
   }
   EXPECT_TRUE(found);
 }
+
+TEST_F(MatchBindingsTest, FirstAcquisitionLinksWithoutAnExistingReceiptAndSurvivesRestart) {
+  MatchBindings bindings(scope, allowed, &admitted);
+  DownloadSpec spec;
+  std::strcpy(spec.server.data(), "server-a");
+  std::strcpy(spec.account.data(), "account-a");
+  std::strcpy(spec.book.data(), "7");
+  std::strcpy(spec.file.data(), "9");
+  std::strcpy(spec.path.data(), "/book.epub");
+  std::strcpy(spec.proof.data(), "0123456789abcdef0123456789abcdef");
+  spec.identity = source;
+  ASSERT_TRUE(bindings.acquired(spec, scratch.data(), scratch.size()));
+  ASSERT_TRUE(bindings.acquired(spec, scratch.data(), scratch.size()));
+  card.restart();
+  MatchBindings restored(scope, allowed, &admitted);
+  ASSERT_TRUE(restored.bind(row, record, scratch.data(), scratch.size()));
+  EXPECT_EQ(record.source, source);
+  EXPECT_STREQ(record.path.data(), "/book.epub");
+  spec.identity.edition.bytes[0]++;
+  EXPECT_FALSE(restored.acquired(spec, scratch.data(), scratch.size()));
+  EXPECT_EQ(card.handles, 0);
+}
+TEST_F(MatchBindingsTest, FirstAcquisitionCannotReplaceAnExistingBookAssociation) {
+  MatchBindings bindings(scope, allowed, &admitted);
+  ASSERT_TRUE(bindings.remember(entry, scratch.data(), scratch.size()));
+  DownloadSpec spec;
+  std::strcpy(spec.server.data(), "server-a");
+  std::strcpy(spec.account.data(), "account-a");
+  std::strcpy(spec.book.data(), "7");
+  std::strcpy(spec.file.data(), "10");
+  std::strcpy(spec.path.data(), "/book.epub");
+  std::strcpy(spec.proof.data(), "0123456789abcdef0123456789abcdef");
+  spec.identity = source;
+  const auto before = card.files;
+  EXPECT_FALSE(bindings.acquired(spec, scratch.data(), scratch.size()));
+  EXPECT_EQ(card.files, before);
+  admitted = false;
+  EXPECT_FALSE(bindings.acquired(spec, scratch.data(), scratch.size()));
+}

@@ -46,3 +46,8 @@ target_include_directories(BookSyncPersonalLibraryTest PRIVATE ${REPO_ROOT}/incl
 target_compile_definitions(BookSyncPersonalLibraryTest PRIVATE CROSSINK_APP_CAP_TOUCH=0 CROSSINK_APP_CAP_USB_DRIVE=1)
 # Source properties are directory-scoped; retain FilePublish fault injection.
 set_source_files_properties(${REPO_ROOT}/src/booksync/services/Library.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
+
+# These targets reuse Index's real Library sources and must inherit its native
+# host seams as well; retained cover code remains compiled on both profiles.
+get_target_property(detail_index_includes BookSyncIndexTest INCLUDE_DIRECTORIES)
+target_include_directories(BookSyncPersonalLibraryTest BEFORE PRIVATE ${detail_index_includes})

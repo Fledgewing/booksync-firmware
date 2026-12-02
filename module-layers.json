@@ -6534,11 +6534,12 @@
         "cstdint",
         "memory",
         "string",
+        "string_view",
         "util/QuickLockTrigger.h",
         "util/ScreenshotInfo.h",
         "utility"
       ],
-      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. C1 carries #114 foreground lease ownership across child activities. Reuses PR #114 activity network leases and PR #112 Home Settings/Sync entry; both simulator probes remain ordered before ordinary smoke tests.",
+      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. C1 carries #114 foreground lease ownership across child activities. Reuses PR #114 activity network leases and PR #112 Home Settings/Sync entry; both simulator probes remain ordered before ordinary smoke tests. Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
       "role": "retained-runtime"
     },
     "src/activities/ActivityManager.cpp": {
@@ -6599,7 +6600,7 @@
         "util/SwipeAdjustment.h",
         "util/TwoFingerSwipe.h"
       ],
-      "rationale": "F04 owns boot/Home routing and offline Home regression coverage; F05 retires native writers while retaining local capture; F06 retains isolated publication probes. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. R1 publishes already established clock provenance before foreground work; no I/O or draw is introduced. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. C5 declared recovery system bridge captures scalar reset evidence, gates foreground local work, and selects temporary default Home/built-in fonts without writing saved values or security. Retired native trim: The central native OPDS flag guards only the retired store release; the direct native Settings escape is unchanged. Combined 0.12: reviewed union of feature lifecycle, progress/completion, About/sleep/trim and packet-memory dependencies.",
+      "rationale": "F04 owns boot/Home routing and offline Home regression coverage; F05 retires native writers while retaining local capture; F06 retains isolated publication probes. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. R1 publishes already established clock provenance before foreground work; no I/O or draw is introduced. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. C5 declared recovery system bridge captures scalar reset evidence, gates foreground local work, and selects temporary default Home/built-in fonts without writing saved values or security. Retired native trim: The central native OPDS flag guards only the retired store release; the direct native Settings escape is unchanged. Combined 0.12: reviewed union of feature lifecycle, progress/completion, About/sleep/trim and packet-memory dependencies. Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
       "role": "retained-runtime"
     },
     "src/activities/ActivityManager.h": {
@@ -6615,6 +6616,7 @@
         "freertos/task.h",
         "memory",
         "string",
+        "string_view",
         "util/QuickLockTrigger.h",
         "util/ScreenshotInfo.h",
         "vector"
@@ -8407,7 +8409,7 @@
         "string",
         "sync/SyncPending.h"
       ],
-      "rationale": "F09 declared engine bridge: local observations only on the main task outside paint; native navigation, timing and persistence formats remain owned by CrossInk. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. F42 forces only the sleep-time two-slot raw native progress refresh after debounce flush; normal loop deduplication and native file behavior remain unchanged. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
+      "rationale": "Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
       "role": "retained-reader"
     },
     "src/activities/reader/EpubReaderBookmarkListActivity.cpp": {
@@ -9051,7 +9053,7 @@
         "activities/home/FileBrowserActivity.h",
         "memory"
       ],
-      "rationale": "Pinned reader behavior; exact native include edges retained for F09 bridge review.",
+      "rationale": "Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
       "role": "retained-reader"
     },
     "src/activities/reader/ReaderButtonShortcuts.h": {
@@ -9412,7 +9414,7 @@
         "optional",
         "vector"
       ],
-      "rationale": "F09 declared engine bridge: local observations only on the main task outside paint; native navigation, timing and persistence formats remain owned by CrossInk. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. F42 forces only the sleep-time two-slot raw native progress refresh after debounce flush; normal loop deduplication and native file behavior remain unchanged. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
+      "rationale": "Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
       "role": "retained-reader"
     },
     "src/activities/reader/WordRef.h": {
@@ -9488,7 +9490,7 @@
         "sync/SyncPending.h",
         "utility"
       ],
-      "rationale": "F09 declared engine bridge: local observations only on the main task outside paint; native navigation, timing and persistence formats remain owned by CrossInk. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. F42 forces only the sleep-time two-slot raw native progress refresh after debounce flush; normal loop deduplication and native file behavior remain unchanged. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
+      "rationale": "Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
       "role": "retained-reader"
     },
     "src/activities/reader/XtcReaderChapterSelectionActivity.cpp": {
@@ -10846,6 +10848,22 @@
       "rationale": "Bounded Library-facing measured battery publication and approved card.",
       "role": "interface"
     },
+    "src/booksync/interface/BookRemoval.h": {
+      "includes": [
+        "Delivery.h",
+        "Models.h"
+      ],
+      "rationale": "Library-owned removal intent and cached token result; serialized payload-only F07 transaction with exact closed-file proof, retained sidecars, restart recovery and bounded Undo.",
+      "role": "interface"
+    },
+    "src/booksync/interface/BookStatus.h": {
+      "includes": [
+        "Delivery.h",
+        "Models.h"
+      ],
+      "rationale": "Bounded arbitrary-book status/Undo intent and result; stable persisted F20 enum values, no paths or adapter handles.",
+      "role": "interface"
+    },
     "src/booksync/interface/BoundedText.h": {
       "rationale": "Bounded UTF-8 validation over a concrete string_view value; no opaque pointer API or native dependency.",
       "role": "interface"
@@ -11004,6 +11022,8 @@
         "booksync/interface/AccountView.h",
         "booksync/interface/Achievements.h",
         "booksync/interface/BatteryWidget.h",
+        "booksync/interface/BookRemoval.h",
+        "booksync/interface/BookStatus.h",
         "booksync/interface/Buddy.h",
         "booksync/interface/CardControls.h",
         "booksync/interface/CatalogView.h",
@@ -11392,10 +11412,25 @@
       "role": "server"
     },
     "src/booksync/server/bookorbit/AnnotationLocator.cpp": {
+      "includes": [
+        "AnnotationLocator.h",
+        "ChapterTextAnchor.h",
+        "Logging.h",
+        "Memory.h",
+        "cstring"
+      ],
       "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/AnnotationLocator.h": {
+      "includes": [
+        "BookmarkStore.h",
+        "ClippingStore.h",
+        "activities/reader/ProgressRecord.h",
+        "array",
+        "memory",
+        "string_view"
+      ],
       "rationale": "F46 worker-owned native annotation provider; full scoped producer claims and replicas, closed native-file admission, bounded streamed inventory and restart-safe projection.",
       "role": "server"
     },
@@ -11475,6 +11510,37 @@
       "rationale": "0.12 private read-only sweep, per-run fetch memo and credential-scoped durable rejection behind the Library adapter; borrows the sole F17 token and admitted TLS session, no outgoing Finish proof or synthetic lifecycle acknowledgement.",
       "role": "server"
     },
+    "src/booksync/server/bookorbit/BookAuthority.cpp": {
+      "includes": [
+        "BookAuthority.h",
+        "Logging.h",
+        "booksync/services/BookFileAccess.h",
+        "booksync/storage/SourceFile.h",
+        "cstdio",
+        "cstring"
+      ],
+      "rationale": "Private scoped alias authority uses existing F07/F06 publication; immutable complete scope/alias are checked before identity adoption.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/BookAuthority.h": {
+      "includes": [
+        "booksync/storage/Identity.h",
+        "booksync/storage/LifecycleJournal.h"
+      ],
+      "rationale": "Private scoped alias authority shares independent Book UUIDs between status and acquisition before an edition exists; routing hash is never identity.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/BookStatusFactory.cpp": {
+      "includes": [
+        "AnnotationLocator.h",
+        "LiveBookStatus.h",
+        "Logging.h",
+        "Memory.h",
+        "booksync/services/BookFileAccess.h"
+      ],
+      "rationale": "Plugin composition binds the existing exact EPUB annotation mapper for closed native positions; private caches preserve native sidecars.",
+      "role": "server"
+    },
     "src/booksync/server/bookorbit/Catalog.cpp": {
       "includes": [
         "Catalog.h",
@@ -11500,15 +11566,28 @@
       "role": "server"
     },
     "src/booksync/server/bookorbit/Download.cpp": {
+      "includes": [
+        "Download.h",
+        "Logging.h",
+        "algorithm",
+        "cstring",
+        "limits",
+        "mbedtls/md5.h",
+        "openssl/md5.h"
+      ],
       "rationale": "F23 verified resumable single-worker downloads: immutable public status, neutral selection/source, F11 admission and durable same-path staging; protocol resolution stays private to the adapter.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/Download.h": {
+      "includes": [
+        "booksync/services/DownloadSource.h"
+      ],
       "rationale": "F23 verified resumable single-worker downloads: immutable public status, neutral selection/source, F11 admission and durable same-path staging; protocol resolution stays private to the adapter.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/Factory.cpp": {
       "includes": [
+        "LiveBookStatus.h",
         "LiveSync.h"
       ],
       "rationale": "F15 adapter-private auth wiring; default transport advertises no auth capability until authorized plugin transport is integrated. No credential store or attestation emulation.",
@@ -11534,10 +11613,18 @@
       "role": "server"
     },
     "src/booksync/server/bookorbit/LifecycleFinish.cpp": {
+      "includes": [
+        "LifecycleFinish.h",
+        "Logging.h",
+        "cstring"
+      ],
       "rationale": "F46c1 private F20 operation adapter: guarded typed endpoint writes, durable known-result checkpoint before acknowledgement, account/source admission and no replay of uncertain mutations. Physical budget root has no startup caller.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/LifecycleFinish.h": {
+      "includes": [
+        "PhaseHttp.h"
+      ],
       "rationale": "F46c1 private F20 operation adapter: guarded typed endpoint writes, durable known-result checkpoint before acknowledgement, account/source admission and no replay of uncertain mutations. Physical budget root has no startup caller.",
       "role": "server"
     },
@@ -11600,20 +11687,53 @@
         "Catalog.h",
         "array",
         "booksync/services/AchievementSummary.h",
+        "booksync/services/BookStatus.h",
         "booksync/services/ServerAdapter.h",
         "memory"
       ],
       "rationale": "F46a private retained connector ownership and admitted bounded HTTP spooling behind the neutral adapter factory; catalog normalization reuses F16; no UI or scheduling. The allocation-free borrowed-port wrapper stops the entire admitted run on rejected authentication or throttling; protocol status stays private.",
       "role": "server"
     },
+    "src/booksync/server/bookorbit/LiveBookStatus.cpp": {
+      "includes": [
+        "BookAuthority.h",
+        "LifecycleFinish.h",
+        "LiveBookStatus.h",
+        "Logging.h",
+        "MatchBindings.h",
+        "Memory.h",
+        "NativeStateStore.h",
+        "SyncScopes.h",
+        "activities/reader/BookReadingStats.h",
+        "booksync/services/BookFileAccess.h",
+        "booksync/system/NetworkPhase.h",
+        "cstdio",
+        "cstring",
+        "sync/BookSyncFile.h"
+      ],
+      "rationale": "Concrete plugin resolution and F20 status producer/delivery: exact account binding, real saved native position, existing guarded status transport, and native completion apply.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/LiveBookStatus.h": {
+      "includes": [
+        "LiveAdapter.h",
+        "PhaseHttp.h",
+        "activities/reader/ProgressRecord.h"
+      ],
+      "rationale": "Plugin-private book proof, closed native position and F20 phase composition; server routes and wire identity remain behind neutral Library ports.",
+      "role": "server"
+    },
     "src/booksync/server/bookorbit/LiveCopies.cpp": {
       "includes": [
+        "BookAuthority.h",
         "Download.h",
         "KOReaderDocumentId.h",
         "LiveCopies.h",
         "Logging.h",
         "MatchBindings.h",
         "Memory.h",
+        "SyncScopes.h",
+        "booksync/services/BookFileAccess.h",
         "booksync/storage/ProjectionStore.h",
         "booksync/system/NetworkPhase.h",
         "cstdio",
@@ -11651,6 +11771,7 @@
       "includes": [
         "AnnotationNativeSD.h",
         "KOReaderDocumentId.h",
+        "LiveBookStatus.h",
         "LiveSync.h",
         "Logging.h",
         "MatchBindings.h",
@@ -11689,6 +11810,7 @@
     "src/booksync/server/bookorbit/LiveSyncPhases.cpp": {
       "includes": [
         "AnnotationNativeSD.h",
+        "LiveBookStatus.h",
         "LiveSync.h",
         "Logging.h",
         "Memory.h",
@@ -11994,6 +12116,25 @@
       "rationale": "F40w normalized saved account award facts; explicit absent, zero, off, unsupported and failed states with no protocol or transport access.",
       "role": "services"
     },
+    "src/booksync/services/Acquisition.cpp": {
+      "includes": [
+        "Acquisition.h"
+      ],
+      "rationale": "Library first-acquisition intent, bounded cross-worker publication and owner-isolated cancellation; reuses the existing serial network worker and DownloadJobs, without server protocol access.",
+      "role": "services"
+    },
+    "src/booksync/services/Acquisition.h": {
+      "includes": [
+        "array",
+        "atomic",
+        "booksync/interface/CatalogView.h",
+        "booksync/interface/Commands.h",
+        "booksync/interface/Delivery.h",
+        "booksync/interface/Downloads.h"
+      ],
+      "rationale": "Library first-acquisition intent, bounded cross-worker publication and owner-isolated cancellation; reuses the existing serial network worker and DownloadJobs, without server protocol access.",
+      "role": "services"
+    },
     "src/booksync/services/AuthAdapter.h": {
       "includes": [
         "cstddef",
@@ -12058,6 +12199,59 @@
         "widgets/Battery.h"
       ],
       "rationale": "Bounded Library-facing measured battery publication and approved card.",
+      "role": "services"
+    },
+    "src/booksync/services/BookFileAccess.cpp": {
+      "includes": [
+        "BookFileAccess.h"
+      ],
+      "rationale": "Bounded borrowed callbacks installed by system composition; no file or network work in cached getters.",
+      "role": "services"
+    },
+    "src/booksync/services/BookFileAccess.h": {
+      "includes": [
+        "cstddef",
+        "cstdint"
+      ],
+      "rationale": "Neutral main-loop file protection, independent entropy and trusted observation-time ports shared by book producers; no platform API or UI policy.",
+      "role": "services"
+    },
+    "src/booksync/services/BookRemoval.cpp": {
+      "includes": [
+        "BookFileAccess.h",
+        "BookRemoval.h",
+        "Logging.h",
+        "Memory.h",
+        "cstdio",
+        "cstring"
+      ],
+      "rationale": "Library-owned removal intent and cached token result; serialized payload-only F07 transaction with exact closed-file proof, retained sidecars, restart recovery and bounded Undo.",
+      "role": "services"
+    },
+    "src/booksync/services/BookRemoval.h": {
+      "includes": [
+        "booksync/interface/BookRemoval.h",
+        "booksync/storage/LifecycleJournal.h",
+        "booksync/storage/SourceFile.h"
+      ],
+      "rationale": "Library-owned removal intent and cached token result; serialized payload-only F07 transaction with exact closed-file proof, retained sidecars, restart recovery and bounded Undo.",
+      "role": "services"
+    },
+    "src/booksync/services/BookStatus.cpp": {
+      "includes": [
+        "BookStatus.h",
+        "Logging.h"
+      ],
+      "rationale": "Library-owned F20 local admission, held Undo and stale foreground tokens; reuses the lifecycle journal and sole sync owner.",
+      "role": "services"
+    },
+    "src/booksync/services/BookStatus.h": {
+      "includes": [
+        "Finish.h",
+        "booksync/interface/BookStatus.h",
+        "booksync/services/CatalogSource.h"
+      ],
+      "rationale": "Library-owned F20 local admission, held Undo and stale foreground tokens; borrows neutral private resolution and native apply ports.",
       "role": "services"
     },
     "src/booksync/services/CardControls.cpp": {
@@ -12346,7 +12540,8 @@
     },
     "src/booksync/services/Finish.h": {
       "includes": [
-        "ServerAdapter.h"
+        "ServerAdapter.h",
+        "booksync/interface/BookStatus.h"
       ],
       "rationale": "F20 bounded finish/status/rating journal, confirmed-position barrier and durable Undo receipts; only SyncOwner can deliver; no UI or protocol.",
       "role": "services"
@@ -12441,10 +12636,18 @@
     },
     "src/booksync/services/Library.cpp": {
       "includes": [
+        "AppCapabilities.h",
         "BatteryWorker.h",
+        "BitmapHelpers.h",
+        "BookFileAccess.h",
+        "BookRemoval.h",
+        "BookStatus.h",
         "Clock.h",
+        "CoverRaster.h",
         "DeviceBridge.h",
         "DustWorker.h",
+        "Epub.h",
+        "FsHelpers.h",
         "LayoutGeometry.h",
         "LocalLibrary.h",
         "Logging.h",
@@ -12478,6 +12681,7 @@
     },
     "src/booksync/services/LocalLibrary.h": {
       "includes": [
+        "booksync/interface/BookStatus.h",
         "booksync/interface/CardControls.h",
         "booksync/interface/Commands.h",
         "booksync/interface/Delivery.h",
@@ -12488,6 +12692,7 @@
         "booksync/interface/SettingsControls.h",
         "booksync/interface/SettingsSecurity.h",
         "booksync/interface/SyncWidget.h",
+        "booksync/services/Acquisition.h",
         "booksync/services/widgets/BookList.h",
         "booksync/services/widgets/Collections.h",
         "booksync/storage/Identity.h",
@@ -12956,6 +13161,7 @@
     },
     "src/booksync/services/ServerAdapter.h": {
       "includes": [
+        "Acquisition.h",
         "SyncWork.h",
         "booksync/interface/Capabilities.h",
         "booksync/interface/Commands.h",
@@ -14078,11 +14284,13 @@
         "WifiCredentialStore.h",
         "Worker.h",
         "activities/Activity.h",
+        "activities/ActivityManager.h",
         "activities/RenderLock.h",
         "atomic",
         "booksync/reader/Bridge.h",
         "booksync/reader/Completion.h",
         "booksync/services/Account.h",
+        "booksync/services/BookFileAccess.h",
         "booksync/services/Finish.h",
         "booksync/services/LocalLibrary.h",
         "booksync/services/OfflineLibrary.h",

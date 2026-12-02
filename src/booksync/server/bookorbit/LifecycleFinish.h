@@ -7,6 +7,7 @@ class FinishNative {
   virtual ~FinishNative() = default;
   // Exact account/source/position capture, closed-file proof and local intent
   // token must still be current. Never infer identity from the native path.
+  virtual bool resolve(std::string_view bytes, MatchCheckpoint& out) { return LifecycleMatch::decode(bytes, out); }
   virtual bool admits(const storage::JournalEntry&, const MatchCheckpoint&) = 0;
   // Idempotent durable closed-file writeback; preserve newer native choices.
   virtual bool apply(const storage::JournalEntry&, const FinishIntent&, const MatchCheckpoint&) = 0;

@@ -60,6 +60,15 @@ int main() {
   account.available = false;
   publishAccountView(account);
   assert(library.selectService({{9, 6}, 7}) == CommandStatus::Unsupported);
+  DownloadChoices downloadChoices;
+  library.readDownloadChoices({}, downloadChoices);
+  assert(downloadChoices.availability != Availability::Ready);
+  assert(library.connectForDownload({}) == CommandStatus::Unavailable);
+  assert(library.download({}, 0) == CommandStatus::Unavailable);
+  assert(!library.bookDownloadStatus({}).id);
+  assert(!library.downloadStatus(1).id);
+  assert(library.resumeDownload(1) == CommandStatus::Unavailable);
+  assert(library.cancelDownload(1) == CommandStatus::Unavailable);
   FakeLibrary fake;
   Home projected(fake);
   for (int paint = 0; paint < 4; ++paint) assert(projected.snapshot().canOpenLastBook);
@@ -99,7 +108,10 @@ int main() {
     assert(library.submit(Intent::Refresh) == CommandStatus::Unavailable);
     assert(library.submit(Intent::Sync) == CommandStatus::Unavailable);
     assert(library.snapshot().generation == 0);
-    assert(!defaultServerAdapter().capabilities().delivery);
+    // Capability presence is independent of saved credentials/connectivity.
+    // Advertising configured ports must perform no work during either boot.
+    assert(defaultServerAdapter().capabilities().delivery);
+    assert(defaultServerAdapter().capabilities().bookStatus);
   }
   publishUpgradeState(true, false, failNoticeCheckpoint);
   UpgradeNotice firstNotice(library);

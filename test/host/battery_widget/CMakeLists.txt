@@ -59,3 +59,8 @@ target_compile_definitions(BookSyncBatteryLibraryTest PRIVATE CROSSINK_APP_CAP_T
 # Source properties are directory-scoped; copying Index's source list does not
 # copy this policy. Keep FilePublish on its real host fault-injection branch.
 set_source_files_properties(${REPO_ROOT}/src/booksync/services/Library.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
+
+# These targets reuse Index's real Library sources and must inherit its native
+# host seams as well; retained cover code remains compiled on both profiles.
+get_target_property(detail_index_includes BookSyncIndexTest INCLUDE_DIRECTORIES)
+target_include_directories(BookSyncBatteryLibraryTest BEFORE PRIVATE ${detail_index_includes})

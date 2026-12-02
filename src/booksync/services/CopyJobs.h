@@ -23,8 +23,14 @@ class CopyJobs {
   storage::ScopeView scope() const { return jobs_.scope(); }
   __attribute__((noinline)) uint64_t start(const DownloadSpec&, const storage::BindingView*, size_t, DownloadSource&,
                                            DeliveryTicket);
+  uint64_t acquire(const DownloadSpec& spec, DownloadSource& source, DeliveryTicket owner) {
+    return jobs_.start(spec, source, owner);
+  }
+  void cancel(uint64_t id, DeliveryTicket owner) { jobs_.cancel(id, owner); }
   bool resume(uint64_t id, DownloadSource& source, DeliveryTicket current) { return jobs_.resume(id, source, current); }
   void tick(DeliveryTicket current) { jobs_.tick(current); }
+  const DownloadSpec& selection() const { return jobs_.record_.spec; }
+  bool firstAcquisition() const { return jobs_.record_.previous == storage::Revision{}; }
   bool busy() const { return jobs_.busy(); }
   DownloadStatus status(DeliveryTicket current) const { return jobs_.status(current); }
   DeliveryResult result(uint64_t id, DeliveryTicket current) const { return jobs_.result(id, current); }

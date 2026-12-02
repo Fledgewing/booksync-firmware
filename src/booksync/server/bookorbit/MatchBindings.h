@@ -12,16 +12,21 @@ namespace booksync::server {
 // A book with several local editions stays unresolved rather than choosing one.
 class MatchBindings final {
  public:
-  MatchBindings(storage::ScopeView scope, storage::SourceFile::Closed admitted, void* context)
-      : scope_(scope), admitted_(admitted), context_(context) {}
+  MatchBindings(storage::ScopeView scope, storage::SourceFile::Closed admitted, void* context,
+                bool (*closed)(void*, const char*) = nullptr)
+      : scope_(scope), admitted_(admitted), context_(context), closed_(closed) {}
   bool remember(const storage::JournalEntry& confirmed, char* scratch, size_t capacity);
   bool bind(const CatalogRow&, storage::IndexRecord&, char* scratch, size_t capacity, uint64_t* file = nullptr);
+  storage::MatchStatus retainedCopyClaim(const CatalogRow&, std::string_view file, DownloadSpec&, char*, size_t,
+                                         bool keepRevision = false);
   bool replaced(const DownloadSpec&, char* scratch, size_t capacity);
+  bool acquired(const DownloadSpec&, char* scratch, size_t capacity);
 
  private:
   storage::ScopeView scope_;
   storage::SourceFile::Closed admitted_;
   void* context_;
+  bool (*closed_)(void*, const char*);
   std::array<std::array<char, 128>, 3> paths_{};
   std::array<char, 1025> candidate_{};
   // Reused for every catalog row. The decoded full tuples exceed the small
@@ -31,6 +36,7 @@ class MatchBindings final {
     reader::OpenCapture opened{}, priorOpened{};
     storage::JournalEntry entry{};
   } workspace_;
+  bool link(const DownloadSpec&, char*, size_t, bool first);
   bool storeReceipt(const storage::JournalEntry&, char* scratch, size_t capacity, std::string_view document);
   bool route(std::string_view book);
   storage::SourcePaths sourcePaths_;

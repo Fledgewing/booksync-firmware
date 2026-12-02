@@ -1511,7 +1511,7 @@ BookReaderSettingsData loadBookReaderSettingsFile(const std::string& cachePath,
                                : version == PRE_PUBLISHER_FONTS_READER_SETTINGS_FILE_VERSION   ? (1U << 21) - 1
                                : version == PRE_TEXT_DARKNESS_READER_SETTINGS_FILE_VERSION     ? (1U << 22) - 1
                                : version == PRE_TWO_TONE_AA_READER_SETTINGS_FILE_VERSION       ? (1U << 23) - 1
-                               : version == PRE_RULED_LINES_READER_SETTINGS_FILE_VERSION       ? (1U << 24) - 1
+                               : version == PRE_RULED_LINES_READER_SETTINGS_FILE_VERSION ? (1U << 24) - 1
                                                                                          : ALL_READER_SETTING_OVERRIDES;
     ok = readU32(file, overrideMask) && (overrideMask & ~validMask) == 0;
     if (version == PRE_IMAGE_GRAYSCALE_READER_SETTINGS_FILE_VERSION) {
@@ -9006,7 +9006,8 @@ void EpubReaderActivity::observeBookSync(bool closed, bool refreshNative) {
     // Progress fallback may read cached spine sizes. Resolve only here on the
     // main loop, never in startDailyReadingInterval(), which rendering calls.
     if (booksyncCapture.needsPageLocation(sample.spine, sample.page, sample.pages)) {
-      const float fraction = sample.pages ? epub->calculateProgress(sample.spine, float(sample.page) / sample.pages) : 0;
+      const float fraction =
+          sample.pages ? epub->calculateProgress(sample.spine, float(sample.page) / sample.pages) : 0;
       booksyncCapture.locatePage(sample.spine, sample.page, sample.pages,
                                  static_cast<uint32_t>(std::clamp(fraction, 0.0f, 1.0f) * 10000), 10000,
                                  sample.sourceOffset, sample.hasSourceOffset);

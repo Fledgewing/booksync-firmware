@@ -9,12 +9,19 @@ class LiveCopies final : public LiveCopyCoordinator {
  public:
   LiveCopies();
   bool recover(DeliveryTicket) override;
+  bool recovered(storage::ScopeView, const CatalogRow&, DownloadStatus&, uint8_t&) const override;
+  bool reservesFile(const char*) const override;
+  bool claim(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) override;
+  bool resolve(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) override;
+  DownloadStatus acquire(LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, const AcquisitionRequest&,
+                         AcquisitionObserver) override;
   bool run(LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, storage::ScopeView,
            bool resumeOnly) override;
 
  private:
   CopyJobs jobs_;
   DeliveryTicket owner_{};
+  bool acquisition_ = false;
   bool ready_ = false, replaced_ = false;
 };
 }  // namespace booksync::server

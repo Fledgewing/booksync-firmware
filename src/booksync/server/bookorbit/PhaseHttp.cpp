@@ -624,6 +624,8 @@ std::string_view statusName(ReadingStatus status) {
       return "on_hold";
     case ReadingStatus::Abandoned:
       return "abandoned";
+    case ReadingStatus::WantToRead:
+      return "want_to_read";
     default:
       return {};
   }
@@ -634,7 +636,7 @@ bool statusValue(std::string_view text, ReadingStatus& out) {
     return true;
   }
   for (auto status : {ReadingStatus::Unread, ReadingStatus::Reading, ReadingStatus::Finished, ReadingStatus::OnHold,
-                      ReadingStatus::Abandoned}) {
+                      ReadingStatus::Abandoned, ReadingStatus::WantToRead, ReadingStatus::Rereading}) {
     if (statusName(status) == text) {
       out = status;
       return true;

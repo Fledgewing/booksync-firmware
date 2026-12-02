@@ -7,6 +7,7 @@
 #include "Auth.h"
 #include "Catalog.h"
 #include "booksync/services/AchievementSummary.h"
+#include "booksync/services/BookStatus.h"
 #include "booksync/services/ServerAdapter.h"
 
 namespace booksync::server {
@@ -123,6 +124,14 @@ class LiveCopyCoordinator {
  public:
   virtual ~LiveCopyCoordinator() = default;
   virtual bool recover(DeliveryTicket) = 0;
+  virtual bool recovered(storage::ScopeView, const CatalogRow&, DownloadStatus&, uint8_t&) const { return false; }
+  virtual bool reservesFile(const char*) const { return true; }
+  virtual bool claim(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) { return false; }
+  virtual bool resolve(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) { return false; }
+  virtual DownloadStatus acquire(LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&,
+                                 const AcquisitionRequest&, AcquisitionObserver) {
+    return {};
+  }
   virtual bool run(LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, storage::ScopeView,
                    bool resumeOnly) = 0;
 };
@@ -131,8 +140,10 @@ class LiveAdapter final : public ServerAdapter {
  public:
   using SyncRunner = SyncWorkResult (*)(LiveAdapter&, Account&, HttpPort&, const HttpLogin&, const SyncWorkRequest&,
                                         SyncPublication&);
+  using StatusFactory = std::unique_ptr<BookStatusSource> (*)(LiveAdapter&);
   using CopyFactory = std::unique_ptr<LiveCopyCoordinator> (*)();
-  explicit LiveAdapter(HttpPort& http, SyncRunner runner = nullptr, CopyFactory copies = nullptr);
+  explicit LiveAdapter(HttpPort& http, SyncRunner runner = nullptr, CopyFactory copies = nullptr,
+                       StatusFactory status = nullptr);
   ~LiveAdapter() override;
   const char* serviceLabel() const override { return "BookOrbit"; }
   AuthCapabilities authCapabilities() const override { return {true, true, true, true}; }
@@ -147,7 +158,11 @@ class LiveAdapter final : public ServerAdapter {
   void clearAuth() override { (void)revokeAccount(); }
   bool revokeAccount() override;
   AccountSignInAdapter* accountSignInAdapter(Account&) override;
-  Capabilities capabilities() const override { return {true, true, false}; }
+  Capabilities capabilities() const override {
+    Capabilities value{true, true, bool(copyFactory_ && runner_)};
+    value.bookStatus = statusFactory_ && runner_;
+    return value;
+  }
   Snapshot cachedSnapshot() const override { return {}; }
   ConnectionHealth connectionHealth(uint32_t owner) override;
   bool selectSyncSession(uint32_t owner) override;
@@ -156,16 +171,23 @@ class LiveAdapter final : public ServerAdapter {
   bool startMetadata(std::string_view device);
   bool requestAchievementSummary(uint32_t owner) override;
   bool cachedAchievementSummary(uint32_t, AchievementSummary&, uint64_t&, bool&) const override;
+  BookStatusSource* bookStatusSource() override;
+  bool localQueue(storage::ScopeView, std::array<std::array<char, 192>, 3>&) const;
   CatalogSource* catalogSource() override;
   AuthError sessionError() const override;
   bool recoverSyncCopies(DeliveryTicket) override;
+  bool recoveredDownload(storage::ScopeView, const CatalogRow&, DownloadStatus&, uint8_t&) const override;
+  bool copyProtected(const char*) const override;
+  bool localCopyClaim(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) override;
+  bool resolveCopy(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) override;
+  DownloadStatus acquire(Account&, const SyncWorkRequest&, const AcquisitionRequest&, AcquisitionObserver) override;
   SyncWorkResult synchronize(Account&, const SyncWorkRequest&, SyncPublication&) override;
   PhaseOutcome syncPhase(const SyncWriterToken& token, const PhaseRequest& request) override {
     return phaseCall_ ? phaseCall_(phaseContext_, token, request) : PhaseOutcome::Unavailable;
   }
-  // F20's wire handler is built, but Library has no native finish intent/apply
-  // port yet. Keep its existing interface explicitly off; no fabricated proof.
-  PhaseOutcome finishPhase(const SyncWriterToken&, const FinishRequest&) override { return PhaseOutcome::Unavailable; }
+  PhaseOutcome finishPhase(const SyncWriterToken& token, const FinishRequest& request) override {
+    return finishCall_ ? finishCall_(phaseContext_, token, request) : PhaseOutcome::Unavailable;
+  }
   CommandStatus deliver(const SyncWriterToken&, Intent) override { return CommandStatus::Unavailable; }
 
  private:
@@ -196,6 +218,8 @@ class LiveAdapter final : public ServerAdapter {
   friend SyncWorkResult runLiveSync(LiveAdapter&, Account&, HttpPort&, const HttpLogin&, const SyncWorkRequest&,
                                     SyncPublication&);
   friend class LiveSync;
+  StatusFactory statusFactory_;
+  std::unique_ptr<BookStatusSource> status_;
   std::unique_ptr<LiveCopyCoordinator> copies_;
   CopyFactory copyFactory_;
   SyncHttp http_;
@@ -209,6 +233,7 @@ class LiveAdapter final : public ServerAdapter {
   uint32_t nextOwner_ = 1;
   void* phaseContext_ = nullptr;
   PhaseOutcome (*phaseCall_)(void*, const SyncWriterToken&, const PhaseRequest&) = nullptr;
+  PhaseOutcome (*finishCall_)(void*, const SyncWriterToken&, const FinishRequest&) = nullptr;
   AuthReply stage(LoginKind, std::string_view, std::string_view, std::string_view, bool, std::string_view,
                   std::string_view);
   void finishAuth(bool);

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "ServerAdapter.h"
+#include "booksync/interface/BookStatus.h"
 
 namespace booksync {
 enum class SyncResult : uint8_t;
-enum class ReadingStatus : uint8_t { Unknown, Unread, Reading, Finished, OnHold, Abandoned, Rereading };
 struct FinishValues {
   ReadingStatus status = ReadingStatus::Unknown;
   bool ratingKnown = false;
@@ -13,7 +13,8 @@ struct FinishValues {
 struct FinishIntent {
   uint64_t position = 0, undoOf = 0;
   FinishValues before, desired;
-  std::string_view day;  // Empty when capture has no trustworthy date.
+  std::string_view day;   // Empty when capture has no trustworthy date.
+  bool bookOnly = false;  // V2: proven absence of a native position, never an invented one.
 };
 // Provider must prove this exact immutable account/document capture performed
 // outgoing position delivery in F18e. A successful fetch is not this proof.
@@ -34,6 +35,8 @@ class Finish final {
   storage::JournalResult enqueue(uint64_t position, std::string_view adapter, std::string_view account,
                                  std::string_view document, FinishValues before, FinishValues desired,
                                  std::string_view day, uint64_t& id);
+  storage::JournalResult enqueueBook(std::string_view adapter, std::string_view account, std::string_view document,
+                                     FinishValues before, FinishValues desired, std::string_view proof, uint64_t& id);
   storage::JournalResult undo(uint64_t id, std::string_view adapter, std::string_view account, uint64_t& undoId);
   static bool recognizes(std::string_view payload) { return payload.substr(0, 4) == "BSFI"; }
   static bool decode(std::string_view payload, FinishIntent& out);

@@ -1,5 +1,4 @@
 #pragma once
-
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
@@ -9,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "CrossPointSettings.h"
@@ -241,6 +241,7 @@ class ActivityManager {
   bool skipLoopDelay() const;
   uint8_t inputPollDelayMs() const;
   std::string getCurrentBookPath() const;
+  bool hasOpenBookPath(std::string_view path) const;
   ScreenshotInfo getScreenshotInfo() const;
 
   // If immediate is true, the update will be triggered immediately.

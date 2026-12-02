@@ -52,4 +52,7 @@ class ReaderActivity final : public Activity {
         keepWakeFrame(keepWakeFrame) {}
   void onEnter() override;
   bool isReaderActivity() const override { return true; }
+  bool protectsBookPath(std::string_view path) const override {
+    return !path.empty() && path == (currentBookPath.empty() ? initialBookPath : currentBookPath);
+  }
 };

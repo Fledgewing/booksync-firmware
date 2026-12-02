@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "booksync/interface/CardControls.h"
+#include "booksync/interface/BookStatus.h"
 #include "booksync/interface/Commands.h"
 #include "booksync/interface/Delivery.h"
 #include "booksync/interface/FontAssets.h"
@@ -14,6 +15,7 @@
 #include "booksync/interface/SettingsControls.h"
 #include "booksync/interface/SettingsSecurity.h"
 #include "booksync/interface/SyncWidget.h"
+#include "booksync/services/Acquisition.h"
 #include "booksync/services/widgets/BookList.h"
 #include "booksync/services/widgets/Collections.h"
 #include "booksync/storage/Identity.h"
@@ -60,6 +62,10 @@ struct SettingsControlAccess {
   void (*retire)(void*, uint64_t) = nullptr;
 };
 void bindSettingsControlAccess(SettingsControlAccess);
+struct CatalogRow;
+namespace storage {
+struct IndexRecord;
+}
 struct LibrarySyncPorts {
   void* context = nullptr;
   bool (*select)(void*, uint8_t) = nullptr;
@@ -73,6 +79,14 @@ void bindLibrarySync(LibrarySyncPorts);
 // borrows this function for cold intent setup only; no renderer/EPUB dependency.
 using NativeCoverRoot = std::string (*)(std::string_view);
 void bindNativeCoverRoot(NativeCoverRoot);
+void bindLibraryAcquisition(Acquisition*);
+bool libraryStatusHeld();
+void retireLibraryStatus(DeliveryTicket, uint64_t foreground);
+void retireLibraryRemoval(DeliveryTicket, uint64_t foreground);
+bool savedBookStatus(const CatalogRow&, ReadingStatus&);
+bool acquisitionSelection(BookKey, AcquisitionRequest&);
+bool resolveSavedCopy(BookKey, storage::IndexRecord&);
+void publishAcquisitionConnection(DeliveryTicket, bool);
 // Main-loop adoption only after worker join, with rendering excluded. This
 // recovers a stable scoped projection; paint reads cached values only.
 void publishSyncCatalog(storage::ScopeView, DeliveryTicket, bool online, uint64_t lastCheckUtc = 0,

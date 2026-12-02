@@ -8,19 +8,24 @@
 #include <cstdio>
 #include <cstring>
 
+#include "BookAuthority.h"
 #include "Download.h"
 #include "MatchBindings.h"
+#include "SyncScopes.h"
+#include "booksync/services/BookFileAccess.h"
 #include "booksync/storage/ProjectionStore.h"
 #include "booksync/system/NetworkPhase.h"
 namespace booksync::server {
 namespace {
 bool copyAdmitted(void*) { return networkAdmission().permitted(); }
+bool localIdle(void*) { return !networkAdmission().busy(); }
+bool localClosed(void*, const char* path) { return bookFileClosed(path); }
 bool closed(void*, const char*) { return !networkAdmission().isReading(); }
 uint64_t freeBytes(void*) {
   const auto total = Storage.totalBytes(), used = Storage.usedBytes();
   return total >= used ? total - used : 0;
 }
-bool link(void*, const DownloadSpec& spec) {
+bool link(void* raw, const DownloadSpec& spec) {
   auto binding = makeUniqueNoThrow<MatchBindings>(storage::ScopeView{spec.server.data(), spec.account.data()},
                                                   copyAdmitted, nullptr);
   auto scratch = makeUniqueNoThrow<char[]>(6000);
@@ -28,7 +33,8 @@ bool link(void*, const DownloadSpec& spec) {
     LOG_ERR("BSC", "Copy link workspace unavailable");
     return false;
   }
-  return binding->replaced(spec, scratch.get(), 6000);
+  return raw && *static_cast<bool*>(raw) ? binding->acquired(spec, scratch.get(), 6000)
+                                         : binding->replaced(spec, scratch.get(), 6000);
 }
 struct CopyPass final : DownloadTransport {
   LiveAdapter& adapter;
@@ -40,12 +46,19 @@ struct CopyPass final : DownloadTransport {
   DownloadSpec spec{};
   std::array<char, 6000> scratch{};
   bool opened = false;
+  DownloadError failure = DownloadError::Unavailable;
+  DownloadError error() const override { return failure; }
   __attribute__((noinline)) CopyPass(LiveAdapter& adapter, HttpPort& http, const HttpLogin& login,
                                      const SyncWorkRequest& request)
       : adapter(adapter), http(http), login(login), request(request) {}
   bool permitted() const { return request.permitted && request.permitted(); }
   bool resolve(const DownloadSpec& saved, DownloadTarget& target) override {
-    if (!permitted() || !adapter.startCatalog(request.device)) return false;
+    if (!permitted()) return false;
+    if (!adapter.startCatalog(request.device)) {
+      failure = adapter.sessionError() == AuthError::Unauthorized ? DownloadError::Authentication
+                                                                  : DownloadError::Unavailable;
+      return false;
+    }
     auto* source = adapter.catalogSource();
     bool found = false, complete = false;
     while (permitted()) {
@@ -54,7 +67,11 @@ struct CopyPass final : DownloadTransport {
         complete = true;
         break;
       }
-      if (step == CatalogStep::Error) break;
+      if (step == CatalogStep::Error) {
+        failure = source->error() == CatalogError::PermissionLost ? DownloadError::Authentication
+                                                                  : DownloadError::Unavailable;
+        break;
+      }
       if (row.alias != saved.book) continue;
       for (unsigned i = 0; i < row.fileCount; ++i) {
         const auto& file = row.files[i];
@@ -62,6 +79,7 @@ struct CopyPass final : DownloadTransport {
         if (found || file.version != saved.version || file.digest != saved.proof ||
             std::strcmp(file.format.data(), "epub") || std::strcmp(file.rendition.data(), saved.variant.data()) ||
             file.acquisition[0] != '/' || std::strlen(file.acquisition.data()) >= target.path.size()) {
+          failure = DownloadError::Edition;
           source->cancel();
           return false;
         }
@@ -73,6 +91,7 @@ struct CopyPass final : DownloadTransport {
       }
     }
     source->cancel();
+    if (complete && !found) failure = DownloadError::Edition;
     return complete && found && permitted();
   }
   bool open(const char* path, uint64_t, const char*, DownloadHeaders& headers) override {
@@ -82,6 +101,7 @@ struct CopyPass final : DownloadTransport {
     relative.remove_prefix(7);
     const auto status = http.openBinary(login, relative, DownloadJobs::MaxBytes);
     opened = true;
+    failure = status == 401 || status == 403 ? DownloadError::Authentication : DownloadError::Unavailable;
     headers.status = status;
     return status == 200 && permitted();  // Range refusal restarts exact bytes at zero.
   }
@@ -99,16 +119,22 @@ static_assert(sizeof(CopyPass) <= 20 * 1024);
 std::unique_ptr<LiveCopyCoordinator> liveCopyCoordinator() { return makeUniqueNoThrow<LiveCopies>(); }
 LiveCopies::LiveCopies()
     : jobs_({"/.booksync/copy.journal", "/.booksync/copy.journal.tmp", "/.booksync/copy.journal.bak"},
-            networkAdmission(), {nullptr, freeBytes, link, closed}, DownloadExecution::Borrowed) {}
+            networkAdmission(), {&acquisition_, freeBytes, link, closed}, DownloadExecution::Borrowed) {}
 bool LiveCopies::recover(DeliveryTicket owner) {
+  if (ready_ && owner.owner == owner_.owner && owner.epoch == owner_.epoch && networkAdmission().storageIdle()) {
+    replaced_ = false;
+    return true;  // Preserve the live native job handle used by explicit Resume.
+  }
   ready_ = replaced_ = false;
   if (!networkAdmission().storageIdle()) return false;
   owner_ = owner;
   ready_ = jobs_.recoverAny(owner);
+  acquisition_ = jobs_.firstAcquisition();
   return ready_;
 }
 bool LiveCopies::run(LiveAdapter& adapter, HttpPort& http, const HttpLogin& login, const SyncWorkRequest& request,
                      storage::ScopeView scope, bool resumeOnly) {
+  acquisition_ = jobs_.firstAcquisition();
   if (!ready_ || owner_.owner != request.owner.owner || owner_.epoch != request.owner.epoch) return false;
   if (replaced_) return true;
   const auto retained = jobs_.status(owner_).id;
@@ -193,5 +219,224 @@ bool LiveCopies::run(LiveAdapter& adapter, HttpPort& http, const HttpLogin& logi
     }
   }
   return pass->permitted();
+}
+bool LiveCopies::recovered(storage::ScopeView scope, const CatalogRow& row, DownloadStatus& out,
+                           uint8_t& ordinal) const {
+  if (!ready_ || !networkAdmission().storageIdle() || !jobs_.firstAcquisition() || jobs_.scope() != scope ||
+      jobs_.selection().book != row.alias)
+    return false;
+  for (unsigned i = 0; i < row.fileCount && i < row.files.size(); ++i) {
+    if (row.files[i].alias != jobs_.selection().file) continue;
+    out = jobs_.status(owner_);
+    ordinal = i;
+    return out.id != 0;
+  }
+  return false;
+}
+bool LiveCopies::reservesFile(const char* path) const {
+  if (!ready_) return true;  // Unknown/corrupt retained job cannot authorize removal.
+  const auto status = jobs_.status(owner_);
+  return path && status.id && status.state != DownloadState::Complete && status.state != DownloadState::Missing &&
+         !std::strcmp(path, jobs_.selection().path.data());
+}
+bool LiveCopies::claim(storage::ScopeView scope, const CatalogRow& row, storage::IndexRecord& out) {
+  if (!bookWriterIdle()) return false;
+  struct Workspace {
+    MatchBindings bindings;
+    DownloadSpec spec;
+    std::array<char, 6000> scratch{};
+    explicit Workspace(storage::ScopeView scope) : bindings(scope, localIdle, nullptr, localClosed) {}
+  };
+  auto work = makeUniqueNoThrow<Workspace>(scope);
+  if (!work) {
+    LOG_ERR("BSRM", "Local copy claim workspace unavailable");
+    return false;
+  }
+  out = {};
+  bool found = false;
+  for (unsigned i = 0; i < row.fileCount && i < row.files.size(); ++i) {
+    const auto match = work->bindings.retainedCopyClaim(row, row.files[i].alias.data(), work->spec,
+                                                        work->scratch.data(), work->scratch.size(), true);
+    if (match == storage::MatchStatus::Missing) continue;
+    if (match != storage::MatchStatus::Unique ||
+        (found && (std::strcmp(out.path.data(), work->spec.path.data()) || out.source != work->spec.identity)))
+      return false;
+    std::snprintf(out.path.data(), out.path.size(), "%s", work->spec.path.data());
+    out.source = work->spec.identity;
+    found = true;
+  }
+  return found && out.path[0] && storage::valid(out.source);
+}
+bool LiveCopies::resolve(storage::ScopeView scope, const CatalogRow& row, storage::IndexRecord& out) {
+  if (networkAdmission().busy()) return false;
+  // Cold exact-book open lookup, not paint or a scan. Receipt/fingerprint
+  // workspace cannot fit on the task stack; both checked buffers retire here.
+  auto bindings = makeUniqueNoThrow<MatchBindings>(scope, localIdle, nullptr, localClosed);
+  auto scratch = makeUniqueNoThrow<char[]>(6000);
+  if (!bindings || !scratch) {
+    LOG_ERR("BSA", "Local copy resolver unavailable");
+    return false;
+  }
+  return bindings->bind(row, out, scratch.get(), 6000) && storage::valid(out.source) && out.path[0];
+}
+DownloadStatus LiveCopies::acquire(LiveAdapter& adapter, HttpPort& http, const HttpLogin& login,
+                                   const SyncWorkRequest& request, const AcquisitionRequest& selection,
+                                   AcquisitionObserver observer) {
+  const auto failed = [](DownloadError error) { return DownloadStatus{0, 1, 0, 0, DownloadState::Failed, error}; };
+  const storage::ScopeView scope{selection.server.data(), selection.account.data()};
+  struct ScopeCheck {
+    storage::Revision lookup{};
+    SyncScope actual{};
+    std::array<std::array<char, 192>, 3> paths{};
+  };
+  // Bounded account routing workspace exceeds the task-frame policy.
+  auto check = makeUniqueNoThrow<ScopeCheck>();
+  if (!check) {
+    LOG_ERR("BSA", "Acquisition scope workspace unavailable");
+    return failed(DownloadError::Unavailable);
+  }
+  if (!storage::SourceFile::lookupDigest({"BookSync sync connector v1", login.origin.data(), login.user.data()},
+                                         check->lookup))
+    return failed(DownloadError::Unavailable);
+  char key[65]{};
+  constexpr char hex[] = "0123456789abcdef";
+  for (unsigned i = 0; i < 32; ++i) {
+    key[2 * i] = hex[check->lookup.bytes[i] >> 4];
+    key[2 * i + 1] = hex[check->lookup.bytes[i] & 15];
+  }
+  std::snprintf(check->paths[0].data(), check->paths[0].size(), "/.booksync/scope-%s.authority", key);
+  for (unsigned i = 1; i < 3; ++i)
+    std::snprintf(check->paths[i].data(), check->paths[i].size(), "%s%s", check->paths[0].data(),
+                  i == 1 ? ".tmp" : ".bak");
+  SyncScopes authority({check->paths[0].data(), check->paths[1].data(), check->paths[2].data()});
+  if (!authority.select(check->lookup.bytes, request.entropy, request.context, check->actual) ||
+      check->actual.scopeTokens() != scope)
+    return failed(DownloadError::Invalid);
+  if (observer.cancel && observer.cancel(observer.context)) {
+    const auto retained = jobs_.status(owner_);
+    if (ready_ && jobs_.scope() == scope && selection.action == AcquisitionAction::Resume &&
+        selection.job == retained.id) {
+      jobs_.cancel(retained.id, owner_);
+      return jobs_.status(owner_);
+    }
+    return {0, 1, 0, 0, DownloadState::Canceled};
+  }
+  if (request.connect && !request.connect()) return failed(DownloadError::Connection);
+  if (observer.cancel && observer.cancel(observer.context)) return {0, 1, 0, 0, DownloadState::Canceled};
+  if (selection.action == AcquisitionAction::Connect) return {0, 1, 0, 0, DownloadState::Complete};
+  if (!ready_ || owner_.owner != request.owner.owner || owner_.epoch != request.owner.epoch ||
+      (jobs_.status(owner_).id && jobs_.scope() != scope))
+    return failed(DownloadError::Busy);
+  acquisition_ = true;
+  // CopyPass, Download and ProjectionStore total <32 KiB. One fallible cold
+  // worker workspace per admitted run; never placed on the 6 KiB task stack.
+  auto pass = makeUniqueNoThrow<CopyPass>(adapter, http, login, request);
+  if (!pass) {
+    LOG_ERR("BSA", "Acquisition cursor unavailable");
+    return failed(DownloadError::Unavailable);
+  }
+  auto download = makeUniqueNoThrow<Download>(*pass);
+  if (!download) {
+    LOG_ERR("BSA", "Acquisition verifier unavailable");
+    return failed(DownloadError::Unavailable);
+  }
+  auto id = jobs_.status(owner_).id;
+  if (selection.action == AcquisitionAction::Resume && jobs_.status(owner_).state != DownloadState::Canceled) {
+    if (!selection.job || selection.job != id || !jobs_.resume(id, *download, owner_))
+      return failed(DownloadError::Invalid);
+  } else {
+    if (id && jobs_.status(owner_).state == DownloadState::Complete) {
+      if (!jobs_.retireComplete(owner_)) return failed(DownloadError::StorageFailure);
+      id = 0;
+    }
+    if ((!id || jobs_.status(owner_).state == DownloadState::Missing) && !jobs_.recover(scope, owner_))
+      return failed(DownloadError::StorageFailure);
+    auto projection = makeUniqueNoThrow<storage::ProjectionStore>(owner_.owner, owner_.epoch, scope);
+    if (!projection) {
+      LOG_ERR("BSA", "Acquisition projection unavailable");
+      return failed(DownloadError::Unavailable);
+    }
+    if (!projection->recover() || !projection->read(selection.book, pass->row) ||
+        selection.ordinal >= pass->row.fileCount || selection.ordinal >= pass->row.files.size())
+      return failed(DownloadError::Invalid);
+    const auto& selectedFile = pass->row.files[selection.ordinal];
+    if (id && jobs_.status(owner_).state != DownloadState::Complete &&
+        jobs_.status(owner_).state != DownloadState::Canceled) {
+      const auto& retained = jobs_.selection();
+      if (retained.book != pass->row.alias || retained.file != selectedFile.alias ||
+          retained.version != selectedFile.version || retained.proof != selectedFile.digest)
+        return failed(DownloadError::Busy);
+      if (!jobs_.resume(id, *download, owner_)) return jobs_.status(owner_);
+      while (jobs_.busy()) {
+        if (observer.cancel && observer.cancel(observer.context)) jobs_.cancel(id, owner_);
+        jobs_.tick(owner_);
+        if (observer.publish) observer.publish(observer.context, jobs_.status(owner_));
+      }
+      return jobs_.status(owner_);
+    }
+    // Existing exact linked copies are reused without another artifact. Reuse
+    // the pass's 6 KiB scratch; receipt metadata is too large for the task stack.
+    auto bindings = makeUniqueNoThrow<MatchBindings>(scope, copyAdmitted, nullptr);
+    if (!bindings) {
+      LOG_ERR("BSA", "Acquisition binding workspace unavailable");
+      return failed(DownloadError::Unavailable);
+    }
+    if (!bindings->bind(pass->row, pass->local, pass->scratch.data(), pass->scratch.size()))
+      return failed(DownloadError::StorageFailure);
+    if (storage::valid(pass->local.source)) return {0, 1, 0, 0, DownloadState::Complete};
+    const auto retained = bindings->retainedCopyClaim(pass->row, selectedFile.alias.data(), pass->spec,
+                                                      pass->scratch.data(), pass->scratch.size());
+    if (retained != storage::MatchStatus::Missing && retained != storage::MatchStatus::Unique)
+      return failed(DownloadError::Invalid);
+    bindings.reset();
+    const auto& file = pass->row.files[selection.ordinal];
+    if (std::strcmp(file.format.data(), "epub") ||
+        (file.rendition[0] && std::strcmp(file.rendition.data(), "original")) || !file.version[0] ||
+        std::strlen(file.digest.data()) != 32 || !request.entropy || scope.server.size() >= pass->spec.server.size() ||
+        scope.account.size() >= pass->spec.account.size())
+      return failed(DownloadError::Invalid);
+    auto& spec = pass->spec;
+    // UUIDs are independent entropy, never backend aliases/path/hash. The job
+    // durably freezes them before any byte acquisition; retries retain them.
+    if (retained == storage::MatchStatus::Missing) {
+      // Shared pre-edition authority keeps status-first and acquisition-first
+      // actions on the same Book UUID. Only the edition is issued here.
+      auto authority = makeUniqueNoThrow<BookAuthority>();
+      if (!authority ||
+          !authority->resolve(scope, pass->row.alias.data(), spec.identity.book, pass->scratch.data(),
+                              pass->scratch.size()) ||
+          !request.entropy(spec.identity.edition.bytes.data(), 16, request.context))
+        return failed(DownloadError::Unavailable);
+      spec.identity.edition.bytes[6] = (spec.identity.edition.bytes[6] & 15) | 64;
+      spec.identity.edition.bytes[8] = (spec.identity.edition.bytes[8] & 63) | 128;
+      if (spec.identity.book.bytes == spec.identity.edition.bytes) return failed(DownloadError::Unavailable);
+    }
+    std::memcpy(spec.server.data(), scope.server.data(), scope.server.size());
+    std::memcpy(spec.account.data(), scope.account.data(), scope.account.size());
+    spec.book = pass->row.alias;
+    spec.file = file.alias;
+    spec.version = file.version;
+    spec.proof = file.digest;
+    std::strcpy(spec.variant.data(), file.rendition.data());
+    spec.bytes = file.bytes;
+    spec.sizeKnown = file.sizeKnown;
+    char edition[33]{};
+    constexpr char digits[] = "0123456789abcdef";
+    for (unsigned i = 0; i < 16; ++i) {
+      edition[2 * i] = digits[spec.identity.edition.bytes[i] >> 4];
+      edition[2 * i + 1] = digits[spec.identity.edition.bytes[i] & 15];
+    }
+    if (!Storage.exists("/Books") && !Storage.mkdir("/Books")) return failed(DownloadError::StorageFailure);
+    if (retained == storage::MatchStatus::Missing)
+      std::snprintf(spec.path.data(), spec.path.size(), "/Books/book-%s.epub", edition);
+    id = jobs_.acquire(spec, *download, owner_);
+    if (!id) return failed(DownloadError::Unavailable);
+  }
+  while (jobs_.busy()) {
+    if (observer.cancel && observer.cancel(observer.context)) jobs_.cancel(id, owner_);
+    jobs_.tick(owner_);
+    if (observer.publish) observer.publish(observer.context, jobs_.status(owner_));
+  }
+  return jobs_.status(owner_);
 }
 }  // namespace booksync::server

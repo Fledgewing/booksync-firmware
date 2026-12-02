@@ -40,3 +40,7 @@ target_include_directories(BookSyncDustLibraryTest PRIVATE ${REPO_ROOT}/include 
 target_compile_definitions(BookSyncDustLibraryTest PRIVATE CROSSINK_APP_CAP_TOUCH=1 CROSSINK_APP_CAP_USB_DRIVE=1)
 # Source properties are directory-scoped; retain FilePublish fault injection.
 set_source_files_properties(${REPO_ROOT}/src/booksync/services/Library.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
+
+# Inherit the native seams required by the shared real Library source list.
+get_target_property(detail_index_includes BookSyncIndexTest INCLUDE_DIRECTORIES)
+target_include_directories(BookSyncDustLibraryTest BEFORE PRIVATE ${detail_index_includes})

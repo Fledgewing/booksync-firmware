@@ -7,6 +7,7 @@
 #include <optional>
 
 #include "AnnotationNativeSD.h"
+#include "LiveBookStatus.h"
 #include "LiveSync.h"
 #include "NativeDelivery.h"
 #include "NativeProgress.h"
@@ -120,6 +121,20 @@ bool LiveSync::freeze(const storage::JournalEntry& entry) {
   }
   return true;
 }
+PhaseOutcome LiveSync::finish(const SyncWriterToken& token, const FinishRequest& request) {
+  auto* source = adapter_.bookStatusSource();
+  auto arena = makeUniqueNoThrow<char[]>(PhaseHttp::ScratchBytes);
+  auto wire = arena ? makeUniqueNoThrow<PhaseHttp>(http_, login_, PhaseDevice{request_.device, {}}, arena.get(),
+                                                   PhaseHttp::ScratchBytes, request_.permitted)
+                    : nullptr;
+  if (!source || !wire || !workerPermitted(this)) {
+    LOG_ERR("BSF", "Finish transport unavailable");
+    return PhaseOutcome::Unavailable;
+  }
+  wire->beginPhase();
+  return deliverBookStatus(token, request, *wire, account_, *source, scope_.scopeTokens(), output_.get(),
+                           storage::LifecycleJournal::MaxCheckpoint);
+}
 PhaseOutcome LiveSync::phase(const SyncWriterToken& token, const PhaseRequest& request) {
   // All optional payload workspaces are worker-lifetime, fallible allocations.
   // Separate buffers preserve evidence views across transport parsing/writeback.
@@ -144,6 +159,12 @@ PhaseOutcome LiveSync::phase(const SyncWriterToken& token, const PhaseRequest& r
 }
 PhaseOutcome LiveSync::dispatch(const SyncWriterToken& token, const PhaseRequest& request, PhaseHttp& wire) {
   auto outcome = PhaseOutcome::Unavailable;
+  if (isBookPosition(request.entry.payload)) {
+    auto* source = adapter_.bookStatusSource();
+    return source ? deliverBookPosition(token, request, wire, *source, scope_.scopeTokens(), output_.get(),
+                                        storage::LifecycleJournal::MaxCheckpoint)
+                  : PhaseOutcome::Unavailable;
+  }
   if (request.phase == storage::LifecyclePhase::Match || request.phase == storage::LifecyclePhase::Stats) {
     auto evidence = makeUniqueNoThrow<NativeEvidence>(account_, scope_.scopeTokens(), pages_);
     if (evidence) {

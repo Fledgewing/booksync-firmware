@@ -18,6 +18,7 @@ class LiveSync final {
   LiveSync(Account&, LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, SyncPublication&);
   ~LiveSync();
   SyncWorkResult run();
+  PhaseOutcome finish(const SyncWriterToken&, const FinishRequest&);
   PhaseOutcome phase(const SyncWriterToken&, const PhaseRequest&);
 
  private:
@@ -41,7 +42,7 @@ class LiveSync final {
   ReadOnlyCache memo_;
   std::array<char, 65> scopeKey_{}, sourceKey_{};
   std::array<char, 1064> proof_{};
-  std::unique_ptr<char[]> journalScratch_, output_;
+  std::unique_ptr<char[]> journalScratch_, output_, statusScratch_;
   storage::PageJournal pages_{"/.booksync/pages"};
   std::unique_ptr<storage::LifecycleJournal> journal_;
   std::unique_ptr<NativeDelivery> delivery_;

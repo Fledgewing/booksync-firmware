@@ -452,6 +452,27 @@ bool BookReadingStats::save(const std::string& cachePath) const {
                          });
 }
 
+bool BookReadingStats::saveCompletion(const std::string& cachePath, bool completed) {
+  isCompleted = completed;
+  return save(cachePath);
+}
+bool BookReadingStats::completionToken(const std::string& cachePath, uint64_t& token) {
+  const auto primary = StatsStorage::localPath(cachePath + "/stats_v7.bin", false, true);
+  if (primary.empty()) return false;
+  const auto a = readCompletionSlot(primary, STATS_FILE_VERSION);
+  const auto b = readCompletionSlot(primary + ".bak", STATS_FILE_VERSION);
+  const auto selected = progress_record::newest(a.slot, b.slot);
+  if (selected == progress_record::NONE) {
+    // Missing v7 is allowed before the first save. Present corrupt current
+    // slots are not a missing status and must never be silently overwritten.
+    if (Storage.exists(primary.c_str()) || Storage.exists((primary + ".bak").c_str())) return false;
+    token = 0;
+    return true;
+  }
+  const auto& slot = selected == progress_record::PRIMARY ? a.slot : b.slot;
+  token = slot.kind == progress_record::SlotKind::Versioned ? (uint64_t(slot.seq) << 1) | 1 : 0;
+  return true;
+}
 bool BookReadingStats::remove(const std::string& cachePath) {
   const std::string statsFileName = statsFileNameForVersion(STATS_FILE_VERSION);
   const std::string statsPath = StatsStorage::localPath(cachePath + "/" + statsFileName);

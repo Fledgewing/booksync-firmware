@@ -19,12 +19,14 @@
 #include "SyncRuntime.h"
 #include "Upgrade.h"
 #include "Worker.h"
-#include "activities/RenderLock.h"
 #include "activities/Activity.h"
+#include "activities/ActivityManager.h"
+#include "activities/RenderLock.h"
 #include "booksync/reader/Bridge.h"
 #include "booksync/reader/Completion.h"
 #include "booksync/services/Account.h"
 #include "booksync/services/Finish.h"
+#include "booksync/services/BookFileAccess.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/services/ProgressView.h"
@@ -43,14 +45,20 @@ SyncWorkRequest request;
 SyncPublication publication;
 SyncWorkResult result = SyncWorkResult::Unavailable;
 std::array<char, 32> device{};
-bool active = false;
+bool active = false, acquiring = false;
 SyncStatus status = SyncStatus::Idle;
+Acquisition acquisition;
+AcquisitionRequest acquisitionRequest;
+DownloadStatus acquisitionResult;
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
 bool connect() { return connectSavedWifi(permit); }
 void run(void*) {
   result = SyncWorkResult::Unavailable;
   publication = {};
-  if (permit()) result = adapter->synchronize(*account, request, publication);
+  if (acquiring) {
+    acquisitionResult = adapter->acquire(*account, request, acquisitionRequest, acquisition.observer());
+  } else if (permit())
+    result = adapter->synchronize(*account, request, publication);
 }
 uint64_t wallClock() {
   if (trustedtime::clockStatus() == trustedtime::ClockSource::Unknown) return 0;
@@ -101,6 +109,14 @@ SyncCompletion poll(void*) {
   // Cache adoption is serialized here after all clients/files have closed.
   // No worker ever calls a Library publisher or retained consumer.
   LOG_INF("BSS", "Library sync settled: result=%u catalog=%u", unsigned(result), publication.catalog);
+  if (acquiring) {
+    acquiring = false;
+    acquisition.settled(acquisitionResult);
+    RenderLock lock;
+    publishAcquisitionConnection(request.owner, !canceled.load() && HalSyncNetwork::connected());
+    if (acquisitionResult.state == DownloadState::Complete && acquisitionResult.id) invalidateLocalCapture();
+    return SyncCompletion::Unavailable;
+  }
   status = canceled.load() ? SyncStatus::Failed
            : result == SyncWorkResult::Complete ? SyncStatus::Complete
            : result == SyncWorkResult::More ? SyncStatus::Waiting : SyncStatus::Failed;
@@ -170,11 +186,37 @@ void initializeLibrarySync(Account& value, ServerAdapter& service) {
   status = SyncStatus::Idle;
   bindLibrarySync({nullptr, select, submit, [](void*) { return status; }});
   initializeLibraryAccount(value, service);
+  bindLibraryAcquisition(&acquisition);
+  bindBookFileAccess({[](const char* path) {
+                        return networkAdmission().busy() ? !networkAdmission().isReading()
+                                                         : !(adapter && adapter->copyProtected(path)) &&
+                                                               !activityManager.hasOpenBookPath(path);
+                      },
+                      HalSyncNetwork::entropy, wallClock, []() { return !networkAdmission().busy(); }});
 }
 void librarySyncTick() {
   libraryAccountTick();
-  if (libraryAccountBusy() && !active) return;
-  if (account) runtime.tick(context());
+  if (!account || (libraryAccountBusy() && !active)) return;
+  if (!active && libraryStatusHeld()) return;
+  if (acquiring) {
+    poll(nullptr);
+    return;
+  }
+  if (!active && !runtime.running() && acquisition.take(acquisitionRequest)) {
+    const auto state = context();
+    if (!state.selected || !state.credentials || state.reading || state.owner.owner != acquisitionRequest.owner.owner ||
+        state.owner.epoch != acquisitionRequest.owner.epoch) {
+      acquisition.settled({0, 1, 0, 0, DownloadState::Failed, DownloadError::Unavailable});
+      return;
+    }
+    acquiring = true;
+    if (!start(nullptr, state)) {
+      acquiring = false;
+      acquisition.settled({0, 1, 0, 0, DownloadState::Failed, DownloadError::Busy});
+    }
+    return;
+  }
+  runtime.tick(context());
 }
 uint32_t libraryConnectionOwner() {
   if (!selected || !account || !adapter) return 0;
@@ -184,7 +226,7 @@ uint32_t libraryConnectionOwner() {
 ConnectionHealth probeLibraryConnection(uint32_t owner) {
   return owner && adapter ? adapter->connectionHealth(owner) : ConnectionHealth::Skipped;
 }
-bool librarySyncBusy() { return active || runtime.running() || libraryAccountBusy(); }
+bool librarySyncBusy() { return active || runtime.running() || libraryAccountBusy() || acquisition.busy(); }
 bool drainLibrarySync() {
   if (connectionsBorrowingLogin()) return false;
   if (libraryAccountBusy()) {
