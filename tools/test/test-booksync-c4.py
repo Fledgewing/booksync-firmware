@@ -34,6 +34,7 @@ SUITES = {
                            'screen_calibration_eego_a4'],
 }
 EXTRA_SUITES = [
+    'test/scripts/test_simulator_capture_completion.py',
     'tools/test/test-ui-boundary.py',
     'tools/test/test-server-boundary.py',
     'tools/test/test-library-contract.py',

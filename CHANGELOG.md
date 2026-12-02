@@ -28,6 +28,8 @@
 
 ### Fixed
 
+- Simulator Controls captures wait for the current focus render before reading the framebuffer.
+
 - Preserve sleep charging-overlay regression coverage alongside BookSync's deferred sleep requests.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
