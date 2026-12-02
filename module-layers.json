@@ -16978,6 +16978,11 @@
       "includes": [],
       "rationale": "Native portal source; scanned alongside generated output for backend leakage.",
       "role": "retained-resource"
+    },
+    "src/components/icons/svg/buddy-owl.svg": {
+      "role": "retained-ui",
+      "rationale": "Home widget artwork generated from the exact SVG source manifest; renderer-only assets, no service or adapter dependency.",
+      "includes": []
     }
   },
   "generators": {

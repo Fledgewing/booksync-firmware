@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- Match Reading goal, Finish forecast and Reading streak numeral sizes, and retain the Reading buddy owl’s full outline and feature strokes.
+
 - Run UI, server and isolated include contracts with Home’s complete host validation.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.

@@ -107,3 +107,38 @@ errors before the aggregate can pass. The stack on #130
 `booksync/interface/Style.h` geometry import and reviewed font classifications.
 No checker, rejection fixture or exemption is changed. Compare every regenerated
 capture byte-for-byte with 6581f3b65c04f4e909297c8245ffc636a1b16e5b.
+
+## Audit3 correction and measured review
+
+The earlier audit relied on overall visual similarity and inherited match verdicts
+once a rebase preserved image bytes. It did not record each element's CSS size or
+measure strokes perpendicular to the artwork. That missed the 25px retained
+numerals where the specimens use the larger bold numeral role, and a
+thick-line API that offsets only vertically, leaving the owl's vertical sides
+one pixel wide. Byte identity proved no regression; it did not prove the old
+verdicts were correct. Those match claims were wrong.
+
+For changed rows, review native-resolution mockup/old/new crops, record card and
+individual element ink boxes, subtract card origins, and require every offset
+over four pixels to be resolved. Record numeral CSS size, actual face size and
+scale, weight class and bounded-word density (50% mockup threshold; reject boxes
+that include adjacent contours). Inventory every non-text element, including
+icons, strokes, rules, fills, shadows, controls and focus. Measure strokes across
+both horizontal and vertical sections; inspect the complete icon. Stale strips
+that say to keep the widget inherit the main specimen's artwork. Inspect all
+additional rows changed by a shared cause, including full runner frames outside
+the mapped gallery. Every unrelated capture must retain its prior byte hash;
+write exact changed-image inventories and explanations, not new blanket matches.
+
+The documented aggregate also runs `test/scripts/test_booksync_widget_artwork.py`:
+it executes the actual native numeral adapter to check CSS-pixel scaling, bold
+measurement and caption advances, and checks perpendicular side/eye/mouth strokes
+in the actual generated 46px owl bitmap. The numeric adapter reuses #130’s existing 18px bold body face at the CSS size.
+The existing icon rasterizer consumes
+the exact F40w SVG path/stroke; no shared renderer or font is forked or changed.
+These black elements are fully representable on the 1-bit panel. No grey element
+or modal shadow occurs in the twenty #125 audit3 findings.
+
+The audit called Streak's target 30px; the pinned c8c514c5 DOM computes
+`.bigline b` at 31px/700 for all three widgets. Use the source-of-truth 31px
+role for Streak too, and retain that computed-style evidence in the review.

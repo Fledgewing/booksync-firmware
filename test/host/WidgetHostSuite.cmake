@@ -39,6 +39,7 @@ file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/widget-host-targets.json" CONTENT "${w
 add_custom_target(booksync-widget-host-suite
   COMMAND "${Python3_EXECUTABLE}" "${REPO_ROOT}/tools/test/test-ui-boundary.py"
   COMMAND "${Python3_EXECUTABLE}" "${REPO_ROOT}/tools/test/test-server-boundary.py"
+  COMMAND "${Python3_EXECUTABLE}" "${REPO_ROOT}/test/scripts/test_booksync_widget_artwork.py"
   COMMAND "${Python3_EXECUTABLE}" "${REPO_ROOT}/test/scripts/test_booksync_caption_symbols.py"
   COMMAND "${Python3_EXECUTABLE}" "${REPO_ROOT}/test/scripts/test_compact_builtin_glyphs.py"
   COMMAND "${Python3_EXECUTABLE}" "${REPO_ROOT}/tools/test/test-library-contract.py"

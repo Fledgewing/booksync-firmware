@@ -2628,6 +2628,13 @@ class ShellActivity final : public Activity {
       paintStatText(UI_10_FONT_ID, r.x + r.width - 182, r.y + 8, text, 142, 160 * unit / 108);
     }
   }
+  int paintStatsNumber(int pixels, int x, int y, const char* value, int width, int unit) const {
+    // Map the specimen's 31px/700 value onto #130's existing 18px bold
+    // body face. Measure that same face/scale before placing the unit.
+    const int scale = (pixels * 256 + 9) / 18 * unit / 108;
+    paintStatText(BOOKSYNC_BODY_FONT_ID, x, y, value, width, scale, true);
+    return std::min(width, renderer.getTextWidth(BOOKSYNC_BODY_FONT_ID, value, EpdFontFamily::BOLD) * scale / 256);
+  }
   void paintGoalStats(uint8_t index, const StatsCard& card) const {
     const auto* goal = widgets->statsGoal(index);
     if (!goal) return;
@@ -2635,8 +2642,9 @@ class ShellActivity final : public Activity {
     const int unit = std::min(r.height, 108);
     char number[32], text[80];
     formatStatsCount(card.value.value, number);
-    const int width = std::min(r.width * 2 / 3, renderer.getTextWidth(UI_12_FONT_ID, number) * unit / 108);
-    paintStatText(UI_12_FONT_ID, r.x + 10, r.y + 31 * unit / 108, number, r.width * 2 / 3, 256 * unit / 108);
+    // Keep the specimen's two-digit value column despite face advance differences.
+    const int width = std::max(38 * unit / 108,
+        paintStatsNumber(31, r.x + 10, r.y + 31 * unit / 108, number, r.width * 2 / 3, unit));
     std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_GOAL_TARGET_FORMAT), (unsigned long long)card.best.value);
     paintStatText(UI_10_FONT_ID, r.x + 16 + width, r.y + 41 * unit / 108, text, r.width - width - 26, 192 * unit / 108);
     widgets::StatsMark bar;
@@ -2668,10 +2676,8 @@ class ShellActivity final : public Activity {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_FORECAST_MINUTES_FORMAT), unsigned(card.minutes));
     // Keep the specimen's 44px value slot even when the retained numeral
     // face is narrower. Longer values still advance the unit normally.
-    const int numberWidth = std::min(
-        r.width * 2 / 3,
-        std::max(44 * unit / 108, renderer.getTextWidth(UI_12_FONT_ID, text, EpdFontFamily::BOLD) * unit / 108));
-    paintStatText(UI_12_FONT_ID, r.x + 10, r.y + positions.numberY, text, r.width * 2 / 3, 256 * unit / 108);
+    const int numberWidth = std::max(44 * unit / 108,
+        paintStatsNumber(31, r.x + 10, r.y + positions.numberY, text, r.width * 2 / 3, unit));
     paintStatText(BOOKSYNC_VALUE_FONT_ID, r.x + 16 + numberWidth, r.y + positions.numberY + 15 * unit / 108,
                   tr(STR_HOME_STATS_LEFT), r.width - numberWidth - 26, 256 * unit / 108);
     if (detail->dateKnown && detail->month >= 1 && detail->month <= 12 && detail->day >= 1 && detail->day <= 31) {
@@ -3062,9 +3068,8 @@ class ShellActivity final : public Activity {
       } else {
         std::snprintf(text, sizeof(text), "%llu", (unsigned long long)card->value.value);
         const int numberY = (card->stale ? 24 : 28) * unit / MainHeight;
-        const int numberWidth =
-            std::min(r.width * 2 / 3, renderer.getTextWidth(UI_12_FONT_ID, text) * unit / MainHeight);
-        paintStatText(UI_12_FONT_ID, r.x + 10, r.y + numberY, text, r.width * 2 / 3, 256 * unit / MainHeight);
+        const int numberWidth = std::max(19 * unit / 108,
+            paintStatsNumber(31, r.x + 10, r.y + numberY, text, r.width * 2 / 3, unit));
         paintStatText(BOOKSYNC_VALUE_FONT_ID, r.x + 16 + numberWidth, r.y + numberY + 17 * unit / MainHeight,
                       card->value.value == 1 ? tr(STR_STATS_DAY) : tr(STR_STATS_DAYS), r.width - numberWidth - 26,
                       256 * unit / MainHeight);
@@ -3547,7 +3552,13 @@ class ShellActivity final : public Activity {
     return widgets::Buddy::buddyBoxFits(widgetBox(index)) ? true : false;
   }
   void buddyOwl(Rect r, WidgetCell owl) const {
-    const int stroke = owl.width > 24 ? 3 : 2;
+    if (owl.width == 46 && owl.height == 46) {
+      // SVG rasterization strokes perpendicular to the path. drawLine's
+      // thickness offsets only y and leaves vertical sides one pixel wide.
+      paintWidgetIcon(icon_buddy_owl_46, r.x + owl.x, r.y + owl.y);
+      return;
+    }
+    const int stroke = 2;
     // The approved i-buddy path, sampled before integer device scaling.
     static constexpr int16_t outline[][2] = {
         {400, 700},   {300, 200},   {900, 500},   {1000, 444},  {1100, 411},  {1200, 400},  {1300, 411},
