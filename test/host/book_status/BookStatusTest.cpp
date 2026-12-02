@@ -31,6 +31,7 @@ class Source final : public BookStatusSource {
     }
     return true;
   }
+  bool acceptsUndo(const BookStatusPlan&, const storage::JournalEntry&) override { return true; }
   bool apply(const BookStatusPlan&, ReadingStatus value, uint64_t) override {
     ++applies;
     if (applyOk) status = value;

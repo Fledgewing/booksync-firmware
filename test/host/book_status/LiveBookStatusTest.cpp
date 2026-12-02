@@ -167,7 +167,10 @@ class LiveBookStatusTest : public testing::Test {
     ASSERT_EQ(owner.activate(), SyncResult::Ready);
     for (unsigned i = 0; i < 50; ++i) {
       const auto result = owner.step();
-      if (unavailable && result != SyncResult::Advanced && result != SyncResult::Completed) { EXPECT_EQ(result, SyncResult::Unavailable); return; }
+      if (unavailable && result != SyncResult::Advanced && result != SyncResult::Completed) {
+        EXPECT_EQ(result, SyncResult::Unavailable);
+        return;
+      }
       if (result == SyncResult::Idle) return;
       ASSERT_TRUE(result == SyncResult::Advanced || result == SyncResult::Completed) << int(result);
     }
@@ -239,8 +242,13 @@ TEST_F(LiveBookStatusTest, UndoRestoresNativeCompletionAndRejectsANewerNativeSav
   request.action = BookStatusAction::Undo;
   request.token = result.token;
   ++request.operation;
-  EXPECT_EQ(engine.execute(request, scope.scopeTokens(), row).outcome, BookStatusOutcome::Error);
+  EXPECT_EQ(engine.execute(request, scope.scopeTokens(), row).outcome, BookStatusOutcome::Stale);
   EXPECT_TRUE(BookReadingStats::load("/cache/book.epub").isCompleted);
+  storage::LifecycleJournal journal({paths[0].data(), paths[1].data(), paths[2].data()});
+  ASSERT_EQ(journal.recover(), storage::JournalResult::Ok);
+  storage::JournalEntry entry;
+  ASSERT_EQ(journal.read(result.token, entry, scratch.data(), scratch.size()), storage::JournalResult::Ok);
+  EXPECT_NE(entry.checkpoint, "BSFC1");
 }
 TEST_F(LiveBookStatusTest, OpenFileAndChangedNativePositionCannotAuthorizeAStatus) {
   bindLocal(true);

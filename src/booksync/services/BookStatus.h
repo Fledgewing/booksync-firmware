@@ -31,6 +31,7 @@ class BookStatusSource {
   // Exact native completion writeback, preserving position and other sidecars.
   // The durable F20 event is admitted first; false never reports local success.
   virtual bool apply(const BookStatusPlan&, ReadingStatus, uint64_t intent) = 0;
+  virtual bool acceptsUndo(const BookStatusPlan&, const storage::JournalEntry&) { return false; }
   virtual bool readingStatusView(storage::ScopeView, const CatalogRow&, ReadingStatus&) { return false; }
   virtual bool admits(storage::ScopeView, const storage::JournalEntry&) { return false; }
   virtual bool applyFinish(storage::ScopeView, const storage::JournalEntry&, const FinishIntent&) { return false; }

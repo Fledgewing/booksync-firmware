@@ -196,6 +196,9 @@ class Source final : public BookStatusSource {
   }
   bool prepare(storage::ScopeView, const CatalogRow&, BookStatusPlan&) override;
   bool apply(const BookStatusPlan&, ReadingStatus, uint64_t) override;
+  bool acceptsUndo(const BookStatusPlan& plan, const storage::JournalEntry& entry) override {
+    return native(plan.scope, &entry, {plan.proof.data(), plan.proofBytes}, ReadingStatus::Unknown, entry.id, false);
+  }
   bool readingStatusView(storage::ScopeView, const CatalogRow&, ReadingStatus&) override;
   bool admits(storage::ScopeView, const storage::JournalEntry&) override;
   bool applyFinish(storage::ScopeView, const storage::JournalEntry&, const FinishIntent&) override;

@@ -72,6 +72,10 @@ BookStatusResult BookStatus::execute(const BookStatusRequest& request, storage::
         original.adapter != scope.server || original.owner != scope.account ||
         original.document != plan_.document.data() || !Finish::decode(original.payload, value))
       return next;
+    if (!source_.acceptsUndo(plan_, original)) {
+      next.outcome = BookStatusOutcome::Stale;
+      return next;
+    }
     desired = value.before.status;
     const auto undone = finish.undo(request.token, scope.server, scope.account, intent);
     if (undone != storage::JournalResult::Ok) {
