@@ -5,6 +5,8 @@
 #include "booksync/interface/Commands.h"
 #include "booksync/interface/Delivery.h"
 namespace booksync {
+enum class LoginOrigin : uint8_t { None, User, Account };
+enum class LoginOutcome : uint8_t { Unknown, Kept, Created, Found, NotSet };
 // Bounded public values. No address, user identity, credential or raw response.
 struct AccountView {
   DeliveryTicket ticket{};
@@ -15,6 +17,8 @@ struct AccountView {
   // Display availability: supported signed-in account or independent connector.
   // Workers separately check credential readiness; this grants no transport login.
   bool syncReady = false, catalogReady = false;
+  LoginOrigin syncOrigin = LoginOrigin::None, catalogOrigin = LoginOrigin::None;
+  LoginOutcome syncOutcome = LoginOutcome::Unknown, catalogOutcome = LoginOutcome::Unknown;
 };
 struct ServiceSelection {
   DeliveryTicket ticket{};

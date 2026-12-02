@@ -5,9 +5,27 @@ set -e
 cd "$(dirname "$0")"
 
 case "${1:-}" in
-  ""|--ui-only|--booksync-only|--series-only|--booksync-title-only|--booksync-surfaces-only) ;;
-  *) echo "Usage: $0 [--ui-only|--booksync-only|--series-only|--booksync-title-only|--booksync-surfaces-only]" >&2; exit 2 ;;
+  ""|--ui-only|--booksync-only|--series-only|--booksync-title-only|--booksync-surfaces-only|--booksync-account-only) ;;
+  *) echo "Usage: $0 [--ui-only|--booksync-only|--series-only|--booksync-title-only|--booksync-surfaces-only|--booksync-account-only]" >&2; exit 2 ;;
 esac
+
+# F37c's 14px Arial-compatible subtitle is a native hinted face, S3 only.
+if [[ "${1:-}" == "--booksync-account-only" ]]; then
+  "${PYTHON:-python3}" fontconvert.py booksync_account_value_regular 14 --dpi 72 --bw-threshold 8 \
+    --monochrome --codepoints-file booksync-ui-codepoints.json --no-default-intervals \
+    --additional-intervals 0x0020,0x017F --additional-intervals 0x2000,0x206F \
+    ../builtinFonts/source/LiberationSans/LiberationSans-Regular.ttf \
+    > ../builtinFonts/booksync_account_value_regular.h.tmp
+  mv ../builtinFonts/booksync_account_value_regular.h.tmp ../builtinFonts/booksync_account_value_regular.h
+  # C3's 13px origin metadata must not reference the S3 bitmap pool.
+  "${PYTHON:-python3}" fontconvert.py booksync_account_meta_compact_regular 13 --dpi 72 --bw-threshold 8 \
+    --monochrome --codepoints-file booksync-ui-codepoints.json --no-default-intervals \
+    --additional-intervals 0x0020,0x00FF --additional-intervals 0x2000,0x203F \
+    ../builtinFonts/source/Inter/Inter-Regular.ttf \
+    > ../builtinFonts/booksync_account_meta_compact_regular.h.tmp
+  mv ../builtinFonts/booksync_account_meta_compact_regular.h.tmp ../builtinFonts/booksync_account_meta_compact_regular.h
+  exit 0
+fi
 
 # OFL metric-compatible Arial/Helvetica substitute for Library/Series surfaces.
 if [[ "${1:-}" == "--booksync-surfaces-only" ]]; then

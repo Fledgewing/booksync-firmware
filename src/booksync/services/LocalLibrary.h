@@ -6,12 +6,23 @@
 
 #include "booksync/interface/Commands.h"
 #include "booksync/interface/Delivery.h"
+#include "booksync/interface/Logins.h"
 #include "booksync/interface/Models.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/services/widgets/BookList.h"
 #include "booksync/services/widgets/Collections.h"
 #include "booksync/storage/Identity.h"
 namespace booksync {
+struct LibraryLoginPorts {
+  void* context = nullptr;
+  CommandStatus (*command)(void*, LoginRequest, AccountEntry&) = nullptr;
+  LoginResult (*result)(void*) = nullptr;
+  void (*project)(void*, AccountView&) = nullptr;
+  bool (*drain)() = nullptr;
+  void (*changed)() = nullptr;
+};
+// Local authority composition only; write-only entry is erased even on refusal.
+void bindLibraryLogins(LibraryLoginPorts);
 class AccountSignIn;
 // Borrowed main-loop controller. Unbind only after its admitted worker joins.
 void bindLibraryAccountSignIn(AccountSignIn*, uint32_t (*monotonicMs)());

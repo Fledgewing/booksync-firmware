@@ -106,6 +106,8 @@ void publishRetainedAccountView() {
   value.catalogSupported = account.capabilities.acquisition;
   value.syncReady = account.syncAvailable();
   value.catalogReady = account.acquisitionAvailable();
+  value.syncOrigin = account.syncOrigin;
+  value.catalogOrigin = account.acquisitionOrigin;
   value.service = 1;
   value.selectedService = offlineLibrary().accountView().selectedService;
   value.available = true;

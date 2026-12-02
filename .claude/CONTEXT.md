@@ -64,3 +64,5 @@ Refer to https://freeink.org/llms.txt for guidance.
 - The sync worker can recover the native producer before the first reader opens.
   Install reader observation hooks independently of the producer's cached ready
   flag; recovery readiness does not prove hook registration.
+
+- Built-in BookSync bitmap sharing groups fonts by `_compact_` in the header name. A C3 consumer of a noncompact BookSync face can retain the entire S3 bitmap pool; generate a compact face for a new C3-only role.

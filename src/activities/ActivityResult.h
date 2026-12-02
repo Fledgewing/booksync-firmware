@@ -10,6 +10,11 @@
 #include "reader/EpubReaderMenuModel.h"
 #include "util/FrontlightPanelModel.h"
 
+struct AccountSignInResult {
+  uint32_t originOwner = 0, owner = 0;
+  uint64_t originEpoch = 0, epoch = 0;
+};
+
 struct WifiResult {
   bool connected = false;
   std::string ssid;
@@ -146,11 +151,12 @@ struct ClippingJumpResult {
   bool settingsChanged = false;
 };
 
-using ResultVariant = std::variant<std::monostate, WifiResult, KeyboardResult, MenuResult, ChapterResult, PercentResult,
-                                   IntervalResult, OptionSelectionResult, PageResult, NetworkModeResult, FootnoteResult,
-                                   BookmarkResult, FileBrowserActionResult, FilePathResult, WordResult,
-                                   ReadingStatsResult, ProgressSyncResult, ClippingResult, TtfRenderOptionsResult,
-                                   DictionaryClippingRequest, ClippingJumpResult, FrontlightPanelResult>;
+using ResultVariant =
+    std::variant<std::monostate, AccountSignInResult, WifiResult, KeyboardResult, MenuResult, ChapterResult,
+                 PercentResult, IntervalResult, OptionSelectionResult, PageResult, NetworkModeResult, FootnoteResult,
+                 BookmarkResult, FileBrowserActionResult, FilePathResult, WordResult, ReadingStatsResult,
+                 ProgressSyncResult, ClippingResult, TtfRenderOptionsResult, DictionaryClippingRequest,
+                 ClippingJumpResult, FrontlightPanelResult>;
 
 struct ActivityResult {
   bool isCancelled = false;

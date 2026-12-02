@@ -16,6 +16,7 @@
 #include "booksync/reader/Bridge.h"
 #include "booksync/services/AccountSignIn.h"
 #include "booksync/services/LocalLibrary.h"
+#include "booksync/services/LoginCommands.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/services/ServerAdapter.h"
 namespace booksync {
@@ -31,6 +32,16 @@ void run(void*) {
 }
 }  // namespace
 void initializeLibraryAccount(Account& authority, ServerAdapter& adapter) {
+  // One device-lifetime local command owner (<=80 bytes), bound to the same
+  // account authority as sign-in. Its lifetime exceeds the Library facade.
+  static LoginCommands logins(authority);
+  bindLibraryLogins({&logins,
+                     [](void* context, LoginRequest request, AccountEntry& entry) {
+                       return static_cast<LoginCommands*>(context)->command(request, entry);
+                     },
+                     [](void* context) { return static_cast<LoginCommands*>(context)->result(); },
+                     [](void* context, AccountView& out) { static_cast<LoginCommands*>(context)->project(out); },
+                     drainLibrarySync, [] { reader::setCaptureContext({}); }});
   if (flow || active) return;
   auto* port = adapter.accountSignInAdapter(authority);
   if (!port) return;

@@ -112,7 +112,7 @@ inline bool formTick() {
   }
   if (f == 8) showServiceChoice(renderer, mappedInputManager, fixture);
   if (f == 16 || f == 20) key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-  if (f == 24) key(MappedInputManager::Button::Confirm);
+  if (f == 24 || f == 28) key(MappedInputManager::Button::Confirm);
   static const char* names[] = {"account-out",    "account-in",       "account-limited", "account-manual",
                                 "account-busy",   "account-phone",    "account-wait",    "account-expired",
                                 "account-failed", "account-two-step", "account-old"};
@@ -172,7 +172,7 @@ inline bool formTick() {
     ++fixture.formValue.revision;
   }
   if (f == 175) capture(directory, "account-long-wait", fixture);
-  if (f == 304) key(MappedInputManager::Button::Back);
+  if (f == 304 || f == 308) key(MappedInputManager::Button::Back);
   if (f == 312) {
     closedPaints = accountFormPaints();
     closedReads = fixture.reads;

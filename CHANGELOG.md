@@ -2,6 +2,8 @@
 
 ### Added
 
+- BookSync Your server shows independent Sync/OPDS login origins, separate masked entry, origin-sensitive sign-out and login removal. Live independent validation/replacement and account-provided connector outcomes remain unavailable until the server adapter supports them.
+
 - BookSync supports manual native server account sign-in, saved-session checking and refresh, expiry and retry through its Library adapter. Passwords are transient; sessions use the existing credential store. Back rejects late results. Phone approval awaits a supported issuer contract.
 
 - BookSync sync checks verified local EPUB copies for same-edition updates while reading is closed. Replacement keeps native progress, bookmarks, highlights and settings at the original path, with offline rollback recovery after interruption.
@@ -13,6 +15,9 @@
 
 ### Fixed
 
+- The complete independent-login keyboard labels its Shift control.
+
+- Account forms preserve an already requested screen change when the account changes while the form is closing.
 - Account host validation uses registered test commands for standalone and fixture-driven programs, and reports known conditional coverage without hiding new skips or failures.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.

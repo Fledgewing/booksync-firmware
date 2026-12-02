@@ -221,6 +221,8 @@ class ActivityManager {
   Activity* simulatorCurrentActivity() const { return currentActivity.get(); }
 #endif
   bool isCurrentActivity(const Activity* activity) const { return currentActivity.get() == activity; }
+  // Main-loop foreground controllers yield to an already queued transition.
+  bool navigationPending() const { return pendingAction != PendingAction::None; }
   bool canSnapshotForSleepOverlay() const;
   bool requestManualReaderRefresh();
   bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN action);

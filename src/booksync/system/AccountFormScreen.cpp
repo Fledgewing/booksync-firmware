@@ -31,6 +31,7 @@ Rect formTargets[64];
 #endif
 class AccountFormActivity final : public Activity {
   AccountForm form;
+  bool returnResult_ = false;
   // One foreground-lifetime workspace; no allocation or QR encoding in paint.
   uint8_t qrBytes[512]{};
   QRCode qr{};
@@ -257,8 +258,8 @@ class AccountFormActivity final : public Activity {
   }
 
  public:
-  AccountFormActivity(GfxRenderer& renderer, MappedInputManager& input, Library& library)
-      : Activity("AccountForm", renderer, input), form(library) {}
+  AccountFormActivity(GfxRenderer& renderer, MappedInputManager& input, Library& library, bool returnResult = false)
+      : Activity("AccountForm", renderer, input), form(library), returnResult_(returnResult) {}
   void onEnter() override {
     Activity::onEnter();
     setNetworkReading(!installNetworkMemory());
@@ -281,7 +282,16 @@ class AccountFormActivity final : public Activity {
   }
   void loop() override {
     RenderLock lock;
+    if (activityManager.navigationPending()) return;
     bool changed = form.pollForm();
+    if (changed && returnResult_ && form.live() && form.view().scene == AccountScene::In &&
+        form.view().account.ticket.epoch > form.view().origin.epoch) {
+      const auto& v = form.view();
+      setResult(AccountSignInResult{v.origin.owner, v.account.ticket.owner, v.origin.epoch, v.account.ticket.epoch});
+      form.retireForm();
+      finish();
+      return;
+    }
     if (!form.live()) {
       activityManager.popActivity();
       return;
@@ -462,6 +472,12 @@ static_assert(sizeof(AccountFormActivity) <= 4096);
 }  // namespace
 bool accountFormWorkFrameReady(uint64_t form, uint64_t revision) {
   return !formVisible || (paintedScene == AccountScene::Busy && paintedForm == form && paintedRevision == revision);
+}
+std::unique_ptr<Activity> createAccountSignIn(GfxRenderer& renderer, MappedInputManager& input, Library& library) {
+  // Same bounded foreground workspace as the direct account form, released on pop.
+  auto screen = makeUniqueNoThrow<AccountFormActivity>(renderer, input, library, true);
+  if (!screen) LOG_ERR("BSA", "Cannot allocate account sign-in child");
+  return screen;
 }
 void showAccountForm(GfxRenderer& renderer, MappedInputManager& input, Library& library) {
   // <=4 KiB foreground activity holds the entry, cached view and QR workspace;

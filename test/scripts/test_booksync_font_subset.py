@@ -53,7 +53,7 @@ class BookSyncSubsetTest(unittest.TestCase):
                  'widget_label_bold': 700, 'widget_title_bold': 700,
                  'widget_count_semibold': 600, 'clock_semibold': 600, 'widget_eyebrow_semibold': 600, 'widget_action_semibold': 600,
                  'serif_regular': 400, 'body_regular': 400,
-                 'caption_regular': 400, 'value_regular': 400}
+                 'caption_regular': 400, 'value_regular': 400, 'account_value_regular': 400, 'account_meta_compact_regular': 400}
         for role, expected in roles.items():
             with self.subTest(role=role):
                 command = next(line for line in (FONT_DIR / ('booksync_' + role + '.h')).read_text().splitlines()
@@ -77,6 +77,17 @@ class BookSyncSubsetTest(unittest.TestCase):
             self.assertIn(ord('δ'), coverage(text), role)
             if role.startswith(('micro', 'caption', 'widget_count')):
                 self.assertIn(ord('≈'), coverage(text), role)
+
+    def test_account_caption_is_native_hinted_fourteen_pixels(self):
+        text = (FONT_DIR / 'booksync_account_value_regular.h').read_text()
+        self.assertIn('14 --dpi 72', text)
+        self.assertIn('--monochrome', text)
+        self.assertTrue(set(map(ord, 'Set up by your account')) <= coverage(text))
+        self.assertIn('LiberationSans-Regular.ttf', text)
+        compact = (FONT_DIR / 'booksync_account_meta_compact_regular.h').read_text()
+        self.assertIn('13 --dpi 72', compact)
+        self.assertIn('--monochrome', compact)
+        self.assertTrue(set(map(ord, 'Set up by your account')) <= coverage(compact))
 
     def test_guard_rejects_missing_copy_character(self):
         manifest = json.loads(subset.MANIFEST.read_text())

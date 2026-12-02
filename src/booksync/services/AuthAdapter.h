@@ -4,9 +4,10 @@
 #include <cstdint>
 #include <string_view>
 
+#include "booksync/interface/AccountView.h"
+
 namespace booksync {
 enum class LoginKind : uint8_t { Account, Sync, Acquisition };
-enum class LoginOrigin : uint8_t { None, User, Account };
 enum class AuthError : uint8_t {
   None,
   Unsupported,
