@@ -24,3 +24,11 @@ target_compile_definitions(AdmissionC3MemoryTest PRIVATE ARDUINO_ARCH_ESP32=1 FR
 target_include_directories(AdmissionC3MemoryTest PRIVATE stubs ${REPO_ROOT}/src)
 target_link_libraries(AdmissionC3MemoryTest PRIVATE GTest::gtest_main)
 gtest_discover_tests(AdmissionC3MemoryTest)
+
+add_executable(PacketMemoryTest PacketMemoryTest.cpp ${REPO_ROOT}/tailnet/shim/TailnetPacketMemory.c)
+target_compile_definitions(PacketMemoryTest PRIVATE BOOKSYNC_PACKET_FIXED=1 FREEINK_FB_PSRAM=1)
+target_include_directories(PacketMemoryTest PRIVATE stubs ${REPO_ROOT}/tailnet/shim)
+target_link_libraries(PacketMemoryTest PRIVATE GTest::gtest_main)
+gtest_discover_tests(PacketMemoryTest)
+
+add_test(NAME PacketSourceContract COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/packet_source_test.py)
