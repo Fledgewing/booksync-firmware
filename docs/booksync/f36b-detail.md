@@ -1,6 +1,6 @@
 # F36b book detail and actions
 
-Stacked on `fix/012-library-series-parity` (`979d90e84`). The source contract is
+Stacked on `fix/012-library-series-parity` (`7a3e27155`). The source contract is
 Orbify `origin/docs/f36b-detail-mockups`, `F36b-DETAIL.md` and
 `f36b-detail.html`, approved by the maintainer through the implementation brief
 on 2026-12-01. That explicit approval supersedes the documents' old approval
@@ -108,7 +108,7 @@ cover format's byte-aligned rows; X3 never acquires that image.
 
 The caption's initial button focus wins where the HTML's first `.primary`
 class disagrees: Consent focuses Cancel; space/verification/open errors focus
-Back. Touch retains the first primary action. These are explicit brief rules,
+Back. Touch uses the same emphasized safe action as the device-frame gallery. These are explicit brief rules,
 not questions requiring a new UI decision.
 
 ## Complete verification command
