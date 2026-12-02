@@ -36,6 +36,13 @@
       "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover.",
       "role": "retained-runtime"
     },
+    "include/RetiredNativeCapabilities.h": {
+      "includes": [
+        "string_view"
+      ],
+      "rationale": "BookSync overlay capability policy for retired native plugin web delivery, OPDS routes and theme UI; pure bounded path and enum fallback helpers, no I/O or product-layer dependency. Legacy simulator theme coverage and physical sleep artwork remain available.",
+      "role": "retained-runtime"
+    },
     "include/SimulatorContentCrypto.h": {
       "includes": [
         "wolfssl/options.h",
@@ -6432,7 +6439,7 @@
         "util/SwipeAdjustment.h",
         "util/TwoFingerSwipe.h"
       ],
-      "rationale": "F04 owns boot/Home routing and offline Home regression coverage; F05 retires native writers while retaining local capture; F06 retains isolated publication probes. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. R1 publishes already established clock provenance before foreground work; no I/O or draw is introduced. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
+      "rationale": "F04 owns boot/Home routing and offline Home regression coverage; F05 retires native writers while retaining local capture; F06 retains isolated publication probes. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. R1 publishes already established clock provenance before foreground work; no I/O or draw is introduced. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. Retired native trim: The central native OPDS flag guards only the retired store release; the direct native Settings escape is unchanged.",
       "role": "retained-runtime"
     },
     "src/activities/ActivityManager.h": {
@@ -13647,7 +13654,7 @@
         "string",
         "vector"
       ],
-      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover.",
+      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover. Retired native trim: Central retirement policy normalizes removed saved theme IDs to Lyra in physical firmware, including in-memory layout identity; legacy simulator theme coverage remains.",
       "role": "retained-runtime"
     },
     "src/components/UITheme.h": {
@@ -14120,7 +14127,7 @@
         "string",
         "vector"
       ],
-      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover.",
+      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover. Retired native trim: The central retired-theme flag omits unused UI virtual implementations; reachable sleep artwork is unchanged.",
       "role": "retained-runtime"
     },
     "src/components/themes/minimal/MinimalTheme.h": {
@@ -14128,7 +14135,7 @@
         "components/themes/lyra/LyraTheme.h",
         "cstdint"
       ],
-      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover.",
+      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover. Retired native trim: The central retired-theme flag omits unused UI virtual overrides while preserving reachable sleep methods and calibrated cover geometry.",
       "role": "retained-runtime"
     },
     "src/components/themes/roundedraff/RoundedRaffTheme.cpp": {
@@ -14476,20 +14483,21 @@
         "wolfssl/options.h",
         "wolfssl/wolfcrypt/hash.h"
       ],
-      "rationale": "BookSync F05: retire native network writers and product sync routes while preserving local capture and hardware primitives.",
+      "rationale": "BookSync F05: retire native network writers and product sync routes while preserving local capture and hardware primitives. Retired native trim: Central overlay flags gate only retired plugin/OPDS registration, handlers and cleanup; all native settings routes are retained.",
       "role": "retained-native-network"
     },
     "src/network/CrossPointWebServer.h": {
       "includes": [
         "ArduinoJson.h",
         "HalStorage.h",
+        "RetiredNativeCapabilities.h",
         "WebServer.h",
         "WebSocketsServer.h",
         "memory",
         "string",
         "vector"
       ],
-      "rationale": "BookSync F05: retire native network writers and product sync routes while preserving local capture and hardware primitives.",
+      "rationale": "BookSync F05: retire native network writers and product sync routes while preserving local capture and hardware primitives. Retired native trim: Central overlay flags omit retired web handlers and plugin request/job state; Settings and file-transfer interfaces remain available.",
       "role": "retained-native-network"
     },
     "src/network/FirmwareBoardTag.cpp": {
@@ -14863,6 +14871,7 @@
         "HalStorage.h",
         "Logging.h",
         "ProtectedPaths.h",
+        "RetiredNativeCapabilities.h",
         "SdCardFontSystem.h",
         "TransferWriteCheckpoint.h",
         "WebDAVHandler.h",
@@ -14874,7 +14883,7 @@
         "string_view",
         "util/BookCacheUtils.h"
       ],
-      "rationale": "Native baseline only; not callable from product UI. F05 owns writer retirement before SyncOwner activation.",
+      "rationale": "Native baseline only; not callable from product UI. F05 owns writer retirement before SyncOwner activation. Retired native trim: The central retired-path predicate bypasses SD/WebDAV catch-all handling for retired routes, including raw PUT, so ordinary 404 handling remains authoritative.",
       "role": "retained-native-network"
     },
     "src/network/WebDAVHandler.h": {
