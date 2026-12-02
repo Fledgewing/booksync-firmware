@@ -25,8 +25,9 @@ match claims and strict typography/rule/viewport differences are superseded.
   member's context outline. Modal input focus no longer changes the outline
   of the page behind it. X3 modal action labels are centered.
 - Use lightest native gray level 2 for dimmed ink and visible light cover fills.
-  The unsupported-panel fallback removes ink with a fine 1/16 pattern. Remove
-  the shadow. Catalog download actions/options use the specimen's 22px radius;
+  The unsupported-panel backdrop fallback removes ink with a fine 1/16 pattern.
+  Download modals retain their 5px #999 offset shadow, using the existing
+  ordered cover dither; the shadow mask is excluded from backdrop dimming. Catalog download actions/options use the specimen's 22px radius;
   X3 actions retain square corners. Canceled queue rows are plain and the
   ten-book preview has no extra scroll indicator.
 - Generate the synthetic Catalog artwork from the approved CSS patterns in
@@ -104,8 +105,7 @@ geometry guard's complete self-test. It also runs all three mandatory guards:
 `python3 tools/test/test-library-contract.py`. The UI entry point retains all
 22 rejection cases and its nested isolated Library check; the standalone
 Library check still runs separately. The summary and per-executable XML are
-under `<build-dir>/library-series-results/`. Python needs FontTools; simulator
-capture checks additionally need Pillow. CMake dependencies and OpenSSL must
+under `<build-dir>/library-series-results/`. Python needs FontTools and Pillow; simulator capture checks also use Pillow. CMake dependencies and OpenSSL must
 be available as described by the normal host harness. Existing offline CMake
 source locations can be passed with repeated `--configure-arg=-DNAME=path`.
 No GTest filter or sharding environment is inherited by the runner.
@@ -210,3 +210,34 @@ UI/public-header compile/link flags and all rejection fixtures remain unchanged;
 no boundary checker or exemption is changed. The full command above includes
 all three guards in addition to every area host case. Final per-guard results,
 pixel-identity proof and device reserve receipts are recorded with the gallery.
+
+
+### Audit3: measured element acceptance
+
+The independent combo5 audit3 found 56 differing profile captures in 24 rows.
+All 56 reproduce pixel-identically on this PR's prior owner head. Its findings
+are stored as mockup-derived expected boxes in
+`test/simulator/fixtures/catalog-series-audit3.json`; `parity_elements.py`
+measures native capture pixels, rather than trusting layout traces or role names.
+Both capture runners enforce their own subset after every state is rendered.
+The full host command includes five negative controls for missing/oversized
+shadows, a five-pixel offset, insufficient weight density missing outlines and an extra clipped-row divider.
+
+My previous audit relied on role selection and visual whole-screen inspection,
+without recording each element's coordinates, lightness and calibrated density.
+That missed 5–10px offsets and the grouped heading's 0.78847 ratio; later byte
+identity checks propagated those incorrect match verdicts. I also carried the
+earlier shadow-removal instruction forward as a match instead of recording an
+instruction-driven deviation and rechecking the current specimen. The new audit
+uses actual ink boxes, complete-word density, five-pixel shadow extent/lightness,
+and a non-text element ledger, then opens native-resolution before/mockup/after
+crops for every changed profile pair. Every capture outside the enumerated
+changed set must remain byte-identical; old captures must fail all 56 new checks.
+
+Series page and the two named notice action labels use an explicit -6px offset
+on Pro/Classic; shared/default actions and X3 retain their prior label placement.
+Queue captions move up 6px only on Pro/Classic. The clipped final long-preview row
+retains full-row vertical alignment instead of centering in its remaining slice.
+The grouped Library heading retains its bold face and gains a local one-pixel
+horizontal stroke to meet the measured density floor. No font coverage, fixture
+value, navigation control, guard, prior assertion or reserve floor is relaxed.

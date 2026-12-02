@@ -1,0 +1,125 @@
+"""Measure approved Library/Series elements in actual capture pixels.
+
+Expected boxes come from the pinned mockup and independent audit3, not native
+layout constants. Text traces locate complete runs; ink bounds are measured
+again from pixels. Shadow checks inspect non-text strips and their lightness.
+"""
+import argparse
+import json
+from pathlib import Path
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = ROOT / 'test/simulator/fixtures/catalog-series-audit3.json'
+PROFILES = {'pro': 'x4-pro-simulator', 'classic': 'x4-classic-simulator', 'x3': 'simulator-X3'}
+
+
+def panel_bounds(image):
+    edges = []
+    for y in range(100, min(710, image.height)):
+        start = None
+        for x in range(image.width + 1):
+            dark = x < image.width and image.getpixel((x, y)) < 128
+            if dark and start is None:
+                start = x
+            if not dark and start is not None:
+                if x - start >= image.width * .8:
+                    edges.append((y, start, x))
+                start = None
+    assert len(edges) >= 2, 'missing modal outline'
+    top, bottom = edges[0], edges[-1]
+    return (top[1], top[0], top[2], bottom[0] + 1)
+
+
+def ink(image, box):
+    crop = image.crop(box)
+    mask = crop.point(lambda p: 255 if p < 128 else 0)
+    bounds = mask.getbbox()
+    assert bounds, ('missing ink', box)
+    return [bounds[0] + box[0], bounds[1] + box[1], bounds[2] + box[0], bounds[3] + box[1]], mask
+
+
+def mean(image, box):
+    histogram = image.crop(box).histogram()
+    count = sum(histogram)
+    assert count
+    return sum(value * count for value, count in enumerate(histogram)) / count
+
+
+def measure(record, image, boxes):
+    expected = record['expected']
+    if 'mockup_shadow' in expected:
+        left, top, right, bottom = panel_bounds(image)
+        # CSS box-shadow: 5px 5px 0 #999. Area-averaged ordered 1-bit
+        # dithering is quantized, so compare lightness as well as presence.
+        lower = mean(image, (left + 5, bottom, right + 5, bottom + 5))
+        side = mean(image, (right, top + 5, right + 5, bottom + 5))
+        outside = mean(image, (left + 5, bottom + 5, right + 5, bottom + 10))
+        target_top, target_bottom = expected['mockup_modal_edges']
+        assert abs(top - target_top[0]) <= 4 and abs(bottom - 1 - target_bottom[0]) <= 4
+        assert abs(lower - 153) <= 20 and abs(side - 153) <= 20, ('shadow missing/wrong tone', lower, side)
+        assert outside > 215, ('shadow extends beyond five pixels', outside)
+        return {'panel': [left, top, right, bottom], 'shadow_width': 5,
+                'shadow_bottom_mean': lower, 'shadow_right_mean': side, 'outside_shadow_mean': outside}
+    if 'mockup_density' in expected:
+        bounds, mask = ink(image, (90, 35, 181, 73))
+        pixels = sum(mask.histogram()[1:])
+        density = pixels / ((bounds[2] - bounds[0]) * (bounds[3] - bounds[1]))
+        ratio = density / expected['mockup_density']
+        assert ratio >= .8, ('grouped header weight below calibrated floor', ratio)
+        return {'ink': bounds, 'dark_pixels': pixels, 'density_ratio': ratio}
+    word = expected['word']
+    runs = [b for b in boxes if word in b.get('text', b.get('label', ''))]
+    # Back appears in header/footer/background too: the measured run nearest
+    # the specimen is the action, without relying on the native scene code.
+    target = expected['mockup_ink_bbox']
+    run = min(runs, key=lambda b: abs(b['y'] - target[1]))
+    box = (run['x'], run['y'], run['x'] + run['width'], run['y'] + run['height'])
+    bounds, _ = ink(image, box)
+    delta = bounds[1] - target[1]
+    assert abs(delta) <= 4, ('element offset beyond acceptance', word, bounds, target, delta)
+    if word == 'Glass':
+        # A clipped CSS row's border remains below the viewport. It must not
+        # be moved up beneath/through the last title when the row is clipped.
+        for y in range(bounds[1], bounds[3] + 6):
+            dark = sum(image.getpixel((x, y)) < 128 for x in range(34, 445))
+            assert dark < 350, ('extra clipped-row divider', y, dark)
+    return {'word': word, 'ink': bounds, 'mockup_ink': target, 'vertical_delta': delta}
+
+
+def audit(reports, profile, only_suite=None):
+    results = []
+    failures = []
+    for item in json.loads(SPEC.read_text())['records']:
+        if item['profile'] != profile:
+            continue
+        row = item['row']
+        suite = 'catalog-surface' if row.startswith('download-') else 'series-surfaces'
+        if only_suite and suite != only_suite:
+            continue
+        image = Image.open(reports / suite / (row + '.pgm')).convert('L')
+        boxes = json.loads((reports / suite / (row + '.geometry.json')).read_text())
+        if isinstance(boxes, dict):
+            boxes = boxes['texts']
+        try:
+            values = measure(item, image, boxes)
+            results.append(dict(row=row, profile=profile, passed=True, **values))
+        except AssertionError as error:
+            failures.append(dict(row=row, profile=profile, error=str(error)))
+    return {'measurements': results, 'failures': failures}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('profile', choices=PROFILES)
+    parser.add_argument('--reports', type=Path)
+    parser.add_argument('--out', type=Path)
+    args = parser.parse_args()
+    reports = args.reports or ROOT / 'reports' / PROFILES[args.profile]
+    result = audit(reports, args.profile)
+    target = args.out or reports / 'audit3-elements.json'
+    target.write_text(json.dumps(result, indent=2) + '\n')
+    print(f"audit3 elements {args.profile}: {len(result['measurements'])} pass / {len(result['failures'])} fail")
+    for error in result['failures']:
+        print(error)
+    raise SystemExit(bool(result['failures']))

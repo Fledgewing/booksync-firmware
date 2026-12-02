@@ -82,3 +82,10 @@ for name in ('series-groups', 'list-incomplete'):
         assert labels.count('Count unknown') == 3, labels
         assert 'Saved membership incomplete' in labels, labels
 print(f'F36a {profile}: 30 approved states + 2 empty/count cases / every Back PASS')
+
+# Independently measured mockup element boxes/density; inspect actual pixels.
+from parity_elements import audit as audit_elements
+profile_key = {'x4-pro-simulator': 'pro', 'x4-classic-simulator': 'classic', 'simulator-X3': 'x3'}[profile]
+element_result = audit_elements(root / 'reports' / profile, profile_key, 'catalog-surface')
+(out / 'audit3-elements.json').write_text(json.dumps(element_result, indent=2) + '\n')
+assert not element_result['failures'], element_result['failures']

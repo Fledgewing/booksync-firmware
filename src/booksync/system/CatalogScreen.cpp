@@ -586,8 +586,10 @@ class CatalogActivity final : public Activity {
     renderer.drawIcon(icon_booksync_back_25.bits, backX, backY - 12, 25);
     kit::text(renderer, f, Rect{backX + f.unit(28), back.y, f.unit(44), back.height}, tr(STR_BACK), kit::Type::Value);
     hit(f.back(), 0, 8);
+    // Keep the approved bold role; reinforce only this grouped heading's
+    // one-bit ink, whose measured density was below the calibrated floor.
     kit::text(renderer, f, Rect{bounds.x + f.unit(92), f.header().y, bounds.width - f.unit(160), f.header().height},
-              tr(STR_CATALOG_TITLE), kit::Type::SurfaceTitle);
+              tr(STR_CATALOG_TITLE), kit::Type::SurfaceTitle, false, true, true);
     const auto search = f.icon();
     kit::headerAction(renderer, f, nullptr, true,
                       catalog_->catalogFocus() == catalog_->catalogVisibleRows() && !f.touch);
@@ -904,6 +906,15 @@ class CatalogActivity final : public Activity {
     const int top = (800 - height) / 2;
     BookSyncPresentation::dimBackdrop(renderer, safe());
     const auto modal = catalogRect(24, top, 432, height);
+    // CSS uses a 5px offset #999 shadow. Reuse the cover kit's ordered 1-bit
+    // gray treatment, without a second framebuffer or private image buffer.
+    const int shadow = catalogPixels(5);
+    for (int y = modal.y + shadow; y < modal.y + modal.height + shadow; ++y)
+      for (int x = modal.x + modal.width; x < modal.x + modal.width + shadow; ++x)
+        renderer.drawPixel(x, y, cover::ditherBlack(153, x, y));
+    for (int y = modal.y + modal.height; y < modal.y + modal.height + shadow; ++y)
+      for (int x = modal.x + shadow; x < modal.x + modal.width; ++x)
+        renderer.drawPixel(x, y, cover::ditherBlack(153, x, y));
     renderer.fillRect(modal.x, modal.y, modal.width, modal.height, false);
     renderer.drawRect(modal.x, modal.y, modal.width, modal.height, 2, true);
     textContainer_ = modal;
@@ -1287,8 +1298,10 @@ class CatalogActivity final : public Activity {
         const int height = d == CatalogSurface::Dialog::Choices   ? 229 + catalog_->catalogChoices().count * 64
                            : d == CatalogSurface::Dialog::Offline ? 231
                                                                   : 225;
-        BookSyncPresentation::encodePlane(renderer, safe(), catalogRect(24, (800 - height) / 2, 432, height),
-                                          mode == GfxRenderer::GRAYSCALE_MSB);
+        const auto modal = catalogRect(24, (800 - height) / 2, 432, height);
+        const int offset = catalogPixels(5);
+        BookSyncPresentation::encodePlane(renderer, safe(), modal, mode == GfxRenderer::GRAYSCALE_MSB,
+                                          Rect{modal.x + offset, modal.y + offset, modal.width, modal.height});
         renderer.setRenderMode(mode);
       } else {
         renderer.clearScreen(0x00);

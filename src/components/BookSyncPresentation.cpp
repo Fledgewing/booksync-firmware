@@ -27,10 +27,10 @@ int textWidth(const GfxRenderer& r, int id, const char* label, EpdFontFamily::St
 // Record actual measured ink before clipping, so the simulator test detects
 // overflow instead of hiding it. This instrumentation is absent on devices.
 void record(const GfxRenderer& r, Rect box, int id, int x, int y, const char* label, EpdFontFamily::Style style,
-            int8_t spacing = 0) {
+            int8_t spacing = 0, bool reinforce = false) {
 #ifdef SIMULATOR
   const auto bounds = r.getTextVerticalBounds(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing);
-  const Rect ink{x, y + bounds.top, textWidth(r, id, label, style, spacing), bounds.bottom - bounds.top};
+  const Rect ink{x, y + bounds.top, textWidth(r, id, label, style, spacing) + int(reinforce), bounds.bottom - bounds.top};
   if (geometrySink)
     geometrySink(ink, label,
                  ink.x >= box.x && ink.y >= box.y && ink.x + ink.width <= box.x + box.width &&
@@ -39,17 +39,18 @@ void record(const GfxRenderer& r, Rect box, int id, int x, int y, const char* la
     if (FILE* f = std::fopen(path, "a")) {
       const auto ink = r.getTextVerticalBounds(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing);
       std::fprintf(f, "text %d %d %d %d %d %d %d %d\n", box.x, box.y, box.width, box.height, x, y + ink.top,
-                   textWidth(r, id, label, style, spacing), ink.bottom - ink.top);
+                   textWidth(r, id, label, style, spacing) + int(reinforce), ink.bottom - ink.top);
       std::fclose(f);
     }
   }
 #endif
 }
 void draw(const GfxRenderer& r, Rect box, int id, int x, int y, const char* label, EpdFontFamily::Style style,
-          bool black, int8_t spacing = 0) {
-  record(r, box, id, x, y, label, style, spacing);
+          bool black, int8_t spacing = 0, bool reinforce = false) {
+  record(r, box, id, x, y, label, style, spacing, reinforce);
   r.beginTextClip(box.x, box.y, box.width, box.height);
   r.drawTextCss(id, x, y, label, spacing, black, style);
+  if (reinforce) r.drawTextCss(id, x + 1, y, label, spacing, black, style);
   r.endTextClip();
 }
 unsigned prefix(const GfxRenderer& r, int id, const char* label, char (&out)[128], int width,
@@ -277,13 +278,14 @@ void dimBackdrop(const GfxRenderer& r, Rect area) {
     for (int x = area.x; x < area.x + area.width; ++x)
       if ((x & 3) || (y & 3)) r.drawPixel(x, y, false);
 }
-void encodePlane(const GfxRenderer& r, Rect backdrop, Rect foreground, bool msb) {
+void encodePlane(const GfxRenderer& r, Rect backdrop, Rect foreground, bool msb, Rect shadow) {
   for (int y = 0; y < r.getScreenHeight(); ++y)
     for (int x = 0; x < r.getScreenWidth(); ++x) {
       const bool dim = x >= backdrop.x && x < backdrop.x + backdrop.width && y >= backdrop.y &&
                        y < backdrop.y + backdrop.height &&
                        !(x >= foreground.x && x < foreground.x + foreground.width && y >= foreground.y &&
-                         y < foreground.y + foreground.height);
+                         y < foreground.y + foreground.height) &&
+                       !(x >= shadow.x && x < shadow.x + shadow.width && y >= shadow.y && y < shadow.y + shadow.height);
       const auto pixel = grayPlanePixel(r.isPixelBlack(x, y) ? (dim ? 2 : 0) : 3, msb, r.grayPlanesAreAbsolute());
       r.drawPixel(x, y, pixel.write ? pixel.black : true);
     }
@@ -313,7 +315,7 @@ int roleFont(Type type, const Frame& f) {
   return font(type, f.textDevice);
 }
 }  // namespace
-void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool centered, bool black) {
+void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool centered, bool black, bool reinforce) {
   if (!label || box.width <= 0 || box.height <= 0) return;
   const int id = roleFont(type, f);
   const auto style = weight(type);
@@ -346,7 +348,7 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   int y = box.y + (box.height - (data->ascender - data->descender)) / 2;
   if (y + ink.top < box.y) y = box.y - ink.top;
   if (y + ink.bottom > box.y + box.height) y = box.y + box.height - ink.bottom;
-  draw(r, box, id, x, y, visible, style, black, spacing);
+  draw(r, box, id, x, y, visible, style, black, spacing, reinforce);
 }
 static int layoutParagraph(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool paint) {
   const int id = roleFont(type, f), line = f.unit(lineHeight(type, f.textDevice));
@@ -493,7 +495,7 @@ void choicePill(const GfxRenderer& r, const Frame& f, Rect b, const char* label,
   text(r, f, Rect{b.x + b.width - pad - valueWidth, b.y + 2, valueWidth, b.height - 4}, value, Type::Caption);
 }
 void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused, ActionAlignment alignment) {
+                 const char* const* labels, int primary, int focused, ActionAlignment alignment, int labelOffsetY) {
   // The retained helper owns shapes/focus and shared hit-test geometry; the
   // kit owns bounded typography, including long translated action labels.
   const char* empty[] = {"", "", "", ""};
@@ -508,7 +510,7 @@ void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons:
     const bool arrow = !f.touch && (f.textDevice || f.surface) && i == focused;
     std::snprintf(label, sizeof(label), "%s%s", arrow ? "› " : "", labels[i]);
     const auto type = f.surface ? Type::SurfaceButton : Type::Button;
-    text(r, f, Rect{b.x + f.unit(12), b.y + 2, b.width - f.unit(24), b.height - 4}, label, type, centered,
+    text(r, f, Rect{b.x + f.unit(12), b.y + 2 + labelOffsetY, b.width - f.unit(24), b.height - 4}, label, type, centered,
          !(f.touch && i == primary));
   }
 }

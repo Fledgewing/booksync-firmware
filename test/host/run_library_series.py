@@ -68,7 +68,7 @@ def main():
     commands = [[sys.executable, str(ROOT / "test/host" / suite / "stack_contract.py"), compiler]
                 for suite in ("queries", "series_plan", "series_queue", "series_ui")]
     commands += [[sys.executable, str(ROOT / "test/scripts" / script)] for script in (
-        "test_booksync_font_subset.py", "test_i18n.py",
+        "test_booksync_font_subset.py", "test_i18n.py", "test_catalog_series_elements.py",
         "test_shared_builtin_font_tables.py", "test_compact_builtin_glyphs.py")]
     commands.append([sys.executable, str(ROOT / "test/simulator/catalog_geometry.py"), "--self-test"])
     commands += [[sys.executable, str(ROOT / "tools/test" / script)] for script in (

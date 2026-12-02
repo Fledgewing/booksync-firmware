@@ -57,12 +57,13 @@ Rect dialogTitle(const Frame& frame, Rect bounds);
 Rect dialogAction(const Frame& frame, Rect bounds);
 // Reuse the current BW ink mask in-place for modal gray planes; no backup framebuffer.
 void dimBackdrop(const GfxRenderer& renderer, Rect area);
-void encodePlane(const GfxRenderer& renderer, Rect backdrop, Rect foreground, bool msb);
+// A pre-dithered shadow is a foreground mask too; do not dim it a second time.
+void encodePlane(const GfxRenderer& renderer, Rect backdrop, Rect foreground, bool msb, Rect shadow = Rect());
 void coverPlaceholder(const GfxRenderer& renderer, Rect bounds, Rect halo = Rect(), bool gray = false);
 // Single-line labels ellipsize at a UTF-8 boundary. Paragraphs wrap into the
 // supplied container. Both use a bounded 128-byte stack scratch buffer.
 void text(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label, Type type,
-          bool centered = false, bool black = true);
+          bool centered = false, bool black = true, bool reinforce = false);
 int paragraph(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label,
               Type type = Type::Body);
 int paragraphHeight(const GfxRenderer& renderer, const Frame& frame, int width, const char* label,
@@ -94,9 +95,10 @@ void row(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const cha
 // DeviceDefault keeps X3 labels left-aligned and other devices centered.
 // Series specimens explicitly opt into centered labels, including any prefix.
 enum class ActionAlignment : uint8_t { DeviceDefault, Centered };
+// Per-screen label correction; zero preserves the shared baseline and all outlines.
 void actionPills(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
                  const char* const* labels, int primary, int focused,
-                 ActionAlignment alignment = ActionAlignment::DeviceDefault);
+                 ActionAlignment alignment = ActionAlignment::DeviceDefault, int labelOffsetY = 0);
 void drawActions(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
                  const char* const* labels, int primary, int focused,
                  ActionAlignment alignment = ActionAlignment::DeviceDefault);

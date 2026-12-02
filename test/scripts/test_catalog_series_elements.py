@@ -1,0 +1,71 @@
+"""Negative controls for native-pixel parity measurements."""
+import importlib.util
+from pathlib import Path
+import unittest
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location('elements', ROOT / 'test/simulator/parity_elements.py')
+elements = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(elements)
+
+
+class ParityElementsTest(unittest.TestCase):
+    def test_offset_uses_pixel_ink_and_rejects_five_pixels(self):
+        record = {'expected': {'word': 'skipped', 'mockup_ink_bbox': [138, 300, 181, 312]}}
+        boxes = [{'text': 'skipped', 'x': 137, 'y': 297, 'width': 45, 'height': 25}]
+        for delta in [0, 4, 5]:
+            image = Image.new('L', (480, 800), 255)
+            ImageDraw.Draw(image).rectangle((138, 300 + delta, 180, 311 + delta), fill=0)
+            if delta <= 4:
+                self.assertEqual(elements.measure(record, image, boxes)['vertical_delta'], delta)
+            else:
+                with self.assertRaisesRegex(AssertionError, 'offset beyond acceptance'):
+                    elements.measure(record, image, boxes)
+
+    def test_shadow_requires_presence_lightness_and_five_pixel_extent(self):
+        record = {'expected': {'mockup_shadow': 5, 'mockup_modal_edges': [[223, 24, 456], [578, 24, 456]]}}
+        for width in [0, 5, 10]:
+            image = Image.new('L', (480, 800), 255)
+            draw = ImageDraw.Draw(image)
+            if width:
+                draw.rectangle((29, 226, 455 + width, 577 + width), fill=153)
+            draw.rectangle((24, 221, 455, 577), fill=255, outline=0, width=2)
+            if width == 5:
+                self.assertEqual(elements.measure(record, image, [])['shadow_width'], 5)
+            else:
+                with self.assertRaisesRegex(AssertionError, 'shadow'):
+                    elements.measure(record, image, [])
+
+    def test_weight_uses_complete_word_density(self):
+        record = {'expected': {'ratio': .788, 'mockup_density': 615 / (75 * 21)}}
+        for stride in [2, 5]:
+            image = Image.new('L', (480, 800), 255)
+            for y in range(44, 66):
+                for x in range(94, 169):
+                    if (x + y) % stride == 0:
+                        image.putpixel((x, y), 0)
+            if stride == 2:
+                self.assertGreaterEqual(elements.measure(record, image, [])['density_ratio'], .8)
+            else:
+                with self.assertRaisesRegex(AssertionError, 'weight below calibrated floor'):
+                    elements.measure(record, image, [])
+
+    def test_missing_non_text_outline_is_rejected(self):
+        with self.assertRaisesRegex(AssertionError, 'missing modal outline'):
+            elements.panel_bounds(Image.new('L', (480, 800), 255))
+
+    def test_clipped_row_does_not_move_its_divider_into_view(self):
+        record = {'expected': {'word': 'Glass', 'mockup_ink_bbox': [60, 502, 99, 513]}}
+        boxes = [{'text': '8 · Glass Sea', 'x': 39, 'y': 499, 'width': 110, 'height': 20}]
+        image = Image.new('L', (480, 800), 255)
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((60, 502, 99, 512), fill=0)
+        self.assertEqual(elements.measure(record, image, boxes)['vertical_delta'], 0)
+        draw.line((34, 514, 444, 514), fill=0)
+        with self.assertRaisesRegex(AssertionError, 'extra clipped-row divider'):
+            elements.measure(record, image, boxes)
+
+
+if __name__ == '__main__':
+    unittest.main()

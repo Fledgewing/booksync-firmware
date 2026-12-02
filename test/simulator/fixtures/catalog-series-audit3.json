@@ -1,0 +1,956 @@
+{
+  "source": "Orbify c8c514c5; combo5 independent audit3 approved element measurements, 2026-12-01",
+  "records": [
+    {
+      "row": "download-options",
+      "profile": "pro",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            223,
+            24,
+            456
+          ],
+          [
+            578,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-options",
+      "profile": "x3",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            223,
+            24,
+            456
+          ],
+          [
+            578,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-options",
+      "profile": "classic",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            223,
+            24,
+            456
+          ],
+          [
+            578,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-offline",
+      "profile": "pro",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            285,
+            24,
+            456
+          ],
+          [
+            514,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-offline",
+      "profile": "x3",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            285,
+            24,
+            456
+          ],
+          [
+            514,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-offline",
+      "profile": "classic",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            285,
+            24,
+            456
+          ],
+          [
+            514,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-progress",
+      "profile": "pro",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            288,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-progress",
+      "profile": "x3",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            288,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-progress",
+      "profile": "classic",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            288,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-unknown",
+      "profile": "pro",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            289,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-unknown",
+      "profile": "x3",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            289,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-unknown",
+      "profile": "classic",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            289,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-failed",
+      "profile": "pro",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            289,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-failed",
+      "profile": "x3",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            289,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-failed",
+      "profile": "classic",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            289,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-canceled",
+      "profile": "pro",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            288,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-canceled",
+      "profile": "x3",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            288,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-canceled",
+      "profile": "classic",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            288,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-login",
+      "profile": "pro",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            288,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-login",
+      "profile": "x3",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            288,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "download-login",
+      "profile": "classic",
+      "category": "missing visual element / panel geometry",
+      "expected": {
+        "mockup_shadow": 5,
+        "mockup_modal_edges": [
+          [
+            288,
+            24,
+            456
+          ],
+          [
+            512,
+            24,
+            456
+          ]
+        ]
+      }
+    },
+    {
+      "row": "series-group-context",
+      "profile": "pro",
+      "category": "font weight / calibrated density below 0.8",
+      "expected": {
+        "mockup_ink_bbox": [
+          94,
+          44,
+          169,
+          65
+        ],
+        "mockup_dark_pixels": 615,
+        "mockup_density": 0.3904761904761905,
+        "threshold": 0.8,
+        "mockup_threshold": 128
+      }
+    },
+    {
+      "row": "series-group-context",
+      "profile": "x3",
+      "category": "font weight / calibrated density below 0.8",
+      "expected": {
+        "mockup_ink_bbox": [
+          94,
+          44,
+          169,
+          65
+        ],
+        "mockup_dark_pixels": 615,
+        "mockup_density": 0.3904761904761905,
+        "threshold": 0.8,
+        "mockup_threshold": 128
+      }
+    },
+    {
+      "row": "series-group-context",
+      "profile": "classic",
+      "category": "font weight / calibrated density below 0.8",
+      "expected": {
+        "mockup_ink_bbox": [
+          94,
+          44,
+          169,
+          65
+        ],
+        "mockup_dark_pixels": 615,
+        "mockup_density": 0.3904761904761905,
+        "threshold": 0.8,
+        "mockup_threshold": 128
+      }
+    },
+    {
+      "row": "series-ready",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Download",
+        "mockup_ink_bbox": [
+          180,
+          399,
+          250,
+          410
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-ready",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Download",
+        "mockup_ink_bbox": [
+          180,
+          399,
+          250,
+          410
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-offline",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Download",
+        "mockup_ink_bbox": [
+          180,
+          400,
+          250,
+          411
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-offline",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Download",
+        "mockup_ink_bbox": [
+          180,
+          400,
+          250,
+          411
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-incomplete",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Saved",
+        "mockup_ink_bbox": [
+          130,
+          400,
+          172,
+          411
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-incomplete",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Saved",
+        "mockup_ink_bbox": [
+          130,
+          400,
+          172,
+          411
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-saved",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Series",
+        "mockup_ink_bbox": [
+          170,
+          353,
+          213,
+          364
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-saved",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Series",
+        "mockup_ink_bbox": [
+          173,
+          353,
+          217,
+          364
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-unknown",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Series",
+        "mockup_ink_bbox": [
+          170,
+          353,
+          213,
+          364
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-unknown",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Series",
+        "mockup_ink_bbox": [
+          173,
+          353,
+          217,
+          364
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-preview-ten",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Glass",
+        "mockup_ink_bbox": [
+          60,
+          502,
+          99,
+          513
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-preview-ten",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Glass",
+        "mockup_ink_bbox": [
+          60,
+          502,
+          99,
+          513
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-file-unavailable",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Back",
+        "mockup_ink_bbox": [
+          223,
+          453,
+          258,
+          464
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-file-unavailable",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Back",
+        "mockup_ink_bbox": [
+          227,
+          453,
+          262,
+          464
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-incomplete-notice",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Back",
+        "mockup_ink_bbox": [
+          223,
+          467,
+          258,
+          478
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-incomplete-notice",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "Back",
+        "mockup_ink_bbox": [
+          227,
+          467,
+          262,
+          478
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-queue",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          324,
+          177,
+          334
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-queue",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          324,
+          177,
+          334
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-paused",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          281,
+          177,
+          291
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-paused",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          281,
+          177,
+          291
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-auth",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          281,
+          177,
+          291
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-auth",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          281,
+          177,
+          291
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-resume",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          281,
+          177,
+          291
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-resume",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          281,
+          177,
+          291
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-file-error",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          324,
+          177,
+          334
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-file-error",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          324,
+          177,
+          334
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-row-canceled",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          327,
+          177,
+          337
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-row-canceled",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          327,
+          177,
+          337
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-canceled",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          361,
+          177,
+          371
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-canceled",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          361,
+          177,
+          371
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-complete",
+      "profile": "pro",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          361,
+          177,
+          371
+        ],
+        "offset_exemption": 4
+      }
+    },
+    {
+      "row": "series-complete",
+      "profile": "classic",
+      "category": "layout / text offset greater than 4 px",
+      "expected": {
+        "word": "skipped",
+        "mockup_ink_bbox": [
+          139,
+          361,
+          177,
+          371
+        ],
+        "offset_exemption": 4
+      }
+    }
+  ]
+}

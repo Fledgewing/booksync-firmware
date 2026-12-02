@@ -132,8 +132,15 @@ class SeriesActivity final : public Activity {
     layout.count = 1;
     layout.buttons[0] = area;
     const char* labels[] = {label};
+    const bool raisedLabel = (series_.scene() == SeriesScene::Page &&
+                              series_.members().availability == Availability::Ready && series_.members().count) ||
+                             (series_.scene() == SeriesScene::Notice &&
+                              (series_.flow().notice == SeriesNotice::FileUnavailable ||
+                               series_.flow().notice == SeriesNotice::Incomplete));
+    const int labelOffset = !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && raisedLabel ? -seriesScale(6) : 0;
     BookSyncPresentation::actionPills(renderer, chrome(), layout, labels, primary && !disabled ? 0 : -1,
-                                      focused && !disabled ? 0 : -1, BookSyncPresentation::ActionAlignment::Centered);
+                                      focused && !disabled ? 0 : -1, BookSyncPresentation::ActionAlignment::Centered,
+                                      labelOffset);
     if (disabled) {
       for (int y = area.y; y < area.y + area.height; ++y)
         for (int x = area.x; x < area.x + area.width; ++x)
@@ -845,7 +852,7 @@ class SeriesActivity final : public Activity {
         std::snprintf(number, sizeof(number), "%u", i == 3 ? f.queue.count : counts[i]);
         text(Rect{x, r.y + seriesScale(85), width, renderer.getLineHeight(SERIES_NUMBER_FONT_ID)}, number, true,
              SERIES_NUMBER_FONT_ID);
-        text(Rect{x, r.y + seriesScale(131), width, smallLine()}, labels[i], false, BOOKSYNC_CAPTION_FONT_ID);
+        text(Rect{x, r.y + seriesScale(CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? 131 : 125), width, smallLine()}, labels[i], false, BOOKSYNC_CAPTION_FONT_ID);
       }
     }
     if (series_.scene() == SeriesScene::Queue && f.queue.paused) {
@@ -918,7 +925,11 @@ class SeriesActivity final : public Activity {
                                  CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? 0 : seriesScale(6), true);
       }
       const int detailWidth = std::min(row.width * 55 / 100, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, buffer));
-      const int textY = row.y + (contentHeight - smallLine()) / 2;
+      // CSS clips the last row without re-centering its contents in the
+      // remaining viewport slice. Keep full-row alignment for long previews.
+      const bool clippedPreview = !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS &&
+                                  series_.scene() == SeriesScene::Preview && rowCount() > 3;
+      const int textY = row.y + ((clippedPreview ? rowSpan(i) : contentHeight) - smallLine()) / 2;
       text(Rect{row.x + seriesScale(5), textY, row.width - detailWidth - seriesScale(22), smallLine()}, itemTitle, true,
            BOOKSYNC_LABEL_FONT_ID);
       text(Rect{row.x + row.width - seriesScale(5) - detailWidth,
@@ -926,7 +937,9 @@ class SeriesActivity final : public Activity {
                     renderer.getFontAscenderSize(BOOKSYNC_CAPTION_FONT_ID),
                 detailWidth, smallLine()},
            buffer, false, BOOKSYNC_CAPTION_FONT_ID);
-      if (!choice)
+      // A partial CSS row has its border below the table viewport; do not
+      // move that border upward to the clipped slice's bottom edge.
+      if (!choice && !(clippedPreview && row.height < rowSpan(i)))
         renderer.drawLine(row.x, row.y + row.height - seriesScale(2), row.x + row.width,
                           row.y + row.height - seriesScale(2));
     }
