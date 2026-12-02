@@ -4,6 +4,7 @@
 #include <BitmapHelpers.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <Utf8.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -388,6 +389,53 @@ int paragraphHeight(const GfxRenderer& r, const Frame& f, int width, const char*
   return layoutParagraph(r, f, Rect{0, 0, width, 4096}, label, type, false);
 }
 
+void detailText(const GfxRenderer& r, const Frame& f, Rect box, const char* label, int pixels, bool centered) {
+  const bool serif = pixels != 16;
+  const int id = font(serif ? Type::Title : Type::Body, false);
+  const auto style = serif ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+  const int scale = f.unit(pixels) * 256 / (serif ? 28 : 18);
+  const int line = f.unit((pixels * 6 + 4) / 5);
+  const auto* cursor = reinterpret_cast<const unsigned char*>(label);
+  int y = box.y;
+  r.beginTextClip(box.x, box.y, box.width, box.height);
+  while (*cursor && y + line <= box.y + box.height) {
+    char part[128];
+    unsigned length = 0, lastSpace = 0;
+    const auto* start = cursor;
+    int width = 0, spaceWidth = 0;
+    while (*cursor && length + 5 < sizeof(part)) {
+      const auto* before = cursor;
+      const auto cp = utf8NextCodepoint(&cursor);
+      int32_t advance = 0;
+      int top = 0;
+      r.getCodepointMetrics(id, cp, style, advance, top);
+      const int next = (advance * scale / 256 + 8) / 16;
+      if (width + next > box.width && length) {
+        cursor = before;
+        break;
+      }
+      if (cp == ' ') {
+        lastSpace = length;
+        spaceWidth = width;
+      }
+      while (before != cursor) part[length++] = char(*before++);
+      width += next;
+    }
+    if (*cursor && lastSpace) {
+      cursor = start + lastSpace + 1;
+      length = lastSpace;
+      width = spaceWidth;
+    }
+    part[length] = 0;
+    const int baseline = y + (line * 10 + f.unit(pixels) * 7 + 10) / 20;
+    int x = box.x + (centered ? (box.width - width) / 2 : 0);
+    const auto* glyph = reinterpret_cast<const unsigned char*>(part);
+    while (*glyph) x += r.drawScaledCodepoint(id, utf8NextCodepoint(&glyph), style, x, baseline, scale);
+    y += line;
+    while (*cursor == ' ') ++cursor;
+  }
+  r.endTextClip();
+}
 void backCapsule(const GfxRenderer& r, const Frame& f) {
   const auto b = f.back();
   r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);

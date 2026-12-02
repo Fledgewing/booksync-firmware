@@ -68,6 +68,8 @@ void text(const GfxRenderer& renderer, const Frame& frame, Rect container, const
           bool centered = false, bool black = true, bool reinforce = false);
 int paragraph(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label,
               Type type = Type::Body);
+// Detail bookline uses shared serif/sans faces at 22/16px, without new assets.
+void detailText(const GfxRenderer&, const Frame&, Rect, const char*, int pixels, bool centered);
 int paragraphHeight(const GfxRenderer& renderer, const Frame& frame, int width, const char* label,
                     Type type = Type::Body);
 // Surface headers use the plain Back link; branded account headers keep the capsule.

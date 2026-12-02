@@ -13,6 +13,7 @@
 #include <cstdlib>
 
 #include "AccountScreen.h"
+#include "BookDetailScreen.h"
 #include "SeriesScreen.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
@@ -1226,6 +1227,17 @@ class CatalogActivity final : public Activity {
     }
     if (takeCatalogAccountRequest()) {
       showServiceChoice(renderer, mappedInput, library_);
+      return;
+    }
+    BookKey detailKey;
+    if (takeBookDetailRequest(detailKey)) {
+      auto screen = createBookDetailScreen(renderer, mappedInput, library_, detailKey);
+      if (screen) startActivityForResult(std::move(screen), [this](const ActivityResult&) { requestUpdate(); });
+      return;
+    }
+    std::array<char, 64> detailSeriesKey{};
+    if (takeDetailSeriesRequest(detailSeriesKey)) {
+      showSeries(renderer, mappedInput, library_, detailSeriesKey.data());
       return;
     }
     std::string path;

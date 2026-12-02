@@ -60,6 +60,8 @@ void publishUpgradeState(bool pending, bool recovery, bool (*dismiss)());
 // Main-loop composition root borrows frozen F39 values; clear before owner
 // release. The existing capture owner remains the only sync writer.
 bool bindHomeCollectionSources(const LibraryWidgetInput*, ListsWidgetSource, ReadingScope);
+bool takeBookDetailRequest(BookKey&);
+bool takeDetailSeriesRequest(std::array<char, 64>&);
 bool takeCatalogRequest();
 bool takeCatalogAccountRequest();
 bool localLibraryActive();
