@@ -380,9 +380,13 @@ inline bool tick() {
     activityManager.pushActivity(makeUniqueNoThrow<ReaderActivity>(renderer, mappedInputManager, "/detail-missing.epub",
                                                                    false, false, false, false,
                                                                    ReaderOpenObserver{nullptr, observedNativeOpen}));
+    if (!activityManager.hasOpenBookPath("/detail-missing.epub") ||
+        activityManager.hasOpenBookPath("/detail-unrelated.epub"))
+      std::_Exit(94);
   }
   if (f == caller + 84) {
     if (nativeReports != 1 || nativeOutcome != ReaderOpenResult::Missing || !detailScenarioController()) std::_Exit(91);
+    if (activityManager.hasOpenBookPath("/detail-missing.epub")) std::_Exit(95);
     auto file = Storage.open("/detail-invalid.epub", O_WRONLY | O_CREAT | O_TRUNC);
     if (!file) std::_Exit(92);
     const bool written = file.write("invalid epub", 12) == 12;
