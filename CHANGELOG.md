@@ -60,6 +60,8 @@
 
 ### Fixed
 
+- Home specimen captures keep Sync now focused and use the correct Recently added total.
+
 - Grouped Series selected headings use square focus corners.
 
 - Pro primary action labels use heavier ink for better contrast.

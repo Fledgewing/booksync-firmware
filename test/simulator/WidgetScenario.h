@@ -124,14 +124,17 @@ inline bool tick() {
     if (frame == (fixture.page.textOnly ? 23u : 36u))
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
   }
-  if (frame < 40) return true;
-  if (scene == 0 && (!fixture.secondShelfBook || fixture.opened != fixture.secondShelfBook)) {
+  // Keep the specimen at Sync now (four moves from Continue), before the
+  // independent second-book navigation assertion moves into Also reading.
+  const bool knownCapture = scene == 0 && !fixture.page.textOnly && frame == 26;
+  if (frame < 40 && !knownCapture) return true;
+  if (scene == 0 && !knownCapture && (!fixture.secondShelfBook || fixture.opened != fixture.secondShelfBook)) {
     LOG_ERR("BSW", "Shelf focus selected %u instead of second book %u", unsigned(fixture.opened),
             unsigned(fixture.secondShelfBook));
     std::_Exit(5);
   }
   if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(2);
-  {
+  if (scene != 0 || fixture.page.textOnly || knownCapture) {
     RenderLock lock;
     if (fixture.batches != 1 || fixture.reads != 1) {
       LOG_ERR("BSW", "Home did repeated batch work: %u/%u", fixture.batches, fixture.reads);
@@ -147,6 +150,7 @@ inline bool tick() {
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
   }
+  if (knownCapture) return true;
   frame = 0;
   if (++scene == 4) {
     LOG_INF("BSW", "BookSync F34 PASS: four offline starter scenes, one batch/read, no paint queries; host=%u",
