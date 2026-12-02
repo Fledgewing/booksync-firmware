@@ -111,3 +111,35 @@ if profile != 'x4-pro-simulator':
             (profile, scene, 'background selection remains under download dialog')
         assert any(c['layer'] == 1 and c.get('focused') for c in trace['controls']), \
             (profile, scene, 'foreground dialog lost its focus')
+
+# File-choice labels are action text too. Measure both words against the
+# immutable 14px specimen (Size: 100/250; unknown: 196/540), using the
+# same foreground threshold and tight word bounds as the gallery audit.
+choice_geometry = json.loads((out / 'download-options.geometry.json').read_text())
+choice_label = next(v for v in choice_geometry['texts'] if v['label'] == 'Size unknown')
+x, y, w, h = choice_label['slot']
+header, dimensions, maximum, pixels = (out / 'download-options.pgm').read_bytes().split(b'\n', 3)
+width, height = map(int, dimensions.split())
+columns = [any(pixels[yy * width + xx] < 128 for yy in range(y, y + h)) for xx in range(x, x + w)]
+spans = []
+start = None
+gap = 0
+for xx, ink in enumerate(columns + [False] * 4):
+    if ink:
+        if start is None:
+            start = xx
+        gap = 0
+    else:
+        gap += 1
+        if gap == 4 and start is not None:
+            spans.append((start, xx - 3))
+            start = None
+assert len(spans) == 2, ('Size unknown word boundaries', spans)
+for (left, right), reference in zip(spans, (100 / 250, 196 / 540)):
+    points = [(xx, yy) for yy in range(y, y + h) for xx in range(x + left, x + right)
+              if pixels[yy * width + xx] < 128]
+    assert points
+    density = len(points) / ((max(xx for xx, yy in points) - min(xx for xx, yy in points) + 1) *
+                             (max(yy for xx, yy in points) - min(yy for xx, yy in points) + 1))
+    assert density / reference >= .8, ('File-choice label ink', density, reference)
+print('File-choice action labels: both words clear unchanged 0.8 density floor PASS')

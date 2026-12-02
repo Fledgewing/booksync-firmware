@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- Library file-choice button size labels use the bold face for readable action text.
+
 - Grouped Series selected headings use square focus corners.
 
 - Library dialog regression captures retain background and foreground focus checks across shared layout variants.
