@@ -153,10 +153,13 @@ class CrossPointWebServer {
     FontUploadState() { buffer.resize(BUFFER_SIZE); }
   } fontUpload;
 
+#if CROSSINK_APP_CAP_NATIVE_OPDS
   // OPDS server handlers
   void handleGetOpdsServers() const;
   void handlePostOpdsServer();
   void handleDeleteOpdsServer();
+
+#endif
 
   // Wi-Fi credential handlers
   void handleGetWifiNetworks() const;

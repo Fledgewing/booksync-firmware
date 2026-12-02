@@ -6407,6 +6407,7 @@
         "OpdsServerStore.h",
         "RecentBooksStore.h",
         "ReleaseNotes.h",
+        "RetiredNativeCapabilities.h",
         "SilentRestart.h",
         "Xtc.h",
         "algorithm",

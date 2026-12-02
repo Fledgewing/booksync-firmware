@@ -5,7 +5,7 @@
 // BookSync overlay policy. Keep retired upstream implementations on disk for
 // rebases; source filters and these guards remove their firmware entry points.
 #define CROSSINK_APP_CAP_NATIVE_PLUGIN_HOST 0
-#define CROSSINK_APP_CAP_NATIVE_OPDS 1
+#define CROSSINK_APP_CAP_NATIVE_OPDS 0
 #define CROSSINK_APP_CAP_NATIVE_RETIRED_THEMES 1
 
 namespace RetiredNative {
@@ -18,6 +18,9 @@ constexpr bool isWebPath(std::string_view path) {
       path == "/api/plugin-jobs" || path == "/api/plugin-jobs/claim" || path == "/api/plugin-jobs/complete" ||
       path == "/api/plugin-jobs/status" || path == "/api/crypto" || path == "/api/fetch" || path == "/api/book-key" ||
       path == "/api/plugin-fs") return true;
+#endif
+#if !CROSSINK_APP_CAP_NATIVE_OPDS
+  if (path == "/api/opds" || path == "/api/opds/delete") return true;
 #endif
   return false;
 }

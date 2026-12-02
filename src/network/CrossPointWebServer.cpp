@@ -44,7 +44,10 @@
 #include "AppVersion.h"
 #include "CrossPointSettings.h"
 #include "FontInstaller.h"
+#if CROSSINK_APP_CAP_NATIVE_OPDS
 #include "OpdsServerStore.h"
+#endif
+
 #include "ProtectedPaths.h"
 #include "QuickActions.h"
 #include "SdCardFontSystem.h"
@@ -589,6 +592,7 @@ void CrossPointWebServer::begin() {
     if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handleFontDelete();
   });
 
+#if CROSSINK_APP_CAP_NATIVE_OPDS
   // OPDS server endpoints
   server->on("/api/opds", HTTP_GET, [this] { handleGetOpdsServers(); });
   server->on("/api/opds", HTTP_POST, [this] {
@@ -597,6 +601,8 @@ void CrossPointWebServer::begin() {
   server->on("/api/opds/delete", HTTP_POST, [this] {
     if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handleDeleteOpdsServer();
   });
+
+#endif
 
   // Wi-Fi credential endpoints
   server->on("/api/wifi", HTTP_GET, [this] { handleGetWifiNetworks(); });
@@ -2143,6 +2149,7 @@ void CrossPointWebServer::handlePostSettings() {
   sdFontSystem.releaseRegistry();
 }
 
+#if CROSSINK_APP_CAP_NATIVE_OPDS
 // ---- OPDS Server API ----
 
 void CrossPointWebServer::handleGetOpdsServers() const {
@@ -2283,6 +2290,8 @@ void CrossPointWebServer::handleDeleteOpdsServer() {
   LOG_DBG("WEB", "Deleted OPDS server at index %d", idx);
   server->send(200, "text/plain", "OK");
 }
+
+#endif
 
 // ---- Wi-Fi Credentials API ----
 
