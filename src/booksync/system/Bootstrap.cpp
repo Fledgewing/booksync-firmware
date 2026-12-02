@@ -25,6 +25,9 @@
 #include "BatteryRuntime.h"
 #include "CatalogScreen.h"
 #include "DeviceRuntime.h"
+#include "SettingsControlScreen.h"
+#include "SettingsSecurityScreen.h"
+#include "SettingsSecurityRuntime.h"
 #include "LibrarySync.h"
 #include "NetworkPhase.h"
 #include "activities/network/WifiSelectionActivity.h"
@@ -134,6 +137,30 @@ class HomeSettingsActivity final : public Activity {
       activityManager.goHome();
   }
 
+  void performHomeSettingsAction() {
+    if (focus == 3) {
+      // A child Home editor can retire admission before returning here.
+      setNetworkReading(!installNetworkMemory());
+      // A repeated press while this request is pending does not queue more work.
+      if (sync != SyncStatus::Waiting && sync != SyncStatus::Running)
+        syncUnavailable = homeLibrary().submit(Intent::Sync) != CommandStatus::Accepted;
+      sync = homeLibrary().syncStatus();
+      // C3 lends its sole framebuffer to the network phase. Paint the
+      // starting message before next main-loop admission can park it.
+      activityManager.requestUpdateAndWait();
+    } else if (focus == 2) {
+      showDeviceSettings(renderer, mappedInput);
+    } else if (focus == 1)
+      selectRemindersEntry();
+    else if (returnEditor) {
+      setResult(OptionSelectionResult{0});
+      finish();
+    } else {
+      auto editor = createHomeEditor(renderer, mappedInput);
+      if (editor) startActivityForResult(std::move(editor), [](const ActivityResult&) {});
+    }
+  }
+
  public:
   HomeSettingsActivity(GfxRenderer& renderer, MappedInputManager& input, bool returnEditor = false)
       : Activity("Home menu", renderer, input), returnEditor(returnEditor) {}
@@ -188,29 +215,15 @@ class HomeSettingsActivity final : public Activity {
           activate = true;
         }
       }
-      if (activate) {
-        if (focus == 3) {
-          // A child Home editor can retire admission before returning here.
-          setNetworkReading(!installNetworkMemory());
-          // A repeated press while this request is pending does not queue more work.
-          if (sync != SyncStatus::Waiting && sync != SyncStatus::Running)
-            syncUnavailable = homeLibrary().submit(Intent::Sync) != CommandStatus::Accepted;
-          sync = homeLibrary().syncStatus();
-          // C3 lends its sole framebuffer to the network phase. Paint the
-          // starting message before next main-loop admission can park it.
-          activityManager.requestUpdateAndWait();
-        } else if (focus == 2) {
-          activityManager.goToSettings();
-        } else if (focus == 1)
-          selectRemindersEntry();
-        else if (returnEditor) {
-          setResult(OptionSelectionResult{0});
-          finish();
-        } else {
-          auto editor = createHomeEditor(renderer, mappedInput);
-          if (editor) startActivityForResult(std::move(editor), [](const ActivityResult&) {});
-        }
-      }
+      if (activate && focus < 3 && settingsSecurityLocked()) {
+        auto gate = createSettingsSecurityGate(renderer, mappedInput);
+        if (gate)
+          startActivityForResult(std::move(gate), [this](const ActivityResult& result) {
+            const auto* selected = std::get_if<OptionSelectionResult>(&result.data);
+            if (!result.isCancelled && selected && selected->index == 1) performHomeSettingsAction();
+          });
+      } else if (activate)
+        performHomeSettingsAction();
     }
   }
   bool allowsReminderOverlay() const override { return true; }
@@ -3265,7 +3278,7 @@ class ShellActivity final : public Activity {
       wordCaption(r, drawing.source, tr(STR_HOME_WORD_SOURCE), 160);
       if (drawing.lookup.width) {
         const auto cell = drawing.lookup;
-        wordText(r, {cell.x + 5, drawing.source.y, cell.width - 10, 14}, tr(STR_HOME_WORD_LOOKUP_LINK), 160);
+        wordText(r, {cell.x + 5, drawing.source.y, cell.width - 10, 14}, tr(STR_HOME_WORD_LOOKUP), 160);
       }
       if (wordValue->stale) {
         char text[64];
@@ -3784,7 +3797,7 @@ class ShellActivity final : public Activity {
   HalDisplay::RefreshMode initialRefresh;
 
 #if CROSSINK_APP_CAP_HOME_EDITOR
-  bool canEdit() const { return widgets && widgets->page().revision; }
+  bool canEdit() const { return widgets && widgets->page().revision && !settingsSecurityLocked(); }
   const char* editorLabel(uint8_t row) const {
     using Panel = EditorAddRemove::Panel;
     const auto panel = editor.panel();
@@ -4318,6 +4331,12 @@ class ShellActivity final : public Activity {
     Activity::onExit();
   }
   void loop() override {
+#if CROSSINK_APP_CAP_HOME_EDITOR
+    if (!editorOnly && editor.panel() == EditorAddRemove::Panel::Closed) relockSettingsSecurity();
+#else
+    if (!editorOnly) relockSettingsSecurity();
+#endif
+
     if (!networkDisplayReady()) return;
     bool localWorked = false;
     // Keep the local index's SD work outside the admitted network worker phase.
@@ -4765,6 +4784,8 @@ std::unique_ptr<Activity> createHomeEditor(GfxRenderer& renderer, MappedInputMan
 #endif
 }
 void showHome(GfxRenderer& renderer, MappedInputManager& input, HalDisplay::RefreshMode refresh) {
+  refreshSettingsSecurity();
+  relockSettingsSecurity();
   // Activity lifetime must outlive this call and is owned by ActivityManager.
   auto shell = makeUniqueNoThrow<ShellActivity>(renderer, input, refresh);
   if (!shell) {

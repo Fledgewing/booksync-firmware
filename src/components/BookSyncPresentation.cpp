@@ -341,6 +341,26 @@ int paragraphHeight(const GfxRenderer& r, const Frame& f, int width, const char*
   return layoutParagraph(r, f, Rect{0, 0, width, 4096}, label, type, false);
 }
 
+void keyboardKey(const GfxRenderer& r, const Frame& f, Rect key, const char* label, bool focused, KeySymbol symbol) {
+  r.drawRoundedRect(key.x, key.y, key.width, key.height, focused ? 2 : 1, f.unit(5), true);
+  if (symbol == KeySymbol::None) {
+    text(r, f, key, label, Type::Caption, true);
+    return;
+  }
+  const int x = key.x + key.width / 2, y = key.y + key.height / 2;
+  if (symbol == KeySymbol::Accept) {
+    r.drawLine(x - f.unit(7), y, x - f.unit(2), y + f.unit(5));
+    r.drawLine(x - f.unit(2), y + f.unit(5), x + f.unit(8), y - f.unit(6));
+  } else {
+    r.drawLine(x - f.unit(9), y, x - f.unit(3), y - f.unit(6));
+    r.drawLine(x - f.unit(3), y - f.unit(6), x + f.unit(9), y - f.unit(6));
+    r.drawLine(x + f.unit(9), y - f.unit(6), x + f.unit(9), y + f.unit(6));
+    r.drawLine(x + f.unit(9), y + f.unit(6), x - f.unit(3), y + f.unit(6));
+    r.drawLine(x - f.unit(3), y + f.unit(6), x - f.unit(9), y);
+    r.drawLine(x, y - f.unit(3), x + f.unit(6), y + f.unit(3));
+    r.drawLine(x, y + f.unit(3), x + f.unit(6), y - f.unit(3));
+  }
+}
 void backCapsule(const GfxRenderer& r, const Frame& f) {
   const auto b = f.back();
   r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
@@ -381,13 +401,14 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
     text(r, f, Rect{x, h.y + f.unit(3), right - x, f.unit(50)}, subtitle, Type::SurfaceTitle);
   } else {
     auto b = f.back();
+    const auto backType = backEnabled || disabledBadge ? Type::Back : Type::Caption;
     if (backOverride)
-      b.width = std::max(b.width, r.getTextWidth(font(backEnabled ? Type::Back : Type::Caption), backOverride) + f.unit(32));
+      b.width = std::max(b.width, textWidth(r, font(backType), backOverride, weight(backType), 0) + f.unit(32));
     if (disabledBadge && !backEnabled) b.width = std::min(b.width, h.width / 2);
     if (backEnabled || disabledBadge) r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
     char backLabel[128];
     std::snprintf(backLabel, sizeof(backLabel), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-    text(r, f, b, backOverride ? backOverride : backLabel, backEnabled ? Type::Back : Type::Caption, true);
+    text(r, f, b, backOverride ? backOverride : backLabel, backType, true);
     const int x = b.x + b.width + f.unit(14);
     text(r, f, Rect{x, h.y + f.unit(8), right - x, f.unit(24)}, tr(STR_BOOKSYNC_NAME), Type::Brand);
     text(r, f, Rect{x, h.y + f.unit(32), right - x, f.unit(16)}, subtitle, Type::Caption);

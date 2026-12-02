@@ -8,11 +8,17 @@ find_package(OpenSSL REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(ASSET_I18N "${CMAKE_CURRENT_BINARY_DIR}/i18n")
 file(MAKE_DIRECTORY ${ASSET_I18N})
+# Exercise installation against the same bounded key set as production rather
+# than an unstripped all-source catalog that cannot fit the retained limit.
+file(GLOB_RECURSE ASSET_LANGUAGE_USAGE CONFIGURE_DEPENDS ${REPO_ROOT}/src/*.cpp ${REPO_ROOT}/src/*.h
+  ${REPO_ROOT}/lib/*.cpp ${REPO_ROOT}/lib/*.h)
+list(FILTER ASSET_LANGUAGE_USAGE EXCLUDE REGEX "I18n(Keys|Strings)\\.(cpp|h)$")
 add_custom_command(OUTPUT ${ASSET_I18N}/I18nKeys.h ${ASSET_I18N}/I18nStrings.h ${ASSET_I18N}/I18nStrings.cpp
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/scripts/gen_i18n.py
-    ${REPO_ROOT}/lib/I18n/translations ${ASSET_I18N}
+    ${REPO_ROOT}/lib/I18n/translations ${ASSET_I18N} --strip-unused
+    --src-dirs ${REPO_ROOT}/src ${REPO_ROOT}/lib
   DEPENDS ${REPO_ROOT}/scripts/gen_i18n.py ${REPO_ROOT}/lib/I18n/translations/english.yaml
-    ${REPO_ROOT}/lib/I18n/languages.json
+    ${REPO_ROOT}/lib/I18n/languages.json ${ASSET_LANGUAGE_USAGE}
   WORKING_DIRECTORY ${REPO_ROOT} VERBATIM)
 add_custom_target(AssetI18nSchema DEPENDS ${ASSET_I18N}/I18nKeys.h ${ASSET_I18N}/I18nStrings.h
   ${ASSET_I18N}/I18nStrings.cpp)

@@ -1,0 +1,218 @@
+{
+  "STR_C4_ADJUST": {
+    "uses": "STR_CALIBRATION_ADJUST",
+    "english": "Adjust"
+  },
+  "STR_C4_ATTENTION": {
+    "uses": "STR_CONNECTION_WIFI_FAILED_CAPTION",
+    "english": "NEEDS ATTENTION"
+  },
+  "STR_C4_BUILTIN_SERIF": {
+    "uses": "STR_HOME_GLYPH_SERIF",
+    "english": "Built-in serif"
+  },
+  "STR_C4_CARD_CHECKING_BODY": {
+    "uses": "STR_C4_USB_PREPARE_BODY",
+    "english": "Please wait while BookSync finishes card work."
+  },
+  "STR_C4_CHOICE": {
+    "uses": "STR_CONNECTION_WIFI_SAVE_CAPTION",
+    "english": "YOUR CHOICE"
+  },
+  "STR_C4_DARK": {
+    "uses": "STR_DARK",
+    "english": "Dark"
+  },
+  "STR_C4_DISPLAY_BODY": {
+    "uses": "STR_C4_HUB_BODY",
+    "english": "Adjust this reader without changing your reading history."
+  },
+  "STR_C4_DONE": {
+    "uses": "STR_DONE",
+    "english": "Done"
+  },
+  "STR_C4_EDGES": {
+    "uses": "STR_C4_CALIBRATION_TITLE",
+    "english": "Screen edges"
+  },
+  "STR_C4_END": {
+    "uses": "STR_END",
+    "english": "End"
+  },
+  "STR_C4_ENTER_DETAILS": {
+    "uses": "STR_CONNECTION_WIFI_HIDDEN_CAPTION",
+    "english": "ENTER DETAILS"
+  },
+  "STR_C4_LIGHT": {
+    "uses": "STR_RENDER_MODE_LIGHT",
+    "english": "Light"
+  },
+  "STR_C4_MEDIUM": {
+    "uses": "STR_MEDIUM",
+    "english": "Medium"
+  },
+  "STR_C4_NEXT_STEPS": {
+    "uses": "STR_CONNECTION_WIFI_CAPTIVE_CAPTION",
+    "english": "NEXT STEPS"
+  },
+  "STR_C4_PLEASE_WAIT": {
+    "uses": "STR_CONNECTION_WIFI_SCAN_CAPTION",
+    "english": "PLEASE WAIT"
+  },
+  "STR_C4_READY": {
+    "uses": "STR_ACCOUNT_READY",
+    "english": "READY"
+  },
+  "STR_C4_RT_BOOK_BACK": {
+    "uses": "STR_CONNECTION_NETWORK_REFUSED_PRIMARY",
+    "english": "Back to book"
+  },
+  "STR_C4_RT_CHOOSE": {
+    "uses": "STR_CONNECTION_RELAY_REGIONS_PRIMARY",
+    "english": "Choose"
+  },
+  "STR_C4_RT_DICTIONARY_EMPTY_CAP": {
+    "uses": "STR_CONNECTION_WIFI_EMPTY_CAPTION",
+    "english": "NOTHING HERE YET"
+  },
+  "STR_C4_RT_DICTIONARY_LIST_TITLE": {
+    "uses": "STR_DICTIONARY",
+    "english": "Dictionary"
+  },
+  "STR_C4_RT_PAGE_FORMAT": {
+    "uses": "STR_HOME_PAGE_DEFAULT_FORMAT",
+    "english": "Page %u"
+  },
+  "STR_C4_RT_RETRY": {
+    "uses": "STR_ACCOUNT_TRY_AGAIN",
+    "english": "Try again"
+  },
+  "STR_C4_RT_SEARCH": {
+    "uses": "STR_SEARCH",
+    "english": "Search"
+  },
+  "STR_C4_SAVED_BOOKS": {
+    "uses": "STR_ACCOUNT_SAVED_BOOKS",
+    "english": "Use saved books"
+  },
+  "STR_C4_SCHEDULE": {
+    "uses": "STR_FRONTLIGHT_SCHEDULE",
+    "english": "Schedule"
+  },
+  "STR_C4_SD_FULL_TITLE": {
+    "uses": "STR_SERIES_CARD_FULL",
+    "english": "Card is full"
+  },
+  "STR_C4_START": {
+    "uses": "STR_START",
+    "english": "Start"
+  },
+  "STR_C4_STORAGE_HELP": {
+    "uses": "STR_C4_CARD_HELP_TITLE",
+    "english": "Storage help"
+  },
+  "STR_C4_TIME_FORMAT": {
+    "uses": "STR_HOME_CLOCK_TIME_FORMAT",
+    "english": "%02u:%02u"
+  },
+  "STR_C4_UNSET": {
+    "uses": "STR_ACCOUNT_NOT_SET",
+    "english": "Not set"
+  },
+  "STR_C4_VERSION": {
+    "uses": "STR_BOOKSYNC_FOOTER_BRAND",
+    "english": "BookSync 0.12"
+  },
+  "STR_C4_WAITING": {
+    "uses": "STR_CONNECTION_PAIR_SCAN_CAPTION",
+    "english": "WAITING"
+  },
+  "STR_CONNECTION_AUTO": {
+    "uses": "STR_TTF_AUTO",
+    "english": "Automatic"
+  },
+  "STR_CONNECTION_FORGET": {
+    "uses": "STR_CONNECTION_WIFI_FORGET_SECONDARY",
+    "english": "Forget network"
+  },
+  "STR_CONNECTION_MORE": {
+    "uses": "STR_MORE",
+    "english": "More"
+  },
+  "STR_CONNECTION_OFF": {
+    "uses": "STR_REMINDER_OFF",
+    "english": "Off"
+  },
+  "STR_CONNECTION_ON": {
+    "uses": "STR_REMINDER_ON",
+    "english": "On"
+  },
+  "STR_CONNECTION_PAIR_EXPIRED_PRIMARY": {
+    "uses": "STR_ACCOUNT_START_AGAIN",
+    "english": "Start again"
+  },
+  "STR_CONNECTION_PAIR_EXPIRED_TITLE": {
+    "uses": "STR_ACCOUNT_EXPIRED_TITLE",
+    "english": "Sign-in has expired"
+  },
+  "STR_CONNECTION_PAIR_FAILED_PRIMARY": {
+    "uses": "STR_ACCOUNT_TRY_AGAIN",
+    "english": "Try again"
+  },
+  "STR_CONNECTION_PAIR_SCAN_PRIMARY": {
+    "uses": "STR_ACCOUNT_CHECK",
+    "english": "Check"
+  },
+  "STR_CONNECTION_PRIVATE": {
+    "uses": "STR_CONNECTION_PRIVATE_OFF_TITLE",
+    "english": "Private connection"
+  },
+  "STR_CONNECTION_PRIVATE_OFF_SECONDARY": {
+    "uses": "STR_BACK",
+    "english": "Back"
+  },
+  "STR_CONNECTION_WIFI_EMPTY_SECONDARY": {
+    "uses": "STR_ACCOUNT_SAVED_BOOKS",
+    "english": "Use saved books"
+  },
+  "STR_CONNECTION_WIFI_EMPTY_TITLE": {
+    "uses": "STR_NO_NETWORKS",
+    "english": "No networks found"
+  },
+  "STR_CONNECTION_WIFI_HIDDEN_PRIMARY": {
+    "uses": "STR_NEXT_FIELD",
+    "english": "Next"
+  },
+  "STR_CONNECTION_WIFI_LIST_CAPTION": {
+    "uses": "STR_ACCOUNT_READY",
+    "english": "READY"
+  },
+  "STR_CONNECTION_WIFI_LIST_PRIMARY": {
+    "uses": "STR_CONNECT",
+    "english": "Connect"
+  },
+  "STR_CONNECTION_WIFI_LIST_TITLE": {
+    "uses": "STR_HOME_CONTROL_WIFI",
+    "english": "Wi-Fi"
+  },
+  "STR_CONNECTION_WIFI_READY_PRIMARY": {
+    "uses": "STR_DONE",
+    "english": "Done"
+  },
+  "STR_CONNECTION_WIFI_SAVE_PRIMARY": {
+    "uses": "STR_SAVE",
+    "english": "Save"
+  },
+  "STR_CONNECTION_WIFI_SCAN_PRIMARY": {
+    "uses": "STR_CANCEL",
+    "english": "Cancel"
+  },
+  "STR_HOME_WORD_LOOKUP_LINK": {
+    "uses": "STR_HOME_WORD_LOOKUP",
+    "english": "Look up \u203a"
+  },
+  "STR_REMINDER_SPACE": {
+    "uses": "STR_ACCOUNT_SPACE",
+    "english": "Space"
+  }
+}

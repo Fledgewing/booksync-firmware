@@ -57,7 +57,7 @@ inline bool tick() {
   // for the former regular Row family even if every glyph remains present.
   static constexpr kit::Type boldRoles[] = {
       kit::Type::Section, kit::Type::Title, kit::Type::Label, kit::Type::Button,
-      kit::Type::Brand, kit::Type::WidgetLabel, kit::Type::WidgetTitle,
+      kit::Type::Back, kit::Type::Brand, kit::Type::WidgetLabel, kit::Type::WidgetTitle,
       kit::Type::WidgetEyebrow, kit::Type::WidgetAction, kit::Type::SurfaceButton};
   for (const auto role : boldRoles) {
     if (kit::weight(role) != EpdFontFamily::BOLD) std::_Exit(65);
@@ -115,6 +115,25 @@ inline bool tick() {
       paintedRowInk += renderer.isPixelBlack(x, y);
   if (paintedRowInk != rowInk) std::_Exit(73);
   std::printf("Weight roles: row-title=BOLD button-label=BOLD; resolved B ink row=%u button=%u; all roles PASS\n", rowInk, buttonInk);
+  // The outlined paused badge has the same CSS role as Back, despite not
+  // accepting input. Compare actual component pixels; a registry check alone
+  // missed the previous call site choosing the regular caption face.
+  const auto headerPixels = [&](bool enabled, bool badge) {
+    renderer.clearScreen();
+    kit::header(renderer, f, "Card transfer", nullptr, false, "Please wait", enabled, badge);
+    uint64_t hash = 14695981039346656037ULL;
+    const auto bounds = f.header();
+    for (int y = bounds.y; y < bounds.y + bounds.height; ++y)
+      for (int x = bounds.x; x < bounds.x + bounds.width; ++x) {
+        hash ^= renderer.isPixelBlack(x, y);
+        hash *= 1099511628211ULL;
+      }
+    return hash;
+  };
+  const auto enabledHeader = headerPixels(true, false);
+  if (enabledHeader != headerPixels(false, true)) std::_Exit(74);
+  if (enabledHeader == headerPixels(false, false)) std::_Exit(75);
+  std::puts("Paused badge: bold Back pixels; plain status remains caption PASS");
   const char* notice = "No eligible books after this position. Nothing will wrap to the beginning.";
   const auto sf = kit::surfaceFrame(renderer, f.touch, f.textDevice);
   const auto dialog = kit::dialogBounds(renderer, sf, notice);

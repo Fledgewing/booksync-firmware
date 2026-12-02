@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-home-menu-') as directory:
     sd.mkdir()
     env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
                CROSSPOINT_SIM_SD=str(sd), BOOKSYNC_HOME_MENU=str(output))
-    result = subprocess.run([str(root / '.pio/build' / profile / 'program')],
+    result = subprocess.run([str(Path(os.environ.get('PLATFORMIO_BUILD_DIR',root/'.pio/build')) / profile / 'program')],
                             cwd=directory, env=env, capture_output=True, text=True, timeout=120)
     log = result.stdout + result.stderr
     (output / 'scenario.log').write_text(log)

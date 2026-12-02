@@ -73,6 +73,8 @@ enum class Result : uint8_t {
 };
 const char* resultName(Result result);
 uint64_t hash(const char* text);
+// Cold schema paths hash shared names without allocating a reconstructed string.
+uint64_t hashParts(const char* prefix, const char* suffix);
 bool validUtf8(const char* text, size_t length);
 bool validCode(const char* code);
 bool compatibleFormat(const char* english, const char* translated);

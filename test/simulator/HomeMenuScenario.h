@@ -106,11 +106,14 @@ inline bool tick() {
   if (f == 12 || f == 14) release(mappedInputManager.menuButton(Button::Down));
   if (f == 16) release(Button::Confirm);
   if (f == 20) {
-    check(activityManager.isCurrentActivityNamed("Settings"), "full device Settings opens");
+    check(activityManager.isCurrentActivityNamed("BookSync device settings"), "owned device Settings hub opens");
     capture(directory, "device-settings");
   }
   if (f == 22) mappedInputManager.simulatorInjectPress(Button::Back);
   if (f == 23) release(Button::Back);
+  // The owned hub is a child of Home menu; retire both before testing Sync now.
+  if (f == 24) mappedInputManager.simulatorInjectPress(Button::Back);
+  if (f == 25) release(Button::Back);
   if (f == 26) {
     check(activityManager.isHomeActivity(), "Settings Back returns Home");
     check(adapter.calls.load() == 0, "no sync before user request");

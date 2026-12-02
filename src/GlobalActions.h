@@ -62,6 +62,11 @@ inline bool isPowerButtonActionAvailableOutsideReader(const CrossPointSettings::
 }
 
 void enterDeepSleep(bool fromTimeout = false);
+// Main-task activity intent; the root consumes it outside Activity::loop().
+void requestDeepSleep();
 bool handleGlobalPowerButtonAction(CrossPointSettings::SHORT_PWRBTN action,
                                    QuickLockTrigger quickLockTrigger = QuickLockTrigger::None);
 bool dispatchShortcutAction(CrossPointSettings::SHORT_PWRBTN action);
+
+// Reader-owned menu route; false for formats without a native menu.
+bool dispatchReaderMenuShortcut();
