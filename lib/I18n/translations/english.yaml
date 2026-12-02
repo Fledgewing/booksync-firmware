@@ -2407,3 +2407,6 @@ STR_C3_UP_UNAVAILABLE_TITLE: "Update unavailable"
 STR_C3_UP_UNAVAILABLE_BODY: "Keep the current version and check again later."
 STR_C3_UP_PERCENT_FORMAT: "%u%%"
 STR_C3_UP_AVAILABLE_LABEL: "Available"
+
+STR_BOOKSYNC_SLEEP_COVERS_NOT_READY: "Covers not ready"
+STR_BOOKSYNC_SLEEP_NEXT_SYNC: "Saved covers update at your next sync."

@@ -3,10 +3,10 @@
 from pathlib import Path
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 root = Path(__file__).resolve().parents[2]
 profile = sys.argv[1]
 if profile not in ('x4-pro-simulator', 'x4-classic-simulator', 'simulator-X3'):
@@ -24,7 +24,17 @@ for sequence in (('sleep', 'cold'), ('return',)):
     with tempfile.TemporaryDirectory(prefix='booksync-sleep-', dir=out) as directory:
         sd = Path(directory) / 'fs_'
         (sd / 'Books').mkdir(parents=True)
-        shutil.copy2(root / 'test/epubs/test_reader_rendering_matrix.epub', sd / 'Books/Synthetic.epub')
+        # Keep the real reader fixture, adding only synthetic cover artwork so
+        # the X4 book-open flow must prepare it before the sleep drain starts.
+        with zipfile.ZipFile(root / 'test/epubs/test_reader_rendering_matrix.epub') as source:
+            with zipfile.ZipFile(sd / 'Books/Synthetic.epub', 'w', zipfile.ZIP_DEFLATED) as book:
+                for entry in source.infolist():
+                    data = source.read(entry.filename)
+                    if entry.filename == 'OEBPS/content.opf':
+                        data = data.replace(b'</metadata>', b'<meta name="cover" content="cover"/></metadata>')
+                        data = data.replace(b'<manifest>', b'<manifest><item id="cover" href="cover.png" media-type="image/png" properties="cover-image"/>')
+                    book.writestr(entry, data)
+                book.writestr('OEBPS/cover.png', (root / 'test/fixtures/f42/art-current.png').read_bytes())
         for mode in sequence:
             try:
                 result = subprocess.run([str(root / '.pio/build' / profile / 'program')], cwd=directory,
@@ -48,7 +58,7 @@ for sequence in (('sleep', 'cold'), ('return',)):
             if audit.read_bytes():
                 raise SystemExit('sleep/resume attempted network I/O')
 (out / 'receipt.json').write_text(json.dumps(dict(profile=profile, sequences=2, boots=4, result='PASS',
-    network_requests=0, new_artwork='disabled pending approval', coordinator_heap_bytes=0,
+    network_requests=0, new_artwork='X4 cached-only current; X3 native; recommendation/preferences blocked', coordinator_heap_bytes=0,
     runtime_memory=dict(internal_heap=None, largest_block=None, stack_high_water=None,
         reason='Native HAL does not represent ESP32 memory; maintainer acceptance required.')), indent=2)+'\n')
 print(f'BookSync F42 {profile}: sleep/power-wake/cold-reboot/return, 4 boots, zero requests PASS')

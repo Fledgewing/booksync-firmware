@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "SleepRuntime.h"
 
+#include <Arduino.h>
 #include <Logging.h>
 
 #include <optional>
@@ -18,7 +19,11 @@ bool active = false;
 }  // namespace
 SleepReadiness prepareSleep(uint32_t now) {
   if (!active) {
-    coordinator.begin(now, [] { activityManager.prepareForSleep(); });
+    activityManager.prepareForSleep();
+    // Local reader capture can take time. Give drain its full bounded interval
+    // after capture rather than consuming it while progress is being saved.
+    now = static_cast<uint32_t>(millis());
+    coordinator.begin(now, [] {});
     {
       std::optional<RenderLock> lock;
       if (!RenderLock::heldByCurrentTask()) lock.emplace();

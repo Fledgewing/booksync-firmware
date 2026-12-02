@@ -39,6 +39,7 @@
 #include "SleepCoverAssets.h"
 #include "activities/reader/ReaderUtils.h"
 #include "components/UITheme.h"
+#include "components/BookSyncSleepScene.h"
 #include "components/themes/dashboard/DashboardTheme.h"
 #include "components/themes/minimal/MinimalTheme.h"
 #include "fontIds.h"
@@ -804,7 +805,10 @@ void SleepActivity::renderDefaultSleepScreen() const {
 SleepActivity::BitmapPlacement SleepActivity::prepareSleepBitmap(Bitmap& bitmap) const {
   int x, y;
   const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
+  auto pageHeight = renderer.getScreenHeight();
+#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP
+  pageHeight -= BookSyncPresentation::sleepExtras(renderer, sleepExtras, false);
+#endif
   float cropX = 0, cropY = 0;
 
   // Average source pixels before dithering on the screen-sized grid: skipping
@@ -864,6 +868,9 @@ bool SleepActivity::drawSleepBitmap(Bitmap& bitmap, const BitmapPlacement& place
   renderer.clearScreen(mode == GfxRenderer::BW || renderer.grayPlanesAreAbsolute() ? 0xFF : 0x00);
   const bool success = renderer.drawBitmap(bitmap, placement.x, placement.y, placement.width, placement.height,
                                            placement.cropX, placement.cropY, filtered);
+#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP
+  if (success) BookSyncPresentation::sleepExtras(renderer, sleepExtras);
+#endif
   if (SETTINGS.sleepScreenCoverFilter == CrossPointSettings::INVERTED_BLACK_AND_WHITE) renderer.invertScreen();
   return success;
 }
@@ -933,10 +940,15 @@ void SleepActivity::renderCoverSleepScreen() const {
   bool cropped = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP;
   bool sourceBitmap = false;
   std::string coverBmpPath = SleepCoverAssets::cachedCoverPathFor(path, cropped, toneProfile, &sourceBitmap);
+#if !CROSSINK_APP_CAP_BOOKSYNC_SLEEP
   if (coverBmpPath.empty() && SleepCoverAssets::prepareFullCoverForPath(path, cropped, &renderer, toneProfile)) {
     coverBmpPath = SleepCoverAssets::cachedCoverPathFor(path, cropped, toneProfile, &sourceBitmap);
   }
+#endif
   if (coverBmpPath.empty()) {
+#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP
+    LOG_INF("SLP", "No prepared current cover; retaining native sleep fallback");
+#endif
     return renderNoCoverSleepScreen();
   }
 
@@ -956,6 +968,9 @@ void SleepActivity::renderCoverSleepScreen() const {
       file.close();
       if (success) return;
     }
+#if CROSSINK_APP_CAP_BOOKSYNC_SLEEP
+    LOG_ERR("SLP", "Cached current cover unusable; retaining native sleep fallback: %s", coverBmpPath.c_str());
+#endif
   }
 
   file.close();

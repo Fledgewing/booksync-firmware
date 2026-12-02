@@ -438,6 +438,10 @@ class GfxRenderer {
 #endif
   int drawScaledCodepoint(int fontId, uint32_t cp, EpdFontFamily::Style style, int x, int baselineY, int scale256,
                           bool pixelState = true) const;
+  // Opt-in replay of an opaque monochrome glyph mask into the current gray
+  // plane, matching drawBitmap's mask semantics; no gray-session transition.
+  int drawScaledCodepoint(int fontId, uint32_t cp, EpdFontFamily::Style style, int x, int baselineY, int scale256,
+                          bool pixelState, bool monochromeMask) const;
   int getFontAscenderSize(int fontId) const;
   int getLineHeight(int fontId) const;
   // Zero means the font has no reader point-size registration.

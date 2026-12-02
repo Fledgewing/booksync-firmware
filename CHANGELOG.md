@@ -61,6 +61,7 @@
 
 - On PSRAM-equipped readers, Tailscale software packets and socket receive buffers preserve the internal RAM needed by Wi-Fi during Library refresh.
 - Preserve sleep charging-overlay regression coverage alongside BookSync's deferred sleep requests.
+- X4 Pro and Classic prepare Cover sleep artwork when opening a book, then use only that saved artwork at sleep, with the native default when it is missing or damaged; X3 keeps native sleep.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 - Account sign-in validation runs the complete host suite, including saved-credential and device-index integrations.

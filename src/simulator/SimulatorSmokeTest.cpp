@@ -232,6 +232,7 @@
 #include "activities/util/OptionSelectionActivity.h"
 #include "booksync/system/ReminderPresenter.h"
 #include "components/CompactHeader.h"
+#include "components/BookSyncSleepScene.h"
 #include "components/CoverGridHomeUi.h"
 #include "components/HeaderDate.h"
 #include "components/TouchHeaderBackButton.h"

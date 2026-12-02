@@ -308,3 +308,15 @@ firmware reserve checks. They did **not** run the UI boundary or isolated Librar
 contract. Calling that general guard coverage was incorrect; it missed the
 unclassified inputs and private Continue include. Use the complete command above
 for #130 acceptance.
+
+## F42 sleep text
+
+The sleep gallery uses SF system text at 20px regular (19px for its saved-cover
+hint, 24px bold for the notice title). The kit reuses its existing body family,
+scaling the glyphs to those sizes; no additional faces or font buffers are added.
+Regular 19/20px text uses cumulative fixed-point advances with a 0.965 advance
+calibration for SF's narrower metrics. Glyph shape and weight remain the existing
+Inter roles. Per-glyph integer rounding made the approved 339px first line exceed
+its 340px column and moved “reading” to the next line. The native scene runner
+now checks both approved lines, rather than accepting a two-line paragraph with
+a different break. Small hinted roles and all existing callers are unchanged.
