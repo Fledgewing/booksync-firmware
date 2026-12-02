@@ -4,6 +4,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#ifdef SIMULATOR
+#include <cstdlib>
+#endif
 
 #include "AppCapabilities.h"
 #include "components/BookSyncSleepScene.h"
@@ -19,33 +22,53 @@ uint32_t nextScalar(const unsigned char*& next) {
   while (continuation-- && *next) cp = (cp << 6) | (*next++ & 63);
   return cp;
 }
+int scaledPen(int32_t advance, int pixels, bool bold = false) {
+  // The sleep gallery uses SF system text, narrower than the shared Inter
+  // role. Calibrate cumulative advances, not per-glyph rounded positions:
+  // the approved 20px first line is 339px and must fit the 340px column.
+  if (!bold && (pixels == 19 || pixels == 20)) advance = advance * 965 / 1000;
+  return (advance + 8) / 16;
+}
 int labelWidth(const GfxRenderer& r, const char* text) {
   const auto face = sansFace(TextPixels);
   const int scale = TextPixels * 256 / face.sourcePixels;
-  int width = 0;
+  int32_t advance = 0;
+  uint32_t previous = 0;
   const auto* next = reinterpret_cast<const unsigned char*>(text);
   while (*next) {
-    int32_t advance = 0;
+    const auto cp = nextScalar(next);
+    int32_t glyphAdvance = 0;
     int top = 0;
-    r.getCodepointMetrics(face.id, nextScalar(next), EpdFontFamily::REGULAR, advance, top);
-    // Same per-glyph rounding as drawScaledCodepoint; aggregate width scaling
-    // rounds differently and can clip the final percent sign or word.
-    width += (advance * scale / 256 + 8) / 16;
+    r.getCodepointMetrics(face.id, cp, EpdFontFamily::REGULAR, glyphAdvance, top);
+    if (previous) advance += r.getKerning(face.id, previous, cp, EpdFontFamily::REGULAR) * 16 * scale / 256;
+    advance += glyphAdvance * scale / 256;
+    previous = cp;
   }
-  return width;
+  return scaledPen(advance, TextPixels);
 }
 void label(const GfxRenderer& r, Rect box, const char* value, int pixels = TextPixels, bool bold = false) {
+#ifdef SIMULATOR
+  if (std::getenv("BOOKSYNC_SLEEP_TRACE"))
+    std::printf("SLEEPINK %d %d %d %d %d %d %s\n", box.x, box.y, box.width, box.height, pixels, bold, value);
+#endif
   const auto face = sansFace(pixels, false, bold);
   const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
   const int scale = pixels * 256 / face.sourcePixels;
   const auto ink = r.getScaledTextInkBounds(face.id, value, style, scale);
   const int baseline = box.y + (box.height - (ink.bottom - ink.top)) / 2 - ink.top;
-  int x = box.x;
+  int32_t advance = 0;
+  uint32_t previous = 0;
   r.beginTextClip(box.x, box.y, box.width, box.height);
   const auto* next = reinterpret_cast<const unsigned char*>(value);
   while (*next) {
     const auto cp = nextScalar(next);
-    x += r.drawScaledCodepoint(face.id, cp, style, x, baseline, scale, true, true);
+    int32_t glyphAdvance = 0;
+    int top = 0;
+    r.getCodepointMetrics(face.id, cp, style, glyphAdvance, top);
+    if (previous) advance += r.getKerning(face.id, previous, cp, style) * 16 * scale / 256;
+    r.drawScaledCodepoint(face.id, cp, style, box.x + scaledPen(advance, pixels, bold), baseline, scale, true, true);
+    advance += glyphAdvance * scale / 256;
+    previous = cp;
   }
   r.endTextClip();
 }
@@ -114,12 +137,13 @@ int sleepExtras(GfxRenderer& r, const booksync::SleepExtras& extras, bool paint)
   char percent[8]{};
   if (battery) std::snprintf(percent, sizeof(percent), tr(STR_SERIES_PERCENT_FORMAT), unsigned(extras.batteryPercent));
   const int width = r.getScreenWidth(), height = r.getScreenHeight();
-  const int batteryWidth = battery ? labelWidth(r, percent) + 36 : 0;
+  const bool bar = extras.style == SleepExtraStyle::Bar;
+  const int batteryWidth = battery ? labelWidth(r, percent) + (bar ? 18 : 40) : 0;
   const int textWidth = std::min(width * 71 / 100, width - 34 - batteryWidth);
   const bool twoLines = text[0] && labelWidth(r, text.data()) > textWidth;
   const auto layout = booksync::sleepExtraLayout(extras.style, height, twoLines);
   if (!paint) return layout.bandHeight;
-  const int inset = std::min(width, height) * 2 / 100;
+  const int inset = (std::min(width, height) * 2 + 50) / 100;
   if (extras.style == SleepExtraStyle::Bar) {
     const int top = height - layout.bandHeight;
     r.fillRect(0, top, width, layout.bandHeight, false);
@@ -144,7 +168,6 @@ int sleepExtras(GfxRenderer& r, const booksync::SleepExtras& extras, bool paint)
     r.setOrientation(orientation);
   }
   if (battery) {
-    const bool bar = extras.style == SleepExtraStyle::Bar;
     const int x = bar || layout.batteryRight ? width - (bar ? 12 : inset) - batteryWidth : inset;
     const int y = bar ? height - (layout.bandHeight + 44) / 2 : layout.batteryTop ? inset : height - inset - 44;
     if (!bar) {
@@ -152,9 +175,12 @@ int sleepExtras(GfxRenderer& r, const booksync::SleepExtras& extras, bool paint)
       r.drawRect(x, y, batteryWidth, 44);
     }
     // Gallery's filled ▰ battery mark, with no charging/live-state decoration.
-    // Fixed scanlines avoid fillPolygon's temporary heap allocation.
-    for (int row = 0; row < 11; ++row) r.fillRect(x + 13 - row * 3 / 10, y + 16 + row, 17, 1, true);
-    label(r, Rect{x + 36, y, batteryWidth - 36, 44}, percent);
+    // The 20px system glyph has an 11x6 ink box. Keep the overlay's
+    // 10px padding separate from the unboxed bar mark; no heap allocation.
+    const int padding = bar ? 0 : 11;
+    for (int row = 0; row < 6; ++row) r.fillRect(x + padding + 2 - row * 2 / 5, y + 22 + row, 9, 1, true);
+    const int textX = bar ? 18 : 29;
+    label(r, Rect{x + textX, y, batteryWidth - textX - (bar ? 0 : 10), 44}, percent);
   }
   return layout.bandHeight;
 #else

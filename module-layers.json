@@ -16962,9 +16962,10 @@
         "algorithm",
         "components/BookSyncSleepScene.h",
         "cstdio",
+        "cstdlib",
         "cstring"
       ],
-      "rationale": "F42 X4-only cached sleep and bounded presentation values; no network, new worker, framebuffer or settings. Exact includes preserve public Library access and isolate native drawing in the shared kit."
+      "rationale": "F42 X4-only cached sleep and bounded presentation values; no network, new worker, framebuffer or settings. Exact includes preserve public Library access and isolate native drawing in the shared kit. Simulator-only text receipts validate the approved two-line break; native painting uses shared glyph metrics and cumulative advances without new fonts or allocations."
     }
   },
   "generators": {

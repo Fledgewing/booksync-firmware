@@ -39,7 +39,7 @@ def main():
             with Image.open(ROOT / 'test/fixtures/f42' / f'art-{asset}.png') as source:
                 source.convert('1').save(sd / f'art-{scene}.bmp')
         environment = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
-                           CROSSPOINT_SIM_SD=str(sd), BOOKSYNC_SLEEP_CAPTURES=str(out))
+                           CROSSPOINT_SIM_SD=str(sd), BOOKSYNC_SLEEP_CAPTURES=str(out), BOOKSYNC_SLEEP_TRACE="1")
         run = subprocess.run([str(program)], cwd=directory, env=environment,
                              text=True, capture_output=True, timeout=90)
         (out / 'scenario.log').write_text(run.stdout + run.stderr)
@@ -54,6 +54,9 @@ def main():
             assert image.size == ((528, 792) if args.profile == 'simulator-X3' else (480, 800)), image.size
             image.save(out / f'{name}.png')
     if args.profile != 'simulator-X3':
+        painted = [line.split(' ', 7)[-1] for line in run.stdout.splitlines() if line.startswith('SLEEPINK ')]
+        assert 'Please return this reader to the reading' in painted, 'long bar first-line wrap differs'
+        assert 'room after use…' in painted, 'long bar second-line copy differs'
         for fallback in ('current-missing', 'current-corrupt'):
             assert (out / 'fallback.pgm').read_bytes() == (out / f'{fallback}.pgm').read_bytes(), 'wrong native fallback'
     (out / 'receipt.json').write_text(json.dumps(dict(
