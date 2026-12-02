@@ -11,13 +11,12 @@ def check_known_pixels(path, classic):
     magic, size, maximum, pixels = path.read_bytes().split(b'\n', 3)
     assert magic == b'P5' and size == b'480 800' and maximum == b'255'
     def white(x, y): return pixels[y * 480 + x] > 128
+    # The approved header divider is y=63, then one white row at y=64,
+    # then Classic focus at y=65. Do not mistake the divider for stray text.
+    assert sum(not white(x,63) for x in range(16,464)) >= 440, 'approved header divider must remain visible'
     assert all(white(x, 64) for x in range(16,464)), 'header ink must clear the external focus outline'
     if classic:
         assert sum(not white(x,65) for x in range(30,450)) >= 400, 'Classic hero must have the approved external focus outline'
-    # Classic's retained card focus outset starts at y=65. Its header gap is
-    # y=62..64; y=65..66 are the outline itself, not overlapping header text.
-    gap_start = 62 if classic else 64
-    assert all(white(x, y) for y in range(gap_start, gap_start + 3) for x in range(16, 464)), 'header text must clear the tile focus outline'
     if classic:
         assert not white(210, 65), 'Classic tile focus must retain its five-pixel outset'
     assert all(white(x, y) for y in (195, 201) for x in range(156, 404)), 'approved seven-pixel progress bar'

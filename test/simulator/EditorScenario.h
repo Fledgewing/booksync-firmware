@@ -341,13 +341,11 @@ inline bool pagesTick() {
     if (f == 132) key(MappedInputManager::Button::Back);
     if (f == 134) key(MappedInputManager::Button::Confirm);
     if (f == 138 || f == 144) {
-#if CROSSINK_APP_CAP_TOUCH
-      if (mappedInputManager.hasTouch())
-        tap(safe.x + safe.width * 3 / 4 + (f == 138 ? 18 : -18), safe.y + safe.height - 22);
-      else
-#endif
-        key(mappedInputManager.menuButton(f == 138 ? MappedInputManager::Button::Down
-                                                   : MappedInputManager::Button::Up));
+      // The approved compact touch footer is Home/Back, not Previous/Next.
+      // Exercise actual logical page navigation from an empty page on both
+      // devices; the same checks still prove no hidden book was opened.
+      key(mappedInputManager.menuButton(f == 138 ? MappedInputManager::Button::Down
+                                                : MappedInputManager::Button::Up));
     }
     if (f == 142) {
       if (fixture.page.page != 1 || fixture.page.count != 3 || fixture.opens) std::_Exit(48);
