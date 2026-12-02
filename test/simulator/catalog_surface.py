@@ -99,9 +99,15 @@ if profile != 'x4-pro-simulator':
     for scene in ('options', 'offline', 'progress', 'unknown', 'failed', 'canceled', 'login'):
         _, dimensions, _, pixels = (out / f'download-{scene}.pgm').read_bytes().split(b'\n', 3)
         width, height = map(int, dimensions.split())
-        gutter = range(39, 41) if profile == 'simulator-X3' else range(12, 14)
+        trace = json.loads((out / f'download-{scene}.geometry.json').read_text())
+        title = next(t for t in trace['texts'] if t['layer'] == 0 and t['label'] == 'Glasswater')
+        # The row container moves when shared Library geometry is stacked.
+        # Probe its external focus gutter, keeping the original two-pixel
+        # width and complete vertical range; title ink is inside the row.
+        left = title['container'][0] - 4
+        assert 0 <= left < left + 1 < width
+        gutter = range(left, left + 2)
         assert all(pixels[y * width + x] == 255 for y in range(160, 238) for x in gutter), \
             (profile, scene, 'background selection remains under download dialog')
-        trace = json.loads((out / f'download-{scene}.geometry.json').read_text())
         assert any(c['layer'] == 1 and c.get('focused') for c in trace['controls']), \
             (profile, scene, 'foreground dialog lost its focus')
