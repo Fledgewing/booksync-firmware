@@ -10,6 +10,7 @@
 #include "booksync/services/Layout.h"
 #include "booksync/system/Bootstrap.h"
 #include "booksync/ui/WidgetHost.h"
+#include "booksync/ui/widgets/Sync.h"
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 namespace widgetScenario {
@@ -24,6 +25,19 @@ class Fixture final : public Library {
   uint32_t opened = 0;
   Capabilities capabilities() const override { return {}; }
   Snapshot snapshot() const override { return {}; }
+  SyncWidget syncWidget() const override {
+    // The starter fixture can be composed with a Home preset containing Sync.
+    // A known scene needs saved sync evidence, rather than Library's default.
+    SyncWidget value;
+    if (scene == 0) {
+      value.status.state = TimeCardState::Ready;
+      value.issue = SyncIssue::NoIssue;
+      value.ageKnown = value.canSync = true;
+      value.ageSeconds = 6 * 60 * 60;
+      value.scope = {7, 9};
+    }
+    return value;
+  }
   HomePage homePage() const override { return page; }
   bool requestHomePage(uint8_t) override { return true; }
   Subscription subscribe() const override { return {published.publication, 1, true}; }
@@ -77,6 +91,21 @@ inline bool tick() {
     static Layout layout;
     if (!layout.project(Layout::defaults(), Layout::deviceClass(), 0, fixture.page)) std::_Exit(1);
     fixture.scene = scene;
+    const auto sync = fixture.syncWidget();
+    if (scene == 0 && (sync.status.state != TimeCardState::Ready || sync.issue != SyncIssue::NoIssue ||
+                       !sync.ageKnown || !sync.canSync || sync.ageSeconds != 21600))
+      std::_Exit(6);
+    if (scene != 0 && sync.ageKnown) std::_Exit(7);
+#if BOOKSYNC_WIDGET_SYNC
+    if (scene == 0 && !fixture.page.textOnly) {
+      widgets::SyncDrawing drawing;
+      if (widgets::Sync::syncState(sync) != TimeCardState::Ready ||
+          !widgets::Sync::layoutSync(sync, WidgetBox{224, 108, 15, false}, drawing) || drawing.count != 4 ||
+          drawing.marks[1].line != widgets::SyncLine::Age || drawing.marks[2].line != widgets::SyncLine::Check ||
+          drawing.marks[3].line != widgets::SyncLine::Action || drawing.action.height != 50)
+        std::_Exit(8);
+    }
+#endif
     fixture.batches = fixture.reads = 0;
     showHomeScene(renderer, mappedInputManager, fixture);
   }

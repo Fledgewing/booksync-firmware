@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- BookSync download dialogs show selection only in the foreground; X4 Series reading counters use the approved spacing. The starter Home simulator fixture supplies its known six-hour sync result when composed with a Sync tile.
+
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.

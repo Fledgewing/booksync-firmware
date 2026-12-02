@@ -63,3 +63,16 @@ if profile != 'simulator-X3':
 from catalog_geometry import check
 check(out)
 print(f'F36a {profile}: 30 approved states PASS')
+
+# Audit round 4: a download dialog owns focus. The old dimmed row outline
+# left black stipple in this otherwise empty gutter beside Glasswater.
+if profile != 'x4-pro-simulator':
+    for scene in ('options', 'offline', 'progress', 'unknown', 'failed', 'canceled', 'login'):
+        _, dimensions, _, pixels = (out / f'download-{scene}.pgm').read_bytes().split(b'\n', 3)
+        width, height = map(int, dimensions.split())
+        gutter = range(39, 41) if profile == 'simulator-X3' else range(12, 14)
+        assert all(pixels[y * width + x] == 255 for y in range(160, 238) for x in gutter), \
+            (profile, scene, 'background selection remains under download dialog')
+        trace = json.loads((out / f'download-{scene}.geometry.json').read_text())
+        assert any(c['layer'] == 1 and c.get('focused') for c in trace['controls']), \
+            (profile, scene, 'foreground dialog lost its focus')
