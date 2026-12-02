@@ -313,6 +313,10 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   if (y + ink.top < box.y) y = box.y - ink.top;
   if (y + ink.bottom > box.y + box.height) y = box.y + box.height - ink.bottom;
   draw(r, box, id, x, y, visible, style, black, spacing);
+  // Pro primary labels need one pixel more ink than the retained bold face.
+  // Reuse the same bounded glyph drawing; other roles and profiles keep their pixels.
+  if (f.touch && !black && (type == Type::Button || type == Type::SurfaceButton))
+    draw(r, box, id, x + 1, y, visible, style, black, spacing);
 }
 static int layoutParagraph(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool paint) {
   const int id = roleFont(type, f), line = f.unit(lineHeight(type, f.textDevice));

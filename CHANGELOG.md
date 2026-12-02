@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- Pro primary action labels use heavier ink for better contrast.
+
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
