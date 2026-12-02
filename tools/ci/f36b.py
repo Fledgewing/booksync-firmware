@@ -66,6 +66,8 @@ def main():
     for guard in ('ui-boundary', 'server-boundary', 'library-contract'):
         run(guard, [sys.executable, ROOT / ('tools/test/test-' + guard + '.py')])
     if args.mockup:
+        run('detail-jacket-regression', [sys.executable, ROOT / 'test/simulator/generate_detail_jacket.py',
+                                       '--mockup', args.mockup.resolve(), '--check'])
         run('detail-spec', [sys.executable, ROOT / 'test/simulator/detail_spec.py', '--mockup', args.mockup.resolve(),
                            '--references', out / 'references', '--out', out / 'detail-elements.json'])
     for profile in ('simulator-X3', 'x4-pro-simulator', 'x4-classic-simulator'):

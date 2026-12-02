@@ -18,6 +18,8 @@
 
 ### Fixed
 
+- Book details preview artwork keeps the complete jacket title inside its border.
+
 - Book details reuse Library transfer commands, expose bounded metadata paging and distinguish missing files from native reader open failures.
 
 - Library download dialogs restore their gray offset shadows; Series action labels, queue captions and long-preview rows align with the approved specimens, and grouped Library headings retain sufficient bold ink.
