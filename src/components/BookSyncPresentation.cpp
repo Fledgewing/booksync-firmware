@@ -375,6 +375,8 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   int y = box.y + (box.height - (data->ascender - data->descender)) / 2;
   if (y + ink.top < box.y) y = box.y - ink.top;
   if (y + ink.bottom > box.y + box.height) y = box.y + box.height - ink.bottom;
+  // Shared Pro primary contrast, combined with any owner-requested reinforcement.
+  reinforce = reinforce || (f.touch && !black && (type == Type::Button || type == Type::SurfaceButton));
   draw(r, box, id, x, y, visible, style, black, spacing, reinforce);
 }
 static int layoutParagraph(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool paint) {
