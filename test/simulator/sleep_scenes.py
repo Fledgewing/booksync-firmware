@@ -57,6 +57,23 @@ def main():
         painted = [line.split(' ', 7)[-1] for line in run.stdout.splitlines() if line.startswith('SLEEPINK ')]
         assert 'Please return this reader to the reading' in painted, 'long bar first-line wrap differs'
         assert 'room after use…' in painted, 'long bar second-line copy differs'
+        # Measured ink bands from the unchanged approved missing-cover frame.
+        # Font face is exempt; its actual title/body offsets still must be <=4px.
+        with Image.open(out / 'missing.png') as missing:
+            bands = []
+            start = end = None
+            for y in range(340, 450):
+                ink = sum(missing.getpixel((x, y)) < 128 for x in range(16, 465))
+                if ink > 2:
+                    if start is None:
+                        start = y
+                    end = y
+                elif start is not None:
+                    bands.append((start, end))
+                    start = end = None
+            assert len(bands) == 3, bands
+            for actual, approved in zip(bands, ((353, 353), (372, 392), (406, 422))):
+                assert all(abs(a - b) <= 4 for a, b in zip(actual, approved)), (actual, approved)
         for fallback in ('current-missing', 'current-corrupt'):
             assert (out / 'fallback.pgm').read_bytes() == (out / f'{fallback}.pgm').read_bytes(), 'wrong native fallback'
     (out / 'receipt.json').write_text(json.dumps(dict(

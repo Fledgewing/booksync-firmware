@@ -198,8 +198,8 @@ void sleepMissing(const GfxRenderer& r, const char* title, const char* hint) {
   const int width = r.getScreenWidth();
   r.clearScreen();
   r.drawLine(16, y, width - 17, y);
-  label(r, Rect{16, y + 13, width - 32, 29}, title, 24, true);
-  label(r, Rect{16, y + 50, width - 32, 24}, hint, 19);
+  label(r, Rect{16, y + 17, width - 32, 29}, title, 24, true);
+  label(r, Rect{16, y + 52, width - 32, 24}, hint, 19);
 #else
   (void)r;
   (void)title;
