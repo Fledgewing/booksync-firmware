@@ -21,7 +21,7 @@ class Fixture final : public Library {
   unsigned batches = 0;
   mutable unsigned reads = 0;
   unsigned scene = 0;
-  uint32_t opened = 0;
+  uint32_t opened = 0, secondShelfBook = 0;
   Capabilities capabilities() const override { return {}; }
   Snapshot snapshot() const override { return {}; }
   HomePage homePage() const override { return page; }
@@ -61,6 +61,11 @@ class Fixture final : public Library {
           row.pages = 100;
         }
       }
+      if (scene == 0 && span.count >= 2) {
+        for (uint8_t slot = 0; slot < page.count; ++slot)
+          if (page.widgets[slot].kind == WidgetKind::Shelf && page.widgets[slot].source == span.request.source)
+            secondShelfBook = published.rows[span.first + 1].key.ordinal;
+      }
       if (scene == 2 && i == 0) span.availability = Availability::Unavailable;
       if (scene == 2 && i == 1) span.bytes = 16385;
     }
@@ -80,12 +85,20 @@ inline bool tick() {
     fixture.batches = fixture.reads = 0;
     showHomeScene(renderer, mappedInputManager, fixture);
   }
-  if (scene == 0 && (frame == 15 || frame == 18 || (!fixture.page.textOnly && frame == 20)))
-    mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-  if (scene == 0 && frame == 23) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+  // The approved graphical Home has Continue + four summary tiles before
+  // its Book list. Focus its All action, then its first and second books.
+  // The retained X3 text layout still reaches its second book in two moves.
+  if (scene == 0) {
+    if (fixture.page.textOnly ? (frame == 15 || frame == 18)
+                              : (frame >= 15 && frame <= 33 && (frame - 15) % 3 == 0))
+      mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+    if (frame == (fixture.page.textOnly ? 23u : 36u))
+      mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+  }
   if (frame < 40) return true;
-  if (scene == 0 && fixture.opened != 3) {
-    LOG_ERR("BSW", "Shelf focus selected %u instead of second book", unsigned(fixture.opened));
+  if (scene == 0 && (!fixture.secondShelfBook || fixture.opened != fixture.secondShelfBook)) {
+    LOG_ERR("BSW", "Shelf focus selected %u instead of second book %u", unsigned(fixture.opened),
+            unsigned(fixture.secondShelfBook));
     std::_Exit(5);
   }
   if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(2);

@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- Keep Home focus/page-navigation regression fixtures and Continue/Recommended pixel oracles aligned with the approved default layout.
+
 - Match Reading goal, Finish forecast and Reading streak numeral sizes, and retain the Reading buddy owl’s full outline and feature strokes.
 
 - Run UI, server and isolated include contracts with Home’s complete host validation.
