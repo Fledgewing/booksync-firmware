@@ -131,8 +131,7 @@ void publishRetainedAccountView() {
 std::atomic<bool> identityAdmitted{false}, upgradeAdmitted{false};
 bool noticePending = false, recoveryRequired = false, priorReaderState = false;
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS || CROSSINK_APP_CAP_REMINDERS
-// The bounded BookSync Settings entry owns only approved available actions.
-// Do not route through the retired native Settings registry/action graph.
+// Home actions use the Library interface; device configuration keeps its native Settings route.
 class HomeSettingsActivity;
 #ifdef SIMULATOR
 HomeSettingsActivity* homeSettingsScene = nullptr;
@@ -140,6 +139,8 @@ HomeSettingsActivity* homeSettingsScene = nullptr;
 class HomeSettingsActivity final : public Activity {
   static constexpr uint8_t rowCount = 4;
   uint8_t focus = 0;
+  SyncStatus sync = SyncStatus::Idle;
+  bool syncUnavailable = false, wasReading = true;
   const bool returnEditor;
   static constexpr uint8_t entryCount = 14;
   unsigned rowsPerPage(int top, int bottom) const {
@@ -209,19 +210,24 @@ class HomeSettingsActivity final : public Activity {
 
  public:
   HomeSettingsActivity(GfxRenderer& renderer, MappedInputManager& input, bool returnEditor = false)
-      : Activity("Settings", renderer, input), returnEditor(returnEditor) {}
+      : Activity("Home menu", renderer, input), returnEditor(returnEditor) {}
   void selectRemindersEntry() { showReminderSettings(renderer, mappedInput); }
   void onEnter() override {
     Activity::onEnter();
 #ifdef SIMULATOR
     homeSettingsScene = this;
 #endif
+    // X3 replaces Home, whose exit retires network admission. This menu is
+    // also a non-reading foreground and must admit its Library sync intent.
+    wasReading = networkAdmission().isReading();
+    setNetworkReading(!installNetworkMemory());
     requestUpdate();
   }
   void onExit() override {
 #ifdef SIMULATOR
     if (homeSettingsScene == this) homeSettingsScene = nullptr;
 #endif
+    setNetworkReading(wasReading);
     Activity::onExit();
   }
   void loop() override {
@@ -280,7 +286,7 @@ class HomeSettingsActivity final : public Activity {
   }
   bool allowsReminderOverlay() const override { return true; }
   void render(RenderLock&&) override {
-    // Static navigation only: no Library reads, work, scans or native settings.
+    // Paint uses only menu-local values; Library intent/polling stays in loop().
     renderer.clearScreen();
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
     const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);

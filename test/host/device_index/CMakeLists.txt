@@ -58,6 +58,7 @@ add_executable(BookSyncIndexTest IndexTest.cpp
   ${REPO_ROOT}/src/booksync/reader/ChapterCapture.cpp
   ${REPO_ROOT}/src/booksync/services/SavedChanges.cpp
   ${REPO_ROOT}/src/booksync/services/Library.cpp
+  ${REPO_ROOT}/src/booksync/services/Connections.cpp
   ${REPO_ROOT}/src/booksync/services/AccountSignIn.cpp
   ${REPO_ROOT}/src/booksync/services/Account.cpp
   ${REPO_ROOT}/src/booksync/services/Recovery.cpp
