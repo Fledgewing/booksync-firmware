@@ -79,6 +79,25 @@ print(f'BookSync F36c {profile}: 31 Series states + full Library group context P
 
 # Independently measured mockup element boxes/density; inspect actual pixels.
 from parity_elements import audit as audit_elements
+# Number-key labels use the retained bold 14px face, not Value's regular-only
+# family. Both count states retain the same calibrated 0.8 floor.
+if profile == 'x4-pro-simulator':
+    references = {'6': 44 / 84, '8': 47 / 96, '9': 46 / 84, '0': 47 / 96}
+    for state in ('series-count', 'series-count-invalid'):
+        boxes = json.loads((out / (state + '.geometry.json')).read_text())
+        _, dimensions, _, pixels = (out / (state + '.pgm')).read_bytes().split(b'\n', 3)
+        width, height = map(int, dimensions.split())
+        for digit, reference in references.items():
+            box = next(b for b in boxes if b['text'] == digit and b['y'] > 500)
+            points = [(x, y) for y in range(box['y'], box['y'] + box['height'])
+                      for x in range(box['x'], box['x'] + box['width'])
+                      if pixels[y * width + x] < 128]
+            assert points
+            density = len(points) / ((max(x for x, y in points) - min(x for x, y in points) + 1) *
+                                     (max(y for x, y in points) - min(y for x, y in points) + 1))
+            assert density / reference >= .8, (state, digit, density, reference)
+    print('Series number keys: unchanged 0.8 density floor PASS')
+
 profile_key = {'x4-pro-simulator': 'pro', 'x4-classic-simulator': 'classic', 'simulator-X3': 'x3'}[profile]
 element_result = audit_elements(root / 'reports' / profile, profile_key, 'series-surfaces')
 (out / 'audit3-elements.json').write_text(json.dumps(element_result, indent=2) + '\n')
