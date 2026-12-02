@@ -129,7 +129,7 @@ inline bool tick() {
     require(activityManager.isCurrentActivityNamed("BookSync device settings"), "Home menu settings route");
     capture(directory, "hub");
     const auto hub = BookSyncPresentation::frame(renderer, mappedInputManager.hasTouch(), gpio.deviceIsX3());
-    const unsigned hubControls = CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE ? 11 : 10;
+    const unsigned hubControls = CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE ? 13 : 12;
     int previousY = -1;
     for (unsigned i = 0; i < hubControls; ++i) {
       int x = 0, y = 0;
@@ -137,7 +137,7 @@ inline bool tick() {
       require(x >= hub.content().x && x < hub.content().x + hub.content().width && y > previousY &&
                   y < hub.footer().y,
               "hub targets stay ordered and above footer");
-      if (i > 0 && i < 9) require(y - previousY == hub.unit(40), "hub rows share 40px drawing and hit spacing");
+      if (i > 0 && i < 11) require(y - previousY == hub.unit(32), "hub rows share 32px drawing and hit spacing");
       previousY = y;
     }
     light = homeLibrary().settingsControlView().saved.lightSupported;

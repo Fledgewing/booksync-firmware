@@ -11,6 +11,8 @@
 - BookSync Settings adds restart reports, recovery export and one-start basic settings, plus optional getting started and Home-only upgrade news. Reports stay local and exclude sign-in secrets; saved reading and settings remain intact.
 
 - BookSync gains a local restart-report service with five-report retention, redacted card export, deletion and durable getting-started checkpoints.
+- BookSync Settings adds compact, viewport-paged About diagnostics with unavailable fields hidden and privacy-confirmed support export, plus a direct Screen calibration entry.
+
 - Simulator navigation coverage verifies Home → Settings → Wi-Fi and Private connection on all three BookSync profiles.
 
 - BookSync Settings offers Wi-Fi, private-network pairing and relay-region screens with keyboard entry, explicit credential saving, manual approval checks and safe Back/cancel behavior.
@@ -33,6 +35,7 @@
 - Storage uses the shared READY / NEEDS ATTENTION status captions and decimal free/total GB sizes. Missing, unreadable and nearly full cards need attention.
 - SD language installation shares repeated translation-key prefixes in firmware while preserving existing language files and cached translations.
 - BookSync C4 provides a compact owned Settings hub on X3 within its firmware reserve; S3 profiles retain the full native Settings escape. This C3 scope choice awaits maintainer acceptance.
+- BookSync 0.12 keeps native Settings on S3 and native web Settings on every profile. Moving the remaining controls into BookSync Settings is planned for a later release. Native About, calibration and frontlight schedule/time entries share the BookSync screens.
 
 - SD language installation shares repeated translation-key prefixes and derives metadata hashes only when opening/installing languages, reducing firmware tables while preserving existing files, exact key validation and cached translations.
 - Language metadata uses compact flash records and shares identical English text, keeping the complete Settings, recovery and Updates vocabulary within the C3 firmware reserve without changing saved language caches.

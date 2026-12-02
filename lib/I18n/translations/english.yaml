@@ -954,7 +954,7 @@ STR_HYPHENATION_APPLY_HINT: "SD: /.crossink/hyphenation. Changes restart to Home
 STR_HYPHENATION_BUILT_IN: "Built in"
 STR_HYPHENATION_FAILED: "Check the SD files and device log."
 STR_HYPHENATION_MISSING: "Hyphenation pack missing. Open the manager?"
-STR_SCREEN_CALIBRATION: "Screen Calibration"
+STR_SCREEN_CALIBRATION: "Screen calibration"
 STR_CALIBRATION_HELP: "Align the border with the straight bezel."
 STR_CALIBRATION_RESET: "Reset to Defaults"
 STR_CALIBRATION_SAVE_FAILED: "Could not save calibration. Try again."

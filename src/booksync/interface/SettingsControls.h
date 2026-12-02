@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 namespace booksync {
+enum class SettingsControlEntry : uint8_t { Hub, Calibration, LightSchedule, LightStart, LightEnd };
 enum class SettingsGroup : uint8_t { Display, Calibration, Lines, Shortcuts, LightSchedule };
 // Retained engine values, not mockup defaults. No paths, credentials or hardware handles.
 struct SettingsValues {

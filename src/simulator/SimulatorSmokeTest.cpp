@@ -143,6 +143,10 @@
 #include "../../test/simulator/ConnectionsScenario.h"
 #include "../../test/simulator/ConnectionsNavigationScenario.h"
 #include "../../test/simulator/SettingsControlScenario.h"
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+#include "booksync/system/AboutScreen.h"
+#include "../../test/simulator/AboutSettingsScenario.h"
+#endif
 #include "../../test/simulator/CardControlScenario.h"
 #include "../../test/simulator/CardStartupScenario.h"
 #include "../../test/simulator/FontAssetsScenario.h"
@@ -200,19 +204,25 @@
 #include "activities/reader/TxtReaderActivity.h"
 #include "activities/reader/XtcReaderActivity.h"
 #include "activities/reader/XtcReaderMenuActivity.h"
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
 #include "activities/settings/AboutActivity.h"
+#endif
 #include "activities/settings/AssetDownloadActivity.h"
 #include "activities/settings/DictionarySelectActivity.h"
 #include "activities/settings/FontDownloadActivity.h"
 #include "activities/settings/FontSelectionActivity.h"
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
 #include "activities/settings/FrontlightTimePickerActivity.h"
+#endif
 #include "activities/settings/HyphenationManagerActivity.h"
 #include "activities/settings/KeyboardLayoutsActivity.h"
 #include "activities/settings/OpdsServerListActivity.h"
 #include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/QuickActionsActivity.h"
 #include "activities/settings/ReleaseNotesActivity.h"
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
 #include "activities/settings/ScreenCalibrationActivity.h"
+#endif
 #include "activities/settings/SettingsActivity.h"
 #include "activities/settings/StatusBarSettingsActivity.h"
 #include "activities/util/ConfirmationActivity.h"
@@ -841,10 +851,12 @@ struct ReaderDrawerLayoutSmokeTest {
               screen.onExit();
               renderer.setOrientation(static_cast<GfxRenderer::Orientation>(orientation));
             };
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
             {
               AboutActivity screen(renderer, mappedInputManager);
               verifyScreen(screen, "about");
             }
+#endif
             {
               KeyboardLayoutsActivity screen(renderer, mappedInputManager);
               verifyScreen(screen, "keyboard-layouts");
@@ -2604,6 +2616,7 @@ struct ScreenCalibrationSmokeTest {
     return valid;
   }
   // Every screen must draw the clock/battery bar on the reader's calibrated row, whichever header rect it passes.
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
   static bool calibrationEditor(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto saved = renderer.getViewableInsets();
     auto editor = makeUniqueNoThrow<ScreenCalibrationActivity>(renderer, mappedInputManager);
@@ -2659,6 +2672,7 @@ struct ScreenCalibrationSmokeTest {
             valid ? "passed" : "failed");
     return valid;
   }
+#endif
   static bool coverGridCorners(const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto original = renderer.getViewableInsets();
     const auto orientation = renderer.getOrientation();
@@ -2956,6 +2970,7 @@ struct ScreenCalibrationSmokeTest {
             valid ? "passed" : "failed");
     return valid;
   }
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
   static bool timePickerHit(const FrontlightTimePickerActivity& picker, const int16_t value,
                             freeink::ui::Interaction& hit) {
     bool found = false;
@@ -2979,6 +2994,7 @@ struct ScreenCalibrationSmokeTest {
     return found;
   }
   static bool timePickerHourIsTwelve(const FrontlightTimePickerActivity& picker) { return picker.hour12 == 12; }
+#endif
   static bool txt(RenderLock& lock) {
     const char* path = "/books/calibration.txt";
     auto file = Storage.open(path, O_WRONLY | O_CREAT | O_TRUNC);
@@ -7862,6 +7878,7 @@ class SimulatorSmokeTest {
     }
   }
 
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
   void tickCalibration() {
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_THEME_CALIBRATION")) {
       RenderLock lock;
@@ -8291,6 +8308,7 @@ class SimulatorSmokeTest {
     }
   }
 
+#endif
   void tickReceiveFolder() {
     if (scriptIndex < inputScript.size()) {
       runReaderInputScript();
@@ -8787,6 +8805,7 @@ class SimulatorSmokeTest {
             notes.simulatorPage() + 1, notes.simulatorPageCount(), releaseNotesPortraitPages);
   }
 
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
   void tickAbout() {
     if (scriptIndex < inputScript.size()) {
       runReaderInputScript();
@@ -9312,6 +9331,7 @@ class SimulatorSmokeTest {
     }
   }
 
+#endif
   void tickFontBrowserReturn() {
     static unsigned phase = 0;
     const char* family = std::getenv("CROSSINK_SIMULATOR_SMOKE_FONT_FAMILY");
@@ -9550,22 +9570,28 @@ class SimulatorSmokeTest {
     if (tickOpdsCatalogSmokeTest()) return;
     if (tickBookmarkListSmokeTest()) return;
 
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SUPPORT_EXPORT")) {
       tickSupportExport();
       return;
     }
+#endif
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_CALIBRATION")) {
       tickCalibration();
       return;
     }
+#endif
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_RECEIVE_FOLDER")) {
       tickReceiveFolder();
       return;
     }
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_ABOUT")) {
       tickAbout();
       return;
     }
+#endif
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_RELEASE_NOTES")) {
       tickReleaseNotes();
       return;
@@ -12080,7 +12106,11 @@ class SimulatorSmokeTest {
                 std::make_unique<FileBrowserActivity>(renderer, mappedInputManager, "/books"));
             break;
           case 2:
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+            booksync::showAbout(renderer, mappedInputManager);
+#else
             activityManager.replaceActivity(std::make_unique<AboutActivity>(renderer, mappedInputManager));
+#endif
             break;
           case 3:
             activityManager.replaceActivity(std::make_unique<ReleaseNotesActivity>(
@@ -12208,12 +12238,18 @@ class SimulatorSmokeTest {
       case ScriptActionType::WaitForNavigationHold:
         if (mappedInputManager.getHeldTime() < 650) --scriptIndex;
         break;
+#if !BOOKSYNC_OWNED_SETTINGS_LEAVES
       case ScriptActionType::AssertAboutTopIndex: {
         const auto* about = dynamic_cast<AboutActivity*>(activityManager.simulatorCurrentActivity());
         if (!about || about->simulatorTopIndex() != action.x)
           fail("About button moved to row %d, expected %d", about ? about->simulatorTopIndex() : -1, action.x);
         break;
       }
+#else
+      case ScriptActionType::AssertAboutTopIndex:
+        fail("Legacy About row assertion is unavailable with owned About");
+        break;
+#endif
       case ScriptActionType::AssertActivity:
         if (!activityManager.isCurrentActivityNamed(action.label)) fail("Expected current activity: %s", action.label);
         if (std::getenv("CROSSINK_SIMULATOR_SMOKE_READER_TOP_DRAWER")) {
@@ -12239,6 +12275,9 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+  if (aboutSettingsScenario::tick()) return;
+#endif
   if (connectionsNavigationScenario::tick()) return;
   if (connectionsScenario::tick()) return;
   if (cardStartupScenario::tick()) return;

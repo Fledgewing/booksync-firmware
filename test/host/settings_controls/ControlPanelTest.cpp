@@ -136,3 +136,85 @@ TEST(ControlPanel, UnsupportedSunlightLeavesDisplayOpenWithoutWriting) {
   EXPECT_FALSE(s.service.controlView().saved.sunlight);
   EXPECT_EQ(s.service.controlView().write, SettingsWrite::None);
 }
+
+TEST(ControlPanel, DirectHubCalibrationBackAndSaveReturnToHub) {
+  Source s;
+  ControlPanel panel(s);
+  panel.enterControlsPanel();
+  panel.openCalibration();
+  EXPECT_EQ(panel.scene(), ControlScene::Calibration);
+  panel.back();
+  EXPECT_EQ(panel.scene(), ControlScene::Hub);
+  EXPECT_TRUE(panel.live());
+  // A later visit through Display must use that parent rather than the earlier
+  // direct-hub destination.
+  panel.activateControlPanel(0);
+  panel.activateControlPanel(0);
+  panel.back();
+  EXPECT_EQ(panel.scene(), ControlScene::Display);
+  panel.back();
+  panel.openCalibration();
+  panel.activateControlPanel(0);
+  panel.adjust(2);
+  panel.activateControlPanel(3);
+  panel.activateControlPanel(6);
+  s.work();
+  panel.pollControlsPanel();
+  EXPECT_EQ(panel.scene(), ControlScene::Hub);
+  EXPECT_TRUE(panel.live());
+  EXPECT_EQ(s.service.controlView().saved.edges[0], 2);
+}
+TEST(ControlPanel, NativeCalibrationCancelAndSaveRetireTheLeaf) {
+  Source s;
+  ControlPanel panel(s);
+  panel.enterControlsPanel(SettingsControlEntry::Calibration);
+  ASSERT_EQ(panel.scene(), ControlScene::Calibration);
+  panel.back();
+  EXPECT_FALSE(panel.live());
+  s.service.enterControls(s.live);
+  panel.enterControlsPanel(SettingsControlEntry::Calibration);
+  panel.activateControlPanel(0);
+  panel.adjust(3);
+  panel.activateControlPanel(3);
+  panel.activateControlPanel(6);
+  s.work();
+  panel.pollControlsPanel();
+  EXPECT_FALSE(panel.live());
+  EXPECT_EQ(s.live.edges[0], 3);
+}
+TEST(ControlPanel, NativeTimePickerDonePersistsOnlyAfterWorkAndCancelDoesNotWrite) {
+  Source s;
+  s.live.lightSupported = true;
+  s.live.clockKnown = true;
+  s.live.lightStart = 60;
+  s.live.lightEnd = 120;
+  s.service.enterControls(s.live);
+  ControlPanel panel(s);
+  panel.enterControlsPanel(SettingsControlEntry::LightEnd);
+  ASSERT_EQ(panel.scene(), ControlScene::LightTime);
+  EXPECT_EQ(panel.field(), 1);
+  panel.adjust(1);
+  panel.back();
+  EXPECT_FALSE(panel.live());
+  EXPECT_EQ(s.live.lightEnd, 120);
+  s.service.enterControls(s.live);
+  panel.enterControlsPanel(SettingsControlEntry::LightStart);
+  panel.adjust(60);
+  panel.activateControlPanel(2);
+  EXPECT_TRUE(panel.live());
+  EXPECT_EQ(s.live.lightStart, 60);
+  s.work();
+  panel.pollControlsPanel();
+  EXPECT_FALSE(panel.live());
+  EXPECT_EQ(s.live.lightStart, 120);
+  EXPECT_EQ(s.live.lightEnd, 120);
+}
+TEST(ControlPanel, NativeScheduleNoLightBackRetiresWithoutWriting) {
+  Source s;
+  ControlPanel panel(s);
+  panel.enterControlsPanel(SettingsControlEntry::LightSchedule);
+  EXPECT_EQ(panel.scene(), ControlScene::LightSchedule);
+  panel.back();
+  EXPECT_FALSE(panel.live());
+  EXPECT_EQ(s.service.controlView().epoch, 0u);
+}
