@@ -80,6 +80,8 @@
 
 - On PSRAM-equipped readers, Tailscale software packets and socket receive buffers preserve the internal RAM needed by Wi-Fi during Library refresh.
 - Preserve sleep charging-overlay regression coverage alongside BookSync's deferred sleep requests.
+- Sleep preview artwork keeps its small embedded captions crisp on solid backing instead of dithering through the lettering.
+
 - X4 Pro and Classic prepare Cover sleep artwork when opening a book, then use only that saved artwork at sleep, with the native default when it is missing or damaged; X3 keeps native sleep.
 - BookSync Library sync stops after a rejected sign-in, asks for sign-in again, and backs off for one minute after server throttling. Further books and phases share the same stop condition. Rejected credentials stay blocked across restart until they change.
 

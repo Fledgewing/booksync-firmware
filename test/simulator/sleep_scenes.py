@@ -19,6 +19,20 @@ PROFILES = ('x4-pro-simulator', 'x4-classic-simulator', 'simulator-X3')
 SCENES = ('current', 'recommended', 'missing', 'fallback', 'bar', 'two-line', 'top', 'bottom', 'left', 'right')
 
 
+# Fixed artwork coordinates, not native UI geometry. These two small captions
+# are embedded in the approved synthetic cover assets (bar shifts them 1px).
+# A solid black backing keeps 1-bit dither noise out of the letter counters.
+ART_CAPTIONS = ((155, 248, 322, 277), (120, 621, 357, 647))
+
+
+def cached_art(source):
+    gray = source.convert('L')
+    cover = gray.convert('1')
+    for box in ART_CAPTIONS:
+        cover.paste(gray.crop(box).convert('1', dither=Image.Dither.NONE), box)
+    return cover
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('profile', choices=PROFILES)
@@ -37,7 +51,11 @@ def main():
             # A native 1-bit cover image exercises the cached-BMP path, including
             # decoders absent from generic simulator mock renderers.
             with Image.open(ROOT / 'test/fixtures/f42' / f'art-{asset}.png') as source:
-                source.convert('1').save(sd / f'art-{scene}.bmp')
+                cached_art(source).save(sd / f'art-{scene}.bmp')
+                if scene == 'current':
+                    # Keep the independent native cache-entry regression fixture
+                    # byte-identical; only approved scene previews change.
+                    source.convert('1').save(sd / 'entry-current.bmp')
         environment = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
                            CROSSPOINT_SIM_SD=str(sd), BOOKSYNC_SLEEP_CAPTURES=str(out), BOOKSYNC_SLEEP_TRACE="1")
         run = subprocess.run([str(program)], cwd=directory, env=environment,
@@ -60,6 +78,10 @@ def main():
         # Measured ink bands from the unchanged approved missing-cover frame.
         # Font face is exempt; its actual title/body offsets still must be <=4px.
         with Image.open(out / 'missing.png') as missing:
+            # Round-4 reported a full-width separator; both original and
+            # combined captures actually run from x16 through x463 at y350.
+            separator = [x for x in range(missing.width) if missing.getpixel((x, 350)) < 128]
+            assert separator == list(range(16, missing.width - 16)), separator
             bands = []
             start = end = None
             for y in range(340, 450):

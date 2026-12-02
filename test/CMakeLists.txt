@@ -403,5 +403,8 @@ add_subdirectory(host/book_detail)
 add_test(NAME BookSyncDetailElementAudit
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_detail_elements.py)
 
+add_test(NAME SleepArtCaptions
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_sleep_art.py)
+
 # Scan after every member target exists, including Library producers/Details.
 include(ProgressSupport.cmake)
