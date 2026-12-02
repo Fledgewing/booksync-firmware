@@ -1,4 +1,3 @@
-<!-- Local combo6: integrates draft 0.12 PRs and retains shared navigation, progress and validation dependencies. -->
 ## [Unreleased] - 2026-11-27
 
 ### Added
@@ -54,6 +53,8 @@
 - Tailscale approval links, keys and raw control-plane payloads are excluded from serial and retained diagnostic logs. Earlier retained log contents are discarded.
 
 ### Fixed
+
+- Combined Library sync preserves connection-health probes, Home sync feedback and the Settings Updates entry alongside About and Calibration.
 
 - Library download dialogs restore their gray offset shadows; Series action labels, queue captions and long-preview rows align with the approved specimens, and grouped Library headings retain sufficient bold ink.
 

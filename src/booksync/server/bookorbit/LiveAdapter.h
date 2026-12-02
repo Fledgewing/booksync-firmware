@@ -85,6 +85,12 @@ class SyncHttp final : public HttpPort {
   int openBinary(const HttpLogin& login, std::string_view path, size_t maximum) override {
     return beginRequest() ? observeRequest(port_.openBinary(login, path, maximum)) : stopped_;
   }
+  // Connection health is an unauthenticated probe; retain the underlying
+  // transport's health route and evidence instead of normal sync headers.
+  int openHealth(const HttpLogin& login) override { return port_.openHealth(login); }
+  int responseStatus() const override { return port_.responseStatus(); }
+  bool htmlResponse() const override { return port_.htmlResponse(); }
+  bool hostnameMismatch() const override { return port_.hostnameMismatch(); }
   bool requestStarted() const override { return started_; }
   int read(char* out, size_t bytes) override { return port_.read(out, bytes); }
   int finish() override { return observe(port_.finish()); }
