@@ -125,6 +125,7 @@ HistoricDay personalHistoricDay{};
 bool personalHistoricDayKnown = false;
 bool wordLookupEnabled = false;
 AccountView accountPresentation{};
+LibraryLoginPorts loginPorts{};
 LibrarySyncPorts syncPorts{};
 std::array<char, 129> savedServer{}, savedAccount{};
 DeliveryTicket savedCatalogOwner{};
@@ -265,6 +266,31 @@ class OfflineLibrary final : public Library {
   SyncWidget syncWidget() const override { return local ? local->sync : SyncWidget{}; }
   void readTimeWidgets(TimeWidgetBatch& out) const override { out = local ? local->time : TimeWidgetBatch{}; }
   AccountView accountView() const override { return accountPresentation; }
+  CommandStatus loginCommand(LoginRequest request, AccountEntry& entry) override {
+    // Only local revocation runs here. Drain the sole network borrower first;
+    // a refused attempt leaves authority and published values untouched.
+    eraseSecret(&entry, sizeof(entry));
+    if (!loginPorts.command) return CommandStatus::Unsupported;
+    if (request.action == LoginAction::Save || request.action == LoginAction::Replace)
+      return loginPorts.command(loginPorts.context, request, entry);
+    if (request.action != LoginAction::Retire && loginPorts.drain && !loginPorts.drain())
+      return CommandStatus::Unavailable;
+    const auto status = loginPorts.command(loginPorts.context, request, entry);
+    if (status == CommandStatus::Accepted && loginPorts.result(loginPorts.context).error != LoginError::None)
+      LOG_ERR("BSL", "Local login action failed (%u)", unsigned(loginPorts.result(loginPorts.context).error));
+    if (status == CommandStatus::Accepted && request.action != LoginAction::Retire) {
+      auto value = accountPresentation;
+      loginPorts.project(loginPorts.context, value);
+      if (loginPorts.changed && (value.ticket.owner != accountPresentation.ticket.owner ||
+                                 value.ticket.epoch != accountPresentation.ticket.epoch))
+        loginPorts.changed();
+      publishAccountView(value);
+    }
+    return status;
+  }
+  LoginResult loginResult() const override {
+    return loginPorts.result ? loginPorts.result(loginPorts.context) : LoginResult{};
+  }
   CommandStatus selectService(ServiceSelection selection) override {
     const auto& current = accountPresentation;
     if (selection.ticket.owner != current.ticket.owner || selection.ticket.epoch != current.ticket.epoch)
@@ -757,6 +783,9 @@ bool bindHomePersonalSources(PersonalHomeSources source) {
   local->model.setPersonalWidgetSources(source.discover, source.recommended, source.scope, source.discoverList);
   local->requested = true;
   return true;
+}
+void bindLibraryLogins(LibraryLoginPorts ports) {
+  loginPorts = ports.command && ports.result && ports.project ? ports : LibraryLoginPorts{};
 }
 void bindLibraryAccountSignIn(AccountSignIn* flow, uint32_t (*clock)()) {
   accountSignIn = flow;

@@ -293,6 +293,8 @@ EpdFontFamily booksyncLabelFamily =
 
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
 EpdFont booksyncValueRegular(&booksync_value_compact_regular);
+EpdFont booksyncAccountMetaRegular(&booksync_account_meta_compact_regular);
+EpdFontFamily booksyncAccountMetaFamily = EpdFontFamily(&booksyncAccountMetaRegular).withFallbackFonts(&smallFont, &smallFont);
 #else
 EpdFont booksyncValueRegular(&booksync_value_regular);
 #endif
@@ -366,6 +368,8 @@ EpdFontFamily booksyncWidgetLabelFamily = EpdFontFamily(&booksyncWidgetLabelBold
                                             .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 EpdFont booksyncSerifRegular(&booksync_serif_regular);
 EpdFontFamily booksyncSerifFamily = EpdFontFamily(&booksyncSerifRegular).withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
+EpdFont booksyncAccountValueRegular(&booksync_account_value_regular);
+EpdFontFamily booksyncAccountValueFamily = EpdFontFamily(&booksyncAccountValueRegular).withFallbackFonts(&smallFont, &smallFont);
 EpdFont booksyncSurfaceCaptionRegular(&booksync_surface_caption_regular),
     booksyncSurfaceCaptionBold(&booksync_surface_caption_bold);
 EpdFontFamily booksyncSurfaceCaptionFamily =
@@ -1480,6 +1484,9 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(BOOKSYNC_CAPTION_FONT_ID, booksyncCaptionFamily);
   renderer.insertFont(BOOKSYNC_LABEL_FONT_ID, booksyncLabelFamily);
   renderer.insertFont(BOOKSYNC_VALUE_FONT_ID, booksyncValueFamily);
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+  renderer.insertFont(BOOKSYNC_ACCOUNT_META_FONT_ID, booksyncAccountMetaFamily);
+#endif
   renderer.insertFont(BOOKSYNC_DIALOG_FONT_ID, booksyncDialogFamily);
   renderer.insertFont(BOOKSYNC_ROW_FONT_ID, booksyncRowFamily);
   renderer.insertFont(BOOKSYNC_BACK_FONT_ID, booksyncBackFamily);
@@ -1500,6 +1507,7 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(BOOKSYNC_WIDGET_EYEBROW_FONT_ID, booksyncWidgetEyebrowFamily);
   renderer.insertFont(BOOKSYNC_WIDGET_ACTION_FONT_ID, booksyncWidgetActionFamily);
   renderer.insertFont(BOOKSYNC_SURFACE_CAPTION_FONT_ID, booksyncSurfaceCaptionFamily);
+  renderer.insertFont(BOOKSYNC_ACCOUNT_VALUE_FONT_ID, booksyncAccountValueFamily);
 #endif
   renderer.insertFont(SERIES_NUMBER_FONT_ID, seriesNumberFontFamily);
   // Network screens can return Home without another reboot. Keep the lookup

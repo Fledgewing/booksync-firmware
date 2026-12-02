@@ -2,6 +2,8 @@
 
 ### Added
 
+- BookSync Your server shows independent Sync/OPDS login origins, separate masked entry, origin-sensitive sign-out and login removal. Live independent validation/replacement and account-provided connector outcomes remain unavailable until the server adapter supports them.
+
 - BookSync supports manual native server account sign-in, saved-session checking and refresh, expiry and retry through its Library adapter. Passwords are transient; sessions use the existing credential store. Back rejects late results. Phone approval awaits a supported issuer contract.
 
 - BookSync sync checks verified local EPUB copies for same-edition updates while reading is closed. Replacement keeps native progress, bookmarks, highlights and settings at the original path, with offline rollback recovery after interruption.
@@ -12,6 +14,8 @@
 - BookSync Home builds a profile-specific widget registry: X3 retains Continue reading, Book list and Browse within the unchanged firmware reserve; X4 keeps the approved compact widget set. The Home editor offers only built widgets.
 
 ### Fixed
+
+- Account forms preserve an already requested screen change when the account changes while the form is closing.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 - Account sign-in validation runs the complete host suite, including saved-credential and device-index integrations.

@@ -80,3 +80,9 @@ emit_hash_define BOOKSYNC_MICRO13_FONT_ID ./booksync_micro13_regular.h ./booksyn
 emit_hash_define BOOKSYNC_CLOCK_FONT_ID ./booksync_clock_semibold.h
 emit_hash_define BOOKSYNC_WIDGET_COUNT_FONT_ID ./booksync_widget_count_semibold.h
 emit_hash_define BOOKSYNC_MICRO8_FONT_ID ./booksync_micro8_regular.h
+
+emit_hash_define BOOKSYNC_ACCOUNT_VALUE_FONT_ID ./booksync_account_value_regular.h
+echo 'static_assert(BOOKSYNC_ACCOUNT_VALUE_FONT_ID != 0, "Font ID collision with sentinel");'
+
+emit_hash_define BOOKSYNC_ACCOUNT_META_FONT_ID ./booksync_account_meta_compact_regular.h
+echo 'static_assert(BOOKSYNC_ACCOUNT_META_FONT_ID != 0, "Font ID collision with sentinel");'

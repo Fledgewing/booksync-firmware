@@ -100,7 +100,7 @@ class ServiceChoiceActivity final : public Activity {
       }
     }
     if (!choice.live() && continued && selectedAccount)
-      showAccountForm(renderer, mappedInput, library);
+      showLogins(renderer, mappedInput, library);
     else if (!choice.live())
       activityManager.popActivity();
     else if (changed)

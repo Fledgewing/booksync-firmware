@@ -7,6 +7,12 @@
 // Presentation only: callers supply translated labels and cached values. No
 // Library/device-status reads, storage, allocations, or second framebuffer.
 namespace BookSyncPresentation {
+struct Frame;
+// F37c uses the same registered faces with its approved CSS sizes. Small text
+// selects native hinted faces; no font loading or allocation during paint.
+int accountText(const GfxRenderer&, const Frame&, Rect, const char*, int pixels, int line, bool bold = false,
+                bool serif = false, int align = 0, bool paint = true);
+void accountAction(const GfxRenderer&, const Frame&, Rect, const char*, bool focused);
 enum class Type : uint8_t { Title, Body, Label, Value, Caption, Section, Brand, SurfaceTitle, Button, Back, Dialog, Serif, WidgetLabel, SurfaceButton, WidgetTitle, WidgetAction, WidgetEyebrow, Clock, WidgetCount };
 struct Frame {
   Rect area;

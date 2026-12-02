@@ -238,6 +238,14 @@ void AccountPassword::project(AccountView& out) const {
   out.catalogSupported = state.capabilities.acquisition;
   out.syncReady = state.syncAvailable();
   out.catalogReady = state.acquisitionAvailable();
+  out.syncOrigin = state.syncOrigin;
+  out.catalogOrigin = state.acquisitionOrigin;
+  out.syncOutcome = state.syncOrigin == LoginOrigin::User   ? LoginOutcome::Kept
+                    : state.syncOrigin == LoginOrigin::None ? LoginOutcome::NotSet
+                                                            : LoginOutcome::Unknown;
+  out.catalogOutcome = state.acquisitionOrigin == LoginOrigin::User   ? LoginOutcome::Kept
+                       : state.acquisitionOrigin == LoginOrigin::None ? LoginOutcome::NotSet
+                                                                      : LoginOutcome::Unknown;
 }
 bool AccountPassword::adopt(DeliveryTicket expected, AccountView& out) {
   const auto state = authority_.snapshot();

@@ -67,3 +67,7 @@ static_assert(SERIES_NUMBER_FONT_ID != 0, "Font ID collision with sentinel");
 #define BOOKSYNC_CLOCK_FONT_ID (-1444239388)
 #define BOOKSYNC_WIDGET_COUNT_FONT_ID (1537150345)
 #define BOOKSYNC_MICRO8_FONT_ID (481901151)
+#define BOOKSYNC_ACCOUNT_VALUE_FONT_ID (-1529936494)
+static_assert(BOOKSYNC_ACCOUNT_VALUE_FONT_ID != 0, "Font ID collision with sentinel");
+#define BOOKSYNC_ACCOUNT_META_FONT_ID (-1016899023)
+static_assert(BOOKSYNC_ACCOUNT_META_FONT_ID != 0, "Font ID collision with sentinel");

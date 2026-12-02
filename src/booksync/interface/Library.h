@@ -17,6 +17,7 @@
 #include "booksync/interface/Dust.h"
 #include "booksync/interface/HomeLayout.h"
 #include "booksync/interface/LayoutEdit.h"
+#include "booksync/interface/Logins.h"
 #include "booksync/interface/NextStop.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/interface/Queries.h"
@@ -73,6 +74,11 @@ class Library {
     entry.clear();
     return CommandStatus::Unavailable;
   }
+  virtual CommandStatus loginCommand(LoginRequest, AccountEntry& entry) {
+    entry.clear();
+    return CommandStatus::Unsupported;
+  }
+  virtual LoginResult loginResult() const { return {}; }
   virtual CommandStatus selectService(ServiceSelection) { return CommandStatus::Unavailable; }
   // Called outside paint; one pending visible window, repeated requests coalesce.
   virtual bool requestWindow(WindowRequest) { return false; }

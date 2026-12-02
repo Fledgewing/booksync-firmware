@@ -23,6 +23,7 @@
 
 #include "../../test/simulator/AccountScenario.h"
 #include "../../test/simulator/AccountSurfaceScenario.h"
+#include "../../test/simulator/LoginsScenario.h"
 #include "../../test/simulator/AccountSignInScenario.h"
 #include "../../test/simulator/AccountPasswordScenario.h"
 #include "../../test/simulator/AchievementSourceScenario.h"
@@ -12235,6 +12236,7 @@ void runSimulatorSmokeTestTick() {
   if (upgradeNoticeScenario::tick()) return;
   if (accountPasswordScenario::tick()) return;
   if (accountSignInScenario::tick()) return;
+  if (loginsScenario::tick()) return;
   if (accountSurfaceScenario::tick()) return;
   if (editorScenario::tick()) return;
   if (goalWidgetScenario::tick()) return;

@@ -2,6 +2,7 @@
 #include "BookSyncPresentation.h"
 
 #include <I18n.h>
+#include <Utf8.h>
 #include <BitmapHelpers.h>
 #include <Logging.h>
 
@@ -496,3 +497,83 @@ extern "C" void booksync_presentation_link(const GfxRenderer& renderer) {
   kit::drawActions(renderer, f, f.actions(c.y, 2), labels, 0, 0);
   kit::drawActions(renderer, f, f.actions(c.y, 2, false), labels, 0, 0);
 }
+
+namespace BookSyncPresentation {
+int accountText(const GfxRenderer& r, const Frame& f, Rect box, const char* label, int pixels, int line, bool bold,
+                bool serif, int align, bool paint) {
+  if (!label || !*label || box.width <= 0) return 0;
+  auto face = sansFace(pixels, pixels >= 15, bold);
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+  if (pixels == 14 && !bold) face = {BOOKSYNC_ACCOUNT_VALUE_FONT_ID, 14};
+#else
+  if (pixels == 13 && !bold) face = {BOOKSYNC_ACCOUNT_META_FONT_ID, 13};
+#endif
+  if (pixels <= 14) pixels = face.sourcePixels;  // Keep tiny hinted roles native, including C3's 12px fallback.
+  if (serif)
+    face = {font(Type::Title, f.textDevice), f.textDevice ? 25 : 28};
+  else if (bold && pixels == 17)
+    face = {font(Type::Label), 17};
+  else if (bold && pixels == 15)
+    face = {font(Type::Button), 16};
+  else if (bold && pixels >= 20)
+    face = {UI_12_FONT_ID, 25};
+  const int scale = (256 * pixels + face.sourcePixels / 2) / face.sourcePixels;
+  const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+  const auto* cursor = reinterpret_cast<const unsigned char*>(label);
+  int y = box.y;
+  while (*cursor) {
+    char part[128];
+    unsigned length = 0, lastSpace = 0;
+    const auto* start = cursor;
+    int width = 0, spaceWidth = 0;
+    while (*cursor && *cursor != '\n' && length + 5 < sizeof(part)) {
+      const auto* before = cursor;
+      const auto cp = utf8NextCodepoint(&cursor);
+      int32_t advance = 0;
+      int top = 0;
+      r.getCodepointMetrics(face.id, cp, style, advance, top);
+      const int next = (advance * scale / 256 + 8) / 16;
+      if (width + next > box.width && length) {
+        cursor = before;
+        break;
+      }
+      if (cp == ' ') {
+        lastSpace = length;
+        spaceWidth = width;
+      }
+      while (before != cursor) part[length++] = char(*before++);
+      width += next;
+    }
+    if (*cursor && *cursor != '\n' && lastSpace) {
+      cursor = start + lastSpace + 1;
+      length = lastSpace;
+      width = spaceWidth;
+    }
+    part[length] = 0;
+    const int x = align == 1 ? box.x + (box.width - width) / 2 : align == 2 ? box.x + box.width - width : box.x;
+    const int baseline = y + (line + pixels) / 2 - pixels / 6 - (!bold && !serif ? 1 : 0);
+    if (paint && y + line <= box.y + box.height) {
+      const auto* glyph = reinterpret_cast<const unsigned char*>(part);
+      int pen = x;
+      while (*glyph) pen += r.drawScaledCodepoint(face.id, utf8NextCodepoint(&glyph), style, pen, baseline, scale);
+    }
+    y += line;
+    if (*cursor == '\n') ++cursor;
+    while (*cursor == ' ') ++cursor;
+  }
+  return y - box.y;
+}
+void accountAction(const GfxRenderer& r, const Frame& f, Rect box, const char* label, bool focused) {
+  const int radius = f.textDevice ? 0 : f.unit(25);
+  r.drawRoundedRect(box.x, box.y, box.width, box.height, 2, radius, true);
+  if (focused && !f.touch)
+    r.drawRoundedRect(box.x - 5, box.y - 5, box.width + 10, box.height + 10, 3, radius ? radius + 5 : 0, true);
+  char caption[128];
+  if (focused && !f.touch) {
+    std::snprintf(caption, sizeof(caption), tr(STR_LOGINS_FOCUSED_FORMAT), label);
+    label = caption;
+  }
+  accountText(r, f, Rect{box.x + 10, box.y + 14, box.width - 20, box.height - 24}, label, 15, 20, true, false,
+              f.textDevice ? 0 : 1);
+}
+}  // namespace BookSyncPresentation
