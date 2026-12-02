@@ -23,7 +23,7 @@
 
 ### Fixed
 
-- Private pairing centers its sign-in caption on a crisp backing inside the QR panel, including while approval is pending.
+- Private pairing retains its large, unobscured low-error-correction QR, with a readable sign-in caption below the tile and clear of Check.
 
 - Saved Wi-Fi joins allow the same 15-second association window as manual joins.
 

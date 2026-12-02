@@ -156,42 +156,40 @@ stacked, use the owned hub, including on X3 with native escape disabled. No
 cache reset is needed. No device access was performed.
 
 
-## Pairing QR panel correction — audit round 4
+## Pairing QR — maintainer decision 12-02
 
-All six `pair-scan` / `pair-unapproved` findings (Pro, Classic and X3) reproduce
-on PR #124's own starting head `201b24d66`; they are not cross-PR interactions.
-The Phone sign-in caption now sits on a centered 114×44 solid white backing
-inside the existing 194px panel, matching the specimen. It retains the shared
-14px bold role. Panel position, Check/Cancel placement and other screens stay
-unchanged. X3 retains the accepted proportional body reflow.
+`pair-scan` and `pair-unapproved` on Pro, Classic and X3 are recorded as
+**accepted: maintainer decision 12-02, QR scannability over mockup**.
+This supersedes audit round 4's in-code caption/high-ECC implementation and its
+mockup-placement verdict. The real QR keeps the original smallest-fitting
+version at low error correction and an unobscured four-module quiet zone.
+The ordinary approval link has 5px modules inside the same 194px tile. The
+new minimum assertion is 4px on Pro/Classic and 3px on X3 for these audited
+ordinary-link rows. The original maximum-length 255-byte regression retains
+its version-10, 2px-module fallback: its 65-module width including quiet zone
+cannot fit at 4px/3px inside 194px. This exception is explicit in the test and
+capture manifest; its exact URL, decoding and quiet-zone checks remain.
 
-The real approval link remains encoded, rather than substituting the specimen's
-checkerboard. Version 17 with high error correction supplies redundancy for the
-caption; it holds 280 byte-mode bytes versus the bounded 255-byte public link.
-The largest fitting integer scale is two physical pixels, including four white
-quiet modules per edge. The existing activity-owned QR workspace grows from
-512 to 904 bytes (+392), avoiding another allocation or a large local array.
-The encoder's bounded scratch arrays total about 2.5 KiB at this version, on
-the foreground Arduino loop's 8 KiB stack; no render-task encoding is added.
+Phone sign-in uses the existing 14px bold face, aligned within the tile's width,
+10px below its bottom edge. Check/Cancel move down 16px on these two screens
+so the caption has at least 10px before the Check focus ring. Other screens
+retain their previous pixels. The QR workspace returns from 904 to the original
+512 bytes inside the existing activity allocation; no allocation is added.
 
-The regression decodes both pending states and both ordinary/maximum-length
-links on all profiles, checks high error correction, panel bounds, module size,
-quiet zones, centered caption backing/text and absence of the former external
-label. Regenerate with `test/simulator/connections.py`, then run:
+The pixel decoder retains exact ordinary and maximum-length URL checks, low
+error correction, original versions, maximal module size, unobscured quiet zone,
+caption spacing and action clearance. Its capture manifest records both rows
+as accepted on all profiles. Evidence is under
+`~/booksync-review/captures/a4fix-124-maintainer/`.
+
+Run the complete host command and three guards from connections-service.md,
+all four documented simulator scenarios for all profiles, and the QR decoder:
 
 ```sh
-python3 test/simulator/connections_qr.py --gallery ~/booksync-review/captures/a4fix-124 --out ~/booksync-review/captures/a4fix-124/validation/qr-panel-decode.json
+python3 test/simulator/connections_qr.py --gallery ~/booksync-review/captures/a4fix-124-maintainer --out ~/booksync-review/captures/a4fix-124-maintainer/validation/qr-panel-decode.json
 ```
 
-Evidence is under `~/booksync-review/captures/a4fix-124/`: original-head `before/`,
-fixed `after/`, and hash-bound validation/report files. All other Connections
-states and Home-menu captures must remain byte-identical before/after. Firmware
-receipts compare against the exact starting head, with unchanged size budgets.
-The full host command and three guards remain documented in connections-service.md.
-
-Hardware follow-up, when later authorized: on X3, Classic and Pro, open Private
-connection → Turn on; scan the panel, leave it pending and choose Check, scan
-again, then approve and Check. Confirm crisp centered text, readable/scannable
-QR, intact focus rings and the paired result. Inspect loop stack high-water and
-internal free/largest heap during pairing, especially on C3. No cache reset is
-needed. This audit used no devices.
+Hardware follow-up, when authorized: Private connection → Turn on; scan before
+approval, choose Check while pending, scan again, then approve and Check.
+Confirm the large QR, readable external caption and clear Check focus ring on
+X3, Pro and Classic. No cache reset is needed. No devices were accessed.

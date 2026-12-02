@@ -30,10 +30,10 @@ class ConnectionsActivity final : public Activity {
   Library& library;
   ConnectionView view{};
   ConnectionEntry entry{};
-  // One screen-lifetime allocation holds the bounded cache, entry and 904-byte
-  // QR workspace (~2 KiB including Activity). Too large for a task-local frame;
+  // One screen-lifetime allocation holds the bounded cache, entry and 512-byte
+  // QR workspace (~1.5 KiB including Activity). Too large for a task-local frame;
   // released on exit, and never allocated during drawing.
-  uint8_t qrBytes[904]{};
+  uint8_t qrBytes[512]{};
   QRCode qr{};
   std::atomic<bool> painted{false};
   uint8_t focus = 0, selected = 0;
@@ -103,7 +103,7 @@ class ConnectionsActivity final : public Activity {
     if (!qrReady || !approvalPicture()) return 0;
     // The mockup's 190px panel has a 2px outer outline. Fit the complete
     // encoded symbol plus four white modules on each side inside that outline.
-    // High error correction protects the centered caption; version 17 keeps 2px modules.
+    // Restore the original large modules and low error correction, without an overlay.
     return (approvalPanel().width - frame().unit(4)) / (qr.size + 8);
   }
   Rect approvalPanel() const {
@@ -116,8 +116,8 @@ class ConnectionsActivity final : public Activity {
   }
   int approvalDetails() const {
     if (!qrReady || !approvalPicture()) return 0;
-    // Preserve the approved action positions independently of the QR caption.
-    return frame().unit(view.scene == S::PairScan ? 209 : 216);
+    // Leave 10px above the 14px caption and at least 10px before action focus.
+    return frame().unit(view.scene == S::PairScan ? 225 : 232);
   }
   int rowStep() const {
     const auto f = frame();
@@ -195,15 +195,15 @@ class ConnectionsActivity final : public Activity {
   void prepareQr() {
     qrReady = false;
     if (approvalPicture() && view.link[0]) {
-      // Reserve enough redundancy for the specimen's centered 114x44 caption.
-      // Version 17 is the largest retaining 2px modules inside this panel.
-      // Version 17-H holds 280 byte-mode bytes (our public link is <=255),
-      // with 2px modules plus four quiet modules inside the existing panel.
-      // Reuse the activity allocation: +392 bytes, no per-paint allocation.
-      constexpr uint8_t version = 17;
+      // Byte-mode capacities for versions 1..10 at ECC_LOW. Pick the smallest
+      // version that fits before calling the encoder (which does not reject
+      // over-capacity input). The existing 512-byte workspace covers version 10.
+      static constexpr uint16_t capacity[] = {17, 32, 53, 78, 106, 134, 154, 192, 230, 271};
       const size_t length = std::strlen(view.link.data());
-      qrReady = length <= 255 && qrcode_getBufferSize(version) <= sizeof(qrBytes) &&
-                qrcode_initText(&qr, qrBytes, version, ECC_HIGH, view.link.data()) == 0;
+      uint8_t version = 1;
+      while (version < 10 && length > capacity[version - 1]) ++version;
+      qrReady = length <= capacity[version - 1] && qrcode_getBufferSize(version) <= sizeof(qrBytes) &&
+                qrcode_initText(&qr, qrBytes, version, ECC_LOW, view.link.data()) == 0;
       if (!qrReady) LOG_ERR("BSC", "Approval picture encoding failed");
     }
   }
@@ -655,13 +655,10 @@ class ConnectionsActivity final : public Activity {
       for (uint8_t r = 0; r < qr.size; ++r)
         for (uint8_t c = 0; c < qr.size; ++c)
           if (qrcode_getModule(&qr, c, r)) renderer.fillRect(left + c * scale, top + r * scale, scale, scale);
-      // Paint the translated caption last on a solid backing, centered inside
-      // the panel. High QR redundancy preserves the encoded approval link.
-      const Rect caption{panel.x + (panel.width - f.unit(114)) / 2,
-                         panel.y + (panel.height - f.unit(44)) / 2, f.unit(114), f.unit(44)};
-      renderer.fillRect(caption.x, caption.y, caption.width, caption.height, false);
-      renderer.drawRect(caption.x, caption.y, caption.width, caption.height, f.unit(2), true);
-      kit::text(renderer, f, caption, tr(STR_CONNECTION_PHONE_SIGN_IN), kit::Type::Back, true);
+      // Maintainer decision 12-02: prioritize the unobscured QR over the mockup.
+      // Keep the caption within the tile's width, 10px below its bottom edge.
+      kit::text(renderer, f, Rect{panel.x, panel.y + panel.height + f.unit(10), panel.width, f.unit(14)},
+                tr(STR_CONNECTION_PHONE_SIGN_IN), kit::Type::Back, true);
     }
     const char* labels[] = {I18N.get(copy().primary), I18N.get(copy().secondary)};
     if (f.textDevice && focus != rows() && (editing() || focus < rows())) {
@@ -707,7 +704,7 @@ class ConnectionsActivity final : public Activity {
     painted.store(true);
   }
 };
-static_assert(sizeof(ConnectionsActivity) <= 2200);
+static_assert(sizeof(ConnectionsActivity) <= 1800);
 }  // namespace
 void showConnections(GfxRenderer& renderer, MappedInputManager& input, bool privateConnection) {
   auto screen = makeUniqueNoThrow<ConnectionsActivity>(renderer, input, homeLibrary(), privateConnection);
