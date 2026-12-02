@@ -29,6 +29,9 @@ def main():
     assert result.returncode == 0, (result.returncode, out / 'result.log')
     assert 'Detail caller page/focus and paint I/O PASS; 30 captures' in result.stdout + result.stderr
     assert 'Detail page navigation and real native missing/parse results PASS' in result.stdout + result.stderr
+    unread = json.loads((out / 'status-unread.geometry.json').read_text())
+    assert any(row['text'] == 'Unread' for row in unread), 'Unread confirmation must use the applied status'
+    assert not any(row['text'].startswith('Finished') for row in unread), 'Unread confirmation cannot claim Finished'
     captures = sorted(out.glob('detail-*.pgm'))
     assert len(captures) == 30, captures
     changed = subprocess.check_output(['git', 'diff', '--name-only'], cwd=ROOT, text=True).splitlines()

@@ -1411,6 +1411,13 @@ TEST_F(IndexTest, DetailActionsUseJournaledStatusAndProtectedRemovalProducers) {
   EXPECT_EQ(detail.scene, DetailScene::Local);
   EXPECT_EQ(adapter.status.status, ReadingStatus::Reading);
   EXPECT_FALSE(libraryStatusHeld());
+  command(DetailAction::MarkRead);
+  command(DetailAction::MarkUnread);
+  EXPECT_EQ(detail.scene, DetailScene::Status);
+  EXPECT_EQ(detail.status, QueryShow::Unread);
+  EXPECT_EQ(adapter.status.status, ReadingStatus::Unread);
+  command(DetailAction::Undo);
+  EXPECT_EQ(adapter.status.status, ReadingStatus::Finished);
   command(DetailAction::PreviewRemoval);
   ASSERT_EQ(detail.scene, DetailScene::Remove);
   ASSERT_NE(detail.token, 0);

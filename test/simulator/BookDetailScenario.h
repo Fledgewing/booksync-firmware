@@ -400,6 +400,20 @@ inline bool tick() {
   if (f == caller + 104) {
     if (nativeReports != 2 || nativeOutcome != ReaderOpenResult::Failed || !detailScenarioController()) std::_Exit(93);
     LOG_INF("BSD", "Detail page navigation and real native missing/parse results PASS");
+    RenderLock lock;
+    fixture.publish(DetailScene::Status);
+    fixture.value.status = QueryShow::Unread;
+    detailScenarioController()->pollDetail();
+    activityManager.requestUpdate();
+  }
+  if (f == caller + 112) {
+    if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(96);
+    RenderLock lock;
+    capture(directory, "status-unread");
+    char geometryPath[640];
+    std::snprintf(geometryPath, sizeof(geometryPath), "%s/status-unread.geometry.json", directory);
+    detailScenarioGeometry(geometryPath);
+    LOG_INF("BSD", "Detail unread status confirmation PASS");
     std::_Exit(0);
   }
   return true;

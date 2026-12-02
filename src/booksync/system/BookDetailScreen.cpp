@@ -154,6 +154,10 @@ class BookDetailActivity final : public Activity {
   void status(char (&text)[128]) const {
     const auto& v = surface_->value();
     const auto scene = surface_->scene();
+    if (scene == DetailScene::Status && v.status == QueryShow::Unread) {
+      std::snprintf(text, sizeof(text), "%s", tr(STR_DETAIL_UNREAD));
+      return;  // The shared body already states that server delivery is pending.
+    }
     if ((scene == DetailScene::Limited && v.status == QueryShow::Unknown) || scene == DetailScene::Consent ||
         scene == DetailScene::ConnectError || scene == DetailScene::Files || scene == DetailScene::Canceling ||
         scene == DetailScene::AuthError || scene == DetailScene::LinkError || scene == DetailScene::Status ||
