@@ -23,6 +23,8 @@
 
 ### Fixed
 
+- Private pairing centers its sign-in caption on a crisp backing inside the QR panel, including while approval is pending.
+
 - Saved Wi-Fi joins allow the same 15-second association window as manual joins.
 
 - On PSRAM-equipped readers, Tailscale software packets and socket receive buffers preserve the internal RAM needed by Wi-Fi during Library refresh.

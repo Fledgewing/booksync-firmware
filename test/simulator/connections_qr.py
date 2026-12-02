@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decode real pairing captures and verify the specimen-sized QR/quiet zone.
+"""Decode pairing captures and verify the centered caption and QR quiet zone.
 
 Run after connections.py (or parity gallery): requires Pillow and zxing-cpp.
 """
@@ -22,7 +22,8 @@ def verify(path, longest):
         expected += "x" * (255 - len(expected))
     assert decoded.text == expected, f"Decoded approval link changed: {path}"
     version = int(decoded.extra["Version"])
-    assert version == (10 if longest else 3), (path, version)
+    assert version == 17, (path, version)
+    assert decoded.extra["ECLevel"] == "H", (path, "caption requires high error correction")
     modules = 17 + version * 4
     scale = round((decoded.position.top_right.x - decoded.position.top_left.x) / modules)
     # Two outline pixels per edge leave a 190px square. Choose the largest
@@ -50,24 +51,27 @@ def verify(path, longest):
     panel = panels[0]
     assert panel[0] + 2 <= left - quiet and right + quiet <= panel[2] - 2
     assert panel[1] + 2 <= top - quiet and bottom + quiet <= panel[3] - 2
-    # The only text below the panel is the short sign-in label, centered in
-    # its width. The old tiny raw URL extended well outside this rectangle.
-    label_top = panel[3] + 1
-    label_bottom = panel[3] + 26
-    for y in range(label_top, label_bottom):
-        if image.crop((panel_left, y, panel_left + 194, y + 1)).getextrema() == (0, 0):
-            label_bottom = y  # The button/focus stroke is not label ink.
-            break
-    label_band = image.crop((18, label_top, image.width - 18, label_bottom))
-    ink = label_band.point(lambda pixel: 255 - pixel).getbbox()
-    assert ink and ink[2] - ink[0] <= 194, (path, "missing label or extra raw URL")
-    assert 10 <= ink[3] - ink[1] <= 14, (path, "label is not readable 14px text")
-    assert image.crop((18, panel[3], image.width - 18, panel[3] + 1)).getextrema() == (255, 255), (
-        path, "label touches panel")
-    assert ink[3] < label_band.height, (path, "label touches action focus stroke")
+    # The caption must be centered INSIDE the panel, with a solid 114x44
+    # backing and 14px bold text. Checking the actual framebuffer catches both
+    # pending states and prevents a return to the former below-panel label.
+    cx, cy = panel[0] + 40, panel[1] + 75
+    caption = image.crop((cx, cy, cx + 114, cy + 44))
+    for box in ((0, 0, 114, 2), (0, 42, 114, 44),
+                (0, 0, 2, 44), (112, 0, 114, 44)):
+        assert caption.crop(box).getextrema() == (0, 0), (path, "caption border", box)
+    interior = caption.crop((2, 2, 112, 42))
+    ink = interior.point(lambda pixel: 255 - pixel).getbbox()
+    assert ink and 10 <= ink[3] - ink[1] <= 14, (path, "caption text size", ink)
+    assert abs((ink[0] + ink[2]) - interior.width) <= 4, (path, "caption horizontal center", ink)
+    assert abs((ink[1] + ink[3]) - interior.height) <= 6, (path, "caption vertical center", ink)
+    # No QR ink is allowed into the backing around the caption's text.
+    assert interior.crop((0, 0, 110, ink[1])).getextrema() == (255, 255)
+    assert interior.crop((0, ink[3], 110, 40)).getextrema() == (255, 255)
+    assert image.crop((18, panel[3], image.width - 18, panel[3] + 14)).getextrema() == (255, 255), (
+        path, "caption remains below panel")
     return {"capture": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
             "version": version, "module_pixels": scale, "decoded_bytes": len(decoded.text),
-            "panel": panel, "quiet_modules": 4, "decode": "PASS"}
+            "panel": panel, "caption": [cx, cy, cx + 114, cy + 44], "quiet_modules": 4, "decode": "PASS"}
 
 
 def main():
