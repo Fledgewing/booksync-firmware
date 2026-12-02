@@ -220,7 +220,7 @@ are stored as mockup-derived expected boxes in
 `test/simulator/fixtures/catalog-series-audit3.json`; `parity_elements.py`
 measures native capture pixels, rather than trusting layout traces or role names.
 Both capture runners enforce their own subset after every state is rendered.
-The full host command includes six checks, including negative controls for missing/oversized
+The full host command includes seven checks, including negative controls for missing/oversized
 shadows, a five-pixel offset, insufficient weight density missing outlines and an extra clipped-row divider, plus a production C++ rounded-mask check.
 
 My previous audit relied on role selection and visual whole-screen inspection,
@@ -269,3 +269,10 @@ retain the same tone bound; the renderer is fixed rather than accepting a
 nearly white shadow. The native X3 viewport's safe reflow remains exempt as in
 acceptance.md; its actual panel coordinate deltas are recorded, while shadow
 presence, extent/lightness and all existing strict-frame checks still apply.
+
+
+Rounded-panel auditing recovers the true outer x edges from long vertical
+strokes; the first horizontal black span is shorter by the corner radius and
+must not be mistaken for the panel bounds. A regression test covers that case.
+This correction strengthens the non-text change-region ledger without changing
+any rendering tolerance or native UI pixel.

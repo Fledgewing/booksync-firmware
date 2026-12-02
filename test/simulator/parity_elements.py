@@ -16,10 +16,11 @@ PROFILES = {'pro': 'x4-pro-simulator', 'classic': 'x4-classic-simulator', 'x3': 
 
 def panel_bounds(image):
     edges = []
+    pixels = image.load()
     for y in range(100, image.height - 45):
         start = None
         for x in range(image.width + 1):
-            dark = x < image.width and image.getpixel((x, y)) < 128
+            dark = x < image.width and pixels[x, y] < 128
             if dark and start is None:
                 start = x
             if not dark and start is not None:
@@ -28,7 +29,19 @@ def panel_bounds(image):
                 start = None
     assert len(edges) >= 2, 'missing modal outline'
     top, bottom = edges[0], edges[-1]
-    return (top[1], top[0], top[2], bottom[0] + 1)
+    # A rounded top edge is shorter than the actual panel. Recover its outer
+    # x edges from the long vertical strokes instead of shrinking the box by
+    # the corner radius (which would hide corner changes in the audit ledger).
+    columns = []
+    for x in range(image.width):
+        longest = run = 0
+        for y in range(top[0], bottom[0] + 1):
+            run = run + 1 if pixels[x, y] < 128 else 0
+            longest = max(longest, run)
+        if longest >= (bottom[0] + 1 - top[0]) * .55:
+            columns.append(x)
+    assert columns, 'missing vertical panel outline'
+    return (min(columns), top[0], max(columns) + 1, bottom[0] + 1)
 
 
 def ink(image, box):

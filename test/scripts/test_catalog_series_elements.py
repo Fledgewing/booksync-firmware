@@ -58,6 +58,11 @@ class ParityElementsTest(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, 'missing modal outline'):
             elements.panel_bounds(Image.new('L', (480, 800), 255))
 
+    def test_rounded_panel_bounds_include_the_outer_vertical_edges(self):
+        image = Image.new('L', (480, 800), 255)
+        ImageDraw.Draw(image).rounded_rectangle((16, 196, 463, 648), radius=13, outline=0, width=2)
+        self.assertEqual(elements.panel_bounds(image), (16, 196, 464, 649))
+
     def test_clipped_row_does_not_move_its_divider_into_view(self):
         record = {'expected': {'word': 'Glass', 'mockup_ink_bbox': [60, 502, 99, 513]}}
         boxes = [{'text': '8 · Glass Sea', 'x': 39, 'y': 499, 'width': 110, 'height': 20}]
