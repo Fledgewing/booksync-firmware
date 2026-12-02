@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- Library dialog regression captures retain background and foreground focus checks across shared layout variants.
+
 - Library download dialogs hide the inactive list’s focus marker; Series reading totals align with the other counters.
 
 - Library download dialogs restore their gray offset shadows; Series action labels, queue captions and long-preview rows align with the approved specimens, and grouped Library headings retain sufficient bold ink.
