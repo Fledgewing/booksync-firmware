@@ -453,7 +453,7 @@ void choicePill(const GfxRenderer& r, const Frame& f, Rect b, const char* label,
   TouchActionButtons::draw(
       r, layout, empty, -1, focused ? 0 : -1, font(Type::Label),
       f.textDevice ? TouchActionButtons::Appearance::Text : TouchActionButtons::Appearance::Rounded, f.touch);
-  const int pad = f.unit(12), valueWidth = std::min(b.width * 55 / 100, r.getTextWidth(font(Type::Caption), value));
+  const int pad = f.unit(12), valueWidth = std::min(b.width * 55 / 100, r.getTextWidth(font(Type::Caption), value) + 1);
   char title[128];
   std::snprintf(title, sizeof(title), "%s%s", f.textDevice && focused ? "› " : "", label);
   text(r, f, Rect{b.x + pad, b.y + 2, b.width - valueWidth - 3 * pad, b.height - 4}, title, Type::Label);
