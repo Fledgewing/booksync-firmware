@@ -288,7 +288,10 @@ DownloadStatus LiveCopies::acquire(LiveAdapter& adapter, HttpPort& http, const H
     storage::Revision lookup{};
     SyncScope actual{};
     std::array<std::array<char, 192>, 3> paths{};
+    SyncScopes authority{{paths[0].data(), paths[1].data(), paths[2].data()}};
+    std::array<char, 65> key{};
   };
+  static_assert(sizeof(ScopeCheck) <= 1024);
   // Bounded account routing workspace exceeds the task-frame policy.
   auto check = makeUniqueNoThrow<ScopeCheck>();
   if (!check) {
@@ -298,18 +301,19 @@ DownloadStatus LiveCopies::acquire(LiveAdapter& adapter, HttpPort& http, const H
   if (!storage::SourceFile::lookupDigest({"BookSync sync connector v1", login.origin.data(), login.user.data()},
                                          check->lookup))
     return failed(DownloadError::Unavailable);
-  char key[65]{};
-  constexpr char hex[] = "0123456789abcdef";
+  // Reuse the existing cold allocation: authority/key need not occupy the
+  // worker's bounded stack frame. No extra allocation or per-tick churn.
+  auto& key = check->key;
+  static constexpr char hex[] = "0123456789abcdef";
   for (unsigned i = 0; i < 32; ++i) {
     key[2 * i] = hex[check->lookup.bytes[i] >> 4];
     key[2 * i + 1] = hex[check->lookup.bytes[i] & 15];
   }
-  std::snprintf(check->paths[0].data(), check->paths[0].size(), "/.booksync/scope-%s.authority", key);
+  std::snprintf(check->paths[0].data(), check->paths[0].size(), "/.booksync/scope-%s.authority", key.data());
   for (unsigned i = 1; i < 3; ++i)
     std::snprintf(check->paths[i].data(), check->paths[i].size(), "%s%s", check->paths[0].data(),
                   i == 1 ? ".tmp" : ".bak");
-  SyncScopes authority({check->paths[0].data(), check->paths[1].data(), check->paths[2].data()});
-  if (!authority.select(check->lookup.bytes, request.entropy, request.context, check->actual) ||
+  if (!check->authority.select(check->lookup.bytes, request.entropy, request.context, check->actual) ||
       check->actual.scopeTokens() != scope)
     return failed(DownloadError::Invalid);
   if (observer.cancel && observer.cancel(observer.context)) {
