@@ -13,6 +13,13 @@
 struct HalHttpHeader {
   std::string_view name, value;
 };
+struct HalHttpOptions {
+  uint8_t redirects = 0;
+  void* context = nullptr;
+  bool (*progress)(void*, size_t bytes) = nullptr;
+  bool captureEvidence = false;
+  uint16_t timeoutMs = 15000;
+};
 struct HalHttpUpload {
   size_t size = 0;
   size_t (*read)(void*, size_t offset, uint8_t*, size_t capacity) = nullptr;
@@ -70,6 +77,9 @@ class HalHttp final {
     return complete ? status : 0;
   }
   bool requestStarted() const { return requestStarted_; }
+  int responseStatus() const { return responseStatus_; }
+  bool htmlResponse() const { return htmlResponse_; }
+  bool hostnameMismatch() const { return hostnameMismatch_; }
   int read(char* out, size_t size) {
     if (!complete_ || !body_ || !permitted_ || !permitted_()) return -1;
     const auto bytes = body_.read(out, size);
@@ -87,6 +97,8 @@ class HalHttp final {
     status_ = 0;
     read_ = size_ = 0;
     permitted_ = nullptr;
+    responseStatus_ = 0;
+    htmlResponse_ = hostnameMismatch_ = false;
   }
   void reset() {
     close();
@@ -97,7 +109,8 @@ class HalHttp final {
   std::unique_ptr<freeink::SecureHttpClient> http_;
   FsFile body_;
   Permitted permitted_ = nullptr;
-  int status_ = 0;
+  int status_ = 0, responseStatus_ = 0;
+  bool htmlResponse_ = false, hostnameMismatch_ = false;
   bool complete_ = false, requestStarted_ = false;
   size_t read_ = 0, size_ = 0;
 };

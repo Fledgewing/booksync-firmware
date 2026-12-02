@@ -3,6 +3,7 @@
 #include "SyncWork.h"
 #include "booksync/interface/Capabilities.h"
 #include "booksync/interface/Commands.h"
+#include "booksync/interface/Connections.h"
 #include "booksync/interface/Models.h"
 #include "booksync/services/AuthAdapter.h"
 #include "booksync/storage/LifecycleJournal.h"
@@ -52,6 +53,7 @@ class ServerAdapter : public AuthAdapter {
   virtual Capabilities capabilities() const = 0;
   virtual const char* serviceLabel() const { return ""; }
   virtual Snapshot cachedSnapshot() const = 0;
+  virtual ConnectionHealth connectionHealth(uint32_t) { return ConnectionHealth::Skipped; }
   // Optional supported plugin/broker implementation. Absence keeps account
   // sign-in explicitly Limited; retained connector support is independent.
   virtual AccountSignInAdapter* accountSignInAdapter(Account&) { return nullptr; }

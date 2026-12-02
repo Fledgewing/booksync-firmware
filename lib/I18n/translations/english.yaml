@@ -2410,3 +2410,8 @@ STR_C3_UP_AVAILABLE_LABEL: "Available"
 
 STR_BOOKSYNC_SLEEP_COVERS_NOT_READY: "Covers not ready"
 STR_BOOKSYNC_SLEEP_NEXT_SYNC: "Saved covers update at your next sync."
+
+STR_HOME_SYNC_WAITING: "Starting library sync..."
+STR_HOME_SYNC_RUNNING: "Syncing library..."
+STR_HOME_SYNC_COMPLETE: "Library sync complete"
+STR_HOME_SYNC_SETUP: "Set up sync in Library first"

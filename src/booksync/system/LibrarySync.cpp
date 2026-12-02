@@ -5,12 +5,14 @@
 #include <Logging.h>
 #include <StatsIdentity.h>
 #include <TrustedTime.h>
-#include <WifiCredentialStore.h>
+
 
 #include <atomic>
 #include <ctime>
 
 #include "../../../lib/hal/HalSyncNetwork.h"
+#include "ConnectionsRuntime.h"
+#include "SavedWifi.h"
 #include "LibraryAccount.h"
 #include "NetworkPhase.h"
 #include "SavedChangesRuntime.h"
@@ -42,20 +44,9 @@ SyncPublication publication;
 SyncWorkResult result = SyncWorkResult::Unavailable;
 std::array<char, 32> device{};
 bool active = false;
+SyncStatus status = SyncStatus::Idle;
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
-bool connectSaved(bool (*allowed)()) {
-  if (HalSyncNetwork::connected()) return true;
-  const auto last = WIFI_STORE.getLastConnectedSsid();
-  const auto preferred = WIFI_STORE.findCredential(last);
-  if (preferred && HalSyncNetwork::join(preferred->ssid.c_str(), preferred->password.c_str(), allowed)) return true;
-  for (size_t i = 0; allowed() && i < WIFI_STORE.getCredentialCount(); ++i) {
-    const auto saved = WIFI_STORE.getCredentialAt(i);
-    if (saved && saved->ssid != last && HalSyncNetwork::join(saved->ssid.c_str(), saved->password.c_str(), allowed))
-      return true;
-  }
-  return false;
-}
-bool connect() { return connectSaved(permit); }
+bool connect() { return connectSavedWifi(permit); }
 void run(void*) {
   result = SyncWorkResult::Unavailable;
   publication = {};
@@ -90,6 +81,7 @@ bool start(void*, const SyncContext& state) {
   request = {state.owner, device.data(), permit, HalSyncNetwork::entropy, nullptr, wallClock, connect};
   if (tls && catalog && startNetworkWorker(run, nullptr)) {
     active = true;
+    status = SyncStatus::Running;
     return true;
   }
   tls.reset();
@@ -109,6 +101,9 @@ SyncCompletion poll(void*) {
   // Cache adoption is serialized here after all clients/files have closed.
   // No worker ever calls a Library publisher or retained consumer.
   LOG_INF("BSS", "Library sync settled: result=%u catalog=%u", unsigned(result), publication.catalog);
+  status = canceled.load() ? SyncStatus::Failed
+           : result == SyncWorkResult::Complete ? SyncStatus::Complete
+           : result == SyncWorkResult::More ? SyncStatus::Waiting : SyncStatus::Failed;
   if (canceled.load()) {
     RenderLock lock;
     publishSyncProblem(request.owner, result == SyncWorkResult::SignInRequired);
@@ -139,16 +134,19 @@ bool select(void*, uint8_t value) {
   }
   if (!choice.save(value)) return false;
   selected = value;
+  status = SyncStatus::Idle;
   reader::setCaptureContext({});
   runtime.observe(context());
   return true;
 }
 bool submit(void*, DeliveryTicket owner) {
   runtime.observe(context());
-  return runtime.request(owner);
+  if (!runtime.request(owner)) return false;
+  if (!runtime.running()) status = SyncStatus::Waiting;
+  return true;
 }
 }  // namespace
-bool connectLibraryNetwork(bool (*allowed)()) { return allowed && connectSaved(allowed); }
+bool connectLibraryNetwork(bool (*allowed)()) { return allowed && connectSavedWifi(allowed); }
 bool recoverLibraryCopiesAtBoot() {
   // Called after storage mount, before any activity or reader exists. Scope
   // comes from the local journal even without retained credentials or service.
@@ -169,7 +167,8 @@ void initializeLibrarySync(Account& value, ServerAdapter& service) {
   auto view = offlineLibrary().accountView();
   view.selectedService = selected;
   publishAccountView(view);
-  bindLibrarySync({nullptr, select, submit});
+  status = SyncStatus::Idle;
+  bindLibrarySync({nullptr, select, submit, [](void*) { return status; }});
   initializeLibraryAccount(value, service);
 }
 void librarySyncTick() {
@@ -177,8 +176,17 @@ void librarySyncTick() {
   if (libraryAccountBusy() && !active) return;
   if (account) runtime.tick(context());
 }
+uint32_t libraryConnectionOwner() {
+  if (!selected || !account || !adapter) return 0;
+  const auto value = account->snapshot();
+  return value.syncOwner ? value.syncOwner : value.acquisitionOwner;
+}
+ConnectionHealth probeLibraryConnection(uint32_t owner) {
+  return owner && adapter ? adapter->connectionHealth(owner) : ConnectionHealth::Skipped;
+}
 bool librarySyncBusy() { return active || runtime.running() || libraryAccountBusy(); }
 bool drainLibrarySync() {
+  if (connectionsBorrowingLogin()) return false;
   if (libraryAccountBusy()) {
     cancelLibraryAccount();
     return false;

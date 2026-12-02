@@ -1,5 +1,6 @@
 #pragma once
 #include "Capabilities.h"
+#include "booksync/interface/Connections.h"
 #include "Commands.h"
 #include "Models.h"
 #include "booksync/interface/SavedChanges.h"
@@ -34,6 +35,7 @@
 #include "booksync/interface/StorageStatus.h"
 #include "booksync/interface/SyncWidget.h"
 #include "booksync/interface/TimeWidgets.h"
+#include "booksync/interface/Updates.h"
 #include "booksync/interface/Word.h"
 
 namespace booksync {
@@ -67,9 +69,20 @@ class Library {
   virtual ReminderPresentation remindersPresentation(ReminderClaim) const { return {}; }
   virtual void remindersActivity(ReminderActivity) {}
   virtual ReminderAuthorization remindersAuthorize(ReminderClaim) { return {}; }
+  virtual uint64_t openConnections(bool = false) { return 0; }
+  virtual uint64_t connectionsRevision() const { return 0; }
+  virtual void readConnections(ConnectionView& out) const { out.clear(); }
+  virtual CommandStatus connectionCommand(ConnectionCommand, ConnectionEntry& entry) {
+    entry.clear();
+    return CommandStatus::Unavailable;
+  }
+  virtual void retireConnections(uint64_t) {}
+  virtual void connectionsPainted(uint64_t, uint64_t) {}
   virtual SavedChangesView savedChanges() const { return {}; }
   virtual CommandStatus savedChangesAction(SavedChangesRequest) { return CommandStatus::Unavailable; }
   virtual Snapshot snapshot() const = 0;
+  virtual UpdateView updateView() const { return {}; }
+  virtual bool updateCommand(UpdateRequest) { return false; }
   virtual SleepView sleepView() const { return {}; }
   virtual void readPersonalWidgets(PersonalWidgetBatch& out) const { out.clear(); }
   virtual void readAchievements(AchievementWidget& out) const { out.clear(); }
@@ -92,6 +105,7 @@ class Library {
   virtual void retireSettingsControl(uint64_t) {}
   virtual DeviceResult deviceResult() const { return {}; }
   virtual CommandStatus deviceCommand(DeviceCommand) { return CommandStatus::Unavailable; }
+  virtual SyncStatus syncStatus() const { return SyncStatus::Idle; }
   virtual SyncWidget syncWidget() const { return {}; }
   virtual void readTimeWidgets(TimeWidgetBatch& out) const { out = {}; }
   virtual AccountView accountView() const { return {}; }

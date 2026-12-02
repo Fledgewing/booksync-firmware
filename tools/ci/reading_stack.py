@@ -121,6 +121,26 @@ env.AddBuildMiddleware(bounded_reading_frame, "*/Buddy.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/Highlight.cpp")
 env.AddBuildMiddleware(bounded_reading_frame, "*/NextStop.cpp")
 
+# C3 update selection is member storage, never a Release-sized stack temporary.
+env.AddBuildMiddleware(bounded_reading_frame, "*/UpdateFlow.cpp")
+env.AddBuildMiddleware(finish_frames, "*/system/Update.cpp")
+# C1 keeps network/pairing payloads in fixed service/runtime mailboxes. Cold
+# credential-store calls may materialize bounded std::string arguments; screen
+# rendering has the same measured 1 KiB ceiling as the shared presentation kit.
+env.AddBuildMiddleware(bounded_reading_frame, "*/services/Connections.cpp")
+env.AddBuildMiddleware(bounded_native_application_frame, "*/ConnectionsRuntime.cpp")
+env.AddBuildMiddleware(bounded_reminder_frame, "*/ConnectionsScreen.cpp")
+
+# Update image/slot workspaces remain members; SDK bounce buffers are <=128B.
+for source in ("UpdateDescriptor.cpp", "UpdateImage.cpp", "UpdateNative.cpp", "UpdateProof.cpp", "HalUpdateIo.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, "*/" + source)
+
+for source in ("UpdateFetch.cpp", "UpdateStage.cpp", "SavedWifi.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, "*/" + source)
+# SDK HTTP callback/control objects follow the existing network 512-byte budget.
+env.AddBuildMiddleware(bounded_native_application_frame, "*/UpdateNetwork.cpp")
+
+env.AddBuildMiddleware(bounded_reading_frame, "*/UpdateRuntime.cpp")
 # C2 keeps journal payloads in storage and one small cached UI controller.
 # The journal stays in its existing LTO cohort; measure its new usage() frame
 # from final-link records rather than changing historical journal optimization.

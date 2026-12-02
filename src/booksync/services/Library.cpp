@@ -374,6 +374,9 @@ class OfflineLibrary final : public Library {
     support.clockKnown = currentClock.known();
     return {true, true, false, support};
   }
+  SyncStatus syncStatus() const override {
+    return syncPorts.status ? syncPorts.status(syncPorts.context) : SyncStatus::Idle;
+  }
   SyncWidget syncWidget() const override { return local ? local->sync : SyncWidget{}; }
   void readTimeWidgets(TimeWidgetBatch& out) const override { out = local ? local->time : TimeWidgetBatch{}; }
   AccountView accountView() const override { return accountPresentation; }
