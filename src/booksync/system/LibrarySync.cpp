@@ -103,17 +103,25 @@ SyncCompletion poll(void*) {
   // Cache adoption is serialized here after all clients/files have closed.
   // No worker ever calls a Library publisher or retained consumer.
   LOG_INF("BSS", "Library sync settled: result=%u catalog=%u", unsigned(result), publication.catalog);
-  if (canceled.load()) return SyncCompletion::Unavailable;
+  if (canceled.load()) {
+    RenderLock lock;
+    publishSyncProblem(request.owner, result == SyncWorkResult::SignInRequired);
+    return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
+           : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
+                                                    : SyncCompletion::Unavailable;
+  }
   {
     RenderLock lock;
-    publishSyncCatalog(publication.scope(), request.owner, result == SyncWorkResult::Complete,
-                       publication.lastCheckUtc);
+    publishSyncCatalog(publication.scope(), request.owner, result == SyncWorkResult::Complete, publication.lastCheckUtc,
+                       result == SyncWorkResult::SignInRequired);
     invalidateLocalCapture();
     reader::setCaptureContext(publication.scope(), HalSyncNetwork::entropy);
   }
-  return result == SyncWorkResult::Complete ? SyncCompletion::Complete
-         : result == SyncWorkResult::More   ? SyncCompletion::More
-                                            : SyncCompletion::Unavailable;
+  return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
+         : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
+         : result == SyncWorkResult::Complete     ? SyncCompletion::Complete
+         : result == SyncWorkResult::More         ? SyncCompletion::More
+                                                  : SyncCompletion::Unavailable;
 }
 SyncRuntime runtime{{nullptr, start, cancel, poll}};
 bool select(void*, uint8_t value) {

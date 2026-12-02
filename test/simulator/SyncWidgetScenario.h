@@ -80,8 +80,9 @@ class Fixture final : public Library {
     }
     page.widgets[page.count - 1] = {WidgetKind::Browse, WindowSource::OnDevice, 0, 1, 2, 1};
     static constexpr TimeCardState states[] = {
-        TimeCardState::Ready,       TimeCardState::Empty, TimeCardState::NotSaved,    TimeCardState::Off,
-        TimeCardState::Unsupported, TimeCardState::Ready, TimeCardState::Unavailable, TimeCardState::Ready};
+        TimeCardState::Ready,       TimeCardState::Empty,       TimeCardState::NotSaved,
+        TimeCardState::Off,         TimeCardState::Unsupported, TimeCardState::Ready,
+        TimeCardState::Unavailable, TimeCardState::Ready,       TimeCardState::Ready};
     const ClockStatus clock{ClockEvidence::Synchronized, 1795789920, 0, {2026, 11, 27, 5, 14, 32, 0}};
     const TimeProjection options{states[sceneIndex], sceneIndex == 7 ? 2u : 0u, true, sceneIndex == 7};
     SyncInput input;
@@ -94,6 +95,7 @@ class Fixture final : public Library {
     input.clock = clock;
     if (sceneIndex == 1) input.checkKnown = false;
     if (sceneIndex == 2) input = {};
+    if (sceneIndex == 8) input.signInRequired = true;
     account = input.account;
     projectSyncWidget(input, options, sync);
     if (sceneIndex == 5) ++sync.status.bytes;
@@ -131,8 +133,8 @@ inline bool tick() {
       std::_Exit(3);
     }
     std::filesystem::create_directories(output);
-    static constexpr const char* names[] = {"known",       "empty",    "not-saved",   "off",
-                                            "unsupported", "oversize", "unavailable", "stale"};
+    static constexpr const char* names[] = {"known",    "empty",       "not-saved", "off",    "unsupported",
+                                            "oversize", "unavailable", "stale",     "sign-in"};
     const auto path =
         std::filesystem::path(output) / (std::string(fixture.page.textOnly ? "x3-off" : names[scene]) + ".pgm");
     FILE* image = std::fopen(path.c_str(), "wb");
@@ -143,7 +145,7 @@ inline bool tick() {
     std::fclose(image);
   }
   frame = 0;
-  if (++scene == 8 || fixture.page.textOnly) {
+  if (++scene == 9 || fixture.page.textOnly) {
     LOG_INF("BST", "BookSync Sync widget PASS: scenes=%u host=%u projection-alloc=0 paint-queries=0", scene,
             unsigned(sizeof(WidgetHost)));
     std::fflush(nullptr);

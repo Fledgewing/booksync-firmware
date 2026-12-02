@@ -15,6 +15,8 @@
 
 ### Fixed
 
+- BookSync Library sync stops after a rejected sign-in, asks for sign-in again, and backs off for one minute after server throttling. Further books and phases share the same stop condition.
+
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 
 - BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.

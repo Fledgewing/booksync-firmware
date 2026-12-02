@@ -3,7 +3,7 @@
 #include "booksync/interface/Delivery.h"
 #include "booksync/interface/TimeWidgets.h"
 namespace booksync {
-enum class SyncIssue : uint8_t { NoIssue, NotConnected, NoSavedResult, ClockUnknown, Unsupported };
+enum class SyncIssue : uint8_t { NoIssue, NotConnected, NoSavedResult, ClockUnknown, SignInRequired, Unsupported };
 struct SyncWidget {
   TimeCardStatus status{sizeof(SyncWidget)};
   DeliveryTicket scope{};

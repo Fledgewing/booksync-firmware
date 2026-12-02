@@ -47,10 +47,59 @@ class HttpPort {
   // Conservative default for injected transports that cannot prove preflight rejection.
   virtual int openBinary(const HttpLogin&, std::string_view, size_t) { return 0; }
   virtual bool requestStarted() const { return true; }
+  virtual bool sessionPermitted() const { return true; }
   virtual int read(char*, size_t) = 0;
   virtual int finish() = 0;
   virtual void close() = 0;
   virtual void release() { close(); }
+};
+// One Library run shares its existing TLS port. A rejected login or throttle
+// closes further transport admission for the entire run, including other books.
+// Scalar state only; no additional client, spool, allocation or credential copy.
+class SyncHttp final : public HttpPort {
+ public:
+  explicit SyncHttp(HttpPort& port) : port_(port) {}
+  void reset() {
+    stopped_ = 0;
+    started_ = false;
+  }
+  int stopped() const { return stopped_; }
+  bool sessionPermitted() const override { return !stopped_ && port_.sessionPermitted(); }
+  int open(const HttpLogin& login, const char* method, std::string_view path, std::string_view body,
+           size_t maximum) override {
+    return beginRequest() ? observeRequest(port_.open(login, method, path, body, maximum)) : stopped_;
+  }
+  int openStream(const HttpLogin& login, const char* method, std::string_view path, HttpBody body,
+                 size_t maximum) override {
+    return beginRequest() ? observeRequest(port_.openStream(login, method, path, body, maximum)) : stopped_;
+  }
+  int openBinary(const HttpLogin& login, std::string_view path, size_t maximum) override {
+    return beginRequest() ? observeRequest(port_.openBinary(login, path, maximum)) : stopped_;
+  }
+  bool requestStarted() const override { return started_; }
+  int read(char* out, size_t bytes) override { return port_.read(out, bytes); }
+  int finish() override { return observe(port_.finish()); }
+  void close() override { port_.close(); }
+  void release() override { port_.release(); }
+
+ private:
+  HttpPort& port_;
+  int stopped_ = 0;
+  bool started_ = false;
+  bool beginRequest() {
+    started_ = false;
+    return sessionPermitted();
+  }
+  int observeRequest(int status) {
+    // Preserve evidence for THIS operation even when its response stops the
+    // session. In particular, throttling must not erase an uncertain write.
+    started_ = port_.requestStarted();
+    return observe(status);
+  }
+  int observe(int status) {
+    if (status == 401 || status == 403 || status == 429) stopped_ = status;
+    return status;
+  }
 };
 HttpPort& deviceHttpPort();
 
@@ -131,7 +180,7 @@ class LiveAdapter final : public ServerAdapter {
   friend class LiveSync;
   std::unique_ptr<LiveCopyCoordinator> copies_;
   CopyFactory copyFactory_;
-  HttpPort& http_;
+  SyncHttp http_;
   SyncRunner runner_;
   LoginTransport authTransport_{*this};
   Auth auth_{authTransport_};

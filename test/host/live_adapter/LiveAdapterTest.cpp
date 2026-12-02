@@ -256,3 +256,65 @@ TEST(LiveSyncRegistration, UsesOnlyExactRetainedSessionAndReleasesItBeforeReturn
   EXPECT_EQ(adapter.synchronize(account, request, publication), SyncWorkResult::Unavailable);
   EXPECT_EQ(syncRuns, 1u);
 }
+
+TEST_F(LiveAdapterTest, WorkerResultCannotHideAuthenticationRejectionOrThrottling) {
+  auto runner = [](LiveAdapter&, Account&, HttpPort& port, const HttpLogin& login, const SyncWorkRequest&,
+                   SyncPublication&) {
+    port.open(login, "GET", "synthetic-progress", {}, 1024);
+    port.close();
+    port.open(login, "GET", "synthetic-next-book", {}, 1024);
+    port.close();
+    return SyncWorkResult::Complete;
+  };
+  for (int status : {401, 403, 429}) {
+    Http upstream;
+    upstream.status = status;
+    LiveAdapter service(upstream, runner);
+    Account account(service);
+    ASSERT_EQ(restore(account, "fixture"), AuthError::None);
+    SyncWorkRequest request;
+    request.owner = account.snapshot().ticket;
+    request.device = "synthetic-device";
+    request.permitted = [] { return true; };
+    request.entropy = [](uint8_t*, size_t, void*) { return true; };
+    SyncPublication publication;
+    EXPECT_EQ(service.synchronize(account, request, publication),
+              status == 429 ? SyncWorkResult::RateLimited : SyncWorkResult::SignInRequired);
+    EXPECT_EQ(upstream.calls, 1u);
+  }
+}
+TEST(SyncHttp, UnauthorizedAndThrottledRunsDoNotRetryForOtherBooksOrPhases) {
+  for (int status : {401, 403, 429}) {
+    Http upstream;
+    upstream.status = status;
+    SyncHttp session(upstream);
+    HttpLogin login;
+    EXPECT_EQ(session.open(login, "GET", "synthetic-progress", {}, 1024), status);
+    session.close();
+    EXPECT_FALSE(session.sessionPermitted());
+    EXPECT_TRUE(session.requestStarted());
+    for (unsigned i = 0; i < 25; ++i) {
+      EXPECT_EQ(session.open(login, "GET", "synthetic-progress", {}, 1024), status);
+      EXPECT_EQ(session.openStream(login, "POST", "synthetic-state", {}, 1024), status);
+      EXPECT_EQ(session.openBinary(login, "synthetic-copy", 1024), status);
+    }
+    EXPECT_EQ(upstream.calls, 1u);
+    EXPECT_FALSE(session.requestStarted());
+    session.reset();
+    EXPECT_TRUE(session.sessionPermitted());
+    EXPECT_EQ(session.open(login, "GET", "synthetic-progress", {}, 1024), status);
+    EXPECT_EQ(upstream.calls, 2u);
+  }
+}
+TEST(SyncHttp, NoRemoteProgressAndOfflineDoNotBecomeAuthenticationFailures) {
+  for (int status : {0, 404}) {
+    Http upstream;
+    upstream.status = status;
+    SyncHttp session(upstream);
+    HttpLogin login;
+    EXPECT_EQ(session.open(login, "GET", "synthetic-progress", {}, 1024), status);
+    session.close();
+    EXPECT_TRUE(session.sessionPermitted());
+    EXPECT_EQ(session.stopped(), 0);
+  }
+}

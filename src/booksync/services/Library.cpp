@@ -131,8 +131,8 @@ bool wordLookupEnabled = false;
 AccountView accountPresentation{};
 LibrarySyncPorts syncPorts{};
 std::array<char, 129> savedServer{}, savedAccount{};
-DeliveryTicket savedCatalogOwner{};
-bool savedCatalogOnline = false;
+DeliveryTicket savedCatalogOwner{}, syncProblemOwner{};
+bool savedCatalogOnline = false, savedSyncSignInRequired = false;
 uint64_t savedLastCheckUtc = 0;
 bool selectedRemote() {
   return local && local->remote && accountPresentation.selectedService &&
@@ -353,6 +353,9 @@ class OfflineLibrary final : public Library {
   }
   CatalogSummary catalogSummary() const override {
     CatalogSummary value;
+    value.signInRequired = accountPresentation.selectedService && savedSyncSignInRequired &&
+                           accountPresentation.ticket.owner == syncProblemOwner.owner &&
+                           accountPresentation.ticket.epoch == syncProblemOwner.epoch;
     if (local) {
       value.provenance = local->index.provenance();
       value.publication = local->model.subscribe().sequence;
@@ -754,9 +757,19 @@ bool bindHomePersonalSources(PersonalHomeSources source) {
   local->requested = true;
   return true;
 }
+void publishSyncProblem(DeliveryTicket owner, bool signInRequired) {
+  if (owner.owner != accountPresentation.ticket.owner || owner.epoch != accountPresentation.ticket.epoch) return;
+  if (syncProblemOwner.owner == owner.owner && syncProblemOwner.epoch == owner.epoch &&
+      savedSyncSignInRequired == signInRequired)
+    return;
+  syncProblemOwner = owner;
+  savedSyncSignInRequired = signInRequired;
+  if (local) local->model.notifyQueryPublication();
+}
 void bindSavedChanges(SavedChanges* service) { savedChangeService = service; }
 void bindLibrarySync(LibrarySyncPorts ports) { syncPorts = ports; }
-void publishSyncCatalog(storage::ScopeView scope, DeliveryTicket owner, bool online, uint64_t lastCheckUtc) {
+void publishSyncCatalog(storage::ScopeView scope, DeliveryTicket owner, bool online, uint64_t lastCheckUtc,
+                        bool signInRequired) {
   if (owner.owner != accountPresentation.ticket.owner || owner.epoch != accountPresentation.ticket.epoch ||
       scope.server.empty() || scope.server.size() >= savedServer.size() || scope.account.empty() ||
       scope.account.size() >= savedAccount.size() || scope.server.find('\0') != scope.server.npos ||
@@ -768,6 +781,7 @@ void publishSyncCatalog(storage::ScopeView scope, DeliveryTicket owner, bool onl
   std::memcpy(savedAccount.data(), scope.account.data(), scope.account.size());
   savedCatalogOwner = owner;
   savedCatalogOnline = online;
+  publishSyncProblem(owner, signInRequired);
   savedLastCheckUtc = lastCheckUtc;
   recoverRemote();
 }
@@ -942,7 +956,10 @@ void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
     SyncWidget fresh;
     const bool saved = selectedRemote() && savedLastCheckUtc;
     projectSyncWidget({accountPresentation, currentClock, saved ? savedCatalogOwner : DeliveryTicket{},
-                       saved ? savedLastCheckUtc : 0, saved},
+                       saved ? savedLastCheckUtc : 0, saved,
+                       accountPresentation.selectedService && savedSyncSignInRequired &&
+                           accountPresentation.ticket.owner == syncProblemOwner.owner &&
+                           accountPresentation.ticket.epoch == syncProblemOwner.epoch},
                       {TimeCardState::Ready, 0, true, saved && !savedCatalogOnline}, fresh);
     if (fresh.status.state != state.sync.status.state || fresh.issue != state.sync.issue ||
         fresh.canSync != state.sync.canSync || fresh.ageKnown != state.sync.ageKnown ||

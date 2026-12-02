@@ -13,7 +13,7 @@ struct CatalogSummary {
   uint64_t publication = 0;
   CatalogCount books{}, authors{}, series{}, onCard{}, linked{}, lists{}, libraries{}, collections{}, reading{};
   std::array<char, 32> sourceLabel{};
-  bool online = false, downloadLogin = false, stale = false;
+  bool online = false, downloadLogin = false, stale = false, signInRequired = false;
 };
 static_assert(sizeof(CatalogSummary) <= 256);
 constexpr uint8_t CatalogSourceRows = 6;

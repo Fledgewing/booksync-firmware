@@ -127,14 +127,18 @@ bool LiveAdapter::recoverSyncCopies(DeliveryTicket owner) {
 SyncWorkResult LiveAdapter::synchronize(Account& account, const SyncWorkRequest& request,
                                         SyncPublication& publication) {
   publication = {};
+  http_.reset();
   const auto current = account.snapshot();
   if (!runner_ || !request.permitted || !request.permitted() || !request.entropy || request.device.empty() ||
       current.ticket.owner != request.owner.owner || current.ticket.epoch != request.owner.epoch ||
       !selectSyncSession(current.syncOwner))
     return SyncWorkResult::Unavailable;
   const auto result = runner_(*this, account, http_, *selected_, request, publication);
+  const auto stopped = http_.stopped();
   endSyncSession();
-  return result;
+  return stopped == 401 || stopped == 403 ? SyncWorkResult::SignInRequired
+         : stopped == 429                 ? SyncWorkResult::RateLimited
+                                          : result;
 }
 void LiveAdapter::endSyncSession() {
   if (cursor_) cursor_->catalog.cancel();

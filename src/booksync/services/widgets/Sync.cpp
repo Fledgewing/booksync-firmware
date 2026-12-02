@@ -19,6 +19,11 @@ void projectSyncWidget(SyncInput input, TimeProjection options, SyncWidget& out)
   }
   const bool connected = account.available && account.selectedService && account.syncSupported && account.syncReady &&
                          account.ticket.owner && account.ticket.epoch;
+  if (connected && input.signInRequired) {
+    out.status.state = TimeCardState::NotSaved;
+    out.issue = SyncIssue::SignInRequired;
+    return;
+  }
   const bool saved = input.checkKnown && input.resultOwner.owner && input.resultOwner.epoch &&
                      input.resultOwner.owner == account.ticket.owner && input.resultOwner.epoch == account.ticket.epoch;
   out.canSync = connected;

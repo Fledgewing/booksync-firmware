@@ -96,4 +96,24 @@ int main() {
   assert(noticeCheckpoints == 1);
   UpgradeNotice laterHome(library);
   assert(!laterHome.pollNotice(true));
+
+  // Authentication problems are visible even before a first catalog exists,
+  // but a late result cannot donate a problem to a different login epoch.
+  account.available = true;
+  account.selectedService = account.service;
+  publishAccountView(account);
+  publishSyncProblem({9, 5}, true);
+  assert(!library.catalogSummary().signInRequired);
+  publishSyncProblem(account.ticket, true);
+  assert(library.catalogSummary().signInRequired);
+  const auto previous = account.ticket;
+  ++account.ticket.epoch;
+  publishAccountView(account);
+  assert(!library.catalogSummary().signInRequired);
+  publishSyncProblem(previous, true);
+  assert(!library.catalogSummary().signInRequired);
+  publishSyncProblem(account.ticket, true);
+  assert(library.catalogSummary().signInRequired);
+  publishSyncProblem(account.ticket, false);
+  assert(!library.catalogSummary().signInRequired);
 }

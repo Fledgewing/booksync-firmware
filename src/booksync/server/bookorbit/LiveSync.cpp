@@ -79,7 +79,7 @@ bool LiveSync::Paths::set(const char* prefix, std::string_view key, const char* 
 bool LiveSync::workerPermitted(void* raw) {
   auto& self = *static_cast<LiveSync*>(raw);
   const auto current = self.account_.snapshot();
-  return self.request_.permitted && self.request_.permitted() && current.syncReady &&
+  return self.http_.sessionPermitted() && self.request_.permitted && self.request_.permitted() && current.syncReady &&
          same(current.ticket, self.request_.owner) && current.syncOwner == self.login_.owner;
 }
 bool LiveSync::issue(void* raw, std::array<uint8_t, 16>& id) {

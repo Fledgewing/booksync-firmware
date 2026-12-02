@@ -1006,11 +1006,12 @@ class ShellActivity final : public Activity {
           text = tr(STR_RETRY);
           break;
         default:
-          text = state == TimeCardState::Off           ? tr(STR_HOME_SOURCE_OFF)
-                 : state == TimeCardState::Unsupported ? tr(STR_HOME_SYNC_UNSUPPORTED)
-                 : state == TimeCardState::Empty       ? tr(STR_HOME_SYNC_EMPTY)
-                 : state == TimeCardState::NotSaved    ? tr(STR_HOME_SYNC_NOT_CONNECTED)
-                                                       : tr(STR_HOME_WIDGET_DATA_ERROR);
+          text = value->issue == SyncIssue::SignInRequired ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
+                 : state == TimeCardState::Off             ? tr(STR_HOME_SOURCE_OFF)
+                 : state == TimeCardState::Unsupported     ? tr(STR_HOME_SYNC_UNSUPPORTED)
+                 : state == TimeCardState::Empty           ? tr(STR_HOME_SYNC_EMPTY)
+                 : state == TimeCardState::NotSaved        ? tr(STR_HOME_SYNC_NOT_CONNECTED)
+                                                           : tr(STR_HOME_WIDGET_DATA_ERROR);
           break;
       }
       if (mark.line == widgets::SyncLine::State) {

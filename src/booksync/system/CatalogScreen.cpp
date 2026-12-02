@@ -389,7 +389,9 @@ class CatalogActivity final : public Activity {
     auto& label = label_;
     auto& count = count_;
     const auto& summary = catalog_->catalogSummaryValue();
-    if (catalog_->catalogState() == CatalogSurface::State::Error)
+    if (summary.signInRequired)
+      std::snprintf(label, sizeof(label), "%s", tr(STR_ACCOUNT_SIGN_IN_AGAIN));
+    else if (catalog_->catalogState() == CatalogSurface::State::Error)
       std::snprintf(label, sizeof(label), "%s", tr(STR_CATALOG_LOAD_ERROR));
     else if (catalog_->catalogState() == CatalogSurface::State::Loading)
       std::snprintf(label, sizeof(label), "%s", tr(STR_CATALOG_LOADING_SAVED));

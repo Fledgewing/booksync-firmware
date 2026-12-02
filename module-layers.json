@@ -11114,7 +11114,7 @@
         "booksync/services/ServerAdapter.h",
         "memory"
       ],
-      "rationale": "F46a private retained connector ownership and admitted bounded HTTP spooling behind the neutral adapter factory; catalog normalization reuses F16; no UI or scheduling.",
+      "rationale": "F46a private retained connector ownership and admitted bounded HTTP spooling behind the neutral adapter factory; catalog normalization reuses F16; no UI or scheduling. The allocation-free borrowed-port wrapper stops the entire admitted run on rejected authentication or throttling; protocol status stays private.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/LiveCopies.cpp": {
@@ -12822,7 +12822,7 @@
       "includes": [
         "SyncRuntime.h"
       ],
-      "rationale": "F46c2 allocation-free main-loop scheduling: selected retained account, reader deferral, coalesced explicit/Wi-Fi/periodic opportunities and one joined worker; no protocol, UI, filesystem or transport execution.",
+      "rationale": "F46c2 allocation-free main-loop scheduling: selected retained account, reader deferral, coalesced explicit/Wi-Fi/periodic opportunities and one joined worker; no protocol, UI, filesystem or transport execution. Rejected sign-in gates the current ticket until credential renewal; throttle delays cannot be bypassed by manual or Wi-Fi triggers.",
       "role": "system"
     },
     "src/booksync/system/SyncRuntime.h": {
