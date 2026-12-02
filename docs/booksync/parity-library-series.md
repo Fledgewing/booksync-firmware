@@ -276,3 +276,37 @@ strokes; the first horizontal black span is shorter by the corner radius and
 must not be mistaken for the panel bounds. A regression test covers that case.
 This correction strengthens the non-text change-region ledger without changing
 any rendering tolerance or native UI pixel.
+
+### Audit round 4: inactive Library focus and Series counter spacing
+
+The 24 `pr == 117` / `verdict == differs` entries from the independent combo6
+round-four audit all reproduce on owner head `7a3e27155`. Their native frames
+are pixel-identical to the combined captures; no other PR causes these defects.
+Seven Download states retain the list's focus on X3/Classic, and five Series
+page states place the reading counter eight pixels too far right on Pro/Classic.
+
+`CatalogScreen.cpp` now separates painting the inactive page from painting the
+modal's controls. Each BW/gray replay resets the paint phase before drawing the
+page, then enables modal focus when drawing the sheet. Input and return focus
+remain in the controller. One boolean lives in the existing activity allocation;
+there is no new allocation, framebuffer, or per-paint buffer.
+
+`SeriesScreen.cpp` moves only the active page's third counter and its label eight
+logical pixels left on Pro/Classic, from numeral ink x195 to x187. The first two
+counters, X3 reflow and inactive sheet backdrops retain their prior pixels.
+
+`test/simulator/audit4_checks.py` checks every affected production frame, including
+faded gray background ink, X3 selection markers/indentation, retained modal focus,
+and the counter's actual ink position. Both surface runners invoke it. Two new
+host regression cases reject each old defect, including loss of foreground focus;
+the documented full host command includes them. No existing check or guard is
+relaxed. Capture evidence, all 24 individual verdicts, full-frame/crop triptychs,
+byte-identity receipts and firmware measurements are under
+`~/booksync-review/captures/a4fix-117/`.
+
+Hardware follow-up, only if separately authorized: on X3/Classic open each
+Download choice/offline/progress/unknown/failed/canceled/login dialog and check
+that only the modal has focus; close it and confirm the list selection returns.
+On Pro/Classic open ready/offline/incomplete/saved/unknown Series pages and check
+that the complete “1 reading” counter aligns with the specimen. No cache reset
+is needed. This audit uses no devices.

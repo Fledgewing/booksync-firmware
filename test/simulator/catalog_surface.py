@@ -89,3 +89,6 @@ profile_key = {'x4-pro-simulator': 'pro', 'x4-classic-simulator': 'classic', 'si
 element_result = audit_elements(root / 'reports' / profile, profile_key, 'catalog-surface')
 (out / 'audit3-elements.json').write_text(json.dumps(element_result, indent=2) + '\n')
 assert not element_result['failures'], element_result['failures']
+
+from audit4_checks import check as check_audit4
+print('Audit4 Download checks:', check_audit4(out, profile, 'catalog-surface'))

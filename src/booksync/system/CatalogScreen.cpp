@@ -151,6 +151,7 @@ class CatalogActivity final : public Activity {
   mutable std::array<Placeholder, 8> placeholders_{};
   mutable uint8_t placeholderCount_ = 0;
   mutable Rect textContainer_{};
+  mutable bool paintingDialog_ = false;
   // Reused paint scratch in the existing fallible Activity allocation (304 B).
   // Keeping it off the C3 render-task stack avoids large nested formatting frames.
   mutable char label_[160]{}, detail_[96]{}, count_[24]{}, total_[24]{};
@@ -194,6 +195,8 @@ class CatalogActivity final : public Activity {
   }
   bool catalogFocused(uint8_t index) const {
     if (mappedInput.hasTouch() || catalog_->catalogFocus() != index) return false;
+    // A modal owns focus; its control index must not select a background row.
+    if (catalog_->catalogDialog() != CatalogSurface::Dialog::None && !paintingDialog_) return false;
     const auto panel = catalog_->catalogPanel();
     return inputFocus_ || catalog_->catalogVisibleRows() || catalog_->catalogDialog() != CatalogSurface::Dialog::None ||
            panel == CatalogSurface::Panel::Dashboard || panel == CatalogSurface::Panel::Browse;
@@ -898,6 +901,7 @@ class CatalogActivity final : public Activity {
       std::snprintf(out, capacity, tr(STR_CATALOG_FILE_BYTES_FORMAT), (unsigned long long)value);
   }
   void paintCatalogDialog() const {
+    paintingDialog_ = true;
     using Dialog = CatalogSurface::Dialog;
     const auto dialog = catalog_->catalogDialog();
     const auto& job = catalog_->catalogTransferValue();
@@ -1233,6 +1237,7 @@ class CatalogActivity final : public Activity {
   }
   void paintFrame() {
     if (!catalog_ || !catalog_->catalogLive()) return;
+    paintingDialog_ = false;
     hitCount_ = grayTileCount_ = 0;
     placeholderCount_ = 0;
     renderer.clearScreen();
