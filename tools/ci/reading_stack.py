@@ -150,3 +150,15 @@ for source in ("SettingsControls.cpp", "SettingsSecurity.cpp", "CardControls.cpp
 for source in ("SettingsControlRuntime.cpp", "SettingsControlScreen.cpp", "SettingsSecurityRuntime.cpp",
                "SettingsSecurityScreen.cpp", "CardControlScreen.cpp", "FontAssetsScreen.cpp", "ReaderToolsScreen.cpp"):
     env.AddBuildMiddleware(finish_frames, "*/" + source)
+
+# The shared SDK HTTP reader uses one fixed 2048-byte body chunk on the existing
+# 6144-byte network worker. Keep that cost visible and bounded separately from
+# application workspaces; do not relax UpdateRuntime/UpdateNetwork frame gates.
+def bounded_http_sdk_frame(node_env, node):
+    return node_env.Object(node, CCFLAGS=node_env["CCFLAGS"] + [
+        "-fstack-usage", "-Wstack-usage=2304", "-Werror=stack-usage=2304",
+    ])
+env.AddBuildMiddleware(bounded_http_sdk_frame, "*/HalHttp.cpp")
+
+# Emit and enforce the owned update activity's presentation/control frames.
+env.AddBuildMiddleware(bounded_native_application_frame, "*/UpdateScreen.cpp")

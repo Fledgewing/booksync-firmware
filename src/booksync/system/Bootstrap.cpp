@@ -1784,7 +1784,7 @@ class ShellActivity final : public Activity {
       for (unsigned x = 0; x < image.size.width; ++x) {
         const auto gray = cover::gray(bitmap, x, y, image.size);
         if (bitmap.bitsPerPixel != 2) {
-          if (mode == GfxRenderer::BW) renderer.drawPixel(image.x + x, image.y + y, cover::ditherBlackPixel(gray, x, y));
+          if (mode == GfxRenderer::BW) renderer.drawPixel(image.x + x, image.y + y, cover::ditherBlack(gray, x, y));
           continue;
         }
         const auto level = cover::level(bitmap, x, y, image.size);

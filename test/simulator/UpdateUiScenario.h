@@ -15,6 +15,22 @@
 #include "booksync/system/UpdateStage.h"
 #include "booksync/system/Worker.h"
 namespace updateUiScenario {
+// Updates owns monochrome framebuffer evidence, as on its PR head and in
+// captureProgressSample. C5's presented-panel helper also captures grayscale
+// and intentionally whites the simulator's 2px bezel; do not inherit that
+// different capture contract through a borrowed fixture helper.
+inline void capture(const char* directory, const char* label) {
+  recoveryScenario::require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "capture render");
+  RenderLock lock;
+  std::filesystem::create_directories(directory);
+  const auto path = std::filesystem::path(directory) / (std::string(label) + ".pgm");
+  FILE* out = std::fopen(path.c_str(), "wb");
+  recoveryScenario::require(out, "capture file");
+  std::fprintf(out, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
+  for (int y = 0; y < renderer.getScreenHeight(); ++y)
+    for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, out);
+  std::fclose(out);
+}
 inline unsigned tickNumber = 0;
 using namespace booksync;
 using namespace booksync::update;
@@ -239,14 +255,14 @@ inline bool tick() {
                                             : mappedInputManager.menuButton(MappedInputManager::Button::Down));
     } else if (activityManager.isCurrentActivityNamed("BookSyncUpdates")) {
       entered = frame;
-      recoveryScenario::capture(directory, "settings-updates-entry");
+      capture(directory, "settings-updates-entry");
     }
     return true;
   }
   if (frame <= entered + 3 || !entered) return true;
   if (step == 20) {
     if (activityManager.isReaderActivity()) {
-      recoveryScenario::capture(directory, "back-to-book");
+      capture(directory, "back-to-book");
       require(!networkAdmission().busy(), "book returns with no update lease");
       LOG_INF("C3UI", "BookSync C3 UI PASS deferred real reader");
       std::fflush(nullptr);
@@ -256,7 +272,7 @@ inline bool tick() {
   }
   if (step == 30 && activityManager.isCurrentActivityNamed("Storage")) {
     require(!homeLibrary().updateView().revision, "Storage child retires update session");
-    recoveryScenario::capture(directory, "storage-child");
+    capture(directory, "storage-child");
     recoveryScenario::storageBack();
     step = 31;
     return true;
@@ -264,13 +280,13 @@ inline bool tick() {
   if (step == 50 && activityManager.isCurrentActivityNamed("Recovery")) {
     require(!homeLibrary().updateView().revision, "news child retires update session");
     require(homeLibrary().recoveryView().scene == RecoveryScene::News, "actual What changed child");
-    recoveryScenario::capture(directory, "what-changed");
+    capture(directory, "what-changed");
     recoveryScenario::press(2);
     step = 51;
     return true;
   }
   if (step == 40 && updateDetailsVisible()) {
-    recoveryScenario::capture(directory, "layout-details");
+    capture(directory, "layout-details");
     press(4);
     step = 41;
     return true;
@@ -286,7 +302,7 @@ inline bool tick() {
   if (v.revision != revision) {
     revision = v.revision;
     stable = 0;
-    recoveryScenario::capture(directory, updateMenuVisible() ? "updates-menu" : names[unsigned(v.screen)]);
+    capture(directory, updateMenuVisible() ? "updates-menu" : names[unsigned(v.screen)]);
     LOG_INF("C3UI", "live screen %s", names[unsigned(v.screen)]);
     if (v.screen == UpdateScreen::Install || v.screen == UpdateScreen::RollbackProgress) {
       const unsigned percent = v.screen == UpdateScreen::Install ? 76 : 60;
@@ -310,7 +326,7 @@ inline bool tick() {
   }
   if (stable < 2) return true;
   if (step == 51 && v.screen == UpdateScreen::Success) {
-    recoveryScenario::capture(directory, "news-back");
+    capture(directory, "news-back");
     press(4);
     step = 1;
     return true;
@@ -318,12 +334,12 @@ inline bool tick() {
   if (step == 60 && v.screen == UpdateScreen::Ready) step = 10;
   if (step == 31 && v.screen == UpdateScreen::Space) {
     require(!updateMenuVisible(), "Storage Back preserves revalidated space result");
-    recoveryScenario::capture(directory, "storage-back");
+    capture(directory, "storage-back");
     step = 10;
   }
   if (step == 41 && !updateDetailsVisible()) {
     require(v.screen == UpdateScreen::Layout, "details Back preserves layout failure");
-    recoveryScenario::capture(directory, "details-back");
+    capture(directory, "details-back");
     step = 10;
   }
   if (step == 0) {
@@ -338,7 +354,7 @@ inline bool tick() {
     if (v.screen == UpdateScreen::Download) {
       if (v.percent >= 42) {
         require(v.percent == 42, "real transfer progress");
-        recoveryScenario::capture(directory, "download-42");
+        capture(directory, "download-42");
         if (!std::strcmp(mode, "cancel")) {
           press(0);
           step = 60;
@@ -413,7 +429,7 @@ inline bool tick() {
     return true;
   }
   if (step == 11 && updateMenuVisible()) {
-    recoveryScenario::capture(directory, "back-menu");
+    capture(directory, "back-menu");
     press(4);
     step = 12;
     return true;

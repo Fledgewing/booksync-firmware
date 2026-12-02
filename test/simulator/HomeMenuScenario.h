@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "RecoveryFixtureSetup.h"
 #include <Logging.h>
 
 #include <atomic>
@@ -68,6 +69,7 @@ inline bool tick() {
   mappedInputManager.simulatorClearInputFrame();
   auto release = [](Button button) { mappedInputManager.simulatorInjectRelease(button); };
   if (f == 0) {
+    check(booksync::simulator::acknowledgeRecoveryNoticesForFixture(), "acknowledge optional setup notices");
     char secret[] = "synthetic";
     check(credential.capture(LoginKind::Sync, "synthetic", "reader", secret, sizeof(secret) - 1), "capture login");
     check(account.restoreLogin(credential, account.snapshot().ticket) == AuthError::None, "restore login");

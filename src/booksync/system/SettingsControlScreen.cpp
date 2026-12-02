@@ -18,6 +18,7 @@
 #include "NetworkPhase.h"
 #include "SettingsControlRuntime.h"
 #include "SettingsSecurityScreen.h"
+#include "UpdateScreen.h"
 #include "activities/Activity.h"
 #include "activities/settings/ClockSyncActivity.h"
 #include "booksync/ui/settings/DeviceControls.h"
@@ -104,7 +105,7 @@ class SettingsControlActivity final : public Activity {
     if (noLight()) return 1;
     switch (panel.scene()) {
       case Scene::Hub:
-        return CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE ? 2 : 1;
+        return (CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE ? 2 : 1) + CROSSINK_APP_CAP_VERIFIED_UPDATES;
       case Scene::CalibrationEdit:
       case Scene::CalibrationCorners:
       case Scene::LightTime:
@@ -146,6 +147,9 @@ class SettingsControlActivity final : public Activity {
   }
   int rowHeight() const { return frame().unit(panel.scene() == Scene::Hub ? SettingsListPage::RowPixels : 62); }
   int actionTop() const { return controlLayout().actionsY + previewHeight() - (previewHeight() ? frame().unit(4) : 0); }
+  TouchActionButtons::Layout controlActions() const {
+    return frame().actions(actionTop(), controlActionCount(), panel.scene() != Scene::Hub || !CROSSINK_APP_CAP_VERIFIED_UPDATES);
+  }
   Rect control(uint8_t index) const {
     if (index < rows())
       return frame().row(rowsTop() + index * rowHeight(),
@@ -153,9 +157,7 @@ class SettingsControlActivity final : public Activity {
     // The preview owns the existing restore intent without adding a sixth row.
     if (panel.scene() == Scene::Calibration && index == 5)
       return Rect{frame().content().x, rowsTop() + rows() * rowHeight(), frame().content().width, previewHeight()};
-    return frame()
-        .actions(actionTop(), controlActionCount())
-        .buttons[index - rows() - (panel.scene() == Scene::Calibration ? 1 : 0)];
+    return controlActions().buttons[index - rows() - (panel.scene() == Scene::Calibration ? 1 : 0)];
   }
   const char* rowLabel(uint8_t index) const {
     static constexpr StrId edges[] = {StrId::STR_TOP, StrId::STR_DIR_RIGHT, StrId::STR_BOTTOM, StrId::STR_DIR_LEFT};
@@ -274,6 +276,10 @@ class SettingsControlActivity final : public Activity {
     if (noLight()) return tr(STR_BACK);
     switch (panel.scene()) {
       case Scene::Hub:
+#if CROSSINK_APP_CAP_VERIFIED_UPDATES
+        if (!index) return tr(STR_C3_UP_MENU_TITLE);
+        --index;
+#endif
         return I18N.get(!CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE || index ? StrId::STR_BACK
                                                                           : StrId::STR_C4_MORE_SETTINGS);
       case Scene::Calibration:
@@ -331,6 +337,13 @@ class SettingsControlActivity final : public Activity {
       return;
     }
     if (panel.scene() == Scene::Hub && index >= rows()) {
+#if CROSSINK_APP_CAP_VERIFIED_UPDATES
+      if (index == rows()) {
+        showUpdates(renderer, mappedInput);
+        return;
+      }
+      --index;
+#endif
 #if CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE
       if (index == rows())
         activityManager.goToSettings();
@@ -496,8 +509,8 @@ class SettingsControlActivity final : public Activity {
         renderer.drawLine(rr, edgeY, rr, edgeY + dy);
       }
     }
-    const char* labels[2] = {actionLabel(0), actionLabel(1)};
-    drawControlActions(renderer, f, f.actions(actionTop(), controlActionCount()), labels, 0,
+    const char* labels[3] = {actionLabel(0), actionLabel(1), actionLabel(2)};
+    drawControlActions(renderer, f, controlActions(), labels, 0,
                        focus >= rows() + (panel.scene() == Scene::Calibration ? 1 : 0)
                            ? focus - rows() - (panel.scene() == Scene::Calibration ? 1 : 0)
                            : -1);

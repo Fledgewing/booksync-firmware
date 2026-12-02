@@ -158,7 +158,7 @@ inline bool tick() {
       mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Right));
     if (frame == 12) {
       // Select the real Settings -> Home widgets row before the retained Add flow.
-      if (!activityManager.isCurrentActivityNamed("Settings")) std::_Exit(9);
+      if (!activityManager.isCurrentActivityNamed("Home menu")) std::_Exit(9);
 #if CROSSINK_APP_CAP_TOUCH
       if (mappedInputManager.hasTouch()) {
         const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);

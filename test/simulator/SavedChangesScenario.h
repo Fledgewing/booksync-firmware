@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "RecoveryFixtureSetup.h"
 #include <Logging.h>
 #include <SDL.h>
 
@@ -206,6 +207,7 @@ inline bool tick() {
       key(MappedInputManager::Button::Confirm);
   };
   if (f == 0) {
+    require(booksync::simulator::acknowledgeRecoveryNoticesForFixture(), "acknowledge optional setup notices");
     char secret[] = "synthetic";
     require(runtime.credential.capture(LoginKind::Sync, "synthetic", "reader", secret, sizeof(secret) - 1),
             "private login capture");
@@ -244,7 +246,9 @@ inline bool tick() {
     require(runtime.journal.attempt(2, LifecyclePhase::Match) == JournalResult::Ok, "uncertain two");
   }
   if (f == 8) showHomeSettings(renderer, mappedInputManager);
-  if (f == 16 || f == 20) key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+  // Widgets, Reminders, Device settings, Sync precede Saved changes.
+  if (f >= 12 && f <= 21 && (f - 12) % 3 == 0)
+    key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
   if (f == 24) key(MappedInputManager::Button::Confirm);
   if (f == 32) {
     require(savedChangesScene() == SavedChangesScene::Status && !networkAdmission().isReading(),
@@ -296,7 +300,7 @@ inline bool tick() {
     }
   }
   if (f == 104) {
-    require(activityManager.isCurrentActivityNamed("Settings"), "Back drains worker and returns Settings");
+    require(activityManager.isCurrentActivityNamed("Home menu"), "Back drains worker and returns Settings");
     RenderLock lock;
     require(runtime.journal.recover() == JournalResult::Ok && runtime.journal.pending() == 64,
             "Back preserves all pending records");
@@ -350,7 +354,7 @@ inline bool tick() {
   }
   if (rawFrame == 192) activate(0);  // Keep settings.
   if (rawFrame == 196 || rawFrame == 212 || rawFrame == 244 || rawFrame == 300) {
-    require(activityManager.isCurrentActivityNamed("Settings"), "reset Back/Keep/Cancel returns Settings");
+    require(activityManager.isCurrentActivityNamed("Home menu"), "reset Back/Keep/Cancel returns Settings");
     RenderLock lock;
     runtime.checkPreserved();
     runtime.checkSettings(rawFrame == 300);
@@ -404,7 +408,7 @@ inline bool tick() {
   if (f == 196) require(activityManager.isCurrentActivityNamed("Library"), "full queue still opens saved Library");
   if (f == 200) key(MappedInputManager::Button::Back);
   if (f == 208) {
-    require(activityManager.isCurrentActivityNamed("Settings"), "saved Library Back returns to Settings");
+    require(activityManager.isCurrentActivityNamed("Home menu"), "saved Library Back returns to Settings");
     require(runtime.journal.pending() == 64, "browsing never evicts pending records");
   }
   if (f == 212) open();

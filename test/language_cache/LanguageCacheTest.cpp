@@ -545,7 +545,7 @@ void compressedSchemaNames() {
 // Exercise the expanded bitset across the old 2048-key boundary, including
 // duplicate detection and round-trip offsets at the last populated key.
 void updateVocabularyCapacity() {
-  constexpr size_t count = 2102;
+  constexpr size_t count = MAX_KEYS;
   std::vector<std::string> names;
   names.reserve(count);
   englishText.assign(count, "English");

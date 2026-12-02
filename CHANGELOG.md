@@ -1,3 +1,4 @@
+<!-- Local combo6: integrates draft 0.12 PRs and retains shared navigation, progress and validation dependencies. -->
 ## [Unreleased] - 2026-11-27
 
 ### Added

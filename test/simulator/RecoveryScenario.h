@@ -151,7 +151,7 @@ inline bool tick() {
       press(2);
     }
     if (f == 25) showHomeSettings(renderer, mappedInputManager);
-    if (f >= 35 && f <= 56 && (f - 35) % 3 == 0)
+    if (f >= 30 && f <= 54 && (f - 30) % 2 == 0)
       mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
     if (f == 65) capture(directory, "settings-entry");
     if (f == 70) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
@@ -175,7 +175,7 @@ inline bool tick() {
       storageBack();
     }
     if (f == 105) {
-      require(activityManager.isCurrentActivityNamed("Settings") && !view.live,
+      require(activityManager.isCurrentActivityNamed("Home menu") && !view.live,
               "Storage preview Back returns Settings");
       capture(directory, "back");
       LOG_INF("C5", "BookSync C5 PASS: Storage presentation facts=%s; production Library/projector/screen and Back",
@@ -250,7 +250,7 @@ inline bool tick() {
       storageBack();
     }
     if (f == 245) {
-      require(activityManager.isCurrentActivityNamed("Settings") && !view.live, "Storage Back returns Settings");
+      require(activityManager.isCurrentActivityNamed("Home menu") && !view.live, "Storage Back returns Settings");
       capture(directory, "back");
       LOG_INF("C5",
               "BookSync C5 PASS: live failed export -> Storage -> exact failure -> successful Try again; Settings "
@@ -271,12 +271,13 @@ inline bool tick() {
   const bool clearBack = !std::strcmp(mode, "clear-back");
   const bool confirmBack = !std::strcmp(mode, "confirm-back");
   const bool progressBack = !std::strcmp(mode, "progress-back");
-  const unsigned entry = (!std::strcmp(mode, "basic") || basicBack || activeBack)       ? 4
+  // Combined menu adds Device settings, Sync and the three C2 entries.
+  const unsigned entry = 5 + ((!std::strcmp(mode, "basic") || basicBack || activeBack)       ? 4
                          : (!std::strcmp(mode, "clear") || clearBack)                   ? 5
                          : (!std::strcmp(mode, "first") || !std::strcmp(mode, "setup")) ? 6
                          : (!std::strcmp(mode, "news") || !std::strcmp(mode, "review")) ? 7
                          : !std::strcmp(mode, "summary") || !std::strcmp(mode, "empty") ? 2
-                                                                                        : 3;
+                                                                                        : 3);
   if (f >= 35 && f < 35 + entry * 3 && (f - 35) % 3 == 0)
     mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
   if (f == 65) capture(directory, "settings-entry");
@@ -352,7 +353,7 @@ inline bool tick() {
     if (view.basic || !std::strcmp(mode, "review"))
       require(activityManager.isHomeActivity(), "basic/review goes Home");
     else
-      require(activityManager.isCurrentActivityNamed("Settings"), "Back returns Settings");
+      require(activityManager.isCurrentActivityNamed("Home menu"), "Back returns Settings");
     capture(directory, "back");
     const auto old = view;
     require(library.recoveryAction({old.owner, old.revision, RecoveryAction::Primary}) != CommandStatus::Accepted,

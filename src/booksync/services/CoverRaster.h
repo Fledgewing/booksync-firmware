@@ -28,7 +28,7 @@ inline bool ditherBlack(uint8_t gray, unsigned x, unsigned y) {
   return gray < bayer[(y % 4) * 4 + x % 4] * 16 + 8;
 }
 // Contrast 1.08 and gamma 0.85, interpolated from 16-pixel knots. Lift small
-// photographic midtones while preserving ditherBlackPixel text and paper-white endpoints.
+// photographic midtones while preserving ditherBlack text and paper-white endpoints.
 inline uint8_t lift(uint8_t value) {
   static constexpr uint8_t curve[] = {0, 15, 36, 56, 74, 92, 109, 126, 143, 159, 175, 191, 206, 221, 235, 249, 255};
   const unsigned i = value / 16, f = value % 16;

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LIMITS = {
     "sourceBytes": 262144, "lineBytes": 2047, "keyBytes": 127, "unknownKeys": 256,
     "codeBytes": 31, "nameBytes": 95, "cacheBytes": 65536, "cacheHeaderBytes": 256,
-    "cacheRecordBytes": 18, "maxKeys": 2176, "printfArgs": 32, "printfWidth": 1024,
+    "cacheRecordBytes": 18, "maxKeys": 2432, "printfArgs": 32, "printfWidth": 1024,
     "printfPrecision": 128,
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "RecoveryFixtureSetup.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -99,7 +100,7 @@ inline void capture(const char* directory, const char* name) {
 // row before exercising the retained editor against the originating Library.
 inline void enterSettingsEditor(unsigned frame, bool textOnly) {
   if (frame != 12 || textOnly) return;
-  if (!activityManager.isCurrentActivityNamed("Settings")) std::_Exit(50);
+  if (!activityManager.isCurrentActivityNamed("Home menu")) std::_Exit(50);
 #if CROSSINK_APP_CAP_TOUCH
   if (mappedInputManager.hasTouch()) {
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -211,11 +212,14 @@ inline bool settingsTick(const char* directory) {
   static unsigned frame = 0;
   const auto f = frame++;
   mappedInputManager.simulatorClearInputFrame();
-  if (f == 0) showHome(renderer, mappedInputManager, HalDisplay::FAST_REFRESH);
+  if (f == 0) {
+    if (!booksync::simulator::acknowledgeRecoveryNoticesForFixture()) std::_Exit(28);
+    showHome(renderer, mappedInputManager, HalDisplay::FAST_REFRESH);
+  }
   if (f == 8)
     mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Right));
   if (f == 12) {
-    if (!activityManager.isCurrentActivityNamed("Settings")) std::_Exit(26);
+    if (!activityManager.isCurrentActivityNamed("Home menu")) std::_Exit(26);
     capture(directory, "x3-settings-menu");
   }
   if (f == 14) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
@@ -225,7 +229,7 @@ inline bool settingsTick(const char* directory) {
   }
   if (f == 32) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
   if (f == 45) {
-    if (!activityManager.isCurrentActivityNamed("Settings")) std::_Exit(25);
+    if (!activityManager.isCurrentActivityNamed("Home menu")) std::_Exit(25);
   }
   if (f == 47) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
   if (f == 60) {

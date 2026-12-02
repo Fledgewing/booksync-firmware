@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "RecoveryFixtureSetup.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -40,6 +41,7 @@ inline bool tick() {
   const auto down = [&] { release(mappedInputManager.menuButton(Button::Down)); };
   switch (stage) {
     case 0:
+      require(booksync::simulator::acknowledgeRecoveryNoticesForFixture(), "acknowledge optional setup notices");
       connectionScenarioPort(hardware);
       showHome(renderer, mappedInputManager, HalDisplay::FULL_REFRESH);
       ++stage;

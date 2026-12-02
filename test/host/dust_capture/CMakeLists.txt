@@ -34,3 +34,9 @@ target_include_directories(BookSyncDustLibraryTest BEFORE PRIVATE ${REPO_ROOT}/l
 target_include_directories(BookSyncDustLibraryTest PRIVATE ../file_publish/stubs ${REPO_ROOT}/src ${REPO_ROOT}/lib/uzlib/src)
 target_link_libraries(BookSyncDustLibraryTest PRIVATE crosspoint_test_common GTest::gtest_main OpenSSL::Crypto)
 gtest_discover_tests(BookSyncDustLibraryTest)
+
+# The combined Library needs the same host capability/bitmap closure as Index.
+target_include_directories(BookSyncDustLibraryTest PRIVATE ${REPO_ROOT}/include ${REPO_ROOT}/lib/GfxRenderer)
+target_compile_definitions(BookSyncDustLibraryTest PRIVATE CROSSINK_APP_CAP_TOUCH=1 CROSSINK_APP_CAP_USB_DRIVE=1)
+# Source properties are directory-scoped; retain FilePublish fault injection.
+set_source_files_properties(${REPO_ROOT}/src/booksync/services/Library.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)

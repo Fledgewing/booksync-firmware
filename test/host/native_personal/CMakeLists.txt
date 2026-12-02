@@ -40,3 +40,9 @@ if(NOT APPLE)
   target_link_libraries(BookSyncPersonalLibraryTest PRIVATE OpenSSL::Crypto)
 endif()
 gtest_discover_tests(BookSyncPersonalLibraryTest)
+
+# The combined Library needs the same host capability/bitmap closure as Index.
+target_include_directories(BookSyncPersonalLibraryTest PRIVATE ${REPO_ROOT}/include ${REPO_ROOT}/lib/GfxRenderer)
+target_compile_definitions(BookSyncPersonalLibraryTest PRIVATE CROSSINK_APP_CAP_TOUCH=0 CROSSINK_APP_CAP_USB_DRIVE=1)
+# Source properties are directory-scoped; retain FilePublish fault injection.
+set_source_files_properties(${REPO_ROOT}/src/booksync/services/Library.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)

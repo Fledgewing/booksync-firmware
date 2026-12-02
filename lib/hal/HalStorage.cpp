@@ -279,14 +279,6 @@ bool HalStorage::usedBytes(uint64_t& out) {
   return true;
 }
 
-bool HalStorage::usedBytes(uint64_t& out) {
-  StorageLock lock;
-  if (!SDCard.sdUsedBytes(out)) {
-    LOG_ERR("HLS", "Cannot read used card bytes");
-    return false;
-  }
-  return true;
-}
 
 std::vector<String> HalStorage::listFiles(const char* path, int maxFiles) {
   HAL_STORAGE_WRAPPED_CALL(listFiles, path, maxFiles);

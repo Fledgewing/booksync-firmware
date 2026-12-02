@@ -120,8 +120,6 @@ class HalFile {
 using FsFile = HalFile;
 class HalStorage {
  public:
-  uint64_t totalBytes() const { return 0; }
-  uint64_t usedBytes() const { return UINT64_MAX; }
 
   bool ready() const { return card.present; }
   uint64_t totalBytes() const { return card.present ? 16 * 1024 * 1024 : 0; }
