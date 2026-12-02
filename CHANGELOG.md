@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- Grouped Series selected headings use square focus corners.
+
 - Library dialog regression captures retain background and foreground focus checks across shared layout variants.
 
 - Library download dialogs hide the inactive list’s focus marker; Series reading totals align with the other counters.
