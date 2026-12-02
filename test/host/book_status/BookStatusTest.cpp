@@ -148,4 +148,21 @@ TEST_F(BookStatusTest, ForeignForegroundAndOwnerCannotReleaseAnotherUndo) {
   EXPECT_EQ(run().outcome, BookStatusOutcome::Stale);
   EXPECT_TRUE(service.held());
 }
+TEST_F(BookStatusTest, NativeApplyRetryReusesTheAdmittedIntentAndOriginalProof) {
+  source.applyOk = false;
+  auto failed = run();
+  ASSERT_EQ(failed.outcome, BookStatusOutcome::Error);
+  ASSERT_NE(failed.token, 0);
+  ASSERT_EQ(journal.recover(), storage::JournalResult::Ok);
+  auto admitted = journal.sequence();
+  request.token = failed.token;
+  ++request.operation;
+  source.applyOk = true;
+  auto saved = run();
+  ASSERT_EQ(saved.outcome, BookStatusOutcome::Saved);
+  EXPECT_EQ(saved.token, failed.token);
+  ASSERT_EQ(journal.recover(), storage::JournalResult::Ok);
+  EXPECT_EQ(journal.sequence(), admitted);
+  EXPECT_EQ(source.prepares, 1u);
+}
 }  // namespace

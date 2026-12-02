@@ -68,6 +68,22 @@ class Http final : public HttpPort {
   int finish() override { return fail ? 401 : 200; }
   void close() override {}
 };
+class DeferredStatusSource final : public BookStatusSource {
+ public:
+  BookStatusSource& actual;
+  bool defer = true;
+  explicit DeferredStatusSource(BookStatusSource& source) : actual(source) {}
+  bool supports(ReadingStatus status) const override { return actual.supports(status); }
+  bool prepare(storage::ScopeView scope, const CatalogRow& row, BookStatusPlan& plan) override {
+    return actual.prepare(scope, row, plan);
+  }
+  bool apply(const BookStatusPlan& plan, ReadingStatus status, uint64_t id) override {
+    return !defer && actual.apply(plan, status, id);
+  }
+  bool acceptsUndo(const BookStatusPlan& plan, const storage::JournalEntry& entry) override {
+    return actual.acceptsUndo(plan, entry);
+  }
+};
 class LiveBookStatusTest : public testing::Test {
  protected:
   Http http;
@@ -195,6 +211,85 @@ TEST_F(LiveBookStatusTest, OnlyConfiguredProducersAdvertiseCapabilitiesWithoutIo
       });
   EXPECT_TRUE(configured.capabilities().delivery);
   EXPECT_TRUE(configured.capabilities().bookStatus);
+  EXPECT_TRUE(http.calls.empty());
+}
+TEST_F(LiveBookStatusTest, NativeApplyRetryUsesTheOriginalJournalEvent) {
+  bindLocal(true);
+  DeferredStatusSource deferred(*source);
+  BookStatus attempted(deferred);
+  auto failed = attempted.execute(request, scope.scopeTokens(), row);
+  ASSERT_EQ(failed.outcome, BookStatusOutcome::Error);
+  storage::LifecycleJournal journal({paths[0].data(), paths[1].data(), paths[2].data()});
+  ASSERT_EQ(journal.recover(), storage::JournalResult::Ok);
+  const auto admitted = journal.sequence();
+  request.token = failed.token;
+  ++request.operation;
+  deferred.defer = false;
+  auto saved = attempted.execute(request, scope.scopeTokens(), row);
+  ASSERT_EQ(saved.outcome, BookStatusOutcome::Saved);
+  EXPECT_EQ(saved.token, failed.token);
+  ASSERT_EQ(journal.recover(), storage::JournalResult::Ok);
+  EXPECT_EQ(journal.sequence(), admitted);
+  EXPECT_TRUE(BookReadingStats::load("/cache/book.epub").isCompleted);
+  drain();
+  EXPECT_EQ(http.status, "read");
+}
+TEST_F(LiveBookStatusTest, WorkerRecoversAdmittedNativeApplyBeforePositionAndStatus) {
+  bindLocal(true);
+  DeferredStatusSource deferred(*source);
+  BookStatus attempted(deferred);
+  auto failed = attempted.execute(request, scope.scopeTokens(), row);
+  ASSERT_EQ(failed.outcome, BookStatusOutcome::Error);
+  EXPECT_FALSE(BookReadingStats::load("/cache/book.epub").isCompleted);
+  drain();
+  EXPECT_TRUE(BookReadingStats::load("/cache/book.epub").isCompleted);
+  EXPECT_EQ(http.status, "read");
+  auto position = std::find(http.calls.begin(), http.calls.end(), "PUT /koreader/syncs/progress");
+  auto status = std::find(http.calls.begin(), http.calls.end(), "PUT /books/7/read-status");
+  EXPECT_LT(position, status);
+}
+TEST_F(LiveBookStatusTest, PendingNativeApplyCannotOverwriteANewerReaderSave) {
+  bindLocal(false);
+  DeferredStatusSource deferred(*source);
+  BookStatus attempted(deferred);
+  auto failed = attempted.execute(request, scope.scopeTokens(), row);
+  ASSERT_EQ(failed.outcome, BookStatusOutcome::Error);
+  auto stats = BookReadingStats::load("/cache/book.epub");
+  ++stats.sessionCount;
+  ASSERT_TRUE(stats.save("/cache/book.epub"));
+  storage::LifecycleJournal journal({paths[0].data(), paths[1].data(), paths[2].data()});
+  ASSERT_EQ(journal.recover(), storage::JournalResult::Ok);
+  storage::JournalEntry entry;
+  ASSERT_EQ(journal.read(failed.token, entry, scratch.data(), scratch.size()), storage::JournalResult::Ok);
+  EXPECT_FALSE(source->admits(scope.scopeTokens(), entry));
+  EXPECT_FALSE(BookReadingStats::load("/cache/book.epub").isCompleted);
+  EXPECT_TRUE(http.calls.empty());
+}
+TEST_F(LiveBookStatusTest, DeliveredPositionFenceRejectsUndoAfterNativePositionAba) {
+  bindLocal(true);
+  auto saved = set();
+  ASSERT_EQ(saved.outcome, BookStatusOutcome::Saved);
+  drain();
+  http.calls.clear();
+  uint8_t raw[20];
+  progress_record::encode({0, 4, 20, true, 42, true}, 2, raw);
+  card.files["/cache/book.epub/progress.bin"] = {reinterpret_cast<const char*>(raw), 20};
+  request.action = BookStatusAction::Undo;
+  request.token = saved.token;
+  ++request.operation;
+  EXPECT_EQ(engine.execute(request, scope.scopeTokens(), row).outcome, BookStatusOutcome::Stale);
+  EXPECT_TRUE(BookReadingStats::load("/cache/book.epub").isCompleted);
+  EXPECT_TRUE(http.calls.empty());
+}
+TEST_F(LiveBookStatusTest, UndoCannotClaimAnUnwritablePriorStatus) {
+  row.reading = CatalogReading::Rereading;
+  auto saved = set();
+  ASSERT_EQ(saved.outcome, BookStatusOutcome::Saved);
+  EXPECT_FALSE(saved.canUndo);
+  request.action = BookStatusAction::Undo;
+  request.token = saved.token;
+  ++request.operation;
+  EXPECT_EQ(engine.execute(request, scope.scopeTokens(), row).outcome, BookStatusOutcome::Stale);
   EXPECT_TRUE(http.calls.empty());
 }
 TEST_F(LiveBookStatusTest, RemoteOnlyBookUsesF20WithoutInventingANativePosition) {

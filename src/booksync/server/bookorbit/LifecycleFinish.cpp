@@ -47,7 +47,7 @@ bool LifecycleFinish::decode(std::string_view bytes, std::string_view& matched, 
   MatchCheckpoint identity;
   const auto value = bytes.substr(HeaderBytes);
   if (!LifecycleMatch::decode(value, identity) && !((value.size() == 128 && value.substr(0, 4) == "BSBF") ||
-                                                    (value.size() == 132 && value.substr(0, 8) == "BSFDBSBF")))
+                                                    (value.size() == 174 && value.substr(0, 8) == "BSFDBSBF")))
     return false;
   matched = value;
   entry = get(bytes.data() + 8, 8);

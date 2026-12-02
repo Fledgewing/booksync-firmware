@@ -50,15 +50,21 @@ struct Proof {
   std::array<char, 33> hash{};
   bool local = false, position = false, completed = false;
 };
-std::string_view binding(std::string_view bytes) {
+constexpr size_t PositionReceiptBytes = 4 + ProofBytes + 42;
+std::string_view statusReceipt(std::string_view bytes) {
   if (bytes.substr(0, 4) == "BFH1") {
     std::string_view inner;
     uint64_t id;
     storage::LifecyclePhase phase;
     if (!LifecycleFinish::decode(bytes, inner, id, phase)) return {};
-    bytes = inner;
+    return inner;
   }
-  if (bytes.substr(0, 4) == "BSFD") bytes.remove_prefix(4);
+  return bytes;
+}
+std::string_view binding(std::string_view bytes) {
+  bytes = statusReceipt(bytes);
+  if (bytes.substr(0, 4) == "BSFD")
+    return bytes.size() == PositionReceiptBytes ? bytes.substr(4, ProofBytes) : std::string_view{};
   return bytes;
 }
 bool decode(std::string_view bytes, Proof& out) {
@@ -185,6 +191,7 @@ ReadingStatus reading(CatalogReading value) {
 class Source final : public BookStatusSource {
   LiveAdapter& adapter_;
   BookPositionMapper mapper_;
+  bool currentPosition(storage::ScopeView, const storage::JournalEntry&);
   bool native(storage::ScopeView, const storage::JournalEntry*, std::string_view proof, ReadingStatus, uint64_t, bool,
               bool = false);
 
@@ -197,7 +204,8 @@ class Source final : public BookStatusSource {
   bool prepare(storage::ScopeView, const CatalogRow&, BookStatusPlan&) override;
   bool apply(const BookStatusPlan&, ReadingStatus, uint64_t) override;
   bool acceptsUndo(const BookStatusPlan& plan, const storage::JournalEntry& entry) override {
-    return native(plan.scope, &entry, {plan.proof.data(), plan.proofBytes}, ReadingStatus::Unknown, entry.id, false);
+    return currentPosition(plan.scope, entry) &&
+           native(plan.scope, &entry, {plan.proof.data(), plan.proofBytes}, ReadingStatus::Unknown, entry.id, false);
   }
   bool readingStatusView(storage::ScopeView, const CatalogRow&, ReadingStatus&) override;
   bool admits(storage::ScopeView, const storage::JournalEntry&) override;
@@ -325,6 +333,14 @@ bool Source::native(storage::ScopeView scope, const storage::JournalEntry* entry
   if (!work->locate(proof)) return failure("closed source");
   const std::string path(work->local.path.data());
   const auto cache = BookSyncFile::cachePathFor(path);
+  const auto receipt = entry ? statusReceipt(entry->checkpoint) : std::string_view{};
+  if (proof.position && receipt.substr(0, 4) == "BSFD") {
+    std::array<uint8_t, 40> raw{};
+    uint8_t a = 0, b = 0;
+    if (receipt.size() != PositionReceiptBytes || !rawPosition(cache, raw, a, b) || a != uint8_t(receipt[172]) ||
+        b != uint8_t(receipt[173]) || std::memcmp(raw.data(), receipt.data() + 132, 40))
+      return failure("newer native position");
+  }
   uint64_t nativeToken = 0;
   if (cache.empty() || !BookReadingStats::completionToken(cache, nativeToken) ||
       !work->statePaths(proof, "status-native"))
@@ -437,13 +453,51 @@ bool Source::apply(const BookStatusPlan& plan, ReadingStatus status, uint64_t id
     LOG_ERR("BSF", "Status apply event workspace unavailable");
     return false;
   }
+  if (plan.positionBytes) {
+    const storage::JournalEntry captured{0,
+                                         plan.scope.server,
+                                         plan.scope.account,
+                                         plan.document.data(),
+                                         {plan.position.data(), plan.positionBytes},
+                                         {plan.proof.data(), plan.proofBytes}};
+    BookStatusPosition current;
+    if (!position(plan.scope, captured, current)) return false;
+  }
   storage::JournalEntry entry;
   return journal.read(id, entry, bytes.get(), 6000) == storage::JournalResult::Ok &&
          native(plan.scope, &entry, {plan.proof.data(), plan.proofBytes}, status, id, true,
                 entry.checkpoint == "BSFC1");
 }
+bool Source::currentPosition(storage::ScopeView scope, const storage::JournalEntry& entry) {
+  FinishIntent intent;
+  if (!Finish::decode(entry.payload, intent)) return false;
+  if (intent.bookOnly) return true;
+  const auto receipt = statusReceipt(entry.checkpoint);
+  if (receipt.substr(0, 4) == "BSFD") return receipt.size() == PositionReceiptBytes;
+  struct PendingPosition {
+    std::array<std::array<char, 192>, 3> paths{};
+    std::array<char, 6000> scratch{};
+  };
+  auto pending = makeUniqueNoThrow<PendingPosition>();
+  if (!pending) {
+    LOG_ERR("BSF", "Status position recovery workspace unavailable");
+    return false;
+  }
+  if (!adapter_.localQueue(scope, pending->paths)) return false;
+  storage::LifecycleJournal journal({pending->paths[0].data(), pending->paths[1].data(), pending->paths[2].data()});
+  storage::JournalEntry captured;
+  BookStatusPosition current;
+  return journal.recover() == storage::JournalResult::Ok &&
+         journal.read(intent.position, captured, pending->scratch.data(), pending->scratch.size()) ==
+             storage::JournalResult::Ok &&
+         position(scope, captured, current);
+}
 bool Source::admits(storage::ScopeView scope, const storage::JournalEntry& entry) {
-  return entry.adapter == scope.server && entry.owner == scope.account &&
+  if (entry.adapter != scope.server || entry.owner != scope.account) return false;
+  if (native(scope, &entry, entry.checkpoint, ReadingStatus::Unknown, entry.id, false)) return true;
+  FinishIntent intent;
+  if (!Finish::decode(entry.payload, intent) || Finish::settled(entry) || !currentPosition(scope, entry)) return false;
+  return native(scope, &entry, entry.checkpoint, intent.desired.status, entry.id, true) &&
          native(scope, &entry, entry.checkpoint, ReadingStatus::Unknown, entry.id, false);
 }
 bool Source::applyFinish(storage::ScopeView scope, const storage::JournalEntry& entry, const FinishIntent& intent) {
@@ -550,14 +604,17 @@ PhaseOutcome deliverBookPosition(const SyncWriterToken& token, const PhaseReques
   if (request.entry.checkpoint.substr(0, 4) == "BSFD") return PhaseOutcome::Confirmed;
   if (request.reconcile) return PhaseOutcome::Uncertain;
   Proof proof;
-  if (!decode(request.entry.checkpoint, proof) || capacity < 4 + ProofBytes) return PhaseOutcome::Unavailable;
+  if (!decode(request.entry.checkpoint, proof) || capacity < PositionReceiptBytes) return PhaseOutcome::Unavailable;
   const auto reply = wire.exchange(
       token, ProgressQuery{proof.hash.data(), true, position.fraction, position.locator, position.at}, false);
   if (reply.result != ProgressResult::Ok)
     return reply.result == ProgressResult::Uncertain ? PhaseOutcome::Uncertain : PhaseOutcome::Unavailable;
   std::memcpy(output, "BSFD", 4);
   std::memcpy(output + 4, binding(request.entry.checkpoint).data(), ProofBytes);
-  *request.confirmedCheckpoint = {output, 4 + ProofBytes};
+  std::memcpy(output + 132, request.entry.payload.data() + 152, 40);
+  output[172] = request.entry.payload[150];
+  output[173] = request.entry.payload[151];
+  *request.confirmedCheckpoint = {output, PositionReceiptBytes};
   return PhaseOutcome::Checkpointed;
 }
 PhaseOutcome deliverBookStatus(const SyncWriterToken& token, const FinishRequest& request, PhaseHttp& wire,

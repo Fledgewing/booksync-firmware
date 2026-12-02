@@ -40,7 +40,16 @@ BookStatusResult BookStatus::execute(const BookStatusRequest& request, storage::
     stale.outcome = BookStatusOutcome::Stale;
     return stale;
   }
+  if (request.action == BookStatusAction::Undo && !result_.canUndo) {
+    auto stale = result_;
+    stale.operation = request.operation;
+    stale.outcome = BookStatusOutcome::Stale;
+    return stale;
+  }
   if (request.action == BookStatusAction::Release) return release(request);
+  const bool retry = request.action == BookStatusAction::Set && same(request) && request.token &&
+                     request.token == result_.token && result_.outcome == BookStatusOutcome::Error &&
+                     request.desired == result_.status;
   BookStatusResult next;
   next.foreground = request.foreground;
   next.owner = request.owner;
@@ -55,8 +64,9 @@ BookStatusResult BookStatus::execute(const BookStatusRequest& request, storage::
   if (!request.foreground || !request.operation || request.action > BookStatusAction::Release ||
       (request.action == BookStatusAction::Set &&
        (request.desired == ReadingStatus::Unknown || request.desired > ReadingStatus::WantToRead)) ||
-      !source_.prepare(scope, row, plan_) || plan_.scope != scope || !plan_.document[0] || plan_.document.back() ||
-      !plan_.proofBytes || plan_.proofBytes > plan_.proof.size() || plan_.positionBytes > plan_.position.size()) {
+      (!retry && !source_.prepare(scope, row, plan_)) || plan_.scope != scope || !plan_.document[0] ||
+      plan_.document.back() || !plan_.proofBytes || plan_.proofBytes > plan_.proof.size() ||
+      plan_.positionBytes > plan_.position.size()) {
     LOG_ERR("BSF", "Book status target unavailable");
     return next;
   }
@@ -65,7 +75,16 @@ BookStatusResult BookStatus::execute(const BookStatusRequest& request, storage::
   Finish finish(journal, *this, finishScratch_.data(), finishScratch_.size());
   uint64_t intent = 0;
   ReadingStatus desired = request.desired;
-  if (request.action == BookStatusAction::Undo) {
+  if (retry) {
+    storage::JournalEntry original;
+    FinishIntent value;
+    if (journal.read(request.token, original, scratch_.data(), scratch_.size()) != storage::JournalResult::Ok ||
+        original.adapter != scope.server || original.owner != scope.account ||
+        original.document != plan_.document.data() || !Finish::decode(original.payload, value) ||
+        value.desired.status != desired)
+      return next;
+    intent = request.token;
+  } else if (request.action == BookStatusAction::Undo) {
     storage::JournalEntry original;
     FinishIntent value;
     if (journal.read(request.token, original, scratch_.data(), scratch_.size()) != storage::JournalResult::Ok ||
@@ -116,12 +135,14 @@ BookStatusResult BookStatus::execute(const BookStatusRequest& request, storage::
   if (!source_.apply(plan_, desired, intent)) {
     LOG_ERR("BSF", "Book status native apply retained for recovery");
     next.token = intent;
+    next.status = desired;
+    result_ = next;
     return next;
   }
   next.token = intent;
   next.status = desired;
   next.held = request.action == BookStatusAction::Set;
-  next.canUndo = next.held && plan_.before.status != ReadingStatus::Unknown;
+  next.canUndo = next.held && source_.supports(plan_.before.status);
   next.outcome = next.held ? BookStatusOutcome::Saved : BookStatusOutcome::Undone;
   result_ = next;
   return result_;
