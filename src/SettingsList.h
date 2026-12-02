@@ -545,6 +545,10 @@ inline void appendShortcutOptions(SettingInfo& setting, const ShortcutOptionCata
   setting.enumValues.reserve(QuickActions::shortcutActionOrder.size() + 3 + extraOptions);
   setting.enumRawValues.reserve(QuickActions::shortcutActionOrder.size() + 3 + extraOptions);
 
+  if (catalog == ShortcutOptionCatalog::LongPress) {
+    setting.enumValues.push_back(StrId::STR_READER_MENU);
+    setting.enumRawValues.push_back(CrossPointSettings::LONG_MENU_READING_MENU);
+  }
   if (catalog == ShortcutOptionCatalog::HomeButton) {
     setting.enumValues.push_back(StrId::STR_BACK_HOME);
     setting.enumRawValues.push_back(CrossPointSettings::HOME_BUTTON_BACK_HOME);
@@ -1156,7 +1160,7 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_READING_STATS, SettingAction::SystemReadingStats));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_ADVANCED, SettingAction::SystemAdvanced));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_WIFI_NETWORKS, SettingAction::Network));
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_CONNECTION_PRIVATE, SettingAction::PrivateConnection));
+  systemSettings.push_back(SettingInfo::Action(StrId::STR_CONNECTION_PRIVATE_OFF_TITLE, SettingAction::PrivateConnection));
 #if !FREEINK_DEVICE_PICCO
   // Picco retains the vendor recovery slot and has no spare application slot.
   systemSettings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));

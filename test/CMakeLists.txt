@@ -378,4 +378,13 @@ add_subdirectory(host/sync_check)
 add_subdirectory(host/recovery)
 add_subdirectory(host/connections)
 add_subdirectory(host/saved_changes)
+add_subdirectory(host/settings_controls)
+
+add_subdirectory(host/settings_security)
+
+add_subdirectory(host/card_controls)
+
+add_subdirectory(host/font_assets)
+
+add_subdirectory(host/reader_tools)
 add_subdirectory(credential_decode)

@@ -54,6 +54,7 @@ if phase == 'compile':
             'Achievements.cpp', 'AchievementsWorker.cpp',
             'DustCapture.cpp', 'DustWorker.cpp', 'DustRuntime.cpp',
             'Word.cpp', 'WordWorker.cpp', 'Buddy.cpp', 'Highlight.cpp', 'NextStop.cpp',
+            'SettingsControls.cpp', 'SettingsSecurity.cpp', 'CardControls.cpp', 'FontAssets.cpp', 'ReaderTools.cpp',
             'services/widgets/Library.cpp', 'services/widgets/Lists.cpp',
             'services/widgets/PersonalWidgets.cpp',
             'SettingsGeneration.cpp', 'SavedChanges.cpp', 'SavedChangesScan.cpp', 'SavedChangesRuntime.cpp',

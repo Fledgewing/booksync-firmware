@@ -142,3 +142,11 @@ env.AddBuildMiddleware(bounded_reminder_frame, "*/RecoveryScreen.cpp")
 # Coordinator-approved read-only Storage shares C5's foreground frame bounds.
 env.AddBuildMiddleware(bounded_reading_frame, "*/services/StorageStatus.cpp")
 env.AddBuildMiddleware(bounded_reminder_frame, "*/StorageScreen.cpp")
+# C4's pure transactions keep all search/catalog workspaces in their owners.
+for source in ("SettingsControls.cpp", "SettingsSecurity.cpp", "CardControls.cpp", "FontAssets.cpp", "ReaderTools.cpp"):
+    env.AddBuildMiddleware(bounded_reading_frame, "*/services/" + source)
+# Collect native adapter frames separately; keypad/render and retained font APIs
+# have cold call-site needs that are not pure transaction workspaces.
+for source in ("SettingsControlRuntime.cpp", "SettingsControlScreen.cpp", "SettingsSecurityRuntime.cpp",
+               "SettingsSecurityScreen.cpp", "CardControlScreen.cpp", "FontAssetsScreen.cpp", "ReaderToolsScreen.cpp"):
+    env.AddBuildMiddleware(finish_frames, "*/" + source)

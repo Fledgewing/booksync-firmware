@@ -40,6 +40,9 @@
 #include "ReleaseNotes.h"
 #include "SilentRestart.h"
 #include "booksync/system/Bootstrap.h"
+#include "booksync/system/SettingsSecurityRuntime.h"
+#include "booksync/system/SettingsSecurityScreen.h"
+#include "booksync/system/SettingsControlScreen.h"
 #include "boot_sleep/SleepActivity.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
@@ -1108,6 +1111,20 @@ bool ActivityManager::resumeFileTransferFromNetworkBoot(const uint32_t payload) 
 
 void ActivityManager::goToSettings(const bool dismissOnUpSwipe, const bool openLanguageDownloads,
                                    const bool touchscreenRecovery) {
+  booksync::refreshSettingsSecurity();
+  if (booksync::settingsSecurityLocked()) {
+    if (!currentActivity) return;
+    auto gate = booksync::createSettingsSecurityGate(renderer, mappedInput);
+    if (gate)
+      currentActivity->startActivityForResult(std::move(gate), [this, dismissOnUpSwipe, openLanguageDownloads,
+                                                                touchscreenRecovery](const ActivityResult& result) {
+        const auto* selected = std::get_if<OptionSelectionResult>(&result.data);
+        if (!result.isCancelled && selected && selected->index == 1)
+          goToSettings(dismissOnUpSwipe, openLanguageDownloads, touchscreenRecovery);
+      });
+    return;
+  }
+#if CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE
   // ActivityManager owns this screen beyond the navigation call.
   auto settings = makeUniqueNoThrow<SettingsActivity>(renderer, mappedInput, dismissOnUpSwipe);
   if (!settings) {
@@ -1117,6 +1134,9 @@ void ActivityManager::goToSettings(const bool dismissOnUpSwipe, const bool openL
   if (openLanguageDownloads) settings->openLanguageDownloadsOnEnter();
   if (touchscreenRecovery) settings->enableTouchscreenRecovery();
   replaceActivity(std::move(settings));
+#else
+  booksync::showDeviceSettings(renderer, mappedInput);
+#endif
 }
 
 void ActivityManager::goToFileBrowser(std::string) { goHome(); }

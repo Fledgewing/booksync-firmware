@@ -64,6 +64,7 @@ def main(profile):
     assert run.stdout.count('distinct PASS') == (4 if profile == 'simulator-X3' else 18), run.stdout
     assert (out / 'legibility/probe.pgm').exists()
     assert (out / 'legibility/year-text-fixture.pgm').exists()
+    assert 'Paused badge: bold Back pixels; plain status remains caption PASS' in run.stdout, run.stdout
     assert 'Focus pixels:' in run.stdout, run.stdout
     assert 'Footer: full ‹ 1 / 6 › fits' in run.stdout, run.stdout
     assert 'uniform native gray planes PASS' in run.stdout, run.stdout

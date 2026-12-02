@@ -16,6 +16,7 @@
 - BookSync Settings offers Wi-Fi, private-network pairing and relay-region screens with keyboard entry, explicit credential saving, manual approval checks and safe Back/cancel behavior.
 
 - BookSync Connections has a bounded service contract for Wi-Fi, private pairing and relay choices; retired screens reject late commands and results.
+- BookSync adds owned device controls, a settings code, card/USB ownership screens, saved-font selection and reader dictionary tools. TXT search runs in bounded steps, preserves the reading place on cancel and opens exact matches; unsupported formats explain their limitation.
 
 - BookSync sync checks verified local EPUB copies for same-edition updates while reading is closed. Replacement keeps native progress, bookmarks, highlights and settings at the original path, with offline rollback recovery after interruption.
 - BookSync Library sync runs on its network worker after choosing the service and saving credentials, with Wi-Fi, manual Sync and bounded periodic triggers. It retains the saved catalog offline and scopes new native statistics, annotations and state to their original account. Remote positions are retained pending reader integration; finish delivery remains disabled pending its native intent and apply ports.
@@ -24,6 +25,9 @@
 
 - Storage uses the shared READY / NEEDS ATTENTION status captions and decimal free/total GB sizes. Missing, unreadable and nearly full cards need attention.
 - SD language installation shares repeated translation-key prefixes in firmware while preserving existing language files and cached translations.
+- BookSync C4 provides a compact owned Settings hub on X3 within its firmware reserve; S3 profiles retain the full native Settings escape. This C3 scope choice awaits maintainer acceptance.
+
+- SD language installation shares repeated translation-key prefixes and derives metadata hashes only when opening/installing languages, reducing firmware tables while preserving existing files, exact key validation and cached translations.
 
 - BookSync Home builds a profile-specific widget registry: X3 retains Continue reading, Book list and Browse within the unchanged firmware reserve; X4 keeps the approved compact widget set. The Home editor offers only built widgets.
 
@@ -42,6 +46,7 @@
 - Saved Wi-Fi joins allow the same 15-second association window as manual joins.
 
 - On PSRAM-equipped readers, Tailscale software packets and socket receive buffers preserve the internal RAM needed by Wi-Fi during Library refresh.
+- Preserve sleep charging-overlay regression coverage alongside BookSync's deferred sleep requests.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 - Account sign-in validation runs the complete host suite, including saved-credential and device-index integrations.
@@ -75,13 +80,18 @@
 - Fix recovery dependencies in the host Library index test.
 
 - Keep recovery and read-only Storage compiler stack-frame checks active on X3.
+- Card transfer keeps the outlined “Please wait” header bold while controls are paused.
 
 - Pairing uses a full-size sign-in QR panel with readable labeling and no tiny raw URL.
+- Device Settings exposes Wi-Fi and Private connection on every reader, including X3, while preserving settings-code protection and the X3 native-settings boundary.
 
 - BookSync Connections follows the shared body-weight role when measuring and drawing the name-entry instruction.
+- Simulator card-transfer captures preserve the initial Cancel focus before navigating to Start transfer.
 
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
 - Recovery controls use the shared Classic stroke and focus geometry.
+
+- BookSync X3 primary actions retain their arrow prefix while a list row or keyboard cell has focus; PIN and search keys use the approved rounded focus ring.
 
 - BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
 - Recovery screens share the approved title/body/action spacing, preserve the Classic summary wording, and use the specified button outlines and light-gray row rules.
@@ -93,6 +103,9 @@
 - BookSync Connections aligns keyboard footer labels and button-keyboard focus rings with the mockup.
 
 - BookSync Connections uses the shared typography flow for consistent caption, title, body and control spacing.
+- BookSync device controls restore specimen focus, code placeholders, calibration previews and card-font choices.
+
+- BookSync device, security, card and reader controls use the shared heading and spacing layout; dictionary definitions open with Back to book focused.
 
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
@@ -127,8 +140,14 @@
 
 - BookSync Connections detects captive portals through the configured Library server without third-party probes.
 
+- Simulator touch injections retain their hold duration for settings-code recovery checks.
+
+- BookSync device controls restore the approved calibration spacing, PIN cells, instruction box and numbered X3 settings label, no-light and card-reader explanations, the paused USB header badge, search keyboard placement, and chapter/page search destinations.
+
+- BookSync Home offers device Settings and Sync now on X4 Pro, X4 Classic and X3, with visible sync progress and results.
 - User-started Wi-Fi selection, clock sync, downloads and file transfers hold typed network service leases across nested screens. Foreground C3 Wi-Fi retains the display with small radio buffers; reading still refuses networking.
-- BookSync Home offers full device Settings and Sync now on X4 Pro, X4 Classic and X3, with visible sync progress and results.
+- BookSync Reminders and Rest your eyes use separated headings, readable two-line rows, branded Back navigation and rounded actions on X4 Pro.
+- BookSync service choice uses the approved getting-started context and keeps touch rows free of button focus outlines.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.

@@ -64,3 +64,12 @@ plain_bytes = sum(len(key) + 1 for key in set(keys))
 shared_bytes = sum(len(p) + 1 + 4 for p in prefixes) + sum(len(s) + 1 for s in set(suffixes))
 assert plain_bytes - shared_bytes > 10000
 print(f"Schema prefix storage: {plain_bytes - shared_bytes} fewer name bytes before linker suffix merging")
+
+# Hardware records retain the names/IDs/format flags, deriving both stable hashes
+# on cold paths instead of storing sixteen redundant bytes per string key.
+with tempfile.TemporaryDirectory(prefix="crossink-cold-schema-") as temp:
+    generator.generate_keys_header(["EN"],["English"],["STR_HOME"],str(Path(temp)/"I18nKeys.h"),builtin={"EN"})
+    header=(Path(temp)/"I18nKeys.h").read_text()
+    assert "uint64_t keyHash;" not in header and "uint64_t englishHash;" not in header
+    assert "sizeof(TranslationKey) <= 2 * sizeof(void*)" in header
+print("Cold schema records omit both redundant hashes; full-name validation remains exact")

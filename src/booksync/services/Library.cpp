@@ -177,6 +177,14 @@ bool personalHistoricDayKnown = false;
 bool wordLookupEnabled = false;
 AccountView accountPresentation{};
 LibrarySyncPorts syncPorts{};
+UpdateBinding updatePorts{};
+SettingsControlAccess settingsControls{};
+SettingsSecurityAccess settingsSecurity{};
+CardControlAccess cardControls{};
+FontAssetAccess fontAssets{};
+ReaderToolAccess readerTools{};
+bool (*settingsAuthorization)() = nullptr;
+bool settingsMutationAllowed() { return !settingsAuthorization || settingsAuthorization(); }
 std::array<char, 129> savedServer{}, savedAccount{};
 DeliveryTicket savedCatalogOwner{};
 bool savedCatalogOnline = false;
@@ -367,6 +375,7 @@ class OfflineLibrary final : public Library {
   void readTimeWidgets(TimeWidgetBatch& out) const override { out = local ? local->time : TimeWidgetBatch{}; }
   AccountView accountView() const override { return accountPresentation; }
   CommandStatus selectService(ServiceSelection selection) override {
+    if (!settingsMutationAllowed()) return CommandStatus::Unavailable;
     const auto& current = accountPresentation;
     if (selection.ticket.owner != current.ticket.owner || selection.ticket.epoch != current.ticket.epoch)
       return CommandStatus::Unavailable;
@@ -419,6 +428,7 @@ class OfflineLibrary final : public Library {
       out.clear();
   }
   ReminderResult remindersMutate(const ReminderMutation& m) override {
+    if (!settingsMutationAllowed()) return {ReminderStatus::ReadOnly};
     return reminders ? reminders->mutate(m) : ReminderResult{};
   }
   void remindersActivity(ReminderActivity activityValue) override {
@@ -794,6 +804,7 @@ class OfflineLibrary final : public Library {
   }
   CommandStatus editLayout(LayoutEdit edit) override {
     if ((recoveryService && recoveryService->basic())) return CommandStatus::Unavailable;
+    if (!settingsMutationAllowed()) return CommandStatus::Unavailable;
     if (!local || local->editResult.status == LayoutEditStatus::Pending) return CommandStatus::Unavailable;
     local->edit = edit;
     local->editResult = {LayoutEditStatus::Pending, edit.revision};
@@ -828,6 +839,45 @@ class OfflineLibrary final : public Library {
   bool requestDeviceStatus() override {
     deviceWanted = devices != nullptr;
     return deviceWanted;
+  }
+  void readReaderTools(ReaderToolsView& out) const override {
+    if (readerTools.read)
+      readerTools.read(readerTools.context, out);
+    else
+      out = {};
+  }
+  CommandStatus readerToolAction(ReaderToolRequest r) override {
+    return readerTools.action ? readerTools.action(readerTools.context, r) : CommandStatus::Unavailable;
+  }
+  FontAssetsView fontAssetsView() const override {
+    return fontAssets.read ? fontAssets.read(fontAssets.context) : FontAssetsView{};
+  }
+  CommandStatus fontAssetAction(FontAssetRequest request) override {
+    return fontAssets.action ? fontAssets.action(fontAssets.context, request) : CommandStatus::Unavailable;
+  }
+  CardView cardControlView() const override {
+    return cardControls.read ? cardControls.read(cardControls.context) : CardView{};
+  }
+  CommandStatus cardControlAction(CardRequest request) override {
+    return cardControls.action ? cardControls.action(cardControls.context, request) : CommandStatus::Unavailable;
+  }
+  SecurityView settingsSecurityView() const override {
+    return settingsSecurity.read ? settingsSecurity.read(settingsSecurity.context) : SecurityView{};
+  }
+  CommandStatus settingsSecurityAction(SecurityRequest request) override {
+    return settingsSecurity.action ? settingsSecurity.action(settingsSecurity.context, request)
+                                   : CommandStatus::Unavailable;
+  }
+  SettingsControlView settingsControlView() const override {
+    return settingsControls.read ? settingsControls.read(settingsControls.context) : SettingsControlView{};
+  }
+  CommandStatus saveSettingsControl(SettingsControlRequest request) override {
+    if (!settingsMutationAllowed()) return CommandStatus::Unavailable;
+    return settingsControls.save ? settingsControls.save(settingsControls.context, request)
+                                 : CommandStatus::Unavailable;
+  }
+  void retireSettingsControl(uint64_t epoch) override {
+    if (settingsControls.retire) settingsControls.retire(settingsControls.context, epoch);
   }
   DeviceSnapshot deviceStatus() const override { return devices ? devices->snapshot() : DeviceSnapshot{}; }
   DeviceResult deviceResult() const override { return devices ? devices->result() : DeviceResult{}; }
@@ -1126,6 +1176,13 @@ void bindDustSource(DustCapture* (*source)(), void (*changed)()) {
   dustSource = source;
   dustChanged = changed;
 }
+void bindConnections(Connections* service) { connections = service; }
+void bindSettingsAuthorization(bool (*check)()) { settingsAuthorization = check; }
+void bindReaderToolAccess(ReaderToolAccess access) { readerTools = access; }
+void bindFontAssetAccess(FontAssetAccess access) { fontAssets = access; }
+void bindCardControlAccess(CardControlAccess access) { cardControls = access; }
+void bindSettingsSecurityAccess(SettingsSecurityAccess access) { settingsSecurity = access; }
+void bindSettingsControlAccess(SettingsControlAccess access) { settingsControls = access; }
 void bindDeviceBridge(DeviceBridge* bridge) {
   devices = bridge;
   deviceWanted = false;

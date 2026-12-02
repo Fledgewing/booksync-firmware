@@ -137,7 +137,14 @@
 #include "../../test/simulator/HomeMenuScenario.h"
 #include "../../test/simulator/ConnectionsScenario.h"
 #include "../../test/simulator/ConnectionsNavigationScenario.h"
+#include "../../test/simulator/SettingsControlScenario.h"
+#include "../../test/simulator/CardControlScenario.h"
+#include "../../test/simulator/CardStartupScenario.h"
+#include "../../test/simulator/FontAssetsScenario.h"
+#include "../../test/simulator/ReaderToolsScenario.h"
 #include "../../test/simulator/ReminderUiScenario.h"
+#include "../../test/simulator/SettingsSecurityScenario.h"
+#include "../../test/simulator/WifiServiceLeaseScenario.h"
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -12229,7 +12236,12 @@ SimulatorSmokeTest smokeTest;
 void runSimulatorSmokeTestTick() {
   if (connectionsNavigationScenario::tick()) return;
   if (connectionsScenario::tick()) return;
-  if (WifiServiceLeaseScenario::tick()) return;
+  if (cardStartupScenario::tick()) return;
+  if (readerToolsScenario::tick()) return;
+  if (cardControlScenario::tick()) return;
+  if (fontAssetsScenario::tick()) return;
+  if (settingsControlScenario::tick()) return;
+  if (settingsSecurityScenario::tick()) return;
   if (homeMenuScenario::tick()) return;
   if (liveCatalogScenario::tick()) return;
   if (recoveryScenario::tick()) return;
@@ -12337,4 +12349,15 @@ void prepareSimulatorSmokeState() {
     APP_STATE.releaseNotesSeen = RELEASE_NOTES_REVISION;
 }
 
+bool simulatorInterceptActivitySleepRequest() {
+  if (!std::getenv("BOOKSYNC_C4_POWER_OFF")) return false;
+  settingsControlScenario::require(activityManager.isCurrentActivityNamed("BookSync card"),
+                                   "power-off dispatched outside activity frame");
+  settingsControlScenario::require(!RenderLock::heldByCurrentTask(),
+                                   "sleep dispatch has left the activity render lock");
+  settingsControlScenario::require(!booksync::homeLibrary().cardControlView().owned, "power-off never owns host card");
+  LOG_INF("C4", "Card power-off PASS: Library intent consumed by main root");
+  std::fflush(nullptr);
+  std::_Exit(0);
+}
 #endif

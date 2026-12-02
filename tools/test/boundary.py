@@ -114,7 +114,7 @@ def ui_source_errors(name, source):
         bare = TOKENS.sub(' ', code)
         # A caller-owned concrete window is a value-copy destination, never an
         # opaque handle. Pointer/other reference types remain forbidden.
-        bare = re.sub(r'([,(]\s*)(ConnectionView|LibraryWindow|QueryResult|CoverBitmap|AccountFormView|ReminderList|ReminderDue|StatsWidgetBatch|PersonalWidgetBatch|TimeWidgetBatch|BatteryWidgetValue|AchievementWidget|DustWidget|WordWidget|BuddyWidget|DeviceWidgetBatch|NextStopWidget|SeriesPlanView|SeriesFlowView|CatalogSources|DownloadChoices)\s*&(?=\s+out\s*\))', r'\1\2', bare)
+        bare = re.sub(r'([,(]\s*)(ConnectionView|LibraryWindow|QueryResult|CoverBitmap|AccountFormView|ReminderList|ReminderDue|StatsWidgetBatch|PersonalWidgetBatch|TimeWidgetBatch|BatteryWidgetValue|AchievementWidget|DustWidget|WordWidget|BuddyWidget|DeviceWidgetBatch|NextStopWidget|SeriesPlanView|SeriesFlowView|CatalogSources|DownloadChoices|ReaderToolsView)\s*&(?=\s+out\s*\))', r'\1\2', bare)
         # Large concrete immutable request values remain caller-owned during
         # dispatch; copying the 3 KiB filter onto a C3 task stack is unsafe.
         bare = re.sub(r'(\(\s*)const\s+(QueryRequest|SeriesFlowRequest|ReminderMutation|ReminderDue)\s*&(?=\s*[,\)])', r'\1\2', bare)
@@ -163,7 +163,7 @@ def private_product_symbols(root):
         else:
             private.update(re.findall(r'\b(?:class|struct)\s+(\w+)', code))
             private.update(re.findall(r'(?<![.>])\b(\w+)\s*\([^;{}]*\)\s*(?:const\s*)?(?:override\s*)?[;{]', code))
-    keywords = {'if', 'for', 'while', 'switch', 'catch', 'sizeof', 'alignof', 'decltype', 'static_assert', 'return', 'new', 'delete', 'noexcept'}
+    keywords = {'if', 'for', 'while', 'switch', 'catch', 'sizeof', 'alignof', 'decltype', 'static_assert', 'return', 'new', 'delete', 'noexcept', 'int', 'unsigned', 'char', 'bool', 'long', 'short', 'float', 'double', 'void'}
     return private - public - keywords
 
 

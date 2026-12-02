@@ -5,9 +5,12 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 set(GENERATED_I18N "${CMAKE_CURRENT_BINARY_DIR}/i18n")
 file(MAKE_DIRECTORY ${GENERATED_I18N})
+# Match this target's actual consumers. The all-source key/locale test lives in
+# language_cache; unrelated strings must not overflow this bounded date fixture.
 execute_process(
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/scripts/gen_i18n.py
-          ${REPO_ROOT}/lib/I18n/translations ${GENERATED_I18N}
+          ${REPO_ROOT}/lib/I18n/translations ${GENERATED_I18N} --strip-unused
+          --src-dirs ${REPO_ROOT}/lib/I18n ${CMAKE_CURRENT_SOURCE_DIR}
   WORKING_DIRECTORY ${REPO_ROOT}
   RESULT_VARIABLE I18N_RESULT
   OUTPUT_QUIET
@@ -30,4 +33,5 @@ target_compile_definitions(date_formatting PRIVATE SIMULATOR)
 target_compile_features(date_formatting PRIVATE cxx_std_20)
 target_compile_options(date_formatting PRIVATE -UNDEBUG)
 add_test(NAME date_formatting COMMAND ${Python3_EXECUTABLE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/integration_test.py $<TARGET_FILE:date_formatting> ${REPO_ROOT})
+  ${CMAKE_CURRENT_SOURCE_DIR}/integration_test.py $<TARGET_FILE:date_formatting> ${REPO_ROOT}
+  ${GENERATED_I18N}/I18nKeys.h)

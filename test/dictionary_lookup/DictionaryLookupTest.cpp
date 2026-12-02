@@ -270,3 +270,18 @@ TEST_F(DictionaryLookup, ReadErrorsAndCancellationDoNotBecomeFallbackHits) {
   EXPECT_FALSE(Dictionary::locate("שָׁלוֹם", callbacks).found);
 }
 }  // namespace
+
+TEST_F(DictionaryLookup, BookSelectionIsCheckedAndRecoveredAtomically) {
+  Dictionary::clearLookupDictPathOverride();
+  files["/cache/dictionary.bin"] = "/old";
+  EXPECT_TRUE(Dictionary::saveBookDictPath("/cache", "/new"));
+  EXPECT_EQ(Dictionary::readConfiguredDictPath("/cache"), "/new");
+  failSync = true;
+  EXPECT_FALSE(Dictionary::saveBookDictPath("/cache", "/broken"));
+  failSync = false;
+  EXPECT_EQ(Dictionary::readConfiguredDictPath("/cache"), "/new");
+  files["/cache/dictionary.bin.bak"] = "/recovered";
+  files["/cache/dictionary.bin"] = "torn";
+  EXPECT_EQ(Dictionary::readConfiguredDictPath("/cache"), "/recovered");
+  EXPECT_FALSE(files.count("/cache/dictionary.bin.bak"));
+}

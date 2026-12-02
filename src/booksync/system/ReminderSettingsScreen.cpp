@@ -14,10 +14,12 @@
 #include "activities/Activity.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/ui/reminders/Settings.h"
+#include "components/BookSyncPresentation.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 namespace booksync {
 namespace {
+namespace kit = BookSyncPresentation;
 constexpr StrId days[7] = {StrId::STR_REMINDER_MON, StrId::STR_REMINDER_TUE, StrId::STR_REMINDER_WED,
                            StrId::STR_REMINDER_THU, StrId::STR_REMINDER_FRI, StrId::STR_REMINDER_SAT,
                            StrId::STR_REMINDER_SUN};
@@ -34,11 +36,82 @@ class ReminderSettingsActivity final : public Activity {
   uint8_t focus = 0, dayPage = 0, timeField = 0;
   bool numbers = false, touching = false, upperCase = false;
   uint8_t touched = 255;
+  kit::Frame presentation() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  bool compactSurface() const {
+    if constexpr (!CROSSINK_APP_CAP_TOUCH) return false;
+    const auto f = presentation();
+    // The approved portrait rows need room above the footer. Retain the
+    // existing adaptive layout for a short, rotated viewport.
+    if (f.area.height < f.unit(650)) return false;
+    return model.screen() == ReminderScreen::List || model.screen() == ReminderScreen::Interval ||
+           (model.screen() == ReminderScreen::Editor && model.draft().editable &&
+            model.draft().draftMutation.fields.kind == ReminderKind::Interval);
+  }
+  const char* compactTitle() const {
+    return model.screen() == ReminderScreen::List       ? tr(STR_REMINDERS)
+           : model.screen() == ReminderScreen::Interval ? tr(STR_REMINDER_INTERVAL)
+                                                        : tr(STR_REMINDER_EYE_NAME);
+  }
+  int compactTitleTop() const { return presentation().content().y + presentation().unit(10); }
+  int compactRowsTop() const {
+    const auto f = presentation();
+    const auto* title = compactTitle();
+    int y =
+        compactTitleTop() + kit::paragraphHeight(renderer, f, f.content().width, title, kit::Type::Title) + f.unit(18);
+    if (model.screen() == ReminderScreen::Interval)
+      y += kit::paragraphHeight(renderer, f, f.content().width, tr(STR_REMINDER_WHILE_READING)) + f.unit(22);
+    if (model.screen() == ReminderScreen::List && model.memo().storage == ReminderStorage::Recovered)
+      y += kit::paragraphHeight(renderer, f, f.content().width, tr(STR_REMINDER_RECOVERED)) + f.unit(14);
+    return y;
+  }
+  int compactClockHeight() const {
+    const auto f = presentation();
+    return model.memo().clockKnown
+               ? 0
+               : kit::paragraphHeight(renderer, f, f.content().width, tr(STR_REMINDER_CLOCK_HELP)) + f.unit(14);
+  }
+  int compactActionsTop() const {
+    const auto f = presentation();
+    const auto c = f.content();
+    int y = compactRowsTop();
+    if (model.screen() == ReminderScreen::Interval) {
+      y += f.unit(260);
+    } else if (model.screen() == ReminderScreen::Editor) {
+      y += f.unit(138) + kit::paragraphHeight(renderer, f, c.width, tr(STR_REMINDER_INTERVAL_HELP), kit::Type::Caption);
+      if (model.error() != ReminderStatus::Saved && model.error() != ReminderStatus::Pending)
+        y += kit::paragraphHeight(renderer, f, c.width, tr(STR_REMINDER_SAVE_ERROR)) + f.unit(8);
+    } else if (model.memo().storage == ReminderStorage::Unreadable) {
+      y += kit::paragraphHeight(renderer, f, c.width, tr(STR_REMINDER_UNREADABLE)) +
+           kit::paragraphHeight(renderer, f, c.width, tr(STR_REMINDER_DATA_KEPT));
+    } else {
+      const unsigned remaining = model.memo().count - model.page() * 4;
+      y += f.unit(74) * static_cast<int>(remaining < 4 ? remaining : 4) + compactClockHeight() + f.unit(8);
+      if (!model.timeCount())
+        y += kit::paragraphHeight(renderer, f, c.width, tr(STR_REMINDER_EMPTY)) +
+             kit::paragraphHeight(renderer, f, c.width, tr(STR_REMINDER_EMPTY_HELP));
+      else
+        y += f.unit(model.pages() > 1 ? 48 : 24);
+    }
+    return y + f.unit(22);
+  }
+  Region connectRegion() const {
+    auto r = footer(0);
+    r.y -= compactSurface() ? presentation().unit(64) : 48;
+    return r;
+  }
   Region safe() const {
     const auto r = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
     return {r.x, r.y, r.width, r.height};
   }
   Region row(unsigned i) const {
+    if (compactSurface()) {
+      const auto f = presentation();
+      const auto c = f.content();
+      const bool list = model.screen() == ReminderScreen::List;
+      return {c.x,
+              compactRowsTop() + static_cast<int>(i) * f.unit(list ? 74 : 65) + (list && i ? compactClockHeight() : 0),
+              c.width, f.unit(list ? 74 : 65)};
+    }
     auto r = safe();
     int top = 58, height = 48;
     if (model.screen() == ReminderScreen::List) {
@@ -54,6 +127,16 @@ class ReminderSettingsActivity final : public Activity {
     return {r.x + 12, r.y + top + static_cast<int>(i) * height, r.w - 24, height - 4};
   }
   Region footer(unsigned i, unsigned count = 1) const {
+    if (compactSurface()) {
+      const auto f = presentation();
+      int y = compactActionsTop();
+      if (model.screen() == ReminderScreen::List && !model.memo().clockKnown &&
+          model.memo().storage != ReminderStorage::Unreadable)
+        y += f.unit(64);
+      const auto layout = f.actions(y, count, count == 1);
+      const auto r = layout.buttons[i];
+      return {r.x, r.y, r.width, r.height};
+    }
     auto r = safe();
     const int width = (r.w - 24) / static_cast<int>(count);
     return {r.x + 12 + static_cast<int>(i) * width, r.y + r.h - 52, width - 4, 44};
@@ -324,8 +407,7 @@ class ReminderSettingsActivity final : public Activity {
         } else
           for (unsigned i = 0; i < 3; ++i)
             if (footer(i, 3).contains(x, y) && focusValid(4 + i)) return 4 + i;
-        auto connect = footer(0);
-        connect.y -= 48;
+        const auto connect = connectRegion();
         if (!model.memo().clockKnown && connect.contains(x, y)) return 7;
       }
       return 255;
@@ -465,7 +547,7 @@ class ReminderSettingsActivity final : public Activity {
       prepareScene(9);
       if constexpr (!CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
         static constexpr unsigned keys[] = {30, 32, 34, 37, 39};
-        const char* labels[] = {tr(STR_REMINDER_BACKSPACE), tr(STR_REMINDER_NUMBERS), tr(STR_REMINDER_SPACE),
+        const char* labels[] = {tr(STR_REMINDER_BACKSPACE), tr(STR_REMINDER_NUMBERS), tr(STR_ACCOUNT_SPACE),
                                 tr(STR_DONE), tr(STR_REMINDER_CASE)};
         int right = safe().x;
         for (unsigned i = 0; i < 5; ++i) {
@@ -577,7 +659,9 @@ class ReminderSettingsActivity final : public Activity {
       }
       touching = false;
       const auto r = safe();
-      if (x < r.x + 100 && y < r.y + 42) {
+      const auto back = presentation().back();
+      if ((compactSurface() && x >= back.x && x < back.x + back.width && y >= back.y && y < back.y + back.height) ||
+          (!compactSurface() && x < r.x + 100 && y < r.y + 42)) {
         model.backReminders();
         focus = 0;
         requestUpdate();
@@ -586,11 +670,140 @@ class ReminderSettingsActivity final : public Activity {
       touching = false;
     if (!model.live()) finish();
   }
+  void compactOption(Region r, const char* label, bool selected, bool enabled = true, bool primary = true) const {
+    const auto f = presentation();
+    const Rect b{r.x, r.y, r.w, r.h};
+    const char* labels[] = {label};
+    TouchActionButtons::Layout layout;
+    layout.container = b;
+    layout.buttons[0] = b;
+    layout.count = 1;
+    if (!enabled) renderer.fillRectDither(r.x, r.y, r.w, r.h, Color::LightGray);
+    kit::drawActions(renderer, f, layout, labels, primary && enabled ? 0 : -1, selected && enabled ? 0 : -1);
+  }
+  // Keep compact drawing out of the already bounded legacy editor frame.
+  // The caller lends its one message scratch; no second buffer is needed.
+  __attribute__((noinline)) void paintCompact(char* text, size_t size) const {
+    const auto f = presentation();
+    const auto c = f.content();
+    const bool list = model.screen() == ReminderScreen::List;
+    const char* title = compactTitle();
+    kit::header(renderer, f, tr(STR_SETTINGS_TITLE));
+    kit::paragraph(renderer, f, Rect{c.x, compactTitleTop(), c.width, f.unit(80)}, title, kit::Type::Title);
+    const auto paragraph = [&](int y, const char* value, kit::Type type = kit::Type::Body) {
+      const int height = kit::paragraphHeight(renderer, f, c.width, value, type);
+      kit::paragraph(renderer, f, Rect{c.x, y, c.width, height}, value, type);
+      return y + height;
+    };
+    if (model.screen() == ReminderScreen::Interval) {
+      paragraph(
+          compactRowsTop() - kit::paragraphHeight(renderer, f, c.width, tr(STR_REMINDER_WHILE_READING)) - f.unit(22),
+          tr(STR_REMINDER_WHILE_READING));
+      constexpr uint8_t values[4] = {20, 30, 45, 60};
+      for (unsigned i = 0; i < 4; ++i) {
+        const auto a = row(i);
+        std::snprintf(text, size, tr(STR_REMINDER_MINUTES_FORMAT), unsigned(values[i]));
+        kit::row(renderer, f, Rect{a.x, a.y, a.w, a.h}, text,
+                 model.draft().child.intervalMinutes == values[i] ? tr(STR_SELECTED) : "", focus == i);
+      }
+      compactOption(footer(0), tr(STR_DONE), focus == 4);
+    } else if (!list) {
+      const auto& d = model.draft().draftMutation.fields;
+      auto a = row(0);
+      kit::row(renderer, f, Rect{a.x, a.y, a.w, a.h}, tr(STR_REMINDER),
+               d.enabled ? tr(STR_REMINDER_ON) : tr(STR_REMINDER_OFF), focus == 0);
+      a = row(1);
+      std::snprintf(text, size, tr(STR_REMINDER_MINUTES_FORMAT), unsigned(d.intervalMinutes));
+      kit::row(renderer, f, Rect{a.x, a.y, a.w, a.h}, tr(STR_REMINDER_INTERVAL), text, focus == 1, true);
+      int y = paragraph(row(2).y + f.unit(8), tr(STR_REMINDER_INTERVAL_HELP), kit::Type::Caption);
+      if (model.error() != ReminderStatus::Saved && model.error() != ReminderStatus::Pending)
+        paragraph(y + f.unit(8), tr(STR_REMINDER_SAVE_ERROR));
+      compactOption(footer(0), tr(STR_REMINDER_SAVE), focus == 2);
+    } else if (model.memo().storage == ReminderStorage::Unreadable) {
+      int y = paragraph(compactRowsTop(), tr(STR_REMINDER_UNREADABLE));
+      paragraph(y, tr(STR_REMINDER_DATA_KEPT));
+      compactOption(footer(0, 2), tr(STR_BACK), focus == 0);
+      compactOption(footer(1, 2), tr(STR_RETRY), focus == 1, true, false);
+    } else {
+      if (model.memo().storage == ReminderStorage::Recovered)
+        paragraph(
+            compactRowsTop() - kit::paragraphHeight(renderer, f, c.width, tr(STR_REMINDER_RECOVERED)) - f.unit(14),
+            tr(STR_REMINDER_RECOVERED));
+      for (unsigned i = 0; i < 4; ++i) {
+        const unsigned index = model.page() * 4 + i;
+        if (index >= model.memo().count) break;
+        const auto& value = model.memo().rows[index];
+        const auto a = row(i);
+        const char* label = value.fields.kind == ReminderKind::Interval ? tr(STR_REMINDER_EYE_NAME) : value.timeLabel;
+        if constexpr (CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
+          std::snprintf(text, size, tr(STR_REMINDER_NUMBERED_FORMAT), index + 1, label);
+          label = text;
+        }
+        // Two-line row shares its full hit region; detail is clipped to that row.
+        kit::row(renderer, f, Rect{a.x, a.y, a.w, a.h}, "", "", focus == i, true);
+        const int valueWidth = f.unit(80);
+        kit::text(renderer, f, Rect{a.x + f.unit(10), a.y + f.unit(8), a.w - valueWidth - f.unit(20), f.unit(26)},
+                  label, kit::Type::Label);
+        kit::text(renderer, f,
+                  Rect{a.x + a.w - valueWidth, a.y + (a.h - f.unit(26)) / 2, valueWidth - f.unit(24), f.unit(26)},
+                  value.fields.enabled ? tr(STR_REMINDER_ON) : tr(STR_REMINDER_OFF), kit::Type::Value);
+        if (value.fields.kind == ReminderKind::Interval)
+          std::snprintf(text, size, tr(STR_REMINDER_EYE_SUBTITLE_FORMAT), unsigned(value.fields.intervalMinutes));
+        else
+          std::snprintf(text, size, tr(STR_REMINDER_ROW_FORMAT), value.daysLabel,
+                        !model.memo().clockKnown  ? tr(STR_REMINDER_WAITING)
+                        : value.fields.message[0] ? value.fields.message
+                                                  : tr(STR_REMINDER_DEFAULT));
+        if (value.fields.kind == ReminderKind::Interval && !model.memo().clockKnown)
+          std::snprintf(text, size, "%s", tr(STR_REMINDER_EYE_CLOCK_HELP));
+        if (value.source != ReminderSource::Local)
+          std::snprintf(text, size, "%s · %s · %s", value.daysLabel, value.sourceLabel,
+                        tr(STR_REMINDER_READONLY_BADGE));
+        kit::paragraph(renderer, f, Rect{a.x + f.unit(10), a.y + f.unit(34), a.w - f.unit(20), a.h - f.unit(38)}, text,
+                       kit::Type::Caption);
+      }
+      if (!model.memo().clockKnown) paragraph(row(0).y + row(0).h + f.unit(8), tr(STR_REMINDER_CLOCK_HELP));
+      const unsigned remaining = model.memo().count - model.page() * 4;
+      int y = compactRowsTop() + f.unit(74) * static_cast<int>(remaining < 4 ? remaining : 4) + compactClockHeight() +
+              f.unit(8);
+      if (!model.timeCount()) {
+        y = paragraph(y, tr(STR_REMINDER_EMPTY));
+        paragraph(y, tr(STR_REMINDER_EMPTY_HELP));
+      } else {
+        if (model.pages() > 1) {
+          const unsigned first = model.page() * 4,
+                         stop = first + 4 < model.memo().count ? first + 4 : model.memo().count;
+          std::snprintf(text, size, tr(STR_REMINDER_PAGING_FORMAT), first ? first : 1, stop - 1,
+                        unsigned(model.timeCount()));
+          y = paragraph(y, text, kit::Type::Caption);
+        }
+        std::snprintf(text, size, tr(STR_REMINDER_COUNT_FORMAT), unsigned(model.timeCount()));
+        paragraph(y, model.timeCount() == 8 ? tr(STR_REMINDER_FULL) : text, kit::Type::Caption);
+      }
+      if (model.pages() == 1)
+        compactOption(footer(0), tr(STR_REMINDER_ADD), focus == 4, focusValid(4), model.memo().clockKnown);
+      else {
+        compactOption(footer(0, 3), tr(STR_REMINDER_ADD), focus == 4, focusValid(4));
+        compactOption(footer(1, 3), tr(STR_HOME_PREV), focus == 5, focusValid(5), false);
+        compactOption(footer(2, 3), tr(STR_HOME_NEXT), focus == 6, focusValid(6), false);
+      }
+      if (!model.memo().clockKnown) compactOption(connectRegion(), tr(STR_REMINDER_CONNECT), focus == 7);
+    }
+    kit::footer(renderer, f, title, mappedInput.hasTouch() ? nullptr : tr(STR_SERIES_BUTTON_HINT));
+  }
   void render(RenderLock&&) override {
     // Memo-only paint. No Library requests, storage, JSON, clocks or networking.
     renderer.clearScreen();
     const auto r = safe();
     const auto screen = model.screen();
+    // One maximum-size UTF-8 message plus bounded day/source labels, reused
+    // by both presentation paths. Separate branch arrays inflated the S3 frame.
+    char text[384]{};
+    if (compactSurface()) {
+      paintCompact(text, sizeof(text));
+      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+      return;
+    }
     renderer.drawText(UI_10_FONT_ID, r.x + 12, r.y + 8, tr(STR_BACK));
     const auto& d = model.draft().draftMutation.fields;
     const bool interval = d.kind == ReminderKind::Interval;
@@ -606,8 +819,6 @@ class ReminderSettingsActivity final : public Activity {
     if (screen == ReminderScreen::Delete) title = StrId::STR_REMINDER_DELETE_TITLE;
     if (screen == ReminderScreen::Saving) title = StrId::STR_REMINDER_SAVING;
     renderer.drawText(BITTER_14_FONT_ID, r.x + 12, r.y + 30, I18N.get(title));
-    // Message (240 UTF-8 bytes) plus bounded day/source labels.
-    char text[384]{};
     if (screen == ReminderScreen::List) {
       if (model.memo().storage == ReminderStorage::Unreadable) {
         int y = r.y + 100;
@@ -828,7 +1039,7 @@ class ReminderSettingsActivity final : public Activity {
           else if (i == 32)
             caption = numbers ? tr(STR_REMINDER_LETTERS) : tr(STR_REMINDER_NUMBERS);
           else if (i == 34)
-            caption = tr(STR_REMINDER_SPACE);
+            caption = tr(STR_ACCOUNT_SPACE);
           else if (i == 37)
             caption = tr(STR_DONE);
           else if (i == 39)

@@ -18,6 +18,7 @@
 #include "Upgrade.h"
 #include "Worker.h"
 #include "activities/RenderLock.h"
+#include "activities/Activity.h"
 #include "booksync/reader/Bridge.h"
 #include "booksync/services/Account.h"
 #include "booksync/services/LocalLibrary.h"
@@ -71,7 +72,7 @@ SyncContext context() {
   state.selected = selected != 0;
   state.credentials = value.syncReady;
   state.activated = retainedUpgradeReady();
-  state.reading = networkAdmission().isReading();
+  state.reading = networkAdmission().isReading() || activityManager.requiresExclusiveStorageLoop();
   state.wifi = HalSyncNetwork::connected();
   return state;
 }

@@ -77,6 +77,15 @@ def main():
             frames.append(path.read_text())
     out.mkdir(parents=True, exist_ok=True)
     (out / 'reading-stack-usage.txt').write_text(''.join(frames))
+    controls_frames = []
+    for name in ('SettingsControls', 'SettingsSecurity', 'CardControls', 'FontAssets', 'ReaderTools'):
+        paths = list((build / 'src/booksync/services').glob(name + '*.su'))
+        if not paths:
+            raise SystemExit(f'missing C4 controls stack evidence: {name}')
+        for path in paths:
+            controls_frames.append(path.read_text())
+    (out / 'controls-stack-usage.txt').write_text(''.join(controls_frames))
+
     reminder_frames = []
     for area, name in (('services', 'Reminders'), ('services', 'RemindersFacade'),
                        ('storage', 'RemindersStore'), ('system', 'RemindersRuntime'),

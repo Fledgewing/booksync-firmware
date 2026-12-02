@@ -380,7 +380,8 @@ bool MappedInputManager::isHomeButtonLockedInReader() const {
 void MappedInputManager::rememberTouchHeldTime() const {
   touchHeldOverrideValid = true;
 #ifdef SIMULATOR
-  // Injected mapped touches bypass HalGPIO, so their duration lives here.
+  // Injected contacts live in the mapped input adapter, not the HAL's touch
+  // state. Preserve their actual duration just like a physical release.
   if (simulatorTouch.releasedThisFrame)
     touchHeldOverrideMs = millis() - simulatorTouch.startedAt;
   else

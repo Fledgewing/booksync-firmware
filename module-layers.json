@@ -5093,7 +5093,7 @@
     },
     "scripts/booksync_font_subset.py": {
       "includes": [],
-      "rationale": "Build-owned copy-table scanner and missing-glyph guard for every supported UI language and symbol. Generates/checks the explicit font inventory; never imported by product UI or invoked during painting.",
+      "rationale": "Shared #130 pure style compatibility header or copy-derived font coverage generator; no guard exemption.",
       "role": "retained-build-input"
     },
     "scripts/booksync_version.py": {
@@ -6455,6 +6455,9 @@
         "booksync/system/RecoveryRuntime.h",
         "booksync/system/RecoveryScreen.h",
         "booksync/system/ReminderPresenter.h",
+        "booksync/system/SettingsControlScreen.h",
+        "booksync/system/SettingsSecurityRuntime.h",
+        "booksync/system/SettingsSecurityScreen.h",
         "boot_sleep/SleepActivity.h",
         "components/TouchRegistry.h",
         "components/UITheme.h",
@@ -8271,6 +8274,7 @@
         "array",
         "atomic",
         "booksync/reader/Bridge.h",
+        "booksync/system/ReaderToolsScreen.h",
         "components/OptionPopup.h",
         "freertos/FreeRTOS.h",
         "freertos/task.h",
@@ -9277,6 +9281,7 @@
         "activities/Activity.h",
         "activities/reader/ReaderPinchGesture.h",
         "booksync/reader/Bridge.h",
+        "booksync/system/ReaderToolsScreen.h",
         "components/OptionPopup.h",
         "optional",
         "vector"
@@ -10678,122 +10683,265 @@
       ]
     },
     "src/booksync/interface/AccountView.h": {
+      "includes": [
+        "array",
+        "booksync/interface/Commands.h",
+        "booksync/interface/Delivery.h"
+      ],
       "rationale": "F37a service picker and F37b approved account flow: Library-only values/intents; foreground render host owns bounded entry and QR workspace; no paint-time service calls.",
       "role": "interface"
     },
     "src/booksync/interface/Achievements.h": {
+      "includes": [
+        "Delivery.h",
+        "array",
+        "booksync/interface/TimeWidgets.h"
+      ],
       "rationale": "F40w bounded saved account achievement projection only; no protocol, storage, network or native reader access.",
       "role": "interface"
     },
     "src/booksync/interface/BatteryWidget.h": {
+      "includes": [
+        "booksync/interface/StatsWidgets.h"
+      ],
       "rationale": "Bounded Library-facing measured battery publication and approved card.",
       "role": "interface"
     },
     "src/booksync/interface/Buddy.h": {
+      "includes": [
+        "booksync/interface/StatsWidgets.h"
+      ],
       "rationale": "Approved F40w Reading buddy: fixed native-today projection and pure bounded geometry through Library.",
       "role": "interface"
     },
     "src/booksync/interface/Capabilities.h": {
+      "includes": [
+        "booksync/interface/Reminders.h"
+      ],
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
       "role": "interface"
     },
     "src/booksync/interface/CatalogView.h": {
+      "includes": [
+        "Models.h"
+      ],
       "rationale": "F36a approved compact Library/list projection and foreground navigation. Public bounded values/intents only in UI; composition root owns the activity, mapped input, cached painting and optional S3 thumbnails. No transport or competing writer.",
       "role": "interface"
     },
     "src/booksync/interface/Clock.h": {
+      "includes": [
+        "cstdint"
+      ],
       "rationale": "R1 immutable wall-clock provenance published through Library on the main loop. No UI, network callback presentation, storage, timer task or expiry-floor inference.",
       "role": "interface"
     },
     "src/booksync/interface/CollectionWidgets.h": {
+      "includes": [
+        "array",
+        "booksync/interface/Identity.h"
+      ],
       "rationale": "F40w bounded neutral Library counts/storage and saved-list identities, with explicit unknown/zero/scope/age values; no wire identifiers, rules, transport or mutable handles.",
       "role": "interface"
     },
     "src/booksync/interface/Commands.h": {
+      "includes": [
+        "cstdint"
+      ],
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
       "role": "interface"
     },
     "src/booksync/interface/ContinueValues.h": {
+      "includes": [
+        "array",
+        "cstdint"
+      ],
       "rationale": "F40w Continue reading: bounded F39 projection and pure drawing port; Library owns the page batch, no transport, storage or allocation during paint.",
       "role": "interface"
     },
     "src/booksync/interface/Covers.h": {
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter. Bounded concrete bitmap and process-lifetime numeric reference only; tile capacity uses equivalent division of positive constants, with no pointer/reference or opaque handle.",
-      "role": "interface"
+      "role": "interface",
+      "includes": [
+        "array",
+        "cstdint"
+      ]
     },
     "src/booksync/interface/Delivery.h": {
+      "includes": [
+        "cstdint"
+      ],
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles.",
       "role": "interface"
     },
     "src/booksync/interface/Device.h": {
+      "includes": [
+        "Commands.h"
+      ],
       "rationale": "F40w Library-facing cached device values and bounded main-loop command bridge over existing native controls; explicit unknown/support flags, absolute revision-checked targets, no paint I/O or second sync writer.",
       "role": "interface"
     },
     "src/booksync/interface/DeviceWidgets.h": {
+      "includes": [
+        "array",
+        "booksync/interface/Delivery.h",
+        "booksync/interface/Device.h",
+        "booksync/interface/TimeWidgets.h"
+      ],
       "rationale": "F40w approved Light/Quick controls: bounded Library projection, pure geometry, native absolute targets and isolated source states; no hardware client or I/O in UI.",
       "role": "interface"
     },
     "src/booksync/interface/Downloads.h": {
+      "includes": [
+        "cstdint"
+      ],
       "rationale": "F23 verified resumable single-worker downloads: immutable public status, neutral selection/source, F11 admission and durable same-path staging; protocol resolution stays private to the adapter.",
       "role": "interface"
     },
     "src/booksync/interface/Dust.h": {
+      "includes": [
+        "booksync/interface/Models.h",
+        "booksync/interface/TimeWidgets.h"
+      ],
       "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
       "role": "interface"
     },
     "src/booksync/interface/HomeLayout.h": {
+      "includes": [
+        "booksync/interface/Models.h",
+        "booksync/interface/StatsWidgets.h",
+        "booksync/interface/WidgetBuild.h"
+      ],
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O.",
       "role": "interface"
     },
     "src/booksync/interface/Identity.h": {
+      "includes": [
+        "cstdint"
+      ],
       "rationale": "F40w Library/Lists compact main and optional drawing over the single immutable Library publication; neutral identities, no source selection, acquisition or allocation during paint.",
       "role": "interface"
     },
     "src/booksync/interface/LayoutEdit.h": {
+      "includes": [
+        "booksync/interface/HomeLayout.h"
+      ],
       "rationale": "F35a bounded Home add/remove/reset: public revision-checked intents; worker streaming edits; UI consumes Library only. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O.",
       "role": "interface"
     },
     "src/booksync/interface/Library.h": {
+      "includes": [
+        "Capabilities.h",
+        "Commands.h",
+        "Models.h",
+        "booksync/interface/AccountForm.h",
+        "booksync/interface/AccountView.h",
+        "booksync/interface/Achievements.h",
+        "booksync/interface/BatteryWidget.h",
+        "booksync/interface/Buddy.h",
+        "booksync/interface/CardControls.h",
+        "booksync/interface/CatalogView.h",
+        "booksync/interface/Clock.h",
+        "booksync/interface/Connections.h",
+        "booksync/interface/Covers.h",
+        "booksync/interface/Device.h",
+        "booksync/interface/DeviceWidgets.h",
+        "booksync/interface/Downloads.h",
+        "booksync/interface/Dust.h",
+        "booksync/interface/FontAssets.h",
+        "booksync/interface/HomeLayout.h",
+        "booksync/interface/LayoutEdit.h",
+        "booksync/interface/NextStop.h",
+        "booksync/interface/PersonalWidgets.h",
+        "booksync/interface/Queries.h",
+        "booksync/interface/ReaderTools.h",
+        "booksync/interface/Reminders.h",
+        "booksync/interface/Series.h",
+        "booksync/interface/SeriesFlow.h",
+        "booksync/interface/SettingsControls.h",
+        "booksync/interface/SettingsSecurity.h",
+        "booksync/interface/Sleep.h",
+        "booksync/interface/StatsWidgets.h",
+        "booksync/interface/SyncWidget.h",
+        "booksync/interface/TimeWidgets.h",
+        "booksync/interface/Word.h"
+      ],
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
       "role": "interface"
     },
     "src/booksync/interface/Models.h": {
+      "includes": [
+        "array",
+        "booksync/interface/CollectionWidgets.h",
+        "booksync/interface/ContinueValues.h",
+        "booksync/interface/Identity.h",
+        "cstdint"
+      ],
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded.",
       "role": "interface"
     },
     "src/booksync/interface/NextStop.h": {
+      "includes": [
+        "array",
+        "cstdint"
+      ],
       "rationale": "Concrete cached native chapter route; no reader handles, acquisition or server fields.",
       "role": "interface"
     },
     "src/booksync/interface/PersonalWidgets.h": {
+      "includes": [
+        "Models.h"
+      ],
       "rationale": "F40w production personal prerequisite: bounded original-native saved passage source and cached Library publication; exact identities, frozen generation, full row/byte budgets, no paint I/O or second writer.",
       "role": "interface"
     },
     "src/booksync/interface/Queries.h": {
+      "includes": [
+        "Models.h"
+      ],
       "rationale": "F22 immutable bounded neutral filter requests and projection values; no worker, store, transport or mutable handles.",
       "role": "interface"
     },
     "src/booksync/interface/Reminders.h": {
+      "includes": [
+        "cstdint"
+      ],
       "rationale": "R1 bounded local reminder values, worker scheduling and validated atomic publication; no adapter, network or UI dependency. Fixed service and record scratch enforce C3 budgets. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
       "role": "interface"
     },
     "src/booksync/interface/Series.h": {
+      "includes": [
+        "booksync/interface/Queries.h"
+      ],
       "rationale": "F36c immutable bounded Series request/member/preview values; no service, store or mutable handles.",
       "role": "interface"
     },
     "src/booksync/interface/SeriesDownloads.h": {
+      "includes": [
+        "booksync/interface/Downloads.h",
+        "booksync/interface/Series.h"
+      ],
       "rationale": "F36c immutable bounded queue rows/status; no mutable jobs, paths or worker handles exposed to UI.",
       "role": "interface"
     },
     "src/booksync/interface/SeriesFlow.h": {
+      "includes": [
+        "booksync/interface/Delivery.h",
+        "booksync/interface/SeriesDownloads.h"
+      ],
       "rationale": "F36c immutable scoped download flow and bounded opaque choices; descriptors and acquisition locators remain worker-private.",
       "role": "interface"
     },
     "src/booksync/interface/Sleep.h": {
+      "includes": [
+        "cstdint"
+      ],
       "rationale": "F42 bounded main-loop sleep pass, immutable Library-only cached presentation and safe ownership retirement; no transport, extra framebuffer or new artwork.",
       "role": "interface"
     },
     "src/booksync/interface/StatsWidgets.h": {
+      "includes": [
+        "Models.h"
+      ],
       "rationale": "F40w compact week/streak projections and immutable Home batch values; bounded worker-only F39 history, pure UI geometry, no transport or new writer.",
       "role": "interface"
     },
@@ -10803,18 +10951,30 @@
       "role": "interface"
     },
     "src/booksync/interface/SyncWidget.h": {
+      "includes": [
+        "booksync/interface/Delivery.h",
+        "booksync/interface/TimeWidgets.h"
+      ],
       "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
       "role": "interface"
     },
     "src/booksync/interface/TimeWidgets.h": {
+      "includes": [
+        "booksync/interface/Clock.h"
+      ],
       "rationale": "F40w Clock/Moon: bounded known-clock projections and geometry-only rendering; one visible-page batch, explicit states, no paint I/O or X3 activation.",
       "role": "interface"
     },
     "src/booksync/interface/WidgetBuild.h": {
+      "includes": [],
       "rationale": "Compile-time per-profile Home widget availability; shared registry gates Library-facing editor and projections without I/O or runtime allocation.",
       "role": "interface"
     },
     "src/booksync/interface/Word.h": {
+      "includes": [
+        "array",
+        "booksync/interface/StatsWidgets.h"
+      ],
       "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
       "role": "interface"
     },
@@ -11463,10 +11623,18 @@
       ]
     },
     "src/booksync/services/Account.h": {
+      "includes": [
+        "booksync/interface/Delivery.h",
+        "booksync/services/AuthAdapter.h"
+      ],
       "rationale": "F15 server-neutral worker account state, bounded secret capture and typed auth contract; no UI, transport or persistence.",
       "role": "services"
     },
     "src/booksync/services/AchievementSummary.h": {
+      "includes": [
+        "array",
+        "cstdint"
+      ],
       "rationale": "F40w normalized saved account award facts; explicit absent, zero, off, unsupported and failed states with no protocol or transport access.",
       "role": "services"
     },
@@ -11480,38 +11648,86 @@
       ]
     },
     "src/booksync/services/Battery.cpp": {
+      "includes": [
+        "Battery.h",
+        "cmath",
+        "cstdio",
+        "cstring"
+      ],
       "rationale": "Pooled measured native rates; charging, unknown-clock and history gaps are excluded.",
       "role": "services"
     },
     "src/booksync/services/Battery.h": {
+      "includes": [
+        "cstddef",
+        "cstdint"
+      ],
       "rationale": "Hardware-free bounded native battery measurements and evidence thresholds.",
       "role": "services"
     },
     "src/booksync/services/BatteryCapture.cpp": {
+      "includes": [
+        "BatteryCapture.h",
+        "cstdio"
+      ],
       "rationale": "Retry exact unacknowledged measurement and break unavailable intervals.",
       "role": "services"
     },
     "src/booksync/services/BatteryCapture.h": {
+      "includes": [
+        "Battery.h",
+        "string_view"
+      ],
       "rationale": "Bounded single-producer transition capture; no native reader timer or paint dependency.",
       "role": "services"
     },
     "src/booksync/services/BatteryWorker.cpp": {
+      "includes": [
+        "BatteryCapture.h",
+        "BatteryWorker.h",
+        "Logging.h",
+        "algorithm",
+        "cmath",
+        "ctime"
+      ],
       "rationale": "Bounded Library-facing measured battery publication and approved card.",
       "role": "services"
     },
     "src/booksync/services/BatteryWorker.h": {
+      "includes": [
+        "Clock.h",
+        "array",
+        "booksync/storage/BatteryJournal.h",
+        "optional",
+        "widgets/Battery.h"
+      ],
       "rationale": "Bounded Library-facing measured battery publication and approved card.",
       "role": "services"
     },
     "src/booksync/services/CatalogJobs.cpp": {
+      "includes": [
+        "CatalogJobs.h",
+        "Logging.h",
+        "limits"
+      ],
       "rationale": "F21 scoped catalog generations and refresh leases; worker-only F16 streaming through F11 admission into F13 snapshots, with F12 presentation retirement kept independent.",
       "role": "services"
     },
     "src/booksync/services/CatalogJobs.h": {
+      "includes": [
+        "CatalogSource.h",
+        "Delivery.h",
+        "booksync/storage/ProjectionStore.h",
+        "booksync/system/Admission.h"
+      ],
       "rationale": "F21 scoped catalog generations and refresh leases; worker-only F16 streaming through F11 admission into F13 snapshots, with F12 presentation retirement kept independent.",
       "role": "services"
     },
     "src/booksync/services/CatalogSource.cpp": {
+      "includes": [
+        "CatalogSource.h",
+        "Logging.h"
+      ],
       "rationale": "F16 neutral bounded catalog cursor and explicit scoped binding bridge into F13; no protocol, transport, UI or invented file identity.",
       "role": "services"
     },
@@ -11524,34 +11740,70 @@
       "role": "services"
     },
     "src/booksync/services/Clock.cpp": {
+      "includes": [
+        "Clock.h"
+      ],
       "rationale": "F40w prerequisite: validate known-clock civil and UTC values outside paint; pure fixed-size projection with no storage, transport or native settings dependencies.",
       "role": "services"
     },
     "src/booksync/services/Clock.h": {
+      "includes": [
+        "booksync/interface/Clock.h"
+      ],
       "rationale": "F40w prerequisite: validate known-clock civil and UTC values outside paint; pure fixed-size projection with no storage, transport or native settings dependencies.",
       "role": "services"
     },
     "src/booksync/services/CopyJobs.cpp": {
+      "includes": [
+        "CopyJobs.h",
+        "Logging.h",
+        "cstring"
+      ],
       "rationale": "F24 bounded neutral copy classification uses scoped F08/F18 evidence and the single F23 worker/journal for verified replacement, recovery and durable identity linking; no UI or adapter dependency.",
       "role": "services"
     },
     "src/booksync/services/CopyJobs.h": {
+      "includes": [
+        "DownloadJobs.h"
+      ],
       "rationale": "F24 bounded neutral copy classification uses scoped F08/F18 evidence and the single F23 worker/journal for verified replacement, recovery and durable identity linking; no UI or adapter dependency.",
       "role": "services"
     },
     "src/booksync/services/CoverDecode.cpp": {
+      "includes": [
+        "CoverDecode.h",
+        "Logging.h",
+        "algorithm"
+      ],
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
       "role": "services"
     },
     "src/booksync/services/CoverDecode.h": {
+      "includes": [
+        "HalStorage.h",
+        "JPEGDEC.h",
+        "booksync/interface/Covers.h"
+      ],
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
       "role": "services"
     },
     "src/booksync/services/CoverJobs.cpp": {
+      "includes": [
+        "CoverJobs.h",
+        "Logging.h",
+        "cstring",
+        "limits"
+      ],
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
       "role": "services"
     },
     "src/booksync/services/CoverJobs.h": {
+      "includes": [
+        "CoverDecode.h",
+        "CoverSource.h",
+        "Delivery.h",
+        "booksync/system/Admission.h"
+      ],
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
       "role": "services"
     },
@@ -11565,94 +11817,211 @@
       "role": "services"
     },
     "src/booksync/services/CoverSource.h": {
+      "includes": [
+        "array",
+        "cstddef",
+        "cstdint"
+      ],
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
       "role": "services"
     },
     "src/booksync/services/Delivery.cpp": {
+      "includes": [
+        "Delivery.h",
+        "limits"
+      ],
       "rationale": "F12 main-loop presentation policy and allocation-free one-shot delivery; public immutable ticket only, no UI, stores, protocol or transport.",
       "role": "services"
     },
     "src/booksync/services/Delivery.h": {
+      "includes": [
+        "booksync/interface/Delivery.h"
+      ],
       "rationale": "F12 main-loop presentation policy and allocation-free one-shot delivery; public immutable ticket only, no UI, stores, protocol or transport.",
       "role": "services"
     },
     "src/booksync/services/DeviceBridge.cpp": {
+      "includes": [
+        "DeviceBridge.h",
+        "Logging.h"
+      ],
       "rationale": "F40w Library-facing cached device values and bounded main-loop command bridge over existing native controls; explicit unknown/support flags, absolute revision-checked targets, no paint I/O or second sync writer.",
       "role": "services"
     },
     "src/booksync/services/DeviceBridge.h": {
+      "includes": [
+        "booksync/interface/Device.h"
+      ],
       "rationale": "F40w Library-facing cached device values and bounded main-loop command bridge over existing native controls; explicit unknown/support flags, absolute revision-checked targets, no paint I/O or second sync writer.",
       "role": "services"
     },
     "src/booksync/services/DeviceIndex.cpp": {
+      "includes": [
+        "DeviceIndex.h",
+        "Logging.h"
+      ],
       "rationale": "F13 cooperative 16-entry catalog worker over Index and ReadModel; borrowed source context, no renderer or transport.",
       "role": "services"
     },
     "src/booksync/services/DeviceIndex.h": {
+      "includes": [
+        "ReadModel.h"
+      ],
       "rationale": "F13 cooperative 16-entry catalog worker over Index and ReadModel; borrowed source context, no renderer or transport.",
       "role": "services"
     },
     "src/booksync/services/DownloadJobs.cpp": {
+      "includes": [
+        "DownloadJobs.h",
+        "Logging.h",
+        "algorithm",
+        "cstring",
+        "limits",
+        "mbedtls/sha256.h",
+        "openssl/sha.h"
+      ],
       "rationale": "F23 verified resumable single-worker downloads: immutable public status, neutral selection/source, F11 admission and durable same-path staging; protocol resolution stays private to the adapter.",
       "role": "services"
     },
     "src/booksync/services/DownloadJobs.h": {
+      "includes": [
+        "Delivery.h",
+        "DownloadSource.h",
+        "booksync/interface/Downloads.h",
+        "booksync/storage/FilePublish.h",
+        "booksync/system/Admission.h"
+      ],
       "rationale": "F23 verified resumable single-worker downloads: immutable public status, neutral selection/source, F11 admission and durable same-path staging; protocol resolution stays private to the adapter.",
       "role": "services"
     },
     "src/booksync/services/DownloadSource.h": {
+      "includes": [
+        "HalStorage.h",
+        "booksync/interface/Downloads.h",
+        "booksync/storage/Identity.h"
+      ],
       "rationale": "F23 verified resumable single-worker downloads: immutable public status, neutral selection/source, F11 admission and durable same-path staging; protocol resolution stays private to the adapter.",
       "role": "services"
     },
     "src/booksync/services/DustCapture.cpp": {
+      "includes": [
+        "DustCapture.h",
+        "Logging.h",
+        "algorithm",
+        "cstring"
+      ],
       "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
       "role": "services"
     },
     "src/booksync/services/DustCapture.h": {
+      "includes": [
+        "DownloadSource.h",
+        "booksync/interface/TimeWidgets.h",
+        "booksync/storage/LifecycleJournal.h"
+      ],
       "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
       "role": "services"
     },
     "src/booksync/services/DustWorker.cpp": {
+      "includes": [
+        "Clock.h",
+        "DustWorker.h",
+        "Logging.h",
+        "algorithm",
+        "booksync/reader/Capture.h",
+        "cstring"
+      ],
       "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
       "role": "services"
     },
     "src/booksync/services/DustWorker.h": {
+      "includes": [
+        "DustCapture.h",
+        "Memory.h",
+        "PersonalReading.h",
+        "booksync/interface/Dust.h",
+        "booksync/reader/Capture.h",
+        "booksync/storage/Index.h",
+        "booksync/storage/SourceFile.h"
+      ],
       "rationale": "F40w-3 positive local-acquisition metadata and cached Library eligibility. One Root-owned metadata writer preserves native reader history; bounded worker verifies exact sources and ranks through F39 outside paint. No additional sync writer or X3 widget.",
       "role": "services"
     },
     "src/booksync/services/Finish.cpp": {
+      "includes": [
+        "Finish.h",
+        "Logging.h",
+        "SyncOwner.h",
+        "cstring"
+      ],
       "rationale": "F20 bounded finish/status/rating journal, confirmed-position barrier and durable Undo receipts; only SyncOwner can deliver; no UI or protocol.",
       "role": "services"
     },
     "src/booksync/services/Finish.h": {
+      "includes": [
+        "ServerAdapter.h"
+      ],
       "rationale": "F20 bounded finish/status/rating journal, confirmed-position barrier and durable Undo receipts; only SyncOwner can deliver; no UI or protocol.",
       "role": "services"
     },
     "src/booksync/services/HistorySource.h": {
+      "includes": [
+        "booksync/reader/Capture.h",
+        "booksync/storage/Identity.h"
+      ],
       "rationale": "F13 borrowed bounded cursor values from native capture and F08 identities, explicitly scoped by owner and account epoch.",
       "role": "services"
     },
     "src/booksync/services/Layout.cpp": {
+      "includes": [
+        "Layout.h",
+        "Logging.h",
+        "cstring",
+        "initializer_list"
+      ],
       "rationale": "F33 bounded shared Home schema validation and exact-byte F06 publication; worker-only storage, no UI or transport edge. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O.",
       "role": "services"
     },
     "src/booksync/services/Layout.h": {
+      "includes": [
+        "booksync/interface/HomeLayout.h",
+        "cstddef",
+        "cstdint",
+        "string_view"
+      ],
       "rationale": "F33 bounded shared Home schema validation and exact-byte F06 publication; worker-only storage, no UI or transport edge.",
       "role": "services"
     },
     "src/booksync/services/LayoutEditor.cpp": {
+      "includes": [
+        "LayoutEditor.h",
+        "LayoutGeometry.h",
+        "Logging.h",
+        "cstdio",
+        "cstring"
+      ],
       "rationale": "F35a bounded Home add/remove/reset: public revision-checked intents; worker streaming edits; UI consumes Library only. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O.",
       "role": "services"
     },
     "src/booksync/services/LayoutEditor.h": {
+      "includes": [
+        "Layout.h",
+        "booksync/interface/LayoutEdit.h"
+      ],
       "rationale": "F35a bounded Home add/remove/reset: public revision-checked intents; worker streaming edits; UI consumes Library only. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O.",
       "role": "services"
     },
     "src/booksync/services/LayoutGeometry.cpp": {
+      "includes": [
+        "LayoutGeometry.h"
+      ],
       "rationale": "F35b pure bounded geometry preview behind Library; no UI private includes, I/O, storage or transport.",
       "role": "services"
     },
     "src/booksync/services/LayoutGeometry.h": {
+      "includes": [
+        "booksync/interface/LayoutEdit.h"
+      ],
       "rationale": "F35b pure bounded geometry preview behind Library; no UI private includes, I/O, storage or transport.",
       "role": "services"
     },
@@ -11694,10 +12063,16 @@
     },
     "src/booksync/services/LocalLibrary.h": {
       "includes": [
+        "booksync/interface/CardControls.h",
         "booksync/interface/Commands.h",
         "booksync/interface/Delivery.h",
+        "booksync/interface/FontAssets.h",
         "booksync/interface/Models.h",
         "booksync/interface/PersonalWidgets.h",
+        "booksync/interface/ReaderTools.h",
+        "booksync/interface/SettingsControls.h",
+        "booksync/interface/SettingsSecurity.h",
+        "booksync/interface/SyncWidget.h",
         "booksync/services/widgets/BookList.h",
         "booksync/services/widgets/Collections.h",
         "booksync/storage/Identity.h",
@@ -11709,10 +12084,21 @@
       "role": "services"
     },
     "src/booksync/services/LookupHistorySource.cpp": {
+      "includes": [
+        "HalStorage.h",
+        "Logging.h",
+        "LookupHistorySource.h",
+        "cstring"
+      ],
       "rationale": "F40w Word prerequisite: bounded read-only capture of saved native lookup records, UTF-8/framing validation, <=256-byte worker steps and explicit missing/partial/changed/oversize errors; no UI, repair, network or second vocabulary writer.",
       "role": "services"
     },
     "src/booksync/services/LookupHistorySource.h": {
+      "includes": [
+        "array",
+        "cstdint",
+        "string_view"
+      ],
       "rationale": "F40w Word prerequisite: bounded read-only capture of saved native lookup records, UTF-8/framing validation, <=256-byte worker steps and explicit missing/partial/changed/oversize errors; no UI, repair, network or second vocabulary writer.",
       "role": "services"
     },
@@ -11750,46 +12136,115 @@
       "role": "services"
     },
     "src/booksync/services/NativePersonalSource.cpp": {
+      "includes": [
+        "Logging.h",
+        "NativePersonalSource.h",
+        "algorithm",
+        "cstring"
+      ],
       "rationale": "F40w production personal prerequisite: bounded original-native saved passage source and cached Library publication; exact identities, frozen generation, full row/byte budgets, no paint I/O or second writer.",
       "role": "services"
     },
     "src/booksync/services/NativePersonalSource.h": {
+      "includes": [
+        "Memory.h",
+        "PersonalReading.h"
+      ],
       "rationale": "F40w production personal prerequisite: bounded original-native saved passage source and cached Library publication; exact identities, frozen generation, full row/byte budgets, no paint I/O or second writer.",
       "role": "services"
     },
     "src/booksync/services/NativeYearAgo.cpp": {
+      "includes": [
+        "Clock.h",
+        "Logging.h",
+        "NativeYearAgo.h",
+        "algorithm",
+        "cstring",
+        "ctime"
+      ],
       "rationale": "Read-only dated native visits, exact-path joins and historical calendar projection for the shared personal publication.",
       "role": "services"
     },
     "src/booksync/services/NativeYearAgo.h": {
+      "includes": [
+        "booksync/interface/Clock.h",
+        "booksync/interface/PersonalWidgets.h",
+        "booksync/reader/Capture.h",
+        "booksync/storage/Index.h",
+        "booksync/storage/PageJournal.h"
+      ],
       "rationale": "Read-only dated native visits, exact-path joins and historical calendar projection for the shared personal publication.",
       "role": "services"
     },
     "src/booksync/services/OfflineLibrary.h": {
+      "includes": [
+        "booksync/interface/Library.h"
+      ],
       "rationale": "Private policy contracts; only SyncOwner may mint the serial writer token.",
       "role": "services"
     },
     "src/booksync/services/PersonalReading.cpp": {
+      "includes": [
+        "CommonCrypto/CommonDigest.h",
+        "Logging.h",
+        "PersonalReading.h",
+        "algorithm",
+        "booksync/interface/WidgetBuild.h",
+        "cstdio",
+        "cstring",
+        "mbedtls/sha256.h",
+        "openssl/sha.h",
+        "widgets/BookList.h",
+        "widgets/Collections.h",
+        "widgets/PersonalWidgets.h"
+      ],
       "rationale": "F39 worker-only saved personal-provider selection and neutral page-time/statistics precedence; bounded cursors, explicit scope/coverage and exact inclusion watermarks. No transport, acquisition, UI or native-store mutation.",
       "role": "services"
     },
     "src/booksync/services/PersonalReading.h": {
+      "includes": [
+        "ReadingStats.h",
+        "booksync/interface/Models.h"
+      ],
       "rationale": "F39 worker-only saved personal-provider selection and neutral page-time/statistics precedence; bounded cursors, explicit scope/coverage and exact inclusion watermarks. No transport, acquisition, UI or native-store mutation.",
       "role": "services"
     },
     "src/booksync/services/PersonalWorker.cpp": {
+      "includes": [
+        "Clock.h",
+        "Logging.h",
+        "PersonalWorker.h",
+        "widgets/Highlight.h"
+      ],
       "rationale": "F40w production personal prerequisite: bounded original-native saved passage source and cached Library publication; exact identities, frozen generation, full row/byte budgets, no paint I/O or second writer.",
       "role": "services"
     },
     "src/booksync/services/PersonalWorker.h": {
+      "includes": [
+        "NativePersonalSource.h",
+        "NativeYearAgo.h",
+        "SavedNativePassages.h",
+        "booksync/interface/Clock.h",
+        "booksync/interface/PersonalWidgets.h"
+      ],
       "rationale": "F40w production personal prerequisite: bounded original-native saved passage source and cached Library publication; exact identities, frozen generation, full row/byte budgets, no paint I/O or second writer.",
       "role": "services"
     },
     "src/booksync/services/PositionPolicy.cpp": {
+      "includes": [
+        "Logging.h",
+        "PositionPolicy.h",
+        "cmath",
+        "limits"
+      ],
       "rationale": "F19 bounded source/account-scoped position policy and atomic persistence on the existing serialized sync worker; consumes F08 source identity and F18e neutral progress, no UI or transport.",
       "role": "services"
     },
     "src/booksync/services/PositionPolicy.h": {
+      "includes": [
+        "booksync/storage/PositionStore.h",
+        "optional"
+      ],
       "rationale": "F19 bounded source/account-scoped position policy and atomic persistence on the existing serialized sync worker; consumes F08 source identity and F18e neutral progress, no UI or transport.",
       "role": "services"
     },
@@ -11815,30 +12270,75 @@
       "role": "services"
     },
     "src/booksync/services/ReadModel.cpp": {
+      "includes": [
+        "Logging.h",
+        "ReadModel.h",
+        "booksync/interface/Achievements.h",
+        "booksync/interface/BatteryWidget.h",
+        "booksync/interface/Buddy.h",
+        "booksync/interface/DeviceWidgets.h",
+        "booksync/interface/Dust.h",
+        "booksync/interface/NextStop.h",
+        "booksync/interface/PersonalWidgets.h",
+        "booksync/interface/StatsWidgets.h",
+        "booksync/interface/SyncWidget.h",
+        "booksync/interface/TimeWidgets.h",
+        "booksync/interface/WidgetBuild.h",
+        "booksync/interface/Word.h",
+        "widgets/Continue.h"
+      ],
       "rationale": "F13 bounded public snapshot publication from Index summaries and F09 capture evidence; shared batch budget, no renderer or transport.",
       "role": "services"
     },
     "src/booksync/services/ReadModel.h": {
+      "includes": [
+        "HistorySource.h",
+        "booksync/interface/PersonalWidgets.h",
+        "booksync/storage/Index.h",
+        "widgets/BookList.h",
+        "widgets/Collections.h"
+      ],
       "rationale": "F13 bounded public snapshot publication from Index summaries and F09 capture evidence; shared batch budget, no renderer or transport. F22 shares the publication subscription with query results without invalidating book windows.",
       "role": "services"
     },
     "src/booksync/services/ReadingForecast.h": {
+      "includes": [
+        "PersonalReading.h"
+      ],
       "rationale": "F39 bounded saved current-reader evidence; exact book/edition and qualified fractional-page pace, unavailable until native binding is proven.",
       "role": "services"
     },
     "src/booksync/services/ReadingStats.cpp": {
+      "includes": [
+        "Logging.h",
+        "ReadingStats.h",
+        "algorithm"
+      ],
       "rationale": "F39 worker-only saved personal-provider selection and neutral page-time/statistics precedence; bounded cursors, explicit scope/coverage and exact inclusion watermarks. No transport, acquisition, UI or native-store mutation.",
       "role": "services"
     },
     "src/booksync/services/ReadingStats.h": {
+      "includes": [
+        "array",
+        "booksync/storage/PageJournal.h"
+      ],
       "rationale": "F39 worker-only saved personal-provider selection and neutral page-time/statistics precedence; bounded cursors, explicit scope/coverage and exact inclusion watermarks. No transport, acquisition, UI or native-store mutation.",
       "role": "services"
     },
     "src/booksync/services/Reminders.cpp": {
+      "includes": [
+        "Logging.h",
+        "Reminders.h",
+        "cstring",
+        "limits"
+      ],
       "rationale": "R1 bounded local reminder values, worker scheduling and validated atomic publication; no adapter, network or UI dependency. Fixed service and record scratch enforce C3 budgets. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
       "role": "services"
     },
     "src/booksync/services/Reminders.h": {
+      "includes": [
+        "booksync/interface/Reminders.h"
+      ],
       "rationale": "R1 bounded local reminder values, worker scheduling and validated atomic publication; no adapter, network or UI dependency. Fixed service and record scratch enforce C3 budgets. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
       "role": "services"
     },
@@ -11853,16 +12353,23 @@
       "rationale": "R1 single coalesced main-loop command slot behind Library; storage is drained outside paint, with bounded due publication and no UI callbacks. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
       "role": "services",
       "includes": [
-        "optional",
         "Delivery.h",
-        "Reminders.h"
+        "Reminders.h",
+        "optional"
       ]
     },
     "src/booksync/services/RemindersFormat.cpp": {
+      "includes": [
+        "RemindersFormat.h",
+        "cstdio"
+      ],
       "rationale": "R1 bounded reminder presentation through Library; no data I/O, transport or native reader policy in UI.",
       "role": "services"
     },
     "src/booksync/services/RemindersFormat.h": {
+      "includes": [
+        "Reminders.h"
+      ],
       "rationale": "R1 bounded reminder presentation through Library; no data I/O, transport or native reader policy in UI.",
       "role": "services"
     },
@@ -11884,42 +12391,98 @@
       "role": "services"
     },
     "src/booksync/services/SavedNativePassages.cpp": {
+      "includes": [
+        "HalStorage.h",
+        "Logging.h",
+        "SavedNativePassages.h",
+        "algorithm",
+        "cstdio",
+        "cstring",
+        "uzlib.h"
+      ],
       "rationale": "F40w production personal prerequisite: bounded original-native saved passage source and cached Library publication; exact identities, frozen generation, full row/byte budgets, no paint I/O or second writer.",
       "role": "services"
     },
     "src/booksync/services/SavedNativePassages.h": {
+      "includes": [
+        "NativePersonalSource.h",
+        "booksync/storage/Index.h"
+      ],
       "rationale": "F40w production personal prerequisite: bounded original-native saved passage source and cached Library publication; exact identities, frozen generation, full row/byte budgets, no paint I/O or second writer.",
       "role": "services"
     },
     "src/booksync/services/SdIndexSource.cpp": {
+      "includes": [
+        "Logging.h",
+        "SdIndexSource.h",
+        "cstring",
+        "strings.h"
+      ],
       "rationale": "F13 HAL directory cursor with bounded paths/depth and reusable record scratch; no content parser, identity guessing or transport.",
       "role": "services"
     },
     "src/booksync/services/SdIndexSource.h": {
+      "includes": [
+        "DeviceIndex.h"
+      ],
       "rationale": "F13 HAL directory cursor with bounded paths/depth and reusable record scratch; no content parser, identity guessing or transport.",
       "role": "services"
     },
     "src/booksync/services/SeriesFlow.cpp": {
+      "includes": [
+        "Logging.h",
+        "SeriesFlow.h",
+        "algorithm",
+        "cstring",
+        "limits"
+      ],
       "rationale": "F36c single-worker scoped flow: bounded file options and frozen review, plan/selection revalidation, explicit connectivity and queue intents; no UI/private adapter dependency or new task.",
       "role": "services"
     },
     "src/booksync/services/SeriesFlow.h": {
+      "includes": [
+        "SeriesPlan.h",
+        "SeriesQueue.h",
+        "booksync/interface/SeriesFlow.h"
+      ],
       "rationale": "F36c single-worker scoped flow: bounded file options and frozen review, plan/selection revalidation, explicit connectivity and queue intents; no UI/private adapter dependency or new task.",
       "role": "services"
     },
     "src/booksync/services/SeriesPlan.cpp": {
+      "includes": [
+        "Logging.h",
+        "SeriesPlan.h",
+        "algorithm",
+        "cmath",
+        "cstring"
+      ],
       "rationale": "F36c bounded worker projection and exact-selection preview token. No heap allocation, UI, transport or catalog mutation.",
       "role": "services"
     },
     "src/booksync/services/SeriesPlan.h": {
+      "includes": [
+        "Queries.h",
+        "booksync/interface/Series.h"
+      ],
       "rationale": "F36c worker-only two-pass contextual Series selection over F22 neutral cursors and scoped active-job revisions. Fixed workspace; no transport or UI policy.",
       "role": "services"
     },
     "src/booksync/services/SeriesQueue.cpp": {
+      "includes": [
+        "Logging.h",
+        "SeriesQueue.h",
+        "cstdio",
+        "cstring",
+        "limits"
+      ],
       "rationale": "F36c serialized exact-choice queue execution, explicit recovery/resume, completion and cancellation checkpointing; caller retains writer admission.",
       "role": "services"
     },
     "src/booksync/services/SeriesQueue.h": {
+      "includes": [
+        "DownloadJobs.h",
+        "booksync/storage/SeriesQueueStore.h"
+      ],
       "rationale": "F36c four scoped durable queues around the existing single F23 download engine; one fixed record workspace, no task or transport allocation.",
       "role": "services"
     },
@@ -11936,10 +12499,16 @@
       "role": "services"
     },
     "src/booksync/services/Sleep.cpp": {
+      "includes": [
+        "Sleep.h"
+      ],
       "rationale": "F42 bounded main-loop sleep pass, immutable Library-only cached presentation and safe ownership retirement; no transport, extra framebuffer or new artwork.",
       "role": "services"
     },
     "src/booksync/services/Sleep.h": {
+      "includes": [
+        "booksync/interface/Sleep.h"
+      ],
       "rationale": "F42 bounded main-loop sleep pass, immutable Library-only cached presentation and safe ownership retirement; no transport, extra framebuffer or new artwork.",
       "role": "services"
     },
@@ -11971,10 +12540,18 @@
       "role": "services"
     },
     "src/booksync/services/WordWorker.cpp": {
+      "includes": [
+        "WordWorker.h"
+      ],
       "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
       "role": "services"
     },
     "src/booksync/services/WordWorker.h": {
+      "includes": [
+        "Clock.h",
+        "LookupPool.h",
+        "widgets/Word.h"
+      ],
       "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
       "role": "services"
     },
@@ -12454,10 +13031,25 @@
       ]
     },
     "src/booksync/system/AccountScreen.cpp": {
+      "includes": [
+        "AccountScreen.h",
+        "I18n.h",
+        "Logging.h",
+        "Memory.h",
+        "activities/Activity.h",
+        "activities/ActivityManager.h",
+        "booksync/ui/account/ServiceChoice.h",
+        "components/BookSyncPresentation.h",
+        "components/UITheme.h",
+        "fontIds.h"
+      ],
       "rationale": "F37a service picker and F37b approved account flow: Library-only values/intents; foreground render host owns bounded entry and QR workspace; no paint-time service calls. FK moves cached account/service/upgrade painting and its hit targets onto the shared presentation kit; waiting omits QR/link, manual actions stack, and simulator-only probes expose rendered targets. No worker, Library or reader policy changes.",
       "role": "system"
     },
     "src/booksync/system/AccountScreen.h": {
+      "includes": [
+        "booksync/interface/Library.h"
+      ],
       "rationale": "F37a service picker and F37b approved account flow: Library-only values/intents; foreground render host owns bounded entry and QR workspace; no paint-time service calls.",
       "role": "system"
     },
@@ -12490,42 +13082,40 @@
     },
     "src/booksync/system/Bootstrap.cpp": {
       "includes": [
+        "ArtworkCache.h",
+        "BatteryRuntime.h",
         "Bootstrap.h",
+        "CatalogScreen.h",
+        "CrossPointState.h",
+        "DeviceRuntime.h",
         "FreeInkUIGfxRenderer.h",
         "HalStorage.h",
         "I18n.h",
+        "LibrarySync.h",
         "Logging.h",
         "Memory.h",
-        "ScalableBuiltins.h",
-        "Utf8.h",
-        "algorithm",
-        "atomic",
-        "cstdio",
-        "cstdlib",
-        "cstring",
-        "CrossPointState.h",
         "NativeWord.h",
-        "booksync/import/Activation.h",
-        "booksync/services/ServerAdapter.h",
-        "esp_mac.h",
-        "ArtworkCache.h",
-        "BatteryRuntime.h",
-        "CatalogScreen.h",
-        "DeviceRuntime.h",
-        "LibrarySync.h",
         "NetworkPhase.h",
-        "activities/network/WifiSelectionActivity.h",
-        "booksync/reader/Bridge.h",
-        "booksync/services/Layout.h",
-        "WiFi.h",
         "ReadingGate.h",
         "RecentBooksStore.h",
         "ReminderSettingsScreen.h",
         "SavedChangesScreen.h",
+        "ScalableBuiltins.h",
+        "SettingsControlScreen.h",
+        "SettingsSecurityRuntime.h",
+        "SettingsSecurityScreen.h",
+        "Utf8.h",
+        "WiFi.h",
         "activities/Activity.h",
+        "activities/network/WifiSelectionActivity.h",
+        "algorithm",
+        "atomic",
+        "booksync/import/Activation.h",
+        "booksync/reader/Bridge.h",
         "booksync/services/Layout.h",
         "booksync/services/LocalLibrary.h",
         "booksync/services/OfflineLibrary.h",
+        "booksync/services/ServerAdapter.h",
         "booksync/system/CatalogScreen.h",
         "booksync/ui/CompactGrid.h",
         "booksync/ui/EditorAddRemove.h",
@@ -12563,6 +13153,10 @@
         "booksync/ui/widgets/YearAgo.h",
         "components/BookSyncPresentation.h",
         "components/UITheme.h",
+        "cstdio",
+        "cstdlib",
+        "cstring",
+        "esp_mac.h",
         "fontIds.h"
       ],
       "rationale": "The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F36a handles an explicit Library browse intent and restores the parent batch on return. R1 suppresses due overlays during the Home editor or activation notice. The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F40w installs the X4-only requested device bridge and reuses the native Wi-Fi picker while the sole network owner is idle.  The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F36a handles an explicit Library browse intent and restores the parent batch on return. R1 suppresses due overlays during the Home editor or activation notice. The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F40w installs the X4-only requested device bridge and reuses the native Wi-Fi picker while the sole network owner is idle. The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F36a handles an explicit Library browse intent and restores the parent batch on return. R1 suppresses due overlays during the Home editor or activation notice. The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F36a handles an explicit Library browse intent and restores the parent batch on return. The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F40w paints cached typed Clock/Moon values and uses the approved compact X4 header/footer once; X3 and persisted custom grid counts are preserved. FK moves cached account/service/upgrade painting and its hit targets onto the shared presentation kit; waiting omits QR/link, manual actions stack, and simulator-only probes expose rendered targets. No worker, Library or reader policy changes. The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F36a handles an explicit Library browse intent and restores the parent batch on return. R1 suppresses due overlays during the Home editor or activation notice. The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F40w installs the X4-only requested device bridge and reuses the native Wi-Fi picker while the sole network owner is idle.  The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F36a handles an explicit Library browse intent and restores the parent batch on return. R1 suppresses due overlays during the Home editor or activation notice. The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F40w installs the X4-only requested device bridge and reuses the native Wi-Fi picker while the sole network owner is idle. The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F36a handles an explicit Library browse intent and restores the parent batch on return. R1 suppresses due overlays during the Home editor or activation notice. The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F36a handles an explicit Library browse intent and restores the parent batch on return. The X3 Settings entry owns only Home widgets and cannot root native SettingsActivity. F04 owned offline Home shell: public Library values/intents and main-loop retained Activity bridge; no transport or new durable store. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded. F34 projects Library-only widget values into foreground drawing and mapped input; fonts prepare on entry, and snapshot/focus mutation is serialized by RenderLock. F35b adds bounded Library geometry previews and atomic class-local drafts; presentation stays capability-gated and paint performs no I/O. F35c adds revision-checked create/name/reorder through Library intents; source spans preserve unknown page data, X4-only presentation reuses fixed SDK keyboard state and performs no paint I/O. F40w paints cached typed Clock/Moon values and uses the approved compact X4 header/footer once; X3 and persisted custom grid counts are preserved. F40w-3 paints the approved 2x1 local strip and prepares one cached cover outside paint, on X4 only.",
@@ -12578,10 +13172,36 @@
       "role": "system"
     },
     "src/booksync/system/CatalogScreen.cpp": {
+      "includes": [
+        "AccountScreen.h",
+        "AppCapabilities.h",
+        "CatalogScreen.h",
+        "I18n.h",
+        "Logging.h",
+        "Memory.h",
+        "SeriesScreen.h",
+        "Utf8.h",
+        "activities/Activity.h",
+        "activities/ActivityManager.h",
+        "algorithm",
+        "booksync/services/LocalLibrary.h",
+        "booksync/system/NetworkPhase.h",
+        "booksync/ui/Catalog.h",
+        "components/BookSyncPresentation.h",
+        "components/UITheme.h",
+        "cstdio",
+        "cstdlib",
+        "fontIds.h"
+      ],
       "rationale": "F36a approved compact Library/list projection and foreground navigation. Public bounded values/intents only in UI; composition root owns the activity, mapped input, cached painting and optional S3 thumbnails. No transport or competing writer.",
       "role": "system"
     },
     "src/booksync/system/CatalogScreen.h": {
+      "includes": [
+        "booksync/interface/Library.h",
+        "booksync/ui/Catalog.h",
+        "memory"
+      ],
       "rationale": "F36a approved compact Library/list projection and foreground navigation. Public bounded values/intents only in UI; composition root owns the activity, mapped input, cached painting and optional S3 thumbnails. No transport or competing writer.",
       "role": "system"
     },
@@ -12678,6 +13298,7 @@
         "Upgrade.h",
         "WifiCredentialStore.h",
         "Worker.h",
+        "activities/Activity.h",
         "activities/RenderLock.h",
         "atomic",
         "booksync/reader/Bridge.h",
@@ -12788,15 +13409,19 @@
         "activities/Activity.h",
         "booksync/services/OfflineLibrary.h",
         "booksync/ui/reminders/Settings.h",
+        "components/BookSyncPresentation.h",
         "components/UITheme.h",
         "cstdio",
         "cstring",
         "fontIds.h"
       ],
-      "rationale": "R1 Settings lifecycle snapshot and bounded unsaved draft, explicit Library-only mutations; native drawing/input adapter has no storage, protocol, timer or scheduler access.",
+      "rationale": "R1 Settings lifecycle snapshot and bounded unsaved draft, explicit Library-only mutations and the shared presentation kit; native drawing/input adapter has no storage, protocol, timer or scheduler access.",
       "role": "system"
     },
     "src/booksync/system/ReminderSettingsScreen.h": {
+      "includes": [
+        "booksync/interface/Library.h"
+      ],
       "rationale": "R1 Settings lifecycle snapshot and bounded unsaved draft, explicit Library-only mutations; native drawing/input adapter has no storage, protocol, timer or scheduler access.",
       "role": "system"
     },
@@ -12828,10 +13453,30 @@
       "role": "system"
     },
     "src/booksync/system/SeriesScreen.cpp": {
+      "includes": [
+        "AppCapabilities.h",
+        "I18n.h",
+        "Logging.h",
+        "Memory.h",
+        "SeriesScreen.h",
+        "activities/Activity.h",
+        "activities/ActivityManager.h",
+        "algorithm",
+        "booksync/ui/Series.h",
+        "components/BookSyncPresentation.h",
+        "components/UITheme.h",
+        "cstdio",
+        "cstdlib",
+        "cstring",
+        "fontIds.h"
+      ],
       "rationale": "F36c approved compact Pro touch, Classic buttons and X3 text rendering/input; cached F25 cover preparation after first paint, no Library work in render.",
       "role": "system"
     },
     "src/booksync/system/SeriesScreen.h": {
+      "includes": [
+        "booksync/interface/Library.h"
+      ],
       "rationale": "F36c explicit existing caller push/pop seam and shared top-right All header; native reader context remains owned by caller.",
       "role": "system"
     },
@@ -14383,6 +15028,8 @@
         "array",
         "booksync/system/BatteryRuntime.h",
         "booksync/system/Bootstrap.h",
+        "booksync/system/CardControlScreen.h",
+        "booksync/system/ConnectionsRuntime.h",
         "booksync/system/DustRuntime.h",
         "booksync/system/LibrarySync.h",
         "booksync/system/NetworkPhase.h",
@@ -15420,6 +16067,8 @@
         "../../test/simulator/BookListScenario.h",
         "../../test/simulator/BuddyWidgetScenario.h",
         "../../test/simulator/CalendarWidgetScenario.h",
+        "../../test/simulator/CardControlScenario.h",
+        "../../test/simulator/CardStartupScenario.h",
         "../../test/simulator/CatalogJobsScenario.h",
         "../../test/simulator/CatalogScenario.h",
         "../../test/simulator/CatalogSurfaceScenario.h",
@@ -15445,6 +16094,7 @@
         "../../test/simulator/EditorScenario.h",
         "../../test/simulator/FilePublishScenario.h",
         "../../test/simulator/FinishScenario.h",
+        "../../test/simulator/FontAssetsScenario.h",
         "../../test/simulator/GlyphWidgetScenario.h",
         "../../test/simulator/GoalWidgetScenario.h",
         "../../test/simulator/HighlightWidgetScenario.h",
@@ -15471,6 +16121,7 @@
         "../../test/simulator/PresentationKitScenario.h",
         "../../test/simulator/QueriesScenario.h",
         "../../test/simulator/ReaderCaptureScenario.h",
+        "../../test/simulator/ReaderToolsScenario.h",
         "../../test/simulator/RecordsWidgetScenario.h",
         "../../test/simulator/RecoveryScenario.h",
         "../../test/simulator/ReminderUiScenario.h",
@@ -15479,6 +16130,8 @@
         "../../test/simulator/SeriesPlanScenario.h",
         "../../test/simulator/SeriesQueueScenario.h",
         "../../test/simulator/SeriesSurfaceScenario.h",
+        "../../test/simulator/SettingsControlScenario.h",
+        "../../test/simulator/SettingsSecurityScenario.h",
         "../../test/simulator/SleepScenario.h",
         "../../test/simulator/StatsWidgetScenario.h",
         "../../test/simulator/SyncOwnerScenario.h",
@@ -16078,6 +16731,7 @@
     },
     "src/util/Dictionary.cpp": {
       "includes": [
+        "AtomicFile.h",
         "DictZip.h",
         "Dictionary.h",
         "HalStorage.h",
@@ -17251,7 +17905,7 @@
         "I18n.h",
         "cstring"
       ],
-      "rationale": "Connections-owned display-name mapping converts bounded relay codes to readable names; unknown codes remain visible. No backend API or UI private dependency.",
+      "rationale": "C4 integration: owned action adapter, C1 region captions, or neutral UI style values; no transport/storage dependency or guard exemption.",
       "role": "system"
     },
     "src/booksync/system/ConnectionsScreen.cpp": {
@@ -17284,6 +17938,352 @@
       ],
       "rationale": " C1 adds the owned Connections screen, Library-only actions and opt-in live simulator scenarios.",
       "role": "system"
+    },
+    "src/booksync/interface/CardControls.h": {
+      "includes": [
+        "cstdint"
+      ],
+      "rationale": "C4 owned settings/security/card contract and tested bounded services; hardware and durable writes remain behind private main-loop ports. Presentation reads cached Library values only.",
+      "role": "interface"
+    },
+    "src/booksync/interface/FontAssets.h": {
+      "includes": [
+        "array",
+        "cstdint"
+      ],
+      "rationale": "C4 native composition or owned presentation. All file, HAL, credential and worker access stays behind Library intents and cached bounded values.",
+      "role": "interface"
+    },
+    "src/booksync/interface/ReaderTools.h": {
+      "includes": [
+        "array",
+        "cstdint"
+      ],
+      "rationale": "C4 native composition or owned presentation. All file, HAL, credential and worker access stays behind Library intents and cached bounded values.",
+      "role": "interface"
+    },
+    "src/booksync/interface/SettingsControls.h": {
+      "includes": [
+        "array",
+        "cstdint"
+      ],
+      "rationale": "C4 bounded settings transaction contract; service owns validation and defers storage to a checked main-loop port.",
+      "role": "interface"
+    },
+    "src/booksync/interface/SettingsSecurity.h": {
+      "includes": [
+        "cstdint"
+      ],
+      "rationale": "C4 bounded owned settings services and presentation; UI depends exclusively on Library values/intents.",
+      "role": "interface"
+    },
+    "src/booksync/services/CardControls.cpp": {
+      "includes": [
+        "CardControls.h",
+        "Logging.h"
+      ],
+      "rationale": "C4 owned settings/security/card contract and tested bounded services; hardware and durable writes remain behind private main-loop ports. Presentation reads cached Library values only.",
+      "role": "services"
+    },
+    "src/booksync/services/CardControls.h": {
+      "includes": [
+        "booksync/interface/CardControls.h",
+        "booksync/interface/Commands.h"
+      ],
+      "rationale": "C4 owned settings/security/card contract and tested bounded services; hardware and durable writes remain behind private main-loop ports. Presentation reads cached Library values only.",
+      "role": "services"
+    },
+    "src/booksync/services/FontAssets.cpp": {
+      "includes": [
+        "FontAssets.h",
+        "Logging.h"
+      ],
+      "rationale": "C4 native composition or owned presentation. All file, HAL, credential and worker access stays behind Library intents and cached bounded values.",
+      "role": "services"
+    },
+    "src/booksync/services/FontAssets.h": {
+      "includes": [
+        "booksync/interface/Commands.h",
+        "booksync/interface/FontAssets.h"
+      ],
+      "rationale": "C4 native composition or owned presentation. All file, HAL, credential and worker access stays behind Library intents and cached bounded values.",
+      "role": "services"
+    },
+    "src/booksync/services/ReaderTools.cpp": {
+      "includes": [
+        "Logging.h",
+        "ReaderTools.h",
+        "cstring"
+      ],
+      "rationale": "C4 native composition or owned presentation. All file, HAL, credential and worker access stays behind Library intents and cached bounded values.",
+      "role": "services"
+    },
+    "src/booksync/services/ReaderTools.h": {
+      "includes": [
+        "booksync/interface/Commands.h",
+        "booksync/interface/ReaderTools.h",
+        "cstddef"
+      ],
+      "rationale": "C4 native composition or owned presentation. All file, HAL, credential and worker access stays behind Library intents and cached bounded values.",
+      "role": "services"
+    },
+    "src/booksync/services/SettingsControls.cpp": {
+      "includes": [
+        "Logging.h",
+        "SettingsControls.h"
+      ],
+      "rationale": "C4 bounded settings transaction contract; service owns validation and defers storage to a checked main-loop port.",
+      "role": "services"
+    },
+    "src/booksync/services/SettingsControls.h": {
+      "includes": [
+        "booksync/interface/Commands.h",
+        "booksync/interface/SettingsControls.h"
+      ],
+      "rationale": "C4 bounded settings transaction contract; service owns validation and defers storage to a checked main-loop port.",
+      "role": "services"
+    },
+    "src/booksync/services/SettingsSecurity.cpp": {
+      "includes": [
+        "Logging.h",
+        "SettingsSecurity.h"
+      ],
+      "rationale": "C4 bounded owned settings services and presentation; UI depends exclusively on Library values/intents.",
+      "role": "services"
+    },
+    "src/booksync/services/SettingsSecurity.h": {
+      "includes": [
+        "array",
+        "booksync/interface/Commands.h",
+        "booksync/interface/SettingsSecurity.h"
+      ],
+      "rationale": "C4 bounded owned settings services and presentation; UI depends exclusively on Library values/intents.",
+      "role": "services"
+    },
+    "src/booksync/system/CardControlScreen.cpp": {
+      "includes": [
+        "AppCapabilities.h",
+        "Bootstrap.h",
+        "CardControlScreen.h",
+        "FilenameFontSystem.h",
+        "GlobalActions.h",
+        "HalStorage.h",
+        "I18n.h",
+        "LibraryBuilder.h",
+        "LibrarySync.h",
+        "Logging.h",
+        "Memory.h",
+        "NetworkPhase.h",
+        "SdCardFontSystem.h",
+        "SilentRestart.h",
+        "activities/Activity.h",
+        "activities/boot_sleep/ImageFolderIndex.h",
+        "booksync/services/CardControls.h",
+        "booksync/services/LocalLibrary.h",
+        "components/BookSyncPresentation.h"
+      ],
+      "rationale": "C4 native composition or owned presentation. All file, HAL, credential and worker access stays behind Library intents and cached bounded values.",
+      "role": "system"
+    },
+    "src/booksync/system/CardControlScreen.h": {
+      "includes": [
+        "cstdint"
+      ],
+      "rationale": "C4 native composition or owned presentation. All file, HAL, credential and worker access stays behind Library intents and cached bounded values.",
+      "role": "system"
+    },
+    "src/booksync/system/FontAssetsScreen.cpp": {
+      "includes": [
+        "Bootstrap.h",
+        "FontAssetsScreen.h",
+        "I18n.h",
+        "Logging.h",
+        "Memory.h",
+        "NetworkPhase.h",
+        "SdCardFontSystem.h",
+        "activities/Activity.h",
+        "algorithm",
+        "booksync/services/FontAssets.h",
+        "booksync/services/LocalLibrary.h",
+        "components/BookSyncPresentation.h",
+        "cstdio",
+        "cstring"
+      ],
+      "rationale": "C4 native composition or owned presentation. All file, HAL, credential and worker access stays behind Library intents and cached bounded values.",
+      "role": "system"
+    },
+    "src/booksync/system/FontAssetsScreen.h": {
+      "includes": [
+        "cstdint"
+      ],
+      "rationale": "C4 native composition or owned presentation. All file, HAL, credential and worker access stays behind Library intents and cached bounded values.",
+      "role": "system"
+    },
+    "src/booksync/system/ReaderToolsScreen.cpp": {
+      "includes": [
+        "Bootstrap.h",
+        "I18n.h",
+        "Logging.h",
+        "Memory.h",
+        "NetworkPhase.h",
+        "ReaderToolsScreen.h",
+        "activities/Activity.h",
+        "activities/reader/DictionaryDefinitionActivity.h",
+        "algorithm",
+        "booksync/services/LocalLibrary.h",
+        "booksync/services/ReaderTools.h",
+        "components/BookSyncPresentation.h",
+        "cstdio",
+        "cstring",
+        "string",
+        "util/Dictionary.h",
+        "util/DictionaryLookupController.h",
+        "util/DictionaryRegistry.h"
+      ],
+      "rationale": "C4 native composition or owned presentation. All file, HAL, credential and worker access stays behind Library intents and cached bounded values.",
+      "role": "system"
+    },
+    "src/booksync/system/ReaderToolsScreen.h": {
+      "includes": [
+        "cstddef",
+        "cstdint",
+        "memory"
+      ],
+      "rationale": "C4 native composition or owned presentation. All file, HAL, credential and worker access stays behind Library intents and cached bounded values.",
+      "role": "system"
+    },
+    "src/booksync/system/SettingsControlRuntime.cpp": {
+      "includes": [
+        "Bootstrap.h",
+        "CrossInkHalFrontlight.h",
+        "CrossPointSettings.h",
+        "GfxRenderer.h",
+        "HalScreenCalibration.h",
+        "Logging.h",
+        "SettingsControlRuntime.h",
+        "activities/Activity.h",
+        "booksync/services/LocalLibrary.h",
+        "booksync/services/SettingsControls.h"
+      ],
+      "rationale": "C4 owned device settings: bounded Library draft/command interface, main-loop validation and retained-store adapter; rendering consumes cached values only.",
+      "role": "system"
+    },
+    "src/booksync/system/SettingsControlRuntime.h": {
+      "includes": [],
+      "rationale": "C4 owned device settings: bounded Library draft/command interface, main-loop validation and retained-store adapter; rendering consumes cached values only.",
+      "role": "system"
+    },
+    "src/booksync/system/SettingsControlScreen.cpp": {
+      "includes": [
+        "AppCapabilities.h",
+        "Bootstrap.h",
+        "CardControlScreen.h",
+        "ConnectionsScreen.h",
+        "ControlActions.h",
+        "FontAssetsScreen.h",
+        "I18n.h",
+        "Logging.h",
+        "Memory.h",
+        "NetworkPhase.h",
+        "SettingsControlRuntime.h",
+        "SettingsControlScreen.h",
+        "SettingsSecurityScreen.h",
+        "activities/Activity.h",
+        "activities/settings/ClockSyncActivity.h",
+        "algorithm",
+        "booksync/ui/settings/DeviceControls.h",
+        "components/BookSyncPresentation.h",
+        "components/UITheme.h",
+        "cstdio"
+      ],
+      "rationale": "C4 owned device settings: bounded Library draft/command interface, main-loop validation and retained-store adapter; rendering consumes cached values only. C4 hub integrates the public Connections screen factory after existing device rows; native escape and authorization remain unchanged.",
+      "role": "system"
+    },
+    "src/booksync/system/SettingsControlScreen.h": {
+      "includes": [
+        "cstdint"
+      ],
+      "rationale": "C4 owned device settings: bounded Library draft/command interface, main-loop validation and retained-store adapter; rendering consumes cached values only.",
+      "role": "system"
+    },
+    "src/booksync/system/SettingsSecurityRuntime.cpp": {
+      "includes": [
+        "DeviceSecret.h",
+        "Logging.h",
+        "SettingsSecurityRuntime.h",
+        "atomic",
+        "booksync/services/LocalLibrary.h",
+        "booksync/services/SettingsSecurity.h",
+        "cerrno",
+        "cstdio",
+        "cstdlib",
+        "cstring",
+        "fcntl.h",
+        "mbedtls/sha256.h",
+        "nvs.h",
+        "sys/stat.h",
+        "unistd.h"
+      ],
+      "rationale": "C4 bounded settings/security contracts, tested service state and retained store adapters; paint consumes cached values, all UI actions pass through Library.",
+      "role": "system"
+    },
+    "src/booksync/system/SettingsSecurityRuntime.h": {
+      "includes": [],
+      "rationale": "C4 bounded settings/security contracts, tested service state and retained store adapters; paint consumes cached values, all UI actions pass through Library.",
+      "role": "system"
+    },
+    "src/booksync/system/SettingsSecurityScreen.cpp": {
+      "includes": [
+        "Bootstrap.h",
+        "I18n.h",
+        "Logging.h",
+        "Memory.h",
+        "NetworkPhase.h",
+        "SettingsSecurityRuntime.h",
+        "SettingsSecurityScreen.h",
+        "activities/Activity.h",
+        "components/BookSyncPresentation.h"
+      ],
+      "rationale": "C4 bounded settings/security contracts, tested service state and retained store adapters; paint consumes cached values, all UI actions pass through Library.",
+      "role": "system"
+    },
+    "src/booksync/system/SettingsSecurityScreen.h": {
+      "includes": [
+        "cstdint",
+        "memory"
+      ],
+      "rationale": "C4 bounded settings/security contracts, tested service state and retained store adapters; paint consumes cached values, all UI actions pass through Library.",
+      "role": "system"
+    },
+    "src/booksync/ui/settings/DeviceControls.cpp": {
+      "includes": [
+        "booksync/ui/settings/DeviceControls.h"
+      ],
+      "rationale": "C4 owned device settings: bounded Library draft/command interface, main-loop validation and retained-store adapter; rendering consumes cached values only.",
+      "role": "ui"
+    },
+    "src/booksync/ui/settings/DeviceControls.h": {
+      "includes": [
+        "booksync/interface/Library.h"
+      ],
+      "rationale": "C4 owned device settings: bounded Library draft/command interface, main-loop validation and retained-store adapter; rendering consumes cached values only.",
+      "role": "ui"
+    },
+    "src/booksync/system/ControlActions.h": {
+      "includes": [
+        "I18n.h",
+        "components/BookSyncPresentation.h",
+        "cstdio"
+      ],
+      "rationale": "C4 integration: owned action adapter, C1 region captions, or neutral UI style values; no transport/storage dependency or guard exemption.",
+      "role": "system"
+    },
+    "src/booksync/interface/PresentationStyle.h": {
+      "includes": [
+        "booksync/interface/Style.h"
+      ],
+      "rationale": "Legacy C4 public compatibility header forwards immutable presentation geometry to shared Style.h; no device or service access.",
+      "role": "interface"
     }
   },
   "generators": {
