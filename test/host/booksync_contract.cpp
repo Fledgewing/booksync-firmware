@@ -94,7 +94,10 @@ int main() {
     assert(library.submit(Intent::Refresh) == CommandStatus::Unavailable);
     assert(library.submit(Intent::Sync) == CommandStatus::Unavailable);
     assert(library.snapshot().generation == 0);
-    assert(!defaultServerAdapter().capabilities().delivery);
+    // Capability presence is independent of saved credentials/connectivity.
+    // Advertising configured ports must perform no work during either boot.
+    assert(defaultServerAdapter().capabilities().delivery);
+    assert(defaultServerAdapter().capabilities().bookStatus);
   }
   publishUpgradeState(true, false, failNoticeCheckpoint);
   UpgradeNotice firstNotice(library);
