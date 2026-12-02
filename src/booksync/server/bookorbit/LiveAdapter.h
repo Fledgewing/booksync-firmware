@@ -48,6 +48,10 @@ class HttpPort {
   // Conservative default for injected transports that cannot prove preflight rejection.
   virtual int openBinary(const HttpLogin&, std::string_view, size_t) { return 0; }
   virtual bool requestStarted() const { return true; }
+  virtual int openHealth(const HttpLogin& login) { return open(login, "GET", "/health", {}, 4096); }
+  virtual int responseStatus() const { return 0; }
+  virtual bool htmlResponse() const { return false; }
+  virtual bool hostnameMismatch() const { return false; }
   virtual int read(char*, size_t) = 0;
   virtual int finish() = 0;
   virtual void close() = 0;
@@ -86,6 +90,7 @@ class LiveAdapter final : public ServerAdapter {
   AccountSignInAdapter* accountSignInAdapter(Account&) override;
   Capabilities capabilities() const override { return {true, true, false}; }
   Snapshot cachedSnapshot() const override { return {}; }
+  ConnectionHealth connectionHealth(uint32_t owner) override;
   bool selectSyncSession(uint32_t owner) override;
   void endSyncSession() override;
   bool startCatalog(std::string_view device) override;

@@ -8,6 +8,7 @@
 // normal WiFi selection flow first.
 class ClockSyncActivity final : public Activity {
  public:
+  tailnet_service_job_t networkJob() const override { return TAILNET_JOB_CLOCK; }
   explicit ClockSyncActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
       : Activity("ClockSync", renderer, mappedInput) {}
 

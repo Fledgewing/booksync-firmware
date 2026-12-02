@@ -255,7 +255,12 @@ Result parseDocument(Input input, const Schema& schema, Workspace* work, Metadat
     if (!key) continue;
     Key known{};
     const uint64_t h = hash(key);
-    const bool found = key[0] != '_' && findKey(schema, h, known) && std::strcmp(known.name, key) == 0;
+    bool found = key[0] != '_' && findKey(schema, h, known);
+    if (found) {
+      const size_t prefixSize = known.prefix ? std::strlen(known.prefix) : 0;
+      found = (!prefixSize || std::strncmp(known.prefix, key, prefixSize) == 0) &&
+              std::strcmp(known.name, key + prefixSize) == 0;
+    }
     result = remember(*work, h, found ? &known : nullptr);
     if (result != Result::Ok) return result;
     if (key[0] == '_') {

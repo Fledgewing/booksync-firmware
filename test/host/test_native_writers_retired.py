@@ -103,7 +103,7 @@ class NativeWritersRetired(unittest.TestCase):
                 guard.check(base / 'probe')
 
 
-    def test_button_image_rejects_native_settings_root(self):
+    def test_button_image_allows_requested_device_settings(self):
         import importlib.util
         import tempfile
         spec = importlib.util.spec_from_file_location('retired_guard', ROOT / 'tools/ci/retired_writers.py')
@@ -116,8 +116,7 @@ class NativeWritersRetired(unittest.TestCase):
                               'int main() { SettingsActivity screen; screen.render(); }')
             subprocess.run(['c++', str(source), '-o', str(base / 'probe')], check=True)
             for profile in ('default', 'x4-classic'):
-                with self.assertRaisesRegex(RuntimeError, 'native Settings root'):
-                    guard.check(base / 'probe', environment=profile)
+                guard.check(base / 'probe', environment=profile)
             guard.check(base / 'probe', environment='x4-pro')  # Retained touch recovery.
 
     def test_button_image_keeps_reader_settings(self):

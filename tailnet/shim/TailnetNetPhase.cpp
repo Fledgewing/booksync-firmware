@@ -25,7 +25,7 @@ extern "C" void tailnet_set_reading(bool reading) {
   tailnet_service_changed();
 }
 static tailnet_service_lease_t acquire(tailnet_service_job_t job, bool released, bool ready) {
-  if (job < TAILNET_JOB_PAIRING || job > TAILNET_JOB_UPDATE) return {0};
+  if (job < TAILNET_JOB_PAIRING || job > TAILNET_JOB_CLOCK) return {0};
   uint32_t previous = state.load();
   uint32_t next;
   do {

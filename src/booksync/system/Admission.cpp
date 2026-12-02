@@ -23,16 +23,16 @@ void Admission::setReading(bool value) {
   reading.store(value);
   tailnet_set_reading(value);
 }
-AdmissionResult Admission::begin(tailnet_service_job_t job) {
+AdmissionResult Admission::begin(tailnet_service_job_t job, bool releaseDisplay) {
   if (owned || tailnet_service_permitted()) return AdmissionResult::Busy;
   if (reading.load()) return AdmissionResult::Reading;
-  if (job < TAILNET_JOB_PAIRING || job > TAILNET_JOB_UPDATE) return AdmissionResult::Invalid;
+  if (job < TAILNET_JOB_PAIRING || job > TAILNET_JOB_CLOCK) return AdmissionResult::Invalid;
   // Take F10's lease before releasing display storage: a second owner cannot
   // release our framebuffer. Park proof is published only after HAL succeeds.
   lease = tailnet_service_prepare(job);
   if (!lease.epoch) return AdmissionResult::Busy;
   owned = true;
-  if (needsDisplay) {
+  if (needsDisplay && releaseDisplay) {
     parked.store(true);
     if (!ports.parkDisplay(ports.context)) {
       parked.store(false);
@@ -47,7 +47,7 @@ AdmissionResult Admission::begin(tailnet_service_job_t job) {
     finish();
     return AdmissionResult::Memory;
   }
-  if (!tailnet_service_activate(lease, needsDisplay)) {
+  if (!tailnet_service_activate(lease, parked.load())) {
     finish();
     return AdmissionResult::Reading;
   }

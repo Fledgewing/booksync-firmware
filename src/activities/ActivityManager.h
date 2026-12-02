@@ -117,6 +117,7 @@ class ActivityManager {
   bool touchHardwareAvailable = false;
 #endif
   void enterCurrentActivity();
+  void updateNetworkReadingPolicy();
   static void renderTaskTrampoline(void* param);
   [[noreturn]] virtual void renderTaskLoop();
 

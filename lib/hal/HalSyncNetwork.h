@@ -37,7 +37,7 @@ inline bool join(const char* name, const char* password, bool (*permitted)()) {
   if (!name || !*name || !WiFi.mode(WIFI_STA)) return false;
   WiFi.begin(name, password);
   const uint32_t started = millis();
-  while (permitted() && uint32_t(millis() - started) < 10000) {
+  while (permitted() && uint32_t(millis() - started) < 15000) {
     if (connected()) return true;
     delay(50);
   }

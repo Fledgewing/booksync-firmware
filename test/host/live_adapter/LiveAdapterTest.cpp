@@ -13,6 +13,10 @@ class Http final : public HttpPort {
   std::string user, key, path, body = R"({"items":[],"hasMore":false,"total":0})";
   std::string dashboard = R"({"achievements":{"earned":3,"total":12}})";
   int finalStatus = 200;
+  bool html = false, mismatch = false;
+  size_t chunk = 4096;
+  bool htmlResponse() const override { return html; }
+  bool hostnameMismatch() const override { return mismatch; }
   size_t offset = 0;
   int open(const HttpLogin& login, const char*, std::string_view route, std::string_view, size_t) override {
     ++calls;
@@ -24,7 +28,7 @@ class Http final : public HttpPort {
   }
   int read(char* out, size_t bytes) override {
     const auto& reply = path == "/koreader/plugin/catalog/dashboard" ? dashboard : body;
-    const auto count = std::min(bytes, reply.size() - offset);
+    const auto count = std::min({bytes, chunk, reply.size() - offset});
     memcpy(out, reply.data() + offset, count);
     offset += count;
     return count;
@@ -255,4 +259,39 @@ TEST(LiveSyncRegistration, UsesOnlyExactRetainedSessionAndReleasesItBeforeReturn
   syncAllowed = false;
   EXPECT_EQ(adapter.synchronize(account, request, publication), SyncWorkResult::Unavailable);
   EXPECT_EQ(syncRuns, 1u);
+}
+
+TEST_F(LiveAdapterTest, HealthSkipsMissingAndStaleConfiguredConnectorWithoutHttp) {
+  EXPECT_EQ(adapter.connectionHealth(0), ConnectionHealth::Skipped);
+  EXPECT_EQ(adapter.connectionHealth(91), ConnectionHealth::Skipped);
+  EXPECT_EQ(http.calls, 0u);
+  ASSERT_EQ(restore(first, "reader"), AuthError::None);
+  EXPECT_EQ(adapter.connectionHealth(first.snapshot().syncOwner + 1), ConnectionHealth::Skipped);
+  EXPECT_EQ(http.calls, 0u);
+}
+TEST_F(LiveAdapterTest, HealthClassifiesOnlyPortalEvidenceAndUsesExistingHealthRoute) {
+  ASSERT_EQ(restore(first, "reader"), AuthError::None);
+  const auto owner = first.snapshot().syncOwner;
+  http.body = R"({"status":"ok"})";
+  EXPECT_EQ(adapter.connectionHealth(owner), ConnectionHealth::NoPortal);
+  EXPECT_EQ(http.path, "/health");
+  for (int code : {301, 302, 303, 307, 308}) {
+    http.status = code;
+    EXPECT_EQ(adapter.connectionHealth(owner), ConnectionHealth::Captive);
+  }
+  http.status = 200;
+  http.body = std::string(95, ' ') + "<!DOCTYPE HTML><html>sign in</html>";
+  http.chunk = 2;
+  EXPECT_EQ(adapter.connectionHealth(owner), ConnectionHealth::Captive);
+  http.body = R"({"status":"error"})";
+  http.html = true;
+  EXPECT_EQ(adapter.connectionHealth(owner), ConnectionHealth::Captive);
+  http.html = false;
+  http.status = 0;
+  EXPECT_EQ(adapter.connectionHealth(owner), ConnectionHealth::Unavailable);
+  http.mismatch = true;
+  EXPECT_EQ(adapter.connectionHealth(owner), ConnectionHealth::Captive);
+  http.mismatch = false;
+  http.status = 503;
+  EXPECT_EQ(adapter.connectionHealth(owner), ConnectionHealth::NoPortal);
 }

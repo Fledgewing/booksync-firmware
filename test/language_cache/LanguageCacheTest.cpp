@@ -517,7 +517,29 @@ void inspectionDiagnostics() {
   CHECK(std::strstr(diagnostic.reason, "missing source reader"));
 }
 
+void compressedSchemaNames() {
+  schemaInit();
+  Storage original, compressed;
+  Installed first, second;
+  CHECK(put(original, document(), first) == Result::Ok);
+  for (auto& key : keys) {
+    key.name += 4;
+    key.prefix = "STR_";
+  }
+  CHECK(put(compressed, document(), second) == Result::Ok);
+  // The installed cache is byte-for-byte identical, including every checksum.
+  CHECK(original.bytes == compressed.bytes);
+  for (auto& key : keys)
+    if (key.hash == hash("STR_HOME")) key.name = "OTHER";
+  Storage collision;
+  CHECK(put(collision, document(), second) == Result::Ok);
+  uint16_t offsets[3];
+  CHECK(open(collision.slot(0), SLOT_SIZE, schema(), second, offsets));
+  CHECK(offsets[0] == MISSING);  // Hash agreement alone cannot admit a name.
+  schemaInit();
+}
 int main() {
+  compressedSchemaNames();
   inspectionDiagnostics();
   basics();
   unchanged();
