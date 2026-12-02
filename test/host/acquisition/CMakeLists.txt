@@ -32,3 +32,6 @@ target_link_libraries(LiveAcquisitionTest PRIVATE GTest::gtest_main ArduinoJson 
 gtest_discover_tests(LiveAcquisitionTest)
 
 set_source_files_properties(${REPO_ROOT}/src/booksync/server/bookorbit/Auth.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
+
+# Account sessions are outside this producer fixture, matching the retained adapter suite.
+target_sources(LiveAcquisitionTest PRIVATE ${REPO_ROOT}/test/host/live_adapter/OfflineAccount.cpp)

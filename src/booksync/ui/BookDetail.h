@@ -67,8 +67,8 @@ class BookDetailSurface {
   bool opening_ = false, lookupSuspended_ = false;
   uint64_t openSequence_ = 0;
   auto pollOpen() -> bool;
-  enum class Transfer : uint8_t { None, Connecting, Choices, Active };
-  Transfer transfer_ = Transfer::None;
+  enum class DownloadStage : uint8_t { None, Connecting, Choices, Active };
+  DownloadStage transfer_ = DownloadStage::None;
   DownloadChoices choices_{};  // Same bounded public choices as Library lists; no new job owner.
   DownloadStatus job_{};
   uint64_t excludedJob_ = 0;

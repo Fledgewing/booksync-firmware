@@ -28,7 +28,7 @@ void BookDetailSurface::leaveDetail() {
     library_.retireBookDetail(request_.request);
   }
   live_ = pending_ = opening_ = lookupSuspended_ = false;
-  transfer_ = Transfer::None;
+  transfer_ = DownloadStage::None;
   job_ = {};
   canceling_ = cancelSent_ = false;
   depth_ = count_ = focus_ = 0;
@@ -61,12 +61,12 @@ bool BookDetailSurface::transferAction(DetailAction action, uint64_t choice) {
   // changes only presentation and never starts another transport or writer.
   if (action == DetailAction::Connect) {
     if (library_.connectForDownload(request_.book) != CommandStatus::Accepted) return false;
-    transfer_ = Transfer::Connecting;
+    transfer_ = DownloadStage::Connecting;
     pending_ = true;
     return true;
   }
   if (action == DetailAction::CancelDownload) {
-    transfer_ = Transfer::Active;
+    transfer_ = DownloadStage::Active;
     if (!job_.id) job_ = library_.bookDownloadStatus(request_.book);
     canceling_ = true;
     cancelSent_ = job_.id && library_.cancelDownload(job_.id) == CommandStatus::Accepted;
@@ -76,7 +76,7 @@ bool BookDetailSurface::transferAction(DetailAction action, uint64_t choice) {
   if (action == DetailAction::Retry && job_.id) {
     if (library_.resumeDownload(job_.id) != CommandStatus::Accepted) return false;
     canceling_ = cancelSent_ = false;
-    transfer_ = Transfer::Active;
+    transfer_ = DownloadStage::Active;
     presentTransfer(job_.totalKnown ? DetailScene::Download : DetailScene::DownloadUnknown);
     return true;
   }
@@ -91,7 +91,7 @@ bool BookDetailSurface::transferAction(DetailAction action, uint64_t choice) {
     excludedJob_ = previous.state == DownloadState::Complete ? previous.id : 0;
     job_ = {};
     canceling_ = cancelSent_ = false;
-    transfer_ = Transfer::Active;
+    transfer_ = DownloadStage::Active;
     presentTransfer(DetailScene::DownloadUnknown);
     return true;
   }
@@ -103,22 +103,22 @@ bool BookDetailSurface::transferAction(DetailAction action, uint64_t choice) {
   if (existing.id && existing.state != DownloadState::Missing && existing.state != DownloadState::Complete) {
     job_ = {};
     excludedJob_ = 0;
-    transfer_ = Transfer::Active;
+    transfer_ = DownloadStage::Active;
     pollTransfer();
     return true;
   }
-  transfer_ = Transfer::Choices;
+  transfer_ = DownloadStage::Choices;
   pending_ = true;
   pollTransfer();
   return true;
 }
 bool BookDetailSurface::pollTransfer() {
-  if (transfer_ == Transfer::Connecting) {
+  if (transfer_ == DownloadStage::Connecting) {
     const auto detailSummary = library_.catalogSummary();
     if (!detailSummary.online) {
       const auto connection = library_.bookDownloadStatus(request_.book);
       if (connection.state == DownloadState::Failed || connection.state == DownloadState::Paused) {
-        transfer_ = Transfer::None;
+        transfer_ = DownloadStage::None;
         presentTransfer((connection.error == DownloadError::Authentication || !detailSummary.downloadLogin)
                             ? DetailScene::AuthError
                             : DetailScene::ConnectError);
@@ -127,20 +127,20 @@ bool BookDetailSurface::pollTransfer() {
       return false;
     }
     value_.online = true;
-    transfer_ = Transfer::Choices;
+    transfer_ = DownloadStage::Choices;
   }
-  if (transfer_ == Transfer::Choices) {
+  if (transfer_ == DownloadStage::Choices) {
     library_.readDownloadChoices(request_.book, choices_);
     if (choices_.availability == Availability::NotSaved) return false;
     if (!(choices_.key == request_.book) || choices_.availability != Availability::Ready || !choices_.count ||
         choices_.count > DownloadChoiceRows) {
-      transfer_ = Transfer::None;
+      transfer_ = DownloadStage::None;
       presentTransfer(library_.catalogSummary().downloadLogin ? DetailScene::DownloadError : DetailScene::AuthError);
       return true;
     }
     for (uint8_t i = 0; i < choices_.count; ++i) {
       if (choices_.rows[i].label.back()) {
-        transfer_ = Transfer::None;
+        transfer_ = DownloadStage::None;
         presentTransfer(DetailScene::DownloadError);
         return true;
       }
@@ -154,7 +154,7 @@ bool BookDetailSurface::pollTransfer() {
     if (choices_.count == 1) transferAction(DetailAction::ChooseFile, value_.files[0].choice);
     return true;
   }
-  if (transfer_ != Transfer::Active) return false;
+  if (transfer_ != DownloadStage::Active) return false;
   const auto status = library_.bookDownloadStatus(request_.book);
   if (!status.id || status.id == excludedJob_ || (job_.id && status.id != job_.id) ||
       (job_.id && status.sequence <= job_.sequence))
@@ -244,7 +244,7 @@ bool BookDetailSurface::pollDetail() {
   }
   if (pollOpen()) return true;
   if (lookupSuspended_) return false;
-  if (transfer_ != Transfer::None) return pollTransfer();
+  if (transfer_ != DownloadStage::None) return pollTransfer();
   static_cast<DetailCore&>(candidate_) = library_.detailCore();
   if (candidate_.request != request_.request || candidate_.operation != request_.operation ||
       candidate_.revision <= value_.revision)
@@ -415,8 +415,8 @@ void BookDetailSurface::backDetail() {
     focus_ = focus < count_ ? focus : 0;
     return;
   }
-  if (transfer_ != Transfer::None) {
-    transfer_ = Transfer::None;
+  if (transfer_ != DownloadStage::None) {
+    transfer_ = DownloadStage::None;
     pending_ = false;
   }
   if (scene_ == DetailScene::UndoStale) {
@@ -450,11 +450,11 @@ void BookDetailSurface::backDetail() {
 void BookDetailSurface::activateDetail() {
   if (!live_ || !count_ || !current()) return;
   using C = DetailControl;
-  const auto control = buttons_[focus_];
-  if (pending_ && control.action != C::Back && control.action != C::Cancel && control.action != C::Keep &&
-      control.action != C::Done)
+  const auto chosen = buttons_[focus_];
+  if (pending_ && chosen.action != C::Back && chosen.action != C::Cancel && chosen.action != C::Keep &&
+      chosen.action != C::Done)
     return;
-  switch (control.action) {
+  switch (chosen.action) {
     case C::Back:
     case C::Cancel:
     case C::Keep:
@@ -489,7 +489,7 @@ void BookDetailSurface::activateDetail() {
       if (!send(DetailAction::Connect)) presentDetail(DetailScene::ConnectError);
       break;
     case C::ChooseFile:
-      send(DetailAction::ChooseFile, value_.files[control.choice].choice);
+      send(DetailAction::ChooseFile, value_.files[chosen.choice].choice);
       break;
     case C::CancelDownload:
       if (send(DetailAction::CancelDownload)) presentDetail(DetailScene::Canceling);

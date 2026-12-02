@@ -393,7 +393,6 @@ add_subdirectory(credential_decode)
 add_subdirectory(host/about)
 add_subdirectory(retired_native)
 
-include(ProgressSupport.cmake)
 add_subdirectory(host/progress_view)
 add_subdirectory(host/read_only_sweep)
 add_subdirectory(host/acquisition)
@@ -403,3 +402,6 @@ add_subdirectory(host/book_detail)
 
 add_test(NAME BookSyncDetailElementAudit
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_detail_elements.py)
+
+# Scan after every member target exists, including Library producers/Details.
+include(ProgressSupport.cmake)

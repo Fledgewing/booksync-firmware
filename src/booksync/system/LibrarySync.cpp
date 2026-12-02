@@ -89,7 +89,7 @@ bool start(void*, const SyncContext& state) {
   request = {state.owner, device.data(), permit, HalSyncNetwork::entropy, nullptr, wallClock, connect};
   if (tls && catalog && startNetworkWorker(run, nullptr)) {
     active = true;
-    status = SyncStatus::Running;
+    if (!acquiring) status = SyncStatus::Running;  // Downloads own their separate progress publication.
     return true;
   }
   tls.reset();

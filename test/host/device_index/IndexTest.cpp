@@ -1197,6 +1197,7 @@ TEST_F(IndexTest, NamedListOnlyProviderPreservesIdentityAcrossPreviewFullPageAnd
   ASSERT_TRUE(model.materialize(request));
   EXPECT_EQ(model.window().count, 0);
   EXPECT_EQ(model.window().windows[0].availability, Availability::Unsupported);
+}
 #include "booksync/storage/ProjectionStore.h"
 TEST_F(IndexTest, LibraryAcquisitionQueuesExactSavedOrdinalAndRejectsRetiredOwners) {
   leaveLocalLibrary();
