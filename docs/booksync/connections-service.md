@@ -98,6 +98,16 @@ typography #130. Connections retains only its own file classifications and
 simulator include edges. A failed gate keeps the complete command failing
 while independent checks continue; no failed or blocked check counts as a pass.
 
+For the retained 0.11 defect sequences, also run the scoped connected-memory
+model (after installing the Pro simulator dependency):
+
+```sh
+python3 test/simulator/packet_memory.py --output reports/packet-simulator.json
+```
+
+See `network-011-audit.md` for the original/fixed heap evidence, saved association
+budget and the existing Tailnet-wait ownership proof.
+
 Also run `test/simulator/connections.py`, `home_menu.py`,
 `connections_navigation.py` and `wifi_service_lease.py` on each of
 `x4-pro-simulator`, `x4-classic-simulator` and `simulator-X3`, and

@@ -27,6 +27,14 @@ The original domains leave 376 bytes and fail the 8,192-byte reserve; the fixed
 policy leaves 10,644 bytes, or 9,620 with an extra 1,024-byte transient. No stack
 credit is claimed. These are host-modeled bytes, not ESP32 measurements.
 PacketSourceContract checks actual pinned inputs, coverage, drift and idempotence.
+`test/simulator/packet_memory.py` additionally compiles the real allocation policy
+against the pinned simulator capability allocator, with the same 16,936/7,156
+connected cap, 2,292-byte fragmentation cap, PSRAM envelope and DMA burst as
+#308. It checks the original default-malloc policy fails and the fixed policy
+completes with 10,644 bytes free / 2,292 largest and a 9,620-byte minimum. With
+fragmentation enforced the original policy cannot allocate the complete burst;
+it leaves 2,424 bytes with a 1,012-byte largest block. PSRAM absence also fails
+closed. The simulator dependency remains unmodified.
 
 Startup differs from 0.11: Worker.cpp uses a 6,144-byte internal stack rather
 than the old 16 KiB stack, one admitted worker owns the full sync lifetime, and
@@ -70,7 +78,13 @@ It does not qualify live authentication or an ESP32 heap watermark.
 
 Run the complete command in connections-service.md, including all three guards,
 plus each documented simulator scenario and the three physical firmware size
-checks. The packet and network sequences are registered in that full host suite.
+checks. Run the scoped connected model after installing the Pro simulator:
+
+```sh
+python3 test/simulator/packet_memory.py --output reports/packet-simulator.json
+```
+
+This runs both original/fixed domains and PSRAM-absence variants. The packet and network sequences are registered in that full host suite.
 For the original policy comparison, build PacketMemoryTest without the fixed
 allocator object and BOOKSYNC_PACKET_FIXED; its default-domain fixture reproduces
 the prior malloc sites and fails the same reserve assertions.
