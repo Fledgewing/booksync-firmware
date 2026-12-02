@@ -320,3 +320,10 @@ Inter roles. Per-glyph integer rounding made the approved 339px first line excee
 its 340px column and moved “reading” to the next line. The native scene runner
 now checks both approved lines, rather than accepting a two-line paragraph with
 a different break. Small hinted roles and all existing callers are unchanged.
+
+Action-weight regression: the presentation kit measures both filled and outlined
+`Try` labels in screen/surface roles on every profile, and compact `Filter` pills.
+It uses tight foreground ink bounds and the same 0.8 floor against immutable
+mockup word densities; a bold registry entry alone cannot satisfy this check.
+All action polarities receive the same bounded reinforcement; compact pills opt
+in explicitly so ordinary values and captions retain their weight.

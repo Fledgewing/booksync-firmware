@@ -375,8 +375,9 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   int y = box.y + (box.height - (data->ascender - data->descender)) / 2;
   if (y + ink.top < box.y) y = box.y - ink.top;
   if (y + ink.bottom > box.y + box.height) y = box.y + box.height - ink.bottom;
-  // Shared Pro primary contrast, combined with any owner-requested reinforcement.
-  reinforce = reinforce || (f.touch && !black && (type == Type::Button || type == Type::SurfaceButton));
+  // Filled and outlined actions share the same ink weight on every profile.
+  // Compact pills opt in below without thickening unrelated values/captions.
+  reinforce = reinforce || type == Type::Button || type == Type::SurfaceButton;
   draw(r, box, id, x, y, visible, style, black, spacing, reinforce);
 }
 static int layoutParagraph(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool paint) {
@@ -586,7 +587,7 @@ void outline(const GfxRenderer& r, const Frame& f, Rect b, bool focused, bool ro
 }
 void pill(const GfxRenderer& r, const Frame& f, Rect b, const char* label, bool focused) {
   outline(r, f, b, focused);
-  text(r, f, b, label, Type::Value, true);
+  text(r, f, b, label, Type::Value, true, true, true);
 }
 void section(const GfxRenderer& r, const Frame& f, Rect box, const char* label) {
   text(r, f, box, label, Type::Section);
@@ -618,7 +619,7 @@ void choicePill(const GfxRenderer& r, const Frame& f, Rect b, const char* label,
   char title[128];
   std::snprintf(title, sizeof(title), "%s%s", f.textDevice && focused ? "› " : "", label);
   text(r, f, Rect{b.x + pad, b.y + 2, b.width - valueWidth - 3 * pad, b.height - 4}, title, Type::Label);
-  text(r, f, Rect{b.x + b.width - pad - valueWidth, b.y + 2, valueWidth, b.height - 4}, value, Type::Caption);
+  text(r, f, Rect{b.x + b.width - pad - valueWidth, b.y + 2, valueWidth, b.height - 4}, value, Type::Caption, false, true, true);
 }
 void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons::Layout& layout,
                  const char* const* labels, int primary, int focused, ActionAlignment alignment, int labelOffsetY, bool specimenFocus, bool reinforceLabel, int radiusOverride) {

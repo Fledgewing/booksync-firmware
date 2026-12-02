@@ -66,6 +66,8 @@
 
 - Grouped Series selected headings use square focus corners.
 
+- BookSync outlined and filled action labels share the heavier ink weight on every profile; compact pills retain readable label stems.
+
 - Pro primary action labels use heavier ink for better contrast.
 
 - Library dialog regression captures retain background and foreground focus checks across shared layout variants.
