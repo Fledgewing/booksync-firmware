@@ -156,13 +156,20 @@ namespace booksync {
 // The persisted source cannot prove complete secondary-series/tag/status
 // metadata. It advertises only fields actually present; Queries rejects other
 // predicates before scanning, including search which needs complete series.
+class ProgressView;
 class StoredQuerySource {
  public:
   explicit StoredQuerySource(storage::Index& index) : index_(index) {}
   explicit StoredQuerySource(storage::ProjectionStore& store) : index_(store.index()), catalog_(&store) {}
+  void progressView(ProgressView* view, storage::ScopeView scope = {}) {
+    progress_ = view;
+    progressScope_ = scope;
+  }
   QuerySource source() { return {this, state, read}; }
 
  private:
+  ProgressView* progress_ = nullptr;
+  storage::ScopeView progressScope_{};
   storage::Index& index_;
   storage::ProjectionStore* catalog_ = nullptr;
   CatalogRow catalogRow_{};

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Continue.h"
+
 #include "booksync/interface/Style.h"
 namespace booksync::widgets {
 WindowRequest Continue::request() { return {0, 1, LibraryBytes, WindowSource::Continue}; }
@@ -53,11 +54,13 @@ void Continue::paint(Canvas& paintCanvas, WidgetView viewValue, const ContinueVa
   if (fullContext && values.chapterLabel[0])
     paintCanvas.title({textX, top + titleHeight + 26, width, microLine}, values.chapterLabel.data(), black, false, 192);
   const int progressY = top + titleHeight + (fullContext ? 53 : 6);
-  const bool positionKnown = values.supplied ? values.progressKnown : book.readingKnown && book.pages;
+  const bool positionKnown =
+      values.supplied ? values.progressKnown : (book.progressKnown || (book.readingKnown && book.pages));
   const uint32_t percent =
       values.supplied ? values.progressPercent
-      : book.pages ? static_cast<uint32_t>(uint64_t(book.page < book.pages ? book.page : book.pages) * 100 / book.pages)
-                   : 0;
+                      : (book.progressKnown ? book.progressPercent
+                                            : uint8_t(uint64_t(book.page < book.pages ? book.page : book.pages) * 100 /
+                                                      (book.pages ? book.pages : 1)));
   if (positionKnown) {
     paintCanvas.text({box.width - 64, progressY - 2, 52, box.line}, Label::Progress, black, true, percent, 100);
     const int barY = progressY + 3;

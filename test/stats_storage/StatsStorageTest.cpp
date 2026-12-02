@@ -861,3 +861,14 @@ TEST_F(StatsStorageTest, FailedDailyDirectoryScanNeverInventsAnIdentity) {
   faults.failScan = false;
   EXPECT_TRUE(DailyReadingStats::counterId(id));
 }
+
+TEST_F(StatsStorageTest, IncomingCompletionCanDistinguishMissingAndUnreadableBookEvidence) {
+  EXPECT_FALSE(BookReadingStats::hasStoredFiles(CACHE));
+  legacyBook(19);
+  EXPECT_TRUE(BookReadingStats::hasStoredFiles(CACHE));
+  BookReadingStats value;
+  EXPECT_TRUE(BookReadingStats::loadStored(CACHE, value));
+  writeBytes(StatsStorage::localPath(LEGACY_BOOK), {1, 2, 3});
+  EXPECT_TRUE(BookReadingStats::hasStoredFiles(CACHE));
+  EXPECT_FALSE(BookReadingStats::loadStored(CACHE, value));
+}

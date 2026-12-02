@@ -42,6 +42,9 @@ class SyncOwner final {
   // Scheduler may pass a retained head to attempt a later independent source.
   // Earlier attempts/ACKs remain unchanged; caller preserves order per source.
   SyncResult stepAfter(uint64_t after);
+  // Read-only adapter work borrows the same sole writer capability. It neither
+  // advances nor acknowledges any queued lifecycle phase.
+  bool inspect(bool (*work)(const SyncWriterToken&, void*), void* context);
   SyncResult step();  // One phase only. Caller schedules retries, never paint.
  private:
   static std::atomic<SyncOwner*> active_;

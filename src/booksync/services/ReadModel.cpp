@@ -3,6 +3,7 @@
 
 #include <Logging.h>
 
+#include "ProgressView.h"
 #include "booksync/interface/Achievements.h"
 #include "booksync/interface/BatteryWidget.h"
 #include "booksync/interface/BoundedText.h"
@@ -18,8 +19,9 @@
 #include "booksync/interface/Word.h"
 #include "widgets/Continue.h"
 namespace booksync {
-void ReadModel::setContinue(const BookRow& row, bool available, const PersonalCard* resolved) {
+void ReadModel::setContinue(const BookRow& row, bool available, const PersonalCard* resolved, std::string_view path) {
   continue_ = row;
+  continuePath_ = path;
   continueAvailable_ = available;
   // Native title-only evidence supplies no measured pace/date. F39 values may
   // enrich this projection only when a registered provider has saved evidence.
@@ -474,10 +476,11 @@ bool ReadModel::beginHistory(HistorySource source) {
   reading_.fill({});
   for (unsigned i = 0; i < window_.count; ++i) {
     auto& value = reading_[i];
-    const auto& row = window_.rows[i];
+    auto& row = window_.rows[i];
     if (row.key.provenance != index_.provenance()) {
       // Continue may carry native state without an indexed identity. Preserve
       // that published value; this index's history cannot replace its meaning.
+      if (!continuePath_.empty() && row.identityKnown) value.hash = pathHash(continuePath_);
       value.page = row.page;
       value.pages = row.pages;
       value.seconds = row.seconds;
@@ -486,12 +489,16 @@ bool ReadModel::beginHistory(HistorySource source) {
       continue;
     }
     if (!index_.read(row.key, record_)) return false;
+    if (progress_) {
+      progress_->apply(progressScope_, record_.source, record_.path.data(), row);
+      row.progressKnown = false;  // Remote freshness is resolved after the complete native history pass.
+    }
     value.hash = pathHash(record_.path.data());
-    value.page = record_.page;
-    value.pages = record_.pages;
-    value.seconds = record_.seconds;
-    value.known = record_.readingKnown;
-    value.statsKnown = record_.statsKnown;
+    value.page = row.page;
+    value.pages = row.pages;
+    value.seconds = row.seconds;
+    value.known = row.readingKnown;
+    value.statsKnown = row.statsKnown;
   }
   historyBusy_ = true;
   return true;
@@ -526,8 +533,12 @@ bool ReadModel::historyTick(uint16_t allowance) {
         row.seconds = v.seconds;
         row.readingKnown = v.known;
         row.statsKnown = v.statsKnown;
+        if (progress_ && row.key.provenance == index_.provenance() && index_.read(row.key, record_))
+          progress_->apply(progressScope_, record_.source, record_.path.data(), row, v.at);
+        else if (progress_ && row.identityKnown && !continuePath_.empty())
+          progress_->apply(progressScope_, {{row.book}, {row.edition}, {row.revision}}, continuePath_, row, v.at);
       }
-      if (!continueProgressResolved_)
+      if (!continueProgressResolved_ || progress_)
         for (uint8_t i = 0; i < window_.windowCount; ++i) {
           const auto& span = window_.windows[i];
           if (span.request.source == WindowSource::Continue && span.count)
@@ -547,7 +558,7 @@ bool ReadModel::historyTick(uint16_t allowance) {
     const auto hash = pathHash(visit.path);
     if (visit.revision > historyRevision_) historyRevision_ = visit.revision;
     for (unsigned i = 0; i < window_.count; ++i) {
-      if (window_.rows[i].key.provenance != historyProvenance_) continue;
+      if (window_.rows[i].key.provenance != historyProvenance_ && continuePath_.empty()) continue;
       auto& value = reading_[i];
       if (value.hash != hash || (value.known && value.revision >= visit.revision)) continue;
       const auto& row = window_.rows[i];
@@ -556,12 +567,15 @@ bool ReadModel::historyTick(uint16_t allowance) {
         continue;
       // Hash is only a cheap prefilter, never identity evidence. Verify the exact
       // path before overlaying native display state; it never authorizes replay.
-      if (!index_.read(window_.rows[i].key, record_)) {
+      if (row.key.provenance != historyProvenance_) {
+        if (visit.path != continuePath_) continue;
+      } else if (!index_.read(window_.rows[i].key, record_)) {
         historyBusy_ = false;
         return false;
       }
-      if (visit.path != record_.path.data()) continue;
+      if (row.key.provenance == historyProvenance_ && visit.path != record_.path.data()) continue;
       value.revision = visit.revision;
+      value.at = visit.sample.observedAt;
       value.page = visit.sample.page;
       value.pages = visit.sample.pages;
       value.seconds = visit.sample.totalSeconds;

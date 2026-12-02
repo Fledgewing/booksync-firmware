@@ -1,5 +1,8 @@
 add_executable(BookSyncLiveAdapterTest LiveAdapterTest.cpp OfflineAccount.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/LiveAdapter.cpp
+  ${REPO_ROOT}/src/booksync/server/bookorbit/AuthRejection.cpp
+  ${REPO_ROOT}/src/booksync/storage/SourceFile.cpp
+  ${REPO_ROOT}/src/booksync/storage/Identity.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/AchievementSummary.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/AchievementCache.cpp
   ${REPO_ROOT}/src/booksync/storage/FilePublish.cpp

@@ -108,7 +108,20 @@ struct BookRow {
   std::array<uint8_t, 32> revision{};
   std::array<char, 96> title{};
   uint32_t page = 0, pages = 0, seconds = 0;
-  bool identityKnown = false, readingKnown = false, statsKnown = false, titleTruncated = false;
+  uint8_t progressPercent = 0;
+  // Pack display flags so adding remote progress does not grow every C3 row.
+  bool progressKnown : 1 = false, finished : 1 = false;
+  bool identityKnown : 1 = false, readingKnown : 1 = false, statsKnown : 1 = false, titleTruncated : 1 = false;
+  void clear() {
+    key = {};
+    book.fill(0);
+    edition.fill(0);
+    revision.fill(0);
+    title.fill(0);
+    page = pages = seconds = 0;
+    progressPercent = 0;
+    progressKnown = finished = identityKnown = readingKnown = statsKnown = titleTruncated = false;
+  }
 };
 enum class FileAvailability : uint8_t { Unknown, OnCard, ServerOnly };
 struct LibraryWindow {

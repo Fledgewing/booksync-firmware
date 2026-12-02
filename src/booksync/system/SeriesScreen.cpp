@@ -600,9 +600,13 @@ class SeriesActivity final : public Activity {
                            : row.onDevice == QueryTruth::Yes ? tr(STR_SERIES_ON_DEVICE)
                            : row.onDevice == QueryTruth::No  ? tr(STR_SERIES_ON_SERVER)
                                                              : tr(STR_SERIES_UNKNOWN);
-      const bool progressKnown = reading && row.book.readingKnown && row.book.pages;
+      const bool progressKnown = reading && (row.book.progressKnown || (row.book.readingKnown && row.book.pages));
       const auto percentage =
-          progressKnown ? std::min<uint64_t>(100, uint64_t(row.book.page) * 100 / row.book.pages) : 0;
+          progressKnown ? (row.book.progressKnown
+                               ? row.book.progressPercent
+                               : uint8_t(uint64_t(row.book.page < row.book.pages ? row.book.page : row.book.pages) *
+                                         100 / (row.book.pages ? row.book.pages : 1)))
+                        : 0;
       if (progressKnown) {
         std::snprintf(title, sizeof(title), tr(STR_SERIES_PROGRESS_FORMAT), unsigned(percentage),
                       tr(STR_SERIES_READING));

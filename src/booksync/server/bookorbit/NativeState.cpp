@@ -6,7 +6,13 @@
 #include <cinttypes>
 #include <cstdio>
 
+#include "booksync/services/Finish.h"
+
 namespace booksync::server {
+StateReply NativeState::observed() {
+  if (!restoreCurrent(frozen_.source)) return {};
+  return {StateResult::Ok, current_.history};
+}
 bool NativeState::restoreCurrent(const storage::SourceIdentity& source) {
   if (!capture_.disjoint(store_)) {
     LOG_ERR("BSS", "Native state workspaces overlap");
@@ -68,7 +74,7 @@ bool NativeState::apply(const storage::JournalEntry& entry, const StateInput& in
   const auto& wire = gate_.pendingState() ? gate_.stateReply() : values;
   current_.history = wire;
   if (values.statusKnown && wire.statusKnown && !frozen_.manualStatusPending && !current_.manualStatusPending &&
-      current_.token == frozen_.token) {
+      current_.token == frozen_.token && current_.local.status != "finished") {
     current_.local.statusKnown = true;
     current_.local.status = wire.status;
     current_.local.statusModified = wire.statusModified;
@@ -86,6 +92,8 @@ bool NativeState::apply(const storage::JournalEntry& entry, const StateInput& in
   // Background publication does not mint a native user-status version. A cut
   // before phase ack replays the same state; only explicit local intents advance
   // the native token. Pending manual intent and unrelated native fields remain.
-  return store_.save(current_);
+  if (!store_.save(current_)) return false;
+  return !(wire.statusKnown && wire.status == "finished") ||
+         (gate_.verify(entry) && observeIncomingCompletion(gate_.opened().path));
 }
 }  // namespace booksync::server

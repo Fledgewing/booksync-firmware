@@ -10,6 +10,7 @@ struct SyncInput {
   DeliveryTicket resultOwner{};
   uint64_t lastCheckUtc = 0;
   bool checkKnown = false;
+  bool signInRequired = false;
 };
 void projectSyncWidget(SyncInput, TimeProjection, SyncWidget&);
 }  // namespace booksync

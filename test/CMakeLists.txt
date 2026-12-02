@@ -392,3 +392,7 @@ add_subdirectory(credential_decode)
 
 add_subdirectory(host/about)
 add_subdirectory(retired_native)
+
+include(ProgressSupport.cmake)
+add_subdirectory(host/progress_view)
+add_subdirectory(host/read_only_sweep)

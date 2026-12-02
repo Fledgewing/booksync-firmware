@@ -573,3 +573,25 @@ TEST_F(PhaseHttpTest, WrongUnmatchedHashAndMissingMatchArrayCannotProveAbsence) 
     });
   }
 }
+
+TEST_F(PhaseHttpTest, SessionThrottleKeepsCurrentMutationEvidenceAndStopsLaterRequests) {
+  SyncHttp session(http);
+  PhaseHttp guarded(session, login, {"synthetic-device", {}}, scratch.data(), scratch.size(), permit);
+  token([&](const SyncWriterToken& t) {
+    guarded.beginPhase();
+    http.status = 429;
+    (void)guarded.check(t, {Hash, {}, {}, 0}, false);
+    EXPECT_TRUE(guarded.mutationPossible());
+    EXPECT_TRUE(session.requestStarted());
+    EXPECT_FALSE(session.sessionPermitted());
+    EXPECT_EQ(http.calls, 1u);
+    (void)guarded.check(t, {Hash, {}, {}, 0}, false);
+    EXPECT_TRUE(guarded.mutationPossible());
+    EXPECT_FALSE(session.requestStarted());
+    EXPECT_EQ(http.calls, 1u);
+    guarded.beginPhase();
+    (void)guarded.check(t, {Hash, {}, {}, 0}, false);
+    EXPECT_FALSE(guarded.mutationPossible());
+    EXPECT_EQ(http.calls, 1u);
+  });
+}

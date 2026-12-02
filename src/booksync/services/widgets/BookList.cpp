@@ -7,7 +7,8 @@
 namespace booksync {
 void BookListProjection::clear() {
   static_assert(sizeof(BookRow) <= 256);
-  for (auto& book : books) book = {};
+  // Clear owned rows without a full row temporary on the C3 stack.
+  for (auto& book : books) book.clear();
   files.fill(FileAvailability::Unknown);
   provenance = {};
 #if BOOKSYNC_WIDGET_NAMED_LIST

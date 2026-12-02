@@ -28,6 +28,7 @@
 #include "activities/reader/BookStatsTracking.h"
 #include "activities/reader/EpubReaderActivity.h"
 #include "activities/reader/GlobalReadingStats.h"
+#include "booksync/reader/Completion.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "sync/BookSyncFile.h"
@@ -248,30 +249,11 @@ bool toggleBookCompleted(const std::string& fullPath, const std::string& display
 
   BookReadingStats stats = BookReadingStats::load(cachePath);
   completed = !stats.isCompleted;
-  stats.isCompleted = completed;
   const bool trackStats = BookStatsTracking::isEnabled(cachePath);
-  if (completed && trackStats && !stats.finishedDateManual) {
-    ReadingStatsDateTime now;
-    if (getCurrentLocalReadingStatsDateTime(now)) {
-      stats.finishedDate = now.date;
-    }
-  }
-
-  if (!stats.save(cachePath)) {
-    LOG_ERR("BookActions", "Could not save completion for: %s", fullPath.c_str());
-    return false;
-  }
+  auto globalStats = GlobalReadingStats::load();
+  if (!booksync::reader::setCompleted(cachePath, stats, globalStats, completed, trackStats)) return false;
   SyncPending::mark(fullPath, SyncPending::STATS_BIT);
   BookSyncFile::onFinishedChanged(fullPath, completed);
-  if (trackStats) {
-    GlobalReadingStats globalStats = GlobalReadingStats::load();
-    if (completed) {
-      globalStats.completedBooks++;
-    } else if (globalStats.completedBooks > 0) {
-      globalStats.completedBooks--;
-    }
-    globalStats.save();
-  }
 
   // Changing completion status does not open a book. The reader adds it to
   // recents if it is opened again after being marked unfinished.

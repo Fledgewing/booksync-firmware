@@ -1157,7 +1157,8 @@ class ShellActivity final : public Activity {
           text = tr(STR_RETRY);
           break;
         default:
-          text = state == TimeCardState::Off           ? stateText(WidgetState::Off)
+          text = value->issue == SyncIssue::SignInRequired ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
+                 : state == TimeCardState::Off           ? stateText(WidgetState::Off)
                  : state == TimeCardState::Unsupported ? stateText(WidgetState::Unsupported)
                  : state == TimeCardState::Empty       ? tr(STR_HOME_SYNC_EMPTY)
                  : state == TimeCardState::NotSaved    ? tr(STR_HOME_SYNC_NOT_CONNECTED)
@@ -2164,7 +2165,8 @@ class ShellActivity final : public Activity {
       if (command.label == widgets::Label::Reading || command.label == widgets::Label::Resume || headerLink) {
         namespace kit = BookSyncPresentation;
         const auto role = command.label == widgets::Label::Reading ? kit::Type::WidgetEyebrow : kit::Type::WidgetAction;
-        const int width = headerLink ? std::min(b.w, renderer.getTextWidth(kit::font(role), value, kit::weight(role))) : b.w;
+        const int width =
+            headerLink ? std::min(b.w, renderer.getTextWidth(kit::font(role), value, kit::weight(role))) : b.w;
         kit::text(renderer, noticeFrame(), Rect{x + b.w - width, y, width, b.h}, value, role,
                   command.label == widgets::Label::Resume, black);
         continue;
@@ -3899,10 +3901,17 @@ class ShellActivity final : public Activity {
         boundedNativeText(heroTile ? BITTER_14_FONT_ID : font, textX, y,
                           book.title[0] ? book.title.data() : tr(STR_CONTINUE_READING), !hero);
         y += line + 12;
-        if (book.readingKnown && book.pages && y + line < r.y + r.height - 8) {
+        if ((book.progressKnown || (book.readingKnown && book.pages)) && y + line < r.y + r.height - 8) {
           char text[48];
-          std::snprintf(text, sizeof(text), tr(STR_HOME_PROGRESS_FORMAT), static_cast<unsigned long>(book.page),
-                        static_cast<unsigned long>(book.pages));
+          if (book.progressKnown)
+            std::snprintf(text, sizeof(text), tr(STR_HOME_PERCENT_FORMAT),
+                          static_cast<unsigned long>(
+                              (book.progressKnown ? book.progressPercent
+                                                  : uint8_t(uint64_t(book.page < book.pages ? book.page : book.pages) *
+                                                            100 / (book.pages ? book.pages : 1)))));
+          else
+            std::snprintf(text, sizeof(text), tr(STR_HOME_PROGRESS_FORMAT), static_cast<unsigned long>(book.page),
+                          static_cast<unsigned long>(book.pages));
           boundedNativeText(font, textX, y, text, !hero);
           y += line + 8;
         }
@@ -4696,7 +4705,7 @@ class ShellActivity final : public Activity {
         break;
       }
     bindWordLookup(std::string_view(Layout::deviceClass()) != "x3");
-    publishHomeBook(lastAvailable, title);
+    publishHomeBook(lastAvailable, title, bookPath);
     resumeSavedReadingAfterHomeEntry();
 
     widgets = makeUniqueNoThrow<WidgetHost>(library);

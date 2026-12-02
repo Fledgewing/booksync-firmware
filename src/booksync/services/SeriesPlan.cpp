@@ -152,9 +152,14 @@ void SeriesPlan::observe() {
     progressOrder_[at] = {candidate_.position, candidate_.rank, candidate_.book.key.ordinal, candidate_.positionKnown};
     auto& segment = view_.progress[at];
     segment.status = candidate_.status;
-    segment.known = candidate_.book.readingKnown && candidate_.book.pages;
+    segment.known = (candidate_.book.progressKnown || (candidate_.book.readingKnown && candidate_.book.pages));
     segment.percent =
-        segment.known ? std::min<uint64_t>(100, uint64_t(candidate_.book.page) * 100 / candidate_.book.pages) : 0;
+        segment.known ? (candidate_.book.progressKnown
+                             ? candidate_.book.progressPercent
+                             : uint8_t(uint64_t(candidate_.book.page < candidate_.book.pages ? candidate_.book.page
+                                                                                             : candidate_.book.pages) *
+                                       100 / (candidate_.book.pages ? candidate_.book.pages : 1)))
+                      : 0;
   }
   if (candidate_.status == QueryShow::Finished) ++view_.read;
   const bool reading = candidate_.status == QueryShow::Reading || candidate_.status == QueryShow::Rereading;

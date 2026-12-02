@@ -59,9 +59,9 @@ struct QueryEntry {
   bool selected = false;
   bool missing = false;  // UI translates the Unknown author / No series labels.
   void clear() {
-    // The only temporary is one small BookRow, never a whole result page.
+    // Clear owned values in place; no row/result temporary on the C3 stack.
     static_assert(sizeof(BookRow) <= 256);
-    book = {};
+    book.clear();
     label.fill(0);
     groupKey.fill(0);
     books = 0;

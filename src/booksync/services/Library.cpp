@@ -18,6 +18,7 @@
 #include "NativeYearAgo.h"
 #include "OfflineLibrary.h"
 #include "PersonalWorker.h"
+#include "ProgressView.h"
 #include "Queries.h"
 #include "Recovery.h"
 #include "RemindersFacade.h"
@@ -86,6 +87,7 @@ struct LocalWordState {
 };
 static_assert(sizeof(LocalWordState) <= 4096);
 struct LocalState {
+  std::unique_ptr<ProgressView> progress;
   storage::Index index{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
                        "/.booksync/device.a",
                        "/.booksync/device.b"};
@@ -186,8 +188,8 @@ bool (*settingsAuthorization)() = nullptr;
 bool settingsMutationAllowed() { return !settingsAuthorization || settingsAuthorization(); }
 UpdateBinding updatePorts{};
 std::array<char, 129> savedServer{}, savedAccount{};
-DeliveryTicket savedCatalogOwner{};
-bool savedCatalogOnline = false;
+DeliveryTicket savedCatalogOwner{}, syncProblemOwner{};
+bool savedCatalogOnline = false, savedSyncSignInRequired = false;
 uint64_t savedLastCheckUtc = 0;
 bool selectedRemote() {
   return local && local->remote && accountPresentation.selectedService &&
@@ -337,6 +339,7 @@ class OfflineLibrary final : public Library {
   bool available = false;
   bool openRequested = false;
   BookRow lastBook{};
+  std::string_view lastPath;  // Borrowed from the owning Home activity; retired on exit.
   SleepView sleepView() const override { return currentSleep; }
   void readDust(DustWidget& out) const override {
     if constexpr (!BOOKSYNC_WIDGET_DUST) {
@@ -540,6 +543,9 @@ class OfflineLibrary final : public Library {
   }
   CatalogSummary catalogSummary() const override {
     CatalogSummary value;
+    value.signInRequired = accountPresentation.selectedService && savedSyncSignInRequired &&
+                           accountPresentation.ticket.owner == syncProblemOwner.owner &&
+                           accountPresentation.ticket.epoch == syncProblemOwner.epoch;
     if (local) {
       value.provenance = local->index.provenance();
       value.publication = local->model.subscribe().sequence;
@@ -643,6 +649,7 @@ class OfflineLibrary final : public Library {
         return false;
       }
     }
+    local->query->source.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
     const bool accepted = local->query->worker.start(request);
     if (accepted) {
       local->queryChanged = true;
@@ -741,6 +748,7 @@ class OfflineLibrary final : public Library {
         return false;
       }
     }
+    local->query->source.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
     const bool accepted = local->query->worker.startSavedScope(request, scope);
     if (accepted) {
       local->queryChanged = true;
@@ -1053,9 +1061,19 @@ void bindLibraryAccountSignIn(AccountSignIn* flow, uint32_t (*clock)()) {
   accountTime = clock;
   formPresentation = {};
 }
+void publishSyncProblem(DeliveryTicket owner, bool signInRequired) {
+  if (owner.owner != accountPresentation.ticket.owner || owner.epoch != accountPresentation.ticket.epoch) return;
+  if (syncProblemOwner.owner == owner.owner && syncProblemOwner.epoch == owner.epoch &&
+      savedSyncSignInRequired == signInRequired)
+    return;
+  syncProblemOwner = owner;
+  savedSyncSignInRequired = signInRequired;
+  if (local) local->model.notifyQueryPublication();
+}
 void bindSavedChanges(SavedChanges* service) { savedChangeService = service; }
 void bindLibrarySync(LibrarySyncPorts ports) { syncPorts = ports; }
-void publishSyncCatalog(storage::ScopeView scope, DeliveryTicket owner, bool online, uint64_t lastCheckUtc) {
+void publishSyncCatalog(storage::ScopeView scope, DeliveryTicket owner, bool online, uint64_t lastCheckUtc,
+                        bool signInRequired) {
   if (owner.owner != accountPresentation.ticket.owner || owner.epoch != accountPresentation.ticket.epoch ||
       scope.server.empty() || scope.server.size() >= savedServer.size() || scope.account.empty() ||
       scope.account.size() >= savedAccount.size() || scope.server.find('\0') != scope.server.npos ||
@@ -1067,7 +1085,9 @@ void publishSyncCatalog(storage::ScopeView scope, DeliveryTicket owner, bool onl
   std::memcpy(savedAccount.data(), scope.account.data(), scope.account.size());
   savedCatalogOwner = owner;
   savedCatalogOnline = online;
+  publishSyncProblem(owner, signInRequired);
   savedLastCheckUtc = lastCheckUtc;
+  if (local) local->model.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
   recoverRemote();
 }
 void bindReminders(RemindersFacade& facade) { reminders = &facade; }
@@ -1122,7 +1142,8 @@ void publishUpgradeState(bool pending, bool recovery, bool (*dismiss)()) {
   upgradeRecovery = recovery;
   noticeCheckpoint = dismiss;
 }
-void publishHomeBook(bool available, const char* title) {
+void publishHomeBook(bool available, const char* title, std::string_view path) {
+  shellLibrary().lastPath = available ? path : std::string_view{};
   shellLibrary().lastBook = {};
   if (title) {
     auto& text = shellLibrary().lastBook.title;
@@ -1170,6 +1191,13 @@ void enterLocalLibrary(ServerAdapter* savedStatsSource) {
     return;
   }
   local = makeUniqueNoThrow<LocalState>();
+  if (local) {
+    // One optional ~18 KiB worker projection scratch, shared by queries/Home;
+    // too large for task/static storage, released on reader entry.
+    local->progress = makeUniqueNoThrow<ProgressView>();
+    if (!local->progress) LOG_ERR("BSI", "Progress view workspace unavailable; retaining native display");
+    local->model.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
+  }
   if (!local) {
     LOG_ERR("BSI", "Cannot allocate local worker (%u bytes)", unsigned(sizeof(LocalState)));
     return;
@@ -1248,7 +1276,10 @@ void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
     SyncWidget fresh;
     const bool saved = selectedRemote() && savedLastCheckUtc;
     projectSyncWidget({accountPresentation, currentClock, saved ? savedCatalogOwner : DeliveryTicket{},
-                       saved ? savedLastCheckUtc : 0, saved},
+                       saved ? savedLastCheckUtc : 0, saved,
+                       accountPresentation.selectedService && savedSyncSignInRequired &&
+                           accountPresentation.ticket.owner == syncProblemOwner.owner &&
+                           accountPresentation.ticket.epoch == syncProblemOwner.epoch},
                       {TimeCardState::Ready, 0, true, saved && !savedCatalogOnline}, fresh);
     if (fresh.status.state != state.sync.status.state || fresh.issue != state.sync.issue ||
         fresh.canSync != state.sync.canSync || fresh.ageKnown != state.sync.ageKnown ||
@@ -1564,7 +1595,10 @@ void workLocalLibrary() {
     } else
       state.word.reset();
     publishBuddy(state);
-    state.model.setContinue(shellLibrary().lastBook, shellLibrary().available);
+    if (state.progress && !shellLibrary().lastPath.empty())
+      state.progress->apply({savedServer.data(), savedAccount.data()}, {}, shellLibrary().lastPath,
+                            shellLibrary().lastBook);
+    state.model.setContinue(shellLibrary().lastBook, shellLibrary().available, nullptr, shellLibrary().lastPath);
     if constexpr (BOOKSYNC_WIDGET_LIBRARY) {
       for (uint8_t i = 0; i < state.pending.count; ++i)
         if (state.pending.windows[i].source == WindowSource::LibrarySummary) {

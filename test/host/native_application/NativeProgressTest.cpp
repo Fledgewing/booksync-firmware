@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "booksync/server/bookorbit/NativeProgress.h"
+#include "booksync/services/Finish.h"
 using namespace booksync;
 using namespace booksync::server;
 using namespace booksync::storage;
@@ -299,4 +300,30 @@ TEST_F(NativeProgressTest, OverlappingCaptureAndProjectionWorkspacesFailBeforePu
   ASSERT_TRUE(aliased.load(entry, input));
   EXPECT_FALSE(aliased.apply(entry, input, remote));
   EXPECT_FALSE(card.files.count(positionPaths.current));
+}
+
+TEST_F(NativeProgressTest, RemoteHundredUsesIncomingPortWithoutOutgoingPositionProof) {
+  static unsigned completed;
+  completed = 0;
+  struct ResetPort {
+    ~ResetPort() { bindIncomingCompletion(nullptr); }
+  } reset;
+  bindIncomingCompletion([](std::string_view path) {
+    ++completed;
+    return path == "/book.epub";
+  });
+  card.files["/progress.bin"] = "native position unchanged";
+  ASSERT_TRUE(evidence->freeze(entry, {}, false));
+  ProgressInput input;
+  ASSERT_TRUE(evidence->load(entry, input));
+  EXPECT_FALSE(input.deliver);
+  remote.percentage = 1;
+  ASSERT_TRUE(evidence->apply(entry, input, remote));
+  EXPECT_EQ(completed, 1u);
+  EXPECT_EQ(inspect().remote.percentage, 1);
+  remote.percentage = .2;
+  ++remote.timestamp;
+  ASSERT_TRUE(evidence->apply(entry, input, remote));
+  EXPECT_EQ(completed, 1u);
+  EXPECT_EQ(card.files.at("/progress.bin"), "native position unchanged");
 }

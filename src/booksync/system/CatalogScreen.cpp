@@ -454,7 +454,9 @@ class CatalogActivity final : public Activity {
     auto& label = label_;
     auto& count = count_;
     const auto& summary = catalog_->catalogSummaryValue();
-    if (catalog_->catalogState() == CatalogSurface::State::Error)
+    if (summary.signInRequired)
+      std::snprintf(label, sizeof(label), "%s", tr(STR_ACCOUNT_SIGN_IN_AGAIN));
+    else if (catalog_->catalogState() == CatalogSurface::State::Error)
       std::snprintf(label, sizeof(label), "%s", tr(STR_CATALOG_LOAD_ERROR));
     else if (catalog_->catalogState() == CatalogSurface::State::Loading)
       std::snprintf(label, sizeof(label), "%s", tr(STR_CATALOG_LOADING_SAVED));
@@ -555,9 +557,10 @@ class CatalogActivity final : public Activity {
                                                                  : nullptr;
     char progress[48];
     if (!transferText && reading) {
-      if ((entry.status == QueryShow::Reading || entry.status == QueryShow::Rereading) && entry.book.readingKnown &&
-          entry.book.pages) {
-        const auto percent = uint64_t(entry.book.page) * 100 / entry.book.pages;
+      if ((entry.status == QueryShow::Reading || entry.status == QueryShow::Rereading) &&
+          (entry.book.progressKnown || (entry.book.readingKnown && entry.book.pages))) {
+        const auto percent =
+            entry.book.progressKnown ? entry.book.progressPercent : uint64_t(entry.book.page) * 100 / entry.book.pages;
         std::snprintf(progress, sizeof(progress), tr(STR_CATALOG_STATUS_PERCENT_FORMAT), reading,
                       unsigned(percent > 100 ? 100 : percent));
         reading = progress;

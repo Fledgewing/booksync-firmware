@@ -68,3 +68,47 @@ struct FinishRequest {
   std::string_view* confirmedCheckpoint = nullptr;
 };
 }  // namespace booksync
+
+namespace booksync {
+// F20 incoming/local completion is independent of outgoing Finish. The native
+// port preserves unrelated book/global fields and checks counter identities.
+// One device-local journal serializes every completion change and reset.
+struct CompletionPlan {
+  std::string_view cache;
+  std::array<uint8_t, 16> bookCounter{}, globalCounter{};
+  uint32_t beforeCount = 0, afterCount = 0;
+  uint16_t year = 0;
+  uint8_t month = 0, day = 0;
+  bool before = false, completed = true;
+};
+using IncomingCompletionPort = bool (*)(std::string_view path);
+void bindIncomingCompletion(IncomingCompletionPort);
+bool observeIncomingCompletion(std::string_view path);
+class CompletionNative {
+ public:
+  virtual ~CompletionNative() = default;
+  virtual bool book(const CompletionPlan&) = 0;
+  virtual bool totals(const CompletionPlan&) = 0;
+};
+class IncomingFinish final {
+ public:
+  static constexpr size_t MaxBytes = 184;
+  IncomingFinish(storage::PublishPaths paths, CompletionNative& native, char* scratch, size_t capacity)
+      : paths_(paths), native_(native), scratch_(scratch), capacity_(capacity) {}
+  // Recover first, before another completion/reset can change the totals.
+  bool recover();
+  bool apply(const CompletionPlan&);
+  static bool decode(std::string_view, CompletionPlan&);
+
+ private:
+  storage::PublishPaths paths_;
+  CompletionNative& native_;
+  char* scratch_;
+  size_t capacity_, size_ = 0, loaded_ = 0;
+  std::array<char, MaxBytes> validation_{};
+  uint32_t expected_ = 0;
+  bool expecting_ = false;
+  bool publish();
+  static bool validate(FsFile&, void*);
+};
+}  // namespace booksync

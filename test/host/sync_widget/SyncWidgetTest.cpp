@@ -337,3 +337,21 @@ TEST(SyncProjection, LocalSelectionDoesNotOfferAnUnavailableSyncIntent) {
   EXPECT_FALSE(out.canSync);
   EXPECT_EQ(out.issue, SyncIssue::NotConnected);
 }
+
+TEST(SyncProjection, AuthenticationRejectionSurfacesSignInWithoutRetryOrSavedSuccessAge) {
+  auto in = connected();
+  in.signInRequired = true;
+  SyncWidget out;
+  projectSyncWidget(in, {}, out);
+  EXPECT_EQ(out.status.state, TimeCardState::NotSaved);
+  EXPECT_EQ(out.issue, SyncIssue::SignInRequired);
+  EXPECT_FALSE(out.canSync);
+  EXPECT_FALSE(out.ageKnown);
+  EXPECT_EQ(widgets::Sync::syncState(out), TimeCardState::NotSaved);
+  widgets::SyncDrawing drawing;
+  ASSERT_TRUE(widgets::Sync::layoutSync(out, {224, 108, 18, false, true}, drawing));
+  for (unsigned i = 0; i < drawing.count; ++i) {
+    EXPECT_NE(drawing.marks[i].line, widgets::SyncLine::Retry);
+    EXPECT_NE(drawing.marks[i].line, widgets::SyncLine::Action);
+  }
+}

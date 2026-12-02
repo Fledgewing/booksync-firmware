@@ -10,9 +10,14 @@ struct PersonalCard;
 enum class Invalidation { Files, Capture, Generation, Account };
 // Worker materializes one visible window; renderer gets only a copied value.
 // Caller excludes rendering during mutation (the existing RenderLock contract).
+class ProgressView;
 class ReadModel {
  public:
   explicit ReadModel(storage::Index& index) : index_(index), lifetime_(++nextLifetime_) {}
+  void progressView(ProgressView* view, storage::ScopeView scope) {
+    progress_ = view;
+    progressScope_ = scope;
+  }
   bool materialize(WindowRequest request);
   // Worker-owned capacity snapshot. Three scalars extend the existing Home
   // workspace by at most 24 bytes; no allocation or storage call during paint.
@@ -21,7 +26,8 @@ class ReadModel {
     storageTotal_ = storageKnown_ ? total : 0;
     storageFree_ = storageKnown_ ? total - used : 0;
   }
-  void setContinue(const BookRow& row, bool available, const PersonalCard* resolved = nullptr);
+  void setContinue(const BookRow& row, bool available, const PersonalCard* resolved = nullptr,
+                   std::string_view path = {});
   void copyWindow(LibraryWindow& out) const { out = window_; }
   void setBookListScratch(BookListProjection* scratch) { bookListScratch_ = scratch; }
   void setLibraryWidgetSource(const LibraryWidgetInput* input, ReadingScope scope) {
@@ -94,9 +100,12 @@ class ReadModel {
  private:
   uint64_t storageTotal_ = 0, storageFree_ = 0;
   bool storageKnown_ = false;
+  ProgressView* progress_ = nullptr;
+  storage::ScopeView progressScope_{};
   storage::Index& index_;
   LibraryWindow window_{};
   BookRow continue_{};
+  std::string_view continuePath_;
   const LibraryWidgetInput* libraryInput_ = nullptr;  // Borrowed frozen F39 source, retired with account.
   ListsWidgetSource listsSource_{};
   ReadingScope collectionScope_{};
@@ -120,7 +129,7 @@ class ReadModel {
   // Zero means no publication; the first global publication must notify subscribers.
   uint64_t sequence_ = 0, lifetime_ = 0;
   struct ReadingValue {
-    uint64_t hash = 0, revision = 0;
+    uint64_t hash = 0, revision = 0, at = 0;
     uint32_t page = 0, pages = 0, seconds = 0;
     bool known = false, statsKnown = false;
   };

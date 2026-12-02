@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "booksync/server/bookorbit/NativeState.h"
+#include "booksync/services/Finish.h"
 using namespace booksync;
 using namespace booksync::server;
 using namespace booksync::storage;
@@ -262,4 +263,29 @@ TEST_F(NativeStateTest, MaskedStagedStatusStillRetainsTheOriginalKnownHistory) {
   EXPECT_EQ(after.history.status, "unread");
   EXPECT_TRUE(after.history.ratingKnown);
   EXPECT_EQ(after.history.rating, 0);
+}
+
+TEST_F(NativeStateTest, RemoteFinishedUsesIncomingPortAndNeverClearsLocalFinished) {
+  static unsigned completions;
+  completions = 0;
+  struct ResetPort {
+    ~ResetPort() { bindIncomingCompletion(nullptr); }
+  } reset;
+  bindIncomingCompletion([](std::string_view path) {
+    ++completions;
+    return path == "/book.epub";
+  });
+  card.files["/progress.bin"] = "native position unchanged";
+  ASSERT_TRUE(evidence->freeze(entry));
+  StateInput input;
+  ASSERT_TRUE(evidence->load(entry, input));
+  reply.status = "finished";
+  ASSERT_TRUE(evidence->apply(entry, input, reply));
+  EXPECT_EQ(completions, 1u);
+  EXPECT_EQ(inspect().local.status, "finished");
+  reply.status = "unread";
+  ASSERT_TRUE(evidence->apply(entry, input, reply));
+  EXPECT_EQ(completions, 1u);
+  EXPECT_EQ(inspect().local.status, "finished");
+  EXPECT_EQ(card.files.at("/progress.bin"), "native position unchanged");
 }

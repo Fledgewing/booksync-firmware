@@ -265,6 +265,16 @@ BookReadingStats BookReadingStats::load(const std::string& cachePath) {
   return stats;
 }
 
+bool BookReadingStats::hasStoredFiles(const std::string& cachePath) {
+  for (uint8_t version = OLDEST_VERSIONED_STATS_FILE_VERSION; version <= STATS_FILE_VERSION; ++version) {
+    const auto path = StatsStorage::localPath(cachePath + "/" + statsFileNameForVersion(version), false, true);
+    if (path.empty()) continue;
+    for (const char* suffix : {"", ".tmp", ".bak"})
+      if (Storage.exists((path + suffix).c_str())) return true;
+  }
+  const auto legacy = StatsStorage::localPath(cachePath + "/" + LEGACY_STATS_FILE_NAME, false, true);
+  return !legacy.empty() && Storage.exists(legacy.c_str());
+}
 bool BookReadingStats::loadStored(const std::string& cachePath, BookReadingStats& stats) {
   stats = {};
   FsFile f;

@@ -11,13 +11,13 @@ import time
 root = Path(__file__).resolve().parents[2]
 profile = sys.argv[1]
 assert profile in ('x4-pro-simulator', 'x4-classic-simulator', 'simulator-X3')
-out = root / 'reports' / profile / 'sync-widget'
+out = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else root / 'reports' / profile / 'sync-widget'
 out.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(prefix='booksync-sync-widget-', dir=out) as directory:
     env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
                BOOKSYNC_SYNC_WIDGET_CAPTURES=str(out), CROSSPOINT_SIM_SD=str(Path(directory) / 'fs_'))
     started = time.monotonic()
-    result = subprocess.run([str(root / '.pio/build' / profile / 'program')], cwd=directory,
+    result = subprocess.run([str(Path(os.environ.get('PLATFORMIO_BUILD_DIR', root / '.pio/build')) / profile / 'program')], cwd=directory,
                             env=env, capture_output=True, text=True, timeout=120)
     elapsed = time.monotonic() - started
     log = result.stdout + result.stderr
@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-sync-widget-', dir=out) as dir
     if result.returncode or 'BookSync Sync widget PASS:' not in log:
         raise SystemExit(f'{profile} Sync widget failed; see {out}/sync-widget.log')
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
-    scenes = ('x3-off',) if profile == 'simulator-X3' else ('known', 'empty', 'not-saved', 'off', 'unsupported', 'oversize', 'unavailable', 'stale')
+    scenes = ('x3-off',) if profile == 'simulator-X3' else ('known', 'empty', 'not-saved', 'off', 'unsupported', 'oversize', 'unavailable', 'stale', 'sign-in')
     for scene in scenes:
         assert (out / f'{scene}.pgm').stat().st_size > 1000, scene
     if profile != "simulator-X3":

@@ -5,6 +5,7 @@
 #include "booksync/services/CatalogSource.h"
 #include "booksync/services/DownloadSource.h"
 #include "booksync/storage/SourceFile.h"
+#include "booksync/storage/SourcePaths.h"
 namespace booksync::server {
 // F07-backed, retained match receipts. Routing is private server book alias;
 // authority remains the complete captured scope/source/revision/response tuple.
@@ -32,6 +33,8 @@ class MatchBindings final {
   } workspace_;
   bool storeReceipt(const storage::JournalEntry&, char* scratch, size_t capacity, std::string_view document);
   bool route(std::string_view book);
+  storage::SourcePaths sourcePaths_;
+  bool retainSource(const storage::JournalEntry&);
   storage::PublishPaths paths() const { return {paths_[0].data(), paths_[1].data(), paths_[2].data()}; }
 };
 }  // namespace booksync::server

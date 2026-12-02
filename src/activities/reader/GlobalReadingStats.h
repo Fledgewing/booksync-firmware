@@ -52,6 +52,7 @@ struct GlobalReadingStats {
   bool save() const;
 
   // Saves an empty newest snapshot through the same alternating-slot policy.
+  inline static bool (*completionRecovery)() = nullptr;
   static bool resetLocal();
   // Advances after each successful resetLocal(), so an open reader knows its
   // in-memory copy was replaced on disk. Any new path that replaces the file

@@ -20,9 +20,12 @@
 #include "activities/RenderLock.h"
 #include "activities/Activity.h"
 #include "booksync/reader/Bridge.h"
+#include "booksync/reader/Completion.h"
 #include "booksync/services/Account.h"
+#include "booksync/services/Finish.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
+#include "booksync/services/ProgressView.h"
 #include "booksync/services/ServerAdapter.h"
 #include "booksync/storage/ServiceChoice.h"
 namespace booksync {
@@ -106,17 +109,26 @@ SyncCompletion poll(void*) {
   // Cache adoption is serialized here after all clients/files have closed.
   // No worker ever calls a Library publisher or retained consumer.
   LOG_INF("BSS", "Library sync settled: result=%u catalog=%u", unsigned(result), publication.catalog);
-  if (canceled.load()) return SyncCompletion::Unavailable;
+  if (canceled.load()) {
+    RenderLock lock;
+    publishSyncProblem(request.owner, result == SyncWorkResult::SignInRequired);
+    return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
+           : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
+                                                    : SyncCompletion::Unavailable;
+  }
   {
     RenderLock lock;
-    publishSyncCatalog(publication.scope(), request.owner, result == SyncWorkResult::Complete,
-                       publication.lastCheckUtc);
+    publishSyncProblem(request.owner, result == SyncWorkResult::SignInRequired);
+    publishSyncCatalog(publication.scope(), request.owner, result == SyncWorkResult::Complete, publication.lastCheckUtc,
+                       result == SyncWorkResult::SignInRequired);
     invalidateLocalCapture();
     reader::setCaptureContext(publication.scope(), HalSyncNetwork::entropy);
   }
-  return result == SyncWorkResult::Complete ? SyncCompletion::Complete
-         : result == SyncWorkResult::More   ? SyncCompletion::More
-                                            : SyncCompletion::Unavailable;
+  return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
+         : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
+         : result == SyncWorkResult::Complete     ? SyncCompletion::Complete
+         : result == SyncWorkResult::More         ? SyncCompletion::More
+                                                  : SyncCompletion::Unavailable;
 }
 SyncRuntime runtime{{nullptr, start, cancel, poll}};
 bool select(void*, uint8_t value) {
@@ -148,6 +160,8 @@ bool recoverLibraryCopiesAtBoot() {
 }
 void initializeLibrarySync(Account& value, ServerAdapter& service) {
   reader::setCaptureContext({});
+  bindCompletionReader(reader::bookCompleted, reader::resolveReadingSource);
+  bindIncomingCompletion(reader::receiveCompletion);
   account = &value;
   adapter = &service;
   uint16_t saved = 0;

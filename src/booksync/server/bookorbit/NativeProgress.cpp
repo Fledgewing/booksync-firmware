@@ -3,6 +3,8 @@
 
 #include <Logging.h>
 
+#include "booksync/services/Finish.h"
+
 namespace booksync::server {
 bool NativeProgress::protocol(const storage::PositionValue& value) const {
   return value.present && value.percentagePresent && value.kind == ProtocolLocator && value.version == 1 && value.at &&
@@ -91,6 +93,20 @@ bool NativeProgress::apply(const storage::JournalEntry& entry, const ProgressInp
       return false;
     return policy.sent(frozen_.value, frozen_.wasOverride) == PositionResult::Saved;
   }
+  if (!observe(scope_, frozen_.source, reply, projection_, current_)) return false;
+  return !(reply.present && reply.percentagePresent && reply.percentage == 1) ||
+         (gate_.verify(entry) && observeIncomingCompletion(gate_.opened().path));
+}
+ProgressReply NativeProgress::observed() {
+  if (!restoreProjection()) return {};
+  const auto& value = current_.remote;
+  return {ProgressResult::Ok,
+          {value.present, value.percentagePresent, value.percentage, value.at, value.raw, value.label, value.reset,
+           value.browser}};
+}
+bool NativeProgress::observe(storage::ScopeView scope, const storage::SourceIdentity& source,
+                             const ProgressValues& reply, storage::PositionStore& projection,
+                             storage::PositionRecord& current) {
   storage::PositionValue remote{};
   remote.present = reply.present;
   remote.percentagePresent = reply.percentagePresent;
@@ -104,10 +120,11 @@ bool NativeProgress::apply(const storage::JournalEntry& entry, const ProgressInp
   remote.browser = reply.web;
   // Exact raw locator equality is lossless same-place evidence. More complex
   // native geometry comparisons remain with the source mapper/policy owner.
-  const auto& marker = current_.marker;
+  const auto& marker = current.marker;
   remote.redated = remote.present && marker.present && !remote.raw.empty() && marker.kind == remote.kind &&
                    marker.version == remote.version && marker.raw == remote.raw && marker.at != remote.at &&
                    marker.percentagePresent == remote.percentagePresent && marker.percentage == remote.percentage;
-  return policy.observe(scope_, frozen_.source, remote) == PositionResult::Saved;
+  PositionSync policy(projection, current);
+  return policy.observe(scope, source, remote) == PositionResult::Saved;
 }
 }  // namespace booksync::server

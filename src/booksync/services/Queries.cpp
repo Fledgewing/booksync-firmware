@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <cstring>
 #include <string_view>
+
+#include "ProgressView.h"
 namespace booksync {
 namespace {
 char fold(char c) { return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c; }
@@ -567,6 +569,9 @@ bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
     // A committed device-index path proves membership, but not current file
     // existence or complete author/series metadata; refresh invalidates it.
     out.onDevice = QueryTruth::Yes;
+    if (self.progress_ && self.index_.read(key, self.localRecord_))
+      self.progress_->apply(self.progressScope_, self.localRecord_.source, self.localRecord_.path.data(), out.book);
+    if (out.book.finished) out.status = QueryShow::Finished;
     // Reading-page totals are layout-dependent, not bibliographic length metadata.
     return true;
   }
@@ -576,6 +581,8 @@ bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
   out.onDevice = out.book.identityKnown && self.localRecord_.path[0] && Storage.exists(self.localRecord_.path.data())
                      ? QueryTruth::Yes
                      : QueryTruth::No;
+  if (self.progress_ && out.onDevice == QueryTruth::Yes)
+    self.progress_->apply(self.catalog_->scope(), self.localRecord_.source, self.localRecord_.path.data(), out.book);
   switch (row.reading) {
     case CatalogReading::Unstarted:
       out.status = QueryShow::Unread;
@@ -602,6 +609,10 @@ bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
     case CatalogReading::Unknown:
       break;
   }
+  if (out.book.finished)
+    out.status = QueryShow::Finished;
+  else if (out.book.progressKnown && out.status == QueryShow::Unknown)
+    out.status = QueryShow::Reading;
   out.authors = row.authors;
   out.authorCount = row.authorCount;
   out.added = row.added;

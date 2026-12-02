@@ -131,6 +131,7 @@ PhaseOutcome LiveSync::phase(const SyncWriterToken& token, const PhaseRequest& r
     LOG_ERR("BSS", "Native phase transport allocation deferred");
     return request.reconcile ? PhaseOutcome::Unavailable : PhaseOutcome::NotCommitted;
   }
+  memo_.workspace(arena.get(), PhaseHttp::ScratchBytes);
   wire->beginPhase();
   const auto outcome = dispatch(token, request, *wire);
   matchAbsent_ = request.phase == storage::LifecyclePhase::Match && wire->matchAbsent();
@@ -174,16 +175,28 @@ PhaseOutcome LiveSync::dispatch(const SyncWriterToken& token, const PhaseRequest
       } else if (request.phase == storage::LifecyclePhase::State) {
         auto state = makeUniqueNoThrow<NativeFrame::StateOwner>(*frame);
         if (state && state->ready()) {
-          LifecycleState handler(account_, state->evidence, wire, output_.get(),
+          MemoState transport(
+              wire, memo_, frame->open.binding.source,
+              [](void* raw) { return static_cast<NativeState*>(raw)->observed(); }, &state->evidence);
+          LifecycleState handler(account_, state->evidence, transport, output_.get(),
                                  storage::LifecycleJournal::MaxCheckpoint);
           outcome = handler.run(token, request);
+          if (outcome == PhaseOutcome::Checkpointed && transport.readOnly() &&
+              !memo_.save(frame->open.binding.source, false, *request.confirmedCheckpoint))
+            outcome = PhaseOutcome::Unavailable;
         }
       } else if (request.phase == storage::LifecyclePhase::Progress) {
         auto progress = makeUniqueNoThrow<NativeFrame::ProgressOwner>(*frame);
         if (progress && progress->ready()) {
-          LifecycleProgress handler(account_, progress->evidence, wire, output_.get(),
+          MemoProgress transport(
+              wire, memo_, frame->open.binding.source,
+              [](void* raw) { return static_cast<NativeProgress*>(raw)->observed(); }, &progress->evidence);
+          LifecycleProgress handler(account_, progress->evidence, transport, output_.get(),
                                     storage::LifecycleJournal::MaxCheckpoint);
           outcome = handler.run(token, request);
+          if (outcome == PhaseOutcome::Checkpointed && transport.readOnly() &&
+              !memo_.save(frame->open.binding.source, true, *request.confirmedCheckpoint))
+            outcome = PhaseOutcome::Unavailable;
         }
       }
     }

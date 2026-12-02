@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <array>
+#include <memory>
 #include <string_view>
 
 #include "IdentityClaim.h"
 #include "booksync/storage/Identity.h"
 #include "booksync/storage/LifecycleJournal.h"
+#include "booksync/storage/LocalReading.h"
 
 namespace booksync::reader {
 // Serialized native producer notification; no UI callback or presentation.
@@ -81,6 +83,7 @@ class Capture {
  private:
   storage::JournalResult publishOpen(std::string_view, uint16_t, const CaptureBinding&, const Sample* inspection);
   static void encodeSample(const Sample&, bool closed, bool bound, char* bytes);
+  std::unique_ptr<storage::LocalReading> reading_;
   storage::LifecycleJournal& journal_;
   uint64_t id_ = 0;
   Sample previous_{};

@@ -6,7 +6,7 @@ namespace booksync {
 // Device-local facade; no adapter or network is needed to boot.
 Library& offlineLibrary();
 // Main-loop-only recent-book shell handoff, alongside F13 indexed open intents.
-void publishHomeBook(bool available, const char* title = nullptr);
+void publishHomeBook(bool available, const char* title = nullptr, std::string_view path = {});
 bool takeHomeOpenRequest();
 // Consume the explicit Back-to-book intent only after Home validates its target.
 void resumeSavedReadingAfterHomeEntry();
