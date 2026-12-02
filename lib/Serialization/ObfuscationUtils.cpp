@@ -121,7 +121,25 @@ std::string deobfuscateFromBase64(const char* encoded, DecodeStatus* status) {
   return deobfuscateFromBase64(encoded, std::numeric_limits<size_t>::max(), status);
 }
 
+namespace {
+bool readablePayload(const std::string& value, bool scopedToken) {
+  if (!scopedToken) return isCredentialText(value.data(), value.size());
+  const auto separator = value.find('\n');
+  return separator != std::string::npos && separator > 0 && separator + 1 < value.size() &&
+         isCredentialText(value.data(), separator) &&
+         isCredentialText(value.data() + separator + 1, value.size() - separator - 1);
+}
+std::string decodeCredential(const char* encoded, size_t maxPlaintextLength, DecodeStatus* status, bool scopedToken);
+}  // namespace
+
 std::string deobfuscateFromBase64(const char* encoded, const size_t maxPlaintextLength, DecodeStatus* status) {
+  return decodeCredential(encoded, maxPlaintextLength, status, false);
+}
+std::string deobfuscateScopedTokenFromBase64(const char* encoded, size_t limit, DecodeStatus* status) {
+  return decodeCredential(encoded, limit, status, true);
+}
+namespace {
+std::string decodeCredential(const char* encoded, size_t maxPlaintextLength, DecodeStatus* status, bool scopedToken) {
   if (status) *status = DecodeStatus::INVALID;
   if (encoded == nullptr || encoded[0] == '\0') {
     if (status) *status = DecodeStatus::EMPTY;
@@ -159,7 +177,7 @@ std::string deobfuscateFromBase64(const char* encoded, const size_t maxPlaintext
     if (!decodeValidatedPayload(result, plaintext)) {
       return "";
     }
-    if (!isCredentialText(plaintext.data(), plaintext.size())) {
+    if (!readablePayload(plaintext, scopedToken)) {
       LOG_ERR("OBF", "Saved credential is unreadable; re-enter it");
       return "";
     }
@@ -176,7 +194,7 @@ std::string deobfuscateFromBase64(const char* encoded, const size_t maxPlaintext
   // A missing CPV1 marker does not prove a legacy password. Wrong-key or
   // damaged modern payloads previously escaped here as binary LEGACY values,
   // which an ordinary save then wrapped in a valid CPV1 envelope.
-  if (!isCredentialText(result.data(), result.size())) {
+  if (scopedToken || !isCredentialText(result.data(), result.size())) {
     LOG_ERR("OBF", "Saved credential is unreadable; re-enter it");
     return "";
   }
@@ -189,6 +207,8 @@ std::string deobfuscateFromBase64(const char* encoded, const size_t maxPlaintext
   if (status) *status = DecodeStatus::LEGACY;
   return result;
 }
+
+}  // namespace
 
 void selfTest() {
   const char* testInputs[] = {"", "hello", "WiFi P@ssw0rd!", "a"};

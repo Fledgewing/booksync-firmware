@@ -66,6 +66,8 @@
 - Library download dialogs restore their gray offset shadows; Series action labels, queue captions and long-preview rows align with the approved specimens, and grouped Library headings retain sufficient bold ink.
 
 - BookSync Library and Series verification keeps native cover dependencies behind host seams and enforces the isolated UI boundaries.
+- Keep valid saved account sessions readable after restart while rejecting undecodable credentials and unvalidated session envelopes.
+
 - Reject unreadable saved credentials instead of displaying or retaining binary password data; re-enter the affected login.
 
 - Account host validation uses registered test commands for standalone and fixture-driven programs, and reports known conditional coverage without hiding new skips or failures.
