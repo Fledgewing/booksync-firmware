@@ -282,8 +282,53 @@ inline bool tick() {
     showLogins(renderer, mappedInputManager, fixture);
   }
   if (n == 86) check(loginsPage() == 0);
-  if (n == 88) key(MappedInputManager::Button::Back);
-  if (n == 96) {
+  bool touch = false;
+#if CROSSINK_APP_CAP_TOUCH
+  touch = mappedInputManager.hasTouch();
+#endif
+  static unsigned long heldAt = 0;
+  static unsigned releasedAt = 0;
+  static int compactKeyY = 0;
+  if (n == 88 || n == 90) key(mappedInputManager.menuButton(MappedInputManager::Button::Up));
+  if (n == 92) tapOrChoose(0);
+  if (n >= 94 && n <= 97) key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+  if (n == 98) tapOrChoose(4);
+  if (n == 100) {
+    int x = 0;
+    check(loginsControlCenter(35, x, compactKeyY));
+  }
+  if (!touch && n >= 102 && n <= 130) key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+  if (n == 132) {
+    heldAt = millis();
+#if CROSSINK_APP_CAP_TOUCH
+    if (touch) {
+      int x = 0, y = 0;
+      check(loginsControlCenter(45, x, y));
+      mappedInputManager.simulatorInjectTouchDown(x, y);
+    } else
+#endif
+      mappedInputManager.simulatorInjectPress(MappedInputManager::Button::Confirm);
+  }
+  if (heldAt && !releasedAt && millis() - heldAt >= 650) {
+#if CROSSINK_APP_CAP_TOUCH
+    if (touch) {
+      int x = 0, y = 0;
+      check(loginsControlCenter(45, x, y));
+      mappedInputManager.simulatorInjectTouchRelease(x, y);
+    } else
+#endif
+      key(MappedInputManager::Button::Confirm);
+    releasedAt = n;
+  }
+  if (releasedAt && n == releasedAt + 4) {
+    check(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered);
+    int x = 0, y = 0;
+    check(loginsControlCenter(35, x, y));
+    check(y > compactKeyY + 10);
+    check(loginsControlInk(35));  // SDK's null Shift label must have translated ink.
+  }
+  if (releasedAt && (n == releasedAt + 6 || n == releasedAt + 10)) key(MappedInputManager::Button::Back);
+  if (releasedAt && n == releasedAt + 14) {
     check(loginsPage() == 255);
     LOG_INF("F37c", "BookSync F37c PASS: 31 specimens, navigation, Back, closed-paint/read guard");
     std::_Exit(0);

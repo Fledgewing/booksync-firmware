@@ -275,6 +275,7 @@ class LoginsActivity final : public Activity {
       const auto* key = keyAt(i);
       char letter[2]{};
       const char* label = key ? key->label : "";
+      if (!label && key && key->kind == fui::KeyKind::Shift) label = tr(STR_ACCOUNT_SHIFT);
       if (!expanded_ && i == 29) label = tr(STR_LOGINS_SPACE_SYMBOLS);
       if (!expanded_ && i == 30) label = tr(STR_LOGINS_DELETE_NEXT);
       text(Rect{r.x + 2, r.y + 9, r.width - 4, r.height - 12}, label ? label : "", 14, 18, false, false, 1);
@@ -570,6 +571,12 @@ class LoginsActivity final : public Activity {
   static LoginsActivity* current_;
   uint8_t pageProbe() const { return static_cast<uint8_t>(form_.page()); }
   uint8_t focusProbe() const { return form_.focus(); }
+  bool keyInkProbe(Rect r) const {
+    for (int y = r.y + 4; y < r.y + r.height - 4; ++y)
+      for (int x = r.x + 4; x < r.x + r.width - 4; ++x)
+        if (renderer.isPixelBlack(x, y)) return true;
+    return false;
+  }
   void review(const char* state) {
     specimen_ = state;
     if (!std::strcmp(state, "logins-summary")) return;
@@ -629,6 +636,11 @@ bool loginsControlCenter(uint8_t i, int& x, int& y) {
   x = targets[i].x + targets[i].width / 2;
   y = targets[i].y + targets[i].height / 2;
   return true;
+}
+bool loginsControlInk(uint8_t index) {
+  RenderLock lock;
+  if (index >= 64 || targets[index].width < 9 || targets[index].height < 9) return false;
+  return LoginsActivity::current_ && LoginsActivity::current_->keyInkProbe(targets[index]);
 }
 uint32_t loginsPaints() {
   RenderLock lock;

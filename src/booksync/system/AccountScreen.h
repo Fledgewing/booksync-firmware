@@ -19,6 +19,7 @@ bool accountFormWorkFrameReady(uint64_t form, uint64_t revision);
 #ifdef SIMULATOR
 bool loginsControlCenter(uint8_t, int&, int&);
 uint32_t loginsPaints();
+bool loginsControlInk(uint8_t);
 uint8_t loginsPage();
 uint8_t loginsFocus();
 void loginsReviewState(const char*);

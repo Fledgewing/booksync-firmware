@@ -15,6 +15,8 @@
 
 ### Fixed
 
+- The complete independent-login keyboard labels its Shift control.
+
 - Account forms preserve an already requested screen change when the account changes while the form is closing.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
