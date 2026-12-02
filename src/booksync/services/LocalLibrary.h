@@ -79,6 +79,8 @@ void publishSyncCatalog(storage::ScopeView, DeliveryTicket, bool online, uint64_
                         bool signInRequired = false);
 // Main-loop memory-only status publication under RenderLock, also after cancellation.
 void publishSyncProblem(DeliveryTicket, bool signInRequired);
+class Connections;
+void bindConnections(Connections*);
 class SavedChanges;
 void bindSavedChanges(SavedChanges*);
 class RemindersFacade;

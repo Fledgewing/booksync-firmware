@@ -10,6 +10,8 @@
 #include "BatteryWorker.h"
 #include "Clock.h"
 #include "CoverRaster.h"
+#include "Connections.h"
+#include "UpdateBinding.h"
 #include "DeviceBridge.h"
 #include "DustWorker.h"
 #include "LayoutGeometry.h"
@@ -161,6 +163,7 @@ static_assert(sizeof(LocalState) <= 30 * 1024);
 // buffers out of the reader lifetime. HAL owns its bounded directory-handle allocations.
 std::unique_ptr<LocalState> local;
 SleepView currentSleep{};
+Connections* connections = nullptr;
 DeviceBridge* devices = nullptr;
 Recovery* recoveryService = nullptr;
 StorageStatus currentStorage{};
@@ -373,6 +376,12 @@ class OfflineLibrary final : public Library {
     support.sleep = reminders && reminders->sleepAvailable();
     support.clockKnown = currentClock.known();
     return {true, true, false, support};
+  }
+  UpdateView updateView() const override {
+    return updatePorts.view ? updatePorts.view(updatePorts.context) : UpdateView{};
+  }
+  bool updateCommand(UpdateRequest r) override {
+    return updatePorts.command && updatePorts.command(updatePorts.context, r);
   }
   SyncStatus syncStatus() const override {
     return syncPorts.status ? syncPorts.status(syncPorts.context) : SyncStatus::Idle;
