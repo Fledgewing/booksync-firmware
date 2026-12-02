@@ -64,6 +64,7 @@
 
 - Combined Library sync preserves connection-health probes, Home sync feedback and the Settings Updates entry alongside About and Calibration.
 - Book details reuse Library transfer commands, expose bounded metadata paging and distinguish missing files from native reader open failures.
+- Library download dialogs hide the inactive list’s focus marker; Series reading totals align with the other counters.
 
 - Library download dialogs restore their gray offset shadows; Series action labels, queue captions and long-preview rows align with the approved specimens, and grouped Library headings retain sufficient bold ink.
 

@@ -437,7 +437,11 @@ class SeriesActivity final : public Activity {
     const uint32_t values[] = {plan.total, plan.read, plan.reading};
     const char* labels[] = {tr(STR_SERIES_BOOKS), tr(STR_SERIES_READ), tr(STR_SERIES_READING)};
     for (uint8_t i = 0; i < 3; ++i) {
-      const int x = s.x + seriesScale(16) + i * seriesScale(90);
+      // The compact Pro/Classic stats place the reading column at logical x188.
+      // Retain the existing X3 reflow and inactive sheet backdrops.
+      const int readingInset =
+          i == 2 && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && series_.scene() == SeriesScene::Page ? seriesScale(8) : 0;
+      const int x = s.x + seriesScale(16) + i * seriesScale(90) - readingInset;
       char n[16];
       std::snprintf(n, sizeof(n), "%lu", static_cast<unsigned long>(values[i]));
       const int width = seriesScale(90);

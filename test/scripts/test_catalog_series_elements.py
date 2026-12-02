@@ -102,5 +102,46 @@ int main() {
             subprocess.run([str(binary)], check=True)
 
 
+class Audit4Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import sys
+        sys.path.insert(0, str(ROOT / 'test/simulator'))
+        import audit4_checks
+        cls.checks = audit4_checks
+
+    def test_modal_rejects_background_marker_indentation_and_faded_outline(self):
+        for defect in ('none', 'marker', 'indentation', 'outline', 'lost-modal-focus'):
+            with self.subTest(defect=defect):
+                image = Image.new('L', (528, 792), 255)
+                data = {'texts': [{'label': 'Glasswater', 'layer': 0, 'slot': [20, 173, 400, 28]}],
+                        'controls': [{'layer': 1, 'focused': True}]}
+                if defect == 'marker':
+                    data['texts'].append({'label': '>', 'layer': 0})
+                if defect == 'indentation':
+                    data['texts'][0]['slot'][0] = 44
+                if defect == 'outline':
+                    ImageDraw.Draw(image).line((12, 164, 12, 215), fill=200)
+                if defect == 'lost-modal-focus':
+                    data['controls'][0]['focused'] = False
+                if defect == 'none':
+                    self.checks.check_download(image, data)
+                else:
+                    with self.assertRaises(AssertionError):
+                        self.checks.check_download(image, data)
+
+    def test_reading_counter_rejects_original_eight_pixel_offset(self):
+        for delta in (0, 8):
+            image = Image.new('L', (480, 800), 255)
+            ImageDraw.Draw(image).rectangle((189 + delta, 168, 198 + delta, 190), fill=0)
+            boxes = [{'text': '1', 'x': 188 + delta, 'y': 160},
+                     {'text': 'reading', 'x': 206 + delta, 'y': 181}]
+            if delta == 0:
+                self.checks.check_counter(image, boxes)
+            else:
+                with self.assertRaisesRegex(AssertionError, 'reading counter position'):
+                    self.checks.check_counter(image, boxes)
+
+
 if __name__ == '__main__':
     unittest.main()
