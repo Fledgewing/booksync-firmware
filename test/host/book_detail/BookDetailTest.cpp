@@ -7,7 +7,7 @@ struct Fake : Library {
   BookDetail value{};
   DetailRequest last{};
   DeliveryTicket owner{7, 3};
-  uint32_t reads = 0, actions = 0, opens = 0, retires = 0, releases = 0;
+  uint32_t reads = 0, actions = 0, opens = 0, retires = 0, releases = 0, openRetires = 0;
   bool accepted = true;
   Capabilities capabilities() const override { return {}; }
   Snapshot snapshot() const override { return {}; }
@@ -67,6 +67,7 @@ struct Fake : Library {
   }
 
   void retireBookDetail(uint64_t) override { ++retires; }
+  void retireOpen(BookKey) override { ++openRetires; }
   CommandStatus open(BookKey) override {
     ++opens;
     return accepted ? CommandStatus::Accepted : CommandStatus::Unavailable;
@@ -349,6 +350,27 @@ TEST(Detail, CachedRefreshDoesNotCloseAnActiveMenu) {
   EXPECT_EQ(s.focus(), 2);
   s.backDetail();
   EXPECT_EQ(f.last.action, DetailAction::Close);
+}
+
+TEST(Detail, ChoosingAnotherActionRetiresPendingNativeOpen) {
+  Fake f;
+  BookDetailSurface s(f);
+  s.enterDetail(key());
+  s.activateDetail();
+  ASSERT_EQ(f.opens, 1);
+  s.selectDetail(1);
+  s.activateDetail();
+  EXPECT_EQ(f.openRetires, 1);
+  Fake series;
+  BookDetailSurface seriesSurface(series);
+  seriesSurface.enterDetail(key());
+  series.value.seriesKey[0] = 's';
+  series.publish(DetailScene::Local);
+  ASSERT_TRUE(seriesSurface.pollDetail());
+  seriesSurface.activateDetail();
+  seriesSurface.selectDetail(2);
+  seriesSurface.activateDetail();
+  EXPECT_EQ(series.openRetires, 1);
 }
 
 }  // namespace

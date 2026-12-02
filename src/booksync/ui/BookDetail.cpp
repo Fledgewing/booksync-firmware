@@ -255,6 +255,7 @@ void BookDetailSurface::activateDetail() {
       backDetail();
       break;
     case C::More:
+      library_.retireOpen(request_.book);
       presentDetail(value_.canStatus || value_.canDownload || value_.canRemove ? DetailScene::Menu
                                                                                : DetailScene::Limited);
       break;
@@ -263,6 +264,7 @@ void BookDetailSurface::activateDetail() {
         presentDetail(DetailScene::OpenError);
       break;
     case C::Series:
+      library_.retireOpen(request_.book);
       library_.showCatalogSeries(value_.seriesKey);
       break;
     case C::Previous:

@@ -1157,10 +1157,10 @@ class CatalogActivity final : public Activity {
           catalog_->catalogSeries(catalog_->catalogFocus());
         else
           catalog_->catalogDetails(catalog_->catalogFocus());
-        requestUpdate();
-        return;
-      }
-      if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+        // Consume this navigation below in the same loop, before its caller
+        // can be retired by a later Back/account change.
+        update = true;
+      } else if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
         catalog_->backCatalog();
         update = true;
       } else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down))) {
