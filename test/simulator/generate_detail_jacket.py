@@ -59,7 +59,8 @@ def main():
                 while (node = walker.nextNode()) {
                     const range = document.createRange(); range.selectNodeContents(node);
                     for (const rect of range.getClientRects())
-                        if (rect.left < box.left + 2 || rect.right > box.right - 2) return false;
+                        if (rect.left < box.left + 2 || rect.right > box.right - 2 ||
+                            rect.top < box.top + 2 || rect.bottom > box.bottom - 2) return false;
                 }
                 return true;
             }'''), 'Jacket text crosses its border'
