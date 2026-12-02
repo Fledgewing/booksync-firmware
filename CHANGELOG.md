@@ -63,6 +63,8 @@
 - Library downloads keep their own progress without leaving Home normal sync stuck as running.
 
 - Combined Library sync preserves connection-health probes, Home sync feedback and the Settings Updates entry alongside About and Calibration.
+- Book details preview artwork keeps the complete jacket title inside its border.
+
 - Book details reuse Library transfer commands, expose bounded metadata paging and distinguish missing files from native reader open failures.
 - Library download dialogs hide the inactive list’s focus marker; Series reading totals align with the other counters.
 
