@@ -60,3 +60,16 @@ is not hardware acceptance; these stubs add no runtime allocation peaks. Hardwar
 verification is for the maintainer: offline boot on each reader, open an existing
 local EPUB, turn pages, return and resume at the saved position; expect the same
 native UI and no BookSync request. No cache reset is needed for this slice.
+
+## Native Settings retention and migration (2026-12-01)
+
+0.12 keeps native Settings: S3 retains its escape, and every profile keeps the
+native Settings web routes. The [inventory](retire-native-settings.md) plans
+class-(c) migration for a later release. Owned About publishes bounded cached
+rows and export intents through the dedicated `AboutSource` interface (not the
+general `Library` vtable); its foreground system adapter owns
+`HalDeviceInfo`/`AppVersion` access and calls the retained support exporter only
+outside painting and the render lock. Calibration uses the existing checked
+Library transaction and HAL adapter. Native catalog entries route to these owned
+screens, so the duplicate native leaf activities are excluded from overlay
+builds. No guard exemption or boundary relaxation is introduced.

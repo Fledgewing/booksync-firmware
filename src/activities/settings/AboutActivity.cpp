@@ -1,4 +1,7 @@
 #include "AboutActivity.h"
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+#include <AboutDiagnostics.h>
+#endif
 
 #include <AppVersion.h>
 #include <I18n.h>
@@ -209,6 +212,21 @@ void AboutActivity::confirmExport(bool includeBook) {
 
 void AboutActivity::provideRow(void* user, uint16_t index, fui::ListItem& item) {
   auto& self = *static_cast<AboutActivity*>(user);
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+  unsigned shared = index;
+#if FREEINK_DEVICE_EEGO_A4
+  if (index == Uid) {
+    item.label = tr(STR_ABOUT_UID);
+    item.subtitle = self.uid;
+    return;
+  }
+  if (index > Uid) --shared;
+#endif
+  auto field = AboutDiagnostics::Field(shared);
+  item.label = I18N.get(AboutDiagnostics::label(field));
+  const auto* value = AboutDiagnostics::value(self.snapshot, field, self.valueBuffer, sizeof(self.valueBuffer));
+  item.subtitle = value ? value : tr(STR_UNAVAILABLE);
+#else
   const auto& s = self.snapshot;
   auto* buf = self.valueBuffer;
   const auto size = sizeof(self.valueBuffer);
@@ -347,6 +365,7 @@ void AboutActivity::provideRow(void* user, uint16_t index, fui::ListItem& item) 
       if (s.sdk) item.subtitle = s.sdk;
       break;
   }
+#endif
 }
 
 void AboutActivity::aboutScreen(UiApp::ScreenType& screen, void* user) {

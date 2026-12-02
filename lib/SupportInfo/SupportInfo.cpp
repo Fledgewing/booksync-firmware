@@ -124,6 +124,9 @@ void Writer::stringField(const char* key, const char* value) {
   string(value);
   text(",");
 }
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+__attribute__((cold, noinline))
+#endif
 bool Writer::snapshot(const Snapshot& d) {
   const auto& h = d.hardware;
   text("{\"schema\":\"crossink-support\",\"version\":1,\"scope\":");

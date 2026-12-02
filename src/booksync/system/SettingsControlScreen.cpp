@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "AboutScreen.h"
 #include "Bootstrap.h"
 #include "CardControlScreen.h"
 #include "ConnectionsScreen.h"
@@ -20,6 +21,7 @@
 #include "activities/Activity.h"
 #include "activities/settings/ClockSyncActivity.h"
 #include "booksync/ui/settings/DeviceControls.h"
+#include "booksync/ui/settings/SettingsList.h"
 #include "components/BookSyncPresentation.h"
 #include "components/UITheme.h"
 namespace booksync {
@@ -44,11 +46,13 @@ static constexpr Copy copy[] = {{StrId::STR_C4_HUB_TITLE, StrId::STR_C4_HUB_BODY
                                 {StrId::STR_C4_LIGHT_TIME_TITLE, StrId::STR_C4_LIGHT_TIME_BODY},
                                 {StrId::STR_C4_SAVE_FAILED_TITLE, StrId::STR_C4_SAVE_FAILED_BODY}};
 #ifdef SIMULATOR
-Rect targets[12];
+Rect targets[14];
 uint8_t currentScene = 255, currentFocus = 0;
 #endif
 class SettingsControlActivity final : public Activity {
   ControlPanel panel;
+  SettingsControlEntry entry_;
+  GfxRenderer::Orientation entryOrientation_;
   uint8_t focus = 0;
   mutable char valueText[48]{};
   kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
@@ -65,7 +69,7 @@ class SettingsControlActivity final : public Activity {
     return I18N.get(copy[unsigned(panel.scene())].title);
   }
   kit::Flow controlLayout() const {
-    return kit::flow(renderer, frame(), title(), body(), rows(), panel.scene() == Scene::Hub ? 40 : 62);
+    return kit::flow(renderer, frame(), title(), body(), rows(), panel.scene() == Scene::Hub ? SettingsListPage::RowPixels : 62);
   }
   int bodyTop() const { return controlLayout().bodyY; }
   int rowsTop() const { return controlLayout().rowsY; }
@@ -73,7 +77,7 @@ class SettingsControlActivity final : public Activity {
     if (noLight()) return 0;
     switch (panel.scene()) {
       case Scene::Hub:
-        return 9;
+        return 11;
       case Scene::Display:
         return 3;
       case Scene::Calibration:
@@ -140,10 +144,12 @@ class SettingsControlActivity final : public Activity {
     }
     return panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ? frame().unit(96) : 0;
   }
-  int rowHeight() const { return frame().unit(panel.scene() == Scene::Hub ? 40 : 62); }
+  int rowHeight() const { return frame().unit(panel.scene() == Scene::Hub ? SettingsListPage::RowPixels : 62); }
   int actionTop() const { return controlLayout().actionsY + previewHeight() - (previewHeight() ? frame().unit(4) : 0); }
   Rect control(uint8_t index) const {
-    if (index < rows()) return frame().row(rowsTop() + index * rowHeight(), panel.scene() == Scene::Hub ? 40 : 62);
+    if (index < rows())
+      return frame().row(rowsTop() + index * rowHeight(),
+                         panel.scene() == Scene::Hub ? SettingsListPage::RowPixels : 62);
     // The preview owns the existing restore intent without adding a sixth row.
     if (panel.scene() == Scene::Calibration && index == 5)
       return Rect{frame().content().x, rowsTop() + rows() * rowHeight(), frame().content().width, previewHeight()};
@@ -155,11 +161,17 @@ class SettingsControlActivity final : public Activity {
     static constexpr StrId edges[] = {StrId::STR_TOP, StrId::STR_DIR_RIGHT, StrId::STR_BOTTOM, StrId::STR_DIR_LEFT};
     switch (panel.scene()) {
       case Scene::Hub: {
-        static constexpr StrId ids[] = {StrId::STR_C4_DISPLAY_TITLE,      StrId::STR_C4_LINES_TITLE,
-                                        StrId::STR_C4_SHORTCUTS_TITLE,    StrId::STR_C4_LIGHT_SCHEDULE_TITLE,
-                                        StrId::STR_C4_PIN_SETTINGS_TITLE, StrId::STR_C4_CARD_HUB,
-                                        StrId::STR_C4_FONT_ASSETS_TITLE, StrId::STR_WIFI_NETWORKS,
-                                        StrId::STR_CONNECTION_PRIVATE_OFF_TITLE};
+        static constexpr StrId ids[] = {StrId::STR_C4_DISPLAY_TITLE,
+                                        StrId::STR_C4_LINES_TITLE,
+                                        StrId::STR_C4_SHORTCUTS_TITLE,
+                                        StrId::STR_C4_LIGHT_SCHEDULE_TITLE,
+                                        StrId::STR_C4_PIN_SETTINGS_TITLE,
+                                        StrId::STR_C4_CARD_HUB,
+                                        StrId::STR_C4_FONT_ASSETS_TITLE,
+                                        StrId::STR_WIFI_NETWORKS,
+                                        StrId::STR_CONNECTION_PRIVATE_OFF_TITLE,
+                                        StrId::STR_SCREEN_CALIBRATION,
+                                        StrId::STR_ABOUT};
         return I18N.get(ids[index]);
       }
       case Scene::Display:
@@ -293,6 +305,15 @@ class SettingsControlActivity final : public Activity {
       focus = 0;
       return;
     }
+    if (panel.scene() == Scene::Hub && index == 10) {
+      showAbout(renderer, mappedInput);
+      return;
+    }
+    if (panel.scene() == Scene::Hub && index == 9) {
+      panel.openCalibration();
+      focus = initialFocus();
+      return;
+    }
     if (panel.scene() == Scene::Hub && (index == 7 || index == 8)) {
       showConnections(renderer, mappedInput, index == 8);
       return;
@@ -335,21 +356,29 @@ class SettingsControlActivity final : public Activity {
   }
 
  public:
-  SettingsControlActivity(GfxRenderer& renderer, MappedInputManager& input)
-      : Activity("BookSync device settings", renderer, input), panel(homeLibrary()) {}
+  SettingsControlActivity(GfxRenderer& renderer, MappedInputManager& input, SettingsControlEntry entry)
+      : Activity("BookSync device settings", renderer, input),
+        panel(homeLibrary()),
+        entry_(entry),
+        entryOrientation_(renderer.getOrientation()) {}
   void onEnter() override {
     Activity::onEnter();
     RenderLock lock;
+    // Native calibration already used a portrait panel and restored its caller.
+    // All native owned-leaf entries use the same bounded portrait settings kit.
+    if (entry_ != SettingsControlEntry::Hub) renderer.setOrientation(GfxRenderer::Portrait);
     if (!enterSettingsControls(renderer)) {
       finish();
       return;
     }
-    panel.enterControlsPanel();
+    panel.enterControlsPanel(entry_);
+    focus = initialFocus();
     requestUpdate();
   }
   void onExit() override {
     panel.retireControlsPanel();
     leaveSettingsControls();
+    if (entry_ != SettingsControlEntry::Hub) renderer.setOrientation(entryOrientation_);
     Activity::onExit();
   }
   bool allowGlobalHomeSwipeGesture() const override { return false; }
@@ -479,10 +508,10 @@ class SettingsControlActivity final : public Activity {
 };
 static_assert(sizeof(SettingsControlActivity) <= 768);
 }  // namespace
-void showDeviceSettings(GfxRenderer& renderer, MappedInputManager& input) {
+void showDeviceSettings(GfxRenderer& renderer, MappedInputManager& input, SettingsControlEntry entry) {
   // One bounded activity allocation, <=768 bytes. Its draft survives multiple
   // frames; a stack object cannot outlive navigation. No task or framebuffer.
-  auto screen = makeUniqueNoThrow<SettingsControlActivity>(renderer, input);
+  auto screen = makeUniqueNoThrow<SettingsControlActivity>(renderer, input, entry);
   if (!screen) {
     LOG_ERR("BSC4", "Device settings allocation failed");
     return;
@@ -492,7 +521,7 @@ void showDeviceSettings(GfxRenderer& renderer, MappedInputManager& input) {
 #ifdef SIMULATOR
 bool settingsControlCenter(uint8_t index, int& x, int& y) {
   RenderLock lock;
-  if (index >= 12 || !targets[index].width) return false;
+  if (index >= 14 || !targets[index].width) return false;
   x = targets[index].x + targets[index].width / 2;
   y = targets[index].y + targets[index].height / 2;
   return true;

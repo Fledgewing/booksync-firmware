@@ -28,7 +28,8 @@ painting. Paint uses cached projections. No UI calls a server adapter.
   hands the card to HAL, and returns through the retained flush/restart path.
   Failed flush retains host ownership. Missing/read-only/full checks have separate
   states. The owned USB flow follows the HAL capability on Pro and Classic; X3 explains how
-  to remove the card. S3's existing native Settings escape remains available.
+  to remove the card. For 0.12, S3 keeps the native Settings escape and all profiles keep the
+  native web Settings routes; remaining migration is planned for a later release.
 - Card checks run on entry or explicit retry, rather than writing a probe each
   tick. A failed SD boot enters the same owned recovery screen. Retry remounts
   and uses the retained restart helper without saving default preferences; Back
@@ -172,8 +173,10 @@ PLAN.md:337–338 requires approval for additional unillustrated states. The com
 Settings hub, reader-tools menu, dictionary word entry, storage help/checking
 wrappers are captured in the index for that approval. Fail-closed unreadable-code/generic settings-save error
 presentations also need that review; their source is included in this draft. C3 omits the full native
-Settings escape to retain its flash reserve; S3 keeps it. This scope choice also
-needs explicit maintainer acceptance before release.
+Settings escape to retain its flash reserve. The maintainer's final 2026-12-01
+decision keeps the native S3 escape and native web Settings on every profile for
+0.12. Class-(c) controls in the [migration inventory](retire-native-settings.md)
+are planned for a later release, rather than silently removed.
 
 1. `pin-forgot`: Q4 approves **verified** recovery but defines no verifier or
    authority. The informational Back-only screen cannot remove the code. Choose
@@ -358,8 +361,8 @@ component header forwards to it. Token values and rendering remain identical.
 Existing concrete output/input contracts and both C1/C4 frame checks survive
 the stack; no rejection rule is removed or relaxed.
 
-#128's Updates fixture needs index 9 after these two rows, as documented in
-#124's handoff. That branch is not edited here. Hardware follow-up (not run):
+#128's Updates fixture needs index 11 after the Connections, Calibration and
+About hub additions. Earlier #124 handoff builds used index 9. That branch is not edited here. Hardware follow-up (not run):
 Home → menu → Settings → Wi-Fi / Private connection → Back on X3, Pro and
 Classic. Expect both Connections destinations and return to the owned hub;
 all nine rows and retained actions must fit, with no native X3 Settings escape.
@@ -373,3 +376,37 @@ live keys. The source English file, format signatures, cache capacity, limits
 and validation remain unchanged. The explicit mapping is recorded in
 `handoffs/pr120-language-key-reuse.json`; generator compatibility tests and
 rendered pixel identity verify this integration repair.
+
+### December 1 native Settings retention and migration decision
+
+The maintainer's final decision keeps native Settings for 0.12: S3 retains the
+on-device escape, and every profile retains `/settings`, `/api/settings` and
+`/api/status-bars`. This supersedes the earlier all-profile retirement direction.
+The [inventory](retire-native-settings.md) remains the plan for moving class-(c)
+controls to BookSync Settings in a later release; it is not a disablement gate.
+
+This slice adds owned About with the retained diagnostics and support export,
+and a direct Calibration hub row. Native About, calibration and frontlight
+schedule/time rows route to owned screens. Only those three duplicate native
+activities are excluded from overlay builds; their source files stay intact.
+Release Notes remains with #128. Native About has no licences/credits section,
+so none is added. Existing native Settings and web access remain supported.
+
+The final hub preserves existing indices 0–8, appends Screen calibration (9)
+and About (10), and uses 32px rows so every row and the retained S3 escape fit
+above the footer on X3, Pro and Classic. #128's Updates row follows at index 11
+when integrated; that branch is not edited here. About shares native diagnostic formatting and omits unavailable fields. It uses
+the compact Settings list rows/dividers and sizes pages from the safe viewport
+after reserving actions and the footer, including landscape. Physical X3
+chip/CPU data remain real; simulators omit these measurements in the HAL.
+Native calibration uses portrait and restores its caller's orientation on exit;
+owned native light leaves use the same bounded portrait kit and restore the caller.
+
+Hardware follow-up (not performed): Home → menu → Settings → About / Screen
+calibration on all three readers. Page through diagnostics, Cancel each export
+scope/confirmation before explicitly saving an export, and inspect the file's
+retained exclusions. On Pro and Classic, use More settings → System → About and
+Display → Screen calibration / Frontlight schedule / Start / End; expect owned
+screens and return to the native caller, with its orientation restored. Check
+Save/Cancel and restart persistence, then load the retained web Settings routes.
+No reader-cache reset is required.

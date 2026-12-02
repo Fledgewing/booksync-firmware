@@ -2,6 +2,8 @@
 
 ### Added
 
+- BookSync Settings adds compact, viewport-paged About diagnostics with unavailable fields hidden and privacy-confirmed support export, plus a direct Screen calibration entry.
+
 - Simulator navigation coverage verifies Home → Settings → Wi-Fi and Private connection on all three BookSync profiles.
 
 - BookSync Settings offers Wi-Fi, private-network pairing and relay-region screens with keyboard entry, explicit credential saving, manual approval checks and safe Back/cancel behavior.
@@ -14,7 +16,7 @@
 
 ### Changed
 
-- BookSync C4 provides a compact owned Settings hub on X3 within its firmware reserve; S3 profiles retain the full native Settings escape. This C3 scope choice awaits maintainer acceptance.
+- BookSync 0.12 keeps native Settings on S3 and native web Settings on every profile. Moving the remaining controls into BookSync Settings is planned for a later release. Native About, calibration and frontlight schedule/time entries share the BookSync screens.
 
 - SD language installation shares repeated translation-key prefixes and derives metadata hashes only when opening/installing languages, reducing firmware tables while preserving existing files, exact key validation and cached translations.
 
@@ -25,6 +27,8 @@
 - Tailscale approval links, keys and raw control-plane payloads are excluded from serial and retained diagnostic logs. Earlier retained log contents are discarded.
 
 ### Fixed
+
+- Simulator Controls captures wait for the current focus render before reading the framebuffer.
 
 - Preserve sleep charging-overlay regression coverage alongside BookSync's deferred sleep requests.
 
