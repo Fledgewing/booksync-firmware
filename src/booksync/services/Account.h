@@ -15,6 +15,11 @@ struct AccountSnapshot {
   uint32_t syncOwner = 0;
   uint32_t acquisitionOwner = 0;
   AuthCapabilities capabilities{};
+  // Account-screen availability includes services supported by a verified
+  // account session. Connector readiness above still proves separate usable
+  // credentials for sync/catalog workers; capabilities never mint a login.
+  bool syncAvailable() const { return syncReady || (signedIn && capabilities.sync); }
+  bool acquisitionAvailable() const { return acquisitionReady || (signedIn && capabilities.acquisition); }
 };
 // One instance on the serial worker, never shared with paint/main-loop callers.
 // Requests carry the epoch captured when submitted. Publish copies of snapshot()
@@ -37,6 +42,11 @@ class Account final {
   // Keep the retained credential authority visible to full-link diagnostics.
   __attribute__((noinline)) AuthError restoreLogin(CredentialCapture& input, DeliveryTicket expected,
                                                    LoginAuthorization authorization = {});
+  // Private adapter composition only, after a staged authentication worker has
+  // joined. Local adoption performs no I/O. The adapter must verify/commit its
+  // candidate against this same expected ticket before calling; no UI may mint
+  // or submit an AuthResult. Explicit user connector slots remain independent.
+  AuthError adoptStagedAccount(AuthResult verified, DeliveryTicket expected);
   AuthError signOut(DeliveryTicket expected);
   AuthError removeLogin(LoginKind kind, DeliveryTicket expected);
   AuthError useAccountLogin(LoginKind kind, DeliveryTicket expected);

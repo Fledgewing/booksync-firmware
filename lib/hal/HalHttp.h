@@ -5,6 +5,7 @@
 #include <Memory.h>
 #include <SecureHttpClient.h>
 
+#include <cstring>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -102,6 +103,46 @@ class HalHttp final {
       LOG_ERR("HTTP", "Response incomplete; no body cursor published");
     }
     return status_;
+  }
+  // Small sensitive replies stay in caller-owned RAM. No response spool is
+  // created; both data and cancellation contexts are borrowed until return.
+  int exchangeMemory(const std::string& url, const char* method, const HalHttpHeader* headers, size_t count,
+                     char* output, size_t capacity, size_t& bytes, const char* roots, HalHttpUpload upload,
+                     bool (*allowed)(void*), void* context) {
+    close();
+    bytes = 0;
+    const auto permitted = [&] { return allowed && allowed(context); };
+    if (!permitted() || !output || !capacity || count > 8 || (url.rfind("https://", 0) == 0 && (!roots || !*roots)))
+      return 0;
+    if (!http_) {
+      static_assert(sizeof(freeink::SecureHttpClient) <= 2048);
+      http_ = makeUniqueNoThrow<freeink::SecureHttpClient>();
+      if (!http_) {
+        LOG_ERR("HTTP", "Memory response transport allocation failed");
+        return 0;
+      }
+    }
+    if (!http_->begin(url)) return 0;
+    http_->setCACert(roots);
+    http_->setTimeout(15000);
+    http_->setFollowRedirects(0);
+    http_->setReuse(false);
+    http_->setUserAgent("BookSync");
+    for (size_t i = 0; i < count; ++i) http_->addHeader(std::string(headers[i].name), std::string(headers[i].value));
+    const auto receive = [&](const uint8_t* data, size_t size) {
+      if (!permitted() || size > capacity - bytes) return false;
+      std::memcpy(output + bytes, data, size);
+      bytes += size;
+      return true;
+    };
+    const auto abort = [&] { return !permitted(); };
+    const int status = upload.read
+                           ? http_->sendRequestStream(method, upload.size, upload.read, upload.context, receive, abort)
+                           : http_->sendRequest(method, nullptr, 0, receive, abort);
+    const bool complete = http_->responseComplete() && !http_->aborted() && !http_->callbackAborted() && permitted();
+    http_->end();
+    http_->begin("");
+    return complete ? status : 0;
   }
   bool requestStarted() const { return requestStarted_; }
   int read(char* out, size_t size) {

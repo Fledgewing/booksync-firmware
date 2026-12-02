@@ -450,9 +450,10 @@ void footer(const GfxRenderer& r, const Frame& f, const char*, const char* leadi
   r.drawLine(b.x, b.y, b.x + b.width - 1, b.y);
   const int pad = f.unit(18), available = (b.width - 3 * pad) / 2;
   const Rect left{b.x + pad, b.y + f.unit(8), available, b.height - f.unit(16)};
-  text(r, f, left, leading ? leading : tr(STR_BOOKSYNC_FOOTER_HINT), Type::Caption);
+  const char* hint = leading ? leading : tr(STR_BOOKSYNC_FOOTER_HINT);
   const char* brand = trailing ? trailing : tr(STR_BOOKSYNC_FOOTER_BRAND);
   const int width = std::min(available, textWidth(r, roleFont(Type::Caption, f), brand, weight(Type::Caption), 0));
+  text(r, f, Rect{left.x, left.y, b.width - 3 * pad - width, left.height}, hint, Type::Caption);
   text(r, f, Rect{b.x + b.width - pad - width, left.y, width, left.height}, brand, Type::Caption);
 }
 void outline(const GfxRenderer& r, const Frame& f, Rect b, bool focused, bool rounded) {

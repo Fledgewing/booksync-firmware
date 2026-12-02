@@ -3,6 +3,7 @@
 #include <array>
 #include <memory>
 
+#include "AccountPassword.h"
 #include "Auth.h"
 #include "Catalog.h"
 #include "booksync/services/AchievementSummary.h"
@@ -71,7 +72,7 @@ class LiveAdapter final : public ServerAdapter {
   explicit LiveAdapter(HttpPort& http, SyncRunner runner = nullptr, CopyFactory copies = nullptr);
   ~LiveAdapter() override;
   const char* serviceLabel() const override { return "BookOrbit"; }
-  AuthCapabilities authCapabilities() const override { return {false, true, true, true}; }
+  AuthCapabilities authCapabilities() const override { return {true, true, true, true}; }
   AuthResult authenticate(const CredentialCapture& input) override { return auth_.authenticate(input); }
   AuthResult restoreLogin(const CredentialCapture& input) override { return auth_.restoreLogin(input); }
   AuthResult restoreLogin(const CredentialCapture& input, LoginAuthorization extra) override {
@@ -79,9 +80,10 @@ class LiveAdapter final : public ServerAdapter {
   }
   AuthError removeLogin(LoginKind) override { return AuthError::Invalid; }
   AuthError removeLogin(LoginKind, uint32_t owner) override;
-  // Account sign-out preserves independent user connectors. This adapter does
-  // not advertise or create a web account session.
-  void clearAuth() override {}
+  // Native account sessions are independent of retained user connectors.
+  void clearAuth() override { (void)revokeAccount(); }
+  bool revokeAccount() override;
+  AccountSignInAdapter* accountSignInAdapter(Account&) override;
   Capabilities capabilities() const override { return {true, true, false}; }
   Snapshot cachedSnapshot() const override { return {}; }
   bool selectSyncSession(uint32_t owner) override;
@@ -104,6 +106,7 @@ class LiveAdapter final : public ServerAdapter {
 
  private:
   struct Cursor;
+  std::unique_ptr<AccountPassword> accountPassword_;
   class LoginTransport final : public AuthTransport {
    public:
     explicit LoginTransport(LiveAdapter& adapter) : adapter_(adapter) {}

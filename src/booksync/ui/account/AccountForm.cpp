@@ -45,7 +45,8 @@ bool AccountForm::pollForm() {
   const auto form = view_.form, revision = view_.revision;
   library_.readAccountForm(view_);
   const bool correlated = view_.form == form && formTicketsMatch(view_.origin, expected);
-  const bool acceptedSuccess = correlated && view_.scene == AccountScene::In &&
+  const bool acceptedSuccess = correlated &&
+                               (view_.scene == AccountScene::In || view_.scene == AccountScene::Expired) &&
                                formTicketsMatch(currentFormAccount.ticket, view_.account.ticket);
   if (view_.form != form || view_.revision < revision ||
       !formTicketsMatch(currentFormAccount.ticket, view_.account.ticket) ||

@@ -8,6 +8,8 @@
 #include <cstring>
 
 #include "AccountScreen.h"
+#include "Memory.h"
+#include "NetworkPhase.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "booksync/ui/account/AccountForm.h"
@@ -18,6 +20,11 @@ namespace booksync {
 namespace {
 namespace fui = freeink::ui;
 namespace kit = BookSyncPresentation;
+// Foreground presentation fence, guarded by RenderLock. These scalars describe
+// the completed frame; they do not retain another view or framebuffer.
+bool formVisible = false;
+uint64_t paintedForm = 0, paintedRevision = 0;
+AccountScene paintedScene = AccountScene::Out;
 #ifdef SIMULATOR
 uint32_t formPaints = 0;
 Rect formTargets[64];
@@ -28,39 +35,42 @@ class AccountFormActivity final : public Activity {
   uint8_t qrBytes[512]{};
   QRCode qr{};
   uint64_t qrRevision = 0;
-  bool qrReady = false, shifted = false, symbols = false;
+  bool qrReady = false, shifted = false, symbols = false, expandedKeys = false;
   uint8_t control = 0;
   kit::Frame presentation() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
-  int formContentTop() const {
-    const auto f = presentation();
-    return f.content().y + f.unit(26);
+  kit::Frame paragraphFrame() const {
+    auto f = presentation();
+    // Keep the approved paragraph measure on wider panels. Fields and controls
+    // still use the runtime canvas; Flow and paragraph painting share this cap.
+    const int extra = f.content().width - f.unit(444);
+    if (extra > 0) f.area.width -= extra;
+    return f;
   }
-  int bodyTop() const {
-    const auto f = presentation();
-    return formContentTop() + kit::paragraphHeight(renderer, f, f.content().width, title(), kit::Type::Title) +
-           f.unit(16);
+  kit::Flow contentFlow() const {
+    const auto f = paragraphFrame();
+    const auto scene = form.view().scene;
+    const bool hasRows = scene == AccountScene::Out || scene == AccountScene::In || scene == AccountScene::Limited ||
+                         scene == AccountScene::Manual;
+    return kit::flow(renderer, f, title(), body(), hasRows ? 3 : 0);
   }
-  int detailsTop() const {
-    const auto f = presentation();
-    return bodyTop() + kit::paragraphHeight(renderer, f, f.content().width, body()) + f.unit(22);
-  }
+  int formContentTop() const { return contentFlow().titleY; }
+  int bodyTop() const { return contentFlow().bodyY; }
+  int detailsTop() const { return contentFlow().rowsY; }
   Rect keyboardBounds() const {
     const auto f = presentation();
-    return Rect{f.content().x, f.footer().y - f.unit(144), f.content().width, f.unit(132)};
+    const int height = f.unit(expandedKeys ? 172 : 118);
+    const int top =
+        f.touch ? f.footer().y - height - f.unit(12) : actionTop() + f.unit(2 * (f.textDevice ? 44 : 50) + 14 + 18);
+    return Rect{f.content().x, top, f.content().width, height};
   }
   Rect fieldBounds(uint8_t index) const {
     const auto f = presentation();
     return f.row(detailsTop() + index * f.unit(62));
   }
   int actionTop() const {
-    const auto f = presentation();
     const auto scene = form.view().scene;
-    int y = detailsTop();
-    if (scene == AccountScene::Out || scene == AccountScene::In || scene == AccountScene::Limited ||
-        scene == AccountScene::Manual)
-      y += f.unit(186 + 22);
-    if (scene == AccountScene::Phone && form.view().link[0]) y = linkTop() + linkHeight() + f.unit(22);
-    return y;
+    if (scene == AccountScene::Phone && form.view().link[0]) return linkTop() + linkHeight() + presentation().unit(22);
+    return contentFlow().actionsY;
   }
   int qrScale() const { return std::strlen(form.view().link.data()) > 128 ? 1 : 3; }
   int qrTop() const { return detailsTop(); }
@@ -75,6 +85,7 @@ class AccountFormActivity final : public Activity {
     return fui::builtinKeyboardLayout(fui::KeyboardLayoutId::QwertyEn, shifted, symbols, false);
   }
   uint8_t keyCount() const {
+    if (!expandedKeys) return 30;
     uint8_t count = 0;
     for (uint8_t r = 0; r < formKeyboardLayout().rowCount; ++r) count += formKeyboardLayout().rows[r].count;
     return count;
@@ -83,6 +94,14 @@ class AccountFormActivity final : public Activity {
   // shared by touch hit testing and drawing on every profile.
   Rect keyBounds(uint8_t index) const {
     const auto b = keyboardBounds();
+    if (!expandedKeys) {
+      const auto f = presentation();
+      const int gap = f.unit(5), height = f.unit(36);
+      const int column = index % 10;
+      const int left = (b.width + gap) * column / 10;
+      const int right = (b.width + gap) * (column + 1) / 10 - gap;
+      return Rect{b.x + left, b.y + (index / 10) * (height + gap), right - left, height};
+    }
     const auto& l = formKeyboardLayout();
     const int height = b.height / l.rowCount;
     for (uint8_t r = 0; r < l.rowCount; ++r) {
@@ -100,6 +119,23 @@ class AccountFormActivity final : public Activity {
     return Rect{};
   }
   const fui::KeyboardKey* keyAt(uint8_t index) const {
+    if (!expandedKeys) {
+      static constexpr fui::KeyboardKey period{".", ".", fui::KeyKind::Normal, fui::StateNormal, '.'};
+      if (index == 28) return &period;
+      const auto& layout = formKeyboardLayout();
+      if (index < 19) return &layout.rows[index < 10 ? 0 : 1].keys[index < 10 ? index : index - 10];
+      if (index >= 20 && index < 27) {
+        uint8_t normal = 0;
+        const auto& row = layout.rows[2];
+        for (uint8_t i = 0; i < row.count; ++i)
+          if (row.keys[i].kind == fui::KeyKind::Normal && normal++ == index - 20) return &row.keys[i];
+      }
+      const auto kind = index == 19 ? fui::KeyKind::Delete : index == 27 ? fui::KeyKind::Space : fui::KeyKind::Ok;
+      for (uint8_t r = 0; r < layout.rowCount; ++r)
+        for (uint8_t c = 0; c < layout.rows[r].count; ++c)
+          if (layout.rows[r].keys[c].kind == kind) return &layout.rows[r].keys[c];
+      return nullptr;
+    }
     for (uint8_t r = 0; r < formKeyboardLayout().rowCount; ++r) {
       const auto& row = formKeyboardLayout().rows[r];
       if (index < row.count) return &row.keys[index];
@@ -191,7 +227,14 @@ class AccountFormActivity final : public Activity {
         return index == 0 ? tr(STR_ACCOUNT_FROM_PHONE) : tr(STR_CANCEL);
     }
   }
-  void activateControl() {
+  void activateControl(bool held = false) {
+    // The approved compact grid opens the complete SDK keyboard by holding '.'.
+    // This keeps punctuation, numbers and case available for real credentials.
+    if (held && !expandedKeys && control == 33) {
+      expandedKeys = true;
+      control = 5;
+      return;
+    }
     if (control < 2)
       form.chooseForm(control);
     else if (control < 5) {
@@ -218,12 +261,18 @@ class AccountFormActivity final : public Activity {
       : Activity("AccountForm", renderer, input), form(library) {}
   void onEnter() override {
     Activity::onEnter();
+    setNetworkReading(!installNetworkMemory());
+    formVisible = true;
+    paintedForm = paintedRevision = 0;
+    paintedScene = AccountScene::Out;
     form.enterForm();
     prepareQr();
     requestUpdate();
   }
   void onExit() override {
     form.retireForm();
+    formVisible = false;
+    setNetworkReading(true);
 #ifdef SIMULATOR
     for (auto& target : formTargets) target = Rect{};
 #endif
@@ -239,7 +288,8 @@ class AccountFormActivity final : public Activity {
     }
     if (changed) control = 0;
     int x = 0, y = 0;
-    const bool tapped = mappedInput.wasScreenTapped(x, y);
+    unsigned long heldMs = 0;
+    const bool tapped = mappedInput.wasScreenTapped(x, y, heldMs);
     if (mappedInput.wasReleased(MappedInputManager::Button::Back) || (tapped && inside(presentation().back(), x, y)))
       form.retireForm();
     else if (form.view().scene == AccountScene::Manual) {
@@ -250,7 +300,7 @@ class AccountFormActivity final : public Activity {
         if (control) --control;
         changed = true;
       } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-        activateControl();
+        activateControl(mappedInput.getHeldTime() >= 600);
         changed = true;
       } else if (tapped) {
         for (uint8_t i = 0; i < 2; ++i)
@@ -268,7 +318,7 @@ class AccountFormActivity final : public Activity {
         for (uint8_t i = 0; i < keyCount(); ++i)
           if (inside(keyBounds(i), x, y)) {
             control = i + 5;
-            activateControl();
+            activateControl(heldMs >= 600);
             changed = true;
             break;
           }
@@ -311,9 +361,12 @@ class AccountFormActivity final : public Activity {
     renderer.clearScreen();
     const auto f = presentation();
     const auto c = f.content();
+    const auto paragraph = paragraphFrame();
+    const auto text = paragraph.content();
     kit::header(renderer, f, tr(STR_ACCOUNT_YOUR_SERVER));
-    kit::paragraph(renderer, f, Rect{c.x, formContentTop(), c.width, f.unit(80)}, title(), kit::Type::Title);
-    kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(120)}, body());
+    kit::paragraph(renderer, paragraph, Rect{text.x, formContentTop(), text.width, f.unit(80)}, title(),
+                   kit::Type::Title);
+    kit::paragraph(renderer, paragraph, Rect{text.x, bodyTop(), text.width, f.unit(120)}, body());
     const auto scene = form.view().scene;
     if (scene == AccountScene::Out || scene == AccountScene::In || scene == AccountScene::Limited) {
       const auto& a = form.view().account;
@@ -336,17 +389,50 @@ class AccountFormActivity final : public Activity {
         kit::row(renderer, f, r, labels[i], values[i][0] ? values[i] : tr(STR_ACCOUNT_NOT_ENTERED), control == i + 2,
                  false, control >= 5 && form.field() == i);
       }
+      if (f.touch) {
+        const int y = keyboardBounds().y - f.unit(13);
+        renderer.drawLine(f.area.x, y, f.area.x + f.area.width - 1, y);
+      }
       for (uint8_t i = 0; i < keyCount(); ++i) {
         const auto r = keyBounds(i);
         const auto* key = keyAt(i);
-        renderer.drawRoundedRect(r.x, r.y, r.width, r.height, control == i + 5 ? 2 : 1, f.unit(4), true);
+        renderer.drawRoundedRect(r.x, r.y, r.width, r.height, expandedKeys && control == i + 5 ? 2 : 1, f.unit(5),
+                                 true);
+        if (!f.touch && !expandedKeys && (control == i + 5 || (i == 0 && control == 0)))
+          renderer.drawRoundedRect(r.x - f.unit(5), r.y - f.unit(5), r.width + f.unit(10), r.height + f.unit(10), 3,
+                                   f.unit(10), true);
+        if (!expandedKeys && (i == 19 || i == 29)) {
+          const int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+          if (i == 29) {
+            renderer.drawLine(cx - 7, cy, cx - 2, cy + 5);
+            renderer.drawLine(cx - 2, cy + 5, cx + 8, cy - 6);
+          } else {
+            renderer.drawLine(cx - 10, cy, cx - 4, cy - 7);
+            renderer.drawLine(cx - 4, cy - 7, cx + 9, cy - 7);
+            renderer.drawLine(cx + 9, cy - 7, cx + 9, cy + 7);
+            renderer.drawLine(cx + 9, cy + 7, cx - 4, cy + 7);
+            renderer.drawLine(cx - 4, cy + 7, cx - 10, cy);
+            renderer.drawLine(cx - 2, cy - 3, cx + 4, cy + 3);
+            renderer.drawLine(cx - 2, cy + 3, cx + 4, cy - 3);
+          }
+          continue;
+        }
+        char letter[2]{};
         const char* label = key->label;
+        if (!expandedKeys) {
+          if (key->output && key->output[0] >= 'a' && key->output[0] <= 'z') {
+            letter[0] = key->output[0] - 'a' + 'A';
+            label = letter;
+          } else if (i == 27)
+            label = " ";
+        }
         if (!label)
           label = key->kind == fui::KeyKind::Shift          ? tr(STR_ACCOUNT_SHIFT)
                   : key->value == fui::QWERTY_KEY_BACKSPACE ? tr(STR_ACCOUNT_DELETE)
                   : key->value == fui::QWERTY_KEY_ENTER     ? tr(STR_ACCOUNT_NEXT_FIELD)
                                                             : tr(STR_ACCOUNT_SPACE);
-        kit::text(renderer, f, Rect{r.x + 3, r.y + 2, r.width - 6, r.height - 4}, label, kit::Type::Body, true);
+        kit::text(renderer, f, Rect{r.x + 3, r.y + 2, r.width - 6, r.height - 4}, label,
+                  expandedKeys ? kit::Type::Body : kit::Type::Value, true);
       }
     }
     if (scene == AccountScene::Phone && form.view().link[0]) {
@@ -365,12 +451,18 @@ class AccountFormActivity final : public Activity {
     for (uint8_t i = 0; i < form.actions(); ++i) labels[i] = actionLabel(i);
     kit::drawActions(renderer, f, actionLayout(), labels, 0,
                      scene == AccountScene::Manual ? control < 2 ? control : -1 : form.focus());
-    kit::footer(renderer, f, title());
+    kit::footer(renderer, f, title(), f.touch ? nullptr : tr(STR_SERIES_BUTTON_HINT));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    paintedForm = form.view().form;
+    paintedRevision = form.view().revision;
+    paintedScene = scene;
   }
 };
 static_assert(sizeof(AccountFormActivity) <= 4096);
 }  // namespace
+bool accountFormWorkFrameReady(uint64_t form, uint64_t revision) {
+  return !formVisible || (paintedScene == AccountScene::Busy && paintedForm == form && paintedRevision == revision);
+}
 void showAccountForm(GfxRenderer& renderer, MappedInputManager& input, Library& library) {
   // <=4 KiB foreground activity holds the entry, cached view and QR workspace;
   // too large for a task stack, freed by ActivityManager on exit. No extra framebuffer.

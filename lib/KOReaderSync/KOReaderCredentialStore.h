@@ -5,7 +5,10 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
+
+#include "AccountSession.h"
 
 // Document matching method for KOReader sync
 enum class DocumentMatchMethod : uint8_t {
@@ -39,6 +42,8 @@ class KOReaderCredentialStore : public PersistableStore<KOReaderCredentialStore>
  private:
   KOReaderServerType serverType = KOReaderServerType::CROSSPOINT;
   std::array<HttpHeader, 2> customHeaders;
+  std::unique_ptr<AccountSession> accountSession;
+  bool accountSessionUnreadable = false;
   std::string username;
   std::string password;
   std::string serverUrl;                                            // Custom sync server URL (empty = default)
@@ -61,6 +66,15 @@ class KOReaderCredentialStore : public PersistableStore<KOReaderCredentialStore>
   static const char* getFilePath() { return "/.crosspoint/koreader.json"; }
   void toJson(JsonDocument& doc) const;
   bool fromJson(JsonVariantConst doc);
+
+  // Serial account worker/main-loop composition only; never paint. The same
+  // existing store/file/obfuscation and atomic writer own this independent slot.
+  const AccountSession* getAccountSession() const {
+    ensureLoaded();
+    return accountSession.get();
+  }
+  bool saveToFile() const;
+  bool commitAccountSession(std::unique_ptr<AccountSession>& candidate);
 
   // Credential management
   void setCredentials(const std::string& user, const std::string& pass);

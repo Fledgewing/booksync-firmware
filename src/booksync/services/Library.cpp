@@ -8,6 +8,7 @@
 
 #include <cstring>
 
+#include "AccountSignIn.h"
 #include "BatteryWorker.h"
 #include "Clock.h"
 #include "CoverRaster.h"
@@ -202,6 +203,8 @@ void recoverRemote() {
 }
 // One fixed <=368-byte cached form plus an 8-byte monotonic counter: avoids
 // a heap allocation for the offline capability view and never holds credentials.
+AccountSignIn* accountSignIn = nullptr;
+uint32_t (*accountTime)() = nullptr;
 AccountFormView formPresentation{};
 uint64_t nextAccountForm = 0;
 bool catalogRequested = false, catalogAccountRequested = false;
@@ -320,6 +323,7 @@ class OfflineLibrary final : public Library {
     return CommandStatus::Accepted;
   }
   CommandStatus accountAction(AccountFormRequest request) override {
+    if (accountSignIn) return accountSignIn->action(request, accountPresentation, accountTime ? accountTime() : 0);
     if (request.ticket.owner != accountPresentation.ticket.owner ||
         request.ticket.epoch != accountPresentation.ticket.epoch)
       return CommandStatus::Unavailable;
@@ -341,7 +345,18 @@ class OfflineLibrary final : public Library {
     }
     return CommandStatus::Unsupported;
   }
-  void readAccountForm(AccountFormView& out) const override { out = formPresentation; }
+  CommandStatus submitAccount(AccountFormRequest request, AccountEntry& entry) override {
+    if (accountSignIn)
+      return accountSignIn->submit(request, entry, accountPresentation, accountTime ? accountTime() : 0);
+    eraseSecret(&entry, sizeof(entry));
+    return CommandStatus::Unsupported;
+  }
+  void readAccountForm(AccountFormView& out) const override {
+    if (accountSignIn)
+      accountSignIn->read(out);
+    else
+      out = formPresentation;
+  }
   void remindersList(ReminderList& out) const override {
     if (reminders)
       reminders->list(out);
@@ -903,6 +918,11 @@ bool bindHomePersonalSources(PersonalHomeSources source) {
   local->model.setPersonalWidgetSources(source.discover, source.recommended, source.scope, source.discoverList);
   local->requested = true;
   return true;
+}
+void bindLibraryAccountSignIn(AccountSignIn* flow, uint32_t (*clock)()) {
+  accountSignIn = flow;
+  accountTime = clock;
+  formPresentation = {};
 }
 void bindLibrarySync(LibrarySyncPorts ports) { syncPorts = ports; }
 void publishSyncCatalog(storage::ScopeView scope, DeliveryTicket owner, bool online, uint64_t lastCheckUtc) {

@@ -3,6 +3,7 @@
 #include "Credentials.h"
 
 #include <ArduinoJson.h>
+#include <CredentialText.h>
 #include <Logging.h>
 #include <Memory.h>
 
@@ -183,7 +184,7 @@ bool Credentials::decode(std::string_view encoded, size_t limit) {
   if (hash != get32(reinterpret_cast<const uint8_t*>(w.decoded + 4))) return false;
   w.decodedBytes = count - 8;
   std::memmove(w.decoded, w.decoded + 8, w.decodedBytes);
-  return std::string_view(w.decoded, w.decodedBytes).find('\0') == std::string_view::npos;
+  return obfuscation::isCredentialText(w.decoded, w.decodedBytes);
 }
 bool Credentials::parse() {
   auto& w = *work_;

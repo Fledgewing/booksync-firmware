@@ -1832,3 +1832,4 @@ STR_CATALOG_PARTIAL_BOOKS_FORMAT: "%u+ books"
 STR_CATALOG_PARTIAL_SAVED: "Some books not saved yet"
 
 STR_CATALOG_UNTITLED: "Untitled"
+STR_ACCOUNT_SESSION_EXPIRED_BODY: "Your saved sign-in has expired. Sign in again to your server."
