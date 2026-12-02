@@ -16867,7 +16867,7 @@
     },
     "web/pages/files.js": {
       "includes": [],
-      "rationale": "Native portal source; scanned alongside generated output for backend leakage.",
+      "rationale": "Native portal source; scanned alongside generated output for backend leakage. Retired native trim: feature-detect the optional plugin initializer so the retained portal works when the retired host script returns 404; no settings route is removed.",
       "role": "retained-resource"
     },
     "web/pages/fonts.css": {
@@ -16927,7 +16927,7 @@
     },
     "web/pages/settings.js": {
       "includes": [],
-      "rationale": "Native portal source; scanned alongside generated output for backend leakage.",
+      "rationale": "Native portal source; scanned alongside generated output for backend leakage. Retired native trim: feature-detect the optional plugin initializer so the retained portal works when the retired host script returns 404; no settings route is removed.",
       "role": "retained-resource"
     },
     "web/templates/base.html": {

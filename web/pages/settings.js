@@ -805,4 +805,6 @@ let allSettings = [];
     await loadOpdsServers();
   })();
 
-loadPlugins("settings");
+if (typeof loadPlugins === "function") {
+  loadPlugins("settings");
+}

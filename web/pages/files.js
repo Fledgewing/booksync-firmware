@@ -5953,4 +5953,6 @@ function confirmMove() {
 }
 hydrate();
 
-loadPlugins("files");
+if (typeof loadPlugins === "function") {
+  loadPlugins("files");
+}
