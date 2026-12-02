@@ -81,8 +81,8 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
       return true;
     };
     obfuscation::DecodeStatus accessStatus{}, refreshStatus{};
-    auto accessWrapped = obfuscation::deobfuscateFromBase64(saved["access_obf"] | "", 1537, &accessStatus);
-    auto refreshWrapped = obfuscation::deobfuscateFromBase64(saved["refresh_obf"] | "", 769, &refreshStatus);
+    auto accessWrapped = obfuscation::deobfuscateScopedTokenFromBase64(saved["access_obf"] | "", 1537, &accessStatus);
+    auto refreshWrapped = obfuscation::deobfuscateScopedTokenFromBase64(saved["refresh_obf"] | "", 769, &refreshStatus);
     const std::string_view origin = saved["server"] | "";
     const auto unwrap = [&](const std::string& wrapped) -> std::string_view {
       if (wrapped.size() <= origin.size() || wrapped.compare(0, origin.size(), origin) ||

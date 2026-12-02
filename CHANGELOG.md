@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- Keep valid saved account sessions readable after restart while rejecting undecodable credentials and unvalidated session envelopes.
+
 - Reject unreadable saved credentials instead of displaying or retaining binary password data; re-enter the affected login.
 
 - Account host validation uses registered test commands for standalone and fixture-driven programs, and reports known conditional coverage without hiding new skips or failures.

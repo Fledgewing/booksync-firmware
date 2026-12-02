@@ -36,6 +36,25 @@ int main() {
   const auto modern = obfuscateToBase64(load(legacyDisk, status));
   check(load(modern, status) == "dummy-legacy" && status == DecodeStatus::VALIDATED, "legacy resave");
 
+  // Account sessions deliberately persist an origin-bound token envelope.
+  const std::string scoped = "https://dummy.invalid\nsynthetic-token";
+  const auto sessionDisk = obfuscateToBase64(scoped);
+  check(deobfuscateScopedTokenFromBase64(sessionDisk.c_str(), 128, &status) == scoped &&
+            status == DecodeStatus::VALIDATED, "validated session survives process restart");
+  check(load(sessionDisk, status).empty() && status == DecodeStatus::INVALID,
+        "ordinary credentials still reject newline");
+  auto legacyScoped = scoped;
+  xorTransform(legacyScoped);
+  const auto legacySession = base64::encode(reinterpret_cast<const uint8_t*>(legacyScoped.data()), legacyScoped.size());
+  check(deobfuscateScopedTokenFromBase64(legacySession.c_str(), 128, &status).empty() &&
+            status == DecodeStatus::INVALID, "scoped sessions require validated envelope");
+  for (const auto& bad : {std::string("origin\ntoken\nextra"), std::string("\ntoken"), std::string("origin\n"),
+                          std::string("origin\n") + char(0xff), std::string("origin\n") + char(1)}) {
+    const auto encoded = obfuscateToBase64(bad);
+    check(deobfuscateScopedTokenFromBase64(encoded.c_str(), 128, &status).empty() &&
+              status == DecodeStatus::INVALID, "undecodable scoped payload rejected");
+  }
+
   // A marker-damaged modern record is misclassified as LEGACY before the fix.
   auto disk = obfuscateToBase64("dummy-pass");
   size_t count = 0;
