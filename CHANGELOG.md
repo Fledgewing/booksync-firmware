@@ -18,7 +18,7 @@
 
 ### Fixed
 
-- Book details synthetic jacket text wraps at a readable minimum size instead of shrinking.
+- Book details synthetic jacket text keeps whole words at a readable minimum size inside its border.
 
 - Book details preview artwork keeps the complete jacket title inside its border.
 
