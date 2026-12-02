@@ -308,3 +308,10 @@ firmware reserve checks. They did **not** run the UI boundary or isolated Librar
 contract. Calling that general guard coverage was incorrect; it missed the
 unclassified inputs and private Continue include. Use the complete command above
 for #130 acceptance.
+
+Action-weight regression: the presentation kit measures both filled and outlined
+`Try` labels in screen/surface roles on every profile, and compact `Filter` pills.
+It uses tight foreground ink bounds and the same 0.8 floor against immutable
+mockup word densities; a bold registry entry alone cannot satisfy this check.
+All action polarities receive the same bounded reinforcement; compact pills opt
+in explicitly so ordinary values and captions retain their weight.

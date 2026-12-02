@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- BookSync outlined and filled action labels share the heavier ink weight on every profile; compact pills retain readable label stems.
+
 - Pro primary action labels use heavier ink for better contrast.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
