@@ -27,7 +27,10 @@ void BookDetailSurface::leaveDetail() {
     library_.retireOpen(request_.book);
     library_.retireBookDetail(request_.request);
   }
-  live_ = pending_ = false;
+  live_ = pending_ = opening_ = lookupSuspended_ = false;
+  transfer_ = Transfer::None;
+  job_ = {};
+  canceling_ = cancelSent_ = false;
   depth_ = count_ = focus_ = 0;
 }
 bool BookDetailSurface::send(DetailAction action, uint64_t choice) {
@@ -38,9 +41,188 @@ bool BookDetailSurface::send(DetailAction action, uint64_t choice) {
   request_.choice = choice;
   request_.revision = value_.revision;
   request_.token = value_.token;
-  request_.page = action == DetailAction::Metadata && value_.page ? value_.page - 1 : value_.page;
+  if (action != DetailAction::Metadata) request_.page = value_.page;
+  if (action == DetailAction::Download || action == DetailAction::Connect || action == DetailAction::ChooseFile ||
+      action == DetailAction::CancelDownload ||
+      (action == DetailAction::Retry && scene_ != DetailScene::StatusError && scene_ != DetailScene::OpenError))
+    return transferAction(action, choice);
   pending_ = library_.detailAction(request_) == CommandStatus::Accepted;
   return pending_;
+}
+void BookDetailSurface::presentTransfer(DetailScene scene) {
+  pending_ = false;
+  if (scene_ != scene)
+    presentDetail(scene, depth_ == 0);
+  else
+    controls();
+}
+bool BookDetailSurface::transferAction(DetailAction action, uint64_t choice) {
+  // The same public commands/job identity used by CatalogSurface. This owner
+  // changes only presentation and never starts another transport or writer.
+  if (action == DetailAction::Connect) {
+    if (library_.connectForDownload(request_.book) != CommandStatus::Accepted) return false;
+    transfer_ = Transfer::Connecting;
+    pending_ = true;
+    return true;
+  }
+  if (action == DetailAction::CancelDownload) {
+    transfer_ = Transfer::Active;
+    if (!job_.id) job_ = library_.bookDownloadStatus(request_.book);
+    canceling_ = true;
+    cancelSent_ = job_.id && library_.cancelDownload(job_.id) == CommandStatus::Accepted;
+    canceling_ = cancelSent_ || !job_.id;
+    return canceling_;
+  }
+  if (action == DetailAction::Retry && job_.id) {
+    if (library_.resumeDownload(job_.id) != CommandStatus::Accepted) return false;
+    canceling_ = cancelSent_ = false;
+    transfer_ = Transfer::Active;
+    presentTransfer(job_.totalKnown ? DetailScene::Download : DetailScene::DownloadUnknown);
+    return true;
+  }
+  if (action == DetailAction::ChooseFile) {
+    // The public facade's opaque manifest ordinal is one byte. Never truncate
+    // an invalid wider token or derive a path/server identity from it.
+    const auto previous = library_.bookDownloadStatus(request_.book);
+    if (choice > UINT8_MAX || library_.download(request_.book, uint8_t(choice)) != CommandStatus::Accepted) {
+      presentTransfer(DetailScene::DownloadError);
+      return false;
+    }
+    excludedJob_ = previous.state == DownloadState::Complete ? previous.id : 0;
+    job_ = {};
+    canceling_ = cancelSent_ = false;
+    transfer_ = Transfer::Active;
+    presentTransfer(DetailScene::DownloadUnknown);
+    return true;
+  }
+  const auto existing = library_.bookDownloadStatus(request_.book);
+  if (action == DetailAction::Download && existing.id && existing.state == DownloadState::Canceled) {
+    job_ = existing;
+    return transferAction(DetailAction::Retry, 0);
+  }
+  if (existing.id && existing.state != DownloadState::Missing && existing.state != DownloadState::Complete) {
+    job_ = {};
+    excludedJob_ = 0;
+    transfer_ = Transfer::Active;
+    pollTransfer();
+    return true;
+  }
+  transfer_ = Transfer::Choices;
+  pending_ = true;
+  pollTransfer();
+  return true;
+}
+bool BookDetailSurface::pollTransfer() {
+  if (transfer_ == Transfer::Connecting) {
+    const auto detailSummary = library_.catalogSummary();
+    if (!detailSummary.online) return false;
+    value_.online = true;
+    transfer_ = Transfer::Choices;
+  }
+  if (transfer_ == Transfer::Choices) {
+    library_.readDownloadChoices(request_.book, choices_);
+    if (choices_.availability == Availability::NotSaved) return false;
+    if (!(choices_.key == request_.book) || choices_.availability != Availability::Ready || !choices_.count ||
+        choices_.count > DownloadChoiceRows) {
+      transfer_ = Transfer::None;
+      presentTransfer(library_.catalogSummary().downloadLogin ? DetailScene::DownloadError : DetailScene::AuthError);
+      return true;
+    }
+    for (uint8_t i = 0; i < choices_.count; ++i) {
+      if (choices_.rows[i].label.back()) {
+        transfer_ = Transfer::None;
+        presentTransfer(DetailScene::DownloadError);
+        return true;
+      }
+      auto& detailOption = value_.files[i];
+      detailOption.label.fill(0);
+      for (unsigned n = 0; n < choices_.rows[i].label.size(); ++n) detailOption.label[n] = choices_.rows[i].label[n];
+      detailOption.choice = choices_.rows[i].ordinal;
+    }
+    value_.fileCount = choices_.count;
+    presentTransfer(DetailScene::Files);
+    if (choices_.count == 1) transferAction(DetailAction::ChooseFile, value_.files[0].choice);
+    return true;
+  }
+  if (transfer_ != Transfer::Active) return false;
+  const auto status = library_.bookDownloadStatus(request_.book);
+  if (!status.id || status.id == excludedJob_ || (job_.id && status.id != job_.id) ||
+      (job_.id && status.sequence <= job_.sequence))
+    return false;
+  if (canceling_ && !cancelSent_) cancelSent_ = library_.cancelDownload(status.id) == CommandStatus::Accepted;
+  const bool changed = !job_.id || status.state != job_.state || status.error != job_.error ||
+                       status.totalKnown != job_.totalKnown || status.total != job_.total ||
+                       status.received != job_.received;
+  const auto prior = job_.state;
+  job_ = status;
+  value_.received = status.received;
+  value_.total = status.totalKnown ? status.total : 0;
+  if (!changed) return false;
+  if (status.state == DownloadState::Complete) {
+    value_.canOpen = true;
+    presentTransfer(canceling_ ? DetailScene::Canceled : DetailScene::Ready);
+  } else if (status.state == DownloadState::Linking && status.error != DownloadError::None) {
+    presentTransfer(DetailScene::LinkError);
+  } else if (status.state == DownloadState::Canceled) {
+    presentTransfer(DetailScene::Canceled);
+  } else if (status.state == DownloadState::Failed || status.state == DownloadState::Paused) {
+    const auto error = status.error;
+    presentTransfer(error == DownloadError::NoSpace                                     ? DetailScene::SpaceError
+                    : error == DownloadError::Digest || error == DownloadError::Edition ? DetailScene::VerifyError
+                    : prior == DownloadState::Linking                                   ? DetailScene::LinkError
+                    : !library_.catalogSummary().downloadLogin                          ? DetailScene::AuthError
+                                                                                        : DetailScene::DownloadError);
+  } else if (!canceling_) {
+    presentTransfer(status.totalKnown && status.total ? DetailScene::Download : DetailScene::DownloadUnknown);
+  }
+  return true;
+}
+void BookDetailSurface::suspendDetailLookup() {
+  if (live_ && opening_ && !lookupSuspended_) {
+    // The cached controller is enough for a failed-reader return. Release the
+    // multi-KiB publisher/catalog scratch before native EPUB parsing on C3.
+    library_.retireBookDetail(request_.request);
+    lookupSuspended_ = true;
+  }
+}
+bool BookDetailSurface::pollOpen() {
+  if (!live_ || !opening_ || !current()) return false;
+  const auto detailReport = library_.nativeOpenResult();
+  if (detailReport.sequence != openSequence_ || !(detailReport.book == request_.book) ||
+      detailReport.owner.owner != request_.owner.owner || detailReport.owner.epoch != request_.owner.epoch)
+    return false;
+  if (detailReport.state == NativeOpenState::Missing || detailReport.state == NativeOpenState::Failed) {
+    opening_ = false;
+    if (detailReport.state == NativeOpenState::Missing) value_.canOpen = false;
+    presentDetail(detailReport.state == NativeOpenState::Missing ? DetailScene::Missing : DetailScene::OpenError);
+    if (lookupSuspended_ && nextRequest_ != UINT64_MAX) {
+      lookupSuspended_ = false;
+      request_.request = ++nextRequest_;
+      request_.operation = 0;
+      value_.revision = 0;
+      send(DetailAction::Begin);  // New lifetime; old lookup/cover results stay retired.
+    }
+    return true;
+  }
+  return false;
+}
+void BookDetailSurface::openLocal() {
+  if (!value_.canOpen) return;
+  if (library_.open(request_.book) != CommandStatus::Accepted) {
+    presentDetail(DetailScene::OpenError);
+    return;
+  }
+  opening_ = true;
+  openSequence_ = library_.nativeOpenResult().sequence;
+}
+bool BookDetailSurface::pageDetail(int direction) {
+  if (!live_ || !current() || pending_) return false;
+  if (scene_ != DetailScene::Local && scene_ != DetailScene::Remote && scene_ != DetailScene::Offline &&
+      scene_ != DetailScene::OfflineRemote && scene_ != DetailScene::Metadata)
+    return false;
+  if ((direction > 0 && value_.page + 1 >= value_.pages) || (direction < 0 && !value_.page)) return false;
+  request_.page = uint8_t(value_.page + (direction > 0 ? 1 : -1));
+  return send(DetailAction::Metadata);
 }
 bool BookDetailSurface::pollDetail() {
   if (!live_) return false;
@@ -48,6 +230,9 @@ bool BookDetailSurface::pollDetail() {
     leaveDetail();
     return true;
   }
+  if (pollOpen()) return true;
+  if (lookupSuspended_) return false;
+  if (transfer_ != Transfer::None) return pollTransfer();
   static_cast<DetailCore&>(candidate_) = library_.detailCore();
   if (candidate_.request != request_.request || candidate_.operation != request_.operation ||
       candidate_.revision <= value_.revision)
@@ -68,6 +253,7 @@ bool BookDetailSurface::pollDetail() {
   copyDetailField(DetailTextField::Series, candidate_.series);
   copyDetailField(DetailTextField::SeriesKey, candidate_.seriesKey);
   copyDetailField(DetailTextField::Description, candidate_.description);
+  copyDetailField(DetailTextField::Sequence, candidate_.sequence);
   for (uint8_t i = 0; i < candidate_.files.size(); ++i) candidate_.files[i] = library_.detailFile(i);
   const auto stamp = library_.detailCore();
   if (stamp.revision != candidate_.revision || stamp.operation != candidate_.operation ||
@@ -84,12 +270,17 @@ bool BookDetailSurface::pollDetail() {
       candidate_.scene != DetailScene::Ready && candidate_.scene != DetailScene::DownloadError)
     return false;
   const auto old = scene_;
+  const bool keepNativeFailure =
+      count_ && (scene_ == DetailScene::Missing || scene_ == DetailScene::OpenError) &&
+      (candidate_.scene == DetailScene::Local || candidate_.scene == DetailScene::Remote ||
+       candidate_.scene == DetailScene::Offline || candidate_.scene == DetailScene::OfflineRemote);
   const bool keepLocalPanel =
-      !pending_ && (scene_ == DetailScene::Menu || scene_ == DetailScene::Limited || scene_ == DetailScene::Consent) &&
-      candidate_.scene == value_.scene;
+      keepNativeFailure ||
+      (!pending_ && (scene_ == DetailScene::Menu || scene_ == DetailScene::Limited || scene_ == DetailScene::Consent) &&
+       candidate_.scene == value_.scene);
   value_ = candidate_;
   value_.book.title.back() = value_.author.back() = value_.series.back() = value_.seriesKey.back() = 0;
-  value_.description.back() = 0;
+  value_.description.back() = value_.sequence.back() = 0;
   for (auto& detailOption : value_.files) detailOption.label.back() = 0;
   pending_ = false;
   if (old == DetailScene::Canceling && value_.scene == DetailScene::Ready) value_.scene = DetailScene::Canceled;
@@ -212,6 +403,10 @@ void BookDetailSurface::backDetail() {
     focus_ = focus < count_ ? focus : 0;
     return;
   }
+  if (transfer_ != Transfer::None) {
+    transfer_ = Transfer::None;
+    pending_ = false;
+  }
   if (scene_ == DetailScene::UndoStale) {
     send(DetailAction::ReleaseUndo);
     depth_ = depth_ ? 1 : 0;
@@ -255,20 +450,21 @@ void BookDetailSurface::activateDetail() {
       backDetail();
       break;
     case C::More:
+      opening_ = false;
       library_.retireOpen(request_.book);
       presentDetail(value_.canStatus || value_.canDownload || value_.canRemove ? DetailScene::Menu
                                                                                : DetailScene::Limited);
       break;
     case C::LocalOpen:
-      if (value_.canOpen && library_.open(request_.book) != CommandStatus::Accepted)
-        presentDetail(DetailScene::OpenError);
+      openLocal();
       break;
     case C::Series:
+      opening_ = false;
       library_.retireOpen(request_.book);
       library_.showCatalogSeries(value_.seriesKey);
       break;
     case C::Previous:
-      send(DetailAction::Metadata);
+      pageDetail(-1);
       break;
     case C::Download:
       if (!value_.canDownload) break;
@@ -288,7 +484,7 @@ void BookDetailSurface::activateDetail() {
       break;
     case C::Retry:
       if (scene_ == DetailScene::OpenError) {
-        if (value_.canOpen) library_.open(request_.book);
+        openLocal();
       } else
         send(scene_ == DetailScene::ConnectError ? DetailAction::Connect : DetailAction::Retry);
       break;

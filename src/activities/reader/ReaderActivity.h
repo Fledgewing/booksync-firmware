@@ -2,6 +2,7 @@
 #include <memory>
 
 #include "EpubReaderActivity.h"
+#include "ReaderOpen.h"
 #include "activities/Activity.h"
 #include "activities/home/FileBrowserActivity.h"
 
@@ -29,6 +30,7 @@ class ReaderActivity final : public Activity {
   static bool isXtcFile(const std::string& path);
   static bool isTxtFile(const std::string& path);
   BookLoadingFeedback openingFeedback;
+  ReaderOpenObserver openObserver;
 
   void goToLibrary(const std::string& fromBookPath = "");
   void onGoToEpubReader(std::unique_ptr<Epub> epub, EpubReaderActivity::BookReaderSettingsData readerSettings);
@@ -43,13 +45,15 @@ class ReaderActivity final : public Activity {
  public:
   explicit ReaderActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string initialBookPath,
                           bool suppressInitialBackRelease = false, bool allowFastInitialRefresh = false,
-                          bool cleanImageBaseOnEntry = false, bool keepWakeFrame = false)
+                          bool cleanImageBaseOnEntry = false, bool keepWakeFrame = false,
+                          ReaderOpenObserver observer = {})
       : Activity("Reader", renderer, mappedInput),
         initialBookPath(std::move(initialBookPath)),
         suppressInitialBackRelease(suppressInitialBackRelease),
         allowFastInitialRefresh(allowFastInitialRefresh),
         cleanImageBaseOnEntry(cleanImageBaseOnEntry),
-        keepWakeFrame(keepWakeFrame) {}
+        keepWakeFrame(keepWakeFrame),
+        openObserver(observer) {}
   void onEnter() override;
   bool isReaderActivity() const override { return true; }
   bool protectsBookPath(std::string_view path) const override {

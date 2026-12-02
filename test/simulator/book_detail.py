@@ -22,12 +22,13 @@ def main():
     program = ROOT / '.pio' / 'build' / args.profile / 'program'
     with tempfile.TemporaryDirectory(prefix='booksync-detail-') as directory:
         env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
-                   CROSSPOINT_SIM_SD=str(Path(directory) / 'sd'), BOOKSYNC_DETAIL_SURFACES=str(out))
+                   CROSSPOINT_SIM_SD=str(Path(directory) / 'sd'), BOOKSYNC_DETAIL_SURFACES=str(out), BOOKSYNC_DETAIL_WORDS='1')
         result = subprocess.run([str(program)], cwd=directory, env=env, capture_output=True,
                                 text=True, timeout=180)
     (out / 'result.log').write_text(result.stdout + result.stderr)
     assert result.returncode == 0, (result.returncode, out / 'result.log')
     assert 'Detail caller page/focus and paint I/O PASS; 30 captures' in result.stdout + result.stderr
+    assert 'Detail page navigation and real native missing/parse results PASS' in result.stdout + result.stderr
     captures = sorted(out.glob('detail-*.pgm'))
     assert len(captures) == 30, captures
     changed = subprocess.check_output(['git', 'diff', '--name-only'], cwd=ROOT, text=True).splitlines()

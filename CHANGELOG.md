@@ -18,6 +18,8 @@
 
 ### Fixed
 
+- Book details reuse Library transfer commands, expose bounded metadata paging and distinguish missing files from native reader open failures.
+
 - Library download dialogs restore their gray offset shadows; Series action labels, queue captions and long-preview rows align with the approved specimens, and grouped Library headings retain sufficient bold ink.
 
 - BookSync Library and Series verification keeps native cover dependencies behind host seams and enforces the isolated UI boundaries.

@@ -15,5 +15,6 @@ std::unique_ptr<Activity> createBookDetailScreen(GfxRenderer&, MappedInputManage
 BookDetailSurface* detailScenarioController();
 uint32_t detailScenarioPaints();
 void detailScenarioChoose(uint8_t);
+void detailScenarioGeometry(const char*);
 #endif
 }  // namespace booksync

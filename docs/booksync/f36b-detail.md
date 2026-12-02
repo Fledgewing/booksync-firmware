@@ -1,155 +1,166 @@
 # F36b book detail and actions
 
-Stacked on `fix/012-library-series-parity` (`7a3e27155`). The source contract is
-Orbify `origin/docs/f36b-detail-mockups`, `F36b-DETAIL.md` and
-`f36b-detail.html`, approved by the maintainer through the implementation brief
-on 2026-12-01. That explicit approval supersedes the documents' old approval
-stamps. No feature flag is named by this contract. The existing Library Details
-intent is the entry point; this adds no Home setting or top-level destination.
+Stacked on #117 `fix/012-library-series-parity` (`7a3e27155`). Approved source:
+Orbify main, `docs/design/booksync-firmware/F36b-DETAIL.md`, `f36b-detail.html`,
+`mockups.html#F36b` and `SCREENS.md#f36b`; PR #247 is merged. No feature flag is
+named. Library's existing Details intent is the entry, not a new destination.
 
-## Available behavior
+## Engineering resolutions
 
-Library Details pushes a foreground activity and leaves its parent's controller,
-page, filter and focused book alive. Details reads saved title/author/primary
-series and verified local-file availability through Library. Open uses the
-existing native reader path and saved position; entering detail never connects.
-More exposes source capabilities, with unknown status non-writable. View series
-uses the existing Series screen and retains the initiating book. Back pops to
-its caller. The navigation scenario returns to a non-default second-row focus
-on page 2, with the saved 42% position and a further page still available. An invalid/retired projection closes back to that caller.
+The coordinator's answers are implementation instructions, not permission gates.
+The following decisions are settled; no maintainer answer is requested.
 
-UI has 29 detail/action presentations, including consent, file choice, known and
-unknown progress, cancellation, verification/link/auth/storage/open failures,
-status/Undo and removal outcomes. The thirtieth specimen is the restored actual
-Library caller. The contract explicitly says its drawing specifies return
-behavior, rather than a replacement Library design; no synthetic "Return to
-your list" screen is shipped.
+1. **Metadata (Q1): reuse saved data, omit absent fields.** The worker reads the
+   existing `ProjectionStore`/`CatalogRow` and index through Library. It publishes
+   title, saved author, primary series and sequence, reading state/progress,
+   verified local availability and trusted saved-catalog age. Description and
+   rating have no field in the saved row (`services/CatalogSource.h:31`); a detail
+   URL is not a description. Secondary series/collection memberships are not a
+   per-book saved projection. Those fields show the approved not-saved state or
+   are omitted; they do not block a whole page. No wire object or plugin identity
+   reaches UI. #125's projections carry the same bounded book data, not richer
+   per-book metadata.
+2. **Page 2 (Q2): use existing paging input.** The two bounded pages use Previous/
+   Next logical page buttons (Left/Right) and left/right touch swipes, retaining
+   Up/Down for action focus. Previous page on metadata uses the same bounded
+   request. The approved inventory links the metadata page; the coordinator
+   explicitly resolves its reachability through the kit's paging pattern.
+   No additional action is inserted into the five-row More menu.
+3. **Transfers (Q3): use Library's existing public flow/job ports.** Details calls
+   `readDownloadChoices`, `download`, `bookDownloadStatus`, `connectForDownload`,
+   `resumeDownload` and `cancelDownload`, the same ports as `ui/Catalog.cpp`.
+   Choices retain the facade's opaque byte ordinal; no wider token is truncated.
+   The controller observes the same job ID/sequence, rejects foreign/stale jobs,
+   handles known/unknown totals and all typed failures, and never auto-opens.
+   Back retires its foreground interest; Cancel/commit can keep a verified copy.
+   No transport, task, journal or second DownloadJobs is created by Details.
+4. **Status/Undo (Q4): existing F20 engine found; arbitrary-book command absent.**
+   `services/Finish.h:34` provides journal admission/Undo requiring an exact
+   captured position and scope. This engine is already in the base. #125 has no
+   status/Undo/removal Library command. #121 adds saved-queue/settings operations,
+   not arbitrary-book status admission. The extra `fix/f20-finish-recovery-parity`
+   branch offers a presentation-only `FinishRecoveryRequest` (lifetime/event),
+   with default-unavailable Library methods and no concrete override. It cannot
+   create a status intent for an arbitrary book. `server/bookorbit/LiveAdapter.h:100`
+   explicitly keeps finish delivery off because the native intent/apply port is
+   absent; `LiveSync.cpp:201` constructs the sole SyncOwner without a Finish port.
+   F36b therefore leaves only the status-dependent rows blocked, without a new
+   writer or fabricated position/durable admission.
+5. **Removal (Q5): no reusable command/token path found.** No searched Library
+   facade has arbitrary-book removal or preview/confirmation tokens. Layout
+   Remove deletes widget slots; copy replacement/staging cleanup is not book
+   removal. #125's Continue/Book list commands open/browse saved projections;
+   they do not expose deletion. The four removal rows remain blocked. No path
+   delete or removal Undo is invented.
+6. **Native Open (Q6): typed result on the owned route.** Library now publishes a
+   cached owner/book/nonreused-sequence result for path resolution. The existing
+   `ReaderActivity` optionally reports Opened, Missing or Failed from its actual
+   lookup/parser. Existing callers retain their alerts/navigation. Details holds
+   its caller until parse success or failure pop; the 11 KiB publisher/catalog scratch is released before parsing, and a failure restores its menu
+   orientation and shows the approved recovery surface. Retired/account-changed
+   replies are ignored. Host tests cover the real Library publisher and stale
+   reports; native scenarios actually open a missing path and an invalid EPUB.
 
-Those presentations are not claims that missing Library operations work. The
-concrete facade publishes basic offline metadata and verified local Open only.
-Its mutation methods fail closed until the separate service capabilities below
-are supplied. The simulator's neutral Library fake publishes proposed outcomes;
-it never substitutes for the physical service implementation.
+## Search evidence and remaining service gaps
 
-Complete repeatable verification (all host cases, all three guards, all native
-scenarios and all three firmware reserve checks, with no device access):
+Fetched all remote branches and inspected #117 `7a3e27155`, #125 `3ee7ac3e2`,
+#121 `043298057`, all `origin/feat/012-*` / `origin/fix/012-*`, and the older
+feature/service branches, including F20/F23/F24/F36/F40/F46. The 137 searched
+remote heads and exact matching declarations are preserved in the gallery's
+`reuse/branches.json`. Excluded only origin/HEAD and this PR's own new API.
+No additional branch supplies a capability used by this change; it remains
+stacked on #117. No other PR branch is modified or implicitly claimed integrated.
 
-```sh
-python3 tools/ci/f36b.py --jobs 4 --pio-core /path/to/isolated-pio-core
-```
+The concrete Library has **zero download/resume/cancel/connect overrides across
+those 137 branches**. #117's flow is a UI controller over default-unavailable
+facade methods (`interface/Library.h:85`). `ServerAdapter::downloadSource()`
+defaults to null (`services/ServerAdapter.h:73`); LiveAdapter does not override it.
+The running F24 `LiveCopies` owns the existing DownloadJobs, but its selection
+loop handles only an already bound local edition (`LiveCopies.cpp:153` onward).
+Its linker `MatchBindings::replaced` requires an existing retained exact
+book/file/edition association (`MatchBindings.cpp:121-147`). F23 requires proven
+nonzero book/edition identities before admission (`DownloadJobs.cpp:183`).
+There is no first-acquisition resolver/linker in any searched branch to expose
+as a thin facade call. Reusing F24 without that capability would invent identity
+and first-file linking. The download-dependent rows remain blocked on that
+specific missing producer, while their presentation now uses the shared ports.
+This is a code-evidenced service gap, not an unanswered UX question.
 
-Use Python 3 with Pillow and FontTools, CMake/CTest and PlatformIO installed.
-Initialize the pinned SDK and microlink submodules first. Repeated
-`--cmake-arg=-DNAME=path` options can reuse pinned dependency sources; they do
-not filter tests. Receipts and the exact command ledger are written to
-`reports/f36b-complete` (or `--out PATH`). Gallery image review remains a
-separate acceptance step.
+Remaining row groups on each profile:
 
-## Ownership and resource limits
+- Download-dependent: remote/offline-remote primary acquisition, full menu,
+  consent, files, progress/unknown/cancel, transfer errors, ready and missing-file
+  download recovery. Missing-file detection itself is implemented.
+- F20: status, status-error, Undo-stale and the status portion of the full menu.
+- Removal: remove, remove-blocked, remove-error and removed/full-menu removal.
 
-The public projection is 1,352 bytes on the host ABI (bounded below 16 KiB).
-The foreground controller is 2,840 bytes, allocated once using
-`makeUniqueNoThrow` and released on exit. The activity also owns a fixed 640-byte scratch for the translated read-only
-rating prefix and its description paragraph, keeping it off the render stack.
-S3 adds one existing-format F25 cover
-cache; X3 has no image decode/cache. The concrete publisher allocates its bounded
-11,144-byte page/catalog-record workspace once for the detail lifetime, avoiding
-a multi-KiB record on the task stack. There is no extra framebuffer or paint I/O.
+The paired ledger separately records visual parity and concrete capability.
+`detail-back` renders the actual restored Library, not the illustrative return
+summary; it is counted as a visual difference despite passing page/book focus.
 
-Public reads return concrete values of at most 256 bytes. A revision stamp
-brackets their assembly into the cached page. Lifetime, account owner/epoch,
-book key, operation and monotonic publication revision all have to match.
-Back invalidates pending child operations; a new visit receives a new lifetime.
-Cancel/commit may retain a verified copy, but cannot regain open intent.
-A transfer's Back retires delivery ownership before restoring detail. A stale
-Undo answer returns to book review, and removal errors require a fresh preview.
+## Verification
 
-Host Clang `-O2 -fstack-usage` measured a maximum controller frame of 288 bytes
-(`pollDetail`), plus a 176-byte bounded slice-copy helper. These fixed scratch
-values check coherent publications without allocating during polling. Native
-measurements are not physical task high-water marks or internal-heap evidence.
-
-The synthetic cover fixture can be regenerated without changing any capture:
-
-```sh
-python3 test/simulator/generate_detail_jacket.py --mockup /path/to/f36b-detail.html
-```
-
-This fixture generator needs Playwright/Chromium and Pillow. It emits the public
-cover format's byte-aligned rows; X3 never acquires that image.
-
-## Capability blockers and precise questions
-
-1. Which service increment will publish saved description pages, saved rating,
-   metadata age and bounded secondary memberships? The retained projection has
-   basic metadata and acquisition hints; a detail URL is not a description.
-   This blocks rich local/remote detail and metadata-page acceptance.
-2. Which control opens metadata page 2? The normal detail drawing has Open/
-   Download, More and conditional View series; its action menu has no page
-   control. The metadata page has Previous page. No extra visible control is
-   invented. This also blocks `detail-metadata` navigation.
-3. Which concrete Library bridge will own connection consent, supported file
-   choices, durable transfer/resume/cancel and verification/link outcomes?
-   Existing download jobs are not wired to the facade's public download methods.
-   This blocks the remote download, consent, transfer, cancellation and recovery
-   rows, including ready-on-return. The UI never dispatches to a named plugin.
-4. Which F20 public status/Undo port should be bound? It must order final native
-   position before status, journal local admission, hold/release Undo and reject
-   stale tokens. No second writer or remote acknowledgment is fabricated. This
-   blocks the three status/Undo specimens and the complete full-action menu.
-5. Which service will publish/revalidate local removal preview tokens and reject
-   the exact open/replacing file while retaining sidecars? There is no current
-   public removal operation. This blocks removal preview, blocked/error and
-   removed outcomes. UI never deletes a path or promises removal Undo.
-6. Which public native-open result will distinguish a missing file from a native
-   reader parse/open failure? The current route supplies an open request and a
-   resolved path, not a typed completion/error result. This blocks the missing
-   and native-open-error recovery paths. Existing reader behavior is retained.
-
-The caption's initial button focus wins where the HTML's first `.primary`
-class disagrees: Consent focuses Cancel; space/verification/open errors focus
-Back. Touch uses the same emphasized safe action as the device-frame gallery. These are explicit brief rules,
-not questions requiring a new UI decision.
-
-## Complete verification command
-
-After initializing the pinned SDK and microlink submodules, install PlatformIO,
-CMake/CTest, a C++20 compiler and the normal host Python dependencies (including
-FontTools/Pillow). Run:
+Complete documented command, including unfiltered CTest, all three canonical
+boundary guards, all three native scenarios and measured element audits, and
+all three physical builds/reserve gates:
 
 ```sh
-python3 tools/ci/f36b.py --jobs 4 --pio-core /absolute/path/to/isolated-pio-core
+uv run --with pillow --with fonttools --with playwright --with pyyaml python tools/ci/f36b.py \
+  --jobs 4 --mockup /absolute/path/to/exported/f36b-detail.html \
+  --pio-core /absolute/path/to/native-core \
+  --firmware-root /absolute/path/to/clean-identical-head-checkout \
+  --firmware-core /absolute/path/to/firmware-core \
+  --out /absolute/path/to/evidence
 ```
 
-This configures/builds the complete host tree, runs unfiltered CTest, runs the
-UI/server/Library guards (including all unchanged rejection fixtures), builds
-three native profiles, runs their 30-state capture/navigation scenarios, then
-builds `default`, `x4-pro` and `x4-classic` with actual binary/static-RAM reserve
-reports. It stops after a failed X3 reserve check, without feature cuts. Logs and
-the command ledger go to `reports/f36b-complete/`. Repeated `--cmake-arg=-D...`
-options can point to exact pinned offline dependencies. Never run physical and
-native builds concurrently in the same source tree, because they share generated
-font/I18n outputs.
+Initialize the pinned SDK/microlink submodules and install CMake/CTest,
+PlatformIO and Playwright's Chromium first. The optional physical checkout must
+be clean at the identical head; it reuses warm build outputs while separating
+physical/native generated fonts. Omit the two firmware options for sequential
+builds in one checkout. No device access is performed. Exact commands, working
+directories and exit codes are retained in `results.json`.
 
-The native runner asserts initial focus and Back behavior, caller page/book
-focus, no implicit opens and no Library reads/writes during paint. Host tests
-cover error focus, explicit consent, capability gates, opaque choice/removal/
-Undo ownership, stale child/lifetime/account replies and cancel/commit races.
-The four retained host targets that reuse Index's real Library source list now
-also inherit its native host includes/capability definitions; real cover code
-remains enabled. No checker, rejection fixture or exemption is changed.
+`detail_spec.py` extracts source CSS boxes, complete word ink/density and curved
+edge profiles independently from browser specimens. `detail_elements.py` measures
+unaltered native PGM pixels inside simulator traces: copy/order, line counts,
+ink origins (4px limit), complete-word density (0.8 floor), hinted small-text
+weight roles, control counts/fills/curves, focus stroke/gap and header/footer
+rules/cover bounds. X3 permits only the specified proportional reflow. Negative
+host tests reject missing controls/word evidence, 6px offsets, moved rules and
+insufficient weight. No boundary checker, rejection fixture, exemption, skip,
+reserve threshold or existing assertion is weakened.
 
-The strict paired gallery is under
-`~/booksync-review/captures/all/f36b/index.html`. Its manifest/review ledger binds
-verdicts to source and native images. Visual matches, differences and runtime
-capability blockers are recorded separately; scenario success is not visual
-parity. The source SHA and final build/test/size receipts accompany the gallery.
+The first measured run found low book-line baselines, weak action words and
+rounded edge chords outside tolerance. Corrections are scoped to Details: move
+the two book-line roles up 2px, use the existing kit stroke reinforcement for
+Retry/file-choice/cancel/keep labels, and calibrate the integer action radius to
+23px. A reference-crop regression additionally prevents prior-line descenders
+from contaminating another element’s ink box. Other screen callers keep their default roles, weights and radii.
 
-Maintainer hardware follow-up (not performed here): on Pro touch and Classic/X3
-buttons, open Library Details offline, check the saved title/author/series and
-legible small copy, open the verified local file at its saved position, and
-return to the same list page/book focus. After the blocked service increments
-land, exercise every consent/download/cancel/error/status/Undo/removal path and
-verify late completions never steal foreground reading. No EPUB cache reset is
-needed; this work changes no reader or EPUB binary cache format. No device,
-serial port, release, tag or merge is part of this change.
+## Resources and hardware follow-up
+
+Details owns one bounded controller and worker projection. Public cached reads
+return values at most 256 bytes with a revision bracket. The worker reuses its
+catalog scratch; text/choice buffers live in the foreground allocation, not a
+render stack frame. The native route uses one fallible Activity allocation.
+No second framebuffer, paint-time I/O, per-poll allocation or new job owner is
+introduced. S3 retains one 3,072-byte cover cache; X3 has none. Simulator geometry
+and word traces are compiled out of physical firmware.
+
+The original head cost **19,040 X3 app bytes** against the exact #117 binary
+(6,410,816 versus 6,391,776). Its largest direct symbols were render 2,422 B,
+activity loop 1,050 B, coherent projection poll 878 B and scaled book-line text
+590 B. English data/key/offset growth was 5,452 B; making existing Series
+navigation reachable linked 964 B. Link/LTO/alignment changes account for the
+remaining net delta; symbol deltas are not an additive substitute for actual
+binary measurements. Final-head actual binary/map/static-RAM deltas and sorted
+symbol receipts accompany the gallery. No features are cut to make reserve.
+If X3 falls below the required floor, the command stops and reports the number.
+Physical heap/PSRAM/largest-block/task-watermark evidence remains unavailable.
+
+Maintainer hardware follow-up (not performed): on Pro touch and Classic/X3
+buttons, Library → Details offline, page metadata in both directions, open a
+verified local book at its saved position, exercise missing/invalid-file
+recovery, and Back to the same list page/book focus. After the missing service
+producers land, exercise download/status/removal paths and late replies. No
+EPUB cache reset is needed. No device, serial, adb, release, tag or merge is used.

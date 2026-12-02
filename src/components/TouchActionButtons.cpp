@@ -63,7 +63,7 @@ void drawFocus(const GfxRenderer& renderer, Rect bounds, BookSyncStyle::FocusKin
 
 void draw(const GfxRenderer& renderer, const Layout& layout, const char* const* labels, const int primaryIndex,
           const int selectedIndex, int fontId, const Appearance appearance, const bool touch,
-          const BookSyncStyle::ActionKind kind) {
+          const BookSyncStyle::ActionKind kind, const int radiusOverride) {
   if (labels == nullptr) return;
   if (fontId == 0) fontId = UI_10_FONT_ID;
 
@@ -85,7 +85,10 @@ void draw(const GfxRenderer& renderer, const Layout& layout, const char* const* 
     const bool filled = touch && static_cast<int>(i) == primaryIndex;
     const bool surface = kind == BookSyncStyle::ActionKind::Surface;
     const int radius = appearance == Appearance::Rounded
-                           ? (surface ? BookSyncStyle::surfaceActionRadius : button.height / 2) : 0;
+                           ? (radiusOverride >= 0 ? std::min(radiusOverride, button.height / 2)
+                              : surface           ? BookSyncStyle::surfaceActionRadius
+                                                  : button.height / 2)
+                           : 0;
     const int border = surface ? BookSyncStyle::surfaceActionBorder : BookSyncStyle::actionBorder;
     if (filled) renderer.fillRoundedRect(button.x, button.y, button.width, button.height, radius, Color::Black);
     renderer.drawRoundedRect(button.x, button.y, button.width, button.height, border, radius, true);

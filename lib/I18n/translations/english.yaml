@@ -1932,3 +1932,6 @@ STR_DETAIL_ACTION_REMOVE_DOWNLOAD: "Remove download"
 STR_DETAIL_DESCRIPTION_NOT_SAVED: "Description not saved."
 STR_DETAIL_RATING_BODY_FORMAT: "Rating: %u of 5, read only. %s"
 STR_DETAIL_RATING_UNKNOWN_BODY_FORMAT: "Rating not saved. %s"
+
+STR_DETAIL_METADATA_AGE_FORMAT: "Saved %u days ago · page %u of %u"
+STR_DETAIL_SERIES_SEQUENCE_FORMAT: "%s · Book %s"

@@ -1218,3 +1218,82 @@ TEST_F(IndexTest, LibraryRemovalQueuesWorkAndPublishesCachedOpaqueTokens) {
   leaveLocalLibrary();
   bindBookFileAccess({});
 }
+namespace {
+TEST_F(IndexTest, DetailEmptyMetadataPagesUseTheSavedProjectionAndDoNoPaintIo) {
+  Index runtime{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
+                "/.booksync/device.a",
+                "/.booksync/device.b"};
+  ASSERT_TRUE(runtime.begin({1, 1, 0, 0}));
+  row(0);
+  ASSERT_TRUE(runtime.append(record));
+  ASSERT_TRUE(runtime.commit());
+  card.files[record.path.data()] = "synthetic book";
+  enterLocalLibrary();
+  auto& library = offlineLibrary();
+  DetailRequest request;
+  request.book = {runtime.provenance(), 0};
+  request.owner = library.accountView().ticket;
+  request.request = 11;
+  request.operation = 1;
+  EXPECT_EQ(library.detailAction(request), CommandStatus::Accepted);
+  workLocalLibrary();
+  auto detail = library.detailCore();
+  ASSERT_EQ(detail.availability, Availability::Ready);
+  EXPECT_TRUE(detail.canOpen);
+  EXPECT_FALSE(detail.descriptionKnown);
+  EXPECT_FALSE(detail.ratingKnown);
+  EXPECT_FALSE(detail.savedAgeKnown);
+  EXPECT_EQ(detail.pages, 2);
+  request.action = DetailAction::Metadata;
+  request.page = 1;
+  request.operation++;
+  request.revision = detail.revision;
+  ASSERT_EQ(library.detailAction(request), CommandStatus::Accepted);
+  workLocalLibrary();
+  detail = library.detailCore();
+  EXPECT_EQ(detail.scene, DetailScene::Metadata);
+  EXPECT_EQ(detail.page, 1);
+  EXPECT_EQ(detail.revision, 2);
+  card.events.clear();
+  for (unsigned paint = 0; paint < 20; ++paint) {
+    library.detailCore();
+    library.detailBookRow();
+    library.detailText(DetailTextField::Description, 0);
+  }
+  EXPECT_TRUE(card.events.empty());
+  EXPECT_EQ(library.detailAction(request), CommandStatus::Unavailable);  // stale page revision
+  leaveLocalLibrary();
+}
+TEST_F(IndexTest, NativeOpenFacadeDistinguishesMissingAndParseFailureAndRejectsOldCompletion) {
+  Index runtime{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
+                "/.booksync/device.a",
+                "/.booksync/device.b"};
+  ASSERT_TRUE(runtime.begin({1, 1, 0, 0}));
+  row(0);
+  ASSERT_TRUE(runtime.append(record));
+  ASSERT_TRUE(runtime.commit());
+  const BookKey book{runtime.provenance(), 0};
+  enterLocalLibrary();
+  auto& library = offlineLibrary();
+  ASSERT_EQ(library.open(book), CommandStatus::Accepted);
+  workLocalLibrary();
+  EXPECT_EQ(library.nativeOpenResult().state, NativeOpenState::Missing);
+  card.files[record.path.data()] = "not a valid epub";
+  ASSERT_EQ(library.open(book), CommandStatus::Accepted);
+  workLocalLibrary();
+  auto outcome = library.nativeOpenResult();
+  EXPECT_EQ(outcome.state, NativeOpenState::Resolved);
+  outcome.state = NativeOpenState::Failed;
+  auto wrong = outcome;
+  --wrong.sequence;
+  publishIndexedOpenResult(wrong);
+  EXPECT_EQ(library.nativeOpenResult().state, NativeOpenState::Resolved);
+  publishIndexedOpenResult(outcome);
+  EXPECT_EQ(library.nativeOpenResult().state, NativeOpenState::Failed);
+  library.retireOpen(book);
+  outcome.state = NativeOpenState::Opened;
+  publishIndexedOpenResult(outcome);
+  EXPECT_EQ(library.nativeOpenResult().state, NativeOpenState::None);
+  leaveLocalLibrary();
+}
+}  // namespace

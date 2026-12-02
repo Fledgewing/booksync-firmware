@@ -20,6 +20,7 @@
 #include "booksync/interface/Dust.h"
 #include "booksync/interface/HomeLayout.h"
 #include "booksync/interface/LayoutEdit.h"
+#include "booksync/interface/NativeOpen.h"
 #include "booksync/interface/NextStop.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/interface/Queries.h"
@@ -145,6 +146,7 @@ class Library {
   virtual CommandStatus showCatalogSeries(std::array<char, 64>) { return CommandStatus::Unavailable; }
   virtual CommandStatus showCatalogFilter() { return CommandStatus::Unavailable; }
   virtual CommandStatus showDownloadAccount() { return submit(Intent::OpenAccount); }
+  virtual NativeOpenResult nativeOpenResult() const { return {}; }
   virtual CommandStatus open(BookKey) { return CommandStatus::Unavailable; }
   virtual LibraryWindow window() const { return {}; }
   virtual void readWindow(LibraryWindow& out) const { out = window(); }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <Logging.h>
+#include <Memory.h>
 #include <SDL.h>
 
 #include <cstdio>
@@ -11,6 +12,7 @@
 #include "DetailJacket.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "activities/reader/ReaderActivity.h"
 #include "booksync/system/BookDetailScreen.h"
 #include "booksync/system/CatalogScreen.h"
 #include "booksync/ui/BookDetail.h"
@@ -67,6 +69,11 @@ struct Fixture : Library {
     ++writes;
     request = in;
     if (in.action == DetailAction::Begin) publish(DetailScene::Local);
+    if (request.action == DetailAction::Metadata) {
+      publish(request.page ? DetailScene::Metadata : DetailScene::Local);
+      value.page = request.page;
+      value.pages = 2;
+    }
     return CommandStatus::Accepted;
   }
   CommandStatus requestCover(BookKey) override {
@@ -169,6 +176,10 @@ struct Fixture : Library {
         data = v.seriesKey.data();
         size = v.seriesKey.size();
         break;
+      case DetailTextField::Sequence:
+        data = v.sequence.data();
+        size = v.sequence.size();
+        break;
       case DetailTextField::Description:
         data = v.description.data();
         size = v.description.size();
@@ -249,6 +260,12 @@ inline void injectDetailBack() {
 #endif
   mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
 }
+inline ReaderOpenResult nativeOutcome = ReaderOpenResult::Opened;
+inline unsigned nativeReports = 0;
+inline void observedNativeOpen(void*, ReaderOpenResult result) {
+  nativeOutcome = result;
+  ++nativeReports;
+}
 inline bool tick() {
   const char* directory = std::getenv("BOOKSYNC_DETAIL_SURFACES");
   if (!directory) return false;
@@ -277,6 +294,9 @@ inline bool tick() {
       RenderLock lock;
       if (reads != fixture.reads || writes != fixture.writes || fixture.opens) std::_Exit(78);
       capture(directory, Names[scene]);
+      char geometryPath[640];
+      std::snprintf(geometryPath, sizeof(geometryPath), "%s/%s.geometry.json", directory, Names[scene]);
+      detailScenarioGeometry(geometryPath);
       const auto* c = detailScenarioController();
       if (!c || unsigned(c->scene()) != scene) std::_Exit(79);
       const unsigned expectedFocus = scene == 7 || scene == 16 || scene == 17 || scene == 21 ? 1 : 0;
@@ -337,6 +357,44 @@ inline bool tick() {
     if (!c || c->catalogOffset() != 5 || c->catalogFocus() != 1 || fixture.opens) std::_Exit(85);
     capture(directory, "detail-back");
     LOG_INF("BSD", "Detail caller page/focus and paint I/O PASS; 30 captures");
+  }
+  if (f == caller + 64)
+    activityManager.pushActivity(createBookDetailScreen(renderer, mappedInputManager, fixture, BookKey{}));
+  if (f == caller + 68) {
+    RenderLock lock;
+    fixture.publish(DetailScene::Local);
+    fixture.value.pages = 2;
+    auto* c = detailScenarioController();
+    if (!c || !c->pollDetail()) std::_Exit(88);
+    // Real mapped page input and a coherent worker reply, without a new menu.
+    mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Right));
+  }
+  if (f == caller + 72) {
+    auto* c = detailScenarioController();
+    if (!c || c->scene() != DetailScene::Metadata || c->value().page != 1) std::_Exit(89);
+    mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Left));
+  }
+  if (f == caller + 76) {
+    auto* c = detailScenarioController();
+    if (!c || c->value().page != 0) std::_Exit(90);
+    activityManager.pushActivity(makeUniqueNoThrow<ReaderActivity>(renderer, mappedInputManager, "/detail-missing.epub",
+                                                                   false, false, false, false,
+                                                                   ReaderOpenObserver{nullptr, observedNativeOpen}));
+  }
+  if (f == caller + 84) {
+    if (nativeReports != 1 || nativeOutcome != ReaderOpenResult::Missing || !detailScenarioController()) std::_Exit(91);
+    auto file = Storage.open("/detail-invalid.epub", O_WRONLY | O_CREAT | O_TRUNC);
+    if (!file) std::_Exit(92);
+    const bool written = file.write("invalid epub", 12) == 12;
+    const bool closed = file.close();
+    if (!written || !closed) std::_Exit(92);
+    activityManager.pushActivity(makeUniqueNoThrow<ReaderActivity>(renderer, mappedInputManager, "/detail-invalid.epub",
+                                                                   false, false, false, false,
+                                                                   ReaderOpenObserver{nullptr, observedNativeOpen}));
+  }
+  if (f == caller + 104) {
+    if (nativeReports != 2 || nativeOutcome != ReaderOpenResult::Failed || !detailScenarioController()) std::_Exit(93);
+    LOG_INF("BSD", "Detail page navigation and real native missing/parse results PASS");
     std::_Exit(0);
   }
   return true;

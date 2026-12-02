@@ -8902,6 +8902,7 @@
     "src/activities/reader/ReaderActivity.h": {
       "includes": [
         "EpubReaderActivity.h",
+        "ReaderOpen.h",
         "activities/Activity.h",
         "activities/home/FileBrowserActivity.h",
         "memory"
@@ -10747,6 +10748,7 @@
         "booksync/interface/AccountView.h",
         "booksync/interface/Achievements.h",
         "booksync/interface/BatteryWidget.h",
+        "booksync/interface/BookDetail.h",
         "booksync/interface/BookRemoval.h",
         "booksync/interface/BookStatus.h",
         "booksync/interface/Buddy.h",
@@ -10759,6 +10761,7 @@
         "booksync/interface/Dust.h",
         "booksync/interface/HomeLayout.h",
         "booksync/interface/LayoutEdit.h",
+        "booksync/interface/NativeOpen.h",
         "booksync/interface/NextStop.h",
         "booksync/interface/PersonalWidgets.h",
         "booksync/interface/Queries.h",
@@ -11769,6 +11772,7 @@
         "booksync/interface/Commands.h",
         "booksync/interface/Delivery.h",
         "booksync/interface/Models.h",
+        "booksync/interface/NativeOpen.h",
         "booksync/interface/PersonalWidgets.h",
         "booksync/services/Acquisition.h",
         "booksync/services/widgets/BookList.h",
@@ -17302,6 +17306,7 @@
         "Memory.h",
         "activities/Activity.h",
         "activities/ActivityManager.h",
+        "activities/reader/ReaderActivity.h",
         "algorithm",
         "booksync/services/LocalLibrary.h",
         "booksync/system/NetworkPhase.h",
@@ -17309,8 +17314,22 @@
         "booksync/ui/BookDetail.h",
         "components/BookSyncPresentation.h",
         "cstdio",
+        "cstdlib",
         "string"
       ]
+    },
+    "src/booksync/interface/NativeOpen.h": {
+      "role": "interface",
+      "rationale": "Typed cached native-open outcome. The owned reader route reports missing versus parse failure; Library carries scoped request identity and rejects retired results. No new reader/parser or writer.",
+      "includes": [
+        "booksync/interface/Delivery.h",
+        "booksync/interface/Identity.h"
+      ]
+    },
+    "src/activities/reader/ReaderOpen.h": {
+      "role": "retained-runtime",
+      "rationale": "Typed cached native-open outcome. The owned reader route reports missing versus parse failure; Library carries scoped request identity and rejects retired results. No new reader/parser or writer.",
+      "includes": []
     }
   },
   "generators": {

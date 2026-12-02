@@ -78,7 +78,7 @@ struct DetailCore {
   bool canOpen = false, canDownload = false, canStatus = false, canRemove = false;
   bool online = false, descriptionKnown = false, ratingKnown = false, progressKnown = false;
 };
-enum class DetailTextField : uint8_t { Author, Series, SeriesKey, Description };
+enum class DetailTextField : uint8_t { Author, Series, SeriesKey, Description, Sequence };
 struct DetailTextSlice {
   std::array<char, 128> text{};
 };
@@ -86,6 +86,7 @@ struct BookDetail : DetailCore {
   BookRow book{};
   std::array<char, 96> author{}, series{};
   std::array<char, 64> seriesKey{};
+  std::array<char, 32> sequence{};
   std::array<char, 512> description{};
   std::array<DetailFile, 4> files{};
 };

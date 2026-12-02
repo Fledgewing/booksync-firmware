@@ -8,6 +8,7 @@
 #include "booksync/interface/Commands.h"
 #include "booksync/interface/Delivery.h"
 #include "booksync/interface/Models.h"
+#include "booksync/interface/NativeOpen.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/services/Acquisition.h"
 #include "booksync/services/widgets/BookList.h"
@@ -89,4 +90,6 @@ void invalidateLocalCapture();
 bool takeCatalogBrowseRequest(CatalogRoute& route);
 bool takeSourceBrowseRequest(WindowSource& source);
 bool takeIndexedOpenRequest(std::string& path);
+// Main-loop native route completion; stale/account-retired requests are ignored.
+void publishIndexedOpenResult(NativeOpenResult);
 }  // namespace booksync

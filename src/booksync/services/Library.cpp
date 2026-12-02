@@ -76,6 +76,7 @@ struct CachedCovers {
 };
 static_assert(sizeof(CachedCovers) <= 32 * 1024);
 uint64_t nextCachedCover = 0;
+uint64_t nextNativeOpen = 0;
 uint32_t coverNumber(const uint8_t* p, unsigned bytes) {
   uint32_t value = 0;
   for (unsigned i = 0; i < bytes; ++i) value |= uint32_t(p[i]) << (i * 8);
@@ -124,6 +125,7 @@ struct LocalState {
   std::unique_ptr<AcquisitionWorkspace> acquisition;
 
   std::unique_ptr<DetailWorkspace> detail;
+  NativeOpenResult openResult{};
 
   storage::Index index{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
                        "/.booksync/device.a",
@@ -800,9 +802,17 @@ class OfflineLibrary final : public Library {
     if (!local || !request.request || request.owner.owner != accountPresentation.ticket.owner ||
         request.owner.epoch != accountPresentation.ticket.epoch)
       return CommandStatus::Unavailable;
-    // F20, rich metadata, download delivery and tokenized removal are separate
-    // service increments. Never acknowledge a mutation that has no worker port.
-    if (request.action != DetailAction::Begin) return CommandStatus::Unsupported;
+    // Metadata pages read the same saved projection. Mutations without an
+    // owning worker port fail closed, rather than fabricating admission.
+    if (request.action != DetailAction::Begin && request.action != DetailAction::Metadata)
+      return CommandStatus::Unsupported;
+    if (request.page > 1 || request.revision == UINT64_MAX) return CommandStatus::Unavailable;
+    if (request.action == DetailAction::Metadata &&
+        (!local->detail || local->detail->published.request != request.request ||
+         !(local->detail->published.book.key == request.book) ||
+         local->detail->published.revision != request.revision ||
+         local->detail->pending.operation >= request.operation))
+      return CommandStatus::Unavailable;
     if (!local->detail) local->detail = makeUniqueNoThrow<DetailWorkspace>();
     if (!local->detail) {
       LOG_ERR("BSD", "Cannot allocate bounded book detail workspace (%u bytes)", unsigned(sizeof(DetailWorkspace)));
@@ -837,6 +847,10 @@ class OfflineLibrary final : public Library {
       case DetailTextField::SeriesKey:
         data = v.seriesKey.data();
         size = v.seriesKey.size();
+        break;
+      case DetailTextField::Sequence:
+        data = v.sequence.data();
+        size = v.sequence.size();
         break;
       case DetailTextField::Description:
         data = v.description.data();
@@ -925,6 +939,7 @@ class OfflineLibrary final : public Library {
   void retireOpen(BookKey key) override {
     if (!local || !(local->openKey == key)) return;
     local->resolveOpen = local->openReady = false;
+    local->openResult = {};
   }
   void readStatsWidgets(StatsWidgetBatch& out) const override {
     if (local && local->stats && accountPresentation.ticket.epoch <= UINT32_MAX) {
@@ -948,11 +963,14 @@ class OfflineLibrary final : public Library {
     auto& index = selectedRemote() ? local->remote->index() : local->index;
     if (!index.ready() || key.provenance != index.provenance() || key.ordinal >= index.count())
       return CommandStatus::Unavailable;
+    if (nextNativeOpen == UINT64_MAX) return CommandStatus::Unavailable;
+    local->openResult = {key, accountPresentation.ticket, ++nextNativeOpen, NativeOpenState::Pending};
     local->openKey = key;
     local->resolveOpen = true;
     local->openReady = false;
     return CommandStatus::Accepted;
   }
+  NativeOpenResult nativeOpenResult() const override { return local ? local->openResult : NativeOpenResult{}; }
   HomePage homePage() const override { return local ? local->page : HomePage{}; }
   bool requestHomePage(uint8_t page) override {
     if (!local) return false;
@@ -1281,6 +1299,15 @@ bool takeDetailSeriesRequest(std::array<char, 64>& key) {
   key = shellLibrary().requestedDetailSeries;
   shellLibrary().requestedDetailSeries.fill(0);
   return true;
+}
+void publishIndexedOpenResult(NativeOpenResult result) {
+  if (!local || !result.sequence || local->openResult.sequence != result.sequence ||
+      !(local->openResult.book == result.book) || result.owner.owner != accountPresentation.ticket.owner ||
+      result.owner.epoch != accountPresentation.ticket.epoch || local->openResult.state != NativeOpenState::Resolved)
+    return;
+  if (result.state == NativeOpenState::Opened || result.state == NativeOpenState::Missing ||
+      result.state == NativeOpenState::Failed)
+    local->openResult = result;
 }
 bool takeBookDetailRequest(BookKey& key) {
   if (!shellLibrary().detailPending) return false;
@@ -1679,6 +1706,7 @@ void workLocalLibrary() {
     const bool indexed = index.read(state.openKey, state.openRecord);
     if (indexed && !state.openRecord.path[0] && selectedRemote()) resolveSavedCopy(state.openKey, state.openRecord);
     state.openReady = indexed && state.openRecord.path[0] && Storage.exists(state.openRecord.path.data());
+    state.openResult.state = state.openReady ? NativeOpenState::Resolved : NativeOpenState::Missing;
     if (!state.openReady) {
       LOG_ERR("BSI", "Indexed file unavailable; scheduling bounded device-index refresh");
       state.model.invalidate(Invalidation::Files);
@@ -1697,7 +1725,9 @@ void workLocalLibrary() {
     const auto& request = workspace.pending;
     out.request = request.request;
     out.owner = request.owner;
-    out.revision = 1;
+    out.revision = request.revision + 1;
+    out.pages = 2;
+    out.page = request.page;
     out.operation = request.operation;
     out.book.key = request.book;
     auto& index = selectedRemote() ? state.remote->index() : state.index;
@@ -1709,13 +1739,23 @@ void workLocalLibrary() {
     } else {
       out.availability = Availability::Ready;
       out.canOpen = state.openRecord.path[0] && Storage.exists(state.openRecord.path.data());
-      out.scene = out.canOpen ? DetailScene::Offline : DetailScene::OfflineRemote;
+      out.online = selectedRemote() && savedCatalogOnline;
+      out.canDownload = selectedRemote() && state.savedStatsSource && state.savedStatsSource->capabilities().delivery;
+      out.scene = out.page     ? DetailScene::Metadata
+                  : out.online ? (out.canOpen ? DetailScene::Local : DetailScene::Remote)
+                               : (out.canOpen ? DetailScene::Offline : DetailScene::OfflineRemote);
+      if (selectedRemote() && savedLastCheckUtc && currentClock.hasDateTime() &&
+          uint64_t(currentClock.utcSeconds) >= savedLastCheckUtc) {
+        out.savedAgeKnown = true;
+        out.savedAgeDays = std::min<uint64_t>(65535, (uint64_t(currentClock.utcSeconds) - savedLastCheckUtc) / 86400);
+      }
       out.progressKnown = out.book.readingKnown && out.book.pages;
       if (out.progressKnown) out.percent = std::min<uint64_t>(100, uint64_t(out.book.page) * 100 / out.book.pages);
       if (selectedRemote() && state.remote->read(request.book, workspace.catalog)) {
         const auto& row = workspace.catalog;
         if (row.authorCount) out.author = row.authors[0];
         out.series = row.series;
+        out.sequence = row.sequence;
         out.seriesKey = row.seriesAlias;
         // Basic metadata is saved offline. Detail URL is never description.
         switch (row.reading) {

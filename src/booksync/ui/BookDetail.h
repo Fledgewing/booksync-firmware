@@ -32,6 +32,8 @@ class BookDetailSurface {
   auto enterDetail(BookKey) -> bool;
   auto leaveDetail() -> void;
   auto pollDetail() -> bool;
+  auto suspendDetailLookup() -> void;
+  auto pageDetail(int) -> bool;
   auto stepDetail(int) -> void;
   auto selectDetail(uint8_t) -> void;
   auto activateDetail() -> void;
@@ -62,6 +64,19 @@ class BookDetailSurface {
   auto controls() -> void;
   auto send(DetailAction, uint64_t = 0) -> bool;
   bool current() const;
+  bool opening_ = false, lookupSuspended_ = false;
+  uint64_t openSequence_ = 0;
+  auto pollOpen() -> bool;
+  enum class Transfer : uint8_t { None, Connecting, Choices, Active };
+  Transfer transfer_ = Transfer::None;
+  DownloadChoices choices_{};  // Same bounded public choices as Library lists; no new job owner.
+  DownloadStatus job_{};
+  uint64_t excludedJob_ = 0;
+  bool canceling_ = false, cancelSent_ = false;
+  auto pollTransfer() -> bool;
+  auto transferAction(DetailAction, uint64_t) -> bool;
+  auto presentTransfer(DetailScene) -> void;
+  auto openLocal() -> void;
 };
 static_assert(sizeof(BookDetailSurface) <= 8192);
 }  // namespace booksync

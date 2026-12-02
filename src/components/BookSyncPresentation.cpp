@@ -36,6 +36,25 @@ void record(const GfxRenderer& r, Rect box, int id, int x, int y, const char* la
     geometrySink(ink, label,
                  ink.x >= box.x && ink.y >= box.y && ink.x + ink.width <= box.x + box.width &&
                      ink.y + ink.height <= box.y + box.height);
+  if (geometrySink && std::getenv("BOOKSYNC_DETAIL_WORDS")) {
+    char prefix[128], word[132];  // Native simulator audit only, not device stack storage.
+    for (unsigned start = 0; label[start];) {
+      while (label[start] == ' ') ++start;
+      if (!label[start]) break;
+      unsigned end = start;
+      while (label[end] && label[end] != ' ') ++end;
+      if (end >= sizeof(prefix)) break;
+      std::memcpy(prefix, label, start);
+      prefix[start] = 0;
+      const int left = textWidth(r, id, prefix, style, spacing);
+      std::snprintf(word, sizeof(word), "@w:%.*s", int(end - start), label + start);
+      const auto b = r.getTextVerticalBounds(id, word + 3, style);
+      geometrySink(
+          Rect{x + left, y + b.top, textWidth(r, id, word + 3, style, spacing) + int(reinforce), b.bottom - b.top},
+          word, true);
+      start = end;
+    }
+  }
   if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
     if (FILE* f = std::fopen(path, "a")) {
       const auto ink = r.getTextVerticalBounds(id, label, style, BidiUtils::BidiBaseDir::AUTO, spacing);
@@ -429,8 +448,37 @@ void detailText(const GfxRenderer& r, const Frame& f, Rect box, const char* labe
     part[length] = 0;
     const int baseline = y + (line * 10 + f.unit(pixels) * 7 + 10) / 20;
     int x = box.x + (centered ? (box.width - width) / 2 : 0);
+#ifdef SIMULATOR
+    // Scaled book-line glyphs publish their line rectangle; the parity audit
+    // measures actual ink inside it from the unmodified native capture.
+    if (geometrySink) geometrySink(Rect{x, y, width, line}, part, width <= box.width);
+#endif
     const auto* glyph = reinterpret_cast<const unsigned char*>(part);
-    while (*glyph) x += r.drawScaledCodepoint(id, utf8NextCodepoint(&glyph), style, x, baseline, scale);
+#ifdef SIMULATOR
+    const auto* wordStart = glyph;
+    int wordX = x;
+#endif
+    while (*glyph) {
+#ifdef SIMULATOR
+      const auto* before = glyph;
+#endif
+      const auto cp = utf8NextCodepoint(&glyph);
+      const int advance = r.drawScaledCodepoint(id, cp, style, x, baseline, scale);
+#ifdef SIMULATOR
+      if (geometrySink && std::getenv("BOOKSYNC_DETAIL_WORDS") && (cp == ' ' || !*glyph)) {
+        const auto* end = cp == ' ' ? before : glyph;
+        const int right = cp == ' ' ? x : x + advance;
+        if (end > wordStart) {
+          char word[132];
+          std::snprintf(word, sizeof(word), "@w:%.*s", int(end - wordStart), wordStart);
+          geometrySink(Rect{wordX, y, right - wordX, line}, word, true);
+        }
+        wordStart = glyph;
+        wordX = x + advance;
+      }
+#endif
+      x += advance;
+    }
     y += line;
     while (*cursor == ' ') ++cursor;
   }
@@ -550,14 +598,15 @@ void choicePill(const GfxRenderer& r, const Frame& f, Rect b, const char* label,
   text(r, f, Rect{b.x + b.width - pad - valueWidth, b.y + 2, valueWidth, b.height - 4}, value, Type::Caption);
 }
 void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons::Layout& layout,
-                 const char* const* labels, int primary, int focused, ActionAlignment alignment, int labelOffsetY) {
+                 const char* const* labels, int primary, int focused, ActionAlignment alignment, int labelOffsetY,
+                 bool reinforceLabel, int radiusOverride) {
   // The retained helper owns shapes/focus and shared hit-test geometry; the
   // kit owns bounded typography, including long translated action labels.
   const char* empty[] = {"", "", "", ""};
   TouchActionButtons::draw(
       r, layout, empty, primary, focused, font(Type::Label),
       f.textDevice ? TouchActionButtons::Appearance::Text : TouchActionButtons::Appearance::Rounded, f.touch,
-      f.surface ? BookSyncStyle::ActionKind::Surface : BookSyncStyle::ActionKind::Screen);
+      f.surface ? BookSyncStyle::ActionKind::Surface : BookSyncStyle::ActionKind::Screen, radiusOverride);
   const bool centered = alignment == ActionAlignment::Centered || !f.textDevice;
   for (uint8_t i = 0; i < layout.count; ++i) {
     const auto b = layout.buttons[i];
@@ -565,8 +614,8 @@ void actionPills(const GfxRenderer& r, const Frame& f, const TouchActionButtons:
     const bool arrow = !f.touch && (f.textDevice || f.surface) && i == focused;
     std::snprintf(label, sizeof(label), "%s%s", arrow ? "› " : "", labels[i]);
     const auto type = f.surface ? Type::SurfaceButton : Type::Button;
-    text(r, f, Rect{b.x + f.unit(12), b.y + 2 + labelOffsetY, b.width - f.unit(24), b.height - 4}, label, type, centered,
-         !(f.touch && i == primary));
+    text(r, f, Rect{b.x + f.unit(12), b.y + 2 + labelOffsetY, b.width - f.unit(24), b.height - 4}, label, type,
+         centered, !(f.touch && i == primary), reinforceLabel);
   }
 }
 void drawActions(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,

@@ -16,6 +16,9 @@ def main():
     parser.add_argument('--build-dir', type=Path, default=ROOT / 'build/host')
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--pio-core', type=Path)
+    parser.add_argument('--firmware-root', type=Path, help='Clean checkout of the identical head for physical builds')
+    parser.add_argument('--firmware-core', type=Path)
+    parser.add_argument('--mockup', type=Path, help='Approved exported f36b-detail.html for the measured audit')
     parser.add_argument('--cmake-arg', action='append', default=[])
     args = parser.parse_args()
     out, build = args.out.resolve(), args.build_dir.resolve()
@@ -26,14 +29,22 @@ def main():
         env.pop(key, None)
     if args.pio_core:
         env['PLATFORMIO_CORE_DIR'] = str(args.pio_core.resolve())
+    firmware = (args.firmware_root or ROOT).resolve()
+    if firmware != ROOT:
+        head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT)
+        other = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=firmware)
+        if subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT).strip():
+            parser.error('source checkout must also be clean for identical-head firmware evidence')
+        if head != other or subprocess.check_output(['git', 'status', '--porcelain'], cwd=firmware).strip():
+            parser.error('--firmware-root must be clean and at the identical head')
     ledger = []
 
-    def run(name, command):
+    def run(name, command, cwd=ROOT):
         print(name, flush=True)
         with (out / (name + '.log')).open('w') as log:
-            result = subprocess.run([str(c) for c in command], cwd=ROOT, env=env, stdout=log,
+            result = subprocess.run([str(c) for c in command], cwd=cwd, env=env, stdout=log,
                                     stderr=subprocess.STDOUT)
-        ledger.append({'check': name, 'command': [str(c) for c in command], 'exit_code': result.returncode})
+        ledger.append({'check': name, 'command': [str(c) for c in command], 'exit_code': result.returncode, 'cwd': str(cwd)})
         (out / 'results.json').write_text(json.dumps(ledger, indent=2) + '\n')
         return result.returncode == 0
 
@@ -43,15 +54,24 @@ def main():
         run('host-ctest', ['ctest', '--test-dir', build, '--output-on-failure', '-j', args.jobs])
     for guard in ('ui-boundary', 'server-boundary', 'library-contract'):
         run(guard, [sys.executable, ROOT / ('tools/test/test-' + guard + '.py')])
+    if args.mockup:
+        run('detail-spec', [sys.executable, ROOT / 'test/simulator/detail_spec.py', '--mockup', args.mockup.resolve(),
+                           '--references', out / 'references', '--out', out / 'detail-elements.json'])
     for profile in ('simulator-X3', 'x4-pro-simulator', 'x4-classic-simulator'):
         if run(profile, ['pio', 'run', '-e', profile, '-j', args.jobs]):
             run(profile + '-navigation', [sys.executable, ROOT / 'test/simulator/book_detail.py', profile,
                                          '--out', out / profile])
+            if args.mockup:
+                run(profile + '-elements', [sys.executable, ROOT / 'test/simulator/detail_elements.py',
+                    '--spec', out / 'detail-elements.json', '--captures', out / profile, '--profile', profile,
+                    '--out', out / (profile + '-elements.json')])
+    if args.firmware_core:
+        env['PLATFORMIO_CORE_DIR'] = str(args.firmware_core.resolve())
     for profile in ('default', 'x4-pro', 'x4-classic'):
-        if run(profile, ['pio', 'run', '-e', profile, '-j', args.jobs]):
+        if run(profile, ['pio', 'run', '-e', profile, '-j', args.jobs], cwd=firmware):
             reserve = run(profile + '-reserve', [sys.executable, ROOT / 'tools/ci/size_report.py',
-                          '--environment', profile, '--bin', ROOT / '.pio/build' / profile / 'firmware.bin',
-                          '--log', out / (profile + '.log'), '--out', out / profile])
+                          '--environment', profile, '--bin', firmware / '.pio/build' / profile / 'firmware.bin',
+                          '--log', out / (profile + '.log'), '--out', out / profile], cwd=firmware)
             if profile == 'default' and not reserve:
                 print('Stopped: X3 reserve gate failed. No features were cut.', flush=True)
                 break

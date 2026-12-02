@@ -8,10 +8,12 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "activities/reader/ReaderActivity.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/system/NetworkPhase.h"
 #include "booksync/system/SeriesScreen.h"
@@ -99,6 +101,21 @@ class BookDetailActivity;
 BookDetailActivity* scenarioActivity = nullptr;
 BookDetailSurface* scenarioController = nullptr;
 uint32_t paints = 0;
+struct DetailInk {
+  Rect box{0, 0, 0, 0};
+  std::array<char, 192> label{};
+  bool contained = true;
+};
+std::array<DetailInk, 320> detailInk{};
+unsigned detailInkCount = 0;
+void recordDetailInk(Rect box, const char* label, bool contained) {
+  if (!label[0]) return;
+  if (detailInkCount >= detailInk.size()) std::_Exit(94);
+  auto& ink = detailInk[detailInkCount++];
+  ink.box = box;
+  ink.contained = contained;
+  std::snprintf(ink.label.data(), ink.label.size(), "%s", label);
+}
 #endif
 class BookDetailActivity final : public Activity {
   Library& library_;
@@ -107,9 +124,20 @@ class BookDetailActivity final : public Activity {
   std::array<Rect, 5> actions_{{Rect{}, Rect{}, Rect{}, Rect{}, Rect{}}};
   DetailScene paintedScene_ = DetailScene::Offline;
   bool painted_ = false;
+  NativeOpenResult nativeOpen_{};
+  GfxRenderer::Orientation callerOrientation_ = GfxRenderer::Portrait;
+  static void opened(void* context, ReaderOpenResult result) {
+    auto& self = *static_cast<BookDetailActivity*>(context);
+    self.nativeOpen_.state = result == ReaderOpenResult::Opened    ? NativeOpenState::Opened
+                             : result == ReaderOpenResult::Missing ? NativeOpenState::Missing
+                                                                   : NativeOpenState::Failed;
+    if (result != ReaderOpenResult::Opened) self.renderer.setOrientation(self.callerOrientation_);
+    publishIndexedOpenResult(self.nativeOpen_);
+  }
   // Rating and a bounded description form one wrapped paragraph. Keep this
   // reusable scratch in the activity allocation, rather than on the render stack.
   std::array<char, 640> metadataBody_{};
+  std::array<char, 160> seriesBody_{};
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
   // Fixed cached F25 cover is per foreground owner, never an extra framebuffer.
   CoverBitmap cover_{};
@@ -126,10 +154,10 @@ class BookDetailActivity final : public Activity {
   void status(char (&text)[128]) const {
     const auto& v = surface_->value();
     const auto scene = surface_->scene();
-    if (scene == DetailScene::Limited || scene == DetailScene::Consent || scene == DetailScene::ConnectError ||
-        scene == DetailScene::Files || scene == DetailScene::Canceling || scene == DetailScene::AuthError ||
-        scene == DetailScene::LinkError || scene == DetailScene::Status || scene == DetailScene::UndoStale ||
-        scene == DetailScene::RemoveBlocked) {
+    if ((scene == DetailScene::Limited && v.status == QueryShow::Unknown) || scene == DetailScene::Consent ||
+        scene == DetailScene::ConnectError || scene == DetailScene::Files || scene == DetailScene::Canceling ||
+        scene == DetailScene::AuthError || scene == DetailScene::LinkError || scene == DetailScene::Status ||
+        scene == DetailScene::UndoStale || scene == DetailScene::RemoveBlocked) {
       std::snprintf(text, sizeof(text), "%s", I18N.get(CopyTable[unsigned(scene)].status));
       return;
     }
@@ -137,6 +165,9 @@ class BookDetailActivity final : public Activity {
       if (v.savedAgeKnown && v.savedAgeDays == 1)
         std::snprintf(text, sizeof(text), tr(STR_DETAIL_METADATA_STATE_FORMAT), unsigned(v.page + 1),
                       unsigned(v.pages));
+      else if (v.savedAgeKnown)
+        std::snprintf(text, sizeof(text), tr(STR_DETAIL_METADATA_AGE_FORMAT), unsigned(v.savedAgeDays),
+                      unsigned(v.page + 1), unsigned(v.pages));
       else
         std::snprintf(text, sizeof(text), "%s", tr(STR_DETAIL_METADATA_UNKNOWN));
       return;
@@ -257,14 +288,17 @@ class BookDetailActivity final : public Activity {
         update = true;
       }
 #endif
-      if (mappedInput.wasReleased(MappedInputManager::Button::Back))
+      if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
         surface_->backDetail();
-      else if (mappedInput.wasReleased(MappedInputManager::Button::Up) ||
-               mappedInput.wasReleased(MappedInputManager::Button::Left)) {
+        update = true;
+      } else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Left))) {
+        update = surface_->pageDetail(-1) || update;
+      } else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Right))) {
+        update = surface_->pageDetail(1) || update;
+      } else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) {
         surface_->stepDetail(-1);
         update = true;
-      } else if (mappedInput.wasReleased(MappedInputManager::Button::Down) ||
-                 mappedInput.wasReleased(MappedInputManager::Button::Right)) {
+      } else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down))) {
         surface_->stepDetail(1);
         update = true;
       } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
@@ -272,6 +306,9 @@ class BookDetailActivity final : public Activity {
         update = true;
       }
 #if CROSSINK_APP_CAP_TOUCH
+      const auto swipe = mappedInput.wasSwipe();
+      if (swipe == MappedInputManager::SwipeDir::Left) update = surface_->pageDetail(1) || update;
+      if (swipe == MappedInputManager::SwipeDir::Right) update = surface_->pageDetail(-1) || update;
       int x = 0, y = 0;
       if (mappedInput.hasTouch() && mappedInput.wasScreenTapped(x, y)) {
         const auto back = frame().back();
@@ -304,12 +341,29 @@ class BookDetailActivity final : public Activity {
     // The retained native Open port fills this cold-path string only when a
     // one-shot file resolution is ready; empty polls allocate nothing.
     std::string path;
-    if (takeIndexedOpenRequest(path)) activityManager.goToReader(path);
+    if (takeIndexedOpenRequest(path)) {
+      nativeOpen_ = library_.nativeOpenResult();
+      callerOrientation_ = renderer.getOrientation();
+      surface_->suspendDetailLookup();
+      // Keep Details alive until the owned native route reports parse success
+      // or returns a typed failure. Successful reader entry retains its normal
+      // full-stack navigation; failed opens pop back to this exact caller.
+      auto reader = makeUniqueNoThrow<ReaderActivity>(renderer, mappedInput, std::move(path), false, false, false,
+                                                      false, ReaderOpenObserver{this, opened});
+      if (!reader) {
+        LOG_ERR("BSD", "Cannot allocate native reader route");
+        opened(this, ReaderOpenResult::Failed);
+        requestUpdate();
+      } else
+        startActivityForResult(std::move(reader), [this](const ActivityResult&) { requestUpdate(); });
+    }
   }
   void render(RenderLock&&) override {
     if (!surface_ || !surface_->live() || !surface_->count() || !networkDisplayReady()) return;
 #ifdef SIMULATOR
     ++paints;
+    detailInkCount = 0;
+    P::setGeometrySink(recordDetailInk);
 #endif
     renderer.clearScreen();
     const auto f = frame();
@@ -341,10 +395,15 @@ class BookDetailActivity final : public Activity {
 #endif
     const int textY = y + (bookHeight - f.unit(74)) / 2;
     P::detailText(renderer, f, Rect{bookX, textY, c.x + c.width - bookX, f.unit(27)}, v.book.title.data(), 22, false);
-    P::detailText(renderer, f, Rect{bookX, textY + f.unit(33), c.x + c.width - bookX, f.unit(21)},
+    P::detailText(renderer, f, Rect{bookX, textY + f.unit(31), c.x + c.width - bookX, f.unit(21)},
                   v.author[0] ? v.author.data() : tr(STR_DETAIL_AUTHOR_UNKNOWN), 16, false);
-    P::detailText(renderer, f, Rect{bookX, textY + f.unit(54), c.x + c.width - bookX, f.unit(21)},
-                  v.series[0] ? v.series.data() : tr(STR_DETAIL_SERIES_UNKNOWN), 16, false);
+    const char* series = v.series[0] ? v.series.data() : tr(STR_DETAIL_SERIES_UNKNOWN);
+    if (v.series[0] && v.sequence[0]) {
+      std::snprintf(seriesBody_.data(), seriesBody_.size(), tr(STR_DETAIL_SERIES_SEQUENCE_FORMAT), v.series.data(),
+                    v.sequence.data());
+      series = seriesBody_.data();
+    }
+    P::detailText(renderer, f, Rect{bookX, textY + f.unit(52), c.x + c.width - bookX, f.unit(21)}, series, 16, false);
     y += bookHeight + f.unit(18);
     char state[128];
     status(state);
@@ -378,10 +437,19 @@ class BookDetailActivity final : public Activity {
       action.count = 1;
       action.container = action.buttons[0] = actions_[i];
       const char* labels[] = {label(i)};
-      P::actionPills(renderer, f, action, labels, i == surface_->focus() ? 0 : -1, i == surface_->focus() ? 0 : -1);
+      const auto control = surface_->detailButton(i).action;
+      // Per-word measured calibration: these bold labels otherwise fall below
+      // the approved ink-density floor. Reuse the kit's existing 1px reinforcement.
+      const bool reinforce = control == DetailControl::Retry || control == DetailControl::ChooseFile ||
+                             control == DetailControl::CancelDownload || control == DetailControl::Keep;
+      P::actionPills(renderer, f, action, labels, i == surface_->focus() ? 0 : -1, i == surface_->focus() ? 0 : -1,
+                     P::ActionAlignment::DeviceDefault, 0, reinforce, f.unit(23));
     }
     paintedScene_ = scene;
     P::footer(renderer, f, "", f.touch ? tr(STR_DETAIL_TAP) : tr(STR_DETAIL_BUTTON_HINT));
+#ifdef SIMULATOR
+    P::setGeometrySink(nullptr);
+#endif
     renderer.displayBuffer();
     painted_ = true;
   }
@@ -398,6 +466,25 @@ BookDetailSurface* detailScenarioController() { return scenarioController; }
 uint32_t detailScenarioPaints() { return paints; }
 void detailScenarioChoose(uint8_t index) {
   if (scenarioActivity) scenarioActivity->scenarioChooseDetail(index);
+}
+#endif
+#ifdef SIMULATOR
+void detailScenarioGeometry(const char* path) {
+  FILE* file = std::fopen(path, "wb");
+  if (!file) std::_Exit(95);
+  std::fputs("[", file);
+  for (unsigned i = 0; i < detailInkCount; ++i) {
+    const auto& ink = detailInk[i];
+    std::fprintf(file, "%s{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d,\"contained\":%s,\"text\":\"", i ? "," : "",
+                 ink.box.x, ink.box.y, ink.box.width, ink.box.height, ink.contained ? "true" : "false");
+    for (const unsigned char* c = reinterpret_cast<const unsigned char*>(ink.label.data()); *c; ++c) {
+      if (*c == '"' || *c == '\\') std::fputc('\\', file);
+      if (*c >= 32) std::fputc(*c, file);
+    }
+    std::fputs("\"}", file);
+  }
+  std::fputs("]\n", file);
+  if (std::fclose(file)) std::_Exit(96);
 }
 #endif
 }  // namespace booksync
