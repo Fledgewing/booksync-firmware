@@ -156,41 +156,40 @@ stacked, use the owned hub, including on X3 with native escape disabled. No
 cache reset is needed. No device access was performed.
 
 
-## Pairing QR panel correction
+## Pairing QR — maintainer decision 12-02
 
-The independent combo2 audit correctly found that the former 116px symbol and
-extra raw URL did not match the approved panel. Both pending-approval states
-now retain a 194px outer panel (190px plus the 2px outline), with the largest
-integer modules that fit its interior including a four-module quiet zone. The
-normal version-3 link uses 5px modules; the longest 255-byte link uses version
-10 with 2px modules. The raw URL is encoded only, not drawn as tiny text.
-The translated Phone sign-in label uses the shared 14px bold role below the
-panel, outside its quiet zone, without moving Check/Cancel. This keeps readable
-text away from encoded modules. No additional QR buffer or allocation is added.
+`pair-scan` and `pair-unapproved` on Pro, Classic and X3 are recorded as
+**accepted: maintainer decision 12-02, QR scannability over mockup**.
+This supersedes audit round 4's in-code caption/high-ECC implementation and its
+mockup-placement verdict. The real QR keeps the original smallest-fitting
+version at low error correction and an unobscured four-module quiet zone.
+The ordinary approval link has 5px modules inside the same 194px tile. The
+new minimum assertion is 4px on Pro/Classic and 3px on X3 for these audited
+ordinary-link rows. The original maximum-length 255-byte regression retains
+its version-10, 2px-module fallback: its 65-module width including quiet zone
+cannot fit at 4px/3px inside 194px. This exception is explicit in the test and
+capture manifest; its exact URL, decoding and quiet-zone checks remain.
 
-The focused capture scenario now retains the longest link through both Pair
-this reader and Not approved yet. Run `test/simulator/connections_qr.py` against
-the generated gallery to decode all twelve native symbols and verify their
-actual panel bounds, maximal module sizes and white quiet zones. Hardware
-follow-up, when authorized: open private pairing, scan the displayed QR with a
-phone, leave it unapproved and choose Check, then scan again. Expect both states
-to retain the same panel and actions. No cache reset is needed.
+Phone sign-in uses the existing 14px bold face, aligned within the tile's width,
+10px below its bottom edge. Check/Cancel move down 16px on these two screens
+so the caption has at least 10px before the Check focus ring. Other screens
+retain their previous pixels. The QR workspace returns from 904 to the original
+512 bytes inside the existing activity allocation; no allocation is added.
 
+The pixel decoder retains exact ordinary and maximum-length URL checks, low
+error correction, original versions, maximal module size, unobscured quiet zone,
+caption spacing and action clearance. Its capture manifest records both rows
+as accepted on all profiles. Evidence is under
+`~/booksync-review/captures/a4fix-124-maintainer/`.
 
-The combined-build QR audit supersedes the earlier compact-QR match claim.
-Pair scan and Not approved yet now use the specimen's 194px outer panel,
-including its 2px outline. The real code uses the largest fitting integer
-module size with four white modules per edge: 5px for the ordinary fixture
-and 2px for the longest 255-byte approval link. No raw URL is painted. The
-14px bold Phone sign-in label sits outside the encoded modules and quiet zone,
-in the gap before Check. Actions move down 4px to clear the focus ring, within
-the acceptance tolerance. No new QR workspace or heap allocation is introduced.
+Run the complete host command and three guards from connections-service.md,
+all four documented simulator scenarios for all profiles, and the QR decoder:
 
-The focused pixel decoder checks both states and both link lengths on all three
-profiles (12 decoded captures), including panel outlines, largest fitting
-module size, quiet zones and the exact decoded bytes. Run it after the gallery:
-`python test/simulator/connections_qr.py --gallery ~/booksync-review/captures/all/pr124 --out ~/booksync-review/captures/all/pr124/validation/qr-panel-decode.json`.
-Hardware follow-up, when authorized: open Private connection → Turn on, scan
-the full-size panel, choose Check before approval, then approve and Check again.
-Expect a readable Phone sign-in label, complete focus rings, and return to the
-paired state. No device access was performed and no cache reset is needed.
+```sh
+python3 test/simulator/connections_qr.py --gallery ~/booksync-review/captures/a4fix-124-maintainer --out ~/booksync-review/captures/a4fix-124-maintainer/validation/qr-panel-decode.json
+```
+
+Hardware follow-up, when authorized: Private connection → Turn on; scan before
+approval, choose Check while pending, scan again, then approve and Check.
+Confirm the large QR, readable external caption and clear Check focus ring on
+X3, Pro and Classic. No cache reset is needed. No devices were accessed.

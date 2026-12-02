@@ -103,7 +103,7 @@ class ConnectionsActivity final : public Activity {
     if (!qrReady || !approvalPicture()) return 0;
     // The mockup's 190px panel has a 2px outer outline. Fit the complete
     // encoded symbol plus four white modules on each side inside that outline.
-    // Version 3 uses 5px modules; even the longest link (version 10) keeps 2px.
+    // Restore the original large modules and low error correction, without an overlay.
     return (approvalPanel().width - frame().unit(4)) / (qr.size + 8);
   }
   Rect approvalPanel() const {
@@ -116,8 +116,8 @@ class ConnectionsActivity final : public Activity {
   }
   int approvalDetails() const {
     if (!qrReady || !approvalPicture()) return 0;
-    // Four extra pixels keep the 14px label clear of the button focus ring.
-    return frame().unit(view.scene == S::PairScan ? 209 : 216);
+    // Leave 10px above the 14px caption and at least 10px before action focus.
+    return frame().unit(view.scene == S::PairScan ? 225 : 232);
   }
   int rowStep() const {
     const auto f = frame();
@@ -655,9 +655,9 @@ class ConnectionsActivity final : public Activity {
       for (uint8_t r = 0; r < qr.size; ++r)
         for (uint8_t c = 0; c < qr.size; ++c)
           if (qrcode_getModule(&qr, c, r)) renderer.fillRect(left + c * scale, top + r * scale, scale, scale);
-      // Never obscure encoded modules or their quiet zone with the specimen's
-      // label. Its 14px bold text fits the existing gap before Check.
-      kit::text(renderer, f, Rect{panel.x, panel.y + panel.height + f.unit(1), panel.width, f.unit(14)},
+      // Maintainer decision 12-02: prioritize the unobscured QR over the mockup.
+      // Keep the caption within the tile's width, 10px below its bottom edge.
+      kit::text(renderer, f, Rect{panel.x, panel.y + panel.height + f.unit(10), panel.width, f.unit(14)},
                 tr(STR_CONNECTION_PHONE_SIGN_IN), kit::Type::Back, true);
     }
     const char* labels[] = {I18N.get(copy().primary), I18N.get(copy().secondary)};

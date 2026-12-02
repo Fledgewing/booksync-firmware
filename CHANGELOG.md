@@ -74,6 +74,8 @@
 - Reject unreadable saved credentials instead of displaying or retaining binary password data; re-enter the affected login.
 
 - Account host validation uses registered test commands for standalone and fixture-driven programs, and reports known conditional coverage without hiding new skips or failures.
+- Private pairing retains its large, unobscured low-error-correction QR, with a readable sign-in caption below the tile and clear of Check.
+
 - Saved Wi-Fi joins allow the same 15-second association window as manual joins.
 
 - On PSRAM-equipped readers, Tailscale software packets and socket receive buffers preserve the internal RAM needed by Wi-Fi during Library refresh.
