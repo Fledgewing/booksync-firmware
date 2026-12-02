@@ -4089,8 +4089,17 @@
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
       "role": "retained-library"
     },
+    "lib/Serialization/CredentialText.h": {
+      "includes": [
+        "cstddef",
+        "cstdint"
+      ],
+      "rationale": "Pure bounded credential text validation shared by native decoding and read-only legacy import; no persistence or transport.",
+      "role": "retained-library"
+    },
     "lib/Serialization/ObfuscationUtils.cpp": {
       "includes": [
+        "CredentialText.h",
         "Logging.h",
         "ObfuscationUtils.h",
         "array",
@@ -10598,7 +10607,7 @@
       "role": "import"
     },
     "src/booksync/import/Credentials.cpp": {
-      "rationale": "F26b worker-private bounded CPV1 read-only import, exact-byte private snapshots and offline F15 restore; no transport or activation.",
+      "rationale": "F26b worker-private bounded CPV1 read-only import, exact-byte private snapshots and offline F15 restore; no transport or activation. Validates UTF-8 credential text before publication.",
       "role": "import"
     },
     "src/booksync/import/Credentials.h": {

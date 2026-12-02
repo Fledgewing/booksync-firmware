@@ -388,3 +388,30 @@ Each guard has its own exit result and retained log in the complete-suite report
 All must pass with zero errors; the source boundary checker and its rejection
 fixtures are never modified or exempted. The account suite still runs every case
 in each selected executable and includes all consumers of its changed sources.
+
+
+## Unreadable retained credentials (2026-12-01)
+
+The retained native codec accepted binary legacy decode results, including a
+damaged CPV1 marker, and checksum-valid binary plaintext after a subsequent save.
+Both now reject control bytes and invalid UTF-8 without logging values. The
+F26b importer independently verifies CPV1/checksum but previously checked only
+embedded NUL in the decoded text (`import/Credentials.cpp:179-186`); it now uses
+the same pure text validator before publishing a private retained login. It
+leaves the source bytes unchanged and requires fresh sign-in if unresolved.
+
+The account web password path remains transient (`server/bookorbit/AccountPassword.cpp:161-176`
+and `:248-249`); it checkpoints a session, not an encoded password. Sync
+normalization (`server/bookorbit/Auth.cpp:89-101`) derives the legacy sync key
+before handing it to the existing transport/store. No second CPV1 encoder was
+found in F37c, F26b or the slim-upgrade retention path. Binary source credentials
+are rejected before either restore or authentication.
+
+`CredentialDecodeTest` exercises the real retained codec with synthetic hardware
+only; `BookSyncCredentialsTest.ValidatedBinaryPasswordNeverBecomesRetainedLogin`
+uses an independently encoded synthetic fixture and checks no publication,
+restore or authentication. Both fail against their original production source.
+The incident's initial byte corruption and introducing device build remain
+unproven: a synthetic damaged marker reproduces the reported prefix class, but
+there is no original corrupted record to attribute it. No real secret or device
+identity is needed or recorded.
