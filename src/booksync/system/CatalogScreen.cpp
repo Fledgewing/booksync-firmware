@@ -307,13 +307,19 @@ class CatalogActivity final : public Activity {
     }
     if (capacity) value[out] = 0;
   }
+  void allLink(Rect bounds, const char* label) const {
+    text(bounds, label, 14, true, 2, UI_10_FONT_ID, true, false, true);
+  }
   void number(Rect r, CatalogCount count, bool all = false) const {
     char value[48];
     if (count.availability == Availability::Ready)
       std::snprintf(value, sizeof(value), all ? tr(STR_CATALOG_ALL_FORMAT) : "%u", unsigned(count.value));
     else
       std::snprintf(value, sizeof(value), "%s", all ? tr(STR_CATALOG_ALL_UNKNOWN) : "—");
-    text(r, value, all ? 14 : textOnly_ ? 29 : 31, true, all ? 2 : 0, UI_10_FONT_ID, true, false, all);
+    if (all)
+      allLink(r, value);
+    else
+      text(r, value, textOnly_ ? 29 : 31, true);
   }
   void paintPlaceholder(Rect r, unsigned number, bool gray) const {
     char value[16];
@@ -842,7 +848,10 @@ class CatalogActivity final : public Activity {
           std::snprintf(label, sizeof(label), "%s", tr(STR_CATALOG_ONE_BOOK));
         else
           std::snprintf(label, sizeof(label), tr(STR_CATALOG_ALL_FORMAT), unsigned(entry.books));
-        text(catalogRect(311, y + 13, 153, 22), label, entry.books > 1 ? 14 : 13, entry.books > 1, 2);
+        if (entry.books > 1 && catalog_->catalogResult().membershipComplete)
+          allLink(catalogRect(311, y + 13, 153, 22), label);
+        else
+          text(catalogRect(311, y + 13, 153, 22), label, entry.books > 1 ? 14 : 13, entry.books > 1, 2);
         text(catalogRect(16, y + 43, 448, 20),
              catalog_->catalogRoot() == CatalogRoot::Authors ? tr(STR_CATALOG_TITLE_ORDER)
                                                              : tr(STR_CATALOG_SERIES_ORDER),
