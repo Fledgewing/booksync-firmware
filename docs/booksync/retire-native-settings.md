@@ -184,3 +184,45 @@ About/export functions avoid repeated inlining. No extra copy buffer or heap
 allocation is added. A measured `-Oz` experiment was larger and was discarded.
 Remaining support-export code and JSON keys are retained, rather than dropping
 export fields or weakening the privacy confirmation to claim a smaller size.
+
+
+## Audit round 4: calibration defaults
+
+The three `pr == 131`, `verdict == "differs"` entries in the combined-head
+`76853d308aba11d1d4868d2f75c5fe64f5a3e2ae` audit all concern
+`about/calibration-direct.pgm`. They are accepted under the coordinator ruling
+that real calibration defaults must be reported rather than replaced with
+zero-valued specimen data:
+
+| Profile | Disposition | Evidence |
+| --- | --- | --- |
+| X3 | Accepted | Fresh simulator SD shows Top/Right/Bottom/Left = 9/3/3/3. |
+| Pro | Accepted | Fresh simulator SD shows Top/Right/Bottom/Left = 9/3/3/3. |
+| Classic | Accepted | Fresh simulator SD shows Top/Right/Bottom/Left = 9/3/3/3. |
+
+`lib/ScreenCalibration/ScreenInsets.h` initializes these edges to 9/3/3/3.
+`lib/ScreenCalibration/HalScreenCalibration.cpp` returns that object for
+simulators; physical Pro/Classic instead use 9/7/3/7. Saved calibration takes
+precedence. `src/booksync/system/SettingsControlRuntime.cpp` copies the actual
+renderer insets into the Settings view. The zero values in the specimens are
+not the defaults for these profiles. There is no interacting PR to fix.
+
+The direct-calibration simulator scenario now asserts the exact uncalibrated
+simulator defaults, the renderer's use of those defaults on fresh storage, and
+the saved Settings view's agreement with the renderer before capturing. Existing
+host calibration tests separately cover device defaults and saved-value loading.
+Production behavior and rendering are unchanged.
+
+Local evidence is under `~/booksync-review/captures/a4fix-131/`: profile/mode
+captures, `commands.json`, and `comparison.json`. The comparison covers every
+PNG and PGM from all nine existing capture modes on all three profiles against
+the prior own-branch capture set, whose provenance records head
+`d3702247d23e6c7d0ad177ddd78fb03dfafde05b`. Firmware evidence is under
+`reports/{default,x4-pro,x4-classic}/`; host evidence is under
+`build/host/c4-full-suite/`.
+
+Maintainer hardware verification: on an uncalibrated X3 open Settings → Screen
+calibration and expect 9/3/3/3; on uncalibrated Pro/Classic expect 9/7/3/7.
+On a calibrated device expect its saved values. Cancel should preserve them;
+Save and restart should retain edits. No cache reset is needed. No hardware was
+accessed during this audit.
