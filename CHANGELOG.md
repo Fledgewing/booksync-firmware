@@ -2,7 +2,7 @@
 
 ### Added
 
-- BookSync Settings adds About with device diagnostics and privacy-confirmed support export, plus a direct Screen calibration entry.
+- BookSync Settings adds compact, viewport-paged About diagnostics with unavailable fields hidden and privacy-confirmed support export, plus a direct Screen calibration entry.
 
 - Simulator navigation coverage verifies Home → Settings → Wi-Fi and Private connection on all three BookSync profiles.
 

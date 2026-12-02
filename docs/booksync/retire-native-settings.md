@@ -108,7 +108,7 @@ activity allocation; its cached snapshot, page rows and controller are released
 on exit. The retained exporter owns its existing short-lived export workspace.
 No new task, framebuffer or persistence format is introduced.
 
-The full host gate runs 5,055 registered CTest entries with zero failures and
+The full host gate covers every registered CTest entry with zero failures and
 11 retained conditional skips (transport capability cases and an optional
 supplied-book font fixture). All new About/routing/calibration tests run without
 skips. The three guards pass with zero errors, including the 24 rejection tests,
@@ -153,3 +153,22 @@ Settings, inspect About and every diagnostics page, cancel/save/restore
 calibration with buttons and touch where available, restart to check persistence,
 and request the retained native web Settings routes expecting their normal responses. No device was accessed; no
 reader cache reset is needed.
+
+## Coordinator capture refinement
+
+About uses the same compact 32px list rows and dividers as the Settings hub,
+with page capacity calculated from usable height after reserving actions and
+footer space. Unavailable or absent hardware rows are omitted; the captured
+snapshot is still bounded and stable for the activity lifetime. Native and
+BookSync About share `lib/DeviceInfo/AboutDiagnostics` formatting. Physical X3
+chip, CPU, flash and heap values still come from the real HAL; the simulator
+HAL deliberately omits those measurements, so its pages contain fewer rows.
+
+The owned UI depends on the dedicated bounded `AboutSource` interface. This
+avoids adding About slots to every `Library` vtable and removes the global
+callback binding. Cached page rows are bounded to 16; the one foreground
+activity allocation is statically limited to 2,304 bytes, with no separate page
+allocation, task or framebuffer. Page rows refresh only on entry or page change.
+All new labels reuse existing I18n keys; Screen calibration uses the existing
+key with corrected sentence case. Final page counts, fresh per-profile flash
+measurements, symbol contributors and capture hashes are recorded in PR #131.

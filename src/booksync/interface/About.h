@@ -41,5 +41,12 @@ struct AboutStatus {
   AboutExportState exportState = AboutExportState::Idle;
   bool bookAvailable = false;
 };
+class AboutSource {
+ public:
+  virtual ~AboutSource() = default;
+  virtual AboutRow aboutRow(AboutField) const = 0;
+  virtual AboutStatus aboutStatus() const = 0;
+  virtual bool requestAboutExport(bool) = 0;
+};
 static_assert(sizeof(AboutRow) <= 100);
 }  // namespace booksync

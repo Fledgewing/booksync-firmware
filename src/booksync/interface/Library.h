@@ -3,7 +3,6 @@
 #include "booksync/interface/Connections.h"
 #include "Commands.h"
 #include "Models.h"
-#include "booksync/interface/About.h"
 #include "booksync/interface/ReaderTools.h"
 #include "booksync/interface/AccountForm.h"
 #include "booksync/interface/AccountView.h"
@@ -85,11 +84,6 @@ class Library {
   virtual CommandStatus cardControlAction(CardRequest) { return CommandStatus::Unavailable; }
   virtual SecurityView settingsSecurityView() const { return {}; }
   virtual CommandStatus settingsSecurityAction(SecurityRequest) { return CommandStatus::Unavailable; }
-  // Cached entry-time diagnostics. Export requests queue intent; only the
-  // foreground system adapter performs I/O, outside paint and the render lock.
-  virtual AboutRow aboutRow(AboutField) const { return {}; }
-  virtual AboutStatus aboutStatus() const { return {}; }
-  virtual bool requestAboutExport(bool) { return false; }
   virtual SettingsControlView settingsControlView() const { return {}; }
   virtual CommandStatus saveSettingsControl(SettingsControlRequest) { return CommandStatus::Unavailable; }
   virtual void retireSettingsControl(uint64_t) {}

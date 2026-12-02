@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "AboutScreen.h"
 
+#include <AboutDiagnostics.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -12,7 +13,6 @@
 #include "ControlActions.h"
 #include "NetworkPhase.h"
 #include "activities/Activity.h"
-#include "booksync/services/LocalLibrary.h"
 #include "booksync/ui/settings/About.h"
 #include "components/BookSyncPresentation.h"
 namespace booksync {
@@ -22,31 +22,6 @@ namespace kit = BookSyncPresentation;
 Rect aboutTargets[4];
 uint8_t currentAboutScene = 0, currentAboutFocus = 0, currentAboutPage = 0, currentAboutPages = 0;
 #endif
-constexpr StrId labels[] = {StrId::STR_ABOUT_DEVICE,
-                            StrId::STR_ABOUT_FIRMWARE,
-                            StrId::STR_ABOUT_BUILD,
-                            StrId::STR_ABOUT_FREEINK_SDK,
-                            StrId::STR_ABOUT_CHIP,
-                            StrId::STR_ABOUT_CPU,
-                            StrId::STR_ABOUT_FLASH,
-                            StrId::STR_ABOUT_DISPLAY,
-                            StrId::STR_ABOUT_RESOLUTION,
-                            StrId::STR_ABOUT_TOUCH,
-                            StrId::STR_FRONTLIGHT,
-                            StrId::STR_ABOUT_RTC,
-                            StrId::STR_ABOUT_IMU,
-                            StrId::STR_ABOUT_SD_TRANSPORT,
-                            StrId::STR_ABOUT_SD_CAPACITY,
-                            StrId::STR_ABOUT_PSRAM,
-                            StrId::STR_ABOUT_INTERNAL_FREE,
-                            StrId::STR_ABOUT_INTERNAL_MINIMUM,
-                            StrId::STR_ABOUT_INTERNAL_LARGEST,
-                            StrId::STR_ABOUT_PSRAM_FREE,
-                            StrId::STR_ABOUT_PSRAM_LARGEST,
-                            StrId::STR_ABOUT_UPTIME,
-                            StrId::STR_ABOUT_RESET,
-                            StrId::STR_ABOUT_SDK};
-static_assert(sizeof(labels) / sizeof(labels[0]) == uint8_t(AboutField::Count));
 class AboutScreenActivity final : public Activity {
   AboutRuntime runtime_;
   AboutPanel panel_;
@@ -116,18 +91,19 @@ class AboutScreenActivity final : public Activity {
         return tr(STR_BACK);
     }
   }
-  int diagnosticHeight(uint8_t i) const {
+  uint8_t aboutCapacity() const {
     const auto f = frame();
-    const auto& row = panel_.row(i);
-    return kit::paragraphHeight(renderer, f, f.content().width - f.unit(20), I18N.get(labels[uint8_t(row.field)]),
-                                kit::Type::Label) +
-           kit::paragraphHeight(renderer, f, f.content().width - f.unit(20), row.value.data(), kit::Type::Value) +
-           f.unit(22);
+    std::snprintf(bodyText_, sizeof(bodyText_), tr(STR_HOME_PAGE_FORMAT), unsigned(1), unsigned(1));
+    const auto flow = kit::flow(renderer, f, tr(STR_ABOUT), bodyText_);
+    const int reserve = f.actions(0, 2, false).container.height + f.unit(64 + 22 + 22);
+    const SettingsListPage list;
+    return list.fitSettingsRows(flow.rowsY, f.footer().y - reserve, f.unit(SettingsListPage::RowPixels),
+                                AboutPanel::RowsPerPage);
   }
   kit::Flow aboutLayout() const {
     auto result = kit::flow(renderer, frame(), title(), body());
     if (panel_.scene() == AboutScene::Details) {
-      for (uint8_t i = 0; i < panel_.diagnosticCount(); ++i) result.actionsY += diagnosticHeight(i);
+      result.actionsY += panel_.diagnosticCount() * frame().unit(SettingsListPage::RowPixels);
       result.actionsY += frame().unit(22);
     }
     if (panel_.scene() == AboutScene::Confirm)
@@ -151,20 +127,14 @@ class AboutScreenActivity final : public Activity {
 
  public:
   AboutScreenActivity(GfxRenderer& renderer, MappedInputManager& input)
-      : Activity("BookSync About", renderer, input), panel_(homeLibrary()) {}
+      : Activity("BookSync About", renderer, input), panel_(runtime_) {}
   void onEnter() override {
     Activity::onEnter();
     runtime_.enterAboutRuntime();
-    bindAboutAccess({&runtime_, [](void* c, AboutField f) { return static_cast<AboutRuntime*>(c)->aboutRow(f); },
-                     [](void* c) { return static_cast<AboutRuntime*>(c)->aboutStatus(); },
-                     [](void* c, bool book) { return static_cast<AboutRuntime*>(c)->requestAboutExport(book); }});
-    panel_.pageSize(renderer.getScreenHeight() < renderer.getScreenWidth() ? 1 : AboutPanel::RowsPerPage);
+    panel_.pageSize(aboutCapacity());
     requestUpdate();
   }
-  void onExit() override {
-    bindAboutAccess({});
-    Activity::onExit();
-  }
+  void onExit() override { Activity::onExit(); }
   bool allowGlobalHomeSwipeGesture() const override { return panel_.scene() == AboutScene::Details; }
   void loop() override {
     if (!networkDisplayReady()) return;
@@ -173,7 +143,7 @@ class AboutScreenActivity final : public Activity {
     RenderLock lock;
     panel_.refresh();
     bool changed = worked;
-    const uint8_t capacity = renderer.getScreenHeight() < renderer.getScreenWidth() ? 1 : AboutPanel::RowsPerPage;
+    const uint8_t capacity = aboutCapacity();
     if (capacity != panel_.capacity()) {
       panel_.pageSize(capacity);
       focus_ = 0;
@@ -232,19 +202,9 @@ class AboutScreenActivity final : public Activity {
       int y = flow.rowsY;
       for (uint8_t i = 0; i < panel_.diagnosticCount(); ++i) {
         const auto& row = panel_.row(i);
-        const Rect rowBounds = f.row(y, 0);
-        const Rect r{rowBounds.x + f.unit(10), y, rowBounds.width - f.unit(20), 0};
-        const int labelHeight =
-            kit::paragraphHeight(renderer, f, r.width, I18N.get(labels[uint8_t(row.field)]), kit::Type::Label);
-        const int valueHeight = kit::paragraphHeight(renderer, f, r.width, row.value.data(), kit::Type::Value);
-        const int height = diagnosticHeight(i);
-        // A standard 62px row for one-line fields; wrapped diagnostics grow by
-        // their measured line heights, preserving the neighbouring kit roles.
-        kit::paragraph(renderer, f, Rect{r.x, y + f.unit(8), r.width, labelHeight},
-                       I18N.get(labels[uint8_t(row.field)]), kit::Type::Label);
-        kit::paragraph(renderer, f, Rect{r.x, y + f.unit(14) + labelHeight, r.width, valueHeight}, row.value.data(),
-                       kit::Type::Value);
-        renderer.drawLine(rowBounds.x, y + height - 1, rowBounds.x + rowBounds.width - 1, y + height - 1);
+        const int height = f.unit(SettingsListPage::RowPixels);
+        kit::row(renderer, f, f.row(y, SettingsListPage::RowPixels),
+                 I18N.get(AboutDiagnostics::label(AboutDiagnostics::Field(row.field))), row.value.data());
         y += height;
       }
     }
@@ -264,7 +224,7 @@ class AboutScreenActivity final : public Activity {
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   }
 };
-static_assert(sizeof(AboutScreenActivity) <= 1024);
+static_assert(sizeof(AboutScreenActivity) <= 2304);
 }  // namespace
 void showAbout(GfxRenderer& renderer, MappedInputManager& input) {
   // One foreground allocation owns the bounded snapshot, page and privacy text

@@ -54,7 +54,7 @@ inline bool layoutTick() {
       break;
     case 1: {
       require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "landscape page fence");
-      require(aboutPageCount() == uint8_t(AboutField::Count), "short viewport uses one diagnostic per page");
+      require(aboutPageCount() <= 8, "short viewport fits compact diagnostic rows");
       require(aboutPage() == page, "landscape page navigation");
       char name[48];
       std::snprintf(name, sizeof(name), "about-landscape-page-%u", page + 1);
@@ -164,7 +164,7 @@ inline bool tick() {
       capture("about-page-1");
       require(aboutPage() == 0, "initial About page");
       page = 1;
-      ++phase;
+      phase = aboutPageCount() == 1 ? 5 : 3;
       break;
     case 3:
       if (!click(1, true)) return true;
@@ -175,7 +175,7 @@ inline bool tick() {
       char name[32];
       std::snprintf(name, sizeof(name), "about-page-%u", page + 1);
       capture(name);
-      if (++page < AboutPanel::PageCount)
+      if (++page < aboutPageCount())
         phase = 3;
       else
         ++phase;
@@ -278,7 +278,6 @@ inline bool tick() {
       break;
     case 21:
       require(activityManager.isCurrentActivityNamed("Settings"), "About returns to native caller");
-      require(homeLibrary().aboutRow(AboutField::Firmware).value[0] == 0, "About projection retired on exit");
       key(MappedInputManager::Button::Back);
       page = 0;
       ++phase;

@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-c4-') as temp:
                             capture_output=True,text=True,timeout=300)
     (out/'scenario.log').write_text(result.stdout+result.stderr)
     assert result.returncode == 0 and {'about-layout':'About layout PASS','about':'About settings PASS','settings':'Settings controls PASS','security':'Settings security PASS','card':'Card controls PASS','fonts':'Font assets PASS','reader':'Reader tools PASS','card-boot':'Card startup PASS','power-off':'Card power-off PASS'}[mode] in result.stdout+result.stderr, out/'scenario.log'
-    assert len(list(out.glob('*.pgm'))) >= {'about-layout':26,'about':16,'settings':13,'security':9,'card':10,'fonts':3,'reader':14,'card-boot':1,'power-off':1}[mode]
+    assert len(list(out.glob('*.pgm'))) >= {'about-layout':3,'about':9,'settings':13,'security':9,'card':10,'fonts':3,'reader':14,'card-boot':1,'power-off':1}[mode]
     for path in out.glob('*.pgm'):
         magic,dim,maximum,data = path.read_bytes().split(b'\n',3)
         assert magic == b'P5' and maximum == b'255'

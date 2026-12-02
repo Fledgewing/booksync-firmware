@@ -66,7 +66,8 @@ native UI and no BookSync request. No cache reset is needed for this slice.
 0.12 keeps native Settings: S3 retains its escape, and every profile keeps the
 native Settings web routes. The [inventory](retire-native-settings.md) plans
 class-(c) migration for a later release. Owned About publishes bounded cached
-rows and export intents through `Library`; its foreground system adapter owns
+rows and export intents through the dedicated `AboutSource` interface (not the
+general `Library` vtable); its foreground system adapter owns
 `HalDeviceInfo`/`AppVersion` access and calls the retained support exporter only
 outside painting and the render lock. Calibration uses the existing checked
 Library transaction and HAL adapter. Native catalog entries route to these owned

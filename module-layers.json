@@ -152,6 +152,24 @@
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
       "role": "retained-library"
     },
+    "lib/DeviceInfo/AboutDiagnostics.cpp": {
+      "includes": [
+        "AboutDiagnostics.h",
+        "AppVersion.h",
+        "cstdio"
+      ],
+      "rationale": "Shared native About diagnostic formatting and availability from HAL snapshot; no UI policy or I/O.",
+      "role": "retained-library"
+    },
+    "lib/DeviceInfo/AboutDiagnostics.h": {
+      "includes": [
+        "HalDeviceInfo.h",
+        "I18n.h",
+        "cstddef"
+      ],
+      "rationale": "Shared native About diagnostic formatting and availability from HAL snapshot; no UI policy or I/O.",
+      "role": "retained-library"
+    },
     "lib/DeviceInfo/HalDeviceIdentity.cpp": {
       "includes": [
         "BoardConfig.h",
@@ -9407,6 +9425,7 @@
     "src/activities/settings/AboutActivity.cpp": {
       "includes": [
         "AboutActivity.h",
+        "AboutDiagnostics.h",
         "AppVersion.h",
         "I18n.h",
         "MappedInputManager.h",
@@ -10647,7 +10666,7 @@
         "array",
         "cstdint"
       ],
-      "rationale": "About bounded cached diagnostics and export intent contract; no hardware, storage, identifiers or paths cross the public API.",
+      "rationale": "About bounded cached diagnostics and export intent contract; no hardware, storage, identifiers or paths cross the public API. Coordinator refinement: dedicated bounded AboutSource, no global Library binding; compact safe-area paging hides unavailable snapshot fields and shares native diagnostics.",
       "role": "interface"
     },
     "src/booksync/interface/AccountForm.h": {
@@ -10833,7 +10852,6 @@
         "Capabilities.h",
         "Commands.h",
         "Models.h",
-        "booksync/interface/About.h",
         "booksync/interface/AccountForm.h",
         "booksync/interface/AccountView.h",
         "booksync/interface/Achievements.h",
@@ -12131,7 +12149,6 @@
     },
     "src/booksync/services/LocalLibrary.h": {
       "includes": [
-        "booksync/interface/About.h",
         "booksync/interface/CardControls.h",
         "booksync/interface/Commands.h",
         "booksync/interface/Delivery.h",
@@ -13113,14 +13130,14 @@
     },
     "src/booksync/system/AboutRuntime.cpp": {
       "includes": [
+        "AboutDiagnostics.h",
         "AboutRuntime.h",
-        "AppVersion.h",
         "I18n.h",
         "Logging.h",
         "SupportInfoExport.h",
         "cstdio"
       ],
-      "rationale": "Foreground About composition: captures HalDeviceInfo/AppVersion once, publishes bounded Library rows, queues export intent and reuses SupportInfoExport outside painting and RenderLock; one fallible activity allocation.",
+      "rationale": "Foreground About composition: one bounded activity owns its HAL snapshot and dedicated AboutSource projection; native diagnostics formatting is shared, missing fields are hidden, kit list capacity respects safe bounds, and the retained exporter runs outside paint and RenderLock.",
       "role": "system"
     },
     "src/booksync/system/AboutRuntime.h": {
@@ -13128,11 +13145,12 @@
         "HalDeviceInfo.h",
         "booksync/interface/About.h"
       ],
-      "rationale": "Foreground About composition: captures HalDeviceInfo/AppVersion once, publishes bounded Library rows, queues export intent and reuses SupportInfoExport outside painting and RenderLock; one fallible activity allocation.",
+      "rationale": "Foreground About composition: one bounded activity owns its HAL snapshot and dedicated AboutSource projection; native diagnostics formatting is shared, missing fields are hidden, kit list capacity respects safe bounds, and the retained exporter runs outside paint and RenderLock.",
       "role": "system"
     },
     "src/booksync/system/AboutScreen.cpp": {
       "includes": [
+        "AboutDiagnostics.h",
         "AboutRuntime.h",
         "AboutScreen.h",
         "Bootstrap.h",
@@ -13142,19 +13160,18 @@
         "Memory.h",
         "NetworkPhase.h",
         "activities/Activity.h",
-        "booksync/services/LocalLibrary.h",
         "booksync/ui/settings/About.h",
         "components/BookSyncPresentation.h",
         "cstdio"
       ],
-      "rationale": "Foreground About composition: captures HalDeviceInfo/AppVersion once, publishes bounded Library rows, queues export intent and reuses SupportInfoExport outside painting and RenderLock; one fallible activity allocation.",
+      "rationale": "Foreground About composition: one bounded activity owns its HAL snapshot and dedicated AboutSource projection; native diagnostics formatting is shared, missing fields are hidden, kit list capacity respects safe bounds, and the retained exporter runs outside paint and RenderLock.",
       "role": "system"
     },
     "src/booksync/system/AboutScreen.h": {
       "includes": [
         "cstdint"
       ],
-      "rationale": "Foreground About composition: captures HalDeviceInfo/AppVersion once, publishes bounded Library rows, queues export intent and reuses SupportInfoExport outside painting and RenderLock; one fallible activity allocation.",
+      "rationale": "Foreground About composition: one bounded activity owns its HAL snapshot and dedicated AboutSource projection; native diagnostics formatting is shared, missing fields are hidden, kit list capacity respects safe bounds, and the retained exporter runs outside paint and RenderLock.",
       "role": "system"
     },
     "src/booksync/system/AccountFormScreen.cpp": {
@@ -13831,6 +13848,7 @@
         "activities/settings/ClockSyncActivity.h",
         "algorithm",
         "booksync/ui/settings/DeviceControls.h",
+        "booksync/ui/settings/SettingsList.h",
         "components/BookSyncPresentation.h",
         "components/UITheme.h",
         "cstdio"
@@ -14089,9 +14107,10 @@
     },
     "src/booksync/ui/settings/About.h": {
       "includes": [
-        "booksync/interface/Library.h"
+        "booksync/interface/About.h",
+        "booksync/ui/settings/SettingsList.h"
       ],
-      "rationale": "About paging, scope and privacy-confirmation state uses only the public Library values/intents; no HAL, I/O or private dependencies.",
+      "rationale": "Pure About controller over the dedicated bounded AboutSource interface: cached available fields, compact list pages, privacy confirmation and export intent; no HAL, storage or global binding.",
       "role": "ui"
     },
     "src/booksync/ui/settings/DeviceControls.cpp": {
@@ -14106,6 +14125,13 @@
         "booksync/interface/Library.h"
       ],
       "rationale": "C4 owned device settings: bounded Library draft/command interface, main-loop validation and retained-store adapter; rendering consumes cached values only. Foreground About projections use the existing Library facade; direct calibration/light leaves preserve their native caller with their native caller orientation restored on exit.",
+      "role": "ui"
+    },
+    "src/booksync/ui/settings/SettingsList.h": {
+      "includes": [
+        "cstdint"
+      ],
+      "rationale": "Pure compact settings-list row rhythm and bounded pagination shared by hub and About; no platform access.",
       "role": "ui"
     },
     "src/booksync/ui/widgets/Achievements.cpp": {
@@ -14153,12 +14179,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/Continue.cpp": {
-      "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O. Focus geometry is concrete public Style.h data, with no private component dependency.",
-      "role": "ui",
       "includes": [
         "booksync/interface/Style.h",
         "booksync/ui/widgets/Continue.h"
-      ]
+      ],
+      "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O. Focus geometry is concrete public Style.h data, with no private component dependency.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Continue.h": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",

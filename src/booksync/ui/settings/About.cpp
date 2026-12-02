@@ -2,12 +2,17 @@
 #include "booksync/ui/settings/About.h"
 namespace booksync {
 uint8_t AboutPanel::diagnosticCount() const {
-  const auto remaining = uint8_t(AboutField::Count) - page_ * capacity_;
+  const auto remaining = fieldCount_ - page_ * capacity_;
   return remaining < capacity_ ? remaining : capacity_;
 }
 void AboutPanel::pageSize(uint8_t rows) {
   capacity_ = rows >= 1 && rows <= RowsPerPage ? rows : RowsPerPage;
   page_ = 0;
+  fieldCount_ = 0;
+  for (uint8_t i = 0; i < uint8_t(AboutField::Count); ++i) {
+    const auto row = source_.aboutRow(AboutField(i));
+    if (row.value[0]) fields_[fieldCount_++] = AboutField(i);
+  }
   refresh(true);
 }
 void AboutPanel::refresh(bool values) {
@@ -15,7 +20,7 @@ void AboutPanel::refresh(bool values) {
   if (scene_ == AboutScene::Exporting && status_.exportState != AboutExportState::Pending)
     scene_ = AboutScene::ExportResult;
   if (values || !rowsReady_) {
-    for (uint8_t i = 0; i < diagnosticCount(); ++i) rows_[i] = source_.aboutRow(AboutField(page_ * capacity_ + i));
+    for (uint8_t i = 0; i < diagnosticCount(); ++i) rows_[i] = source_.aboutRow(fields_[page_ * capacity_ + i]);
     rowsReady_ = true;
   }
 }

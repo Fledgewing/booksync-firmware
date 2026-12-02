@@ -12,13 +12,10 @@ HalDeviceInfo::Snapshot sampled;
 unsigned captures = 0, exports = 0;
 bool available = false, included = false;
 SupportInfo::Result exportResult = SupportInfo::Result::Saved;
-struct Source : Library {
+struct Source : AboutSource {
   AboutRuntime runtime;
   void enter() { runtime.enterAboutRuntime(); }
   bool work() { return runtime.workAboutRuntime(); }
-  Capabilities capabilities() const override { return {}; }
-  Snapshot snapshot() const override { return {}; }
-  CommandStatus submit(Intent) override { return CommandStatus::Unavailable; }
   AboutRow aboutRow(AboutField f) const override { return runtime.aboutRow(f); }
   AboutStatus aboutStatus() const override { return runtime.aboutStatus(); }
   bool requestAboutExport(bool book) override { return runtime.requestAboutExport(book); }
@@ -29,6 +26,10 @@ class AboutTest : public ::testing::Test {
     sampled = {};
     sampled.device = "Fixture reader";
     sampled.chip = "Fixture chip";
+    sampled.displayController = "Fixture display";
+    sampled.sdk = "Fixture SDK";
+    sampled.touch = sampled.frontlight = sampled.rtc = sampled.imu = HalDeviceInfo::Presence::Available;
+    sampled.flashBytes = 16 * 1024 * 1024;
     sampled.width = 480;
     sampled.height = 800;
     sampled.cores = 2;
@@ -84,8 +85,8 @@ TEST_F(AboutTest, SimulationAndMissingStorageRemainTruthfulAndBounded) {
   sampled.sdReady = false;
   Source source;
   source.enter();
-  EXPECT_STREQ(source.aboutRow(AboutField::Cpu).value.data(), "Not supported");
-  EXPECT_STREQ(source.aboutRow(AboutField::SdCapacity).value.data(), "Unavailable");
+  EXPECT_STREQ(source.aboutRow(AboutField::Cpu).value.data(), "");
+  EXPECT_STREQ(source.aboutRow(AboutField::SdCapacity).value.data(), "");
   EXPECT_STREQ(source.aboutRow(AboutField::SdTransport).value.data(), "Simulated");
   for (unsigned i = 0; i < unsigned(AboutField::Count); ++i) {
     const auto row = source.aboutRow(AboutField(i));
@@ -98,7 +99,7 @@ TEST_F(AboutTest, PagesReachEveryFieldAndBackCloses) {
   source.enter();
   AboutPanel panel(source);
   unsigned total = 0;
-  for (unsigned p = 0; p < AboutPanel::PageCount; ++p) {
+  for (unsigned p = 0; p < panel.pageCount(); ++p) {
     EXPECT_EQ(panel.page(), p);
     for (unsigned i = 0; i < panel.diagnosticCount(); ++i) EXPECT_EQ(unsigned(panel.row(i).field), total++);
     panel.activateAboutPanel(1);
@@ -106,7 +107,7 @@ TEST_F(AboutTest, PagesReachEveryFieldAndBackCloses) {
   EXPECT_EQ(total, unsigned(AboutField::Count));
   EXPECT_EQ(panel.page(), 0);
   panel.activateAboutPanel(0);
-  EXPECT_EQ(panel.page(), AboutPanel::PageCount - 1);
+  EXPECT_EQ(panel.page(), panel.pageCount() - 1);
   panel.back();
   EXPECT_FALSE(panel.live());
 }
@@ -189,7 +190,7 @@ TEST_F(AboutTest, ShortViewportPagesKeepEveryDiagnosticReachable) {
   }
   EXPECT_EQ(panel.page(), 0);
   panel.pageSize(3);
-  EXPECT_EQ(panel.pageCount(), AboutPanel::PageCount);
+  EXPECT_EQ(panel.pageCount(), SettingsListPage::pages(uint8_t(AboutField::Count), 3));
 }
 
 TEST_F(AboutTest, ClosedPanelCannotQueueSupportExport) {
@@ -203,4 +204,34 @@ TEST_F(AboutTest, ClosedPanelCannotQueueSupportExport) {
   panel.activateAboutPanel(1);
   EXPECT_FALSE(source.work());
   EXPECT_EQ(exports, 0u);
+}
+
+TEST_F(AboutTest, UnavailableFieldsAreOmittedButPhysicalX3KeepsRealMeasurements) {
+  sampled.simulated = true;
+  Source source;
+  source.enter();
+  AboutPanel panel(source);
+  panel.pageSize(16);
+  for (unsigned p = 0; p < panel.pageCount(); ++p) {
+    for (unsigned i = 0; i < panel.diagnosticCount(); ++i) {
+      EXPECT_NE(panel.row(i).value[0], 0);
+      EXPECT_NE(panel.row(i).field, AboutField::Cpu);
+      EXPECT_NE(panel.row(i).field, AboutField::Chip);
+    }
+    panel.activateAboutPanel(1);
+  }
+  sampled.simulated = false;
+  sampled.psramTotal = 0;
+  sampled.touch = sampled.frontlight = sampled.rtc = sampled.imu = HalDeviceInfo::Presence::Absent;
+  source.enter();
+  EXPECT_STREQ(source.aboutRow(AboutField::Cpu).value.data(), "2 cores / 240 MHz");
+  EXPECT_STREQ(source.aboutRow(AboutField::Chip).value.data(), "Fixture chip / 0");
+  EXPECT_EQ(source.aboutRow(AboutField::Psram).value[0], 0);
+  EXPECT_EQ(source.aboutRow(AboutField::Touch).value[0], 0);
+}
+TEST_F(AboutTest, CompactListCapacityUsesSafeSpaceAndClamps) {
+  EXPECT_EQ(SettingsListPage::fitSettingsRows(190, 600, 32, 16), 12);
+  EXPECT_EQ(SettingsListPage::fitSettingsRows(190, 260, 32, 16), 2);
+  EXPECT_EQ(SettingsListPage::fitSettingsRows(300, 200, 32, 16), 1);
+  EXPECT_EQ(SettingsListPage::fitSettingsRows(0, 900, 32, 16), 16);
 }

@@ -395,8 +395,10 @@ so none is added. Existing native Settings and web access remain supported.
 The final hub preserves existing indices 0–8, appends Screen calibration (9)
 and About (10), and uses 32px rows so every row and the retained S3 escape fit
 above the footer on X3, Pro and Classic. #128's Updates row follows at index 11
-when integrated; that branch is not edited here. About pages retain all 24
-native diagnostic fields, with one field per page in a short landscape viewport.
+when integrated; that branch is not edited here. About shares native diagnostic formatting and omits unavailable fields. It uses
+the compact Settings list rows/dividers and sizes pages from the safe viewport
+after reserving actions and the footer, including landscape. Physical X3
+chip/CPU data remain real; simulators omit these measurements in the HAL.
 Native calibration uses portrait and restores its caller's orientation on exit;
 owned native light leaves use the same bounded portrait kit and restore the caller.
 

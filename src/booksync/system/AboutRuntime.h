@@ -5,12 +5,12 @@
 #include "booksync/interface/About.h"
 namespace booksync {
 // Owned by the foreground About activity. No process-lifetime workspace.
-class AboutRuntime final {
+class AboutRuntime final : public AboutSource {
  public:
   void enterAboutRuntime();
-  AboutRow aboutRow(AboutField) const;
-  AboutStatus aboutStatus() const { return status_; }
-  bool requestAboutExport(bool includeBook);
+  AboutRow aboutRow(AboutField) const override;
+  AboutStatus aboutStatus() const override { return status_; }
+  bool requestAboutExport(bool includeBook) override;
   bool workAboutRuntime();
 
  private:

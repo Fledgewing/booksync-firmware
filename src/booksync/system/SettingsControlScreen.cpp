@@ -21,6 +21,7 @@
 #include "activities/Activity.h"
 #include "activities/settings/ClockSyncActivity.h"
 #include "booksync/ui/settings/DeviceControls.h"
+#include "booksync/ui/settings/SettingsList.h"
 #include "components/BookSyncPresentation.h"
 #include "components/UITheme.h"
 namespace booksync {
@@ -68,7 +69,7 @@ class SettingsControlActivity final : public Activity {
     return I18N.get(copy[unsigned(panel.scene())].title);
   }
   kit::Flow controlLayout() const {
-    return kit::flow(renderer, frame(), title(), body(), rows(), panel.scene() == Scene::Hub ? 32 : 62);
+    return kit::flow(renderer, frame(), title(), body(), rows(), panel.scene() == Scene::Hub ? SettingsListPage::RowPixels : 62);
   }
   int bodyTop() const { return controlLayout().bodyY; }
   int rowsTop() const { return controlLayout().rowsY; }
@@ -143,10 +144,12 @@ class SettingsControlActivity final : public Activity {
     }
     return panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ? frame().unit(96) : 0;
   }
-  int rowHeight() const { return frame().unit(panel.scene() == Scene::Hub ? 32 : 62); }
+  int rowHeight() const { return frame().unit(panel.scene() == Scene::Hub ? SettingsListPage::RowPixels : 62); }
   int actionTop() const { return controlLayout().actionsY + previewHeight() - (previewHeight() ? frame().unit(4) : 0); }
   Rect control(uint8_t index) const {
-    if (index < rows()) return frame().row(rowsTop() + index * rowHeight(), panel.scene() == Scene::Hub ? 32 : 62);
+    if (index < rows())
+      return frame().row(rowsTop() + index * rowHeight(),
+                         panel.scene() == Scene::Hub ? SettingsListPage::RowPixels : 62);
     // The preview owns the existing restore intent without adding a sixth row.
     if (panel.scene() == Scene::Calibration && index == 5)
       return Rect{frame().content().x, rowsTop() + rows() * rowHeight(), frame().content().width, previewHeight()};
