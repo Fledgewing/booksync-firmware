@@ -134,6 +134,7 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "booksync/system/RecoveryRuntime.h"
 #include "booksync/system/CardControlScreen.h"
 #include "booksync/system/LibrarySync.h"
+#include "booksync/system/ConnectionsRuntime.h"
 #include "booksync/system/SavedChangesRuntime.h"
 #include "booksync/system/RecoveryRuntime.h"
 #include "booksync/system/UpdateScreen.h"
@@ -2120,6 +2121,7 @@ void loop() {
   // returns before the foreground activity loop.
   booksync::networkAdmissionTick();
   booksync::workBatteryCapture();
+  booksync::connectionsTick();
   booksync::librarySyncTick();
   booksync::savedChangesTick(millis());
   if (activitySleepRequested) {

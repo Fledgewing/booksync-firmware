@@ -18,9 +18,6 @@ def ink_shape(panel, box):
     return {(x - x0, y - y0) for x, y in ink}
 
 def check_caption(directory, profile):
-    sample = 'books-caption.reference' if profile == 'simulator-X3' else 'books-caption-native.reference'
-    reference = read_panel(directory / sample)
-    expected = ink_shape(reference, (0, 0, 64, 17))
     if profile == 'simulator-X3':
         # New Lists tiles remain excluded; the scenario asserts no new-widget reads.
         assert (directory / 'new-widgets-off.pgm').is_file()

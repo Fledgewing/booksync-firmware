@@ -49,7 +49,11 @@ struct Http final : server::HttpPort {
       ++unexpected;
       return 400;
     }
-    if (route.find("/catalog/manifest") != route.npos || route.find("/catalog/books?") != route.npos) {
+    if (route == "/koreader/plugin/catalog/dashboard") {
+      // #125 asks for the same catalog's bounded browse totals. Model that
+      // neutral read without weakening the per-book sync/unexpected-call checks.
+      response = R"({"totalBooks":4,"browseCounts":{"authors":0,"series":0,"collections":0,"libraries":0,"smartScopes":0,"inProgress":4}})";
+    } else if (route.find("/catalog/manifest") != route.npos || route.find("/catalog/books?") != route.npos) {
       response = "{\"items\":[";
       for (unsigned i = 0; i < 4; ++i) {
         if (i) response += ',';
@@ -214,7 +218,8 @@ inline bool tick() {
     for (unsigned i = 0; i < 4; ++i) good = good && http->progress[i] == 1 && http->states[i] == 1;
     good = good && http->unexpected == 0 && GlobalReadingStats::load().completedBooks == 2;
     if (!good) {
-      LOG_ERR("BST", "Progress sync fixture failed before presentation");
+      LOG_ERR("BST", "Progress sync fixture failed before presentation: unexpected=%u completed=%lu",
+              http->unexpected, static_cast<unsigned long>(GlobalReadingStats::load().completedBooks));
       std::_Exit(3);
     }
     showCatalogScene(renderer, mappedInputManager, offlineLibrary());

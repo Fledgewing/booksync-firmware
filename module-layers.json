@@ -16462,6 +16462,7 @@
         "booksync/system/BatteryRuntime.h",
         "booksync/system/Bootstrap.h",
         "booksync/system/CardControlScreen.h",
+        "booksync/system/ConnectionsRuntime.h",
         "booksync/system/DustRuntime.h",
         "booksync/system/LibrarySync.h",
         "booksync/system/NetworkPhase.h",
@@ -16503,7 +16504,7 @@
         "util/UsbSleepWakeToken.h",
         "uzlib.h"
       ],
-      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access. F29 boot-only activation and synthetic hard-cut hook before native settings/reader fixture processing; no reader behavior or presentation change. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. FK registers four shared compact UI font families with retained international-script fallbacks; no navigation or reader behavior changes. Main-loop battery capture and final sleep observation use the declared system bridge, renderer exclusion and existing storage/network admission. C5 declared recovery system bridge captures scalar reset evidence, gates foreground local work, and selects temporary default Home/built-in fonts without writing saved values or security. C3 owned profiles enter the verified update bridge; the native scenario uses synthetic hardware with the real service and input path. Combined 0.12: reviewed union of feature lifecycle, progress/completion, About/sleep/trim and packet-memory dependencies.",
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access. F29 boot-only activation and synthetic hard-cut hook before native settings/reader fixture processing; no reader behavior or presentation change. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. FK registers four shared compact UI font families with retained international-script fallbacks; no navigation or reader behavior changes. Main-loop battery capture and final sleep observation use the declared system bridge, renderer exclusion and existing storage/network admission. C5 declared recovery system bridge captures scalar reset evidence, gates foreground local work, and selects temporary default Home/built-in fonts without writing saved values or security. C3 owned profiles enter the verified update bridge; the native scenario uses synthetic hardware with the real service and input path. Combined 0.12: reviewed union of feature lifecycle, progress/completion, About/sleep/trim and packet-memory dependencies. Preserve C1 main-loop initialization/work tick alongside #137 sync/completion work.",
       "role": "retained-runtime"
     },
     "src/network/AssetCompanionStore.cpp": {
