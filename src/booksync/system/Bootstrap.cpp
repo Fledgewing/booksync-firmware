@@ -2644,7 +2644,7 @@ class ShellActivity final : public Activity {
     formatStatsCount(card.value.value, number);
     // Keep the specimen's two-digit value column despite face advance differences.
     const int width = std::max(38 * unit / 108,
-        paintStatsNumber(31, r.x + 10, r.y + 31 * unit / 108, number, r.width * 2 / 3, unit));
+        paintStatsNumber(31, r.x + 10, r.y + 29 * unit / 108, number, r.width * 2 / 3, unit));
     std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_GOAL_TARGET_FORMAT), (unsigned long long)card.best.value);
     paintStatText(UI_10_FONT_ID, r.x + 16 + width, r.y + 41 * unit / 108, text, r.width - width - 26, 192 * unit / 108);
     widgets::StatsMark bar;
@@ -2677,7 +2677,7 @@ class ShellActivity final : public Activity {
     // Keep the specimen's 44px value slot even when the retained numeral
     // face is narrower. Longer values still advance the unit normally.
     const int numberWidth = std::max(44 * unit / 108,
-        paintStatsNumber(31, r.x + 10, r.y + positions.numberY, text, r.width * 2 / 3, unit));
+        paintStatsNumber(31, r.x + 10, r.y + positions.numberY - 5 * unit / 108, text, r.width * 2 / 3, unit));
     paintStatText(BOOKSYNC_VALUE_FONT_ID, r.x + 16 + numberWidth, r.y + positions.numberY + 15 * unit / 108,
                   tr(STR_HOME_STATS_LEFT), r.width - numberWidth - 26, 256 * unit / 108);
     if (detail->dateKnown && detail->month >= 1 && detail->month <= 12 && detail->day >= 1 && detail->day <= 31) {

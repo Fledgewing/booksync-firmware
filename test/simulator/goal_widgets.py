@@ -45,3 +45,19 @@ if profile != 'simulator-X3':
     data=(out/'stale.pgm').read_bytes().split(b'\n',3)[3]
     for y in (94,106):
         assert all(data[y*480+x]>128 for x in range(21,123)), 'Goal age needs clear ink gaps to heading and value'
+
+# Pinned main-specimen ink tops are49px (Goal) and47px (Forecast), with
+# their card at13px. Native cards start at70px. Check the actual enlarged
+# value ink, not the nominal font request, and retain stale age clearances.
+if profile != 'simulator-X3':
+    for scene in ('known', 'stale'):
+        data = (out / (scene + '.pgm')).read_bytes().split(b'\n', 3)[3]
+        for name, box, mockup_top in (
+            ('Goal', (22, 107, 56, 137), 49),
+            ('Forecast', (254, 100, 300, 137), 47),
+        ):
+            rows = [y for y in range(box[1], box[3])
+                    if any(data[y * 480 + x] < 128 for x in range(box[0], box[2]))]
+            assert rows and max(rows) - min(rows) + 1 >= 21, name + ' lost the31px bold value role'
+            expected_top = 70 + mockup_top - 13
+            assert abs(min(rows) - expected_top) <= 2, (name + ' value baseline differs from the specimen', min(rows), expected_top)

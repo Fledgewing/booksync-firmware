@@ -142,3 +142,10 @@ or modal shadow occurs in the twenty #125 audit3 findings.
 The audit called Streak's target 30px; the pinned c8c514c5 DOM computes
 `.bigline b` at 31px/700 for all three widgets. Use the source-of-truth 31px
 role for Streak too, and retain that computed-style evidence in the review.
+
+The first measured capture found the enlarged Forecast value still6px below
+its standalone specimen. The correction raises its native baseline5px (both
+standalone states and overview composition), and Goal2px while retaining the
+clear gap below its stale age. The Goal/Forecast simulator runner now measures
+actual value ink against the pinned mockup's card-relative tops, requires the
+larger value ink height, and keeps all existing unit/age/no-overlap checks.
