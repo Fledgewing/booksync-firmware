@@ -9610,8 +9610,14 @@ class SimulatorSmokeTest {
         LOG_INF("SMOKE", "Starting simulator smoke test");
         // General navigation fixtures start after optional setup/news. Dedicated
         // Recovery scenarios exercise those screens before this harness runs.
-        if (!booksync::simulator::acknowledgeRecoveryNoticesForFixture())
-          fail("Cannot acknowledge optional recovery notices for navigation fixture");
+        if (booksync::homeLibrary().recoveryNoticePending()) {
+          if (!booksync::simulator::acknowledgeRecoveryNoticesForFixture())
+            fail("Cannot acknowledge optional recovery notices for navigation fixture");
+          return;
+        }
+        // The existing Recovery activity retires on the next main-loop turn.
+        // Let its pending pop settle before queuing this fixture's reader.
+        if (activityManager.isCurrentActivityNamed("Recovery")) return;
         if (std::getenv("BOOKSYNC_NATIVE_WRITER_PROOF")) {
           // Exercise the quiet reader with a connected fake radio and legacy
           // account flags enabled. Socket I/O is independently audited/refused.
