@@ -127,8 +127,8 @@ About screens and hub appearances are intended to differ.
 The generator already strips unused keys in PlatformIO (`scripts/gen_i18n.py:1098`),
 but its regex scans raw source, including disabled preprocessor branches
 (`scripts/gen_i18n.py:233–267`). Gating without deleting native sources therefore
-will not itself remove their exclusive translation strings. The catalog remains 195,428 bytes in the generated flash report. Eight keys
-exclusive to these native source files retain at least 208 bytes (0.20 KiB) of
+will not itself remove their exclusive translation strings. The catalog remains 195,428 bytes in the generated flash report. Nine keys
+exclusive to these native source files retain at least 220 bytes (0.21 KiB) of
 unique English text, excluding offset metadata and guarded simulator references.
 This is a source-attribution lower bound, not a claimed linked-byte saving.
 Source filtering alone does not remove those references. Do not change the generator to address this in this task.
@@ -157,7 +157,8 @@ reader cache reset is needed.
 ## Coordinator capture refinement
 
 About uses the same compact 32px list rows and dividers as the Settings hub,
-with page capacity calculated from usable height after reserving actions and
+with the page counter in the existing section line above the title, and page
+capacity calculated from usable height after reserving actions and
 footer space. Unavailable or absent hardware rows are omitted; the captured
 snapshot is still bounded and stable for the activity lifetime. Native and
 BookSync About share `lib/DeviceInfo/AboutDiagnostics` formatting. Physical X3

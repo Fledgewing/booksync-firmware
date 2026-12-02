@@ -231,7 +231,7 @@ TEST_F(AboutTest, UnavailableFieldsAreOmittedButPhysicalX3KeepsRealMeasurements)
 }
 TEST_F(AboutTest, CompactListCapacityUsesSafeSpaceAndClamps) {
   EXPECT_EQ(SettingsListPage::fitSettingsRows(190, 600, 32, 16), 12);
-  EXPECT_EQ(SettingsListPage::fitSettingsRows(190, 260, 32, 16), 2);
+  EXPECT_EQ(SettingsListPage::fitSettingsRows(162, 272, 32, 16), 3);
   EXPECT_EQ(SettingsListPage::fitSettingsRows(300, 200, 32, 16), 1);
   EXPECT_EQ(SettingsListPage::fitSettingsRows(0, 900, 32, 16), 16);
 }

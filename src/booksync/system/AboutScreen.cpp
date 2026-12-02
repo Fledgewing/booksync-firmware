@@ -96,8 +96,7 @@ class AboutScreenActivity final : public Activity {
   [[gnu::cold, gnu::noinline]]
   uint8_t aboutCapacity() const {
     const auto f = frame();
-    std::snprintf(bodyText_, sizeof(bodyText_), tr(STR_HOME_PAGE_FORMAT), unsigned(1), unsigned(1));
-    const auto flow = kit::flow(renderer, f, tr(STR_ABOUT), bodyText_);
+    const auto flow = kit::flow(renderer, f, tr(STR_ABOUT), "");
     const int reserve = f.actions(0, 2, false).container.height + f.unit(64 + 22 + 22);
     const SettingsListPage list;
     return list.fitSettingsRows(flow.rowsY, f.footer().y - reserve, f.unit(SettingsListPage::RowPixels),
@@ -105,7 +104,7 @@ class AboutScreenActivity final : public Activity {
   }
   [[gnu::cold, gnu::noinline]]
   kit::Flow aboutLayout() const {
-    auto result = kit::flow(renderer, frame(), title(), body());
+    auto result = kit::flow(renderer, frame(), title(), panel_.scene() == AboutScene::Details ? "" : body());
     if (panel_.scene() == AboutScene::Details) {
       result.actionsY += panel_.diagnosticCount() * frame().unit(SettingsListPage::RowPixels);
       result.actionsY += frame().unit(22);
@@ -200,9 +199,11 @@ class AboutScreenActivity final : public Activity {
     for (uint8_t i = 0; i < count(); ++i) aboutTargets[i] = control(i);
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE));
-    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, tr(STR_ACCOUNT_READY));
+    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
+                 panel_.scene() == AboutScene::Details ? body() : tr(STR_ACCOUNT_READY));
     kit::paragraph(renderer, f, Rect{c.x, flow.titleY, c.width, f.unit(100)}, title(), kit::Type::Title);
-    kit::paragraph(renderer, f, Rect{c.x, flow.bodyY, c.width, flow.rowsY - flow.bodyY}, body());
+    if (panel_.scene() != AboutScene::Details)
+      kit::paragraph(renderer, f, Rect{c.x, flow.bodyY, c.width, flow.rowsY - flow.bodyY}, body());
     if (panel_.scene() == AboutScene::Confirm)
       kit::paragraph(renderer, f, Rect{c.x, flow.rowsY, c.width, flow.actionsY - flow.rowsY},
                      tr(STR_SUPPORT_EXCLUSIONS));
