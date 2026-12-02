@@ -226,3 +226,10 @@ calibration and expect 9/3/3/3; on uncalibrated Pro/Classic expect 9/7/3/7.
 On a calibrated device expect its saved values. Cancel should preserve them;
 Save and restart should retain edits. No cache reset is needed. No hardware was
 accessed during this audit.
+
+Controls capture completion regression: `python3 test/scripts/test_simulator_capture_completion.py`
+executes the actual smoke capture action with an accepted focus change still
+waiting to be drawn. The previous lock-only action is a failing negative control;
+a rejected completion must fail before writing a capture. The full command above
+also runs this check. `requestUpdateAndWait()` is called before taking RenderLock;
+there is no frame delay, retry, pixel tolerance or capture exception.

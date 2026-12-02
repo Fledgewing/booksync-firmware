@@ -93,6 +93,9 @@
 - Saved Wi-Fi joins allow the same 15-second association window as manual joins.
 
 - On PSRAM-equipped readers, Tailscale software packets and socket receive buffers preserve the internal RAM needed by Wi-Fi during Library refresh.
+
+- Simulator Controls captures wait for the current focus render before reading the framebuffer.
+
 - Preserve sleep charging-overlay regression coverage alongside BookSync's deferred sleep requests.
 - Sleep preview artwork keeps its small embedded captions crisp on solid backing instead of dithering through the lettering.
 

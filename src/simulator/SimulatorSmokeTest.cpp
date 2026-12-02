@@ -12254,6 +12254,10 @@ class SimulatorSmokeTest {
         break;
       }
       case ScriptActionType::CaptureMenuNavigation: {
+        // The lock excludes drawing but does not drain an already queued update.
+        // Complete the current focus render before reading its framebuffer.
+        if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered)
+          fail("Menu navigation capture render was rejected");
         RenderLock lock;
         captureStatusBarScreen(action.label);
         break;
