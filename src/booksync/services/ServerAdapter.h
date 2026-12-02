@@ -75,6 +75,9 @@ class ServerAdapter : public AuthAdapter {
   virtual void endSyncSession() {}
   virtual bool startCatalog(std::string_view) { return false; }
   virtual AuthError sessionError() const { return AuthError::Unavailable; }
+  virtual bool recoveredDownload(storage::ScopeView, const CatalogRow&, DownloadStatus&, uint8_t&) const {
+    return false;
+  }
   virtual bool resolveCopy(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) { return false; }
   virtual DownloadStatus acquire(Account&, const SyncWorkRequest&, const AcquisitionRequest&, AcquisitionObserver) {
     return {0, 1, 0, 0, DownloadState::Failed, DownloadError::Unavailable};

@@ -111,7 +111,7 @@ SyncCompletion poll(void*) {
     acquiring = false;
     acquisition.settled(acquisitionResult);
     RenderLock lock;
-    publishAcquisitionConnection(request.owner, !canceled.load() && acquisitionResult.error == DownloadError::None);
+    publishAcquisitionConnection(request.owner, !canceled.load() && HalSyncNetwork::connected());
     if (acquisitionResult.state == DownloadState::Complete && acquisitionResult.id) invalidateLocalCapture();
     return SyncCompletion::Unavailable;
   }

@@ -29,6 +29,7 @@ class CopyJobs {
   void cancel(uint64_t id, DeliveryTicket owner) { jobs_.cancel(id, owner); }
   bool resume(uint64_t id, DownloadSource& source, DeliveryTicket current) { return jobs_.resume(id, source, current); }
   void tick(DeliveryTicket current) { jobs_.tick(current); }
+  const DownloadSpec& selection() const { return jobs_.record_.spec; }
   bool firstAcquisition() const { return jobs_.record_.previous == storage::Revision{}; }
   bool busy() const { return jobs_.busy(); }
   DownloadStatus status(DeliveryTicket current) const { return jobs_.status(current); }

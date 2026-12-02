@@ -92,4 +92,20 @@ TEST(Acquisition, AdmissionErrorsRemainObservableEvenWithoutANativeJob) {
     EXPECT_EQ(result.error, error);
   }
 }
+TEST(Acquisition, RestoredJobsGetNewPublicHandlesAndRetainExactNativeResume) {
+  Acquisition port;
+  auto value = selection();
+  ASSERT_TRUE(port.restore(value, {72, 1, 42, 100, DownloadState::Paused}));
+  const auto id = port.status(value.book, value.owner).id;
+  EXPECT_NE(id, 0u);
+  value.action = AcquisitionAction::Resume;
+  value.job = id;
+  ASSERT_EQ(port.request(value), CommandStatus::Accepted);
+  ASSERT_TRUE(port.take(value));
+  EXPECT_EQ(value.job, 72u);
+  port.settled({72, 2, 100, 100, DownloadState::Complete});
+  value.owner.epoch++;
+  ASSERT_TRUE(port.restore(value, {72, 1, 100, 100, DownloadState::Paused}));
+  EXPECT_EQ(port.status(id, value.owner).id, 0u);
+}
 }  // namespace

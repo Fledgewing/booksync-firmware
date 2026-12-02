@@ -239,6 +239,47 @@ TEST_F(LiveAcquisitionTest, UnknownSizePublishesNoInventedTotal) {
   EXPECT_EQ(result.total, 3u);
   EXPECT_EQ(result.received, 3u);
 }
+TEST_F(LiveAcquisitionTest, MissingLinkedFileReacquiresTheSameCanonicalEditionAndPath) {
+  ASSERT_EQ(run().state, DownloadState::Complete);
+  ASSERT_TRUE(admission.finish());
+  storage::IndexRecord original;
+  ASSERT_TRUE(copies.resolve(scope.scopeTokens(), row, original));
+  ASSERT_TRUE(Storage.remove(original.path.data()));
+  ASSERT_TRUE(Storage.syncFilesystem());
+  ASSERT_EQ(admission.begin(TAILNET_JOB_CATALOG), AdmissionResult::Admitted);
+  ASSERT_EQ(run().state, DownloadState::Complete);
+  ASSERT_TRUE(admission.finish());
+  storage::IndexRecord again;
+  ASSERT_TRUE(copies.resolve(scope.scopeTokens(), row, again));
+  EXPECT_EQ(again.source, original.source);
+  EXPECT_EQ(again.path, original.path);
+  EXPECT_EQ(http.binaries, 2u);
+}
+TEST_F(LiveAcquisitionTest, RecoveredPausedJobIsPublishedAndExactStartResumesIt) {
+  auto failed = run({nullptr,
+                     [](void*, DownloadStatus status) {
+                       if (status.state == DownloadState::Linking) card.readOnly = true;
+                     },
+                     nullptr});
+  ASSERT_EQ(failed.state, DownloadState::Linking);
+  card.readOnly = false;
+  ASSERT_TRUE(admission.finish());
+  card.restart();
+  LiveCopies restored;
+  ASSERT_TRUE(restored.recover(request.owner));
+  DownloadStatus published;
+  uint8_t ordinal = 255;
+  ASSERT_TRUE(restored.recovered(scope.scopeTokens(), row, published, ordinal));
+  EXPECT_EQ(ordinal, 0);
+  EXPECT_EQ(published.state, DownloadState::Paused);
+  auto other = row;
+  std::strcpy(other.alias.data(), "8");
+  EXPECT_FALSE(restored.recovered(scope.scopeTokens(), other, published, ordinal));
+  ASSERT_EQ(admission.begin(TAILNET_JOB_CATALOG), AdmissionResult::Admitted);
+  const auto done = restored.acquire(adapter, http, login, request, selection, {});
+  EXPECT_EQ(done.state, DownloadState::Complete);
+  EXPECT_EQ(http.binaries, 1u);
+}
 }  // namespace
 namespace booksync {
 Admission& networkAdmission() { return admission; }

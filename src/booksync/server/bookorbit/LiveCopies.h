@@ -9,6 +9,7 @@ class LiveCopies final : public LiveCopyCoordinator {
  public:
   LiveCopies();
   bool recover(DeliveryTicket) override;
+  bool recovered(storage::ScopeView, const CatalogRow&, DownloadStatus&, uint8_t&) const override;
   bool resolve(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) override;
   DownloadStatus acquire(LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, const AcquisitionRequest&,
                          AcquisitionObserver) override;

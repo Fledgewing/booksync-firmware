@@ -64,6 +64,19 @@ void Acquisition::settled(DownloadStatus value) {
   mailbox_ = {};
   running_ = false;
 }
+bool Acquisition::restore(const AcquisitionRequest& value, DownloadStatus native) {
+  if (busy() || !native.id || !value.owner.owner || !value.owner.epoch || next_ == UINT64_MAX) return false;
+  if (same(value.owner) && request_.book == value.book && nativeId_ == native.id) return true;
+  request_ = value;
+  nativeId_ = native.id;
+  publicId_ = ++next_;
+  native.id = publicId_;
+  native.sequence = 1;
+  cached_ = native;
+  mailbox_ = {};
+  cancel_.store(false);
+  return true;
+}
 DownloadStatus Acquisition::status(BookKey book, DeliveryTicket owner) {
   if (!same(owner) || !(book == request_.book)) return {};
   adopt();

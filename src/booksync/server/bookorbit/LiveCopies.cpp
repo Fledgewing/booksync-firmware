@@ -217,6 +217,19 @@ bool LiveCopies::run(LiveAdapter& adapter, HttpPort& http, const HttpLogin& logi
   }
   return pass->permitted();
 }
+bool LiveCopies::recovered(storage::ScopeView scope, const CatalogRow& row, DownloadStatus& out,
+                           uint8_t& ordinal) const {
+  if (!ready_ || !networkAdmission().storageIdle() || !jobs_.firstAcquisition() || jobs_.scope() != scope ||
+      jobs_.selection().book != row.alias)
+    return false;
+  for (unsigned i = 0; i < row.fileCount && i < row.files.size(); ++i) {
+    if (row.files[i].alias != jobs_.selection().file) continue;
+    out = jobs_.status(owner_);
+    ordinal = i;
+    return out.id != 0;
+  }
+  return false;
+}
 bool LiveCopies::resolve(storage::ScopeView scope, const CatalogRow& row, storage::IndexRecord& out) {
   if (!networkAdmission().storageIdle()) return false;
   // Cold exact-book open lookup, not paint or a scan. Receipt/fingerprint
@@ -295,12 +308,12 @@ DownloadStatus LiveCopies::acquire(LiveAdapter& adapter, HttpPort& http, const H
     if (!selection.job || selection.job != id || !jobs_.resume(id, *download, owner_))
       return failed(DownloadError::Invalid);
   } else {
-    if (id && jobs_.status(owner_).state != DownloadState::Complete &&
-        jobs_.status(owner_).state != DownloadState::Canceled)
-      return failed(DownloadError::Busy);
-    if (id && jobs_.status(owner_).state == DownloadState::Complete && !jobs_.retireComplete(owner_))
+    if (id && jobs_.status(owner_).state == DownloadState::Complete) {
+      if (!jobs_.retireComplete(owner_)) return failed(DownloadError::StorageFailure);
+      id = 0;
+    }
+    if ((!id || jobs_.status(owner_).state == DownloadState::Missing) && !jobs_.recover(scope, owner_))
       return failed(DownloadError::StorageFailure);
-    if (!jobs_.recover(scope, owner_)) return failed(DownloadError::StorageFailure);
     auto projection = makeUniqueNoThrow<storage::ProjectionStore>(owner_.owner, owner_.epoch, scope);
     if (!projection) {
       LOG_ERR("BSA", "Acquisition projection unavailable");
@@ -309,6 +322,21 @@ DownloadStatus LiveCopies::acquire(LiveAdapter& adapter, HttpPort& http, const H
     if (!projection->recover() || !projection->read(selection.book, pass->row) ||
         selection.ordinal >= pass->row.fileCount || selection.ordinal >= pass->row.files.size())
       return failed(DownloadError::Invalid);
+    const auto& selectedFile = pass->row.files[selection.ordinal];
+    if (id && jobs_.status(owner_).state != DownloadState::Complete &&
+        jobs_.status(owner_).state != DownloadState::Canceled) {
+      const auto& retained = jobs_.selection();
+      if (retained.book != pass->row.alias || retained.file != selectedFile.alias ||
+          retained.version != selectedFile.version || retained.proof != selectedFile.digest)
+        return failed(DownloadError::Busy);
+      if (!jobs_.resume(id, *download, owner_)) return jobs_.status(owner_);
+      while (jobs_.busy()) {
+        if (observer.cancel && observer.cancel(observer.context)) jobs_.cancel(id, owner_);
+        jobs_.tick(owner_);
+        if (observer.publish) observer.publish(observer.context, jobs_.status(owner_));
+      }
+      return jobs_.status(owner_);
+    }
     // Existing exact linked copies are reused without another artifact. Reuse
     // the pass's 6 KiB scratch; receipt metadata is too large for the task stack.
     auto bindings = makeUniqueNoThrow<MatchBindings>(scope, copyAdmitted, nullptr);
@@ -319,6 +347,10 @@ DownloadStatus LiveCopies::acquire(LiveAdapter& adapter, HttpPort& http, const H
     if (!bindings->bind(pass->row, pass->local, pass->scratch.data(), pass->scratch.size()))
       return failed(DownloadError::StorageFailure);
     if (storage::valid(pass->local.source)) return {0, 1, 0, 0, DownloadState::Complete};
+    const auto retained = bindings->retained(pass->row, selectedFile.alias.data(), pass->spec, pass->scratch.data(),
+                                             pass->scratch.size());
+    if (retained != storage::MatchStatus::Missing && retained != storage::MatchStatus::Unique)
+      return failed(DownloadError::Invalid);
     bindings.reset();
     const auto& file = pass->row.files[selection.ordinal];
     if (std::strcmp(file.format.data(), "epub") ||
@@ -329,15 +361,17 @@ DownloadStatus LiveCopies::acquire(LiveAdapter& adapter, HttpPort& http, const H
     auto& spec = pass->spec;
     // UUIDs are independent entropy, never backend aliases/path/hash. The job
     // durably freezes them before any byte acquisition; retries retain them.
-    if (!request.entropy(spec.identity.book.bytes.data(), 16, request.context) ||
-        !request.entropy(spec.identity.edition.bytes.data(), 16, request.context) ||
-        spec.identity.book.bytes == spec.identity.edition.bytes)
-      return failed(DownloadError::Unavailable);
-    for (auto* uuid : {&spec.identity.book.bytes, &spec.identity.edition.bytes}) {
-      (*uuid)[6] = ((*uuid)[6] & 15) | 64;
-      (*uuid)[8] = ((*uuid)[8] & 63) | 128;
+    if (retained == storage::MatchStatus::Missing) {
+      if (!request.entropy(spec.identity.book.bytes.data(), 16, request.context) ||
+          !request.entropy(spec.identity.edition.bytes.data(), 16, request.context) ||
+          spec.identity.book.bytes == spec.identity.edition.bytes)
+        return failed(DownloadError::Unavailable);
+      for (auto* uuid : {&spec.identity.book.bytes, &spec.identity.edition.bytes}) {
+        (*uuid)[6] = ((*uuid)[6] & 15) | 64;
+        (*uuid)[8] = ((*uuid)[8] & 63) | 128;
+      }
+      if (spec.identity.book.bytes == spec.identity.edition.bytes) return failed(DownloadError::Unavailable);
     }
-    if (spec.identity.book.bytes == spec.identity.edition.bytes) return failed(DownloadError::Unavailable);
     std::memcpy(spec.server.data(), scope.server.data(), scope.server.size());
     std::memcpy(spec.account.data(), scope.account.data(), scope.account.size());
     spec.book = pass->row.alias;
@@ -354,7 +388,8 @@ DownloadStatus LiveCopies::acquire(LiveAdapter& adapter, HttpPort& http, const H
       edition[2 * i + 1] = digits[spec.identity.edition.bytes[i] & 15];
     }
     if (!Storage.exists("/Books") && !Storage.mkdir("/Books")) return failed(DownloadError::StorageFailure);
-    std::snprintf(spec.path.data(), spec.path.size(), "/Books/book-%s.epub", edition);
+    if (retained == storage::MatchStatus::Missing)
+      std::snprintf(spec.path.data(), spec.path.size(), "/Books/book-%s.epub", edition);
     id = jobs_.acquire(spec, *download, owner_);
     if (!id) return failed(DownloadError::Unavailable);
   }

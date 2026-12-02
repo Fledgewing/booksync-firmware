@@ -118,6 +118,38 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
   }
   return true;
 }
+storage::MatchStatus MatchBindings::retained(const CatalogRow& row, std::string_view file, DownloadSpec& out,
+                                             char* scratch, size_t capacity) {
+  if (!route(row.alias.data())) return storage::MatchStatus::Invalid;
+  storage::LifecycleJournal registry(paths(), {256 * 1024, 8});
+  if (registry.recover() != storage::JournalResult::Ok) return storage::MatchStatus::Invalid;
+  bool found = false;
+  uint64_t id = 0;
+  storage::JournalResult next;
+  while ((next = registry.next(scope_.server, scope_.account, id, id)) == storage::JournalResult::Ok) {
+    auto& entry = workspace_.entry;
+    auto& matched = workspace_.matched;
+    auto& opened = workspace_.opened;
+    if (registry.read(id, entry, scratch, capacity) != storage::JournalResult::Ok ||
+        !LifecycleMatch::decode(entry.checkpoint, matched) || !reader::Capture::decodeOpen(entry.payload, opened) ||
+        !opened.bound || opened.binding.scope != scope_ || matched.source != opened.binding.source)
+      return storage::MatchStatus::Invalid;
+    char alias[24];
+    std::snprintf(alias, sizeof(alias), "%llu", static_cast<unsigned long long>(matched.bookFileId));
+    if (file != alias) continue;
+    if (opened.path.size() >= out.path.size()) return storage::MatchStatus::Invalid;
+    if (found && (out.path.data() != opened.path || out.identity.book != matched.source.book ||
+                  out.identity.edition != matched.source.edition))
+      return storage::MatchStatus::Ambiguous;
+    out.path.fill(0);
+    std::memcpy(out.path.data(), opened.path.data(), opened.path.size());
+    out.identity = matched.source;
+    out.identity.revision = {};  // New bytes still require the existing verifier.
+    found = true;
+  }
+  if (next != storage::JournalResult::NotFound) return storage::MatchStatus::Invalid;
+  return found ? storage::MatchStatus::Unique : storage::MatchStatus::Missing;
+}
 bool MatchBindings::replaced(const DownloadSpec& spec, char* scratch, size_t capacity) {
   return link(spec, scratch, capacity, false);
 }

@@ -32,6 +32,7 @@ class Acquisition final {
   CommandStatus cancel(uint64_t, DeliveryTicket);
   bool take(AcquisitionRequest&);
   void settled(DownloadStatus);
+  bool restore(const AcquisitionRequest&, DownloadStatus);
   DownloadStatus status(BookKey, DeliveryTicket);
   DownloadStatus status(uint64_t, DeliveryTicket);
   AcquisitionObserver observer();

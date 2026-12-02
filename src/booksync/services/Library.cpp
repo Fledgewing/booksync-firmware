@@ -1371,6 +1371,18 @@ void workLocalLibrary() {
     choices.availability = Availability::Unavailable;
     if (selectedRemote() && state.remote->read(choices.key, work.row)) {
       choices.availability = Availability::Ready;
+      if (acquisition && !acquisition->busy() && state.savedStatsSource &&
+          acquisitionSelection(choices.key, work.request) &&
+          state.savedStatsSource->recoverSyncCopies(accountPresentation.ticket)) {
+        DownloadStatus recovered;
+        uint8_t ordinal = 0;
+        if (state.savedStatsSource->recoveredDownload({savedServer.data(), savedAccount.data()}, work.row, recovered,
+                                                      ordinal)) {
+          work.request.ordinal = ordinal;
+          work.request.action = AcquisitionAction::Start;
+          acquisition->restore(work.request, recovered);
+        }
+      }
       for (unsigned i = 0; i < work.row.fileCount && i < work.row.files.size(); ++i) {
         const auto& file = work.row.files[i];
         if (std::strcmp(file.format.data(), "epub") ||

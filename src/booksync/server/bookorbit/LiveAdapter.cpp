@@ -124,6 +124,10 @@ bool LiveAdapter::recoverSyncCopies(DeliveryTicket owner) {
   }
   return copies_->recover(owner);
 }
+bool LiveAdapter::recoveredDownload(storage::ScopeView scope, const CatalogRow& row, DownloadStatus& out,
+                                    uint8_t& ordinal) const {
+  return copies_ && copies_->recovered(scope, row, out, ordinal);
+}
 bool LiveAdapter::resolveCopy(storage::ScopeView scope, const CatalogRow& row, storage::IndexRecord& out) {
   return copies_ && copies_->resolve(scope, row, out);
 }
