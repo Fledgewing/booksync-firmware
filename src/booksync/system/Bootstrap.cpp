@@ -23,6 +23,7 @@
 #endif
 #include "ArtworkCache.h"
 #include "BatteryRuntime.h"
+#include "BookDetailScreen.h"
 #include "CatalogScreen.h"
 #include "DeviceRuntime.h"
 #include "LibrarySync.h"
@@ -4476,6 +4477,12 @@ class ShellActivity final : public Activity {
           if (widgets) widgets->enter(widgets->page().page);
           requestUpdate();
         });
+      return;
+    }
+    BookKey detailKey;
+    if (takeBookDetailRequest(detailKey)) {
+      auto screen = createBookDetailScreen(renderer, mappedInput, library, detailKey);
+      if (screen) startActivityForResult(std::move(screen), [this](const ActivityResult&) { requestUpdate(); });
       return;
     }
     std::string indexedPath;

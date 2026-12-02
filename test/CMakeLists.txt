@@ -378,3 +378,7 @@ add_subdirectory(host/sync_check)
 add_subdirectory(host/acquisition)
 add_subdirectory(host/book_status)
 add_subdirectory(host/book_removal)
+add_subdirectory(host/book_detail)
+
+add_test(NAME BookSyncDetailElementAudit
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_detail_elements.py)

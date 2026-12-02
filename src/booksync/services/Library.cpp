@@ -6,6 +6,7 @@
 #include <Logging.h>
 #include <Memory.h>
 
+#include <algorithm>
 #include <cstring>
 
 #include "BatteryWorker.h"
@@ -75,6 +76,7 @@ struct CachedCovers {
 };
 static_assert(sizeof(CachedCovers) <= 32 * 1024);
 uint64_t nextCachedCover = 0;
+uint64_t nextNativeOpen = 0;
 uint32_t coverNumber(const uint8_t* p, unsigned bytes) {
   uint32_t value = 0;
   for (unsigned i = 0; i < bytes; ++i) value |= uint32_t(p[i]) << (i * 8);
@@ -108,10 +110,24 @@ struct LocalRemovalState {
   BookRemovalResult published{};
   bool pending = false, retiring = false;
 };
+// Foreground workspace allocated once while detail is open. Worker scratch is
+// reused; the multi-KiB catalog record cannot live on the 4 KiB task stack.
+struct DetailWorkspace {
+  BookStatusAction statusAction = BookStatusAction::Set;
+  ReadingStatus desired = ReadingStatus::Unknown;
+  BookDetail published{};
+  DetailRequest pending{};
+  CatalogRow catalog{};
+  bool requested = false;
+};
+static_assert(sizeof(DetailWorkspace) <= 16 * 1024);
 struct LocalState {
   std::unique_ptr<LocalRemovalState> removal;
   std::unique_ptr<LocalStatusState> status;
   std::unique_ptr<AcquisitionWorkspace> acquisition;
+
+  std::unique_ptr<DetailWorkspace> detail;
+  NativeOpenResult openResult{};
 
   storage::Index index{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
                        "/.booksync/device.a",
@@ -763,6 +779,120 @@ class OfflineLibrary final : public Library {
     return acquisition && selectedRemote() ? acquisition->cancel(id, accountPresentation.ticket)
                                            : CommandStatus::Unavailable;
   }
+  std::array<char, 64> requestedDetailSeries{};
+  CommandStatus showCatalogSeries(std::array<char, 64> key) override {
+    if (!key[0] || key.back()) return CommandStatus::Unavailable;
+    requestedDetailSeries = key;
+    return CommandStatus::Accepted;
+  }
+  BookKey requestedDetail{};
+  bool detailPending = false;
+  CommandStatus showBookDetails(BookKey key) override {
+    if (!local) return CommandStatus::Unavailable;
+    auto& index = selectedRemote() ? local->remote->index() : local->index;
+    if (!index.ready() || key.provenance != index.provenance() || key.ordinal >= index.count())
+      return CommandStatus::Unavailable;
+    // Details owns foreground navigation now; an earlier list Open must not
+    // consume its late file-resolution result in the child activity.
+    local->resolveOpen = local->openReady = false;
+    local->openKey = {};
+    requestedDetail = key;
+    detailPending = true;
+    return CommandStatus::Accepted;
+  }
+  CommandStatus detailAction(DetailRequest request) override {
+    if (!local || !request.request || request.owner.owner != accountPresentation.ticket.owner ||
+        request.owner.epoch != accountPresentation.ticket.epoch)
+      return CommandStatus::Unavailable;
+    if (request.page > 1 || request.revision == UINT64_MAX) return CommandStatus::Unavailable;
+    if (request.action != DetailAction::Begin &&
+        (!local->detail || local->detail->published.request != request.request ||
+         !(local->detail->published.book.key == request.book) ||
+         local->detail->published.revision != request.revision ||
+         local->detail->pending.operation >= request.operation))
+      return CommandStatus::Unavailable;
+    if (request.action == DetailAction::Close || request.action == DetailAction::ReleaseUndo) {
+      retireLibraryStatus(request.owner, request.request);
+      retireLibraryRemoval(request.owner, request.request);
+      return CommandStatus::Accepted;
+    }
+    if (request.action == DetailAction::MarkRead || request.action == DetailAction::MarkUnread ||
+        request.action == DetailAction::Undo || request.action == DetailAction::Retry) {
+      auto& detail = *local->detail;
+      if (request.action == DetailAction::MarkRead || request.action == DetailAction::MarkUnread)
+        detail.statusAction = BookStatusAction::Set;
+      if (request.action == DetailAction::Undo) detail.statusAction = BookStatusAction::Undo;
+      if (request.action == DetailAction::MarkRead) detail.desired = ReadingStatus::Finished;
+      if (request.action == DetailAction::MarkUnread) detail.desired = ReadingStatus::Unread;
+      if (detail.desired == ReadingStatus::Unknown && request.action != DetailAction::Undo)
+        return CommandStatus::Unavailable;
+      BookStatusRequest intent{request.owner, request.book, request.request, request.operation,
+                               request.token, detail.statusAction, detail.desired};
+      const auto accepted = bookStatus(intent);
+      if (accepted != CommandStatus::Accepted) return accepted;
+    } else if (request.action == DetailAction::PreviewRemoval || request.action == DetailAction::Remove) {
+      const auto accepted = bookRemoval(
+          {request.owner, request.book, request.request, request.operation, request.token,
+           request.action == DetailAction::Remove ? BookRemovalAction::Remove : BookRemovalAction::Preview});
+      if (accepted != CommandStatus::Accepted) return accepted;
+    } else if (request.action != DetailAction::Begin && request.action != DetailAction::Metadata)
+      return CommandStatus::Unsupported;
+    if (!local->detail) local->detail = makeUniqueNoThrow<DetailWorkspace>();
+    if (!local->detail) {
+      LOG_ERR("BSD", "Cannot allocate bounded book detail workspace (%u bytes)", unsigned(sizeof(DetailWorkspace)));
+      return CommandStatus::Unavailable;
+    }
+    local->detail->pending = request;
+    local->detail->requested = true;
+    return CommandStatus::Accepted;
+  }
+  DetailCore detailCore() const override {
+    return detailValue() ? static_cast<const DetailCore&>(*detailValue()) : DetailCore{};
+  }
+  BookRow detailBookRow() const override { return detailValue() ? detailValue()->book : BookRow{}; }
+  DetailFile detailFile(uint8_t i) const override {
+    return detailValue() && i < 4 ? detailValue()->files[i] : DetailFile{};
+  }
+  DetailTextSlice detailText(DetailTextField field, uint8_t part) const override {
+    DetailTextSlice out;
+    if (!detailValue()) return out;
+    const auto& v = *detailValue();
+    const char* data = nullptr;
+    unsigned size = 0;
+    switch (field) {
+      case DetailTextField::Author:
+        data = v.author.data();
+        size = v.author.size();
+        break;
+      case DetailTextField::Series:
+        data = v.series.data();
+        size = v.series.size();
+        break;
+      case DetailTextField::SeriesKey:
+        data = v.seriesKey.data();
+        size = v.seriesKey.size();
+        break;
+      case DetailTextField::Sequence:
+        data = v.sequence.data();
+        size = v.sequence.size();
+        break;
+      case DetailTextField::Description:
+        data = v.description.data();
+        size = v.description.size();
+        break;
+    }
+    for (unsigned i = 0; i < out.text.size() && part * 128u + i < size; ++i) out.text[i] = data[part * 128u + i];
+    return out;
+  }
+  const BookDetail* detailValue() const { return local && local->detail ? &local->detail->published : nullptr; }
+  void retireBookDetail(uint64_t request) override {
+    if (local && local->detail && local->detail->pending.request == request) {
+      retireLibraryStatus(local->detail->pending.owner, request);
+      retireLibraryRemoval(local->detail->pending.owner, request);
+      local->detail.reset();
+      local->acquisition.reset();  // Cold row/choice codecs retire before reader parsing.
+    }
+  }
   CatalogRoute requestedCatalog{};
   bool catalogPending = false;
   CommandStatus browseCatalog(CatalogRoute route) override {
@@ -838,6 +968,7 @@ class OfflineLibrary final : public Library {
   void retireOpen(BookKey key) override {
     if (!local || !(local->openKey == key)) return;
     local->resolveOpen = local->openReady = false;
+    local->openResult = {};
   }
   void readStatsWidgets(StatsWidgetBatch& out) const override {
     if (local && local->stats && accountPresentation.ticket.epoch <= UINT32_MAX) {
@@ -861,11 +992,14 @@ class OfflineLibrary final : public Library {
     auto& index = selectedRemote() ? local->remote->index() : local->index;
     if (!index.ready() || key.provenance != index.provenance() || key.ordinal >= index.count())
       return CommandStatus::Unavailable;
+    if (nextNativeOpen == UINT64_MAX) return CommandStatus::Unavailable;
+    local->openResult = {key, accountPresentation.ticket, ++nextNativeOpen, NativeOpenState::Pending};
     local->openKey = key;
     local->resolveOpen = true;
     local->openReady = false;
     return CommandStatus::Accepted;
   }
+  NativeOpenResult nativeOpenResult() const override { return local ? local->openResult : NativeOpenResult{}; }
   HomePage homePage() const override { return local ? local->page : HomePage{}; }
   bool requestHomePage(uint8_t page) override {
     if (!local) return false;
@@ -1188,6 +1322,27 @@ void publishHomeBook(bool available, const char* title) {
   }
   shellLibrary().available = available;
   shellLibrary().openRequested = false;
+}
+bool takeDetailSeriesRequest(std::array<char, 64>& key) {
+  if (!shellLibrary().requestedDetailSeries[0]) return false;
+  key = shellLibrary().requestedDetailSeries;
+  shellLibrary().requestedDetailSeries.fill(0);
+  return true;
+}
+void publishIndexedOpenResult(NativeOpenResult result) {
+  if (!local || !result.sequence || local->openResult.sequence != result.sequence ||
+      !(local->openResult.book == result.book) || result.owner.owner != accountPresentation.ticket.owner ||
+      result.owner.epoch != accountPresentation.ticket.epoch || local->openResult.state != NativeOpenState::Resolved)
+    return;
+  if (result.state == NativeOpenState::Opened || result.state == NativeOpenState::Missing ||
+      result.state == NativeOpenState::Failed)
+    local->openResult = result;
+}
+bool takeBookDetailRequest(BookKey& key) {
+  if (!shellLibrary().detailPending) return false;
+  shellLibrary().detailPending = false;
+  key = shellLibrary().requestedDetail;
+  return true;
 }
 bool takeCatalogBrowseRequest(CatalogRoute& route) {
   if (!shellLibrary().catalogPending) return false;
@@ -1580,6 +1735,7 @@ void workLocalLibrary() {
     const bool indexed = index.read(state.openKey, state.openRecord);
     if (indexed && !state.openRecord.path[0] && selectedRemote()) resolveSavedCopy(state.openKey, state.openRecord);
     state.openReady = indexed && state.openRecord.path[0] && Storage.exists(state.openRecord.path.data());
+    state.openResult.state = state.openReady ? NativeOpenState::Resolved : NativeOpenState::Missing;
     if (!state.openReady) {
       LOG_ERR("BSI", "Indexed file unavailable; scheduling bounded device-index refresh");
       state.model.invalidate(Invalidation::Files);
@@ -1587,6 +1743,151 @@ void workLocalLibrary() {
       if (state.query) {
         state.query->worker.invalidate();
         state.queryChanged = true;
+      }
+    }
+  }
+  if (state.detail && state.detail->requested && !(state.status && state.status->pending) &&
+      !(state.removal && state.removal->pending)) {
+    auto& workspace = *state.detail;
+    workspace.requested = false;
+    auto& out = workspace.published;
+    out = {};
+    const auto& request = workspace.pending;
+    out.request = request.request;
+    out.owner = request.owner;
+    out.revision = request.revision + 1;
+    out.pages = 2;
+    out.page = request.page;
+    out.operation = request.operation;
+    out.book.key = request.book;
+    auto& index = selectedRemote() ? state.remote->index() : state.index;
+    if (request.owner.owner != accountPresentation.ticket.owner ||
+        request.owner.epoch != accountPresentation.ticket.epoch || !index.summary(request.book, out.book) ||
+        !index.read(request.book, state.openRecord)) {
+      LOG_ERR("BSD", "Detail book is unavailable or retired");
+      out.availability = Availability::Unavailable;
+    } else {
+      out.availability = Availability::Ready;
+      if (!state.openRecord.path[0] && selectedRemote() && bookWriterIdle())
+        resolveSavedCopy(request.book, state.openRecord);
+      out.canOpen = state.openRecord.path[0] && Storage.exists(state.openRecord.path.data());
+      out.canRemove = out.canOpen;
+      out.online = selectedRemote() && savedCatalogOnline;
+      out.canDownload = selectedRemote() && state.savedStatsSource && state.savedStatsSource->capabilities().delivery;
+      out.scene = out.page     ? DetailScene::Metadata
+                  : out.online ? (out.canOpen ? DetailScene::Local : DetailScene::Remote)
+                               : (out.canOpen ? DetailScene::Offline : DetailScene::OfflineRemote);
+      if (selectedRemote() && savedLastCheckUtc && currentClock.hasDateTime() &&
+          uint64_t(currentClock.utcSeconds) >= savedLastCheckUtc) {
+        out.savedAgeKnown = true;
+        out.savedAgeDays = std::min<uint64_t>(65535, (uint64_t(currentClock.utcSeconds) - savedLastCheckUtc) / 86400);
+      }
+      out.progressKnown = out.book.readingKnown && out.book.pages;
+      if (out.progressKnown) out.percent = std::min<uint64_t>(100, uint64_t(out.book.page) * 100 / out.book.pages);
+      if (selectedRemote() && state.remote->read(request.book, workspace.catalog)) {
+        const auto& row = workspace.catalog;
+        if (row.authorCount) out.author = row.authors[0];
+        out.series = row.series;
+        out.sequence = row.sequence;
+        out.seriesKey = row.seriesAlias;
+        // Basic metadata is saved offline. Detail URL is never description.
+        ReadingStatus saved = ReadingStatus::Unknown;
+        if (bookWriterIdle()) savedBookStatus(row, saved);
+        switch (row.reading) {
+          case CatalogReading::Unstarted:
+            out.status = QueryShow::Unread;
+            break;
+          case CatalogReading::InProgress:
+            out.status = QueryShow::Reading;
+            break;
+          case CatalogReading::Finished:
+            out.status = QueryShow::Finished;
+            break;
+          case CatalogReading::WantToRead:
+            out.status = QueryShow::WantToRead;
+            break;
+          case CatalogReading::Rereading:
+            out.status = QueryShow::Rereading;
+            break;
+          case CatalogReading::OnHold:
+            out.status = QueryShow::OnHold;
+            break;
+          case CatalogReading::Abandoned:
+            out.status = QueryShow::Abandoned;
+            break;
+          default:
+            out.status = QueryShow::Unknown;
+            break;
+        }
+        switch (saved) {
+          case ReadingStatus::Unread:
+            out.status = QueryShow::Unread;
+            break;
+          case ReadingStatus::Reading:
+            out.status = QueryShow::Reading;
+            break;
+          case ReadingStatus::Finished:
+            out.status = QueryShow::Finished;
+            break;
+          case ReadingStatus::OnHold:
+            out.status = QueryShow::OnHold;
+            break;
+          case ReadingStatus::Abandoned:
+            out.status = QueryShow::Abandoned;
+            break;
+          case ReadingStatus::Rereading:
+            out.status = QueryShow::Rereading;
+            break;
+          case ReadingStatus::WantToRead:
+            out.status = QueryShow::WantToRead;
+            break;
+          default:
+            break;
+        }
+        out.canStatus = state.savedStatsSource && state.savedStatsSource->capabilities().bookStatus &&
+                        out.status != QueryShow::Unknown;
+        if (row.fractionKnown) {
+          out.progressKnown = true;
+          out.percent = std::min(100.0, std::max(0.0, row.fraction * 100));
+        }
+      }
+    }
+    if (out.availability == Availability::Ready && state.status &&
+        (request.action == DetailAction::MarkRead || request.action == DetailAction::MarkUnread ||
+         request.action == DetailAction::Undo || request.action == DetailAction::Retry)) {
+      const auto result = state.status->published;
+      if (result.foreground == request.request && result.operation == request.operation &&
+          result.book == request.book && result.owner.owner == request.owner.owner &&
+          result.owner.epoch == request.owner.epoch) {
+        out.token = result.token;
+        out.canUndo = result.canUndo;
+        if (result.outcome == BookStatusOutcome::Saved)
+          out.scene = DetailScene::Status;
+        else if (result.outcome == BookStatusOutcome::Undone)
+          out.scene = out.online ? (out.canOpen ? DetailScene::Local : DetailScene::Remote)
+                                 : (out.canOpen ? DetailScene::Offline : DetailScene::OfflineRemote);
+        else if (result.outcome == BookStatusOutcome::Stale)
+          out.scene = DetailScene::UndoStale;
+        else
+          out.scene = DetailScene::StatusError;
+      }
+    }
+    if (out.availability == Availability::Ready && state.removal &&
+        (request.action == DetailAction::PreviewRemoval || request.action == DetailAction::Remove)) {
+      const auto result = state.removal->published;
+      if (result.foreground == request.request && result.operation == request.operation &&
+          result.book == request.book && result.owner.owner == request.owner.owner &&
+          result.owner.epoch == request.owner.epoch) {
+        out.token = result.token;
+        if (result.outcome == BookRemovalOutcome::Ready)
+          out.scene = DetailScene::Remove;
+        else if (result.outcome == BookRemovalOutcome::Removed) {
+          out.scene = DetailScene::Removed;
+          out.canOpen = out.canRemove = false;
+        } else if (result.outcome == BookRemovalOutcome::Blocked || result.outcome == BookRemovalOutcome::Stale)
+          out.scene = DetailScene::RemoveBlocked;
+        else
+          out.scene = DetailScene::RemoveError;
       }
     }
   }

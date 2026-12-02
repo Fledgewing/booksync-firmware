@@ -13,6 +13,7 @@
 #include <cstdlib>
 
 #include "AccountScreen.h"
+#include "BookDetailScreen.h"
 #include "SeriesScreen.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
@@ -1156,10 +1157,10 @@ class CatalogActivity final : public Activity {
           catalog_->catalogSeries(catalog_->catalogFocus());
         else
           catalog_->catalogDetails(catalog_->catalogFocus());
-        requestUpdate();
-        return;
-      }
-      if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+        // Consume this navigation below in the same loop, before its caller
+        // can be retired by a later Back/account change.
+        update = true;
+      } else if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
         catalog_->backCatalog();
         update = true;
       } else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down))) {
@@ -1226,6 +1227,17 @@ class CatalogActivity final : public Activity {
     }
     if (takeCatalogAccountRequest()) {
       showServiceChoice(renderer, mappedInput, library_);
+      return;
+    }
+    BookKey detailKey;
+    if (takeBookDetailRequest(detailKey)) {
+      auto screen = createBookDetailScreen(renderer, mappedInput, library_, detailKey);
+      if (screen) startActivityForResult(std::move(screen), [this](const ActivityResult&) { requestUpdate(); });
+      return;
+    }
+    std::array<char, 64> detailSeriesKey{};
+    if (takeDetailSeriesRequest(detailSeriesKey)) {
+      showSeries(renderer, mappedInput, library_, detailSeriesKey.data());
       return;
     }
     std::string path;

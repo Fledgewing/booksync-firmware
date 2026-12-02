@@ -9,6 +9,7 @@
 #include "booksync/interface/BatteryWidget.h"
 #include "booksync/interface/BookRemoval.h"
 #include "booksync/interface/BookStatus.h"
+#include "booksync/interface/BookDetail.h"
 #include "booksync/interface/Buddy.h"
 #include "booksync/interface/CatalogView.h"
 #include "booksync/interface/Clock.h"
@@ -19,6 +20,7 @@
 #include "booksync/interface/Dust.h"
 #include "booksync/interface/HomeLayout.h"
 #include "booksync/interface/LayoutEdit.h"
+#include "booksync/interface/NativeOpen.h"
 #include "booksync/interface/NextStop.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/interface/Queries.h"
@@ -132,10 +134,19 @@ class Library {
   virtual void readDownloadChoices(BookKey, DownloadChoices& out) const { out = {}; }
   virtual DownloadStatus bookDownloadStatus(BookKey) const { return {}; }
   virtual CommandStatus connectForDownload(BookKey) { return CommandStatus::Unavailable; }
+  // Foreground-owned bounded detail page. Requests queue worker work; reads are cached.
+  virtual CommandStatus detailAction(DetailRequest) { return CommandStatus::Unsupported; }
+  virtual DetailCore detailCore() const { return {}; }
+  virtual BookRow detailBookRow() const { return {}; }
+  virtual DetailTextSlice detailText(DetailTextField, uint8_t) const { return {}; }
+  virtual DetailFile detailFile(uint8_t) const { return {}; }
+  // Retire auto-open eligibility and held Undo; durable transfers may continue.
+  virtual void retireBookDetail(uint64_t) {}
   virtual CommandStatus showBookDetails(BookKey) { return CommandStatus::Unavailable; }
   virtual CommandStatus showCatalogSeries(std::array<char, 64>) { return CommandStatus::Unavailable; }
   virtual CommandStatus showCatalogFilter() { return CommandStatus::Unavailable; }
   virtual CommandStatus showDownloadAccount() { return submit(Intent::OpenAccount); }
+  virtual NativeOpenResult nativeOpenResult() const { return {}; }
   virtual CommandStatus open(BookKey) { return CommandStatus::Unavailable; }
   virtual LibraryWindow window() const { return {}; }
   virtual void readWindow(LibraryWindow& out) const { out = window(); }
