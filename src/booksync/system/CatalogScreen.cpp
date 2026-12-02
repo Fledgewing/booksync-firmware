@@ -646,7 +646,7 @@ class CatalogActivity final : public Activity {
         }
       }
 #endif
-      const int labelWidth = renderer.getTextWidth(kit::font(kit::Type::Label), all, EpdFontFamily::BOLD);
+      const int labelWidth = renderer.getTextWidth(kit::font(kit::Type::Label), all, EpdFontFamily::BOLD) + 1;
       const int allWidth = std::max(f.unit(82), labelWidth);
       const Rect title{header.x, header.y, header.width - allWidth - f.unit(8), header.height};
       const Rect allBox{header.x + header.width - allWidth, header.y, allWidth, header.height};
@@ -658,7 +658,7 @@ class CatalogActivity final : public Activity {
                                  allBox.height + f.unit(8), 2, f.textDevice ? 0 : f.unit(8), true);
       kit::text(renderer, f, title, entry.missing ? tr(STR_CATALOG_NO_SERIES) : entry.label.data(), kit::Type::Label);
       kit::text(renderer, f, Rect{allBox.x + allBox.width - labelWidth, allBox.y, labelWidth, allBox.height}, all,
-                kit::Type::Label);
+                kit::Type::Label, false, true, true);
       hit(title, group, 2);
       hit(allBox, group, 4);
       int previewTop = header.y + header.height + f.unit(4);
