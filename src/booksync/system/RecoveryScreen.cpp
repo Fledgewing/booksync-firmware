@@ -260,16 +260,21 @@ class RecoveryActivity final : public Activity {
 };
 static_assert(sizeof(RecoveryActivity) <= 512);
 }  // namespace
-void showRecovery(GfxRenderer& renderer, MappedInputManager& input, Library& library, RecoveryScene scene) {
-  if (activityManager.isReaderActivity() || activityManager.requiresExclusiveStorageLoop()) return;
+std::unique_ptr<Activity> createRecoveryScreen(GfxRenderer& renderer, MappedInputManager& input, Library& library,
+                                               RecoveryScene scene) {
+  if (activityManager.isReaderActivity() || activityManager.requiresExclusiveStorageLoop()) return nullptr;
   // ActivityManager owns <=512 bytes for this foreground screen. Its lifetime spans
   // loops; stack storage cannot outlive this navigation call. No payload/task/FB.
   auto screen = makeUniqueNoThrow<RecoveryActivity>(renderer, input, library, scene);
   if (!screen) {
     LOG_ERR("BSR", "Cannot allocate recovery screen");
-    return;
+    return nullptr;
   }
-  activityManager.pushActivity(std::move(screen));
+  return screen;
+}
+void showRecovery(GfxRenderer& renderer, MappedInputManager& input, Library& library, RecoveryScene scene) {
+  auto screen = createRecoveryScreen(renderer, input, library, scene);
+  if (screen) activityManager.pushActivity(std::move(screen));
 }
 #ifdef SIMULATOR
 bool recoveryControlCenter(uint8_t index, int& x, int& y) {

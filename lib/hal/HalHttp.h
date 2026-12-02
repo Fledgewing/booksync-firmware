@@ -28,82 +28,7 @@ class HalHttp final {
   ~HalHttp() { reset(); }
   int open(const std::string& url, const char* method, std::string_view payload, const HalHttpHeader* headers,
            size_t count, const char* spool, size_t maximum, Permitted permitted, const char* trustedRoots,
-           HalHttpUpload upload = {}, uint16_t timeoutMs = 15000) {
-    close();
-    requestStarted_ = false;
-    if (!permitted || !permitted() || !spool || !maximum || maximum > 512ull * 1024 * 1024 || count > 8) return 0;
-    if (upload.size > 4 * 1024 * 1024 || bool(upload.size) != bool(upload.read) || (upload.read && !payload.empty()))
-      return 0;
-    const bool secure = url.rfind("https://", 0) == 0;
-    if ((!secure && url.rfind("http://", 0) != 0) || (secure && (!trustedRoots || !*trustedRoots))) {
-      LOG_ERR("HTTP", "Verified transport trust unavailable");
-      return 0;
-    }
-    if (!http_) {
-      // <=2 KiB SDK control object, too large for the task stack. Reused for all
-      // requests in this worker session; reset releases it before reading.
-      static_assert(sizeof(freeink::SecureHttpClient) <= 2048);
-      http_ = makeUniqueNoThrow<freeink::SecureHttpClient>();
-      if (!http_) {
-        LOG_ERR("HTTP", "Cannot allocate bounded HTTP session");
-        return 0;
-      }
-    }
-    permitted_ = permitted;
-    if (!http_->begin(url)) {
-      LOG_ERR("HTTP", "Rejected request origin");
-      return 0;
-    }
-    http_->setTimeout(timeoutMs);
-    http_->setFollowRedirects(0);
-    http_->setReuse(false);
-    http_->setCACert(trustedRoots);
-    http_->setUserAgent("BookSync");
-    for (size_t i = 0; i < count; ++i) http_->addHeader(std::string(headers[i].name), std::string(headers[i].value));
-    body_ = Storage.open(spool, O_WRONLY | O_CREAT | O_TRUNC);
-    if (!body_) {
-      LOG_ERR("HTTP", "Cannot create response spool");
-      close();
-      return 0;
-    }
-    size_t bytes = 0;
-    bool written = true;
-    const auto receive = [&](const uint8_t* data, size_t size) {
-      if (!permitted() || size > maximum - bytes) return false;
-      if (body_.write(data, size) != size) {
-        written = false;
-        return false;
-      }
-      bytes += size;
-      return true;
-    };
-    const auto abort = [permitted] { return !permitted(); };
-    requestStarted_ = true;  // Conservative: the SDK may have sent bytes even on failure.
-    const auto status = upload.read
-                            ? http_->sendRequestStream(method, upload.size, upload.read, upload.context, receive, abort)
-                            : http_->sendRequest(method, reinterpret_cast<const uint8_t*>(payload.data()),
-                                                 payload.size(), receive, abort);
-    complete_ = written && http_->responseComplete() && !http_->callbackAborted() && !http_->aborted();
-    if (!body_.close()) {
-      LOG_ERR("HTTP", "Response spool close failed");
-      complete_ = false;
-    }
-    http_->end();
-    http_->begin("");  // Release SDK-owned private header references.
-    status_ = complete_ ? status : 0;
-    size_ = bytes;
-    if (complete_) {
-      body_ = Storage.open(spool, O_RDONLY);
-      if (!body_) {
-        LOG_ERR("HTTP", "Cannot reopen complete response spool");
-        complete_ = false;
-        status_ = 0;
-      }
-    } else {
-      LOG_ERR("HTTP", "Response incomplete; no body cursor published");
-    }
-    return status_;
-  }
+           HalHttpUpload upload = {}, HalHttpOptions options = {});
   // Small sensitive replies stay in caller-owned RAM. No response spool is
   // created; both data and cancellation contexts are borrowed until return.
   int exchangeMemory(const std::string& url, const char* method, const HalHttpHeader* headers, size_t count,
@@ -176,3 +101,8 @@ class HalHttp final {
   bool complete_ = false, requestStarted_ = false;
   size_t read_ = 0, size_ = 0;
 };
+
+#if !defined(HAL_HTTP_OUT_OF_LINE) && (defined(SIMULATOR) || !defined(ARDUINO))
+#define HAL_HTTP_BODY_ATTR inline
+#include "HalHttpOpen.h"
+#endif

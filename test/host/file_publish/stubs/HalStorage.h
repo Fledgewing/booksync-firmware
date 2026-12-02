@@ -124,6 +124,8 @@ class HalStorage {
   uint64_t usedBytes() const { return UINT64_MAX; }
 
   bool ready() const { return card.present; }
+  uint64_t totalBytes() const { return card.present ? 16 * 1024 * 1024 : 0; }
+  uint64_t usedBytes() const { return 0; }
   bool mkdir(const char*) { return true; }
   bool ensureDirectoryExists(const char* path) {
     return card.event(std::string("mkdir:") + path) && !card.readOnly && !card.full;

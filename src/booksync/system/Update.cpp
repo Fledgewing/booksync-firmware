@@ -41,17 +41,34 @@ Result Update::install(const Feed::Release& release, version::Identity installed
   Image image;
   if (!ports_.lockImage(ports_.context, false, image)) return reject(Result::Incomplete);
   Unlock unlock{ports_};
-  const auto fit = fits(image);
-  if (fit != Result::Started) return reject(fit);
-  if (image.size != release.firmwareSize) return reject(Result::Incomplete);
-  // F32 installation is fail closed even during F30's non-enforcing rollout.
-  // Root/signature/hash failures never become an install authorization.
-  if (update_signature::checkStaged(device_.root, update_signature::kMinSerial, release.tagName, release.firmwareUrl,
-                                    release.firmwareSha256,
-                                    release.firmwareSigned ? release.firmwareSignature : nullptr, device_.stem,
-                                    image.digest, image.size, release.firmwareSize) != update_signature::Result::Ok)
-    return reject(Result::Trust);
+  const auto checked = validate(image, release);
+  if (checked != Result::Started) return reject(checked);
   return execute(image, false);
+}
+Result Update::inspect(const Feed::Release& release, version::Identity installed, update_pick::Channel channel) {
+  if (active_) return reject(Result::Busy);
+  if (!update_pick::eligible(release, channel) || !update_pick::newer(release, installed))
+    return reject(Result::Version);
+  const auto permission = ready();
+  if (permission != Result::Started) return reject(permission);
+  Image image;
+  if (!ports_.lockImage(ports_.context, false, image)) return reject(Result::Incomplete);
+  Unlock unlock{ports_};
+  const auto checked = validate(image, release);
+  return checked == Result::Started ? ready() : reject(checked);
+}
+Result Update::validate(const Image& image, const Feed::Release& release) const {
+  const auto fit = fits(image);
+  if (fit != Result::Started) return fit;
+  if (image.size != release.firmwareSize) return Result::Incomplete;
+  // Root/signature/hash failures never become install authorization, including
+  // during F30's non-enforcing rollout. Filenames are not trust evidence.
+  const auto trust = update_signature::checkStaged(device_.root, update_signature::kMinSerial, release.tagName,
+                                                   release.firmwareUrl, release.firmwareSha256,
+                                                   release.firmwareSigned ? release.firmwareSignature : nullptr,
+                                                   device_.stem, image.digest, image.size, release.firmwareSize);
+  if (trust == update_signature::Result::NoRoot) return Result::Root;
+  return trust == update_signature::Result::Ok ? Result::Started : Result::Trust;
 }
 bool Update::canReturn() {
   const auto now = ports_.state(ports_.context);

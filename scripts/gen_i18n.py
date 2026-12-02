@@ -484,13 +484,16 @@ def generate_keys_header(
 
     lines.extend([
         "// Stable key metadata used only while installing or opening a language cache.",
+        "extern const char TRANSLATION_KEY_SUFFIXES[];",
         "struct TranslationKey {",
-        "  const char* name;",
-        "  uint16_t id;",
-        "  bool formatted;",
-        "  uint8_t prefix;  // name is the suffix after this shared prefix",
+        "  // Byte encoding avoids unaligned loads: offset16, id12, prefix7, format1.",
+        "  uint8_t bytes[5];",
+        "  const char* name() const { return TRANSLATION_KEY_SUFFIXES + (uint16_t(bytes[0]) | uint16_t(bytes[1]) << 8); }",
+        "  uint16_t id() const { return uint16_t(bytes[2]) | uint16_t(bytes[3] & 15) << 8; }",
+        "  uint8_t prefix() const { return (bytes[3] >> 4) | ((bytes[4] & 7) << 4); }",
+        "  bool formatted() const { return (bytes[4] & 8) != 0; }",
         "};",
-        "static_assert(sizeof(TranslationKey) <= 2 * sizeof(void*));",
+        "static_assert(sizeof(TranslationKey) == 5);",
         "extern const TranslationKey TRANSLATION_KEYS[];",
         "extern const char* const TRANSLATION_KEY_PREFIXES[];",
         "",
@@ -618,6 +621,35 @@ def translation_key_prefixes(keys):
     return prefixes
 
 
+def translation_key_storage(keys):
+    """Cold schema only; preserve hash order, exact names, IDs and format flags."""
+    if len(keys) > 4096:
+        raise ValueError("Translation IDs exceed the 12-bit cold schema record")
+    prefixes = translation_key_prefixes(keys)
+    suffixes = {key: key[len(max((p for p in prefixes if key.startswith(p)), key=len)):] for key in keys}
+    pool, offsets, size = [], {}, 0
+    # Pool suffixes too, matching the linker's former literal suffix sharing.
+    for text in sorted(set(suffixes.values()), key=lambda t: (-len(t.encode("utf-8")), t)):
+        for offset, stored in pool:
+            if stored.endswith(text):
+                offsets[text] = offset + len(stored.encode("utf-8")) - len(text.encode("utf-8"))
+                break
+        else:
+            offsets[text] = size
+            pool.append((size, text))
+            size += len(text.encode("utf-8")) + 1
+    if size > 65535:
+        raise ValueError("Translation suffix pool exceeds 16-bit offsets")
+    records = []
+    for _, key, index in sorted((stable_hash(key), key, i) for i, key in enumerate(keys)):
+        prefix = max(range(len(prefixes)), key=lambda n: len(prefixes[n]) if key.startswith(prefixes[n]) else -1)
+        packed = offsets[suffixes[key]] | (index << 16) | (prefix << 28)
+        if key.endswith("_FORMAT") or key in FORMAT_KEYS:
+            packed |= 1 << 35
+        records.append([(packed >> (8 * n)) & 255 for n in range(5)])
+    return prefixes, [text for _, text in pool], records
+
+
 def generate_strings_cpp(
     languages: List[str],
     language_names: List[str],
@@ -670,17 +702,20 @@ def generate_strings_cpp(
     keyed = sorted((stable_hash(key), key, i) for i, key in enumerate(string_keys))
     if len({h for h, _, _ in keyed}) != len(keyed):
         raise ValueError("Translation key hash collision")
-    prefixes = translation_key_prefixes(string_keys)
+    prefixes, suffix_pool, records = translation_key_storage(string_keys)
     lines.append("const char* const TRANSLATION_KEY_PREFIXES[] = {")
     for prefix in prefixes:
         lines.append(f'  "{prefix}",')
     lines.extend(["};", ""])
+    lines.append("const char TRANSLATION_KEY_SUFFIXES[] =")
+    for suffix in suffix_pool:
+        _append_string_data_entry(lines, suffix)
+    if not suffix_pool:
+        _append_string_data_entry(lines, "")
+    lines.extend([";", ""])
     lines.append("const TranslationKey TRANSLATION_KEYS[] = {")
-    for key_hash, key, i in keyed:
-        formatted = "true" if key.endswith("_FORMAT") or key in FORMAT_KEYS else "false"
-        prefix = max(range(len(prefixes)), key=lambda n: len(prefixes[n]) if key.startswith(prefixes[n]) else -1)
-        suffix = key[len(prefixes[prefix]):]
-        lines.append(f'  {{"{suffix}", {i}, {formatted}, {prefix}}},')
+    for record in records:
+        lines.append("  {{" + ", ".join(str(byte) for byte in record) + "}},")
     lines.extend(["};", ""])
 
     # Per-language flat string blobs and offset tables.
@@ -701,18 +736,18 @@ def generate_strings_cpp(
         is_english = lang_idx == 0
 
         if is_english:
-            # Precompute byte offsets (UTF-8 encoded, +1 per string for null terminator)
-            offsets: List[int] = []
+            # Identical English values share flash bytes; key identity, English
+            # hashes, IDs and cached-language compatibility stay unchanged.
+            offsets, blob_strings, seen = [], [], {}
             current_offset = 0
-            for s in lang_strings:
-                offsets.append(current_offset)
-                current_offset += len(s.encode("utf-8")) + 1
+            for text in lang_strings:
+                if text not in seen:
+                    seen[text] = current_offset
+                    blob_strings.append(text)
+                    current_offset += len(text.encode("utf-8")) + 1
+                offsets.append(seen[text])
             if current_offset > ENGLISH_FALLBACK_OFFSET:
-                raise ValueError(
-                    f"Language {code}: blob size ({current_offset} bytes) exceeds "
-                    "16-bit blob limit (65535)"
-                )
-            blob_strings = lang_strings
+                raise ValueError(f"Language {code}: blob size ({current_offset} bytes) exceeds 16-bit blob limit (65535)")
         else:
             offsets = []
             current_offset = 0
@@ -957,7 +992,7 @@ def main(
         for i in range(len(languages)):
             if i == 0:
                 data_sizes.append(
-                    sum(len(translations[k][0].encode("utf-8")) + 1 for k in string_keys)
+                    sum(len(text.encode("utf-8")) + 1 for text in {translations[k][0] for k in string_keys})
                 )
             else:
                 data_sizes.append(

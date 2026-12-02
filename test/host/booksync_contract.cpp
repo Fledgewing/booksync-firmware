@@ -80,6 +80,20 @@ int main() {
   home.submit();
   publishHomeBook(false);
   assert(!takeHomeOpenRequest());
+  assert(library.submit(Intent::ResumeSavedReading) == CommandStatus::Accepted);
+  publishHomeBook(true);
+  resumeSavedReadingAfterHomeEntry();
+  assert(takeHomeOpenRequest());
+  assert(!takeHomeOpenRequest());
+  resumeSavedReadingAfterHomeEntry();
+  assert(!takeHomeOpenRequest());
+  assert(library.submit(Intent::ResumeSavedReading) == CommandStatus::Accepted);
+  publishHomeBook(false);
+  resumeSavedReadingAfterHomeEntry();
+  assert(!takeHomeOpenRequest());
+  publishHomeBook(true);
+  resumeSavedReadingAfterHomeEntry();
+  assert(!takeHomeOpenRequest());
   for (int boot = 0; boot < 2; ++boot) {
     assert(paintOffline(library));
     assert(library.submit(Intent::Refresh) == CommandStatus::Unavailable);

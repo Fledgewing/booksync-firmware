@@ -23,6 +23,7 @@
 
 #include "../../test/simulator/AccountScenario.h"
 #include "../../test/simulator/RecoveryScenario.h"
+#include "../../test/simulator/UpdateUiScenario.h"
 #include "../../test/simulator/AccountSurfaceScenario.h"
 #include "../../test/simulator/AccountSignInScenario.h"
 #include "../../test/simulator/AccountPasswordScenario.h"
@@ -12241,6 +12242,7 @@ void runSimulatorSmokeTestTick() {
   if (connectionsNavigationScenario::tick()) return;
   if (connectionsScenario::tick()) return;
   if (cardStartupScenario::tick()) return;
+  if (updateUiScenario::tick()) return;
   if (readerToolsScenario::tick()) return;
   if (cardControlScenario::tick()) return;
   if (fontAssetsScenario::tick()) return;
@@ -12253,6 +12255,7 @@ void runSimulatorSmokeTestTick() {
   if (smallTextScenario::tick()) return;
   if (smartScopeScenario::tick()) return;
   if (homeParityScenario::tick()) return;
+  if (WifiServiceLeaseScenario::tick()) return;
   if (compactViewportScenario::tick()) return;
   if (batteryWidgetScenario::tick()) return;
   if (yearAgoWidgetScenario::tick()) return;

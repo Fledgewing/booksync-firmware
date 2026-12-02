@@ -176,7 +176,7 @@ bool personalHistoricDayKnown = false;
 bool wordLookupEnabled = false;
 AccountView accountPresentation{};
 LibrarySyncPorts syncPorts{};
-UpdateBinding updatePorts{};
+bool resumeAfterHome = false;
 SettingsControlAccess settingsControls{};
 SettingsSecurityAccess settingsSecurity{};
 CardControlAccess cardControls{};
@@ -184,6 +184,7 @@ FontAssetAccess fontAssets{};
 ReaderToolAccess readerTools{};
 bool (*settingsAuthorization)() = nullptr;
 bool settingsMutationAllowed() { return !settingsAuthorization || settingsAuthorization(); }
+UpdateBinding updatePorts{};
 std::array<char, 129> savedServer{}, savedAccount{};
 DeliveryTicket savedCatalogOwner{};
 bool savedCatalogOnline = false;
@@ -889,6 +890,10 @@ class OfflineLibrary final : public Library {
   }
   StorageStatus storageStatus() const override { return currentStorage; }
   CommandStatus submit(Intent intent) override {
+    if (intent == Intent::ResumeSavedReading) {
+      resumeAfterHome = true;
+      return CommandStatus::Accepted;
+    }
     if (intent == Intent::OpenStorage) {
       if (!readStorage) return CommandStatus::Unavailable;
       currentStorage = readStorage();
@@ -937,6 +942,11 @@ Library& offlineLibrary() { return shellLibrary(); }
 void bindUpdates(UpdateBinding ports) { updatePorts = ports; }
 void bindStorageStatus(StorageStatus (*read)()) { readStorage = read; }
 void bindRecovery(Recovery* value) { recoveryService = value; }
+void resumeSavedReadingAfterHomeEntry() {
+  if (!resumeAfterHome) return;
+  resumeAfterHome = false;
+  shellLibrary().openRequested = shellLibrary().available;
+}
 void publishSleepView(SleepView value) { currentSleep = value; }
 void bindReminderConnect(void (*callback)()) { reminderConnectHook = callback; }
 void bindReminderActivity(void (*callback)(ReminderActivity)) { reminderActivityHook = callback; }

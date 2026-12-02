@@ -525,10 +525,10 @@ void compressedSchemaNames() {
   for (auto& key : keys) {
     key.name += 4;
     key.prefix = "STR_";
-    CHECK(hashParts(key.prefix,key.name)==key.hash);
-    CHECK(hash(english(key.id))==key.englishHash);
-    key.hash=hashParts(key.prefix,key.name);
-    key.englishHash=hash(english(key.id));
+    CHECK(hashParts(key.prefix, key.name) == key.hash);
+    CHECK(hash(english(key.id)) == key.englishHash);
+    key.hash = hashParts(key.prefix, key.name);
+    key.englishHash = hash(english(key.id));
   }
   CHECK(put(compressed, document(), second) == Result::Ok);
   // The installed cache is byte-for-byte identical, including every checksum.
@@ -542,7 +542,35 @@ void compressedSchemaNames() {
   CHECK(offsets[0] == MISSING);  // Hash agreement alone cannot admit a name.
   schemaInit();
 }
+// Exercise the expanded bitset across the old 2048-key boundary, including
+// duplicate detection and round-trip offsets at the last populated key.
+void updateVocabularyCapacity() {
+  constexpr size_t count = 2102;
+  std::vector<std::string> names;
+  names.reserve(count);
+  englishText.assign(count, "English");
+  keys.clear();
+  keys.reserve(count);
+  std::string body;
+  for (size_t i = 0; i < count; ++i) names.push_back("STR_UPDATE_VOCAB_" + std::to_string(i));
+  for (size_t i = 0; i < count; ++i) {
+    keys.push_back({hash(names[i].c_str()), hash("English"), names[i].c_str(), uint16_t(i), false});
+    body += names[i] + ": \"Mot\"\n";
+  }
+  std::sort(keys.begin(), keys.end(), [](const Key& a, const Key& b) { return a.hash < b.hash; });
+  Storage storage;
+  Installed installed;
+  CHECK(put(storage, document(body), installed) == Result::Ok);
+  std::vector<uint16_t> offsets(count);
+  Installed opened;
+  CHECK(open(storage.slot(installed.slot), SLOT_SIZE, schema(), opened, offsets.data()));
+  CHECK(offsets.back() != MISSING);
+  CHECK(!std::strcmp(reinterpret_cast<char*>(storage.slot(installed.slot) + offsets.back()), "Mot"));
+  CHECK(put(storage, document(body + names.back() + ": \"Encore\"\n"), opened) == Result::Duplicate);
+  schemaInit();
+}
 int main() {
+  updateVocabularyCapacity();
   compressedSchemaNames();
   inspectionDiagnostics();
   basics();

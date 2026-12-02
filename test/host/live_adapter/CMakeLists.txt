@@ -38,3 +38,38 @@ target_include_directories(BookSyncHttpTest BEFORE PRIVATE ${REPO_ROOT}/lib/Memo
 
 find_package(OpenSSL REQUIRED)
 target_link_libraries(BookSyncHttpTest PRIVATE OpenSSL::Crypto)
+
+# Exercise the updater over the same production HTTP parser and sole F11 worker.
+target_sources(BookSyncHttpTest PRIVATE UpdateNetworkTest.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateNetwork.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateFetch.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateStage.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateProof.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateDescriptor.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateImage.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateVerify.cpp
+  ${REPO_ROOT}/src/booksync/system/Ed25519Verify.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdatePick.cpp
+  ${REPO_ROOT}/src/booksync/system/Version.cpp
+  ${REPO_ROOT}/src/booksync/system/Feed.cpp
+  ${REPO_ROOT}/src/booksync/system/Worker.cpp
+  ${REPO_ROOT}/src/booksync/storage/FilePublish.cpp
+  ${REPO_ROOT}/freeink-sdk/libs/network/JsonSax/src/StreamingJsonParser.cpp)
+target_compile_definitions(BookSyncHttpTest PRIVATE SIMULATOR)
+target_include_directories(BookSyncHttpTest PRIVATE ${REPO_ROOT}/freeink-sdk/libs/network/JsonSax/include)
+
+target_sources(BookSyncHttpTest PRIVATE UpdateRuntimeTest.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateRuntime.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateEmbedded.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateNative.cpp
+  ${REPO_ROOT}/src/booksync/system/Update.cpp
+  ${REPO_ROOT}/src/booksync/system/UpdateFlow.cpp
+  ${REPO_ROOT}/src/booksync/system/Diagnostics.cpp
+  ${REPO_ROOT}/src/booksync/system/ReadingGate.cpp)
+# This target uses the shared in-memory card's faultable durability barrier;
+# the native firmware scenarios separately use actual POSIX directory barriers.
+set_property(SOURCE ${REPO_ROOT}/src/booksync/storage/FilePublish.cpp APPEND PROPERTY COMPILE_OPTIONS -USIMULATOR)
+
+# Exercise the shipping out-of-line HAL body with the faultable SDK transport.
+target_sources(BookSyncHttpTest PRIVATE ${REPO_ROOT}/lib/hal/HalHttp.cpp)
+target_compile_definitions(BookSyncHttpTest PRIVATE HAL_HTTP_OUT_OF_LINE)
