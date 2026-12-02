@@ -234,7 +234,10 @@ TEST_F(LiveAcquisitionTest, UnknownSizePublishesNoInventedTotal) {
                            nullptr});
   EXPECT_EQ(result.state, DownloadState::Complete);
   EXPECT_TRUE(sawUnknown);
-  EXPECT_FALSE(result.totalKnown);
+  // Once EOF and verification finish, the observed artifact length is known.
+  EXPECT_TRUE(result.totalKnown);
+  EXPECT_EQ(result.total, 3u);
+  EXPECT_EQ(result.received, 3u);
 }
 }  // namespace
 namespace booksync {
