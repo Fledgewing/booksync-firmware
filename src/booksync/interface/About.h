@@ -32,6 +32,7 @@ enum class AboutField : uint8_t {
 };
 // A single bounded value, formatted from the entry-time snapshot. No hardware
 // handles, filesystem paths, settings, identifiers or book contents cross UI.
+// An empty value means unavailable/absent and is omitted from the visible list.
 struct AboutRow {
   AboutField field = AboutField::Device;
   std::array<char, 96> value{};

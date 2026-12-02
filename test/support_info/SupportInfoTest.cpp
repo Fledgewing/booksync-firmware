@@ -5,6 +5,8 @@
 #include <cstring>
 #include <map>
 #include <string>
+
+#include "SupportCapture.h"
 using namespace SupportInfo;
 namespace {
 struct Files {
@@ -322,4 +324,46 @@ TEST(SupportInfo, UnresolvedLegacyCustomFontSizeNeverLooksEffective) {
   EXPECT_TRUE(f["value"].isNull());
   EXPECT_STREQ(f["source"], "book_override");
   EXPECT_STREQ(f["status"], "unavailable_legacy_custom_font_size");
+}
+
+// Exercise every reviewed native scalar, including wide minute/layout fields.
+namespace {
+template <SupportInfo::Preference>
+struct SupportFixtureScalar {
+  using Type = uint8_t;
+};
+template <>
+struct SupportFixtureScalar<SupportInfo::frontlightScheduleStart> {
+  using Type = uint16_t;
+};
+template <>
+struct SupportFixtureScalar<SupportInfo::frontlightScheduleEnd> {
+  using Type = uint16_t;
+};
+template <>
+struct SupportFixtureScalar<SupportInfo::keyboardLayouts> {
+  using Type = uint16_t;
+};
+struct SupportCaptureFixture {
+#define SUPPORT_PREF(name) SupportFixtureScalar<SupportInfo::name>::Type name{};
+#include "SupportPreferences.inc"
+#undef SUPPORT_PREF
+};
+}  // namespace
+TEST(SupportCapture, EveryAllowlistedScalarMatchesNativeAssignmentAndLanguageStaysPrivate) {
+  SupportCaptureFixture source;
+#define SUPPORT_PREF(name) source.name = SupportInfo::name % 200 + 1;
+#include "SupportPreferences.inc"
+#undef SUPPORT_PREF
+  source.frontlightScheduleStart = 1439;
+  source.frontlightScheduleEnd = 0xffff;
+  source.keyboardLayouts = 0xabcd;
+  SupportInfo::Snapshot snapshot;
+  snapshot.preferences[SupportInfo::language] = 7;
+  SupportInfo::captureSupportScalars(source, snapshot);
+#define SUPPORT_LANGUAGE_CODE() EXPECT_EQ(snapshot.preferences[SupportInfo::language], 7);
+#define SUPPORT_PREF(name) EXPECT_EQ(snapshot.preferences[SupportInfo::name], source.name) << #name;
+#include "SupportPreferences.inc"
+#undef SUPPORT_PREF
+#undef SUPPORT_LANGUAGE_CODE
 }

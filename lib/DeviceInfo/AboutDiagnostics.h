@@ -34,6 +34,6 @@ enum class Field : uint8_t {
   Count
 };
 // Null means this snapshot has no diagnostic for the field; do not invent a value.
-const char* value(const HalDeviceInfo::Snapshot&, Field, char*, size_t);
+[[gnu::cold, gnu::noinline]] const char* value(const HalDeviceInfo::Snapshot&, Field, char*, size_t);
 StrId label(Field);
 }  // namespace AboutDiagnostics

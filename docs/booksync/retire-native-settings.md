@@ -172,3 +172,14 @@ allocation, task or framebuffer. Page rows refresh only on entry or page change.
 All new labels reuse existing I18n keys; Screen calibration uses the existing
 key with corrected sentence case. Final page counts, fresh per-profile flash
 measurements, symbol contributors and capture hashes are recorded in PR #131.
+
+The X3 flash refinement preserves the native exporter schema and privacy
+normalization. Its byte-sized scalar assignments use a flash-resident typed
+member-pointer table generated from the same explicit allowlist; three wide
+fields remain explicit, and a compile-time special-field count requires review
+when that changes. A host test compares every captured scalar with its original
+assignment, including wide values and the language slot. Cold out-of-line
+About/export functions avoid repeated inlining. No extra copy buffer or heap
+allocation is added. A measured `-Oz` experiment was larger and was discarded.
+Remaining support-export code and JSON keys are retained, rather than dropping
+export fields or weakening the privacy confirmation to claim a smaller size.

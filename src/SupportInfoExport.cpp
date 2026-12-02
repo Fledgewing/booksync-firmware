@@ -1,4 +1,7 @@
 #include "SupportInfoExport.h"
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+#include <SupportCapture.h>
+#endif
 
 #include <AppVersion.h>
 #include <HalStorage.h>
@@ -37,8 +40,15 @@ struct ExportState {
     return static_cast<ExportState*>(ctx)->file.write(data, size);
   }
 };
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+__attribute__((cold, noinline))
+#endif
 void capturePreferences(SupportInfo::Snapshot& d) {
   std::lock_guard<std::mutex> lock(SETTINGS.getMutex());
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+  SupportInfo::captureSupportScalars(SETTINGS, d);
+  d.preferences[SupportInfo::language] = static_cast<uint8_t>(I18n::languageFromCode(SETTINGS.languageCode));
+#else
 // Preserve the allowlisted numeric schema; custom identities stay private and map to English.
 #define SUPPORT_LANGUAGE_CODE() \
   d.preferences[SupportInfo::language] = static_cast<uint8_t>(I18n::languageFromCode(SETTINGS.languageCode));
@@ -46,6 +56,7 @@ void capturePreferences(SupportInfo::Snapshot& d) {
 #include <SupportPreferences.inc>
 #undef SUPPORT_PREF
 #undef SUPPORT_LANGUAGE_CODE
+#endif
   for (unsigned i = 0; i < 7; ++i) {
     d.statusSlots[i] = static_cast<uint8_t>(SETTINGS.topReaderStatusBar.slots[i]);
     d.statusSlots[i + 7] = static_cast<uint8_t>(SETTINGS.bottomReaderStatusBar.slots[i]);
@@ -66,6 +77,9 @@ void capturePreferences(SupportInfo::Snapshot& d) {
   d.customFont = SETTINGS.sdFontFamilyName[0] != 0;
   d.dictionaryCustomFont = SETTINGS.dictionarySdFontFamilyName[0] != 0;
 }
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+__attribute__((cold, noinline))
+#endif
 void captureBook(ExportState& state) {
   auto& b = state.data.book;
   b.status = SupportInfo::BookStatus::Unavailable;
@@ -135,6 +149,9 @@ bool lastOpenedEpubAvailable() {
   std::lock_guard<std::mutex> lock(APP_STATE.getMutex());
   return isEpub(APP_STATE.openEpubPath);
 }
+#if BOOKSYNC_OWNED_SETTINGS_LEAVES
+__attribute__((cold, noinline))
+#endif
 SupportInfo::Result save(bool includeLastOpenedEpub) {
   if (!Storage.ready()) {
     LOG_ERR("SUPPORT", "SD unavailable");

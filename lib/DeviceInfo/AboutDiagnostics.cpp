@@ -30,6 +30,7 @@ constexpr StrId labels[] = {StrId::STR_ABOUT_DEVICE,
                             StrId::STR_ABOUT_UPTIME,
                             StrId::STR_ABOUT_RESET,
                             StrId::STR_ABOUT_SDK};
+static_assert(sizeof(labels) / sizeof(labels[0]) == unsigned(Field::Count));
 const char* presence(HalDeviceInfo::Presence p) {
   switch (p) {
     case HalDeviceInfo::Presence::Absent:

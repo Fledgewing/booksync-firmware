@@ -4170,6 +4170,14 @@
       "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
       "role": "retained-library"
     },
+    "lib/SupportInfo/SupportCapture.h": {
+      "includes": [
+        "SupportInfo.h",
+        "SupportPreferences.inc"
+      ],
+      "rationale": "Retained support export and privacy allowlist, shared unchanged schema; guarded cold out-of-line functions reduce code duplication. Compact typed scalar capture is verified against every original allowlisted assignment; no opaque offsets or extra workspace.",
+      "role": "retained-library"
+    },
     "lib/SupportInfo/SupportInfo.cpp": {
       "includes": [
         "SupportInfo.h",
@@ -4179,7 +4187,7 @@
         "cstdio",
         "cstring"
       ],
-      "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
+      "rationale": "Retained support export and privacy allowlist, shared unchanged schema; guarded cold out-of-line functions reduce code duplication. Compact typed scalar capture is verified against every original allowlisted assignment; no opaque offsets or extra workspace.",
       "role": "retained-library"
     },
     "lib/SupportInfo/SupportInfo.h": {
@@ -6310,6 +6318,7 @@
         "HalStorage.h",
         "Logging.h",
         "Memory.h",
+        "SupportCapture.h",
         "SupportInfoExport.h",
         "SupportPreferences.inc",
         "SupportReaderFields.inc",
@@ -6317,7 +6326,7 @@
         "activities/reader/EpubReaderActivity.h",
         "cstring"
       ],
-      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover.",
+      "rationale": "Retained support export and privacy allowlist, shared unchanged schema; guarded cold out-of-line functions reduce code duplication. Compact typed scalar capture is verified against every original allowlisted assignment; no opaque offsets or extra workspace.",
       "role": "retained-runtime"
     },
     "src/SupportInfoExport.h": {

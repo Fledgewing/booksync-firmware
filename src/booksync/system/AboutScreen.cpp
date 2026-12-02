@@ -30,11 +30,13 @@ class AboutScreenActivity final : public Activity {
   // translated strings so a long translation cannot truncate the exclusions.
   mutable char bodyText_[32]{};
   kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  [[gnu::cold, gnu::noinline]]
   const char* title() const {
     if (panel_.scene() == AboutScene::Scope) return tr(STR_SUPPORT_SCOPE);
     if (panel_.scene() == AboutScene::Confirm) return tr(STR_SUPPORT_EXPORT_SHORT);
     return tr(STR_ABOUT);
   }
+  [[gnu::cold, gnu::noinline]]
   const char* body() const {
     switch (panel_.scene()) {
       case AboutScene::Details:
@@ -91,6 +93,7 @@ class AboutScreenActivity final : public Activity {
         return tr(STR_BACK);
     }
   }
+  [[gnu::cold, gnu::noinline]]
   uint8_t aboutCapacity() const {
     const auto f = frame();
     std::snprintf(bodyText_, sizeof(bodyText_), tr(STR_HOME_PAGE_FORMAT), unsigned(1), unsigned(1));
@@ -100,6 +103,7 @@ class AboutScreenActivity final : public Activity {
     return list.fitSettingsRows(flow.rowsY, f.footer().y - reserve, f.unit(SettingsListPage::RowPixels),
                                 AboutPanel::RowsPerPage);
   }
+  [[gnu::cold, gnu::noinline]]
   kit::Flow aboutLayout() const {
     auto result = kit::flow(renderer, frame(), title(), body());
     if (panel_.scene() == AboutScene::Details) {
@@ -111,6 +115,7 @@ class AboutScreenActivity final : public Activity {
                          frame().unit(22);
     return result;
   }
+  [[gnu::cold, gnu::noinline]]
   Rect control(uint8_t i) const {
     const auto f = frame();
     if (panel_.scene() == AboutScene::Details) {
@@ -128,6 +133,7 @@ class AboutScreenActivity final : public Activity {
  public:
   AboutScreenActivity(GfxRenderer& renderer, MappedInputManager& input)
       : Activity("BookSync About", renderer, input), panel_(runtime_) {}
+  [[gnu::cold, gnu::noinline]]
   void onEnter() override {
     Activity::onEnter();
     runtime_.enterAboutRuntime();
@@ -136,6 +142,7 @@ class AboutScreenActivity final : public Activity {
   }
   void onExit() override { Activity::onExit(); }
   bool allowGlobalHomeSwipeGesture() const override { return panel_.scene() == AboutScene::Details; }
+  [[gnu::cold, gnu::noinline]]
   void loop() override {
     if (!networkDisplayReady()) return;
     // Native SD/export work must never execute while holding the render lock.
@@ -178,6 +185,7 @@ class AboutScreenActivity final : public Activity {
     else if (changed)
       requestUpdate();
   }
+  [[gnu::cold, gnu::noinline]]
   void render(RenderLock&&) override {
     renderer.clearScreen();
     const auto f = frame();
