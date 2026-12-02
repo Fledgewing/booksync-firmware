@@ -60,6 +60,8 @@
 
 ### Fixed
 
+- Book details synthetic jacket text wraps at a readable minimum size instead of shrinking.
+
 - Home specimen captures keep Sync now focused and use the correct Recently added total.
 
 - Grouped Series selected headings use square focus corners.
