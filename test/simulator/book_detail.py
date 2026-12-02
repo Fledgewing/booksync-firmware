@@ -36,7 +36,7 @@ def main():
                     if (ROOT / name).is_file() and name.startswith(('src/', 'lib/', 'include/', 'scripts/', 'test/simulator/'))}
     manifest = {'source_files': source_files, 'base_head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),'profile': args.profile, 'program_sha256': hashlib.sha256(program.read_bytes()).hexdigest(),
                 'captures': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in captures},
-                'paint_io': 0, 'implicit_opens': 0, 'caller_page': 2, 'caller_focus': 0,
+                'paint_io': 0, 'implicit_opens': 0, 'caller_page': 2, 'caller_focus': 1,
                 'physical_heap_stack': 'Unavailable in the native simulator.'}
     (out / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     print(f'{args.profile}: 30 F36b captures; entry, Back, caller page/focus, zero paint I/O PASS')

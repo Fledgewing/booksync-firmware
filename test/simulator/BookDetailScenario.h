@@ -187,14 +187,19 @@ struct Fixture : Library {
     query.provenance.owner = 7;
     query.provenance.generation = 2;
     query.availability = Availability::Ready;
-    query.count = 2;
+    query.count = 5;
     query.bytes = query.count * sizeof(QueryEntry);
-    query.matchedBooks = 10;
-    query.hasMore = in.offset == 0;
-    for (unsigned i = 0; i < 2; ++i) {
+    query.matchedBooks = 15;
+    query.hasMore = in.offset + query.count < query.matchedBooks;
+    static constexpr const char* titles[] = {"The Glass Garden", "The Lantern Room", "Winter Letters", "A Quiet Map",
+                                             "Night Windows"};
+    for (unsigned i = 0; i < query.count; ++i) {
       auto& b = query.entries[i];
       b.book.key = {query.provenance, in.offset + i};
-      std::snprintf(b.book.title.data(), b.book.title.size(), "%s", i ? "Another book" : "The Lantern Room");
+      std::snprintf(b.book.title.data(), b.book.title.size(), "%s", titles[i]);
+      b.book.page = 42;
+      b.book.pages = 100;
+      b.book.readingKnown = true;
       b.onDevice = QueryTruth::Yes;
       b.status = QueryShow::Reading;
     }
@@ -305,13 +310,14 @@ inline bool tick() {
     c->pageCatalog(1);
     c->pollCatalog();
     c->selectCatalogControl(0);
+    mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
   }
   if (f == caller + 6) mappedInputManager.simulatorInjectPress(MappedInputManager::Button::Confirm);
   if (f == caller + 40) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
   if (f == caller + 42) {
     if (!fixture.detailRequested) std::_Exit(83);
     activityManager.pushActivity(
-        createBookDetailScreen(renderer, mappedInputManager, fixture, fixture.query.entries[0].book.key));
+        createBookDetailScreen(renderer, mappedInputManager, fixture, fixture.query.entries[1].book.key));
   }
   if (f == caller + 46) {
     RenderLock lock;
@@ -328,7 +334,7 @@ inline bool tick() {
     if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(84);
     RenderLock lock;
     auto* c = catalogSceneController();
-    if (!c || c->catalogOffset() != 5 || c->catalogFocus() != 0 || fixture.opens) std::_Exit(85);
+    if (!c || c->catalogOffset() != 5 || c->catalogFocus() != 1 || fixture.opens) std::_Exit(85);
     capture(directory, "detail-back");
     LOG_INF("BSD", "Detail caller page/focus and paint I/O PASS; 30 captures");
     std::_Exit(0);

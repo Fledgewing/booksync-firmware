@@ -15,7 +15,8 @@ series and verified local-file availability through Library. Open uses the
 existing native reader path and saved position; entering detail never connects.
 More exposes source capabilities, with unknown status non-writable. View series
 uses the existing Series screen and retains the initiating book. Back pops to
-its caller. An invalid/retired projection closes back to that caller.
+its caller. The navigation scenario returns to a non-default second-row focus
+on page 2, with the saved 42% position and a further page still available. An invalid/retired projection closes back to that caller.
 
 UI has 29 detail/action presentations, including consent, file choice, known and
 unknown progress, cancellation, verification/link/auth/storage/open failures,
