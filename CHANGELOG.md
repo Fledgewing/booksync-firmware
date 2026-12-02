@@ -23,6 +23,8 @@
 
 ### Fixed
 
+- Connections keyboard labels use the shared heavier key-label ink.
+
 - Private pairing retains its large, unobscured low-error-correction QR, with a readable sign-in caption below the tile and clear of Check.
 
 - Saved Wi-Fi joins allow the same 15-second association window as manual joins.
