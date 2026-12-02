@@ -64,6 +64,8 @@
 
 - Home specimen captures keep Sync now focused and use the correct Recently added total.
 
+- Library file-choice button size labels use the bold face for readable action text.
+
 - Grouped Series selected headings use square focus corners.
 
 - BookSync outlined and filled action labels share the heavier ink weight on every profile; compact pills retain readable label stems.

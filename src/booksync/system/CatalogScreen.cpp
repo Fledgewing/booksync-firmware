@@ -987,7 +987,7 @@ class CatalogActivity final : public Activity {
           formatCatalogBytes(label, sizeof(label), choice.bytes);
         else
           std::snprintf(label, sizeof(label), "%s", tr(STR_CATALOG_SIZE_UNKNOWN));
-        text(catalogRect(320, y + 18, 101, 20), label, 14, false, 2);
+        text(catalogRect(320, y + 18, 101, 20), label, 14, true, 2);
         hit(action, i);
       }
       button(catalogRect(46, top + 154 + catalog_->catalogChoices().count * 64, 388, 52), tr(STR_CANCEL),
