@@ -6402,11 +6402,12 @@
         "cstdint",
         "memory",
         "string",
+        "string_view",
         "util/QuickLockTrigger.h",
         "util/ScreenshotInfo.h",
         "utility"
       ],
-      "rationale": "Native runtime/UI baseline; exact edges retained until explicitly owned bridge cutover. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
+      "rationale": "Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
       "role": "retained-runtime"
     },
     "src/activities/ActivityManager.cpp": {
@@ -6462,7 +6463,7 @@
         "util/SwipeAdjustment.h",
         "util/TwoFingerSwipe.h"
       ],
-      "rationale": "F04 owns boot/Home routing and offline Home regression coverage; F05 retires native writers while retaining local capture; F06 retains isolated publication probes. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. R1 publishes already established clock provenance before foreground work; no I/O or draw is introduced. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
+      "rationale": "Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
       "role": "retained-runtime"
     },
     "src/activities/ActivityManager.h": {
@@ -8263,7 +8264,7 @@
         "string",
         "sync/SyncPending.h"
       ],
-      "rationale": "F09 declared engine bridge: local observations only on the main task outside paint; native navigation, timing and persistence formats remain owned by CrossInk. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. F42 forces only the sleep-time two-slot raw native progress refresh after debounce flush; normal loop deduplication and native file behavior remain unchanged. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
+      "rationale": "Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
       "role": "retained-reader"
     },
     "src/activities/reader/EpubReaderBookmarkListActivity.cpp": {
@@ -8905,7 +8906,7 @@
         "activities/home/FileBrowserActivity.h",
         "memory"
       ],
-      "rationale": "Pinned reader behavior; exact native include edges retained for F09 bridge review.",
+      "rationale": "Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
       "role": "retained-reader"
     },
     "src/activities/reader/ReaderButtonShortcuts.h": {
@@ -9265,7 +9266,7 @@
         "optional",
         "vector"
       ],
-      "rationale": "F09 declared engine bridge: local observations only on the main task outside paint; native navigation, timing and persistence formats remain owned by CrossInk. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. F42 forces only the sleep-time two-slot raw native progress refresh after debounce flush; normal loop deduplication and native file behavior remain unchanged. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
+      "rationale": "Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
       "role": "retained-reader"
     },
     "src/activities/reader/WordRef.h": {
@@ -9340,7 +9341,7 @@
         "sync/SyncPending.h",
         "utility"
       ],
-      "rationale": "F09 declared engine bridge: local observations only on the main task outside paint; native navigation, timing and persistence formats remain owned by CrossInk. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. F42 forces only the sleep-time two-slot raw native progress refresh after debounce flush; normal loop deduplication and native file behavior remain unchanged. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
+      "rationale": "Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
       "role": "retained-reader"
     },
     "src/activities/reader/XtcReaderChapterSelectionActivity.cpp": {
