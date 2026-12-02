@@ -7,7 +7,7 @@
 - Library can save reading status for an arbitrary catalog book, with journaled native position ordering, held Undo and stale-choice protection.
 
 - Library can explicitly download a saved remote catalog EPUB using the shared verified transfer worker, with cancellation, resumable link errors and an offline path lookup for the completed copy.
-- BookSync Library Details keeps the caller’s page and book focus, shows saved offline metadata, and opens verified local files. Book actions use bounded foreground requests; unavailable download, status/Undo and removal services remain disabled.
+- BookSync Library Details keeps the caller’s page and book focus, shows saved offline metadata, and opens verified local files. Book actions use the shared verified download worker, journaled reading status with Undo, and protected local-copy removal.
 
 - BookSync sync checks verified local EPUB copies for same-edition updates while reading is closed. Replacement keeps native progress, bookmarks, highlights and settings at the original path, with offline rollback recovery after interruption.
 - BookSync Library sync runs on its network worker after choosing the service and saving credentials, with Wi-Fi, manual Sync and bounded periodic triggers. It retains the saved catalog offline and scopes new native statistics, annotations and state to their original account. Remote positions are retained pending reader integration; finish delivery remains disabled pending its native intent and apply ports.

@@ -18,11 +18,12 @@ def main():
     parser.add_argument('--pio-core', type=Path)
     parser.add_argument('--firmware-root', type=Path, help='Clean checkout of the identical head for physical builds')
     parser.add_argument('--firmware-core', type=Path)
+    parser.add_argument('--firmware-overlay', help='Explicit approved trim commit; firmware checkout must be its direct two-parent merge with this source head')
     parser.add_argument('--mockup', type=Path, help='Approved exported f36b-detail.html for the measured audit')
+    parser.add_argument('--outside-baseline', type=Path, help='Prior capture_regression.py evidence directory')
     parser.add_argument('--cmake-arg', action='append', default=[])
     args = parser.parse_args()
     out, build = args.out.resolve(), args.build_dir.resolve()
-    out.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     for key in ('GTEST_FILTER', 'GTEST_TOTAL_SHARDS', 'GTEST_SHARD_INDEX', 'CTEST_TESTS_REGEX',
                 'GTEST_FAIL_FAST', 'GTEST_REPEAT'):
@@ -30,13 +31,23 @@ def main():
     if args.pio_core:
         env['PLATFORMIO_CORE_DIR'] = str(args.pio_core.resolve())
     firmware = (args.firmware_root or ROOT).resolve()
-    if firmware != ROOT:
-        head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT)
-        other = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=firmware)
-        if subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT).strip():
-            parser.error('source checkout must also be clean for identical-head firmware evidence')
-        if head != other or subprocess.check_output(['git', 'status', '--porcelain'], cwd=firmware).strip():
-            parser.error('--firmware-root must be clean and at the identical head')
+    head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT).decode().strip()
+    other = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=firmware).decode().strip()
+    if subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT).strip():
+        parser.error('source checkout must be clean for firmware evidence')
+    if subprocess.check_output(['git', 'status', '--porcelain'], cwd=firmware).strip():
+        parser.error('firmware checkout must be clean')
+    overlay = None
+    if args.firmware_overlay:
+        overlay = subprocess.check_output(['git', 'rev-parse', args.firmware_overlay + '^{commit}'], cwd=ROOT).decode().strip()
+        parents = subprocess.check_output(['git', 'show', '-s', '--format=%P', other], cwd=firmware).decode().split()
+        if firmware == ROOT or parents != [head, overlay]:
+            parser.error('overlay evidence requires a separate direct merge: first parent source HEAD, second parent the explicit trim commit')
+    elif head != other:
+        parser.error('--firmware-root must be at the identical head unless --firmware-overlay is explicit')
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'provenance.json').write_text(json.dumps({'source_head': head, 'firmware_head': other,
+                                                  'firmware_overlay': overlay}, indent=2) + '\n')
     ledger = []
 
     def run(name, command, cwd=ROOT):
@@ -65,6 +76,10 @@ def main():
                 run(profile + '-elements', [sys.executable, ROOT / 'test/simulator/detail_elements.py',
                     '--spec', out / 'detail-elements.json', '--captures', out / profile, '--profile', profile,
                     '--out', out / (profile + '-elements.json')])
+    if args.outside_baseline:
+        run('outside-detail', [sys.executable, ROOT / 'tools/ci/capture_regression.py',
+                              '--root', ROOT, '--baseline', args.outside_baseline.resolve(),
+                              '--out', out / 'outside-detail'])
     if args.firmware_core:
         env['PLATFORMIO_CORE_DIR'] = str(args.firmware_core.resolve())
     for profile in ('default', 'x4-pro', 'x4-classic'):

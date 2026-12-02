@@ -115,7 +115,17 @@ bool BookDetailSurface::transferAction(DetailAction action, uint64_t choice) {
 bool BookDetailSurface::pollTransfer() {
   if (transfer_ == Transfer::Connecting) {
     const auto detailSummary = library_.catalogSummary();
-    if (!detailSummary.online) return false;
+    if (!detailSummary.online) {
+      const auto connection = library_.bookDownloadStatus(request_.book);
+      if (connection.state == DownloadState::Failed || connection.state == DownloadState::Paused) {
+        transfer_ = Transfer::None;
+        presentTransfer((connection.error == DownloadError::Authentication || !detailSummary.downloadLogin)
+                            ? DetailScene::AuthError
+                            : DetailScene::ConnectError);
+        return true;
+      }
+      return false;
+    }
     value_.online = true;
     transfer_ = Transfer::Choices;
   }
@@ -167,7 +177,9 @@ bool BookDetailSurface::pollTransfer() {
     presentTransfer(DetailScene::Canceled);
   } else if (status.state == DownloadState::Failed || status.state == DownloadState::Paused) {
     const auto error = status.error;
-    presentTransfer(error == DownloadError::NoSpace                                     ? DetailScene::SpaceError
+    presentTransfer(error == DownloadError::Authentication                              ? DetailScene::AuthError
+                    : error == DownloadError::Connection                                ? DetailScene::ConnectError
+                    : error == DownloadError::NoSpace                                   ? DetailScene::SpaceError
                     : error == DownloadError::Digest || error == DownloadError::Edition ? DetailScene::VerifyError
                     : prior == DownloadState::Linking                                   ? DetailScene::LinkError
                     : !library_.catalogSummary().downloadLogin                          ? DetailScene::AuthError

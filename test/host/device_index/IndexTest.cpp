@@ -1297,3 +1297,133 @@ TEST_F(IndexTest, NativeOpenFacadeDistinguishesMissingAndParseFailureAndRejectsO
   leaveLocalLibrary();
 }
 }  // namespace
+
+#include "booksync/services/BookStatus.h"
+#include "booksync/services/ServerAdapter.h"
+namespace {
+class DetailStatusSource final : public BookStatusSource {
+ public:
+  ReadingStatus status = ReadingStatus::Reading;
+  bool supports(ReadingStatus value) const override { return value != ReadingStatus::Unknown; }
+  bool prepare(ScopeView scope, const CatalogRow&, BookStatusPlan& plan) override {
+    plan = {};
+    plan.scope = scope;
+    plan.before.status = status;
+    std::strcpy(plan.paths[0].data(), "/detail-status.journal");
+    std::strcpy(plan.paths[1].data(), "/detail-status.journal.tmp");
+    std::strcpy(plan.paths[2].data(), "/detail-status.journal.bak");
+    std::strcpy(plan.document.data(), "saved-book");
+    std::memcpy(plan.proof.data(), "opaque", 6);
+    plan.proofBytes = 6;
+    return true;
+  }
+  bool apply(const BookStatusPlan&, ReadingStatus desired, uint64_t) override {
+    status = desired;
+    return true;
+  }
+  bool acceptsUndo(const BookStatusPlan&, const JournalEntry&) override { return true; }
+  bool readingStatusView(ScopeView, const CatalogRow&, ReadingStatus& out) override {
+    out = status;
+    return true;
+  }
+};
+class DetailAdapter final : public ServerAdapter {
+ public:
+  DetailStatusSource status;
+  Capabilities capabilities() const override {
+    Capabilities value;
+    value.delivery = value.bookStatus = true;
+    return value;
+  }
+  Snapshot cachedSnapshot() const override { return {}; }
+  CommandStatus deliver(const SyncWriterToken&, Intent) override { return CommandStatus::Unavailable; }
+  BookStatusSource* bookStatusSource() override { return &status; }
+  bool localCopyClaim(ScopeView, const CatalogRow&, IndexRecord& out) override {
+    out = {};
+    std::strcpy(out.path.data(), "/detail.epub");
+    return true;
+  }
+  bool resolveCopy(ScopeView scope, const CatalogRow& row, IndexRecord& out) override {
+    return localCopyClaim(scope, row, out);
+  }
+};
+TEST_F(IndexTest, DetailActionsUseJournaledStatusAndProtectedRemovalProducers) {
+  leaveLocalLibrary();
+  publishAccountView({});
+  static uint8_t sequence = 0;
+  sequence = 0;
+  bindBookFileAccess({[](const char*) { return true; },
+                      [](uint8_t* p, size_t n, void*) {
+                        for (size_t i = 0; i < n; ++i) p[i] = ++sequence;
+                        return true;
+                      },
+                      nullptr, []() { return true; }});
+  constexpr DeliveryTicket owner{9, 6};
+  constexpr ScopeView scope{"detail-server", "detail-account"};
+  ProjectionStore store(owner.owner, owner.epoch, scope);
+  CatalogRow catalog;
+  std::strcpy(catalog.alias.data(), "saved-book");
+  std::strcpy(catalog.title.data(), "Synthetic detail");
+  catalog.reading = CatalogReading::InProgress;
+  ASSERT_TRUE(store.begin());
+  IndexRecord remote;
+  remote.title = catalog.title;
+  ASSERT_TRUE(store.append(catalog, remote));
+  ASSERT_TRUE(store.commit());
+  AccountView account;
+  account.ticket = owner;
+  account.service = account.selectedService = 1;
+  account.available = account.syncReady = true;
+  publishAccountView(account);
+  publishSyncCatalog(scope, owner, true);
+  DetailAdapter adapter;
+  enterLocalLibrary(&adapter);
+  card.files["/detail.epub"] = "book";
+  card.files["/detail.epub.bookmarks"] = "keep";
+  auto& library = offlineLibrary();
+  DetailRequest request;
+  request.owner = owner;
+  request.book = {store.index().provenance(), 0};
+  request.request = 44;
+  request.operation = 1;
+  ASSERT_EQ(library.detailAction(request), CommandStatus::Accepted);
+  workLocalLibrary();
+  auto detail = library.detailCore();
+  ASSERT_TRUE(detail.canOpen);
+  ASSERT_TRUE(detail.canStatus);
+  ASSERT_TRUE(detail.canRemove);
+  auto command = [&](DetailAction action) {
+    request.action = action;
+    request.revision = detail.revision;
+    request.token = detail.token;
+    ++request.operation;
+    const auto events = card.events.size();
+    EXPECT_EQ(library.detailAction(request), CommandStatus::Accepted);
+    EXPECT_EQ(card.events.size(), events);
+    workLocalLibrary();
+    detail = library.detailCore();
+  };
+  command(DetailAction::MarkRead);
+  EXPECT_EQ(detail.scene, DetailScene::Status);
+  EXPECT_EQ(adapter.status.status, ReadingStatus::Finished);
+  EXPECT_TRUE(libraryStatusHeld());
+  command(DetailAction::Undo);
+  EXPECT_EQ(detail.scene, DetailScene::Local);
+  EXPECT_EQ(adapter.status.status, ReadingStatus::Reading);
+  EXPECT_FALSE(libraryStatusHeld());
+  command(DetailAction::PreviewRemoval);
+  ASSERT_EQ(detail.scene, DetailScene::Remove);
+  ASSERT_NE(detail.token, 0);
+  command(DetailAction::Remove);
+  ASSERT_EQ(detail.scene, DetailScene::Removed);
+  EXPECT_FALSE(Storage.exists("/detail.epub"));
+  EXPECT_EQ(card.files.at("/detail.epub.bookmarks"), "keep");
+  library.retireBookDetail(request.request);
+  workLocalLibrary();
+  for (const auto& [path, bytes] : card.files) EXPECT_FALSE(path.ends_with(".payload"));
+  EXPECT_EQ(card.files.at("/detail.epub.bookmarks"), "keep");
+  leaveLocalLibrary();
+  publishAccountView({});
+  bindBookFileAccess({});
+}
+}  // namespace

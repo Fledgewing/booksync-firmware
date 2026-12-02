@@ -620,4 +620,22 @@ TEST(Detail, NativeParsingReleasesPublisherScratchAndFailureRefreshKeepsTheError
   EXPECT_EQ(surface.detailButton(surface.focus()).action, DetailControl::Back);
 }
 
+TEST(Detail, AdmittedConnectionFailurePublishesTypedRecoveryInsteadOfWaitingForever) {
+  for (auto error : {DownloadError::Connection, DownloadError::Authentication}) {
+    Fake f;
+    BookDetailSurface surface(f);
+    surface.enterDetail(key());
+    f.value.canOpen = false;
+    f.publish(DetailScene::OfflineRemote);
+    surface.pollDetail();
+    surface.activateDetail();
+    surface.selectDetail(0);
+    surface.activateDetail();
+    EXPECT_EQ(f.connects, 1u);
+    f.sharedJob = {0, 1, 0, 0, DownloadState::Failed, error};
+    EXPECT_TRUE(surface.pollDetail());
+    EXPECT_EQ(surface.scene(),
+              error == DownloadError::Authentication ? DetailScene::AuthError : DetailScene::ConnectError);
+  }
+}
 }  // namespace
