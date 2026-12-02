@@ -502,6 +502,7 @@ bool GlobalReadingStats::save() const {
 }
 
 bool GlobalReadingStats::resetLocal() {
+  if (completionRecovery && !completionRecovery()) return false;
   if (s_blockDestructiveSave) {
     LOG_ERR("GSTATS", "Recover unreadable history before resetting counters");
     return false;

@@ -36,6 +36,8 @@ struct BookReadingStats {
 
   // Checked export: false for missing, malformed, or unsupported snapshots.
   static bool loadStored(const std::string& cachePath, BookReadingStats& stats);
+  // Distinguish a new book from unreadable retained evidence before completion.
+  static bool hasStoredFiles(const std::string& cachePath);
 
   // Alternates checksum-checked device-qualified stats_v7 files and .bak snapshots in place.
   // Returns false if the new snapshot could not be saved.

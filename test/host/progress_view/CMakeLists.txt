@@ -1,0 +1,4 @@
+add_executable(BookSyncProgressViewTest ProgressViewTest.cpp)
+target_include_directories(BookSyncProgressViewTest PRIVATE ../file_publish/stubs ${REPO_ROOT}/src)
+target_link_libraries(BookSyncProgressViewTest PRIVATE BookSyncProgressSupport GTest::gtest_main)
+gtest_discover_tests(BookSyncProgressViewTest)

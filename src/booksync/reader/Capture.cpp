@@ -1,10 +1,11 @@
+#include <Memory.h>
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "Capture.h"
-
 #include <Logging.h>
 
 #include <algorithm>
 #include <cstring>
+
+#include "Capture.h"
 
 namespace booksync::reader {
 namespace {
@@ -83,6 +84,15 @@ storage::JournalResult Capture::update(Sample sample, bool closed) {
   char bytes[Bytes + 24]{};  // 140-byte versioned sample, below the 256-byte stack bound.
   sample.openingTotalSeconds = sampled_ ? previous_.openingTotalSeconds : sample.totalSeconds;
   sample.openingCounter = sampled_ ? previous_.openingCounter : sample.counter;
+  if (bound_ && closed) {
+    if (!reading_) reading_ = makeUniqueNoThrow<storage::LocalReading>();
+    if (!reading_)
+      LOG_ERR("BSC", "Latest-reading projection workspace unavailable");
+    else if (sample.pages && !reading_->save({boundServer_.data(), boundAccount_.data()}, boundSource_,
+                                             {sample.observedAt, sample.page, sample.pages, sample.totalSeconds,
+                                              sample.hasStats, sample.nativeOpen}))
+      LOG_ERR("BSC", "Latest-reading observation remains pending");
+  }
   encodeSample(sample, closed, bound_, bytes);
   const auto result = journal_.checkpoint(id_, {bytes, bound_ ? sizeof(bytes) : Bytes});
   if (result == storage::JournalResult::Ok) {

@@ -14,6 +14,7 @@
 #include "NativeYearAgo.h"
 #include "OfflineLibrary.h"
 #include "PersonalWorker.h"
+#include "ProgressView.h"
 #include "Queries.h"
 #include "RemindersFacade.h"
 #include "SavedChanges.h"
@@ -47,6 +48,7 @@ struct LocalWordState {
 };
 static_assert(sizeof(LocalWordState) <= 4096);
 struct LocalState {
+  std::unique_ptr<ProgressView> progress;
   storage::Index index{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
                        "/.booksync/device.a",
                        "/.booksync/device.b"};
@@ -236,6 +238,7 @@ class OfflineLibrary final : public Library {
   bool available = false;
   bool openRequested = false;
   BookRow lastBook{};
+  std::string_view lastPath;  // Borrowed from the owning Home activity; retired on exit.
   SleepView sleepView() const override { return currentSleep; }
   void readDust(DustWidget& out) const override {
     if constexpr (!BOOKSYNC_WIDGET_DUST) {
@@ -420,6 +423,7 @@ class OfflineLibrary final : public Library {
         return false;
       }
     }
+    local->query->source.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
     const bool accepted = local->query->worker.start(request);
     if (accepted) {
       local->queryChanged = true;
@@ -518,6 +522,7 @@ class OfflineLibrary final : public Library {
         return false;
       }
     }
+    local->query->source.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
     const bool accepted = local->query->worker.startSavedScope(request, scope);
     if (accepted) {
       local->queryChanged = true;
@@ -783,6 +788,7 @@ void publishSyncCatalog(storage::ScopeView scope, DeliveryTicket owner, bool onl
   savedCatalogOnline = online;
   publishSyncProblem(owner, signInRequired);
   savedLastCheckUtc = lastCheckUtc;
+  if (local) local->model.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
   recoverRemote();
 }
 void bindReminders(RemindersFacade& facade) { reminders = &facade; }
@@ -837,7 +843,8 @@ void publishUpgradeState(bool pending, bool recovery, bool (*dismiss)()) {
   upgradeRecovery = recovery;
   noticeCheckpoint = dismiss;
 }
-void publishHomeBook(bool available, const char* title) {
+void publishHomeBook(bool available, const char* title, std::string_view path) {
+  shellLibrary().lastPath = available ? path : std::string_view{};
   shellLibrary().lastBook = {};
   if (title) {
     auto& text = shellLibrary().lastBook.title;
@@ -885,6 +892,13 @@ void enterLocalLibrary(ServerAdapter* savedStatsSource) {
     return;
   }
   local = makeUniqueNoThrow<LocalState>();
+  if (local) {
+    // One optional ~18 KiB worker projection scratch, shared by queries/Home;
+    // too large for task/static storage, released on reader entry.
+    local->progress = makeUniqueNoThrow<ProgressView>();
+    if (!local->progress) LOG_ERR("BSI", "Progress view workspace unavailable; retaining native display");
+    local->model.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
+  }
   if (!local) {
     LOG_ERR("BSI", "Cannot allocate local worker (%u bytes)", unsigned(sizeof(LocalState)));
     return;
@@ -1112,7 +1126,10 @@ void workLocalLibrary() {
     } else
       state.word.reset();
     publishBuddy(state);
-    state.model.setContinue(shellLibrary().lastBook, shellLibrary().available);
+    if (state.progress && !shellLibrary().lastPath.empty())
+      state.progress->apply({savedServer.data(), savedAccount.data()}, {}, shellLibrary().lastPath,
+                            shellLibrary().lastBook);
+    state.model.setContinue(shellLibrary().lastBook, shellLibrary().available, nullptr, shellLibrary().lastPath);
     state.model.materializeBatch(state.pending);
     // One failed widget must not suppress the native position overlay for its
     // ready siblings. beginHistory still checks exact native scope/identity.

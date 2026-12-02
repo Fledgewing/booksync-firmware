@@ -500,9 +500,10 @@ class CatalogActivity final : public Activity {
                                                                  : nullptr;
     char progress[48];
     if (!transferText && reading) {
-      if ((entry.status == QueryShow::Reading || entry.status == QueryShow::Rereading) && entry.book.readingKnown &&
-          entry.book.pages) {
-        const auto percent = uint64_t(entry.book.page) * 100 / entry.book.pages;
+      if ((entry.status == QueryShow::Reading || entry.status == QueryShow::Rereading) &&
+          (entry.book.progressKnown || (entry.book.readingKnown && entry.book.pages))) {
+        const auto percent =
+            entry.book.progressKnown ? entry.book.progressPercent : uint64_t(entry.book.page) * 100 / entry.book.pages;
         std::snprintf(progress, sizeof(progress), tr(STR_CATALOG_STATUS_PERCENT_FORMAT), reading,
                       unsigned(percent > 100 ? 100 : percent));
         reading = progress;

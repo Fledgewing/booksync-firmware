@@ -51,12 +51,25 @@ void Shelf::paint(Canvas& canvas, WidgetView viewValue, WindowSource source, uin
       if (focusIndex == i + 1) canvas.border({8, y, box.width - 16, 54}, true, 2, 4);
       canvas.cover({12, y + 5, 29, 44}, book, true);
       canvas.title({50, y + 5, box.width - 62, 20}, book.title.data(), true, true, 192);
-      if (book.readingKnown && book.pages) {
+      if ((book.progressKnown || (book.readingKnown && book.pages))) {
         const int width = box.width - 108;
-        const uint32_t page = book.page < book.pages ? book.page : book.pages;
+        const uint32_t page =
+            book.progressKnown
+                ? (book.progressKnown ? book.progressPercent
+                                      : uint8_t(uint64_t(book.page < book.pages ? book.page : book.pages) * 100 /
+                                                (book.pages ? book.pages : 1)))
+            : book.page < book.pages ? book.page
+                                     : book.pages;
+        const uint32_t pages = book.progressKnown ? 100 : book.pages;
         canvas.border({50, y + 34, width, 5}, true);
-        canvas.fill({50, y + 34, int(uint64_t(width) * page / book.pages), 5}, true);
-        canvas.text({box.width - 58, y + 27, 46, 22}, Label::BookProgress, true, false, book.page, book.pages);
+        canvas.fill({50, y + 34, int(uint64_t(width) * page / pages), 5}, true);
+        canvas.text({box.width - 58, y + 27, 46, 22}, Label::BookProgress, true, false,
+                    book.progressKnown
+                        ? (book.progressKnown ? book.progressPercent
+                                              : uint8_t(uint64_t(book.page < book.pages ? book.page : book.pages) *
+                                                        100 / (book.pages ? book.pages : 1)))
+                        : book.page,
+                    pages);
       }
       if (i + 1 < viewValue.count && i + 1 < limit) canvas.fill({12, y + 53, box.width - 24, 1}, true);
     } else {
@@ -80,8 +93,13 @@ bool Shelf::shelfCell(WidgetView viewValue, uint8_t style, WidgetBox itemBox, ui
     if (style == 1 || itemBox.width < 360) {
       const int y = 51 + itemIndex * 54;
       if (itemIndex >= 3 || y + 54 > itemBox.height - 8) return false;
-      itemCell = {12, y,    itemBox.width - 24,
-                  54, true, viewValue.rows[itemIndex].readingKnown && viewValue.rows[itemIndex].pages};
+      itemCell = {12,
+                  y,
+                  itemBox.width - 24,
+                  54,
+                  true,
+                  (viewValue.rows[itemIndex].progressKnown ||
+                   (viewValue.rows[itemIndex].readingKnown && viewValue.rows[itemIndex].pages))};
     } else {
       if (itemIndex >= 4) return false;
       const int width = (itemBox.width - 48) / 4;
@@ -94,8 +112,9 @@ bool Shelf::shelfCell(WidgetView viewValue, uint8_t style, WidgetBox itemBox, ui
   for (uint8_t i = 0; i <= itemIndex; ++i) {
     if (y + itemBox.line >= itemBox.height - 8) return false;
     int height = itemBox.line + 12;
-    const bool progress = viewValue.rows[i].readingKnown && viewValue.rows[i].pages &&
-                          (itemBox.textOnly || y + height + itemBox.line < itemBox.height - 8);
+    const bool progress =
+        (viewValue.rows[i].progressKnown || (viewValue.rows[i].readingKnown && viewValue.rows[i].pages)) &&
+        (itemBox.textOnly || y + height + itemBox.line < itemBox.height - 8);
     if (progress && !itemBox.textOnly) height += itemBox.line + 8;
     if (itemBox.touch && height < 50) height = 50;
     const int remaining = itemBox.height - 8 - y;

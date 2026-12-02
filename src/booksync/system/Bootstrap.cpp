@@ -176,8 +176,9 @@ class HomeSettingsActivity final : public Activity {
       }
       if (activate) {
         if (focus >= 2) {
-          const auto scene = focus == 4 ? SavedChangesScene::ResetConfirm
-                             : focus == 3 ? SavedChangesScene::Downgrade : SavedChangesScene::Status;
+          const auto scene = focus == 4   ? SavedChangesScene::ResetConfirm
+                             : focus == 3 ? SavedChangesScene::Downgrade
+                                          : SavedChangesScene::Status;
           showSavedChanges(renderer, mappedInput, homeLibrary(), scene);
         } else if (focus == 1)
           selectRemindersEntry();
@@ -203,7 +204,11 @@ class HomeSettingsActivity final : public Activity {
     const int top = header.y + header.height + line + 32;
     for (unsigned i = 0; i < 5; ++i) {
       renderer.drawRect(safe.x + 24, top + i * 56, safe.width - 48, line + 18, focus == i ? 3 : 1);
-      const char* label = i == 0 ? tr(STR_HOME_WIDGETS) : i == 1 ? tr(STR_REMINDERS) : i == 2 ? tr(STR_SAVED_CHANGES) : i == 3 ? tr(STR_SAVED_DOWNGRADE) : tr(STR_SAVED_RESET);
+      const char* label = i == 0   ? tr(STR_HOME_WIDGETS)
+                          : i == 1 ? tr(STR_REMINDERS)
+                          : i == 2 ? tr(STR_SAVED_CHANGES)
+                          : i == 3 ? tr(STR_SAVED_DOWNGRADE)
+                                   : tr(STR_SAVED_RESET);
       if constexpr (CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
         char numbered[96]{};
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
@@ -1772,9 +1777,11 @@ class ShellActivity final : public Activity {
         continue;
       }
       if (command.kind == widgets::Drawing::Title || command.kind == widgets::Drawing::SerifTitle) {
-        const int face = command.kind == widgets::Drawing::SerifTitle ? BITTER_10_FONT_ID
-                         : command.bold                               ? (command.scale ? UI_10_FONT_ID : BookSyncPresentation::font(BookSyncPresentation::Type::WidgetTitle))
-                                                                      : SMALL_FONT_ID;
+        const int face =
+            command.kind == widgets::Drawing::SerifTitle ? BITTER_10_FONT_ID
+            : command.bold
+                ? (command.scale ? UI_10_FONT_ID : BookSyncPresentation::font(BookSyncPresentation::Type::WidgetTitle))
+                : SMALL_FONT_ID;
         if (command.scale)
           paintWidgetText(x, y, b.w, b.h, command.caption, black, face, command.scale, command.bold);
         else {
@@ -2010,7 +2017,8 @@ class ShellActivity final : public Activity {
       if (command.label == widgets::Label::Reading || command.label == widgets::Label::Resume || headerLink) {
         namespace kit = BookSyncPresentation;
         const auto role = command.label == widgets::Label::Reading ? kit::Type::WidgetEyebrow : kit::Type::WidgetAction;
-        const int width = headerLink ? std::min(b.w, renderer.getTextWidth(kit::font(role), value, kit::weight(role))) : b.w;
+        const int width =
+            headerLink ? std::min(b.w, renderer.getTextWidth(kit::font(role), value, kit::weight(role))) : b.w;
         kit::text(renderer, noticeFrame(), Rect{x + b.w - width, y, width, b.h}, value, role,
                   command.label == widgets::Label::Resume, black);
         continue;
@@ -2151,8 +2159,7 @@ class ShellActivity final : public Activity {
       std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_LAST_MONTH_UNKNOWN));
     if (expandedYear) {
       const int width = std::min(r.width / 2 - 10, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, text));
-      paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width - 12 - width, r.y + line + 12, text,
-                    r.width / 2 - 10, 256);
+      paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width - 12 - width, r.y + line + 12, text, r.width / 2 - 10, 256);
     } else
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 74 * std::min(r.height, 108) / 108, text,
                     summaryWidth + (yearTile ? 0 : 8), yearTile ? metadataScale : metadataScale * 9 / 10);
@@ -3568,10 +3575,17 @@ class ShellActivity final : public Activity {
         renderer.drawText(heroTile ? BITTER_14_FONT_ID : font, textX, y,
                           book.title[0] ? book.title.data() : tr(STR_CONTINUE_READING), !hero);
         y += line + 12;
-        if (book.readingKnown && book.pages && y + line < r.y + r.height - 8) {
+        if ((book.progressKnown || (book.readingKnown && book.pages)) && y + line < r.y + r.height - 8) {
           char text[48];
-          std::snprintf(text, sizeof(text), tr(STR_HOME_PROGRESS_FORMAT), static_cast<unsigned long>(book.page),
-                        static_cast<unsigned long>(book.pages));
+          if (book.progressKnown)
+            std::snprintf(text, sizeof(text), tr(STR_HOME_PERCENT_FORMAT),
+                          static_cast<unsigned long>(
+                              (book.progressKnown ? book.progressPercent
+                                                  : uint8_t(uint64_t(book.page < book.pages ? book.page : book.pages) *
+                                                            100 / (book.pages ? book.pages : 1)))));
+          else
+            std::snprintf(text, sizeof(text), tr(STR_HOME_PROGRESS_FORMAT), static_cast<unsigned long>(book.page),
+                          static_cast<unsigned long>(book.pages));
           renderer.drawText(font, textX, y, text, !hero);
           y += line + 8;
         }
@@ -4257,7 +4271,7 @@ class ShellActivity final : public Activity {
         break;
       }
     bindWordLookup(std::string_view(Layout::deviceClass()) != "x3");
-    publishHomeBook(lastAvailable, title);
+    publishHomeBook(lastAvailable, title, bookPath);
 
     widgets = makeUniqueNoThrow<WidgetHost>(library);
     if (widgets)

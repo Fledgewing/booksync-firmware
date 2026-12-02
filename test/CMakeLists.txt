@@ -376,3 +376,7 @@ add_subdirectory(host/service_choice)
 add_subdirectory(host/sync_check)
 
 add_subdirectory(host/saved_changes)
+
+include(ProgressSupport.cmake)
+add_subdirectory(host/progress_view)
+add_subdirectory(host/read_only_sweep)

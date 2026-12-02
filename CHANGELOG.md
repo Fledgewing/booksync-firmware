@@ -2,6 +2,8 @@
 
 ### Added
 
+- Normal BookSync sync refreshes remote progress for every saved, matched book. Newer remote percentages appear in Library and Continue reading; remote 100% or finished state marks the book finished locally without moving its reading position.
+
 - Reset BookSync settings restores Home widgets/options and reminders together, with confirmation, retry and failure states. Native reading/device preferences, PIN, files, original upgrade records, unsent changes, sign-ins, Wi-Fi and pairing are preserved.
 
 - BookSync Settings offers Saved changes, capacity warnings, reconciliation status and an older-software warning on X4 Pro, Classic and X3. Counts come from validated journals, review uses the existing sync owner, and full queues keep unconfirmed work and access to saved books.
@@ -15,7 +17,7 @@
 
 ### Fixed
 
-- BookSync Library sync stops after a rejected sign-in, asks for sign-in again, and backs off for one minute after server throttling. Further books and phases share the same stop condition.
+- BookSync Library sync stops after a rejected sign-in, asks for sign-in again, and backs off for one minute after server throttling. Further books and phases share the same stop condition. Rejected credentials stay blocked across restart until they change.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 

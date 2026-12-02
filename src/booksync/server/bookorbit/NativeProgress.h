@@ -22,6 +22,10 @@ class NativeProgress final : public ProgressEvidence {
   // retained unknown bytes). deliver comes from an explicit neutral F19 intent.
   bool freeze(const storage::JournalEntry&, const storage::PositionValue&, bool deliver, bool wasOverride = false);
   bool load(const storage::JournalEntry&, ProgressInput&) override;
+  ProgressReply observed();
+  bool delivering() const { return frozen_.deliver; }
+  static bool observe(storage::ScopeView, const storage::SourceIdentity&, const ProgressValues&,
+                      storage::PositionStore&, storage::PositionRecord&);
   bool apply(const storage::JournalEntry&, const ProgressInput&, const ProgressValues&) override;
 
  private:

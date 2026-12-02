@@ -6,6 +6,7 @@
  */
 
 #include "XtcReaderActivity.h"
+#include "booksync/reader/Completion.h"
 
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -832,24 +833,8 @@ void XtcReaderActivity::setBookCompleted(const bool isCompleted) {
     return;
   }
 
-  stats.isCompleted = isCompleted;
-  if (isCompleted && statsTrackingActive && !stats.finishedDateManual) {
-    ReadingStatsDateTime now;
-    if (getCurrentLocalReadingStatsDateTime(now)) {
-      stats.finishedDate = now.date;
-    }
-  }
-
-  const bool saved = stats.save(xtc->getCachePath());
-  if (saved) pendingSync.mark(xtc->getPath(), SyncPending::STATS_BIT);
-  if (saved && statsTrackingActive) {
-    if (isCompleted) {
-      globalStats.completedBooks++;
-    } else if (globalStats.completedBooks > 0) {
-      globalStats.completedBooks--;
-    }
-    globalStats.save();
-  }
+  if (booksync::reader::setCompleted(xtc->getCachePath(), stats, globalStats, isCompleted, statsTrackingActive))
+    pendingSync.mark(xtc->getPath(), SyncPending::STATS_BIT);
 }
 
 float XtcReaderActivity::getCurrentBookProgressPercent() const {

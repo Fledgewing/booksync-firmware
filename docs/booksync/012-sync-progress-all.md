@@ -1,9 +1,8 @@
-# 0.12 all-device-book progress sync: draft investigation and prerequisite
+# 0.12 normal sync: remote progress and incoming completion
 
-This branch is **not the completed all-book progress/Finish feature**. It supplies
-session-wide authentication/throttle handling needed before expanding normal sync.
-The remaining acceptance gaps below are intentionally explicit. No 0.11 branch,
-device, tag, release, merge, or server-specific caller outside the plugin changes.
+Draft PR #137, `feat/012-sync-progress-all`. Normal sync refreshes each saved,
+matched source once without moving native reading position. Remote 100% or
+finished state uses the same local F20 completion transaction as end-of-book.
 
 ## Ownership and stack
 
@@ -23,218 +22,188 @@ Plain `git log --all -- <paths>` and the owning PR descriptions identify:
   explicitly disables `finishPhase`.
 
 `freeink-sdk` is pinned at `f7fa9b6871192ea27d8aa37a03beaa749462c3ab`.
-No SDK changes or gitlink advancement are needed by this prerequisite.
+No SDK changes or gitlink advancement are needed by this change.
 
-## What already exists, and what this change does
+## Implementation and reused owners
 
-`docs/booksync/F18e.md:6` defines the sync-login GET route, distinct 404/absent/zero
-values, and no App Attest. Its earlier offline statement at line 21 is superseded
-by the explicit live activation in `docs/booksync/F46c2.md:25`. F18e publication
-is scoped, checkpointed and does not change the native reader (`F18e.md:30`).
-`docs/booksync/F18d.md:13` defines state scope, manual-status and token guards.
+- `docs/booksync/F18e.md:6` specifies the F15 sync-login GET, 404 absence and
+  no App Attest; `F18e.md:30` specifies scoped durable publication. The earlier
+  offline statement is superseded by `docs/booksync/F46c2.md:25`. The dedicated
+  fetch direction now shares `NativeProgress::observe`, PositionStore and F19.
+- `docs/booksync/F18d.md:13` owns scoped state and native token/manual guards.
+  The sweep uses its read-only state query and durable history projection;
+  existing outgoing lifecycle requests keep their guards and contents.
+- `src/booksync/server/bookorbit/LiveSweep.cpp:99` walks saved files, bounded
+  by `Index::MaxBooks`, verifies closed SHA/source authority and the retained
+  F18a receipt, and fetches progress/state serially with reused workspaces.
+  It runs before the lifecycle drain, and again after cold-source inspection.
+  `ReadOnlyCache.cpp:6` deduplicates both traversals and read-only lifecycle
+  requests with an independent per-run nonce and full scope/source tuple.
+  Attempts are recorded before transport. Actual replies or already published
+  projections are reused; no lifecycle phase acknowledgement is manufactured.
+  Outgoing position/state mutations bypass the read-only cache.
+- `MatchBindings.cpp:35` retains per-source lookup receipts from already
+  confirmed F18a matches; its catalog walk backfills existing receipts,
+  including multiple local editions of one remote title. The sweep enumerates
+  saved files, rather than selecting a single catalog edition. F18a's existing
+  match-check can add an association (`docs/booksync/F18a.md`), so the sweep
+  skips unmatched files and logs their count. The existing lifecycle inspection
+  and its match step remain unchanged.
+- `src/booksync/services/IncomingFinish.cpp:92` recovers a local F20
+  write-ahead intent before applying native completion. The native bridge at
+  `src/booksync/reader/Completion.cpp:89` checks book/global counter identities,
+  preserves unrelated stats and applies absolute totals idempotently. Recovery
+  precedes another completion or global reset. `EpubReaderActivity.cpp:6001`,
+  XTC end-of-book, book actions and the stats editor share this port.
+  Incoming completion has **no outgoing-position prerequisite**; the original
+  outgoing Finish barrier and its existing test remain intact. Incoming calls
+  never un-finish a local book and do not create outgoing position captures.
+- `src/booksync/services/ProgressView.cpp:14` reads the exact scoped
+  PositionStore for Queries BookRows, Continue and the ReadModel native-history
+  overlay. `PositionPolicy.cpp:12` compares timestamp, marker/redating and
+  pending override, rather than choosing a larger percentage. A newer lower
+  remote percentage is valid display evidence; native page/locator bytes stay
+  unchanged. Native close observations and existing archived observations
+  supply the scoped local comparison time. Unknown local time retains local
+  progress rather than inventing freshness. BookRow flags are packed; clearing
+  owned list rows in place avoids a C3 stack-sized temporary.
+- `src/booksync/system/LibrarySync.cpp:78` retains the admitted worker,
+  Wi-Fi hold, shared TLS/catalog tokens, memory floors and joined main-loop
+  publication. Incoming native stats are published to Home through that existing
+  joined invalidation; the worker never changes activities or renderer state.
+- `LiveAdapter.h:59` stops the whole session on 401/403/429. The existing
+  scheduler keeps sign-in and one-minute throttle states across manual/Wi-Fi/
+  periodic triggers and clock wrap. `AuthRejection.cpp:29` additionally retains
+  the rejected credential fingerprint across reboot. Only a credential change
+  permits another transport attempt; raw credentials are never persisted in the
+  rejection record. The existing translated sign-in problem feeds Library and
+  the Sync widget. A failed rejection write is reported, never called durable.
 
-`src/booksync/system/LibrarySync.cpp:73` still owns Wi-Fi, TLS/catalog admission,
-worker launch/join and main-loop publication. `src/booksync/server/bookorbit/LiveSync.cpp:251`
-already walks saved sources, bounded by `Index::MaxBooks`, and drives their
-inspection journals through F17 and the F18d/F18e handlers. The scan does not need
-another client or a vendor call from Library or UI. `NativeProgress.cpp:94`
-normalizes the reply and calls F19 `PositionSync::observe`.
+All server protocol remains inside `server/bookorbit`. Library/UI consume only
+neutral values and existing interfaces. No new screen, TLS client, framebuffer,
+reader navigation, outgoing position intent or feature cut is introduced. The
+sweep reuses separate 32-KiB wire and 24-KiB publication buffers, avoiding one
+large contiguous allocation; projection scratch is optional and worker-owned.
+Failure to allocate defers work or retains native display. No 0.11 branch changes.
 
-The added private `SyncHttp` borrows the existing port. A 401, 403 or 429 stops
-transport for the whole admitted run, including subsequent books, catalog calls,
-streaming writes and copies. The worker checks that session stop alongside its
-existing account/admission checks. `LiveAdapter::synchronize` cannot return a
-successful result after one of those statuses.
+## Reproduce
 
-The neutral worker result crosses LibrarySync's joined-worker boundary. The
-scheduler suppresses manual, Wi-Fi and periodic retries after rejected sign-in
-until the account ticket/credential epoch changes. A throttle imposes a fixed
-60-second delay from completion, including across `millis()` wrap; manual Sync
-cannot bypass it. This does not interpret a Retry-After header. The latch is
-in-memory and is reset at reboot; persistent rejection across reboot remains a
-gap if "never retry" includes a newly booted session.
-
-Library publishes a scoped sign-in problem in the existing catalog status and
-Sync widget, using the existing translated “Sign in again” string. Successful,
-offline, missing-progress and other existing states retain their presentation.
-
-The wrapper adds scalar metadata and one borrowed reference, with no new heap
-allocation, TLS client, framebuffer or task. Admission/memory floors and TLS
-session ownership remain with the existing worker and HAL. The handler still
-sends only its existing lifecycle work; this prerequisite adds no outgoing
-position or Finish operation.
-
-## Unclosed acceptance gaps
-
-1. **Finish is not live.** `src/booksync/server/bookorbit/LiveAdapter.h:151` explicitly returns Unavailable from
-   `finishPhase`; `docs/booksync/F46c2.md:27` records the absent native intent,
-   outgoing-position proof and apply ports. The current end-of-book
-   `EpubReaderActivity.cpp:5994` updates native stats through `setBookCompleted`,
-   rather than F20. `Finish.cpp:98` requires an outgoing position capture, and
-   `test/host/finish/FinishTest.cpp:263` explicitly proves a confirmed fetch
-   cannot satisfy that barrier. A safe incoming-completion port must be added to
-   F20 and shared with the native end-of-book flow, with crash-safe/idempotent
-   stats and Home publication. This draft does **not** mark remote 100% or remote
-   finished locally, and does not claim the monotonic finished rule is met.
-2. **Every-book, exactly-once fetching is not established.** Existing inspection
-   skips a source with queued uncertain native work (`LiveSync.cpp:321`), and
-   F18e requires the preceding match/state acknowledgements. An unmatched source
-   cannot reach its GET. A successful native drain can also be followed by a
-   fresh inspection for the same source. A dedicated read-only sweep/dedup
-   integration is still needed; no synthetic phase acknowledgement was added.
-3. **Progress presentation is not connected.** `Queries.cpp:555` gets BookRow
-   progress from the index; `ReadModel.cpp:485` overlays native history;
-   `services/widgets/Continue.cpp:54` uses personal/native progress. They do not
-   consume the scoped PositionStore remote percentage. Comparing freshness must
-   retain the exact source and F19 timestamp/marker rules, not simply choose the
-   larger percentage or overwrite local page counts. Book details belongs to
-   separate unmerged #134 and is absent from this base. This draft reports that
-   UI gap instead of claiming a new percentage is displayed.
-4. Consequently the requested sync-to-Library-row percentage/finished-badge
-   simulator acceptance and the remote-100/finished-state/keep-local-finished
-   feature tests are **not implemented**. Existing F18e projection and F20
-   barrier tests do not substitute for those end-to-end requirements.
-5. The existing F19 reader Yes/No movement integration is also explicitly absent
-   in `F46c2.md:25`. This draft changes no position, locator, consent or reader
-   path. It cannot claim a live prompt test that the base does not support.
-
-## Reproduction and evidence
-
-Run the complete documented BookSync host command (including all three guards):
+Complete documented host command, with automatic discovery of every host target,
+all registered host cases, local HTTP scenarios, Python tests and three guards:
 
 ```sh
 python3 tools/test/test-c2-host.py \
   --build-dir /tmp/booksync-progress-host \
   --out /tmp/booksync-progress-checks/full-host-final
-```
-
-Also build the entire native CMake tree and run unfiltered CTest:
-
-```sh
 cmake --build /tmp/booksync-progress-host --parallel 6
 ctest --test-dir /tmp/booksync-progress-host --output-on-failure \
   --no-tests=error --output-junit /tmp/booksync-progress-checks/full-ctest.xml
+python3 tools/test/test-ui-boundary.py
+python3 tools/test/test-server-boundary.py
+python3 tools/test/test-library-contract.py
 ```
 
-Firmware commands, with unchanged 131,072-byte application reserve:
+Build profiles sequentially in one worktree; concurrent PlatformIO profiles can
+remove one another's generated fonts. Firmware retains the 131,072-byte reserve:
 
 ```sh
 pio run -e default
-python3 tools/ci/measure.py default
 pio run -e x4-pro
-python3 tools/ci/measure.py x4-pro
 pio run -e x4-classic
-python3 tools/ci/measure.py x4-classic
 ```
 
-Final results (all source and tests frozen before the final runs):
+Run `python3 tools/ci/measure.py <profile>` with that exact build's log in
+`reports/<profile>.log`; keep generated reports out of the commit.
 
-| Check | Result |
-| --- | --- |
-| Complete documented BookSync command | PASS: 117 executables, 2,350 CTest entries, 52 extra Python tests, five local HTTP scenarios, zero skips |
-| Unfiltered CMake build and CTest | PASS: 5,006 registered entries, zero failures; 11 existing conditional skips |
-| UI boundary | PASS, zero errors; all 22 unchanged rejection cases, isolated UI compile/link and two offline boots |
-| Server boundary | PASS, zero errors |
-| Library contract | PASS, zero errors; includes pre-catalog auth problems and stale-epoch rejection |
-| Simulator compatibility captures | 134 existing raw frames byte-identical; two additional sign-in frames |
-| Firmware reserve/map/stack/retired-writer gates | PASS on all three profiles |
-
-The 11 unfiltered CTest skips are ten transport-parameter applicability cases
-(five in each HTTP downloader target) and the optional supplied Adobe-font EPUB
-fixture. Their unchanged `GTEST_SKIP` conditions live in
-`test/http_downloader/HttpDownloaderTest.cpp:69,1059,1224,1251,1349` and
-`test/adobe_font_obfuscation/AdobeFontObfuscationTest.cpp:185`. The external
-`CROSSINK_ADOBE_FONT_FIXTURE` was not supplied. No new skip, filter or exemption
-was added. These skipped entries are not counted as executed passes.
-
-The added F18e contract exercises 16 independent exact-source publications
-through the real F17 journal, including restarts between fetch and publication,
-one GET per publication, no PUT and unchanged payload/checkpoint bytes. That
-handler-level case does **not** establish the missing normal-worker all-book
-traversal/dedup acceptance. Additional tests cover whole-run rejection/throttling,
-neutral worker-result propagation, wrap-safe backoff, credential renewal,
-selection toggles, reading cancellation, older-account results, translated status
-projection and retaining write-attempt evidence after 429.
-
-| Profile | Image bytes | Free app-slot bytes | Above reserve | Static RAM bytes |
-| --- | ---: | ---: | ---: | ---: |
-| X3 / C3 X4 (`default`) | 6,386,112 | 167,488 | 36,416 | 94,444 |
-| X4 Pro (`x4-pro`) | 6,319,840 | 233,760 | 102,688 | 157,792 |
-| X4 Classic (`x4-classic`) | 6,033,696 | 519,904 | 388,832 | 154,080 |
-
-The X3 baseline is the same base revision built in a separate plain-git worktree,
-with the same installed packages, pinned SDK and unchanged build matrix:
-6,385,040 image bytes and 94,412 static RAM bytes. This draft therefore costs
-**1,072 image bytes and 32 static RAM bytes** on X3. No feature, linker retention
-root, capability, SDK configuration or reserve was removed or reduced.
-An earlier cached X3 measurement was discarded after its TLS symbols revealed
-a different SDK cohort; it is not used for this comparison.
-
-Largest positive final C3 symbol deltas (GCC clone suffixes normalized):
-
-| Symbol | Added bytes |
-| --- | ---: |
-| `publishSyncProblem` | 132 |
-| Library worker completion `poll` | 116 |
-| `SyncHttp::openStream` | 94 |
-| `librarySyncTick` (inlined scheduling) | 88 |
-| `SyncHttp::open` | 82 |
-| `OfflineLibrary::catalogSummary` | 68 |
-| `SyncHttp::openBinary` | 64 |
-| `SyncHttp::observeRequest` | 60 |
-| `SyncHttp::finish` / new vtable | 52 each |
-
-Whole-image cost also includes other small code/data changes, link folding and
-alignment, so individual symbol deltas do not sum to the padded image delta.
-These are linker/static measurements, not physical heap or stack watermarks.
-
-Capture coverage is 30 Library fixtures, nine C2 fixtures and eight existing
-Sync-widget fixtures per X4 profile; X3 has the same Library/C2 fixtures and one
-widget-off fixture (47 + 47 + 40 = 134). The only additional screens are
-`x4-pro-simulator/sign-in` and `x4-classic-simulator/sign-in`. There are no new
-percentage/finished frames because those integrations remain missing. The
-expanded sign-in scenario fails on the unmodified X4 base because that capture
-is absent; the prior eight states are still produced for comparison.
-These fixture captures are not a substitute for live sync-to-row acceptance.
-
-Native builds and the widget scenarios:
+For each of `x4-pro-simulator`, `x4-classic-simulator`, `simulator-X3`:
 
 ```sh
-pio run -e x4-pro-simulator
-pio run -e x4-classic-simulator
-pio run -e simulator-X3
-python3 test/simulator/sync_widget.py x4-pro-simulator /tmp/booksync-progress-checks/captures/after/x4-pro-simulator
-python3 test/simulator/sync_widget.py x4-classic-simulator /tmp/booksync-progress-checks/captures/after/x4-classic-simulator
-python3 test/simulator/sync_widget.py simulator-X3 /tmp/booksync-progress-checks/captures/after/simulator-X3
+pio run -e <profile>
+python3 test/simulator/library_progress.py <profile> /tmp/progress-<profile>
+python3 test/simulator/sync_widget.py <profile> /tmp/widget-<profile>
+python3 test/simulator/saved_changes.py <profile> /tmp/c2-<profile>
 ```
 
-`test/simulator/saved_changes.py <profile> <output-directory>` supplies C2's nine
-real journal/service/owner scenes and geometry checks. The unchanged catalog
-fixture is run through the native program with `BOOKSYNC_CATALOG_CAPTURES` and
-`BOOKSYNC_KIT_GEOMETRY` directed into the evidence directory. Before programs
-come from the base worktree. `PLATFORMIO_BUILD_DIR` selects a baseline program
-for the widget/C2 harnesses without replacing the current worktree's program.
+`library_progress.py` uses the actual admitted Library worker, live plugin and
+native F20 bridge with a synthetic HTTP port. It checks repeated normal sync,
+once-per-book fetch, absent progress, percentages, finished badges, a lower later
+reply preserving local completion, duplicate completion and byte-identical native
+position files. Two process-loss cases recover actual native book/global files
+between the asymmetric transaction effects. Unit tests additionally cover N=25,
+offline, full scope/revision/time/marker rules, no synthetic acknowledgements,
+all local publication cuts, 401/reboot and 429 backoff. The original
+`FinishTest.ConfirmedFetchCannotSatisfyOutgoingPositionBarrier` is unchanged.
 
-Evidence root: `/tmp/booksync-progress-checks/`. It contains full-command and
-unfiltered CTest logs/JUnit, sanitized local HTTP fixture reports, per-profile
-reserve/map/frame evidence under `measured/`, firmware hashes, C3 symbol deltas,
-program hashes, source hashes and before/after raw-frame/PNG identity receipts.
-Images were compiled from the tested working tree before the final commit;
-their embedded revision string records the base plus dirty state. The source
-hash receipt identifies the tested code; these are not release artifacts.
-No new production/test translation units are introduced. Existing exact include
-lists in `module-layers.json` remain unchanged; the adapter/scheduler rationales
-now explain the added responsibilities. `boundary.py` and rejection fixtures are
-unchanged, with no exemptions.
+## Results
 
-## Hardware follow-up, maintainer only
+The complete documented command passes: 120 executable targets, 2,367 host
+CTest entries, 52 additional Python cases and five localhost HTTP scenarios;
+every executable is exercised and no selected host case is skipped. The full
+CMake build and unfiltered CTest pass 5,024 entries with zero failures. Eleven
+pre-existing applicability/external-fixture skips remain: ten HTTP transport
+parameter cases and the separately supplied Adobe font fixture.
 
-On X3/C3 X4, Classic and Pro, sync a synthetic saved library with valid sync
-credentials, then reject the login and expect “Sign in again” in Library. Manual
-Sync, Wi-Fi cycling and the periodic cadence must make no new request until a
-new login epoch. Inject 429 and expect no requests for at least one minute;
-opening a reader still defers the retry. Test while offline and restart around
-journal checkpoints; local reading positions must be unchanged. Inspect internal
-free heap/largest block and worker stack watermarks, plus S3 PSRAM metrics.
-No EPUB cache reset is needed. Remote completion/finished-badge acceptance must
-wait for the missing integration above; this is not hardware acceptance.
+All three guards pass with zero errors. UI checks include all 22 unchanged
+rejection cases, isolated compile/link and two offline stub boots. Neither
+`tools/test/boundary.py` nor rejection fixtures changed. All 14 new production
+files have exact include lists and rationale in `module-layers.json`.
+`test/ProgressSupport.cmake` supplies the actual new production dependencies to
+existing host targets; it changes no test selection or guard policy.
+
+The normal-sync row/badge and two native completion reboot cuts pass on Pro,
+Classic and X3. Native TXT page/byte-offset files remain byte-identical. Dedicated
+NativeProgress/NativeState contract cases prove 100% and finished route into the
+incoming port without outgoing position proof, and a subsequent unread/lower
+reply does not clear local completion. All 50 native application cases pass.
+
+All 134 existing raw compatibility frames are byte-identical to the #121 base
+with the same SDK/toolchain: Pro 47, Classic 47, X3 40. Intentional additions are
+`normal-sync-progress.pgm` on each profile (Alpha 45%, Beta/Gamma Finished, Delta
+without remote percentage), and the existing new sign-in widget frame on Pro
+and Classic. No existing screen capture changed. Evidence is under
+`/tmp/booksync-progress-checks/captures/{before,after,progress}`; the exact
+comparison manifest is `captures/comparison-final.json`.
+
+All firmware reserve, partition, map, stack and retired-writer measurements pass.
+The application slot is 6,553,600 bytes; the minimum free reserve remains 131,072.
+
+| Profile | Binary bytes | Free bytes | Above reserve | Linked static RAM |
+| --- | ---: | ---: | ---: | ---: |
+| X3 / C3 X4 (`default`) | 6,405,424 | 148,176 | 17,104 | 94,468 |
+| X4 Pro | 6,339,152 | 214,448 | 83,376 | 157,808 |
+| X4 Classic | 6,052,624 | 500,976 | 369,904 | 154,112 |
+
+X3's total cost against the freshly rebuilt #121 stack base is **20,384 flash
+bytes** (base 6,385,040), plus 56 linked static-RAM bytes (base 94,412). Against
+this PR's authentication-only prerequisite, the additional feature costs 19,312
+flash bytes. Features, fonts, profiles and the reserve are retained.
+
+Largest positively changed named text symbols in X3's LTO image are the sweep
+body (1,840 bytes) and sweep owner (1,022), `LiveAdapter::synchronize` (+1,202,
+including persistent auth handling), `ProgressView::apply` (1,000), native
+`reader::setCompleted` (762), `LocalReading::save` (526), and
+`ReadOnlyCache::save` (490). `Queries::validRow` also becomes an 840-byte outlined
+symbol. These are symbol observations, not an additive attribution: LTO moves
+inlined code between symbols. The measured whole-image delta above is the
+actual flash cost; strings, helpers and changed inlining account for the rest.
+No runtime ESP32 heap/stack or PSRAM measurements are claimed from host results.
+
+Logs, JUnit, target coverage and HTTP evidence are in
+`/tmp/booksync-progress-checks/full-host-final`, with full CTest in
+`full-ctest.xml`. Per-profile size/section/symbol/map/stack/input receipts are in
+`/tmp/booksync-progress-checks/measured`. Generated evidence and the user's
+existing `reports/` directory are kept out of the commit.
+
+## Remaining integration
+
+Book details is separate unmerged #134 and absent from this base; it must consume
+the same scoped display projection when integrated. This PR does not implement
+that separate screen. Existing F19 reader movement/consent activation is outside
+this change; normal sync writes no native position and cannot bypass consent.
+
+No devices were accessed. Later hardware verification: on X3, Pro and Classic,
+normal-sync saved matched books with older/newer local observations, remote 100%,
+remote finished and remote lower progress; check Library/Continue and Home stats,
+unchanged reader position, Wi-Fi deferral while reading, reboot after rejected
+sign-in, credential rotation, and interruption between book/global completion.
+Preserve current/backup evidence for recovery; no EPUB cache reset is required.

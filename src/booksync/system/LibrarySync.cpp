@@ -18,9 +18,12 @@
 #include "Worker.h"
 #include "activities/RenderLock.h"
 #include "booksync/reader/Bridge.h"
+#include "booksync/reader/Completion.h"
 #include "booksync/services/Account.h"
+#include "booksync/services/Finish.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
+#include "booksync/services/ProgressView.h"
 #include "booksync/services/ServerAdapter.h"
 #include "booksync/storage/ServiceChoice.h"
 namespace booksync {
@@ -112,6 +115,7 @@ SyncCompletion poll(void*) {
   }
   {
     RenderLock lock;
+    publishSyncProblem(request.owner, result == SyncWorkResult::SignInRequired);
     publishSyncCatalog(publication.scope(), request.owner, result == SyncWorkResult::Complete, publication.lastCheckUtc,
                        result == SyncWorkResult::SignInRequired);
     invalidateLocalCapture();
@@ -152,6 +156,8 @@ bool recoverLibraryCopiesAtBoot() {
 }
 void initializeLibrarySync(Account& value, ServerAdapter& service) {
   reader::setCaptureContext({});
+  bindCompletionReader(reader::bookCompleted, reader::resolveReadingSource);
+  bindIncomingCompletion(reader::receiveCompletion);
   account = &value;
   adapter = &service;
   uint16_t saved = 0;

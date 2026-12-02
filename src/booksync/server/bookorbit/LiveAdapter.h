@@ -63,6 +63,10 @@ class SyncHttp final : public HttpPort {
     stopped_ = 0;
     started_ = false;
   }
+  void rejectAuthentication() {
+    stopped_ = 401;
+    started_ = false;
+  }
   int stopped() const { return stopped_; }
   bool sessionPermitted() const override { return !stopped_ && port_.sessionPermitted(); }
   int open(const HttpLogin& login, const char* method, std::string_view path, std::string_view body,

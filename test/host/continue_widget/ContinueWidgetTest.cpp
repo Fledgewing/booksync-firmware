@@ -284,3 +284,22 @@ TEST(ContinueGeometry, ApprovedProgressAndClassicActionOutlineUseTheirExactCells
     EXPECT_EQ(outline, !touch);
   }
 }
+
+TEST(ContinueProjection, ScopedNewerRemoteCanReplaceAHigherPersonalOrNativePercent) {
+  PersonalCard card;
+  card.progress = {90, true};
+  BookRow book;
+  book.readingKnown = true;
+  book.page = 90;
+  book.pages = 100;
+  book.progressKnown = true;
+  book.progressPercent = 20;
+  ContinueValues out;
+  projectContinue(true, PersonalState::Ready, card, false, 0, out, nullptr, false, &book);
+  EXPECT_TRUE(out.progressKnown);
+  EXPECT_EQ(out.progressPercent, 20);
+  EXPECT_EQ(book.page, 90u);
+  book.progressKnown = false;
+  projectContinuePosition(book, out);
+  EXPECT_EQ(out.progressPercent, 90);
+}

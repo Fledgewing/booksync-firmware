@@ -79,8 +79,8 @@ bool LiveSync::Paths::set(const char* prefix, std::string_view key, const char* 
 bool LiveSync::workerPermitted(void* raw) {
   auto& self = *static_cast<LiveSync*>(raw);
   const auto current = self.account_.snapshot();
-  return self.http_.sessionPermitted() && self.request_.permitted && self.request_.permitted() && current.syncReady &&
-         same(current.ticket, self.request_.owner) && current.syncOwner == self.login_.owner;
+  return (!self.network_ || self.http_.sessionPermitted()) && self.request_.permitted && self.request_.permitted() &&
+         current.syncReady && same(current.ticket, self.request_.owner) && current.syncOwner == self.login_.owner;
 }
 bool LiveSync::issue(void* raw, std::array<uint8_t, 16>& id) {
   auto& self = *static_cast<LiveSync*>(raw);
@@ -110,6 +110,9 @@ bool LiveSync::select() {
     if (check_) check_->load(publication_.lastCheckUtc);
   }
 #endif
+  std::array<uint8_t, 16> runId{};
+  if (!request_.entropy(runId.data(), runId.size(), request_.context)) return false;
+  memo_.begin(scope_.scopeTokens(), runId);
   if (!queuePaths_.set("/.booksync/queue-", scopeKey_.data(), ".journal")) return false;
   journal_ = makeUniqueNoThrow<storage::LifecycleJournal>(queuePaths_.publicationPaths());
   journalScratch_ = makeUniqueNoThrow<char[]>(SyncOwner::ScratchBytes);
@@ -372,17 +375,23 @@ SyncWorkResult LiveSync::run() {
   if (!producer || !archive ||
       archive->preserve(*producer, journalScratch_.get(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
     return SyncWorkResult::Unavailable;
+  if (!backfill()) return SyncWorkResult::Unavailable;
+  network_ = true;
+  if (!workerPermitted(this)) return SyncWorkResult::Unavailable;
   if (request_.connect && !request_.connect()) return SyncWorkResult::Unavailable;
   // Resume/link a published copy before inspection can issue identity for its
   // new revision. Account-scoped native captures remain untouched on failure.
   if (adapter_.copies_ && !adapter_.copies_->run(adapter_, http_, login_, request_, scope_.scopeTokens(), true))
     return SyncWorkResult::Unavailable;
-  if (!catalog() || !drain() || !delivery_->run([](void* self) { return static_cast<LiveSync*>(self)->drain(); }) ||
-      !inspect() || !catalog() ||
+  if (!catalog()) return SyncWorkResult::Unavailable;
+  const bool firstSweep = sweep();
+  if (!workerPermitted(this)) return SyncWorkResult::Unavailable;
+  if (!drain() || !delivery_->run([](void* self) { return static_cast<LiveSync*>(self)->drain(); }) || !inspect() ||
+      !catalog() ||
       (adapter_.copies_ && !adapter_.copies_->run(adapter_, http_, login_, request_, scope_.scopeTokens(), false)) ||
-      !catalog())
+      !catalog() || !sweep())
     return SyncWorkResult::Unavailable;
-  if (pending_ || journal_->pending()) return SyncWorkResult::Unavailable;
+  if (!firstSweep || pending_ || journal_->pending()) return SyncWorkResult::Unavailable;
 #if BOOKSYNC_WIDGET_SYNC
   const auto now = request_.wallClock ? request_.wallClock() : 0;
   if (now && check_ && check_->save(now)) publication_.lastCheckUtc = now;

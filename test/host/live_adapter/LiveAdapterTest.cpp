@@ -267,6 +267,7 @@ TEST_F(LiveAdapterTest, WorkerResultCannotHideAuthenticationRejectionOrThrottlin
     return SyncWorkResult::Complete;
   };
   for (int status : {401, 403, 429}) {
+    card = {};
     Http upstream;
     upstream.status = status;
     LiveAdapter service(upstream, runner);
@@ -316,5 +317,41 @@ TEST(SyncHttp, NoRemoteProgressAndOfflineDoNotBecomeAuthenticationFailures) {
     session.close();
     EXPECT_TRUE(session.sessionPermitted());
     EXPECT_EQ(session.stopped(), 0);
+  }
+}
+
+TEST_F(LiveAdapterTest, RejectedCredentialsRemainBlockedAfterRebootUntilTheCredentialChanges) {
+  auto runner = [](LiveAdapter&, Account&, HttpPort& port, const HttpLogin& login, const SyncWorkRequest&,
+                   SyncPublication&) {
+    const auto status = port.open(login, "GET", "synthetic-progress", {}, 1024);
+    port.close();
+    return status == 200 ? SyncWorkResult::Complete : SyncWorkResult::Unavailable;
+  };
+  for (unsigned boot = 0; boot < 3; ++boot) {
+    if (boot) card.restart();
+    Http upstream;
+    upstream.status = boot ? 200 : 401;
+    LiveAdapter service(upstream, runner);
+    Account account(service);
+    if (boot < 2)
+      ASSERT_EQ(restore(account, "persistent"), AuthError::None);
+    else {
+      char key[] = "fedcba9876543210fedcba9876543210";
+      ASSERT_TRUE(capture.capture(LoginKind::Sync, "synthetic-origin", "persistent", key, 32, true));
+      ASSERT_EQ(account.restoreLogin(capture, account.snapshot().ticket), AuthError::None);
+    }
+    SyncWorkRequest request;
+    request.owner = account.snapshot().ticket;
+    request.device = "synthetic";
+    request.permitted = [] { return true; };
+    request.entropy = [](uint8_t*, size_t, void*) { return true; };
+    SyncPublication publication;
+    EXPECT_EQ(service.synchronize(account, request, publication),
+              boot < 2 ? SyncWorkResult::SignInRequired : SyncWorkResult::Complete);
+    EXPECT_EQ(upstream.calls, boot == 1 ? 0u : 1u);
+  }
+  for (const auto& item : card.files) {
+    EXPECT_EQ(item.second.find("persistent"), std::string::npos);
+    EXPECT_EQ(item.second.find("0123456789abcdef0123456789abcdef"), std::string::npos);
   }
 }

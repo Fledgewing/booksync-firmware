@@ -8,6 +8,7 @@
 
 #include "AchievementCache.h"
 #include "AchievementSummary.h"
+#include "AuthRejection.h"
 #include "booksync/services/Account.h"
 
 namespace booksync::server {
@@ -133,8 +134,18 @@ SyncWorkResult LiveAdapter::synchronize(Account& account, const SyncWorkRequest&
       current.ticket.owner != request.owner.owner || current.ticket.epoch != request.owner.epoch ||
       !selectSyncSession(current.syncOwner))
     return SyncWorkResult::Unavailable;
+  auto rejection = makeUniqueNoThrow<AuthRejection>();
+  bool rejected = false;
+  if (!rejection || !rejection->load(*selected_, rejected)) {
+    LOG_ERR("BSA", "Authentication rejection state unavailable; transport deferred");
+    endSyncSession();
+    return SyncWorkResult::Unavailable;
+  }
+  if (rejected) http_.rejectAuthentication();
   const auto result = runner_(*this, account, http_, *selected_, request, publication);
   const auto stopped = http_.stopped();
+  if ((stopped == 401 || stopped == 403) && !rejected && !rejection->reject())
+    LOG_ERR("BSA", "Authentication rejected; durable rejection not confirmed");
   endSyncSession();
   return stopped == 401 || stopped == 403 ? SyncWorkResult::SignInRequired
          : stopped == 429                 ? SyncWorkResult::RateLimited

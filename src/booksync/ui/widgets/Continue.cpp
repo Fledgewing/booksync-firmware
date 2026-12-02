@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Continue.h"
+
 #include "booksync/interface/Style.h"
 namespace booksync::widgets {
 WindowRequest Continue::request() { return {0, 1, LibraryBytes, WindowSource::Continue}; }
@@ -53,11 +54,13 @@ void Continue::paint(Canvas& canvas, WidgetView viewValue, const ContinueValues&
   if (fullContext && values.chapterLabel[0])
     canvas.title({textX, top + titleHeight + 26, width, microLine}, values.chapterLabel.data(), black, false, 192);
   const int progressY = top + titleHeight + (fullContext ? 53 : 6);
-  const bool positionKnown = values.supplied ? values.progressKnown : book.readingKnown && book.pages;
+  const bool positionKnown =
+      values.supplied ? values.progressKnown : (book.progressKnown || (book.readingKnown && book.pages));
   const uint32_t percent =
       values.supplied ? values.progressPercent
-      : book.pages ? static_cast<uint32_t>(uint64_t(book.page < book.pages ? book.page : book.pages) * 100 / book.pages)
-                   : 0;
+                      : (book.progressKnown ? book.progressPercent
+                                            : uint8_t(uint64_t(book.page < book.pages ? book.page : book.pages) * 100 /
+                                                      (book.pages ? book.pages : 1)));
   if (positionKnown) {
     canvas.text({box.width - 64, progressY - 2, 52, box.line}, Label::Progress, black, true, percent, 100);
     const int barY = progressY + 3;
@@ -70,11 +73,12 @@ void Continue::paint(Canvas& canvas, WidgetView viewValue, const ContinueValues&
   const int actionWidth = fullContext ? 108 : 86;
   if (focused && !box.touch) {
     const auto focus = BookSyncStyle::focus(BookSyncStyle::FocusKind::WidgetAction, BookSyncStyle::widgetActionRadius);
-    canvas.border({textX - focus.outset, actionY - focus.outset, actionWidth + focus.outset * 2,
-                   50 + focus.outset * 2}, false, focus.width, focus.radius);
+    canvas.border({textX - focus.outset, actionY - focus.outset, actionWidth + focus.outset * 2, 50 + focus.outset * 2},
+                  false, focus.width, focus.radius);
   }
   canvas.fill({textX, actionY, actionWidth, 50}, false, BookSyncStyle::widgetActionRadius);
-  canvas.border({textX, actionY, actionWidth, 50}, black, BookSyncStyle::widgetActionBorder, BookSyncStyle::widgetActionRadius);
+  canvas.border({textX, actionY, actionWidth, 50}, black, BookSyncStyle::widgetActionBorder,
+                BookSyncStyle::widgetActionRadius);
   canvas.text({textX + 8, actionY + 14, actionWidth - 16, microLine}, Label::Resume, true, true);
   const int metaX = textX + actionWidth + 12;
   if (values.timeLeftKnown && box.width - metaX >= 120)

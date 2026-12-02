@@ -23,7 +23,6 @@
 
 #include "../../test/simulator/AccountScenario.h"
 #include "../../test/simulator/AccountSurfaceScenario.h"
-#include "../../test/simulator/SavedChangesScenario.h"
 #include "../../test/simulator/AchievementSourceScenario.h"
 #include "../../test/simulator/AchievementsWidgetScenario.h"
 #include "../../test/simulator/ActivationScenario.h"
@@ -59,6 +58,7 @@
 #include "../../test/simulator/GoalWidgetScenario.h"
 #include "../../test/simulator/HighlightWidgetScenario.h"
 #include "../../test/simulator/LayoutScenario.h"
+#include "../../test/simulator/LibraryProgressScenario.h"
 #include "../../test/simulator/LibrarySyncScenario.h"
 #include "../../test/simulator/LifecycleAnnotationsScenario.h"
 #include "../../test/simulator/LifecycleJournalScenario.h"
@@ -81,6 +81,7 @@
 #include "../../test/simulator/QueriesScenario.h"
 #include "../../test/simulator/RecordsWidgetScenario.h"
 #include "../../test/simulator/RemindersScenario.h"
+#include "../../test/simulator/SavedChangesScenario.h"
 #include "../../test/simulator/SeriesPlanScenario.h"
 #include "../../test/simulator/SeriesQueueScenario.h"
 #include "../../test/simulator/SeriesSurfaceScenario.h"
@@ -12243,6 +12244,7 @@ void runSimulatorSmokeTestTick() {
   if (bookListScenario::tick()) return;
   if (continueScenario::tick()) return;
   if (widgetScenario::tick()) return;
+  if (libraryProgressScenario::tick()) return;
   if (runBookSyncHomeSmokeTestTick()) return;
   if (glyphWidgetScenario::tick()) return;
   if (wordWidgetScenario::tick()) return;
