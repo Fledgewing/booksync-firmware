@@ -489,11 +489,11 @@ class CatalogActivity final : public Activity {
       std::snprintf(label, sizeof(label), tr(STR_CATALOG_SAVED_COUNT_FORMAT), count);
     }
     const bool retry = summary.syncIssue == SyncIssue::Unreachable || summary.syncIssue == SyncIssue::ServerBusy;
-    text(catalogRect(16, 68, retry ? 340 : 448, 18), label, 13);
-    if (retry) button(catalogRect(374, 48, 90, 50), tr(STR_RETRY), 14, 0, 16, false, false);
+    text(catalogRect(16, retry ? 80 : 68, retry ? 340 : 448, 18), label, 13);
+    if (retry) button(catalogRect(374, 64, 90, 50), tr(STR_RETRY), 14, 0, 16, false, false);
     const int shelfHeight = textOnly_ ? 172 : 194;
     for (uint8_t n = 0; n < 2; ++n) {
-      const int top = 97 + n * (shelfHeight + 12);
+      const int top = 97 + (retry ? 17 : 0) + n * (shelfHeight + 12);
       const auto shelf = catalogRect(16, top, 448, shelfHeight);
       textContainer_ = shelf;
       if (textOnly_)
@@ -538,7 +538,7 @@ class CatalogActivity final : public Activity {
     const CatalogCount counts[] = {summary.books, summary.authors, summary.series, summary.onCard};
     const StrId titles[] = {StrId::STR_CATALOG_CATALOG, StrId::STR_HOME_AUTHORS, StrId::STR_HOME_SERIES,
                             StrId::STR_CATALOG_ON_CARD};
-    const int top = 98 + 2 * (shelfHeight + 12);
+    const int top = 98 + (retry ? 16 : 0) + 2 * (shelfHeight + 12);
     for (uint8_t n = 0; n < 4; ++n) {
       const int x = 16 + (n % 2) * 230, y = top + (n / 2) * 112;
       const auto tile = catalogRect(x, y, 218, 100);
