@@ -61,6 +61,8 @@
 
 ### Fixed
 
+- Library sync reports an unreachable server separately from a server that is busy or starting up. The first failed request stops the run; Retry starts a new attempt without silent automatic retries.
+
 - Book details synthetic jacket text keeps whole words at a readable minimum size inside its border.
 
 - Home specimen captures keep Sync now focused and use the correct Recently added total.

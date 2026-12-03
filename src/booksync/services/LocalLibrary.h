@@ -4,8 +4,8 @@
 #include <string>
 #include <string_view>
 
-#include "booksync/interface/CardControls.h"
 #include "booksync/interface/BookStatus.h"
+#include "booksync/interface/CardControls.h"
 #include "booksync/interface/Commands.h"
 #include "booksync/interface/Delivery.h"
 #include "booksync/interface/FontAssets.h"
@@ -96,6 +96,7 @@ void publishSyncCatalog(storage::ScopeView, DeliveryTicket, bool online, uint64_
 void publishSyncProblem(DeliveryTicket, bool signInRequired);
 class Connections;
 void bindConnections(Connections*);
+void publishSyncIssue(DeliveryTicket, SyncIssue);
 class SavedChanges;
 void bindSavedChanges(SavedChanges*);
 class RemindersFacade;

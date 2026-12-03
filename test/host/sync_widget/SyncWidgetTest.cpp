@@ -355,3 +355,20 @@ TEST(SyncProjection, AuthenticationRejectionSurfacesSignInWithoutRetryOrSavedSuc
     EXPECT_NE(drawing.marks[i].line, widgets::SyncLine::Action);
   }
 }
+
+TEST(SyncProjection, FirstFailureReplacesSavedSuccessWithDistinctRetryableIssue) {
+  for (auto issue : {SyncIssue::Unreachable, SyncIssue::ServerBusy}) {
+    auto in = connected();
+    in.account.signedIn = false;
+    in.issue = issue;
+    SyncWidget out;
+    projectSyncWidget(in, {}, out);
+    EXPECT_EQ(out.issue, issue);
+    EXPECT_FALSE(out.ageKnown);
+    EXPECT_TRUE(out.canSync);
+    EXPECT_EQ(widgets::Sync::syncState(out), TimeCardState::Empty);
+    widgets::SyncDrawing drawing;
+    ASSERT_TRUE(widgets::Sync::layoutSync(out, {224, 108, 18, false, true}, drawing));
+    EXPECT_GT(drawing.action.width, 0);
+  }
+}

@@ -411,7 +411,7 @@ SyncWorkResult LiveSync::run() {
   if (!backfill()) return SyncWorkResult::Unavailable;
   network_ = true;
   if (!workerPermitted(this)) return SyncWorkResult::Unavailable;
-  if (request_.connect && !request_.connect()) return SyncWorkResult::Unavailable;
+  if (request_.connect && !request_.connect()) return SyncWorkResult::Unreachable;
   // Resume/link a published copy before inspection can issue identity for its
   // new revision. Account-scoped native captures remain untouched on failure.
   if (adapter_.copies_ && !adapter_.copies_->run(adapter_, http_, login_, request_, scope_.scopeTokens(), true))

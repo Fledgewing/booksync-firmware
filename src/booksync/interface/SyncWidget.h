@@ -5,7 +5,16 @@
 namespace booksync {
 // Main-loop published service state; acceptance alone is not completion.
 enum class SyncStatus : uint8_t { Idle, Waiting, Running, Complete, Failed };
-enum class SyncIssue : uint8_t { NoIssue, NotConnected, NoSavedResult, ClockUnknown, SignInRequired, Unsupported };
+enum class SyncIssue : uint8_t {
+  NoIssue,
+  NotConnected,
+  NoSavedResult,
+  ClockUnknown,
+  SignInRequired,
+  Unsupported,
+  Unreachable,
+  ServerBusy
+};
 struct SyncWidget {
   TimeCardStatus status{sizeof(SyncWidget)};
   DeliveryTicket scope{};

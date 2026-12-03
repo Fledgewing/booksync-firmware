@@ -49,7 +49,7 @@ class SceneLibrary final : public Library {
            detailsCalls = 0, seriesCalls = 0, filterCalls = 0;
   unsigned coverRequests = 0, retiredOpenCalls = 0;
   bool dashboardCovers = true;
-  unsigned listQueries = 0;
+  unsigned listQueries = 0, syncCalls = 0;
   ListKey requestedList{};
   bool requestListBooks(const QueryRequest& q, ListKey key) override {
     ++listQueries;
@@ -137,7 +137,10 @@ class SceneLibrary final : public Library {
     return summary;
   }
   Subscription subscribe() const override { return {sequence, 1, true}; }
-  CommandStatus submit(Intent) override { return CommandStatus::Accepted; }
+  CommandStatus submit(Intent intent) override {
+    if (intent == Intent::Sync) ++syncCalls;
+    return CommandStatus::Accepted;
+  }
   bool requestWindow(WindowRequest value) override {
     WindowBatchRequest batch;
     batch.count = 1;

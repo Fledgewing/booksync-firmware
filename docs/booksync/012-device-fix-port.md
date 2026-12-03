@@ -1,0 +1,69 @@
+# 12-02 device-fix comparison
+
+Compared Orbify #308 (`fix/ts-memory-011`), #310, #311 and #312 with
+0.12's owner branches and combined r10. Orbify was read only.
+
+## Changed owner: #137
+
+A failed transport or HTTP 5xx used to leave the session enabled, allowing
+later books/phases to spend another network timeout. Both now stop the session
+at its first failure. Only the BookOrbit adapter classifies HTTP replies:
+transport failure becomes neutral `Unreachable`; 5xx becomes `ServerBusy`.
+Missing progress (404) still means absence. Cancellation does not become a
+transport error. Mutation-start evidence remains attached to its operation.
+
+The existing joined publication reports “Can't reach your server” or
+“Server isn't ready (busy or starting up)” in Library and the Sync widget.
+Retry submits the existing Sync intent, including with a retained sync login
+and no web account. An unsuccessful completed run requires explicit Retry;
+there are zero unattended retries. Auth rejection remains durable across reboot
+until credentials change, with no Retry action. Throttling retains its existing
+one-minute backoff. No allocation, task, buffer, store or network client is added.
+
+## Different 0.12 paths
+
+0.12 has no 0.11 Full refresh runner, manifest-per-row journal, percent/wait
+screen or retry-at clock. LiveSync streams inventory and metadata into alternate
+ProjectionStore/Index generations and checks permission between rows. The old
+manifest-save heartbeats, named storage waits, 30-second storage watchdog and
+120-second Full refresh memory admission loop are therefore not transplanted
+as a new feature. Admission fails immediately rather than waiting in a worker.
+
+0.12 keeps its network-phase lease through worker join, tunnel shutdown and
+Wi-Fi shutdown, in that order. There is no refresh-owned Wi-Fi hold released
+under a live tunnel. Polling a pending worker is nonblocking; reader/sleep
+revocation is observed through its existing permission predicate. Native sleep
+keeps its bounded cooperative drain. C3 still parks its framebuffer during
+network phases; a host capture cannot prove physical C3 display responsiveness.
+
+#133 retains native sleep artwork; its proposed BookOrbit cover pool/placeholder
+is disabled. #311's unflushed placeholder and pool replacement path are absent.
+The actual native sleep/wake simulator regression is the verification here.
+#119 already validates decoded credential text and rejects undecodable/binary
+payloads without putting them in the editor or migrating them as legacy text.
+
+ProjectionStore/Index append does not sync per row. Commit publishes the complete
+generation; the real HAL anchors the first allocation and checkpoints growth in
+32-KiB batches. The 208-row regression and HalFileWriteAnchor small-write test
+cover both layers. No throughput claim is made from host storage.
+
+## Verification
+
+Use #137's complete command in `012-sync-progress-all.md`, the three unchanged
+guards, and default/x4-pro/x4-classic builds with `tools/ci/measure.py` and their
+exact logs under reports/. Also run unfiltered CTest. On each native profile run
+library_progress.py, sync_widget.py, saved_changes.py, catalog_surface.py and
+`sync_failures.py <profile> <output>`; existing captures must stay byte-identical.
+The new failure scenarios invoke the production Catalog activity's mapped
+Confirm action and verify exactly one Sync submission from Retry. Captures add
+only the two new failure states; no exact approved mockup exists for their copy.
+
+Maintainer hardware verification (not run): on X3, Pro and Classic use an
+unreachable server, then a responding 503 server. The first failure must show the
+distinct message and Retry, remain stopped across Wi-Fi changes, and send one new
+attempt after Retry. Check Cancel/Home/Power during tunnel startup and HTTP
+connect, then native sleep/wake with and without a cached current cover. Reject
+credentials, reboot and verify no requests until credentials change. Verify
+unchanged reading position and saved catalog after interruption. Inspect internal
+heap, largest block and worker high-water mark (also PSRAM on S3). No EPUB cache
+reset, device access, release, tag or merge is needed.

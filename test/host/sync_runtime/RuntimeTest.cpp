@@ -206,3 +206,34 @@ TEST_F(Fixture, ReadingCancellationCannotHideAConfirmedAuthFailureOrThrottle) {
     EXPECT_EQ(starts, 1);
   }
 }
+
+TEST_F(Fixture, FailureRequiresExplicitRetryDespitePeriodicOrWifiTriggers) {
+  runtime.tick(state);
+  completion = SyncCompletion::Unavailable;
+  runtime.tick(state);
+  completion = SyncCompletion::Pending;
+  for (unsigned i = 0; i < 25; ++i) {
+    state.now += SyncRuntime::PeriodMs;
+    state.wifi = !state.wifi;
+    runtime.tick(state);
+  }
+  EXPECT_EQ(starts, 1);
+  EXPECT_TRUE(runtime.request(state.owner));
+  runtime.tick(state);
+  EXPECT_EQ(starts, 2);
+}
+
+TEST_F(Fixture, SixMinuteWorkerWaitKeepsMainLoopAndReadingCancellationLive) {
+  runtime.tick(state);
+  for (unsigned i = 0; i < 3600; ++i) {
+    state.now += 100;
+    if (i == 1) state.reading = true;
+    runtime.tick(state);
+    EXPECT_TRUE(runtime.running());
+  }
+  EXPECT_EQ(starts, 1);
+  EXPECT_EQ(cancels, 1);
+  completion = SyncCompletion::Unavailable;
+  runtime.tick(state);
+  EXPECT_FALSE(runtime.running());
+}

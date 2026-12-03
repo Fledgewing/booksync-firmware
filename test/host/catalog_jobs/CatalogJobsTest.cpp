@@ -546,3 +546,15 @@ TEST_F(CatalogJobsFixture, CatalogTotalsRecoverWithSameGenerationAndRemainAccoun
   ASSERT_TRUE(foreign.recover());
   EXPECT_FALSE(foreign.totals().known);
 }
+
+TEST_F(CatalogJobsFixture, TwoHundredEightRowsUseOneGenerationBarrierRatherThanPerRowSync) {
+  total = 208;
+  const auto run = jobs.start(request(), {7, 1});
+  ASSERT_NE(run, 0u);
+  while (rows < total) ASSERT_TRUE(jobs.tick({7, 1}));
+  EXPECT_EQ(std::count(card.events.begin(), card.events.end(), "file-sync:before"), 0);
+  EXPECT_FALSE(store.index().ready());
+  finish(run);
+  EXPECT_EQ(store.index().count(), total);
+  EXPECT_LT(std::count(card.events.begin(), card.events.end(), "file-sync:before"), 10);
+}

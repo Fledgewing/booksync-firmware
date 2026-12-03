@@ -918,7 +918,7 @@ CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
   if ((widgetBuilt(WidgetKind::Sync) && page_.widgets[widget].kind == WidgetKind::Sync)) {
     const auto* sync = syncCard(widget);
     const auto account = library_.accountView();
-    if (itemIndex || !sync || !sync->canSync || !account.available || !account.signedIn || !account.syncReady ||
+    if (itemIndex || !sync || !sync->canSync || !account.available || !account.selectedService || !account.syncReady ||
         sync->scope.owner != account.ticket.owner || sync->scope.epoch != account.ticket.epoch ||
         (viewValue.viewState != WidgetState::Known && viewValue.viewState != WidgetState::Empty))
       return CommandStatus::Unavailable;

@@ -33,7 +33,7 @@ class SyncRuntime final {
   DeliveryTicket active_{};
   uint32_t started_ = 0, retry_ = 0;
   bool signInRequired_ = false, backedOff_ = false;
-  bool pending_ = false, running_ = false, canceled_ = false, scheduled_ = false, retrying_ = false;
+  bool pending_ = false, running_ = false, canceled_ = false, scheduled_ = false, retrying_ = false, failed_ = false;
   static bool eligible(const SyncContext&);
   static bool same(DeliveryTicket, DeliveryTicket);
 };

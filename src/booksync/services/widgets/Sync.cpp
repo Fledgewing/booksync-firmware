@@ -24,6 +24,12 @@ void projectSyncWidget(SyncInput input, TimeProjection options, SyncWidget& out)
     out.issue = SyncIssue::SignInRequired;
     return;
   }
+  if (connected && (input.issue == SyncIssue::Unreachable || input.issue == SyncIssue::ServerBusy)) {
+    out.status.state = TimeCardState::Empty;
+    out.issue = input.issue;
+    out.canSync = true;
+    return;
+  }
   const bool saved = input.checkKnown && input.resultOwner.owner && input.resultOwner.epoch &&
                      input.resultOwner.owner == account.ticket.owner && input.resultOwner.epoch == account.ticket.epoch;
   out.canSync = connected;

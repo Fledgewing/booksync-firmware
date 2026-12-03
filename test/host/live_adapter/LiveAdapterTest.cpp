@@ -353,8 +353,8 @@ TEST(SyncHttp, NoRemoteProgressAndOfflineDoNotBecomeAuthenticationFailures) {
     HttpLogin login;
     EXPECT_EQ(session.open(login, "GET", "synthetic-progress", {}, 1024), status);
     session.close();
-    EXPECT_TRUE(session.sessionPermitted());
-    EXPECT_EQ(session.stopped(), 0);
+    EXPECT_EQ(session.sessionPermitted(), status == 404);
+    EXPECT_EQ(session.stopped(), status == 404 ? 0 : -1);
   }
 }
 
@@ -392,4 +392,65 @@ TEST_F(LiveAdapterTest, RejectedCredentialsRemainBlockedAfterRebootUntilTheCrede
     EXPECT_EQ(item.second.find("persistent"), std::string::npos);
     EXPECT_EQ(item.second.find("0123456789abcdef0123456789abcdef"), std::string::npos);
   }
+}
+
+TEST(SyncHttp, FirstTransportOrServerFailureStopsTheWholeRun) {
+  for (int status : {0, -1, 500, 502, 503, 599}) {
+    Http upstream;
+    upstream.status = status;
+    SyncHttp session(upstream);
+    HttpLogin login;
+    EXPECT_EQ(session.open(login, "GET", "synthetic-progress", {}, 1024), status);
+    session.close();
+    EXPECT_FALSE(session.sessionPermitted()) << status;
+    for (unsigned i = 0; i < 25; ++i) {
+      session.open(login, "GET", "synthetic-next-book", {}, 1024);
+      session.openStream(login, "POST", "synthetic-state", {}, 1024);
+      session.openBinary(login, "synthetic-copy", 1024);
+    }
+    EXPECT_EQ(upstream.calls, 1u) << status;
+    session.reset();
+    EXPECT_TRUE(session.sessionPermitted());
+  }
+}
+
+TEST_F(LiveAdapterTest, WorkerResultCannotHideTransportFailureOrBusyServer) {
+  auto runner = [](LiveAdapter&, Account&, HttpPort& port, const HttpLogin& login, const SyncWorkRequest&,
+                   SyncPublication&) {
+    port.open(login, "GET", "synthetic-progress", {}, 1024);
+    port.close();
+    port.open(login, "GET", "synthetic-next-book", {}, 1024);
+    port.close();
+    return SyncWorkResult::Complete;
+  };
+  for (int status : {0, -1, 500, 502, 503, 599}) {
+    card = {};
+    Http upstream;
+    upstream.status = status;
+    LiveAdapter service(upstream, runner);
+    Account account(service);
+    ASSERT_EQ(restore(account, "fixture"), AuthError::None);
+    SyncWorkRequest request;
+    request.owner = account.snapshot().ticket;
+    request.device = "synthetic-device";
+    request.permitted = [] { return true; };
+    request.entropy = [](uint8_t*, size_t, void*) { return true; };
+    SyncPublication publication;
+    EXPECT_EQ(service.synchronize(account, request, publication),
+              status <= 0 ? SyncWorkResult::Unreachable : SyncWorkResult::ServerBusy);
+    EXPECT_EQ(upstream.calls, 1u);
+  }
+}
+
+TEST(SyncHttp, FailureWhileFinishingBodyAlsoStopsFurtherRequests) {
+  Http upstream;
+  upstream.finalStatus = 0;
+  SyncHttp session(upstream);
+  HttpLogin login;
+  ASSERT_EQ(session.open(login, "GET", "synthetic-progress", {}, 1024), 200);
+  EXPECT_EQ(session.finish(), 0);
+  session.close();
+  EXPECT_FALSE(session.sessionPermitted());
+  session.open(login, "GET", "synthetic-next", {}, 1024);
+  EXPECT_EQ(upstream.calls, 1u);
 }

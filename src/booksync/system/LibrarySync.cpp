@@ -6,16 +6,15 @@
 #include <StatsIdentity.h>
 #include <TrustedTime.h>
 
-
 #include <atomic>
 #include <ctime>
 
 #include "../../../lib/hal/HalSyncNetwork.h"
 #include "ConnectionsRuntime.h"
-#include "SavedWifi.h"
 #include "LibraryAccount.h"
 #include "NetworkPhase.h"
 #include "SavedChangesRuntime.h"
+#include "SavedWifi.h"
 #include "SyncRuntime.h"
 #include "Upgrade.h"
 #include "Worker.h"
@@ -25,8 +24,8 @@
 #include "booksync/reader/Bridge.h"
 #include "booksync/reader/Completion.h"
 #include "booksync/services/Account.h"
-#include "booksync/services/Finish.h"
 #include "booksync/services/BookFileAccess.h"
+#include "booksync/services/Finish.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/services/ProgressView.h"
@@ -50,6 +49,12 @@ SyncStatus status = SyncStatus::Idle;
 Acquisition acquisition;
 AcquisitionRequest acquisitionRequest;
 DownloadStatus acquisitionResult;
+SyncIssue issue() {
+  return result == SyncWorkResult::SignInRequired ? SyncIssue::SignInRequired
+         : result == SyncWorkResult::Unreachable  ? SyncIssue::Unreachable
+         : result == SyncWorkResult::ServerBusy   ? SyncIssue::ServerBusy
+                                                  : SyncIssue::NoIssue;
+}
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
 bool connect() { return connectSavedWifi(permit); }
 void run(void*) {
@@ -117,21 +122,22 @@ SyncCompletion poll(void*) {
     if (acquisitionResult.state == DownloadState::Complete && acquisitionResult.id) invalidateLocalCapture();
     return SyncCompletion::Unavailable;
   }
-  status = canceled.load() ? SyncStatus::Failed
+  status = canceled.load()                      ? SyncStatus::Failed
            : result == SyncWorkResult::Complete ? SyncStatus::Complete
-           : result == SyncWorkResult::More ? SyncStatus::Waiting : SyncStatus::Failed;
+           : result == SyncWorkResult::More     ? SyncStatus::Waiting
+                                                : SyncStatus::Failed;
   if (canceled.load()) {
     RenderLock lock;
-    publishSyncProblem(request.owner, result == SyncWorkResult::SignInRequired);
+    publishSyncIssue(request.owner, issue());
     return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
            : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
                                                     : SyncCompletion::Unavailable;
   }
   {
     RenderLock lock;
-    publishSyncProblem(request.owner, result == SyncWorkResult::SignInRequired);
     publishSyncCatalog(publication.scope(), request.owner, result == SyncWorkResult::Complete, publication.lastCheckUtc,
                        result == SyncWorkResult::SignInRequired);
+    publishSyncIssue(request.owner, issue());
     invalidateLocalCapture();
     reader::setCaptureContext(publication.scope(), HalSyncNetwork::entropy);
   }
