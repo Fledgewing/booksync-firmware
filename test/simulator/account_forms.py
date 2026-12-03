@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-account-forms-') as temporary:
     if result.returncode or 'BookSync F37b PASS' not in result.stdout + result.stderr:
         raise SystemExit(f'F37b failed; see reports/{profile}/account-forms/scenario.log')
     assert 'Cannot encode public approval link' not in result.stdout + result.stderr
-    assert len(list(out.glob('*.pgm'))) == 14
+    assert len(list(out.glob('*.pgm'))) == 9
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     (out / 'metrics.json').write_text(json.dumps({
         'profile': profile, 'seconds': round(time.monotonic() - started, 3),
@@ -41,20 +41,6 @@ with tempfile.TemporaryDirectory(prefix='booksync-account-forms-') as temporary:
         'note': 'Native RSS includes simulator/SDL; ESP32 heap and stack are unavailable. One bounded foreground entry and QR workspace; no extra framebuffer.'
     }, indent=2) + '\n')
 check_geometry(geometry)
-# Positive control retains the phone QR; both waiting variants have a clear
-# middle panel, so a stale QR or readable link cannot silently reappear.
-def panel_extrema(name, top, bottom=None):
-    # Scenario exports are uncompressed P5; keep CI's pixel guards dependency-free.
-    header, dimensions, maximum, pixels = (out / (name + '.pgm')).read_bytes().split(b'\n', 3)
-    width, height = map(int, dimensions.split())
-    assert header == b'P5' and maximum == b'255' and len(pixels) == width * height
-    bottom = height - 100 if bottom is None else bottom
-    assert 0 <= top < bottom <= height
-    panel = b''.join(pixels[y * width + width // 4:y * width + width * 3 // 4] for y in range(top, bottom))
-    return min(panel), max(panel)
-
-
-assert panel_extrema('account-phone', 260, 400)[0] == 0
-for name in ('account-wait', 'account-long-wait'):
-    assert panel_extrema(name, 400) == (255, 255)
-print(f'BookSync F37b {profile}: 14 captures, picker/entry/Check/Back/epoch/closed-form/paint PASS')
+assert not any((out / (name + '.pgm')).exists() for name in
+               ('account-phone', 'account-wait', 'account-two-step', 'account-long-link', 'account-long-wait'))
+print(f'BookSync F37b {profile}: 9 captures, password/Back/epoch/closed-form/paint PASS')

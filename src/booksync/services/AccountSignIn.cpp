@@ -7,19 +7,6 @@
 namespace booksync {
 namespace {
 bool same(DeliveryTicket a, DeliveryTicket b) { return a.owner == b.owner && a.epoch == b.epoch; }
-bool publicLink(const std::array<char, 256>& link) {
-  const auto* end = static_cast<const char*>(std::memchr(link.data(), 0, link.size()));
-  if (!end) return false;
-  const std::string_view url(link.data(), end - link.data());
-  if (url.size() < 9 || url.substr(0, 8) != "https://") return false;
-  const auto authority = url.substr(8, url.find_first_of("/?#", 8) - 8);
-  if (authority.empty() || authority.find('@') != authority.npos) return false;
-  // Only a public approval URL is allowed. The adapter must keep credentials
-  // out of it; this syntax check additionally rejects controls/unsafe QR text.
-  for (const unsigned char c : url)
-    if (c <= 32 || c >= 127 || c == '\\' || c == '#') return false;
-  return true;
-}
 template <size_t N>
 std::string_view bounded(const std::array<char, N>& text) {
   const auto* end = static_cast<const char*>(std::memchr(text.data(), 0, text.size()));
@@ -44,14 +31,12 @@ void AccountSignIn::scene(AccountScene value) {
     return;
   }
   view_.scene = value;
-  view_.link.fill(0);
   ++view_.revision;
 }
 void AccountSignIn::retire() {
   retired_ = true;
   revoked_.store(true);
   view_ = {};
-  approvalLifetime_ = 0;
   // Running worker owns credential/reply and adapter. Join before erasure.
   if (!running_) {
     queued_ = false;
@@ -66,11 +51,6 @@ void AccountSignIn::observe(const AccountView& account, uint32_t now) {
   if (!current(account)) {
     retire();
     return;
-  }
-  if (!busy() && approvalLifetime_ && uint32_t(now - approvalStarted_) >= approvalLifetime_) {
-    adapter_.discard();
-    approvalLifetime_ = 0;
-    scene(AccountScene::Expired);
   }
 }
 CommandStatus AccountSignIn::queue(Work work) {
@@ -92,11 +72,10 @@ CommandStatus AccountSignIn::action(AccountFormRequest request, const AccountVie
     view_.form = ++nextForm_;
     retired_ = false;
     const auto caps = adapter_.signInCapabilities();
-    view_.phoneSupported = caps.phone;
     if (account.available && account.selectedService && adapter_.hasSession()) return queue(Work::Session);
-    scene((!caps.manual && !caps.phone) || !account.available || !account.selectedService ? AccountScene::Limited
-          : account.signedIn                                                              ? AccountScene::In
-                                                                                          : AccountScene::Out);
+    scene(!caps.manual || !account.available || !account.selectedService ? AccountScene::Limited
+          : account.signedIn                                             ? AccountScene::In
+                                                                         : AccountScene::Out);
     return CommandStatus::Accepted;
   }
   if (!requestMatches(request, account)) return CommandStatus::Unavailable;
@@ -107,29 +86,13 @@ CommandStatus AccountSignIn::action(AccountFormRequest request, const AccountVie
   if (busy()) return CommandStatus::Unavailable;
   const auto caps = adapter_.signInCapabilities();
   switch (request.action) {
-    case AccountAction::Phone:
-      if (view_.scene != AccountScene::Out && view_.scene != AccountScene::In && view_.scene != AccountScene::Failed &&
-          view_.scene != AccountScene::Expired && view_.scene != AccountScene::TwoStep)
-        return CommandStatus::Unavailable;
-      adapter_.discard();
-      approvalLifetime_ = 0;
-      if (caps.phone) return queue(Work::Begin);
-      if (caps.manual) {
-        scene(AccountScene::Manual);
-        return CommandStatus::Accepted;
-      }
-      return CommandStatus::Unsupported;
     case AccountAction::Manual:
-      if (!caps.manual || (view_.scene != AccountScene::Phone && view_.scene != AccountScene::Wait))
+      if (!caps.manual || (view_.scene != AccountScene::Out && view_.scene != AccountScene::In &&
+                           view_.scene != AccountScene::Failed && view_.scene != AccountScene::Expired))
         return CommandStatus::Unsupported;
       adapter_.discard();
-      approvalLifetime_ = 0;
       scene(AccountScene::Manual);
       return CommandStatus::Accepted;
-    case AccountAction::Check:
-      if (!caps.phone || (view_.scene != AccountScene::Phone && view_.scene != AccountScene::Wait))
-        return CommandStatus::Unavailable;
-      return queue(Work::Check);
     default:
       return CommandStatus::Unsupported;
   }
@@ -169,12 +132,6 @@ void AccountSignIn::run(bool (*networkPermitted)()) {
     return;
   }
   switch (work_) {
-    case Work::Begin:
-      adapter_.beginApproval(reply_, permit);
-      break;
-    case Work::Check:
-      adapter_.checkApproval(reply_, permit);
-      break;
     case Work::Session:
       adapter_.checkSession(reply_, permit);
       break;
@@ -201,39 +158,21 @@ bool AccountSignIn::settle(const AccountView& account, uint32_t now) {
     retire();
     return false;
   }
-  // Completion after an existing approval deadline must never install a login.
-  if (completed == Work::Check && approvalLifetime_ && uint32_t(now - approvalStarted_) >= approvalLifetime_)
-    reply_.outcome = SignInOutcome::Expired;
   bool adopted = false;
   switch (reply_.outcome) {
     case SignInOutcome::Ready: {
       AccountView candidate = view_.account;
-      if (completed != Work::Begin && adapter_.adopt(account.ticket, candidate) && candidate.signedIn &&
-          candidate.ticket.owner && candidate.ticket.epoch > account.ticket.epoch &&
-          candidate.service == account.service && candidate.selectedService == account.selectedService) {
+      if (adapter_.adopt(account.ticket, candidate) && candidate.signedIn && candidate.ticket.owner &&
+          candidate.ticket.epoch > account.ticket.epoch && candidate.service == account.service &&
+          candidate.selectedService == account.selectedService) {
         view_.account = candidate;
         adopted = true;
-        approvalLifetime_ = 0;
         scene(AccountScene::In);
       } else
         scene(AccountScene::Failed);
       adapter_.discard();
       break;
     }
-    case SignInOutcome::Pending:
-      if (completed == Work::Begin && publicLink(reply_.publicLink) && reply_.lifetimeMs &&
-          reply_.lifetimeMs <= 30 * 60 * 1000) {
-        approvalStarted_ = now;
-        approvalLifetime_ = reply_.lifetimeMs;
-        scene(AccountScene::Phone);
-        view_.link = reply_.publicLink;
-      } else if (completed == Work::Check && approvalLifetime_)
-        scene(AccountScene::Wait);
-      else {
-        scene(AccountScene::Failed);
-        adapter_.discard();
-      }
-      break;
     case SignInOutcome::Expired:
       if (completed == Work::Session) {
         AccountView expired = view_.account;
@@ -249,7 +188,7 @@ bool AccountSignIn::settle(const AccountView& account, uint32_t now) {
       adapter_.discard();
       break;
     case SignInOutcome::TwoStep:
-      scene(AccountScene::TwoStep);
+      scene(AccountScene::Failed);
       adapter_.discard();
       break;
     case SignInOutcome::TooOld:
@@ -265,7 +204,6 @@ bool AccountSignIn::settle(const AccountView& account, uint32_t now) {
       adapter_.discard();
       break;
   }
-  if (view_.scene != AccountScene::Phone && view_.scene != AccountScene::Wait) approvalLifetime_ = 0;
   reply_ = {};
   return adopted;
 }

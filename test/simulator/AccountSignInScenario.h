@@ -53,12 +53,11 @@ inline bool tick() {
   static AccountSignIn flow(plugin);
   static unsigned frame = 0, closedPaints = 0, closedCalls = 0;
   static AccountEntry entry;
-  static constexpr AccountScene scenes[] = {
-      AccountScene::Out,  AccountScene::In,      AccountScene::Manual, AccountScene::Busy,    AccountScene::Phone,
-      AccountScene::Wait, AccountScene::Expired, AccountScene::Failed, AccountScene::TwoStep, AccountScene::Old};
-  static constexpr const char* names[] = {"account-out",      "account-in",   "account-manual",  "account-busy",
-                                          "account-phone",    "account-wait", "account-expired", "account-failed",
-                                          "account-two-step", "account-old"};
+  static constexpr AccountScene scenes[] = {AccountScene::Out,  AccountScene::In,      AccountScene::Manual,
+                                            AccountScene::Busy, AccountScene::Expired, AccountScene::Failed,
+                                            AccountScene::Old};
+  static constexpr const char* names[] = {"account-out",     "account-in",     "account-manual", "account-busy",
+                                          "account-expired", "account-failed", "account-old"};
   mappedInputManager.simulatorClearInputFrame();
   auto check = [](bool good) {
     if (!good) std::_Exit(92);
@@ -69,7 +68,7 @@ inline bool tick() {
     showHomeScene(renderer, mappedInputManager, offlineLibrary());
   }
   const unsigned index = f / 64, step = f % 64;
-  if (index >= 10) {
+  if (index >= 7) {
     bindLibraryAccountSignIn(nullptr, nullptr);
     LOG_INF("C6", "C6 synthetic plugin/service/Library/Back PASS; production transport remains unavailable");
     std::_Exit(0);
@@ -96,35 +95,22 @@ inline bool tick() {
       worker.join();
       if (flow.settle(offlineLibrary().accountView(), timeMs)) publishAccountView(flow.signInView().account);
     };
-    plugin.result = SignInOutcome::Pending;
     if (desired != AccountScene::Out) {
-      action(AccountAction::Phone);
-      if (desired != AccountScene::Busy) {
-        if (desired == AccountScene::Failed) plugin.result = SignInOutcome::Failed;
-        if (desired == AccountScene::TwoStep) plugin.result = SignInOutcome::TwoStep;
-        if (desired == AccountScene::Old) plugin.result = SignInOutcome::TooOld;
-        settle();
-        if (desired == AccountScene::Wait) {
-          action(AccountAction::Check);
+      action(AccountAction::Manual);
+      if (desired != AccountScene::Manual) {
+        std::strcpy(entry.server.data(), "https://library.example");
+        std::strcpy(entry.user.data(), "synthetic-reader");
+        std::strcpy(entry.password.data(), "synthetic-password");
+        const auto& v = flow.signInView();
+        check(offlineLibrary().submitAccount({v.account.ticket, v.form, AccountAction::Manual}, entry) ==
+              CommandStatus::Accepted);
+        check(entry.password[0] == 0);
+        if (desired != AccountScene::Busy) {
+          plugin.result = desired == AccountScene::In        ? SignInOutcome::Ready
+                          : desired == AccountScene::Expired ? SignInOutcome::Expired
+                          : desired == AccountScene::Old     ? SignInOutcome::TooOld
+                                                             : SignInOutcome::Failed;
           settle();
-        }
-        if (desired == AccountScene::Expired) {
-          timeMs = 1100;
-          flow.observe(offlineLibrary().accountView(), timeMs);
-        }
-        if (desired == AccountScene::Manual || desired == AccountScene::In) {
-          action(AccountAction::Manual);
-          if (desired == AccountScene::In) {
-            std::strcpy(entry.server.data(), "https://library.example");
-            std::strcpy(entry.user.data(), "synthetic-reader");
-            std::strcpy(entry.password.data(), "synthetic-password");
-            const auto& v = flow.signInView();
-            check(offlineLibrary().submitAccount({v.account.ticket, v.form, AccountAction::Manual}, entry) ==
-                  CommandStatus::Accepted);
-            check(entry.password[0] == 0);
-            plugin.result = SignInOutcome::Ready;
-            settle();
-          }
         }
       }
     }

@@ -415,3 +415,20 @@ The incident's initial byte corruption and introducing device build remain
 unproven: a synthetic damaged marker reproduces the reported prefix class, but
 there is no original corrupted record to attribute it. No real secret or device
 identity is needed or recorded.
+
+
+### Maintainer decisions, December 2
+
+0.12 supports password sign-in only. Sign in, Sign in again and retry open the
+existing username/password form directly. Phone, waiting and two-step screens,
+QR rendering and approval polling are removed from firmware navigation and code.
+A two-step response stays an unsuccessful sign-in; no App Attest is forged or
+bypassed. BookOrbit transport/session details remain in the plugin. Retired
+numeric action values are rejected, even when an adapter advertises phone support.
+
+Verify with `python3 tools/ci/host.py`, the three unchanged guards, all three
+native profiles and all three physical builds followed by `tools/ci/measure.py`.
+Run `test/simulator/account_forms.py`, `account_sign_in.py` and
+`account_password.py` for each profile. On hardware (maintainer only), open
+Your server → Sign in and retry a failure: both must open password entry directly.
+Check cancel, restart/session restore and saved-book access. No cache reset.
