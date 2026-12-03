@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # These owned areas additionally reject conditional skips; CTest itself runs globally.
 SUITES = {
     'host/settings_controls': ['BookSyncSettingsControlsTest'],
-    'host/settings_security': ['BookSyncSettingsSecurityTest'],
+    'host/settings_security': ['BookSyncSettingsSecurityTest', 'BookSyncSettingsCodeFileTest'],
     'host/card_controls': ['BookSyncCardControlsTest'],
     'host/font_assets': ['BookSyncFontAssetsTest'],
     'host/reader_tools': ['BookSyncReaderToolsTest'],

@@ -16,6 +16,7 @@ bool SettingsSecurity::enterSecurity(bool configured, bool readable, bool gate, 
   view_ = {};
   pending_ = SecurityAction::Back;
   gate_ = gate;
+  readable_ = readable;
   if (sequence_ == UINT64_MAX) return false;
   view_.epoch = ++sequence_;
   view_.revision = 1;
@@ -62,7 +63,8 @@ CommandStatus SettingsSecurity::submitSecurity(SecurityRequest r) {
       view_.scene = SecurityScene::Remove;
       break;
     case SecurityAction::Forgot:
-      if (scene != SecurityScene::Unlock && scene != SecurityScene::Wrong) return CommandStatus::Unavailable;
+      if (scene != SecurityScene::Unlock && scene != SecurityScene::Wrong && scene != SecurityScene::Unavailable)
+        return CommandStatus::Unavailable;
       wipeSecurityCode();
       view_.scene = SecurityScene::Forgot;
       break;
@@ -108,7 +110,7 @@ CommandStatus SettingsSecurity::submitSecurity(SecurityRequest r) {
       if (scene == SecurityScene::Settings || (gate_ && scene == SecurityScene::Unlock))
         view_.open = false;
       else if (scene == SecurityScene::Forgot || scene == SecurityScene::Wrong)
-        view_.scene = SecurityScene::Unlock;
+        view_.scene = readable_ ? SecurityScene::Unlock : SecurityScene::Unavailable;
       else
         view_.scene = SecurityScene::Settings;
       break;

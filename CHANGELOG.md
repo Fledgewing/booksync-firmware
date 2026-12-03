@@ -26,6 +26,9 @@
 
 ### Fixed
 
+- Forgot settings code explains SD-card recovery using /settings-code.bin, preserving books, progress and sign-ins; existing codes migrate safely and damaged code files keep settings locked.
+- Display settings hide unsupported sunlight fading fix on X4 Pro and X4 Classic; X3 retains it.
+
 - Preserve sleep charging-overlay regression coverage alongside BookSync's deferred sleep requests.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.

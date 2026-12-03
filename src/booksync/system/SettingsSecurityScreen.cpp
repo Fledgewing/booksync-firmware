@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "SettingsSecurityScreen.h"
 
+#include <AppCapabilities.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -61,9 +62,9 @@ class SettingsSecurityActivity final : public Activity {
     const int top = securityRowsTop();
     if (index < 2)
       return f
-          .actions(top + (entry()                         ? f.unit(f.touch ? 84 : 216)
-                          : memo.scene == Scene::Settings ? f.unit(84)
-                                                          : 0),
+          .actions(top + (entry()                                                        ? f.unit(f.touch ? 84 : 216)
+                          : memo.scene == Scene::Settings || memo.scene == Scene::Forgot ? f.unit(84)
+                                                                                         : 0),
                    securityActionCount())
           .buttons[index];
     if (index == 14) return f.row(top, 62);
@@ -90,7 +91,7 @@ class SettingsSecurityActivity final : public Activity {
       case Scene::Remove:
         return I18N.get(i ? StrId::STR_C4_REMOVE_CODE : StrId::STR_C4_KEEP_CODE);
       case Scene::Forgot:
-        return I18N.get(i ? StrId::STR_C4_RECOVERY : StrId::STR_BACK);
+        return tr(STR_BACK);
       case Scene::Wrong:
         return I18N.get(i ? StrId::STR_BACK : StrId::STR_ACCOUNT_TRY_AGAIN);
       case Scene::Mismatch:
@@ -151,7 +152,7 @@ class SettingsSecurityActivity final : public Activity {
           dispatchSecurity(index ? SecurityAction::Confirm : SecurityAction::Back);
           break;
         case Scene::Forgot:
-          // Q4 has no approved verifier yet. Recovery cannot dispatch code removal.
+          // Recovery is physical deletion on a computer; this screen never removes a code.
           if (!index) dispatchSecurity(SecurityAction::Back);
           break;
         default:
@@ -207,8 +208,9 @@ class SettingsSecurityActivity final : public Activity {
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Back) || (tap && hit(f.back()))) {
       // Recovery stays available through a held Back without adding a link to
       // the approved unlock/error specimen. It never removes the code.
-      const bool recovery = (memo.scene == Scene::Unlock || memo.scene == Scene::Wrong) &&
-                            (tap ? heldMs : mappedInput.getHeldTime()) >= 800;
+      const bool recovery =
+          (memo.scene == Scene::Unlock || memo.scene == Scene::Wrong || memo.scene == Scene::Unavailable) &&
+          (tap ? heldMs : mappedInput.getHeldTime()) >= 800;
       dispatchSecurity(recovery ? SecurityAction::Forgot : SecurityAction::Back);
       changed = true;
     } else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down))) {
@@ -324,13 +326,18 @@ class SettingsSecurityActivity final : public Activity {
                I18N.get(memo.configured ? StrId::STR_HOME_CONTROL_ON : StrId::STR_HOME_CONTROL_OFF),
                !f.touch && focus == 14);
     }
+#if CROSSINK_APP_CAP_USB_DRIVE
+    if (memo.scene == Scene::Forgot)
+      kit::paragraph(renderer, f, Rect{c.x, securityRowsTop(), c.width, f.unit(100)}, tr(STR_C4_RECOVERY));
+#endif
     const char* labels[] = {securityActionLabel(0), securityActionLabel(1)};
-    drawControlActions(renderer, f,
-                       f.actions(securityRowsTop() + (entry()                         ? f.unit(f.touch ? 84 : 216)
-                                                      : memo.scene == Scene::Settings ? f.unit(84)
-                                                                                      : 0),
-                                 securityActionCount()),
-                       labels, 0, focus < 2 ? focus : -1);
+    drawControlActions(
+        renderer, f,
+        f.actions(securityRowsTop() + (entry() ? f.unit(f.touch ? 84 : 216)
+                                       : memo.scene == Scene::Settings || memo.scene == Scene::Forgot ? f.unit(84)
+                                                                                                      : 0),
+                  securityActionCount()),
+        labels, 0, focus < 2 ? focus : -1);
     kit::footer(renderer, securityFooterFrame(), I18N.get(securityCopy[unsigned(memo.scene)].title),
                 f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT), tr(STR_BOOKSYNC_FOOTER_BRAND));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);

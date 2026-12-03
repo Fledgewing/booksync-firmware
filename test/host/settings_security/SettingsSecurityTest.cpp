@@ -139,3 +139,15 @@ TEST(SettingsSecurity, UnreadableStoreFailsClosedAndDigitsAreBounded) {
   send(s, SecurityAction::Erase);
   EXPECT_EQ(s.securityView().entered, 3);
 }
+
+TEST(SettingsSecurity, UnreadableCodeCanViewPhysicalRecoveryWithoutUnlocking) {
+  SettingsSecurity s;
+  s.enterSecurity(true, false, true);
+  EXPECT_EQ(send(s, SecurityAction::Forgot), CommandStatus::Accepted);
+  EXPECT_EQ(s.securityView().scene, SecurityScene::Forgot);
+  EXPECT_FALSE(s.securityView().authorized);
+  EXPECT_NE(send(s, SecurityAction::Confirm), CommandStatus::Accepted);
+  EXPECT_EQ(send(s, SecurityAction::Back), CommandStatus::Accepted);
+  EXPECT_EQ(s.securityView().scene, SecurityScene::Unavailable);
+  EXPECT_FALSE(s.securityView().authorized);
+}

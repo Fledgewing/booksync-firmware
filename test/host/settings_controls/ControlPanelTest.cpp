@@ -124,7 +124,7 @@ TEST(ControlPanel, ShortcutsEditButtonUsesReadingMenuAction) {
   EXPECT_EQ(s.service.controlView().saved.backAction, 30);
 }
 
-TEST(ControlPanel, UnsupportedSunlightLeavesDisplayOpenWithoutWriting) {
+TEST(ControlPanel, UnsupportedSunlightIsSkippedAndRefreshUsesItsVisibleIndex) {
   Source s;
   ControlPanel p(s);
   p.enterControlsPanel();
@@ -134,5 +134,23 @@ TEST(ControlPanel, UnsupportedSunlightLeavesDisplayOpenWithoutWriting) {
   p.pollControlsPanel();
   EXPECT_EQ(p.scene(), ControlScene::Display);
   EXPECT_FALSE(s.service.controlView().saved.sunlight);
-  EXPECT_EQ(s.service.controlView().write, SettingsWrite::None);
+  EXPECT_EQ(s.service.controlView().saved.refresh, 1);
+}
+
+TEST(ControlPanel, SupportedSunlightRemainsBeforeRefresh) {
+  Source s;
+  s.live.sunlightSupported = true;
+  s.service.enterControls(s.live);
+  ControlPanel p(s);
+  p.enterControlsPanel();
+  p.activateControlPanel(0);
+  p.activateControlPanel(1);
+  s.work();
+  p.pollControlsPanel();
+  EXPECT_TRUE(s.service.controlView().saved.sunlight);
+  EXPECT_EQ(s.service.controlView().saved.refresh, 0);
+  p.activateControlPanel(2);
+  s.work();
+  p.pollControlsPanel();
+  EXPECT_EQ(s.service.controlView().saved.refresh, 1);
 }
