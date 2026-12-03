@@ -31,6 +31,8 @@
 - Settings code entry uses a focused keypad on button devices; Back returns without editing a digit, and navigation never changes the code.
 
 - Simulator Controls captures wait for the current focus render before reading the framebuffer.
+- Settings-code recovery puts the deletion steps above Back and offers the optional USB-drive note only on Pro.
+
 - Forgot settings code explains SD-card recovery using /settings-code.bin, preserving books, progress and sign-ins; existing codes migrate safely and damaged code files keep settings locked.
 - Display settings hide unsupported sunlight fading fix on X4 Pro and X4 Classic; X3 retains it.
 

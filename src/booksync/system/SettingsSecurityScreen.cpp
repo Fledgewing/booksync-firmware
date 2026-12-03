@@ -26,7 +26,11 @@ static constexpr SecurityCopy securityCopy[] = {
     {StrId::STR_C4_PIN_UNLOCK_TITLE, StrId::STR_C4_PIN_UNLOCK_BODY},
     {StrId::STR_C4_PIN_WRONG_TITLE, StrId::STR_C4_PIN_WRONG_BODY},
     {StrId::STR_C4_PIN_REMOVE_TITLE, StrId::STR_C4_PIN_REMOVE_BODY},
-    {StrId::STR_C4_PIN_FORGOT_TITLE, StrId::STR_C4_PIN_FORGOT_BODY},
+#if CROSSINK_APP_CAP_SETTINGS_CODE_USB_RECOVERY
+    {StrId::STR_C4_PIN_FORGOT_TITLE, StrId::STR_C4_PIN_RECOVERY_USB_BODY},
+#else
+    {StrId::STR_C4_PIN_FORGOT_TITLE, StrId::STR_C4_PIN_RECOVERY_STEPS_BODY},
+#endif
     {StrId::STR_C4_PIN_MISMATCH_TITLE, StrId::STR_C4_PIN_MISMATCH_BODY},
     {StrId::STR_C4_PIN_SAVE_FAILED_TITLE, StrId::STR_C4_PIN_SAVE_FAILED_BODY},
     {StrId::STR_C4_PIN_UNAVAILABLE_TITLE, StrId::STR_C4_PIN_UNAVAILABLE_BODY}};
@@ -62,9 +66,9 @@ class SettingsSecurityActivity final : public Activity {
     const int top = securityRowsTop();
     if (index < 2)
       return f
-          .actions(top + (entry()                                                        ? f.unit(84)
-                          : memo.scene == Scene::Settings || memo.scene == Scene::Forgot ? f.unit(84)
-                                                                                         : 0),
+          .actions(top + (entry()                         ? f.unit(84)
+                          : memo.scene == Scene::Settings ? f.unit(84)
+                                                          : 0),
                    securityActionCount())
           .buttons[index];
     if (index == 14) return f.row(top, 62);
@@ -244,7 +248,10 @@ class SettingsSecurityActivity final : public Activity {
                                                           : StrId::STR_CONNECTION_WIFI_FAILED_CAPTION));
     kit::paragraph(renderer, f, Rect{c.x, securityLayout().titleY, c.width, f.unit(100)},
                    I18N.get(securityCopy[unsigned(memo.scene)].title), kit::Type::Title);
-    kit::paragraph(renderer, f, Rect{c.x, securityBodyTop(), c.width, f.unit(100)},
+    // Flow measures the same body used for painting and Back hit testing.
+    const int bodyHeight =
+        memo.scene == Scene::Forgot ? securityRowsTop() - securityBodyTop() - f.unit(22) : f.unit(100);
+    kit::paragraph(renderer, f, Rect{c.x, securityBodyTop(), c.width, bodyHeight},
                    I18N.get(securityCopy[unsigned(memo.scene)].body));
     char numbered[128];
     if (entry()) {
@@ -278,18 +285,13 @@ class SettingsSecurityActivity final : public Activity {
                I18N.get(memo.configured ? StrId::STR_HOME_CONTROL_ON : StrId::STR_HOME_CONTROL_OFF),
                !f.touch && focus == 14);
     }
-#if CROSSINK_APP_CAP_USB_DRIVE
-    if (memo.scene == Scene::Forgot)
-      kit::paragraph(renderer, f, Rect{c.x, securityRowsTop(), c.width, f.unit(100)}, tr(STR_C4_RECOVERY));
-#endif
     const char* labels[] = {securityActionLabel(0), securityActionLabel(1)};
-    drawControlActions(
-        renderer, f,
-        f.actions(securityRowsTop() + (entry()                                                        ? f.unit(84)
-                                       : memo.scene == Scene::Settings || memo.scene == Scene::Forgot ? f.unit(84)
-                                                                                                      : 0),
-                  securityActionCount()),
-        labels, 0, focus < 2 ? focus : -1);
+    drawControlActions(renderer, f,
+                       f.actions(securityRowsTop() + (entry()                         ? f.unit(84)
+                                                      : memo.scene == Scene::Settings ? f.unit(84)
+                                                                                      : 0),
+                                 securityActionCount()),
+                       labels, 0, focus < 2 ? focus : -1);
     kit::footer(renderer, securityFooterFrame(), I18N.get(securityCopy[unsigned(memo.scene)].title),
                 f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT), tr(STR_BOOKSYNC_FOOTER_BRAND));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);

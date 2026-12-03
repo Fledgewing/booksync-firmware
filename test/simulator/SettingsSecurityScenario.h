@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <AppCapabilities.h>
+#include <I18n.h>
+
+#include <cstring>
+
 #include "SettingsControlScenario.h"
 #include "booksync/system/SettingsSecurityRuntime.h"
 #include "booksync/system/SettingsSecurityScreen.h"
@@ -170,6 +175,27 @@ inline bool tick() {
       if (action.capture && std::strcmp(action.capture, "pin-new") == 0)
         require(settingsSecurityFocus() == 1, "new code defaults to Cancel");
       if (action.capture) capture(out, action.capture);
+      if (action.expected == Scene::Forgot) {
+        int x = 0, y = 0;
+        require(settingsSecurityControlCenter(0, x, y), "recovery retains Back");
+        require(!settingsSecurityControlCenter(1, x, y), "physical recovery text has no action target");
+        const auto frame = BookSyncPresentation::frame(renderer, mappedInputManager.hasTouch(), gpio.deviceIsX3());
+#if CROSSINK_APP_CAP_SETTINGS_CODE_USB_RECOVERY
+        const auto* body = tr(STR_C4_PIN_RECOVERY_USB_BODY);
+        require(std::strstr(body, "On this reader you can also use USB drive mode."), "Pro USB recovery note");
+#else
+        const auto* body = tr(STR_C4_PIN_RECOVERY_STEPS_BODY);
+        require(!std::strstr(body, "USB"), "button profiles omit USB recovery note");
+#endif
+        require(!std::strstr(body, "See recovery options"), "recovery body contains steps, not the old intro");
+        const auto layout = BookSyncPresentation::flow(renderer, frame, tr(STR_C4_PIN_FORGOT_TITLE), body);
+        const auto back = frame.actions(layout.rowsY, 1).buttons[0];
+        require(settingsSecurityControlCenter(0, x, y) && x == back.x + back.width / 2 && y == back.y + back.height / 2,
+                "Back follows recovery body in the measured action position");
+        require(
+            layout.bodyY + BookSyncPresentation::paragraphHeight(renderer, frame, frame.content().width, body) < back.y,
+            "recovery text stays above Back");
+      }
       ++step;
       sent = false;
       wait = 3;
