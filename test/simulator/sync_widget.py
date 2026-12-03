@@ -8,6 +8,20 @@ import subprocess
 import sys
 import tempfile
 import time
+def assert_secondary_retry(path):
+    # The fixture places Sync in the first compact card on both X4 profiles.
+    # Bound only the Retry glyphs; the card border is outside this region.
+    magic, dimensions, maximum, pixels = path.read_bytes().split(b'\n', 3)
+    width, height = map(int, dimensions.split())
+    assert magic == b'P5' and maximum == b'255'
+    ink = [(x, y) for y in range(157, 176) for x in range(20, 60)
+           if pixels[y * width + x] < 128]
+    assert ink, 'Retry must be visible'
+    bounds = (min(x for x, y in ink), min(y for x, y in ink),
+              max(x for x, y in ink) + 1, max(y for x, y in ink) + 1)
+    assert bounds[3] - bounds[1] >= 12 and bounds[2] - bounds[0] >= 30, (
+        'Retry must use the kit 12 px semibold secondary-action role', bounds)
+
 root = Path(__file__).resolve().parents[2]
 profile = sys.argv[1]
 assert profile in ('x4-pro-simulator', 'x4-classic-simulator', 'simulator-X3')
@@ -35,6 +49,9 @@ with tempfile.TemporaryDirectory(prefix='booksync-sync-widget-', dir=out) as dir
         from state_chrome_pixels import assert_retry_border
         for box in [(12, 70, 236, 178)]:
             assert_retry_border(out / "oversize.pgm", box)
+    if profile != 'simulator-X3':
+        for scene in ('unreachable', 'server-busy'):
+            assert_secondary_retry(out / f'{scene}.pgm')
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     (out / 'metrics.json').write_text(json.dumps({'elapsed_seconds': elapsed,
         'native_peak_rss_bytes': rss if sys.platform == 'darwin' else rss * 1024,
