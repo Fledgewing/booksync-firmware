@@ -13,8 +13,9 @@ uint8_t EditorAddRemove::rows() const {
   if (panel_ == Panel::Select) return library_.homePage().count + (library_.homePage().textOnly ? 3 : 9);
   if (panel_ == Panel::Name) return touchNaming_ ? 3 : 13;
   if (panel_ == Panel::Add) return editorAddCount();
-  if (panel_ == Panel::Selected || panel_ == Panel::Options) return 2;  // Spatial actions or Keep/Remove confirmation.
-  if (panel_ == Panel::Reset) return 2;                                 // Keep first.
+  if (panel_ == Panel::Selected) return library_.homePage().textOnly ? 2 : 8;
+  if (panel_ == Panel::Options) return 2;  // Keep/Remove confirmation.
+  if (panel_ == Panel::Reset) return 2;    // Keep first.
   return 1;
 }
 uint8_t EditorAddRemove::firstVisibleRow(uint8_t capacity) const {
@@ -23,24 +24,13 @@ uint8_t EditorAddRemove::firstVisibleRow(uint8_t capacity) const {
 }
 void EditorAddRemove::stepEditor(int direction) {
   if (panel_ == Panel::Closed || panel_ == Panel::Waiting || panel_ == Panel::Paging) return;
-  if (panel_ == Panel::Selected && !library_.homePage().textOnly) {
-    geometryStep(direction > 0 ? LayoutStep::Next : LayoutStep::Previous);
-    return;
-  }
   const int nextFocus = focus_ + direction;
   if (nextFocus >= 0 && nextFocus < rows()) focus_ = nextFocus;
 }
 void EditorAddRemove::chooseEditor(uint8_t index) {
   if (index >= rows() || panel_ == Panel::Waiting || panel_ == Panel::Paging) return;
   focus_ = index;
-  if (panel_ == Panel::Selected && !library_.homePage().textOnly) {
-    if (index == 0) {
-      panel_ = Panel::Options;
-      focus_ = 0;  // Keep widget is the safe first choice.
-    } else
-      send(LayoutEditKind::Geometry);
-  } else
-    activateEditor();
+  activateEditor();
 }
 void EditorAddRemove::back() {
   // Accepted work finishes atomically; Back retires only this presentation.
@@ -95,7 +85,7 @@ void EditorAddRemove::activateEditor() {
       blocked_ = false;
       panel_ = Panel::Selected;
       if (!page.textOnly) updateSizePreview();
-      focus_ = 0;
+      focus_ = page.textOnly ? 0 : 2;  // Keep the destructive Remove action away from initial focus.
     } else if (focus_ == page.count) {
       panel_ = Panel::Add;
       name_ = {};
@@ -131,8 +121,18 @@ void EditorAddRemove::activateEditor() {
         send(LayoutEditKind::Remove);
       else
         back();
-    } else
+    } else if (focus_ == 0) {
+      panel_ = Panel::Options;
+      focus_ = 0;  // Preserve the separate Keep/Remove confirmation.
+    } else if (focus_ == 1)
       send(LayoutEditKind::Geometry);
+    else if (focus_ == 2)
+      back();
+    else {
+      static constexpr LayoutStep moves[] = {LayoutStep::Left, LayoutStep::Up, LayoutStep::Down, LayoutStep::Right,
+                                             LayoutStep::Size};
+      geometryStep(moves[focus_ - 3]);
+    }
   } else if (panel_ == Panel::Options) {
     if (focus_ == 1)
       send(LayoutEditKind::Remove);

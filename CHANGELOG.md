@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- Home widget placement uses focused move/size, Done and Back controls instead of key-mapping prose. Back is the initial choice; movement is applied only by pressing its control.
+
 - Home specimen captures keep Sync now focused and use the correct Recently added total.
 
 - Keep Home focus/page-navigation regression fixtures and Continue/Recommended pixel oracles aligned with the approved default layout.

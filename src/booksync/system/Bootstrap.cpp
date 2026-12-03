@@ -2,9 +2,9 @@
 
 #include <BitmapHelpers.h>
 #include <Epub.h>
-#include <FsHelpers.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <FreeInkUIIcon.h>
+#include <FsHelpers.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -22,10 +22,10 @@
 #include "NativeWord.h"
 #include "booksync/import/Activation.h"
 #include "booksync/services/ServerAdapter.h"
-#include "booksync/ui/WidgetChrome.h"
 #include "booksync/system/WidgetCopy.h"
 #include "booksync/system/WidgetFocus.h"
 #include "booksync/system/WidgetText.h"
+#include "booksync/ui/WidgetChrome.h"
 #include "components/icons/widgetIcons.h"
 #ifndef SIMULATOR
 #include <esp_mac.h>
@@ -307,8 +307,9 @@ class ShellActivity final : public Activity {
     BookSyncPresentation::nativeSmallText(font, scale, bold);
     if ((font != UI_10_FONT_ID && font != SMALL_FONT_ID) || scale > 256) return;
     const bool small = font == SMALL_FONT_ID;
-    font = scale <= 210 ? (bold ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel)
-                               : small ? BOOKSYNC_CAPTION_FONT_ID : BOOKSYNC_VALUE_FONT_ID)
+    font = scale <= 210 ? (bold    ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel)
+                           : small ? BOOKSYNC_CAPTION_FONT_ID
+                                   : BOOKSYNC_VALUE_FONT_ID)
                         : BOOKSYNC_BODY_FONT_ID;
     scale = 256;
   }
@@ -480,7 +481,8 @@ class ShellActivity final : public Activity {
     while (*cursor) x += renderer.drawScaledCodepoint(font, utf8NextCodepoint(&cursor), style, x, baseline, scale);
     renderer.endTextClip();
   }
-  void highlightExcerpt(Rect rect, WidgetCell cell, const char* text, int font = BookSyncPresentation::font(BookSyncPresentation::Type::Serif),
+  void highlightExcerpt(Rect rect, WidgetCell cell, const char* text,
+                        int font = BookSyncPresentation::font(BookSyncPresentation::Type::Serif),
                         int scale = 181) const {
     if (!cell.width || !cell.height) return;
     // Bounded display scratch; the complete 901-byte saved passage stays in the
@@ -651,8 +653,7 @@ class ShellActivity final : public Activity {
         const auto cp = utf8NextCodepoint(&cursor);
         int32_t advance = 0;
         int top = 0;
-        if (renderer.getCodepointMetrics(font, cp, style, advance, top))
-          pixels += (advance * scale / 256 + 8) / 16;
+        if (renderer.getCodepointMetrics(font, cp, style, advance, top)) pixels += (advance * scale / 256 + 8) / 16;
       }
       return pixels;
     };
@@ -781,8 +782,7 @@ class ShellActivity final : public Activity {
       const auto cp = utf8NextCodepoint(&cursor);
       int32_t advance = 0;
       int top = 0;
-      if (renderer.getCodepointMetrics(font, cp, style, advance, top))
-        pixels += (advance * scale / 256 + 8) / 16;
+      if (renderer.getCodepointMetrics(font, cp, style, advance, top)) pixels += (advance * scale / 256 + 8) / 16;
     }
     return pixels;
   }
@@ -908,9 +908,8 @@ class ShellActivity final : public Activity {
       renderer.drawLine(rect.x + cover.x + 14, rect.y + cover.y + 20, rect.x + cover.x + 14, rect.y + cover.y + 44);
       renderer.drawLine(rect.x + cover.x + 17, rect.y + cover.y + 27, rect.x + cover.x + 24, rect.y + cover.y + 27);
     }
-    dustText(rect, drawing.title,
-             value->book.title[0] ? value->book.title.data() : tr(STR_HOME_DUST_TITLE_UNKNOWN),
-             208, true, BOOKSYNC_LABEL_FONT_ID);  //13px/700, retaining bounded title ellipsizing.
+    dustText(rect, drawing.title, value->book.title[0] ? value->book.title.data() : tr(STR_HOME_DUST_TITLE_UNKNOWN),
+             208, true, BOOKSYNC_LABEL_FONT_ID);  // 13px/700, retaining bounded title ellipsizing.
     if (value->fileAgeKnown) {
       const uint32_t days = value->fileAgeDays;
       const uint32_t count = days >= 365 ? days / 365 : days >= 30 ? days / 30 : days;
@@ -948,8 +947,8 @@ class ShellActivity final : public Activity {
       const char* caption = button ? tr(STR_HOME_DUST_NEXT) : tr(STR_OPEN);
       const int actionFont = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
       const auto actionWeight = BookSyncPresentation::weight(BookSyncPresentation::Type::WidgetAction);
-      const int textWidth = std::min(renderer.getTextWidth(actionFont, caption, actionWeight),
-                                     c.width - (button ? 28 : 12));
+      const int textWidth =
+          std::min(renderer.getTextWidth(actionFont, caption, actionWeight), c.width - (button ? 28 : 12));
       const int start = c.x + (c.width - textWidth - (button ? 14 : 0)) / 2;
       paintTimeText(rect, {start, c.y + 18, textWidth + 2, 17}, caption, actionFont, 256, true);
       if (button) {
@@ -1121,8 +1120,9 @@ class ShellActivity final : public Activity {
     // Pinned strips specify 12px/400. The shared positioned text run retains
     // fractional advances; rounding each glyph separately clipped long reasons.
     int8_t tracking = 0;
-    while (tracking > -16 && renderer.getTextAdvanceXCss(BOOKSYNC_CAPTION_FONT_ID, text,
-            EpdFontFamily::REGULAR, tracking) > cell.width - 2) --tracking;
+    while (tracking > -16 && renderer.getTextAdvanceXCss(BOOKSYNC_CAPTION_FONT_ID, text, EpdFontFamily::REGULAR,
+                                                         tracking) > cell.width - 2)
+      --tracking;
     if (!cardClip) renderer.beginTextClip(rect.x + cell.x, rect.y + cell.y, cell.width, cell.height);
     renderer.drawTextCss(BOOKSYNC_CAPTION_FONT_ID, rect.x + cell.x, rect.y + cell.y, text, tracking, black,
                          EpdFontFamily::REGULAR);
@@ -1220,8 +1220,8 @@ class ShellActivity final : public Activity {
                                                 : tr(STR_HOME_CONTROL_LANDSCAPE))
           : value->syncReady ? tr(STR_HOME_CONTROL_READY)
                              : tr(STR_HOME_CONTROL_NOT_READY);
-      deviceText(rect, {c.x + 4, c.y + c.height - 26, c.width - 8, 16}, label,
-                 BookSyncPresentation::sansFace(10).id, EpdFontFamily::REGULAR, true, 256);
+      deviceText(rect, {c.x + 4, c.y + c.height - 26, c.width - 8, 16}, label, BookSyncPresentation::sansFace(10).id,
+                 EpdFontFamily::REGULAR, true, 256);
     }
     if (drawing.stale.width) {
       char caption[64];
@@ -1478,8 +1478,9 @@ class ShellActivity final : public Activity {
         const bool title = mark.line == widgets::TimeLine::Title;
         const bool code = mark.line == widgets::TimeLine::GlyphCode;
         const int size = title ? 192 : code ? 242 : mark.line == widgets::TimeLine::Stale ? 144 : 160;
-        const int font = code ? BookSyncPresentation::font(BookSyncPresentation::Type::Body)
-                              : title ? UI_10_FONT_ID : SMALL_FONT_ID;
+        const int font = code    ? BookSyncPresentation::font(BookSyncPresentation::Type::Body)
+                         : title ? UI_10_FONT_ID
+                                 : SMALL_FONT_ID;
         paintTimeText(rect, c, text, font, size, title);
         continue;
       }
@@ -1495,9 +1496,10 @@ class ShellActivity final : public Activity {
         const bool date = mark.line == widgets::TimeLine::Date;
         const bool value = mark.line == widgets::TimeLine::Value;
         const bool phase = mark.line == widgets::TimeLine::TimePhase;
-        const int font = value ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction)
-                         : phase ? BOOKSYNC_CAPTION_FONT_ID
-                         : title || date ? UI_10_FONT_ID : SMALL_FONT_ID;
+        const int font = value           ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction)
+                         : phase         ? BOOKSYNC_CAPTION_FONT_ID
+                         : title || date ? UI_10_FONT_ID
+                                         : SMALL_FONT_ID;
         const int scale = title                                                                                 ? 192
                           : value                                                                               ? 725
                           : phase                                                                               ? 256
@@ -1690,7 +1692,8 @@ class ShellActivity final : public Activity {
       for (unsigned x = 0; x < image.size.width; ++x) {
         const auto gray = cover::gray(bitmap, x, y, image.size);
         if (bitmap.bitsPerPixel != 2) {
-          if (mode == GfxRenderer::BW) renderer.drawPixel(image.x + x, image.y + y, cover::ditherBlackPixel(gray, x, y));
+          if (mode == GfxRenderer::BW)
+            renderer.drawPixel(image.x + x, image.y + y, cover::ditherBlackPixel(gray, x, y));
           continue;
         }
         const auto level = cover::level(bitmap, x, y, image.size);
@@ -2071,7 +2074,8 @@ class ShellActivity final : public Activity {
       if (command.label == widgets::Label::Reading || command.label == widgets::Label::Resume || headerLink) {
         namespace kit = BookSyncPresentation;
         const auto role = command.label == widgets::Label::Reading ? kit::Type::WidgetEyebrow : kit::Type::WidgetAction;
-        const int width = headerLink ? std::min(b.w, renderer.getTextWidth(kit::font(role), value, kit::weight(role))) : b.w;
+        const int width =
+            headerLink ? std::min(b.w, renderer.getTextWidth(kit::font(role), value, kit::weight(role))) : b.w;
         kit::text(renderer, noticeFrame(), Rect{x + b.w - width, y, width, b.h}, value, role,
                   command.label == widgets::Label::Resume, black);
         continue;
@@ -2106,7 +2110,7 @@ class ShellActivity final : public Activity {
       }
       if (command.label == widgets::Label::ListBooksCaption) {
         font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
-        scale = 213;  //10px/600, including the small books caption.
+        scale = 213;  // 10px/600, including the small books caption.
         rightAligned = true;
       }
       if (command.label == widgets::Label::ListCountLink) {
@@ -2153,13 +2157,13 @@ class ShellActivity final : public Activity {
         paintMicroText(r, {b.x, b.y, b.w, b.h}, value, black);
         continue;
       }
-      const bool stateSentence = command.label == widgets::Label::Off ||
-          command.label == widgets::Label::Unsupported || command.label == widgets::Label::Error ||
-          command.label == widgets::Label::OversizedData || command.label == widgets::Label::NotSaved ||
-          command.label == widgets::Label::EmptyContinue || command.label == widgets::Label::EmptyShelf ||
-          command.label == widgets::Label::LibraryEmpty || command.label == widgets::Label::LibraryNotSaved ||
-          command.label == widgets::Label::EmptyLists || command.label == widgets::Label::EmptyRecommended ||
-          command.label == widgets::Label::EmptyDiscover;
+      const bool stateSentence =
+          command.label == widgets::Label::Off || command.label == widgets::Label::Unsupported ||
+          command.label == widgets::Label::Error || command.label == widgets::Label::OversizedData ||
+          command.label == widgets::Label::NotSaved || command.label == widgets::Label::EmptyContinue ||
+          command.label == widgets::Label::EmptyShelf || command.label == widgets::Label::LibraryEmpty ||
+          command.label == widgets::Label::LibraryNotSaved || command.label == widgets::Label::EmptyLists ||
+          command.label == widgets::Label::EmptyRecommended || command.label == widgets::Label::EmptyDiscover;
       if (stateSentence) {
         deviceMessage(r, {b.x, b.y, b.w, b.h}, value, false, black);
         continue;
@@ -2223,7 +2227,7 @@ class ShellActivity final : public Activity {
   bool widgetSelected(uint8_t index) const {
 #if CROSSINK_APP_CAP_HOME_EDITOR
     if (editor.panel() != EditorAddRemove::Panel::Closed)
-      return editor.panel() == EditorAddRemove::Panel::Selected ? editor.selected() == index : editor.focus() == index;
+      return editor.panel() != EditorAddRemove::Panel::Selected && editor.focus() == index;
 #endif
     return focus == index && !mappedInput.hasTouch();
   }
@@ -2234,8 +2238,9 @@ class ShellActivity final : public Activity {
     const bool header = y <= 12;
     int left = r.width - (header ? 38 : 12) - width;
     if (header) {
-      const int titleRight = 10 + renderer.getTextWidth(BOOKSYNC_LABEL_FONT_ID,
-          widgetTitle(widgets->page().widgets[index].kind), EpdFontFamily::BOLD);
+      const int titleRight =
+          10 + renderer.getTextWidth(BOOKSYNC_LABEL_FONT_ID, widgetTitle(widgets->page().widgets[index].kind),
+                                     EpdFontFamily::BOLD);
       if (left < titleRight + 8) {
         // The clear band between heading and value keeps a long title and
         // the complete native caption; neither needs to shrink or truncate.
@@ -2277,7 +2282,8 @@ class ShellActivity final : public Activity {
       const int width = std::min(r.width / 2 - 10, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, text));
       paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width - 12 - width, r.y + 48, text, r.width / 2 - 10, 256);
     } else
-      paintStatText(BookSyncPresentation::sansFace(10).id, r.x + 10, r.y + (yearTile ? 81 : 78), text, summaryWidth + (yearTile ? 0 : 8), 256);
+      paintStatText(BookSyncPresentation::sansFace(10).id, r.x + 10, r.y + (yearTile ? 81 : 78), text,
+                    summaryWidth + (yearTile ? 0 : 8), 256);
     if (statsValue.stale) {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_SAVED_AGE_FORMAT), (unsigned long long)statsValue.ageDays);
       if (expandedYear)
@@ -2312,8 +2318,8 @@ class ShellActivity final : public Activity {
                                          StrId::STR_HOME_STATS_SEP, StrId::STR_HOME_STATS_NOV};
       for (unsigned month = 0; month < 12; month += 2) {
         if (yearRenderer.heatCell(statsValue, *heat, box, heat->monthStarts[month], mark))
-          paintStatText(BookSyncPresentation::sansFace(8).id, r.x + mark.x, r.y + (expandedYear ? 98 : 33), I18N.get(labels[month / 2]), 42,
-                        256);
+          paintStatText(BookSyncPresentation::sansFace(8).id, r.x + mark.x, r.y + (expandedYear ? 98 : 33),
+                        I18N.get(labels[month / 2]), 42, 256);
       }
       if (expandedYear) {
         const int y = r.y + r.height - 30;
@@ -2377,7 +2383,8 @@ class ShellActivity final : public Activity {
           std::snprintf(text, sizeof(text), "?");
         const int valueY = mark.known ? mark.y - 11 : mark.y + mark.height - 11;
         paintStatText(BookSyncPresentation::sansFace(8).id, x + 3, r.y + valueY, text, mark.width, 256);
-        paintStatText(BookSyncPresentation::sansFace(8).id, x + 3, r.y + r.height * 87 / 108, I18N.get(labels[month]), mark.width, 256);
+        paintStatText(BookSyncPresentation::sansFace(8).id, x + 3, r.y + r.height * 87 / 108, I18N.get(labels[month]),
+                      mark.width, 256);
       }
     }
   }
@@ -2563,8 +2570,7 @@ class ShellActivity final : public Activity {
     const int shareFont = BookSyncPresentation::sansFace(9).id;
     const int shareScale = 256;  // Native 9px specimen caption.
     const int shareWidth = renderer.getTextWidth(shareFont, text) * shareScale / 256;
-    paintStatText(shareFont, r.x + r.width - 10 - shareWidth, r.y + 44 * unit / 108,
-                  text, shareWidth + 2, shareScale);
+    paintStatText(shareFont, r.x + r.width - 10 - shareWidth, r.y + 44 * unit / 108, text, shareWidth + 2, shareScale);
     const auto baseline = widgets::When{}.baseline(widgetBox(index), card.stale);
     renderer.drawLine(r.x + baseline.x, r.y + baseline.y, r.x + baseline.x + baseline.width - 1, r.y + baseline.y);
     widgets::StatsMark mark;
@@ -2643,8 +2649,8 @@ class ShellActivity final : public Activity {
     char number[32], text[80];
     formatStatsCount(card.value.value, number);
     // Keep the specimen's two-digit value column despite face advance differences.
-    const int width = std::max(38 * unit / 108,
-        paintStatsNumber(31, r.x + 10, r.y + 29 * unit / 108, number, r.width * 2 / 3, unit));
+    const int width =
+        std::max(38 * unit / 108, paintStatsNumber(31, r.x + 10, r.y + 29 * unit / 108, number, r.width * 2 / 3, unit));
     std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_GOAL_TARGET_FORMAT), (unsigned long long)card.best.value);
     paintStatText(UI_10_FONT_ID, r.x + 16 + width, r.y + 41 * unit / 108, text, r.width - width - 26, 192 * unit / 108);
     widgets::StatsMark bar;
@@ -2676,8 +2682,9 @@ class ShellActivity final : public Activity {
       std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_FORECAST_MINUTES_FORMAT), unsigned(card.minutes));
     // Keep the specimen's 44px value slot even when the retained numeral
     // face is narrower. Longer values still advance the unit normally.
-    const int numberWidth = std::max(44 * unit / 108,
-        paintStatsNumber(31, r.x + 10, r.y + positions.numberY - 5 * unit / 108, text, r.width * 2 / 3, unit));
+    const int numberWidth =
+        std::max(44 * unit / 108,
+                 paintStatsNumber(31, r.x + 10, r.y + positions.numberY - 5 * unit / 108, text, r.width * 2 / 3, unit));
     paintStatText(BOOKSYNC_VALUE_FONT_ID, r.x + 16 + numberWidth, r.y + positions.numberY + 15 * unit / 108,
                   tr(STR_HOME_STATS_LEFT), r.width - numberWidth - 26, 256 * unit / 108);
     if (detail->dateKnown && detail->month >= 1 && detail->month <= 12 && detail->day >= 1 && detail->day <= 31) {
@@ -2709,7 +2716,7 @@ class ShellActivity final : public Activity {
       return width;
     };
     const auto attribution = widgets::Forecast{}.attributionCells(widgetBox(index), positions.sourceY, advance(book),
-                                                                 advance(pace), advance(" "));
+                                                                  advance(pace), advance(" "));
     paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + attribution.title.x, r.y + attribution.title.y, book,
                   attribution.title.width, 224);
     paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + attribution.pace.x, r.y + attribution.pace.y, pace,
@@ -2800,8 +2807,8 @@ class ShellActivity final : public Activity {
       }
       datedText(rect, c, number, UI_10_FONT_ID, 230, true);
       if (unit[0])
-        datedText(rect, {c.x + width + gap, c.y + 7, c.width - width - gap, 15}, unit,
-                  BOOKSYNC_CAPTION_FONT_ID, 213, true);  // Inherits the specimen's10px/700 metric weight.
+        datedText(rect, {c.x + width + gap, c.y + 7, c.width - width - gap, 15}, unit, BOOKSYNC_CAPTION_FONT_ID, 213,
+                  true);  // Inherits the specimen's10px/700 metric weight.
     };
     if (!value->secondsKnown)
       std::snprintf(caption, sizeof(caption), "%s", tr(STR_HOME_YEAR_AGO_UNKNOWN));
@@ -3068,8 +3075,8 @@ class ShellActivity final : public Activity {
       } else {
         std::snprintf(text, sizeof(text), "%llu", (unsigned long long)card->value.value);
         const int numberY = (card->stale ? 24 : 28) * unit / MainHeight;
-        const int numberWidth = std::max(19 * unit / 108,
-            paintStatsNumber(31, r.x + 10, r.y + numberY, text, r.width * 2 / 3, unit));
+        const int numberWidth =
+            std::max(19 * unit / 108, paintStatsNumber(31, r.x + 10, r.y + numberY, text, r.width * 2 / 3, unit));
         paintStatText(BOOKSYNC_VALUE_FONT_ID, r.x + 16 + numberWidth, r.y + numberY + 17 * unit / MainHeight,
                       card->value.value == 1 ? tr(STR_STATS_DAY) : tr(STR_STATS_DAYS), r.width - numberWidth - 26,
                       256 * unit / MainHeight);
@@ -3118,8 +3125,8 @@ class ShellActivity final : public Activity {
           const int labelFont = BookSyncPresentation::sansFace(8).id;
           const int scale = 256;
           const int width = renderer.getTextWidth(labelFont, label);
-          paintStatText(labelFont, r.x + drawing.marks[day].x + (drawing.marks[day].width - width) / 2, r.y + drawing.labelY,
-                        label, drawing.marks[day].width, scale);
+          paintStatText(labelFont, r.x + drawing.marks[day].x + (drawing.marks[day].width - width) / 2,
+                        r.y + drawing.labelY, label, drawing.marks[day].width, scale);
         }
       }
       if (drawn)
@@ -3131,7 +3138,8 @@ class ShellActivity final : public Activity {
               renderer.fillRoundedRect(x, y, mark.width, mark.height, mark.width / 2, Black);
             else {
               renderer.drawRoundedRect(x, y, mark.width, mark.height, 1, mark.width / 2, true);
-              if (!mark.known) paintStatText(BookSyncPresentation::sansFace(8).id, x + 2, y - 1, "?", mark.width - 2, 256);
+              if (!mark.known)
+                paintStatText(BookSyncPresentation::sansFace(8).id, x + 2, y - 1, "?", mark.width - 2, 256);
             }
           } else if (!mark.known) {
             renderer.drawRect(x, y - 3, mark.width, 4);
@@ -3665,8 +3673,7 @@ class ShellActivity final : public Activity {
     const bool heroTile = p.kind == WidgetKind::Continue && !textOnly;
 #if CROSSINK_APP_CAP_HOME_EDITOR
     const bool editing = editor.panel() != EditorAddRemove::Panel::Closed;
-    const bool selected = editing ? (editor.panel() == EditorAddRemove::Panel::Selected ? editor.selected() == index
-                                                                                        : editor.focus() == index)
+    const bool selected = editing ? (editor.panel() != EditorAddRemove::Panel::Selected && editor.focus() == index)
                                   : focus == index && !mappedInput.hasTouch();
 #else
     const bool selected = focus == index && !mappedInput.hasTouch();
@@ -4065,7 +4072,7 @@ class ShellActivity final : public Activity {
     if (panel == Panel::Selected || panel == Panel::Options) {
       if (widgets->page().textOnly || panel == Panel::Options)
         return row == 0 ? tr(STR_HOME_KEEP_WIDGET) : tr(STR_HOME_REMOVE_WIDGET);
-      return row == 0 ? tr(STR_HOME_REMOVE_WIDGET) : tr(STR_DONE);
+      return row == 0 ? tr(STR_HOME_REMOVE_WIDGET) : row == 1 ? tr(STR_DONE) : tr(STR_BACK);
     }
     if (panel == Panel::Name) {
       if (row == 0) return editor.pageName();
@@ -4094,7 +4101,7 @@ class ShellActivity final : public Activity {
   Rect editorHeaderButton(uint8_t index) const {
     const auto safe = homeSafeArea();
     const auto header = homeHeader(safe);
-    const int width = (header.width - 24) / (editor.panel() == EditorAddRemove::Panel::Selected ? 2 : 3);
+    const int width = (header.width - 24) / 3;
     const int height = renderer.getLineHeight(UI_10_FONT_ID) + 12;
     return Rect{header.x + 12 + index * width, header.y + renderer.getLineHeight(BITTER_14_FONT_ID) + 8, width - 4,
                 height < 50 ? 50 : height};
@@ -4215,46 +4222,47 @@ class ShellActivity final : public Activity {
   Rect editorMoveButton(uint8_t index) const {
     const auto safe = homeSafeArea();
     const int width = (safe.width - 16) / 7;
-    return Rect{safe.x + 8 + index * width, safe.y + safe.height - 54,
+    return Rect{safe.x + 8 + index * width, safe.y + safe.height - 110,
                 (index == 4 ? safe.width - 16 - index * width : width) - 2, 52};
   }
   void paintEditorMoveBar() const {
-    if (mappedInput.hasTouch()) {
-      for (uint8_t i = 0; i < 5; ++i) {
-        const auto r = editorMoveButton(i);
-        renderer.drawRect(r.x, r.y, r.width, r.height, 1, true);
-        if (i < 4) {
-          const int dx = i == 0 ? -1 : i == 3 ? 1 : 0;
-          const int dy = i == 1 ? -1 : i == 2 ? 1 : 0;
-          const int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
-          renderer.drawLine(cx - dx * 10, cy - dy * 10, cx + dx * 10, cy + dy * 10, 2, true);
-          renderer.drawLine(cx + dx * 10, cy + dy * 10, cx + dx * 3 + dy * 7, cy + dy * 3 + dx * 7, 2, true);
-          renderer.drawLine(cx + dx * 10, cy + dy * 10, cx + dx * 3 - dy * 7, cy + dy * 3 - dx * 7, 2, true);
-        } else {
-          char label[48];
-          const auto& tile = editor.draftPage()->widgets[editor.selected()];
-          std::snprintf(label, sizeof(label), tr(STR_HOME_EDIT_NEXT_SIZE_FORMAT), tile.w, tile.h, editor.nextWidth(),
-                        editor.nextHeight());
-          paintFittedText(UI_10_FONT_ID, r.x + 5, r.y + 14, editor.nextWidth() ? label : tr(STR_HOME_EDIT_BLOCKED),
-                          r.width - 10);
-        }
+    auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), false);
+    f.surface = true;
+    for (uint8_t i = 0; i < 5; ++i) {
+      const auto r = editorMoveButton(i);
+      TouchActionButtons::Layout layout;
+      layout.count = 1;
+      layout.container = layout.buttons[0] = r;
+      char size[48]{};
+      if (i == 4) {
+        const auto& tile = editor.draftPage()->widgets[editor.selected()];
+        std::snprintf(size, sizeof(size), tr(STR_HOME_EDIT_NEXT_SIZE_FORMAT), tile.w, tile.h, editor.nextWidth(),
+                      editor.nextHeight());
       }
-    } else {
-      const auto safe = homeSafeArea();
-      renderer.fillRect(safe.x + 8, safe.y + safe.height - 54, safe.width - 16, 52, true);
-      renderer.drawText(UI_10_FONT_ID, safe.x + 16, safe.y + safe.height - 52, tr(STR_HOME_EDIT_CARRY_MOVE), false);
-      renderer.drawText(UI_10_FONT_ID, safe.x + 16, safe.y + safe.height - 28, tr(STR_HOME_EDIT_CARRY_DROP), false);
+      const char* labels[] = {i < 4 ? "" : editor.nextWidth() ? size : tr(STR_HOME_EDIT_BLOCKED)};
+      BookSyncPresentation::actionPills(renderer, f, layout, labels, -1,
+                                        !mappedInput.hasTouch() && editor.focus() == i + 3 ? 0 : -1);
+      if (i < 4) {
+        const int dx = i == 0 ? -1 : i == 3 ? 1 : 0;
+        const int dy = i == 1 ? -1 : i == 2 ? 1 : 0;
+        const int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+        renderer.drawLine(cx - dx * 10, cy - dy * 10, cx + dx * 10, cy + dy * 10, 2, true);
+        renderer.drawLine(cx + dx * 10, cy + dy * 10, cx + dx * 3 + dy * 7, cy + dy * 3 + dx * 7, 2, true);
+        renderer.drawLine(cx + dx * 10, cy + dy * 10, cx + dx * 3 - dy * 7, cy + dy * 3 - dx * 7, 2, true);
+      }
     }
   }
   void paintEditor() const {
     using Panel = EditorAddRemove::Panel;
     const auto panel = editor.panel();
-    if (!widgets->page().textOnly && (panel == Panel::Select || panel == Panel::Selected)) {
+    // X3 uses only the Settings-list editor produced by Layout::project.
+    if (!CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && !widgets->page().textOnly &&
+        (panel == Panel::Select || panel == Panel::Selected)) {
       // A labelled placement preview keeps all six grid rows visible between
       // control bands. It needs neither a scaled framebuffer nor hidden hit boxes.
       for (uint8_t i = 0; i < widgets->page().count; ++i) {
         const auto box = tileRect(i);
-        const bool selected = panel == Panel::Selected ? editor.selected() == i : editor.focus() == i;
+        const bool selected = panel == Panel::Select && editor.focus() == i;
         renderer.drawRoundedRect(box.x, box.y, box.width, box.height, selected ? 3 : 1, 9, true);
         paintFittedText(BOOKSYNC_LABEL_FONT_ID, box.x + 10, box.y + 10, widgetTitle(widgets->page().widgets[i].kind),
                         box.width - 20);
@@ -4263,9 +4271,20 @@ class ShellActivity final : public Activity {
         std::snprintf(size, sizeof(size), tr(STR_HOME_EDIT_SIZE_FORMAT), placement.w, placement.h);
         paintFittedText(BOOKSYNC_VALUE_FONT_ID, box.x + 10, box.y + box.height - 26, size, box.width - 20);
       }
-      for (uint8_t i = 0; i < (panel == Panel::Selected ? 2 : 3); ++i) {
+      for (uint8_t i = 0; i < 3; ++i) {
         const auto r = editorHeaderButton(i);
         const auto row = panel == Panel::Selected ? i : widgets->page().count + i;
+        if (panel == Panel::Selected) {
+          auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), false);
+          f.surface = true;
+          TouchActionButtons::Layout layout;
+          layout.count = 1;
+          layout.container = layout.buttons[0] = r;
+          const char* labels[] = {editorLabel(row)};
+          BookSyncPresentation::actionPills(renderer, f, layout, labels, -1,
+                                            !mappedInput.hasTouch() && editor.focus() == row ? 0 : -1);
+          continue;
+        }
         renderer.drawRect(r.x, r.y, r.width, r.height, panel == Panel::Select && editor.focus() == row ? 3 : 1, true);
         const int font = BOOKSYNC_VALUE_FONT_ID;
         paintFittedText(font, r.x + 8, r.y + (r.height - renderer.getTextHeight(font)) / 2, editorLabel(row),
@@ -4363,11 +4382,6 @@ class ShellActivity final : public Activity {
       paintFittedText(UI_10_FONT_ID, r.x + 12, r.y + 10, editorLabel(i), r.width - 24);
     }
     if (panel == Panel::Name) {
-      if (!mappedInput.hasTouch()) {
-        const auto actions = editorRow(11);
-        paintFittedText(UI_10_FONT_ID, safe.x + 24, actions.y + actions.height + 12, tr(STR_HOME_PAGE_NAME_NEXT),
-                        safe.width - 48);
-      }
       paintPageKeyboard();
     }
   }
@@ -4460,8 +4474,10 @@ class ShellActivity final : public Activity {
 #endif
     if (touchBack || mappedInput.wasReleased(MappedInputManager::Button::Back))
       editor.back();
-    else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Right)))
-      editor.moreEditor();
+    else if (mappedInput.wasReleased(MappedInputManager::Button::Left))
+      editor.stepEditor(-1);
+    else if (mappedInput.wasReleased(MappedInputManager::Button::Right))
+      editor.stepEditor(1);
     else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down)))
       editor.stepEditor(1);
     else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up)))
@@ -4496,7 +4512,7 @@ class ShellActivity final : public Activity {
           }
         }
         const bool selected = editor.panel() == Panel::Selected;
-        for (uint8_t i = 0; i < (selected ? 2 : 3); ++i) {
+        for (uint8_t i = 0; i < 3; ++i) {
           const auto r = editorHeaderButton(i);
           if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) {
             editor.chooseEditor(selected ? i : widgets->page().count + i);
@@ -5081,25 +5097,16 @@ class ShellActivity final : public Activity {
 #endif
     {
 #if CROSSINK_APP_CAP_HOME_EDITOR
+      // The selection grid and naming keyboard already own their native
+      // footer/control bands. Sheets and placement use the shared kit footer.
       const auto panel = editor.panel();
-      if (editing && (widgets->page().textOnly || panel == EditorAddRemove::Panel::Add ||
-                      panel == EditorAddRemove::Panel::Options || panel == EditorAddRemove::Panel::Reset ||
-                      panel == EditorAddRemove::Panel::Error)) {
-        const char* hint = panel == EditorAddRemove::Panel::Error ? tr(STR_HOME_EDITOR_ERROR_HINT)
-                           : panel == EditorAddRemove::Panel::Add ? tr(STR_HOME_EDITOR_ADD_HINT)
-                           : panel == EditorAddRemove::Panel::Reset || panel == EditorAddRemove::Panel::Options ||
-                                   panel == EditorAddRemove::Panel::Selected
-                               ? tr(STR_HOME_EDITOR_KEEP_HINT)
-                               : tr(STR_HOME_EDITOR_OPEN_HINT);
-        const auto area = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-        if (widgets->page().textOnly)
-          paintWidgetText(area.x + textEditorUnit(23),
-                          area.y + std::min(area.height, area.width * 517 / 356) -
-                              textEditorUnit(panel == EditorAddRemove::Panel::Error ? 42 : 60),
-                          area.width - textEditorUnit(46), textEditorUnit(36), hint, true, BOOKSYNC_CAPTION_FONT_ID,
-                          textEditorUnit(320), false, false, 0, textEditorUnit(18));
-        else
-          paintWidgetText(area.x + 24, area.y + area.height - 60, area.width - 48, 52, hint, true, UI_10_FONT_ID, 192);
+      if (editing && (widgets->page().textOnly ||
+                      (panel != EditorAddRemove::Panel::Select && panel != EditorAddRemove::Panel::Name))) {
+        auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), widgets->page().textOnly);
+        f.surface = true;
+        BookSyncPresentation::footer(renderer, f, title,
+                                     mappedInput.hasTouch() ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT),
+                                     tr(STR_HOME));
       } else
 #endif
         GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

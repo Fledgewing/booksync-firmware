@@ -44,11 +44,9 @@ if profile == 'simulator-X3':
     print('BookSync X3 Settings entry/back PASS')
 
 if profile == 'simulator-X3':
-    # Source specimen footer stays at its scaled 517px design height, rather
-    # than drifting down when the native display has extra vertical pixels.
+    # The coordinator requested the standard kit footer, including on dialogs.
     for name in ('x3-reset-keep', 'x3-remove-keep'):
-        file = out / (name + '.pgm')
-        _, dims, _, pixels = file.read_bytes().split(b'\n', 3)
+        _, dims, _, pixels = (out / (name + '.pgm')).read_bytes().split(b'\n', 3)
         width, height = map(int, dims.split())
-        ys = [y for y in range(height * 4 // 5, height) if any(pixels[y * width + x] < 128 for x in range(24, width - 24))]
-        assert ys and max(ys) < width * 517 // 356 - 18, (name, ys)
+        ys = [y for y in range(height - 50, height) if any(pixels[y * width + x] < 128 for x in range(24, width - 24))]
+        assert ys and max(ys) < height - 6 and max(ys) >= height - 35, (name, ys)
