@@ -23,6 +23,8 @@ void showSeries(GfxRenderer&, MappedInputManager&, Library&, const char* key, Bo
 void drawSeriesGroupHeader(GfxRenderer&, int x, int y, int width, const char* title, uint32_t total);
 #ifdef SIMULATOR
 uint32_t seriesPaints();
+bool seriesScenarioCountControls();
+bool seriesScenarioQueueBack();
 void seriesScenarioGeometry(const char* path);
 void seriesScenarioBeginGeometry();
 void seriesScenarioBack();

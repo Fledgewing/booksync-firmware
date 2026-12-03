@@ -441,6 +441,18 @@ inline bool tick() {
       showSeries(renderer, mappedInputManager, fixture, "synthetic-series");
     }
     if (step == 4 && scene >= 9) seriesScenarioBegin(scene == 13 || scene == 14, scene == 14 ? "0" : nullptr);
+    if (scene == 23 && step == 6 && std::getenv("BOOKSYNC_SERIES_QUEUE_CONTROL_PROBE")) {
+      if (!seriesScenarioQueueBack()) std::_Exit(42);
+      LOG_INF("BSS", "Series queue controls PASS: initial Confirm presses Back without canceling a row");
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
+    if (scene == 13 && step == 6 && std::getenv("BOOKSYNC_SERIES_CONTROL_PROBE")) {
+      if (!seriesScenarioCountControls()) std::_Exit(41);
+      LOG_INF("BSS", "Series count controls PASS: Back default, Left/Right focus, Confirm presses, Back returns");
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
     if (step == 12) {
       const auto reads = fixture.reads, writes = fixture.writes;
       if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(33);

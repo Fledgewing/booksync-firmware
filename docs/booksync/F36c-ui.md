@@ -98,3 +98,23 @@ compact matching density, top-right Search/All placement, no stale sheet, exact
 chosen files, preserved completed rows and no automatic reader entry. Verify
 native place/annotations remain intact and inspect internal free/largest heap
 and task stack high-water. This work never touches devices or serial ports.
+
+## r12 coordinator control review
+
+Count entry uses visible Back/Review controls and, on button profiles,
+Fewer/More controls in place of the old key-mapping sentence. Back is the
+initial focus. Left/Right and the existing Previous/Next aliases move focus;
+Confirm activates the focused control. Merely moving focus never changes the
+count. Touch keypad/buttons still act directly, and the Back key always returns.
+Queue cancellation starts with Back focused, rather than a cancelable row.
+The shared footer and kit focus/button renderer remain the presentation owner.
+
+`test/simulator/series_count_controls.py <profile> <output>` exercises the real
+activity loop. It fails on the original owning head where Right did not move focus and
+passes focus, Back, count adjustment and Confirm on the fixed head. It is also
+registered in boot.py. Run series_surfaces.py and the documented host/guard/
+firmware checks; compare the intended Count/Queue frames with r11 and their
+retained mockups. Hardware verification: enter Change number, verify Back is
+focused, move to Fewer/More without changing the value, press Confirm, and
+verify Back discards. On a live queue, initial Confirm must return via Back;
+explicitly select a cancellation control to cancel work. No device run is claimed.

@@ -130,6 +130,7 @@ subprocess.run([sys.executable, 'test/simulator/collection_widgets_projection.py
 subprocess.run([sys.executable,"test/simulator/collection_cards.py",profile],cwd=root,env=env,check=True)
 subprocess.run([sys.executable, 'test/simulator/series_queue.py', profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, 'test/simulator/series_surfaces.py', profile], cwd=root, env=env, check=True)
+subprocess.run([sys.executable, 'test/simulator/series_count_controls.py', profile, str(out / 'series-count-controls')], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, "test/simulator/catalog_surface.py", profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, "test/simulator/native_personal.py", profile], cwd=root, env=env, check=True)
 subprocess.run([sys.executable, "test/simulator/device_bridge.py", profile], cwd=root, env=env, check=True)
