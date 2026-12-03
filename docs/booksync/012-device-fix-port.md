@@ -15,7 +15,8 @@ transport error. Mutation-start evidence remains attached to its operation.
 The existing joined publication reports “Can't reach your server” or
 “Server isn't ready (busy or starting up)” in Library and the Sync widget.
 Retry submits the existing Sync intent, including with a retained sync login
-and no web account. An unsuccessful completed run requires explicit Retry;
+and no web account. A transport or server failure requires explicit Retry; local deferrals retain
+the existing periodic schedule;
 there are zero unattended retries. Auth rejection remains durable across reboot
 until credentials change, with no Retry action. Throttling retains its existing
 one-minute backoff. No allocation, task, buffer, store or network client is added.

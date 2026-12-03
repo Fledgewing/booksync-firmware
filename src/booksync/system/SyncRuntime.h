@@ -7,7 +7,16 @@ struct SyncContext {
   uint32_t now = 0;
   bool selected = false, credentials = false, activated = false, reading = true, wifi = false;
 };
-enum class SyncCompletion : uint8_t { Pending, Complete, More, Unavailable, SignInRequired, RateLimited };
+enum class SyncCompletion : uint8_t {
+  Pending,
+  Complete,
+  More,
+  Unavailable,
+  SignInRequired,
+  RateLimited,
+  Unreachable,
+  ServerBusy
+};
 struct SyncRuntimePorts {
   void* context = nullptr;
   // Main-loop admission and worker launch only; never performs network work.

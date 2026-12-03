@@ -143,6 +143,8 @@ SyncCompletion poll(void*) {
   }
   return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
          : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
+         : result == SyncWorkResult::Unreachable  ? SyncCompletion::Unreachable
+         : result == SyncWorkResult::ServerBusy   ? SyncCompletion::ServerBusy
          : result == SyncWorkResult::Complete     ? SyncCompletion::Complete
          : result == SyncWorkResult::More         ? SyncCompletion::More
                                                   : SyncCompletion::Unavailable;
