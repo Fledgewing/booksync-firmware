@@ -118,3 +118,8 @@ retained mockups. Hardware verification: enter Change number, verify Back is
 focused, move to Fewer/More without changing the value, press Confirm, and
 verify Back discards. On a live queue, initial Confirm must return via Back;
 explicitly select a cancellation control to cancel work. No device run is claimed.
+
+The unfiltered host command also inherits Index's existing include/capability
+closure for its standalone Personal/Dust Library targets, matching #125. The
+old standalone target failed to include AppCapabilities.h; no firmware source
+or test assertion changes for this closure repair.
