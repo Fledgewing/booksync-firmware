@@ -417,3 +417,35 @@ the screen. Cancel/Back is the initial action; code removal defaults to Keep.
 The same-loop scenario checks that navigating focus never edits the code and
 that Back after entering a digit returns to Settings. The old digit/key prose
 and dashed instruction box are removed. No new font, allocation or framebuffer.
+### Maintainer decisions, December 2
+
+These decisions supersede the pending pin-forgot/display decisions above.
+Forgot code uses the specimen's information layout, with short recovery text
+replacing View recovery. Put the SD card in a computer and delete
+`/settings-code.bin`; X4 Pro may also use USB drive mode. Books, progress,
+settings and sign-ins remain in their existing stores. No on-screen action
+clears the code. Corrupt records stay locked; held Back also opens instructions
+from the unavailable screen.
+
+The dedicated SD record contains a version tag, salt/hash and SHA-256 integrity
+check. The former NVS `crossink_pin/v1` record migrates only after SD sync; NVS
+`sd_v1` then prevents resurrection when the file is deleted. No backup or temp
+code file is restored. Failed or interrupted migration stays locked and retries.
+A torn later write leaves a locked record, recoverable by deleting that one file.
+No code, credential or hash is logged. HAL storage owns file-handle allocation;
+records and hash scratch stay bounded on the stack (each under 256 bytes), with
+no new task, framebuffer or long-lived heap buffer.
+
+Sunlight visibility follows the existing saved capability, just like unavailable
+light controls; row labels, values, hit targets, action placement and controller
+indices all use the same supported-row count. Pro/Classic hide it, X3 retains it.
+
+The documented complete C4 host command includes actual runtime storage tests
+compiled against HAL/NVS fault doubles, including all byte corruptions and
+power loss at each migration card operation. Run the unchanged three guards,
+three native profiles and hardware builds with measure.py as documented above.
+Maintainer hardware verification: set a code, reboot and unlock, then remove
+/settings-code.bin on a computer and reboot. Expect no code, with books,
+progress and sign-ins unchanged. Repeat with a damaged file: protected settings
+must remain locked until deletion. On Pro and Classic inspect Display for only
+calibration/refresh; X3 also offers sunlight fading fix. No cache reset is needed.

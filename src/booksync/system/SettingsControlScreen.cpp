@@ -79,7 +79,7 @@ class SettingsControlActivity final : public Activity {
       case Scene::Hub:
         return 11;
       case Scene::Display:
-        return 3;
+        return panel.draft().sunlightSupported ? 3 : 2;
       case Scene::Calibration:
         return 5;
       case Scene::CalibrationEdit:
@@ -175,7 +175,9 @@ class SettingsControlActivity final : public Activity {
         return I18N.get(ids[index]);
       }
       case Scene::Display:
-        return I18N.get(index == 0 ? StrId::STR_C4_CALIBRATION_TITLE : index == 1 ? StrId::STR_C4_SUNLIGHT : StrId::STR_C4_REFRESH);
+        return I18N.get(index == 0                                      ? StrId::STR_C4_CALIBRATION_TITLE
+                        : index == 1 && panel.draft().sunlightSupported ? StrId::STR_C4_SUNLIGHT
+                                                                        : StrId::STR_C4_REFRESH);
       case Scene::Calibration:
         return index < 4 ? I18N.get(edges[index])
                          : I18N.get(index == 4 ? StrId::STR_C4_CORNERS : StrId::STR_C4_RESTORE);
@@ -216,10 +218,8 @@ class SettingsControlActivity final : public Activity {
     switch (panel.scene()) {
       case Scene::Display:
         if (index == 0) return tr(STR_CALIBRATION_ADJUST);
-        if (index == 1)
-          return I18N.get(!d.sunlightSupported ? StrId::STR_HOME_UNAVAILABLE
-                          : d.sunlight         ? StrId::STR_HOME_CONTROL_ON
-                                               : StrId::STR_HOME_CONTROL_OFF);
+        if (index == 1 && d.sunlightSupported)
+          return I18N.get(d.sunlight ? StrId::STR_HOME_CONTROL_ON : StrId::STR_HOME_CONTROL_OFF);
         if (d.refresh == 5) return tr(STR_HOME_CONTROL_OFF);
         {
           static constexpr unsigned pages[] = {1, 5, 10, 15, 30};
@@ -254,7 +254,8 @@ class SettingsControlActivity final : public Activity {
         {
           const auto time = index == 1 ? d.lightStart : d.lightEnd;
           if (time == 0xffff) return tr(STR_ACCOUNT_NOT_SET);
-          std::snprintf(valueText, sizeof(valueText), tr(STR_HOME_CLOCK_TIME_FORMAT), unsigned(time / 60), unsigned(time % 60));
+          std::snprintf(valueText, sizeof(valueText), tr(STR_HOME_CLOCK_TIME_FORMAT), unsigned(time / 60),
+                        unsigned(time % 60));
           return valueText;
         }
       case Scene::LightTime: {
