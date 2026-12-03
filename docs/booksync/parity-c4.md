@@ -410,3 +410,10 @@ Display → Screen calibration / Frontlight schedule / Start / End; expect owned
 screens and return to the native caller, with its orientation restored. Check
 Save/Cancel and restart persistence, then load the retained web Settings routes.
 No reader-cache reset is required.
+
+R12 control review: button-device settings-code entry shares the existing twelve-key
+keypad with touch. Left/Right move focus, Confirm presses the key, and Back leaves
+the screen. Cancel/Back is the initial action; code removal defaults to Keep.
+The same-loop scenario checks that navigating focus never edits the code and
+that Back after entering a digit returns to Settings. The old digit/key prose
+and dashed instruction box are removed. No new font, allocation or framebuffer.

@@ -12,6 +12,6 @@ void showSettingsSecurity(GfxRenderer&, MappedInputManager&);
 bool settingsSecurityControlCenter(uint8_t, int&, int&);
 uint8_t settingsSecurityScene();
 uint8_t settingsSecurityFocus();
-uint8_t settingsSecurityDigit();
+uint8_t settingsSecurityEntered();
 #endif
 }  // namespace booksync

@@ -28,6 +28,8 @@
 
 ### Fixed
 
+- Settings code entry uses a focused keypad on button devices; Back returns without editing a digit, and navigation never changes the code.
+
 - Simulator Controls captures wait for the current focus render before reading the framebuffer.
 
 - Preserve sleep charging-overlay regression coverage alongside BookSync's deferred sleep requests.
