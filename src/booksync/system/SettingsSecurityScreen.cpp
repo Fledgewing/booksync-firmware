@@ -328,7 +328,7 @@ class SettingsSecurityActivity final : public Activity {
     if (memo.scene == Scene::Forgot) {
       const auto back = securityControl(0);
       kit::paragraph(renderer, f, Rect{c.x, back.y + back.height + f.unit(16), c.width, f.unit(160)},
-                     tr(STR_C4_RECOVERY));
+                     tr(STR_C4_PIN_RECOVERY_BODY));
     }
     const char* labels[] = {securityActionLabel(0), securityActionLabel(1)};
     drawControlActions(renderer, f,
