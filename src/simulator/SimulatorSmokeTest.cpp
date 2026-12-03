@@ -21,13 +21,10 @@
 #include <exception>
 #include <filesystem>
 
-#include "../../test/simulator/AccountScenario.h"
-#include "../../test/simulator/RecoveryScenario.h"
-#include "../../test/simulator/UpdateUiScenario.h"
-#include "../../test/simulator/AccountSurfaceScenario.h"
-#include "../../test/simulator/AccountSignInScenario.h"
 #include "../../test/simulator/AccountPasswordScenario.h"
-#include "../../test/simulator/SavedChangesScenario.h"
+#include "../../test/simulator/AccountScenario.h"
+#include "../../test/simulator/AccountSignInScenario.h"
+#include "../../test/simulator/AccountSurfaceScenario.h"
 #include "../../test/simulator/AchievementSourceScenario.h"
 #include "../../test/simulator/AchievementsWidgetScenario.h"
 #include "../../test/simulator/ActivationScenario.h"
@@ -80,6 +77,7 @@
 #include "../../test/simulator/NativeApplicationScenario.h"
 #include "../../test/simulator/NativeEvidenceScenario.h"
 #include "../../test/simulator/NativePersonalScenario.h"
+#include "../../test/simulator/NetworkInputScenario.h"
 #include "../../test/simulator/NextStopScenario.h"
 #include "../../test/simulator/PersonalCardsScenario.h"
 #include "../../test/simulator/PersonalReadingScenario.h"
@@ -88,6 +86,7 @@
 #include "../../test/simulator/PresentationKitScenario.h"
 #include "../../test/simulator/QueriesScenario.h"
 #include "../../test/simulator/RecordsWidgetScenario.h"
+#include "../../test/simulator/RecoveryScenario.h"
 #include "../../test/simulator/RemindersScenario.h"
 #include "../../test/simulator/SavedChangesScenario.h"
 #include "../../test/simulator/SeriesPlanScenario.h"
@@ -99,9 +98,10 @@
 #include "../../test/simulator/SyncOwnerScenario.h"
 #include "../../test/simulator/SyncWidgetScenario.h"
 #include "../../test/simulator/TimeWidgetScenario.h"
-#include "../../test/simulator/UpdateInstallScenario.h"
 #include "../../test/simulator/UpdateFlowScenario.h"
+#include "../../test/simulator/UpdateInstallScenario.h"
 #include "../../test/simulator/UpdateScenario.h"
+#include "../../test/simulator/UpdateUiScenario.h"
 #include "../../test/simulator/UpgradeNoticeScenario.h"
 #include "../../test/simulator/VersionScenario.h"
 #include "../../test/simulator/WidgetScenario.h"
@@ -143,14 +143,14 @@
 #include <memory>
 #include <vector>
 
+#include "../../test/simulator/ConnectionsNavigationScenario.h"
+#include "../../test/simulator/ConnectionsScenario.h"
 #include "../../test/simulator/HomeMenuScenario.h"
 #include "../../test/simulator/RecoveryFixtureSetup.h"
-#include "../../test/simulator/ConnectionsScenario.h"
-#include "../../test/simulator/ConnectionsNavigationScenario.h"
 #include "../../test/simulator/SettingsControlScenario.h"
 #if BOOKSYNC_OWNED_SETTINGS_LEAVES
-#include "booksync/system/AboutScreen.h"
 #include "../../test/simulator/AboutSettingsScenario.h"
+#include "booksync/system/AboutScreen.h"
 #endif
 #include "../../test/simulator/CardControlScenario.h"
 #include "../../test/simulator/CardStartupScenario.h"
@@ -236,8 +236,8 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
 #include "booksync/system/ReminderPresenter.h"
-#include "components/CompactHeader.h"
 #include "components/BookSyncSleepScene.h"
+#include "components/CompactHeader.h"
 #include "components/CoverGridHomeUi.h"
 #include "components/HeaderDate.h"
 #include "components/TouchHeaderBackButton.h"
@@ -12335,6 +12335,7 @@ void runSimulatorSmokeTestTick() {
   if (smartScopeScenario::tick()) return;
   if (homeParityScenario::tick()) return;
   if (WifiServiceLeaseScenario::tick()) return;
+  if (networkInputScenario::tick()) return;
   if (compactViewportScenario::tick()) return;
   if (batteryWidgetScenario::tick()) return;
   if (yearAgoWidgetScenario::tick()) return;

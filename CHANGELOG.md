@@ -61,6 +61,8 @@
 
 ### Fixed
 
+- C3 navigation keys cancel a network wait while its framebuffer is parked, then apply once to the same screen after safe network drain.
+
 - Library sync reports an unreachable server separately from a server that is busy or starting up. The first failed request stops the run; Retry starts a new attempt without silent automatic retries.
 
 - Book details synthetic jacket text keeps whole words at a readable minimum size inside its border.

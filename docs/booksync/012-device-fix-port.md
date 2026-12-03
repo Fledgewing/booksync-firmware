@@ -32,8 +32,14 @@ as a new feature. Admission fails immediately rather than waiting in a worker.
 
 0.12 keeps its network-phase lease through worker join, tunnel shutdown and
 Wi-Fi shutdown, in that order. There is no refresh-owned Wi-Fi hold released
-under a live tunnel. Polling a pending worker is nonblocking; reader/sleep
-revocation is observed through its existing permission predicate. Native sleep
+under a live tunnel. Polling a pending worker is nonblocking. A further real-input regression exposed
+C3's screen-level display gate dropping navigation keys while its framebuffer
+was parked. ActivityManager now buffers released navigation keys for the exact
+foreground owner, revokes the network phase immediately, and dispatches once after
+worker/tunnel/display ownership drains. A replaced owner or pending navigation
+retires that buffered input. This adds only a borrowed owner identity and byte
+mask to existing manager state, with no heap buffer. Global Home/Power routing and
+reader/sleep permission revocation retain their existing ownership contracts. Native sleep
 keeps its bounded cooperative drain. C3 still parks its framebuffer during
 network phases; a host capture cannot prove physical C3 display responsiveness.
 
@@ -55,6 +61,10 @@ guards, and default/x4-pro/x4-classic builds with `tools/ci/measure.py` and thei
 exact logs under reports/. Also run unfiltered CTest. On each native profile run
 library_progress.py, sync_widget.py, saved_changes.py, catalog_surface.py and
 `sync_failures.py <profile> <output>`; existing captures must stay byte-identical.
+Also run `network_input.py <profile> <output>` (registered in boot.py). It uses
+the real ActivityManager, Catalog controller and admitted blocked worker; old C3
+ignores Back for the complete five-second test deadline, whereas the fix cancels,
+drains and applies Back/Next. S3 proves its unparked input path remains live.
 The new failure scenarios invoke the production Catalog activity's mapped
 Confirm action and verify exactly one Sync submission from Retry. Captures add
 only the two new failure states; no exact approved mockup exists for their copy.
