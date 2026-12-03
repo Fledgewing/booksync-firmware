@@ -46,6 +46,18 @@ struct CatalogControlGeometry {
 };
 std::array<CatalogControlGeometry, 32> catalogControls{};
 unsigned catalogControlCount = 0;
+struct CatalogFocusGeometry {
+  Rect bounds{};
+  int width = 0, radius = 0;
+  uint8_t layer = 0;
+};
+std::array<CatalogFocusGeometry, 32> catalogFocuses{};
+unsigned catalogFocusCount = 0;
+void recordCatalogFocus(Rect bounds, int width, int radius = 0) {
+  if (catalogFocusCount < catalogFocuses.size())
+    catalogFocuses[catalogFocusCount++] = {bounds, width, radius, geometryLayer};
+}
+
 void recordCatalogControl(Rect bounds, bool focused = false, bool rounded = true) {
   if (catalogControlCount < catalogControls.size())
     catalogControls[catalogControlCount++] = {bounds, geometryLayer, focused, rounded};
@@ -199,10 +211,10 @@ class CatalogActivity final : public Activity {
            panel == CatalogSurface::Panel::Dashboard || panel == CatalogSurface::Panel::Browse;
   }
   void paintCatalogFocus(Rect r) const {
-#ifdef SIMULATOR
-    recordCatalogControl(r, true, false);
-#endif
     const int inset = catalogPixels(textOnly_ ? 4 : 5);
+#ifdef SIMULATOR
+    recordCatalogFocus(Rect{r.x - inset, r.y - inset, r.width + inset * 2, r.height + inset * 2}, textOnly_ ? 2 : 3);
+#endif
     renderer.drawRect(r.x - inset, r.y - inset, r.width + inset * 2, r.height + inset * 2, textOnly_ ? 2 : 3, true);
   }
   void text(Rect r, const char* label, int size = 18, bool bold = false, int align = 0) const {
@@ -426,12 +438,20 @@ class CatalogActivity final : public Activity {
       text(catalogRect(16, 64, 448, 20), detail_, 14);
       text(catalogRect(16, 90, 340, 50), message, 18);
       const auto action = catalogRect(374, 88, 90, 50);
-      renderer.drawRoundedRect(action.x, action.y, action.width, action.height, 1, catalogPixels(12), true);
-      if (catalogFocused(14)) {
-        TouchActionButtons::drawFocus(renderer, action, BookSyncStyle::FocusKind::SurfaceAction, catalogPixels(12),
-                                      textOnly_);
+      renderer.drawRoundedRect(action.x, action.y, action.width, action.height, BookSyncStyle::surfaceActionBorder,
+                               catalogPixels(BookSyncStyle::surfaceActionRadius), true);
 #ifdef SIMULATOR
-        recordCatalogControl(action, true, true);
+      recordCatalogControl(action, catalogFocused(14), true);
+#endif
+      if (catalogFocused(14)) {
+        TouchActionButtons::drawFocus(renderer, action, BookSyncStyle::FocusKind::SurfaceAction,
+                                      catalogPixels(BookSyncStyle::surfaceActionRadius), textOnly_);
+#ifdef SIMULATOR
+        const auto focus = BookSyncStyle::focus(BookSyncStyle::FocusKind::SurfaceAction,
+                                                catalogPixels(BookSyncStyle::surfaceActionRadius), textOnly_);
+        recordCatalogFocus(Rect{action.x - focus.outset, action.y - focus.outset, action.width + 2 * focus.outset,
+                                action.height + 2 * focus.outset},
+                           focus.width, focus.radius);
 #endif
       }
       text(catalogRect(386, 103, 66, 24), tr(STR_RETRY), 16, true);
@@ -1200,6 +1220,7 @@ class CatalogActivity final : public Activity {
 #ifdef SIMULATOR
     catalogGeometryCount = 0;
     catalogControlCount = 0;
+    catalogFocusCount = 0;
     catalogGeometryWidth = renderer.getScreenWidth();
     catalogGeometryHeight = renderer.getScreenHeight();
     geometryLayer = 0;
@@ -1329,6 +1350,13 @@ bool writeCatalogGeometry(const char* path) {
     std::fprintf(file, "%s{\"bounds\":[%d,%d,%d,%d],\"layer\":%u,\"focused\":%s,\"rounded\":%s}", i ? "," : "",
                  c.bounds.x, c.bounds.y, c.bounds.width, c.bounds.height, unsigned(c.layer),
                  c.focused ? "true" : "false", c.rounded ? "true" : "false");
+  }
+  std::fprintf(file, "],\"focuses_exhausted\":%s,\"focuses\":[",
+               catalogFocusCount >= catalogFocuses.size() ? "true" : "false");
+  for (unsigned i = 0; i < catalogFocusCount; ++i) {
+    const auto& f = catalogFocuses[i];
+    std::fprintf(file, "%s{\"bounds\":[%d,%d,%d,%d],\"layer\":%u,\"width\":%d,\"radius\":%d}", i ? "," : "", f.bounds.x,
+                 f.bounds.y, f.bounds.width, f.bounds.height, unsigned(f.layer), f.width, f.radius);
   }
   std::fprintf(file, "]}\n");
   return std::fclose(file) == 0;
