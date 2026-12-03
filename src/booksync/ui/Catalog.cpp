@@ -412,7 +412,8 @@ bool CatalogSurface::pollCatalog() {
     summary_.online = summary_.downloadLogin = false;
     summary_.stale = true;
   } else if (nextSummary.publication != summary_.publication || nextSummary.online != summary_.online ||
-             nextSummary.downloadLogin != summary_.downloadLogin || nextSummary.stale != summary_.stale) {
+             nextSummary.downloadLogin != summary_.downloadLogin || nextSummary.stale != summary_.stale ||
+             nextSummary.syncIssue != summary_.syncIssue || nextSummary.signInRequired != summary_.signInRequired) {
     summary_ = nextSummary;
     summary_.sourceLabel.back() = 0;
     changed = true;

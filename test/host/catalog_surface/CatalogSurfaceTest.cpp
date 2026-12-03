@@ -1117,3 +1117,18 @@ TEST(CatalogSurface, FailedServerExposesAnExplicitSyncRetryWithoutChangingSavedN
     EXPECT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Dashboard);
   }
 }
+
+TEST(CatalogSurface, AChangedFailureRepaintsOnceEvenWithoutANewCatalogGeneration) {
+  Fixture f;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.pollCatalog();
+  f.summary.syncIssue = SyncIssue::Unreachable;
+  EXPECT_TRUE(ui.pollCatalog());
+  EXPECT_EQ(ui.catalogSummaryValue().syncIssue, SyncIssue::Unreachable);
+  for (unsigned tick = 0; tick < 200; ++tick) EXPECT_FALSE(ui.pollCatalog());
+  f.summary.syncIssue = SyncIssue::ServerBusy;
+  EXPECT_TRUE(ui.pollCatalog());
+  for (unsigned tick = 0; tick < 200; ++tick) EXPECT_FALSE(ui.pollCatalog());
+  EXPECT_EQ(f.syncs, 0);
+}
