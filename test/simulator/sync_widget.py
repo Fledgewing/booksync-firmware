@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-sync-widget-', dir=out) as dir
     if result.returncode or 'BookSync Sync widget PASS:' not in log:
         raise SystemExit(f'{profile} Sync widget failed; see {out}/sync-widget.log')
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
-    scenes = ('x3-off',) if profile == 'simulator-X3' else ('known', 'empty', 'not-saved', 'off', 'unsupported', 'oversize', 'unavailable', 'stale', 'sign-in')
+    scenes = ('x3-off',) if profile == 'simulator-X3' else ('known', 'empty', 'not-saved', 'off', 'unsupported', 'oversize', 'unavailable', 'stale', 'sign-in', 'unreachable', 'server-busy')
     for scene in scenes:
         assert (out / f'{scene}.pgm').stat().st_size > 1000, scene
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss

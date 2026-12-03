@@ -391,6 +391,10 @@ class CatalogActivity final : public Activity {
     const auto& summary = catalog_->catalogSummaryValue();
     if (summary.signInRequired)
       std::snprintf(label, sizeof(label), "%s", tr(STR_ACCOUNT_SIGN_IN_AGAIN));
+    else if (summary.syncIssue == SyncIssue::Unreachable)
+      std::snprintf(label, sizeof(label), "%s", tr(STR_SYNC_CANNOT_REACH_SERVER));
+    else if (summary.syncIssue == SyncIssue::ServerBusy)
+      std::snprintf(label, sizeof(label), "%s", tr(STR_SYNC_SERVER_NOT_READY));
     else if (catalog_->catalogState() == CatalogSurface::State::Error)
       std::snprintf(label, sizeof(label), "%s", tr(STR_CATALOG_LOAD_ERROR));
     else if (catalog_->catalogState() == CatalogSurface::State::Loading)
@@ -403,7 +407,9 @@ class CatalogActivity final : public Activity {
       formatCatalogCount(count, sizeof(count), summary.books.value, true);
       std::snprintf(label, sizeof(label), tr(STR_CATALOG_SAVED_COUNT_FORMAT), count);
     }
-    text(catalogRect(16, 68, 448, 18), label, 13);
+    const bool retry = summary.syncIssue == SyncIssue::Unreachable || summary.syncIssue == SyncIssue::ServerBusy;
+    text(catalogRect(16, 68, retry ? 340 : 448, 18), label, 13);
+    if (retry) button(catalogRect(374, 48, 90, 50), tr(STR_RETRY), 14, 0, 16, false, false);
     const int shelfHeight = textOnly_ ? 172 : 194;
     for (uint8_t n = 0; n < 2; ++n) {
       const int top = 98 + n * (shelfHeight + 12);

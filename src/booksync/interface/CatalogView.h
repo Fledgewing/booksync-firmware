@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "Models.h"
+#include "booksync/interface/SyncWidget.h"
 namespace booksync {
 enum class CatalogRoot : uint8_t { All, Authors, Series, OnCard, Lists, Libraries, Collections, Reading, Recent };
 struct CatalogCount {
@@ -13,6 +14,7 @@ struct CatalogSummary {
   uint64_t publication = 0;
   CatalogCount books{}, authors{}, series{}, onCard{}, linked{}, lists{}, libraries{}, collections{}, reading{};
   std::array<char, 32> sourceLabel{};
+  SyncIssue syncIssue = SyncIssue::NoIssue;
   bool online = false, downloadLogin = false, stale = false, signInRequired = false;
 };
 static_assert(sizeof(CatalogSummary) <= 256);

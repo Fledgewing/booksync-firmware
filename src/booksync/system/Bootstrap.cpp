@@ -1000,7 +1000,9 @@ class ShellActivity final : public Activity {
               value->issue == SyncIssue::ClockUnknown ? tr(STR_HOME_SYNC_TIME_UNKNOWN) : tr(STR_HOME_SYNC_LAST_CHECK);
           break;
         case widgets::SyncLine::Action:
-          text = tr(STR_HOME_SYNC_NOW);
+          text = value->issue == SyncIssue::Unreachable || value->issue == SyncIssue::ServerBusy
+                     ? tr(STR_RETRY)
+                     : tr(STR_HOME_SYNC_NOW);
           font = UI_10_FONT_ID;
           break;
         case widgets::SyncLine::Stale:
@@ -1011,12 +1013,14 @@ class ShellActivity final : public Activity {
           text = tr(STR_RETRY);
           break;
         default:
-          text = value->issue == SyncIssue::SignInRequired ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
-                 : state == TimeCardState::Off             ? tr(STR_HOME_SOURCE_OFF)
-                 : state == TimeCardState::Unsupported     ? tr(STR_HOME_SYNC_UNSUPPORTED)
-                 : state == TimeCardState::Empty           ? tr(STR_HOME_SYNC_EMPTY)
-                 : state == TimeCardState::NotSaved        ? tr(STR_HOME_SYNC_NOT_CONNECTED)
-                                                           : tr(STR_HOME_WIDGET_DATA_ERROR);
+          text = value->issue == SyncIssue::Unreachable      ? tr(STR_SYNC_CANNOT_REACH_SERVER)
+                 : value->issue == SyncIssue::ServerBusy     ? tr(STR_SYNC_SERVER_NOT_READY)
+                 : value->issue == SyncIssue::SignInRequired ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
+                 : state == TimeCardState::Off               ? tr(STR_HOME_SOURCE_OFF)
+                 : state == TimeCardState::Unsupported       ? tr(STR_HOME_SYNC_UNSUPPORTED)
+                 : state == TimeCardState::Empty             ? tr(STR_HOME_SYNC_EMPTY)
+                 : state == TimeCardState::NotSaved          ? tr(STR_HOME_SYNC_NOT_CONNECTED)
+                                                             : tr(STR_HOME_WIDGET_DATA_ERROR);
           break;
       }
       if (mark.line == widgets::SyncLine::State) {
@@ -4589,9 +4593,12 @@ class ShellActivity final : public Activity {
       else if (controls && focusedAction && focusRow < 4 && (controls->enabled & (1u << focusRow)) &&
                state == WidgetState::Known)
         action = controlLabel(focusRow);
-      else if (kind == WidgetKind::Sync && focusedAction)
-        action = tr(STR_HOME_SYNC_NOW);
-      else if (!isStatsWidget(kind) && state == WidgetState::Known && !light && !controls && focusedAction)
+      else if (kind == WidgetKind::Sync && focusedAction) {
+        const auto* sync = widgets->syncCard(focus);
+        action = sync && (sync->issue == SyncIssue::Unreachable || sync->issue == SyncIssue::ServerBusy)
+                     ? tr(STR_RETRY)
+                     : tr(STR_HOME_SYNC_NOW);
+      } else if (!isStatsWidget(kind) && state == WidgetState::Known && !light && !controls && focusedAction)
         action = kind == WidgetKind::Highlight ? tr(STR_HOME_OPEN_BOOK)
                  : kind == WidgetKind::Word    ? tr(STR_HOME_WORD_LOOKUP)
                  : kind == WidgetKind::Browse  ? tr(STR_HOME_BROWSE)

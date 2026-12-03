@@ -16,7 +16,15 @@ struct SyncWorkRequest {
   uint64_t (*wallClock)() = nullptr;  // Worker-safe verified wall time; zero stays unknown.
   bool (*connect)() = nullptr;        // Optional worker-only radio admission after local scope restore.
 };
-enum class SyncWorkResult : uint8_t { Complete, More, Unavailable, SignInRequired, RateLimited };
+enum class SyncWorkResult : uint8_t {
+  Complete,
+  More,
+  Unavailable,
+  SignInRequired,
+  RateLimited,
+  Unreachable,
+  ServerBusy
+};
 struct SyncPublication {
   std::array<char, 129> server{}, account{};
   uint32_t confirmedChanges = 0;  // Outgoing records durably retired by this admitted worker.

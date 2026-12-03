@@ -101,7 +101,10 @@ class SyncHttp final : public HttpPort {
     return observe(status);
   }
   int observe(int status) {
-    if (status == 401 || status == 403 || status == 429) stopped_ = status;
+    // Zero/negative replies are transport failures. Latch a nonzero sentinel
+    // so the next book/phase cannot turn one failure into minutes of requests.
+    if (status <= 0 || status == 401 || status == 403 || status == 429 || (status >= 500 && status <= 599))
+      stopped_ = status <= 0 ? -1 : status;
     return status;
   }
 };

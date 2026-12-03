@@ -11,6 +11,7 @@ struct SyncInput {
   uint64_t lastCheckUtc = 0;
   bool checkKnown = false;
   bool signInRequired = false;
+  SyncIssue issue = SyncIssue::NoIssue;
 };
 void projectSyncWidget(SyncInput, TimeProjection, SyncWidget&);
 }  // namespace booksync

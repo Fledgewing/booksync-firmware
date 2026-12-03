@@ -40,6 +40,12 @@ SyncPublication publication;
 SyncWorkResult result = SyncWorkResult::Unavailable;
 std::array<char, 32> device{};
 bool active = false;
+SyncIssue issue() {
+  return result == SyncWorkResult::SignInRequired ? SyncIssue::SignInRequired
+         : result == SyncWorkResult::Unreachable  ? SyncIssue::Unreachable
+         : result == SyncWorkResult::ServerBusy   ? SyncIssue::ServerBusy
+                                                  : SyncIssue::NoIssue;
+}
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
 bool connect() {
   if (HalSyncNetwork::connected()) return true;
@@ -108,16 +114,16 @@ SyncCompletion poll(void*) {
   LOG_INF("BSS", "Library sync settled: result=%u catalog=%u", unsigned(result), publication.catalog);
   if (canceled.load()) {
     RenderLock lock;
-    publishSyncProblem(request.owner, result == SyncWorkResult::SignInRequired);
+    publishSyncIssue(request.owner, issue());
     return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
            : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
                                                     : SyncCompletion::Unavailable;
   }
   {
     RenderLock lock;
-    publishSyncProblem(request.owner, result == SyncWorkResult::SignInRequired);
     publishSyncCatalog(publication.scope(), request.owner, result == SyncWorkResult::Complete, publication.lastCheckUtc,
                        result == SyncWorkResult::SignInRequired);
+    publishSyncIssue(request.owner, issue());
     invalidateLocalCapture();
     reader::setCaptureContext(publication.scope(), HalSyncNetwork::entropy);
   }

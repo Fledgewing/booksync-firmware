@@ -11768,6 +11768,7 @@
         "booksync/interface/Delivery.h",
         "booksync/interface/Models.h",
         "booksync/interface/PersonalWidgets.h",
+        "booksync/interface/SyncWidget.h",
         "booksync/services/widgets/BookList.h",
         "booksync/services/widgets/Collections.h",
         "booksync/storage/Identity.h",

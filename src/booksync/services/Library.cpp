@@ -135,6 +135,7 @@ LibrarySyncPorts syncPorts{};
 std::array<char, 129> savedServer{}, savedAccount{};
 DeliveryTicket savedCatalogOwner{}, syncProblemOwner{};
 bool savedCatalogOnline = false, savedSyncSignInRequired = false;
+SyncIssue savedSyncIssue = SyncIssue::NoIssue;
 uint64_t savedLastCheckUtc = 0;
 bool selectedRemote() {
   return local && local->remote && accountPresentation.selectedService &&
@@ -356,6 +357,9 @@ class OfflineLibrary final : public Library {
   }
   CatalogSummary catalogSummary() const override {
     CatalogSummary value;
+    if (accountPresentation.ticket.owner == syncProblemOwner.owner &&
+        accountPresentation.ticket.epoch == syncProblemOwner.epoch && accountPresentation.selectedService)
+      value.syncIssue = savedSyncIssue;
     value.signInRequired = accountPresentation.selectedService && savedSyncSignInRequired &&
                            accountPresentation.ticket.owner == syncProblemOwner.owner &&
                            accountPresentation.ticket.epoch == syncProblemOwner.epoch;
@@ -763,12 +767,15 @@ bool bindHomePersonalSources(PersonalHomeSources source) {
   return true;
 }
 void publishSyncProblem(DeliveryTicket owner, bool signInRequired) {
+  publishSyncIssue(owner, signInRequired ? SyncIssue::SignInRequired : SyncIssue::NoIssue);
+}
+void publishSyncIssue(DeliveryTicket owner, SyncIssue issue) {
+  const bool signInRequired = issue == SyncIssue::SignInRequired;
   if (owner.owner != accountPresentation.ticket.owner || owner.epoch != accountPresentation.ticket.epoch) return;
-  if (syncProblemOwner.owner == owner.owner && syncProblemOwner.epoch == owner.epoch &&
-      savedSyncSignInRequired == signInRequired)
-    return;
+  if (syncProblemOwner.owner == owner.owner && syncProblemOwner.epoch == owner.epoch && savedSyncIssue == issue) return;
   syncProblemOwner = owner;
   savedSyncSignInRequired = signInRequired;
+  savedSyncIssue = issue;
   if (local) local->model.notifyQueryPublication();
 }
 void bindSavedChanges(SavedChanges* service) { savedChangeService = service; }
@@ -969,12 +976,17 @@ void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
   if (state.pending.syncWidget && !state.page.textOnly) {
     SyncWidget fresh;
     const bool saved = selectedRemote() && savedLastCheckUtc;
-    projectSyncWidget({accountPresentation, currentClock, saved ? savedCatalogOwner : DeliveryTicket{},
-                       saved ? savedLastCheckUtc : 0, saved,
-                       accountPresentation.selectedService && savedSyncSignInRequired &&
-                           accountPresentation.ticket.owner == syncProblemOwner.owner &&
-                           accountPresentation.ticket.epoch == syncProblemOwner.epoch},
-                      {TimeCardState::Ready, 0, true, saved && !savedCatalogOnline}, fresh);
+    projectSyncWidget(
+        {accountPresentation, currentClock, saved ? savedCatalogOwner : DeliveryTicket{}, saved ? savedLastCheckUtc : 0,
+         saved,
+         accountPresentation.selectedService && savedSyncSignInRequired &&
+             accountPresentation.ticket.owner == syncProblemOwner.owner &&
+             accountPresentation.ticket.epoch == syncProblemOwner.epoch,
+         accountPresentation.selectedService && accountPresentation.ticket.owner == syncProblemOwner.owner &&
+                 accountPresentation.ticket.epoch == syncProblemOwner.epoch
+             ? savedSyncIssue
+             : SyncIssue::NoIssue},
+        {TimeCardState::Ready, 0, true, saved && !savedCatalogOnline}, fresh);
     if (fresh.status.state != state.sync.status.state || fresh.issue != state.sync.issue ||
         fresh.canSync != state.sync.canSync || fresh.ageKnown != state.sync.ageKnown ||
         fresh.ageSeconds / 60 != state.sync.ageSeconds / 60 || fresh.status.stale != state.sync.status.stale ||

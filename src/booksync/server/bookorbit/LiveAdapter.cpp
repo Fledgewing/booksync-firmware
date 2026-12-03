@@ -147,9 +147,12 @@ SyncWorkResult LiveAdapter::synchronize(Account& account, const SyncWorkRequest&
   if ((stopped == 401 || stopped == 403) && !rejected && !rejection->reject())
     LOG_ERR("BSA", "Authentication rejected; durable rejection not confirmed");
   endSyncSession();
-  return stopped == 401 || stopped == 403 ? SyncWorkResult::SignInRequired
-         : stopped == 429                 ? SyncWorkResult::RateLimited
-                                          : result;
+  if (stopped < 0 && !request.permitted()) return SyncWorkResult::Unavailable;
+  return stopped == 401 || stopped == 403   ? SyncWorkResult::SignInRequired
+         : stopped == 429                   ? SyncWorkResult::RateLimited
+         : stopped < 0                      ? SyncWorkResult::Unreachable
+         : stopped >= 500 && stopped <= 599 ? SyncWorkResult::ServerBusy
+                                            : result;
 }
 void LiveAdapter::endSyncSession() {
   if (cursor_) cursor_->catalog.cancel();

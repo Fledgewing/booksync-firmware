@@ -11,7 +11,7 @@ void SyncRuntime::observe(SyncContext state) {
   if (newOwner || ready != eligible(current_)) {
     pending_ = ready;
     scheduled_ = retrying_ = false;
-    if (newOwner) signInRequired_ = backedOff_ = false;
+    if (newOwner) signInRequired_ = backedOff_ = failed_ = false;
   }
   // A worker's own join is not a new external Wi-Fi opportunity.
   if (ready && state.wifi && !current_.wifi && !running_) pending_ = true;
@@ -19,6 +19,7 @@ void SyncRuntime::observe(SyncContext state) {
 }
 bool SyncRuntime::request(DeliveryTicket owner) {
   if (!eligible(current_) || signInRequired_ || !same(owner, current_.owner)) return false;
+  failed_ = false;
   pending_ = true;
   return true;
 }
@@ -34,6 +35,9 @@ void SyncRuntime::tick(SyncContext state) {
     running_ = false;
     if (same(active_, state.owner)) {
       if (done == SyncCompletion::SignInRequired) signInRequired_ = true;
+      // A failed attempt is visible until explicit Retry. Neither the timer nor
+      // a Wi-Fi edge starts another unattended attempt (zero auto retries).
+      if (done == SyncCompletion::Unavailable && !canceled_) failed_ = true;
       if (done == SyncCompletion::RateLimited) {
         pending_ = backedOff_ = true;
         retry_ = state.now;
@@ -46,7 +50,7 @@ void SyncRuntime::tick(SyncContext state) {
     }
     return;
   }
-  if (!eligible(state) || signInRequired_) return;
+  if (!eligible(state) || signInRequired_ || failed_) return;
   // Manual Sync and Wi-Fi changes may coalesce work, but cannot bypass a
   // server throttle. Unsigned subtraction also handles millis() wrap.
   if (backedOff_) {

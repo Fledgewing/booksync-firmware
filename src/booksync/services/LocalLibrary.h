@@ -8,6 +8,7 @@
 #include "booksync/interface/Delivery.h"
 #include "booksync/interface/Models.h"
 #include "booksync/interface/PersonalWidgets.h"
+#include "booksync/interface/SyncWidget.h"
 #include "booksync/services/widgets/BookList.h"
 #include "booksync/services/widgets/Collections.h"
 #include "booksync/storage/Identity.h"
@@ -26,6 +27,7 @@ void publishSyncCatalog(storage::ScopeView, DeliveryTicket, bool online, uint64_
                         bool signInRequired = false);
 // Main-loop memory-only status publication under RenderLock, also after cancellation.
 void publishSyncProblem(DeliveryTicket, bool signInRequired);
+void publishSyncIssue(DeliveryTicket, SyncIssue);
 class SavedChanges;
 void bindSavedChanges(SavedChanges*);
 class RemindersFacade;

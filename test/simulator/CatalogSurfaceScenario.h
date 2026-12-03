@@ -23,6 +23,9 @@ inline bool tick() {
   static unsigned frame = 0, scene = 0;
   if (++frame == 1) {
     library.configureScene(scene);
+    if (const char* failure = std::getenv("BOOKSYNC_SYNC_FAILURE"))
+      library.summary.syncIssue =
+          std::strcmp(failure, "busy") == 0 ? booksync::SyncIssue::ServerBusy : booksync::SyncIssue::Unreachable;
     booksync::showCatalogScene(renderer, mappedInputManager, library);
   }
   if (frame == 5) {
@@ -111,6 +114,14 @@ inline bool tick() {
       std::_Exit(9);
     controller->selectCatalogControl(0);
   }
+  if (std::getenv("BOOKSYNC_SYNC_FAILURE")) {
+    if (frame == 8) booksync::catalogSceneController()->selectCatalogControl(14);
+    if (frame == 9) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+    if (frame == 14) {
+      if (library.syncCalls != 1) std::_Exit(10);
+      booksync::catalogSceneController()->selectCatalogControl(0);
+    }
+  }
   if (frame < 25) return true;
   const auto reads = library.reads;
   if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(2);
@@ -150,6 +161,11 @@ inline bool tick() {
     const auto geometry =
         std::filesystem::path(output) / (std::string(catalogFixture::names[scene]) + ".geometry.json");
     if (!booksync::writeCatalogGeometry(geometry.c_str())) std::_Exit(8);
+  }
+  if (std::getenv("BOOKSYNC_SYNC_FAILURE")) {
+    LOG_INF("BSC", "BookSync sync failure PASS: distinct issue, explicit Retry, saved navigation retained");
+    std::fflush(nullptr);
+    std::_Exit(0);
   }
   frame = 0;
   if (++scene == 30) {
