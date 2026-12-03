@@ -6,7 +6,8 @@ gtest_discover_tests(BookSyncSettingsSecurityTest)
 
 find_package(OpenSSL REQUIRED)
 add_executable(BookSyncSettingsCodeFileTest SettingsCodeFileTest.cpp
-  ${REPO_ROOT}/src/booksync/services/SettingsSecurity.cpp)
+  ${REPO_ROOT}/src/booksync/services/SettingsSecurity.cpp
+  ${REPO_ROOT}/src/booksync/storage/FilePublish.cpp)
 target_include_directories(BookSyncSettingsCodeFileTest PRIVATE stubs ../file_publish/stubs ${REPO_ROOT}/src)
 target_link_libraries(BookSyncSettingsCodeFileTest PRIVATE crosspoint_test_common GTest::gtest_main OpenSSL::Crypto)
 gtest_discover_tests(BookSyncSettingsCodeFileTest)

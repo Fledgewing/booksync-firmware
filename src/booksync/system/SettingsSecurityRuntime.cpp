@@ -13,6 +13,7 @@
 
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/SettingsSecurity.h"
+#include "booksync/storage/FilePublish.h"
 #ifdef SIMULATOR
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -60,7 +61,7 @@ bool writeCode(const PinRecord& record) {
   auto out = ok ? Storage.open(codePath, O_WRONLY | O_CREAT | O_TRUNC) : HalFile{};
   ok = out && out.write(&file, sizeof(file)) == sizeof(file) && out.sync();
   if (!out.close()) ok = false;
-  if (ok) ok = Storage.syncFilesystem();
+  if (ok) ok = storage::FilePublish::syncParent(codePath);
   eraseBytes(&file, sizeof(file));
   if (!ok) LOG_ERR("BSC4", "Settings code file write failed");
   return ok;
@@ -191,7 +192,7 @@ bool removePin(void*) {
     return false;
   }
 #endif
-  const bool ok = Storage.ready() && Storage.remove(codePath) && Storage.syncFilesystem();
+  const bool ok = Storage.ready() && Storage.remove(codePath) && storage::FilePublish::syncParent(codePath);
   if (!ok) LOG_ERR("BSC4", "Settings code file removal failed");
   return ok;
 }
