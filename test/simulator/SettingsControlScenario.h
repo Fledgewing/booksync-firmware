@@ -193,6 +193,13 @@ inline bool tick() {
         }
       }
       capture(directory, s.name);
+      if (s.expected == Scene::Display) {
+        int x = 0, y = 0;
+        const bool supported = homeLibrary().settingsControlView().saved.sunlightSupported;
+        const uint8_t back = supported ? 3 : 2;
+        require(settingsControlCenter(back, x, y), "display Back follows supported rows");
+        require(!settingsControlCenter(back + 1, x, y), "unsupported display row has no draw or hit target");
+      }
     }
     sent = false;
     ++step;

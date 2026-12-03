@@ -189,6 +189,11 @@ inline bool tick() {
       require(settingsSecurityScene() == uint8_t(action.expected),
               action.capture ? action.capture : "security transition");
       if (action.capture) capture(out, action.capture);
+      if (action.expected == Scene::Forgot) {
+        int x = 0, y = 0;
+        require(settingsSecurityControlCenter(0, x, y), "recovery retains Back");
+        require(!settingsSecurityControlCenter(1, x, y), "physical recovery text has no action target");
+      }
       ++step;
       sent = false;
       wait = 3;
