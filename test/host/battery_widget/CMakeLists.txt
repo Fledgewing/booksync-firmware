@@ -51,3 +51,15 @@ ${REPO_ROOT}/src/booksync/services/widgets/BookList.cpp
 ${REPO_ROOT}/src/booksync/services/widgets/Library.cpp
 ${REPO_ROOT}/src/booksync/services/widgets/Lists.cpp
 ${REPO_ROOT}/src/booksync/services/widgets/PersonalWidgets.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
+
+# These Pro Library executables reuse Index's sources, so also declare the
+# native capability and bitmap include closure required by that source graph.
+target_include_directories(BookSyncBatteryLibraryTest PRIVATE ${REPO_ROOT}/include ${REPO_ROOT}/lib/GfxRenderer)
+target_compile_definitions(BookSyncBatteryLibraryTest PRIVATE CROSSINK_APP_CAP_TOUCH=1 CROSSINK_APP_CAP_USB_DRIVE=1)
+# Source properties are directory-scoped; copying Index's source list does not
+# copy this policy. Keep FilePublish on its real host fault-injection branch.
+set_source_files_properties(${REPO_ROOT}/src/booksync/services/Library.cpp PROPERTIES COMPILE_DEFINITIONS SIMULATOR)
+
+# Carry the real Index source graph's target-local EPUB/filesystem seams too.
+get_target_property(copied_index_includes BookSyncIndexTest INCLUDE_DIRECTORIES)
+target_include_directories(BookSyncBatteryLibraryTest BEFORE PRIVATE ${copied_index_includes})
