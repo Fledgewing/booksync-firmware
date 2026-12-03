@@ -550,6 +550,17 @@ void ActivityManager::loop() {
   static constexpr MappedInputManager::Button buttons[] = {
       MappedInputManager::Button::Back, MappedInputManager::Button::Confirm, MappedInputManager::Button::Up,
       MappedInputManager::Button::Down, MappedInputManager::Button::Left,    MappedInputManager::Button::Right};
+  // Replayed releases belong to this dispatch only, including early returns.
+  // Preserve releases injected by other input routing in the same frame.
+  struct ReplayedInput {
+    const MappedInputManager& input;
+    const MappedInputManager::Button* buttons;
+    uint8_t mask = 0;
+    ~ReplayedInput() {
+      for (uint8_t i = 0; i < 6; ++i)
+        if (mask & uint8_t(1u << i)) input.clearInjectedRelease(buttons[i]);
+    }
+  } replayed{mappedInput, buttons};
   if (networkInputOwner && (currentActivity.get() != networkInputOwner || pendingAction != PendingAction::None)) {
     networkInputOwner = nullptr;
     networkInputReleases = 0;
@@ -569,8 +580,11 @@ void ActivityManager::loop() {
       return;
     }
   } else if (networkInputOwner) {
-    for (uint8_t i = 0; i < sizeof(buttons) / sizeof(buttons[0]); ++i)
-      if (networkInputReleases & uint8_t(1u << i)) mappedInput.injectRelease(buttons[i]);
+    for (uint8_t i = 0; i < sizeof(buttons) / sizeof(buttons[0]); ++i) {
+      if (!(networkInputReleases & uint8_t(1u << i))) continue;
+      if (!mappedInput.hasInjectedRelease(buttons[i])) replayed.mask |= uint8_t(1u << i);
+      mappedInput.injectRelease(buttons[i]);
+    }
     networkInputOwner = nullptr;
     networkInputReleases = 0;
   }
