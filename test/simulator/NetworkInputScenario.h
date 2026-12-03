@@ -34,6 +34,13 @@ inline bool tick() {
   static bool parked = false, dispatchedWhileLive = false;
   mappedInputManager.simulatorClearInputFrame();
   ++frame;
+  if (frame > 15 &&
+      (mappedInputManager.hasInjectedRelease(MappedInputManager::Button::Back) ||
+       mappedInputManager.hasInjectedRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down)))) {
+    LOG_ERR("BST", "Network input FAIL: replay leaked into a later dispatch");
+    std::fflush(nullptr);
+    std::_Exit(8);
+  }
   if (frame == 1) booksync::showCatalogScene(renderer, mappedInputManager, library);
   if (frame == 10) {
     if (!activityManager.isCurrentActivityNamed("Library")) std::_Exit(5);
