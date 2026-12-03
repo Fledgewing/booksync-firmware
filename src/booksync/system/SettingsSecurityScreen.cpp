@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "SettingsSecurityScreen.h"
 
-#include <AppCapabilities.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -62,9 +61,9 @@ class SettingsSecurityActivity final : public Activity {
     const int top = securityRowsTop();
     if (index < 2)
       return f
-          .actions(top + (entry()                                                        ? f.unit(f.touch ? 84 : 216)
-                          : memo.scene == Scene::Settings || memo.scene == Scene::Forgot ? f.unit(84)
-                                                                                         : 0),
+          .actions(top + (entry()                         ? f.unit(f.touch ? 84 : 216)
+                          : memo.scene == Scene::Settings ? f.unit(84)
+                                                          : 0),
                    securityActionCount())
           .buttons[index];
     if (index == 14) return f.row(top, 62);
@@ -326,18 +325,18 @@ class SettingsSecurityActivity final : public Activity {
                I18N.get(memo.configured ? StrId::STR_HOME_CONTROL_ON : StrId::STR_HOME_CONTROL_OFF),
                !f.touch && focus == 14);
     }
-#if CROSSINK_APP_CAP_USB_DRIVE
-    if (memo.scene == Scene::Forgot)
-      kit::paragraph(renderer, f, Rect{c.x, securityRowsTop(), c.width, f.unit(100)}, tr(STR_C4_RECOVERY));
-#endif
+    if (memo.scene == Scene::Forgot) {
+      const auto back = securityControl(0);
+      kit::paragraph(renderer, f, Rect{c.x, back.y + back.height + f.unit(16), c.width, f.unit(160)},
+                     tr(STR_C4_RECOVERY));
+    }
     const char* labels[] = {securityActionLabel(0), securityActionLabel(1)};
-    drawControlActions(
-        renderer, f,
-        f.actions(securityRowsTop() + (entry() ? f.unit(f.touch ? 84 : 216)
-                                       : memo.scene == Scene::Settings || memo.scene == Scene::Forgot ? f.unit(84)
-                                                                                                      : 0),
-                  securityActionCount()),
-        labels, 0, focus < 2 ? focus : -1);
+    drawControlActions(renderer, f,
+                       f.actions(securityRowsTop() + (entry()                         ? f.unit(f.touch ? 84 : 216)
+                                                      : memo.scene == Scene::Settings ? f.unit(84)
+                                                                                      : 0),
+                                 securityActionCount()),
+                       labels, 0, focus < 2 ? focus : -1);
     kit::footer(renderer, securityFooterFrame(), I18N.get(securityCopy[unsigned(memo.scene)].title),
                 f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT), tr(STR_BOOKSYNC_FOOTER_BRAND));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
