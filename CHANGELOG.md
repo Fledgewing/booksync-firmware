@@ -61,6 +61,8 @@
 
 ### Fixed
 
+- Library sync errors retain saved-catalog context and check age, use one focus marker, and match the server-failure wording. Sync-widget Retry uses the shared secondary-action typography.
+
 - C3 navigation keys cancel a network wait while its framebuffer is parked, then apply once to the same screen after safe network drain.
 
 - Library sync reports an unreachable server separately from a server that is busy or starting up. The first failed request stops the run; Retry starts a new attempt without silent automatic retries.

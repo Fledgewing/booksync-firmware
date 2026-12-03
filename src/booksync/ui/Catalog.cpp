@@ -413,7 +413,9 @@ bool CatalogSurface::pollCatalog() {
     summary_.stale = true;
   } else if (nextSummary.publication != summary_.publication || nextSummary.online != summary_.online ||
              nextSummary.downloadLogin != summary_.downloadLogin || nextSummary.stale != summary_.stale ||
-             nextSummary.syncIssue != summary_.syncIssue || nextSummary.signInRequired != summary_.signInRequired) {
+             nextSummary.syncIssue != summary_.syncIssue || nextSummary.signInRequired != summary_.signInRequired ||
+             ((nextSummary.syncIssue == SyncIssue::Unreachable || nextSummary.syncIssue == SyncIssue::ServerBusy) &&
+              nextSummary.checkedAgeMinutes != summary_.checkedAgeMinutes)) {
     summary_ = nextSummary;
     summary_.sourceLabel.back() = 0;
     changed = true;

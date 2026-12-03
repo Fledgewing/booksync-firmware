@@ -44,6 +44,11 @@ class Fixture final : public Library {
     return sync;
   }
   AccountView accountView() const override { return account; }
+  ClockStatus clockStatus() const override {
+    if (sync.issue == SyncIssue::Unreachable || sync.issue == SyncIssue::ServerBusy)
+      return {ClockEvidence::Synchronized, 1795789920, 0, {2026, 11, 27, 5, 14, 32, 0}};
+    return {};
+  }
   bool requestBatch(WindowBatchRequest batch) override {
     ++batches;
     ++publication.publication;

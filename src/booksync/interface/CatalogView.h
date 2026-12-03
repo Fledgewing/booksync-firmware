@@ -14,6 +14,7 @@ struct CatalogSummary {
   uint64_t publication = 0;
   CatalogCount books{}, authors{}, series{}, onCard{}, linked{}, lists{}, libraries{}, collections{}, reading{};
   std::array<char, 32> sourceLabel{};
+  uint32_t checkedAgeMinutes = UINT32_MAX;  // Unknown until a scoped successful check and trusted clock.
   SyncIssue syncIssue = SyncIssue::NoIssue;
   bool online = false, downloadLogin = false, stale = false, signInRequired = false;
 };

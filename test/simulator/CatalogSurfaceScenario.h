@@ -29,6 +29,8 @@ inline bool tick() {
     if (const char* failure = std::getenv("BOOKSYNC_SYNC_FAILURE"))
       library.summary.syncIssue =
           std::strcmp(failure, "busy") == 0 ? booksync::SyncIssue::ServerBusy : booksync::SyncIssue::Unreachable;
+    if (std::getenv("BOOKSYNC_SYNC_FAILURE"))
+      library.summary.checkedAgeMinutes = std::getenv("BOOKSYNC_UNKNOWN_CATALOG_AGE") ? UINT32_MAX : 360;
     booksync::showCatalogScene(renderer, mappedInputManager, library);
   }
   if (frame == 5) {
@@ -118,11 +120,21 @@ inline bool tick() {
     controller->selectCatalogControl(0);
   }
   if (std::getenv("BOOKSYNC_SYNC_FAILURE")) {
-    if (frame == 8) booksync::catalogSceneController()->selectCatalogControl(14);
-    if (frame == 9) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+    if (frame == 7) booksync::catalogSceneController()->selectCatalogControl(13);
+    if (frame == 8 || frame == 10) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Right);
+    if (frame == 9 || frame == 11) {
+      if (booksync::catalogSceneController()->catalogFocus() != 14) std::_Exit(11);
+      if (frame == 11 && std::getenv("BOOKSYNC_SYNC_TAP_RETRY")) {
+        booksync::catalogSceneController()->selectCatalogControl(0);
+        if (!booksync::catalogScenarioTapRetry()) std::_Exit(13);
+      } else
+        mappedInputManager.simulatorInjectRelease(frame == 9 ? MappedInputManager::Button::Left
+                                                             : MappedInputManager::Button::Confirm);
+    }
+    if (frame == 10 && booksync::catalogSceneController()->catalogFocus() != 13) std::_Exit(12);
     if (frame == 14) {
       if (library.syncCalls != 1) std::_Exit(10);
-      booksync::catalogSceneController()->selectCatalogControl(0);
+      if (!std::getenv("BOOKSYNC_SYNC_RETRY_FOCUS")) booksync::catalogSceneController()->selectCatalogControl(0);
     }
   }
   // Exercise Back through the actual input loop for every captured state.

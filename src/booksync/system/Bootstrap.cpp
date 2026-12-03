@@ -1186,6 +1186,13 @@ class ShellActivity final : public Activity {
         deviceMessage(rect, c, text);
         continue;
       }
+      if (mark.line == widgets::SyncLine::Action &&
+          (value->issue == SyncIssue::Unreachable || value->issue == SyncIssue::ServerBusy)) {
+        const auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), false);
+        BookSyncPresentation::text(renderer, f, Rect{rect.x + c.x, rect.y + c.y, c.width, c.height}, text,
+                                   BookSyncPresentation::Type::WidgetAction);
+        continue;
+      }
       if (mark.line == widgets::SyncLine::Age && value->ageKnown && value->ageSeconds >= 60) {
         constexpr int scale = 331;  // 31 px from the native 24 px sans family.
         const int width = renderer.getTextWidth(UI_12_FONT_ID, text, EpdFontFamily::BOLD) * scale / 256;

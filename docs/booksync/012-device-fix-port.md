@@ -79,3 +79,28 @@ credentials, reboot and verify no requests until credentials change. Verify
 unchanged reading position and saved catalog after interruption. Inspect internal
 heap, largest block and worker high-water mark (also PSRAM on S3). No EPUB cache
 reset, device access, release, tag or merge is needed.
+
+## Coordinator review: r12
+
+Error rows keep the saved book count, plus the age of the last successful scoped
+check when it is available. Missing timestamps or an untrusted clock explicitly
+show unknown age; X3 does not manufacture a timestamp from a failed request.
+The error is 18px regular, context 14px regular and Retry 16px bold. Retry is a
+thin rounded button; its active outline comes from the kit's SurfaceAction focus
+helper. Exactly one control owns focus. The longer busy wording wraps in the row
+without colliding with Retry or the first shelf.
+
+Sync-widget errors use the kit WidgetAction role (12px semibold, 18px line) for
+Retry. The error fixtures expose their synchronized ClockStatus to the Home
+header; older fixture states retain their approved unknown-clock evidence.
+
+X3's capability-gated Settings-list editor is unchanged. Its page projection is
+always text-only, so the spatial-editor paint branch is compiled out on X3 to
+pay for these corrections. Check the final measured image against r11's
+6,407,120-byte owner image, not only against the 131,072-byte floor.
+
+On hardware, check Library with an unreachable server and a 503 response;
+move focus between Retry and the saved shelves, then press Retry. Check the full
+busy text, both known/unknown saved-age states, and the secondary action on Home.
+The coordinator's broader control audit and owner-specific Series/Home editor
+changes are recorded with the combined r12 artifacts. No device test is claimed.

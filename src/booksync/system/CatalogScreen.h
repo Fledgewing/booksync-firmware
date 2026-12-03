@@ -17,6 +17,7 @@ void catalogSceneEnterSeries(uint8_t group);
 void showCatalogScene(GfxRenderer&, MappedInputManager&, Library&);
 uint32_t catalogScenePaints();
 uint8_t catalogSceneGrayCovers();
+bool catalogScenarioTapRetry();
 bool writeCatalogGeometry(const char* path);
 #endif
 }  // namespace booksync
