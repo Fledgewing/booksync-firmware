@@ -407,3 +407,9 @@ Maintainer hardware verification: set a code, reboot and unlock, then remove
 progress and sign-ins unchanged. Repeat with a damaged file: protected settings
 must remain locked until deletion. On Pro and Classic inspect Display for only
 calibration/refresh; X3 also offers sunlight fading fix. No cache reset is needed.
+
+The code file reuses `FilePublish::syncParent()` only as a durability barrier:
+the pinned simulator HAL lacks volume sync, so this existing helper fsyncs the
+POSIX parent directory there and calls HAL volume sync on hardware. No backup
+publication/recovery path is used for codes. The actual-runtime storage test
+links that production helper too.
