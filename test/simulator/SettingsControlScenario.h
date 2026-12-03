@@ -134,8 +134,7 @@ inline bool tick() {
     for (unsigned i = 0; i < hubControls; ++i) {
       int x = 0, y = 0;
       require(settingsControlCenter(i, x, y), "all hub rows and actions have live targets");
-      require(x >= hub.content().x && x < hub.content().x + hub.content().width && y > previousY &&
-                  y < hub.footer().y,
+      require(x >= hub.content().x && x < hub.content().x + hub.content().width && y > previousY && y < hub.footer().y,
               "hub targets stay ordered and above footer");
       if (i > 0 && i < 9) require(y - previousY == hub.unit(40), "hub rows share 40px drawing and hit spacing");
       previousY = y;
@@ -182,6 +181,13 @@ inline bool tick() {
         }
       }
       capture(directory, s.name);
+      if (s.expected == Scene::Display) {
+        int x = 0, y = 0;
+        const bool supported = homeLibrary().settingsControlView().saved.sunlightSupported;
+        const uint8_t back = supported ? 3 : 2;
+        require(settingsControlCenter(back, x, y), "display Back follows supported rows");
+        require(!settingsControlCenter(back + 1, x, y), "unsupported display row has no draw or hit target");
+      }
     }
     sent = false;
     ++step;
