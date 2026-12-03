@@ -13876,12 +13876,15 @@
     "src/booksync/system/SettingsSecurityRuntime.cpp": {
       "includes": [
         "DeviceSecret.h",
+        "HalStorage.h",
         "Logging.h",
         "SettingsSecurityRuntime.h",
         "atomic",
         "booksync/services/LocalLibrary.h",
         "booksync/services/SettingsSecurity.h",
+        "booksync/storage/FilePublish.h",
         "cerrno",
+        "cstddef",
         "cstdio",
         "cstdlib",
         "cstring",
