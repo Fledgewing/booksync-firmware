@@ -1062,3 +1062,18 @@ TEST(CatalogSurface, AChangedFailureRepaintsOnceEvenWithoutANewCatalogGeneration
   for (unsigned tick = 0; tick < 200; ++tick) EXPECT_FALSE(ui.pollCatalog());
   EXPECT_EQ(f.syncs, 0);
 }
+
+TEST(CatalogSurface, FailureAgeChangesOnceAndUnknownDoesNotInventAClock) {
+  Fixture library;
+  CatalogSurface ui(library);
+  ui.enterCatalog();
+  ui.pollCatalog();
+  library.summary.syncIssue = SyncIssue::Unreachable;
+  library.summary.checkedAgeMinutes = UINT32_MAX;
+  EXPECT_TRUE(ui.pollCatalog());
+  EXPECT_EQ(ui.catalogSummaryValue().checkedAgeMinutes, UINT32_MAX);
+  library.summary.checkedAgeMinutes = 360;
+  EXPECT_TRUE(ui.pollCatalog());
+  EXPECT_EQ(ui.catalogSummaryValue().checkedAgeMinutes, 360u);
+  for (unsigned i = 0; i < 400; ++i) EXPECT_FALSE(ui.pollCatalog());
+}

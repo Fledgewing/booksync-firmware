@@ -376,6 +376,10 @@ class OfflineLibrary final : public Library {
       value.online = savedCatalogOnline;
       value.stale = !savedCatalogOnline;
       value.sourceLabel = accountPresentation.serviceLabel;
+      if (savedLastCheckUtc && currentClock.hasDateTime() && currentClock.utcSeconds >= 0 &&
+          uint64_t(currentClock.utcSeconds) >= savedLastCheckUtc)
+        value.checkedAgeMinutes =
+            std::min<uint64_t>((uint64_t(currentClock.utcSeconds) - savedLastCheckUtc) / 60, UINT32_MAX - 1);
     }
     return value;
   }
