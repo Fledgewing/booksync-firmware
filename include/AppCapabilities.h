@@ -19,6 +19,15 @@
 #error "CROSSINK_APP_CAP_USB_DRIVE must be 0 or 1"
 #endif
 
+// Coordinator-approved settings-code recovery copy is Pro-only. Keep Classic's
+// general USB Drive capability intact while omitting that optional recovery note.
+#if CROSSINK_APP_CAP_USB_DRIVE && \
+    ((defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) || defined(SIMULATOR_DEVICE_X4_PRO))
+#define CROSSINK_APP_CAP_SETTINGS_CODE_USB_RECOVERY 1
+#else
+#define CROSSINK_APP_CAP_SETTINGS_CODE_USB_RECOVERY 0
+#endif
+
 // Native simulator BoardConfig intentionally exposes only simulated runtime
 // profiles, so keep this firmware-image identity available at the app layer.
 #if defined(FREEINK_DEVICE_X4CLASSIC) && FREEINK_DEVICE_X4CLASSIC
@@ -90,7 +99,9 @@
 #define CROSSINK_APP_CAP_BATTERY_HISTORY 0
 #endif
 // Positive local-acquisition Home evidence is approved only on the two X4s.
-#if (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) ||     (defined(FREEINK_DEVICE_X4CLASSIC) && FREEINK_DEVICE_X4CLASSIC) ||     defined(SIMULATOR_DEVICE_X4_PRO) || defined(SIMULATOR_DEVICE_X4_CLASSIC)
+#if (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) ||                                             \
+    (defined(FREEINK_DEVICE_X4CLASSIC) && FREEINK_DEVICE_X4CLASSIC) || defined(SIMULATOR_DEVICE_X4_PRO) || \
+    defined(SIMULATOR_DEVICE_X4_CLASSIC)
 #define CROSSINK_APP_CAP_DUST_HISTORY 1
 #else
 #define CROSSINK_APP_CAP_DUST_HISTORY 0
