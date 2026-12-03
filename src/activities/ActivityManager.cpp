@@ -547,6 +547,33 @@ void ActivityManager::renderTaskLoop() {
 void ActivityManager::loop() {
   booksync::publishRuntimeClock();
   booksync::networkAdmissionTick();
+  static constexpr MappedInputManager::Button buttons[] = {
+      MappedInputManager::Button::Back, MappedInputManager::Button::Confirm, MappedInputManager::Button::Up,
+      MappedInputManager::Button::Down, MappedInputManager::Button::Left,    MappedInputManager::Button::Right};
+  if (networkInputOwner && (currentActivity.get() != networkInputOwner || pendingAction != PendingAction::None)) {
+    networkInputOwner = nullptr;
+    networkInputReleases = 0;
+  }
+  if (!booksync::networkDisplayReady()) {
+    if (currentActivity && pendingAction == PendingAction::None) {
+      for (uint8_t i = 0; i < sizeof(buttons) / sizeof(buttons[0]); ++i) {
+        if (!mappedInput.wasReleased(buttons[i])) continue;
+        networkInputOwner = currentActivity.get();
+        networkInputReleases |= uint8_t(1u << i);
+      }
+    }
+    if (networkInputOwner) {
+      // Do not dispatch into a screen whose paint/storage is leased to I/O.
+      // Revoke its worker now; normal polling retains every live token/stack.
+      booksync::networkAdmission().finish();
+      return;
+    }
+  } else if (networkInputOwner) {
+    for (uint8_t i = 0; i < sizeof(buttons) / sizeof(buttons[0]); ++i)
+      if (networkInputReleases & uint8_t(1u << i)) mappedInput.injectRelease(buttons[i]);
+    networkInputOwner = nullptr;
+    networkInputReleases = 0;
+  }
   if (currentActivity && currentActivity->requiresExclusiveStorageLoop()) {
     currentActivity->loop();
     // USB Drive normally restarts the device rather than replacing itself. The

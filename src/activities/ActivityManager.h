@@ -138,6 +138,11 @@ class ActivityManager {
   // stale child as their backdrop.
   std::atomic<bool> restoredActivityNeedsRender{false};
 
+  // Input waits for this exact foreground owner while C3 lends its framebuffer.
+  // Borrowed identity only; no activity/renderer mutation before network drain.
+  Activity* networkInputOwner = nullptr;
+  uint8_t networkInputReleases = 0;
+
   Activity* findEpubReader() const;
   bool handleHomeReaderShortcut();
   bool continueHomeReaderUnwind();

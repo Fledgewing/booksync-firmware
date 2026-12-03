@@ -15734,6 +15734,7 @@
         "../../test/simulator/NativeApplicationScenario.h",
         "../../test/simulator/NativeEvidenceScenario.h",
         "../../test/simulator/NativePersonalScenario.h",
+        "../../test/simulator/NetworkInputScenario.h",
         "../../test/simulator/NextStopScenario.h",
         "../../test/simulator/PersonalCardsScenario.h",
         "../../test/simulator/PersonalReadingScenario.h",

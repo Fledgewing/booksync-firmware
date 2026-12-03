@@ -72,6 +72,7 @@
 #include "../../test/simulator/NativeApplicationScenario.h"
 #include "../../test/simulator/NativeEvidenceScenario.h"
 #include "../../test/simulator/NativePersonalScenario.h"
+#include "../../test/simulator/NetworkInputScenario.h"
 #include "../../test/simulator/NextStopScenario.h"
 #include "../../test/simulator/PersonalCardsScenario.h"
 #include "../../test/simulator/PersonalReadingScenario.h"
@@ -12222,6 +12223,7 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  if (networkInputScenario::tick()) return;
   if (compactViewportScenario::tick()) return;
   if (batteryWidgetScenario::tick()) return;
   if (yearAgoWidgetScenario::tick()) return;
