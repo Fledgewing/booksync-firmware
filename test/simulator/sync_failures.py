@@ -45,7 +45,8 @@ for failure, focus, unknown in ((failure, focus, unknown)
         expected = "Your server isn't ready yet (busy or starting up)" if failure == 'busy' else "Can't reach your server"
         assert any('Saved catalog' in label and '10,020 books' in label for label in labels), labels
         assert any(('age unknown' if unknown else '6 h ago') in label.lower() for label in labels), labels
-        assert sum(c['focused'] for c in geometry['controls']) == 1, geometry['controls']
+        assert not geometry['focuses_exhausted']
+        assert len(geometry['focuses']) == 1, geometry['focuses']
         assert any(t['label'] == 'Retry' and t['ink'][3] >= 16 for t in geometry['texts'])
         # Wrapped error lines must preserve every word and stay left of Retry.
         lines = [t for t in geometry['texts'] if t['slot'][1] >= 88 and t['slot'][1] < 142 and t['label'] != 'Retry']
@@ -53,6 +54,18 @@ for failure, focus, unknown in ((failure, focus, unknown)
         # Geometry alone must not count a wrapped line that was never painted.
         _, dimensions, _, pixels = (out / 'library.pgm').read_bytes().split(b'\n', 3)
         width, height = map(int, dimensions.split())
+        # A focus trace is distinct from an ordinary button's own border.
+        # Verify the real panel ink, including both strokes of the kit ring.
+        ring = geometry['focuses'][0]
+        x, y, w, h = ring['bounds']
+        thickness = ring['width']
+        assert all(pixels[(y + j) * width + x + w // 2] < 128 and
+                   pixels[(y + h // 2) * width + x + j] < 128 for j in range(thickness)), ring
+        assert len(geometry['controls']) == 1
+        x, y, w, h = geometry['controls'][0]['bounds']
+        assert pixels[y * width + x] >= 128 and pixels[y * width + x + w - 1] >= 128
+        assert pixels[y * width + x + w // 2] < 128
+        assert pixels[(y + 1) * width + x + w // 2] >= 128, 'ordinary Retry must retain its thin border'
         for line in lines:
             x, y, w, h = line['ink']
             assert sum(pixels[j * width + i] < 128 for j in range(max(0, y), min(height, y + h))
