@@ -138,7 +138,7 @@ inline bool geometryTick() {
     mappedInputManager.simulatorInjectTouchDown(x, y);
     mappedInputManager.simulatorInjectTouchRelease(x, y);
   };
-  auto moveButton = [&](unsigned i) { tap(safe.x + 12 + i * ((safe.width - 16) / 7), safe.y + safe.height - 28); };
+  auto moveButton = [&](unsigned i) { tap(safe.x + 12 + i * ((safe.width - 16) / 7), safe.y + safe.height - 84); };
 #endif
   if (fixture.page.textOnly) {
     if (f == 10) key(mappedInputManager.menuButton(MappedInputManager::Button::Right));
@@ -177,9 +177,13 @@ inline bool geometryTick() {
     } else
 #endif
     {
-      if (f == 10 || f == 36) key(mappedInputManager.menuButton(MappedInputManager::Button::Right));
-      if (f == 24 || f == 48 || f == 56 || f == 72) key(MappedInputManager::Button::Confirm);
-      if (f == 30 || f == 52 || f == 77) down();
+      if (f == 10) key(mappedInputManager.menuButton(MappedInputManager::Button::Right));
+      if (f == 24 || f == 48 || f == 72) key(MappedInputManager::Button::Confirm);
+      // Back is initially focused. Navigate to Down/Size/Done, then press.
+      if ((f >= 30 && f <= 32) || f == 35 || f == 36 || (f >= 52 && f <= 54)) key(MappedInputManager::Button::Right);
+      if (f == 33 || f == 37 || f == 55 || f == 60) key(MappedInputManager::Button::Confirm);
+      if (f >= 56 && f <= 59) key(MappedInputManager::Button::Left);
+      if (f == 77) down();
     }
     if (f == 20) capture(directory, "edit-grid");
     if (f == 28) capture(directory, "carrying");
@@ -344,8 +348,7 @@ inline bool pagesTick() {
       // The approved compact touch footer is Home/Back, not Previous/Next.
       // Exercise actual logical page navigation from an empty page on both
       // devices; the same checks still prove no hidden book was opened.
-      key(mappedInputManager.menuButton(f == 138 ? MappedInputManager::Button::Down
-                                                : MappedInputManager::Button::Up));
+      key(mappedInputManager.menuButton(f == 138 ? MappedInputManager::Button::Down : MappedInputManager::Button::Up));
     }
     if (f == 142) {
       if (fixture.page.page != 1 || fixture.page.count != 3 || fixture.opens) std::_Exit(48);
@@ -525,7 +528,8 @@ inline bool tick() {
         down();
       if (f == 52) down();  // Confirm the approved Shelf removal on Classic too.
       if (f == 74) key(mappedInputManager.menuButton(MappedInputManager::Button::Up));
-      if (f == 54) key(mappedInputManager.menuButton(MappedInputManager::Button::Right));
+      if (f == 54 || f == 57) key(MappedInputManager::Button::Confirm);
+      if (f == 55 || f == 56) key(MappedInputManager::Button::Left);
       if (f == 30 || f == 38 || f == 60 || f == 84 || f == 92 || f == 104 || f == 108)
         key(MappedInputManager::Button::Confirm);
     }
@@ -541,7 +545,7 @@ inline bool tick() {
     if (f == 20) capture(directory, "edit-grid");
     if (f == 32) capture(directory, "add-picker");
     if (f == 35 && (fixture.page.revision != 1 || fixture.writes != 0)) std::_Exit(21);
-    if (f == 56 && !mappedInputManager.hasTouch()) capture(directory, "remove-confirm");
+    if (f == 58 && !mappedInputManager.hasTouch()) capture(directory, "remove-confirm");
     if (f == 90) capture(directory, "reset-keep-focused");
     if (f == 94 && fixture.page.revision != 3) std::_Exit(16);
     if (f == 124) key(MappedInputManager::Button::Back);

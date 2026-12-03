@@ -2334,7 +2334,7 @@ class ShellActivity final : public Activity {
   bool widgetSelected(uint8_t index) const {
 #if CROSSINK_APP_CAP_HOME_EDITOR
     if (editor.panel() != EditorAddRemove::Panel::Closed)
-      return editor.panel() == EditorAddRemove::Panel::Selected ? editor.selected() == index : editor.focus() == index;
+      return editor.panel() != EditorAddRemove::Panel::Selected && editor.focus() == index;
 #endif
     return focus == index && !mappedInput.hasTouch();
   }
@@ -3780,8 +3780,7 @@ class ShellActivity final : public Activity {
     const bool heroTile = p.kind == WidgetKind::Continue && !textOnly;
 #if CROSSINK_APP_CAP_HOME_EDITOR
     const bool editing = editor.panel() != EditorAddRemove::Panel::Closed;
-    const bool selected = editing ? (editor.panel() == EditorAddRemove::Panel::Selected ? editor.selected() == index
-                                                                                        : editor.focus() == index)
+    const bool selected = editing ? (editor.panel() != EditorAddRemove::Panel::Selected && editor.focus() == index)
                                   : focus == index && !mappedInput.hasTouch();
 #else
     const bool selected = focus == index && !mappedInput.hasTouch();
@@ -4187,7 +4186,7 @@ class ShellActivity final : public Activity {
     if (panel == Panel::Selected || panel == Panel::Options) {
       if (widgets->page().textOnly || panel == Panel::Options)
         return row == 0 ? tr(STR_HOME_KEEP_WIDGET) : tr(STR_HOME_REMOVE_WIDGET);
-      return row == 0 ? tr(STR_HOME_REMOVE_WIDGET) : tr(STR_DONE);
+      return row == 0 ? tr(STR_HOME_REMOVE_WIDGET) : row == 1 ? tr(STR_DONE) : tr(STR_BACK);
     }
     if (panel == Panel::Name) {
       if (row == 0) return editor.pageName();
@@ -4216,7 +4215,7 @@ class ShellActivity final : public Activity {
   Rect editorHeaderButton(uint8_t index) const {
     const auto safe = homeSafeArea();
     const auto header = homeHeader(safe);
-    const int width = (header.width - 24) / (editor.panel() == EditorAddRemove::Panel::Selected ? 2 : 3);
+    const int width = (header.width - 24) / 3;
     const int height = renderer.getLineHeight(UI_10_FONT_ID) + 12;
     return Rect{header.x + 12 + index * width, header.y + renderer.getLineHeight(BITTER_14_FONT_ID) + 8, width - 4,
                 height < 50 ? 50 : height};
@@ -4337,46 +4336,47 @@ class ShellActivity final : public Activity {
   Rect editorMoveButton(uint8_t index) const {
     const auto safe = homeSafeArea();
     const int width = (safe.width - 16) / 7;
-    return Rect{safe.x + 8 + index * width, safe.y + safe.height - 54,
+    return Rect{safe.x + 8 + index * width, safe.y + safe.height - 110,
                 (index == 4 ? safe.width - 16 - index * width : width) - 2, 52};
   }
   void paintEditorMoveBar() const {
-    if (mappedInput.hasTouch()) {
-      for (uint8_t i = 0; i < 5; ++i) {
-        const auto r = editorMoveButton(i);
-        renderer.drawRect(r.x, r.y, r.width, r.height, 1, true);
-        if (i < 4) {
-          const int dx = i == 0 ? -1 : i == 3 ? 1 : 0;
-          const int dy = i == 1 ? -1 : i == 2 ? 1 : 0;
-          const int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
-          renderer.drawLine(cx - dx * 10, cy - dy * 10, cx + dx * 10, cy + dy * 10, 2, true);
-          renderer.drawLine(cx + dx * 10, cy + dy * 10, cx + dx * 3 + dy * 7, cy + dy * 3 + dx * 7, 2, true);
-          renderer.drawLine(cx + dx * 10, cy + dy * 10, cx + dx * 3 - dy * 7, cy + dy * 3 - dx * 7, 2, true);
-        } else {
-          char label[48];
-          const auto& tile = editor.draftPage()->widgets[editor.selected()];
-          std::snprintf(label, sizeof(label), tr(STR_HOME_EDIT_NEXT_SIZE_FORMAT), tile.w, tile.h, editor.nextWidth(),
-                        editor.nextHeight());
-          paintFittedText(UI_10_FONT_ID, r.x + 5, r.y + 14, editor.nextWidth() ? label : tr(STR_HOME_EDIT_BLOCKED),
-                          r.width - 10);
-        }
+    auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), false);
+    f.surface = true;
+    for (uint8_t i = 0; i < 5; ++i) {
+      const auto r = editorMoveButton(i);
+      TouchActionButtons::Layout layout;
+      layout.count = 1;
+      layout.container = layout.buttons[0] = r;
+      char size[48]{};
+      if (i == 4) {
+        const auto& tile = editor.draftPage()->widgets[editor.selected()];
+        std::snprintf(size, sizeof(size), tr(STR_HOME_EDIT_NEXT_SIZE_FORMAT), tile.w, tile.h, editor.nextWidth(),
+                      editor.nextHeight());
       }
-    } else {
-      const auto safe = homeSafeArea();
-      renderer.fillRect(safe.x + 8, safe.y + safe.height - 54, safe.width - 16, 52, true);
-      renderer.drawText(UI_10_FONT_ID, safe.x + 16, safe.y + safe.height - 52, tr(STR_HOME_EDIT_CARRY_MOVE), false);
-      renderer.drawText(UI_10_FONT_ID, safe.x + 16, safe.y + safe.height - 28, tr(STR_HOME_EDIT_CARRY_DROP), false);
+      const char* labels[] = {i < 4 ? "" : editor.nextWidth() ? size : tr(STR_HOME_EDIT_BLOCKED)};
+      BookSyncPresentation::actionPills(renderer, f, layout, labels, -1,
+                                        !mappedInput.hasTouch() && editor.focus() == i + 3 ? 0 : -1);
+      if (i < 4) {
+        const int dx = i == 0 ? -1 : i == 3 ? 1 : 0;
+        const int dy = i == 1 ? -1 : i == 2 ? 1 : 0;
+        const int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+        renderer.drawLine(cx - dx * 10, cy - dy * 10, cx + dx * 10, cy + dy * 10, 2, true);
+        renderer.drawLine(cx + dx * 10, cy + dy * 10, cx + dx * 3 + dy * 7, cy + dy * 3 + dx * 7, 2, true);
+        renderer.drawLine(cx + dx * 10, cy + dy * 10, cx + dx * 3 - dy * 7, cy + dy * 3 - dx * 7, 2, true);
+      }
     }
   }
   void paintEditor() const {
     using Panel = EditorAddRemove::Panel;
     const auto panel = editor.panel();
-    if (!widgets->page().textOnly && (panel == Panel::Select || panel == Panel::Selected)) {
+    // X3 uses only the Settings-list editor produced by Layout::project.
+    if (!CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && !widgets->page().textOnly &&
+        (panel == Panel::Select || panel == Panel::Selected)) {
       // A labelled placement preview keeps all six grid rows visible between
       // control bands. It needs neither a scaled framebuffer nor hidden hit boxes.
       for (uint8_t i = 0; i < widgets->page().count; ++i) {
         const auto box = tileRect(i);
-        const bool selected = panel == Panel::Selected ? editor.selected() == i : editor.focus() == i;
+        const bool selected = panel == Panel::Select && editor.focus() == i;
         renderer.drawRoundedRect(box.x, box.y, box.width, box.height, selected ? 3 : 1, 9, true);
         paintFittedText(BOOKSYNC_LABEL_FONT_ID, box.x + 10, box.y + 10, widgetTitle(widgets->page().widgets[i].kind),
                         box.width - 20);
@@ -4385,9 +4385,20 @@ class ShellActivity final : public Activity {
         std::snprintf(size, sizeof(size), tr(STR_HOME_EDIT_SIZE_FORMAT), placement.w, placement.h);
         paintFittedText(BOOKSYNC_VALUE_FONT_ID, box.x + 10, box.y + box.height - 26, size, box.width - 20);
       }
-      for (uint8_t i = 0; i < (panel == Panel::Selected ? 2 : 3); ++i) {
+      for (uint8_t i = 0; i < 3; ++i) {
         const auto r = editorHeaderButton(i);
         const auto row = panel == Panel::Selected ? i : widgets->page().count + i;
+        if (panel == Panel::Selected) {
+          auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), false);
+          f.surface = true;
+          TouchActionButtons::Layout layout;
+          layout.count = 1;
+          layout.container = layout.buttons[0] = r;
+          const char* labels[] = {editorLabel(row)};
+          BookSyncPresentation::actionPills(renderer, f, layout, labels, -1,
+                                            !mappedInput.hasTouch() && editor.focus() == row ? 0 : -1);
+          continue;
+        }
         renderer.drawRect(r.x, r.y, r.width, r.height, panel == Panel::Select && editor.focus() == row ? 3 : 1, true);
         const int font = BOOKSYNC_VALUE_FONT_ID;
         paintFittedText(font, r.x + 8, r.y + (r.height - renderer.getTextHeight(font)) / 2, editorLabel(row),
@@ -4485,11 +4496,6 @@ class ShellActivity final : public Activity {
       paintFittedText(UI_10_FONT_ID, r.x + 12, r.y + 10, editorLabel(i), r.width - 24);
     }
     if (panel == Panel::Name) {
-      if (!mappedInput.hasTouch()) {
-        const auto actions = editorRow(11);
-        paintFittedText(UI_10_FONT_ID, safe.x + 24, actions.y + actions.height + 12, tr(STR_HOME_PAGE_NAME_NEXT),
-                        safe.width - 48);
-      }
       paintPageKeyboard();
     }
   }
@@ -4582,8 +4588,10 @@ class ShellActivity final : public Activity {
 #endif
     if (touchBack || mappedInput.wasReleased(MappedInputManager::Button::Back))
       editor.back();
-    else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Right)))
-      editor.moreEditor();
+    else if (mappedInput.wasReleased(MappedInputManager::Button::Left))
+      editor.stepEditor(-1);
+    else if (mappedInput.wasReleased(MappedInputManager::Button::Right))
+      editor.stepEditor(1);
     else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down)))
       editor.stepEditor(1);
     else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up)))
@@ -4618,7 +4626,7 @@ class ShellActivity final : public Activity {
           }
         }
         const bool selected = editor.panel() == Panel::Selected;
-        for (uint8_t i = 0; i < (selected ? 2 : 3); ++i) {
+        for (uint8_t i = 0; i < 3; ++i) {
           const auto r = editorHeaderButton(i);
           if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) {
             editor.chooseEditor(selected ? i : widgets->page().count + i);
@@ -5231,25 +5239,16 @@ class ShellActivity final : public Activity {
 #endif
     {
 #if CROSSINK_APP_CAP_HOME_EDITOR
+      // The selection grid and naming keyboard already own their native
+      // footer/control bands. Sheets and placement use the shared kit footer.
       const auto panel = editor.panel();
-      if (editing && (widgets->page().textOnly || panel == EditorAddRemove::Panel::Add ||
-                      panel == EditorAddRemove::Panel::Options || panel == EditorAddRemove::Panel::Reset ||
-                      panel == EditorAddRemove::Panel::Error)) {
-        const char* hint = panel == EditorAddRemove::Panel::Error ? tr(STR_HOME_EDITOR_ERROR_HINT)
-                           : panel == EditorAddRemove::Panel::Add ? tr(STR_HOME_EDITOR_ADD_HINT)
-                           : panel == EditorAddRemove::Panel::Reset || panel == EditorAddRemove::Panel::Options ||
-                                   panel == EditorAddRemove::Panel::Selected
-                               ? tr(STR_HOME_EDITOR_KEEP_HINT)
-                               : tr(STR_HOME_EDITOR_OPEN_HINT);
-        const auto area = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-        if (widgets->page().textOnly)
-          paintWidgetText(area.x + textEditorUnit(23),
-                          area.y + std::min(area.height, area.width * 517 / 356) -
-                              textEditorUnit(panel == EditorAddRemove::Panel::Error ? 42 : 60),
-                          area.width - textEditorUnit(46), textEditorUnit(36), hint, true, BOOKSYNC_CAPTION_FONT_ID,
-                          textEditorUnit(320), false, false, 0, textEditorUnit(18));
-        else
-          paintWidgetText(area.x + 24, area.y + area.height - 60, area.width - 48, 52, hint, true, UI_10_FONT_ID, 192);
+      if (editing && (widgets->page().textOnly ||
+                      (panel != EditorAddRemove::Panel::Select && panel != EditorAddRemove::Panel::Name))) {
+        auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), widgets->page().textOnly);
+        f.surface = true;
+        BookSyncPresentation::footer(renderer, f, title,
+                                     mappedInput.hasTouch() ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT),
+                                     tr(STR_HOME));
       } else
 #endif
         GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

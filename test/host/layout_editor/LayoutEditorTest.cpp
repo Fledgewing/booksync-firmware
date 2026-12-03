@@ -537,7 +537,7 @@ TEST(EditorAddRemove, CarryCancelDropAndLateRevisionPreserveFocus) {
   ui.chooseEditor(1);
   ui.moreEditor();
   EXPECT_EQ(lib.writes, 0u);
-  ui.activateEditor();
+  ui.chooseEditor(1);  // Press the visible Done control, rather than the initial Back.
   EXPECT_EQ(lib.writes, 1u);
   EXPECT_EQ(lib.captured.kind, LayoutEditKind::Geometry);
   EXPECT_EQ(lib.captured.count, lib.page.count);
@@ -1207,4 +1207,31 @@ TEST(LayoutScopes, PluginAddCarriesExplicitIdentityWithoutTurningAnOrdinaryShelf
   EXPECT_EQ(editor.prepare(LayoutInput::memory(raw, std::strlen(raw)), "x4", edit), LayoutEditStatus::Invalid);
   edit.widget = WidgetKind::Shelf;
   EXPECT_EQ(editor.prepare(LayoutInput::memory(raw, std::strlen(raw)), "x3", edit), LayoutEditStatus::Invalid);
+}
+
+TEST(EditorAddRemove, SpatialControlsFocusBackAndDoNotMoveUntilPressed) {
+  EditorFixture lib;
+  Layout layout;
+  ASSERT_TRUE(layout.project(Layout::defaults(), "x4", 0, lib.page));
+  EditorAddRemove ui(lib);
+  ui.enter();
+  ui.chooseEditor(0);
+  ASSERT_EQ(ui.panel(), EditorAddRemove::Panel::Selected);
+  EXPECT_EQ(ui.focus(), 2);  // Back, before the destructive Remove action.
+  EXPECT_EQ(ui.rows(), 8);
+  const auto before = ui.draftPage()->widgets[0].y;
+  ui.stepEditor(1);  // Left
+  ui.stepEditor(1);  // Up
+  ui.stepEditor(1);  // Down
+  EXPECT_EQ(ui.focus(), 5);
+  EXPECT_EQ(ui.draftPage()->widgets[0].y, before);
+  EXPECT_EQ(lib.writes, 0u);
+  ui.activateEditor();
+  ASSERT_NE(ui.draftPage(), nullptr);
+  EXPECT_EQ(ui.draftPage()->widgets[0].y, 2);
+  EXPECT_EQ(lib.writes, 0u);
+  ui.chooseEditor(2);  // Back discards the preview.
+  EXPECT_EQ(ui.panel(), EditorAddRemove::Panel::Select);
+  EXPECT_EQ(lib.writes, 0u);
+  EXPECT_EQ(lib.page.widgets[0].y, before);
 }
