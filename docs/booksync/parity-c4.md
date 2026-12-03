@@ -449,3 +449,18 @@ the pinned simulator HAL lacks volume sync, so this existing helper fsyncs the
 POSIX parent directory there and calls HAL volume sync on hardware. No backup
 publication/recovery path is used for codes. The actual-runtime storage test
 links that production helper too.
+
+
+### Coordinator correction: recovery body and final Back action
+
+The recovery steps now occupy the specimen's body position directly below the
+heading. Back follows the measured body as the only final action; no text is
+painted below it. X3 and Classic use the short SD-card instructions. Pro adds
+"On this reader you can also use USB drive mode." through the dedicated
+`CROSSINK_APP_CAP_SETTINGS_CODE_USB_RECOVERY` policy, which also requires the
+existing USB-drive capability. Classic's general USB-drive capability is retained.
+The native regression checks the actual Back target against measured text flow;
+the compiler matrix checks Pro, Classic, X3 and USB-disabled Pro selections.
+Only pin-forgot captures change. Storage format and recovery behavior are unchanged.
+Maintainer hardware check (not executed): hold Back on code entry to open recovery;
+confirm the instructions precede Back, fit X3, and mention USB only on Pro.

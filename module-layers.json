@@ -14744,6 +14744,7 @@
     },
     "src/booksync/system/SettingsSecurityScreen.cpp": {
       "includes": [
+        "AppCapabilities.h",
         "Bootstrap.h",
         "I18n.h",
         "Logging.h",

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "SettingsSecurityScreen.h"
 
+#include <AppCapabilities.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -25,7 +26,11 @@ static constexpr SecurityCopy securityCopy[] = {
     {StrId::STR_C4_PIN_UNLOCK_TITLE, StrId::STR_C4_PIN_UNLOCK_BODY},
     {StrId::STR_C4_PIN_WRONG_TITLE, StrId::STR_C4_PIN_WRONG_BODY},
     {StrId::STR_C4_PIN_REMOVE_TITLE, StrId::STR_C4_PIN_REMOVE_BODY},
-    {StrId::STR_C4_PIN_FORGOT_TITLE, StrId::STR_C4_PIN_FORGOT_BODY},
+#if CROSSINK_APP_CAP_SETTINGS_CODE_USB_RECOVERY
+    {StrId::STR_C4_PIN_FORGOT_TITLE, StrId::STR_C4_PIN_RECOVERY_USB_BODY},
+#else
+    {StrId::STR_C4_PIN_FORGOT_TITLE, StrId::STR_C4_PIN_RECOVERY_STEPS_BODY},
+#endif
     {StrId::STR_C4_PIN_MISMATCH_TITLE, StrId::STR_C4_PIN_MISMATCH_BODY},
     {StrId::STR_C4_PIN_SAVE_FAILED_TITLE, StrId::STR_C4_PIN_SAVE_FAILED_BODY},
     {StrId::STR_C4_PIN_UNAVAILABLE_TITLE, StrId::STR_C4_PIN_UNAVAILABLE_BODY}};
@@ -263,7 +268,10 @@ class SettingsSecurityActivity final : public Activity {
                                                           : StrId::STR_CONNECTION_WIFI_FAILED_CAPTION));
     kit::paragraph(renderer, f, Rect{c.x, securityLayout().titleY, c.width, f.unit(100)},
                    I18N.get(securityCopy[unsigned(memo.scene)].title), kit::Type::Title);
-    kit::paragraph(renderer, f, Rect{c.x, securityBodyTop(), c.width, f.unit(100)},
+    // Flow measures the same body used for painting and Back hit testing.
+    const int bodyHeight =
+        memo.scene == Scene::Forgot ? securityRowsTop() - securityBodyTop() - f.unit(22) : f.unit(100);
+    kit::paragraph(renderer, f, Rect{c.x, securityBodyTop(), c.width, bodyHeight},
                    I18N.get(securityCopy[unsigned(memo.scene)].body));
     char numbered[128];
     if (entry()) {
@@ -324,11 +332,6 @@ class SettingsSecurityActivity final : public Activity {
       kit::row(renderer, f, securityControl(14), label,
                I18N.get(memo.configured ? StrId::STR_HOME_CONTROL_ON : StrId::STR_HOME_CONTROL_OFF),
                !f.touch && focus == 14);
-    }
-    if (memo.scene == Scene::Forgot) {
-      const auto back = securityControl(0);
-      kit::paragraph(renderer, f, Rect{c.x, back.y + back.height + f.unit(16), c.width, f.unit(160)},
-                     tr(STR_C4_PIN_RECOVERY_BODY));
     }
     const char* labels[] = {securityActionLabel(0), securityActionLabel(1)};
     drawControlActions(renderer, f,
