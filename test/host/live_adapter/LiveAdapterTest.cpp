@@ -10,6 +10,7 @@ class Http final : public HttpPort {
  public:
   unsigned calls = 0;
   int status = 200;
+  bool started = true;
   std::string user, key, path, body = R"({"items":[],"hasMore":false,"total":0})";
   std::string dashboard = R"({"achievements":{"earned":3,"total":12}})";
   int finalStatus = 200;
@@ -34,6 +35,7 @@ class Http final : public HttpPort {
     return count;
   }
   int finish() override { return status == 200 ? finalStatus : status; }
+  bool requestStarted() const override { return started; }
   void close() override {}
 };
 class LiveAdapterTest : public testing::Test {
@@ -453,4 +455,49 @@ TEST(SyncHttp, FailureWhileFinishingBodyAlsoStopsFurtherRequests) {
   EXPECT_FALSE(session.sessionPermitted());
   session.open(login, "GET", "synthetic-next", {}, 1024);
   EXPECT_EQ(upstream.calls, 1u);
+}
+
+TEST_F(LiveAdapterTest, LocalPreflightFailureStopsTheRunWithoutBlamingTheServer) {
+  Http upstream;
+  upstream.status = 0;
+  upstream.started = false;
+  auto runner = [](LiveAdapter&, Account&, HttpPort& port, const HttpLogin& login, const SyncWorkRequest&,
+                   SyncPublication&) {
+    port.open(login, "GET", "synthetic-progress", {}, 1024);
+    port.close();
+    EXPECT_FALSE(port.sessionPermitted());
+    port.open(login, "GET", "synthetic-next", {}, 1024);
+    return SyncWorkResult::Complete;
+  };
+  LiveAdapter service(upstream, runner);
+  Account account(service);
+  ASSERT_EQ(restore(account, "fixture"), AuthError::None);
+  SyncWorkRequest request;
+  request.owner = account.snapshot().ticket;
+  request.device = "synthetic-device";
+  request.permitted = [] { return true; };
+  request.entropy = [](uint8_t*, size_t, void*) { return true; };
+  SyncPublication publication;
+  EXPECT_EQ(service.synchronize(account, request, publication), SyncWorkResult::Unavailable);
+  EXPECT_EQ(upstream.calls, 1u);
+}
+TEST_F(LiveAdapterTest, CanceledWifiJoinDoesNotBecomeAnUnreachableServer) {
+  auto runner = [](LiveAdapter&, Account&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, SyncPublication&) {
+    syncAllowed = false;
+    return SyncWorkResult::Unreachable;
+  };
+  Http upstream;
+  LiveAdapter service(upstream, runner);
+  Account account(service);
+  ASSERT_EQ(restore(account, "fixture"), AuthError::None);
+  SyncWorkRequest request;
+  request.owner = account.snapshot().ticket;
+  request.device = "synthetic-device";
+  request.permitted = [] { return syncAllowed; };
+  request.entropy = [](uint8_t*, size_t, void*) { return true; };
+  SyncPublication publication;
+  syncAllowed = true;
+  EXPECT_EQ(service.synchronize(account, request, publication), SyncWorkResult::Unavailable);
+  EXPECT_EQ(upstream.calls, 0u);
+  syncAllowed = true;
 }

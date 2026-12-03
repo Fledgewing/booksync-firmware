@@ -9,8 +9,9 @@ A failed transport or HTTP 5xx used to leave the session enabled, allowing
 later books/phases to spend another network timeout. Both now stop the session
 at its first failure. Only the BookOrbit adapter classifies HTTP replies:
 transport failure becomes neutral `Unreachable`; 5xx becomes `ServerBusy`.
-Missing progress (404) still means absence. Cancellation does not become a
-transport error. Mutation-start evidence remains attached to its operation.
+Missing progress (404) still means absence. Failed preflight without a started
+request and cancellation (including Wi-Fi join) retain local deferral rather
+than blaming an unreachable server. Mutation-start evidence remains attached to its operation.
 
 The existing joined publication reports “Can't reach your server” or
 “Server isn't ready (busy or starting up)” in Library and the Sync widget.
