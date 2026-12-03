@@ -53,11 +53,12 @@ class HttpPort {
   virtual void close() = 0;
   virtual void release() { close(); }
 };
-// One Library run shares its existing TLS port. A rejected login or throttle
-// closes further transport admission for the entire run, including other books.
+// One Library run shares its existing TLS port. Failed preflight/transport,
+// server errors, rejected login and throttle close admission for the whole run.
 // Scalar state only; no additional client, spool, allocation or credential copy.
 class SyncHttp final : public HttpPort {
  public:
+  static constexpr int LocalFailure = -2;
   explicit SyncHttp(HttpPort& port) : port_(port) {}
   void reset() {
     stopped_ = 0;
@@ -101,10 +102,10 @@ class SyncHttp final : public HttpPort {
     return observe(status);
   }
   int observe(int status) {
-    // Zero/negative replies are transport failures. Latch a nonzero sentinel
-    // so the next book/phase cannot turn one failure into minutes of requests.
+    // Distinguish preflight rejection from an attempted transport failure.
+    // Both stop this run, preventing repeated work for later books/phases.
     if (status <= 0 || status == 401 || status == 403 || status == 429 || (status >= 500 && status <= 599))
-      stopped_ = status <= 0 ? -1 : status;
+      stopped_ = status <= 0 ? (started_ ? -1 : LocalFailure) : status;
     return status;
   }
 };
