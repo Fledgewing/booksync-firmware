@@ -3,10 +3,12 @@
 #include "SettingsSecurityRuntime.h"
 
 #include <DeviceSecret.h>
+#include <HalStorage.h>
 #include <Logging.h>
 #include <mbedtls/sha256.h>
 
 #include <atomic>
+#include <cstddef>
 #include <cstring>
 
 #include "booksync/services/LocalLibrary.h"
@@ -27,6 +29,13 @@ namespace {
 struct PinRecord {
   uint8_t salt[16], hash[32];
 };
+// Only this file carries the code. Never restore a backup after user deletion.
+constexpr char codePath[] = "/settings-code.bin";
+struct CodeFile {
+  uint8_t magic[4];
+  PinRecord record;
+  uint8_t checksum[32];
+};
 enum class PinRead : uint8_t { Absent, Present, Error };
 SettingsSecurity security;
 std::atomic<bool> authorized{false};
@@ -42,25 +51,103 @@ void eraseBytes(void* buffer, unsigned n) {
   volatile uint8_t* p = static_cast<uint8_t*>(buffer);
   while (n--) *p++ = 0;
 }
-PinRead readPin(PinRecord& record) {
+bool writeCode(const PinRecord& record) {
+  CodeFile file{{'B', 'S', 'C', '1'}, record, {}};
+  bool ok =
+      mbedtls_sha256(reinterpret_cast<const uint8_t*>(&file), offsetof(CodeFile, checksum), file.checksum, 0) == 0;
+  // In-place publication deliberately leaves an invalid (locked) record after
+  // a torn write. No .bak/.tmp can resurrect a code after deleting this file.
+  auto out = ok ? Storage.open(codePath, O_WRONLY | O_CREAT | O_TRUNC) : HalFile{};
+  ok = out && out.write(&file, sizeof(file)) == sizeof(file) && out.sync();
+  if (!out.close()) ok = false;
+  if (ok) ok = Storage.syncFilesystem();
+  eraseBytes(&file, sizeof(file));
+  if (!ok) LOG_ERR("BSC4", "Settings code file write failed");
+  return ok;
+}
+PinRead readCode(PinRecord& record) {
+  if (!Storage.ready()) return PinRead::Error;
+  if (!Storage.exists(codePath)) return PinRead::Absent;
+  CodeFile file{};
+  uint8_t checksum[32]{};
+  auto in = Storage.open(codePath, O_RDONLY);
+  bool ok = in && !in.isDirectory() && in.fileSize() == sizeof(file) && in.read(&file, sizeof(file)) == sizeof(file);
+  if (!in.close()) ok = false;
+  ok = ok && !std::memcmp(file.magic, "BSC1", 4) &&
+       mbedtls_sha256(reinterpret_cast<const uint8_t*>(&file), offsetof(CodeFile, checksum), checksum, 0) == 0 &&
+       !std::memcmp(checksum, file.checksum, sizeof(checksum));
+  if (ok) record = file.record;
+  eraseBytes(&file, sizeof(file));
+  eraseBytes(checksum, sizeof(checksum));
+  return ok ? PinRead::Present : PinRead::Error;
+}
+// Migration metadata is not a code: once committed, a missing SD file always
+// means no code, even if an old NVS blob survives. Commit only after SD sync.
+PinRead legacyPin(PinRecord& record, bool& migrated) {
+  migrated = false;
 #ifdef SIMULATOR
   const int fd = ::open(pinPath(), O_RDONLY | O_NOFOLLOW);
   if (fd < 0) return errno == ENOENT ? PinRead::Absent : PinRead::Error;
   struct stat st{};
-  const bool ok = fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size == sizeof(record) &&
-                  ::read(fd, &record, sizeof(record)) == sizeof(record);
+  const bool statOk = fstat(fd, &st) == 0 && S_ISREG(st.st_mode);
+  uint8_t marker = 0;
+  migrated = statOk && st.st_size == 1 && ::read(fd, &marker, 1) == 1 && marker == 1;
+  const bool ok =
+      migrated || (statOk && st.st_size == sizeof(record) && ::read(fd, &record, sizeof(record)) == sizeof(record));
   ::close(fd);
-  return ok ? PinRead::Present : PinRead::Error;
+  return ok ? (migrated ? PinRead::Absent : PinRead::Present) : PinRead::Error;
 #else
   nvs_handle_t handle;
   const auto opened = nvs_open("crossink_pin", NVS_READONLY, &handle);
   if (opened != ESP_OK) return opened == ESP_ERR_NVS_NOT_FOUND ? PinRead::Absent : PinRead::Error;
+  uint8_t marker = 0;
+  const auto flag = nvs_get_u8(handle, "sd_v1", &marker);
+  if (flag == ESP_OK && marker == 1) migrated = true;
   size_t n = sizeof(record);
-  const auto result = nvs_get_blob(handle, "v1", &record, &n);
+  const auto result = migrated ? ESP_ERR_NVS_NOT_FOUND : nvs_get_blob(handle, "v1", &record, &n);
   nvs_close(handle);
+  if (flag != ESP_OK && flag != ESP_ERR_NVS_NOT_FOUND) return PinRead::Error;
   if (result == ESP_ERR_NVS_NOT_FOUND) return PinRead::Absent;
   return result == ESP_OK && n == sizeof(record) ? PinRead::Present : PinRead::Error;
 #endif
+}
+bool markMigrated() {
+#ifdef SIMULATOR
+  const int fd = ::open(pinPath(), O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
+  if (fd < 0) return false;
+  const uint8_t marker = 1;
+  bool ok = ::write(fd, &marker, 1) == 1 && fsync(fd) == 0;
+  if (::close(fd) != 0) ok = false;
+  return ok;
+#else
+  nvs_handle_t handle;
+  if (nvs_open("crossink_pin", NVS_READWRITE, &handle) != ESP_OK) return false;
+  const bool ok = nvs_set_u8(handle, "sd_v1", 1) == ESP_OK && nvs_commit(handle) == ESP_OK;
+  nvs_close(handle);
+  return ok;
+#endif
+}
+PinRead readPin(PinRecord& record) {
+  bool migrated = false;
+  PinRecord legacy{};
+  const auto old = legacyPin(legacy, migrated);
+  auto state = readCode(record);
+  if (!migrated) {
+    bool ok = Storage.ready();
+    if (ok && state != PinRead::Present && old != PinRead::Absent) {
+      // An unreadable legacy code migrates as an invalid locked sentinel. The
+      // same one-file recovery works, without silently dropping protection.
+      if (old == PinRead::Error) eraseBytes(&legacy, sizeof(legacy));
+      ok = writeCode(legacy);
+      state = ok ? readCode(record) : PinRead::Error;
+    }
+    if (!ok || !markMigrated()) {
+      LOG_ERR("BSC4", "Settings code migration incomplete; keeping settings locked");
+      state = PinRead::Error;
+    }
+  }
+  eraseBytes(&legacy, sizeof(legacy));
+  return state;
 }
 bool hashPin(const PinRecord& record, const SettingsCode& code, uint8_t (&hash)[32]) {
   uint8_t input[20];
@@ -93,27 +180,7 @@ bool storePin(void*, const SettingsCode& code) {
     eraseBytes(&record, sizeof(record));
     return false;
   }
-  bool ok = false;
-#ifdef SIMULATOR
-  // The simulator's NVS equivalent lives outside SD, uses restrictive permissions,
-  // and publishes atomically. The temporary name is local to one process.
-  char temp[192]{};
-  if (std::snprintf(temp, sizeof(temp), "%s.tmp", pinPath()) < int(sizeof(temp))) {
-    const int fd = ::open(temp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
-    if (fd >= 0) {
-      ok = ::write(fd, &record, sizeof(record)) == sizeof(record) && fsync(fd) == 0;
-      if (::close(fd) != 0) ok = false;
-      if (ok) ok = ::rename(temp, pinPath()) == 0;
-      if (!ok) ::unlink(temp);
-    }
-  }
-#else
-  nvs_handle_t handle;
-  if (nvs_open("crossink_pin", NVS_READWRITE, &handle) == ESP_OK) {
-    ok = nvs_set_blob(handle, "v1", &record, sizeof(record)) == ESP_OK && nvs_commit(handle) == ESP_OK;
-    nvs_close(handle);
-  }
-#endif
+  const bool ok = Storage.ready() && writeCode(record);
   eraseBytes(&record, sizeof(record));
   return ok;
 }
@@ -123,20 +190,17 @@ bool removePin(void*) {
     failSave = false;
     return false;
   }
-  return ::unlink(pinPath()) == 0;
-#else
-  nvs_handle_t handle;
-  if (nvs_open("crossink_pin", NVS_READWRITE, &handle) != ESP_OK) return false;
-  const bool ok = nvs_erase_key(handle, "v1") == ESP_OK && nvs_commit(handle) == ESP_OK;
-  nvs_close(handle);
-  return ok;
 #endif
+  const bool ok = Storage.ready() && Storage.remove(codePath) && Storage.syncFilesystem();
+  if (!ok) LOG_ERR("BSC4", "Settings code file removal failed");
+  return ok;
 }
 }  // namespace
 bool settingsSecurityLocked() { return !authorized && cachedPin != PinRead::Absent; }
 void refreshSettingsSecurity() {
   PinRecord record{};
   cachedPin = readPin(record);
+  if (cachedPin == PinRead::Error) authorized = false;
   eraseBytes(&record, sizeof(record));
   bindSettingsAuthorization([] { return !settingsSecurityLocked(); });
   if (cachedPin == PinRead::Error) LOG_ERR("BSC4", "Settings code record unavailable");

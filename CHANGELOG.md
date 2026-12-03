@@ -107,6 +107,8 @@
 - On PSRAM-equipped readers, Tailscale software packets and socket receive buffers preserve the internal RAM needed by Wi-Fi during Library refresh.
 
 - Simulator Controls captures wait for the current focus render before reading the framebuffer.
+- Forgot settings code explains SD-card recovery using /settings-code.bin, preserving books, progress and sign-ins; existing codes migrate safely and damaged code files keep settings locked.
+- Display settings hide unsupported sunlight fading fix on X4 Pro and X4 Classic; X3 retains it.
 
 - Preserve sleep charging-overlay regression coverage alongside BookSync's deferred sleep requests.
 - Sleep preview artwork keeps its small embedded captions crisp on solid backing instead of dithering through the lettering.

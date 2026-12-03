@@ -26,7 +26,7 @@ class SettingsSecurity {
   SettingsCode entered_{}, first_{};
   uint64_t sequence_ = 0;
   SecurityAction pending_ = SecurityAction::Back;
-  bool gate_ = false;
+  bool gate_ = false, readable_ = true;
   void wipeSecurityCode();
 };
 static_assert(sizeof(SettingsSecurity) <= 64);
