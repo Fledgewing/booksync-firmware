@@ -1292,7 +1292,6 @@ STR_SERIES_QUEUE_RETAINED: "Saved queue · work is paused"
 STR_SERIES_CARD_FULL: "Card is full"
 STR_SERIES_PERCENT_FORMAT: "%u%%"
 STR_SERIES_RECEIVED_FORMAT: "%s received"
-STR_SERIES_NUMBER_HINT: "Previous / Next adjusts the digit.\nSelect confirms · Back cancels."
 STR_HOME_THIS_WEEK: "This week"
 STR_HOME_READING_STREAK: "Reading streak"
 STR_HOME_STATS_TIME_FORMAT: "%llu h %llu min"
@@ -2523,3 +2522,5 @@ STR_DETAIL_RATING_UNKNOWN_BODY_FORMAT: "Rating not saved. %s"
 
 STR_DETAIL_METADATA_AGE_FORMAT: "Saved %u days ago · page %u of %u"
 STR_DETAIL_SERIES_SEQUENCE_FORMAT: "%s · Book %s"
+
+STR_SERIES_FEWER: "Fewer"

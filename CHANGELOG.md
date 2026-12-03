@@ -74,6 +74,7 @@
 - Library file-choice button size labels and number keys use the bold face for readable action text.
 
 - Library file-choice size labels and number keys use the bold face; All links retain heavier action ink.
+- Series count entry uses focused buttons for Back, Review and count adjustments; canceling queued work defaults to Back.
 
 - Library and Series Back actions, file-choice size labels and number keys use the bold face; All links retain heavier action ink.
 
