@@ -2289,8 +2289,6 @@ STR_C4_RT_CONTINUE: "Open full definition"
 STR_C4_RT_PAGE_FORMAT: "Page %u"
 STR_C4_RT_OPEN_MATCH: "Open match"
 
-STR_C4_DIGIT_CHANGE: "‹ Change digit · Select: next digit ›"
-STR_C4_DIGIT_HINT_FORMAT: "Digit %u of 4 · Back: previous digit"
 
 STR_C4_UNAVAILABLE_CAP: "UNAVAILABLE"
 STR_C4_PAUSED: "Please wait · controls paused"

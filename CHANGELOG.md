@@ -113,6 +113,7 @@
 - Saved Wi-Fi joins allow the same 15-second association window as manual joins.
 
 - On PSRAM-equipped readers, Tailscale software packets and socket receive buffers preserve the internal RAM needed by Wi-Fi during Library refresh.
+- Settings code entry uses a focused keypad on button devices; Back returns without editing a digit, and navigation never changes the code.
 
 - Simulator Controls captures wait for the current focus render before reading the framebuffer.
 - Settings-code recovery puts the deletion steps above Back and offers the optional USB-drive note only on Pro.

@@ -21,41 +21,25 @@ struct Step {
   bool fail = false;
 };
 // Synthetic code, entered through live input; never captured as plaintext.
-static constexpr Step setup[] = {{0, Scene::Choose, "pin-new"},
-                                 {2, Scene::Choose, nullptr},
-                                 {3, Scene::Choose, nullptr},
-                                 {4, Scene::Choose, nullptr},
-                                 {5, Scene::Choose, nullptr},
-                                 {0, Scene::Repeat, "pin-repeat"},
-                                 {2, Scene::Repeat, nullptr},
-                                 {3, Scene::Repeat, nullptr},
-                                 {4, Scene::Repeat, nullptr},
-                                 {5, Scene::Repeat, nullptr},
-                                 {0, Scene::Settings, "pin-settings-on"},
-                                 {14, Scene::Remove, "pin-remove"},
-                                 {0, Scene::Settings, nullptr},
-                                 {0, Scene::Choose, nullptr},
-                                 {2, Scene::Choose, nullptr},
-                                 {2, Scene::Choose, nullptr},
-                                 {2, Scene::Choose, nullptr},
-                                 {2, Scene::Choose, nullptr},
-                                 {0, Scene::Repeat, nullptr},
-                                 {3, Scene::Repeat, nullptr},
-                                 {3, Scene::Repeat, nullptr},
-                                 {3, Scene::Repeat, nullptr},
-                                 {3, Scene::Repeat, nullptr},
-                                 {0, Scene::Mismatch, "pin-mismatch"},
-                                 {0, Scene::Choose, nullptr},
-                                 {4, Scene::Choose, nullptr},
-                                 {4, Scene::Choose, nullptr},
-                                 {4, Scene::Choose, nullptr},
-                                 {4, Scene::Choose, nullptr},
-                                 {0, Scene::Repeat, nullptr},
-                                 {4, Scene::Repeat, nullptr},
-                                 {4, Scene::Repeat, nullptr},
-                                 {4, Scene::Repeat, nullptr},
-                                 {4, Scene::Repeat, nullptr},
-                                 {0, Scene::SaveFailed, "pin-save-failed", true},
+static constexpr Step setup[] = {{0, Scene::Choose, "pin-new"},        {2, Scene::Choose, nullptr},
+                                 {16, Scene::Settings, nullptr},       {0, Scene::Choose, nullptr},
+                                 {2, Scene::Choose, nullptr},          {3, Scene::Choose, nullptr},
+                                 {4, Scene::Choose, nullptr},          {5, Scene::Choose, nullptr},
+                                 {0, Scene::Repeat, "pin-repeat"},     {2, Scene::Repeat, nullptr},
+                                 {3, Scene::Repeat, nullptr},          {4, Scene::Repeat, nullptr},
+                                 {5, Scene::Repeat, nullptr},          {0, Scene::Settings, "pin-settings-on"},
+                                 {14, Scene::Remove, "pin-remove"},    {0, Scene::Settings, nullptr},
+                                 {0, Scene::Choose, nullptr},          {2, Scene::Choose, nullptr},
+                                 {2, Scene::Choose, nullptr},          {2, Scene::Choose, nullptr},
+                                 {2, Scene::Choose, nullptr},          {0, Scene::Repeat, nullptr},
+                                 {3, Scene::Repeat, nullptr},          {3, Scene::Repeat, nullptr},
+                                 {3, Scene::Repeat, nullptr},          {3, Scene::Repeat, nullptr},
+                                 {0, Scene::Mismatch, "pin-mismatch"}, {0, Scene::Choose, nullptr},
+                                 {4, Scene::Choose, nullptr},          {4, Scene::Choose, nullptr},
+                                 {4, Scene::Choose, nullptr},          {4, Scene::Choose, nullptr},
+                                 {0, Scene::Repeat, nullptr},          {4, Scene::Repeat, nullptr},
+                                 {4, Scene::Repeat, nullptr},          {4, Scene::Repeat, nullptr},
+                                 {4, Scene::Repeat, nullptr},          {0, Scene::SaveFailed, "pin-save-failed", true},
                                  {1, Scene::Settings, nullptr}};
 static constexpr Step unlock[] = {
     {12, Scene::Unlock, nullptr}, {12, Scene::Unlock, nullptr},   {12, Scene::Unlock, nullptr},
@@ -64,6 +48,10 @@ static constexpr Step unlock[] = {
     {4, Scene::Unlock, nullptr},  {5, Scene::Unlock, nullptr}};
 inline bool pressControl(unsigned index) {
   auto key = [](MappedInputManager::Button b) { mappedInputManager.simulatorInjectRelease(b); };
+  if (index == 16) {
+    key(MappedInputManager::Button::Back);
+    return true;
+  }
   if (index == 15) {
     static bool holding = false;
     static unsigned long started = 0;
@@ -96,22 +84,13 @@ inline bool pressControl(unsigned index) {
     return true;
   }
   require(activityManager.requestUpdateAndWait() == RequestUpdateResult::Rendered, "button focus fence");
-  const auto scene = SecurityScene(settingsSecurityScene());
-  if (index >= 2 && index <= 12 &&
-      (scene == SecurityScene::Choose || scene == SecurityScene::Repeat || scene == SecurityScene::Unlock)) {
-    if (index == 11) {
-      key(MappedInputManager::Button::Back);
-      return true;
-    }
-    const unsigned digit = index == 12 ? 0 : index - 1;
-    if (settingsSecurityDigit() != digit) {
-      key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-      return false;
-    }
-    key(MappedInputManager::Button::Confirm);
-    return true;
+  static int enteredBeforeMove = -1;
+  if (enteredBeforeMove >= 0) {
+    require(settingsSecurityEntered() == enteredBeforeMove, "focus movement must not edit the code");
+    enteredBeforeMove = -1;
   }
   if (settingsSecurityFocus() != index) {
+    enteredBeforeMove = settingsSecurityEntered();
     key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
     return false;
   }
@@ -193,6 +172,8 @@ inline bool tick() {
     if (sent) {
       require(settingsSecurityScene() == uint8_t(action.expected),
               action.capture ? action.capture : "security transition");
+      if (action.capture && std::strcmp(action.capture, "pin-new") == 0)
+        require(settingsSecurityFocus() == 1, "new code defaults to Cancel");
       if (action.capture) capture(out, action.capture);
       if (action.expected == Scene::Forgot) {
         int x = 0, y = 0;

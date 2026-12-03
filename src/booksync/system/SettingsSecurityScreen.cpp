@@ -36,12 +36,12 @@ static constexpr SecurityCopy securityCopy[] = {
     {StrId::STR_C4_PIN_UNAVAILABLE_TITLE, StrId::STR_C4_PIN_UNAVAILABLE_BODY}};
 #ifdef SIMULATOR
 Rect securityTargets[16];
-uint8_t securityScene = 255, securityFocus = 0, securityDigit = 0;
+uint8_t securityScene = 255, securityFocus = 0, securityEntered = 0;
 #endif
 class SettingsSecurityActivity final : public Activity {
   Library& library;
   SecurityView memo{};
-  uint8_t focus = 0, candidate = 0;
+  uint8_t focus = 0;
   const bool gate;
   kit::Frame securityFrame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   bool entry() const {
@@ -58,7 +58,7 @@ class SettingsSecurityActivity final : public Activity {
   }
   kit::Frame securityFooterFrame() const {
     auto f = securityFrame();
-    if (entry() && f.touch) f.area.height -= f.unit(208);
+    if (entry()) f.area.height -= f.unit(208);
     return f;
   }
   Rect securityControl(uint8_t index) const {
@@ -66,14 +66,13 @@ class SettingsSecurityActivity final : public Activity {
     const int top = securityRowsTop();
     if (index < 2)
       return f
-          .actions(top + (entry()                         ? f.unit(f.touch ? 84 : 216)
+          .actions(top + (entry()                         ? f.unit(84)
                           : memo.scene == Scene::Settings ? f.unit(84)
                                                           : 0),
                    securityActionCount())
           .buttons[index];
     if (index == 14) return f.row(top, 62);
     if (index == 15) return f.row(securityFooterFrame().footer().y - f.unit(32), 28);
-    if (!f.touch && entry() && index == 2) return Rect{f.content().x, top + f.unit(142), f.content().width, f.unit(52)};
     const int key = index - 2;
     const int width = f.unit(90), gap = f.unit(5);
     const int left = f.area.x + (f.area.width - 3 * width - 2 * gap) / 2;
@@ -106,7 +105,7 @@ class SettingsSecurityActivity final : public Activity {
     }
   }
   bool securityValidFocus(uint8_t i) const {
-    return i < securityActionCount() || (entry() && (securityFrame().touch ? i >= 2 && i < 14 : i == 2)) ||
+    return i < securityActionCount() || (entry() && i >= 2 && i < 14) ||
            (i == 14 && memo.scene == Scene::Settings && memo.configured && memo.authorized);
   }
   void dispatchSecurity(SecurityAction action, uint8_t digit = 0) {
@@ -115,12 +114,6 @@ class SettingsSecurityActivity final : public Activity {
   }
   void activateSecurity(uint8_t index) {
     if (!securityValidFocus(index) || memo.pending) return;
-    if (entry() && !securityFrame().touch && index == 2) {
-      dispatchSecurity(SecurityAction::Digit, candidate);
-      candidate = 0;
-      if (memo.entered == 4) focus = 0;
-      return;
-    }
     if (index >= 2 && index < 14) {
       const unsigned key = index - 2;
       if (key < 9)
@@ -175,7 +168,7 @@ class SettingsSecurityActivity final : public Activity {
       return;
     }
     memo = library.settingsSecurityView();
-    focus = entry() && !mappedInput.hasTouch() ? 2 : 0;
+    focus = memo.scene == Scene::Remove || securityActionCount() == 1 ? 0 : 1;
     requestUpdate();
   }
   void onExit() override {
@@ -197,19 +190,7 @@ class SettingsSecurityActivity final : public Activity {
     const bool tap = mappedInput.wasScreenTapped(x, y, heldMs);
     const auto f = securityFrame();
     auto hit = [x, y](Rect r) { return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height; };
-    if (!f.touch && entry() && focus == 2 &&
-        (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down)) ||
-         mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up)))) {
-      candidate =
-          (candidate + (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down)) ? 1 : 9)) %
-          10;
-      changed = true;
-    } else if (mappedInput.wasReleased(MappedInputManager::Button::Back) && !f.touch && entry() && memo.entered) {
-      dispatchSecurity(SecurityAction::Erase);
-      candidate = 0;
-      focus = 2;
-      changed = true;
-    } else if (mappedInput.wasReleased(MappedInputManager::Button::Back) || (tap && hit(f.back()))) {
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back) || (tap && hit(f.back()))) {
       // Recovery stays available through a held Back without adding a link to
       // the approved unlock/error specimen. It never removes the code.
       const bool recovery =
@@ -238,8 +219,7 @@ class SettingsSecurityActivity final : public Activity {
           break;
         }
     if (before != memo.scene) {
-      candidate = 0;
-      focus = entry() && !f.touch ? 2 : 0;
+      focus = memo.scene == Scene::Remove || securityActionCount() == 1 ? 0 : 1;
     }
     if (!memo.open) {
       if (memo.authorized && gate) setResult(OptionSelectionResult{1});
@@ -255,7 +235,7 @@ class SettingsSecurityActivity final : public Activity {
 #ifdef SIMULATOR
     securityScene = uint8_t(memo.scene);
     securityFocus = focus;
-    securityDigit = candidate;
+    securityEntered = memo.entered;
     for (uint8_t i = 0; i < 16; ++i) securityTargets[i] = securityValidFocus(i) ? securityControl(i) : Rect{};
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE));
@@ -279,7 +259,7 @@ class SettingsSecurityActivity final : public Activity {
       std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), 1u, tr(STR_C4_CODE));
       kit::row(renderer, f, securityControl(14), f.textDevice ? numbered : tr(STR_C4_CODE),
                mask[memo.entered > 0 && memo.entered <= 4 ? memo.entered : 4]);
-      if (f.touch) {
+      {
         const int dock = f.area.y + f.area.height - f.unit(208);
         renderer.drawLine(f.area.x, dock, f.area.x + f.area.width - 1, dock);
         for (uint8_t i = 0; i < 12; ++i) {
@@ -289,38 +269,10 @@ class SettingsSecurityActivity final : public Activity {
                            i < 9     ? digit
                            : i == 10 ? "0"
                                      : "",
-                           false,
+                           !f.touch && focus == i + 2,
                            i == 9    ? kit::KeySymbol::Erase
                            : i == 11 ? kit::KeySymbol::Accept
                                      : kit::KeySymbol::None);
-        }
-      }
-      if (!f.touch) {
-        const int top = securityRowsTop();
-        kit::text(renderer, f, Rect{c.x, top + f.unit(86), c.width, f.unit(18)}, tr(STR_C4_DIGIT_CHANGE),
-                  kit::Type::Caption, true);
-        char hint[96];
-        std::snprintf(hint, sizeof(hint), tr(STR_C4_DIGIT_HINT_FORMAT), std::min<unsigned>(memo.entered + 1, 4));
-        kit::text(renderer, f, Rect{c.x, top + f.unit(104), c.width, f.unit(18)}, hint, kit::Type::Caption, true);
-        const int edgeTop = top + f.unit(76), edgeBottom = top + f.unit(136);
-        for (int x = c.x; x < c.x + c.width; x += f.unit(8)) {
-          const int end = std::min(x + f.unit(4), c.x + c.width - 1);
-          renderer.fillRect(x, edgeTop, end - x + 1, 2);
-          renderer.fillRect(x, edgeBottom - 1, end - x + 1, 2);
-        }
-        for (int y = edgeTop; y <= edgeBottom; y += f.unit(8)) {
-          const int end = std::min(y + f.unit(4), edgeBottom);
-          renderer.fillRect(c.x, y, 2, end - y + 1);
-          renderer.fillRect(c.x + c.width - 2, y, 2, end - y + 1);
-        }
-        for (uint8_t d = 0; d < 4; ++d) {
-          char digit[2] = {char('0' + candidate), 0};
-          const int gap = f.unit(5), width = (c.width - 3 * gap) / 4;
-          const Rect cell{c.x + d * (width + gap), top + f.unit(152), width, f.unit(42)};
-          renderer.drawRoundedRect(cell.x, cell.y, cell.width, cell.height, 1, f.unit(5), true);
-          kit::text(renderer, f, cell, d == memo.entered ? digit : "•", kit::Type::Caption, true);
-          if (focus == 2 && d == memo.entered)
-            TouchActionButtons::drawFocus(renderer, cell, BookSyncStyle::FocusKind::Action, f.unit(5));
         }
       }
     } else if (memo.scene == Scene::Settings) {
@@ -335,7 +287,7 @@ class SettingsSecurityActivity final : public Activity {
     }
     const char* labels[] = {securityActionLabel(0), securityActionLabel(1)};
     drawControlActions(renderer, f,
-                       f.actions(securityRowsTop() + (entry()                         ? f.unit(f.touch ? 84 : 216)
+                       f.actions(securityRowsTop() + (entry()                         ? f.unit(84)
                                                       : memo.scene == Scene::Settings ? f.unit(84)
                                                                                       : 0),
                                  securityActionCount()),
@@ -369,9 +321,9 @@ bool settingsSecurityControlCenter(uint8_t i, int& x, int& y) {
   y = securityTargets[i].y + securityTargets[i].height / 2;
   return true;
 }
-uint8_t settingsSecurityDigit() {
+uint8_t settingsSecurityEntered() {
   RenderLock lock;
-  return securityDigit;
+  return securityEntered;
 }
 uint8_t settingsSecurityFocus() {
   RenderLock lock;

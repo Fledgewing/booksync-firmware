@@ -464,3 +464,9 @@ the compiler matrix checks Pro, Classic, X3 and USB-disabled Pro selections.
 Only pin-forgot captures change. Storage format and recovery behavior are unchanged.
 Maintainer hardware check (not executed): hold Back on code entry to open recovery;
 confirm the instructions precede Back, fit X3, and mention USB only on Pro.
+R12 control review: button-device settings-code entry shares the existing twelve-key
+keypad with touch. Left/Right move focus, Confirm presses the key, and Back leaves
+the screen. Cancel/Back is the initial action; code removal defaults to Keep.
+The same-loop scenario checks that navigating focus never edits the code and
+that Back after entering a digit returns to Settings. The old digit/key prose
+and dashed instruction box are removed. No new font, allocation or framebuffer.
