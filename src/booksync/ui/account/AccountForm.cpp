@@ -25,7 +25,6 @@ void AccountForm::enterForm() {
   view_.origin = library_.accountView().ticket;
   if (library_.accountAction({view_.origin, 0, AccountAction::Begin}) != CommandStatus::Accepted) return;
   library_.readAccountForm(view_);
-  view_.link.back() = 0;
   live_ = view_.form != 0;
   focus_ = field_ = 0;
 }
@@ -57,7 +56,6 @@ bool AccountForm::pollForm() {
     view_ = {};
     return true;
   }
-  view_.link.back() = 0;
   if (revision == view_.revision) return false;
   focus_ = 0;
   if (view_.scene != AccountScene::Manual) wipe(entry_);
@@ -69,8 +67,6 @@ uint8_t AccountForm::actions() const {
     case AccountScene::Old:
     case AccountScene::Busy:
       return 1;
-    case AccountScene::Phone:
-      return 3;
     default:
       return 2;
   }
@@ -97,7 +93,7 @@ void AccountForm::activateForm() {
     case AccountScene::Out:
     case AccountScene::In:
       if (focus_ == 0)
-        dispatchFormAction(AccountAction::Phone);
+        dispatchFormAction(AccountAction::Manual);
       else
         retireForm();
       break;
@@ -110,26 +106,10 @@ void AccountForm::activateForm() {
         pollForm();
       }
       break;
-    case AccountScene::Phone:
-      if (focus_ == 0)
-        dispatchFormAction(AccountAction::Check);
-      else if (focus_ == 1) {
-        wipe(entry_);
-        dispatchFormAction(AccountAction::Manual);
-      } else
-        retireForm();
-      break;
-    case AccountScene::Wait:
-      if (focus_ == 0)
-        dispatchFormAction(AccountAction::Check);
-      else
-        retireForm();
-      break;
     case AccountScene::Expired:
     case AccountScene::Failed:
-    case AccountScene::TwoStep:
       if (focus_ == 0)
-        dispatchFormAction(AccountAction::Phone);
+        dispatchFormAction(AccountAction::Manual);
       else
         retireForm();
       break;

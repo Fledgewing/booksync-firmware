@@ -24,6 +24,6 @@ with tempfile.TemporaryDirectory(prefix='booksync-c6-') as temporary:
     (out / 'scenario.log').write_text(result.stdout + result.stderr)
     assert result.returncode == 0, (out / 'scenario.log')
     assert 'C6 synthetic plugin/service/Library/Back PASS' in result.stdout + result.stderr
-    assert len(list(out.glob('*.pgm'))) == 10
+    assert len(list(out.glob('*.pgm'))) == 7
     check_geometry(geometry)
-print('C6: ten service-driven scenes + Back PASS. Synthetic adapter; live parity remains blocked.')
+print('C6: seven service-driven scenes + Back PASS. Synthetic adapter; live parity remains blocked.')

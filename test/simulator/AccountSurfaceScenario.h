@@ -29,7 +29,6 @@ class Fixture final : public Library {
     ++writes;
     if (request.action == AccountAction::Begin) {
       formClosed = false;
-      formValue.phoneSupported = true;
       formValue.form++;
       formValue.account = value;
       formValue.origin = value.ticket;
@@ -38,13 +37,6 @@ class Fixture final : public Library {
       formClosed = true;
     else if (request.action == AccountAction::Manual) {
       formValue.scene = AccountScene::Manual;
-      ++formValue.revision;
-    } else if (request.action == AccountAction::Check) {
-      formValue.scene = AccountScene::Wait;
-      ++formChecks;
-      ++formValue.revision;
-    } else if (request.action == AccountAction::Phone) {
-      formValue.scene = AccountScene::Phone;
       ++formValue.revision;
     }
     return CommandStatus::Accepted;
@@ -118,6 +110,7 @@ inline bool formTick() {
                                 "account-failed", "account-two-step", "account-old"};
   if (f >= 32 && f < 32 + 11 * 24) {
     const unsigned scene = (f - 32) / 24, step = (f - 32) % 24;
+    if (scene == 5 || scene == 6 || scene == 9) return true;
     if (step == 0) {
       fixture.formValue.scene = static_cast<AccountScene>(scene);
       fixture.formValue.account.accountSupported = fixture.formValue.account.syncSupported = scene != 2;
@@ -125,14 +118,6 @@ inline bool formTick() {
       fixture.formValue.account.signedIn = scene == 1;
       fixture.formValue.account.syncReady = scene == 1;
       fixture.formValue.account.catalogReady = scene == 1 || scene == 2;
-      fixture.formValue.link.fill(0);
-      if (scene == 5 || scene == 6) {
-        // Synthetic public approval data; no private address, identity or token.
-        fixture.formValue.link.fill('a');
-        std::memcpy(fixture.formValue.link.data(), "https://", 8);
-        fixture.formValue.link[16] = '/';
-        fixture.formValue.link[32] = 0;
-      }
       ++fixture.formValue.revision;
     }
     if (step == 8) capture(directory, names[scene], fixture);
@@ -140,7 +125,7 @@ inline bool formTick() {
   bool touchForm = false;
 #if CROSSINK_APP_CAP_TOUCH
   touchForm = mappedInputManager.hasTouch();
-  if (touchForm && (f == 114 || f == 118 || f == 126 || f == 164)) {
+  if (touchForm && (f == 114 || f == 118 || f == 126)) {
     int x = 0, y = 0;
     const uint8_t control = f == 114 ? 4 : f == 118 ? 5 : f == 126 ? 1 : 0;
     if (!accountFormControlCenter(control, x, y)) std::_Exit(37);
@@ -150,28 +135,11 @@ inline bool formTick() {
 #endif
   if (!touchForm) {
     if ((f >= 114 && f <= 117) || f == 119) key(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-    if (f == 118 || f == 120 || f == 126 || f == 164) key(MappedInputManager::Button::Confirm);
+    if (f == 118 || f == 120 || f == 126) key(MappedInputManager::Button::Confirm);
     if (f >= 122 && f <= 125) key(mappedInputManager.menuButton(MappedInputManager::Button::Up));
   }
   if (f == 121) capture(directory, "account-manual-entered", fixture);
   if (f == 132 && fixture.formSubmissions != 1) std::_Exit(35);
-  if (f == 172 && fixture.formChecks != 1) std::_Exit(36);
-  if (f == 168) {
-    fixture.formValue.scene = AccountScene::Phone;
-    fixture.formValue.link.fill('W');
-    std::memcpy(fixture.formValue.link.data(), "https://", 8);
-    for (unsigned i = 8; i < 16; ++i) fixture.formValue.link[i] = 'a';
-    fixture.formValue.link[16] = '/';
-    fixture.formValue.link[254] = 'Z';
-    fixture.formValue.link[255] = 0;
-    ++fixture.formValue.revision;
-  }
-  if (f == 172) capture(directory, "account-long-link", fixture);
-  if (f == 174) {
-    fixture.formValue.scene = AccountScene::Wait;
-    ++fixture.formValue.revision;
-  }
-  if (f == 175) capture(directory, "account-long-wait", fixture);
   if (f == 304) key(MappedInputManager::Button::Back);
   if (f == 312) {
     closedPaints = accountFormPaints();
@@ -229,7 +197,7 @@ inline bool formTick() {
   if (releasedAt && f >= releasedAt + 4) {
     int x = 0, y = 0;
     if (!accountFormControlCenter(35, x, y)) std::_Exit(41);
-    LOG_INF("BSA", "BookSync F37b PASS: 14 captures, picker navigation, 2 closures, 0 paint work, full SDK keys");
+    LOG_INF("BSA", "BookSync F37b PASS: 9 captures, picker navigation, 2 closures, 0 paint work, full SDK keys");
     std::_Exit(0);
   }
   return true;

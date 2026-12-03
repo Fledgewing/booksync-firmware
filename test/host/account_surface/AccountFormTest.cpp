@@ -31,10 +31,6 @@ class FormLibrary final : public Library {
       ++formValue.form;
     else if (r.action == AccountAction::Manual)
       formValue.scene = AccountScene::Manual;
-    else if (r.action == AccountAction::Phone)
-      formValue.scene = AccountScene::Phone;
-    else if (r.action == AccountAction::Check)
-      formValue.scene = AccountScene::Wait;
     ++formValue.revision;
     return CommandStatus::Accepted;
   }
@@ -50,6 +46,7 @@ class FormLibrary final : public Library {
 TEST(AccountForm, AllApprovedScenesHaveBoundedActionsAndInitialFocus) {
   FormLibrary f;
   for (unsigned scene = 0; scene < 11; ++scene) {
+    if (scene == 5 || scene == 6 || scene == 9) continue;
     f.formValue.scene = static_cast<AccountScene>(scene);
     AccountForm ui(f);
     ui.enterForm();
@@ -119,21 +116,16 @@ TEST(AccountForm, CorrelatedSuccessMayAdoptEpochButAnotherFormCannot) {
   EXPECT_TRUE(ui.pollForm());
   EXPECT_FALSE(ui.live());
 }
-TEST(AccountForm, PhoneCheckIsExplicitAndTypingClearsOldLink) {
+TEST(AccountForm, SignInAndRetryOpenPasswordDirectly) {
   FormLibrary f;
-  f.formValue.scene = AccountScene::Phone;
-  AccountForm ui(f);
-  ui.enterForm();
-  const auto writes = f.writes;
-  EXPECT_FALSE(ui.pollForm());
-  EXPECT_EQ(f.writes, writes);
-  ui.chooseForm(0);
-  EXPECT_EQ(f.formValue.scene, AccountScene::Wait);
-  ui.retireForm();
-  f.formValue.scene = AccountScene::Phone;
-  ui.enterForm();
-  ui.chooseForm(1);
-  EXPECT_EQ(ui.view().scene, AccountScene::Manual);
+  for (auto scene : {AccountScene::Out, AccountScene::In, AccountScene::Expired, AccountScene::Failed}) {
+    f.formValue.scene = scene;
+    AccountForm ui(f);
+    ui.enterForm();
+    ui.chooseForm(0);
+    EXPECT_EQ(ui.view().scene, AccountScene::Manual);
+    EXPECT_EQ(f.submissions, 0u);
+  }
 }
 TEST(AccountForm, EntryCapacityAndLeaveEraseEveryField) {
   FormLibrary f;

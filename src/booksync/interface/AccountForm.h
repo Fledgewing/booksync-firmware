@@ -4,8 +4,17 @@
 
 #include "booksync/interface/AccountView.h"
 namespace booksync {
-enum class AccountScene : uint8_t { Out, In, Limited, Manual, Busy, Phone, Wait, Expired, Failed, TwoStep, Old };
-enum class AccountAction : uint8_t { Begin, Phone, Check, Manual, Cancel };
+enum class AccountScene : uint8_t {
+  Out = 0,
+  In = 1,
+  Limited = 2,
+  Manual = 3,
+  Busy = 4,
+  Expired = 7,
+  Failed = 8,
+  Old = 10
+};
+enum class AccountAction : uint8_t { Begin = 0, Manual = 3, Cancel = 4 };
 struct AccountFormRequest {
   DeliveryTicket ticket{};
   uint64_t form = 0;
@@ -17,9 +26,6 @@ struct AccountFormView {
   // Form IDs never repeat; revisions increase for every visible publication.
   uint64_t form = 0, revision = 0;
   AccountScene scene = AccountScene::Out;
-  bool phoneSupported = false;
-  // Service-validated public approval link only; never a session credential.
-  std::array<char, 256> link{};
 };
 // Transient write-only command input. Never part of a display snapshot.
 // All paths, including refusal, erase every byte before returning.

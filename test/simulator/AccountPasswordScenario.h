@@ -101,13 +101,13 @@ inline bool tick() {
       capture("account-out");
       captured = true;
     }
-    action(AccountAction::Phone);
+    action(AccountAction::Manual);
     stage = 1;
     settled = f;
     return true;
   }
   if (stage == 1 && f >= settled + 8) {
-    check(view.scene == AccountScene::Manual && !view.phoneSupported);
+    check(view.scene == AccountScene::Manual);
     if (!std::strcmp(mode, "manual")) {
       capture("account-manual");
       captured = true;
@@ -162,7 +162,7 @@ inline bool tick() {
       capture("account-failed");
       captured = true;
       retried = true;
-      action(AccountAction::Phone);
+      action(AccountAction::Manual);
       stage = 1;
       settled = f;
       return true;
@@ -201,7 +201,7 @@ inline bool tick() {
     capture("account-expired");
     captured = true;
     retried = true;
-    action(AccountAction::Phone);
+    action(AccountAction::Manual);
     stage = 1;
     settled = f;
     return true;

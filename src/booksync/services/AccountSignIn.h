@@ -66,13 +66,12 @@ class AccountSignIn final {
   const AccountFormView& signInView() const { return view_; }
 
  private:
-  enum class Work : uint8_t { None, Begin, Check, Manual, Session };
+  enum class Work : uint8_t { None, Manual, Session };
   AccountSignInAdapter& adapter_;
   AccountFormView view_{};
   CredentialCapture credential_;
   SignInReply reply_{};
   uint64_t nextForm_ = 0;
-  uint32_t approvalStarted_ = 0, approvalLifetime_ = 0;
   Work work_ = Work::None;
   bool queued_ = false, running_ = false, retired_ = true;
   std::atomic<bool> revoked_{true};

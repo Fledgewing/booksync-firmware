@@ -3,7 +3,6 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <components/keyboard/keyboard.h>
-#include <qrcode.h>
 
 #include <cstring>
 
@@ -31,11 +30,7 @@ Rect formTargets[64];
 #endif
 class AccountFormActivity final : public Activity {
   AccountForm form;
-  // One foreground-lifetime workspace; no allocation or QR encoding in paint.
-  uint8_t qrBytes[512]{};
-  QRCode qr{};
-  uint64_t qrRevision = 0;
-  bool qrReady = false, shifted = false, symbols = false, expandedKeys = false;
+  bool shifted = false, symbols = false, expandedKeys = false;
   uint8_t control = 0;
   kit::Frame presentation() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   kit::Frame paragraphFrame() const {
@@ -67,18 +62,7 @@ class AccountFormActivity final : public Activity {
     const auto f = presentation();
     return f.row(detailsTop() + index * f.unit(62));
   }
-  int actionTop() const {
-    const auto scene = form.view().scene;
-    if (scene == AccountScene::Phone && form.view().link[0]) return linkTop() + linkHeight() + presentation().unit(22);
-    return contentFlow().actionsY;
-  }
-  int qrScale() const { return std::strlen(form.view().link.data()) > 128 ? 1 : 3; }
-  int qrTop() const { return detailsTop(); }
-  int linkTop() const { return qrTop() + (qrReady ? (qr.size + 8) * qrScale() : 0) + presentation().unit(16); }
-  int linkHeight() const {
-    const auto f = presentation();
-    return kit::paragraphHeight(renderer, f, f.content().width, form.view().link.data(), kit::Type::Caption);
-  }
+  int actionTop() const { return contentFlow().actionsY; }
   TouchActionButtons::Layout actionLayout() const { return presentation().actions(actionTop(), form.actions()); }
   Rect actionBounds(uint8_t index) const { return actionLayout().buttons[index]; }
   const fui::KeyboardLayout& formKeyboardLayout() const {
@@ -144,32 +128,16 @@ class AccountFormActivity final : public Activity {
     return nullptr;
   }
   static bool inside(Rect r, int x, int y) { return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height; }
-  void prepareQr() {
-    if (form.view().revision == qrRevision) return;
-    qrRevision = form.view().revision;
-    qrReady = false;
-    if ((form.view().scene == AccountScene::Phone) && form.view().link[0]) {
-      qrReady = qrcode_getBufferSize(10) <= sizeof(qrBytes) &&
-                qrcode_initText(&qr, qrBytes, 10, ECC_LOW, form.view().link.data()) == 0;
-      if (!qrReady) LOG_ERR("BSA", "Cannot encode public approval link");
-    }
-  }
   const char* title() const {
     switch (form.view().scene) {
       case AccountScene::Manual:
         return tr(STR_ACCOUNT_MANUAL_TITLE);
       case AccountScene::Busy:
         return tr(STR_ACCOUNT_BUSY_TITLE);
-      case AccountScene::Phone:
-        return tr(STR_ACCOUNT_PHONE_TITLE);
-      case AccountScene::Wait:
-        return tr(STR_ACCOUNT_WAIT_TITLE);
       case AccountScene::Expired:
         return tr(STR_ACCOUNT_EXPIRED_TITLE);
       case AccountScene::Failed:
         return tr(STR_ACCOUNT_FAILED_TITLE);
-      case AccountScene::TwoStep:
-        return tr(STR_ACCOUNT_TWO_STEP_TITLE);
       case AccountScene::Old:
         return tr(STR_ACCOUNT_OLD_TITLE);
       default:
@@ -188,16 +156,10 @@ class AccountFormActivity final : public Activity {
         return tr(STR_ACCOUNT_MANUAL_BODY);
       case AccountScene::Busy:
         return tr(STR_ACCOUNT_BUSY_BODY);
-      case AccountScene::Phone:
-        return tr(STR_ACCOUNT_PHONE_BODY);
-      case AccountScene::Wait:
-        return tr(STR_ACCOUNT_WAIT_BODY);
       case AccountScene::Expired:
         return tr(STR_ACCOUNT_EXPIRED_BODY);
       case AccountScene::Failed:
         return tr(STR_ACCOUNT_FAILED_BODY);
-      case AccountScene::TwoStep:
-        return tr(STR_ACCOUNT_TWO_STEP_BODY);
       default:
         return tr(STR_ACCOUNT_OLD_BODY);
     }
@@ -215,16 +177,12 @@ class AccountFormActivity final : public Activity {
         return tr(STR_CANCEL);
       case AccountScene::Manual:
         return index == 0 ? tr(STR_CANCEL) : tr(STR_ACCOUNT_SIGN_IN);
-      case AccountScene::Phone:
-        return index == 0 ? tr(STR_ACCOUNT_CHECK) : index == 1 ? tr(STR_ACCOUNT_TYPE_READER) : tr(STR_CANCEL);
-      case AccountScene::Wait:
-        return index == 0 ? tr(STR_ACCOUNT_CHECK) : tr(STR_CANCEL);
       case AccountScene::Expired:
         return index == 0 ? tr(STR_ACCOUNT_START_AGAIN) : tr(STR_CANCEL);
       case AccountScene::Failed:
         return index == 0 ? tr(STR_ACCOUNT_TRY_AGAIN) : tr(STR_CANCEL);
       default:
-        return index == 0 ? tr(STR_ACCOUNT_FROM_PHONE) : tr(STR_CANCEL);
+        return index == 0 ? tr(STR_ACCOUNT_TRY_AGAIN) : tr(STR_CANCEL);
     }
   }
   void activateControl(bool held = false) {
@@ -266,7 +224,6 @@ class AccountFormActivity final : public Activity {
     paintedForm = paintedRevision = 0;
     paintedScene = AccountScene::Out;
     form.enterForm();
-    prepareQr();
     requestUpdate();
   }
   void onExit() override {
@@ -276,7 +233,6 @@ class AccountFormActivity final : public Activity {
 #ifdef SIMULATOR
     for (auto& target : formTargets) target = Rect{};
 #endif
-    std::memset(qrBytes, 0, sizeof(qrBytes));
     Activity::onExit();
   }
   void loop() override {
@@ -341,7 +297,6 @@ class AccountFormActivity final : public Activity {
             break;
           }
     }
-    prepareQr();
     if (!form.live())
       activityManager.popActivity();
     else if (changed)
@@ -435,18 +390,7 @@ class AccountFormActivity final : public Activity {
                   expandedKeys ? kit::Type::Body : kit::Type::Value, true);
       }
     }
-    if (scene == AccountScene::Phone && form.view().link[0]) {
-      const int scale = qrScale(), qrY = qrTop();
-      const int qrX = f.area.x + (f.area.width - qr.size * scale) / 2;
-      if (qrReady) {
-        for (uint8_t y = 0; y < qr.size; ++y)
-          for (uint8_t x = 0; x < qr.size; ++x)
-            if (qrcode_getModule(&qr, x, y)) renderer.fillRect(qrX + x * scale, qrY + y * scale, scale, scale, true);
-      }
-      // Full live link is wrapped, never ellipsized into a different URL.
-      kit::paragraph(renderer, f, Rect{c.x, linkTop(), c.width, linkHeight()}, form.view().link.data(),
-                     kit::Type::Caption);
-    }
+
     const char* labels[3]{};
     for (uint8_t i = 0; i < form.actions(); ++i) labels[i] = actionLabel(i);
     kit::drawActions(renderer, f, actionLayout(), labels, 0,
