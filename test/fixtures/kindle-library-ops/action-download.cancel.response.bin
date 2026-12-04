@@ -1,0 +1,1 @@
+{["id"]="13228156221264220896",["key"]="00000001.e65371e180ebb37f.00000000",["state"]="complete",["received"]=52,["total"]=52,["progress_text"]="Saved on this reader",["local_path"]="/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",["row_count"]=1}

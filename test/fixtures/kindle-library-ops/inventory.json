@@ -1,0 +1,895 @@
+{
+  "contract_sha256": "0d1f1d6c2b6e46b5ac32c1e69343ec6771f4b0738ff12bf3fa35b6b5c8bc7903",
+  "operations": [
+    {
+      "layer": "read",
+      "op": "account.state",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "capabilities",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "window",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "book",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "library.summary",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "counts",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "sources",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "reader",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "progress",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "status",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "catalog.state",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "connector.root",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "connector.home",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "connector.catalog",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "cover",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "cover.reference",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "facets",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "lists",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "collections",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "series",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "groups",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "series.preview",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "job",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "copies.state",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "reader.finish",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "account.badges",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "storage.summary",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "reader.controls",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "personal.reading",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "reading.local",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "reading.stats",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "reading.metrics",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "local.moon",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "local.glyph",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "local.nextstop",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "local.controls",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "local.word",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "local.buddy",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "local.light",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "local.dust",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "device.clock",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "battery",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "read",
+      "op": "mode-estimates",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "sleep.choices",
+      "phase": "LATER"
+    },
+    {
+      "layer": "read",
+      "op": "settings.recommendations",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "account.signIn",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "account.signOut",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "login.save",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "login.remove",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "login.replace",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "sync.read",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "sync.write",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "sync.activate",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "sync.capture",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "sync.override",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "sync.pull",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "sync.decide",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "sync.answer",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "sync.drain",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "sync.verify.next",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "sync.verify.result",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "catalog.window",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "catalog.control",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "catalog.action",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "downloads.start",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "covers.acquire",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "settings.recommendations",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "device.sleep",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "command",
+      "op": "reader.companion",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "command",
+      "op": "storage.free",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "storage.folder",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "storage.refresh",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "storage.remove.preview",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "storage.remove",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reading.local.read",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reading.local.goal",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reading.local.event",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reading.local.prepare",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reminders.draft",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reminders.list",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reminders.retry",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reminders.runtime",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reminders.add",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reminders.edit",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reminders.setEnabled",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reminders.delete",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reminders.claimDue",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reminders.respond",
+      "phase": "LATER"
+    },
+    {
+      "layer": "command",
+      "op": "reminders.sleep",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "initialize",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "local.observe",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "download.prepare",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "download.start",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "download.resume",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "download.cancel",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "finish.download",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "finish.prepare",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "finish.mark",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "finish.rate",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "finish.leave",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "finish.validate",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "finish.ack",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "finish.drain",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "copies.check",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "copies.ack",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "status.mark",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "status.undo",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "status.leave",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "status.capture",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "status.positioned",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "status.captured",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "series.choices",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "series.preview",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "series.start",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "series.resume",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "series.cancel",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "download.status",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "series.status",
+      "phase": "LATER"
+    },
+    {
+      "layer": "catalog.action",
+      "op": "series.find",
+      "phase": "LATER"
+    },
+    {
+      "layer": "provider",
+      "op": "LIBRARY_BOOTSTRAP",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "provider",
+      "op": "SERVER_STATE",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "provider",
+      "op": "SERVER_COMMAND",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "provider",
+      "op": "SERVER_RESULT",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "provider",
+      "op": "SYNC_PREVIEW",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "provider",
+      "op": "DEVICE_SETTINGS",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "provider",
+      "op": "ACCOUNT_OPEN",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "provider",
+      "op": "READER_COMPANION",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "provider",
+      "op": "TAKE_COMMAND",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "provider",
+      "op": "CLICKS",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "provider",
+      "op": "STATUS",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "catalog.control",
+      "op": "full",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "catalog.control",
+      "op": "refresh",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "catalog.control",
+      "op": "resume",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "catalog.control",
+      "op": "stop",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "catalog.control",
+      "op": "covers",
+      "phase": "LATER"
+    },
+    {
+      "layer": "local facade",
+      "op": "views.install",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "local facade",
+      "op": "cache.resume",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "local facade",
+      "op": "storage.recount",
+      "phase": "LATER"
+    },
+    {
+      "layer": "local facade",
+      "op": "covers.refresh",
+      "phase": "LATER"
+    },
+    {
+      "layer": "local facade",
+      "op": "preferences.report",
+      "phase": "LATER"
+    },
+    {
+      "layer": "local facade",
+      "op": "preferences.apply",
+      "phase": "LATER"
+    },
+    {
+      "layer": "local facade",
+      "op": "capabilities.lost",
+      "phase": "LATER"
+    },
+    {
+      "layer": "local facade",
+      "op": "capabilities.gained",
+      "phase": "LATER"
+    },
+    {
+      "layer": "action",
+      "op": "STORAGE",
+      "phase": "LATER"
+    },
+    {
+      "layer": "action",
+      "op": "SLEEP_REFRESH",
+      "phase": "LATER"
+    },
+    {
+      "layer": "action",
+      "op": "SQLITE_STRESS",
+      "phase": "LATER"
+    },
+    {
+      "layer": "action",
+      "op": "PATCH",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "action",
+      "op": "UPDATE",
+      "phase": "LATER"
+    },
+    {
+      "layer": "action",
+      "op": "NET_UP",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "action",
+      "op": "NET_DONE",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "action",
+      "op": "WIFI_OFF",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "action",
+      "op": "SLEEP_NOW",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "action",
+      "op": "READER_ACTION",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "action",
+      "op": "SHOW_STATUS",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "action",
+      "op": "SHOW_APPS",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "action",
+      "op": "SHOW_LAUNCHER",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "action",
+      "op": "STATS",
+      "phase": "LATER"
+    },
+    {
+      "layer": "action",
+      "op": "RELAUNCH",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "action",
+      "op": "SHOW_SETUP",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "action",
+      "op": "SETUP_LATER",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "action",
+      "op": "SHOW_PIN",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "action",
+      "op": "REPORT",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "action",
+      "op": "RELAUNCH_UI",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "action",
+      "op": "SLEEP_POOL",
+      "phase": "LATER"
+    },
+    {
+      "layer": "action",
+      "op": "SLEEP_PREVIEW",
+      "phase": "LATER"
+    },
+    {
+      "layer": "action",
+      "op": "SHOW_SLEEP",
+      "phase": "LATER"
+    },
+    {
+      "layer": "action",
+      "op": "SETTINGS",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "JNI",
+      "op": "isResumed",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "JNI",
+      "op": "sendBroadcast",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "JNI",
+      "op": "call",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "JNI",
+      "op": "packageSigners",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "JNI",
+      "op": "startActivity",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "JNI",
+      "op": "isInteractive",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "JNI",
+      "op": "wifiEnabled",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "JNI",
+      "op": "appEnabledSetting",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "JNI",
+      "op": "vpnActive",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "JNI",
+      "op": "appLabel",
+      "phase": "N/A-on-Kindle"
+    },
+    {
+      "layer": "JNI",
+      "op": "takeIntentExtra",
+      "phase": "N/A-on-Kindle"
+    }
+  ]
+}

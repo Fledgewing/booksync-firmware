@@ -1,0 +1,1 @@
+{"kind":"read","requests":[{"op":"window","limit":12,"bytes":16384,"query":{"where":"on-device"}}]}

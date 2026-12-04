@@ -1,0 +1,1 @@
+{["total"]=3,["statuses"]={["all"]=0,["want-to-read"]=0,["unread"]=0,["reading"]=3,["finished"]=0,["rereading"]=0,["on-hold"]=0,["abandoned"]=0,["unknown"]=0},["freshness"]={["saved"]=true,["generation"]=1}}

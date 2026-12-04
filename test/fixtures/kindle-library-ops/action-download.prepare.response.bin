@@ -1,0 +1,1 @@
+{["items"]={{["file_reference"]="d608a2f9764bbfab",["variant"]="original",["destination"]="/private/tmp/booksync-library-LUQsGt/book-d608a2f9764bbfab.epub",["destination_label"]="/private/tmp/booksync-library-LUQsGt",["label"]="epub",["bytes"]=52}},["key"]="00000001.e65371e180ebb37f.00000000",["root"]="/private/tmp/booksync-library-LUQsGt",["row_count"]=1}

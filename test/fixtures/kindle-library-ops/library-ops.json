@@ -1,0 +1,3039 @@
+{
+  "schema": 1,
+  "origin": "daemon",
+  "product": "0.12.1-0.test.1",
+  "contract_sha256": "0d1f1d6c2b6e46b5ac32c1e69343ec6771f4b0738ff12bf3fa35b6b5c8bc7903",
+  "plugin_source_sha": "5643bbf5ded134fbf69fc134943a8c7b0025f1e1",
+  "cases": [
+    {
+      "name": "account-switch",
+      "request": {
+        "kind": "command",
+        "op": "account.signIn",
+        "args": {
+          "server": "synthetic-service",
+          "username": "second-fixture",
+          "password": "transient-fixture"
+        }
+      },
+      "response_hex": "7b5b227374617465225d3d7b5b227369676e6564496e225d3d747275652c5b226f776e6572225d3d2262376164613661326335396630306133303066336163313037643164373632396137373664643136393464373663383338326638386331313434623734313863222c5b226163636f756e74225d3d7b5b22736574225d3d66616c73657d2c5b2273796e63225d3d7b5b22736574225d3d747275652c5b22617661696c61626c65225d3d747275652c5b226f726967696e225d3d2275736572227d2c5b226f706473225d3d7b5b22736574225d3d66616c73652c5b22617661696c61626c65225d3d66616c73657d2c5b22636174616c6f67225d3d7b5b2263616e5772697465537461747573225d3d66616c73652c5b2263616368656444657461696c225d3d747275652c5b2263616e52656672657368225d3d747275657d7d7d",
+      "expect": {
+        "state": {
+          "signedIn": true,
+          "owner": "b7ada6a2c59f00a300f3ac107d1d7629a776dd1694d76c8382f88c1144b7418c",
+          "account": {
+            "set": false
+          },
+          "sync": {
+            "set": true,
+            "available": true,
+            "origin": "user"
+          },
+          "opds": {
+            "set": false,
+            "available": false
+          },
+          "catalog": {
+            "canWriteStatus": false,
+            "cachedDetail": true,
+            "canRefresh": true
+          }
+        }
+      }
+    },
+    {
+      "name": "action-copies.ack",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "copies.ack"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-copies.check",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "copies.check"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-download.cancel",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "download.cancel",
+          "id": "13228156221264220896"
+        }
+      },
+      "response_hex": "7b5b226964225d3d223133323238313536323231323634323230383936222c5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303030222c5b227374617465225d3d22636f6d706c657465222c5b227265636569766564225d3d35322c5b22746f74616c225d3d35322c5b2270726f67726573735f74657874225d3d225361766564206f6e207468697320726561646572222c5b226c6f63616c5f70617468225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d393261613130363635376265326237352e65707562222c5b22726f775f636f756e74225d3d317d",
+      "expect": {
+        "id": "13228156221264220896",
+        "key": "00000001.e65371e180ebb37f.00000000",
+        "state": "complete",
+        "received": 52,
+        "total": 52,
+        "progress_text": "Saved on this reader",
+        "local_path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+        "row_count": 1
+      }
+    },
+    {
+      "name": "action-download.prepare",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "download.prepare",
+          "key": "00000001.e65371e180ebb37f.00000000"
+        }
+      },
+      "response_hex": "7b5b226974656d73225d3d7b7b5b2266696c655f7265666572656e6365225d3d2264363038613266393736346262666162222c5b2276617269616e74225d3d226f726967696e616c222c5b2264657374696e6174696f6e225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d643630386132663937363462626661622e65707562222c5b2264657374696e6174696f6e5f6c6162656c225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c5551734774222c5b226c6162656c225d3d2265707562222c5b226279746573225d3d35327d7d2c5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303030222c5b22726f6f74225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c5551734774222c5b22726f775f636f756e74225d3d317d",
+      "expect": {
+        "items": [
+          {
+            "file_reference": "d608a2f9764bbfab",
+            "variant": "original",
+            "destination": "/private/tmp/booksync-library-LUQsGt/book-d608a2f9764bbfab.epub",
+            "destination_label": "/private/tmp/booksync-library-LUQsGt",
+            "label": "epub",
+            "bytes": 52
+          }
+        ],
+        "key": "00000001.e65371e180ebb37f.00000000",
+        "root": "/private/tmp/booksync-library-LUQsGt",
+        "row_count": 1
+      }
+    },
+    {
+      "name": "action-download.resume",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "download.resume",
+          "id": "13228156221264220896"
+        }
+      },
+      "response_hex": "7b5b226964225d3d223133323238313536323231323634323230383936222c5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303030222c5b227374617465225d3d22636f6d706c657465222c5b227265636569766564225d3d35322c5b22746f74616c225d3d35322c5b2270726f67726573735f74657874225d3d225361766564206f6e207468697320726561646572222c5b226c6f63616c5f70617468225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d393261613130363635376265326237352e65707562222c5b22726f775f636f756e74225d3d317d",
+      "expect": {
+        "id": "13228156221264220896",
+        "key": "00000001.e65371e180ebb37f.00000000",
+        "state": "complete",
+        "received": 52,
+        "total": 52,
+        "progress_text": "Saved on this reader",
+        "local_path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+        "row_count": 1
+      }
+    },
+    {
+      "name": "action-download.start",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "download.start",
+          "key": "00000001.e65371e180ebb37f.00000000",
+          "file_reference": "92aa106657be2b75",
+          "variant": "original",
+          "destination": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub"
+        }
+      },
+      "response_hex": "7b5b226964225d3d223133323238313536323231323634323230383936222c5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303030222c5b227374617465225d3d2272756e6e696e67222c5b227265636569766564225d3d302c5b22746f74616c225d3d35322c5b2270726f67726573735f74657874225d3d2230206279746573207265636569766564222c5b22726f775f636f756e74225d3d317d",
+      "expect": {
+        "id": "13228156221264220896",
+        "key": "00000001.e65371e180ebb37f.00000000",
+        "state": "running",
+        "received": 0,
+        "total": 52,
+        "progress_text": "0 bytes received",
+        "row_count": 1
+      }
+    },
+    {
+      "name": "action-download.status",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "download.status",
+          "id": "13228156221264220896"
+        }
+      },
+      "response_hex": "7b5b226964225d3d223133323238313536323231323634323230383936222c5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303030222c5b227374617465225d3d22636f6d706c657465222c5b227265636569766564225d3d35322c5b22746f74616c225d3d35322c5b2270726f67726573735f74657874225d3d225361766564206f6e207468697320726561646572222c5b226c6f63616c5f70617468225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d393261613130363635376265326237352e65707562222c5b22726f775f636f756e74225d3d317d",
+      "expect": {
+        "id": "13228156221264220896",
+        "key": "00000001.e65371e180ebb37f.00000000",
+        "state": "complete",
+        "received": 52,
+        "total": 52,
+        "progress_text": "Saved on this reader",
+        "local_path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+        "row_count": 1
+      }
+    },
+    {
+      "name": "action-finish.ack",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "finish.ack"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-finish.download",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "finish.download",
+          "key": "00000001.e65371e180ebb37f.00000000",
+          "file_reference": "d608a2f9764bbfab",
+          "variant": "original",
+          "destination": "/private/tmp/booksync-library-LUQsGt/book-d608a2f9764bbfab.epub"
+        }
+      },
+      "response_hex": "7b5b226c6f63616c5f70617468225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d643630386132663937363462626661622e65707562227d",
+      "expect": {
+        "local_path": "/private/tmp/booksync-library-LUQsGt/book-d608a2f9764bbfab.epub"
+      }
+    },
+    {
+      "name": "action-finish.drain",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "finish.drain"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-finish.leave",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "finish.leave"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-finish.mark",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "finish.mark"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-finish.prepare",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "finish.prepare"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-finish.rate",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "finish.rate"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-finish.validate",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "finish.validate"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-initialize",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "initialize"
+        }
+      },
+      "response_hex": "7b5b226f6b225d3d747275652c5b227374617475735f70656e64696e67225d3d66616c73657d",
+      "expect": {
+        "ok": true,
+        "status_pending": false
+      }
+    },
+    {
+      "name": "action-local.observe",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "local.observe",
+          "reference": "00000001.e65371e180ebb37f.00000000",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+          "document": "90eb59ab3976e01f3717c6680bfbba45"
+        }
+      },
+      "response_hex": "7b5b226f6b225d3d747275652c5b227374617475735f70656e64696e67225d3d66616c73657d",
+      "expect": {
+        "ok": true,
+        "status_pending": false
+      }
+    },
+    {
+      "name": "action-series.cancel",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "series.cancel"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-series.choices",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "series.choices"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-series.find",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "series.find"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-series.preview",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "series.preview"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-series.resume",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "series.resume"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-series.start",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "series.start"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-series.status",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "series.status"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-status.capture",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "status.capture"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-status.captured",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "status.captured"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-status.leave",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "status.leave"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-status.mark",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "status.mark"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-status.positioned",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "status.positioned"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "action-status.undo",
+      "request": {
+        "kind": "command",
+        "op": "catalog.action",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "status.undo"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "activate-switched-owner",
+      "request": {
+        "kind": "command",
+        "op": "sync.activate",
+        "args": {
+          "quiesced": true,
+          "epoch": "second-reader-owner"
+        }
+      },
+      "response_hex": "7b5b226f6b225d3d747275652c5b22696d706f72746564225d3d307d",
+      "expect": {
+        "ok": true,
+        "imported": 0
+      }
+    },
+    {
+      "name": "answer-wrong-owner",
+      "request": {
+        "kind": "command",
+        "op": "sync.answer",
+        "args": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+          "token": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772.120291a8f4618524d4e52a6125b6699f.2",
+          "yes": true
+        }
+      },
+      "response_hex": "7b5b227374616c65225d3d747275657d",
+      "expect": {
+        "stale": true
+      }
+    },
+    {
+      "name": "capture-duplicate",
+      "request": {
+        "kind": "command",
+        "op": "sync.capture",
+        "args": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+          "position": "/body/DocFragment[1]/body/p[3].0",
+          "percentage": 0.4,
+          "captured_at": 1700000000,
+          "online": false,
+          "moment": "close"
+        }
+      },
+      "response_hex": "7b5b22717565756564225d3d747275652c5b22646f63756d656e74225d3d223930656235396162333937366530316633373137633636383062666262613435222c5b22736e617073686f74225d3d7b5b22646f63756d656e74225d3d223930656235396162333937366530316633373137633636383062666262613435222c5b226f776e6572225d3d2238366436353139623964623637666332363264326239656566373465333964653066353430373765373834316534663164643138636332646332626138373732222c5b2270617468225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d393261613130363635376265326237352e65707562222c5b2272656d6f7465225d3d7b7d2c5b226d61726b6572225d3d7b7d2c5b22746f6b656e225d3d22383664363531396239646236376663323632643262396565663734653339646530663534303737653738343165346631646431386363326463326261383737322e31323032393161386634363138353234643465353261363132356236363939662e30222c5b2270656e64696e67225d3d66616c73657d7d",
+      "expect": {
+        "queued": true,
+        "document": "90eb59ab3976e01f3717c6680bfbba45",
+        "snapshot": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+          "remote": {},
+          "marker": {},
+          "token": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772.120291a8f4618524d4e52a6125b6699f.0",
+          "pending": false
+        }
+      }
+    },
+    {
+      "name": "command-account.signIn",
+      "request": {
+        "kind": "command",
+        "op": "account.signIn",
+        "args": {
+          "server": "synthetic-service",
+          "username": "fixture",
+          "password": "transient-fixture"
+        }
+      },
+      "response_hex": "7b5b227374617465225d3d7b5b227369676e6564496e225d3d747275652c5b226f776e6572225d3d2238366436353139623964623637666332363264326239656566373465333964653066353430373765373834316534663164643138636332646332626138373732222c5b226163636f756e74225d3d7b5b22736574225d3d66616c73657d2c5b2273796e63225d3d7b5b22736574225d3d747275652c5b22617661696c61626c65225d3d747275652c5b226f726967696e225d3d2275736572227d2c5b226f706473225d3d7b5b22736574225d3d66616c73652c5b22617661696c61626c65225d3d66616c73657d2c5b22636174616c6f67225d3d7b5b2263616e5772697465537461747573225d3d66616c73652c5b2263616368656444657461696c225d3d747275652c5b2263616e52656672657368225d3d747275657d7d7d",
+      "expect": {
+        "state": {
+          "signedIn": true,
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "account": {
+            "set": false
+          },
+          "sync": {
+            "set": true,
+            "available": true,
+            "origin": "user"
+          },
+          "opds": {
+            "set": false,
+            "available": false
+          },
+          "catalog": {
+            "canWriteStatus": false,
+            "cachedDetail": true,
+            "canRefresh": true
+          }
+        }
+      }
+    },
+    {
+      "name": "command-account.signOut",
+      "request": {
+        "kind": "command",
+        "op": "account.signOut",
+        "args": {}
+      },
+      "response_hex": "7b5b227374617465225d3d7b5b227369676e6564496e225d3d66616c73652c5b226163636f756e74225d3d7b5b22736574225d3d66616c73657d2c5b2273796e63225d3d7b5b22736574225d3d66616c73652c5b22617661696c61626c65225d3d66616c73657d2c5b226f706473225d3d7b5b22736574225d3d66616c73652c5b22617661696c61626c65225d3d66616c73657d2c5b22636174616c6f67225d3d7b5b2263616e5772697465537461747573225d3d66616c73652c5b2263616368656444657461696c225d3d66616c73652c5b2263616e52656672657368225d3d66616c73657d7d7d",
+      "expect": {
+        "state": {
+          "signedIn": false,
+          "account": {
+            "set": false
+          },
+          "sync": {
+            "set": false,
+            "available": false
+          },
+          "opds": {
+            "set": false,
+            "available": false
+          },
+          "catalog": {
+            "canWriteStatus": false,
+            "cachedDetail": false,
+            "canRefresh": false
+          }
+        }
+      }
+    },
+    {
+      "name": "command-catalog.window",
+      "request": {
+        "kind": "command",
+        "op": "catalog.window",
+        "args": {
+          "page": 1,
+          "limit": 2
+        }
+      },
+      "response_hex": "7b5b226974656d73225d3d7b7b5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303030222c5b227469746c65225d3d224669727374205c22626f6f6b5c22222c5b22617574686f7273225d3d7b224669787475726520617574686f72227d2c5b22736572696573225d3d7b7d2c5b2270726f6772657373225d3d32352c5b22737461747573225d3d2272656164696e67222c5b227374617475735f726177225d3d2272656164696e67222c5b2277616e745f746f5f72656164225d3d66616c73652c5b2272616e6b225d3d302c5b22666f726d617473225d3d7b2265707562227d2c5b22617661696c61626c65225d3d7b5b2264657461696c225d3d747275652c5b22636f766572225d3d66616c73652c5b227061676573225d3d66616c73652c5b22726174696e67225d3d66616c73652c5b2274616773225d3d66616c73652c5b226c6f63616c225d3d747275657d2c5b226c6f63616c5f70617468225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d393261613130363635376265326237352e65707562222c5b226f6e5f646576696365225d3d747275652c5b22646f776e6c6f616461626c65225d3d747275657d2c7b5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303031222c5b227469746c65225d3d225365636f6e6420626f6f6b222c5b22617574686f7273225d3d7b224669787475726520617574686f72227d2c5b22736572696573225d3d7b7d2c5b2270726f6772657373225d3d32352c5b22737461747573225d3d2272656164696e67222c5b227374617475735f726177225d3d2272656164696e67222c5b2277616e745f746f5f72656164225d3d66616c73652c5b2272616e6b225d3d312c5b22666f726d617473225d3d7b2265707562227d2c5b22617661696c61626c65225d3d7b5b2264657461696c225d3d747275652c5b22636f766572225d3d66616c73652c5b227061676573225d3d66616c73652c5b22726174696e67225d3d66616c73652c5b2274616773225d3d66616c73652c5b226c6f63616c225d3d66616c73657d2c5b22646f776e6c6f616461626c65225d3d747275657d7d2c5b226e657874225d3d322c5b2266726573686e657373225d3d7b5b227361766564225d3d747275652c5b2267656e65726174696f6e225d3d317d7d",
+      "expect": {
+        "items": [
+          {
+            "key": "00000001.e65371e180ebb37f.00000000",
+            "title": "First \"book\"",
+            "authors": [
+              "Fixture author"
+            ],
+            "series": {},
+            "progress": 25,
+            "status": "reading",
+            "status_raw": "reading",
+            "want_to_read": false,
+            "rank": 0,
+            "formats": [
+              "epub"
+            ],
+            "available": {
+              "detail": true,
+              "cover": false,
+              "pages": false,
+              "rating": false,
+              "tags": false,
+              "local": true
+            },
+            "local_path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+            "on_device": true,
+            "downloadable": true
+          },
+          {
+            "key": "00000001.e65371e180ebb37f.00000001",
+            "title": "Second book",
+            "authors": [
+              "Fixture author"
+            ],
+            "series": {},
+            "progress": 25,
+            "status": "reading",
+            "status_raw": "reading",
+            "want_to_read": false,
+            "rank": 1,
+            "formats": [
+              "epub"
+            ],
+            "available": {
+              "detail": true,
+              "cover": false,
+              "pages": false,
+              "rating": false,
+              "tags": false,
+              "local": false
+            },
+            "downloadable": true
+          }
+        ],
+        "next": 2,
+        "freshness": {
+          "saved": true,
+          "generation": 1
+        }
+      }
+    },
+    {
+      "name": "command-downloads.start",
+      "request": {
+        "kind": "command",
+        "op": "downloads.start",
+        "args": {
+          "key": "00000001.e65371e180ebb37f.00000000",
+          "destination": "/private/tmp/booksync-library-LUQsGt/book-1687df95d96fc59f.epub"
+        }
+      },
+      "response_hex": "7b5b226c6f63616c5f70617468225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d313638376466393564393666633539662e65707562227d",
+      "expect": {
+        "local_path": "/private/tmp/booksync-library-LUQsGt/book-1687df95d96fc59f.epub"
+      }
+    },
+    {
+      "name": "command-storage.remove",
+      "request": {
+        "kind": "command",
+        "op": "storage.remove",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "command-sync.activate",
+      "request": {
+        "kind": "command",
+        "op": "sync.activate",
+        "args": {
+          "quiesced": true,
+          "epoch": "fixture-reader-restarted"
+        }
+      },
+      "response_hex": "7b5b226f6b225d3d747275652c5b22696d706f72746564225d3d307d",
+      "expect": {
+        "ok": true,
+        "imported": 0
+      }
+    },
+    {
+      "name": "command-sync.answer",
+      "request": {
+        "kind": "command",
+        "op": "sync.answer",
+        "args": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+          "token": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772.120291a8f4618524d4e52a6125b6699f.2",
+          "yes": false
+        }
+      },
+      "response_hex": "7b5b226d6f7665225d3d66616c73652c5b2272656d6f7465225d3d7b5b2270657263656e74616765225d3d302e34303030303030303030303030303030322c5b22706f736974696f6e225d3d222f626f64792f446f63467261676d656e745b315d2f626f64792f705b335d2e30222c5b226174225d3d313730303030303030302c5b227265736574225d3d66616c73652c5b22776562225d3d66616c73657d2c5b22746f6b656e225d3d22383664363531396239646236376663323632643262396565663734653339646530663534303737653738343165346631646431386363326463326261383737322e31323032393161386634363138353234643465353261363132356236363939662e32227d",
+      "expect": {
+        "move": false,
+        "remote": {
+          "percentage": 0.4,
+          "position": "/body/DocFragment[1]/body/p[3].0",
+          "at": 1700000000,
+          "reset": false,
+          "web": false
+        },
+        "token": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772.120291a8f4618524d4e52a6125b6699f.2"
+      }
+    },
+    {
+      "name": "command-sync.capture",
+      "request": {
+        "kind": "command",
+        "op": "sync.capture",
+        "args": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+          "position": "/body/DocFragment[1]/body/p[3].0",
+          "percentage": 0.4,
+          "captured_at": 1700000000,
+          "online": false,
+          "moment": "close"
+        }
+      },
+      "response_hex": "7b5b22717565756564225d3d747275652c5b22646f63756d656e74225d3d223930656235396162333937366530316633373137633636383062666262613435222c5b22736e617073686f74225d3d7b5b22646f63756d656e74225d3d223930656235396162333937366530316633373137633636383062666262613435222c5b226f776e6572225d3d2238366436353139623964623637666332363264326239656566373465333964653066353430373765373834316534663164643138636332646332626138373732222c5b2270617468225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d393261613130363635376265326237352e65707562222c5b2272656d6f7465225d3d7b7d2c5b226d61726b6572225d3d7b7d2c5b22746f6b656e225d3d22383664363531396239646236376663323632643262396565663734653339646530663534303737653738343165346631646431386363326463326261383737322e31323032393161386634363138353234643465353261363132356236363939662e30222c5b2270656e64696e67225d3d66616c73657d7d",
+      "expect": {
+        "queued": true,
+        "document": "90eb59ab3976e01f3717c6680bfbba45",
+        "snapshot": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+          "remote": {},
+          "marker": {},
+          "token": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772.120291a8f4618524d4e52a6125b6699f.0",
+          "pending": false
+        }
+      }
+    },
+    {
+      "name": "command-sync.decide",
+      "request": {
+        "kind": "command",
+        "op": "sync.decide",
+        "args": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+          "token": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772.120291a8f4618524d4e52a6125b6699f.2",
+          "page": 1,
+          "remote_page": 2,
+          "tolerance": 0,
+          "moment": "reading"
+        }
+      },
+      "response_hex": "7b5b226465636973696f6e225d3d2274616b65222c5b226170706c696564225d3d2261736b222c5b2272656d6f7465225d3d7b5b2270657263656e74616765225d3d302e34303030303030303030303030303030322c5b22706f736974696f6e225d3d222f626f64792f446f63467261676d656e745b315d2f626f64792f705b335d2e30222c5b226174225d3d313730303030303030302c5b227265736574225d3d66616c73652c5b22776562225d3d66616c73657d2c5b22746f6b656e225d3d22383664363531396239646236376663323632643262396565663734653339646530663534303737653738343165346631646431386363326463326261383737322e31323032393161386634363138353234643465353261363132356236363939662e32222c5b22646f63756d656e74225d3d223930656235396162333937366530316633373137633636383062666262613435227d",
+      "expect": {
+        "decision": "take",
+        "applied": "ask",
+        "remote": {
+          "percentage": 0.4,
+          "position": "/body/DocFragment[1]/body/p[3].0",
+          "at": 1700000000,
+          "reset": false,
+          "web": false
+        },
+        "token": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772.120291a8f4618524d4e52a6125b6699f.2",
+        "document": "90eb59ab3976e01f3717c6680bfbba45"
+      }
+    },
+    {
+      "name": "command-sync.drain",
+      "request": {
+        "kind": "command",
+        "op": "sync.drain",
+        "args": {}
+      },
+      "response_hex": "7b5b2272656d61696e696e67225d3d307d",
+      "expect": {
+        "remaining": 0
+      }
+    },
+    {
+      "name": "command-sync.override",
+      "request": {
+        "kind": "command",
+        "op": "sync.override",
+        "args": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+          "position": "/body/DocFragment[1]/body/p[3].0",
+          "percentage": 0.4,
+          "captured_at": 1700000000,
+          "online": false,
+          "moment": "close"
+        }
+      },
+      "response_hex": "7b5b22717565756564225d3d747275652c5b22646f63756d656e74225d3d223930656235396162333937366530316633373137633636383062666262613435222c5b22736e617073686f74225d3d7b5b22646f63756d656e74225d3d223930656235396162333937366530316633373137633636383062666262613435222c5b226f776e6572225d3d2238366436353139623964623637666332363264326239656566373465333964653066353430373765373834316534663164643138636332646332626138373732222c5b2270617468225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d393261613130363635376265326237352e65707562222c5b2272656d6f7465225d3d7b5b2270657263656e74616765225d3d302e35393939393939393939393939393939382c5b22706f736974696f6e225d3d226e61746976652d6c6f6361746f722d32222c5b226174225d3d313730303030303030312c5b227265736574225d3d66616c73652c5b22776562225d3d66616c73657d2c5b226d61726b6572225d3d7b5b2270657263656e74616765225d3d302e35393939393939393939393939393939382c5b22706f736974696f6e225d3d226e61746976652d6c6f6361746f722d32222c5b226174225d3d313730303030303030312c5b227265736574225d3d66616c73652c5b22776562225d3d66616c73657d2c5b22746f6b656e225d3d22383664363531396239646236376663323632643262396565663734653339646530663534303737653738343165346631646431386363326463326261383737322e31323032393161386634363138353234643465353261363132356236363939662e33222c5b2270656e64696e67225d3d66616c73657d7d",
+      "expect": {
+        "queued": true,
+        "document": "90eb59ab3976e01f3717c6680bfbba45",
+        "snapshot": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+          "remote": {
+            "percentage": 0.6,
+            "position": "native-locator-2",
+            "at": 1700000001,
+            "reset": false,
+            "web": false
+          },
+          "marker": {
+            "percentage": 0.6,
+            "position": "native-locator-2",
+            "at": 1700000001,
+            "reset": false,
+            "web": false
+          },
+          "token": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772.120291a8f4618524d4e52a6125b6699f.3",
+          "pending": false
+        }
+      }
+    },
+    {
+      "name": "command-sync.pull",
+      "request": {
+        "kind": "command",
+        "op": "sync.pull",
+        "args": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub"
+        }
+      },
+      "response_hex": "7b5b22646f63756d656e74225d3d223930656235396162333937366530316633373137633636383062666262613435222c5b22736e617073686f74225d3d7b5b22646f63756d656e74225d3d223930656235396162333937366530316633373137633636383062666262613435222c5b226f776e6572225d3d2238366436353139623964623637666332363264326239656566373465333964653066353430373765373834316534663164643138636332646332626138373732222c5b2270617468225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d393261613130363635376265326237352e65707562222c5b2272656d6f7465225d3d7b5b2270657263656e74616765225d3d302e34303030303030303030303030303030322c5b22706f736974696f6e225d3d222f626f64792f446f63467261676d656e745b315d2f626f64792f705b335d2e30222c5b226174225d3d313730303030303030302c5b227265736574225d3d66616c73652c5b22776562225d3d66616c73657d2c5b226d61726b6572225d3d7b5b2270657263656e74616765225d3d302e34303030303030303030303030303030322c5b22706f736974696f6e225d3d222f626f64792f446f63467261676d656e745b315d2f626f64792f705b335d2e30222c5b226174225d3d313730303030303030302c5b227265736574225d3d66616c73652c5b22776562225d3d66616c73657d2c5b22746f6b656e225d3d22383664363531396239646236376663323632643262396565663734653339646530663534303737653738343165346631646431386363326463326261383737322e31323032393161386634363138353234643465353261363132356236363939662e32222c5b2270656e64696e67225d3d66616c73657d7d",
+      "expect": {
+        "document": "90eb59ab3976e01f3717c6680bfbba45",
+        "snapshot": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+          "remote": {
+            "percentage": 0.4,
+            "position": "/body/DocFragment[1]/body/p[3].0",
+            "at": 1700000000,
+            "reset": false,
+            "web": false
+          },
+          "marker": {
+            "percentage": 0.4,
+            "position": "/body/DocFragment[1]/body/p[3].0",
+            "at": 1700000000,
+            "reset": false,
+            "web": false
+          },
+          "token": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772.120291a8f4618524d4e52a6125b6699f.2",
+          "pending": false
+        }
+      }
+    },
+    {
+      "name": "command-sync.read",
+      "request": {
+        "kind": "command",
+        "op": "sync.read",
+        "args": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub"
+        }
+      },
+      "response_hex": "7b5b2270657263656e74616765225d3d302e34303030303030303030303030303030322c5b22706f736974696f6e225d3d222f626f64792f446f63467261676d656e745b315d2f626f64792f705b335d2e30222c5b2274696d657374616d70225d3d313730303030303030302c5b227265736574225d3d66616c73652c5b22776562225d3d66616c73657d",
+      "expect": {
+        "percentage": 0.4,
+        "position": "/body/DocFragment[1]/body/p[3].0",
+        "timestamp": 1700000000,
+        "reset": false,
+        "web": false
+      }
+    },
+    {
+      "name": "command-sync.verify.next",
+      "request": {
+        "kind": "command",
+        "op": "sync.verify.next",
+        "args": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub"
+        }
+      },
+      "response_hex": "7b7d",
+      "expect": {}
+    },
+    {
+      "name": "command-sync.verify.result",
+      "request": {
+        "kind": "command",
+        "op": "sync.verify.result",
+        "args": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub"
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d227374616c65227d",
+      "expect": {
+        "error": "stale"
+      }
+    },
+    {
+      "name": "command-sync.write",
+      "request": {
+        "kind": "command",
+        "op": "sync.write",
+        "args": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "percentage": 0.6,
+          "position": "native-locator-2",
+          "captured_at": 1700000001
+        }
+      },
+      "response_hex": "7b5b2272656d61696e696e67225d3d307d",
+      "expect": {
+        "remaining": 0
+      }
+    },
+    {
+      "name": "control-covers",
+      "request": {
+        "kind": "command",
+        "op": "catalog.control",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "covers",
+          "manual": true
+        }
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "control-full",
+      "request": {
+        "kind": "command",
+        "op": "catalog.control",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "full",
+          "manual": true
+        }
+      },
+      "response_hex": "7b5b2272756e6e696e67225d3d66616c73652c5b2273746f70706564225d3d66616c73652c5b22646f6e65225d3d332c5b22746f74616c225d3d332c5b226c656674225d3d302c5b22706374225d3d3130302c5b22776879225d3d2266696e6973686564222c5b2273617665645f6c6162656c225d3d22536176656420666f72206f66666c696e65222c5b226e6f746963655f6c6162656c225d3d22222c5b226661696c75726573225d3d302c5b22726f775f636f756e74225d3d317d",
+      "expect": {
+        "running": false,
+        "stopped": false,
+        "done": 3,
+        "total": 3,
+        "left": 0,
+        "pct": 100,
+        "why": "finished",
+        "saved_label": "Saved for offline",
+        "notice_label": "",
+        "failures": 0,
+        "row_count": 1
+      }
+    },
+    {
+      "name": "control-refresh",
+      "request": {
+        "kind": "command",
+        "op": "catalog.control",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "refresh",
+          "manual": true
+        }
+      },
+      "response_hex": "7b5b2272756e6e696e67225d3d66616c73652c5b2273746f70706564225d3d66616c73652c5b22646f6e65225d3d332c5b22746f74616c225d3d332c5b226c656674225d3d302c5b22706374225d3d3130302c5b22776879225d3d2266696e6973686564222c5b2273617665645f6c6162656c225d3d22536176656420666f72206f66666c696e65222c5b226e6f746963655f6c6162656c225d3d22222c5b226661696c75726573225d3d302c5b22726f775f636f756e74225d3d317d",
+      "expect": {
+        "running": false,
+        "stopped": false,
+        "done": 3,
+        "total": 3,
+        "left": 0,
+        "pct": 100,
+        "why": "finished",
+        "saved_label": "Saved for offline",
+        "notice_label": "",
+        "failures": 0,
+        "row_count": 1
+      }
+    },
+    {
+      "name": "control-resume",
+      "request": {
+        "kind": "command",
+        "op": "catalog.control",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "resume",
+          "manual": true
+        }
+      },
+      "response_hex": "7b5b2272756e6e696e67225d3d66616c73652c5b2273746f70706564225d3d66616c73652c5b22646f6e65225d3d332c5b22746f74616c225d3d332c5b226c656674225d3d302c5b22706374225d3d3130302c5b22776879225d3d2266696e6973686564222c5b2273617665645f6c6162656c225d3d22536176656420666f72206f66666c696e65222c5b226e6f746963655f6c6162656c225d3d22222c5b226661696c75726573225d3d302c5b22726f775f636f756e74225d3d317d",
+      "expect": {
+        "running": false,
+        "stopped": false,
+        "done": 3,
+        "total": 3,
+        "left": 0,
+        "pct": 100,
+        "why": "finished",
+        "saved_label": "Saved for offline",
+        "notice_label": "",
+        "failures": 0,
+        "row_count": 1
+      }
+    },
+    {
+      "name": "control-stop",
+      "request": {
+        "kind": "command",
+        "op": "catalog.control",
+        "args": {
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "action": "stop",
+          "manual": true
+        }
+      },
+      "response_hex": "7b5b2272756e6e696e67225d3d66616c73652c5b2273746f70706564225d3d747275652c5b22646f6e65225d3d332c5b22746f74616c225d3d332c5b226c656674225d3d302c5b22706374225d3d3130302c5b22776879225d3d2273746f70706564222c5b2273617665645f6c6162656c225d3d22536176656420666f72206f66666c696e65222c5b226e6f746963655f6c6162656c225d3d225265667265736820706175736564222c5b226661696c75726573225d3d302c5b22726f775f636f756e74225d3d317d",
+      "expect": {
+        "running": false,
+        "stopped": true,
+        "done": 3,
+        "total": 3,
+        "left": 0,
+        "pct": 100,
+        "why": "stopped",
+        "saved_label": "Saved for offline",
+        "notice_label": "Refresh paused",
+        "failures": 0,
+        "row_count": 1
+      }
+    },
+    {
+      "name": "drain-offline",
+      "request": {
+        "kind": "command",
+        "op": "sync.drain",
+        "args": {
+          "online": false
+        }
+      },
+      "response_hex": "7b5b2272656d61696e696e67225d3d317d",
+      "expect": {
+        "remaining": 1
+      }
+    },
+    {
+      "name": "drain-reconcile",
+      "request": {
+        "kind": "command",
+        "op": "sync.drain",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e6365727461696e222c5b2272656d61696e696e67225d3d317d",
+      "expect": {
+        "error": "uncertain",
+        "remaining": 1
+      }
+    },
+    {
+      "name": "drain-uncertain",
+      "request": {
+        "kind": "command",
+        "op": "sync.drain",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e6365727461696e222c5b2272656d61696e696e67225d3d317d",
+      "expect": {
+        "error": "uncertain",
+        "remaining": 1
+      }
+    },
+    {
+      "name": "later-action-SHOW_SLEEP",
+      "request": {
+        "kind": "command",
+        "op": "SHOW_SLEEP",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-action-SLEEP_POOL",
+      "request": {
+        "kind": "command",
+        "op": "SLEEP_POOL",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-action-SLEEP_PREVIEW",
+      "request": {
+        "kind": "command",
+        "op": "SLEEP_PREVIEW",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-action-SLEEP_REFRESH",
+      "request": {
+        "kind": "command",
+        "op": "SLEEP_REFRESH",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-action-SQLITE_STRESS",
+      "request": {
+        "kind": "command",
+        "op": "SQLITE_STRESS",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-action-STATS",
+      "request": {
+        "kind": "command",
+        "op": "STATS",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-action-STORAGE",
+      "request": {
+        "kind": "command",
+        "op": "STORAGE",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-action-UPDATE",
+      "request": {
+        "kind": "command",
+        "op": "UPDATE",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-covers.acquire",
+      "request": {
+        "kind": "command",
+        "op": "covers.acquire",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-login.remove",
+      "request": {
+        "kind": "command",
+        "op": "login.remove",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-login.replace",
+      "request": {
+        "kind": "command",
+        "op": "login.replace",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-login.save",
+      "request": {
+        "kind": "command",
+        "op": "login.save",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reading.local.event",
+      "request": {
+        "kind": "command",
+        "op": "reading.local.event",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reading.local.goal",
+      "request": {
+        "kind": "command",
+        "op": "reading.local.goal",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reading.local.prepare",
+      "request": {
+        "kind": "command",
+        "op": "reading.local.prepare",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reading.local.read",
+      "request": {
+        "kind": "command",
+        "op": "reading.local.read",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reminders.add",
+      "request": {
+        "kind": "command",
+        "op": "reminders.add",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reminders.claimDue",
+      "request": {
+        "kind": "command",
+        "op": "reminders.claimDue",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reminders.delete",
+      "request": {
+        "kind": "command",
+        "op": "reminders.delete",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reminders.draft",
+      "request": {
+        "kind": "command",
+        "op": "reminders.draft",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reminders.edit",
+      "request": {
+        "kind": "command",
+        "op": "reminders.edit",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reminders.list",
+      "request": {
+        "kind": "command",
+        "op": "reminders.list",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reminders.respond",
+      "request": {
+        "kind": "command",
+        "op": "reminders.respond",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reminders.retry",
+      "request": {
+        "kind": "command",
+        "op": "reminders.retry",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reminders.runtime",
+      "request": {
+        "kind": "command",
+        "op": "reminders.runtime",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reminders.setEnabled",
+      "request": {
+        "kind": "command",
+        "op": "reminders.setEnabled",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-reminders.sleep",
+      "request": {
+        "kind": "command",
+        "op": "reminders.sleep",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-settings.recommendations",
+      "request": {
+        "kind": "command",
+        "op": "settings.recommendations",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-storage.folder",
+      "request": {
+        "kind": "command",
+        "op": "storage.folder",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-storage.free",
+      "request": {
+        "kind": "command",
+        "op": "storage.free",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-storage.refresh",
+      "request": {
+        "kind": "command",
+        "op": "storage.refresh",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-storage.remove.preview",
+      "request": {
+        "kind": "command",
+        "op": "storage.remove.preview",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-command-storage.remove",
+      "request": {
+        "kind": "command",
+        "op": "storage.remove",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-local facade-capabilities.gained",
+      "request": {
+        "kind": "command",
+        "op": "capabilities.gained",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-local facade-capabilities.lost",
+      "request": {
+        "kind": "command",
+        "op": "capabilities.lost",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-local facade-covers.refresh",
+      "request": {
+        "kind": "command",
+        "op": "covers.refresh",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-local facade-preferences.apply",
+      "request": {
+        "kind": "command",
+        "op": "preferences.apply",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-local facade-preferences.report",
+      "request": {
+        "kind": "command",
+        "op": "preferences.report",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "later-local facade-storage.recount",
+      "request": {
+        "kind": "command",
+        "op": "storage.recount",
+        "args": {}
+      },
+      "response_hex": "7b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": {
+        "error": "unsupported"
+      }
+    },
+    {
+      "name": "pull-switched-owner",
+      "request": {
+        "kind": "command",
+        "op": "sync.pull",
+        "args": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub"
+        }
+      },
+      "response_hex": "7b5b22646f63756d656e74225d3d223930656235396162333937366530316633373137633636383062666262613435222c5b22736e617073686f74225d3d7b5b22646f63756d656e74225d3d223930656235396162333937366530316633373137633636383062666262613435222c5b226f776e6572225d3d2262376164613661326335396630306133303066336163313037643164373632396137373664643136393464373663383338326638386331313434623734313863222c5b2270617468225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d393261613130363635376265326237352e65707562222c5b2272656d6f7465225d3d7b5b2270657263656e74616765225d3d302e35393939393939393939393939393939382c5b22706f736974696f6e225d3d226e61746976652d6c6f6361746f722d32222c5b226174225d3d313730303030303030312c5b227265736574225d3d66616c73652c5b22776562225d3d66616c73657d2c5b226d61726b6572225d3d7b7d2c5b22746f6b656e225d3d22623761646136613263353966303061333030663361633130376431643736323961373736646431363934643736633833383266383863313134346237343138632e64363037636139333138366335316534643138363634326330616462653339392e31222c5b2270656e64696e67225d3d66616c73657d7d",
+      "expect": {
+        "document": "90eb59ab3976e01f3717c6680bfbba45",
+        "snapshot": {
+          "document": "90eb59ab3976e01f3717c6680bfbba45",
+          "owner": "b7ada6a2c59f00a300f3ac107d1d7629a776dd1694d76c8382f88c1144b7418c",
+          "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+          "remote": {
+            "percentage": 0.6,
+            "position": "native-locator-2",
+            "at": 1700000001,
+            "reset": false,
+            "web": false
+          },
+          "marker": {},
+          "token": "b7ada6a2c59f00a300f3ac107d1d7629a776dd1694d76c8382f88c1144b7418c.d607ca93186c51e4d186642c0adbe399.1",
+          "pending": false
+        }
+      }
+    },
+    {
+      "name": "read-account.badges",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "account.badges",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-account.state",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "account.state",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100370100007b5b227369676e6564496e225d3d747275652c5b226f776e6572225d3d2238366436353139623964623637666332363264326239656566373465333964653066353430373765373834316534663164643138636332646332626138373732222c5b226163636f756e74225d3d7b5b22736574225d3d66616c73657d2c5b2273796e63225d3d7b5b22736574225d3d747275652c5b22617661696c61626c65225d3d747275652c5b226f726967696e225d3d2275736572227d2c5b226f706473225d3d7b5b22736574225d3d66616c73652c5b22617661696c61626c65225d3d66616c73657d2c5b22636174616c6f67225d3d7b5b2263616e5772697465537461747573225d3d66616c73652c5b2263616368656444657461696c225d3d747275652c5b2263616e52656672657368225d3d747275657d7d",
+      "expect": [
+        {
+          "signedIn": true,
+          "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+          "account": {
+            "set": false
+          },
+          "sync": {
+            "set": true,
+            "available": true,
+            "origin": "user"
+          },
+          "opds": {
+            "set": false,
+            "available": false
+          },
+          "catalog": {
+            "canWriteStatus": false,
+            "cachedDetail": true,
+            "canRefresh": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-battery",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "battery",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100370000007b5b227374617465225d3d226e6f742d7361766564222c5b2266726573686e657373225d3d7b5b227361766564225d3d66616c73657d7d",
+      "expect": [
+        {
+          "state": "not-saved",
+          "freshness": {
+            "saved": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-book",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "book",
+            "limit": 12,
+            "bytes": 16384,
+            "key": "00000001.e65371e180ebb37f.00000000"
+          }
+        ]
+      },
+      "response_hex": "0100d60100007b5b226974656d73225d3d7b7b5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303030222c5b227469746c65225d3d224669727374205c22626f6f6b5c22222c5b22617574686f7273225d3d7b224669787475726520617574686f72227d2c5b22736572696573225d3d7b7d2c5b2270726f6772657373225d3d32352c5b22737461747573225d3d2272656164696e67222c5b227374617475735f726177225d3d2272656164696e67222c5b2277616e745f746f5f72656164225d3d66616c73652c5b2272616e6b225d3d302c5b22666f726d617473225d3d7b2265707562227d2c5b22617661696c61626c65225d3d7b5b2264657461696c225d3d747275652c5b22636f766572225d3d66616c73652c5b227061676573225d3d66616c73652c5b22726174696e67225d3d66616c73652c5b2274616773225d3d66616c73652c5b226c6f63616c225d3d66616c73657d2c5b2266696c6573225d3d7b7b5b22666f726d6174225d3d2265707562222c5b226279746573225d3d35327d7d7d7d2c5b22726f775f636f756e74225d3d312c5b2266726573686e657373225d3d7b5b227361766564225d3d747275652c5b2267656e65726174696f6e225d3d317d7d",
+      "expect": [
+        {
+          "items": [
+            {
+              "key": "00000001.e65371e180ebb37f.00000000",
+              "title": "First \"book\"",
+              "authors": [
+                "Fixture author"
+              ],
+              "series": {},
+              "progress": 25,
+              "status": "reading",
+              "status_raw": "reading",
+              "want_to_read": false,
+              "rank": 0,
+              "formats": [
+                "epub"
+              ],
+              "available": {
+                "detail": true,
+                "cover": false,
+                "pages": false,
+                "rating": false,
+                "tags": false,
+                "local": false
+              },
+              "files": [
+                {
+                  "format": "epub",
+                  "bytes": 52
+                }
+              ]
+            }
+          ],
+          "row_count": 1,
+          "freshness": {
+            "saved": true,
+            "generation": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-capabilities",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "capabilities",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100490400007b5b22636174616c6f67225d3d747275652c5b2264657461696c225d3d747275652c5b22646f776e6c6f6164225d3d747275652c5b226f6e446576696365225d3d747275652c5b2277616e74546f52656164225d3d747275652c5b2262617474657279225d3d747275652c5b22636f6c6c656374696f6e73225d3d66616c73652c5b2272656164696e675374617473225d3d66616c73652c5b22637573746f6d4669656c6473225d3d66616c73652c5b2272656d6f7665446f776e6c6f6164225d3d66616c73652c5b2272657461696e656446696e69736865645965617273225d3d66616c73652c5b2272657461696e65645365726965734e657874225d3d66616c73652c5b226c69737473225d3d7b5b2272656164225d3d66616c73652c5b2273617665225d3d66616c73657d2c5b2270726f6772657373225d3d7b5b2272656164225d3d747275652c5b227772697465225d3d747275652c5b2273796e6343757272656e74225d3d747275657d2c5b22737461747573225d3d7b5b2272656164225d3d747275652c5b227772697465225d3d66616c73657d2c5b22726174696e6773225d3d7b5b2272656164225d3d66616c73652c5b227772697465225d3d66616c73657d2c5b22736572696573225d3d7b5b2272656164225d3d66616c73652c5b22646f776e6c6f61644e657874225d3d66616c73657d2c5b227374617473225d3d7b5b2264617973225d3d66616c73652c5b2273747265616b225d3d66616c73652c5b22686f757273225d3d66616c73652c5b2273657373696f6e73225d3d66616c73652c5b22676f616c225d3d66616c73652c5b2266696e6973686564225d3d66616c73652c5b2279656172526576696577225d3d66616c73652c5b22616374697669747944657461696c73225d3d66616c73652c5b2263656c6562726174696f6e73225d3d66616c73657d2c5b226163636f756e74225d3d7b5b227369676e6564496e225d3d747275652c5b226f776e6572225d3d2238366436353139623964623637666332363264326239656566373465333964653066353430373765373834316534663164643138636332646332626138373732222c5b226163636f756e74225d3d7b5b22736574225d3d66616c73657d2c5b2273796e63225d3d7b5b22736574225d3d747275652c5b22617661696c61626c65225d3d747275652c5b226f726967696e225d3d2275736572227d2c5b226f706473225d3d7b5b22736574225d3d66616c73652c5b22617661696c61626c65225d3d66616c73657d2c5b22636174616c6f67225d3d7b5b2263616e5772697465537461747573225d3d66616c73652c5b2263616368656444657461696c225d3d747275652c5b2263616e52656672657368225d3d747275657d7d2c5b226a6f6273225d3d7b5b2272656672657368225d3d66616c73657d2c5b226c696d697473225d3d7b5b22726f7773225d3d32342c5b226279746573225d3d31363338342c5b226261746368225d3d31367d7d",
+      "expect": [
+        {
+          "catalog": true,
+          "detail": true,
+          "download": true,
+          "onDevice": true,
+          "wantToRead": true,
+          "battery": true,
+          "collections": false,
+          "readingStats": false,
+          "customFields": false,
+          "removeDownload": false,
+          "retainedFinishedYears": false,
+          "retainedSeriesNext": false,
+          "lists": {
+            "read": false,
+            "save": false
+          },
+          "progress": {
+            "read": true,
+            "write": true,
+            "syncCurrent": true
+          },
+          "status": {
+            "read": true,
+            "write": false
+          },
+          "ratings": {
+            "read": false,
+            "write": false
+          },
+          "series": {
+            "read": false,
+            "downloadNext": false
+          },
+          "stats": {
+            "days": false,
+            "streak": false,
+            "hours": false,
+            "sessions": false,
+            "goal": false,
+            "finished": false,
+            "yearReview": false,
+            "activityDetails": false,
+            "celebrations": false
+          },
+          "account": {
+            "signedIn": true,
+            "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+            "account": {
+              "set": false
+            },
+            "sync": {
+              "set": true,
+              "available": true,
+              "origin": "user"
+            },
+            "opds": {
+              "set": false,
+              "available": false
+            },
+            "catalog": {
+              "canWriteStatus": false,
+              "cachedDetail": true,
+              "canRefresh": true
+            }
+          },
+          "jobs": {
+            "refresh": false
+          },
+          "limits": {
+            "rows": 24,
+            "bytes": 16384,
+            "batch": 16
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-catalog.state",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "catalog.state",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100bd0000007b5b2272756e6e696e67225d3d66616c73652c5b2273746f70706564225d3d66616c73652c5b22646f6e65225d3d332c5b22746f74616c225d3d332c5b226c656674225d3d302c5b22706374225d3d3130302c5b22776879225d3d2266696e6973686564222c5b2273617665645f6c6162656c225d3d22536176656420666f72206f66666c696e65222c5b226e6f746963655f6c6162656c225d3d22222c5b226661696c75726573225d3d302c5b22726f775f636f756e74225d3d317d",
+      "expect": [
+        {
+          "running": false,
+          "stopped": false,
+          "done": 3,
+          "total": 3,
+          "left": 0,
+          "pct": 100,
+          "why": "finished",
+          "saved_label": "Saved for offline",
+          "notice_label": "",
+          "failures": 0,
+          "row_count": 1
+        }
+      ]
+    },
+    {
+      "name": "read-collections",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "collections",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-connector.catalog",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "connector.catalog",
+            "limit": 12,
+            "bytes": 16384,
+            "view": "books"
+          }
+        ]
+      },
+      "response_hex": "0100ad0400007b5b226974656d73225d3d7b7b5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303030222c5b227469746c65225d3d224669727374205c22626f6f6b5c22222c5b22617574686f7273225d3d7b224669787475726520617574686f72227d2c5b22736572696573225d3d7b7d2c5b2270726f6772657373225d3d32352c5b22737461747573225d3d2272656164696e67222c5b227374617475735f726177225d3d2272656164696e67222c5b2277616e745f746f5f72656164225d3d66616c73652c5b2272616e6b225d3d302c5b22666f726d617473225d3d7b2265707562227d2c5b22617661696c61626c65225d3d7b5b2264657461696c225d3d747275652c5b22636f766572225d3d66616c73652c5b227061676573225d3d66616c73652c5b22726174696e67225d3d66616c73652c5b2274616773225d3d66616c73652c5b226c6f63616c225d3d66616c73657d7d2c7b5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303031222c5b227469746c65225d3d225365636f6e6420626f6f6b222c5b22617574686f7273225d3d7b224669787475726520617574686f72227d2c5b22736572696573225d3d7b7d2c5b2270726f6772657373225d3d32352c5b22737461747573225d3d2272656164696e67222c5b227374617475735f726177225d3d2272656164696e67222c5b2277616e745f746f5f72656164225d3d66616c73652c5b2272616e6b225d3d312c5b22666f726d617473225d3d7b2265707562227d2c5b22617661696c61626c65225d3d7b5b2264657461696c225d3d747275652c5b22636f766572225d3d66616c73652c5b227061676573225d3d66616c73652c5b22726174696e67225d3d66616c73652c5b2274616773225d3d66616c73652c5b226c6f63616c225d3d66616c73657d7d2c7b5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303032222c5b227469746c65225d3d225365636f6e6420626f6f6b222c5b22617574686f7273225d3d7b224669787475726520617574686f72227d2c5b22736572696573225d3d7b7d2c5b2270726f6772657373225d3d32352c5b22737461747573225d3d2272656164696e67222c5b227374617475735f726177225d3d2272656164696e67222c5b2277616e745f746f5f72656164225d3d66616c73652c5b2272616e6b225d3d322c5b22666f726d617473225d3d7b2265707562227d2c5b22617661696c61626c65225d3d7b5b2264657461696c225d3d747275652c5b22636f766572225d3d66616c73652c5b227061676573225d3d66616c73652c5b22726174696e67225d3d66616c73652c5b2274616773225d3d66616c73652c5b226c6f63616c225d3d66616c73657d7d7d2c5b22726f775f636f756e74225d3d332c5b22746f74616c225d3d332c5b226f6666736574225d3d302c5b226d6f7265225d3d66616c73652c5b226c696d6974225d3d31322c5b2266726573686e657373225d3d7b5b227361766564225d3d747275652c5b2267656e65726174696f6e225d3d317d2c5b226c6f63616c5f636f766572616765225d3d227061727469616c227d",
+      "expect": [
+        {
+          "items": [
+            {
+              "key": "00000001.e65371e180ebb37f.00000000",
+              "title": "First \"book\"",
+              "authors": [
+                "Fixture author"
+              ],
+              "series": {},
+              "progress": 25,
+              "status": "reading",
+              "status_raw": "reading",
+              "want_to_read": false,
+              "rank": 0,
+              "formats": [
+                "epub"
+              ],
+              "available": {
+                "detail": true,
+                "cover": false,
+                "pages": false,
+                "rating": false,
+                "tags": false,
+                "local": false
+              }
+            },
+            {
+              "key": "00000001.e65371e180ebb37f.00000001",
+              "title": "Second book",
+              "authors": [
+                "Fixture author"
+              ],
+              "series": {},
+              "progress": 25,
+              "status": "reading",
+              "status_raw": "reading",
+              "want_to_read": false,
+              "rank": 1,
+              "formats": [
+                "epub"
+              ],
+              "available": {
+                "detail": true,
+                "cover": false,
+                "pages": false,
+                "rating": false,
+                "tags": false,
+                "local": false
+              }
+            },
+            {
+              "key": "00000001.e65371e180ebb37f.00000002",
+              "title": "Second book",
+              "authors": [
+                "Fixture author"
+              ],
+              "series": {},
+              "progress": 25,
+              "status": "reading",
+              "status_raw": "reading",
+              "want_to_read": false,
+              "rank": 2,
+              "formats": [
+                "epub"
+              ],
+              "available": {
+                "detail": true,
+                "cover": false,
+                "pages": false,
+                "rating": false,
+                "tags": false,
+                "local": false
+              }
+            }
+          ],
+          "row_count": 3,
+          "total": 3,
+          "offset": 0,
+          "more": false,
+          "limit": 12,
+          "freshness": {
+            "saved": true,
+            "generation": 1
+          },
+          "local_coverage": "partial"
+        }
+      ]
+    },
+    {
+      "name": "read-connector.home",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "connector.home",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100a00000007b5b227368656c766573225d3d7b7d2c5b226e616d6573225d3d7b7d2c5b227374617473225d3d7b7d2c5b22746f74616c225d3d332c5b22676f616c225d3d7b7d2c5b2273747265616b225d3d7b7d2c5b226163746976697479225d3d7b7d2c5b22726f775f636f756e74225d3d312c5b2266726573686e657373225d3d7b5b227361766564225d3d747275652c5b2267656e65726174696f6e225d3d317d7d",
+      "expect": [
+        {
+          "shelves": {},
+          "names": {},
+          "stats": {},
+          "total": 3,
+          "goal": {},
+          "streak": {},
+          "activity": {},
+          "row_count": 1,
+          "freshness": {
+            "saved": true,
+            "generation": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-connector.root",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "connector.root",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "01006e0000007b5b226974656d73225d3d7b7b5b226b696e64225d3d22626f6f6b73222c5b227469746c65225d3d22426f6f6b73222c5b22636f756e74225d3d337d7d2c5b2266726573686e657373225d3d7b5b227361766564225d3d747275652c5b2267656e65726174696f6e225d3d317d7d",
+      "expect": [
+        {
+          "items": [
+            {
+              "kind": "books",
+              "title": "Books",
+              "count": 3
+            }
+          ],
+          "freshness": {
+            "saved": true,
+            "generation": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-copies.state",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "copies.state",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-counts",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "counts",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100cf0000007b5b22746f74616c225d3d332c5b227374617475736573225d3d7b5b22616c6c225d3d302c5b2277616e742d746f2d72656164225d3d302c5b22756e72656164225d3d302c5b2272656164696e67225d3d332c5b2266696e6973686564225d3d302c5b22726572656164696e67225d3d302c5b226f6e2d686f6c64225d3d302c5b226162616e646f6e6564225d3d302c5b22756e6b6e6f776e225d3d307d2c5b2266726573686e657373225d3d7b5b227361766564225d3d747275652c5b2267656e65726174696f6e225d3d317d7d",
+      "expect": [
+        {
+          "total": 3,
+          "statuses": {
+            "all": 0,
+            "want-to-read": 0,
+            "unread": 0,
+            "reading": 3,
+            "finished": 0,
+            "rereading": 0,
+            "on-hold": 0,
+            "abandoned": 0,
+            "unknown": 0
+          },
+          "freshness": {
+            "saved": true,
+            "generation": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-cover.reference",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "cover.reference",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-cover",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "cover",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-device.clock",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "device.clock",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100e00100007b5b227374617465225d3d227265616479222c5b2266726573686e657373225d3d7b5b227361766564225d3d747275652c5b2267656e65726174696f6e225d3d317d2c5b2274696d65225d3d2231343a3331222c5b227765656b646179225d3d22467269646179222c5b2264617465225d3d22203420446563656d626572222c5b2262617474657279225d3d224261747465727920e280ba222c5b2264617973225d3d7b7b5b226c6162656c225d3d224d222c5b2264617465225d3d223330222c5b22746f646179225d3d66616c73657d2c7b5b226c6162656c225d3d2254222c5b2264617465225d3d2231222c5b22746f646179225d3d66616c73657d2c7b5b226c6162656c225d3d2257222c5b2264617465225d3d2232222c5b22746f646179225d3d66616c73657d2c7b5b226c6162656c225d3d2254222c5b2264617465225d3d2233222c5b22746f646179225d3d66616c73657d2c7b5b226c6162656c225d3d2246222c5b2264617465225d3d2234222c5b22746f646179225d3d747275657d2c7b5b226c6162656c225d3d2253222c5b2264617465225d3d2235222c5b22746f646179225d3d66616c73657d2c7b5b226c6162656c225d3d2253222c5b2264617465225d3d2236222c5b22746f646179225d3d66616c73657d7d7d",
+      "expect": [
+        {
+          "state": "ready",
+          "freshness": {
+            "saved": true,
+            "generation": 1
+          },
+          "time": "14:31",
+          "weekday": "Friday",
+          "date": " 4 December",
+          "battery": "Battery ›",
+          "days": [
+            {
+              "label": "M",
+              "date": "30",
+              "today": false
+            },
+            {
+              "label": "T",
+              "date": "1",
+              "today": false
+            },
+            {
+              "label": "W",
+              "date": "2",
+              "today": false
+            },
+            {
+              "label": "T",
+              "date": "3",
+              "today": false
+            },
+            {
+              "label": "F",
+              "date": "4",
+              "today": true
+            },
+            {
+              "label": "S",
+              "date": "5",
+              "today": false
+            },
+            {
+              "label": "S",
+              "date": "6",
+              "today": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "read-facets",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "facets",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-groups",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "groups",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-job",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "job",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-library.summary",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "library.summary",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100950000007b5b22746f74616c225d3d332c5b22696e5f70726f6772657373225d3d332c5b2262726f777365225d3d7b5b22636f6d706c657465225d3d747275652c5b226c6962726172696573225d3d317d2c5b22636f766572616765225d3d227061727469616c222c5b2266726573686e657373225d3d7b5b227361766564225d3d747275652c5b2267656e65726174696f6e225d3d317d7d",
+      "expect": [
+        {
+          "total": 3,
+          "in_progress": 3,
+          "browse": {
+            "complete": true,
+            "libraries": 1
+          },
+          "coverage": "partial",
+          "freshness": {
+            "saved": true,
+            "generation": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-lists",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "lists",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-local.buddy",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "local.buddy",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-local.controls",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "local.controls",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-local.dust",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "local.dust",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-local.glyph",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "local.glyph",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-local.light",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "local.light",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "01004a0000007b5b227374617465225d3d22756e617661696c61626c65222c5b226c696e65225d3d2246726f6e746c6967687420756e617661696c61626c65206f6e207468697320726561646572227d",
+      "expect": [
+        {
+          "state": "unavailable",
+          "line": "Frontlight unavailable on this reader"
+        }
+      ]
+    },
+    {
+      "name": "read-local.moon",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "local.moon",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-local.nextstop",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "local.nextstop",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-local.word",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "local.word",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-mode-estimates",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "mode-estimates",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-personal.reading",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "personal.reading",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-progress",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "progress",
+            "limit": 12,
+            "bytes": 16384,
+            "key": "00000001.e65371e180ebb37f.00000000"
+          }
+        ]
+      },
+      "response_hex": "01006e0000007b5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303030222c5b2270726f6772657373225d3d32352c5b2266726573686e657373225d3d7b5b227361766564225d3d747275652c5b2267656e65726174696f6e225d3d317d7d",
+      "expect": [
+        {
+          "key": "00000001.e65371e180ebb37f.00000000",
+          "progress": 25,
+          "freshness": {
+            "saved": true,
+            "generation": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-reader.controls",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "reader.controls",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-reader.finish",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "reader.finish",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-reader",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "reader",
+            "limit": 12,
+            "bytes": 16384,
+            "path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub"
+          }
+        ]
+      },
+      "response_hex": "0100fc0100007b5b226974656d73225d3d7b7b5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303030222c5b227469746c65225d3d224669727374205c22626f6f6b5c22222c5b22617574686f7273225d3d7b224669787475726520617574686f72227d2c5b22736572696573225d3d7b7d2c5b2270726f6772657373225d3d32352c5b22737461747573225d3d2272656164696e67222c5b227374617475735f726177225d3d2272656164696e67222c5b2277616e745f746f5f72656164225d3d66616c73652c5b2272616e6b225d3d302c5b22666f726d617473225d3d7b2265707562227d2c5b22617661696c61626c65225d3d7b5b2264657461696c225d3d747275652c5b22636f766572225d3d66616c73652c5b227061676573225d3d66616c73652c5b22726174696e67225d3d66616c73652c5b2274616773225d3d66616c73652c5b226c6f63616c225d3d747275657d2c5b226c6f63616c5f70617468225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d393261613130363635376265326237352e65707562222c5b226f6e5f646576696365225d3d747275657d7d2c5b2266726573686e657373225d3d7b5b227361766564225d3d747275652c5b2267656e65726174696f6e225d3d317d7d",
+      "expect": [
+        {
+          "items": [
+            {
+              "key": "00000001.e65371e180ebb37f.00000000",
+              "title": "First \"book\"",
+              "authors": [
+                "Fixture author"
+              ],
+              "series": {},
+              "progress": 25,
+              "status": "reading",
+              "status_raw": "reading",
+              "want_to_read": false,
+              "rank": 0,
+              "formats": [
+                "epub"
+              ],
+              "available": {
+                "detail": true,
+                "cover": false,
+                "pages": false,
+                "rating": false,
+                "tags": false,
+                "local": true
+              },
+              "local_path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+              "on_device": true
+            }
+          ],
+          "freshness": {
+            "saved": true,
+            "generation": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-reading.local",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "reading.local",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-reading.metrics",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "reading.metrics",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-reading.stats",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "reading.stats",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-series.preview",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "series.preview",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-series",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "series",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-settings.recommendations",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "settings.recommendations",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-sleep.choices",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "sleep.choices",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-sources",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "sources",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "01009d0100007b5b22746f74616c225d3d362c5b226974656d73225d3d7b7b5b22737263225d3d22637573746f6d222c5b227469746c65225d3d22437573746f6d2066696c746572222c5b22636f756e74225d3d337d2c7b5b22737263225d3d22726563656e74222c5b227469746c65225d3d22526563656e746c79206164646564222c5b22636f756e74225d3d337d2c7b5b22737263225d3d22777472222c5b227469746c65225d3d2257616e7420746f2072656164222c5b22636f756e74225d3d307d2c7b5b22737263225d3d2272656164696e67222c5b227469746c65225d3d2252656164696e67206e6f77222c5b22636f756e74225d3d337d2c7b5b22737263225d3d2266696e6973686564222c5b227469746c65225d3d22416c6c2066696e6973686564222c5b22636f756e74225d3d307d2c7b5b22737263225d3d22646576696365222c5b227469746c65225d3d224f6e207468697320646576696365222c5b22636f756e74225d3d307d7d2c5b2266726573686e657373225d3d7b5b227361766564225d3d747275652c5b2267656e65726174696f6e225d3d317d7d",
+      "expect": [
+        {
+          "total": 6,
+          "items": [
+            {
+              "src": "custom",
+              "title": "Custom filter",
+              "count": 3
+            },
+            {
+              "src": "recent",
+              "title": "Recently added",
+              "count": 3
+            },
+            {
+              "src": "wtr",
+              "title": "Want to read",
+              "count": 0
+            },
+            {
+              "src": "reading",
+              "title": "Reading now",
+              "count": 3
+            },
+            {
+              "src": "finished",
+              "title": "All finished",
+              "count": 0
+            },
+            {
+              "src": "device",
+              "title": "On this device",
+              "count": 0
+            }
+          ],
+          "freshness": {
+            "saved": true,
+            "generation": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-status",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "status",
+            "limit": 12,
+            "bytes": 16384,
+            "key": "00000001.e65371e180ebb37f.00000000"
+          }
+        ]
+      },
+      "response_hex": "01008c0000007b5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303030222c5b22737461747573225d3d2272656164696e67222c5b227374617475735f726177225d3d2272656164696e67222c5b2266726573686e657373225d3d7b5b227361766564225d3d747275652c5b2267656e65726174696f6e225d3d317d7d",
+      "expect": [
+        {
+          "key": "00000001.e65371e180ebb37f.00000000",
+          "status": "reading",
+          "status_raw": "reading",
+          "freshness": {
+            "saved": true,
+            "generation": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-storage.summary",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "storage.summary",
+            "limit": 12,
+            "bytes": 16384
+          }
+        ]
+      },
+      "response_hex": "0100190000007b5b226572726f72225d3d22756e737570706f72746564227d",
+      "expect": [
+        {
+          "error": "unsupported"
+        }
+      ]
+    },
+    {
+      "name": "read-window",
+      "request": {
+        "kind": "read",
+        "requests": [
+          {
+            "op": "window",
+            "limit": 12,
+            "bytes": 16384,
+            "query": {
+              "where": "on-device"
+            }
+          }
+        ]
+      },
+      "response_hex": "01005e0200007b5b226974656d73225d3d7b7b5b226b6579225d3d2230303030303030312e653635333731653138306562623337662e3030303030303030222c5b227469746c65225d3d224669727374205c22626f6f6b5c22222c5b22617574686f7273225d3d7b224669787475726520617574686f72227d2c5b22736572696573225d3d7b7d2c5b2270726f6772657373225d3d32352c5b22737461747573225d3d2272656164696e67222c5b227374617475735f726177225d3d2272656164696e67222c5b2277616e745f746f5f72656164225d3d66616c73652c5b2272616e6b225d3d302c5b22666f726d617473225d3d7b2265707562227d2c5b22617661696c61626c65225d3d7b5b2264657461696c225d3d747275652c5b22636f766572225d3d66616c73652c5b227061676573225d3d66616c73652c5b22726174696e67225d3d66616c73652c5b2274616773225d3d66616c73652c5b226c6f63616c225d3d747275657d2c5b226c6f63616c5f70617468225d3d222f707269766174652f746d702f626f6f6b73796e632d6c6962726172792d4c55517347742f626f6f6b2d393261613130363635376265326237352e65707562222c5b226f6e5f646576696365225d3d747275657d7d2c5b22726f775f636f756e74225d3d312c5b22746f74616c225d3d312c5b226f6666736574225d3d302c5b226d6f7265225d3d66616c73652c5b226c696d6974225d3d31322c5b2266726573686e657373225d3d7b5b227361766564225d3d747275652c5b2267656e65726174696f6e225d3d317d2c5b226c6f63616c5f636f766572616765225d3d227061727469616c227d",
+      "expect": [
+        {
+          "items": [
+            {
+              "key": "00000001.e65371e180ebb37f.00000000",
+              "title": "First \"book\"",
+              "authors": [
+                "Fixture author"
+              ],
+              "series": {},
+              "progress": 25,
+              "status": "reading",
+              "status_raw": "reading",
+              "want_to_read": false,
+              "rank": 0,
+              "formats": [
+                "epub"
+              ],
+              "available": {
+                "detail": true,
+                "cover": false,
+                "pages": false,
+                "rating": false,
+                "tags": false,
+                "local": true
+              },
+              "local_path": "/private/tmp/booksync-library-LUQsGt/book-92aa106657be2b75.epub",
+              "on_device": true
+            }
+          ],
+          "row_count": 1,
+          "total": 1,
+          "offset": 0,
+          "more": false,
+          "limit": 12,
+          "freshness": {
+            "saved": true,
+            "generation": 1
+          },
+          "local_coverage": "partial"
+        }
+      ]
+    },
+    {
+      "name": "state-signed-in",
+      "request": {
+        "kind": "state"
+      },
+      "response_hex": "7b5b227369676e6564496e225d3d747275652c5b226f776e6572225d3d2238366436353139623964623637666332363264326239656566373465333964653066353430373765373834316534663164643138636332646332626138373732222c5b226163636f756e74225d3d7b5b22736574225d3d66616c73657d2c5b2273796e63225d3d7b5b22736574225d3d747275652c5b22617661696c61626c65225d3d747275652c5b226f726967696e225d3d2275736572227d2c5b226f706473225d3d7b5b22736574225d3d66616c73652c5b22617661696c61626c65225d3d66616c73657d2c5b22636174616c6f67225d3d7b5b2263616e5772697465537461747573225d3d66616c73652c5b2263616368656444657461696c225d3d747275652c5b2263616e52656672657368225d3d747275657d7d",
+      "expect": {
+        "signedIn": true,
+        "owner": "86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",
+        "account": {
+          "set": false
+        },
+        "sync": {
+          "set": true,
+          "available": true,
+          "origin": "user"
+        },
+        "opds": {
+          "set": false,
+          "available": false
+        },
+        "catalog": {
+          "canWriteStatus": false,
+          "cachedDetail": true,
+          "canRefresh": true
+        }
+      }
+    },
+    {
+      "name": "state-signed-out",
+      "request": {
+        "kind": "state"
+      },
+      "response_hex": "7b5b227369676e6564496e225d3d66616c73652c5b226163636f756e74225d3d7b5b22736574225d3d66616c73657d2c5b2273796e63225d3d7b5b22736574225d3d66616c73652c5b22617661696c61626c65225d3d66616c73657d2c5b226f706473225d3d7b5b22736574225d3d66616c73652c5b22617661696c61626c65225d3d66616c73657d2c5b22636174616c6f67225d3d7b5b2263616e5772697465537461747573225d3d66616c73652c5b2263616368656444657461696c225d3d66616c73652c5b2263616e52656672657368225d3d66616c73657d7d",
+      "expect": {
+        "signedIn": false,
+        "account": {
+          "set": false
+        },
+        "sync": {
+          "set": false,
+          "available": false
+        },
+        "opds": {
+          "set": false,
+          "available": false
+        },
+        "catalog": {
+          "canWriteStatus": false,
+          "cachedDetail": false,
+          "canRefresh": false
+        }
+      }
+    }
+  ]
+}

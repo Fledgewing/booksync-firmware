@@ -1,0 +1,1 @@
+{["state"]={["signedIn"]=true,["owner"]="86d6519b9db67fc262d2b9eef74e39de0f54077e7841e4f1dd18cc2dc2ba8772",["account"]={["set"]=false},["sync"]={["set"]=true,["available"]=true,["origin"]="user"},["opds"]={["set"]=false,["available"]=false},["catalog"]={["canWriteStatus"]=false,["cachedDetail"]=true,["canRefresh"]=true}}}

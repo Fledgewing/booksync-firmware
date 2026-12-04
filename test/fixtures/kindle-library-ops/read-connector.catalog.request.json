@@ -1,0 +1,1 @@
+{"kind":"read","requests":[{"op":"connector.catalog","limit":12,"bytes":16384,"view":"books"}]}
