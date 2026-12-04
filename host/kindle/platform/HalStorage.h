@@ -92,6 +92,9 @@ class HalStorage {
   // Pins root inode/device. Reject symlink components and changed/detached roots.
   bool mount(const char* root);
   bool ready() const;
+  // Borrow an owned descriptor for a serialized POSIX transfer, preserving the
+  // mounted root instead of reopening its name through mutable ancestors.
+  int duplicateRoot() const;
   HalFile open(const char*, int flags = O_RDONLY);
   bool exists(const char*);
   bool remove(const char*);

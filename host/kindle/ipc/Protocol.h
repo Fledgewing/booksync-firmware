@@ -13,7 +13,18 @@ namespace booksync::ipc {
 constexpr size_t HeaderBytes = 72, MaxBody = 4096;
 constexpr uint16_t ProtocolVersion = 1;
 constexpr uint64_t Capabilities = 3;  // Local journal receipts + local status only.
-enum class Command : uint16_t { Hello = 1, Status = 2, Capture = 3 };
+enum class Command : uint16_t {
+  Hello = 1,
+  Status = 2,
+  Capture = 3,
+  SignIn = 16,
+  SignInStatus = 17,
+  Query = 18,
+  Detail = 19,
+  Download = 20,
+  DownloadStatus = 21,
+  CancelDownload = 22
+};
 enum class Result : uint32_t {
   Ok,
   Invalid,
@@ -45,6 +56,12 @@ std::vector<uint8_t> helloBody(const std::string& product, uint64_t capabilities
 class Endpoint {
  public:
   Endpoint(storage::PublishPaths paths, std::string product, uint64_t epoch, storage::JournalLimits limits = {});
+  using Dispatch = void (*)(void*, const Message&, Message&);
+  void extension(uint64_t capabilities, Dispatch dispatch, void* context) {
+    capabilities_ = (Capabilities & ~uint64_t{1}) | capabilities;
+    dispatch_ = dispatch;
+    context_ = context;
+  }
   bool recover();
   Message hello(const Message&) const;
   Message handle(const Message&);
@@ -54,6 +71,9 @@ class Endpoint {
   storage::LifecycleJournal journal_;
   std::string product_;
   uint64_t epoch_;
+  uint64_t capabilities_ = Capabilities;
+  Dispatch dispatch_ = nullptr;
+  void* context_ = nullptr;
   // Reused host worker scratch rather than a large stack frame per request.
   std::array<char, 3 * storage::LifecycleJournal::MaxIdentity + storage::LifecycleJournal::MaxPayload +
                        storage::LifecycleJournal::MaxCheckpoint>

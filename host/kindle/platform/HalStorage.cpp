@@ -262,7 +262,12 @@ size_t HalFile::position() const {
   const auto p = ::lseek(fd_, 0, SEEK_CUR);
   return p < 0 ? 0 : p;
 }
-bool HalFile::seekSet(size_t p) { return p <= INT64_MAX && ::lseek(fd_, p, SEEK_SET) >= 0; }
+bool HalFile::seekSet(size_t p) {
+  if constexpr (sizeof(size_t) >= sizeof(off_t)) {
+    if (p > static_cast<size_t>(INT64_MAX)) return false;
+  }
+  return ::lseek(fd_, static_cast<off_t>(p), SEEK_SET) >= 0;
+}
 bool HalFile::seekCur(int64_t p) { return ::lseek(fd_, p, SEEK_CUR) >= 0; }
 int HalFile::available() const {
   return static_cast<int>(std::min<size_t>(INT_MAX, fileSize() - std::min(fileSize(), position())));
@@ -328,6 +333,7 @@ HalFile HalFile::openNextFile() {
     return HalFile(fd, e->d_name, owner_);
   }
 }
+int HalStorage::duplicateRoot() const { return ready() ? ::fcntl(root_, F_DUPFD_CLOEXEC, 0) : -1; }
 HalStorage::~HalStorage() {
   if (root_ >= 0) ::close(root_);
 }

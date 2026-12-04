@@ -52,6 +52,8 @@ Refer to https://freeink.org/llms.txt for guidance.
 
 ## BookSync transport
 
+- Kindle POSIX builds require `_FILE_OFFSET_BITS=64`; the older `kindlepw2` libc needs `-lrt` for `clock_gettime` and `posix_memalign` instead of `aligned_alloc`. Keep these differences behind `BOOKSYNC_POSIX`.
+
 - BookSync's legacy sync TLS policy verifies ISRG roots plus a host-scoped trusted anchor. The generic CrossInk downloader's insecure setting is not that policy.
 - `tools/e2e/kit.py` captures `Admin`/`Device` default server addresses at import. Isolated fixtures must pass `base=` explicitly to both; changing `kit.SERVER` alone does not redirect their calls.
 

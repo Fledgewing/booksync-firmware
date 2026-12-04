@@ -15,6 +15,8 @@
 
 ### Added
 
+- Kindle host tooling gains a basic private-socket daemon for saved sync sign-in, catalog browsing/search, book details and verified EPUB downloads, with a device-bound encrypted vault and SOCKS5/TLS transport. Physical Kindle and KOReader UI integration remain pending.
+
 - Kindle foundation work now has a host-only POSIX storage port, durable local IPC receipts, fault tests, and a service portability audit. No Kindle device support or firmware behavior changes are introduced.
 
 - BookSync supports manual native server account sign-in, saved-session checking and refresh, expiry and retry through its Library adapter. Passwords are transient; sessions use the existing credential store. Back rejects late results. Phone approval awaits a supported issuer contract.

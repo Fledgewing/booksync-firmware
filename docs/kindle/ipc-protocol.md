@@ -1,5 +1,8 @@
 # Kindle foundation IPC v1 (host experiment)
 
+The receipt-only foundation below remains available. The optional basic daemon
+adds separately negotiated reader commands; see [daemon.md](daemon.md#ipc-additions).
+
 This specifies the implemented host codec and socket server. It is sufficient to
 implement a private Lua transport **under Library**; no UI module may open this
 socket or know a server route. It advertises local receipt/status capabilities

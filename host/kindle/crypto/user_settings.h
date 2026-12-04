@@ -1,0 +1,22 @@
+#pragma once
+// POSIX TLS 1.3 timer declaration (not supplied by the Arduino build config).
+#include <sys/time.h>
+#define WOLFSSL_NO_ASM
+#define NO_OLD_TLS
+#define NO_DH
+#define HAVE_ECC
+#define HAVE_AESGCM
+#define HAVE_HKDF
+#define HAVE_TLS_EXTENSIONS
+#define HAVE_SNI
+#define HAVE_SUPPORTED_CURVES
+#define WOLFSSL_TLS13
+#define WC_RSA_PSS
+#define WOLFSSL_SHA384
+#define WOLFSSL_SHA512
+#define WOLFSSL_SMALL_STACK
+#define SINGLE_THREADED
+#define NO_SESSION_CACHE
+#define WOLFSSL_IGNORE_FILE_WARN
+#define ECC_TIMING_RESISTANT
+#define WC_RSA_BLINDING

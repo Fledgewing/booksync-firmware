@@ -1,5 +1,63 @@
 # Foundation host validation — 2026-12-04
 
+## K3 daemon continuation
+
+Working-tree base: `e70f4ab8c`; same branch. Design and remaining integration gates
+are documented in [daemon.md](daemon.md). All network data below was synthetic;
+no device or real server was accessed. Nothing was downloaded.
+
+- **22/22 host CTest groups passed**: the original 18 groups plus vault, HTTP
+  faults, neutral second-backend IPC and actual daemon end-to-end groups.
+- Vault checks include round-trip, AAD mismatch, wrong hardware identity,
+  directory/file/seed permissions, four corruption positions (marker, nonce,
+  ciphertext, tag), interrupted-stage recovery and symlink-stage refusal.
+- **14 HTTP/TLS/SOCKS scenarios**: successful fixed/chunked bodies, same-origin
+  redirect, cross-origin refusal, redirect-loop bound, truncated body, valid resume,
+  invalid range, pre-cancel, mid-transfer cancel, TLS failure, untrusted CA,
+  hostname mismatch and proxy refusal. All origin DNS is delegated to the fixture
+  SOCKS proxy; no real hostname is resolved.
+- A second backend with a different credential kind/shape passes real Unix-socket
+  sign-in/status, query/pagination/search, detail, download/status, stale-key and
+  slow-transfer cancel tests. Busy queries are refused without losing selection.
+- The actual `booksyncd` passes synthetic SOCKS/TLS sign-in, browse/search, detail,
+  selected-file revalidation, sampled-digest-verified download, encrypted-storage
+  inspection and restart/stale-socket/vault restoration. This is not native UI or
+  ARM execution evidence.
+
+Both targets use local GCC 14.4.0 toolchains in an existing `ubuntu:24.04` image,
+`DOCKER_CONTEXT=colima`, `--pull=never`, disabled networking and static linking.
+Local emulator/compiler signal failures were retried with a bounded policy;
+ordinary compiler errors were corrected (POSIX timer declaration, 32-bit seek
+check, old-libc aligned allocation and librt linkage). Neither binary was run on
+ARM. The exact shared-manifest test identity was `0.12.1-0.test.1`.
+
+| Daemon target | Stripped bytes | ELF |
+|---|---:|---|
+| kindlehf | 693,624 | ARM EABI5, hard float, static, no interpreter |
+| kindlepw2 | 687,620 | ARM EABI5, soft float, static, no interpreter |
+
+Final shared-header change was followed by successful **three firmware builds +
+three measure.py gates**. Images, free slot reserve and linked static RAM match
+the existing foundation baseline exactly; reserve policy remains 131072 bytes.
+
+| Profile | Image bytes | Free app-slot bytes | Static RAM bytes | Reserve/RAM delta |
+|---|---:|---:|---:|---|
+| default | 6,346,336 | 207,264 | 100,092 | 0 / 0 |
+| x4-classic | 6,212,944 | 340,656 | 159,920 | 0 / 0 |
+| x4-pro | 6,356,048 | 197,552 | 163,616 | 0 / 0 |
+
+Pre-existing untracked reports were preserved. New raw local evidence remains
+outside the repository under `~/booksync-review/build/`, `k3-firmware/`, and
+redacted build/test logs in `~/booksync-review/`. Binaries and logs are not staged.
+No budget, reserve baseline, generated asset or submodule gitlink was changed.
+
+Progress push, durable resume/job recovery, KOReader Lua/native-open integration,
+suspend/network/orphan supervision, model-specific private mount/hardware identity
+approval and native RAM/ABI/Tailscale acceptance remain next work. No Kindle
+release support is claimed by host tests or a successful cross link.
+
+## Earlier receipt-only foundation validation
+
 Base: `8f09e6dbccdabfcf1bf4a8fbbe567542da372dce` (`origin/dev/0.12-device`).
 Branch: `kindle/0.13-foundation`. All data was synthetic. No device was accessed.
 No toolchain or package was downloaded; installed PlatformIO dependencies were

@@ -22,7 +22,10 @@ uint64_t get(const uint8_t* p, unsigned bytes) {
   for (unsigned i = 0; i < bytes; ++i) n |= uint64_t(p[i]) << (8 * i);
   return n;
 }
-bool allowed(Command c) { return c == Command::Hello || c == Command::Status || c == Command::Capture; }
+bool allowed(Command c) {
+  return c == Command::Hello || c == Command::Status || c == Command::Capture ||
+         (c >= Command::SignIn && c <= Command::CancelDownload);
+}
 bool nonzero(const std::array<uint8_t, 16>& token) {
   for (auto n : token)
     if (n) return true;
@@ -149,10 +152,10 @@ Message Endpoint::hello(const Message& in) const {
     return out;
   const auto n = get(b.data(), 2);
   if (!n || n > 64 || b.size() != 2 + n + 8 || n != product_.size() || memcmp(b.data() + 2, product_.data(), n) ||
-      (get(b.data() + 2 + n, 8) & ~Capabilities))
+      (get(b.data() + 2 + n, 8) & ~capabilities_))
     return out;
   out.result = Result::Ok;
-  out.body = helloBody(product_, Capabilities);
+  out.body = helloBody(product_, capabilities_);
   return out;
 }
 Message Endpoint::handle(const Message& in) {
@@ -169,6 +172,18 @@ Message Endpoint::handle(const Message& in) {
   }
   if (in.epoch != epoch_) {
     out.result = Result::StaleAccount;
+    return out;
+  }
+  if (in.command >= Command::SignIn) {
+    if (dispatch_ && !nonzero(in.token))
+      dispatch_(context_, in, out);
+    else
+      out.result = Result::Unavailable;
+    return out;
+  }
+  // Extended reader composition never persists arbitrary Capture payloads.
+  if (dispatch_ && in.command == Command::Capture) {
+    out.result = Result::Unavailable;
     return out;
   }
   if (in.command == Command::Status) {

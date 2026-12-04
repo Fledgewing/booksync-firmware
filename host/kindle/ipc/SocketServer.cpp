@@ -80,6 +80,13 @@ bool SocketServer::serveOnce(uint64_t deadline) {
   bool ok = false;
   if (::fcntl(fd, F_SETFD, FD_CLOEXEC) == 0 && trustedPeer(fd)) {
     Message request;
+    struct Erase {
+      Message& message;
+      ~Erase() {
+        volatile uint8_t* p = message.body.data();
+        for (size_t n = message.body.size(); n; --n) *p++ = 0;
+      }
+    } erase{request};
     if (receive(fd, request, deadline) && request.command == Command::Hello && !request.response) {
       auto reply = endpoint_.hello(request);
       if (send(fd, reply, deadline) && reply.result == Result::Ok && receive(fd, request, deadline) &&
