@@ -49,7 +49,9 @@ void publicationCheckpoint() {
 // The pinned native HAL has no volume-sync API. Flush its POSIX parent
 // directory explicitly; hardware always uses the HAL volume cache barrier.
 bool syncDirectory(const char* current) {
-#ifdef SIMULATOR
+#ifdef BOOKSYNC_POSIX
+  return Storage.syncParent(current);
+#elif defined(SIMULATOR)
   const char* root = std::getenv("CROSSPOINT_SIM_SD");
   if (!root || !*root) root = std::getenv("CROSSPOINT_EMU_SD");
   if (!root || !*root) root = "./fs_";
