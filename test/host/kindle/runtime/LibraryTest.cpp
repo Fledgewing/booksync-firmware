@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
 #include <unistd.h>
 #include <wolfssl/wolfcrypt/md5.h>
 
@@ -155,6 +156,73 @@ int main(int argc, char** argv) {
     return exchange(name.empty() ? "command-" + op : name,
                     "{\"kind\":\"command\",\"op\":\"" + op + "\",\"args\":" + args + "}");
   };
+  // Real Bridge/Tailnet/Value path against a protected synthetic local API.
+  // No daemon response is hand-authored here: only the upstream API is fake.
+  auto network = [&](std::string op, std::string name) {
+    return exchange(name, "{\"kind\":\"command\",\"owner\":\"device-local\",\"op\":\"" + op +
+                              "\",\"args\":{}}");
+  };
+  assert(network("network.pair", "network-pair-unavailable") == "{[\"error\"]=\"unavailable\"}");
+  assert(!mkdir((base + "/tailscale").c_str(), 0700));
+  auto controlPath = base + "/tailscale/tailscaled.sock";
+  int controlFd = socket(AF_UNIX, SOCK_STREAM, 0);
+  assert(controlFd >= 0);
+  sockaddr_un controlAddress{};
+  controlAddress.sun_family = AF_UNIX;
+  assert(controlPath.size() < sizeof(controlAddress.sun_path));
+  strcpy(controlAddress.sun_path, controlPath.c_str());
+  assert(!bind(controlFd, reinterpret_cast<sockaddr*>(&controlAddress), sizeof(controlAddress)));
+  assert(!chmod(controlPath.c_str(), 0600));
+  assert(!listen(controlFd, 4));
+  std::thread localApi([&] {
+    static constexpr const char* requests[] = {
+        "GET /localapi/v0/status?peers=false ", "POST /localapi/v0/start ", "PATCH /localapi/v0/prefs ",
+        "POST /localapi/v0/login-interactive ", "GET /localapi/v0/status?peers=false ",
+        "GET /localapi/v0/status?peers=false "};
+    for (unsigned i = 0; i < 6; ++i) {
+      int fd = accept(controlFd, nullptr, nullptr);
+      assert(fd >= 0);
+      std::string request;
+      char c;
+      while (request.size() < 4096 && request.find("\r\n\r\n") == request.npos) {
+        assert(::read(fd, &c, 1) == 1);
+        request += c;
+      }
+      assert(request.find(requests[i]) == 0);
+      auto marker = request.find("Content-Length: ");
+      assert(marker != request.npos);
+      auto count = std::stoul(request.substr(marker + 16));
+      std::string body(count, '\0');
+      for (size_t at = 0; at < count;) {
+        auto n = ::read(fd, body.data() + at, count - at);
+        assert(n > 0);
+        at += n;
+      }
+      std::string payload = "{}";
+      if (i == 0 || i == 4)
+        payload = R"({"BackendState":"NeedsLogin",
+"AuthURL":"https://login.tailscale.com/a/synthetic-fixture","TailscaleIPs":["SENSITIVE-FIXTURE"]})";
+      if (i == 5)
+        payload = R"({"BackendState":"Running",
+"AuthURL":"https://login.tailscale.com/a/synthetic-fixture","TailscaleIPs":["SENSITIVE-FIXTURE"]})";
+      auto reply = "HTTP/1.0 200 OK\r\nContent-Length: " + std::to_string(payload.size()) + "\r\n\r\n" + payload;
+      for (size_t at = 0; at < reply.size();) {
+        auto n = write(fd, reply.data() + at, reply.size() - at);
+        assert(n > 0);
+        at += n;
+      }
+      close(fd);
+    }
+  });
+  bridge->privateDirectory(base);
+  assert(network("network.status", "network-status-unpaired") == "{[\"state\"]=\"NeedsLogin\"}");
+  auto challenge = network("network.pair", "network-pair-challenge-synthetic");
+  assert(challenge.find("[\"login_url\"]=\"https://login.tailscale.com/a/synthetic-fixture\"") != challenge.npos);
+  assert(challenge.find("SENSITIVE-FIXTURE") == challenge.npos);
+  assert(network("network.status", "network-status-connected") == "{[\"state\"]=\"Running\"}");
+  localApi.join();
+  close(controlFd);
+  fs::remove(controlPath);
   auto quoted = [&](std::string_view value) {
     json.clear();
     auto n = json.text(value);

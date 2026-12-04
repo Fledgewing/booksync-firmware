@@ -1,5 +1,5 @@
 {
-  "contract_sha256": "0d1f1d6c2b6e46b5ac32c1e69343ec6771f4b0738ff12bf3fa35b6b5c8bc7903",
+  "contract_sha256": "1af75369f1738b808d419e04a2ee4620cbc0089b559da657ee1a61688870cc2c",
   "operations": [
     {
       "layer": "read",
@@ -890,6 +890,18 @@
       "layer": "JNI",
       "op": "takeIntentExtra",
       "phase": "N/A-on-Kindle"
+    }
+  ],
+  "extensions": [
+    {
+      "layer": "Kindle runtime",
+      "op": "network.status",
+      "phase": "BASIC"
+    },
+    {
+      "layer": "Kindle runtime",
+      "op": "network.pair",
+      "phase": "BASIC"
     }
   ]
 }

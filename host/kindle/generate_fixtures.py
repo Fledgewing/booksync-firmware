@@ -36,6 +36,10 @@ for line in contract_bytes.decode().splitlines():
     match = re.match(r'\| `([^`]+)` \| (BASIC|LATER|N/A-on-Kindle) \|', line)
     if match:
         inventory.append(dict(layer=section, op=match[1], phase=match[2]))
+extension_text = contract_bytes.decode().split('## Kindle private connection extension', 1)[1]
+extensions = [dict(layer='Kindle runtime', op=op, phase=phase)
+              for op, phase in re.findall(r'\| `([^`]+)` \| (BASIC) \|', extension_text)]
+assert {row['op'] for row in extensions} == {'network.status', 'network.pair'}
 assert len(inventory) == 178
 assert sum(row['phase'] == 'BASIC' for row in inventory) == 65
 args.out.mkdir(parents=True, exist_ok=True)
@@ -65,7 +69,7 @@ with tempfile.TemporaryDirectory(prefix='encoder-', dir=args.out.parent) as temp
     export = dict(schema=1, origin='daemon', product=args.product, contract_sha256=digest,
                   plugin_source_sha=head, cases=cases)
     (stage / 'library-ops.json').write_text(json.dumps(export, ensure_ascii=False, indent=2) + '\n')
-    (stage / 'inventory.json').write_text(json.dumps(dict(contract_sha256=digest, operations=inventory), indent=2) + '\n')
+    (stage / 'inventory.json').write_text(json.dumps(dict(contract_sha256=digest, operations=inventory, extensions=extensions), indent=2) + '\n')
     # Exercise the actual plugin adapter and its literal decoder, not a second
     # implementation of the production consumer.
     subprocess.run(['luajit', str(args.plugin_worktree / 'android/koreader/test/test_kindle_fixtures.lua'),

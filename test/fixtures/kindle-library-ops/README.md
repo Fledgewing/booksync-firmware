@@ -27,3 +27,16 @@ unsupported. Native device behavior is not inferred from a daemon fixture.
 
 `generated-files.json` lists files owned by generation. README.md is hand-written.
 All credentials, paths, identifiers and network values in cases are synthetic.
+
+The Kindle runtime extension adds two BASIC commands beyond the original audit;
+these are recorded separately in `inventory.json` as `extensions`. Four real
+Bridge/Tailnet encoder fixtures replace the plugin's hand-authored network cases:
+
+- `network-status-unpaired`: NeedsLogin, with challenge/private fields omitted.
+- `network-status-connected`: Running, with challenge/private fields omitted.
+- `network-pair-unavailable`: the local service is unavailable.
+- `network-pair-challenge-synthetic`: NeedsLogin with an explicitly synthetic
+  allowlisted challenge URL from a fake Unix local API, never a real login link.
+
+The request bodies, Lua literals and binary replies use these same basenames.
+The generator validates all four through the actual plugin fixture consumer.

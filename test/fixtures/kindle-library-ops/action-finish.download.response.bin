@@ -1,1 +1,1 @@
-{["local_path"]="/private/tmp/booksync-library-LUQsGt/book-d608a2f9764bbfab.epub"}
+{["local_path"]="/private/tmp/booksync-library-U2oVpj/book-d52313df5441e433.epub"}
