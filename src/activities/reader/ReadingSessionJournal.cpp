@@ -155,7 +155,7 @@ bool uploadPending(const Upload upload, void* context) {
       reader.close();
     }
     if (!loaded) {
-      LOG_ERR("SessionStats", "Retaining unreadable session %s", name);
+      LOG_ERR("SessionStats", "Retaining unreadable session; private path omitted");
       ok = false;
       continue;
     }
