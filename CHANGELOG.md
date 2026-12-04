@@ -30,6 +30,7 @@
 - Saved Wi-Fi joins allow the same 15-second association window as manual joins.
 
 - On PSRAM-equipped readers, Tailscale software packets and socket receive buffers preserve the internal RAM needed by Wi-Fi during Library refresh.
+- Recover firmware update headroom by storing native Inter UI glyph metrics losslessly, preserving every glyph and rendered pixel.
 
 - BookSync outlined and filled action labels share the heavier ink weight on every profile; compact pills, keyboard labels and plain Back actions retain readable label stems.
 
