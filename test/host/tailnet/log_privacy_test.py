@@ -2,7 +2,7 @@
 """Guard private request values at firmware log sinks, including multiline calls."""
 from pathlib import Path
 import re, sys
-pat=re.compile(r'\b(?:LOG_(?:ERR|INF|DBG)|TLOG[IEW]|ESP_LOG[EWIDV]|tailnet_log_emit|Serial\.(?:printf|println))\s*\(')
+pat=re.compile(r'\b(?:LOG_(?:ERR|INF|DBG)|TLOG[IEW]|ESP_LOG[EWIDV]|tailnet_log_emit|Serial\.(?:printf|println|print)|printf)\s*\(')
 strings=re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*[\s\S]*?\*/')
 def calls(s):
  masked=strings.sub(lambda m:' '*(len(m[0])),s)
@@ -12,7 +12,7 @@ def calls(s):
    level+=(masked[i]=='(')-(masked[i]==')');i+=1
   yield m.start(),i,s[m.start():i],masked[m.start():i]
 
-private = '\\b(?:\\w*(?:url|username|userkey|deviceid|device_id|readerid|reader_id|hostname|nodename|ssid)\\w*|url\\w*|hostname|nodename|ssid|IP_ARGS|addrStr|addr|passkey|responseBody|rawResponse|authResponse|preview|msg)\\b|redirect\\.host'
+private = '\\b(?:\\w*(?:url|username|userkey|deviceid|device_id|readerid|reader_id|hostname|nodename|ssid)\\w*|url\\w*|hostname|nodename|ssid|IP_ARGS|addrStr|addr|passkey|responseBody|rawResponse|authResponse|preview|msg|mac|efuseMac|macAddress)\\b|redirect\\.host'
 private = re.compile(private, re.I)
 
 def violations(source):
@@ -39,11 +39,6 @@ for folder in ('src', 'lib', 'tailnet/shim', 'freeink-sdk/libs'):
   count += len(list(calls(source)))
   failures += [str(path.relative_to(root)) + ': ' + call for call in violations(source)]
   storage_sinks = ('BookReadingStats.cpp','ReadingSessionJournal.cpp','InPlaceFileWrite.h','DownloadFileSwap.h','FilePublication.h','StatsStorage.cpp','GlobalReadingStats.cpp','StatsBackup.cpp','TwoSlotFile.h',
-                   'HalStorage.cpp','OwnedFileSwap.h','FsHelpers.cpp','PersistableStore.cpp','SDCardManager.cpp')
-  if path.name in storage_sinks:
-   failures += [str(path.relative_to(root)) + ': identity-bearing path at storage sink' for _,_,call,_ in calls(source)
-                if re.search(r'%[-+0-9.*]*s',call)]
-  storage_sinks = ('StatsStorage.cpp','GlobalReadingStats.cpp','StatsBackup.cpp','TwoSlotFile.h',
                    'HalStorage.cpp','OwnedFileSwap.h','FsHelpers.cpp','PersistableStore.cpp','SDCardManager.cpp')
   if path.name in storage_sinks:
    failures += [str(path.relative_to(root)) + ': identity-bearing path at storage sink' for _,_,call,_ in calls(source)
