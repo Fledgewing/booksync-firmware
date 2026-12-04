@@ -83,7 +83,7 @@ class SyncHttp final : public HttpPort {
     return beginRequest() ? observeRequest(port_.openBinary(login, path, maximum)) : stopped_;
   }
   bool requestStarted() const override { return started_; }
-  bool resourceFailure() const override { return port_.resourceFailure(); }
+  bool resourceFailure() const override { return stopped_ == LocalFailure && port_.resourceFailure(); }
   int read(char* out, size_t bytes) override { return port_.read(out, bytes); }
   int finish() override { return observe(port_.finish()); }
   void close() override { port_.close(); }

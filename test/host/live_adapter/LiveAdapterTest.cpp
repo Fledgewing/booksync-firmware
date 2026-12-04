@@ -482,3 +482,18 @@ TEST(SyncHttp, MemoryFailureAfterHandshakeIsLocalAndStopsTheRun) {
   EXPECT_EQ(session.open(login, "GET", "/synthetic", {}, 4096), SyncHttp::LocalFailure);
   EXPECT_EQ(upstream.calls, 1u); // The attempted request failed locally; no retry.
 }
+
+TEST(SyncHttp, ResourceEvidenceCannotLeakIntoTheNextRun) {
+  Http upstream;
+  upstream.status = 0;
+  upstream.exhausted = true;
+  SyncHttp session(upstream);
+  HttpLogin login;
+  EXPECT_EQ(session.openBinary(login, "/synthetic", 4096), 0);
+  EXPECT_TRUE(session.resourceFailure());
+  session.reset();
+  EXPECT_FALSE(session.resourceFailure());
+  upstream.status = 200;
+  EXPECT_EQ(session.openBinary(login, "/synthetic", 4096), 200);
+  EXPECT_FALSE(session.resourceFailure());
+}
