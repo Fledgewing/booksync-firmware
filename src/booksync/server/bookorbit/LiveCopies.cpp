@@ -24,7 +24,7 @@ uint64_t freeBytes(void*) {
 bool link(void*, const DownloadSpec& spec) {
   CopyWorkspace<MatchBindings> binding(storage::ScopeView{spec.server.data(), spec.account.data()},
                                                   copyAdmitted, nullptr);
-  auto scratch = makeAlignedByteBufferNoThrow(6000, CopyPool);
+  auto scratch = copyScratch();
   if (!binding || !scratch) {
     LOG_ERR("BSC", "Copy link workspace unavailable");
     return false;
@@ -119,13 +119,13 @@ bool LiveCopies::run(LiveAdapter& adapter, HttpPort& http, const HttpLogin& logi
   if (resumeOnly && !retained) return true;
   // ~19 KiB bounded cursor/row/evidence scratch exceeds the task stack;
   // allocated once per admitted copy pass and reused across all catalog rows.
-  HeapObject<CopyPass> pass;
-  if (!initCopyWorkspace(pass, adapter, http, login, request)) {
+  CopyWorkspace<CopyPass> pass(adapter, http, login, request);
+  if (!pass) {
     LOG_ERR("BSC", "Copy selection workspace unavailable");
     return false;
   }
-  HeapObject<Download> download;
-  if (!initCopyWorkspace(download, *pass)) {
+  CopyWorkspace<Download> download(*pass);
+  if (!download) {
     LOG_ERR("BSC", "Copy verifier workspace unavailable");
     return false;
   }
