@@ -28,6 +28,8 @@ int main() {
  assert(requests>=7);
  now=0; requests=0; handshakeAt=31000;
  assert(!bringUpTunnel(1,30000)); assert(now==30000);
+ now=12000; requests=0; handshakeAt=37000;
+ assert(!bringUpTunnel(1,30000)); assert(now==30000); // no new window after control/DNS
  now=0; requests=0; cancelAt=1000; permitted=true;
  assert(!bringUpTunnel(1,30000)); assert(now<=1000);
  now=0; requests=0; cancelAt=UINT32_MAX; permitted=true;
