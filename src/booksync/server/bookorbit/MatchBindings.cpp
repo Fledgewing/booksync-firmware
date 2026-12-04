@@ -11,6 +11,7 @@
 #include "booksync/reader/Capture.h"
 #include "booksync/reader/PreparedCapture.h"
 #include "booksync/storage/SourceAuthority.h"
+#include "booksync/storage/SourcePaths.h"
 namespace booksync::server {
 bool MatchBindings::route(std::string_view book) {
   storage::Revision digest;
@@ -29,7 +30,24 @@ bool MatchBindings::route(std::string_view book) {
   return Storage.exists("/.booksync") || Storage.mkdir("/.booksync");
 }
 bool MatchBindings::remember(const storage::JournalEntry& entry, char* scratch, size_t capacity) {
-  return (entry.acknowledged & 1) && storeReceipt(entry, scratch, capacity, "matched-source");
+  return (entry.acknowledged & 1) && storeReceipt(entry, scratch, capacity, "matched-source") && retainSource(entry);
+}
+bool MatchBindings::retainSource(const storage::JournalEntry& entry) {
+  auto& opened = workspace_.opened;
+  auto& matched = workspace_.matched;
+  if (entry.adapter != scope_.server || entry.owner != scope_.account ||
+      !reader::Capture::decodeOpen(entry.payload, opened) || !LifecycleMatch::decode(entry.checkpoint, matched) ||
+      !opened.bound || opened.binding.scope != scope_ || opened.binding.source != matched.source)
+    return false;
+  // Reusable opaque lookup only. Its full retained match/capture tuple is
+  // verified again by the read-only sweep; this never acknowledges a phase.
+  if (!sourcePaths_.set(scope_, matched.source, ".matched")) return false;
+  storage::LifecycleJournal source(sourcePaths_.paths(), {16384, 1});
+  if (source.recover() != storage::JournalResult::Ok) return false;
+  if (source.pending()) return true;
+  uint64_t id = 0;
+  return source.enqueue({0, scope_.server, scope_.account, "matched-source", entry.payload, entry.checkpoint}, id) ==
+         storage::JournalResult::Ok;
 }
 bool MatchBindings::storeReceipt(const storage::JournalEntry& entry, char* scratch, size_t capacity,
                                  std::string_view document) {
@@ -102,6 +120,7 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
     candidate_[opened.path.size()] = 0;
     storage::Revision actual;
     if (!probe->fingerprint(candidate_.data(), actual) || actual != matched.source.revision) continue;
+    if (!retainSource(entry)) return false;
     if (++candidates == 1) {
       selected = matched.source;
       if (file) *file = matched.bookFileId;

@@ -19,14 +19,17 @@ class Fixture : public Library {
   CatalogSources sources{};
   DownloadChoices choices{};
   DownloadStatus job{};
-  unsigned queries = 0, batches = 0, opens = 0, starts = 0, cancels = 0, connects = 0;
+  unsigned queries = 0, batches = 0, opens = 0, starts = 0, cancels = 0, connects = 0, syncs = 0;
   mutable unsigned reads = 0;
   Capabilities capabilities() const override { return {}; }
   Snapshot snapshot() const override {
     ++reads;
     return owner;
   }
-  CommandStatus submit(Intent) override { return CommandStatus::Accepted; }
+  CommandStatus submit(Intent intent) override {
+    if (intent == Intent::Sync) ++syncs;
+    return CommandStatus::Accepted;
+  }
   CatalogSummary catalogSummary() const override {
     ++reads;
     return summary;
@@ -1028,4 +1031,49 @@ TEST(CatalogCollectionEntry, SavedListPassesExactOpaqueKeyToItsOwnBookQuery) {
   EXPECT_EQ(library.batches, 0u);
   EXPECT_EQ(library.listQueries, 1u);
   EXPECT_EQ(library.requestedList, key);
+}
+
+TEST(CatalogSurface, FailedServerExposesAnExplicitSyncRetryWithoutChangingSavedNavigation) {
+  for (auto issue : {SyncIssue::Unreachable, SyncIssue::ServerBusy}) {
+    Fixture f;
+    f.summary.syncIssue = issue;
+    CatalogSurface ui(f);
+    ui.enterCatalog();
+    ASSERT_EQ(ui.catalogControls(), 15);
+    EXPECT_EQ(f.syncs, 0);
+    ui.selectCatalogControl(14);
+    EXPECT_EQ(ui.activateCatalog(), CommandStatus::Accepted);
+    EXPECT_EQ(f.syncs, 1);
+    EXPECT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Dashboard);
+  }
+}
+
+TEST(CatalogSurface, AChangedFailureRepaintsOnceEvenWithoutANewCatalogGeneration) {
+  Fixture f;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.pollCatalog();
+  f.summary.syncIssue = SyncIssue::Unreachable;
+  EXPECT_TRUE(ui.pollCatalog());
+  EXPECT_EQ(ui.catalogSummaryValue().syncIssue, SyncIssue::Unreachable);
+  for (unsigned tick = 0; tick < 200; ++tick) EXPECT_FALSE(ui.pollCatalog());
+  f.summary.syncIssue = SyncIssue::ServerBusy;
+  EXPECT_TRUE(ui.pollCatalog());
+  for (unsigned tick = 0; tick < 200; ++tick) EXPECT_FALSE(ui.pollCatalog());
+  EXPECT_EQ(f.syncs, 0);
+}
+
+TEST(CatalogSurface, FailureAgeChangesOnceAndUnknownDoesNotInventAClock) {
+  Fixture library;
+  CatalogSurface ui(library);
+  ui.enterCatalog();
+  ui.pollCatalog();
+  library.summary.syncIssue = SyncIssue::Unreachable;
+  library.summary.checkedAgeMinutes = UINT32_MAX;
+  EXPECT_TRUE(ui.pollCatalog());
+  EXPECT_EQ(ui.catalogSummaryValue().checkedAgeMinutes, UINT32_MAX);
+  library.summary.checkedAgeMinutes = 360;
+  EXPECT_TRUE(ui.pollCatalog());
+  EXPECT_EQ(ui.catalogSummaryValue().checkedAgeMinutes, 360u);
+  for (unsigned i = 0; i < 400; ++i) EXPECT_FALSE(ui.pollCatalog());
 }

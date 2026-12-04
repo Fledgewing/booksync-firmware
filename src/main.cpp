@@ -123,6 +123,7 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "activities/settings/FontDownloadActivity.h"
 #include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
+#include "booksync/reader/Completion.h"
 #include "booksync/system/Bootstrap.h"
 #include "booksync/system/LibrarySync.h"
 #include "booksync/system/SavedChangesRuntime.h"
@@ -1737,6 +1738,7 @@ void setup() {
     activityManager.goToFullScreenMessage(StrId::STR_SD_START_ERROR, description);
     return;
   }
+  if (!booksync::reader::recoverCompletion()) LOG_ERR("MAIN", "Completion recovery remains pending");
   booksync::prepareDustCaptureBoot();
   booksync::prepareUpgradeDetection();
   if (!FilePublication::recoverAtBoot()) LOG_ERR("MAIN", "Interrupted SD transfer needs recovery");

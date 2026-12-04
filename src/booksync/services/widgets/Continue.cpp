@@ -57,13 +57,15 @@ void projectContinue(bool available, PersonalState state, const PersonalCard& ca
   out.progressKnown = card.progress.known;
   out.progressPercent =
       card.progress.known ? static_cast<uint8_t>(card.progress.value < 100 ? card.progress.value : 100) : 0;
-  if (!out.progressKnown && nativePosition) projectContinuePosition(*nativePosition, out);
+  if (nativePosition && (nativePosition->progressKnown || !out.progressKnown))
+    projectContinuePosition(*nativePosition, out);
 }
 void projectContinuePosition(const BookRow& book, ContinueValues& out) {
-  out.progressKnown = out.state == ContinueState::Ready && book.readingKnown && book.pages;
+  out.progressKnown = out.state == ContinueState::Ready && (book.progressKnown || (book.readingKnown && book.pages));
   out.progressPercent =
-      out.progressKnown
-          ? static_cast<uint8_t>(uint64_t(book.page < book.pages ? book.page : book.pages) * 100 / book.pages)
-          : 0;
+      !out.progressKnown ? 0
+      : book.progressKnown
+          ? book.progressPercent
+          : static_cast<uint8_t>(uint64_t(book.page < book.pages ? book.page : book.pages) * 100 / book.pages);
 }
 }  // namespace booksync

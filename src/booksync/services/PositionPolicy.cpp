@@ -9,6 +9,15 @@
 #include <limits>
 
 namespace booksync {
+bool PositionPolicy::newerDisplay(const storage::PositionRecord& record, uint64_t localAt, bool localKnown) {
+  const auto& remote = record.remote;
+  if (!remote.present || !remote.percentagePresent || !std::isfinite(remote.percentage) || remote.percentage < 0 ||
+      remote.percentage > 1 || remote.redated)
+    return false;
+  if (record.overridePlace.present && remote.at <= record.overridePlace.at) return false;
+  if (record.marker.present && remote.at <= record.marker.at) return false;
+  return !localKnown || (localAt && remote.at > localAt);
+}
 PositionDecision PositionPolicy::decide(const PositionInput& i) {
   const bool moved = i.marker && i.remote && i.remoteAt != i.marker->at && !i.redated;
   const bool dropped = i.overrideAt && moved && i.remoteAt > *i.overrideAt;

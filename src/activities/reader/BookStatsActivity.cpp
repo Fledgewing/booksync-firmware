@@ -7,6 +7,7 @@
 #include "FilenameFontSystem.h"
 #include "MappedInputManager.h"
 #include "activities/util/ConfirmationActivity.h"
+#include "booksync/reader/Completion.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "sync/BookSyncFile.h"
@@ -97,6 +98,9 @@ void BookStatsActivity::saveStats() {
     return;
   }
 
+  if (stats.isCompleted != savedCompleted &&
+      !booksync::reader::setCompleted(bookCachePath, stats, globalStats, stats.isCompleted, true))
+    return;
   if (!stats.save(bookCachePath)) {
     LOG_ERR("BookStats", "Could not save book stats");
     return;
@@ -166,15 +170,12 @@ void BookStatsActivity::applyCompletedState(const bool completed) {
 
   stats.isCompleted = completed;
   if (completed) {
-    globalStats.completedBooks++;
     if (!stats.finishedDateManual && !stats.finishedDate.isValid()) {
       ReadingStatsDateTime now;
       if (getCurrentLocalReadingStatsDateTime(now)) {
         stats.finishedDate = now.date;
       }
     }
-  } else if (globalStats.completedBooks > 0) {
-    globalStats.completedBooks--;
   }
 }
 

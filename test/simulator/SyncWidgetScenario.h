@@ -43,6 +43,11 @@ class Fixture final : public Library {
     return sync;
   }
   AccountView accountView() const override { return account; }
+  ClockStatus clockStatus() const override {
+    if (sync.issue == SyncIssue::Unreachable || sync.issue == SyncIssue::ServerBusy || sync.issue == SyncIssue::ConnectingTunnel)
+      return {ClockEvidence::Synchronized, 1795789920, 0, {2026, 11, 27, 5, 14, 32, 0}};
+    return {};
+  }
   bool requestBatch(WindowBatchRequest batch) override {
     ++batches;
     ++publication.publication;
@@ -81,9 +86,11 @@ class Fixture final : public Library {
     page.widgets[page.count - 1] = {WidgetKind::Browse, WindowSource::OnDevice, 0, 1, 2, 1};
     static constexpr TimeCardState states[] = {
         TimeCardState::Ready,       TimeCardState::Empty, TimeCardState::NotSaved,    TimeCardState::Off,
-        TimeCardState::Unsupported, TimeCardState::Ready, TimeCardState::Unavailable, TimeCardState::Ready};
+        TimeCardState::Unsupported, TimeCardState::Ready, TimeCardState::Unavailable, TimeCardState::Ready,
+        TimeCardState::Ready,       TimeCardState::Ready, TimeCardState::Ready};
     const ClockStatus clock{ClockEvidence::Synchronized, 1795789920, 0, {2026, 11, 27, 5, 14, 32, 0}};
-    const TimeProjection options{states[sceneIndex], sceneIndex == 7 ? 2u : 0u, true, sceneIndex == 7};
+    const TimeProjection options{sceneIndex == 1 && std::getenv("BOOKSYNC_TUNNEL_WIDGET")
+                                     ? TimeCardState::Ready : states[sceneIndex], sceneIndex == 7 ? 2u : 0u, true, sceneIndex == 7};
     SyncInput input;
     input.account.available = input.account.signedIn = input.account.syncSupported = input.account.syncReady = true;
     input.account.selectedService = 1;
@@ -92,10 +99,20 @@ class Fixture final : public Library {
     input.checkKnown = true;
     input.lastCheckUtc = 1795768320;
     input.clock = clock;
-    if (sceneIndex == 1) input.checkKnown = false;
+    if (sceneIndex == 1) {
+      input.checkKnown = false;
+      if (std::getenv("BOOKSYNC_TUNNEL_WIDGET")) input.issue = SyncIssue::ConnectingTunnel;
+    }
     if (sceneIndex == 2) input = {};
+    if (sceneIndex == 8) input.signInRequired = true;
+    if (sceneIndex == 9) input.issue = SyncIssue::Unreachable;
+    if (sceneIndex == 10) input.issue = SyncIssue::ServerBusy;
     account = input.account;
     projectSyncWidget(input, options, sync);
+    if (sceneIndex == 1 && std::getenv("BOOKSYNC_TUNNEL_WIDGET")) {
+      if (sync.issue != SyncIssue::ConnectingTunnel || sync.canSync) std::_Exit(12);
+      LOG_INF("BST", "BookSync tunnel widget projection PASS");
+    }
     if (sceneIndex == 5) ++sync.status.bytes;
     batches = reads = syncReads = commands = 0;
   }
@@ -131,8 +148,9 @@ inline bool tick() {
       std::_Exit(3);
     }
     std::filesystem::create_directories(output);
-    static constexpr const char* names[] = {"known",       "empty",    "not-saved",   "off",
-                                            "unsupported", "oversize", "unavailable", "stale"};
+    static constexpr const char* names[] = {"known",       "empty",       "not-saved",   "off",
+                                            "unsupported", "oversize",    "unavailable", "stale",
+                                            "sign-in",     "unreachable", "server-busy"};
     const auto path =
         std::filesystem::path(output) / (std::string(fixture.page.textOnly ? "x3-off" : names[scene]) + ".pgm");
     FILE* image = std::fopen(path.c_str(), "wb");
@@ -143,7 +161,7 @@ inline bool tick() {
     std::fclose(image);
   }
   frame = 0;
-  if (++scene == 8 || fixture.page.textOnly) {
+  if (++scene == 11 || fixture.page.textOnly) {
     LOG_INF("BST", "BookSync Sync widget PASS: scenes=%u host=%u projection-alloc=0 paint-queries=0", scene,
             unsigned(sizeof(WidgetHost)));
     std::fflush(nullptr);

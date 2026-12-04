@@ -1,5 +1,8 @@
 add_executable(BookSyncLiveAdapterTest LiveAdapterTest.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/LiveAdapter.cpp
+  ${REPO_ROOT}/src/booksync/server/bookorbit/AuthRejection.cpp
+  ${REPO_ROOT}/src/booksync/storage/SourceFile.cpp
+  ${REPO_ROOT}/src/booksync/storage/Identity.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/AchievementSummary.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/AchievementCache.cpp
   ${REPO_ROOT}/src/booksync/storage/FilePublish.cpp
@@ -28,6 +31,7 @@ target_include_directories(BookSyncHttpTest PRIVATE ../file_publish/stubs
   ${REPO_ROOT}/freeink-sdk/libs/network/SecureNet/test/host/stubs
   ${REPO_ROOT}/freeink-sdk/libs/network/SecureNet/include
   ${REPO_ROOT}/src ${REPO_ROOT}/tailnet/shim ${REPO_ROOT}/lib/Memory)
+target_compile_definitions(BookSyncHttpTest PRIVATE FREEINK_NET_RESOURCE_EVIDENCE)
 target_link_libraries(BookSyncHttpTest PRIVATE GTest::gtest_main)
 gtest_discover_tests(BookSyncHttpTest)
 
@@ -37,3 +41,5 @@ target_include_directories(BookSyncHttpTest BEFORE PRIVATE ${REPO_ROOT}/lib/Memo
 
 find_package(OpenSSL REQUIRED)
 target_link_libraries(BookSyncHttpTest PRIVATE OpenSSL::Crypto)
+
+add_test(NAME BookSyncCopyErrorPolicy COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/copy_error_test.py)

@@ -14,6 +14,7 @@
 unsigned insecureCalls = 0;
 unsigned memoryReads = 0;
 bool lowAfterTrust = false;
+bool failBulkRead = false;
 const char* observedRoots = nullptr;
 std::string observedRootBytes;
 namespace freeink {
@@ -29,7 +30,14 @@ size_t SecureClient::write(uint8_t b) { return _transport.write(b); }
 size_t SecureClient::write(const uint8_t* p, size_t n) { return _transport.write(p, n); }
 int SecureClient::available() { return _transport.available(); }
 int SecureClient::read() { return _transport.read(); }
-int SecureClient::read(uint8_t* p, size_t n) { return _transport.read(p, n); }
+int SecureClient::read(uint8_t* p, size_t n) {
+  if (failBulkRead) {
+    _resourceFailure = true;
+    _transport.stop();
+    return -1;
+  }
+  return _transport.read(p, n);
+}
 int SecureClient::peek() { return _transport.peek(); }
 void SecureClient::flush() {}
 void SecureClient::stop() { _transport.stop(); }
@@ -61,6 +69,7 @@ class HttpTest : public testing::Test {
     insecureCalls = 0;
     memoryReads = 0;
     lowAfterTrust = false;
+    failBulkRead = false;
     observedRoots = nullptr;
     observedRootBytes.clear();
     card = {};
@@ -359,4 +368,18 @@ TEST_F(HttpTest, BinaryIncompleteAndReadingRevocationNeverPublishASpoolCursor) {
   EXPECT_EQ(http.openBinary(login, "/copy", 1024), 0);
   EXPECT_EQ(FakeNet::requests().size(), requests);
   networkAdmission().setReading(false);
+}
+
+TEST_F(HttpTest, BulkResourceFailureAfterTlsHandshakeIsNeverUnreachable) {
+  strcpy(login.origin.data(), "https://synthetic");
+  response("complete");
+  failBulkRead = true;
+  SyncHttp session(http);
+  EXPECT_EQ(session.openBinary(login, "/catalog", 1024), 0);
+  EXPECT_TRUE(http.requestStarted());
+  EXPECT_TRUE(http.resourceFailure());
+  EXPECT_EQ(session.stopped(), SyncHttp::LocalFailure);
+  EXPECT_FALSE(session.sessionPermitted());
+  EXPECT_EQ(FakeNet::requests().size(), 1u);
+  EXPECT_EQ(card.handles, 0);
 }

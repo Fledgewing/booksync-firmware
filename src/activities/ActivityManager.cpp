@@ -547,6 +547,47 @@ void ActivityManager::renderTaskLoop() {
 void ActivityManager::loop() {
   booksync::publishRuntimeClock();
   booksync::networkAdmissionTick();
+  static constexpr MappedInputManager::Button buttons[] = {
+      MappedInputManager::Button::Back, MappedInputManager::Button::Confirm, MappedInputManager::Button::Up,
+      MappedInputManager::Button::Down, MappedInputManager::Button::Left,    MappedInputManager::Button::Right};
+  // Replayed releases belong to this dispatch only, including early returns.
+  // Preserve releases injected by other input routing in the same frame.
+  struct ReplayedInput {
+    const MappedInputManager& input;
+    const MappedInputManager::Button* buttons;
+    uint8_t mask = 0;
+    ~ReplayedInput() {
+      for (uint8_t i = 0; i < 6; ++i)
+        if (mask & uint8_t(1u << i)) input.clearInjectedRelease(buttons[i]);
+    }
+  } replayed{mappedInput, buttons};
+  if (networkInputOwner && (currentActivity.get() != networkInputOwner || pendingAction != PendingAction::None)) {
+    networkInputOwner = nullptr;
+    networkInputReleases = 0;
+  }
+  if (!booksync::networkDisplayReady()) {
+    if (currentActivity && pendingAction == PendingAction::None) {
+      for (uint8_t i = 0; i < sizeof(buttons) / sizeof(buttons[0]); ++i) {
+        if (!mappedInput.wasReleased(buttons[i])) continue;
+        networkInputOwner = currentActivity.get();
+        networkInputReleases |= uint8_t(1u << i);
+      }
+    }
+    if (networkInputOwner) {
+      // Do not dispatch into a screen whose paint/storage is leased to I/O.
+      // Revoke its worker now; normal polling retains every live token/stack.
+      booksync::networkAdmission().finish();
+      return;
+    }
+  } else if (networkInputOwner) {
+    for (uint8_t i = 0; i < sizeof(buttons) / sizeof(buttons[0]); ++i) {
+      if (!(networkInputReleases & uint8_t(1u << i))) continue;
+      if (!mappedInput.hasInjectedRelease(buttons[i])) replayed.mask |= uint8_t(1u << i);
+      mappedInput.injectRelease(buttons[i]);
+    }
+    networkInputOwner = nullptr;
+    networkInputReleases = 0;
+  }
   if (currentActivity && currentActivity->requiresExclusiveStorageLoop()) {
     currentActivity->loop();
     // USB Drive normally restarts the device rather than replacing itself. The

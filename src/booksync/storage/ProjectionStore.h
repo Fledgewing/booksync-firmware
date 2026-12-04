@@ -24,6 +24,7 @@ class ProjectionStore {
   bool read(BookKey key, CatalogRow& row);
   ~ProjectionStore() { cancel(); }
   Index& index() { return index_; }
+  ScopeView scope() const { return {server_.data(), account_.data()}; }
   bool exactStatus() const { return exactStatus_; }
 
  private:

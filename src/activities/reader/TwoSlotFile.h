@@ -51,12 +51,12 @@ inline SlotRead readSlot(const char* tag, const char* path, size_t payloadSize, 
   const int n = file.read(buf, want);
   file.close();
   if (n < 0 || static_cast<size_t>(n) != want) {
-    LOG_ERR(tag, "Short read of %s", path);
+    LOG_ERR(tag, "Short read of");
     return result;
   }
   if (fileSize == payloadSize + TRAILER_BYTES) {
     if (progress_record::readU32(buf + payloadSize + 4) != progress_record::crc32(buf, payloadSize + 4)) {
-      LOG_ERR(tag, "%s failed its CRC; using the other slot", path);
+      LOG_ERR(tag, "Storage operation failed");
       return result;
     }
     result.slot.kind = progress_record::SlotKind::Versioned;

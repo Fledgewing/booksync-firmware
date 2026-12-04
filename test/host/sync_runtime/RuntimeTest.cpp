@@ -124,3 +124,128 @@ TEST_F(Fixture, ReadingOrRevocationCancelsOnlyOnceAndNeverStartsASecondWriter) {
   runtime.tick(state);
   EXPECT_EQ(starts, 1);
 }
+
+TEST_F(Fixture, UnauthorizedStopsAutomaticManualAndWifiRetriesUntilNewLoginEpoch) {
+  runtime.tick(state);
+  completion = SyncCompletion::SignInRequired;
+  runtime.tick(state);
+  EXPECT_FALSE(runtime.request(state.owner));
+  state.now += SyncRuntime::PeriodMs;
+  state.wifi = true;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 1);
+  ++state.owner.epoch;
+  completion = SyncCompletion::Pending;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 2);
+}
+TEST_F(Fixture, RateLimitBacksOffAcrossWrapAndCannotBeBypassedByManualOrWifi) {
+  state.now = UINT32_MAX - 200;
+  runtime.tick(state);
+  completion = SyncCompletion::RateLimited;
+  runtime.tick(state);
+  EXPECT_TRUE(runtime.request(state.owner));
+  state.wifi = true;
+  completion = SyncCompletion::Pending;
+  state.now += SyncRuntime::BackoffMs - 1;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 1);
+  ++state.now;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 2);
+  completion = SyncCompletion::RateLimited;
+  runtime.tick(state);
+  state.now += SyncRuntime::BackoffMs - 1;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 2);
+}
+TEST_F(Fixture, OldAccountUnauthorizedResultDoesNotBlockNewAccount) {
+  runtime.tick(state);
+  ++state.owner.epoch;
+  completion = SyncCompletion::SignInRequired;
+  runtime.tick(state);
+  completion = SyncCompletion::Pending;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 2);
+}
+
+TEST_F(Fixture, ChangingSelectionCannotResetAuthenticationFailureOrThrottle) {
+  for (const auto failure : {SyncCompletion::SignInRequired, SyncCompletion::RateLimited}) {
+    SyncRuntime isolated{{this, start, cancel, poll}};
+    starts = 0;
+    state.selected = true;
+    isolated.tick(state);
+    completion = failure;
+    isolated.tick(state);
+    state.selected = false;
+    isolated.tick(state);
+    state.selected = true;
+    isolated.tick(state);
+    EXPECT_EQ(starts, 1);
+    EXPECT_EQ(isolated.request(state.owner), failure != SyncCompletion::SignInRequired);
+    isolated.tick(state);
+    EXPECT_EQ(starts, 1);
+    completion = SyncCompletion::Pending;
+  }
+}
+TEST_F(Fixture, ReadingCancellationCannotHideAConfirmedAuthFailureOrThrottle) {
+  for (const auto failure : {SyncCompletion::SignInRequired, SyncCompletion::RateLimited}) {
+    SyncRuntime isolated{{this, start, cancel, poll}};
+    starts = 0;
+    state.reading = false;
+    isolated.tick(state);
+    state.reading = true;
+    completion = failure;
+    isolated.tick(state);
+    state.reading = false;
+    completion = SyncCompletion::Pending;
+    isolated.tick(state);
+    EXPECT_EQ(starts, 1);
+    EXPECT_EQ(isolated.request(state.owner), failure != SyncCompletion::SignInRequired);
+    isolated.tick(state);
+    EXPECT_EQ(starts, 1);
+  }
+}
+
+TEST_F(Fixture, FailureRequiresExplicitRetryDespitePeriodicOrWifiTriggers) {
+  runtime.tick(state);
+  unsigned expected = 1;
+  for (auto failure : {SyncCompletion::Unreachable, SyncCompletion::ServerBusy}) {
+    completion = failure;
+    runtime.tick(state);
+    completion = SyncCompletion::Pending;
+    for (unsigned i = 0; i < 25; ++i) {
+      state.now += SyncRuntime::PeriodMs;
+      state.wifi = !state.wifi;
+      runtime.tick(state);
+    }
+    EXPECT_EQ(starts, expected);
+    EXPECT_TRUE(runtime.request(state.owner));
+    runtime.tick(state);
+    EXPECT_EQ(starts, ++expected);
+  }
+}
+TEST_F(Fixture, LocalDeferralKeepsTheExistingPeriodicSchedule) {
+  runtime.tick(state);
+  completion = SyncCompletion::Unavailable;
+  runtime.tick(state);
+  completion = SyncCompletion::Pending;
+  state.now += SyncRuntime::PeriodMs;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 2);
+}
+
+TEST_F(Fixture, SixMinuteWorkerWaitKeepsMainLoopAndReadingCancellationLive) {
+  runtime.tick(state);
+  for (unsigned i = 0; i < 3600; ++i) {
+    state.now += 100;
+    if (i == 1) state.reading = true;
+    runtime.tick(state);
+    EXPECT_TRUE(runtime.running());
+  }
+  EXPECT_EQ(starts, 1);
+  EXPECT_EQ(cancels, 1);
+  completion = SyncCompletion::Unavailable;
+  runtime.tick(state);
+  EXPECT_FALSE(runtime.running());
+}

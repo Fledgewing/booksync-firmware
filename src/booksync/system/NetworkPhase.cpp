@@ -62,6 +62,13 @@ Admission& networkAdmission() {
   return admission;
 }
 void setNetworkReading(bool reading) { networkAdmission().setReading(reading); }
+bool networkTunnelConnecting() {
+#ifdef SIMULATOR
+  return false;
+#else
+  return tailnet_session_connecting();
+#endif
+}
 bool networkDisplayReady() { return networkAdmission().displayReady(); }
 void networkAdmissionTick() {
   pollNetworkWorker();

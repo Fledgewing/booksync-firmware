@@ -176,8 +176,9 @@ class HomeSettingsActivity final : public Activity {
       }
       if (activate) {
         if (focus >= 2) {
-          const auto scene = focus == 4 ? SavedChangesScene::ResetConfirm
-                             : focus == 3 ? SavedChangesScene::Downgrade : SavedChangesScene::Status;
+          const auto scene = focus == 4   ? SavedChangesScene::ResetConfirm
+                             : focus == 3 ? SavedChangesScene::Downgrade
+                                          : SavedChangesScene::Status;
           showSavedChanges(renderer, mappedInput, homeLibrary(), scene);
         } else if (focus == 1)
           selectRemindersEntry();
@@ -203,7 +204,11 @@ class HomeSettingsActivity final : public Activity {
     const int top = header.y + header.height + line + 32;
     for (unsigned i = 0; i < 5; ++i) {
       renderer.drawRect(safe.x + 24, top + i * 56, safe.width - 48, line + 18, focus == i ? 3 : 1);
-      const char* label = i == 0 ? tr(STR_HOME_WIDGETS) : i == 1 ? tr(STR_REMINDERS) : i == 2 ? tr(STR_SAVED_CHANGES) : i == 3 ? tr(STR_SAVED_DOWNGRADE) : tr(STR_SAVED_RESET);
+      const char* label = i == 0   ? tr(STR_HOME_WIDGETS)
+                          : i == 1 ? tr(STR_REMINDERS)
+                          : i == 2 ? tr(STR_SAVED_CHANGES)
+                          : i == 3 ? tr(STR_SAVED_DOWNGRADE)
+                                   : tr(STR_SAVED_RESET);
       if constexpr (CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
         char numbered[96]{};
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
@@ -995,7 +1000,9 @@ class ShellActivity final : public Activity {
               value->issue == SyncIssue::ClockUnknown ? tr(STR_HOME_SYNC_TIME_UNKNOWN) : tr(STR_HOME_SYNC_LAST_CHECK);
           break;
         case widgets::SyncLine::Action:
-          text = tr(STR_HOME_SYNC_NOW);
+          text = value->issue == SyncIssue::Unreachable || value->issue == SyncIssue::ServerBusy
+                     ? tr(STR_RETRY)
+                     : tr(STR_HOME_SYNC_NOW);
           font = UI_10_FONT_ID;
           break;
         case widgets::SyncLine::Stale:
@@ -1006,11 +1013,15 @@ class ShellActivity final : public Activity {
           text = tr(STR_RETRY);
           break;
         default:
-          text = state == TimeCardState::Off           ? tr(STR_HOME_SOURCE_OFF)
-                 : state == TimeCardState::Unsupported ? tr(STR_HOME_SYNC_UNSUPPORTED)
-                 : state == TimeCardState::Empty       ? tr(STR_HOME_SYNC_EMPTY)
-                 : state == TimeCardState::NotSaved    ? tr(STR_HOME_SYNC_NOT_CONNECTED)
-                                                       : tr(STR_HOME_WIDGET_DATA_ERROR);
+          text = value->issue == SyncIssue::ConnectingTunnel ? tr(STR_SYNC_TUNNEL_CONNECTING)
+                 : value->issue == SyncIssue::Unreachable ? tr(STR_SYNC_CANNOT_REACH_SERVER)
+                 : value->issue == SyncIssue::ServerBusy     ? tr(STR_SYNC_SERVER_NOT_READY)
+                 : value->issue == SyncIssue::SignInRequired ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
+                 : state == TimeCardState::Off               ? tr(STR_HOME_SOURCE_OFF)
+                 : state == TimeCardState::Unsupported       ? tr(STR_HOME_SYNC_UNSUPPORTED)
+                 : state == TimeCardState::Empty             ? tr(STR_HOME_SYNC_EMPTY)
+                 : state == TimeCardState::NotSaved          ? tr(STR_HOME_SYNC_NOT_CONNECTED)
+                                                             : tr(STR_HOME_WIDGET_DATA_ERROR);
           break;
       }
       if (mark.line == widgets::SyncLine::State) {
@@ -1037,6 +1048,13 @@ class ShellActivity final : public Activity {
           const auto* second = caption + split + 1;
           paintTimeText(rect, {c.x, c.y + 20, c.width, 20}, second, SMALL_FONT_ID, 224);
         }
+        continue;
+      }
+      if (mark.line == widgets::SyncLine::Action &&
+          (value->issue == SyncIssue::Unreachable || value->issue == SyncIssue::ServerBusy)) {
+        const auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), false);
+        BookSyncPresentation::text(renderer, f, Rect{rect.x + c.x, rect.y + c.y, c.width, c.height}, text,
+                                   BookSyncPresentation::Type::WidgetAction);
         continue;
       }
       if (mark.line == widgets::SyncLine::Age && value->ageKnown && value->ageSeconds >= 60) {
@@ -1771,9 +1789,11 @@ class ShellActivity final : public Activity {
         continue;
       }
       if (command.kind == widgets::Drawing::Title || command.kind == widgets::Drawing::SerifTitle) {
-        const int face = command.kind == widgets::Drawing::SerifTitle ? BITTER_10_FONT_ID
-                         : command.bold                               ? (command.scale ? UI_10_FONT_ID : BookSyncPresentation::font(BookSyncPresentation::Type::WidgetTitle))
-                                                                      : SMALL_FONT_ID;
+        const int face =
+            command.kind == widgets::Drawing::SerifTitle ? BITTER_10_FONT_ID
+            : command.bold
+                ? (command.scale ? UI_10_FONT_ID : BookSyncPresentation::font(BookSyncPresentation::Type::WidgetTitle))
+                : SMALL_FONT_ID;
         if (command.scale)
           paintWidgetText(x, y, b.w, b.h, command.caption, black, face, command.scale, command.bold);
         else {
@@ -2009,7 +2029,8 @@ class ShellActivity final : public Activity {
       if (command.label == widgets::Label::Reading || command.label == widgets::Label::Resume || headerLink) {
         namespace kit = BookSyncPresentation;
         const auto role = command.label == widgets::Label::Reading ? kit::Type::WidgetEyebrow : kit::Type::WidgetAction;
-        const int width = headerLink ? std::min(b.w, renderer.getTextWidth(kit::font(role), value, kit::weight(role))) : b.w;
+        const int width =
+            headerLink ? std::min(b.w, renderer.getTextWidth(kit::font(role), value, kit::weight(role))) : b.w;
         kit::text(renderer, noticeFrame(), Rect{x + b.w - width, y, width, b.h}, value, role,
                   command.label == widgets::Label::Resume, black);
         continue;
@@ -2150,8 +2171,7 @@ class ShellActivity final : public Activity {
       std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_LAST_MONTH_UNKNOWN));
     if (expandedYear) {
       const int width = std::min(r.width / 2 - 10, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, text));
-      paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width - 12 - width, r.y + line + 12, text,
-                    r.width / 2 - 10, 256);
+      paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width - 12 - width, r.y + line + 12, text, r.width / 2 - 10, 256);
     } else
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 74 * std::min(r.height, 108) / 108, text,
                     summaryWidth + (yearTile ? 0 : 8), yearTile ? metadataScale : metadataScale * 9 / 10);
@@ -3567,10 +3587,17 @@ class ShellActivity final : public Activity {
         renderer.drawText(heroTile ? BITTER_14_FONT_ID : font, textX, y,
                           book.title[0] ? book.title.data() : tr(STR_CONTINUE_READING), !hero);
         y += line + 12;
-        if (book.readingKnown && book.pages && y + line < r.y + r.height - 8) {
+        if ((book.progressKnown || (book.readingKnown && book.pages)) && y + line < r.y + r.height - 8) {
           char text[48];
-          std::snprintf(text, sizeof(text), tr(STR_HOME_PROGRESS_FORMAT), static_cast<unsigned long>(book.page),
-                        static_cast<unsigned long>(book.pages));
+          if (book.progressKnown)
+            std::snprintf(text, sizeof(text), tr(STR_HOME_PERCENT_FORMAT),
+                          static_cast<unsigned long>(
+                              (book.progressKnown ? book.progressPercent
+                                                  : uint8_t(uint64_t(book.page < book.pages ? book.page : book.pages) *
+                                                            100 / (book.pages ? book.pages : 1)))));
+          else
+            std::snprintf(text, sizeof(text), tr(STR_HOME_PROGRESS_FORMAT), static_cast<unsigned long>(book.page),
+                          static_cast<unsigned long>(book.pages));
           renderer.drawText(font, textX, y, text, !hero);
           y += line + 8;
         }
@@ -3933,7 +3960,9 @@ class ShellActivity final : public Activity {
   void paintEditor() const {
     using Panel = EditorAddRemove::Panel;
     const auto panel = editor.panel();
-    if (!widgets->page().textOnly && (panel == Panel::Select || panel == Panel::Selected)) {
+    // X3's Settings-list editor cannot enter the spatial grid (Layout::project).
+    if (!CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && !widgets->page().textOnly &&
+        (panel == Panel::Select || panel == Panel::Selected)) {
       // Reuse the Home tiles and snapped grid; no second framebuffer.
       for (uint8_t i = 0; i < widgets->page().count; ++i) paintWidget(i);
       for (uint8_t i = 0; i < (panel == Panel::Selected ? 2 : 3); ++i) {
@@ -4256,7 +4285,7 @@ class ShellActivity final : public Activity {
         break;
       }
     bindWordLookup(std::string_view(Layout::deviceClass()) != "x3");
-    publishHomeBook(lastAvailable, title);
+    publishHomeBook(lastAvailable, title, bookPath);
 
     widgets = makeUniqueNoThrow<WidgetHost>(library);
     if (widgets)
@@ -4574,9 +4603,12 @@ class ShellActivity final : public Activity {
       else if (controls && focusedAction && focusRow < 4 && (controls->enabled & (1u << focusRow)) &&
                state == WidgetState::Known)
         action = controlLabel(focusRow);
-      else if (kind == WidgetKind::Sync && focusedAction)
-        action = tr(STR_HOME_SYNC_NOW);
-      else if (!isStatsWidget(kind) && state == WidgetState::Known && !light && !controls && focusedAction)
+      else if (kind == WidgetKind::Sync && focusedAction) {
+        const auto* sync = widgets->syncCard(focus);
+        action = sync && (sync->issue == SyncIssue::Unreachable || sync->issue == SyncIssue::ServerBusy)
+                     ? tr(STR_RETRY)
+                     : tr(STR_HOME_SYNC_NOW);
+      } else if (!isStatsWidget(kind) && state == WidgetState::Known && !light && !controls && focusedAction)
         action = kind == WidgetKind::Highlight ? tr(STR_HOME_OPEN_BOOK)
                  : kind == WidgetKind::Word    ? tr(STR_HOME_WORD_LOOKUP)
                  : kind == WidgetKind::Browse  ? tr(STR_HOME_BROWSE)

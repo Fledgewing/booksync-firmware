@@ -58,6 +58,13 @@ SyncResult SyncOwner::deactivate() {
   SyncOwner* expected = this;
   return active_.compare_exchange_strong(expected, nullptr) ? SyncResult::Ready : SyncResult::Inactive;
 }
+bool SyncOwner::inspect(bool (*work)(const SyncWriterToken&, void*), void* context) {
+  if (busy_.test_and_set()) return false;
+  Unlock unlock{busy_};
+  if (active_.load() != this || !work) return false;
+  SyncWriterToken token;
+  return work(token, context);
+}
 SyncResult SyncOwner::step() { return stepAfter(0); }
 SyncResult SyncOwner::stepAfter(uint64_t after) {
   if (busy_.test_and_set()) return SyncResult::Busy;

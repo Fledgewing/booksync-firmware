@@ -14,6 +14,7 @@ class NativeState final : public StateEvidence {
       : gate_(account, scope, file), scope_(scope), capture_(capture), store_(current) {}
   NativeState(const NativeState&) = delete;
   NativeState& operator=(const NativeState&) = delete;
+  StateReply observed();
   bool freeze(const storage::JournalEntry&);
   bool load(const storage::JournalEntry&, StateInput&) override;
   bool apply(const storage::JournalEntry&, const StateInput&, const StateValues&) override;

@@ -261,7 +261,10 @@ uint8_t CatalogSurface::catalogControls() const {
   if (!catalogLive()) return 0;
   if (dialog_ == Dialog::Choices) return choices_.count + 1;
   if (dialog_ != Dialog::None) return 2;
-  if (panel_ == Panel::Dashboard) return 14;  // Shelf headers/books and four compact tiles.
+  if (panel_ == Panel::Dashboard)
+    return summary_.syncIssue == SyncIssue::Unreachable || summary_.syncIssue == SyncIssue::ServerBusy
+               ? 15
+               : 14;  // Shelf headers/books and four compact tiles.
   if (panel_ == Panel::Browse) return catalogBrowseCount();
   if (panel_ == Panel::Groups) return catalogVisibleRows() * 2 + (catalogSeriesGroups() ? 3 : 4);
   if (panel_ == Panel::Sources && (state_ == State::Unsupported || state_ == State::Empty)) return 0;
@@ -389,7 +392,10 @@ bool CatalogSurface::pollCatalog() {
     summary_.online = summary_.downloadLogin = false;
     summary_.stale = true;
   } else if (nextSummary.publication != summary_.publication || nextSummary.online != summary_.online ||
-             nextSummary.downloadLogin != summary_.downloadLogin || nextSummary.stale != summary_.stale) {
+             nextSummary.downloadLogin != summary_.downloadLogin || nextSummary.stale != summary_.stale ||
+             nextSummary.syncIssue != summary_.syncIssue || nextSummary.signInRequired != summary_.signInRequired ||
+             ((nextSummary.syncIssue == SyncIssue::Unreachable || nextSummary.syncIssue == SyncIssue::ServerBusy) &&
+              nextSummary.checkedAgeMinutes != summary_.checkedAgeMinutes)) {
     summary_ = nextSummary;
     summary_.sourceLabel.back() = 0;
     changed = true;
@@ -877,6 +883,7 @@ CommandStatus CatalogSurface::activateCatalog() {
   if (!catalogLive() || !catalogControlEnabled(focus_)) return CommandStatus::Unavailable;
   if (dialog_ != Dialog::None) return catalogDialogAction(focus_);
   if (panel_ == Panel::Dashboard) {
+    if (focus_ == 14) return library_.submit(Intent::Sync);
     if (focus_ == 0 || focus_ == 5) {
       const uint8_t shelf = focus_ == 5 ? 1 : 0;
       if ((state_ != State::Ready && state_ != State::Empty) ||

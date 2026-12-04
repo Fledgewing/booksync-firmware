@@ -23,7 +23,6 @@
 
 #include "../../test/simulator/AccountScenario.h"
 #include "../../test/simulator/AccountSurfaceScenario.h"
-#include "../../test/simulator/SavedChangesScenario.h"
 #include "../../test/simulator/AchievementSourceScenario.h"
 #include "../../test/simulator/AchievementsWidgetScenario.h"
 #include "../../test/simulator/ActivationScenario.h"
@@ -59,6 +58,7 @@
 #include "../../test/simulator/GoalWidgetScenario.h"
 #include "../../test/simulator/HighlightWidgetScenario.h"
 #include "../../test/simulator/LayoutScenario.h"
+#include "../../test/simulator/LibraryProgressScenario.h"
 #include "../../test/simulator/LibrarySyncScenario.h"
 #include "../../test/simulator/LifecycleAnnotationsScenario.h"
 #include "../../test/simulator/LifecycleJournalScenario.h"
@@ -72,6 +72,7 @@
 #include "../../test/simulator/NativeApplicationScenario.h"
 #include "../../test/simulator/NativeEvidenceScenario.h"
 #include "../../test/simulator/NativePersonalScenario.h"
+#include "../../test/simulator/NetworkInputScenario.h"
 #include "../../test/simulator/NextStopScenario.h"
 #include "../../test/simulator/PersonalCardsScenario.h"
 #include "../../test/simulator/PersonalReadingScenario.h"
@@ -81,6 +82,7 @@
 #include "../../test/simulator/QueriesScenario.h"
 #include "../../test/simulator/RecordsWidgetScenario.h"
 #include "../../test/simulator/RemindersScenario.h"
+#include "../../test/simulator/SavedChangesScenario.h"
 #include "../../test/simulator/SeriesPlanScenario.h"
 #include "../../test/simulator/SeriesQueueScenario.h"
 #include "../../test/simulator/SeriesSurfaceScenario.h"
@@ -12221,6 +12223,7 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  if (networkInputScenario::tick()) return;
   if (compactViewportScenario::tick()) return;
   if (batteryWidgetScenario::tick()) return;
   if (yearAgoWidgetScenario::tick()) return;
@@ -12243,6 +12246,7 @@ void runSimulatorSmokeTestTick() {
   if (bookListScenario::tick()) return;
   if (continueScenario::tick()) return;
   if (widgetScenario::tick()) return;
+  if (libraryProgressScenario::tick()) return;
   if (runBookSyncHomeSmokeTestTick()) return;
   if (glyphWidgetScenario::tick()) return;
   if (wordWidgetScenario::tick()) return;

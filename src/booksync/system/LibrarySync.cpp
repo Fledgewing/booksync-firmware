@@ -18,9 +18,12 @@
 #include "Worker.h"
 #include "activities/RenderLock.h"
 #include "booksync/reader/Bridge.h"
+#include "booksync/reader/Completion.h"
 #include "booksync/services/Account.h"
+#include "booksync/services/Finish.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
+#include "booksync/services/ProgressView.h"
 #include "booksync/services/ServerAdapter.h"
 #include "booksync/storage/ServiceChoice.h"
 namespace booksync {
@@ -37,6 +40,12 @@ SyncPublication publication;
 SyncWorkResult result = SyncWorkResult::Unavailable;
 std::array<char, 32> device{};
 bool active = false;
+SyncIssue issue() {
+  return result == SyncWorkResult::SignInRequired ? SyncIssue::SignInRequired
+         : result == SyncWorkResult::Unreachable  ? SyncIssue::Unreachable
+         : result == SyncWorkResult::ServerBusy   ? SyncIssue::ServerBusy
+                                                  : SyncIssue::NoIssue;
+}
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
 bool connect() {
   if (HalSyncNetwork::connected()) return true;
@@ -92,7 +101,10 @@ bool start(void*, const SyncContext& state) {
   LOG_ERR("BSS", "Sync worker launch deferred");
   return false;
 }
-void cancel(void*) { canceled.store(true); }
+void cancel(void*) {
+  canceled.store(true);
+  networkAdmission().finish();
+}
 SyncCompletion poll(void*) {
   if (!pollNetworkWorker()) return SyncCompletion::Pending;
   tls.reset();
@@ -103,17 +115,28 @@ SyncCompletion poll(void*) {
   // Cache adoption is serialized here after all clients/files have closed.
   // No worker ever calls a Library publisher or retained consumer.
   LOG_INF("BSS", "Library sync settled: result=%u catalog=%u", unsigned(result), publication.catalog);
-  if (canceled.load()) return SyncCompletion::Unavailable;
+  if (canceled.load()) {
+    RenderLock lock;
+    publishSyncIssue(request.owner, issue());
+    return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
+           : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
+                                                    : SyncCompletion::Unavailable;
+  }
   {
     RenderLock lock;
-    publishSyncCatalog(publication.scope(), request.owner, result == SyncWorkResult::Complete,
-                       publication.lastCheckUtc);
+    publishSyncCatalog(publication.scope(), request.owner, result == SyncWorkResult::Complete, publication.lastCheckUtc,
+                       result == SyncWorkResult::SignInRequired);
+    publishSyncIssue(request.owner, issue());
     invalidateLocalCapture();
     reader::setCaptureContext(publication.scope(), HalSyncNetwork::entropy);
   }
-  return result == SyncWorkResult::Complete ? SyncCompletion::Complete
-         : result == SyncWorkResult::More   ? SyncCompletion::More
-                                            : SyncCompletion::Unavailable;
+  return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
+         : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
+         : result == SyncWorkResult::Unreachable  ? SyncCompletion::Unreachable
+         : result == SyncWorkResult::ServerBusy   ? SyncCompletion::ServerBusy
+         : result == SyncWorkResult::Complete     ? SyncCompletion::Complete
+         : result == SyncWorkResult::More         ? SyncCompletion::More
+                                                  : SyncCompletion::Unavailable;
 }
 SyncRuntime runtime{{nullptr, start, cancel, poll}};
 bool select(void*, uint8_t value) {
@@ -144,6 +167,8 @@ bool recoverLibraryCopiesAtBoot() {
 }
 void initializeLibrarySync(Account& value, ServerAdapter& service) {
   reader::setCaptureContext({});
+  bindCompletionReader(reader::bookCompleted, reader::resolveReadingSource);
+  bindIncomingCompletion(reader::receiveCompletion);
   account = &value;
   adapter = &service;
   uint16_t saved = 0;
@@ -155,11 +180,19 @@ void initializeLibrarySync(Account& value, ServerAdapter& service) {
 }
 void librarySyncTick() {
   if (account) runtime.tick(context());
+  static bool connecting = false;
+  const bool next = active && networkTunnelConnecting();
+  if (next != connecting) {
+    connecting = next;
+    RenderLock lock;
+    publishSyncIssue(request.owner, next ? SyncIssue::ConnectingTunnel : active ? SyncIssue::NoIssue : issue());
+  }
 }
 bool librarySyncBusy() { return active || runtime.running(); }
 bool drainLibrarySync() {
   if (!active) return true;
   canceled.store(true);
+  networkAdmission().finish();
   return false;  // Normal main-loop polling performs the join and teardown.
 }
 }  // namespace booksync

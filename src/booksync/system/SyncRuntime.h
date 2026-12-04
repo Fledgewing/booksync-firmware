@@ -7,7 +7,16 @@ struct SyncContext {
   uint32_t now = 0;
   bool selected = false, credentials = false, activated = false, reading = true, wifi = false;
 };
-enum class SyncCompletion : uint8_t { Pending, Complete, More, Unavailable };
+enum class SyncCompletion : uint8_t {
+  Pending,
+  Complete,
+  More,
+  Unavailable,
+  SignInRequired,
+  RateLimited,
+  Unreachable,
+  ServerBusy
+};
 struct SyncRuntimePorts {
   void* context = nullptr;
   // Main-loop admission and worker launch only; never performs network work.
@@ -20,7 +29,7 @@ struct SyncRuntimePorts {
 // a reader defers work. The ports own the one admitted worker and publication.
 class SyncRuntime final {
  public:
-  static constexpr uint32_t PeriodMs = 15 * 60 * 1000, RetryMs = 1000;
+  static constexpr uint32_t PeriodMs = 15 * 60 * 1000, RetryMs = 1000, BackoffMs = 60 * 1000;
   explicit SyncRuntime(SyncRuntimePorts ports) : ports_(ports) {}
   void observe(SyncContext);
   bool request(DeliveryTicket);
@@ -32,7 +41,8 @@ class SyncRuntime final {
   SyncContext current_{};
   DeliveryTicket active_{};
   uint32_t started_ = 0, retry_ = 0;
-  bool pending_ = false, running_ = false, canceled_ = false, scheduled_ = false, retrying_ = false;
+  bool signInRequired_ = false, backedOff_ = false;
+  bool pending_ = false, running_ = false, canceled_ = false, scheduled_ = false, retrying_ = false, failed_ = false;
   static bool eligible(const SyncContext&);
   static bool same(DeliveryTicket, DeliveryTicket);
 };

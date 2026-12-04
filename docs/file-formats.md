@@ -5,6 +5,55 @@ All POD fields are written in the ESP32 little-endian representation used by
 `Serialization.h`; strings are length-prefixed UTF-8 unless a format notes a
 fixed-size char buffer.
 
+## 0.12 incoming completion and displayed progress
+
+These records live under `/.booksync`, outside the native EPUB cache. Existing
+native book/global stats layouts and native position files do not change; no
+EPUB cache reset is needed.
+
+`local-completion{,.tmp,.bak}` is the F20 device-local write-ahead transaction.
+`BCF1` has a 52-byte header: magic (0), previous/completed booleans (4/5),
+optional finish year `uint16_t` (6), month/day (8/9), pending boolean (10), zero
+reserved byte (11), previous/resulting global completed counts `uint32_t`
+(12/16), book counter UUID (20), and global counter UUID (36). The native cache
+path follows (1–128 bytes), then a four-byte little-endian FNV-1a checksum over
+all preceding bytes; total maximum 184 bytes. F06 publishes pending before
+changing native stats, checks counter identities, applies absolute counts, then
+publishes settled. Recovery precedes another completion or global reset.
+Incoming completion has no outgoing-position dependency and writes no locator.
+
+`native-<digest>.reading{,.tmp,.bak}` uses one F07 entry: exact server/account,
+`local-reading-v1` document, 64-byte source UUID/edition/SHA tuple, and 40-byte
+`BRL1` checkpoint. Offsets are magic (0), observed UTC `uint64_t` (4), page/pages/
+seconds `uint32_t` (12/16/20), stats-known byte (24), zero reserved bytes (25–31),
+and native-open revision `uint64_t` (32). Native close observations and archived
+captures populate it; older native revisions never replace newer observations.
+This is presentation evidence, never a position-delivery receipt.
+
+`native-<digest>.matched{,.tmp,.bak}` is a one-entry F07 lookup of an existing,
+confirmed F18a capture/match receipt. Every consumer rechecks scope, complete
+source tuple, retained path and closed file SHA. It does not acknowledge work.
+The existing catalog binding walk backfills retained receipts, including multiple
+local editions of one remote book; the sweep walks saved files independently of
+catalog row ambiguity.
+
+`native-<digest>.sweep-progress` and `.sweep-state` (with F06 generations) are
+disposable one-entry F07 memos. Their payload is a fresh independent 16-byte
+run nonce plus the 64-byte source tuple; server/account and progress/state kind
+also match exactly. The checkpoint is an attempt marker, actual `BSP1`/`BSS1`
+read-only reply, or reference to an already published projection. They suppress
+repeated transport only within that run and never acknowledge lifecycle phases
+or establish outgoing commit proof. Old-run memos may be removed; projections,
+match authority and outgoing lifecycle journals may not.
+
+`rejected-<digest>.sync{,.tmp,.bak}` persists rejected sync credentials. `BAR1`
+is magic plus a 32-byte length-framed SHA-256 credential fingerprint and a
+four-byte FNV-1a checksum (40 bytes total). The routing digest covers connector
+origin/user, while the fingerprint additionally covers the sync secret and
+optional authorization fields. Neither contains raw credentials. An unchanged
+fingerprint refuses transport across reboot; changed credentials allow another
+attempt. Unreadable rejection evidence fails closed.
+
 ## Server reading streak
 
 `/.crosspoint/server_streak_<source>.bin` caches the combined CrossPoint Sync
@@ -3381,3 +3430,8 @@ Reset chooses fresh missing paths and atomically publishes their shared selector
 missing-file defaults apply to both. Prior generations are retained, never pruned
 by reset. No native preferences, reading/cache data, identity, upgrade/import or
 pending journal format is changed. Unknown/damaged selectors are retained.
+
+The Series Queue one-byte error field also accepts code 10 for a local memory
+failure (8/9 retain the combined train's authentication/connection codes). Record
+widths, field order, CRC and existing codes are unchanged; older readers reject
+unknown error values rather than interpreting them as a transport failure.

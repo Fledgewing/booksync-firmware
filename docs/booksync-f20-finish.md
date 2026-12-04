@@ -5,6 +5,29 @@ It adds no reader hook, screen, native setting or live transport activation.
 F19 owns position policy independently. UI integration remains through Library
 in the later reader intent/presentation slice.
 
+## 0.12 incoming and native completion
+
+The normal-sync extension adds `IncomingFinish` and the neutral
+`observeIncomingCompletion` port in `services/Finish.h`, implemented in
+`services/IncomingFinish.cpp`. This is local application of received completion,
+not an outgoing Finish intent. It therefore has no outgoing-position barrier.
+The original outgoing `Finish` service and its proof requirement below are
+unchanged, including `ConfirmedFetchCannotSatisfyOutgoingPositionBarrier`.
+
+`reader/Completion.cpp` is the native implementation shared by EPUB end-of-book,
+XTC, book actions and stats editing. It publishes a device-local F06 write-ahead
+intent, preserving native book/global counter identities and unrelated fields;
+recovery applies absolute book/global effects idempotently before settling the
+intent. Boot and global reset recover first. Unreadable native evidence defers
+completion instead of replacing history. Incoming callers only set finished,
+never clear it; native explicit choices may still mark unfinished.
+
+F18e remote 100% and F18d finished observations enter this port only after exact
+scope/source verification and scoped durable publication. They neither capture
+nor send position. Home updates through the existing joined-worker invalidation.
+See `booksync/012-sync-progress-all.md` for sweep/dedup, presentation and checks,
+and `file-formats.md` for `BCF1`. No EPUB cache layout changes.
+
 ## Durable ordering
 
 Enqueue the final immutable native position capture first, then enqueue its

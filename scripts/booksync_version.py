@@ -5,6 +5,8 @@ import subprocess
 import sys
 
 Import('env')
+# Retain local TLS allocation failures through teardown for sync error classification.
+env.Append(CPPDEFINES=['FREEINK_NET_RESOURCE_EVIDENCE'])
 root = Path(env['PROJECT_DIR'])
 sys.path.insert(0, str(root / 'tools/version'))
 from identity import BASE, BASE_COMMIT, identity, artifact_name

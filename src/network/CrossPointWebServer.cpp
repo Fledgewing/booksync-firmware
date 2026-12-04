@@ -2358,13 +2358,13 @@ void CrossPointWebServer::handlePostWifiNetwork() {
       return;
     }
 
-    LOG_DBG("WEB", "Updated Wi-Fi network at index %d (SSID: %s)", idx, ssid.c_str());
+    LOG_DBG("WEB", "Updated Wi-Fi network at index");
   } else {
     if (!WIFI_STORE.addCredential(ssid, password)) {
       server->send(400, "text/plain", "Cannot add network (limit reached)");
       return;
     }
-    LOG_DBG("WEB", "Added Wi-Fi network: %s", ssid.c_str());
+    LOG_DBG("WEB", "Added Wi-Fi network");
   }
 
   server->send(200, "text/plain", "OK");
@@ -2406,7 +2406,7 @@ void CrossPointWebServer::handleDeleteWifiNetwork() {
     return;
   }
 
-  LOG_DBG("WEB", "Deleted Wi-Fi network at index %d (SSID: %s)", idx, ssid->c_str());
+  LOG_DBG("WEB", "Deleted Wi-Fi network at index");
   server->send(200, "text/plain", "OK");
 }
 
@@ -2467,7 +2467,7 @@ void CrossPointWebServer::onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* 
             if (!isdigit((unsigned char)sizeToken[i])) sizeValid = false;
           }
           if (!sizeValid) {
-            LOG_DBG("WS", "START rejected: invalid size token '%s'", sizeToken.c_str());
+            LOG_DBG("WS", "START rejected: invalid size token");
             wsServer->sendTXT(num, "ERROR:Invalid START format");
             return;
           }

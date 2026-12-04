@@ -7,5 +7,6 @@ namespace booksync {
 Admission& networkAdmission();
 void setNetworkReading(bool reading);
 bool networkDisplayReady();
+bool networkTunnelConnecting();
 void networkAdmissionTick();
 }  // namespace booksync

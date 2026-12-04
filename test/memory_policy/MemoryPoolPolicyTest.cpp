@@ -188,3 +188,40 @@ TEST_F(MemoryPoolPolicyTest, ArenaRejectsOverflowAndUnsupportedAlignment) {
   ASSERT_TRUE(a.init(32));  // reinit releases the old slab
   EXPECT_EQ(fakeheap::live.size(), 1u);
 }
+
+#include "../../src/booksync/server/bookorbit/CopyWorkspace.h"
+namespace {
+struct CopyProbe {
+  unsigned char scratch[19000];
+  int value;
+  explicit CopyProbe(int value) : value(value) {}
+};
+}
+TEST_F(MemoryPoolPolicyTest, CopyWorkspaceUsesPsramWithOnly2292ByteInternalBlock) {
+  fakeheap::internal.largest = 2292;
+  fakeheap::internal.free = 2292;
+  booksync::server::CopyWorkspace<CopyProbe> copy(42);
+  ASSERT_TRUE(copy);
+  EXPECT_EQ(copy->value, 42);
+  EXPECT_EQ(byteBufferPool(reinterpret_cast<uint8_t*>(copy.get())), MemoryPool::Psram);
+}
+TEST_F(MemoryPoolPolicyTest, CopyPsramFailureNeverFallsBackToInternalMemory) {
+  fakeheap::external.fail = 1;
+  booksync::server::CopyWorkspace<CopyProbe> copy(42);
+  EXPECT_FALSE(copy);
+  EXPECT_TRUE(fakeheap::live.empty());
+}
+
+TEST_F(MemoryPoolPolicyTest, CopyScratchNeedsNoLargeInternalBlockAndDoesNotFallBack) {
+  fakeheap::internal.free = fakeheap::internal.largest = 2292;
+  {
+    auto scratch = booksync::server::copyScratch();
+    ASSERT_TRUE(scratch);
+    EXPECT_EQ(byteBufferPool(scratch.get()), MemoryPool::Psram);
+  }
+  fakeheap::internal.free = fakeheap::internal.largest = 1024 * 1024;
+  const auto internalAttempts = fakeheap::internal.attempts;
+  fakeheap::external.fail = 1;
+  EXPECT_FALSE(booksync::server::copyScratch());
+  EXPECT_EQ(fakeheap::internal.attempts, internalAttempts);
+}

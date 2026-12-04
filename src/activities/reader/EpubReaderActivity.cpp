@@ -1,5 +1,6 @@
 #include "EpubReaderActivity.h"
 #include "booksync/reader/ChapterCapture.h"
+#include "booksync/reader/Completion.h"
 
 #include <Arduino.h>
 #include <BidiUtils.h>
@@ -15,6 +16,7 @@
 #include <HalDisplay.h>
 #include <HalPowerManager.h>
 #include <HalStorage.h>
+
 #if CROSSINK_SCALABLE_FONTS
 #include <HalScalableFont.h>
 #endif
@@ -5996,13 +5998,8 @@ void EpubReaderActivity::setBookCompleted(bool isCompleted) {
     return;
   }
 
-  stats.isCompleted = isCompleted;
-  if (isCompleted && statsTrackingActive && !stats.finishedDateManual) {
-    ReadingStatsDateTime now;
-    if (getCurrentLocalReadingStatsDateTime(now)) {
-      stats.finishedDate = now.date;
-    }
-  }
+  if (!booksync::reader::setCompleted(epub->getCachePath(), stats, globalStats, isCompleted, statsTrackingActive))
+    return;
   if (isCompleted) {
     completionPromptShown = true;
     if (SETTINGS.removeReadBooksFromRecents) {
@@ -6019,17 +6016,8 @@ void EpubReaderActivity::setBookCompleted(bool isCompleted) {
     pendingReadFolderMove = false;
   }
   refreshCachedTimeLeftEstimate();
-  if (!stats.save(epub->getCachePath())) return;
   pendingSync.mark(epub->getPath(), SyncPending::STATS_BIT);
   BookSyncFile::onFinishedChanged(epub->getPath(), isCompleted);
-  if (statsTrackingActive) {
-    if (isCompleted) {
-      globalStats.completedBooks++;
-    } else if (globalStats.completedBooks > 0) {
-      globalStats.completedBooks--;
-    }
-    globalStats.save();
-  }
 }
 
 void EpubReaderActivity::showCompletedFeedback(bool isCompleted) {

@@ -2,6 +2,8 @@
 
 ### Added
 
+- Normal BookSync sync refreshes remote progress for every saved, matched book. Newer remote percentages appear in Library and Continue reading; remote 100% or finished state marks the book finished locally without moving its reading position.
+
 - Reset BookSync settings restores Home widgets/options and reminders together, with confirmation, retry and failure states. Native reading/device preferences, PIN, files, original upgrade records, unsent changes, sign-ins, Wi-Fi and pairing are preserved.
 
 - BookSync Settings offers Saved changes, capacity warnings, reconciliation status and an older-software warning on X4 Pro, Classic and X3. Counts come from validated journals, review uses the existing sync owner, and full queues keep unconfirmed work and access to saved books.
@@ -14,6 +16,25 @@
 - BookSync Home builds a profile-specific widget registry: X3 retains Continue reading, Book list and Browse within the unchanged firmware reserve; X4 keeps the approved compact widget set. The Home editor offers only built widgets.
 
 ### Fixed
+- Library shows “Connecting through Tailscale…” while the tunnel is being established, with cancellation kept live.
+- Failed copies identify local memory exhaustion instead of reporting a lost server connection.
+- Copy workspaces use PSRAM on S3 readers; memory failures after connection remain local failures instead of reporting an unreachable server.
+- Tailscale connection waits share a 30-second startup window and cancel without dropping the transport hold. Network logs omit private endpoint and identity details.
+
+
+
+- Library sync errors retain saved-catalog context and check age, use one focus marker, and match the server-failure wording. Sync-widget Retry uses the shared secondary-action typography.
+- Recover firmware update headroom by storing native Inter UI glyph metrics losslessly, preserving every glyph and rendered pixel.
+
+- BookSync outlined and filled action labels share the heavier ink weight on every profile; compact pills, keyboard labels and plain Back actions retain readable label stems.
+
+- C3 navigation keys cancel a network wait while its framebuffer is parked, then apply once to the same screen after safe network drain.
+
+- Library sync reports an unreachable server separately from a server that is busy or starting up. The first failed request stops the run; Retry starts a new attempt without silent automatic retries.
+
+- BookSync Library sync stops after a rejected sign-in, asks for sign-in again, and backs off for one minute after server throttling. Further books and phases share the same stop condition. Rejected credentials stay blocked across restart until they change.
+
+- On PSRAM-equipped readers, Tailscale software packets and socket receive buffers preserve the internal RAM needed by Wi-Fi during Library refresh.
 
 - BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
 

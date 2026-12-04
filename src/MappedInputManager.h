@@ -103,6 +103,7 @@ class MappedInputManager {
   bool wasReleased(Button button) const;
   void injectRelease(Button button) const { injectedReleases[static_cast<size_t>(button)] = true; }
   bool hasInjectedRelease(Button button) const { return injectedReleases[static_cast<size_t>(button)]; }
+  void clearInjectedRelease(Button button) const { injectedReleases[static_cast<size_t>(button)] = false; }
   void clearInjectedReleases() const { injectedReleases.fill(false); }
   bool isPressed(Button button) const;
   // Physical state is intentionally independent of release suppression. Use it

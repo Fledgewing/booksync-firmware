@@ -1,4 +1,4 @@
-"""Compare the production C++ decoder against every canonical BookSync glyph."""
+"""Compare the production C++ decoder against every canonical BookSync and Inter UI glyph."""
 import importlib.util
 from pathlib import Path
 import subprocess
@@ -14,7 +14,7 @@ SPEC.loader.exec_module(share)
 class CompactGlyphTest(unittest.TestCase):
     def test_production_decoder_preserves_all_metrics_pixels_coverage_and_kerning(self):
         faces = sorted(FONTS / name for name in share.FACE_INCLUDE.findall(
-            (FONTS / 'all_faces.h').read_text()) if name.startswith('booksync_'))
+            (FONTS / 'all_faces.h').read_text()) if name.startswith(('booksync_', 'inter_')))
         with tempfile.TemporaryDirectory() as directory:
             tmp = Path(directory)
             share.generate(FONTS, tmp)

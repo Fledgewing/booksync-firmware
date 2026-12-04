@@ -376,3 +376,42 @@ TEST_F(LifecycleProgressTest, RemotePositionWithoutPercentageRemainsAbsentRather
   EXPECT_EQ(adapter.capture.applied.position, "raw/remote");
   EXPECT_EQ(adapter.remote.commits, 0);
 }
+
+TEST_F(LifecycleProgressTest, FetchEachExactSourceOnceAndCheckpointPublicationWithoutOutgoingDelivery) {
+  adapter.capture.input.deliver = false;
+  const auto first = read();
+  const std::string matched(first.checkpoint);
+  constexpr unsigned Books = 16;
+  for (unsigned book = 1; book <= Books; ++book) {
+    adapter.capture.input.source.book.bytes[0] = book;
+    auto checkpoint = matched;
+    checkpoint[4] = book;
+    uint64_t id = 1;
+    if (book != 1) {
+      ASSERT_EQ(journal.enqueue({0, "adapter:one", "account:one", "local:one", "capture", "native", 0}, id),
+                JournalResult::Ok);
+      for (unsigned phase = 0; phase < 4; ++phase) {
+        const auto selected = static_cast<LifecyclePhase>(phase);
+        ASSERT_EQ(journal.attempt(id, selected), JournalResult::Ok);
+        ASSERT_EQ(journal.acknowledge(id, selected, checkpoint), JournalResult::Ok);
+      }
+    }
+    ASSERT_EQ(step(), SyncResult::Advanced);
+    EXPECT_EQ(adapter.remote.calls, book);
+    EXPECT_EQ(adapter.capture.writes, book - 1);
+    card.restart();
+    ASSERT_EQ(step(), SyncResult::Advanced);
+    EXPECT_EQ(adapter.remote.calls, book);
+    EXPECT_EQ(adapter.capture.writes, book);
+    JournalEntry stored;
+    ASSERT_EQ(journal.read(id, stored, scratch.data(), scratch.size()), JournalResult::Ok);
+    EXPECT_EQ(stored.payload, "capture");
+    EXPECT_EQ(stored.checkpoint, checkpoint);
+    EXPECT_FALSE(adapter.remote.sent.deliver);
+    ASSERT_EQ(step(), SyncResult::Completed);
+  }
+  EXPECT_EQ(adapter.remote.calls, Books);
+  EXPECT_EQ(adapter.capture.writes, Books);
+  EXPECT_EQ(adapter.remote.commits, 0u);
+  EXPECT_EQ(step(), SyncResult::Idle);
+}

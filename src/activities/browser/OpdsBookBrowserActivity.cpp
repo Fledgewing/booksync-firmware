@@ -667,7 +667,7 @@ void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
   // Keep the normalized server URL alive for the synchronous fetch so
   // HttpDownloader can scope Basic auth even for legacy scheme-less entries.
   const std::string authorizationOrigin = UrlUtils::ensureProtocol(server.url);
-  LOG_DBG("OPDS", "Fetching: %s", UrlUtils::forLog(url).c_str());
+  LOG_DBG("OPDS", "Fetching");
   OpdsFeedParser parser(entries.get(), MAX_OPDS_FEED_ENTRIES);
   parser.setPreferredLanguage(I18n::getInstance().getCode());
   HttpRequestDiagnostics diagnostics;
@@ -1041,7 +1041,7 @@ void OpdsBookBrowserActivity::downloadBook(DownloadRequest request, const std::s
     return;
   }
 
-  LOG_DBG("OPDS", "Downloading: %s -> %s", UrlUtils::forLog(request.url).c_str(), request.filename.c_str());
+  LOG_DBG("OPDS", "Downloading");
 
   bool cancelRequested = false;
   auto pollCancel = [this, &cancelRequested] {

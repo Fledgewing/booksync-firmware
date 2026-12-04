@@ -36,6 +36,7 @@ struct PositionMode {
 class PositionPolicy {
  public:
   static constexpr uint64_t SkewSeconds = 600;
+  static bool newerDisplay(const storage::PositionRecord&, uint64_t localAt, bool localKnown);
   static PositionDecision decide(const PositionInput&);
   static PositionDecision decide(const PositionInput&, PositionMode);
   static PositionApply apply(PositionAction, std::string_view moment);

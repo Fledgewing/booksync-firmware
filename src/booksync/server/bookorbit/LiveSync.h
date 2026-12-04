@@ -3,6 +3,7 @@
 #include "LiveAdapter.h"
 #include "NativeEvidence.h"
 #include "PhaseHttp.h"
+#include "ReadOnlyCache.h"
 #include "SyncScopes.h"
 #include "booksync/interface/WidgetBuild.h"
 #include "booksync/storage/SourceFile.h"
@@ -37,6 +38,7 @@ class LiveSync final {
   const SyncWorkRequest& request_;
   SyncPublication& publication_;
   SyncScope scope_{};
+  ReadOnlyCache memo_;
   std::array<char, 65> scopeKey_{}, sourceKey_{};
   std::array<char, 1064> proof_{};
   std::unique_ptr<char[]> journalScratch_, output_;
@@ -45,9 +47,11 @@ class LiveSync final {
   std::unique_ptr<NativeDelivery> delivery_;
   bool select();
   bool catalog();
+  bool sweep();
+  bool backfill();
   __attribute__((noinline)) bool inspect();
   bool drain(bool inspection = false);
-  bool pending_ = false, matchAbsent_ = false;
+  bool pending_ = false, matchAbsent_ = false, network_ = false;
   __attribute__((noinline)) bool inspectSource(const char*, uint16_t, const storage::SourceIdentity&, std::string_view);
   bool freeze(const storage::JournalEntry&);
   __attribute__((noinline)) PhaseOutcome dispatch(const SyncWriterToken&, const PhaseRequest&, PhaseHttp&);
