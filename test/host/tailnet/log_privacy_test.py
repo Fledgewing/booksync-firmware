@@ -38,6 +38,11 @@ for folder in ('src', 'lib', 'tailnet/shim', 'freeink-sdk/libs'):
   source = path.read_text(errors='replace')
   count += len(list(calls(source)))
   failures += [str(path.relative_to(root)) + ': ' + call for call in violations(source)]
+  storage_sinks = ('BookReadingStats.cpp','ReadingSessionJournal.cpp','InPlaceFileWrite.h','DownloadFileSwap.h','FilePublication.h','StatsStorage.cpp','GlobalReadingStats.cpp','StatsBackup.cpp','TwoSlotFile.h',
+                   'HalStorage.cpp','OwnedFileSwap.h','FsHelpers.cpp','PersistableStore.cpp','SDCardManager.cpp')
+  if path.name in storage_sinks:
+   failures += [str(path.relative_to(root)) + ': identity-bearing path at storage sink' for _,_,call,_ in calls(source)
+                if re.search(r'%[-+0-9.*]*s',call)]
   storage_sinks = ('StatsStorage.cpp','GlobalReadingStats.cpp','StatsBackup.cpp','TwoSlotFile.h',
                    'HalStorage.cpp','OwnedFileSwap.h','FsHelpers.cpp','PersistableStore.cpp','SDCardManager.cpp')
   if path.name in storage_sinks:

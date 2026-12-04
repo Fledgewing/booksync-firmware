@@ -221,7 +221,7 @@ inline bool recoverLocked() {
       const bool closed = current.close();
       if (!regularFile || !closed || !Storage.remove(BACKUP)) return false;
     } else if (!Storage.rename(BACKUP, destination.c_str())) {
-      LOG_ERR("XFER", "Could not restore %s", destination.c_str());
+      LOG_ERR("XFER", "Could not restore; private path omitted");
       return false;
     }
   }
@@ -279,7 +279,7 @@ inline bool publish(const char* staged, const char* destination, bool replace = 
   const bool closed = journal.close();
   if (!saved || !closed || !Storage.rename(destination, BACKUP)) return false;
   if (!Storage.rename(staged, destination)) {
-    if (!Storage.rename(BACKUP, destination)) LOG_ERR("XFER", "Rollback pending for %s", destination);
+    if (!Storage.rename(BACKUP, destination)) LOG_ERR("XFER", "Rollback pending for; private path omitted");
     return false;
   }
   const bool cleaned = recoverLocked();
