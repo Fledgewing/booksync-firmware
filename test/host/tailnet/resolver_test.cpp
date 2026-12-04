@@ -18,8 +18,8 @@ extern "C" uint32_t tailnet_resolve(const char* name) {
   return ready && strcmp(name, "peer") == 0 ? 0x64400001u : 0;
 }
 extern "C" bool tailnet_start_on_demand(const char*) { ++demands; return true; }
-extern "C" bool tailnet_wait_connected_for(const char*, uint32_t ms) { assert(ms == 20000); ++waits; return ready; }
-extern "C" bool tailnet_ensure_peer(uint32_t, uint32_t ms) { assert(ms == 20000); ++ensures; return peer; }
+extern "C" bool tailnet_wait_connected_for(const char*, uint32_t ms) { assert(ms == 30000); ++waits; return ready; }
+extern "C" bool tailnet_ensure_peer(uint32_t, uint32_t ms) { assert(ms == 30000); ++ensures; return peer; }
 extern "C" int __real_lwip_getaddrinfo(const char* name, const char*, const addrinfo*, addrinfo**) {
   resolved = name ? name : ""; return 27;
 }

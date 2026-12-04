@@ -51,7 +51,7 @@ void stopDnsServer() {
 void restartMdns(const char* hostname, const char* tag) {
   MDNS.end();
   if (MDNS.begin(hostname)) {
-    LOG_DBG(tag, "mDNS started: http://%s.local/", hostname);
+    LOG_DBG(tag, "mDNS started");
   } else {
     LOG_DBG(tag, "WARNING: mDNS failed to start");
   }

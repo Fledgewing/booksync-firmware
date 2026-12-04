@@ -101,7 +101,10 @@ bool start(void*, const SyncContext& state) {
   LOG_ERR("BSS", "Sync worker launch deferred");
   return false;
 }
-void cancel(void*) { canceled.store(true); }
+void cancel(void*) {
+  canceled.store(true);
+  networkAdmission().finish();
+}
 SyncCompletion poll(void*) {
   if (!pollNetworkWorker()) return SyncCompletion::Pending;
   tls.reset();

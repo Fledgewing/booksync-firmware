@@ -11,7 +11,8 @@ constexpr uint32_t kReading = 1u;
 constexpr uint32_t kReleased = 2u;
 constexpr uint32_t kJobMask = 28u;
 constexpr uint32_t kReady = 32u;
-constexpr uint32_t kEpochStep = 64u;
+constexpr uint32_t kCanceled = 64u;
+constexpr uint32_t kEpochStep = 128u;
 std::atomic<uint32_t> state{kReading};
 }  // namespace
 extern "C" void tailnet_set_reading(bool reading) {
@@ -90,5 +91,15 @@ extern "C" void tailnet_service_deactivate(tailnet_service_lease_t lease) {
       tailnet_service_changed();
       return;
     }
+  }
+}
+
+extern "C" bool tailnet_service_wait_permitted(void) {
+  return tailnet_service_permitted() && !(state.load() & kCanceled);
+}
+extern "C" void tailnet_service_cancel_waits(tailnet_service_lease_t lease) {
+  uint32_t previous = state.load();
+  while (lease.epoch && (previous & ~(kEpochStep - 1)) == lease.epoch && (previous & kJobMask)) {
+    if (state.compare_exchange_weak(previous, previous | kCanceled)) return;
   }
 }

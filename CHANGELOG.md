@@ -17,6 +17,8 @@
 
 ### Fixed
 - Copy workspaces use PSRAM on S3 readers; memory failures after connection remain local failures instead of reporting an unreachable server.
+- Tailscale connection waits share a 30-second startup window and cancel without dropping the transport hold. Network logs omit private endpoint and identity details.
+
 
 
 - Library sync errors retain saved-catalog context and check age, use one focus marker, and match the server-failure wording. Sync-widget Retry uses the shared secondary-action typography.

@@ -22,6 +22,13 @@ int main() {
   tailnet_service_release(first);
   assert(changes == 5);
   assert(second.epoch != first.epoch && tailnet_service_permitted() && !tailnet_display_park());
+  assert(tailnet_service_wait_permitted());
+  tailnet_service_cancel_waits(first);
+  assert(tailnet_service_wait_permitted());
+  tailnet_service_cancel_waits(second);
+  assert(!tailnet_service_wait_permitted());
+  assert(tailnet_service_permitted());  // Wi-Fi hold remains until clients drain.
+  assert(!tailnet_service_acquire(TAILNET_JOB_CATALOG, false).epoch);
   tailnet_service_release(second);
   tailnet_service_release(second);
   assert(!tailnet_service_permitted());

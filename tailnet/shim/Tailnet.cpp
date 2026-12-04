@@ -2,6 +2,7 @@
 // callbacks only post requests to it, because microlink_stop() can block for
 // up to CONFIG_ML_STOP_TIMEOUT_MS and must not run on Arduino's event task.
 #include "Tailnet.h"
+#include "TailnetSessionWindow.h"
 #include "booksync/system/Upgrade.h"
 
 #include <WiFi.h>
@@ -65,6 +66,15 @@ bool s_running = false;       // worker task only
 // MicroLink's tasks are alive: set once microlink_start() succeeds, cleared once
 // microlink_stop() has returned. Read by tailnet_stop_before_wifi_off() on other tasks.
 std::atomic<bool> s_ml_live{false};
+std::atomic<uint32_t> s_session_started{0};
+std::atomic<unsigned> s_connecting{0};
+struct ConnectionWait {
+  ConnectionWait() { s_connecting.fetch_add(1); }
+  ~ConnectionWait() { s_connecting.fetch_sub(1); }
+};
+static uint32_t sessionLeft() {
+  return tailnet::remaining(s_session_started.load(), pdTICKS_TO_MS(xTaskGetTickCount()));
+}
 bool s_wifi_up = false;       // worker task only
 
 std::atomic<int> s_status{TAILNET_OFF};
@@ -480,6 +490,7 @@ void startMl() {
   prepareMl(true);
 #endif
   setStatus(TAILNET_STARTING);
+  s_session_started.store(pdTICKS_TO_MS(xTaskGetTickCount()));
   const esp_err_t err = microlink_start(s_ml);
   if (err != ESP_OK) {
     TLOGE("microlink_start: %s", esp_err_to_name(err));
@@ -576,8 +587,7 @@ void workerTask(void*) {
           // tailnet fills it). Restart with it pinned: the fresh map lets it
           // evict the least recently used peer. Keys and login are kept.
           if (s_running) {
-            TLOGW("Pinning %u.%u.%u.%u as priority peer; restarting MicroLink", (unsigned)(s_pin >> 24) & 0xff,
-                  (unsigned)(s_pin >> 16) & 0xff, (unsigned)(s_pin >> 8) & 0xff, (unsigned)s_pin & 0xff);
+            TLOGW("Pinning [private details omitted]");
             stopMl();
           }
           break;
@@ -757,16 +767,21 @@ bool aboutToStart() {
 }
 }  // namespace
 
+extern "C" bool tailnet_session_connecting(void) { return s_connecting.load() != 0; }
+
 extern "C" bool tailnet_wait_connected_for(const char* what, uint32_t timeout_ms) {
+  ConnectionWait waiting;
+  if (!timeout_ms) return false;
   const TickType_t start = xTaskGetTickCount();
   if (tailnet_status() == TAILNET_CONNECTED) return true;
   if (!mayWaitForTailscale()) return false;
   bool logged = false;
   for (;;) {
+    if (!tailnet_service_wait_permitted()) return false;
     const tailnet_status_t st = tailnet_status();
     const uint32_t waited = elapsedMs(start);
     if (st == TAILNET_CONNECTED) {
-      if (logged) TLOGI("%s: Tailscale ready after %lu ms", what, (unsigned long)waited);
+      if (logged) TLOGI("Transport operation [private details omitted]");
       return true;
     }
     // Waiting is worth it only for a start in progress (or one about to begin
@@ -775,16 +790,16 @@ extern "C" bool tailnet_wait_connected_for(const char* what, uint32_t timeout_ms
     const bool starting = st == TAILNET_STARTING || st == TAILNET_RECONNECTING;
     const bool soon = st == TAILNET_OFF && waited < 3000 && aboutToStart();
     if (!starting && !soon) {
-      if (what) TLOGW("%s: Tailscale not up (status %d); failing at once", what, (int)st);
+      if (what) TLOGW("Transport operation [private details omitted]");
       return false;
     }
-    if (waited >= timeout_ms) {
-      if (what) TLOGW("%s: Tailscale still not ready after %lu ms (status %d)", what, (unsigned long)waited, (int)st);
+    if (waited >= timeout_ms || (s_ml_live.load() && !sessionLeft())) {
+      if (what) TLOGW("Transport operation [private details omitted]");
       return false;
     }
     if (what && !logged) {
       logged = true;
-      TLOGI("%s waiting for Tailscale (up to %lu ms)", what, (unsigned long)timeout_ms);
+      TLOGI("Transport operation [private details omitted]");
     }
     vTaskDelay(pdMS_TO_TICKS(100));
   }
@@ -835,21 +850,21 @@ static void rememberServer(uint32_t ip) {
 // before the relay connection is up is dropped. A peer that never answers is
 // left to the caller's own timeout.
 static bool bringUpTunnel(uint32_t ip, uint32_t timeout_ms) {
+  if (!s_ml || !tailnet_service_wait_permitted()) return false;
   if (tailnet_ml_tunnel_up(s_ml, ip)) return true;
-  const uint32_t limit = timeout_ms < 15000 ? timeout_ms : 15000;
-  uint32_t waited = 0;
-  tailnet_ml_request_handshake(s_ml, ip);
-  while (!tailnet_ml_tunnel_up(s_ml, ip) && waited < limit && s_ml) {
-    vTaskDelay(pdMS_TO_TICKS(250));
-    waited += 250;
-    if (waited % 2500 == 0) tailnet_ml_request_handshake(s_ml, ip);
+  const uint32_t start = pdTICKS_TO_MS(xTaskGetTickCount());
+  uint32_t nextHandshake = 0;
+  while (s_ml && tailnet_service_wait_permitted() && sessionLeft() &&
+         tailnet::remaining(start, pdTICKS_TO_MS(xTaskGetTickCount()), timeout_ms)) {
+    if (tailnet_ml_tunnel_up(s_ml, ip)) return true;
+    const uint32_t elapsed = pdTICKS_TO_MS(xTaskGetTickCount()) - start;
+    if (elapsed >= nextHandshake) {
+      tailnet_ml_request_handshake(s_ml, ip);
+      nextHandshake = elapsed + 2500;
+    }
+    vTaskDelay(pdMS_TO_TICKS(50));
   }
-  if (tailnet_ml_tunnel_up(s_ml, ip)) {
-    TLOGW("tunnel to %u.%u.%u.%u up after %lu ms", IP_ARGS(ip), (unsigned long)waited);
-    return true;
-  }
-  TLOGW("tunnel to %u.%u.%u.%u: no WireGuard session after %lu ms", IP_ARGS(ip), (unsigned long)waited);
-  return false;
+  return s_ml && tailnet_service_wait_permitted() && tailnet_ml_tunnel_up(s_ml, ip);
 }
 
 // One-shot control: ask the worker for a fresh map (a new control session)
@@ -861,15 +876,15 @@ static bool refreshControl(uint32_t timeout_ms, const char* why) {
   // Never a control session in the catalog session (framebuffer kept): its
   // peak and the fragmentation it leaves break the requests that follow.
   if (s_unparked.load()) {
-    TLOGW("Control fallback needed (%s); not with the framebuffer kept", why);
+    TLOGW("Control fallback needed ( [private details omitted]");
     return false;
   }
 #endif
-  TLOGW("Control fallback: %s", why);
+  TLOGW("Control fallback [private details omitted]");
   const uint32_t before = microlink_control_sessions();
   post(REQ_REFRESH);
   uint32_t waited = 0;
-  while (waited < timeout_ms) {
+  while (waited < timeout_ms && sessionLeft() && tailnet_service_wait_permitted()) {
     vTaskDelay(pdMS_TO_TICKS(100));
     waited += 100;
     if (microlink_control_sessions() != before) return true;
@@ -883,64 +898,48 @@ static bool refreshControl(uint32_t timeout_ms, const char* why) {
 // Bring up the tunnel; with one-shot control, a peer that does not answer
 // may have moved (new key, relay or endpoints) since the map was fetched:
 // fetch a fresh one once per WiFi session and try again.
-static void bringUpTunnelOrRefresh(uint32_t ip, uint32_t timeout_ms) {
-  if (bringUpTunnel(ip, timeout_ms)) return;
-  if (!microlink_control_oneshot() || s_tunnel_refreshed.exchange(ip) == ip) return;
-  TLOGW("tunnel to %u.%u.%u.%u: refreshing the map and retrying", IP_ARGS(ip));
-  if (refreshControl(timeout_ms, "no WireGuard handshake")) bringUpTunnel(ip, timeout_ms);
+static bool bringUpTunnelOrRefresh(uint32_t ip, uint32_t timeout_ms) {
+  if (s_ml && tailnet_service_wait_permitted() && tailnet_ml_tunnel_up(s_ml, ip)) return true;
+  if (!timeout_ms) return false;
+  if (bringUpTunnel(ip, timeout_ms)) return true;
+  if (!sessionLeft() || !tailnet_service_wait_permitted() || !microlink_control_oneshot() ||
+      s_tunnel_refreshed.exchange(ip) == ip) return false;
+  return refreshControl(sessionLeft(), "no WireGuard handshake") && sessionLeft() &&
+         bringUpTunnel(ip, sessionLeft());
 }
 
 extern "C" bool tailnet_ensure_peer(uint32_t ip, uint32_t timeout_ms) {
+  ConnectionWait waiting;
   s_last_target.store(ip);
-  char what[24];
-  snprintf(what, sizeof(what), "%u.%u.%u.%u", IP_ARGS(ip));
-  tailnet_start_on_demand(what);
-  char label[40];
-  snprintf(label, sizeof(label), "connect %s", what);
-  if (!tailnet_wait_connected_for(label, timeout_ms)) {
-    TLOGW("connect %u.%u.%u.%u: tailnet not connected", IP_ARGS(ip));
-    return false;
-  }
-#if CONFIG_ML_LITE
-  // Let a running control session finish first: its memory comes back when
-  // it closes, and the caller's TLS handshake is next.
-  for (uint32_t waited = 0; s_ml && microlink_control_busy(s_ml) && waited < timeout_ms; waited += 50) {
+  tailnet_start_on_demand("server connection");
+  if (!timeout_ms || !tailnet_service_wait_permitted()) return false;
+  // Connected may predate the first request. The session window still begins
+  // at MicroLink start; DNS, control and TCP do not each get a new 30 seconds.
+  if (!tailnet_wait_connected_for("server connection", timeout_ms)) return false;
+  while (s_ml && microlink_control_busy(s_ml) && sessionLeft() && tailnet_service_wait_permitted())
     vTaskDelay(pdMS_TO_TICKS(50));
-  }
-#endif
-  // A fresh map may still be filling the table just after CONNECTED.
-  for (int i = 0; i < 30 && !peerKnown(ip); i++) vTaskDelay(pdMS_TO_TICKS(100));
+  for (unsigned i = 0; i < 30 && !peerKnown(ip) && sessionLeft() && tailnet_service_wait_permitted(); ++i)
+    vTaskDelay(pdMS_TO_TICKS(100));
   if (peerKnown(ip)) {
     rememberServer(ip);
-    bringUpTunnelOrRefresh(ip, timeout_ms);
-    return true;
+    return bringUpTunnelOrRefresh(ip, sessionLeft());
   }
-  if (ip == s_pin.load() || !markTried(ip)) {
-    TLOGW("connect %u.%u.%u.%u: not a peer of this reader (check ACLs)", IP_ARGS(ip));
-    return false;
-  }
-  TLOGW("connect %u.%u.%u.%u: not in peer table (%d peers); pinning", IP_ARGS(ip),
-           s_ml ? microlink_get_peer_count(s_ml) : 0);
-  storePin(ip);  // remembered across reboots: pinned from the next start on
+  if (!sessionLeft() || !tailnet_service_wait_permitted() || ip == s_pin.load() || !markTried(ip)) return false;
+  storePin(ip);
   if (microlink_control_oneshot()) {
-    // One-shot control: a fresh map with the pin, no restart.
-    if (!refreshControl(timeout_ms, "peer not in the table")) return false;
+    if (!refreshControl(sessionLeft(), "peer not in the table")) return false;
   } else {
     post(REQ_REPIN);
-    // Wait for the restart to begin, then for it to finish.
-    for (int i = 0; i < 50 && tailnet_status() == TAILNET_CONNECTED; i++) vTaskDelay(pdMS_TO_TICKS(100));
-    if (!tailnet_wait_connected(timeout_ms)) return false;
+    for (unsigned i = 0; i < 50 && tailnet_status() == TAILNET_CONNECTED && sessionLeft() &&
+                         tailnet_service_wait_permitted(); ++i) vTaskDelay(pdMS_TO_TICKS(100));
+    const uint32_t left = sessionLeft();
+    if (!left || !tailnet_wait_connected(left)) return false;
   }
-  for (int i = 0; i < 50 && !peerKnown(ip); i++) vTaskDelay(pdMS_TO_TICKS(100));
-  const bool known = peerKnown(ip);
-  if (known) {
-    TLOGW("connect %u.%u.%u.%u: peer added after pinning", IP_ARGS(ip));
-    rememberServer(ip);
-    bringUpTunnelOrRefresh(ip, timeout_ms);
-  } else {
-    TLOGW("connect %u.%u.%u.%u: still not a peer after pinning (check ACLs)", IP_ARGS(ip));
-  }
-  return known;
+  for (unsigned i = 0; i < 50 && !peerKnown(ip) && sessionLeft() && tailnet_service_wait_permitted(); ++i)
+    vTaskDelay(pdMS_TO_TICKS(100));
+  if (!peerKnown(ip)) return false;
+  rememberServer(ip);
+  return bringUpTunnelOrRefresh(ip, sessionLeft());
 }
 
 extern "C" void tailnet_get_diag(tailnet_diag_t* out) {
@@ -1023,7 +1022,7 @@ extern "C" void tailnet_permit_on_demand(void) {
 extern "C" bool tailnet_start_on_demand(const char* why) {
 #if CONFIG_ML_LITE
   if (!s_on_demand.load() || s_permit.load() || !loadEnabled() || !tailnet_joined()) return false;
-  TLOGI("%s needs Tailscale: starting it for this boot", why);
+  TLOGI("Transport operation [private details omitted]");
   tailnet_permit_start(false);
   return true;
 #else
@@ -1048,7 +1047,7 @@ extern "C" void tailnet_log_path(const char* what) {
   char path[64];
   if (!s_ml) return;
   tailnet_ml_path(s_ml, serverIp(), path, sizeof(path));
-  TLOGI("%s: path %s", what ? what : "transfer", path);
+  TLOGI("Transport operation [private details omitted]");
 }
 
 extern "C" void tailnet_probe_permit_unparked(void) {
@@ -1095,16 +1094,13 @@ static void probeRestartMonitor() {
 }
 
 extern "C" void tailnet_probe_window_begin(const char* what) {
-  TLOGI("probe %s: before: heap free %u, largest %u", what, (unsigned)esp_get_free_heap_size(),
-        (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+  TLOGI("probe [private details omitted]");
   probeRestartMonitor();
 }
 
 extern "C" void tailnet_probe_window_mark(const char* what, const char* phase) {
   const size_t free_now = esp_get_free_heap_size();
-  TLOGI("probe %s: %s: lowest %u (drop %d from free now %u), largest now %u", what, phase, (unsigned)probeLocalLow(),
-        (int)free_now - (int)probeLocalLow(), (unsigned)free_now,
-        (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+  TLOGI("probe [private details omitted]");
   probeRestartMonitor();
 }
 
@@ -1112,7 +1108,7 @@ extern "C" void tailnet_probe_window_end(const char* what, const char* phase) {
   tailnet_probe_window_mark(what, phase);
   if (s_probe_window) heap_caps_monitor_local_minimum_free_size_stop();
   s_probe_window = false;
-  TLOGI("probe %s: done; lowest since boot %u", what, (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
+  TLOGI("probe [private details omitted]");
   static bool s_reported = false;  // TailnetStacks.c: after the first HTTPS request
   if (!s_reported) {
     s_reported = true;
@@ -1153,8 +1149,7 @@ extern "C" bool tailnet_saved_login_url(char* buf, size_t len) {
 namespace {
 
 void logHeap(const char* what, TickType_t start) {
-  TLOGI("%s after %lu ms: heap free %u, largest block %u", what, (unsigned long)elapsedMs(start),
-        (unsigned)esp_get_free_heap_size(), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+  TLOGI("Transport operation [private details omitted]");
 }
 }  // namespace
 
@@ -1185,12 +1180,12 @@ extern "C" bool tailnet_wait_ready(uint32_t timeout_ms) {
     if (peerKnown(ip)) {
       up = left() > 0 && bringUpTunnel(ip, left());
     } else {
-      TLOGW("Target peer %u.%u.%u.%u not in the peer table yet", IP_ARGS(ip));
+      TLOGW("Target peer [private details omitted]");
     }
   }
-  TLOGI("Tailscale ready: server %u.%u.%u.%u, tunnel %s", IP_ARGS(ip), up ? "up" : "not up yet");
+  TLOGI("Tailscale ready: server [private details omitted]");
   logHeap("Tailscale wait over", start);
-  return true;
+  return up;
 #else
   (void)timeout_ms;
   return true;
