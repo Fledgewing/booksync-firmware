@@ -2467,7 +2467,7 @@ void CrossPointWebServer::onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* 
             if (!isdigit((unsigned char)sizeToken[i])) sizeValid = false;
           }
           if (!sizeValid) {
-            LOG_DBG("WS", "START rejected: invalid size token '%s'", sizeToken.c_str());
+            LOG_DBG("WS", "START rejected: invalid size token");
             wsServer->sendTXT(num, "ERROR:Invalid START format");
             return;
           }

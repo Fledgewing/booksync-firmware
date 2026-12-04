@@ -12,16 +12,22 @@ def calls(s):
    level+=(masked[i]=='(')-(masked[i]==')');i+=1
   yield m.start(),i,s[m.start():i],masked[m.start():i]
 
-private = '\\b(?:\\w*(?:url|username|userkey|deviceid|device_id|readerid|reader_id|hostname|nodename|ssid)\\w*|url\\w*|hostname|nodename|ssid|IP_ARGS|addrStr|addr|passkey)\\b|redirect\\.host'
+private = '\\b(?:\\w*(?:url|username|userkey|deviceid|device_id|readerid|reader_id|hostname|nodename|ssid)\\w*|url\\w*|hostname|nodename|ssid|IP_ARGS|addrStr|addr|passkey|responseBody|rawResponse|authResponse|preview|msg)\\b|redirect\\.host'
 private = re.compile(private, re.I)
 
 def violations(source):
- return [call for _,_,call,masked in calls(source) if (private.search(masked) or '%u.%u.%u.%u' in call) and 'controlsSettings' not in call]
+ def sensitive(call, masked):
+  formats = re.findall(r'"(?:\\.|[^"\\])*"', call)
+  labeled = any(re.search(r'server_url|username|userkey|device[_ ]?id|reader[_ ]?id|password|secret|token|preview=', f, re.I) and re.search(r'%[-+0-9.*]*s', f) for f in formats)
+  return (private.search(masked) or '%u.%u.%u.%u' in call or labeled) and 'controlsSettings' not in call
+ return [call for _,_,call,masked in calls(source) if sensitive(call, masked)]
 # Synthetic negative controls: no real request values enter these fixtures.
 assert violations('LOG_ERR("T", "failed %s", server_url.c_str());')
 assert violations('LOG_INF("T", "failed %s",\n credentials.username);')
 assert violations('TLOGW("device %s", device_id);')
 assert violations('LOG_ERR("T", "key %s", userkey);')
+assert violations('LOG_ERR("T", "userkey=%s", alias);')
+assert violations('LOG_ERR("T", "malformed reply %s", preview);')
 assert not violations('LOG_ERR("T", "Catalog stopped: %u", unsigned(error));')
 root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[3]
 failures = []
