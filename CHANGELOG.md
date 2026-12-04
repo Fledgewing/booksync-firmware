@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- Align Recommended book titles to the same approved column on Classic and Pro.
+
 - Keep Series file-size values inside choice controls by measuring the same caption font used to draw them.
 
 - Keep native Lists captions at their approved right edge and verify complete caption ink and Classic Home header clearance against the native font and focus geometry.

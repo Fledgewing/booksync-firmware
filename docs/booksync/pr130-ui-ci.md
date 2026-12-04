@@ -58,3 +58,9 @@ containment assertion fail. The fixed probe and all 31 Series scenes pass.
 Combined r13 avoids this old choice-painter path through PR 117's compact Series
 rows (`b09a203e013e5b43c70ce8b7448a065984f6fb0a`). This shared typography fix
 belongs in PR 130 and does not import the unrelated Series redesign.
+
+The last Classic group also exposed the omitted Recommended title correction
+from PR 125 `ca73927bcd90f037b33832eee4b09d99c9ce0980`. The old per-profile
+bearing compensation placed the title at x=62 on Classic, while the retained
+pixel assertion requires x=63 on both profiles. Port the constant title origin
+from that commit; keep its existing vertical placement and all tests unchanged.
