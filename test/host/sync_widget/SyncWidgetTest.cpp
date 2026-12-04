@@ -372,3 +372,13 @@ TEST(SyncProjection, FirstFailureReplacesSavedSuccessWithDistinctRetryableIssue)
     EXPECT_GT(drawing.action.width, 0);
   }
 }
+
+TEST(SyncProjection, ConnectingTunnelIsVisibleAndDoesNotOfferAnotherSync) {
+  auto in = connected();
+  in.issue = SyncIssue::ConnectingTunnel;
+  SyncWidget out;
+  projectSyncWidget(in, {}, out);
+  EXPECT_EQ(out.issue, SyncIssue::ConnectingTunnel);
+  EXPECT_EQ(out.status.state, TimeCardState::Empty);
+  EXPECT_FALSE(out.canSync);
+}
