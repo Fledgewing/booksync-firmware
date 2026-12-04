@@ -1,5 +1,9 @@
 # Kindle 0.13 foundation portability audit
 
+This is the historical foundation audit. The current BASIC composition, durable
+progress and supervisor are described in [daemon.md](daemon.md); the unsupported
+features listed below describe the audit baseline rather than current host scope.
+
 Audited 2026-12-04 from `origin/dev/0.12-device` at
 `8f09e6dbccdabfcf1bf4a8fbbe567542da372dce`, not the older study's slice commits.
 SDK gitlink: `1bcdf48d765ddfaabd4c512da7dc00defe27e645`.

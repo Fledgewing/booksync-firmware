@@ -3512,3 +3512,26 @@ The Series Queue one-byte error field also accepts code 10 for a local memory
 failure (8/9 retain authentication/connection codes). Record widths, field order,
 CRC and existing codes are unchanged; older readers reject unknown error values
 rather than interpreting them as a transport failure.
+
+
+### Kindle host private journals (version 1)
+
+The host composition reuses F07 LifecycleJournal framing, checksums and publish
+barriers. Existing firmware/native cache layouts and versions are unchanged.
+New private host records use explicit payload markers: KSB1 binds an independently
+verified native document/path to full source identity; KCP1 retains a completed
+copy's source/revision/native-document/path; KDL1 identifies the single selected
+download whose bounded checkpoint freezes job ID, state, byte counts, cancellation
+and eight source/file/destination strings. Routing digests scope these records
+per account and book/document; they are not source UUIDs. Each document/book
+registry retains up to 64 historical revisions. A new selection replaces the
+account's current download handle.
+
+Progress intents preserve the complete bounded native observation (maximum 4096
+bytes; 64 pending) inside F07. KPA1 is a 36-byte acknowledgement checkpoint: marker
+plus SHA-256 of the immutable capture payload. It is committed after confirmed
+remote PUT and before local position update/ACK, allowing recovery to finish
+locally without repeating a known successful write. No checkpoint is produced
+for uncertain transport outcomes. Authoritative F20 PositionStore records retain
+their existing format. The private position Lua file is an atomic derived cache,
+not an independent source of consent authority.

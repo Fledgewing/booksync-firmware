@@ -1,3 +1,69 @@
+# BASIC Library and install-bundle validation — 2026-12-04
+
+Current worktree base: `f735ad460`, branch `kindle/0.13-foundation`. Earlier results
+below are historical. No devices or real service accounts were used. No package,
+image or toolchain was downloaded. The shared product is `0.12.1-0.test.1`.
+
+- 24/24 host CTest groups pass, including actual daemon SOCKS/TLS exchanges,
+  independent backend contract checks, vault, HTTP faults, crash/restart progress
+  checkpoint boundaries, private local pairing API and real child supervision.
+- 154 Library/progress scenarios run during fixture export; 145 real encoder
+  cases pass the actual plugin fixture consumer. All 90 LATER inventory entries
+  return the documented unsupported result. The live inventory has 65 BASIC rows:
+  46 daemon rows and 19 native/provider/JNI/facade rows. The native rows are not
+  claimed as independently implemented daemon endpoints.
+- The live contract digest is
+  `0d1f1d6c2b6e46b5ac32c1e69343ec6771f4b0738ff12bf3fa35b6b5c8bc7903`.
+  Generation aborts if the source document changes. Fixtures and their README
+  are in `test/fixtures/kindle-library-ops/`.
+- Plugin loader, adapter and transport tests pass against committed source
+  `5643bbf5ded134fbf69fc134943a8c7b0025f1e1`. Orbify was not edited.
+- Offline Linux container install/uninstall checks preserve a book, sidecar,
+  reader settings, pending private intent and unknown plugin files, and restore
+  an earlier plugin backup. The container uses a synthetic mount probe; this
+  proves script logic, not a Kindle's mount privacy.
+
+Both final offline ARM builds pass with existing GCC 14.4.0 toolchains and
+static stripped ELF output (no interpreter). Docker context is colima; images
+are existing local images with pull disabled and networking disabled.
+
+| Target | Daemon bytes | Complete folder bytes |
+|---|---:|---:|
+| kindlehf | 800,120 | 72,901,817 |
+| kindlepw2 | 785,924 | 72,887,623 |
+
+Bundles are under `/Users/temporalis/booksync-review/dl/kindle-r1/`, with static
+daemon, unchanged local Tailscale 1.106.4 binaries, supervisor, plugin from the
+committed SHA above, public CA roots, install/uninstall scripts, INSTALL.md,
+BUILD.json and verified SHA256SUMS. BUILD.json records archive and original plugin
+file hashes. Only the output copy's existing product-version stamp is changed.
+
+The final firmware builds and measure.py gates pass with unchanged minimum slot
+reserve of 131072 bytes and unchanged static RAM. No budget, reserve baseline,
+SDK gitlink or generated firmware asset is changed.
+
+| Profile | Image bytes | Free app-slot bytes | Static RAM bytes |
+|---|---:|---:|---:|
+| default | 6,346,448 | 207,152 | 100,092 |
+| x4-classic | 6,213,104 | 340,496 | 159,920 |
+| x4-pro | 6,356,208 | 197,392 | 163,616 |
+
+Relative to the foundation baseline this is +112/+160/+160 image bytes and zero
+static-RAM change. These are linked totals, not native daemon runtime memory.
+Raw local build/test evidence is under `/Users/temporalis/booksync-review/build/`
+and redacted firmware logs under `reports/kindle-r1-*`. Pre-existing reports are
+preserved. Reports and logs stay outside the commits.
+
+Remaining gates: the copied plugin has no pairing QR action yet; the daemon's
+private network.pair API does not complete that owner flow. Actual model kernel,
+ABI, RAM, private mount/hardware identity, Wi-Fi/suspend and orphan acceptance
+remain untested. The modern inherited kernel rejection floor is 3.2; the exact
+bundled Go 1.27.4 minimum has not been independently verified. The installer rejects older kernels and requires the exact binary startup
+check. The short owner INSTALL.md describes the forthcoming Private connection
+QR flow; NOTES.md records that the copied plugin still needs that integration. No usable paired installation or device support is claimed yet.
+
+---
+
 # Foundation host validation — 2026-12-04
 
 ## K3 daemon continuation

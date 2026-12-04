@@ -15,6 +15,8 @@
 
 ### Added
 
+- Experimental Kindle tooling now answers the BASIC Library contract, exports real daemon fixtures, retains reading-progress intents across reconnects, and builds paired offline install bundles with a private Tailscale supervisor. Device acceptance and the plugin pairing QR action remain pending.
+
 - Kindle host tooling gains a basic private-socket daemon for saved sync sign-in, catalog browsing/search, book details and verified EPUB downloads, with a device-bound encrypted vault and SOCKS5/TLS transport. Physical Kindle and KOReader UI integration remain pending.
 
 - Kindle foundation work now has a host-only POSIX storage port, durable local IPC receipts, fault tests, and a service portability audit. No Kindle device support or firmware behavior changes are introduced.

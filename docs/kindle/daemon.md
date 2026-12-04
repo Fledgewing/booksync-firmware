@@ -1,229 +1,138 @@
-# Kindle K3 basic daemon — 2026-12-04
+# Kindle BASIC Library daemon — 2026-12-04
 
-This is a host-tested daemon and offline ARM cross-build, not a Kindle release or
-an installed KOReader integration. PW11 and Oasis use `kindlehf` first; older
-Paperwhites use `kindlepw2` second. On-device Tailscale remains mandatory. No
-physical devices, releases, tags or merges were used for this work.
+This is an experimental host-tested composition of the 0.12 C++ Library services,
+not a device-tested Kindle release. PW11 and Oasis use `kindlehf` first; older
+Paperwhites use `kindlepw2` second, subject to kernel/ABI acceptance. Tailscale is
+required. No devices, real service accounts or attested routes were used.
 
-## Authentication finding
+## Contract and composition
 
-There is **no supported per-device scoped API-key creation operation in either
-inspected adapter**. This is a finding about the local supported contracts, not
-proof that every server version lacks another API. No server endpoint was probed.
+The live authority is the sibling plugin worktree's `docs/kindle/library-ops.md`.
+`host/kindle/library/Bridge.cpp` implements command 32 and the real encoder;
+`runtime/Library.cpp` composes existing ProjectionStore, Queries, SourcePaths,
+LifecycleJournal and verified acquisition. `library/Progress.cpp` composes
+PositionStore, PositionSync, PositionPolicy and the single SyncOwner. These reuse
+the X4 services and their durable store formats rather than introducing another
+catalog or reading policy engine. Host parser/query workspaces are allocated once
+on the heap because they exceed embedded stack budgets; they are not linked into
+firmware. BookOrbit-specific routes, credential derivation and bootstrap adapter
+names remain solely in `host/kindle/server/bookorbit/`.
 
-- Firmware `src/booksync/server/bookorbit/Auth.h:14` keeps account, sync and
-  acquisition credentials separate and prohibits probing/forging attested routes.
-  `Auth.cpp:31` accepts an existing derived sync key or derives the KOReader key.
-- Orbify Android companion, under
-  `android/companion/app/src/main/java/net/fledgewing/orbitcompanion/server/bookorbit/`:
-  `BookOrbitAccount.kt:51` uses native account login, `:86–97` deliberately
-  allowlists authorized operations, and `:99–146` reuses an existing KOReader
-  connector or creates one only when absent. That is not a separately named,
-  independently revocable key for each reader. `:153–163` creates an independent
-  OPDS identity, not the sync credential covering this catalog/download contract.
-- This daemon therefore uses the owner's approved fallback: explicitly supplied
-  **KOReader sync** credentials, transformed inside the adapter into the existing
-  derived sync key. It never stores the sync password or takes a web-account
-  password as a replacement. No App Attest implementation or bypass is present.
+The contract inventory has 178 rows: 65 BASIC, 90 LATER, 23 N/A-on-Kindle.
+The daemon serves 46 BASIC rows (17 reads, 17 commands, eight actions, four catalog
+controls); native device/provider/JNI/facade code owns the other 19. Three of the
+read rows also have native device implementations; daemon fallbacks are bounded
+unavailable snapshots. `device.sleep` is native. Repeated names in different
+layers are separate inventory rows, not additional wire command numbers. LATER
+operations return `{["error"]="unsupported"}` and advertise false capabilities.
 
-The POSIX adapter lives in `host/kindle/server/bookorbit/`. Library, IPC, vault
-and HTTP know only neutral interfaces/values. The second-backend socket test
-uses a different credential kind/secret shape to detect accidental wire coupling.
-
-## Vault and device trust
-
-`Vault` derives a 256-bit AES-GCM key with HKDF-SHA256 from a random 256-bit
-installation seed and the device hardware identity. Each save uses a fresh
-96-bit nonce and a 128-bit tag. AAD binds the format version and connector slot.
-The encrypted payload contains credential kind, derived flag, origin, identity
-and adapter-prepared secret; password input and transient secret buffers are
-explicitly erased. Maximum plaintext is 4096 bytes. No passphrase is used.
-
-The supervisor must configure a **model-verified hardware identity file**, read
-independently of the vault at each start. A reader's display name or a copied
-identifier in its vault directory is not acceptable device binding. This slice
-provides that read boundary but does not guess kernel file availability on an
-untested Kindle. The host test supplies a synthetic protected identity file.
-
-Provision a private, non-USB-exported directory with real Unix permissions:
-0700 directory, 0600 seed/vault/stages/lock/socket, owned by the daemon UID. Every
-vault ancestor is opened without following symlinks. Unsafe modes, ownership,
-hard links, symlinks and invalid ciphertext fail closed. The daemon never selects
-USB storage as a fallback for private state. The installer must establish mount
-privacy; UID/mode checks alone cannot prove USB invisibility. A private mount
-must be verified on each model before installation is supported.
-
-A save fsyncs its encrypted same-directory stage, renames it and fsyncs the
-directory. An interrupted stage is never authoritative; startup removes only a
-validated owned private stage. A corrupt seed/vault is retained and rejected,
-not silently regenerated into a working login. A failed final directory barrier
-is an unknown publication outcome; recheck status or explicitly sign in again.
-
-**Root limitation:** a rooted-device application can read process memory, copy
-hardware identity/seed material, alter the program or spoof the identity source.
-Device binding and private files do not defend against that attacker. Copying a
-vault to another honestly identified device fails authentication. No hardware
-secure element or root-resistant key protection is claimed.
-
-## Transport and downloaded books
-
-Only HTTPS is accepted. wolfSSL 5.7.2 is compiled from the already-local vendor
-source, with CA/hostname verification, SNI, TLS 1.2/1.3 and timing protections.
-A CA file must be supplied; absent/untrusted roots or hostname mismatch cannot
-fall back to an insecure connection. There are no trust-on-first-use prompts.
-
-The explicit SOCKS5 endpoint uses a numeric proxy address and DOMAIN requests:
-the proxy resolves the origin. The daemon always requires this proxy and never
-tries a direct origin connection after refusal/failure. No process-wide proxy
-environment or Amazon/KOReader browser traffic is configured. See the required
-userspace Tailscale design in the `kindle/0.13-tailscale` branch's
-`docs/kindle/tailscale.md`; this daemon does not install, pair or supervise it.
-
-GET redirects are limited to three and stay within the original HTTPS origin;
-credentials never cross origins. POST/PUT redirects are refused. Header bytes,
-line lengths, framing, chunk sizes and request bodies are bounded. Ambiguous
-lengths/encodings and incomplete bodies fail. Connect/TLS/headers have a bounded
-request window; a progressing body renews a bounded idle window. Cancellation
-is checked during socket/TLS waits (100 ms poll slices).
-
-Downloads stream in 8 KiB chunks into a same-directory `.partial` file, up to
-512 MiB. A complete revalidated manifest selection, size when known, reader
-sampled digest, framing, file fsync, rename and directory fsync precede completion.
-Server download hints never become destination paths. Library chooses an opaque
-random operation filename with `.epub`; existing files are not intentionally
-replaced. The managed destination must have one writer under the daemon's
-private runtime lock. Use a separate managed directory per installation.
-
-The generic transport supports strict ETag/If-Range resume: exact offset/range,
-validator, terminal length and complete entity are checked; a 200 response restarts
-at zero. The basic daemon currently starts a fresh random download operation;
-it does not persist resume validators or resume jobs across restart. Interrupted
-partials remain for recovery/explicit cleanup and are never exposed as complete
-books. Cancel can race with a transfer already completing; poll its final status.
-
-Downloaded EPUBs can be opened through KOReader's existing file browser in the
-configured managed directory. A Lua Library client, native open handoff and
-automatic file-browser refresh are subsequent integration work, not implemented UI.
-
-## Start/configuration contract
-
-The daemon accepts no arguments containing configuration or secrets. Its stdin
-contains six newline-separated bounded fields, supplied from a protected file or
-pipe by the supervisor:
-
-1. Canonical private runtime/vault directory.
-2. Existing managed book-storage root (may be USB-visible; never stores secrets).
-3. Absolute, protected hardware identity source file, maximum 256 bytes.
-4. Protected CA trust file.
-5. Numeric local SOCKS5 endpoint address.
-6. SOCKS5 port.
-
-No server origin, username or password is in that configuration. Those enter
-only through the same-UID private socket sign-in command. Do not place credentials
-in shell commands, environment variables, logs or support exports. The supervisor
-must verify executable/config/CA integrity and hold the same canonical private
-runtime choice across restarts; never delete `owner.lock`. Configure hardware
-identity and mount approval outside the USB-visible installation.
-
-Startup acquires the private socket process lock, mounts the POSIX storage port,
-recovers its existing journal and opens the vault. Failure blocks startup. Missing
-or invalid login leaves sign-in explicitly unavailable until the user supplies
-credentials; it never deletes the original vault. SIGTERM/SIGINT request shutdown,
-join the transfer worker and close descriptors. An idle accept can take up to
-30 seconds to notice termination; a supervisor can wake the private socket to
-shorten this. Full Wi-Fi/suspend/orphan supervision remains required integration.
+Supported operations cover account/bootstrap state, catalog refresh and queries,
+details, counts/summary/sources, download preparation/start/status/resume/cancel,
+reader lookup/binding/capture, position preview and explicit choices. Only EPUB
+acquisition is offered. There is one transfer at a time. The current immutable
+selection and job handle are retained per account; replacing the current job
+expires its old handle. On restart, completed bytes are independently verified;
+a partial requires explicit resume and may restart from zero. No persisted ETag
+or cross-restart HTTP range proof is claimed. Catalog queries are bounded to
+10,000 saved rows, 24 rows per page. The host query source uses stable saved order
+for tied local text matches and supports validated UTF-8 strings. Unsupported
+predicates fail instead of being silently ignored. Per-book copy registries retain
+older revisions and resolve the actual open path, not simply the newest copy.
 
 ## IPC additions
 
-The foundation's 72-byte framing and Hello exchange remain. Basic composition
-advertises mask **6**: local status (bit 1), basic reader schema (bit 2). It does
-not advertise local Capture receipts, and refuses Capture so passwords cannot
-accidentally be journaled as opaque captures. The foundation-only executable/tests
-retain mask 3 and their existing receipt behavior. Each new command requires a
-zero token and the negotiated epoch; startup chooses a fresh random epoch.
+The existing 72-byte protocol-v1 header, exact shared product handshake and fresh
+account epoch remain. Production advertises capability mask 10: local status
+(bit 1), Library command 32 (bit 3). Legacy ad-hoc commands 16–22 were removed;
+bit 2 is not advertised. The receipt-only foundation remains independently tested.
+Production refuses opaque Capture receipts so sign-in cannot enter that journal.
+Command 32 accepts at most 8192 bytes of JSON and returns at most 128 KiB.
 
-Integers below are little-endian. `text` is u16 byte length plus bytes, no NUL.
-A `key` is u32 query generation plus u32 row ordinal, scoped to the latest query
-and current daemon epoch. Refresh keys after sign-in, re-query or restart.
+Envelopes are the plugin's `read`, `state` or `command` shapes. A read reply is
+u16 view count, followed by repeated u32 literal byte length and Lua literal.
+Other replies contain one literal. Integers are little-endian. The encoder emits
+only literals, never executable Lua. Parsing has bounded depth, node count and
+text storage and rejects duplicate keys. See the exact generated requests and
+bodies in `test/fixtures/kindle-library-ops/`; its README names the generator.
+The generator re-reads the live contract and runs the actual plugin consumer.
 
-| Command | Request | Successful response |
-|---|---|---|
-| 16 SignIn | text HTTPS origin, text sync username, text sync password | Empty; sensitive request buffers erased |
-| 17 SignInStatus | Empty | u8 sync ready, u8 catalog ready |
-| 18 Query | u32 offset (0–10000), u16 limit (1–24), text title substring (≤512 bytes) | u16 count, u8 has more; repeated key + text title |
-| 19 Detail | key | text title, text author, text series, u8 file count; repeated u8 choice, text format, u64 bytes, u8 size known |
-| 20 Download | key, u8 file choice | u64 random operation ID |
-| 21 DownloadStatus | u64 operation ID | u64 ID, u64 received, u64 total, u8 DownloadState, u8 DownloadError, u8 total known |
-| 22 CancelDownload | u64 operation ID | Empty, acceptance only; poll final state |
+## Durable reading progress
 
-Status enums are the existing `booksync/interface/Downloads.h` values. Basic
-progress reports received bytes and state; total size remains unknown in this
-initial projection. Results reuse Invalid/Unavailable/Expired/StaleAccount. All
-responses remain below 4 KiB. Query is a bounded, case-sensitive title substring
-scan; detailed metadata is the cached manifest title/author/series/file choices,
-not a claim of full Android book-detail parity. At most 10000 rows are examined.
+A binding independently hashes the managed file and verifies KOReader's sampled
+MD5. Full source identity, native locator, captured revision and time are retained
+in the existing LifecycleJournal before capture is acknowledged. Oversized or
+full-queue captures are refused without truncation or eviction. Boundaries are
+4096 payload bytes and 64 pending intents. Bindings and retained-copy records are
+scoped per document/book and account rather than imposing a global 64-book cap.
 
-Queries/sign-in execute on the daemon's serialized socket worker, not UI paint.
-Downloads use one checked, joined POSIX worker with a 256 KiB stack so status/cancel remain responsive. A Lua
-client must use nonblocking IPC and cached Library snapshots. Lost replies are
-unknown outcomes: do not blindly retry sign-in/download as if nothing happened.
-Basic job status is process-local, not a durable transfer queue; retain complete
-files and partials after daemon restart. Never infer remote progress delivery
-from the foundation's separate local receipt journal.
+SyncOwner serializes transport work, with no shared adapter HTTP activity while
+a transfer is busy. Reconnect retries occur at startup and every 30 seconds.
+Before a PUT, a fresh remote read and existing position policy arbitrate newer
+remote progress. An uncertain PUT is retained for review and never blindly
+resent. A confirmed PUT first commits a KPA1 checkpoint tied to the immutable
+intent; restart can then update local policy and acknowledge without repeating
+that write. Equal remote values alone do not prove an uncertain write committed.
+Consent tokens bind account, source identity and position revision. A bounded
+atomic Lua snapshot mirrors authoritative position state for the native plugin;
+that cache cannot grant a choice after an account or source change.
 
-**Reading-progress push is not advertised or implemented.** The owner's basic
-scope made progress sync conditional on cost. The existing progress adapter
-requires durable intent, native locator evidence and reconciliation of uncertain
-PUTs (`src/booksync/server/bookorbit/LifecycleProgress.h:15–65`). A direct PUT
-would lose those guarantees. That work is deferred with the KOReader native
-reader observation bridge; unsupported progress must stay local.
+## Authentication and private storage
 
-## Reproduce without downloads
+The supported fallback is explicitly supplied KOReader sync-connector credentials.
+A password is transient; the server adapter derives its sync credential. Only
+that derived credential is saved, with origin and identity, in the device-bound
+AES-GCM vault. No web-account password is stored and App Attest is never bypassed.
+The adapter uses a stable opaque installation ID derived from the vault's key,
+not a shared device name. Account routing hashes include adapter authority,
+origin and identity without storing these values in filenames or logs.
 
-Use the shared identity inputs already used by firmware. No independent Kindle
-version clock is introduced; the measured artifacts used the local shared
-manifest's test identity `0.12.1-0.test.1`, not a release-version change.
+Private state is under `/var/local/booksync`, on a model-verified private Unix
+filesystem, with owned 0700 directories and 0600 files/sockets. The hardware
+identity source is read independently at startup. The proposed `/proc/usid`
+source, actual mount privacy and root application threat model still need model
+acceptance. USB storage holds books and public bundle files only. Corrupt/unsafe
+vault, file ownership, symlinks, hardlinks and process-lock conflicts fail closed.
+Never delete owner.lock files. Uninstall keeps books, sidecars, journals, vault
+and paired node identity. A root application can still inspect another process.
 
-```sh
-BOOKSYNC_VERSION_FILE="$HOME/GitHub/Orbify/shared/version.json" \
-  cmake -S "$HOME/booksync-review/wt/kindle-013/host/kindle" \
-  -B "$HOME/booksync-review/build/kindle-host" -DCMAKE_BUILD_TYPE=Debug
-cmake --build "$HOME/booksync-review/build/kindle-host" -j4
-ctest --test-dir "$HOME/booksync-review/build/kindle-host" --output-on-failure
-python3 "$HOME/booksync-review/wt/kindle-013/host/kindle/cross_build.py" kindlehf \
-  --toolchains "$HOME/booksync-review/toolchains" \
-  --out "$HOME/booksync-review/build/kindlehf-k3" --product 0.12.1-0.test.1
-python3 "$HOME/booksync-review/wt/kindle-013/host/kindle/cross_build.py" kindlepw2 \
-  --toolchains "$HOME/booksync-review/toolchains" \
-  --out "$HOME/booksync-review/build/kindlepw2-k3" --product 0.12.1-0.test.1
-```
+## Supervision and pairing
 
-The default cross image is the already-local `ubuntu:24.04`; `--pull=never`,
-`--network=none` and `DOCKER_CONTEXT=colima` are fixed. No `orb`, package installer
-or fetching dependency is used. Compiler processes under local x86 emulation
-occasionally segfaulted; the script retries only signal/internal-error exit codes,
-at most three times, retaining logs. Ordinary compiler errors stop immediately.
-A cross build is not execution on an ARM kernel. Stripped ELF headers must have
-no interpreter; the direct-DNS path's static glibc NSS linker warning is retained
-in the local link log. The daemon always uses numeric SOCKS endpoints, which do
-not invoke origin DNS or an NSS hostname lookup.
+`runtime/Supervisor.cpp`, entered by `booksyncd --supervise`, owns its child daemon
+and tailscaled. The launcher verifies bundle checksums. The supervisor's stdin is
+the plugin lifetime pipe; EOF/termination stops and reaps only its children.
+Linux parent-death signaling and bounded restart/backoff limit orphaned processes.
+It observes an existing non-loopback default route and never toggles reader Wi-Fi.
+Tailscaled uses userspace networking, private state/socket and SOCKS5 on
+127.0.0.1:1055. Child stdout/stderr go to /dev/null; no login link is logged.
 
-## Hardware verification still required
+`network.pair` calls the protected local API, disables DNS/SSH management and
+returns an allowlisted transient login URL only in IPC. Repeated pairing polls
+reuse the challenge; `network.status` never exposes the URL. There are no keys
+in arguments, configuration or environment. **The copied plugin still needs a
+pairing QR action.** Native sleep hooks and real Wi-Fi/suspend lifetime behavior
+also require device acceptance. The API and bundle are not evidence of a usable
+owner pairing screen. NOTES.md records this pending integration; INSTALL.md
+describes the intended Private connection QR flow for the next plugin rebuild.
 
-On PW11, then the intended Oasis model, use the matching `kindlehf` artifact and
-verify actual kernel/ABI compatibility, the protected hardware identity source,
-private mount and CA bundle. Confirm the socket/seed/vault cannot be exported over
-USB. Run the required maintained on-device Tailscale userspace daemon, then sign
-in with an explicit sync connector, browse/search a small catalog, inspect a book,
-download it and open the resulting EPUB in KOReader. Expect only generic status
-logs, no secrets/addresses, and complete files only after verification/publication.
+The daemon's protected stdin configuration remains six path/proxy lines: private
+state root, managed book root, hardware identity file, CA file, numeric SOCKS
+address, SOCKS port. No server URL, username or password enters this file.
+The paired bootstrap descriptor is generated by the server adapter and exact
+shared product identity. An incompatible descriptor blocks startup; reinstall
+may remove that derived descriptor, never the reading stores.
 
-Test proxy refusal, denied/revoked credentials, wrong CA/hostname, Wi-Fi loss,
-truncation, cancel during transfer, full storage, crash before rename, restart,
-and suspend/exit cancellation. Expect no direct fallback, no published truncated
-book, unchanged completed books and retained partials. Move only a vault copy to
-a differently identified test reader and expect authentication rejection. Confirm
-native idle/active/peak RSS with KOReader running before claiming device fit.
-Repeat on older Paperwhite/`kindlepw2` only after its kernel passes the separate
-maintained-Tailscale gate. No EPUB cache reset is needed; EPUB parsing/layout and
-cache formats are unchanged.
+## Reproduction and hardware verification
+
+Use `host/kindle/generate_fixtures.py`, `cross_build.py` and `build_bundle.py` for
+reproducible local outputs; fixture README and bundle BUILD.json record inputs.
+Cross builds use existing local images/toolchains only, DOCKER_CONTEXT=colima,
+--pull=never and --network=none. The product remains the exact shared manifest
+identity `0.12.1-0.test.1`; Kindle has no separate version clock.
+
+On each intended Kindle, follow the numbered bundle INSTALL.md: check uname -r
+first, reject below 3.2, run the exact bundled tailscaled --version, verify the
+private mount/identity source, then test QR pairing, sign-in, EPUB download/open,
+progress across lost Wi-Fi/restart, and suspend/exit child cleanup. Measure native
+RAM and ensure private files are invisible over USB. A newer kernel is a candidate,
+not proof of the bundled Go runtime's complete syscall/ABI support. No EPUB cache
+reset is required. Device support remains unclaimed until those checks pass.

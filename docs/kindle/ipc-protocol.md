@@ -1,15 +1,14 @@
 # Kindle foundation IPC v1 (host experiment)
 
-The receipt-only foundation below remains available. The optional basic daemon
-adds separately negotiated reader commands; see [daemon.md](daemon.md#ipc-additions).
+The receipt-only foundation below remains independently tested. The BASIC daemon
+uses the same framing with capability mask 10 and command 32; see
+[daemon.md](daemon.md#ipc-additions). Its JSON request limit is 8192 bytes and reply
+limit is 128 KiB. Legacy ad-hoc commands 16–22 are removed. The 4096-byte bounds
+below continue to apply to the foundation commands, not command 32.
 
-This specifies the implemented host codec and socket server. It is sufficient to
-implement a private Lua transport **under Library**; no UI module may open this
-socket or know a server route. It advertises local receipt/status capabilities
-only. It does not implement Library's catalog, settings, account, or reader capture
-schemas, execute remote work, install a daemon, or claim Kindle support. Do not
-ship opaque experimental captures as a reading integration. Extend/version the
-command schemas and capabilities when implementing K5/K6.
+The socket belongs below Library. UI code must not know service routes. Device
+operations stay in the native plugin. Wire bodies and real-encoder examples live
+in `test/fixtures/kindle-library-ops/`, generated against the live plugin contract.
 
 ## Connection and trust
 
