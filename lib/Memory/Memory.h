@@ -181,7 +181,8 @@ class HeapObject final {
 
   ~HeapObject() { reset(); }
 
-  bool init(const MemoryPool pool) {
+  template <typename... Args>
+  bool init(const MemoryPool pool, Args&&... args) {
     if (object || alignof(T) > alignof(std::max_align_t)) return false;
 
     storage = makeAlignedByteBufferNoThrow(sizeof(T), pool);
@@ -189,12 +190,13 @@ class HeapObject final {
 
     // Placement new constructs in the capability-specific backing storage; it
     // performs no allocation and is safe because storage has max alignment.
-    object = ::new (static_cast<void*>(storage.get())) T();
+    object = ::new (static_cast<void*>(storage.get())) T(std::forward<Args>(args)...);
     return true;
   }
 
   T* get() { return object; }
   const T* get() const { return object; }
+  T& operator*() { return *object; }
   T* operator->() { return object; }
   const T* operator->() const { return object; }
   explicit operator bool() const { return object != nullptr; }

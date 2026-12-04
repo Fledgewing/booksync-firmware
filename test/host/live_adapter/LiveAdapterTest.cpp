@@ -10,7 +10,7 @@ class Http final : public HttpPort {
  public:
   unsigned calls = 0;
   int status = 200;
-  bool started = true;
+  bool started = true, exhausted = false;
   std::string user, key, path, body = R"({"items":[],"hasMore":false,"total":0})";
   std::string dashboard = R"({"achievements":{"earned":3,"total":12}})";
   int finalStatus = 200;
@@ -23,6 +23,9 @@ class Http final : public HttpPort {
     offset = 0;
     return status;
   }
+  int openBinary(const HttpLogin& login, std::string_view path, size_t maximum) override {
+    return open(login, "GET", path, {}, maximum);
+  }
   int read(char* out, size_t bytes) override {
     const auto& reply = path == "/koreader/plugin/catalog/dashboard" ? dashboard : body;
     const auto count = std::min(bytes, reply.size() - offset);
@@ -32,6 +35,7 @@ class Http final : public HttpPort {
   }
   int finish() override { return status == 200 ? finalStatus : status; }
   bool requestStarted() const override { return started; }
+  bool resourceFailure() const override { return exhausted; }
   void close() override {}
 };
 class LiveAdapterTest : public testing::Test {
@@ -462,4 +466,18 @@ TEST_F(LiveAdapterTest, CanceledWifiJoinDoesNotBecomeAnUnreachableServer) {
   EXPECT_EQ(service.synchronize(account, request, publication), SyncWorkResult::Unavailable);
   EXPECT_EQ(upstream.calls, 0u);
   syncAllowed = true;
+}
+
+TEST(SyncHttp, MemoryFailureAfterHandshakeIsLocalAndStopsTheRun) {
+  Http upstream;
+  upstream.started = true;
+  upstream.status = 0;
+  upstream.exhausted = true;
+  SyncHttp session(upstream);
+  HttpLogin login;
+  EXPECT_EQ(session.openBinary(login, "/synthetic", 4096), 0);
+  EXPECT_EQ(session.stopped(), SyncHttp::LocalFailure);
+  EXPECT_FALSE(session.sessionPermitted());
+  EXPECT_EQ(session.open(login, "GET", "/synthetic", {}, 4096), SyncHttp::LocalFailure);
+  EXPECT_EQ(upstream.calls, 1u); // The attempted request failed locally; no retry.
 }

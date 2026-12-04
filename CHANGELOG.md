@@ -16,6 +16,8 @@
 - BookSync Home builds a profile-specific widget registry: X3 retains Continue reading, Book list and Browse within the unchanged firmware reserve; X4 keeps the approved compact widget set. The Home editor offers only built widgets.
 
 ### Fixed
+- Copy workspaces use PSRAM on S3 readers; memory failures after connection remain local failures instead of reporting an unreachable server.
+
 
 - Library sync errors retain saved-catalog context and check age, use one focus marker, and match the server-failure wording. Sync-widget Retry uses the shared secondary-action typography.
 - Recover firmware update headroom by storing native Inter UI glyph metrics losslessly, preserving every glyph and rendered pixel.

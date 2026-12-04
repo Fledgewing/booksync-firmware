@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "Download.h"
+#include "CopyWorkspace.h"
 #include "MatchBindings.h"
 #include "booksync/storage/ProjectionStore.h"
 #include "booksync/system/NetworkPhase.h"
@@ -21,14 +22,14 @@ uint64_t freeBytes(void*) {
   return total >= used ? total - used : 0;
 }
 bool link(void*, const DownloadSpec& spec) {
-  auto binding = makeUniqueNoThrow<MatchBindings>(storage::ScopeView{spec.server.data(), spec.account.data()},
+  CopyWorkspace<MatchBindings> binding(storage::ScopeView{spec.server.data(), spec.account.data()},
                                                   copyAdmitted, nullptr);
-  auto scratch = makeUniqueNoThrow<char[]>(6000);
+  auto scratch = makeAlignedByteBufferNoThrow(6000, CopyPool);
   if (!binding || !scratch) {
     LOG_ERR("BSC", "Copy link workspace unavailable");
     return false;
   }
-  return binding->replaced(spec, scratch.get(), 6000);
+  return binding->replaced(spec, reinterpret_cast<char*>(scratch.get()), 6000);
 }
 struct CopyPass final : DownloadTransport {
   LiveAdapter& adapter;
@@ -118,13 +119,13 @@ bool LiveCopies::run(LiveAdapter& adapter, HttpPort& http, const HttpLogin& logi
   if (resumeOnly && !retained) return true;
   // ~19 KiB bounded cursor/row/evidence scratch exceeds the task stack;
   // allocated once per admitted copy pass and reused across all catalog rows.
-  auto pass = makeUniqueNoThrow<CopyPass>(adapter, http, login, request);
-  if (!pass) {
+  HeapObject<CopyPass> pass;
+  if (!initCopyWorkspace(pass, adapter, http, login, request)) {
     LOG_ERR("BSC", "Copy selection workspace unavailable");
     return false;
   }
-  auto download = makeUniqueNoThrow<Download>(*pass);
-  if (!download) {
+  HeapObject<Download> download;
+  if (!initCopyWorkspace(download, *pass)) {
     LOG_ERR("BSC", "Copy verifier workspace unavailable");
     return false;
   }
@@ -138,12 +139,12 @@ bool LiveCopies::run(LiveAdapter& adapter, HttpPort& http, const HttpLogin& logi
     return replaced_;
   }
   if (!jobs_.recover(scope, owner_)) return false;
-  auto projection = makeUniqueNoThrow<storage::ProjectionStore>(owner_.owner, owner_.epoch, scope);
+  CopyWorkspace<storage::ProjectionStore> projection(owner_.owner, owner_.epoch, scope);
   if (!projection || !projection->recover()) {
     LOG_ERR("BSC", "Copy projection unavailable");
     return false;
   }
-  auto bindings = makeUniqueNoThrow<MatchBindings>(scope, copyAdmitted, nullptr);
+  CopyWorkspace<MatchBindings> bindings(scope, copyAdmitted, nullptr);
   if (!bindings) {
     LOG_ERR("BSC", "Copy evidence workspace unavailable");
     return false;

@@ -30,6 +30,7 @@ class HalHttp final {
            HalHttpUpload upload = {}) {
     close();
     requestStarted_ = false;
+    resourceFailure_ = false;
     if (!permitted || !permitted() || !spool || !maximum || maximum > 512ull * 1024 * 1024 || count > 8) return 0;
     if (upload.size > 4 * 1024 * 1024 || bool(upload.size) != bool(upload.read) || (upload.read && !payload.empty()))
       return 0;
@@ -44,6 +45,7 @@ class HalHttp final {
       static_assert(sizeof(freeink::SecureHttpClient) <= 2048);
       http_ = makeUniqueNoThrow<freeink::SecureHttpClient>();
       if (!http_) {
+        resourceFailure_ = true;
         LOG_ERR("HTTP", "Cannot allocate bounded HTTP session");
         return 0;
       }
@@ -82,11 +84,15 @@ class HalHttp final {
                             ? http_->sendRequestStream(method, upload.size, upload.read, upload.context, receive, abort)
                             : http_->sendRequest(method, reinterpret_cast<const uint8_t*>(payload.data()),
                                                  payload.size(), receive, abort);
+    resourceFailure_ = http_->resourceFailure();
     complete_ = written && http_->responseComplete() && !http_->callbackAborted() && !http_->aborted();
     if (!body_.close()) {
       LOG_ERR("HTTP", "Response spool close failed");
       complete_ = false;
     }
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+    if (!complete_) resourceFailure_ = resourceFailure_ || heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < 16384;
+#endif
     http_->end();
     http_->begin("");  // Release SDK-owned private header references.
     status_ = complete_ ? status : 0;
@@ -104,6 +110,7 @@ class HalHttp final {
     return status_;
   }
   bool requestStarted() const { return requestStarted_; }
+  bool resourceFailure() const { return resourceFailure_; }
   int read(char* out, size_t size) {
     if (!complete_ || !body_ || !permitted_ || !permitted_()) return -1;
     const auto bytes = body_.read(out, size);
@@ -132,6 +139,6 @@ class HalHttp final {
   FsFile body_;
   Permitted permitted_ = nullptr;
   int status_ = 0;
-  bool complete_ = false, requestStarted_ = false;
+  bool complete_ = false, requestStarted_ = false, resourceFailure_ = false;
   size_t read_ = 0, size_ = 0;
 };

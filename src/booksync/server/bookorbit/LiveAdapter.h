@@ -47,6 +47,7 @@ class HttpPort {
   // Conservative default for injected transports that cannot prove preflight rejection.
   virtual int openBinary(const HttpLogin&, std::string_view, size_t) { return 0; }
   virtual bool requestStarted() const { return true; }
+  virtual bool resourceFailure() const { return false; }
   virtual bool sessionPermitted() const { return true; }
   virtual int read(char*, size_t) = 0;
   virtual int finish() = 0;
@@ -105,7 +106,7 @@ class SyncHttp final : public HttpPort {
     // Distinguish preflight rejection from an attempted transport failure.
     // Both stop this run, preventing repeated work for later books/phases.
     if (status <= 0 || status == 401 || status == 403 || status == 429 || (status >= 500 && status <= 599))
-      stopped_ = status <= 0 ? (started_ ? -1 : LocalFailure) : status;
+      stopped_ = status <= 0 ? (started_ && !port_.resourceFailure() ? -1 : LocalFailure) : status;
     return status;
   }
 };
