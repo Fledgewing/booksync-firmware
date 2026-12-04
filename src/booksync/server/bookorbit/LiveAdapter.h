@@ -174,6 +174,8 @@ class LiveAdapter final : public ServerAdapter {
   bool selectSyncSession(uint32_t owner) override;
   void endSyncSession() override;
   bool startCatalog(std::string_view device) override;
+  bool resumeCatalog(std::string_view, CatalogFeed, CatalogCheckpoint&, bool (*)(void*, const CatalogCheckpoint&),
+                     void*);
   bool startMetadata(std::string_view device);
   bool requestAchievementSummary(uint32_t owner) override;
   bool cachedAchievementSummary(uint32_t, AchievementSummary&, uint64_t&, bool&) const override;
@@ -244,5 +246,6 @@ class LiveAdapter final : public ServerAdapter {
                   std::string_view);
   void finishAuth(bool);
   void refreshAchievementSummary();
+  void refreshCatalogAchievements();
 };
 }  // namespace booksync::server

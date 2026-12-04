@@ -23,6 +23,15 @@ class CopyWorkspace final {
     return bool(owner_);
   }
   void reset() { owner_.reset(); }
+  void swap(CopyWorkspace& other) { owner_.swap(other.owner_); }
+  template <typename... Args>
+  bool reconstruct(Args&&... args) {
+    if (!owner_) return false;
+    auto* p = owner_.get();
+    p->~T();
+    ::new (static_cast<void*>(p)) T(std::forward<Args>(args)...);
+    return true;  // Bounded metadata constructors do not allocate or throw.
+  }
   T* get() { return owner_.get(); }
   T* operator->() { return owner_.get(); }
   T& operator*() { return *owner_; }

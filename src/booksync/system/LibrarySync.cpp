@@ -7,12 +7,16 @@
 #include <TrustedTime.h>
 
 #include <atomic>
+#include <cstdio>
+#include <cstdlib>
 #include <ctime>
 
 #include "../../../lib/hal/HalSyncNetwork.h"
 #include "ConnectionsRuntime.h"
 #include "LibraryAccount.h"
+#include "Memory.h"
 #include "NetworkPhase.h"
+#include "RefreshScreen.h"
 #include "SavedChangesRuntime.h"
 #include "SavedWifi.h"
 #include "SyncRuntime.h"
@@ -30,7 +34,10 @@
 #include "booksync/services/OfflineLibrary.h"
 #include "booksync/services/ProgressView.h"
 #include "booksync/services/ServerAdapter.h"
+#include "booksync/storage/RefreshControl.h"
 #include "booksync/storage/ServiceChoice.h"
+extern GfxRenderer renderer;
+extern MappedInputManager mappedInputManager;
 namespace booksync {
 namespace {
 Account* account = nullptr;
@@ -45,6 +52,28 @@ SyncPublication publication;
 SyncWorkResult result = SyncWorkResult::Unavailable;
 std::array<char, 32> device{};
 bool active = false, acquiring = false;
+RefreshProgress progress;
+bool bootScreenPending = false;
+bool visibleRefresh = false, preparing = false, restartPlanned = false, startOver = false, memoryPrepared = false,
+     launchFrame = false;
+std::atomic<bool> presented{false};
+RefreshPreparation preparationState;
+#ifdef SIMULATOR
+bool refreshFixture = false;
+#endif
+uint32_t refreshMillis() { return millis(); }
+void preparation() {
+  preparing = true;
+  restartPlanned = storage::RefreshControl::prepareRestart();
+  preparationState.begin(restartPlanned, millis());
+  presented = false;
+  const auto prior = progress.read();
+  progress.publish({RefreshStep::Preparing, prior.done, prior.total, 0, prior.percent, true});
+  if (!visibleRefresh) {
+    visibleRefresh = showLibraryRefresh(renderer, mappedInputManager);
+  }
+  activityManager.requestUpdate();
+}
 SyncStatus status = SyncStatus::Idle;
 Acquisition acquisition;
 AcquisitionRequest acquisitionRequest;
@@ -54,6 +83,7 @@ SyncIssue issue() {
          : result == SyncWorkResult::Unreachable  ? SyncIssue::Unreachable
          : result == SyncWorkResult::ServerBusy   ? SyncIssue::ServerBusy
          : result == SyncWorkResult::Memory       ? SyncIssue::Memory
+         : result == SyncWorkResult::Quarantined  ? SyncIssue::Quarantined
                                                   : SyncIssue::NoIssue;
 }
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
@@ -85,14 +115,25 @@ SyncContext context() {
   return state;
 }
 bool start(void*, const SyncContext& state) {
+  if (visibleRefresh && !presented.load()) return false;
+  if (visibleRefresh && !launchFrame) {
+    launchFrame = true;
+    presented = false;
+    const auto old = progress.read();
+    progress.publish({RefreshStep::Inventory, 0, 0, 0, old.percent, true});
+    activityManager.requestUpdate();
+    return false;
+  }
   if (active || !StatsIdentity::readerId(device.data(), device.size())) return false;
   if (!adapter->recoverSyncCopies(state.owner)) return false;
+  memoryPrepared = false;
   const auto admitted = networkAdmission().begin(TAILNET_JOB_CATALOG);
   if (admitted != AdmissionResult::Admitted) {
     if (admitted != AdmissionResult::Memory || acquiring) return false;
     // Accepted terminal result, not a launch deferral: false makes F12 retry
     // every second. poll() still drains/restores F11 before publishing the pause.
-    request = {state.owner, device.data(), permit, HalSyncNetwork::entropy, nullptr, wallClock, connect};
+    request = {state.owner, device.data(), permit,    HalSyncNetwork::entropy, nullptr,
+               wallClock,   connect,       &progress, refreshMillis,           startOver};
     publication = {};
     result = SyncWorkResult::Memory;
     canceled.store(false);
@@ -103,7 +144,8 @@ bool start(void*, const SyncContext& state) {
   tls = networkAdmission().acquire(Resource::Tls);
   catalog = networkAdmission().acquire(Resource::Catalog);
   canceled.store(false);
-  request = {state.owner, device.data(), permit, HalSyncNetwork::entropy, nullptr, wallClock, connect};
+  request = {state.owner, device.data(), permit,    HalSyncNetwork::entropy, nullptr,
+             wallClock,   connect,       &progress, refreshMillis,           startOver};
   if (tls && catalog && startNetworkWorker(run, nullptr)) {
     active = true;
     if (!acquiring) status = SyncStatus::Running;  // Downloads own their separate progress publication.
@@ -113,6 +155,13 @@ bool start(void*, const SyncContext& state) {
   catalog.reset();
   networkAdmission().finish();
   LOG_ERR("BSS", "Sync worker launch deferred");
+  if (!acquiring) {
+    result = SyncWorkResult::Memory;
+    publication = {};
+    active = true;
+    status = SyncStatus::Running;
+    return true;
+  }
   return false;
 }
 void cancel(void*) {
@@ -120,11 +169,61 @@ void cancel(void*) {
   networkAdmission().finish();
 }
 SyncCompletion poll(void*) {
+  if (preparing) {
+    if (!visibleRefresh) {
+      visibleRefresh = showLibraryRefresh(renderer, mappedInputManager);
+      return SyncCompletion::Pending;
+    }
+    if (presented.load()) preparationState.painted();
+    if (canceled.load()) {
+      storage::RefreshControl::cancel();
+      preparing = false;
+      active = false;
+      status = SyncStatus::Failed;
+      const auto old = progress.read();
+      progress.publish({RefreshStep::Paused, old.done, old.total, 0, old.percent, false});
+      return SyncCompletion::Memory;  // Hold periodic retry until a new explicit request.
+    }
+    if (preparationState.tick(millis()) == RefreshPreparation::Action::Wait) return SyncCompletion::Pending;
+    if (restartPlanned && (storage::RefreshControl::flags() & storage::RefreshControl::Pending)) {
+      LOG_INF("BSC", "Refresh warm restart: spent latch persisted");
+#ifdef SIMULATOR
+      std::fflush(nullptr);
+      std::_Exit(75);
+#else
+      ESP.restart();
+#endif
+      return SyncCompletion::Pending;
+    }
+    preparing = false;
+  }
   if (!pollNetworkWorker()) return SyncCompletion::Pending;
+  if (!acquiring) {
+    releaseRefreshWorkspaces();
+    releaseSyncTls();
+  }
   tls.reset();
   catalog.reset();
   if (!networkAdmission().finish()) return SyncCompletion::Pending;
+  if (!acquiring && !canceled.load() && result == SyncWorkResult::Memory && !memoryPrepared) {
+    memoryPrepared = true;
+    preparation();
+    return SyncCompletion::Pending;
+  }
   active = false;
+  startOver = false;
+  if (!acquiring) {
+    const auto old = progress.read();
+    const auto recovery = storage::RefreshControl::flags();
+    const auto phase = canceled.load()                                  ? RefreshStep::Paused
+                       : result == SyncWorkResult::Complete             ? RefreshStep::Complete
+                       : result == SyncWorkResult::Memory               ? RefreshStep::Memory
+                       : recovery & storage::RefreshControl::Quarantine ? RefreshStep::Quarantined
+                                                                        : RefreshStep::Paused;
+    progress.publish(
+        {phase, old.done, old.total, 0, uint8_t(result == SyncWorkResult::Complete ? 100 : old.percent), false});
+    if (result == SyncWorkResult::Complete || canceled.load()) storage::RefreshControl::cancel();
+  }
   savedChangesSyncSettled(publication.confirmedChanges);
   // Cache adoption is serialized here after all clients/files have closed.
   // No worker ever calls a Library publisher or retained consumer.
@@ -147,6 +246,7 @@ SyncCompletion poll(void*) {
     return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
            : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
            : result == SyncWorkResult::Memory       ? SyncCompletion::Memory
+           : result == SyncWorkResult::Quarantined  ? SyncCompletion::Quarantined
                                                     : SyncCompletion::Unavailable;
   }
   {
@@ -163,6 +263,7 @@ SyncCompletion poll(void*) {
   return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
          : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
          : result == SyncWorkResult::Memory       ? SyncCompletion::Memory
+         : result == SyncWorkResult::Quarantined  ? SyncCompletion::Quarantined
          : result == SyncWorkResult::Unreachable  ? SyncCompletion::Unreachable
          : result == SyncWorkResult::ServerBusy   ? SyncCompletion::ServerBusy
          : result == SyncWorkResult::Complete     ? SyncCompletion::Complete
@@ -184,6 +285,22 @@ bool select(void*, uint8_t value) {
   return true;
 }
 bool submit(void*, DeliveryTicket owner) {
+  if (active || networkAdmission().busy()) {
+    if (!visibleRefresh) {
+      visibleRefresh = showLibraryRefresh(renderer, mappedInputManager);
+    }
+    return active;  // Coalesce without touching physical recovery while the worker owns SD.
+  }
+  if (!storage::RefreshControl::request()) return false;
+  if (!visibleRefresh) {
+    visibleRefresh = true;
+    presented = false;
+    launchFrame = false;
+    progress.reset();
+    progress.publish({RefreshStep::Preparing, 0, 0, 0, 0, true});
+    visibleRefresh = showLibraryRefresh(renderer, mappedInputManager);
+    if (!visibleRefresh) return false;
+  }
   runtime.observe(context());
   if (!runtime.request(owner)) return false;
   if (!runtime.running()) status = SyncStatus::Waiting;
@@ -218,6 +335,21 @@ void initializeLibrarySync(Account& value, ServerAdapter& service, bool imported
   status = SyncStatus::Idle;
   bindLibrarySync({nullptr, select, submit, [](void*) { return status; }});
   initializeLibraryAccount(value, service);
+  if (storage::RefreshControl::resumedBoot && value.snapshot().syncReady) {
+    visibleRefresh = true;
+    presented = false;
+    launchFrame = false;
+    progress.reset();
+    progress.seed(storage::RefreshControl::highWater);
+    progress.publish({RefreshStep::Preparing, 0, 0, 0, uint8_t(storage::RefreshControl::highWater), true});
+    bootScreenPending = true;
+    runtime.observe(context());
+    runtime.request(value.snapshot().ticket);
+  }
+  if (storage::RefreshControl::resumedBoot && !value.snapshot().syncReady) {
+    releaseRefreshWorkspaces();
+    releaseSyncTls();
+  }
   bindLibraryAcquisition(&acquisition);
   bindBookFileAccess({[](const char* path) {
                         return networkAdmission().busy() ? !networkAdmission().isReading()
@@ -227,6 +359,15 @@ void initializeLibrarySync(Account& value, ServerAdapter& service, bool imported
                       HalSyncNetwork::entropy, wallClock, []() { return !networkAdmission().busy(); }});
 }
 void librarySyncTick() {
+  storage::RefreshControl::guardBoot = false;
+#ifdef SIMULATOR
+  if (refreshFixture) return;
+#endif
+  if (bootScreenPending) {
+    visibleRefresh = showLibraryRefresh(renderer, mappedInputManager);
+    bootScreenPending = !visibleRefresh;
+    if (bootScreenPending) return;
+  }
   libraryAccountTick();
   if (!account || (libraryAccountBusy() && !active)) return;
   if (!active && libraryStatusHeld()) return;
@@ -277,4 +418,69 @@ bool drainLibrarySync() {
   networkAdmission().finish();
   return false;  // Normal main-loop polling performs the join and teardown.
 }
+bool libraryRefreshBootPending() { return storage::RefreshControl::resumedBoot; }
+void prepareLibraryRefreshBoot(bool panic) {
+  if (!storage::RefreshControl::boot(panic)) LOG_ERR("BSC", "Boot refresh bypass retained");
+  if (storage::RefreshControl::resumedBoot) {
+    if (!reserveSyncTlsEarly() || !reserveRefreshWorkspaces()) LOG_ERR("BSC", "Early refresh reserve incomplete");
+  }
+}
+RefreshView libraryRefreshView() { return progress.read(); }
+void libraryRefreshPainted() { presented = true; }
+void libraryRefreshStartOver() {
+  if (active || networkAdmission().busy()) return;
+  if (!storage::RefreshControl::request(true)) return;
+  startOver = true;
+  preparing = false;
+  canceled = false;
+  presented = false;
+  launchFrame = false;
+  progress.reset();
+  storage::RefreshControl::flags();
+  progress.seed(storage::RefreshControl::highWater);
+  progress.publish({RefreshStep::Preparing, 0, 0, 0, uint8_t(storage::RefreshControl::highWater), true});
+  runtime.observe(context());
+  if (account) runtime.request(account->snapshot().ticket);
+}
+void libraryRefreshCancel() {
+  runtime.cancelRequest();
+  canceled = true;
+  visibleRefresh = false;
+  if (!networkAdmission().busy()) {
+    storage::RefreshControl::cancel();
+    releaseRefreshWorkspaces();
+    releaseSyncTls();
+  } else
+    networkAdmission().finish();
+}
+#ifdef SIMULATOR
+void setRefreshFixture(RefreshView value) {
+  refreshFixture = true;
+  progress.publish(value);
+}
+void refreshMemoryFixture(bool spent) {
+  refreshFixture = true;
+  visibleRefresh = true;
+  active = true;
+  canceled = false;
+  memoryPrepared = true;
+  storage::RefreshControl::request(true);
+  if (spent) storage::RefreshControl::change(storage::RefreshControl::Spent);
+  result = SyncWorkResult::Memory;
+  preparation();
+}
+void refreshRestartProbeFixture() {
+  refreshFixture = true;
+  visibleRefresh = true;
+  active = true;
+  canceled = false;
+  memoryPrepared = true;
+  storage::RefreshControl::request();
+  result = SyncWorkResult::Memory;
+  preparation();
+}
+void advanceRefreshFixture() {
+  if (preparing) poll(nullptr);
+}
+#endif
 }  // namespace booksync

@@ -47,6 +47,10 @@ void Catalog::cancel() {
 }
 bool Catalog::start(CatalogRequest request) {
   cancel();
+  saved_ = nullptr;
+  save_ = nullptr;
+  saveContext_ = nullptr;
+  needPage_ = false;
   error_ = CatalogError::None;
   done_ = false;
   count_ = 0;
@@ -63,6 +67,35 @@ bool Catalog::start(CatalogRequest request) {
   if (!request.variant.empty() && request.variant != "original" && request.variant != "audioless_epub")
     return fail(CatalogError::Invalid);
   return openPage();
+}
+bool Catalog::resume(CatalogRequest request, CatalogCheckpoint& cp, bool (*save)(void*, const CatalogCheckpoint&),
+                     void* context) {
+  cancel();
+  error_ = CatalogError::None;
+  totals_ = {};
+  done_ = cp.complete;
+  needPage_ = false;
+  if (!bounded(request.device, device_.data(), device_.size()) ||
+      !bounded(request.variant, variant_.data(), variant_.size()) ||
+      (!request.variant.empty() && request.variant != "original" && request.variant != "audioless_epub") ||
+      cp.rows > storage::Index::MaxBooks || !cp.page || !memchr(cp.cursor.data(), 0, cp.cursor.size()))
+    return fail(CatalogError::Invalid);
+  saved_ = &cp;
+  save_ = save;
+  saveContext_ = context;
+  feed_ = request.feed;
+  count_ = cp.rows;
+  lastId_ = cp.lastId;
+  page_ = cp.page;
+  expectedTotal_ = cp.total;
+  cursor_ = cp.cursor;
+  return done_ || openPage();
+}
+bool Catalog::checkpoint() {
+  if (error_ != CatalogError::None) return false;
+  if (!array_ || needPage_ || done_) return true;
+  space();
+  return peek() != ']' || finishPage();
 }
 bool Catalog::openPage() {
   // URL encode all untrusted query values. Reuse token scratch before parsing.
@@ -867,41 +900,57 @@ bool Catalog::dashboardTotals() {
 CatalogStep Catalog::next(CatalogRow& out) {
   if (error_ != CatalogError::None) return CatalogStep::Error;
   if (done_) return CatalogStep::End;
-  if (!array_ && !envelope(true)) return CatalogStep::Error;
-  if (array_) {
-    space();
-    if (peek() != ']') {
-      if (!first_ && !expect(',')) return CatalogStep::Error;
-      first_ = false;
-      if (!row(out)) return CatalogStep::Error;
-      return CatalogStep::Record;
-    }
-    take();
-    array_ = false;
-    space();
-    if (peek() == ',') {
-      take();
-      if (!envelope(false)) return CatalogStep::Error;
-    } else if (!expect('}'))
-      return CatalogStep::Error;
+  if (needPage_) {
+    needPage_ = false;
+    if (!openPage()) return CatalogStep::Error;
   }
+  if (!array_ && !envelope(true)) return CatalogStep::Error;
+  space();
+  if (peek() == ']') {
+    if (!finishPage()) return CatalogStep::Error;
+    return done_ ? CatalogStep::End : next(out);
+  }
+  if (!first_ && !expect(',')) return CatalogStep::Error;
+  first_ = false;
+  return row(out) ? CatalogStep::Record : CatalogStep::Error;
+}
+bool Catalog::publishCheckpoint() {
+  if (!saved_) return true;
+  saved_->rows = count_;
+  saved_->page = page_;
+  saved_->lastId = lastId_;
+  saved_->cursor = cursor_;
+  saved_->total = feed_ == CatalogFeed::Metadata ? uint32_t(expectedTotal_) : uint32_t(total_);
+  saved_->complete = done_;
+  if (save_ && !save_(saveContext_, *saved_)) return fail(CatalogError::Unavailable);
+  return true;
+}
+bool Catalog::finishPage() {
+  take();
+  array_ = false;
+  space();
+  if (peek() == ',') {
+    take();
+    if (!envelope(false)) return false;
+  } else if (!expect('}'))
+    return false;
   space();
   if (peek() >= 0) {
     fail(CatalogError::Invalid);
-    return CatalogStep::Error;
+    return false;
   }
-  if (error_ != CatalogError::None || !status(transport_.finish())) return CatalogStep::Error;
+  if (error_ != CatalogError::None || !status(transport_.finish())) return false;
   transport_.close();
   open_ = false;
   if (restart_) {
     fail(CatalogError::RestartRequired);
-    return CatalogStep::Error;
+    return false;
   }
   if (feed_ == CatalogFeed::Metadata) {
     if (!(seen_ & 2) || !(seen_ & 32) || (page_ > 1 && total_ != expectedTotal_) || count_ > total_ ||
         pageRows_ != std::min(uint64_t(100), total_ - uint64_t(page_ - 1) * 100)) {
       fail(CatalogError::Invalid);
-      return CatalogStep::Error;
+      return false;
     }
     expectedTotal_ = total_;
     if (count_ == total_) {
@@ -909,24 +958,24 @@ CatalogStep Catalog::next(CatalogRow& out) {
       // adopt a summary whose book total disagrees with this enumeration.
       if (!dashboardTotals()) totals_ = {};
       done_ = true;
-      return CatalogStep::End;
+      return publishCheckpoint();
     }
     ++page_;
-    if (!openPage()) return CatalogStep::Error;
-    return next(out);
+    needPage_ = true;
+    return publishCheckpoint();
   }
   if (!(seen_ & 2) || !(seen_ & 4) || (more_ && (!pageRows_ || !nextCursor_[0] || cursor_ == nextCursor_)) ||
       (!more_ && nextCursor_[0])) {
     fail(CatalogError::Invalid);
-    return CatalogStep::Error;
+    return false;
   }
   if (!more_) {
     done_ = true;
-    return CatalogStep::End;
+    return publishCheckpoint();
   }
   cursor_ = nextCursor_;
-  if (!openPage()) return CatalogStep::Error;
-  return next(out);  // Only after a nonempty page; at most one new page per row call.
+  needPage_ = true;
+  return publishCheckpoint();
 }
 }  // namespace booksync::server
 

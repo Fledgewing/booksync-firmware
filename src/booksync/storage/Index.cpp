@@ -42,18 +42,21 @@ bool Index::validate(FsFile& f, void* context) {
   uint8_t h[HeaderBytes];
   const bool catalog = context && static_cast<Index*>(context)->catalogRecords_;
   const bool valid = f.fileSize() == HeaderBytes && f.read(h, sizeof(h)) == sizeof(h) &&
-                     !memcmp(h, catalog ? "BSI2" : "BSI1", 4) && h[4] < 2 && !h[5] && !h[6] && !h[7] &&
-                     get(h + 8, 4) > 0 && get(h + 12, 4) > 0 && get(h + 32, 4) <= MaxBooks &&
+                     (!memcmp(h, catalog ? "BSI2" : "BSI1", 4) || (catalog && !memcmp(h, "BSI3", 4))) && h[4] < 2 &&
+                     !h[5] && !h[6] && !h[7] && get(h + 8, 4) > 0 && get(h + 12, 4) > 0 && get(h + 32, 4) <= MaxBooks &&
                      get(h + 36, 4) == RecordBytes && get(h + 40, 4) == 0 && get(h + 44, 4) == checksum(h, 44);
   if (!valid || !context) return valid;
   auto& index = *static_cast<Index*>(context);
   auto data = Storage.open(index.slots_[h[4]], O_RDONLY);
   uint8_t dataHeader[DataHeaderBytes]{};
-  const bool complete = data && data.fileSize() == DataHeaderBytes + get(h + 32, 4) * RecordBytes &&
+  const bool complete = data &&
+                        (h[3] == '3' ? data.fileSize() >= DataHeaderBytes + get(h + 32, 4) * RecordBytes
+                                     : data.fileSize() == DataHeaderBytes + get(h + 32, 4) * RecordBytes) &&
                         data.read(dataHeader, sizeof(dataHeader)) == sizeof(dataHeader) &&
-                        !memcmp(dataHeader, catalog ? "BSD2" : "BSD1", 4) && !memcmp(dataHeader + 4, h + 8, 24) &&
-                        get(dataHeader + 28, 4) == RecordBytes && get(dataHeader + 32, 4) == 0 &&
-                        get(dataHeader + 36, 4) == checksum(dataHeader, 36);
+                        (!memcmp(dataHeader, catalog ? "BSD2" : "BSD1", 4) ||
+                         (catalog && h[3] == '3' && !memcmp(dataHeader, "BSD3", 4))) &&
+                        !memcmp(dataHeader + 4, h + 8, 24) && get(dataHeader + 28, 4) == RecordBytes &&
+                        get(dataHeader + 32, 4) == 0 && get(dataHeader + 36, 4) == checksum(dataHeader, 36);
   const bool closed = data.close();
   return complete && closed;
 }
@@ -99,7 +102,7 @@ bool Index::begin(Provenance p) {
   if (!writing_) return fail("data open");
   active_ = true;
   uint8_t dataHeader[DataHeaderBytes]{};
-  memcpy(dataHeader, catalogRecords_ ? "BSD2" : "BSD1", 4);
+  memcpy(dataHeader, catalogRecords_ ? "BSD3" : "BSD1", 4);
   encode(dataHeader + 4, pending_);
   put(dataHeader + 28, RecordBytes, 4);
   put(dataHeader + 36, checksum(dataHeader, 36), 4);
@@ -108,6 +111,34 @@ bool Index::begin(Provenance p) {
     cancel();
     return false;
   }
+  return true;
+}
+bool Index::flush() {
+  if (!active_ || failed_ || !writing_.sync()) return fail("checkpoint data sync");
+  return true;
+}
+bool Index::resume(Provenance p, uint32_t count) {
+  if (active_ || count > MaxBooks || !recover() || !p.generation || !p.accountEpoch ||
+      (ready_ && (p.generation != provenance_.generation + 1 || p.owner != provenance_.owner ||
+                  p.accountEpoch != provenance_.accountEpoch)))
+    return fail("resume provenance");
+  pending_ = p;
+  pendingCount_ = count;
+  pendingSlot_ = 1 - slot_;
+  failed_ = false;
+  auto f = Storage.open(slots_[pendingSlot_], O_RDONLY);
+  uint8_t h[DataHeaderBytes]{};
+  bool ok = f && f.fileSize() >= DataHeaderBytes + size_t(count) * RecordBytes && f.read(h, sizeof(h)) == sizeof(h) &&
+            !memcmp(h, catalogRecords_ ? "BSD3" : "BSD1", 4) && decode(h + 4) == p && get(h + 36, 4) == checksum(h, 36);
+  for (uint32_t i = 0; ok && i < count; ++i)
+    ok = f.read(scratch_.data(), RecordBytes) == RecordBytes &&
+         get(scratch_.data() + 188, 4) == checksum(scratch_.data(), 188) &&
+         get(scratch_.data() + RecordBytes - 4, 4) == checksum(scratch_.data() + 192, RecordBytes - 196);
+  const bool closed = f.close();
+  if (!ok || !closed) return fail("resume prefix");
+  writing_ = Storage.open(slots_[pendingSlot_], O_WRONLY);
+  if (!writing_ || !writing_.seekSet(DataHeaderBytes + size_t(count) * RecordBytes)) return fail("resume writer");
+  active_ = true;
   return true;
 }
 bool Index::append(const IndexRecord& r) {
@@ -153,7 +184,7 @@ bool Index::commit() {
   active_ = false;
   if (!synced || !closed) return fail("data sync/close");
   uint8_t h[HeaderBytes]{};
-  memcpy(h, catalogRecords_ ? "BSI2" : "BSI1", 4);
+  memcpy(h, catalogRecords_ ? "BSI3" : "BSI1", 4);
   h[4] = pendingSlot_;
   encode(h + 8, pending_);
   put(h + 32, pendingCount_, 4);

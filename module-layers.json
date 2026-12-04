@@ -11584,7 +11584,10 @@
     },
     "src/booksync/server/bookorbit/Catalog.h": {
       "rationale": "F16 private streaming protocol translation with fixed parser scratch, no response tree; only neutral worker records leave the adapter.",
-      "role": "server"
+      "role": "server",
+      "includes": [
+        "booksync/services/CatalogSource.h"
+      ]
     },
     "src/booksync/server/bookorbit/Cover.cpp": {
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
@@ -11815,7 +11818,9 @@
         "booksync/services/SdIndexSource.h",
         "booksync/services/SyncOwner.h",
         "booksync/storage/ProjectionStore.h",
+        "booksync/storage/RefreshControl.h",
         "booksync/storage/SourceAuthority.h",
+        "booksync/system/Memory.h",
         "cstdio",
         "cstdlib",
         "cstring"
@@ -11825,6 +11830,7 @@
     },
     "src/booksync/server/bookorbit/LiveSync.h": {
       "includes": [
+        "CopyWorkspace.h",
         "LiveAdapter.h",
         "NativeEvidence.h",
         "PhaseHttp.h",
@@ -13278,6 +13284,7 @@
     },
     "src/booksync/services/SyncWork.h": {
       "includes": [
+        "RefreshProgress.h",
         "array",
         "booksync/interface/Delivery.h",
         "booksync/storage/Identity.h",
@@ -13583,11 +13590,21 @@
     },
     "src/booksync/storage/Index.cpp": {
       "rationale": "F13 worker-only checked data-slot codec and F06 manifest publication; public value types, F08 identity validation and HAL I/O off paint.",
-      "role": "storage"
+      "role": "storage",
+      "includes": [
+        "Index.h",
+        "Logging.h",
+        "cstring"
+      ]
     },
     "src/booksync/storage/Index.h": {
       "rationale": "F13 worker-only checked data-slot codec and F06 manifest publication; public value types, F08 identity validation and HAL I/O off paint.",
-      "role": "storage"
+      "role": "storage",
+      "includes": [
+        "FilePublish.h",
+        "Identity.h",
+        "booksync/interface/Models.h"
+      ]
     },
     "src/booksync/storage/LayoutStore.cpp": {
       "includes": [
@@ -13681,6 +13698,7 @@
       "includes": [
         "Logging.h",
         "ProjectionStore.h",
+        "RefreshControl.h",
         "cstdio",
         "cstring",
         "limits"
@@ -14371,7 +14389,9 @@
         "LibraryAccount.h",
         "LibrarySync.h",
         "Logging.h",
+        "Memory.h",
         "NetworkPhase.h",
+        "RefreshScreen.h",
         "SavedChangesRuntime.h",
         "SavedWifi.h",
         "StatsIdentity.h",
@@ -14392,24 +14412,48 @@
         "booksync/services/OfflineLibrary.h",
         "booksync/services/ProgressView.h",
         "booksync/services/ServerAdapter.h",
+        "booksync/storage/RefreshControl.h",
         "booksync/storage/ServiceChoice.h",
+        "cstdio",
+        "cstdlib",
         "ctime"
       ],
       "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work.",
       "role": "system"
     },
     "src/booksync/system/LibrarySync.h": {
-      "includes": [],
+      "includes": [
+        "booksync/interface/Connections.h",
+        "booksync/services/RefreshProgress.h"
+      ],
       "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work.",
       "role": "system"
     },
     "src/booksync/system/Memory.cpp": {
       "rationale": "F11 worker-only bounded resource admission and PSRAM-first data allocation; main-loop display ownership uses HAL and F10 leases, never UI or backend protocol.",
-      "role": "system"
+      "role": "system",
+      "includes": [
+        "FixedArena.h",
+        "Logging.h",
+        "Memory.h",
+        "cstdlib",
+        "cstring",
+        "esp_heap_caps.h",
+        "freertos/FreeRTOS.h",
+        "freertos/task.h",
+        "mutex",
+        "wolfssl/wolfcrypt/memory.h",
+        "wolfssl/wolfcrypt/settings.h"
+      ]
     },
     "src/booksync/system/Memory.h": {
       "rationale": "F11 worker-only bounded resource admission and PSRAM-first data allocation; main-loop display ownership uses HAL and F10 leases, never UI or backend protocol.",
-      "role": "system"
+      "role": "system",
+      "includes": [
+        "cstddef",
+        "cstdint",
+        "memory"
+      ]
     },
     "src/booksync/system/NativeWord.cpp": {
       "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
@@ -17918,6 +17962,7 @@
         "../../test/simulator/RecordsWidgetScenario.h",
         "../../test/simulator/RecoveryFixtureSetup.h",
         "../../test/simulator/RecoveryScenario.h",
+        "../../test/simulator/RefreshLookScenario.h",
         "../../test/simulator/ReminderUiScenario.h",
         "../../test/simulator/RemindersScenario.h",
         "../../test/simulator/SavedChangesScenario.h",
@@ -19586,6 +19631,55 @@
         "cstdint"
       ],
       "rationale": "Fixed translated Settings destination list with report-gated restart entry; no onboarding routes, storage reads or allocation."
+    },
+    "src/booksync/storage/RefreshControl.h": {
+      "role": "storage",
+      "rationale": "Physical bounded refresh recovery authority, consumed before catalog or stage decoding; no logical-journal dependency.",
+      "includes": [
+        "FilePublish.h",
+        "Logging.h",
+        "algorithm",
+        "array",
+        "atomic",
+        "cstring"
+      ]
+    },
+    "src/booksync/services/RefreshProgress.h": {
+      "role": "services",
+      "rationale": "Fixed atomic refresh snapshot, phase-local smoothed rate and presentation-gated preparation; no network, storage or UI dependency.",
+      "includes": [
+        "algorithm",
+        "atomic",
+        "cstdint"
+      ]
+    },
+    "src/booksync/system/RefreshScreen.h": {
+      "role": "system",
+      "rationale": "Foreground refresh navigation through existing device-first activity and presentation contracts.",
+      "includes": []
+    },
+    "src/booksync/system/RefreshScreen.cpp": {
+      "role": "system",
+      "rationale": "Bounded foreground progress/Preparing/pause activity; reads immutable refresh values and submits main-loop controls, preserving native device dimensions and footer policy.",
+      "includes": [
+        "ControlActions.h",
+        "I18n.h",
+        "LibrarySync.h",
+        "Memory.h",
+        "NetworkPhase.h",
+        "RefreshScreen.h",
+        "activities/Activity.h",
+        "cstdio"
+      ]
+    },
+    "src/booksync/system/FixedArena.h": {
+      "includes": [
+        "cstddef",
+        "cstdint",
+        "cstring"
+      ],
+      "role": "system",
+      "rationale": "Bounded allocation-free TLS arena owned by the serialized network memory hook; no UI or transport API. Boot reserve hands the same arena to the admitted sync worker."
     }
   },
   "generators": {

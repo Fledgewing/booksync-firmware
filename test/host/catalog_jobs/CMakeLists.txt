@@ -23,3 +23,15 @@ add_test(NAME BookSyncRefreshReservation COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/refresh_reservation_test.py)
 add_test(NAME BookSyncRefreshAdmissionPause COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/refresh_admission_pause_test.py)
+target_sources(CatalogJobsTest PRIVATE RefreshLifecycleTest.cpp)
+add_test(NAME BookSyncRefreshResume COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/refresh_round4_benchmark.py --resume)
+add_test(NAME BookSyncRefreshCappedPause COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/refresh_round4_benchmark.py --cap 24576)
+foreach(item preparation progress quarantine)
+  add_test(NAME BookSyncRefreshIntegration_${item} COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/refresh_integration_contract_test.py --item ${item})
+endforeach()
+
+add_test(NAME BookSyncRefreshRejectedStage COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/refresh_round4_benchmark.py --rejected-stage)

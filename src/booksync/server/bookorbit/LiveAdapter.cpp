@@ -225,8 +225,15 @@ void LiveAdapter::endSyncSession() {
   http_.release();
   selected_ = nullptr;
 }
-bool LiveAdapter::startCatalog(std::string_view device) {
+bool LiveAdapter::resumeCatalog(std::string_view device, CatalogFeed feed, CatalogCheckpoint& cp,
+                                bool (*save)(void*, const CatalogCheckpoint&), void* context) {
+  return selected_ && cursor_ && cursor_->catalog.resume({device, "original", feed}, cp, save, context);
+}
+void LiveAdapter::refreshCatalogAchievements() {
   if (selected_ && cursor_ && selected_->awardsWanted) refreshAchievementSummary();
+}
+bool LiveAdapter::startCatalog(std::string_view device) {
+  refreshCatalogAchievements();
   return selected_ && cursor_ && cursor_->catalog.start({device, "original", CatalogFeed::Inventory});
 }
 bool LiveAdapter::startMetadata(std::string_view device) {

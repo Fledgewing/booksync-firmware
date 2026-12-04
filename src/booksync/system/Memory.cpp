@@ -74,6 +74,7 @@ std::mutex arenaMutex;
 memory::FixedArena tlsArena;
 DataBuffer tlsBacking;
 TaskHandle_t tlsOwner = nullptr;
+bool earlyTls = false;
 void* tlsAllocate(size_t bytes) {
   if (!bytes) return nullptr;
   {
@@ -154,6 +155,11 @@ bool reserveSyncTls() {
 #if BOOKSYNC_TLS_ALLOCATOR
   if (!installNetworkMemory()) return false;
   std::lock_guard<std::mutex> lock(arenaMutex);
+  if (tlsBacking && earlyTls && !tlsArena.inUse()) {
+    earlyTls = false;
+    tlsOwner = xTaskGetCurrentTaskHandle();
+    return true;
+  }
   if (tlsBacking && !tlsOwner && !tlsArena.inUse()) {
     tlsArena.reset(nullptr, 0);
     tlsBacking.reset();  // Deferred cleanup finished since the last release.
@@ -176,10 +182,20 @@ bool reserveSyncTls() {
 #endif
   return true;
 }
+bool reserveSyncTlsEarly() {
+  if (!reserveSyncTls()) return false;
+#if BOOKSYNC_TLS_ALLOCATOR
+  std::lock_guard<std::mutex> lock(arenaMutex);
+  tlsOwner = nullptr;
+  earlyTls = true;
+#endif
+  return true;
+}
 bool releaseSyncTls() {
 #if BOOKSYNC_TLS_ALLOCATOR
   std::lock_guard<std::mutex> lock(arenaMutex);
   tlsOwner = nullptr;
+  earlyTls = false;
   if (tlsArena.inUse()) {
     LOG_ERR("ADMISSION", "Sync TLS cleanup pending; reserve retained");
     return false;

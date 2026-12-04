@@ -2,6 +2,9 @@
 
 ### Fixed
 
+- Library refresh resumes durable pages after interruptions while keeping the prior complete catalog available. Start over resumes a valid stage and bypasses a quarantined one.
+- Memory recovery shows Preparing before one saved warm restart, then pauses cleanly if memory is still unavailable. Refresh screens show saved-book counters, named steps and a smoothed estimate with progress that never moves backwards; touch screens omit button hints.
+
 - Library Sync reserves catalog and TLS workspaces before connecting on every reader, reports memory shortages with Retry, and keeps the saved catalog available.
 - Large catalog refreshes avoid full-row binary-search reads and support up to 20,000 streamed books without a whole-library RAM buffer.
 

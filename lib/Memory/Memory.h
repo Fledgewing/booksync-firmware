@@ -202,6 +202,11 @@ class HeapObject final {
   explicit operator bool() const { return object != nullptr; }
 
   MemoryPool pool() const { return byteBufferPool(storage.get()); }
+  void swap(HeapObject& other) {
+    storage.swap(other.storage);
+    using std::swap;
+    swap(object, other.object);
+  }
 
   void reset() {
     if (object) {

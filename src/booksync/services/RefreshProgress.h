@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <algorithm>
+#include <atomic>
+#include <cstdint>
+namespace booksync {
+enum class RefreshStep : uint8_t {
+  Idle,
+  Preparing,
+  Inventory,
+  Metadata,
+  Reading,
+  Finishing,
+  Complete,
+  Memory,
+  Paused,
+  Quarantined
+};
+class RefreshPreparation {
+  uint32_t at_ = 0;
+  bool restart_ = false, painted_ = false;
+
+ public:
+  enum class Action : uint8_t { Wait, Restart, Pause };
+  void begin(bool restart, uint32_t now) {
+    at_ = now;
+    restart_ = restart;
+    painted_ = false;
+  }
+  void painted() { painted_ = true; }
+  Action tick(uint32_t now) const {
+    return !painted_ || uint32_t(now - at_) < 750 ? Action::Wait : restart_ ? Action::Restart : Action::Pause;
+  }
+};
+struct RefreshView {
+  RefreshStep step = RefreshStep::Idle;
+  uint32_t done = 0, total = 0, etaSeconds = 0;
+  uint8_t percent = 0;
+  bool running = false;
+};
+// Sole worker writes; main/render tasks read coherent scalars without borrowing
+// worker state or allocating. Atomic seqlock avoids races on dual-core S3.
+class RefreshProgress {
+  std::atomic<uint32_t> serial{0}, step{0}, done{0}, total{0}, eta{0}, percent{0}, running{0};
+  uint32_t at_ = 0, last_ = 0, total_ = 0;
+  RefreshStep phase_ = RefreshStep::Idle;
+  float rate_ = 0;
+  uint32_t estimate_ = 0;
+  uint8_t high_ = 0;
+
+ public:
+  void reset() {
+    at_ = last_ = total_ = estimate_ = high_ = 0;
+    rate_ = 0;
+    phase_ = RefreshStep::Idle;
+    publish({});
+  }
+  void seed(uint8_t p) { high_ = std::max(high_, p); }
+  void publish(RefreshView value) {
+    serial.fetch_add(1);
+    step.store(uint32_t(value.step));
+    done.store(value.done);
+    total.store(value.total);
+    eta.store(value.etaSeconds);
+    percent.store(value.percent);
+    running.store(value.running);
+    serial.fetch_add(1);
+  }
+  void sample(RefreshStep phase, uint32_t n, uint32_t count, uint8_t overall, uint32_t now, bool active = true) {
+    if (phase != phase_ || count != total_ || n < last_) {
+      phase_ = phase;
+      total_ = count;
+      last_ = n;
+      at_ = now;
+      rate_ = 0;
+      estimate_ = 0;
+    } else if (n > last_ && uint32_t(now - at_) >= 1000) {
+      const float next = float(n - last_) / uint32_t(now - at_);
+      rate_ = rate_ ? rate_ * .75f + next * .25f : next;
+      last_ = n;
+      at_ = now;
+      const double seconds = count > n && rate_ > 0 ? double(count - n) / rate_ / 1000. + 1 : 0;
+      uint32_t remaining = seconds >= double(UINT32_MAX) ? UINT32_MAX : uint32_t(seconds);
+      if (estimate_ && remaining > estimate_)
+        remaining = std::min(remaining, uint32_t(std::min<uint64_t>(
+                                            UINT32_MAX, uint64_t(estimate_) + std::max<uint32_t>(1, estimate_ / 10))));
+      estimate_ = remaining;
+    }
+    high_ = std::max(high_, overall);
+    publish({phase, n, count, estimate_, high_, active});
+  }
+  RefreshView read() const {
+    for (;;) {
+      const auto before = serial.load();
+      if (before & 1) continue;
+      RefreshView v{RefreshStep(step.load()), done.load(),         total.load(), eta.load(),
+                    uint8_t(percent.load()),  bool(running.load())};
+      if (serial.load() == before) return v;
+    }
+  }
+};
+}  // namespace booksync

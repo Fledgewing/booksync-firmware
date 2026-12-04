@@ -32,6 +32,8 @@ class Catalog final : public CatalogSource {
   Catalog(const Catalog&) = delete;
   Catalog& operator=(const Catalog&) = delete;
   bool start(CatalogRequest request);
+  bool resume(CatalogRequest, CatalogCheckpoint&, bool (*save)(void*, const CatalogCheckpoint&), void*);
+  bool checkpoint() override;
   CatalogStep next(CatalogRow&) override;
   CatalogError error() const override { return error_; }
   void cancel() override;
@@ -41,6 +43,12 @@ class Catalog final : public CatalogSource {
   CatalogTransport& transport_;
   CatalogTotals totals_{};
   bool dashboardTotals();
+  CatalogCheckpoint* saved_ = nullptr;
+  bool (*save_)(void*, const CatalogCheckpoint&) = nullptr;
+  void* saveContext_ = nullptr;
+  bool needPage_ = false;
+  bool finishPage();
+  bool publishCheckpoint();
   std::array<char, 129> device_{};
   std::array<char, 32> variant_{};
   std::array<char, 1025> cursor_{}, nextCursor_{};

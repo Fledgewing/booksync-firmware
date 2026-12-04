@@ -210,7 +210,8 @@ TEST_F(Fixture, ReadingCancellationCannotHideAConfirmedAuthFailureOrThrottle) {
 TEST_F(Fixture, FailureRequiresExplicitRetryDespitePeriodicOrWifiTriggers) {
   runtime.tick(state);
   unsigned expected = 1;
-  for (auto failure : {SyncCompletion::Unreachable, SyncCompletion::ServerBusy, SyncCompletion::Memory}) {
+  for (auto failure :
+       {SyncCompletion::Unreachable, SyncCompletion::ServerBusy, SyncCompletion::Memory, SyncCompletion::Quarantined}) {
     completion = failure;
     runtime.tick(state);
     completion = SyncCompletion::Pending;
@@ -248,4 +249,32 @@ TEST_F(Fixture, SixMinuteWorkerWaitKeepsMainLoopAndReadingCancellationLive) {
   completion = SyncCompletion::Unavailable;
   runtime.tick(state);
   EXPECT_FALSE(runtime.running());
+}
+
+TEST_F(Fixture, ExplicitCancelBeforeAdmissionAndDuringWorkerRequiresNewIntent) {
+  runtime.observe(state);
+  ASSERT_TRUE(runtime.request(state.owner));
+  runtime.cancelRequest();
+  runtime.tick(state);
+  EXPECT_EQ(starts, 0u);
+  EXPECT_EQ(cancels, 0u);
+  state.now += SyncRuntime::PeriodMs;
+  state.wifi = true;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 0u);
+  ASSERT_TRUE(runtime.request(state.owner));
+  runtime.tick(state);
+  ASSERT_EQ(starts, 1u);
+  runtime.cancelRequest();
+  runtime.cancelRequest();
+  EXPECT_EQ(cancels, 1u);
+  completion = SyncCompletion::Memory;
+  runtime.tick(state);
+  EXPECT_FALSE(runtime.running());
+  state.now += SyncRuntime::PeriodMs;
+  runtime.tick(state);
+  EXPECT_EQ(starts, 1u);
+  ASSERT_TRUE(runtime.request(state.owner));
+  runtime.tick(state);
+  EXPECT_EQ(starts, 2u);
 }

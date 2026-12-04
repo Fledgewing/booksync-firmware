@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "LiveAdapter.h"
 #include "CopyWorkspace.h"
+#include "LiveAdapter.h"
 #include "NativeEvidence.h"
 #include "PhaseHttp.h"
 #include "ReadOnlyCache.h"
@@ -20,12 +20,16 @@ class LiveSync final {
   LiveSync(Account&, LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, SyncPublication&);
   ~LiveSync();
   SyncWorkResult run();
+  static bool reserveBoot();
+  static void releaseBoot();
   PhaseOutcome finish(const SyncWriterToken&, const FinishRequest&);
   PhaseOutcome phase(const SyncWriterToken&, const PhaseRequest&);
 
  private:
   struct NativeFrame;
   struct CatalogFrame;
+  static CopyWorkspace<CatalogFrame>& bootCatalog();
+  static CopyWorkspace<MatchBindings>& bootBindings();
   CopyWorkspace<CatalogFrame> catalogFrame_;
   CopyWorkspace<MatchBindings> bindings_;
   struct Paths {
@@ -57,7 +61,7 @@ class LiveSync final {
   bool backfill();
   __attribute__((noinline)) bool inspect();
   bool drain(bool inspection = false);
-  bool pending_ = false, matchAbsent_ = false, network_ = false, tlsReserved_ = false;
+  bool pending_ = false, matchAbsent_ = false, network_ = false, tlsReserved_ = false, memoryFailed_ = false;
   __attribute__((noinline)) bool inspectSource(const char*, uint16_t, const storage::SourceIdentity&, std::string_view);
   bool freeze(const storage::JournalEntry&);
   __attribute__((noinline)) PhaseOutcome dispatch(const SyncWriterToken&, const PhaseRequest&, PhaseHttp&);

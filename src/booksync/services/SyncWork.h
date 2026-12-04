@@ -3,6 +3,7 @@
 #include <array>
 #include <string_view>
 
+#include "RefreshProgress.h"
 #include "booksync/interface/Delivery.h"
 #include "booksync/storage/Identity.h"
 namespace booksync {
@@ -15,6 +16,9 @@ struct SyncWorkRequest {
   void* context = nullptr;
   uint64_t (*wallClock)() = nullptr;  // Worker-safe verified wall time; zero stays unknown.
   bool (*connect)() = nullptr;        // Optional worker-only radio admission after local scope restore.
+  RefreshProgress* progress = nullptr;
+  uint32_t (*millis)() = nullptr;
+  bool startOver = false;
 };
 enum class SyncWorkResult : uint8_t {
   Complete,
@@ -24,7 +28,8 @@ enum class SyncWorkResult : uint8_t {
   RateLimited,
   Unreachable,
   ServerBusy,
-  Memory
+  Memory,
+  Quarantined
 };
 struct SyncPublication {
   std::array<char, 129> server{}, account{};

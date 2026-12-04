@@ -25,6 +25,8 @@ class Index {
   bool recover();
   bool begin(Provenance provenance);
   bool append(const IndexRecord& record);
+  bool resume(Provenance, uint32_t count);
+  bool flush();
   bool commit();
   void cancel();
   // Hide rejected recovered bytes without deleting or repairing them. Used by

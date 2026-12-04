@@ -1456,6 +1456,7 @@ class ShellActivity final : public Activity {
           text = value->issue == SyncIssue::ConnectingTunnel ? tr(STR_SYNC_TUNNEL_CONNECTING)
                  : value->issue == SyncIssue::Unreachable    ? tr(STR_SYNC_CANNOT_REACH_SERVER)
                  : value->issue == SyncIssue::Memory         ? tr(STR_CATALOG_LOW_MEMORY)
+                 : value->issue == SyncIssue::Quarantined    ? tr(STR_REFRESH_QUARANTINED)
                  : value->issue == SyncIssue::ServerBusy     ? tr(STR_SYNC_SERVER_NOT_READY)
                  : value->issue == SyncIssue::SignInRequired ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
                  : state == TimeCardState::Off               ? stateText(WidgetState::Off)

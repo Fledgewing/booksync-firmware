@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "booksync/interface/Connections.h"
+#include "booksync/services/RefreshProgress.h"
 namespace booksync {
 class Account;
 class ServerAdapter;
@@ -17,4 +18,16 @@ uint32_t libraryConnectionOwner();
 ConnectionHealth probeLibraryConnection(uint32_t owner);
 // Credential changes must cancel and drain the borrower before retiring slots.
 bool drainLibrarySync();
+void prepareLibraryRefreshBoot(bool panic);
+bool libraryRefreshBootPending();
+RefreshView libraryRefreshView();
+void libraryRefreshPainted();
+void libraryRefreshStartOver();
+void libraryRefreshCancel();
+#ifdef SIMULATOR
+void setRefreshFixture(RefreshView);
+void refreshMemoryFixture(bool spent);
+void advanceRefreshFixture();
+void refreshRestartProbeFixture();
+#endif
 }  // namespace booksync

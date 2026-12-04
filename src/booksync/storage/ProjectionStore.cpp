@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+
+#include "RefreshControl.h"
 namespace booksync::storage {
 namespace {
 // Versioned, little-endian fixed records, with explicit fields and no C++ ABI
@@ -120,7 +122,7 @@ bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = tr
 bool header(FsFile& file, uint64_t namespaceId, const char* server, const char* account, uint32_t generation,
             bool writing, bool* exactStatus = nullptr, bool* hasTotals = nullptr) {
   Codec c{file, writing};
-  uint64_t magic = 0x34504342, scope = namespaceId, g = generation, bytes = RowBytes;
+  uint64_t magic = 0x35504342, scope = namespaceId, g = generation, bytes = RowBytes;
   uint64_t serverLength = std::strlen(server), accountLength = std::strlen(account), reserved = 0;
   c.number(magic, 4);
   c.number(scope, 8);
@@ -133,10 +135,10 @@ bool header(FsFile& file, uint64_t namespaceId, const char* server, const char* 
   c.number(reserved, 2);
   uint64_t sum = c.hash, expected = sum;
   c.number(sum, 4);
-  if (exactStatus) *exactStatus = magic == 0x33504342 || magic == 0x34504342;
-  if (hasTotals) *hasTotals = magic == 0x34504342;
-  return c.ok && (magic == 0x32504342 || magic == 0x33504342 || magic == 0x34504342) && scope == namespaceId &&
-         g == generation && bytes == RowBytes && serverLength == std::strlen(server) &&
+  if (exactStatus) *exactStatus = magic == 0x33504342 || magic == 0x34504342 || magic == 0x35504342;
+  if (hasTotals) *hasTotals = magic == 0x34504342 || magic == 0x35504342;
+  return c.ok && (magic == 0x32504342 || magic == 0x33504342 || magic == 0x34504342 || magic == 0x35504342) &&
+         scope == namespaceId && g == generation && bytes == RowBytes && serverLength == std::strlen(server) &&
          accountLength == std::strlen(account) && !reserved && (writing || sum == expected);
 }
 bool totalsCodec(FsFile& file, CatalogTotals& totals, bool writing) {
@@ -178,7 +180,8 @@ ProjectionStore::ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope
     for (const auto byte : domain) namespace_ = (namespace_ ^ static_cast<uint8_t>(byte)) * 1099511628211ull;
   }
   if (!namespace_) namespace_ = 1;
-  static constexpr const char* suffix[] = {"index", "index.tmp", "index.bak", "a", "b", "rows-a", "rows-b"};
+  static constexpr const char* suffix[] = {"index",  "index.tmp", "index.bak", "a",         "b",
+                                           "rows-a", "rows-b",    "stage",     "stage.tmp", "stage.bak"};
   for (unsigned i = 0; i < paths_.size(); ++i)
     std::snprintf(paths_[i].data(), paths_[i].size(), "/.booksync/catalog-%016llx.%s",
                   static_cast<unsigned long long>(namespace_), suffix[i]);
@@ -194,20 +197,44 @@ bool ProjectionStore::recover() {
     LOG_ERR("BSC", "Invalid catalog account lifetime");
     return false;
   }
-  if (!index_.recover()) return false;
-  if (index_.ready() && (index_.provenance().owner != namespace_ || index_.provenance().accountEpoch != CacheEpoch)) {
+  uint32_t flags;
+  if (!RefreshControl::load(flags)) {
+    index_.retire();
+    return false;
+  }
+  if (flags & RefreshControl::Active) {
+    index_.retire();
+    return true;
+  }
+  const bool guarded = RefreshControl::guardBoot.load() || (flags & RefreshControl::Worker);
+  if (guarded && !RefreshControl::enterDecode(namespace_)) return false;
+  bool recovered = index_.recover();
+  if (recovered && index_.ready() &&
+      (index_.provenance().owner != namespace_ || index_.provenance().accountEpoch != CacheEpoch)) {
     LOG_ERR("BSC", "Projection scope mismatch; saved bytes retained");
     index_.retire();
-    return false;
+    recovered = false;
   }
-  if (index_.ready() && !validCatalog()) {
+  if (recovered && index_.ready() && !validCatalog()) {
     index_.retire();
+    recovered = false;
+  }
+  if (guarded && !RefreshControl::change(0, RefreshControl::Decode)) return false;
+  return recovered;
+}
+bool ProjectionStore::openIndexWriter(Provenance value, bool resume, uint32_t count) {
+  const auto flags = RefreshControl::flags();
+  const bool guarded = RefreshControl::guardBoot.load() || (flags & RefreshControl::Worker);
+  if (guarded && !RefreshControl::enterDecode(namespace_)) return false;
+  const bool opened = resume ? index_.resume(value, count) : index_.begin(value);
+  if (guarded && !RefreshControl::change(0, RefreshControl::Decode)) {
+    index_.cancel();
     return false;
   }
-  return true;
+  return opened;
 }
 bool ProjectionStore::begin() {
-  if (!recover()) return false;
+  if ((RefreshControl::flags() & RefreshControl::Active) || !recover()) return false;
   const auto generation = index_.ready() ? index_.provenance().generation : 0;
   if (generation == std::numeric_limits<uint32_t>::max()) {
     LOG_ERR("BSC", "Catalog generation exhausted");
@@ -216,13 +243,124 @@ bool ProjectionStore::begin() {
   pendingGeneration_ = generation + 1;
   pendingCount_ = 0;
   failed_ = false;
-  if (!index_.begin({pendingGeneration_, CacheEpoch, namespace_, 0})) return false;
+  if (!openIndexWriter({pendingGeneration_, CacheEpoch, namespace_, 0}, false)) return false;
   catalog_ = Storage.open(paths_[5 + (pendingGeneration_ % 2)].data(), O_WRONLY | O_CREAT | O_TRUNC);
   if (!catalog_ || !header(catalog_, namespace_, server_.data(), account_.data(), pendingGeneration_, true)) {
     LOG_ERR("BSC", "Catalog record stream open/header failed");
     cancel();
     return false;
   }
+  return true;
+}
+bool ProjectionStore::validStage(FsFile& file, void* raw) {
+  auto& self = *static_cast<ProjectionStore*>(raw);
+  auto& b = self.checkpointBytes_;
+  return file.fileSize() == b.size() && file.read(b.data(), b.size()) == int(b.size()) &&
+         !memcmp(b.data(), "BCS1", 4) && RefreshControl::get(b.data() + 4, 8) == self.namespace_ &&
+         RefreshControl::get(b.data() + 12, 4) > 0 && RefreshControl::get(b.data() + 16, 4) <= Index::MaxBooks &&
+         RefreshControl::get(b.data() + 20, 4) > 0 && RefreshControl::get(b.data() + 32, 4) <= Index::MaxBooks &&
+         b[36] <= 1 && !memcmp(b.data() + 40, self.server_.data(), 129) &&
+         !memcmp(b.data() + 169, self.account_.data(), 129) && memchr(b.data() + 298, 0, 1025) &&
+         RefreshControl::get(b.data() + 1404, 4) == RefreshControl::sum(b.data(), 1404);
+}
+bool ProjectionStore::retireStage() {
+  for (const auto* p : {stagePaths().current, stagePaths().staging, stagePaths().backup})
+    if (Storage.exists(p) && !Storage.remove(p)) {
+      LOG_ERR("BSC", "Stage retirement failed");
+      return false;
+    }
+  return FilePublish::syncParent(stagePaths().current);
+}
+bool ProjectionStore::discardStage(bool activeToo) {
+  cancel();
+  if (!retireStage()) return false;
+  if (activeToo) {
+    // Caller already persisted Active bypass. Never decode a quarantined pointer.
+    for (unsigned i = 0; i < 3; ++i)
+      if (Storage.exists(paths_[i].data()) && !Storage.remove(paths_[i].data())) return false;
+    if (!FilePublish::syncParent(paths_[0].data())) return false;
+    index_.retire();
+  }
+  return true;
+}
+bool ProjectionStore::checkpoint(const CatalogCheckpoint& cp) {
+  if (!catalog_ || failed_ || cp.rows != pendingCount_ || !memchr(cp.cursor.data(), 0, cp.cursor.size()) ||
+      !catalog_.sync() || !index_.flush()) {
+    LOG_ERR("BSC", "Checkpoint data flush failed");
+    return false;
+  }
+  FilePublish out(stagePaths(), validStage, this);
+  if (!out.begin(checkpointBytes_.size())) return false;
+  auto& b = checkpointBytes_;
+  b.fill(0);
+  memcpy(b.data(), "BCS1", 4);
+  RefreshControl::put(b.data() + 4, namespace_, 8);
+  RefreshControl::put(b.data() + 12, pendingGeneration_, 4);
+  RefreshControl::put(b.data() + 16, cp.rows, 4);
+  RefreshControl::put(b.data() + 20, cp.page, 4);
+  RefreshControl::put(b.data() + 24, cp.lastId, 8);
+  RefreshControl::put(b.data() + 32, cp.total, 4);
+  b[36] = cp.complete;
+  memcpy(b.data() + 40, server_.data(), 129);
+  memcpy(b.data() + 169, account_.data(), 129);
+  memcpy(b.data() + 298, cp.cursor.data(), 1025);
+  RefreshControl::put(b.data() + 1404, RefreshControl::sum(b.data(), 1404), 4);
+  return out.write(b.data(), b.size()) && out.finish();
+}
+bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
+  cp = {};
+  const auto flags = RefreshControl::flags();
+  if (flags & (RefreshControl::Quarantine | RefreshControl::Active)) {
+    LOG_ERR("BSC", "Stage decode bypassed by quarantine");
+    return false;
+  }
+  if (!recover()) return false;
+  const auto selected = FilePublish::select(stagePaths(), validStage, this);
+  if (selected == PublishedFile::Missing) return begin();
+  if (selected == PublishedFile::Unreadable) {
+    RefreshControl::quarantine(false);
+    LOG_ERR("BSC", "Stage checksum failed; quarantined");
+    return false;
+  }
+  auto file = Storage.open(selected == PublishedFile::Current ? stagePaths().current : stagePaths().backup, O_RDONLY);
+  const bool read = file && file.read(checkpointBytes_.data(), checkpointBytes_.size()) == int(checkpointBytes_.size());
+  const bool closed = file.close();
+  if (!read || !closed) return false;
+  const auto* b = checkpointBytes_.data();
+  pendingGeneration_ = RefreshControl::get(b + 12, 4);
+  pendingCount_ = RefreshControl::get(b + 16, 4);
+  cp.rows = pendingCount_;
+  cp.page = RefreshControl::get(b + 20, 4);
+  cp.lastId = RefreshControl::get(b + 24, 8);
+  cp.total = RefreshControl::get(b + 32, 4);
+  cp.complete = b[36];
+  memcpy(cp.cursor.data(), b + 298, 1025);
+  if (index_.ready() && pendingGeneration_ == index_.provenance().generation && cp.complete &&
+      cp.rows == index_.count())
+    return true;
+  const uint32_t prior = index_.ready() ? index_.provenance().generation : 0;
+  if (pendingGeneration_ != prior + 1 ||
+      !openIndexWriter({pendingGeneration_, CacheEpoch, namespace_, 0}, true, pendingCount_)) {
+    RefreshControl::quarantine(false);
+    return false;
+  }
+  file = Storage.open(paths_[5 + (pendingGeneration_ % 2)].data(), O_RDONLY);
+  bool exact = false;
+  bool ok = file && header(file, namespace_, server_.data(), account_.data(), pendingGeneration_, false, &exact) &&
+            file.fileSize() >= HeaderBytes + size_t(cp.rows) * RowBytes;
+  for (uint32_t i = 0; ok && i < cp.rows; ++i) ok = rowCodec(file, scratch, false, exact);
+  const bool done = file.close();
+  if (!ok || !done) {
+    index_.cancel();
+    RefreshControl::quarantine(false);
+    return false;
+  }
+  catalog_ = Storage.open(paths_[5 + (pendingGeneration_ % 2)].data(), O_WRONLY);
+  if (!catalog_ || !catalog_.seekSet(HeaderBytes + size_t(cp.rows) * RowBytes)) {
+    cancel();
+    return false;
+  }
+  failed_ = false;
   return true;
 }
 bool ProjectionStore::append(const CatalogRow& row, const IndexRecord& record) {
@@ -246,7 +384,7 @@ bool ProjectionStore::commit(CatalogTotals totals) {
   const bool synced = encoded && catalog_.sync();
   // Inspect the length after flushing: native HAL implementations may use
   // buffered stdio, whose descriptor size can lag writes until sync().
-  const bool complete = synced && catalog_.fileSize() == HeaderBytes + size_t(pendingCount_) * RowBytes + TotalsBytes;
+  const bool complete = synced && catalog_.fileSize() >= HeaderBytes + size_t(pendingCount_) * RowBytes + TotalsBytes;
   const bool closed = catalog_.close();
   if (!synced || !complete || !closed) {
     LOG_ERR("BSC", "Catalog stream sync/close failed");
@@ -272,10 +410,13 @@ bool ProjectionStore::validCatalog() {
   totals_ = {};
   bool hasTotals = false;
   const size_t end = HeaderBytes + size_t(index_.count()) * RowBytes;
+  uint8_t magic[4]{};
+  const bool modern = file && file.read(magic, 4) == 4 && magic[3] == '5';
+  const bool rewound = file && file.seekSet(0);
   const bool valid =
-      file &&
+      rewound &&
       header(file, namespace_, server_.data(), account_.data(), p.generation, false, &exactStatus_, &hasTotals) &&
-      file.fileSize() == end + (hasTotals ? TotalsBytes : 0) &&
+      (modern ? file.fileSize() >= end + TotalsBytes : file.fileSize() == end + (hasTotals ? TotalsBytes : 0)) &&
       (!hasTotals ||
        (file.seekSet(end) && totalsCodec(file, totals_, false) && (!totals_.known || totals_.books == index_.count())));
   const bool closed = file.close();
@@ -314,7 +455,7 @@ bool ProjectionStore::findNumericAlias(std::string_view wanted, CatalogRow& row)
             std::memchr(alias.data(), 0, alias.size());
     if (!valid) break;
     const std::string_view candidate(alias.data());
-    const int order = candidate.size() == wanted.size() ? candidate.compare(wanted)
+    const int order = candidate.size() == wanted.size()  ? candidate.compare(wanted)
                       : candidate.size() < wanted.size() ? -1
                                                          : 1;
     if (!order) {

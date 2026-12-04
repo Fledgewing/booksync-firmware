@@ -16,7 +16,8 @@ enum class SyncCompletion : uint8_t {
   RateLimited,
   Unreachable,
   ServerBusy,
-  Memory
+  Memory,
+  Quarantined
 };
 struct SyncRuntimePorts {
   void* context = nullptr;
@@ -34,6 +35,7 @@ class SyncRuntime final {
   explicit SyncRuntime(SyncRuntimePorts ports) : ports_(ports) {}
   void observe(SyncContext);
   bool request(DeliveryTicket);
+  void cancelRequest();
   void tick(SyncContext);
   bool running() const { return running_; }
 

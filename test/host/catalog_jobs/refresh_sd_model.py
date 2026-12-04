@@ -15,6 +15,12 @@ p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--join-source', type=Path, default=ROOT / 'src/booksync/server/bookorbit/LiveSync.cpp')
 p.add_argument('--books', type=int, default=10020)
 a = p.parse_args()
+# The resumable path also exercises the production receipt resolver. Keep the
+# legacy --join-source harness below for saved r3 negative controls.
+if a.join_source.resolve() == (ROOT / 'src/booksync/server/bookorbit/LiveSync.cpp').resolve():
+    subprocess.run([__import__('sys').executable,str(Path(__file__).with_name('refresh_round4_benchmark.py')),
+                    '--books',str(a.books)],check=True)
+    raise SystemExit(0)
 source = a.join_source.read_text()
 start = source.index('struct ' + ('LiveSync::CatalogFrame' if 'struct LiveSync::CatalogFrame' in source else 'CatalogFrame') + ' {')
 end = source.index('\n};', start) + 3

@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <algorithm>
+#include <cassert>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <new>
+#include <string>
+#include <Logging.h>
+#include "booksync/server/bookorbit/Catalog.h"
+#include "booksync/server/bookorbit/CopyWorkspace.h"
+#include "booksync/server/bookorbit/MatchBindings.h"
+#include "booksync/services/SyncWork.h"
+#include "booksync/storage/ProjectionStore.h"
+#if REFRESH_CHECKPOINTS
+#include "booksync/storage/RefreshControl.h"
+#endif
+using namespace booksync;
+namespace budget {
+// Keep malloc-compatible pointers: Darwin's shared libc++ may free server
+// strings internally without interposing the executable's delete override.
+struct Charge {void* pointer=nullptr;size_t bytes=0;};
+Charge charges[1024];
+size_t cap=49152,used=0,peak=0;bool active=false;
+void* alloc(size_t n){
+  if(active&&(n>cap||used>cap-n))return nullptr;
+  void* p=std::malloc(n?n:1);if(!p)return nullptr;
+  if(active){
+    for(auto& item:charges)if(!item.pointer){item={p,n};used+=n;peak=std::max(peak,used);return p;}
+    std::free(p);return nullptr;
+  }
+  return p;
+}
+void free(void* p){if(p){for(auto& item:charges)if(item.pointer==p){used-=item.bytes;item={};break;}std::free(p);}}
+struct Server{bool was=active;Server(){active=false;}~Server(){active=was;}};
+}
+void* operator new(size_t n){if(auto* p=budget::alloc(n))return p;throw std::bad_alloc();}
+void* operator new[](size_t n){return ::operator new(n);}
+void* operator new(size_t n,const std::nothrow_t&)noexcept{return budget::alloc(n);}
+void* operator new[](size_t n,const std::nothrow_t&)noexcept{return budget::alloc(n);}
+void operator delete(void* p)noexcept{budget::free(p);}
+void operator delete[](void* p)noexcept{budget::free(p);}
+void operator delete(void* p,size_t)noexcept{budget::free(p);}
+void operator delete[](void* p,size_t)noexcept{budget::free(p);}
+void operator delete(void* p,const std::nothrow_t&)noexcept{budget::free(p);}
+void operator delete[](void* p,const std::nothrow_t&)noexcept{budget::free(p);}
+@FRAME@
+uint32_t clockMs(){return uint32_t(diskStats.syncs*20+diskStats.opens*2+(diskStats.reads+diskStats.writes)/512);}
+struct Reply:server::CatalogTransport {
+  unsigned total,requests=0,manifestRequests=0,firstResumed=~0u;
+  size_t pos=0;uint64_t bytes=0;bool afterCut=false;std::string body;
+  explicit Reply(unsigned n):total(n){}
+  int open(std::string_view request)override{
+    budget::Server external; // Fixture/server memory is not firmware RAM.
+    ++requests;pos=0;std::string path(request);
+    if(path.find("dashboard")!=path.npos){body="{}";return 200;}
+    const bool manifest=path.find("manifest")!=path.npos;
+    auto param=[&](const char* key,unsigned fallback){auto at=path.find(key);return at==path.npos?fallback:unsigned(strtoul(path.c_str()+at+strlen(key),nullptr,10));};
+    const unsigned size=param("size=",100),offset=manifest?param("cursor=",0):(param("page=",1)-1)*size;
+    if(manifest){++manifestRequests;if(afterCut&&firstResumed==~0u)firstResumed=offset;}
+    body="{\"items\":[";
+    for(unsigned i=offset;i<std::min(offset+size,total);++i){
+      if(i!=offset)body+=',';const auto id=std::to_string(manifest?i+1:total-i);
+      body+="{\"id\":"+id+",\"title\":\"Synthetic book "+id+"\",\"authors\":[\"Distinct author "+id+"\"],\"formats\":[\"epub\"],\"padding\":\""+std::string(250,'x')+"\"";
+      if(manifest)body+=",\"files\":[{\"id\":"+id+",\"format\":\"epub\",\"sizeBytes\":123}]";
+      body+='}';
+    }
+    body+="],\"total\":"+std::to_string(total)+",\"hasNext\":"+(offset+size<total?"true":"false")+",\"nextCursor\":";
+    body+=offset+size<total?"\""+std::to_string(offset+size)+"\"":"null";body+='}';bytes+=body.size();return 200;
+  }
+  int read(char* out,size_t n)override{n=std::min(n,body.size()-pos);memcpy(out,body.data()+pos,n);pos+=n;return int(n);}
+  int finish()override{return 200;}void close()override{}
+};
+static bool ack(server::Catalog& c){
+#if REFRESH_CHECKPOINTS
+ return c.checkpoint();
+#else
+ return true;
+#endif
+}
+static bool begin(CatalogFrame& f,server::Catalog& c,bool metadata){
+  auto& store=metadata?f.store:f.inventory;
+#if REFRESH_CHECKPOINTS
+  f.writing=&store;f.metadata=metadata;
+  if(!store.beginResume(f.checkpoint,f.row))return false;
+  if(!f.update(f.checkpoint))return false;
+
+  return c.resume({{},{},metadata?server::CatalogFeed::Metadata:server::CatalogFeed::Inventory},f.checkpoint,CatalogFrame::save,&f);
+#else
+  return store.begin()&&c.start({{},{},metadata?server::CatalogFeed::Metadata:server::CatalogFeed::Inventory});
+#endif
+}
+int main(int argc,char** argv){
+
+
+  const unsigned total=unsigned(strtoul(argv[2],nullptr,10));budget::cap=strtoul(argv[3],nullptr,10);
+  const unsigned passes=unsigned(strtoul(argv[4],nullptr,10));const bool resume=argc>5&&!strcmp(argv[5],"resume");const bool rejectedStage=argc>5&&!strcmp(argv[5],"rejected");HalStorage::setRoot(argv[1]);assert(Storage.mkdir("/.booksync"));Reply reply(total);
+  budget::active=true;
+  server::CopyWorkspace<CatalogFrame> owned(DeliveryTicket{7,1},storage::ScopeView{"fixture-server","fixture-account"});
+  if(!owned){puts("PASS clean memory pause: fallible catalog owner rejected before publication");assert(diskStats.writes==0);return 0;}
+  server::CopyWorkspace<server::Catalog> cursor(reply);
+  server::CopyWorkspace<server::MatchBindings> bindings(storage::ScopeView{"fixture-server","fixture-account"},[](void*){return true;},nullptr);
+  auto scratch=makeUniqueNoThrow<char[]>(6000);
+  if(!cursor||!bindings||!scratch){puts("PASS clean memory pause: bounded workspaces unavailable before publication");assert(diskStats.writes==0);return 0;}
+#if REFRESH_CHECKPOINTS
+  RefreshProgress progress;SyncWorkRequest request;request.progress=&progress;request.millis=clockMs;owned->request=&request;
+#endif
+
+  auto began=std::chrono::steady_clock::now();
+  // The prior complete generation must remain visible throughout refresh.
+  strcpy(owned->row.alias.data(),"1");strcpy(owned->row.title.data(),"Prior complete");owned->record.title=owned->row.title;
+  assert(owned->store.begin()&&owned->store.append(owned->row,owned->record)&&owned->store.commit());
+  for(unsigned pass=0;pass<passes;++pass){
+#if REFRESH_CHECKPOINTS
+  owned->pass=uint8_t(pass);
+#endif
+  assert(begin(*owned,*cursor,false));unsigned count=0;CatalogStep step;
+  while((step=cursor->next(owned->row))==CatalogStep::Record){
+    owned->record={};owned->record.title=owned->row.title;assert(owned->inventory.append(owned->row,owned->record));
+    assert(ack(*cursor));++count;
+#if REFRESH_CHECKPOINTS
+    if(rejectedStage&&count==200){
+      cursor->cancel();owned->inventory.cancel();
+      for(auto error:{CatalogError::RestartRequired,CatalogError::Invalid}){
+        CatalogFrame::rejected(error);CatalogCheckpoint cp;
+        assert(!owned->inventory.beginResume(cp,owned->row));
+        assert(owned->store.recover()&&owned->store.index().count()==1);
+        assert(owned->inventory.discardStage()&&storage::RefreshControl::change(0,storage::RefreshControl::Quarantine));
+        assert(begin(*owned,*cursor,false));assert(owned->checkpoint.rows==0);
+        cursor->cancel();owned->inventory.cancel();
+      }
+      puts("PASS rejected inventory cursor quarantines stage; Start over bypasses it and retains complete metadata");return 0;
+    }
+#endif
+    if(resume&&pass==0&&count==7600)break;
+  }
+  if(resume&&pass==0){
+    cursor->cancel();owned->inventory.cancel();owned.reset();cursor.reset();
+    assert(owned.init(DeliveryTicket{8,2},storage::ScopeView{"fixture-server","fixture-account"}));assert(cursor.init(reply));
+#if REFRESH_CHECKPOINTS
+    owned->request=&request;
+#endif
+    reply.afterCut=true;assert(begin(*owned,*cursor,false));
+    while((step=cursor->next(owned->row))==CatalogStep::Record){owned->record={};owned->record.title=owned->row.title;
+      assert(owned->inventory.append(owned->row,owned->record)&&ack(*cursor));}
+    assert(reply.firstResumed==7600); // Baseline begins at zero and fails here.
+  }
+  assert(step==CatalogStep::End&&owned->inventory.commit());
+  assert(begin(*owned,*cursor,true));
+  while((step=cursor->next(owned->row))==CatalogStep::Record){
+    assert(owned->store.index().count()==(pass?total:1));assert(owned->files());owned->record={};owned->record.title=owned->row.title;
+    assert(bindings->bind(owned->row,owned->record,scratch.get(),6000));
+    assert(owned->store.append(owned->row,owned->record)&&ack(*cursor));
+  }
+  assert(step==CatalogStep::End&&owned->store.commit(cursor->totals()));
+#if REFRESH_CHECKPOINTS
+  assert(owned->store.retireStage()&&owned->inventory.retireStage());
+#endif
+  assert(owned->store.index().count()==total&&owned->store.recover());
+  assert(owned->store.read({owned->store.index().provenance(),total-1},owned->row));
+  assert(!strcmp(owned->row.authors[0].data(),"Distinct author 1"));
+  }
+  const double cpu=std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count();
+  const double sd=diskStats.syncs*.020+diskStats.opens*.002+(diskStats.reads+diskStats.writes+2*reply.bytes)/512000.0+reply.requests*.020+diskStats.lookups*.0002;
+  printf("books=%u passes=%u requests=%u manifestPages=%u firstResumed=%u peakAppBytes=%zu physicalWritesBytes=%llu readsBytes=%llu opens=%llu barriers=%llu cpuSeconds=%.3f sdModelSeconds=%.3f totalModelSeconds=%.3f\n",
+    total,passes,reply.requests,reply.manifestRequests,reply.firstResumed,budget::peak,(unsigned long long)diskStats.writes,
+    (unsigned long long)diskStats.reads,(unsigned long long)diskStats.opens,(unsigned long long)diskStats.syncs,cpu,sd,cpu+sd);
+  assert(budget::peak<=budget::cap);puts("PASS bounded distinct-author publication; prior generation retained");
+}

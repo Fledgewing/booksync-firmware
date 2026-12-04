@@ -23,6 +23,14 @@ bool SyncRuntime::request(DeliveryTicket owner) {
   pending_ = true;
   return true;
 }
+void SyncRuntime::cancelRequest() {
+  pending_ = retrying_ = false;
+  failed_ = true;  // Explicit Cancel holds both queued and active work until a new request.
+  if (running_ && !canceled_) {
+    if (ports_.cancel) ports_.cancel(ports_.context);
+    canceled_ = true;
+  }
+}
 void SyncRuntime::tick(SyncContext state) {
   observe(state);
   if (running_) {
@@ -38,7 +46,7 @@ void SyncRuntime::tick(SyncContext state) {
       // A failed attempt is visible until explicit Retry. Neither the timer nor
       // a Wi-Fi edge starts another unattended attempt (zero auto retries).
       if ((done == SyncCompletion::Unreachable || done == SyncCompletion::ServerBusy ||
-           done == SyncCompletion::Memory) &&
+           done == SyncCompletion::Memory || done == SyncCompletion::Quarantined) &&
           !canceled_)
         failed_ = true;
       if (done == SyncCompletion::RateLimited) {

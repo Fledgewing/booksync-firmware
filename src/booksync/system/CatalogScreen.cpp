@@ -501,6 +501,7 @@ class CatalogActivity final : public Activity {
                           : summary.signInRequired                                   ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
                           : summary.syncIssue == SyncIssue::Unreachable              ? tr(STR_SYNC_CANNOT_REACH_SERVER)
                           : summary.syncIssue == SyncIssue::Memory                   ? tr(STR_CATALOG_LOW_MEMORY)
+                          : summary.syncIssue == SyncIssue::Quarantined              ? tr(STR_REFRESH_QUARANTINED)
                           : summary.syncIssue == SyncIssue::ServerBusy               ? tr(STR_SYNC_SERVER_NOT_READY)
                           : catalog_->catalogState() == CatalogSurface::State::Error ? tr(STR_CATALOG_LOAD_ERROR)
                           : catalog_->catalogState() == CatalogSurface::State::Loading ? tr(STR_CATALOG_LOADING_SAVED)

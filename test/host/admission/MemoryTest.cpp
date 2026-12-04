@@ -216,3 +216,18 @@ TEST_F(Memory, C3UnreservedCryptoKeepsItsOriginalSmallAllocationBehavior) {
   EXPECT_TRUE(allocations.empty());
 }
 #endif
+
+TEST_F(Memory, BootTlsReserveTransfersToWorkerWithoutASecondAllocation) {
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  ASSERT_TRUE(reserveSyncTlsEarly());
+  const auto before = attempts[0] + attempts[1];
+  psramOk = internalOk = false;
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(2);
+  ASSERT_TRUE(reserveSyncTls());
+  auto* p = tlsAllocate(4096);
+  ASSERT_NE(p, nullptr);
+  EXPECT_EQ(attempts[0] + attempts[1], before);
+  tlsRelease(p);
+  EXPECT_TRUE(releaseSyncTls());
+  EXPECT_TRUE(allocations.empty());
+}

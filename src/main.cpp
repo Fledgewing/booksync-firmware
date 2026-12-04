@@ -1764,6 +1764,7 @@ void setup() {
       activityManager.goToFullScreenMessage(StrId::STR_SD_START_ERROR, description);
     return;
   }
+  booksync::prepareLibraryRefreshBoot(rebootedFromPanic);
   if (!booksync::reader::recoverCompletion()) LOG_ERR("MAIN", "Completion recovery remains pending");
   booksync::prepareDustCaptureBoot();
   booksync::prepareUpgradeDetection();
@@ -1957,6 +1958,8 @@ void setup() {
     activityManager.replaceActivity(
         std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInputManager, /*recoveryMode=*/true));
 #endif
+  } else if (booksync::libraryRefreshBootPending()) {
+    activityManager.goHome();
   } else if (rebootedFromPanic) {
     // Preserve the saved reader target but avoid automatically repeating a crash.
     // Reports are user-opened from Home Settings; no crash overlay interrupts reading.

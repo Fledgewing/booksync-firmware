@@ -20,7 +20,7 @@ enum class SyncStatus { Idle, Running };
 enum class SyncWorkResult { Unavailable, Memory };
 constexpr int TAILNET_JOB_CATALOG=1;
 struct SyncContext { int owner=7; };
-struct Request { int owner; const char* device; bool(*permit)(); bool(*entropy)(uint8_t*,size_t,void*); void* context; uint64_t(*clock)(); bool(*connect)(); } request{};
+struct Request { int owner; const char* device; bool(*permit)(); bool(*entropy)(uint8_t*,size_t,void*); void* context; uint64_t(*clock)(); bool(*connect)(); void* progress; uint32_t(*millis)(); bool startOver; } request{};
 struct Publication { unsigned value=0; } publication;
 struct Token { bool held=false; explicit operator bool()const{return held;} void reset(){held=false;} } tls,catalog;
 struct Adapter { bool recoverSyncCopies(int){return true;} } adapterStorage;
@@ -43,6 +43,15 @@ SyncWorkResult result=SyncWorkResult::Unavailable;
 void run(void*){}
 unsigned launched=0;
 bool startNetworkWorker(void(*)(void*),void*){++launched;return true;}
+struct RefreshView {int percent=0;};
+enum class RefreshStep {Inventory};
+struct Progress {RefreshView read(){return {};} template<class T>void publish(T){} };
+struct ProgressStub {RefreshView read(){return {};} void publish(std::initializer_list<int>){} };
+struct TestProgress {RefreshView read(){return {};} struct View{RefreshStep phase;int done,total,eta,percent;bool running;};void publish(View){} } progress;
+bool visibleRefresh=false,launchFrame=false,memoryPrepared=false,startOver=false;
+std::atomic<bool> presented{false};
+struct ActivityManager{void requestUpdate(){}} activityManager;
+uint32_t refreshMillis(){return 0;}
 BODY
 int main(){
   SyncContext state;

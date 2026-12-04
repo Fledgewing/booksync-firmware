@@ -18,6 +18,11 @@ class ProjectionStore {
   bool matches(DeliveryTicket ticket) const;
   bool accepts(ScopeView scope) const;
   bool begin();
+  bool beginResume(CatalogCheckpoint&, CatalogRow& scratch);
+  bool checkpoint(const CatalogCheckpoint&);
+  bool retireStage();
+  bool discardStage(bool activeToo = false);
+  bool pending() const { return bool(catalog_); }
   bool append(const CatalogRow& catalog, const IndexRecord& row);
   bool commit(CatalogTotals totals = {});
   CatalogTotals totals() const { return totals_; }
@@ -30,6 +35,7 @@ class ProjectionStore {
   Index& index() { return index_; }
   ScopeView scope() const { return {server_.data(), account_.data()}; }
   bool exactStatus() const { return exactStatus_; }
+  uint64_t cacheNamespace() const { return namespace_; }
 
  private:
   const uint32_t owner_;
@@ -37,15 +43,19 @@ class ProjectionStore {
   std::array<char, 129> server_{}, account_{};
   uint64_t namespace_ = 0;
   bool scopeValid_ = false;
-  // Stable path storage outlives Index. 7*96 bytes are object storage, never
+  // Stable path storage outlives Index. 10*96 bytes are object storage, never
   // copied onto a worker task stack or allocated per record.
-  std::array<std::array<char, 96>, 7> paths_{};
+  std::array<std::array<char, 96>, 10> paths_{};
   Index index_;
   FsFile catalog_;
   CatalogTotals totals_{};
   uint32_t pendingGeneration_ = 0, pendingCount_ = 0;
   bool failed_ = false, exactStatus_ = false;
+  std::array<uint8_t, 1408> checkpointBytes_{};  // Reused fallible-owner codec, never task stack.
   bool validCatalog();
+  bool openIndexWriter(Provenance, bool resume, uint32_t count = 0);
+  static bool validStage(FsFile&, void*);
+  PublishPaths stagePaths() const { return {paths_[7].data(), paths_[8].data(), paths_[9].data()}; }
 };
-static_assert(sizeof(ProjectionStore) <= 3 * 1024);
+static_assert(sizeof(ProjectionStore) <= 5 * 1024);
 }  // namespace booksync::storage

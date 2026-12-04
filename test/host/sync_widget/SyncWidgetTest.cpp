@@ -357,7 +357,7 @@ TEST(SyncProjection, AuthenticationRejectionSurfacesSignInWithoutRetryOrSavedSuc
 }
 
 TEST(SyncProjection, FirstFailureReplacesSavedSuccessWithDistinctRetryableIssue) {
-  for (auto issue : {SyncIssue::Unreachable, SyncIssue::ServerBusy, SyncIssue::Memory}) {
+  for (auto issue : {SyncIssue::Unreachable, SyncIssue::ServerBusy, SyncIssue::Memory, SyncIssue::Quarantined}) {
     auto in = connected();
     in.account.signedIn = false;
     in.issue = issue;

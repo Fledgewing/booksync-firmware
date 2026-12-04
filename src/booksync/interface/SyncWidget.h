@@ -15,10 +15,12 @@ enum class SyncIssue : uint8_t {
   Unreachable,
   ServerBusy,
   Memory,
+  Quarantined,
   ConnectingTunnel
 };
 constexpr bool syncRetryAvailable(SyncIssue issue) {
-  return issue == SyncIssue::Unreachable || issue == SyncIssue::ServerBusy || issue == SyncIssue::Memory;
+  return issue == SyncIssue::Unreachable || issue == SyncIssue::ServerBusy || issue == SyncIssue::Memory ||
+         issue == SyncIssue::Quarantined;
 }
 struct SyncWidget {
   TimeCardStatus status{sizeof(SyncWidget)};

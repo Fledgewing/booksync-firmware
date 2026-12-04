@@ -3512,3 +3512,27 @@ The Series Queue one-byte error field also accepts code 10 for a local memory
 failure (8/9 retain authentication/connection codes). Record widths, field order,
 CRC and existing codes are unchanged; older readers reject unknown error values
 rather than interpreting them as a transport failure.
+
+### Resumable catalog publication (BCP5 / BSI3 / BCS1)
+
+Catalog row streams use BCP5 and catalog indexes use BSI3/BSD3. Field widths and
+row checksums are retained; the committed index count bounds the logical end.
+These versions permit an uncommitted physical tail after a resumed checkpoint.
+Older BCP2–4 / BSI2 streams still require their original exact length.
+
+A BCS1 checkpoint is a fixed 1,408-byte checksummed record alongside each scoped
+projection. It stores the exact scope, generation, durable row count, next page,
+numeric alias, total, completion bit and bounded opaque cursor. Both data streams
+are synced before the checkpoint's atomic publication. Resume verifies the prefix
+and overwrites only the unpublished slot from that boundary. The complete index
+remains the only public generation pointer. Completed checkpoints are retired only
+after both inventory and metadata publication complete.
+
+BRC2 is a separate 32-byte physical recovery record. It records one spent/pending
+warm restart, worker/decode guards and stage/active quarantine. Its bypass is read
+before index or checkpoint decoding. A separate physical block marker keeps a torn
+repair fail-closed. Start over retires quarantined pointers before clearing bypass;
+valid same-owner stages remain resumable. Native books and reading journals are
+never deleted by this recovery protocol.
+
+BRC2 also records the exact projection namespace before decode. A different account cannot clear an active-generation quarantine by repairing its own unrelated catalog.
