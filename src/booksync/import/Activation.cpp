@@ -16,6 +16,7 @@ constexpr storage::PublishPaths snapshots[] = {
     {"/.booksync/import/acquisition", "/.booksync/import/acquisition.tmp", "/.booksync/import/acquisition.bak"},
     {"/.booksync/import/networks", "/.booksync/import/networks.tmp", "/.booksync/import/networks.bak"},
 };
+constexpr const char* familyLabels[] = {"BookOrbit", "native sync", "catalog", "Wi-Fi"};
 constexpr const char* sources[] = {"/.crosspoint/bookorbit.json", "/.crosspoint/koreader.json",
                                    "/.crosspoint/opds.json", "/.crosspoint/wifi.json"};
 constexpr storage::PublishPaths noticePaths{"/.booksync/import/notice-done", "/.booksync/import/notice-done.tmp",
@@ -197,11 +198,13 @@ ActivationResult Activation::boot(Credentials& credentials, const import::Identi
           record_[4] = 1;
           record_[6] |= 1u << i;
         }
+        LOG_INF("BSA", "%s import: %s", familyLabels[i], (record_[6] & (1u << i)) ? "source unresolved" : "absent");
         continue;
       }
       record_[4] = 1;
       const auto family = static_cast<CredentialFamily>(i);
       const auto result = credentials.stage(family, sources[i], snapshots[i]);
+      LOG_INF("BSA", "%s import: %s", familyLabels[i], importOutcome(result));
       if (result == ImportResult::IoError || result == ImportResult::Conflict) return fail();
       if (result == ImportResult::Imported || result == ImportResult::AlreadyImported) {
         uint32_t proof = 0;
@@ -228,6 +231,31 @@ ActivationResult Activation::boot(Credentials& credentials, const import::Identi
     storage::FilePublish writer(recordPaths, validRecord);
     if (!writer.begin(sizeof(record_)) || !writer.write(record_, sizeof(record_)) || !writer.finishNew()) return fail();
   }
+  // r13 froze unwrapped 0.11 BookOrbit credentials as unresolved. Retry only
+  // that slot; a removal receipt or retired scope always wins. No replay of a
+  // successfully imported login, even if the legacy file subsequently changes.
+  if (selected != storage::PublishedFile::Missing && (record_[6] & 1) && !(record_[5] & 1) &&
+      !removed(CredentialFamily::LibrarySync, 0) && scopeState(0) != ScopeState::Retired && Storage.exists(sources[0])) {
+    const auto result = credentials.stage(CredentialFamily::LibrarySync, sources[0], snapshots[0]);
+    if (result == ImportResult::Imported || result == ImportResult::AlreadyImported) {
+      uint32_t proof = 0;
+      if (!credentials.proof(CredentialFamily::LibrarySync, snapshots[0], proof) ||
+          !writeScope(0, ScopeState::Live, true))
+        return fail();
+      record_[5] |= 1;
+      record_[6] &= ~1u;
+      put32(record_ + 40, proof);
+      put32(record_ + 60, checksum(record_, 60));
+      storage::FilePublish writer(recordPaths, validRecord);
+      if (!writer.begin(sizeof(record_)) || !writer.write(record_, sizeof(record_)) || !writer.finish()) return fail();
+    }
+  }
+  if (selected != storage::PublishedFile::Missing)
+    for (unsigned i = 0; i < 4; ++i)
+      LOG_INF("BSA", "%s import: %s", familyLabels[i],
+              (record_[5] & (1u << i))   ? "saved snapshot"
+              : (record_[6] & (1u << i)) ? "unresolved"
+                                         : "absent");
   // Frozen proof is the only restore source after cutover. Never inspect or
   // replay legacy files on an ordinary boot, even if they later change.
   for (unsigned i = 0; i < 4; ++i) {

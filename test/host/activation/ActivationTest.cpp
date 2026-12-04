@@ -391,3 +391,82 @@ TEST(Activation, CompleteRemovalReceiptFinishesInterruptedCloseWithoutReopeningB
   EXPECT_NE(noMarker.restore(credentials, CredentialFamily::LibrarySync, blocked), ImportResult::Restored);
   sourcesUnchanged(before);
 }
+
+// Original 0.11 XOR/base64 fixture, independently encoded with the public test key.
+static std::string oldBookOrbit() {
+  std::string bytes = "synthetic-password";
+  for (size_t i = 0; i < bytes.size(); ++i) bytes[i] ^= key[i % 6];
+  constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string encoded;
+  for (size_t i = 0; i < bytes.size(); i += 3) {
+    unsigned value = unsigned(uint8_t(bytes[i])) << 16;
+    if (i + 1 < bytes.size()) value |= unsigned(uint8_t(bytes[i + 1])) << 8;
+    if (i + 2 < bytes.size()) value |= uint8_t(bytes[i + 2]);
+    encoded += alphabet[(value >> 18) & 63];
+    encoded += alphabet[(value >> 12) & 63];
+    encoded += i + 1 < bytes.size() ? alphabet[(value >> 6) & 63] : '=';
+    encoded += i + 2 < bytes.size() ? alphabet[value & 63] : '=';
+  }
+  return "{\"username\":\"synthetic-user\",\"serverUrl\":\"synthetic-origin\",\"password_obf\":\"" + encoded + "\"}";
+}
+TEST(Activation, OriginalBookOrbitEnvelopeRestoresWithoutChangingSource) {
+  seed();
+  card.files["/.crosspoint/bookorbit.json"] = oldBookOrbit();
+  const auto original = card.files;
+  Credentials credentials(key);
+  Activation activation;
+  ASSERT_EQ(activation.boot(credentials, identity()), ActivationResult::Active);
+  Adapter adapter;
+  Account account(adapter);
+  EXPECT_EQ(activation.restore(credentials, CredentialFamily::LibrarySync, account), ImportResult::Restored);
+  sourcesUnchanged(original);
+}
+TEST(Activation, R13UnresolvedSlotCanRecoverButRetirementNeverReopens) {
+  seed();
+  card.files["/.crosspoint/bookorbit.json"] = "{}";
+  Credentials credentials(key);
+  Activation first;
+  ASSERT_EQ(first.boot(credentials, identity()), ActivationResult::Active);
+  EXPECT_FALSE(first.hasLogin(CredentialFamily::LibrarySync));
+  card.files["/.crosspoint/bookorbit.json"] = oldBookOrbit();
+  Activation retry;
+  ASSERT_EQ(retry.boot(credentials, identity()), ActivationResult::Active);
+  EXPECT_TRUE(retry.hasLogin(CredentialFamily::LibrarySync));
+  ASSERT_TRUE(retry.remove(CredentialFamily::LibrarySync));
+  Activation retired;
+  ASSERT_EQ(retired.boot(credentials, identity()), ActivationResult::Active);
+  EXPECT_FALSE(retired.hasLogin(CredentialFamily::LibrarySync));
+}
+
+TEST(Activation, CutEachUnresolvedUpgradeWriteAndRecover) {
+  seed();
+  card.files["/.crosspoint/bookorbit.json"] = "{}";
+  Credentials credentials(key);
+  Activation unresolved;
+  ASSERT_EQ(unresolved.boot(credentials, identity()), ActivationResult::Active);
+  card.files["/.crosspoint/bookorbit.json"] = oldBookOrbit();
+  card.disk = card.files;
+  const auto initial = card.disk;
+  card.events.clear();
+  Activation complete;
+  ASSERT_EQ(complete.boot(credentials, identity()), ActivationResult::Active);
+  const auto events = card.events.size();
+  ASSERT_GT(events, 10u);
+  for (bool eager : {false, true})
+    for (size_t cut = 0; cut < events; ++cut) {
+      card = {};
+      card.files = card.disk = initial;
+      card.eager = eager;
+      card.stop = cut;
+      try {
+        Activation attempt;
+        attempt.boot(credentials, identity());
+      } catch (const PowerCut&) {
+      }
+      card.restart();
+      Activation restarted;
+      ASSERT_EQ(restarted.boot(credentials, identity()), ActivationResult::Active) << cut;
+      EXPECT_TRUE(restarted.hasLogin(CredentialFamily::LibrarySync)) << cut;
+      EXPECT_EQ(card.files.at("/.crosspoint/bookorbit.json"), oldBookOrbit());
+    }
+}

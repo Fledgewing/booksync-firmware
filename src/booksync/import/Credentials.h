@@ -8,6 +8,7 @@
 namespace booksync::legacy {
 enum class CredentialFamily : uint8_t { LibrarySync, NativeSync, Acquisition, Wifi };
 enum class ImportResult : uint8_t { Imported, AlreadyImported, Restored, NeedsOrigin, Unresolved, Conflict, IoError };
+const char* importOutcome(ImportResult);
 // Worker-private transaction. begin/add stage candidates; finish(false) erases
 // them and preserves the previous saved networks. No radio or presentation here.
 class WifiTarget {
@@ -46,7 +47,7 @@ class Credentials final {
   CredentialFamily family_{};
   bool loadSource(const char* path);
   bool parse();
-  bool decode(std::string_view encoded, size_t limit);
+  bool decode(std::string_view encoded, size_t limit, bool allowLegacy = false);
   bool readSnapshot(FsFile& file);
   bool loadSnapshot(storage::PublishPaths paths);
   static bool validateSnapshot(FsFile& file, void* context);

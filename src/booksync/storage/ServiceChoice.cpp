@@ -41,6 +41,12 @@ bool NativeServiceChoice::load(uint16_t& out) {
   out = uint16_t(bytes[8]) | uint16_t(bytes[9]) << 8;
   return true;
 }
+bool NativeServiceChoice::seedIfMissing(uint16_t selected) {
+  // A saved local-only choice, damaged record or interrupted publication is
+  // user-owned state. Upgrade defaults may only fill a genuinely absent store.
+  if (Storage.exists(paths_.current) || Storage.exists(paths_.staging) || Storage.exists(paths_.backup)) return true;
+  return save(selected);
+}
 bool NativeServiceChoice::save(uint16_t selected) {
   uint16_t prior;
   if (!load(prior)) return false;

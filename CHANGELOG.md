@@ -1,5 +1,11 @@
 ## [Unreleased] - 2026-11-27
 
+### Fixed
+
+- BookSync restores older MAC-obfuscated BookOrbit sign-ins, activates the imported service when no choice was saved, and reports import outcomes without credential details.
+- Home uses larger native text, paged cards, a visible Settings button, the reader clock, and touch swipes. Touch screens omit button hints; button-device hints are centred.
+- Settings uses full-row physical touch targets with paging instead of shrinking rows.
+
 ### Added
 
 - BookSync supports manual native server account sign-in, saved-session checking and refresh, expiry and retry through its Library adapter. Passwords are transient; sessions use the existing credential store. Back rejects late results. Phone approval awaits a supported issuer contract.

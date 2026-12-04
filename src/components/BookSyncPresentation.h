@@ -7,7 +7,28 @@
 // Presentation only: callers supply translated labels and cached values. No
 // Library/device-status reads, storage, allocations, or second framebuffer.
 namespace BookSyncPresentation {
-enum class Type : uint8_t { Title, Body, Label, Value, Caption, Section, Brand, SurfaceTitle, Button, Back, Dialog, Serif, WidgetLabel, SurfaceButton, WidgetTitle, WidgetAction, WidgetEyebrow, Clock, WidgetCount, CoverCaption };
+enum class Type : uint8_t {
+  Title,
+  Body,
+  Label,
+  Value,
+  Caption,
+  Section,
+  Brand,
+  SurfaceTitle,
+  Button,
+  Back,
+  Dialog,
+  Serif,
+  WidgetLabel,
+  SurfaceButton,
+  WidgetTitle,
+  WidgetAction,
+  WidgetEyebrow,
+  Clock,
+  WidgetCount,
+  CoverCaption
+};
 struct Frame {
   Rect area;
   bool touch;
@@ -16,10 +37,9 @@ struct Frame {
   int16_t safeTop = 0, safeRight = 0, safeBottom = 0, safeLeft = 0;
   uint8_t footerPixels = 50;
   bool surface = false;
-  int unit(int value) const {  // Keep the approved type/control scale on the wider X3 viewport; extra
-    // width is available to text rather than increasing every vertical gap.
-    const int width = area.width < 480 ? area.width : 480;
-    return (value * width + 240) / 480;
+  int unit(int value) const {
+    // A legacy 62-unit row maps to a physical 9 mm target on each panel.
+    return (value * (textDevice ? 92 : 77) + 31) / 62;
   }
   Rect content() const;
   Rect header() const;
@@ -106,7 +126,8 @@ enum class ActionAlignment : uint8_t { DeviceDefault, Centered };
 // Per-screen label correction; zero preserves the shared baseline and all outlines.
 void actionPills(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
                  const char* const* labels, int primary, int focused,
-                 ActionAlignment alignment = ActionAlignment::DeviceDefault, int labelOffsetY = 0, bool specimenFocus = false, bool reinforceLabel = false, int radiusOverride = -1);
+                 ActionAlignment alignment = ActionAlignment::DeviceDefault, int labelOffsetY = 0,
+                 bool specimenFocus = false, bool reinforceLabel = false, int radiusOverride = -1);
 void drawActions(const GfxRenderer& renderer, const Frame& frame, const TouchActionButtons::Layout& layout,
                  const char* const* labels, int primary, int focused,
                  ActionAlignment alignment = ActionAlignment::DeviceDefault, bool specimenFocus = false);

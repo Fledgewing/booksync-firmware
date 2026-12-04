@@ -21,6 +21,7 @@
 #include "UpdateScreen.h"
 #include "activities/Activity.h"
 #include "activities/settings/ClockSyncActivity.h"
+#include "booksync/interface/DeviceMetrics.h"
 #include "booksync/ui/settings/DeviceControls.h"
 #include "booksync/ui/settings/SettingsList.h"
 #include "components/BookSyncPresentation.h"
@@ -70,10 +71,25 @@ class SettingsControlActivity final : public Activity {
     return I18N.get(copy[unsigned(panel.scene())].title);
   }
   kit::Flow controlLayout() const {
-    return kit::flow(renderer, frame(), title(), body(), rows(), panel.scene() == Scene::Hub ? SettingsListPage::RowPixels : 62);
+    auto result = baseLayout();
+    result.actionsY = result.rowsY + visibleRows() * rowHeight() + previewHeight() + pagingHeight() + frame().unit(14);
+    return result;
   }
-  int bodyTop() const { return controlLayout().bodyY; }
-  int rowsTop() const { return controlLayout().rowsY; }
+  kit::Flow baseLayout() const { return kit::flow(renderer, frame(), title(), body(), 0); }
+  int bodyTop() const { return baseLayout().bodyY; }
+  int rowsTop() const { return baseLayout().rowsY; }
+  int rowHeight() const { return DeviceMetrics::target(gpio.deviceIsX3()); }
+  int pagingHeight() const { return rows() > controlRowsPerPage() ? rowHeight() : 0; }
+  uint8_t controlRowsPerPage() const {
+    const int reserve = frame().actions(0, controlActionCount(), false).container.height + rowHeight() + 28;
+    return std::max(1, (frame().footer().y - rowsTop() - reserve - previewHeight()) / rowHeight());
+  }
+  uint8_t firstRow() const { return focus < rows() ? focus / controlRowsPerPage() * controlRowsPerPage() : 0; }
+  uint8_t visibleRows() const { return std::min<int>(controlRowsPerPage(), rows() - firstRow()); }
+  Rect paging() const {
+    return Rect{frame().content().x, rowsTop() + visibleRows() * rowHeight() + previewHeight(), frame().content().width,
+                pagingHeight()};
+  }
   uint8_t rows() const {
     if (noLight()) return 0;
     switch (panel.scene()) {
@@ -135,28 +151,25 @@ class SettingsControlActivity final : public Activity {
     }
   }
   int previewHeight() const {
-    if (panel.scene() == Scene::Calibration) {
-      const auto f = frame();
-      const int actions = f.actions(0, controlActionCount()).container.height;
-      // The X3 viewport is shorter than the specimen. Keep Cancel above the
-      // footer while retaining full-height edge rows and the preview's padding.
-      const int available = f.footer().y - rowsTop() - rows() * rowHeight() - actions - f.unit(22);
-      return std::max(0, std::min(f.unit(96), available));
-    }
-    return panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ? frame().unit(96) : 0;
+    return panel.scene() == Scene::Calibration || panel.scene() == Scene::CalibrationEdit ||
+                   panel.scene() == Scene::CalibrationCorners
+               ? frame().unit(96)
+               : 0;
   }
-  int rowHeight() const { return frame().unit(panel.scene() == Scene::Hub ? SettingsListPage::RowPixels : 62); }
-  int actionTop() const { return controlLayout().actionsY + previewHeight() - (previewHeight() ? frame().unit(4) : 0); }
+  int actionTop() const { return controlLayout().actionsY; }
   TouchActionButtons::Layout controlActions() const {
-    return frame().actions(actionTop(), controlActionCount(), panel.scene() != Scene::Hub || !CROSSINK_APP_CAP_VERIFIED_UPDATES);
+    return frame().actions(actionTop(), controlActionCount(), false);
   }
   Rect control(uint8_t index) const {
-    if (index < rows())
-      return frame().row(rowsTop() + index * rowHeight(),
-                         panel.scene() == Scene::Hub ? SettingsListPage::RowPixels : 62);
+    if (index < rows()) {
+      if (index < firstRow() || index >= firstRow() + visibleRows()) return Rect{};
+      return Rect{frame().content().x, rowsTop() + (index - firstRow()) * rowHeight(), frame().content().width,
+                  rowHeight()};
+    }
     // The preview owns the existing restore intent without adding a sixth row.
     if (panel.scene() == Scene::Calibration && index == 5)
-      return Rect{frame().content().x, rowsTop() + rows() * rowHeight(), frame().content().width, previewHeight()};
+      return Rect{frame().content().x, rowsTop() + visibleRows() * rowHeight(), frame().content().width,
+                  previewHeight()};
     return controlActions().buttons[index - rows() - (panel.scene() == Scene::Calibration ? 1 : 0)];
   }
   const char* rowLabel(uint8_t index) const {
@@ -425,6 +438,13 @@ class SettingsControlActivity final : public Activity {
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       activateControl(focus);
       changed = true;
+    } else if ((tap && hit(paging())) || mappedInput.wasSwipe() == MappedInputManager::SwipeDir::Up ||
+               mappedInput.wasSwipe() == MappedInputManager::SwipeDir::Down) {
+      const bool previous =
+          tap ? x < paging().x + paging().width / 2 : mappedInput.wasSwipe() == MappedInputManager::SwipeDir::Down;
+      focus = previous ? (firstRow() >= controlRowsPerPage() ? firstRow() - controlRowsPerPage() : 0)
+                       : std::min<int>(rows() - 1, firstRow() + controlRowsPerPage());
+      changed = true;
     } else if (tap)
       for (uint8_t i = 0; i < controlCount(); ++i)
         if (validControlFocus(i) && hit(control(i))) {
@@ -462,7 +482,7 @@ class SettingsControlActivity final : public Activity {
                               : StrId::STR_ACCOUNT_READY));
     kit::paragraph(renderer, f, Rect{c.x, controlLayout().titleY, c.width, f.unit(100)}, title(), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(100)}, body());
-    for (uint8_t i = 0; i < rows(); ++i) {
+    for (uint8_t i = firstRow(); i < firstRow() + visibleRows(); ++i) {
       const bool selected = panel.scene() == Scene::Lines            ? i == panel.draft().lines
                             : panel.scene() == Scene::ShortcutChoice ? panel.draft().backAction == (i == 0   ? 26
                                                                                                     : i == 1 ? 30
@@ -477,8 +497,15 @@ class SettingsControlActivity final : public Activity {
       kit::row(renderer, f, control(i), label, selected ? tr(STR_SELECTED) : controlRowValue(i),
                !f.touch && focus == i);
     }
+    if (pagingHeight()) {
+      auto r = paging();
+      r.width /= 2;
+      kit::text(renderer, f, r, tr(STR_HOME_PREV), kit::Type::Body, true);
+      r.x += r.width;
+      kit::text(renderer, f, r, tr(STR_HOME_NEXT), kit::Type::Body, true);
+    }
     if (previewHeight()) {
-      const Rect r{c.x, rowsTop() + rows() * rowHeight(), c.width, previewHeight()};
+      const Rect r{c.x, rowsTop() + visibleRows() * rowHeight(), c.width, previewHeight()};
       const int left = r.x, right = r.x + r.width - 1;
       const int top = r.y + f.unit(14), bottom = r.y + r.height - f.unit(4);
       for (int x = left; x < right; x += f.unit(8)) {

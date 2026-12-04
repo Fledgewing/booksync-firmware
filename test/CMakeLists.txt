@@ -408,3 +408,5 @@ add_test(NAME SleepArtCaptions
 
 # Scan after every member target exists, including Library producers/Details.
 include(ProgressSupport.cmake)
+
+add_subdirectory(host/device_gestures)

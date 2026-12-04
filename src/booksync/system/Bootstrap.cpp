@@ -47,12 +47,15 @@
 #ifndef SIMULATOR
 #include <WiFi.h>
 #endif
+#include <HalClock.h>
+
 #include "ReadingGate.h"
 #include "RecentBooksStore.h"
 #include "ReminderSettingsScreen.h"
 #include "SavedChangesScreen.h"
 #include "StorageScreen.h"
 #include "activities/Activity.h"
+#include "booksync/interface/DeviceMetrics.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/services/OfflineLibrary.h"
@@ -60,6 +63,7 @@
 #include "booksync/ui/CompactGrid.h"
 #include "booksync/ui/EditorAddRemove.h"
 #include "booksync/ui/Home.h"
+#include "booksync/ui/HomeGesture.h"
 #include "booksync/ui/WidgetHost.h"
 #include "booksync/ui/widgets/Achievements.h"
 #include "booksync/ui/widgets/Battery.h"
@@ -144,8 +148,9 @@ class HomeSettingsActivity final : public Activity {
   bool syncUnavailable = false, wasReading = true;
   const bool returnEditor;
   static constexpr uint8_t entryCount = 14;
+  int menuRowHeight() const { return DeviceMetrics::target(gpio.deviceIsX3()); }
   unsigned rowsPerPage(int top, int bottom) const {
-    return std::max(1, std::min<int>(entryCount, (bottom - top - 40) / 56));
+    return std::max(1, std::min<int>(entryCount, (bottom - top - menuRowHeight() - 36) / menuRowHeight()));
   }
   static StrId entryLabel(unsigned i) {
     static const StrId labels[] = {StrId::STR_HOME_WIDGETS,
@@ -241,9 +246,9 @@ class HomeSettingsActivity final : public Activity {
     }
     const auto swipe = mappedInput.wasSwipe();
     if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-      const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+      const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
       const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-      const int top = header.y + header.height + renderer.getLineHeight(UI_10_FONT_ID) + 32;
+      const int top = safe.y + menuRowHeight() + 24;
       const unsigned count = rowsPerPage(top, safe.y + safe.height), first = focus / count * count;
       focus = swipe == MappedInputManager::SwipeDir::Up ? std::min<unsigned>(entryCount - 1, first + count)
               : first >= count                          ? first - count
@@ -262,18 +267,24 @@ class HomeSettingsActivity final : public Activity {
       int x = 0, y = 0;
       bool activate = mappedInput.wasReleased(MappedInputManager::Button::Confirm);
       if (mappedInput.wasScreenTapped(x, y)) {
-        const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+        const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
         const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-        const int top = header.y + header.height + renderer.getLineHeight(UI_10_FONT_ID) + 32;
-        if (x < safe.x + 100 && y < safe.y + 40) {
+        const int top = safe.y + menuRowHeight() + 24;
+        if (x >= safe.x && x < safe.x + 120 && y >= safe.y && y < safe.y + menuRowHeight()) {
           leaveSettings();
           return;
         }
         const unsigned count = rowsPerPage(top, safe.y + safe.height);
         const unsigned first = focus / count * count;
+        if (y >= safe.y + safe.height - menuRowHeight()) {
+          focus = x < safe.x + safe.width / 2 ? (first >= count ? first - count : 0)
+                                              : std::min<unsigned>(entryCount - 1, first + count);
+          requestUpdate();
+          return;
+        }
         if (x >= safe.x + 24 && x < safe.x + safe.width - 24 && y >= top &&
-            y < top + int(std::min<unsigned>(count, entryCount - first)) * 56) {
-          focus = first + (y - top) / 56;
+            y < top + int(std::min<unsigned>(count, entryCount - first)) * menuRowHeight()) {
+          focus = first + (y - top) / menuRowHeight();
           activate = true;
         }
       }
@@ -292,24 +303,32 @@ class HomeSettingsActivity final : public Activity {
   void render(RenderLock&&) override {
     // Paint uses only menu-local values; Library intent/polling stays in loop().
     renderer.clearScreen();
-    const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+    const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
     const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
     const int line = renderer.getLineHeight(UI_10_FONT_ID);
-    renderer.drawText(UI_10_FONT_ID, safe.x + 12, safe.y + 8, tr(STR_BACK));
-    renderer.drawText(BITTER_14_FONT_ID, header.x + 12, header.y + 32, tr(STR_SETTINGS_TITLE));
-    const int top = header.y + header.height + line + 32;
+    const auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
+    BookSyncPresentation::text(renderer, f, Rect{safe.x + 12, safe.y, 108, menuRowHeight()}, tr(STR_BACK),
+                               BookSyncPresentation::Type::Body, true);
+    BookSyncPresentation::text(renderer, f, Rect{safe.x + 132, safe.y, safe.width - 144, menuRowHeight()},
+                               tr(STR_SETTINGS_TITLE), BookSyncPresentation::Type::Title);
+    const int top = safe.y + menuRowHeight() + 24;
     const unsigned count = rowsPerPage(top, safe.y + safe.height);
     const unsigned first = focus / count * count;
     for (unsigned row = 0; row < std::min<unsigned>(count, entryCount - first); ++row) {
       const unsigned i = first + row;
-      renderer.drawRect(safe.x + 24, top + row * 56, safe.width - 48, line + 18, focus == i ? 3 : 1, true);
+      renderer.drawRect(safe.x + 24, top + row * menuRowHeight(), safe.width - 48, menuRowHeight(), focus == i ? 3 : 1,
+                        true);
       const char* label = I18N.get(entryLabel(i));
       if constexpr (CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
         char numbered[96]{};
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
-        renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + row * 56 + 8, numbered);
+        BookSyncPresentation::text(renderer, f,
+                                   Rect{safe.x + 36, top + row * menuRowHeight(), safe.width - 72, menuRowHeight()},
+                                   numbered, BookSyncPresentation::Type::Body);
       } else
-        renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + row * 56 + 8, label);
+        BookSyncPresentation::text(renderer, f,
+                                   Rect{safe.x + 36, top + row * menuRowHeight(), safe.width - 72, menuRowHeight()},
+                                   label, BookSyncPresentation::Type::Body);
     }
     const char* message = syncUnavailable                ? tr(STR_HOME_SYNC_SETUP)
                           : sync == SyncStatus::Waiting  ? tr(STR_HOME_SYNC_WAITING)
@@ -317,9 +336,15 @@ class HomeSettingsActivity final : public Activity {
                           : sync == SyncStatus::Complete ? tr(STR_HOME_SYNC_COMPLETE)
                           : sync == SyncStatus::Failed   ? tr(STR_SYNC_FAILED_MSG)
                                                          : "";
-    renderer.drawText(UI_10_FONT_ID, safe.x + 24, top + rowsPerPage(top, safe.y + safe.height) * 56 + 8, message);
+    renderer.drawText(UI_10_FONT_ID, safe.x + 24, top + rowsPerPage(top, safe.y + safe.height) * menuRowHeight() + 8,
+                      message);
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_HOME_PREV), tr(STR_HOME_NEXT));
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+    const int navY = safe.y + safe.height - menuRowHeight();
+    BookSyncPresentation::text(renderer, f, Rect{safe.x, navY, safe.width / 2, menuRowHeight()}, tr(STR_HOME_PREV),
+                               BookSyncPresentation::Type::Body, true);
+    BookSyncPresentation::text(renderer, f, Rect{safe.x + safe.width / 2, navY, safe.width / 2, menuRowHeight()},
+                               tr(STR_HOME_NEXT), BookSyncPresentation::Type::Body, true);
+    if (!mappedInput.hasTouch()) GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   }
 };
@@ -396,6 +421,268 @@ class ShellActivity final : public Activity {
     }
 #endif
     return true;
+  }
+  HomeGesture homeGesture;
+  uint8_t cardFirst = 0;
+  char nativeClock[16]{};
+  bool deviceHome() const { return !editorOnly && homeEditorClosed(); }
+  int physicalTarget() const { return DeviceMetrics::target(gpio.deviceIsX3()); }
+  Rect deviceHeader() const {
+    const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+    return Rect{safe.x, safe.y, safe.width, physicalTarget() + 48};
+  }
+  Rect devicePager() const {
+    const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+    const int hints = mappedInput.hasTouch() ? 0 : 40;
+    return Rect{safe.x, safe.y + safe.height - physicalTarget() - hints, safe.width, physicalTarget()};
+  }
+  uint8_t visibleCards(uint8_t first = UINT8_MAX) const {
+    if (first == UINT8_MAX) first = cardFirst;
+    if (!widgets || first >= widgets->page().count) return 0;
+    uint8_t count = std::min<int>(3, widgets->page().count - first);
+    for (uint8_t offset = 0; offset < count; ++offset) {
+      const auto kind = widgets->page().widgets[first + offset].kind;
+      if (kind == WidgetKind::QuickControls) return offset ? offset : 1;
+      if (kind == WidgetKind::Light || widgets->view(first + offset).count > 1) count = std::min<uint8_t>(count, 2);
+    }
+    return count;
+  }
+  uint8_t deviceActionRows(uint8_t index) const {
+    if (!widgets || index >= widgets->page().count) return 1;
+    const auto kind = widgets->page().widgets[index].kind;
+    if (kind == WidgetKind::QuickControls) return 4;
+    if (kind == WidgetKind::Light) return 2;
+    const int rows = std::max(1, (deviceCard(index).height - 50) / physicalTarget());
+    return std::max(1, std::min<int>(rows, widgets->view(index).count));
+  }
+  void stepDeviceFocus(int direction) {
+    if (!widgets || !widgets->page().count) return;
+    if (direction > 0 && focusRow + 1 < deviceActionRows(focus))
+      ++focusRow;
+    else if (direction < 0 && focusRow)
+      --focusRow;
+    else {
+      const int next = int(focus) + direction;
+      if (next >= cardFirst && next < cardFirst + visibleCards()) {
+        focus = next;
+        focusRow = direction < 0 ? deviceActionRows(focus) - 1 : 0;
+      } else {
+        turnDeviceCards(direction);
+        return;
+      }
+    }
+    requestUpdate();
+  }
+  Rect deviceCard(uint8_t index) const {
+    if (index < cardFirst || index >= cardFirst + visibleCards()) return Rect{};
+    const auto h = deviceHeader();
+    const int top = h.y + h.height + 12, gap = 12;
+    const int height = (devicePager().y - top - gap * visibleCards()) / visibleCards();
+    return Rect{h.x + 12, top + (index - cardFirst) * (height + gap), h.width - 24, height};
+  }
+  void turnDeviceCards(int direction) {
+    if (!widgets) return;
+    int next = cardFirst + visibleCards();
+    if (direction < 0) {
+      next = 0;
+      while (next + visibleCards(next) < cardFirst) next += visibleCards(next);
+    }
+    if (next >= 0 && next < widgets->page().count && next != cardFirst) {
+      cardFirst = next;
+    } else {
+      const int page = int(widgets->page().page) + direction;
+      if (page >= 0 && page < widgets->page().pages) {
+        widgets->enter(page);
+        cardFirst = 0;
+      }
+    }
+    focus = cardFirst;
+    focusRow = 0;
+    requestUpdate();
+  }
+  bool deviceHomeInput() {
+    if (!deviceHome()) return false;
+    char clock[sizeof(nativeClock)]{};
+    if (!halClock.formatTime(clock, sizeof(clock), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1)) {
+      const auto value = library.clockStatus();
+      if (value.hasDateTime()) std::snprintf(clock, sizeof(clock), "%02u:%02u", value.local.hour, value.local.minute);
+    }
+    if (std::strcmp(clock, nativeClock)) {
+      std::memcpy(nativeClock, clock, sizeof(clock));
+      requestUpdate();
+    }
+    int x = 0, y = 0;
+    const bool multiple = gpio.getTouchSnapshot().reportedCount > 1;
+    if (mappedInput.wasScreenTouchDown(x, y))
+      homeGesture.trackHomeContact(true, false, false, multiple, x, y, millis(), renderer.getScreenHeight(),
+                                   physicalTarget());
+    const bool held = mappedInput.isScreenTouchHeld(x, y);
+    const auto action = homeGesture.trackHomeContact(false, held, mappedInput.wasScreenTouchReleased(), multiple, x, y,
+                                                     millis(), renderer.getScreenHeight(), physicalTarget());
+    if (action == HomeGesture::Action::Settings) {
+      showHomeSettings(renderer, mappedInput);
+      return true;
+    }
+    if (widgets && (action == HomeGesture::Action::Next || action == HomeGesture::Action::Previous)) {
+      const int next = int(widgets->page().page) + (action == HomeGesture::Action::Next ? 1 : -1);
+      if (next >= 0 && next < widgets->page().pages) {
+        widgets->enter(next);
+        cardFirst = focus = focusRow = 0;
+        requestUpdate();
+      }
+      return true;
+    }
+    if (action == HomeGesture::Action::Up || action == HomeGesture::Action::Down) {
+      turnDeviceCards(action == HomeGesture::Action::Up ? 1 : -1);
+      return true;
+    }
+    if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Right))) {
+      showHomeSettings(renderer, mappedInput);
+      return true;
+    }
+    if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down))) {
+      stepDeviceFocus(1);
+      return true;
+    }
+    if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) {
+      stepDeviceFocus(-1);
+      return true;
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) && widgets && widgets->page().count) {
+      const auto kind = widgets->page().widgets[focus].kind;
+      const unsigned item = kind == WidgetKind::Shelf      ? focusRow + 1
+                            : kind == WidgetKind::Discover ? focusRow + 2
+                                                           : focusRow;
+      if (!widgets->retryWidget(focus)) widgets->dispatchWidget(focus, item);
+      return true;
+    }
+    if (mappedInput.wasScreenTapped(x, y)) {
+      const auto h = deviceHeader();
+      if (y >= h.y && y < h.y + h.height && x >= h.x + h.width - 160) {
+        showHomeSettings(renderer, mappedInput);
+        return true;
+      }
+      const auto nav = devicePager();
+      if (y >= nav.y && y < nav.y + nav.height) {
+        turnDeviceCards(x < nav.x + nav.width / 2 ? -1 : 1);
+        return true;
+      }
+      if (widgets)
+        for (uint8_t i = cardFirst; i < cardFirst + visibleCards(); ++i) {
+          const auto r = deviceCard(i);
+          if (x < r.x || x >= r.x + r.width || y < r.y || y >= r.y + r.height) continue;
+          const auto view = widgets->view(i);
+          const auto kind = widgets->page().widgets[i].kind;
+          const int row = std::max(0, (y - r.y - 50) / physicalTarget());
+          focus = i;
+          focusRow = row;
+          if (kind == WidgetKind::QuickControls || kind == WidgetKind::Light || view.count) {
+            const unsigned count = kind == WidgetKind::QuickControls ? 4 : kind == WidgetKind::Light ? 2 : view.count;
+            if (unsigned(row) < count && !widgets->retryWidget(i)) {
+              const unsigned item = kind == WidgetKind::Shelf ? row + 1 : kind == WidgetKind::Discover ? row + 2 : row;
+              widgets->dispatchWidget(i, item);
+            }
+          } else if (!widgets->retryWidget(i))
+            widgets->dispatchWidget(i, 0);
+          return true;
+        }
+    }
+    return false;
+  }
+  void paintDeviceHome() const {
+    namespace kit = BookSyncPresentation;
+    const auto f = kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
+    const auto h = deviceHeader();
+    const int target = physicalTarget();
+    kit::text(renderer, f, Rect{h.x + 12, h.y, h.width - 24, 36},
+              nativeClock[0] ? nativeClock : tr(STR_HOME_CLOCK_EMPTY), kit::Type::Body);
+    kit::text(renderer, f, Rect{h.x + 12, h.y + 40, h.width - 184, target},
+              widgets ? pageLabel(widgets->page()) : tr(STR_HOME), kit::Type::Title);
+    const Rect settings{h.x + h.width - 160, h.y + 40, 148, target};
+    kit::outline(renderer, f, settings);
+    kit::text(renderer, f, settings, tr(STR_SETTINGS_TITLE), kit::Type::Body, true);
+    if (widgets)
+      for (uint8_t i = cardFirst; i < cardFirst + visibleCards(); ++i) {
+        const auto r = deviceCard(i);
+        const auto view = widgets->view(i);
+        const auto kind = widgets->page().widgets[i].kind;
+        renderer.drawRoundedRect(r.x, r.y, r.width, r.height, !mappedInput.hasTouch() && focus == i ? 3 : 1, 9, true);
+        kit::text(renderer, f, Rect{r.x + 16, r.y + 8, r.width - 32, 36}, widgetTitle(kind), kit::Type::Label);
+        const int rows = std::max(1, (r.height - 50) / target);
+        if (view.rows && view.count) {
+          for (int row = 0; row < std::min<int>(rows, view.count); ++row) {
+            const Rect cell{r.x + 16, r.y + 50 + row * target, r.width - 32, target};
+            kit::text(renderer, f, Rect{cell.x, cell.y, cell.width, 34}, view.rows[row].title.data(), kit::Type::Body);
+            if (view.rows[row].progressKnown) {
+              char progress[16];
+              std::snprintf(progress, sizeof(progress), tr(STR_SERIES_PERCENT_FORMAT), view.rows[row].progressPercent);
+              kit::text(renderer, f, Rect{cell.x, cell.y + 34, cell.width, 34}, progress, kit::Type::Body);
+            }
+            if (row) renderer.drawLine(cell.x, cell.y, cell.x + cell.width, cell.y);
+          }
+        } else if (kind == WidgetKind::Light || kind == WidgetKind::QuickControls) {
+          const int count = kind == WidgetKind::Light ? 2 : 4;
+          for (int row = 0; row < std::min(rows, count); ++row)
+            kit::text(renderer, f, Rect{r.x + 16, r.y + 50 + row * target, r.width - 32, target},
+                      kind == WidgetKind::Light ? row ? tr(STR_HOME_LIGHT_INCREASE) : tr(STR_HOME_LIGHT_DECREASE)
+                                                : controlLabel(row),
+                      kit::Type::Body);
+        } else {
+          char value[96]{};
+          const char* label = stateText(view.viewState);
+          if (const auto stats = widgets->statsCard(i);
+              stats && stats->state == StatsCardState::Ready && stats->value.known) {
+            if (kind == WidgetKind::Streak)
+              std::snprintf(value, sizeof(value), tr(STR_HOME_STATS_DAYS_FORMAT),
+                            static_cast<unsigned long long>(stats->value.value));
+            else if (kind == WidgetKind::Week || kind == WidgetKind::Today || kind == WidgetKind::Year ||
+                     kind == WidgetKind::Monthly || kind == WidgetKind::Forecast)
+              std::snprintf(value, sizeof(value), tr(STR_HOME_STATS_TIME_FORMAT),
+                            static_cast<unsigned long long>(stats->hours),
+                            static_cast<unsigned long long>(stats->minutes));
+            else if (kind == WidgetKind::Goal && stats->best.known) {
+              const int used =
+                  std::snprintf(value, sizeof(value), "%llu ", static_cast<unsigned long long>(stats->value.value));
+              if (used > 0 && unsigned(used) < sizeof(value))
+                std::snprintf(value + used, sizeof(value) - used, tr(STR_HOME_STATS_GOAL_TARGET_FORMAT),
+                              static_cast<unsigned long long>(stats->best.value));
+            } else
+              std::snprintf(value, sizeof(value), "%llu", static_cast<unsigned long long>(stats->value.value));
+            label = value;
+          } else if (kind == WidgetKind::Clock && nativeClock[0])
+            label = nativeClock;
+          else if (kind == WidgetKind::Battery) {
+            const auto battery = library.deviceStatus().battery;
+            if (battery.percentKnown) {
+              std::snprintf(value, sizeof(value), tr(STR_HOME_HEADER_BATTERY_FORMAT), battery.percent);
+              label = value;
+            }
+          } else if (kind == WidgetKind::Sync)
+            label = tr(STR_HOME_SYNC_NOW);
+          else if (kind == WidgetKind::Library && widgets->libraryValues().booksKnown) {
+            const auto& summary = widgets->libraryValues();
+            if (summary.onCardKnown)
+              std::snprintf(value, sizeof(value), tr(STR_HOME_BOOK_COUNT_FORMAT),
+                            static_cast<unsigned long>(summary.onCard));
+            else
+              std::snprintf(value, sizeof(value), "%lu", static_cast<unsigned long>(summary.books));
+            label = value;
+          } else if (view.viewState == WidgetState::Known)
+            label = tr(STR_HOME_CONTROL_READY);
+          const auto role = isStatsWidget(kind) || kind == WidgetKind::Clock || kind == WidgetKind::Battery
+                                ? kit::Type::Title
+                                : kit::Type::Body;
+          kit::text(renderer, f, Rect{r.x + 16, r.y + 50, r.width - 32, target}, label, role);
+        }
+      }
+    const auto nav = devicePager();
+    kit::text(renderer, f, Rect{nav.x, nav.y, nav.width / 2, nav.height}, tr(STR_HOME_PREV), kit::Type::Body, true);
+    kit::text(renderer, f, Rect{nav.x + nav.width / 2, nav.y, nav.width / 2, nav.height}, tr(STR_HOME_NEXT),
+              kit::Type::Body, true);
+    if (!mappedInput.hasTouch()) {
+      const Rect hint{nav.x, nav.y + nav.height, nav.width, 40};
+      kit::text(renderer, f, hint, tr(STR_SERIES_BUTTON_HINT), kit::Type::Caption, true);
+    }
   }
   int homeSettingsActionWidth() const {
 #if CROSSINK_APP_CAP_REMINDERS
@@ -4815,6 +5102,11 @@ class ShellActivity final : public Activity {
       }
 #endif
       if (widgets && widgets->pollWidgets()) {
+        if (cardFirst >= widgets->page().count) cardFirst = 0;
+        if (deviceHome() && focus >= cardFirst + visibleCards()) {
+          focus = cardFirst;
+          focusRow = 0;
+        }
 #if CROSSINK_APP_CAP_HOME_EDITOR && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
         continuePainted = false;
         artworkCache.beginArtworkPublication();
@@ -4874,10 +5166,11 @@ class ShellActivity final : public Activity {
         showRecovery(renderer, mappedInput, library, library.recoveryNotice());
         return;
       }
+      if (deviceHomeInput()) return;
 #if CROSSINK_APP_CAP_HOME_EDITOR
       const auto beforeEditorPanel = editor.panel();
 #endif
-      const bool editorConsumed = editorInput();
+      const bool editorConsumed = deviceHome() ? false : editorInput();
 #if CROSSINK_APP_CAP_HOME_EDITOR
       if (beforeEditorPanel != EditorAddRemove::Panel::Name && editor.panel() == EditorAddRemove::Panel::Name &&
           widgets && widgets->page().preset != HomePreset::Custom && !widgets->page().title[0]) {
@@ -4887,7 +5180,7 @@ class ShellActivity final : public Activity {
 #endif
       if (editorConsumed) return;
       // A valid empty page still owns navigation; Confirm cannot open a hidden book.
-      if (widgets && widgets->page().revision) {
+      if (!deviceHome() && widgets && widgets->page().revision) {
         const auto count = widgets->page().count;
         int step = 0;
         if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down))) step = 1;
@@ -4988,7 +5281,7 @@ class ShellActivity final : public Activity {
             }
           }
         }
-      } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm))
+      } else if (!deviceHome() && mappedInput.wasReleased(MappedInputManager::Button::Confirm))
         home.submit();
     }
     CatalogRoute catalogRoute;
@@ -5068,6 +5361,10 @@ class ShellActivity final : public Activity {
     renderer.clearScreen();
     if (notice.visible()) {
       paintNotice();
+      return;
+    }
+    if (deviceHome()) {
+      paintDeviceHome();
       return;
     }
     const auto safe = homeSafeArea();
@@ -5258,6 +5555,7 @@ class ShellActivity final : public Activity {
                                      tr(STR_HOME));
       } else
 #endif
+          if (!mappedInput.hasTouch())
         GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     }
   }
@@ -5328,9 +5626,10 @@ void initializeUpgrade() {
   bool restoreUnresolved = false;
   if (upgrade.boot(credentials, identity, priorReaderState) == legacy::ActivationResult::Active) {
     auto restore = [&](legacy::CredentialFamily family, Account& account, size_t index = 0) {
-      if (upgrade.hasLogin(family, index) &&
-          upgrade.restore(credentials, family, account, index) != legacy::ImportResult::Restored)
-        restoreUnresolved = true;
+      if (!upgrade.hasLogin(family, index)) return;
+      const auto result = upgrade.restore(credentials, family, account, index);
+      LOG_INF("BSA", "Credential activation: %s", legacy::importOutcome(result));
+      if (result != legacy::ImportResult::Restored) restoreUnresolved = true;
     };
     restore(legacy::CredentialFamily::LibrarySync, syncAccount);
     restore(legacy::CredentialFamily::NativeSync, nativeAccount);
@@ -5343,7 +5642,7 @@ void initializeUpgrade() {
   recoveryRequired = upgrade.recoveryRequired() || restoreUnresolved;
   publishUpgradeState(noticePending, recoveryRequired, dismissUpgradeNotice);
   publishRetainedAccountView();
-  initializeLibrarySync(syncAccount, defaultServerAdapter());
+  initializeLibrarySync(syncAccount, defaultServerAdapter(), upgrade.hasLogin(legacy::CredentialFamily::LibrarySync));
 }
 AccountSnapshot retainedLoginSnapshot(unsigned scope) {
   if (scope == 0) return syncAccount.snapshot();

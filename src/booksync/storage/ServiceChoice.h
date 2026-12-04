@@ -9,6 +9,7 @@ class NativeServiceChoice final {
   explicit NativeServiceChoice(PublishPaths paths) : paths_(paths) {}
   bool load(uint16_t&);
   bool save(uint16_t);
+  bool seedIfMissing(uint16_t);
 
  private:
   PublishPaths paths_;

@@ -180,14 +180,18 @@ bool recoverLibraryCopiesAtBoot() {
   networkAdmission().setReading(initiallyReading);
   return recovered;
 }
-void initializeLibrarySync(Account& value, ServerAdapter& service) {
+void initializeLibrarySync(Account& value, ServerAdapter& service) { initializeLibrarySync(value, service, false); }
+void initializeLibrarySync(Account& value, ServerAdapter& service, bool importedLogin) {
   reader::setCaptureContext({});
   bindCompletionReader(reader::bookCompleted, reader::resolveReadingSource);
   bindIncomingCompletion(reader::receiveCompletion);
   account = &value;
   adapter = &service;
   uint16_t saved = 0;
+  if (importedLogin && value.snapshot().syncReady && !choice.seedIfMissing(1))
+    LOG_ERR("BSA", "Imported service selection deferred; saved login retained");
   selected = choice.load(saved) && saved <= 1 ? uint8_t(saved) : 0;
+  if (importedLogin) LOG_INF("BSA", "Imported login service: %s", selected ? "selected" : "local mode retained");
   auto view = offlineLibrary().accountView();
   view.selectedService = selected;
   publishAccountView(view);

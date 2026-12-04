@@ -1,11 +1,11 @@
 #include <gtest/gtest.h>
-#include "test/host/WidgetGeometryAssertions.h"
 
 #include "booksync/services/DeviceBridge.h"
 #include "booksync/services/widgets/Light.h"
 #include "booksync/services/widgets/QuickControls.h"
 #include "booksync/ui/widgets/Light.h"
 #include "booksync/ui/widgets/QuickControls.h"
+#include "test/host/WidgetGeometryAssertions.h"
 using namespace booksync;
 namespace {
 DeviceSnapshot device() {
@@ -472,14 +472,14 @@ TEST(LightControlsLayout, CompactErrorTargetsNeverCoverTheirExplanations) {
   light.status.state = TimeCardState::Oversize;
   widgets::LightDrawing l;
   ASSERT_TRUE(widgets::Light::layoutLight(light, {220, 104}, l));
-  test::expectRetryBelowMessage({220,104}, l.message, l.retryTarget);
+  test::expectRetryBelowMessage({220, 104}, l.message, l.retryTarget);
   EXPECT_FALSE(widgets::Light::layoutLight(light, {220, 103}, l));
   QuickControlsWidget controls;
   controls.status.bytes = sizeof(controls);
   controls.status.state = TimeCardState::Oversize;
   widgets::ControlsDrawing c;
   ASSERT_TRUE(widgets::QuickControls::layoutControls(controls, {448, 104}, c));
-  test::expectRetryBelowMessage({448,104}, c.message, c.retryTarget);
+  test::expectRetryBelowMessage({448, 104}, c.message, c.retryTarget);
   EXPECT_FALSE(widgets::QuickControls::layoutControls(controls, {448, 103}, c));
 }
 
@@ -512,4 +512,13 @@ TEST(DeviceDrawing, LightAgeDoesNotMoveTheReadyActionsOrMeter) {
   EXPECT_EQ(ready.meter.y, stale.meter.y);
   EXPECT_LT(stale.stale.y + stale.stale.height, stale.actions[0].y);
   EXPECT_GE(stale.stale.width, 90);
+}
+
+TEST(ControlProjection, RestoredConnectorCanSyncWithoutAWebAccountSession) {
+  auto login = account();
+  login.signedIn = false;
+  QuickControlsWidget out;
+  projectQuickControls(device(), {}, login, {}, out);
+  EXPECT_TRUE(out.syncReady);
+  EXPECT_TRUE(out.enabled & 8);
 }

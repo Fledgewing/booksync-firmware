@@ -11,6 +11,25 @@
 #include <cstring>
 
 namespace booksync::legacy {
+const char* importOutcome(ImportResult result) {
+  switch (result) {
+    case ImportResult::Imported:
+      return "imported";
+    case ImportResult::AlreadyImported:
+      return "already imported";
+    case ImportResult::Restored:
+      return "restored";
+    case ImportResult::NeedsOrigin:
+      return "server required";
+    case ImportResult::Unresolved:
+      return "unresolved format or credential";
+    case ImportResult::Conflict:
+      return "snapshot conflict";
+    case ImportResult::IoError:
+      return "storage or memory unavailable";
+  }
+  return "unavailable";
+}
 namespace {
 constexpr size_t PoolBytes = 8192;
 constexpr size_t HeaderBytes = 16;
@@ -149,7 +168,7 @@ bool Credentials::loadSource(const char* path) {
   if (!valid || !closed) LOG_ERR("BSI", "Credential source size/read/close failed");
   return valid && closed;
 }
-bool Credentials::decode(std::string_view encoded, size_t limit) {
+bool Credentials::decode(std::string_view encoded, size_t limit, bool allowLegacy) {
   auto& w = *work_;
   eraseSecret(w.decoded, sizeof(w.decoded));
   w.decodedBytes = 0;
@@ -177,7 +196,15 @@ bool Credentials::decode(std::string_view encoded, size_t limit) {
       ++count;
     }
   }
-  if (count < 8 || std::memcmp(w.decoded, "CPV1", 4) != 0 || count - 8 > limit) return false;
+  if (count < 4 || std::memcmp(w.decoded, "CPV1", 4) != 0) {
+    // BookOrbit 0.11 also wrote the original MAC-XOR/base64 envelope.
+    // No checksum can be invented for it. Restrict compatibility to BookOrbit,
+    // bounded credential text; the server still authenticates the saved login.
+    if (!allowLegacy || family_ != CredentialFamily::LibrarySync || !count || count > limit) return false;
+    w.decodedBytes = count;
+    return obfuscation::isCredentialText(w.decoded, count);
+  }
+  if (count < 8 || count - 8 > limit) return false;
   uint32_t hash = 2166136261u;
   for (uint8_t byte : key_) hash = (hash ^ byte) * 16777619u;
   for (size_t i = 8; i < count; ++i) hash = (hash ^ static_cast<uint8_t>(w.decoded[i])) * 16777619u;
@@ -222,7 +249,8 @@ bool Credentials::parse() {
   auto login = [&](JsonVariantConst row, const char* origin) {
     return row["password"].isNull() && bounded(row[origin], CredentialCapture::OriginCapacity, true) &&
            bounded(row["username"], CredentialCapture::UserCapacity) && bounded(row["password_obf"], 1400) &&
-           decode(text(row["password_obf"]), CredentialCapture::SecretCapacity);
+           decode(text(row["password_obf"]), CredentialCapture::SecretCapacity,
+                  family_ == CredentialFamily::LibrarySync);
   };
   if (family_ == CredentialFamily::Wifi) {
     if (!root["credentials"].is<JsonArrayConst>() || !bounded(root["lastConnectedSsid"], 32, true)) return false;
@@ -359,7 +387,7 @@ ImportResult Credentials::restore(CredentialFamily family, storage::PublishPaths
     return importFailure(ImportResult::Unresolved);
   const auto origin = text(row[acquisition ? "url" : "serverUrl"]);
   if (origin.empty()) return importFailure(ImportResult::NeedsOrigin);
-  if (!decode(text(row["password_obf"]), CredentialCapture::SecretCapacity))
+  if (!decode(text(row["password_obf"]), CredentialCapture::SecretCapacity, family_ == CredentialFamily::LibrarySync))
     return importFailure(ImportResult::Unresolved);
   const auto kind = acquisition ? LoginKind::Acquisition : LoginKind::Sync;
   if (!work_->capture.capture(kind, origin, text(row["username"]), work_->decoded, work_->decodedBytes))

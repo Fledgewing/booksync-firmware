@@ -61,6 +61,7 @@
 #include "../../test/simulator/GoalWidgetScenario.h"
 #include "../../test/simulator/HighlightWidgetScenario.h"
 #include "../../test/simulator/HomeParityScenario.h"
+#include "../../test/simulator/DeviceLookScenario.h"
 #include "../../test/simulator/LargeTextScenario.h"
 #include "../../test/simulator/LayoutScenario.h"
 #include "../../test/simulator/LibraryProgressScenario.h"
@@ -12328,6 +12329,7 @@ void runSimulatorSmokeTestTick() {
   if (fontAssetsScenario::tick()) return;
   if (settingsControlScenario::tick()) return;
   if (settingsSecurityScenario::tick()) return;
+  if (deviceLookScenario::tick()) return;
   if (homeMenuScenario::tick()) return;
   if (liveCatalogScenario::tick()) return;
   if (largeTextScenario::tick()) return;

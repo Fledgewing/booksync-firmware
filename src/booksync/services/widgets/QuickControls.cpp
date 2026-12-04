@@ -23,8 +23,8 @@ void projectQuickControls(DeviceSnapshot device, DeviceResult result, AccountVie
   out.orientation = device.controls.orientation;
   out.targets = {uint8_t(!out.wifi), uint8_t(!out.night), uint8_t((out.orientation + 1) % 4)};
   out.syncScope = account.ticket;
-  out.syncReady = account.available && account.signedIn && account.syncSupported && account.syncReady &&
-                  account.ticket.owner && account.ticket.epoch;
+  out.syncReady =
+      account.available && account.syncSupported && account.syncReady && account.ticket.owner && account.ticket.epoch;
   out.enabled = uint8_t((device.controls.networkBusy ? 0 : 1) | 6 | (out.syncReady ? 8 : 0));
   if (result.outcome == DeviceOutcome::Failed && result.command.revision == device.revision &&
       (result.command.action == DeviceAction::Wifi || result.command.action == DeviceAction::Night ||

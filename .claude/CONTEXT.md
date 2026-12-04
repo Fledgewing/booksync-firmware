@@ -75,3 +75,6 @@ Refer to https://freeink.org/llms.txt for guidance.
 
 - Activity pushes retain the parent without `onExit()` or re-entry on return. Retire foreground-only work explicitly before the push and restore it through `startActivityForResult()`; see the update screen's Storage/news flow.
 - Keep `LanguageCache::MAX_KEYS` and `generate_language_template.py`'s `maxKeys` limit in sync. Physical HTTP SDK frames are measured in the HAL separately from application workspace frames; see `docs/booksync/sl-C3-update-service.md`.
+
+- BookSync upgrade must seed an absent `service.choice` after restoring a sync connector; restoring credentials alone leaves the default local-only selection. Preserve every existing choice artifact, including explicit local-only and damaged/pending records.
+- SDK single-touch `wasSwipe()` accepts only <=700 ms flicks. Device-first Home tracks HAL down/held/release samples for slower gestures; preserve the queued down origin before reading the latest held point.

@@ -8,6 +8,7 @@ class ServerAdapter;
 bool connectLibraryNetwork(bool (*allowed)());
 bool recoverLibraryCopiesAtBoot();
 void initializeLibrarySync(Account&, ServerAdapter&);
+void initializeLibrarySync(Account&, ServerAdapter&, bool importedLogin);
 // Main loop, outside paint. Continues polling even when Home/reader changes.
 void librarySyncTick();
 bool librarySyncBusy();

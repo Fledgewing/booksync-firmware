@@ -38,8 +38,8 @@ void WidgetHost::enter(uint8_t page) {
 }
 bool WidgetHost::pollWidgets() {
   const auto pageLayout = library_.homePage();
-  if (!pageLayout.revision || pageLayout.page != wanted_ || pageLayout.count > HomeWidgets || !pageLayout.cols || !pageLayout.rows ||
-      pageLayout.cols > 12 || pageLayout.rows > 12 || pageLayout.title.back())
+  if (!pageLayout.revision || pageLayout.page != wanted_ || pageLayout.count > HomeWidgets || !pageLayout.cols ||
+      !pageLayout.rows || pageLayout.cols > 12 || pageLayout.rows > 12 || pageLayout.title.back())
     return false;
   const auto accountTicket = library_.accountView().ticket;
   if ((batch_.statsWidgets || batch_.achievements) &&
@@ -935,8 +935,8 @@ CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
       return CommandStatus::Unavailable;
     if (itemIndex == 3) {
       const auto account = library_.accountView();
-      if (!account.available || !account.signedIn || !account.syncReady ||
-          account.ticket.owner != controls->syncScope.owner || account.ticket.epoch != controls->syncScope.epoch)
+      if (!account.available || !account.syncReady || account.ticket.owner != controls->syncScope.owner ||
+          account.ticket.epoch != controls->syncScope.epoch)
         return CommandStatus::Unavailable;
       return library_.submit(Intent::Sync);
     }

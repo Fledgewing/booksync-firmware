@@ -1,0 +1,4 @@
+add_executable(BookSyncDeviceGestureTest GestureTest.cpp)
+target_include_directories(BookSyncDeviceGestureTest PRIVATE ${REPO_ROOT}/src)
+target_link_libraries(BookSyncDeviceGestureTest PRIVATE GTest::gtest_main)
+gtest_discover_tests(BookSyncDeviceGestureTest)

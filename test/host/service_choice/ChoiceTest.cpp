@@ -56,3 +56,28 @@ TEST(NativeServiceChoice, EveryPowerCutLeavesOldOrNewCompleteChoice) {
       EXPECT_LE(selected, 1);
     }
 }
+
+TEST(NativeServiceChoice, ImportedLoginSeedsOnlyAnAbsentChoice) {
+  card = {};
+  NativeServiceChoice choice(paths);
+  uint16_t selected = 0;
+  ASSERT_TRUE(choice.seedIfMissing(1));
+  ASSERT_TRUE(choice.load(selected));
+  EXPECT_EQ(selected, 1);
+  ASSERT_TRUE(choice.save(0));
+  ASSERT_TRUE(choice.seedIfMissing(1));
+  ASSERT_TRUE(choice.load(selected));
+  EXPECT_EQ(selected, 0);
+  card.files[paths.current] = "damaged";
+  const auto before = card.files;
+  EXPECT_TRUE(choice.seedIfMissing(1));
+  EXPECT_EQ(card.files, before);
+}
+TEST(NativeServiceChoice, PendingChoiceCannotBeReplacedByAnImportDefault) {
+  card = {};
+  card.files[paths.staging] = "pending";
+  NativeServiceChoice choice(paths);
+  const auto before = card.files;
+  EXPECT_TRUE(choice.seedIfMissing(1));
+  EXPECT_EQ(card.files, before);
+}
