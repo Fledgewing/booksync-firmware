@@ -13081,12 +13081,12 @@
       "role": "ui"
     },
     "src/booksync/ui/widgets/Continue.cpp": {
-      "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O. Focus geometry is concrete public Style.h data, with no private component dependency.",
-      "role": "ui",
       "includes": [
         "booksync/interface/Style.h",
         "booksync/ui/widgets/Continue.h"
-      ]
+      ],
+      "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O. Focus geometry is concrete public Style.h data, with no private component dependency.",
+      "role": "ui"
     },
     "src/booksync/ui/widgets/Continue.h": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",
@@ -16825,6 +16825,7 @@
         "RelayRegionCache.h",
         "Tailnet.h",
         "TailnetNetPhase.h",
+        "TailnetSessionWindow.h",
         "TailnetSysSwitches.h",
         "WiFi.h",
         "atomic",
@@ -16844,7 +16845,7 @@
         "stdio.h",
         "string.h"
       ],
-      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
+      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access. R14: one cancelable transport startup window, pre-format privacy gate, and explicitly owned copy buffers; existing lifecycle and HAL boundaries retained.",
       "role": "retained-runtime"
     },
     "tailnet/shim/Tailnet.h": {
@@ -16874,8 +16875,8 @@
       "includes": [
         "cstddef"
       ],
-      "rationale": "C1 Connections: bounded cached Library values and epoch-bound intents; dedicated service, admitted runtime and presentation. Radio/retained pairing stay behind the runtime and HAL; no direct server access.",
-      "role": "retained-runtime"
+      "rationale": "Suppress private library payloads and sensitive format names before formatting or forwarding.",
+      "role": "transport"
     },
     "tailnet/shim/TailnetLwipLock.c": {
       "includes": [
@@ -16938,6 +16939,13 @@
         "strings.h"
       ],
       "rationale": "F10 owned transport and neutral worker admission; no Library writes or UI routing. MicroLink internals isolated by immutable gitlink.",
+      "role": "transport"
+    },
+    "tailnet/shim/TailnetSessionWindow.h": {
+      "includes": [
+        "cstdint"
+      ],
+      "rationale": "Pure wrap-safe shared startup deadline; no network, allocation or UI dependency.",
       "role": "transport"
     },
     "tailnet/shim/TailnetStacks.c": {
@@ -17111,7 +17119,7 @@
     "web": "scripts/build_web.py"
   },
   "pinned": {
-    "freeink-sdk": "6b7d0e62d113604d83328a0ac8c26c13375c0298",
+    "freeink-sdk": "e934d96eed44965366cc1ca59b4ad62eb42464af",
     "freeink-sdk-inputs": [
       ".gitattributes",
       ".github/FUNDING.yml",
@@ -18111,6 +18119,7 @@
       "libs/network/SecureNet/test/host/test_hostname_evidence.py",
       "libs/network/SecureNet/test/host/test_http_headers.cpp",
       "libs/network/SecureNet/test/host/test_record_reservation.py",
+      "libs/network/SecureNet/test/host/test_resource_failure.py",
       "libs/network/SecureNet/test/host/test_resumable_fetch.cpp",
       "libs/ui/FreeInkUI/include/FreeInkApp.h",
       "libs/ui/FreeInkUI/include/FreeInkUI.h",
