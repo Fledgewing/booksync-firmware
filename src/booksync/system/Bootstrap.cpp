@@ -207,7 +207,9 @@ class HomeSettingsActivity final : public Activity {
         renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + i * 56 + 8, label);
     }
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_HOME_PREV), tr(STR_HOME_NEXT));
+#if !CROSSINK_APP_CAP_TOUCH
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+#endif
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   }
 };
@@ -4606,8 +4608,13 @@ class ShellActivity final : public Activity {
                       footer.width / 4 - 24);
       paintFittedText(SMALL_FONT_ID, footer.x + footer.width * 3 / 4 + 12, top + 11, tr(STR_HOME_NEXT),
                       footer.width / 4 - 24);
-    } else
+    } else {
+#if CROSSINK_APP_CAP_TOUCH
+      if (!editing) GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+#else
       GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+#endif
+    }
     renderer.displayBuffer(initialRefresh);
     initialRefresh = HalDisplay::FAST_REFRESH;
   }

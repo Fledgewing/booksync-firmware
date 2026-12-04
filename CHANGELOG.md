@@ -12,6 +12,7 @@
 ### Fixed
 
 - Align Recommended book titles to the same approved column on Classic and Pro.
+- Touch BookSync screens hide physical-button footer hints; button devices retain them.
 
 - Keep Series file-size values inside choice controls by measuring the same caption font used to draw them.
 

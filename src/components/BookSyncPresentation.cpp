@@ -403,12 +403,29 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
   }
   r.drawLine(h.x, h.y + h.height, h.x + h.width - 1, h.y + h.height);
 }
+#if CROSSINK_APP_CAP_TOUCH
+// A touch-capable build can render a button-style specimen. Device capability,
+// not Frame::touch, decides whether physical-key guidance is appropriate.
+static bool physicalFooterHint(const char* hint) {
+  if (!hint || !*hint) return false;
+  const char* keys[] = {tr(STR_BACK), tr(STR_SELECT), tr(STR_HOME_PREV), tr(STR_HOME_NEXT)};
+  for (const char* key : keys) {
+    const size_t n = std::strlen(key);
+    if (n && !std::strncmp(hint, key, n) && (!hint[n] || hint[n] == ' ' || hint[n] == ':')) return true;
+  }
+  return false;
+}
+#endif
 void footer(const GfxRenderer& r, const Frame& f, const char*, const char* leading, const char* trailing) {
   const auto b = f.footer();
   r.drawLine(b.x, b.y, b.x + b.width - 1, b.y);
   const int pad = f.unit(18), available = (b.width - 3 * pad) / 2;
   const Rect left{b.x + pad, b.y + f.unit(8), available, b.height - f.unit(16)};
-  text(r, f, left, leading ? leading : tr(STR_BOOKSYNC_FOOTER_HINT), Type::Caption);
+  const char* hint = leading ? leading : tr(STR_BOOKSYNC_FOOTER_HINT);
+#if CROSSINK_APP_CAP_TOUCH
+  if (physicalFooterHint(hint)) hint = "";
+#endif
+  text(r, f, left, hint, Type::Caption);
   const char* brand = trailing ? trailing : tr(STR_BOOKSYNC_FOOTER_BRAND);
   const int width = std::min(available, textWidth(r, roleFont(Type::Caption, f), brand, weight(Type::Caption), 0));
   text(r, f, Rect{b.x + b.width - pad - width, left.y, width, left.height}, brand, Type::Caption);
