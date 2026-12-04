@@ -20,6 +20,7 @@ struct DownloadHeaders {
 class DownloadTransport {
  public:
   virtual ~DownloadTransport() = default;
+  virtual DownloadError error() const { return DownloadError::Unavailable; }
   virtual bool resolve(const DownloadSpec&, DownloadTarget&) = 0;
   // Never follow redirects. Set Range and If-Range only when offset is nonzero.
   virtual bool open(const char* relativePath, uint64_t offset, const char* strongEtag, DownloadHeaders&) = 0;

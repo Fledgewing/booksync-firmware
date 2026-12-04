@@ -119,6 +119,8 @@ const char* stateTitle(CatalogSurface::State state, bool sources = false) {
 }
 const char* errorTitle(DownloadError error) {
   switch (error) {
+    case DownloadError::Memory:
+      return tr(STR_KOREADER_SYNC_LOW_MEMORY);
     case DownloadError::NoSpace:
       return tr(STR_CATALOG_SPACE);
     case DownloadError::Edition:

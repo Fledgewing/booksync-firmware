@@ -225,7 +225,7 @@ bool SeriesQueueStore::validRecord(const SeriesQueueRecord& r) const {
     const auto& row = r.books[i];
     if (!queueText(row.title) || !queueText(row.destination) || !queueText(row.variantLabel) ||
         unsigned(row.state) > unsigned(SeriesRowState::Unsupported) ||
-        unsigned(row.error) > unsigned(DownloadError::Digest))
+        unsigned(row.error) > unsigned(DownloadError::Memory))
       return false;
     if (row.state == SeriesRowState::Unsupported) continue;
     const auto& s = row.file;
@@ -438,7 +438,7 @@ bool SeriesQueueStore::project(uint8_t slot, uint64_t id, SeriesQueueView& out) 
     codec.number(row.error, 1);
     codec.queueBoolean(row.cancelWanted);
     if (unsigned(row.state) > unsigned(SeriesRowState::Unsupported) ||
-        unsigned(row.error) > unsigned(DownloadError::Digest))
+        unsigned(row.error) > unsigned(DownloadError::Memory))
       ok = false;
   }
   ok = file.close() && codec.ok && ok;

@@ -3430,3 +3430,8 @@ Reset chooses fresh missing paths and atomically publishes their shared selector
 missing-file defaults apply to both. Prior generations are retained, never pruned
 by reset. No native preferences, reading/cache data, identity, upgrade/import or
 pending journal format is changed. Unknown/damaged selectors are retained.
+
+The Series Queue one-byte error field also accepts code 10 for a local memory
+failure (8/9 retain the combined train's authentication/connection codes). Record
+widths, field order, CRC and existing codes are unchanged; older readers reject
+unknown error values rather than interpreting them as a transport failure.

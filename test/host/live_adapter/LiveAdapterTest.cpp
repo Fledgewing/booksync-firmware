@@ -477,6 +477,7 @@ TEST(SyncHttp, MemoryFailureAfterHandshakeIsLocalAndStopsTheRun) {
   HttpLogin login;
   EXPECT_EQ(session.openBinary(login, "/synthetic", 4096), 0);
   EXPECT_EQ(session.stopped(), SyncHttp::LocalFailure);
+  EXPECT_TRUE(session.resourceFailure());
   EXPECT_FALSE(session.sessionPermitted());
   EXPECT_EQ(session.open(login, "GET", "/synthetic", {}, 4096), SyncHttp::LocalFailure);
   EXPECT_EQ(upstream.calls, 1u); // The attempted request failed locally; no retry.

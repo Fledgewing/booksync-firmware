@@ -44,6 +44,7 @@ class DeviceHttp final : public HttpPort {
     // Evidence/cursor allocations may have followed initial phase admission.
     const auto memory = memorySnapshot();
     if (memory.internalFree < Admission::minimumFree || memory.internalLargest < Admission::minimumLargest) {
+      resourceFailure_ = true;
       LOG_ERR("BSH", "Sync deferred: internal memory below admission floor");
       return 0;
     }
@@ -68,6 +69,7 @@ class DeviceHttp final : public HttpPort {
     const auto ready = memorySnapshot();
     if (ready.internalFree < Admission::minimumFree || ready.internalLargest < Admission::minimumLargest) {
       trust_.reset();
+      resourceFailure_ = true;
       LOG_ERR("BSH", "Sync deferred: trust workspace below admission floor");
       return 0;
     }

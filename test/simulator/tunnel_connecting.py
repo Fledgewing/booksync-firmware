@@ -28,6 +28,18 @@ if profile!='simulator-X3':
   (widget/'runner.log').write_text(run.stdout+run.stderr)
   assert run.returncode==0 and 'BookSync Sync widget PASS' in run.stdout+run.stderr
   assert (widget/'empty.pgm').stat().st_size>1000
+memory=out/'copy-memory';memory.mkdir(exist_ok=True)
+with tempfile.TemporaryDirectory(prefix='copy-memory-') as d:
+ env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',SDL_RENDER_DRIVER='software',
+          BOOKSYNC_CI_POST_SETUP='1',BOOKSYNC_CATALOG_CAPTURES=str(memory),BOOKSYNC_COPY_MEMORY='1',
+          CROSSPOINT_SIM_SD=str(Path(d)/'fs_'))
+ run=subprocess.run([str(program)],cwd=d,env=env,capture_output=True,text=True,timeout=180)
+ (memory/'runner.log').write_text(run.stdout+run.stderr)
+ assert run.returncode==0 and 'BookSync F36a PASS' in run.stdout+run.stderr
+ labels=[t['label'] for t in json.loads((memory/'download-failed.geometry.json').read_text())['texts']]
+ text=' '.join(labels)
+ assert 'Not enough free memory to finish sync. Please retry.' in text,text
+ assert 'Connection lost' not in text and "Can't reach your server" not in text,text
 (out/'tunnel-result.json').write_text(json.dumps(dict(profile=profile,exit=0,started_at_unix=started,
  program_sha256=hashlib.sha256(program.read_bytes()).hexdigest(),status='translated tunnel status; live Back'),indent=2))
 print(profile+': translated Library tunnel status, native Back and widget fixture PASS')

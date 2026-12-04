@@ -536,7 +536,9 @@ struct HttpDownloadTest : DownloadTest {
   struct Transport : booksync::server::DownloadTransport {
     booksync::server::DownloadHeaders headers{};
     unsigned closes = 0, opens = 0;
-    bool finishOk = true, changedVersion = false, changedProof = false, resolveOk = true;
+    bool finishOk = true, changedVersion = false, changedProof = false, resolveOk = true, openOk = true;
+    DownloadError failure = DownloadError::Unavailable;
+    DownloadError error() const override { return failure; }
     uint64_t position = 0;
     bool resolve(const DownloadSpec& spec, booksync::server::DownloadTarget& out) override {
       out.identity = spec.identity;
@@ -551,7 +553,7 @@ struct HttpDownloadTest : DownloadTest {
       position = offset;
       ++opens;
       out = headers;
-      return true;
+      return openOk;
     }
     int read(void* out, size_t) override {
       if (position == 3) return 0;
@@ -760,3 +762,16 @@ TEST_F(HttpDownloadTest, FailedMetadataResolutionReleasesItsClient) {
 }
 
 }  // namespace
+
+TEST_F(HttpDownloadTest, ResourceFailureRemainsMemoryThroughTheDownloadAndJob) {
+  transport.openOk = false;
+  transport.failure = DownloadError::Memory;
+  booksync::server::Download source(transport);
+  DownloadReply reply;
+  EXPECT_FALSE(source.open(spec, 0, "", reply));
+  EXPECT_EQ(source.error(), DownloadError::Memory);
+  EXPECT_EQ(card.handles, 0);
+  transport.resolveOk = false;
+  EXPECT_FALSE(source.open(spec, 0, "", reply));
+  EXPECT_EQ(source.error(), DownloadError::Memory);
+}

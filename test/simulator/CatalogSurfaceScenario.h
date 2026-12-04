@@ -38,6 +38,7 @@ inline bool tick() {
   }
   if (frame == 1) {
     library.configureScene(scene);
+    if (scene == 23 && std::getenv("BOOKSYNC_COPY_MEMORY")) library.status.error = booksync::DownloadError::Memory;
     if (const char* failure = std::getenv("BOOKSYNC_SYNC_FAILURE"))
       library.summary.syncIssue =
           std::strcmp(failure, "connecting") == 0 ? booksync::SyncIssue::ConnectingTunnel : std::strcmp(failure, "busy") == 0 ? booksync::SyncIssue::ServerBusy : booksync::SyncIssue::Unreachable;
