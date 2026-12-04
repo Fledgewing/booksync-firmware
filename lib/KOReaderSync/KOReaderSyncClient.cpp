@@ -42,7 +42,9 @@
 // backend expects the app to provide this print hook (the stock definition lives
 // in <wolfssl.h>, which no translation unit here includes). Route it through the firmware logger, same
 // as upstream CrossPoint's HttpDownloader.cpp.
-extern "C" void wolfSSL_Arduino_Serial_Print(const char* const msg) { LOG_DBG("WOLFSSL", "%s", msg); }
+extern "C" void wolfSSL_Arduino_Serial_Print(const char* const) {
+  // Crypto traces can contain request identities or private handshake data.
+}
 #endif
 
 int KOReaderSyncClient::lastHttpCode = 0;
@@ -78,33 +80,9 @@ std::string networkErrorMessage() {
 #endif
 }
 
-const char* classifyJsonBody(const char* body) {
-  if (!body || body[0] == '\0') return "empty response";
-
-  const char* cursor = body;
-  while (*cursor == ' ' || *cursor == '\t' || *cursor == '\r' || *cursor == '\n') {
-    cursor++;
-  }
-
-  if (*cursor == '\0') return "blank response";
-  if (*cursor == '<') return "HTML response";
-  if (*cursor != '{' && *cursor != '[') return "non-JSON response";
-  return "malformed JSON";
-}
-
-void logJsonParseFailure(const char* context, DeserializationError error, const char* body) {
-  char preview[97];
-  size_t i = 0;
-  if (body) {
-    for (; i < sizeof(preview) - 1 && body[i] != '\0'; i++) {
-      const char c = body[i];
-      preview[i] = (c == '\r' || c == '\n' || c == '\t') ? ' ' : c;
-    }
-  }
-  preview[i] = '\0';
-
-  LOG_ERR("KOSync", "%s JSON parse failed: %s (%s, preview=\"%s\")", context, error.c_str(), classifyJsonBody(body),
-          preview);
+void logJsonParseFailure(const char* context, DeserializationError error, const char*) {
+  // Raw response bytes can contain credentials even when JSON is malformed.
+  LOG_ERR("KOSync", "%s JSON parse failed: %s", context, error.c_str());
 }
 
 KOReaderSyncClient::Error validateAuthResponse(const char* body) {
