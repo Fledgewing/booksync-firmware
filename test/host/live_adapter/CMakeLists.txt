@@ -40,3 +40,5 @@ target_include_directories(BookSyncHttpTest BEFORE PRIVATE ${REPO_ROOT}/lib/Memo
 
 find_package(OpenSSL REQUIRED)
 target_link_libraries(BookSyncHttpTest PRIVATE OpenSSL::Crypto)
+
+add_test(NAME BookSyncCopyErrorPolicy COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/copy_error_test.py)

@@ -41,8 +41,11 @@ struct CopyPass final : DownloadTransport {
   DownloadSpec spec{};
   std::array<char, 6000> scratch{};
   bool opened = false;
+  DownloadError failure = DownloadError::Unavailable;
   DownloadError error() const override {
-    return http.resourceFailure() ? DownloadError::Memory : DownloadError::Unavailable;
+    return http.resourceFailure() ? DownloadError::Memory
+           : failure == DownloadError::Unavailable && !http.requestStarted() ? DownloadError::Busy
+                                                                            : failure;
   }
   __attribute__((noinline)) CopyPass(LiveAdapter& adapter, HttpPort& http, const HttpLogin& login,
                                      const SyncWorkRequest& request)
