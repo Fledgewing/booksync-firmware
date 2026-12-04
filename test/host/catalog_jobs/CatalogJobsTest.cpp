@@ -601,6 +601,7 @@ TEST(ProjectionStore, TenThousandAppendsDoNotPublishOrScanPerRow) {
   storage::ProjectionStore store(7, 1, StableScope);
   ASSERT_TRUE(store.begin());
   const auto syncs = card.syncs, opens = card.opens;
+  const auto scans = card.usageScans, lookups = card.lookups;
   static CatalogRow row;
   row = {};
   std::strcpy(row.title.data(), "Synthetic");
@@ -612,6 +613,8 @@ TEST(ProjectionStore, TenThousandAppendsDoNotPublishOrScanPerRow) {
   }
   EXPECT_EQ(card.syncs, syncs);
   EXPECT_EQ(card.opens, opens);
+  EXPECT_EQ(card.usageScans, scans);
+  EXPECT_EQ(card.lookups, lookups);
   EXPECT_FALSE(store.index().ready());
   ASSERT_TRUE(store.commit());
   EXPECT_LT(card.syncs - syncs, 10u);

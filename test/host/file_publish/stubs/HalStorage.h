@@ -27,7 +27,7 @@ struct FakeCard {
   // Optional counters let large catalog models measure real I/O without keeping
   // millions of fault events. Existing fault tests retain their original mode.
   bool recordEvents = true;
-  uint64_t bytesRead = 0, bytesWritten = 0, opens = 0, syncs = 0;
+  uint64_t bytesRead = 0, bytesWritten = 0, opens = 0, syncs = 0, usageScans = 0, lookups = 0;
   bool event(const std::string& name) {
     if (name == "open") ++opens;
     if (name == "file-sync:before" || name == "fs-sync:before") ++syncs;
@@ -143,12 +143,18 @@ class HalStorage {
  public:
   bool ready() const { return card.present; }
   uint64_t totalBytes() const { return card.present ? card.capacityBytes : 0; }
-  uint64_t usedBytes() const { return card.full ? card.capacityBytes : 0; }
+  uint64_t usedBytes() const {
+    ++card.usageScans;
+    return card.full ? card.capacityBytes : 0;
+  }
   bool mkdir(const char*) { return true; }
   bool ensureDirectoryExists(const char* path) {
     return card.event(std::string("mkdir:") + path) && !card.readOnly && !card.full;
   }
-  bool exists(const char* path) { return card.files.count(path); }
+  bool exists(const char* path) {
+    ++card.lookups;
+    return card.files.count(path);
+  }
   FsFile open(const char* path, int flags = O_RDONLY) {
     if (!card.event("open") || (card.oneReader && !(flags & (O_WRONLY | O_RDWR)) && card.readers)) return {};
     if (flags & (O_WRONLY | O_RDWR)) {
