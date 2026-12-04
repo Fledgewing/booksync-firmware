@@ -639,7 +639,7 @@ void workerTask(void*) {
           // tailnet fills it). Restart with it pinned: the fresh map lets it
           // evict the least recently used peer. Keys and login are kept.
           if (s_running) {
-            TLOGW("Pinning [private details omitted]");
+            TLOGW("Pinning");
             stopMl();
           }
           break;
@@ -839,7 +839,7 @@ extern "C" bool tailnet_wait_connected_for(const char* what, uint32_t timeout_ms
     const tailnet_status_t st = tailnet_status();
     const uint32_t waited = elapsedMs(start);
     if (st == TAILNET_CONNECTED) {
-      if (logged) TLOGI("Transport operation [private details omitted]");
+      if (logged) TLOGI("Transport operation");
       return true;
     }
     // Waiting is worth it only for a start in progress (or one about to begin
@@ -848,16 +848,16 @@ extern "C" bool tailnet_wait_connected_for(const char* what, uint32_t timeout_ms
     const bool starting = st == TAILNET_STARTING || st == TAILNET_RECONNECTING;
     const bool soon = st == TAILNET_OFF && waited < 3000 && aboutToStart();
     if (!starting && !soon) {
-      if (what) TLOGW("Transport operation [private details omitted]");
+      if (what) TLOGW("Transport operation");
       return false;
     }
     if (waited >= timeout_ms || (s_ml_live.load() && !sessionLeft())) {
-      if (what) TLOGW("Transport operation [private details omitted]");
+      if (what) TLOGW("Transport operation");
       return false;
     }
     if (what && !logged) {
       logged = true;
-      TLOGI("Transport operation [private details omitted]");
+      TLOGI("Transport operation");
     }
     vTaskDelay(pdMS_TO_TICKS(100));
   }
@@ -934,11 +934,11 @@ static bool refreshControl(uint32_t timeout_ms, const char* why) {
   // Never a control session in the catalog session (framebuffer kept): its
   // peak and the fragmentation it leaves break the requests that follow.
   if (s_unparked.load()) {
-    TLOGW("Control fallback needed ( [private details omitted]");
+    TLOGW("Control fallback needed (");
     return false;
   }
 #endif
-  TLOGW("Control fallback [private details omitted]");
+  TLOGW("Control fallback");
   const uint32_t before = microlink_control_sessions();
   post(REQ_REFRESH);
   uint32_t waited = 0;
@@ -1085,7 +1085,7 @@ extern "C" void tailnet_permit_on_demand(void) {
 extern "C" bool tailnet_start_on_demand(const char* why) {
 #if CONFIG_ML_LITE
   if (!s_on_demand.load() || s_permit.load() || !loadEnabled() || !tailnet_joined()) return false;
-  TLOGI("Transport operation [private details omitted]");
+  TLOGI("Transport operation");
   tailnet_permit_start(false);
   return true;
 #else
@@ -1110,7 +1110,7 @@ extern "C" void tailnet_log_path(const char* what) {
   char path[64];
   if (!s_ml) return;
   tailnet_ml_path(s_ml, serverIp(), path, sizeof(path));
-  TLOGI("Transport operation [private details omitted]");
+  TLOGI("Transport operation");
 }
 
 extern "C" void tailnet_probe_permit_unparked(void) {
@@ -1157,13 +1157,13 @@ static void probeRestartMonitor() {
 }
 
 extern "C" void tailnet_probe_window_begin(const char* what) {
-  TLOGI("probe [private details omitted]");
+  TLOGI("probe");
   probeRestartMonitor();
 }
 
 extern "C" void tailnet_probe_window_mark(const char* what, const char* phase) {
   const size_t free_now = esp_get_free_heap_size();
-  TLOGI("probe [private details omitted]");
+  TLOGI("probe");
   probeRestartMonitor();
 }
 
@@ -1171,7 +1171,7 @@ extern "C" void tailnet_probe_window_end(const char* what, const char* phase) {
   tailnet_probe_window_mark(what, phase);
   if (s_probe_window) heap_caps_monitor_local_minimum_free_size_stop();
   s_probe_window = false;
-  TLOGI("probe [private details omitted]");
+  TLOGI("probe");
   static bool s_reported = false;  // TailnetStacks.c: after the first HTTPS request
   if (!s_reported) {
     s_reported = true;
@@ -1212,7 +1212,7 @@ extern "C" bool tailnet_saved_login_url(char* buf, size_t len) {
 namespace {
 
 void logHeap(const char* what, TickType_t start) {
-  TLOGI("Transport operation [private details omitted]");
+  TLOGI("Transport operation");
 }
 }  // namespace
 
@@ -1243,10 +1243,10 @@ extern "C" bool tailnet_wait_ready(uint32_t timeout_ms) {
     if (peerKnown(ip)) {
       up = left() > 0 && bringUpTunnel(ip, left());
     } else {
-      TLOGW("Target peer [private details omitted]");
+      TLOGW("Target peer");
     }
   }
-  TLOGI("Tailscale ready: server [private details omitted]");
+  TLOGI("Tailscale ready: server");
   logHeap("Tailscale wait over", start);
   return up;
 #else

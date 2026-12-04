@@ -75,7 +75,7 @@ void logWifiStationEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
       break;
     case ARDUINO_EVENT_WIFI_STA_GOT_IP: {
       const uint8_t* ip = reinterpret_cast<const uint8_t*>(&info.got_ip.ip_info.ip.addr);
-      LOG_INF("WIFI", "STA event: got IP [private details omitted]");
+      LOG_INF("WIFI", "STA event: got IP");
       break;
     }
     case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: {
@@ -516,7 +516,7 @@ void WifiSelectionActivity::selectNetwork(const int index) {
     // Use saved password - connect directly
     enteredPassword = savedCred->password;
     usedSavedPassword = true;
-    LOG_INF("WIFI", "Selected network: ssid [private details omitted]");
+    LOG_INF("WIFI", "Selected network: ssid");
     attemptConnection();
     return;
   }
@@ -525,7 +525,7 @@ void WifiSelectionActivity::selectNetwork(const int index) {
     promptPasswordEntry();
   } else {
     // Connect directly for open networks
-    LOG_INF("WIFI", "Selected open network: ssid [private details omitted]");
+    LOG_INF("WIFI", "Selected open network: ssid");
     attemptConnection();
   }
 }
@@ -583,7 +583,7 @@ bool WifiSelectionActivity::tryAutoConnectCredential(const WifiCredential& cred)
     return false;
   }
 
-  LOG_DBG("WIFI", "Attempting saved network [private details omitted]");
+  LOG_DBG("WIFI", "Attempting saved network");
   autoAttemptedSsids.push_back(cred.ssid);
   selectedSSID = cred.ssid;
   enteredPassword = cred.password;
@@ -611,7 +611,7 @@ bool WifiSelectionActivity::tryNextSavedNetworkFromScan() {
 }
 
 void WifiSelectionActivity::handleAutoConnectFailure() {
-  LOG_DBG("WIFI", "Saved network failed [private details omitted]");
+  LOG_DBG("WIFI", "Saved network failed");
   WiFi.disconnect();
 
   if (!networks.empty()) {
@@ -663,11 +663,11 @@ void WifiSelectionActivity::attemptConnection() {
 #endif
   requestUpdate();
 
-  LOG_INF("WIFI", "Connecting to ssid [private details omitted]");
+  LOG_INF("WIFI", "Connecting to ssid");
 
   WiFi.persistent(false);  // Credentials are managed by WifiCredentialStore; suppress SDK NVS auto-connect
   if (!WiFi.mode(WIFI_STA)) {
-    LOG_ERR("WIFI", "Failed to set station mode before connecting to [private details omitted]");
+    LOG_ERR("WIFI", "Failed to set station mode before connecting to");
     connectionError = tr(STR_ERROR_GENERAL_FAILURE);
 #ifndef SIMULATOR
     sConnectionAttemptLoggingActive = false;
@@ -750,12 +750,12 @@ void WifiSelectionActivity::checkConnectionStatus() {
 #ifndef SIMULATOR
     sConnectionAttemptLoggingActive = false;
 #endif
-    LOG_INF("WIFI", "Connected to ssid [private details omitted]");
+    LOG_INF("WIFI", "Connected to ssid");
 
 #if defined(ENABLE_SERIAL_LOG) && LOG_LEVEL >= 2
     uint8_t connectedBssid[6] = {};
     WiFi.BSSID(connectedBssid);
-    LOG_DBG("WIFI", "Connected BSSID [private details omitted]");
+    LOG_DBG("WIFI", "Connected BSSID");
 #endif
 
     // Sync RTC from NTP on the first successful WiFi connection only. Users can force a re-sync from
@@ -801,7 +801,7 @@ void WifiSelectionActivity::checkConnectionStatus() {
     if (status == WL_NO_SSID_AVAIL) {
       connectionError = tr(STR_ERROR_NETWORK_NOT_FOUND);
     }
-    LOG_INF("WIFI", "Connection failed: ssid [private details omitted]");
+    LOG_INF("WIFI", "Connection failed: ssid");
 #ifndef SIMULATOR
     if (sLastStaDisconnectReason != 0) {
       LOG_INF("WIFI", "Last disconnect reason: %u(%s)", sLastStaDisconnectReason,
@@ -823,7 +823,7 @@ void WifiSelectionActivity::checkConnectionStatus() {
   if (millis() - connectionStartTime > timeoutMs) {
     WiFi.disconnect();
     connectionError = tr(STR_ERROR_CONNECTION_TIMEOUT);
-    LOG_INF("WIFI", "Connection timed out: ssid [private details omitted]");
+    LOG_INF("WIFI", "Connection timed out: ssid");
 #ifndef SIMULATOR
     if (sLastStaDisconnectReason != 0) {
       LOG_INF("WIFI", "Last disconnect reason before timeout: %u(%s)", sLastStaDisconnectReason,

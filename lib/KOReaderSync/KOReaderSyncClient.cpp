@@ -293,7 +293,7 @@ KOReaderSyncClient::Error KOReaderSyncClient::authenticate() {
   }
 
   const std::string url = KOREADER_STORE.getBaseUrl() + "/users/auth";
-  LOG_DBG("KOSync", "Authenticating [private details omitted]");
+  LOG_DBG("KOSync", "Authenticating");
   if (insufficientHeap()) return request.finish(LOW_MEMORY);
 
 #ifdef SIMULATOR
@@ -339,7 +339,7 @@ KOReaderSyncClient::Error KOReaderSyncClient::authenticate() {
   freeink::SecureHttpClient http;
   http.setInsecure();
   if (!http.begin(url)) {
-    LOG_ERR("KOSync", "Bad URL [private details omitted]");
+    LOG_ERR("KOSync", "Bad URL");
     return request.finish(NETWORK_ERROR);
   }
   applyAuthHeaders(http);
@@ -415,7 +415,7 @@ KOReaderSyncClient::Error KOReaderSyncClient::createUser() {
   }
 
   const std::string url = KOREADER_STORE.getBaseUrl() + "/users/create";
-  LOG_DBG("KOSync", "Creating account [private details omitted]");
+  LOG_DBG("KOSync", "Creating account");
   if (insufficientHeap()) return request.finish(LOW_MEMORY);
 
   JsonDocument doc;
@@ -427,7 +427,7 @@ KOReaderSyncClient::Error KOReaderSyncClient::createUser() {
   freeink::SecureHttpClient http;
   http.setInsecure();
   if (!http.begin(url)) {
-    LOG_ERR("KOSync", "Bad URL [private details omitted]");
+    LOG_ERR("KOSync", "Bad URL");
     return request.finish(NETWORK_ERROR);
   }
   applyCustomHttpHeaders(http, KOREADER_STORE.getCustomHeaders());
@@ -458,7 +458,7 @@ KOReaderSyncClient::Error KOReaderSyncClient::getProgress(const std::string& doc
 
   const std::string url =
       KOREADER_STORE.getBaseUrl() + "/syncs/progress/" + documentHash + "?position_kinds=locator,percentage";
-  LOG_DBG("KOSync", "Getting progress [private details omitted]");
+  LOG_DBG("KOSync", "Getting progress");
   if (insufficientHeap()) return request.finish(LOW_MEMORY);
 
   JsonDocument filter;
@@ -571,7 +571,7 @@ int putJson(const std::string& url, const std::string& body) {
   freeink::SecureHttpClient http;
   http.setInsecure();
   if (!http.begin(url)) {
-    LOG_ERR("KOSync", "Bad URL [private details omitted]");
+    LOG_ERR("KOSync", "Bad URL");
     KOReaderSyncClient::lastHttpCode = -1;
     KOReaderSyncClient::lastTransportError = -1;
     return -1;
@@ -624,7 +624,7 @@ KOReaderSyncClient::Error KOReaderSyncClient::updateProgress(const KOReaderProgr
   }
 
   const std::string url = KOREADER_STORE.getBaseUrl() + "/syncs/progress";
-  LOG_DBG("KOSync", "Updating progress [private details omitted]");
+  LOG_DBG("KOSync", "Updating progress");
   if (insufficientHeap()) return request.finish(LOW_MEMORY);
 
   std::string body;

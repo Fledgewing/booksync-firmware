@@ -60,7 +60,7 @@ bool WifiCredentialStore::fromJson(JsonVariantConst doc) {
     obfuscation::DecodeStatus status = obfuscation::DecodeStatus::INVALID;
     cred.password = obfuscation::deobfuscateFromBase64(obj["password_obf"] | "", MAX_PASSWORD_LENGTH, &status);
     if (status == obfuscation::DecodeStatus::TOO_LONG) {
-      LOG_ERR("WCS", "Skipping WiFi credential with oversized password [private details omitted]");
+      LOG_ERR("WCS", "Skipping WiFi credential with oversized password");
       needsResave = true;
       continue;
     }
@@ -71,7 +71,7 @@ bool WifiCredentialStore::fromJson(JsonVariantConst doc) {
         cred.password.empty()) {
       const char* legacyPassword = obj["password"] | "";
       if (strlen(legacyPassword) > MAX_PASSWORD_LENGTH) {
-        LOG_ERR("WCS", "Skipping WiFi credential with oversized plaintext password [private details omitted]");
+        LOG_ERR("WCS", "Skipping WiFi credential with oversized plaintext password");
         needsResave = true;
         continue;
       }
@@ -79,7 +79,7 @@ bool WifiCredentialStore::fromJson(JsonVariantConst doc) {
       if (!cred.password.empty()) needsResave = true;
     }
     if (status == obfuscation::DecodeStatus::INVALID && cred.password.empty()) {
-      LOG_ERR("WCS", "Skipping WiFi credential with unreadable password [private details omitted]");
+      LOG_ERR("WCS", "Skipping WiFi credential with unreadable password");
       continue;
     }
     credentials.push_back(std::move(cred));
@@ -170,7 +170,7 @@ bool WifiCredentialStore::loadFromBinaryFile() {
 bool WifiCredentialStore::addCredential(const std::string& ssid, const std::string& password) {
   ensureLoaded();
   if (password.size() > MAX_PASSWORD_LENGTH) {
-    LOG_ERR("WCS", "Refusing oversized WiFi password for [private details omitted]");
+    LOG_ERR("WCS", "Refusing oversized WiFi password for");
     return false;
   }
 

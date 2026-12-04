@@ -62,7 +62,7 @@ extern "C" int __wrap_lwip_getaddrinfo(const char* nodename, const char* servnam
   // No TCP/IP stack yet (Wi-Fi never started this boot): the real lookup would assert on the core
   // lock (TailnetLwipLock.c). It fails like a lookup with Wi-Fi down.
   if (!tailnet_lwip_started()) {
-    tailnet_log_emit("tailnet: network operation [private details omitted]\n");
+    tailnet_log_emit("tailnet: network operation\n");
     return EAI_FAIL;
   }
   const bool v4_ok = !hints || hints->ai_family == AF_UNSPEC || hints->ai_family == AF_INET;
@@ -113,7 +113,7 @@ extern "C" int __wrap_lwip_connect(int s, const struct sockaddr* name, socklen_t
     // Every outgoing connection is logged for Settings > Tailscale >
     // Diagnostics: it shows whether a server name resolved to its tailnet
     // address at all.
-    tailnet_log_emit("tailnet: network operation [private details omitted]\n");
+    tailnet_log_emit("tailnet: network operation\n");
     if (isTailnetAddr(ip) && !tailnet_ensure_peer(ip, WAIT_MS)) {
       // Connected but not a peer (MicroLink would drop the packets), or
       // Tailscale is not up in this boot (the packets would go out over WiFi

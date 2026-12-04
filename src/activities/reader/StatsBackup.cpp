@@ -194,7 +194,7 @@ bool findLatestStatsBackup(char* outFileName, const size_t capacity) {
 
 bool backupGlobalStats(const bool manual, char* outFileName, const size_t outFileNameLen) {
   if (!Storage.ensureDirectoryExists(BACKUP_DIR)) {
-    LOG_ERR(LOG_TAG, "Could not create stats backup directory; private path omitted");
+    LOG_ERR(LOG_TAG, "Could not create stats backup directory");
     return false;
   }
 
@@ -219,7 +219,7 @@ bool backupGlobalStats(const bool manual, char* outFileName, const size_t outFil
     if (outFileName != nullptr && outFileNameLen > 0) {
       copyString(fileName, outFileName, outFileNameLen);
     }
-    LOG_DBG(LOG_TAG, "Automatic stats backup already current; private path omitted");
+    LOG_DBG(LOG_TAG, "Automatic stats backup already current");
     return true;
   }
 
@@ -229,7 +229,7 @@ bool backupGlobalStats(const bool manual, char* outFileName, const size_t outFil
   if (outFileName != nullptr && outFileNameLen > 0) {
     copyString(fileName, outFileName, outFileNameLen);
   }
-  LOG_DBG(LOG_TAG, "Wrote stats backup; private path omitted");
+  LOG_DBG(LOG_TAG, "Wrote stats backup");
   return true;
 }
 
@@ -282,11 +282,11 @@ int pruneBackups(int keep) {
       if (Storage.remove(path)) {
         const std::string backup = std::string(path) + ".bak";
         if (Storage.exists(backup.c_str()) && !Storage.remove(backup.c_str())) {
-          LOG_ERR(LOG_TAG, "Failed to prune previous stats snapshot; private path omitted");
+          LOG_ERR(LOG_TAG, "Failed to prune previous stats snapshot");
         }
         ++removed;
       } else {
-        LOG_ERR(LOG_TAG, "Failed to prune stats backup; private path omitted");
+        LOG_ERR(LOG_TAG, "Failed to prune stats backup");
       }
     }
   };

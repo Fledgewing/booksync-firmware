@@ -29,7 +29,7 @@ inline bool save(const char* tag, const std::string& path, const uint8_t* data, 
   const bool closed = file.close();
   if (written && closed && DownloadFileSwap::publishWithBackup(path.c_str(), stage.c_str(), backup.c_str()))
     return true;
-  LOG_ERR(tag, "Could not save; private path omitted");
+  LOG_ERR(tag, "Could not save");
   Storage.remove(stage.c_str());
   return false;
 }

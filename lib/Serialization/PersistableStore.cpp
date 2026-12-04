@@ -74,14 +74,14 @@ OrphanTemporaryStatus recoverOrphanTemporary(const char* path) {
   constexpr size_t MAX_STORE_BYTES = 50000;
   std::string json;
   if (!Storage.readFileToString("PERSIST", temporary, MAX_STORE_BYTES, json)) {
-    LOG_ERR("PERSIST", "Could not read interrupted temporary file; private path omitted");
+    LOG_ERR("PERSIST", "Could not read interrupted temporary file");
     return OrphanTemporaryStatus::Unreadable;
   }
 
   JsonDocument parsed;
   const auto error = json.empty() ? DeserializationError::EmptyInput : deserializeJson(parsed, json);
   if (!error && !isCompleteJsonContainer(json, parsed)) {
-    LOG_ERR("PERSIST", "Interrupted temporary file is not a complete store document; private path omitted");
+    LOG_ERR("PERSIST", "Interrupted temporary file is not a complete store document");
     return OrphanTemporaryStatus::Unreadable;
   }
   if (error) {
@@ -89,21 +89,21 @@ OrphanTemporaryStatus recoverOrphanTemporary(const char* path) {
     // or resource errors leave the orphan untouched because it may hold data
     // from another format or a complete file we could not validate.
     if (error != DeserializationError::EmptyInput && error != DeserializationError::IncompleteInput) {
-      LOG_ERR("PERSIST", "Could not validate interrupted temporary file; private path omitted");
+      LOG_ERR("PERSIST", "Could not validate interrupted temporary file");
       return OrphanTemporaryStatus::Unreadable;
     }
     if (!Storage.remove(temporary.c_str())) {
-      LOG_ERR("PERSIST", "Could not discard incomplete temporary file; private path omitted");
+      LOG_ERR("PERSIST", "Could not discard incomplete temporary file");
       return OrphanTemporaryStatus::Unreadable;
     }
     return OrphanTemporaryStatus::DiscardedTorn;
   }
 
   if (!Storage.rename(temporary.c_str(), path)) {
-    LOG_ERR("PERSIST", "Could not restore interrupted temporary file; private path omitted");
+    LOG_ERR("PERSIST", "Could not restore interrupted temporary file");
     return OrphanTemporaryStatus::ValidNotPromoted;
   }
-  LOG_INF("PERSIST", "Recovered interrupted first save for; private path omitted");
+  LOG_INF("PERSIST", "Recovered interrupted first save for");
   return OrphanTemporaryStatus::Recovered;
 }
 
@@ -121,9 +121,9 @@ bool readDocument(const char* path, JsonDocument& doc, bool recover, size_t maxB
     recoveryPath = std::string(path) + ".bak";
     if (Storage.exists(recoveryPath.c_str())) {
       if (Storage.rename(recoveryPath.c_str(), path)) {
-        LOG_INF("PERSIST", "Recovered interrupted write for; private path omitted");
+        LOG_INF("PERSIST", "Recovered interrupted write for");
       } else {
-        LOG_ERR("PERSIST", "Could not restore backup for; private path omitted");
+        LOG_ERR("PERSIST", "Could not restore backup for");
         readPath = recoveryPath.c_str();
       }
     } else {
@@ -142,12 +142,12 @@ bool readDocument(const char* path, JsonDocument& doc, bool recover, size_t maxB
   // bounded; a stack buffer of this size is unsafe on device tasks.
   std::string json;
   if (!Storage.readFileToString("PERSIST", readPath, maxBytes, json) || json.empty()) {
-    LOG_ERR("PERSIST", "Failed to read; private path omitted");
+    LOG_ERR("PERSIST", "Failed to read");
     return false;
   }
   auto error = deserializeJson(doc, json);
   if (error) {
-    LOG_ERR("PERSIST", "JSON parse error in; private path omitted");
+    LOG_ERR("PERSIST", "JSON parse error in");
     return false;
   }
   return true;
@@ -169,12 +169,12 @@ bool PersistableStoreBase::hasStoreFile(const char* path) {
 bool PersistableStoreBase::recoverAtomicFile(const char* path) {
   const std::string backup = std::string(path) + ".bak";
   if (!atomic_file::recover(ATOMIC_OPS, path, backup.c_str())) {
-    LOG_ERR("PERSIST", "Could not recover; private path omitted");
+    LOG_ERR("PERSIST", "Could not recover");
     return false;
   }
   const auto temporary = recoverOrphanTemporary(path);
   if (!canProceedAfterOrphanRecovery(temporary)) {
-    LOG_ERR("PERSIST", "Could not recover; private path omitted");
+    LOG_ERR("PERSIST", "Could not recover");
     return false;
   }
   return true;
@@ -182,7 +182,7 @@ bool PersistableStoreBase::recoverAtomicFile(const char* path) {
 
 bool PersistableStoreBase::writeDocToFileAtomic(const char* path, const JsonDocument& doc) {
   if (doc.overflowed()) {
-    LOG_ERR("PERSIST", "Incomplete JSON document for; private path omitted");
+    LOG_ERR("PERSIST", "Incomplete JSON document for");
     return false;
   }
   if (!recoverAtomicFile(path)) return false;
@@ -198,12 +198,12 @@ bool PersistableStoreBase::writeDocToFileAtomic(const char* path, const JsonDocu
   const bool synced = written == expected && file.sync();
   const bool closed = file.close();
   if (!synced || !closed) {
-    LOG_ERR("PERSIST", "Could not write/sync; private path omitted");
+    LOG_ERR("PERSIST", "Could not write/sync");
     return false;
   }
   if (!atomic_file::publish(ATOMIC_OPS, path, temporary.c_str(), backup.c_str())) {
     Storage.remove(temporary.c_str());
-    LOG_ERR("PERSIST", "Could not publish; private path omitted");
+    LOG_ERR("PERSIST", "Could not publish");
     return false;
   }
   return true;

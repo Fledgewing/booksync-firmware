@@ -400,7 +400,7 @@ bool GlobalReadingStats::restoreBackup(const char* backupPath) {
       break;
     }
     if (!archived) {
-      LOG_ERR("GSTATS", "Cannot preserve original stats; private path omitted");
+      LOG_ERR("GSTATS", "Cannot preserve original stats");
       return false;
     }
   }
@@ -469,10 +469,10 @@ GlobalReadingStats GlobalReadingStats::loadAggregated(const GlobalReadingStats& 
         loadedCount++;
       } else if (outcome.result == StatsLoadResult::NewerFormat) {
         skippedCount++;
-        LOG_DBG("GSTATS", "Skipping newer-format synced stats file; private path omitted");
+        LOG_DBG("GSTATS", "Skipping newer-format synced stats file");
       } else {
         skippedCount++;
-        LOG_DBG("GSTATS", "Skipping invalid synced stats file; private path omitted");
+        LOG_DBG("GSTATS", "Skipping invalid synced stats file");
       }
     }
 

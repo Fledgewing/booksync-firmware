@@ -375,7 +375,7 @@ HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::s
     // existing KOSync transport; cross-origin hops omit Basic credentials.
     http.setInsecure();
     if (!http.begin(currentUrl)) {
-      LOG_ERR("HTTP", "wolfSSL rejected URL [private details omitted]");
+      LOG_ERR("HTTP", "wolfSSL rejected URL");
       return HttpDownloader::HTTP_ERROR;
     }
     // Replace SecureHttpClient's built-in User-Agent so strict servers receive
@@ -398,7 +398,7 @@ HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::s
       http.addHeader("Authorization", std::string("Basic ") + encoded.c_str());
     }
 
-    LOG_DBG("HTTP", "wolfSSL GET [private details omitted]");
+    LOG_DBG("HTTP", "wolfSSL GET");
     bool prepared = false;
     size_t challengeBytes = 0;
     bool challengeRejected = false;
@@ -473,7 +473,7 @@ HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::s
     if (sink.invalidResponse) return HttpDownloader::HTTP_ERROR;
     if (status < 0) {
       sink.retryable = !http.callbackAborted();
-      LOG_ERR("HTTP", "wolfSSL request failed [private details omitted]");
+      LOG_ERR("HTTP", "wolfSSL request failed");
       logNetworkState("wolfSSL request failure");
       return HttpDownloader::HTTP_ERROR;
     }
@@ -492,12 +492,12 @@ HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::s
         return HttpDownloader::HTTP_ERROR;
       }
       if (currentParsed && !HttpRedirectPolicy::isAllowedRedirect(currentOrigin, redirect)) {
-        LOG_ERR("HTTP", "Rejected HTTPS downgrade redirect to [private details omitted]");
+        LOG_ERR("HTTP", "Rejected HTTPS downgrade redirect to");
         return HttpDownloader::HTTP_ERROR;
       }
       if (sink.options->session) sink.options->session->reset();
       currentUrl = redirectUrl;
-      LOG_DBG("HTTP", "Redirecting to [private details omitted]");
+      LOG_DBG("HTTP", "Redirecting to");
       continue;
     }
 
@@ -641,12 +641,12 @@ HttpDownloader::DownloadError runGetDefault(const std::string& url, const std::s
         return HttpDownloader::HTTP_ERROR;
       }
       if (currentParsed && !HttpRedirectPolicy::isAllowedRedirect(currentOrigin, redirect)) {
-        LOG_ERR("HTTP", "Rejected HTTPS downgrade redirect to [private details omitted]");
+        LOG_ERR("HTTP", "Rejected HTTPS downgrade redirect to");
         esp_http_client_cleanup(client);
         return HttpDownloader::HTTP_ERROR;
       }
       currentUrl = redirectUrl;
-      LOG_DBG("HTTP", "Redirecting to [private details omitted]");
+      LOG_DBG("HTTP", "Redirecting to");
       esp_http_client_cleanup(client);
       continue;
     }
