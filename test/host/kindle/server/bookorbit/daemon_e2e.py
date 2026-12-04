@@ -2,6 +2,8 @@
 
 import hashlib, json, os, pathlib, signal, socket, ssl, struct, subprocess, sys, tempfile, threading, time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "runtime"))
+from literal import decode
 binary, base, product = sys.argv[1:]
 with tempfile.TemporaryDirectory(prefix="d-", dir=base) as folder:
     root = pathlib.Path(folder)
@@ -43,6 +45,9 @@ with tempfile.TemporaryDirectory(prefix="d-", dir=base) as folder:
     stop = threading.Event()
     errors = []
     seen = []
+    progress_writes = []
+    remote_progress = dict(percentage=0.1, progress="initial-native-locator", timestamp=1699999999)
+    drop_next_progress_reply = threading.Event()
 
     def exact(s, n):
         data = b""
@@ -75,7 +80,9 @@ with tempfile.TemporaryDirectory(prefix="d-", dir=base) as folder:
                         request = b""
                         while not request.endswith(b"\r\n\r\n"):
                             request += exact(tls, 1)
-                        path = request.split(b" ")[1]
+                        method, path = request.split(b" ")[:2]
+                        length = next((int(line.split(b":",1)[1]) for line in request.split(b"\r\n") if line.lower().startswith(b"content-length:")),0)
+                        request_body = exact(tls,length) if length else b""
                         seen.append(path)
                         assert b"x-auth-user: fixture-user\r\n" in request
                         assert (
@@ -84,7 +91,20 @@ with tempfile.TemporaryDirectory(prefix="d-", dir=base) as folder:
                             + b"\r\n"
                             in request
                         )
-                        if path == b"/api/v1/koreader/users/auth":
+                        if path == b"/api/v1/koreader/syncs/progress" and method == b"PUT":
+                            update = json.loads(request_body)
+                            assert update["document"] == hashlib.md5(b"abcdef").hexdigest()
+                            assert len(update["device_id"]) == 64
+                            assert update["device"] == "BookSync"
+                            progress_writes.append(update)
+                            remote_progress.clear(); remote_progress.update(update)
+                            if drop_next_progress_reply.is_set():
+                                drop_next_progress_reply.clear()
+                                continue
+                            body = json.dumps(dict(timestamp=update["timestamp"])).encode()
+                        elif path.startswith(b"/api/v1/koreader/syncs/progress/"):
+                            body = json.dumps(remote_progress).encode()
+                        elif path == b"/api/v1/koreader/users/auth":
                             body = b"{}"
                         elif path.startswith(
                             b"/api/v1/koreader/plugin/catalog/manifest?"
@@ -217,39 +237,69 @@ with tempfile.TemporaryDirectory(prefix="d-", dir=base) as folder:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
             c.settimeout(6)
             c.connect(str(private / "library.sock"))
-            c.sendall(frame(1, 0, text(product) + struct.pack("<Q", 4)))
+            c.sendall(frame(1, 0, text(product) + struct.pack("<Q", 8)))
             h, _ = recv(c)
             c.sendall(frame(command, h[6], body))
             return recv(c)[1]
 
+    def library(kind, op=None, args=None, expected_error=None):
+        request = {"kind": kind}
+        if kind == "read":
+            request["requests"] = [dict(op=op, limit=12, bytes=16384, **(args or {}))]
+        elif kind == "command":
+            request.update(op=op, args=args or {})
+        body = call(32, json.dumps(request).encode())
+        if kind == "read":
+            count, size = struct.unpack("<HI", body[:6])
+            assert count == 1 and size == len(body)-6
+            body = body[6:]
+        result = decode(body)
+        assert result.get("error") == expected_error, result.get("error")
+        return result
+
     process = launch()
     try:
-        assert call(17) == bytes([0, 0])
-        call(
-            16,
-            text("https://fixture.invalid")
-            + text("fixture-user")
-            + text("fixture-password"),
-        )
-        assert call(17) == bytes([1, 1])
-        query = call(18, struct.pack("<IH", 0, 12) + text("Fixture"))
-        assert query[:3] == bytes([1, 0, 0])
-        selection = query[3:11]
-        detail = call(19, selection)
-        assert b"Fixture book" in detail and b"Fixture author" in detail
-        job = call(20, selection + bytes([0]))
-        assert len(job) == 8
+        assert library("state")["signedIn"] is False
+        library("command", "account.signIn", dict(server="https://fixture.invalid", username="fixture-user", password="fixture-password"))
+        state = library("state")
+        assert state["signedIn"] is True
+        library("command", "catalog.control", dict(owner=state["owner"], action="full", manual=True))
+        query = library("read", "window", dict(query={"text": "Fixture"}))
+        assert len(query["items"]) == 1
+        selection = query["items"][0]["key"]
+        detail = library("read", "book", dict(key=selection))
+        assert detail["items"][0]["title"] == "Fixture book"
+        choice = library("command", "catalog.action", dict(owner=state["owner"], action="download.prepare", key=selection))["items"][0]
+        job = library("command", "catalog.action", dict(owner=state["owner"], action="download.start", key=selection, **choice))
         for _ in range(100):
-            status = call(21, job)
-            if status[24] == 5:
+            status = library("command", "catalog.action", dict(owner=state["owner"], action="download.status", id=job["id"]))
+            if status["state"] == "complete":
                 break
-            assert status[24] in [2, 3, 4], status[24]
+            assert status["state"] == "running"
             time.sleep(0.02)
         else:
             raise AssertionError("download completion timeout")
         files = list(managed.glob("book-*.epub"))
         assert len(files) == 1 and files[0].read_bytes() == b"abcdef"
         assert not list(managed.glob("*.partial"))
+        assert library("read", "reader", dict(path=str(files[0])))["items"][0]["local_path"] == str(files[0])
+        document = hashlib.md5(b"abcdef").hexdigest()
+        library("command", "sync.activate", dict(quiesced=True, epoch="fixture-native-reader", path=str(files[0])))
+        capture = dict(document=document, path=str(files[0]), position="/body/DocFragment[1]/body/p[7].0", percentage=0.4,
+                       captured_at=1700000010, moment="close", online=False)
+        assert library("command", "sync.capture", capture)["queued"] is True
+        assert library("command", "sync.drain")["remaining"] == 0
+        assert len(progress_writes) == 1
+        assert progress_writes[0]["progress"] == capture["position"]
+        read_progress = library("command", "sync.read", dict(document=document))
+        assert read_progress["position"] == capture["position"] and read_progress["timestamp"] == 1700000010
+        assert "at" not in read_progress
+        # The server commits the next PUT but deliberately loses its reply.
+        capture.update(position="/body/DocFragment[1]/body/p[8].0", percentage=0.5, captured_at=1700000020)
+        library("command", "sync.capture", capture)
+        drop_next_progress_reply.set()
+        assert library("command", "sync.drain", expected_error="uncertain")["remaining"] == 1
+        assert len(progress_writes) == 2
         # Neither a password nor a usable sync key appears in any private file.
         for file in private.iterdir():
             if file.is_file():
@@ -262,7 +312,13 @@ with tempfile.TemporaryDirectory(prefix="d-", dir=base) as folder:
         halt(process)
         # Stale socket is validated and reused; vault restores with no new login.
         process = launch()
-        assert call(17) == bytes([1, 1])
+        assert library("state")["signedIn"] is True
+        recovered = library("command", "catalog.action", dict(owner=state["owner"], action="download.status", id=job["id"]))
+        assert recovered["state"] == "complete" and recovered["id"] == job["id"]
+        assert library("read", "reader", dict(path=str(files[0])))["items"][0]["local_path"] == str(files[0])
+        library("command", "sync.activate", dict(quiesced=True, epoch="fixture-native-restarted"))
+        assert library("command", "sync.drain", expected_error="uncertain")["remaining"] == 1
+        assert len(progress_writes) == 2  # GET equality never becomes commit proof.
         halt(process)
         assert not errors, errors
     finally:

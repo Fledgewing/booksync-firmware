@@ -95,3 +95,9 @@ assert memory_tokens(original_memory) == memory_tokens(memory), (
     "non-POSIX memory tokens changed"
 )
 print("neutral Library guard and non-POSIX memory preprocessing passed")
+
+# Native locators/checksums are reader evidence, not a server wire contract.
+for path in sorted((root / "host/kindle/library").glob("*")):
+    if path.suffix in (".cpp", ".h"):
+        assert not re.search(r"bookorbit|booksync/server|x-auth-|/api/v1|App.?Attest", path.read_text(), re.I), path
+print("Library projections and native evidence stay outside the server adapter")

@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <cstring>
-#if defined(ARDUINO) && !defined(SIMULATOR)
+#if defined(BOOKSYNC_POSIX)
+#include <wolfssl/wolfcrypt/sha256.h>
+#elif defined(ARDUINO) && !defined(SIMULATOR)
 #include <mbedtls/sha256.h>
 #elif defined(__APPLE__)
 #include <CommonCrypto/CommonDigest.h>
@@ -17,7 +19,20 @@
 
 namespace booksync::storage {
 struct SourceFile::Hash {
-#if defined(ARDUINO) && !defined(SIMULATOR)
+#if defined(BOOKSYNC_POSIX)
+  wc_Sha256 state{};
+  bool initialized = false;
+  ~Hash() {
+    if (initialized) wc_Sha256Free(&state);
+  }
+  bool begin() {
+    if (initialized) wc_Sha256Free(&state);
+    initialized = wc_InitSha256(&state) == 0;
+    return initialized;
+  }
+  bool add(const uint8_t* p, size_t n) { return initialized && wc_Sha256Update(&state, p, n) == 0; }
+  bool finish(uint8_t* p) { return initialized && wc_Sha256Final(&state, p) == 0; }
+#elif defined(ARDUINO) && !defined(SIMULATOR)
   mbedtls_sha256_context state;
   Hash() { mbedtls_sha256_init(&state); }
   ~Hash() { mbedtls_sha256_free(&state); }

@@ -13,18 +13,10 @@ namespace booksync::ipc {
 constexpr size_t HeaderBytes = 72, MaxBody = 4096;
 constexpr uint16_t ProtocolVersion = 1;
 constexpr uint64_t Capabilities = 3;  // Local journal receipts + local status only.
-enum class Command : uint16_t {
-  Hello = 1,
-  Status = 2,
-  Capture = 3,
-  SignIn = 16,
-  SignInStatus = 17,
-  Query = 18,
-  Detail = 19,
-  Download = 20,
-  DownloadStatus = 21,
-  CancelDownload = 22
-};
+enum class Command : uint16_t { Hello = 1, Status = 2, Capture = 3, Library = 32 };
+constexpr size_t bodyLimit(Command command, bool response = false) {
+  return command == Command::Library ? (response ? 128 * 1024 : 8192) : MaxBody;
+}
 enum class Result : uint32_t {
   Ok,
   Invalid,
@@ -88,7 +80,7 @@ class SocketServer {
   bool start(const char* privateRuntimeDirectory);
   // One connection: exact Hello then one command. Deadline caps the complete
   // exchange; partial/silent peers cannot monopolize the single worker forever.
-  bool serveOnce(uint64_t deadline);
+  bool serveOnce(uint64_t deadline, uint32_t connectionWindow = 0);
 
  private:
   Endpoint& endpoint_;

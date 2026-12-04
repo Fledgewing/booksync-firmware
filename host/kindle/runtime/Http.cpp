@@ -262,6 +262,7 @@ bool Http::response(HttpResponse& out) {
 }
 bool Http::open(std::string_view value, std::string_view method, std::string_view headers, std::string_view body,
                 HttpResponse& reply, unsigned redirects) {
+  requestStarted_ = false;
   close();
   if (redirects > 3 || (method != "GET" && method != "POST" && method != "PUT") || headers.size() > 4096 ||
       body.size() > 65536)
@@ -291,6 +292,7 @@ bool Http::open(std::string_view value, std::string_view method, std::string_vie
     request += "Content-Length: ";
     request += std::to_string(body.size());
     request += "\r\n\r\n";
+    requestStarted_ = true;
     bool ok = tlsWrite(request) && tlsWrite(body) && response(reply);
     wipe(request.data(), request.size());
     if (!ok) {

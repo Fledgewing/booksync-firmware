@@ -10,6 +10,7 @@
 #include <wolfssl/wolfcrypt/hmac.h>
 #include <wolfssl/wolfcrypt/random.h>
 #include <wolfssl/wolfcrypt/settings.h>
+#include <wolfssl/wolfcrypt/sha256.h>
 
 #include <cerrno>
 #include <cstring>
@@ -125,6 +126,25 @@ bool Vault::open(const char* path, std::string_view device) {
     return false;
   }
   directory_ = dir;
+  return true;
+}
+bool Vault::installationId(std::array<char, 65>& out) const {
+  if (directory_ < 0) return false;
+  static constexpr char Domain[] = "booksync/reader-device-id/v1";
+  wc_Sha256 hash{};
+  std::array<uint8_t, 32> digest{};
+  if (wc_InitSha256(&hash)) return false;
+  bool ok = !wc_Sha256Update(&hash, reinterpret_cast<const uint8_t*>(Domain), sizeof(Domain) - 1) &&
+            !wc_Sha256Update(&hash, key_.data(), key_.size()) && !wc_Sha256Final(&hash, digest.data());
+  wc_Sha256Free(&hash);
+  if (!ok) return false;
+  static constexpr char Hex[] = "0123456789abcdef";
+  for (size_t i = 0; i < digest.size(); ++i) {
+    out[i * 2] = Hex[digest[i] >> 4];
+    out[i * 2 + 1] = Hex[digest[i] & 15];
+  }
+  out[64] = 0;
+  wipe(digest.data(), digest.size());
   return true;
 }
 bool Vault::save(std::string_view aad, std::span<const uint8_t> secret) {

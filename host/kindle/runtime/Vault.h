@@ -18,6 +18,7 @@ class Vault final {
   bool open(const char* privateDirectory, std::string_view device);
   bool save(std::string_view aad, std::span<const uint8_t> secret);
   bool load(std::string_view aad, std::span<uint8_t> output, size_t& bytes);
+  bool installationId(std::array<char, 65>&) const;
 
  private:
   int directory_ = -1;

@@ -33,11 +33,43 @@ bool queryTextTerminated(const std::array<char, N>& s) {
 template <size_t N>
 bool ascii(const std::array<char, N>& s) {
   if (!queryTextTerminated(s)) return false;
+#ifdef BOOKSYNC_POSIX
+  // Native clients carry UTF-8. Keep the existing ASCII fold and byte-match
+  // policy, while validating multibyte sequences instead of rejecting them.
+  for (size_t i = 0; i < N && s[i];) {
+    unsigned c = static_cast<unsigned char>(s[i++]);
+    if (c < 128) continue;
+    unsigned tails = 0, value = 0, minimum = 0;
+    if (c >= 0xc2 && c <= 0xdf) {
+      tails = 1;
+      value = c & 31;
+      minimum = 0x80;
+    } else if (c >= 0xe0 && c <= 0xef) {
+      tails = 2;
+      value = c & 15;
+      minimum = 0x800;
+    } else if (c >= 0xf0 && c <= 0xf4) {
+      tails = 3;
+      value = c & 7;
+      minimum = 0x10000;
+    } else
+      return false;
+    if (i + tails >= N) return false;
+    while (tails--) {
+      unsigned next = static_cast<unsigned char>(s[i++]);
+      if (next < 0x80 || next > 0xbf) return false;
+      value = (value << 6) | (next & 63);
+    }
+    if (value < minimum || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) return false;
+  }
+  return true;
+#else
   for (char c : s) {
     if (!c) return true;
     if (static_cast<unsigned char>(c) > 127) return false;
   }
   return false;
+#endif
 }
 template <size_t N>
 void copy(std::array<char, N>& to, const char* from) {
@@ -642,7 +674,17 @@ std::array<char, 11> cutoffDate(int32_t utcDay, unsigned days) {
   const unsigned month = mp < 10 ? mp + 3 : mp - 9;
   year += month <= 2;
   std::array<char, 11> date{};
-  std::snprintf(date.data(), date.size(), "%04d-%02u-%02u", year, month, day);
+  if (year < 0 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return date;
+  // Exactly ten ISO date bytes; no variable-width printf on old ARM compilers.
+  date[0] = char('0' + year / 1000);
+  date[1] = char('0' + year / 100 % 10);
+  date[2] = char('0' + year / 10 % 10);
+  date[3] = char('0' + year % 10);
+  date[4] = date[7] = '-';
+  date[5] = char('0' + month / 10);
+  date[6] = char('0' + month % 10);
+  date[8] = char('0' + day / 10);
+  date[9] = char('0' + day % 10);
   return date;
 }
 }  // namespace

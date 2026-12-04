@@ -2,6 +2,7 @@
 #include "SourcePaths.h"
 
 #include <cstdio>
+#include <cstring>
 namespace booksync::storage {
 bool SourcePaths::set(ScopeView scope, const SourceIdentity& source, std::string_view suffix) {
   Revision digest;
@@ -22,8 +23,11 @@ bool SourcePaths::set(ScopeView scope, const SourceIdentity& source, std::string
   const int n = std::snprintf(paths_[0].data(), paths_[0].size(), "/.booksync/native-%s%.*s", key, int(suffix.size()),
                               suffix.data());
   if (n <= 0 || size_t(n) + 4 >= paths_[0].size()) return false;
-  for (size_t i = 1; i < 3; ++i)
-    std::snprintf(paths_[i].data(), paths_[i].size(), "%s%s", paths_[0].data(), i == 1 ? ".tmp" : ".bak");
+  for (size_t i = 1; i < 3; ++i) {
+    // n + suffix + NUL was checked above; keep that bound visible to GCC.
+    std::memcpy(paths_[i].data(), paths_[0].data(), static_cast<size_t>(n));
+    std::memcpy(paths_[i].data() + n, i == 1 ? ".tmp" : ".bak", 5);
+  }
   return true;
 }
 }  // namespace booksync::storage

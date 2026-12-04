@@ -23,8 +23,7 @@ uint64_t get(const uint8_t* p, unsigned bytes) {
   return n;
 }
 bool allowed(Command c) {
-  return c == Command::Hello || c == Command::Status || c == Command::Capture ||
-         (c >= Command::SignIn && c <= Command::CancelDownload);
+  return c == Command::Hello || c == Command::Status || c == Command::Capture || c == Command::Library;
 }
 bool nonzero(const std::array<uint8_t, 16>& token) {
   for (auto n : token)
@@ -77,8 +76,8 @@ void receipt(Message& out, uint64_t id) {
 }
 }  // namespace
 bool encodeHeader(const Message& m, std::array<uint8_t, HeaderBytes>& h) {
-  if (!allowed(m.command) || !m.request || m.body.size() > MaxBody || m.result > Result::Capacity ||
-      (!m.response && m.result != Result::Ok))
+  if (!allowed(m.command) || !m.request || m.body.size() > bodyLimit(m.command, m.response) ||
+      m.result > Result::Capacity || (!m.response && m.result != Result::Ok))
     return false;
   h.fill(0);
   memcpy(h.data(), "BSIP", 4);
@@ -96,7 +95,9 @@ bool encodeHeader(const Message& m, std::array<uint8_t, HeaderBytes>& h) {
 }
 bool decodeHeader(const std::array<uint8_t, HeaderBytes>& h, Message& m, size_t& count) {
   if (memcmp(h.data(), "BSIP", 4) || get(h.data() + 4, 2) != ProtocolVersion || get(h.data() + 12, 4) > 1 ||
-      get(h.data() + 68, 4) || get(h.data() + 8, 4) > MaxBody || get(h.data() + 64, 4) > uint32_t(Result::Capacity))
+      get(h.data() + 68, 4) ||
+      get(h.data() + 8, 4) > bodyLimit(Command(get(h.data() + 6, 2)), get(h.data() + 12, 4) != 0) ||
+      get(h.data() + 64, 4) > uint32_t(Result::Capacity))
     return false;
   m = {};
   m.command = Command(get(h.data() + 6, 2));
@@ -161,7 +162,7 @@ Message Endpoint::hello(const Message& in) const {
 Message Endpoint::handle(const Message& in) {
   auto out = response(in, Result::Invalid);
   const auto now = posix::monotonicMs64();
-  if (in.response || !in.request || in.body.size() > MaxBody) return out;
+  if (in.response || !in.request || in.body.size() > bodyLimit(in.command, false)) return out;
   if (!now || in.deadline <= now || in.deadline - now > 30000) {
     out.result = Result::Expired;
     return out;
@@ -174,7 +175,7 @@ Message Endpoint::handle(const Message& in) {
     out.result = Result::StaleAccount;
     return out;
   }
-  if (in.command >= Command::SignIn) {
+  if (in.command == Command::Library) {
     if (dispatch_ && !nonzero(in.token))
       dispatch_(context_, in, out);
     else

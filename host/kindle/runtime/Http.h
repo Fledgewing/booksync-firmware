@@ -37,6 +37,7 @@ class Http final {
   int read(void*, size_t);
   bool finish();
   void close();
+  bool requestStarted() const { return requestStarted_; }
 
  private:
   HttpOptions options_;
@@ -44,6 +45,7 @@ class Http final {
   WOLFSSL_CTX* context_ = nullptr;
   WOLFSSL* tls_ = nullptr;
   int fd_ = -1;
+  bool requestStarted_ = false;
   uint64_t deadline_ = 0, left_ = 0, chunkLeft_ = 0;
   bool chunked_ = false, done_ = false, failed_ = true;
   std::array<char, 8192> scratch_{};

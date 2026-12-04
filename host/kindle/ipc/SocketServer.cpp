@@ -63,7 +63,7 @@ bool SocketServer::start(const char* runtime) {
   socket_ = fd;
   return true;
 }
-bool SocketServer::serveOnce(uint64_t deadline) {
+bool SocketServer::serveOnce(uint64_t deadline, uint32_t connectionWindow) {
   if (socket_ < 0) return false;
   int fd = -1;
   while (fd < 0) {
@@ -77,6 +77,7 @@ bool SocketServer::serveOnce(uint64_t deadline) {
     if (fd < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
     if (fd < 0) return false;
   }
+  if (connectionWindow) deadline = posix::monotonicMs64() + std::min<uint32_t>(connectionWindow, 30000);
   bool ok = false;
   if (::fcntl(fd, F_SETFD, FD_CLOEXEC) == 0 && trustedPeer(fd)) {
     Message request;
@@ -89,6 +90,7 @@ bool SocketServer::serveOnce(uint64_t deadline) {
     } erase{request};
     if (receive(fd, request, deadline) && request.command == Command::Hello && !request.response) {
       auto reply = endpoint_.hello(request);
+      Erase eraseReply{reply};
       if (send(fd, reply, deadline) && reply.result == Result::Ok && receive(fd, request, deadline) &&
           request.command != Command::Hello && !request.response) {
         reply = endpoint_.handle(request);

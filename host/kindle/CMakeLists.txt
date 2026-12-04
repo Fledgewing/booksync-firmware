@@ -20,11 +20,21 @@ target_include_directories(kindle_wolfssl PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/cry
 target_compile_definitions(kindle_wolfssl PUBLIC WOLFSSL_USER_SETTINGS _FILE_OFFSET_BITS=64)
 add_subdirectory(${REPO_ROOT}/test/host/kindle foundation)
 target_compile_definitions(kindle_foundation PUBLIC _FILE_OFFSET_BITS=64)
-add_library(kindle_runtime runtime/Vault.cpp runtime/Http.cpp runtime/Library.cpp runtime/Dispatch.cpp
+add_library(kindle_runtime
+  library/Value.cpp library/Tailnet.cpp library/Progress.cpp library/Bridge.cpp runtime/Supervisor.cpp
+  ${REPO_ROOT}/src/booksync/storage/ProjectionStore.cpp
+  ${REPO_ROOT}/src/booksync/storage/SourcePaths.cpp
+  ${REPO_ROOT}/src/booksync/storage/SourceFile.cpp
+  ${REPO_ROOT}/src/booksync/storage/PositionStore.cpp
+  ${REPO_ROOT}/src/booksync/storage/LocalReading.cpp
+  ${REPO_ROOT}/src/booksync/services/Queries.cpp
+  ${REPO_ROOT}/src/booksync/services/PositionPolicy.cpp
+  ${REPO_ROOT}/src/booksync/services/ProgressView.cpp
+  runtime/Vault.cpp runtime/Http.cpp runtime/Library.cpp
   server/bookorbit/Adapter.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/Catalog.cpp
   ${REPO_ROOT}/src/booksync/services/Account.cpp)
-target_include_directories(kindle_runtime PUBLIC runtime ${REPO_ROOT}/lib/Memory)
+target_include_directories(kindle_runtime PUBLIC runtime library ${REPO_ROOT}/lib/Memory)
 target_link_libraries(kindle_runtime PUBLIC kindle_foundation kindle_wolfssl)
 target_compile_definitions(kindle_runtime PUBLIC BOOKSYNC_POSIX=1)
 target_compile_options(kindle_runtime PRIVATE -Wall -Wextra -Werror -fno-exceptions)
@@ -60,3 +70,12 @@ target_compile_options(ReaderLibraryTest PRIVATE -UNDEBUG)
 add_test(NAME kindle_other_adapter_ipc COMMAND ReaderLibraryTest)
 
 add_test(NAME kindle_daemon_e2e COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/host/kindle/server/bookorbit/daemon_e2e.py $<TARGET_FILE:booksyncd> ${CMAKE_CURRENT_BINARY_DIR} ${BOOKSYNC_PRODUCT})
+
+add_executable(SupervisorTest ${REPO_ROOT}/test/host/kindle/runtime/SupervisorTest.cpp)
+target_link_libraries(SupervisorTest PRIVATE kindle_runtime)
+add_test(NAME kindle_supervisor COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/host/kindle/runtime/supervisor_test.py $<TARGET_FILE:SupervisorTest>)
+
+add_executable(TailnetTest ${REPO_ROOT}/test/host/kindle/runtime/TailnetTest.cpp)
+target_link_libraries(TailnetTest PRIVATE kindle_runtime)
+target_compile_options(TailnetTest PRIVATE -UNDEBUG)
+add_test(NAME kindle_tailnet_ipc COMMAND TailnetTest)

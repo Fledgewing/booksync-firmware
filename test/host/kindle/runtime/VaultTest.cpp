@@ -5,6 +5,7 @@
 #include <array>
 #include <cassert>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -19,9 +20,11 @@ int main() {
   std::array<uint8_t, 100> output{};
   size_t n = 0;
   const std::array<uint8_t, 4> secret{1, 2, 3, 4};
+  std::array<char,65> deviceId{};
   {
     Vault vault;
     assert(vault.open(dir, "synthetic-device-a"));
+    assert(vault.installationId(deviceId) && strlen(deviceId.data())==64);
     assert(vault.save("sync/account-a/v1", secret));
     assert(vault.load("sync/account-a/v1", output, n) && n == 4 && output[3] == 4);
     assert(!vault.load("sync/account-b/v1", output, n) && n == 0 && output[0] == 0);
@@ -29,7 +32,12 @@ int main() {
   {
     Vault wrong;
     assert(wrong.open(dir, "synthetic-device-b"));
+    std::array<char,65> other{}; assert(wrong.installationId(other) && other!=deviceId);
     assert(!wrong.load("sync/account-a/v1", output, n));
+  }
+  {
+    Vault same; assert(same.open(dir,"synthetic-device-a"));
+    std::array<char,65> restored{}; assert(same.installationId(restored) && restored==deviceId);
   }
   const auto file = path + "/vault.bin";
   chmod(file.c_str(), 0644);
