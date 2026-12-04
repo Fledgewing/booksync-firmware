@@ -11,7 +11,7 @@ inline bool recover(const char* destination, const char* backup) {
   if (!Storage.exists(backup)) return true;
   // A committed destination wins. Otherwise restore the last complete book.
   const bool ok = Storage.exists(destination) ? Storage.remove(backup) : Storage.rename(backup, destination);
-  if (!ok) LOG_ERR("HTTP", "Could not recover download backup; private path omitted");
+  if (!ok) LOG_ERR("HTTP", "Could not recover download backup");
   return ok;
 }
 
@@ -25,20 +25,20 @@ inline bool publishWithBackup(const char* destination, const char* partial, cons
   if (!recover(destination, backup)) return false;
   const bool replacing = Storage.exists(destination);
   if (replacing && !Storage.rename(destination, backup)) {
-    LOG_ERR("HTTP", "Could not preserve existing book; private path omitted");
+    LOG_ERR("HTTP", "Could not preserve existing book");
     return false;
   }
   if (!Storage.rename(partial, destination)) {
-    LOG_ERR("HTTP", "Could not publish downloaded book; private path omitted");
+    LOG_ERR("HTTP", "Could not publish downloaded book");
     if (replacing && !Storage.rename(backup, destination)) {
-      LOG_ERR("HTTP", "Book preserved in backup; private path omitted");
+      LOG_ERR("HTTP", "Book preserved in backup");
     }
     return false;
   }
   // Asset sources require completed cleanup; legacy book/font callers retain
   // their successful-publication behavior. Both keep the valid new destination.
   if (replacing && !Storage.remove(backup)) {
-    LOG_ERR("HTTP", "Could not remove download backup; private path omitted");
+    LOG_ERR("HTTP", "Could not remove download backup");
     return !requireBackupCleanup;
   }
   return true;

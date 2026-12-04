@@ -226,7 +226,7 @@ void AssetDownloadActivity::fetch() {
   bool valid = AssetCatalog::catalogPath(parserOptions, relative, sizeof(relative)) &&
                AssetDownloadService::buildUrl(catalogEndpoints_, relative, url_, sizeof(url_));
   if (valid) {
-    LOG_DBG("ASSET", "Fetching catalog [private details omitted]");
+    LOG_DBG("ASSET", "Fetching catalog");
     HttpDownloader::DownloadOptions options;
     options.httpReceiveBufferSize = 1024;
     options.maxBytes = AssetCatalog::MAX_CATALOG_BYTES;

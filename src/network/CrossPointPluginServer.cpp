@@ -576,7 +576,7 @@ void CrossPointWebServer::handleFetch() {
     // it is the only signal fetchToSd()'s resume loop still sees on this path
     // (it then detects zero progress and throws instead of returning success).
     snprintf(msg, sizeof(msg), "{\"error\":\"%s\",\"bytes\":%u,\"complete\":false}", error, (unsigned)written);
-    LOG_ERR("WEB", "Fetch failed after [private details omitted]");
+    LOG_ERR("WEB", "Fetch failed after");
     sendFetchResult(502, msg);
     return;
   }
@@ -607,7 +607,7 @@ void CrossPointWebServer::handleFetch() {
   String out;
   serializeJson(resp, out);
   const bool browserConnected = server->client().connected();
-  LOG_INF("WEB", "Fetch [private details omitted]");
+  LOG_INF("WEB", "Fetch");
   sendFetchResult(200, out);
 }
 

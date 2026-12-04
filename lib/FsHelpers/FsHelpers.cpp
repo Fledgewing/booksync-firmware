@@ -31,7 +31,7 @@ bool directoryCanBeEnumerated(const char* path) {
 
   const bool complete = !directoryIterationFailed(directory);
   if (!complete) {
-    LOG_ERR("FS", "Directory listing failed before EOF; private path omitted");
+    LOG_ERR("FS", "Directory listing failed before EOF");
   }
   directory.close();
   return complete;
@@ -69,7 +69,7 @@ DirectoryEntryVisibility directoryEntryVisibility(const char* directoryPath, con
   }
 
   if (directoryIterationFailed(directory)) {
-    LOG_ERR("FS", "Directory listing failed before finding; private path omitted");
+    LOG_ERR("FS", "Directory listing failed before finding");
     directory.close();
     return DirectoryEntryVisibility::IterationFailed;
   }
