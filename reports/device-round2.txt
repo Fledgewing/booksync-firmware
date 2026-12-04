@@ -1,38 +1,37 @@
-BookSync 0.12 device-first round 2 — 2026-12-04
-Branch: dev/0.12-device; starting head: 34f8ed4eb.
+BookSync 0.12 device-first round 2 — coordinator fixes, 2026-12-04
+Branch: dev/0.12-device; parent: aa1cb4925. The round-2 functional ports remain integrated.
 
-| Change | File:line |
-|---|---|
-| #124: one 30 s startup window, prompt cancellation, private diagnostic values suppressed | tailnet/shim/TailnetSessionWindow.h:7; tailnet/shim/Tailnet.cpp:855; test/host/tailnet/log_privacy_test.py:1 |
-| #137: strict S3 PSRAM copy workspaces and 6 KB scratch; local resource failures retained through TLS teardown and queue presentation | src/booksync/server/bookorbit/CopyWorkspace.h:8; lib/hal/HalHttpOpen.h:78; src/booksync/server/bookorbit/LiveCopies.cpp:51 |
-| #130 adapted to round 1: no touch footer, centred button hints, including a deliberately button-style Frame on touch hardware | src/components/BookSyncPresentation.cpp:491; test/host/layout/footer_policy_test.py:1 |
-| 0.11 sizing: native UI_10 body/list face on all profiles, UI_12 headings, 44px settings rows, 12px Home padding and 8px card gaps; remove per-profile spacing enlargement | src/booksync/interface/DeviceMetrics.h:4; src/components/BookSyncPresentation.cpp:150; src/components/BookSyncPresentation.h:40; src/booksync/system/CatalogScreen.cpp:238 |
-| Remove the self-referencing Settings entry and standalone compatibility warning; preserve every remaining action's routing | src/booksync/system/Bootstrap.cpp:151 |
-| Device settings shares full-width regular-text Settings rows; Updates and More settings become rows, with no old subtitle or narrow action button | src/booksync/system/SettingsControlScreen.cpp:486; src/booksync/system/SettingsControlScreen.cpp:516 |
-| Home cards stop expanding beyond their content; present the native Home framebuffer before returning | src/booksync/system/Bootstrap.cpp:475; src/booksync/system/Bootstrap.cpp:687 |
+| Defect | Fix and root cause | Source |
+|---|---|---|
+| Recovery/onboarding titles leaked into Settings | Replace the positional route table with seven explicit translated destinations. Only a validated nonzero recovery report count adds Previous restart. Recheck that count before opening it; update and clamp focus when a report disappears. Onboarding and confirmation screens are not menu destinations. | src/booksync/ui/settings/HomeSettingsMenu.h:8; src/booksync/system/Bootstrap.cpp:150,169,232 |
+| X3 Home displayed widget errors | Simulator-fixture defect, not a firmware loader or memory-budget change. The old X3 fixture inherited Library::requestBatch=false and an empty subscription, so WidgetHost correctly reported rejected data. Publish a complete batch/window subscription using the same Continue and BookList fixtures/data as Pro. X3 requests paged rows, so the book fixture uses its row port rather than a complete preview projection. | src/booksync/interface/Library.h:125,215; test/simulator/DeviceLookScenario.h:35,39,127 |
 
-Port sources: #124 head 901fc981b, #137 head 4bcc3d1d7, #130 head 0b86221b7. Functional diffs and their regressions were retained; no mockup/capture-audit changes or galleries were imported or run. SDK companion #1 is integrated at 1bcdf48d765ddfaabd4c512da7dc00defe27e645; MicroLink pin is unchanged. Health/hostname evidence, upgrade-login restoration, acquisition and account flows from the combined branch were preserved when resolving conflicts.
+Exact normal Settings list, in order:
+1. Home widgets
+2. Reminders
+3. Device settings
+4. Sync now
+5. Saved changes
+6. Storage
+7. Reset BookSync settings
+With a restart report: the same seven items, then Previous restart. Recovery actions remain inside that report flow. Neither state contains onboarding or confirmation titles.
 
-0.11 reference: test011-all (Orbify head 9b0a9234) keeps its firmware overlay below xteink/. Read the corresponding upstream/crossink-v2.0 native sources: LibrarySettingsActivity.cpp:207 (44px rows, zero gap), BaseTheme.cpp:383 (UI_10 list text), BookOrbitHomeUi.cpp:195 (native heading text), BookOrbitHomeLayout.h:14 (12px margin/padding, 8px gap). This is physical sizing guidance, not a mockup comparison. Dedicated small metadata/cover lettering keeps its own role.
-
-Validation (only touched tests and required builds/measurement):
-- 158 C++ cases pass: adapter 27, HTTP 30, Sync widget 24, queue persistence 17, download jobs 41, memory policy 16, packet memory 3.
-- Six selected CTest transport checks pass: resolver, lease/cancellation, shared session window, actual production tunnel waits, firmware log privacy, SDK resource-failure evidence.
-- Three packet-source Python cases pass; production footer runs both capability branches; production copy-error classifier and native sizing/action-index regressions pass. All thirteen retained Settings routes are checked.
-- Eight device-pixel screen checks pass (four per profile), including no touch paging hints, no self-referencing Settings row, no misplaced compatibility warning and no truncated Device settings label.
-- Five focused simulator groups pass: Library connecting status and actual Back on Pro/X3, connecting widget on Pro, local-memory wording/action clearance and actual Back on Pro/X3. The memory fixture runs its one relevant error state rather than an unrelated catalog gallery.
-- A touch Library can have zero kit text after hiding its footer; native geometry export now accepts its measured catalog text. The functional connecting/memory checks continue to inspect production text bounds.
-- All five builds (three firmware profiles and two matching simulators) and all three measure.py reserve/partition/map gates pass. No broad host suite or capture audit was run. Existing compiler narrowing/OpenSSL deprecation warnings remain.
+Regression validation:
+- test/host/layout/device_sizing_test.py passes: compile the production menu and assert the exact labels, destinations and counts for both states (7/8), plus safe out-of-range fallback. Existing native font/spacing assertions remain.
+- test/simulator/device_look.py passes on simulator-X3 and x4-pro-simulator: compare the complete rendered normal/report Settings lists against literal expected text (four exact-list checks total), using the real Recovery service with zero/one-report ledgers.
+- The C3 scenario constructs the shipping WidgetHost under BOOKSYNC_WIDGET_C3, checks the native text-only three-widget layout, observes batch publication/readback and requires Continue, Shelf and Browse all to return Known with nonempty book rows. All three widget assertions pass. The screenshot additionally requires The Orchard Map and Paper Horizons and rejects the error copy.
+- Eight device-pixel screenshots regenerate and pass; all eight were visually inspected. Extra restart-state rendered-label files retain the conditional-menu evidence.
+- Three firmware builds, two simulator builds and all three measure.py reserve/partition/map gates pass. Only the touched host/simulator tests were run. No capture-audit galleries.
 
 | Profile | Firmware bytes | Free app-slot bytes | Minimum 131,072 B |
 |---|---:|---:|---|
-| x4-pro | 6,355,792 | 197,808 | PASS |
-| x4-classic | 6,212,656 | 340,944 | PASS |
-| default | 6,262,048 | 291,552 | PASS |
+| x4-pro | 6,356,048 | 197,552 | PASS |
+| x4-classic | 6,212,944 | 340,656 | PASS |
+| default | 6,262,304 | 291,296 | PASS |
 
-Static build reserve is flash headroom, not a hardware heap measurement. Copy workspaces remain too large for the task stack (~19 KB pass plus owned collaborators), are allocated once per admitted copy pass and released in reverse order; S3 requires PSRAM without internal fallback, while C3 retains fallible unique ownership. No framebuffer was added.
+The menu uses fixed constexpr data in flash and one cached report-presence flag; no new firmware heap buffer, task, framebuffer or C3 admission floor is introduced. Larger fixture windows and the standalone loader check are simulator-only static storage. Flash reserve is not a hardware heap measurement.
 
-Screenshots (native 1x panel readback, no scaling):
+Regenerated screenshots:
 - reports/device-look/x4-pro/home.png
 - reports/device-look/x4-pro/library.png
 - reports/device-look/x4-pro/settings.png
@@ -41,13 +40,13 @@ Screenshots (native 1x panel readback, no scaling):
 - reports/device-look/default/library.png
 - reports/device-look/default/settings.png
 - reports/device-look/default/device-settings.png
-Pro is 480x800; X3 is 528x792. Pro Library shows its Home Library tab as in round 1; X3 has no such tab, so its screenshot shows the actual Library screen. Synthetic offline fixtures exercise layout; X3 Home deliberately has unavailable widget data. Associated .txt files retain rendered labels. Each PNG was visually inspected at device resolution.
+Native 1x output: Pro 480x800, X3 528x792. Pro Library remains its Home Library tab; X3 uses its actual Library screen. Browse loads on X3 even when the first visible Home card page contains only Continue and the multi-row Shelf.
 
 Delivery:
 /Users/temporalis/booksync-review/dl/dev012-r2/firmware.bin
 /Users/temporalis/booksync-review/dl/dev012-r2/firmware.bin.sha256
-SHA256: fa7415e58281ab1d5725bdd9ea16cbe58f2a9b1da7530dc59ccb990aceb51635
+SHA256: 08995b6c759b90ea01f185196c949e57b5519c81fda0aa14d2eab46f6679d7d1
 
-Maintainer hardware verification (not performed here): on X4 Pro open Home, swipe between pages/cards, tap Settings and Device settings, and confirm native-size rows, complete labels and no physical paging hints. On Classic/X3 repeat with buttons and verify centred hints and all Settings routes. Refresh a saved Tailscale server with a delayed handshake within the shared 30-second window; repeat with Back/Cancel and verify prompt exit without releasing network ownership before worker drain. Exercise an admitted S3 copy under fragmentation: workspaces must use PSRAM and local allocation failure must show “Not enough free memory.” above actions rather than a server-connection error. No EPUB cache reset is needed.
+Maintainer hardware check (not performed here): on X3 and Pro open Settings with no restart report and confirm exactly the seven normal destinations. With a saved report, confirm Previous restart appears and opens its report flow; deleting the report must remove the item on return. Verify Storage, Saved changes and Reset still open their correct destinations. On X3 with saved books, page through Continue, Shelf and Browse and verify titles/data and button hints. No EPUB cache reset is needed.
 
-No device access, merges, releases, tags, PR creation or Orbify writes were performed.
+No devices, merges, releases, tags or PRs were used. Plain git; configured noreply identity and explicit staging paths.

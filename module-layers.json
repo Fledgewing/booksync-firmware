@@ -14052,6 +14052,7 @@
         "booksync/ui/HomeGesture.h",
         "booksync/ui/WidgetChrome.h",
         "booksync/ui/WidgetHost.h",
+        "booksync/ui/settings/HomeSettingsMenu.h",
         "booksync/ui/widgets/Achievements.h",
         "booksync/ui/widgets/Battery.h",
         "booksync/ui/widgets/Buddy.h",
@@ -19577,6 +19578,14 @@
       ],
       "rationale": "Plugin-private fallible copy workspace ownership; strict S3 PSRAM capability, ordinary C3/native allocation, no internal fallback on S3.",
       "role": "server"
+    },
+    "src/booksync/ui/settings/HomeSettingsMenu.h": {
+      "role": "ui",
+      "includes": [
+        "I18nKeys.h",
+        "cstdint"
+      ],
+      "rationale": "Fixed translated Settings destination list with report-gated restart entry; no onboarding routes, storage reads or allocation."
     }
   },
   "generators": {

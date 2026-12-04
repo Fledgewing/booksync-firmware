@@ -65,6 +65,7 @@
 #include "booksync/ui/Home.h"
 #include "booksync/ui/HomeGesture.h"
 #include "booksync/ui/WidgetHost.h"
+#include "booksync/ui/settings/HomeSettingsMenu.h"
 #include "booksync/ui/widgets/Achievements.h"
 #include "booksync/ui/widgets/Battery.h"
 #include "booksync/ui/widgets/Buddy.h"
@@ -142,39 +143,15 @@ class HomeSettingsActivity;
 HomeSettingsActivity* homeSettingsScene = nullptr;
 #endif
 class HomeSettingsActivity final : public Activity {
-  static constexpr uint8_t rowCount = 4;
   uint8_t focus = 0;
   SyncStatus sync = SyncStatus::Idle;
-  bool syncUnavailable = false, wasReading = true;
+  bool syncUnavailable = false, wasReading = true, hasRestartReport = false;
   const bool returnEditor;
-  static constexpr uint8_t entryCount = 13;
-  static unsigned actionIndex(unsigned i) { return i >= 5 ? i + 1 : i; }
+  uint8_t entryCount() const { return HomeSettingsMenu::count(hasRestartReport); }
+  HomeSettingsMenu::Item entry(unsigned i) const { return HomeSettingsMenu::item(i, hasRestartReport); }
   int menuRowHeight() const { return DeviceMetrics::target(gpio.deviceIsX3()); }
   unsigned rowsPerPage(int top, int bottom) const {
-    return std::max(1, std::min<int>(entryCount, (bottom - top - menuRowHeight() - 36) / menuRowHeight()));
-  }
-  static StrId entryLabel(unsigned i) {
-    static const StrId labels[] = {StrId::STR_HOME_WIDGETS,
-                                   StrId::STR_REMINDERS,
-                                   StrId::STR_C4_HUB_TITLE,
-                                   StrId::STR_HOME_SYNC_NOW,
-                                   StrId::STR_SAVED_CHANGES,
-                                   StrId::STR_SAVED_DOWNGRADE,
-                                   StrId::STR_SAVED_RESET,
-                                   StrId::STR_RECOVERY_CRASH_SUMMARY_TITLE,
-                                   StrId::STR_RECOVERY_CRASH_SUMMARY_ACTION_1,
-                                   StrId::STR_RECOVERY_RECOVERY_START_TITLE,
-                                   StrId::STR_RECOVERY_REPORT_CLEAR_TITLE,
-                                   StrId::STR_RECOVERY_FIRST_RUN_TITLE,
-                                   StrId::STR_RECOVERY_UPGRADE_NEWS_TITLE,
-                                   StrId::STR_RECOVERY_EXPORT_FAILED_ACTION_1};
-    return labels[actionIndex(i)];
-  }
-  void selectRecoveryEntry(unsigned i) {
-    static constexpr RecoveryScene scenes[] = {RecoveryScene::Summary,      RecoveryScene::Options,
-                                               RecoveryScene::BasicConfirm, RecoveryScene::ClearConfirm,
-                                               RecoveryScene::FirstRun,     RecoveryScene::News};
-    showRecovery(renderer, mappedInput, homeLibrary(), scenes[i - 7]);
+    return std::max(1, std::min<int>(entryCount(), (bottom - top - menuRowHeight() - 36) / menuRowHeight()));
   }
   void leaveSettings() {
     if (returnEditor)
@@ -184,36 +161,46 @@ class HomeSettingsActivity final : public Activity {
   }
 
   void performHomeSettingsAction() {
-    const auto selected = actionIndex(focus);
-    if (selected == 13) {
-      showStorage(renderer, mappedInput, homeLibrary());
-    } else if (selected >= 7) {
-      selectRecoveryEntry(selected);
-    } else if (selected >= 4) {
-      const auto scene = selected == 6   ? SavedChangesScene::ResetConfirm
-                         : selected == 5 ? SavedChangesScene::Downgrade
-                                         : SavedChangesScene::Status;
-      showSavedChanges(renderer, mappedInput, homeLibrary(), scene);
-    } else if (focus == 3) {
-      // A child Home editor can retire admission before returning here.
-      setNetworkReading(!installNetworkMemory());
-      // A repeated press while this request is pending does not queue more work.
-      if (sync != SyncStatus::Waiting && sync != SyncStatus::Running)
-        syncUnavailable = homeLibrary().submit(Intent::Sync) != CommandStatus::Accepted;
-      sync = homeLibrary().syncStatus();
-      // C3 lends its sole framebuffer to the network phase. Paint the
-      // starting message before next main-loop admission can park it.
-      activityManager.requestUpdateAndWait();
-    } else if (focus == 2) {
-      showDeviceSettings(renderer, mappedInput);
-    } else if (focus == 1)
-      selectRemindersEntry();
-    else if (returnEditor) {
-      setResult(OptionSelectionResult{0});
-      finish();
-    } else {
-      auto editor = createHomeEditor(renderer, mappedInput);
-      if (editor) startActivityForResult(std::move(editor), [](const ActivityResult&) {});
+    using Destination = HomeSettingsMenu::Destination;
+    switch (entry(focus).destination) {
+      case Destination::StoragePage:
+        showStorage(renderer, mappedInput, homeLibrary());
+        break;
+      case Destination::Restart:
+        // Recheck before opening: a deleted report must not leave a stale route.
+        if (homeLibrary().recoveryView().reports)
+          showRecovery(renderer, mappedInput, homeLibrary(), RecoveryScene::Summary);
+        break;
+      case Destination::SavedChanges:
+        showSavedChanges(renderer, mappedInput, homeLibrary(), SavedChangesScene::Status);
+        break;
+      case Destination::Reset:
+        showSavedChanges(renderer, mappedInput, homeLibrary(), SavedChangesScene::ResetConfirm);
+        break;
+      case Destination::Sync:
+        setNetworkReading(!installNetworkMemory());
+        if (sync != SyncStatus::Waiting && sync != SyncStatus::Running)
+          syncUnavailable = homeLibrary().submit(Intent::Sync) != CommandStatus::Accepted;
+        sync = homeLibrary().syncStatus();
+        activityManager.requestUpdateAndWait();
+        break;
+      case Destination::Device:
+        showDeviceSettings(renderer, mappedInput);
+        break;
+      case Destination::Reminders:
+        selectRemindersEntry();
+        break;
+      case Destination::Widgets:
+        if (returnEditor) {
+          setResult(OptionSelectionResult{0});
+          finish();
+        } else {
+          auto editor = createHomeEditor(renderer, mappedInput);
+          if (editor) startActivityForResult(std::move(editor), [](const ActivityResult&) {});
+        }
+        break;
+      case Destination::Back:
+        break;
     }
   }
 
@@ -228,6 +215,7 @@ class HomeSettingsActivity final : public Activity {
 #endif
     // X3 replaces Home, whose exit retires network admission. This menu is
     // also a non-reading foreground and must admit its Library sync intent.
+    hasRestartReport = homeLibrary().recoveryView().reports != 0;
     wasReading = networkAdmission().isReading();
     setNetworkReading(!installNetworkMemory());
     requestUpdate();
@@ -241,6 +229,13 @@ class HomeSettingsActivity final : public Activity {
   }
   void loop() override {
     if (!networkDisplayReady()) return;
+    const bool reports = homeLibrary().recoveryView().reports != 0;
+    if (reports != hasRestartReport) {
+      RenderLock lock;
+      hasRestartReport = reports;
+      focus = std::min<uint8_t>(focus, entryCount() - 1);
+      requestUpdate();
+    }
     const auto current = homeLibrary().syncStatus();
     if (sync != current) {
       sync = current;
@@ -252,7 +247,7 @@ class HomeSettingsActivity final : public Activity {
       const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
       const int top = safe.y + menuRowHeight() + 24;
       const unsigned count = rowsPerPage(top, safe.y + safe.height), first = focus / count * count;
-      focus = swipe == MappedInputManager::SwipeDir::Up ? std::min<unsigned>(entryCount - 1, first + count)
+      focus = swipe == MappedInputManager::SwipeDir::Up ? std::min<unsigned>(entryCount() - 1, first + count)
               : first >= count                          ? first - count
                                                         : 0;
       requestUpdate();
@@ -263,7 +258,7 @@ class HomeSettingsActivity final : public Activity {
       if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down)) ||
           mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) {
         const int direction = mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up)) ? -1 : 1;
-        focus = (focus + entryCount + direction) % entryCount;
+        focus = (focus + entryCount() + direction) % entryCount();
         requestUpdate();
       }
       int x = 0, y = 0;
@@ -280,17 +275,17 @@ class HomeSettingsActivity final : public Activity {
         const unsigned first = focus / count * count;
         if (y >= safe.y + safe.height - menuRowHeight()) {
           focus = x < safe.x + safe.width / 2 ? (first >= count ? first - count : 0)
-                                              : std::min<unsigned>(entryCount - 1, first + count);
+                                              : std::min<unsigned>(entryCount() - 1, first + count);
           requestUpdate();
           return;
         }
         if (x >= safe.x + 24 && x < safe.x + safe.width - 24 && y >= top &&
-            y < top + int(std::min<unsigned>(count, entryCount - first)) * menuRowHeight()) {
+            y < top + int(std::min<unsigned>(count, entryCount() - first)) * menuRowHeight()) {
           focus = first + (y - top) / menuRowHeight();
           activate = true;
         }
       }
-      if (activate && focus != 3 && settingsSecurityLocked()) {
+      if (activate && entry(focus).destination != HomeSettingsMenu::Destination::Sync && settingsSecurityLocked()) {
         auto gate = createSettingsSecurityGate(renderer, mappedInput);
         if (gate)
           startActivityForResult(std::move(gate), [this](const ActivityResult& result) {
@@ -316,11 +311,11 @@ class HomeSettingsActivity final : public Activity {
     const int top = safe.y + menuRowHeight() + 24;
     const unsigned count = rowsPerPage(top, safe.y + safe.height);
     const unsigned first = focus / count * count;
-    for (unsigned row = 0; row < std::min<unsigned>(count, entryCount - first); ++row) {
+    for (unsigned row = 0; row < std::min<unsigned>(count, entryCount() - first); ++row) {
       const unsigned i = first + row;
       renderer.drawRect(safe.x + 24, top + row * menuRowHeight(), safe.width - 48, menuRowHeight(), focus == i ? 3 : 1,
                         true);
-      const char* label = I18N.get(entryLabel(i));
+      const char* label = I18N.get(entry(i).label);
       if constexpr (CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
         char numbered[96]{};
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);

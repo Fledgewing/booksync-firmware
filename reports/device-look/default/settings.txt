@@ -5,12 +5,6 @@ Settings
 3. Device settings
 4. Sync now
 5. Saved changes
-6. Reset BookSync settings
-7. Previous restart
-8. Recovery options
-9. Start with basic settings
-10. Remove this restart report?
-11. Welcome to BookSync
-12. A familiar place for your books
-13. Storage
+6. Storage
+7. Reset BookSync settings
 Back · Select · Previous · Next · BookSync 0.12

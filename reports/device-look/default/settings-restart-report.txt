@@ -1,0 +1,11 @@
+Back
+Settings
+1. Home widgets
+2. Reminders
+3. Device settings
+4. Sync now
+5. Saved changes
+6. Storage
+7. Reset BookSync settings
+8. Previous restart
+Back · Select · Previous · Next · BookSync 0.12

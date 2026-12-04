@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Device-pixel previews and navigation regressions; no mockup comparison."""
 from pathlib import Path
-import os, subprocess, sys, tempfile
+import os, subprocess, sys, tempfile, re
 from PIL import Image
 root=Path(__file__).resolve().parents[2]
 profile=sys.argv[1]
@@ -23,10 +23,26 @@ with tempfile.TemporaryDirectory(prefix='device-look-') as d:
   labels=(out/(scene+'.txt')).read_text()
   assert not ({'Previous', 'Next'} & set(labels.splitlines())) if name=='x4-pro' else True
   if scene=='settings':
-   assert 'Device settings' in labels, labels
-   assert 'Older software may miss changes' not in labels
-   assert labels.splitlines().count('Settings')==1, labels
+   expected=['Home widgets','Reminders','Device settings','Sync now','Saved changes','Storage','Reset BookSync settings']
+   def items(labels):
+    return [re.sub(r'^\d+\. ', '', s) for s in labels.splitlines()
+            if s not in ('Back','Settings') and not s.startswith('Back ·')]
+   assert items(labels)==expected, items(labels)
+  if scene=='home':
+   assert 'Could not load this widget' not in labels, labels
+   assert 'The Orchard Map' in labels, labels
+   if name=='default':
+    assert 'C3 widget data PASS' in run.stdout+run.stderr
+    assert 'Paper Horizons' in labels, labels
   if scene=='device-settings':
    assert 'Screen and display' in labels and 'Button shortcuts' in labels, labels
    assert '…' not in labels, labels
- print(f'{name}: four device-pixel screens, footer capability and menu regressions PASS')
+ # Re-enter with a real Recovery service containing one report. Compare the
+ # complete rendered list, so extra onboarding/dialog titles cannot hide.
+ env['BOOKSYNC_DEVICE_LOOK_REPORT']='1'
+ run=subprocess.run([str(root/'.pio/build'/profile/'program')],cwd=d,env=env,capture_output=True,text=True,timeout=120)
+ (out/'restart-report.log').write_text(run.stdout+run.stderr)
+ assert run.returncode==0, (run.returncode,out/'restart-report.log')
+ report_items=items((out/'settings-restart-report.txt').read_text())
+ assert report_items==expected+['Previous restart'],report_items
+ print(f'{name}: four device-pixel screens, exact normal/report menus and loaded Home data PASS')

@@ -13,19 +13,29 @@ assert 'textDevice ? UI_12' not in font
 s=(root/'src/booksync/system/Bootstrap.cpp').read_text()
 menu=s[s.index('class HomeSettingsActivity final'):s.index('class ShellActivity final')]
 assert 'StrId::STR_SETTINGS_TITLE,' not in menu
-assert 'return labels[actionIndex(i)]' in menu
-# Compile the production index mapping; every retained route must keep its original action.
-a=menu.index('  static unsigned actionIndex(');b=menu.index('\n',a)
-production=menu[a:b].strip().replace('static unsigned','constexpr unsigned')
+# Compile the exact production destinations and labels in both report states.
 with tempfile.TemporaryDirectory() as d:
  p=Path(d)
- expected=[0,1,2,3,4,6,7,8,9,10,11,12,13]
- checks='\n'.join(f'static_assert(actionIndex({i})=={value});' for i,value in enumerate(expected))
- (p/'mapping.cpp').write_text(production+'\n'+checks+'\nint main(){}\n')
- subprocess.run(['c++','-std=c++17',str(p/'mapping.cpp'),'-o',str(p/'mapping')],check=True)
+ labels=['STR_HOME_WIDGETS','STR_REMINDERS','STR_C4_HUB_TITLE','STR_HOME_SYNC_NOW',
+         'STR_SAVED_CHANGES','STR_C4_STORAGE','STR_SAVED_RESET','STR_RECOVERY_CRASH_SUMMARY_TITLE','STR_BACK']
+ (p/'I18nKeys.h').write_text('enum class StrId { '+','.join(labels)+' };\n')
+ pairs=list(zip(('Widgets','Reminders','Device','Sync','SavedChanges','StoragePage','Reset'),labels))
+ checks=[]
+ for report in (False,True):
+  state='true' if report else 'false'
+  expected=pairs+([('Restart','STR_RECOVERY_CRASH_SUMMARY_TITLE')] if report else [])
+  checks.append(f'static_assert(Menu::count({state})=={len(expected)});')
+  for i,(dest,label) in enumerate(expected):
+   checks.append(f'static_assert(Menu::item({i},{state}).destination==Menu::Destination::{dest});')
+   checks.append(f'static_assert(Menu::item({i},{state}).label==StrId::{label});')
+  checks.append(f'static_assert(Menu::item({len(expected)},{state}).destination==Menu::Destination::Back);')
+ (p/'menu.cpp').write_text('#include "booksync/ui/settings/HomeSettingsMenu.h"\nusing Menu=booksync::HomeSettingsMenu;\n'+'\n'.join(checks)+'\nint main(){}\n')
+ subprocess.run(['c++','-std=c++17','-I'+str(p),'-I'+str(root/'src'),str(p/'menu.cpp'),'-o',str(p/'menu')],check=True)
+assert 'homeLibrary().recoveryView().reports' in menu
+assert 'RecoveryScene::FirstRun' not in menu and 'RecoveryScene::News' not in menu
 home=s[s.index('void paintDeviceHome()'):s.index('const char* pageLabel')]
 assert 'tr(STR_HOME_PREV)' not in home and 'tr(STR_HOME_NEXT)' not in home
 assert 'std::min(maximum, 50 + rows * physicalTarget() + 12)' in s
 catalog=(root/'src/booksync/system/CatalogScreen.cpp').read_text()
 assert 'const bool nativeBody = face == UI_10_FONT_ID' in catalog and 'nativeBody ? 256' in catalog
-print('Device sizing/navigation: 44px rows, 12px padding, 8px gap, native font IDs, menu actions and touch hints PASS')
+print('Device sizing/navigation: 44px rows, 12px padding, 8px gap, native font IDs, exact normal/report menus (7/8 destinations) and touch hints PASS')

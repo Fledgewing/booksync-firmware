@@ -6,9 +6,12 @@
 #include "HomeParityScenario.h"
 #include "PanelCapture.h"
 #include "booksync/services/Layout.h"
+#include "booksync/services/LocalLibrary.h"
+#include "booksync/services/Recovery.h"
 #include "booksync/system/Bootstrap.h"
 #include "booksync/system/CatalogScreen.h"
 #include "booksync/system/SettingsControlScreen.h"
+#include "booksync/ui/WidgetHost.h"
 // Small offline visual preview only. No mockup comparison or capture audit.
 namespace deviceLookScenario {
 inline FILE* geometry = nullptr;
@@ -20,8 +23,51 @@ inline void ink(Rect, const char* text, bool) {
 class Fixture final : public booksync::Library {
   booksync::HomePage page{};
   unsigned specimen = 0;
+  booksync::LibraryWindow window{};
+  bookListScenario::Fixture books;
+  continueScenario::Fixture reading;
+  uint64_t sequence = 0;
 
  public:
+  unsigned batches = 0;
+  mutable unsigned reads = 0;
+  booksync::Subscription subscribe() const override { return {window.publication, 1, true}; }
+  void readWindow(booksync::LibraryWindow& out) const override {
+    ++reads;
+    out = window;
+  }
+  bool requestBatch(booksync::WindowBatchRequest batch) override {
+    ++batches;
+    window = {};
+    window.publication = ++sequence;
+    window.windowCount = batch.count;
+    for (uint8_t i = 0; i < batch.count; ++i) {
+      booksync::WindowBatchRequest single{};
+      single.count = 1;
+      single.windows[0] = batch.windows[i];
+      const booksync::LibraryWindow* source;
+      if (batch.windows[i].source == booksync::WindowSource::Continue) {
+        reading.requestBatch(single);
+        source = &reading.data;
+        window.resume = source->resume;
+      } else {
+        // C3 asks for paged rows (Browse may request only one), not a
+        // complete preview projection. Use the same book data via its row port.
+        books.requestWindow(single.windows[0]);
+        source = &books.data;
+      }
+      auto& span = window.windows[i];
+      span = source->windows[0];
+      span.first = window.count;
+      for (unsigned n = 0; n < span.count; ++n) {
+        if (window.count >= booksync::LibraryRows) std::_Exit(4);
+        window.rows[window.count] = source->rows[source->windows[0].first + n];
+        window.fileAvailability[window.count++] = source->fileAvailability[source->windows[0].first + n];
+      }
+    }
+    return true;
+  }
+
   booksync::Capabilities capabilities() const override { return {}; }
   booksync::Snapshot snapshot() const override { return {}; }
   booksync::CommandStatus submit(booksync::Intent) override { return booksync::CommandStatus::Unavailable; }
@@ -81,7 +127,23 @@ inline bool tick() {
     fixture.configure(0);
     booksync::showHomeScene(renderer, mappedInputManager, fixture);
   }
-  if (frame == 40) capture("home");
+  if (frame == 40) {
+#if BOOKSYNC_WIDGET_C3
+    // Exercise the shipping C3 loader, including its publication/row budget.
+    // This is not a direct paint-only fixture: it must issue and load a batch.
+    static booksync::WidgetHost host(fixture);
+    host.enter(0);
+    host.pollWidgets();
+    if (!host.page().textOnly || host.page().count != 3 || !fixture.batches || !fixture.reads) std::_Exit(5);
+    for (unsigned i = 0; i < host.page().count; ++i) {
+      const auto view = host.view(i);
+      if (view.viewState != booksync::WidgetState::Known || !view.rows || !view.count || !view.rows[0].title[0])
+        std::_Exit(6);
+    }
+    LOG_INF("BSD", "C3 widget data PASS: Continue, Shelf, Browse loaded through WidgetHost");
+#endif
+    if (!std::getenv("BOOKSYNC_DEVICE_LOOK_REPORT")) capture("home");
+  }
   if (frame == 45) {
 #if BOOKSYNC_WIDGET_C3
     catalog.configureScene(0);
@@ -91,9 +153,27 @@ inline bool tick() {
     booksync::showHomeScene(renderer, mappedInputManager, fixture);
 #endif
   }
-  if (frame == 85) capture("library");
-  if (frame == 90) booksync::showHomeSettings(renderer, mappedInputManager);
-  if (frame == 130) capture("settings");
+  if (frame == 85 && !std::getenv("BOOKSYNC_DEVICE_LOOK_REPORT")) capture("library");
+  if (frame == 90) {
+    // Bind the real recovery service with an in-memory ledger, so the menu
+    // exercises the same published report count as normal firmware.
+    static booksync::Recovery recovery({nullptr, [](void*, booksync::RecoveryLedger& ledger) {
+                                          ledger = {};
+                                          ledger.welcomed = true;
+                                          if (std::getenv("BOOKSYNC_DEVICE_LOOK_REPORT")) ledger.reports[0].id = 1;
+                                          return true;
+                                        }});
+    if (!recovery.boot(false, 1, 0, true, false)) std::_Exit(7);
+    booksync::bindRecovery(&recovery);
+    booksync::showHomeSettings(renderer, mappedInputManager);
+  }
+  if (frame == 130) {
+    capture(std::getenv("BOOKSYNC_DEVICE_LOOK_REPORT") ? "settings-restart-report" : "settings");
+    if (std::getenv("BOOKSYNC_DEVICE_LOOK_REPORT")) {
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
+  }
   if (frame == 135) booksync::showDeviceSettings(renderer, mappedInputManager);
   if (frame == 175) {
     capture("device-settings");
