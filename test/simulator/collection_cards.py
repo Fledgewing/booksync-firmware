@@ -26,6 +26,10 @@ def check_caption(directory, profile):
         return
     for state in ('known', 'stale'):
         panel = read_panel(directory / ('lists-main-' + state + '.pgm'))
+        # Approved 224px tile: caption cell ends at x=224; native ink ends at x=222.
+        width, _, pixels = panel
+        assert max(x for y in range(151, 168) for x in range(166, 228)
+                   if pixels[y * width + x] < 128) == 222, profile + '/' + state + ': caption right edge'
         actual = ink_shape(panel, (166, 151, 228, 168))
         assert actual == expected, profile + '/' + state + ': books caption must match the complete unclipped glyphs'
 

@@ -12,7 +12,8 @@ def check_known_pixels(path, classic):
     def white(x, y): return pixels[y * 480 + x] > 128
     assert all(white(x, 64) for x in range(16,464)), 'header ink must clear the external focus outline'
     if classic:
-        assert sum(not white(x,65) for x in range(30,450)) >= 400, 'Classic hero must have the approved external focus outline'
+        for y in (65, 66):
+            assert sum(not white(x,y) for x in range(30,450)) >= 400, 'Classic hero must have the approved two-pixel external focus outline'
     assert all(white(x, y) for y in (195, 201) for x in range(156, 404)), 'approved seven-pixel progress bar'
     ink = [x for y in range(227, 257) for x in range(170, 250) if not white(x, y)]
     assert ink and abs((min(ink) + max(ink)) / 2 - 210) <= 2, 'Resume label must be centered'

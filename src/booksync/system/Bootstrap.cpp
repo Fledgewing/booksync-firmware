@@ -2082,9 +2082,9 @@ class ShellActivity final : public Activity {
         scale = 192;
       if (command.label == widgets::Label::ReadingHistory) scale = 144;
       if (command.label == widgets::Label::ListBooksCaption) {
-        // Per-glyph scaled advances round separately from whole-string measurement.
-        // Leave ink room inside the caption's clip rather than cutting its final glyph.
-        paintWidgetText(x, y, b.w, b.h, value, black, font, scale, command.bold, rightAligned, 4);
+        // The native semibold face fits without the legacy scaled-glyph reserve.
+        // Keep the complete caption at the specimen's right edge.
+        paintWidgetText(x, y, b.w, b.h, value, black, font, scale, command.bold, rightAligned);
       } else if (command.label == widgets::Label::AuthorsLink || command.label == widgets::Label::SeriesLink ||
                  command.label == widgets::Label::CollectionsLink || command.label == widgets::Label::Resume) {
         const int measured = renderer.getTextWidth(font, value, EpdFontFamily::BOLD) * scale / 256;

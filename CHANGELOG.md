@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- Keep native Lists captions at their approved right edge and verify complete caption ink and Classic Home header clearance against the native font and focus geometry.
+
 - Recover firmware update headroom by storing native Inter UI glyph metrics losslessly, preserving every glyph and rendered pixel.
 
 - BookSync outlined and filled action labels share the heavier ink weight on every profile; compact pills, keyboard labels and plain Back actions retain readable label stems.
