@@ -17394,7 +17394,7 @@
     "web": "scripts/build_web.py"
   },
   "pinned": {
-    "freeink-sdk": "1c141ba2ee0af5a667dd2c4d560019f26098c60c",
+    "freeink-sdk": "1bcdf48d765ddfaabd4c512da7dc00defe27e645",
     "freeink-sdk-inputs": [
       ".gitattributes",
       ".github/FUNDING.yml",
