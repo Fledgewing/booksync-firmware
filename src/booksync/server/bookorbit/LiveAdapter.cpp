@@ -91,6 +91,40 @@ AuthError LiveAdapter::removeLogin(LoginKind kind, uint32_t owner) {
   }
   return owner ? AuthError::Stale : AuthError::None;
 }
+ConnectionHealth LiveAdapter::connectionHealth(uint32_t owner) {
+  const HttpLogin* configured = nullptr;
+  for (const auto& login : logins_)
+    if (login && owner && login->owner == owner) configured = login.get();
+  if (!configured) return ConnectionHealth::Skipped;
+  // Public existing /api/v1/health route. DeviceHttp omits credential headers.
+  const int opened = http_.openHealth(*configured);
+  const int status = http_.responseStatus() ? http_.responseStatus() : opened;
+  bool captive = http_.hostnameMismatch() || http_.htmlResponse() ||
+                 (status == 301 || status == 302 || status == 303 || status == 307 || status == 308);
+  // A portal may label HTML as text/plain. Inspect a bounded prefix, skipping
+  // whitespace across chunks; never retain or log its contents or redirect URL.
+  char prefix[96], head[16];
+  unsigned used = 0;
+  bool first = true;
+  while (opened > 0 && !captive && used < sizeof(head)) {
+    const int count = http_.read(prefix, sizeof(prefix));
+    if (count <= 0) break;
+    unsigned i = 0;
+    if (first && count >= 3 && uint8_t(prefix[0]) == 0xef && uint8_t(prefix[1]) == 0xbb && uint8_t(prefix[2]) == 0xbf)
+      i = 3;
+    first = false;
+    for (; i < unsigned(count) && used < sizeof(head); ++i) {
+      char c = prefix[i];
+      if (!used && (c == ' ' || c == '\r' || c == '\n' || c == '\t')) continue;
+      head[used++] = c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
+    }
+  }
+  const std::string_view start(head, used);
+  captive |= start.substr(0, 5) == "<html" || start.substr(0, 5) == "<head" || start.substr(0, 5) == "<body" ||
+             start.substr(0, 14) == "<!doctype html";
+  http_.release();
+  return captive ? ConnectionHealth::Captive : opened > 0 ? ConnectionHealth::NoPortal : ConnectionHealth::Unavailable;
+}
 bool LiveAdapter::selectSyncSession(uint32_t owner) {
   if (cursor_) cursor_->catalog.cancel();
   selected_ = nullptr;

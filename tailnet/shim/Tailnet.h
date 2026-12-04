@@ -44,6 +44,8 @@ uint32_t tailnet_generation(void);
 // it stopped; on starts it whenever WiFi is up.
 bool tailnet_enabled(void);
 void tailnet_set_enabled(bool enabled);
+// Fallible service seam; retained import/persistence helpers remain unchanged.
+bool tailnet_set_enabled_checked(bool enabled);
 
 // True once this reader has connected to a tailnet, until tailnet_logout().
 bool tailnet_joined(void);
@@ -55,6 +57,8 @@ void tailnet_logout(void);
 // Block until the tailnet is connected, while it is starting or reconnecting.
 // Returns false at once when it is off, failed or waiting for a login.
 bool tailnet_wait_connected(uint32_t timeout_ms);
+// Read-only UI status; no render or network work on the main thread.
+bool tailnet_session_connecting(void);
 // The same, logging "<what> waiting for Tailscale (up to N ms)" and the outcome.
 // Never waits on MicroLink's own tasks, lwIP's or the Tailscale worker.
 bool tailnet_wait_connected_for(const char* what, uint32_t timeout_ms);
@@ -64,7 +68,7 @@ bool tailnet_wait_connected_for(const char* what, uint32_t timeout_ms);
 // priority peer (remembered in NVS) and restarts MicroLink so it is added
 // (with one-shot control, the C3 build: runs a control session for a fresh
 // map instead, and runs one more if the peer's tunnel does not come up).
-// Tried once per peer per WiFi session. Blocks up to about 2 x timeout_ms.
+// Tried once per peer per WiFi session. Shares one 30-second window from MicroLink start.
 bool tailnet_ensure_peer(uint32_t ip, uint32_t timeout_ms);
 
 // Diagnostics for the Tailscale screen.
@@ -88,8 +92,9 @@ void tailnet_get_diag(tailnet_diag_t* out);
 typedef enum { TAILNET_RELAY_AUTO = 0, TAILNET_RELAY_MATCH_SERVER = 1, TAILNET_RELAY_FIXED = 2 } tailnet_relay_mode_t;
 tailnet_relay_mode_t tailnet_relay_mode(void);
 uint16_t tailnet_relay_fixed_region(void);
-void tailnet_set_relay(tailnet_relay_mode_t mode, uint16_t region);
-// Regions from the last relay map (empty until first connected); codes like "sea".
+bool tailnet_set_relay(tailnet_relay_mode_t mode, uint16_t region);
+// Durable public regions from the last stopped relay map (empty until first
+// connected); codes like "sea". Read only while the service is idle.
 int tailnet_relay_regions(uint16_t* ids, char (*codes)[8], int max);
 // Region code for an id ("" if unknown); our current home region code.
 void tailnet_relay_code(uint16_t id, char* out, size_t len);

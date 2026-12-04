@@ -49,6 +49,7 @@
 #include "SilentRestart.h"
 #include "StatusBarSettingsActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "booksync/system/ConnectionsScreen.h"
 #include "activities/reader/GlobalReadingStats.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
@@ -1589,18 +1590,10 @@ void SettingsActivity::toggleCurrentSetting() {
 
         break;
       case SettingAction::Network:
-        startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput, false),
-                               [](const ActivityResult&) {
-                                 SETTINGS.saveToFile();
-                                 // Settings only manages credentials; no parent needs the connection.
-                                 // Cancelled selections already stop WiFi in the picker.
-                                 if (WiFi.getMode() == WIFI_MODE_NULL) return;
-                                 WiFi.disconnect(false);
-                                 delay(30);
-                                 if (!WiFi.mode(WIFI_OFF)) {
-                                   LOG_ERR("SET", "Failed to stop WiFi after network settings");
-                                 }
-                               });
+        booksync::showConnections(renderer, mappedInput);
+        break;
+      case SettingAction::PrivateConnection:
+        booksync::showConnections(renderer, mappedInput, true);
         break;
       case SettingAction::BackupStats:
         startActivityForResult(std::make_unique<BackupStatsActivity>(renderer, mappedInput), resultHandler);

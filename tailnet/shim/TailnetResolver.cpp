@@ -34,7 +34,7 @@
 #include "Tailnet.h"
 
 namespace {
-constexpr uint32_t WAIT_MS = 20000;
+constexpr uint32_t WAIT_MS = 30000;
 
 // Names worth waiting for: single-label names ("peer") and MagicDNS names
 // ("peer.<tail>.ts.net"). Public names (api.github.com, and MicroLink's
@@ -62,8 +62,7 @@ extern "C" int __wrap_lwip_getaddrinfo(const char* nodename, const char* servnam
   // No TCP/IP stack yet (Wi-Fi never started this boot): the real lookup would assert on the core
   // lock (TailnetLwipLock.c). It fails like a lookup with Wi-Fi down.
   if (!tailnet_lwip_started()) {
-    tailnet_log_emit("W (%lu) tailnet: lookup of %.48s refused: the network is not started\n",
-                     (unsigned long)esp_log_timestamp(), nodename ? nodename : "(null)");
+    tailnet_log_emit("tailnet: network operation\n");
     return EAI_FAIL;
   }
   const bool v4_ok = !hints || hints->ai_family == AF_UNSPEC || hints->ai_family == AF_INET;
@@ -72,10 +71,8 @@ extern "C" int __wrap_lwip_getaddrinfo(const char* nodename, const char* servnam
   if (nodename && v4_ok && !numeric_only && !ip4addr_aton(nodename, &probe)) {
     uint32_t ip = tailnet_resolve(nodename);
     if (!ip && mayBeTailnetName(nodename)) {
-      tailnet_start_on_demand(nodename);  // lite builds: a boot that starts Tailscale only when needed
-      char what[64];
-      snprintf(what, sizeof(what), "resolve %.48s", nodename);
-      if (tailnet_wait_connected_for(what, WAIT_MS)) ip = tailnet_resolve(nodename);
+      tailnet_start_on_demand("name resolution");  // lite builds: a boot that starts Tailscale only when needed
+      if (tailnet_wait_connected_for("name resolution", WAIT_MS)) ip = tailnet_resolve(nodename);
     }
     if (ip) {
       char lit[16];
@@ -113,13 +110,10 @@ extern "C" int __wrap_lwip_connect(int s, const struct sockaddr* name, socklen_t
   if (name && name->sa_family == AF_INET && namelen >= sizeof(struct sockaddr_in) && tailnet_enabled()) {
     const auto* sin = reinterpret_cast<const struct sockaddr_in*>(name);
     const uint32_t ip = lwip_ntohl(sin->sin_addr.s_addr);
-    const unsigned port = lwip_ntohs(sin->sin_port);
     // Every outgoing connection is logged for Settings > Tailscale >
     // Diagnostics: it shows whether a server name resolved to its tailnet
     // address at all.
-    tailnet_log_emit("W (%lu) tailnet: connect %u.%u.%u.%u:%u%s\n",
-                  (unsigned long)esp_log_timestamp(), (unsigned)(ip >> 24) & 0xff, (unsigned)(ip >> 16) & 0xff,
-                  (unsigned)(ip >> 8) & 0xff, (unsigned)ip & 0xff, port, isTailnetAddr(ip) ? " (tailnet)" : "");
+    tailnet_log_emit("tailnet: network operation\n");
     if (isTailnetAddr(ip) && !tailnet_ensure_peer(ip, WAIT_MS)) {
       // Connected but not a peer (MicroLink would drop the packets), or
       // Tailscale is not up in this boot (the packets would go out over WiFi

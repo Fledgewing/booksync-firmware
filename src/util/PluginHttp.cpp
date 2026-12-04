@@ -180,7 +180,7 @@ bool saveTokenToFile(const std::string& file, const std::string& path, const std
   const bool written = f.write(out.data(), out.size()) == out.size();
   const bool closed = f.close();
   if (!written || !closed || !FilePublication::publish(partial.c_str(), file.c_str())) {
-    LOG_ERR("PHTP", "Token write failed: %s", file.c_str());
+    LOG_ERR("PHTP", "Token write failed");
     Storage.remove(partial.c_str());
     return false;
   }

@@ -7,6 +7,7 @@
 #include "BatteryWorker.h"
 #include "Clock.h"
 #include "DeviceBridge.h"
+#include "Connections.h"
 #include "DustWorker.h"
 #include "LayoutGeometry.h"
 #include "LocalLibrary.h"
@@ -111,6 +112,7 @@ static_assert(sizeof(LocalState) <= 30 * 1024);
 // buffers out of the reader lifetime. HAL owns its bounded directory-handle allocations.
 std::unique_ptr<LocalState> local;
 SleepView currentSleep{};
+Connections* connections = nullptr;
 DeviceBridge* devices = nullptr;
 bool deviceWanted = false;
 DustCapture* (*dustSource)() = nullptr;
@@ -222,6 +224,27 @@ void publishBuddy(LocalState& state) {
 }
 class OfflineLibrary final : public Library {
  public:
+  uint64_t connectionsRevision() const override { return connections ? connections->revision() : 0; }
+  uint64_t openConnections(bool privateConnection) override {
+    return connections ? connections->open(privateConnection) : 0;
+  }
+  void readConnections(ConnectionView& out) const override {
+    if (connections)
+      connections->read(out);
+    else
+      out.clear();
+  }
+  CommandStatus connectionCommand(ConnectionCommand command, ConnectionEntry& entry) override {
+    if (connections) return connections->submit(command, entry);
+    entry.clear();
+    return CommandStatus::Unavailable;
+  }
+  void retireConnections(uint64_t epoch) override {
+    if (connections) connections->retire(epoch);
+  }
+  void connectionsPainted(uint64_t epoch, uint64_t revision) override {
+    if (connections) connections->painted(epoch, revision);
+  }
   bool available = false;
   bool openRequested = false;
   BookRow lastBook{};
@@ -258,6 +281,9 @@ class OfflineLibrary final : public Library {
     support.sleep = reminders && reminders->sleepAvailable();
     support.clockKnown = currentClock.known();
     return {true, true, false, support};
+  }
+  SyncStatus syncStatus() const override {
+    return syncPorts.status ? syncPorts.status(syncPorts.context) : SyncStatus::Idle;
   }
   SyncWidget syncWidget() const override { return local ? local->sync : SyncWidget{}; }
   void readTimeWidgets(TimeWidgetBatch& out) const override { out = local ? local->time : TimeWidgetBatch{}; }
@@ -879,6 +905,7 @@ void bindDustSource(DustCapture* (*source)(), void (*changed)()) {
   dustSource = source;
   dustChanged = changed;
 }
+void bindConnections(Connections* service) { connections = service; }
 void bindDeviceBridge(DeviceBridge* bridge) {
   devices = bridge;
   deviceWanted = false;

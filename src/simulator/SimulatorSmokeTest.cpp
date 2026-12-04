@@ -130,7 +130,11 @@
 #include <memory>
 #include <vector>
 
+#include "../../test/simulator/HomeMenuScenario.h"
+#include "../../test/simulator/ConnectionsScenario.h"
+#include "../../test/simulator/ConnectionsNavigationScenario.h"
 #include "../../test/simulator/ReminderUiScenario.h"
+#include "../../test/simulator/WifiServiceLeaseScenario.h"
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -12220,6 +12224,10 @@ SimulatorSmokeTest smokeTest;
 }  // namespace
 
 void runSimulatorSmokeTestTick() {
+  if (connectionsNavigationScenario::tick()) return;
+  if (connectionsScenario::tick()) return;
+  if (WifiServiceLeaseScenario::tick()) return;
+  if (homeMenuScenario::tick()) return;
   if (compactViewportScenario::tick()) return;
   if (batteryWidgetScenario::tick()) return;
   if (yearAgoWidgetScenario::tick()) return;

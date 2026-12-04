@@ -51,6 +51,7 @@ enum class SettingAction {
   SystemReadingStats,
   SystemGlobalStats,
   Network,
+  PrivateConnection,
   BackupStats,
   ResetGlobalStats,
   ClearCache,
@@ -237,6 +238,7 @@ inline bool settingShowsNavigationCaret(const SettingInfo& setting) {
 
 class SettingsActivity final : public Activity {
 #ifdef SIMULATOR
+  friend struct WifiServiceLeaseScenario;
   friend struct ScreenCalibrationSmokeTest;
   friend struct ReaderDrawerLayoutSmokeTest;
 #endif

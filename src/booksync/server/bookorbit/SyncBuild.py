@@ -21,6 +21,16 @@ if phase == 'compile':
             '/lib/KOReaderSync/ChapterTextAnchor.cpp'))
         if private or storage or native:
             return sync_flags
+        # The restored C3 configuration entry makes native Settings and its
+        # template-heavy control factories reachable. Optimize foreground activity
+        # and theme/component code together with BookSync; reader, HAL/SDK and strict frame-gated
+        # product objects retain their existing policies. These files have no
+        # ISR/IRAM entry points.
+        configuration = (('/src/activities/' in path and '/reader/' not in path) or
+                         '/src/components/' in path) or any(path.endswith(name) for name in (
+            '/src/activities/ActivityManager.cpp', '/src/SettingsList.cpp', '/src/CrossPointSettings.cpp'))
+        if c3_flags and configuration:
+            return sync_flags
         # C3 must retain the same app-slot reserve with the complete live graph.
         # Optimize BookSync's application graph together; native CrossInk reader
         # and SDK objects remain outside LTO. Preserve every pure
@@ -29,6 +39,7 @@ if phase == 'compile':
         # separately checked final-link 512-byte gate above.
         preserved = (
             'PersonalReading.cpp', 'ReadingStats.cpp', 'BookList.cpp',
+            'Connections.cpp', 'ConnectionsRuntime.cpp', 'ConnectionsScreen.cpp',
             'SeriesPlan.cpp', 'SeriesQueue.cpp', 'SeriesQueueStore.cpp',
             'SeriesFlow.cpp', 'Series.cpp', 'ChapterCapture.cpp',
             'LookupPool.cpp', 'LookupHistorySource.cpp',

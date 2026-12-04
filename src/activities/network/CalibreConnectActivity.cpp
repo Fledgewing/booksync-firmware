@@ -88,7 +88,7 @@ void CalibreConnectActivity::startWebServer() {
   MDNS.end();
   if (MDNS.begin(HOSTNAME)) {
     // mDNS is optional for the Calibre plugin but still helpful for users.
-    LOG_DBG("CAL", "mDNS started: http://%s.local/", HOSTNAME);
+    LOG_DBG("CAL", "mDNS started: http://");
   }
 
   webServer.reset(new CrossPointWebServer());

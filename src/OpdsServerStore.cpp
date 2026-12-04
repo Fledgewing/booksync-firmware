@@ -104,7 +104,7 @@ bool OpdsServerStore::fromJson(JsonVariantConst doc) {
       if (!server.password.empty()) needsResave = true;
     }
     if (status == obfuscation::DecodeStatus::INVALID && server.password.empty()) {
-      LOG_ERR("OPS", "Ignoring unreadable password for OPDS server: %s", server.name.c_str());
+      LOG_ERR("OPS", "Ignoring unreadable OPDS credentials");
     }
     servers.push_back(std::move(server));
   }

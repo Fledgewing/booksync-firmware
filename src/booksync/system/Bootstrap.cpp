@@ -116,14 +116,16 @@ void publishRetainedAccountView() {
 std::atomic<bool> identityAdmitted{false}, upgradeAdmitted{false};
 bool noticePending = false, recoveryRequired = false, priorReaderState = false;
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS || CROSSINK_APP_CAP_REMINDERS
-// The bounded BookSync Settings entry owns only approved available actions.
-// Do not route through the retired native Settings registry/action graph.
+// Home actions use the Library interface; device configuration keeps its native Settings route.
 class HomeSettingsActivity;
 #ifdef SIMULATOR
 HomeSettingsActivity* homeSettingsScene = nullptr;
 #endif
 class HomeSettingsActivity final : public Activity {
+  static constexpr uint8_t rowCount = 4;
   uint8_t focus = 0;
+  SyncStatus sync = SyncStatus::Idle;
+  bool syncUnavailable = false, wasReading = true;
   const bool returnEditor;
   void leaveSettings() {
     if (returnEditor)
@@ -134,28 +136,41 @@ class HomeSettingsActivity final : public Activity {
 
  public:
   HomeSettingsActivity(GfxRenderer& renderer, MappedInputManager& input, bool returnEditor = false)
-      : Activity("Settings", renderer, input), returnEditor(returnEditor) {}
+      : Activity("Home menu", renderer, input), returnEditor(returnEditor) {}
   void selectRemindersEntry() { showReminderSettings(renderer, mappedInput); }
   void onEnter() override {
     Activity::onEnter();
 #ifdef SIMULATOR
     homeSettingsScene = this;
 #endif
+    // X3 replaces Home, whose exit retires network admission. This menu is
+    // also a non-reading foreground and must admit its Library sync intent.
+    wasReading = networkAdmission().isReading();
+    setNetworkReading(!installNetworkMemory());
     requestUpdate();
   }
   void onExit() override {
 #ifdef SIMULATOR
     if (homeSettingsScene == this) homeSettingsScene = nullptr;
 #endif
+    setNetworkReading(wasReading);
     Activity::onExit();
   }
   void loop() override {
+    if (!networkDisplayReady()) return;
+    const auto current = homeLibrary().syncStatus();
+    if (sync != current) {
+      sync = current;
+      requestUpdate();
+    }
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       leaveSettings();
     } else {
-      if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down)) ||
-          mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) {
-        focus ^= 1;
+      if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down))) {
+        focus = (focus + 1) % rowCount;
+        requestUpdate();
+      } else if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Up))) {
+        focus = (focus + rowCount - 1) % rowCount;
         requestUpdate();
       }
       int x = 0, y = 0;
@@ -168,13 +183,25 @@ class HomeSettingsActivity final : public Activity {
           leaveSettings();
           return;
         }
-        if (x >= safe.x + 24 && x < safe.x + safe.width - 24 && y >= top && y < top + 112) {
+        if (x >= safe.x + 24 && x < safe.x + safe.width - 24 && y >= top && y < top + rowCount * 56) {
           focus = (y - top) / 56;
           activate = true;
         }
       }
       if (activate) {
-        if (focus == 1)
+        if (focus == 3) {
+          // A child Home editor can retire admission before returning here.
+          setNetworkReading(!installNetworkMemory());
+          // A repeated press while this request is pending does not queue more work.
+          if (sync != SyncStatus::Waiting && sync != SyncStatus::Running)
+            syncUnavailable = homeLibrary().submit(Intent::Sync) != CommandStatus::Accepted;
+          sync = homeLibrary().syncStatus();
+          // C3 lends its sole framebuffer to the network phase. Paint the
+          // starting message before next main-loop admission can park it.
+          activityManager.requestUpdateAndWait();
+        } else if (focus == 2) {
+          activityManager.goToSettings();
+        } else if (focus == 1)
           selectRemindersEntry();
         else if (returnEditor) {
           setResult(OptionSelectionResult{0});
@@ -188,7 +215,7 @@ class HomeSettingsActivity final : public Activity {
   }
   bool allowsReminderOverlay() const override { return true; }
   void render(RenderLock&&) override {
-    // Static navigation only: no Library reads, work, scans or native settings.
+    // Paint uses only menu-local values; Library intent/polling stays in loop().
     renderer.clearScreen();
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
     const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
@@ -196,9 +223,12 @@ class HomeSettingsActivity final : public Activity {
     renderer.drawText(UI_10_FONT_ID, safe.x + 12, safe.y + 8, tr(STR_BACK));
     renderer.drawText(BITTER_14_FONT_ID, header.x + 12, header.y + 32, tr(STR_SETTINGS_TITLE));
     const int top = header.y + header.height + line + 32;
-    for (unsigned i = 0; i < 2; ++i) {
+    for (unsigned i = 0; i < rowCount; ++i) {
       renderer.drawRect(safe.x + 24, top + i * 56, safe.width - 48, line + 18, focus == i ? 3 : 1);
-      const char* label = i ? tr(STR_REMINDERS) : tr(STR_HOME_WIDGETS);
+      const char* label = i == 0   ? tr(STR_HOME_WIDGETS)
+                          : i == 1 ? tr(STR_REMINDERS)
+                          : i == 2 ? tr(STR_SETTINGS_TITLE)
+                                   : tr(STR_HOME_SYNC_NOW);
       if constexpr (CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
         char numbered[96]{};
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
@@ -206,6 +236,13 @@ class HomeSettingsActivity final : public Activity {
       } else
         renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + i * 56 + 8, label);
     }
+    const char* message = syncUnavailable                ? tr(STR_HOME_SYNC_SETUP)
+                          : sync == SyncStatus::Waiting  ? tr(STR_HOME_SYNC_WAITING)
+                          : sync == SyncStatus::Running  ? tr(STR_HOME_SYNC_RUNNING)
+                          : sync == SyncStatus::Complete ? tr(STR_HOME_SYNC_COMPLETE)
+                          : sync == SyncStatus::Failed   ? tr(STR_SYNC_FAILED_MSG)
+                                                         : "";
+    renderer.drawText(UI_10_FONT_ID, safe.x + 24, top + rowCount * 56 + 8, message);
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_HOME_PREV), tr(STR_HOME_NEXT));
 #if !CROSSINK_APP_CAP_TOUCH
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

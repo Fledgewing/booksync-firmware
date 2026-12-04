@@ -125,13 +125,13 @@ bool openRecoverableStatsFile(const std::string& path, FsFile& f, const uint8_t 
     }
 
     if (Storage.rename(recoveryPath.c_str(), local.c_str())) {
-      LOG_INF("STATS", "Recovered interrupted stats save: %s", path.c_str());
+      LOG_INF("STATS", "Recovered interrupted stats save");
       const std::string restoredPath = two_slot::preferredPath("STATS", local, statsSizeForVersion(version), true);
       if (Storage.openFileForRead("STATS", restoredPath, f)) return true;
     }
 
     if (Storage.openFileForRead("STATS", recoveryPath, f)) {
-      LOG_ERR("STATS", "Could not restore %s; reading recovery file directly", path.c_str());
+      LOG_ERR("STATS", "Could not restore");
       return true;
     }
   }
@@ -148,14 +148,14 @@ bool openStatsFileForRead(const std::string& cachePath, FsFile& f) {
   for (uint8_t version = STATS_FILE_VERSION - 1; version >= OLDEST_VERSIONED_STATS_FILE_VERSION; --version) {
     const std::string previousName = statsFileNameForVersion(version);
     if (openRecoverableStatsFile(cachePath + "/" + previousName, f, version)) {
-      LOG_DBG("STATS", "Migrating %s to %s", previousName.c_str(), currentName.c_str());
+      LOG_DBG("STATS", "Migrating");
       return true;
     }
   }
 
   const std::string legacy = StatsStorage::localPath(cachePath + "/" + LEGACY_STATS_FILE_NAME);
   if (!legacy.empty() && Storage.openFileForRead("STATS", legacy, f)) {
-    LOG_DBG("STATS", "Migrating legacy %s to %s", LEGACY_STATS_FILE_NAME, currentName.c_str());
+    LOG_DBG("STATS", "Migrating legacy");
     return true;
   }
 
@@ -454,7 +454,7 @@ bool BookReadingStats::remove(const std::string& cachePath) {
   // until every fallback is gone prevents an interrupted reset from reviving
   // older stats on the next load.
   if (Storage.exists(legacyStatsPath.c_str()) && !Storage.remove(legacyStatsPath.c_str())) {
-    LOG_ERR("STATS", "Could not delete %s", LEGACY_STATS_FILE_NAME);
+    LOG_ERR("STATS", "Could not delete");
     ok = false;
   }
   for (uint8_t version = OLDEST_VERSIONED_STATS_FILE_VERSION; version < STATS_FILE_VERSION; ++version) {
@@ -464,7 +464,7 @@ bool BookReadingStats::remove(const std::string& cachePath) {
     for (const char* suffix : {".tmp", ".bak", ""}) {
       const std::string path = previousPath + suffix;
       if (Storage.exists(path.c_str()) && !Storage.remove(path.c_str())) {
-        LOG_ERR("STATS", "Could not delete %s", path.c_str());
+        LOG_ERR("STATS", "Could not delete");
         ok = false;
       }
     }
@@ -473,7 +473,7 @@ bool BookReadingStats::remove(const std::string& cachePath) {
   const std::string older = newest == statsPath ? statsPath + ".bak" : statsPath;
   for (const auto& path : {statsPath + ".tmp", older}) {
     if (Storage.exists(path.c_str()) && !Storage.remove(path.c_str())) {
-      LOG_ERR("STATS", "Could not delete %s", path.c_str());
+      LOG_ERR("STATS", "Could not delete");
       ok = false;
     }
   }

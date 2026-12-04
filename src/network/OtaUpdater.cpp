@@ -351,7 +351,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
 
   LOG_DBG("OTA", "Found update: tag=%s size=%zu sha256=%s", latestVersion.c_str(), otaSize,
           otaSha256.empty() ? "missing" : "present");
-  LOG_DBG("OTA", "Firmware URL: %s", otaUrl.c_str());
+  LOG_DBG("OTA", "Firmware URL");
   return OK;
 }
 
@@ -434,8 +434,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
   // manifest supplied a digest that pins the firmware bytes. Older HTTPS
   // releases without a digest retain the verified esp_http_client path.
   if (hasManifestSha256) downloadOptions.transport = HttpDownloader::Transport::WOLFSSL;
-  LOG_INF("OTA", "Staging firmware download: url=%s heap=%u maxAlloc=%u", otaUrl.c_str(), ESP.getFreeHeap(),
-          ESP.getMaxAllocHeap());
+  LOG_INF("OTA", "Staging firmware download: url");
   const auto transferResult = HttpDownloader::downloadToFile(
       otaUrl, OTA_STAGE_PATH,
       [&](const size_t downloaded, const size_t total) {

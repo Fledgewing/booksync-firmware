@@ -2,14 +2,37 @@
 
 ### Added
 
+- Simulator navigation coverage verifies Home → Settings → Wi-Fi and Private connection on all three BookSync profiles.
+
+- BookSync Settings offers Wi-Fi, private-network pairing and relay-region screens with keyboard entry, explicit credential saving, manual approval checks and safe Back/cancel behavior.
+
+- BookSync Connections has a bounded service contract for Wi-Fi, private pairing and relay choices; retired screens reject late commands and results.
+
 - BookSync sync checks verified local EPUB copies for same-edition updates while reading is closed. Replacement keeps native progress, bookmarks, highlights and settings at the original path, with offline rollback recovery after interruption.
 - BookSync Library sync runs on its network worker after choosing the service and saving credentials, with Wi-Fi, manual Sync and bounded periodic triggers. It retains the saved catalog offline and scopes new native statistics, annotations and state to their original account. Remote positions are retained pending reader integration; finish delivery remains disabled pending its native intent and apply ports.
 
 ### Changed
 
+- SD language installation shares repeated translation-key prefixes in firmware while preserving existing language files and cached translations.
+
 - BookSync Home builds a profile-specific widget registry: X3 retains Continue reading, Book list and Browse within the unchanged firmware reserve; X4 keeps the approved compact widget set. The Home editor offers only built widgets.
 
+### Security
+
+- Tailscale approval links, keys and raw control-plane payloads are excluded from serial and retained diagnostic logs. Earlier retained log contents are discarded.
+
 ### Fixed
+- Tailscale connection waits share a 30-second startup window and cancel without dropping the transport hold. Network logs omit private endpoint and identity details.
+
+
+- Connections keyboard labels use the shared heavier key-label ink.
+
+- Private pairing retains its large, unobscured low-error-correction QR, with a readable sign-in caption below the tile and clear of Check.
+
+- Saved Wi-Fi joins allow the same 15-second association window as manual joins.
+
+- On PSRAM-equipped readers, Tailscale software packets and socket receive buffers preserve the internal RAM needed by Wi-Fi during Library refresh.
+- Recover firmware update headroom by storing native Inter UI glyph metrics losslessly, preserving every glyph and rendered pixel.
 
 - Align Recommended book titles to the same approved column on Classic and Pro.
 - Touch BookSync screens hide physical-button footer hints; button devices retain them.
@@ -30,13 +53,35 @@
 
 - BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
 
+- Pairing uses a full-size sign-in QR panel with readable labeling and no tiny raw URL.
+
+- BookSync Connections follows the shared body-weight role when measuring and drawing the name-entry instruction.
+
 - BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
 
 - BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
 
+- BookSync Connections shows readable relay-region names and keeps pairing actions beside a compact, scannable approval QR.
+
+- BookSync Connections shows readable relay-region names and keeps scannable pairing codes and links within the intended action spacing.
+
+- BookSync Connections aligns keyboard footer labels and button-keyboard focus rings with the mockup.
+
+- BookSync Connections uses the shared typography flow for consistent caption, title, body and control spacing.
+
 - Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
 
 - BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+- BookSync Connections focuses Turn on and Done on private-connection status screens and keeps X3 primary actions marked while navigating network and relay lists.
+
+- BookSync Connections restores inline Classic/X3 keyboard grids, places approval status above phone sign-in, and uses the approved X3 network recovery messages.
+
+- BookSync Connections keeps the sign-in QR while approval is pending on all readers and restores the Pro touch keyboard’s square dock, delete and confirm keys.
+
+- BookSync Connections detects captive portals through the configured Library server without third-party probes.
+
+- User-started Wi-Fi selection, clock sync, downloads and file transfers hold typed network service leases across nested screens. Foreground C3 Wi-Fi retains the display with small radio buffers; reading still refuses networking.
+- BookSync Home offers full device Settings and Sync now on X4 Pro, X4 Classic and X3, with visible sync progress and results.
 
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.

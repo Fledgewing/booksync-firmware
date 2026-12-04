@@ -16,6 +16,7 @@ unsigned memoryReads = 0;
 bool lowAfterTrust = false;
 const char* observedRoots = nullptr;
 std::string observedRootBytes;
+bool fakeHostnameMismatch = false;
 namespace freeink {
 SecureClient::~SecureClient() = default;
 void SecureClient::setCACert(const char* roots) {
@@ -24,7 +25,10 @@ void SecureClient::setCACert(const char* roots) {
 }
 void SecureClient::setInsecure() { ++insecureCalls; }
 int SecureClient::connect(IPAddress ip, uint16_t port) { return _transport.connect(ip, port); }
-int SecureClient::connect(const char* host, uint16_t port) { return _transport.connect(host, port); }
+int SecureClient::connect(const char* host, uint16_t port) {
+  _hostnameMismatch = fakeHostnameMismatch;
+  return _hostnameMismatch ? 0 : _transport.connect(host, port);
+}
 size_t SecureClient::write(uint8_t b) { return _transport.write(b); }
 size_t SecureClient::write(const uint8_t* p, size_t n) { return _transport.write(p, n); }
 int SecureClient::available() { return _transport.available(); }
@@ -63,6 +67,7 @@ class HttpTest : public testing::Test {
     lowAfterTrust = false;
     observedRoots = nullptr;
     observedRootBytes.clear();
+    fakeHostnameMismatch = false;
     card = {};
     FakeNet::requests().clear();
     FakeNet::replies().clear();
@@ -359,4 +364,51 @@ TEST_F(HttpTest, BinaryIncompleteAndReadingRevocationNeverPublishASpoolCursor) {
   EXPECT_EQ(http.openBinary(login, "/copy", 1024), 0);
   EXPECT_EQ(FakeNet::requests().size(), requests);
   networkAdmission().setReading(false);
+}
+
+TEST_F(HttpTest, PublicHealthOmitsAllAuthenticationAndDoesNotFollowPortalRedirect) {
+  strcpy(login.authorizationUser.data(), "synthetic-authorization-id");
+  strcpy(login.authorizationSecret.data(), "synthetic-authorization-secret");
+  FakeNet::replies().push_back(
+      "HTTP/1.1 302 Found\r\nLocation: http://portal.invalid/login\r\nContent-Length: 0\r\n\r\n");
+  EXPECT_EQ(http.openHealth(login), 302);
+  EXPECT_EQ(FakeNet::requests().size(), 1u);
+  const auto& request = FakeNet::requests().front();
+  EXPECT_NE(request.find("GET /api/v1/health "), std::string::npos);
+  EXPECT_EQ(request.find("x-auth-"), std::string::npos);
+  EXPECT_EQ(request.find("CF-Access-"), std::string::npos);
+  http.release();
+  EXPECT_FALSE(Storage.exists("/.booksync/http.body.tmp"));
+}
+
+TEST_F(HttpTest, HealthRetainsHeaderEvidenceEvenWhenAnOversizedPortalBodyIsRejected) {
+  response(std::string(4097, 'x'), "Content-Type: TEXT/HTML; charset=utf-8\r\n");
+  EXPECT_EQ(http.openHealth(login), 0);
+  EXPECT_EQ(http.responseStatus(), 200);
+  EXPECT_TRUE(http.htmlResponse());
+  http.release();
+}
+TEST_F(HttpTest, HealthRetainsHostnameFailureWithoutTreatingGenericTlsFailureAsPortal) {
+  strcpy(login.origin.data(), "https://synthetic");
+  fakeHostnameMismatch = true;
+  EXPECT_EQ(http.openHealth(login), 0);
+  EXPECT_TRUE(http.hostnameMismatch());
+  http.release();
+  fakeHostnameMismatch = false;
+  EXPECT_EQ(http.openHealth(login), 0);
+  EXPECT_FALSE(http.hostnameMismatch());
+  http.release();
+}
+
+TEST_F(HttpTest, RejectedHealthRequestCannotInheritPriorPortalEvidence) {
+  response("<html>sign in</html>", "Content-Type: text/html\r\n");
+  ASSERT_EQ(http.openHealth(login), 200);
+  ASSERT_TRUE(http.htmlResponse());
+  networkAdmission().setReading(true);
+  EXPECT_EQ(http.openHealth(login), 0);
+  EXPECT_EQ(http.responseStatus(), 0);
+  EXPECT_FALSE(http.htmlResponse());
+  EXPECT_FALSE(http.hostnameMismatch());
+  networkAdmission().setReading(false);
+  http.release();
 }
