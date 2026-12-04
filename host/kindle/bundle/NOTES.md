@@ -10,24 +10,31 @@ See BUILD.json for source hashes and SHA256SUMS for bundle checksums.
 
 ## Package selection
 
-The owner's check `cat /mnt/us/koreader/git-rev` uses KOReader's installed build
-identity. Its Makefile writes `$(VERSION)_$(DIST)` into that file; the suffix
-identifies the installed target. This is distinct from stable/nightly, which
-is an update channel, not a CPU target. If the output does not identify
-kindlehf or kindlepw2, ask for the complete output instead of guessing.
-Source: [KOReader Makefile](https://github.com/koreader/koreader/blob/master/Makefile),
-install recipe writing git-rev; [OTA manager](https://github.com/koreader/koreader/blob/master/frontend/ui/otamanager.lua)
-separates model and channel. This check does not download or update KOReader.
+The loader check follows KOReader's own hard-float firmware detection, inspected
+locally in `/Users/temporalis/GitHub/Orbify/upstream/koreader` at commit
+`9192014d8bd82a91dc1012473be0f238dedfdb54`:
+
+- [`isHardFP`, lines 44–47](https://github.com/koreader/koreader/blob/9192014d8bd82a91dc1012473be0f238dedfdb54/frontend/device/kindle/device.lua#L44)
+  checks whether `/lib/ld-linux-armhf.so.3` exists.
+- [`Kindle:otaModel`, lines 593–605](https://github.com/koreader/koreader/blob/9192014d8bd82a91dc1012473be0f238dedfdb54/frontend/device/kindle/device.lua#L593)
+  selects `kindlehf` when that check succeeds on the relevant Kindle family.
+  Otherwise it checks Wario-or-newer hardware before selecting `kindlepw2`;
+  other devices use different packages.
+
+The shell existence check therefore justifies kindlehf on the intended models.
+A missing loader alone does not justify kindlepw2. In that case the owner sends
+the kernel result and Settings → Device info firmware version for selection.
+The previous git-rev check is removed. Package selection does not prove the
+kernel can run Tailscale or that a model has passed device acceptance.
 
 ## Current pairing integration
 
-The owner instructions describe the intended BookSync Settings → Private
-connection QR flow. The plugin worker is adding that action. This documentation
-refresh retains the existing plugin snapshot; it does not include that future
-integration. The bundle must be rebuilt with the new committed plugin before
-that flow is ready for owner testing. `qr_view_integration_verified` remains
-false in BUILD.json. If the action is absent, stop rather than using a shell
-login command that might expose a login URL.
+The pinned plugin commit includes BookSync Settings → Private connection with
+QR pairing. The source is archived from `@PLUGIN_SHA@`; uncommitted plugin files
+are not included. Host loader tests exercise QR presentation and cleanup, status
+polling, late replies and sign-in gating. Actual Kindle QR/device acceptance is
+still untested, so `qr_view_integration_verified` stays false in BUILD.json.
+Never use a shell login command that exposes a login URL.
 
 ## Runtime, security and acceptance
 

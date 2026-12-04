@@ -19,8 +19,8 @@ firmware. BookOrbit-specific routes, credential derivation and bootstrap adapter
 names remain solely in `host/kindle/server/bookorbit/`.
 
 The contract inventory has 178 rows: 65 BASIC, 90 LATER, 23 N/A-on-Kindle.
-The daemon serves 46 BASIC rows (17 reads, 17 commands, eight actions, four catalog
-controls); native device/provider/JNI/facade code owns the other 19. Three of the
+The daemon serves 46 BASIC rows in that original audit (17 reads, 17 commands,
+eight actions, four catalog controls); native device/provider/JNI/facade code owns the other 19. Three of the
 read rows also have native device implementations; daemon fallbacks are bounded
 unavailable snapshots. `device.sleep` is native. Repeated names in different
 layers are separate inventory rows, not additional wire command numbers. LATER
@@ -46,7 +46,8 @@ account epoch remain. Production advertises capability mask 10: local status
 (bit 1), Library command 32 (bit 3). Legacy ad-hoc commands 16–22 were removed;
 bit 2 is not advertised. The receipt-only foundation remains independently tested.
 Production refuses opaque Capture receipts so sign-in cannot enter that journal.
-Command 32 accepts at most 8192 bytes of JSON and returns at most 128 KiB.
+The Kindle extension adds two BASIC commands, network.status and network.pair,
+bringing daemon coverage to 48 BASIC entries. Command 32 accepts at most 8192 bytes of JSON and returns at most 128 KiB.
 
 Envelopes are the plugin's `read`, `state` or `command` shapes. A read reply is
 u16 view count, followed by repeated u32 literal byte length and Lua literal.
@@ -108,11 +109,11 @@ Tailscaled uses userspace networking, private state/socket and SOCKS5 on
 `network.pair` calls the protected local API, disables DNS/SSH management and
 returns an allowlisted transient login URL only in IPC. Repeated pairing polls
 reuse the challenge; `network.status` never exposes the URL. There are no keys
-in arguments, configuration or environment. **The copied plugin still needs a
-pairing QR action.** Native sleep hooks and real Wi-Fi/suspend lifetime behavior
-also require device acceptance. The API and bundle are not evidence of a usable
-owner pairing screen. NOTES.md records this pending integration; INSTALL.md
-describes the intended Private connection QR flow for the next plugin rebuild.
+in arguments, configuration or environment. The pinned plugin commit
+`daac6e0c8aea2b73b4e2fe1ae053165d7e50e4ad` includes the Settings → Private
+connection QR action. Host loader tests cover presentation, polling and cleanup.
+Native sleep hooks and real Wi-Fi/suspend lifetime behavior still require device
+acceptance; host tests are not evidence of successful Kindle pairing.
 
 The daemon's protected stdin configuration remains six path/proxy lines: private
 state root, managed book root, hardware identity file, CA file, numeric SOCKS

@@ -15,10 +15,11 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--build-root', type=Path, required=True)
 parser.add_argument('--toolchains', type=Path, required=True)
 parser.add_argument('--plugin-worktree', type=Path, required=True)
+parser.add_argument('--plugin-ref', default='HEAD', help='committed plugin revision to archive')
 parser.add_argument('--out', type=Path, required=True)
 parser.add_argument('--ca-file', type=Path, required=True)
 args = parser.parse_args()
-head = subprocess.check_output(['git', '-C', str(args.plugin_worktree), 'rev-parse', 'HEAD'], text=True).strip()
+head = subprocess.check_output(['git', '-C', str(args.plugin_worktree), 'rev-parse', '--verify', args.plugin_ref + '^{commit}'], text=True).strip()
 archive = subprocess.check_output(['git', '-C', str(args.plugin_worktree), 'archive', head,
                                    'android/koreader/orbit.koplugin'])
 prefix = 'android/koreader/orbit.koplugin/'
@@ -36,6 +37,7 @@ assert 'main.lua' in plugin_files
 # read-only; its committed source SHA and the exact changed file are recorded.
 source_sha = {name: hashlib.sha256(body).hexdigest() for name, body in plugin_files.items()}
 ready_loader = 'kindle/native.lua' in plugin_files and b'isKindle' in plugin_files['main.lua']
+private_connection_ui = all(name in plugin_files for name in ('ko/private_connection.lua', 'ko/library_private_connection.lua'))
 tailscale = args.toolchains / 'tailscale/tailscale_1.106.4_arm'
 archive_path = args.toolchains / 'tailscale/tailscale_1.106.4_arm.tgz'
 assert hashlib.sha256(archive_path.read_bytes()).hexdigest() == '6ecc5b5f00c904fb2d43c4cde328093e7fce112f3b4a844012d455dc4671550a'
@@ -74,12 +76,14 @@ for target in ('kindlehf', 'kindlepw2'):
     (out / 'PLUGIN_FILES').write_text(''.join(name + '\n' for name in sorted(plugin_files)))
     for name in ('supervisor.sh', 'install.sh', 'uninstall.sh'):
         shutil.copyfile(ROOT / 'host/kindle/bundle' / name, out / name)
-    readiness = ('The copied commit includes the native Kindle loader. QR pairing and '
-                 'device acceptance still require the checks below.' if ready_loader else
-                 '**This committed plugin snapshot contains transport groundwork but no '
-                 'native Kindle loader. It cannot yet activate on Kindle. Do not install '
-                 'this snapshot; rebuild this bundle after the plugin worker commits its '
-                 'integration.**')
+    if ready_loader and private_connection_ui:
+        readiness = ('The copied commit includes the native Kindle loader and Private connection QR UI. '
+                     'Device acceptance remains untested.')
+    elif ready_loader:
+        readiness = 'The copied commit includes the native Kindle loader; the Private connection UI is absent.'
+    else:
+        readiness = ('**This committed plugin snapshot has no native Kindle loader. '
+                     'Do not install it; rebuild after the plugin integration is committed.**')
     for document in ('INSTALL.md', 'NOTES.md'):
         body = (ROOT / 'host/kindle/bundle' / document).read_text()
         for key, value in dict(TARGET=target, PLUGIN_SHA=head, PRODUCT=report['product'],
@@ -89,7 +93,7 @@ for target in ('kindlehf', 'kindlepw2'):
     metadata = dict(schema=1, target=target, product=report['product'], plugin_source_sha=head,
                     plugin_archive_sha256=hashlib.sha256(archive).hexdigest(),
                     plugin_version_stamp='main.lua: PATCH_VERSION only', plugin_source_file_sha256=source_sha,
-                    live_contract_sha256=contract_sha, native_plugin_loader=ready_loader,
+                    live_contract_sha256=contract_sha, native_plugin_loader=ready_loader, private_connection_ui=private_connection_ui,
                     daemon=report, tailscale='1.106.4', ca_sha256=hashlib.sha256(args.ca_file.read_bytes()).hexdigest(),
                     device_tested=False, qr_view_integration_verified=False)
     (out / 'BUILD.json').write_text(json.dumps(metadata, indent=2) + '\n')

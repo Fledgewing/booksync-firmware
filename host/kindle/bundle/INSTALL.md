@@ -21,15 +21,15 @@ For other results, continue once I've confirmed which bundle to use.
 
 ## 2. Copy the folder
 
-Use `kindlehf` for PW11/Oasis on recent firmware, or `kindlepw2` for older
-Paperwhites. To check which KOReader package you have, run:
+PW11/Oasis on recent firmware normally use `kindlehf`. In the Kindle terminal, run:
 
 ```sh
-cat /mnt/us/koreader/git-rev
+if [ -e /lib/ld-linux-armhf.so.3 ]; then echo kindlehf; else echo "Ask which folder to use"; fi
 ```
 
-Choose the folder matching `kindlehf` or `kindlepw2` in that result. If neither
-appears, or it differs from the choice above, send me the result first.
+If it prints `kindlehf`, use that folder. Otherwise, send me your `uname -r`
+result and the firmware version shown in **Settings → Device info**. I'll pick
+the folder; supported older Paperwhites may need `kindlepw2`.
 
 Copy the complete chosen folder to the Kindle's USB drive and rename it
 `booksync-r1`. It should contain `install.sh` directly inside it.

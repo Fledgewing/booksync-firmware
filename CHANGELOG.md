@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Kindle test bundles include Private connection QR pairing, use KOReader's loader check to guide package selection, and supply real daemon network fixtures for plugin contract tests.
+
 - Settings lists only real destinations; Previous restart appears only when a saved restart report exists, and onboarding/confirmation screens are never menu items.
 - The X3 simulator Home preview now supplies the same saved-book fixture data as Pro and checks that Continue Reading, Shelf and Browse load through the real C3 widget loader.
 

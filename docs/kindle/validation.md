@@ -7,17 +7,20 @@ image or toolchain was downloaded. The shared product is `0.12.1-0.test.1`.
 - 24/24 host CTest groups pass, including actual daemon SOCKS/TLS exchanges,
   independent backend contract checks, vault, HTTP faults, crash/restart progress
   checkpoint boundaries, private local pairing API and real child supervision.
-- 154 Library/progress scenarios run during fixture export; 145 real encoder
+- 158 Library/progress scenarios run during fixture export; 149 real encoder
   cases pass the actual plugin fixture consumer. All 90 LATER inventory entries
   return the documented unsupported result. The live inventory has 65 BASIC rows:
   46 daemon rows and 19 native/provider/JNI/facade rows. The native rows are not
-  claimed as independently implemented daemon endpoints.
+  claimed as independently implemented daemon endpoints. Two Kindle-only BASIC
+  network commands extend that audit, bringing daemon coverage to 48 entries.
+  Four real Bridge/Tailnet fixtures cover unpaired/connected status, unavailable
+  pairing and an allowlisted synthetic challenge; status strips private fields.
 - The live contract digest is
-  `0d1f1d6c2b6e46b5ac32c1e69343ec6771f4b0738ff12bf3fa35b6b5c8bc7903`.
+  `1af75369f1738b808d419e04a2ee4620cbc0089b559da657ee1a61688870cc2c`.
   Generation aborts if the source document changes. Fixtures and their README
   are in `test/fixtures/kindle-library-ops/`.
 - Plugin loader, adapter and transport tests pass against committed source
-  `5643bbf5ded134fbf69fc134943a8c7b0025f1e1`. Orbify was not edited.
+  `daac6e0c8aea2b73b4e2fe1ae053165d7e50e4ad`. Orbify was not edited.
 - Offline Linux container install/uninstall checks preserve a book, sidecar,
   reader settings, pending private intent and unknown plugin files, and restore
   an earlier plugin backup. The container uses a synthetic mount probe; this
@@ -29,8 +32,8 @@ are existing local images with pull disabled and networking disabled.
 
 | Target | Daemon bytes | Complete folder bytes |
 |---|---:|---:|
-| kindlehf | 800,120 | 72,901,817 |
-| kindlepw2 | 785,924 | 72,887,623 |
+| kindlehf | 800,120 | 72,910,482 |
+| kindlepw2 | 785,924 | 72,896,288 |
 
 Bundles are under `/Users/temporalis/booksync-review/dl/kindle-r1/`, with static
 daemon, unchanged local Tailscale 1.106.4 binaries, supervisor, plugin from the
@@ -54,13 +57,21 @@ Raw local build/test evidence is under `/Users/temporalis/booksync-review/build/
 and redacted firmware logs under `reports/kindle-r1-*`. Pre-existing reports are
 preserved. Reports and logs stay outside the commits.
 
-Remaining gates: the copied plugin has no pairing QR action yet; the daemon's
-private network.pair API does not complete that owner flow. Actual model kernel,
-ABI, RAM, private mount/hardware identity, Wi-Fi/suspend and orphan acceptance
-remain untested. The modern inherited kernel rejection floor is 3.2; the exact
-bundled Go 1.27.4 minimum has not been independently verified. The installer rejects older kernels and requires the exact binary startup
-check. The short owner INSTALL.md describes the forthcoming Private connection
-QR flow; NOTES.md records that the copied plugin still needs that integration. No usable paired installation or device support is claimed yet.
+The pinned plugin now includes Private connection with QR pairing. Its loader,
+adapter and transport tests pass; 149 real-encoder fixtures pass its fixture
+consumer. The four new network cases have the same names as its previous hand
+cases: network-status-unpaired, network-status-connected,
+network-pair-unavailable and network-pair-challenge-synthetic.
+
+The owner package check now follows KOReader's local source at
+`9192014d8bd82a91dc1012473be0f238dedfdb54`: the hard-float loader check used by
+isHardFP/otaModel. NOTES.md cites the exact source lines. A missing loader falls
+back to asking for kernel and firmware details, not assuming kindlepw2.
+
+Remaining gates: actual model kernel, ABI, RAM, private mount/hardware identity,
+Wi-Fi/suspend, QR presentation/pairing and orphan acceptance remain untested.
+The exact bundled Go 1.27.4 minimum has not been independently verified. Existing
+installer rejection/startup checks are unchanged. No device support is claimed.
 
 ---
 
