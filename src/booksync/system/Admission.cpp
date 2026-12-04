@@ -79,6 +79,7 @@ bool Admission::finish() {
   // have actually closed; never make their buffers available to another job.
   draining = true;
   active.store(false);
+  tailnet_service_cancel_waits(lease);
   if (resources) return false;
   if (!ports.stopNetwork(ports.context)) return false;
   tailnet_service_deactivate(lease);

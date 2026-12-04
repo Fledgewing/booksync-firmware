@@ -338,18 +338,18 @@ bool PluginCatalogActivity::loadBrowseListIndex() {
   const std::string url = substituted(manifest.browseListsUrl, nullptr);
   const int status = pluginhttp::request(session.get(), url, "GET", "", {}, response, MAX_BROWSE_LIST_INDEX_RESPONSE);
   if (status < 200 || status >= 300) {
-    LOG_ERR("PCAT", "browse list index fetch failed: status=%d %s", status, url.c_str());
+    LOG_ERR("PCAT", "browse list index fetch failed: status [private details omitted]");
     return false;
   }
 
   JsonDocument doc;
   if (deserializeJson(doc, response) != DeserializationError::Ok) {
-    LOG_ERR("PCAT", "browse list index parse failed: %s", url.c_str());
+    LOG_ERR("PCAT", "browse list index parse failed [private details omitted]");
     return false;
   }
   JsonArrayConst lists = doc["lists"].as<JsonArrayConst>();
   if (lists.isNull() || lists.size() == 0) {
-    LOG_ERR("PCAT", "browse list index has no lists: %s", url.c_str());
+    LOG_ERR("PCAT", "browse list index has no lists [private details omitted]");
     return false;
   }
 
@@ -372,7 +372,7 @@ bool PluginCatalogActivity::loadBrowseListIndex() {
     if (!entry.title.empty() && !entry.url.empty()) manifest.browseLists.push_back(std::move(entry));
   }
   if (manifest.browseLists.empty()) {
-    LOG_ERR("PCAT", "browse list index has no valid lists: %s", url.c_str());
+    LOG_ERR("PCAT", "browse list index has no valid lists [private details omitted]");
     return false;
   }
   return true;

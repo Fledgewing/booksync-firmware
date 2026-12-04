@@ -57,6 +57,8 @@ void tailnet_logout(void);
 // Block until the tailnet is connected, while it is starting or reconnecting.
 // Returns false at once when it is off, failed or waiting for a login.
 bool tailnet_wait_connected(uint32_t timeout_ms);
+// Read-only UI status; no render or network work on the main thread.
+bool tailnet_session_connecting(void);
 // The same, logging "<what> waiting for Tailscale (up to N ms)" and the outcome.
 // Never waits on MicroLink's own tasks, lwIP's or the Tailscale worker.
 bool tailnet_wait_connected_for(const char* what, uint32_t timeout_ms);
@@ -66,7 +68,7 @@ bool tailnet_wait_connected_for(const char* what, uint32_t timeout_ms);
 // priority peer (remembered in NVS) and restarts MicroLink so it is added
 // (with one-shot control, the C3 build: runs a control session for a fresh
 // map instead, and runs one more if the peer's tunnel does not come up).
-// Tried once per peer per WiFi session. Blocks up to about 2 x timeout_ms.
+// Tried once per peer per WiFi session. Shares one 30-second window from MicroLink start.
 bool tailnet_ensure_peer(uint32_t ip, uint32_t timeout_ms);
 
 // Diagnostics for the Tailscale screen.

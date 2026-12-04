@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Guard private request values at firmware log sinks, including multiline calls."""
+from pathlib import Path
+import re
+pat=re.compile(r'\b(?:LOG_(?:ERR|INF|DBG)|TLOG[IEW]|ESP_LOG[EWIDV]|tailnet_log_emit|Serial\.(?:printf|println))\s*\(')
+strings=re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*[\s\S]*?\*/')
+def calls(s):
+ masked=strings.sub(lambda m:' '*(len(m[0])),s)
+ for m in pat.finditer(masked):
+  level=1;i=m.end()
+  while i<len(masked) and level:
+   level+=(masked[i]=='(')-(masked[i]==')');i+=1
+  yield m.start(),i,s[m.start():i],masked[m.start():i]
+
+private = '\\b(?:\\w*(?:url|username|userkey|deviceid|device_id|readerid|reader_id|hostname|nodename|ssid)\\w*|url\\w*|hostname|nodename|ssid|IP_ARGS|addrStr|addr|passkey)\\b|redirect\\.host'
+private = re.compile(private, re.I)
+
+def violations(source):
+ return [call for _,_,call,masked in calls(source) if (private.search(masked) or '%u.%u.%u.%u' in call) and 'controlsSettings' not in call]
+# Synthetic negative controls: no real request values enter these fixtures.
+assert violations('LOG_ERR("T", "failed %s", server_url.c_str());')
+assert violations('LOG_INF("T", "failed %s",\n credentials.username);')
+assert violations('TLOGW("device %s", device_id);')
+assert violations('LOG_ERR("T", "key %s", userkey);')
+assert not violations('LOG_ERR("T", "Catalog stopped: %u", unsigned(error));')
+root = Path(__file__).resolve().parents[3]
+failures = []
+count = 0
+for folder in ('src', 'lib', 'tailnet/shim', 'freeink-sdk/libs'):
+ for path in (root / folder).rglob('*'):
+  if path.suffix not in ('.cpp', '.c', '.h') or 'simulator' in path.parts or 'test' in path.parts: continue
+  source = path.read_text(errors='replace')
+  count += len(list(calls(source)))
+  failures += [str(path.relative_to(root)) + ': ' + call for call in violations(source)]
+if failures: raise SystemExit('\n'.join(failures))
+print(f'Privacy guard PASS: {count} firmware log calls; synthetic leak controls rejected')

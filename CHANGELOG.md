@@ -22,6 +22,8 @@
 - Tailscale approval links, keys and raw control-plane payloads are excluded from serial and retained diagnostic logs. Earlier retained log contents are discarded.
 
 ### Fixed
+- Tailscale connection waits share a 30-second startup window and cancel without dropping the transport hold. Network logs omit private endpoint and identity details.
+
 
 - Connections keyboard labels use the shared heavier key-label ink.
 

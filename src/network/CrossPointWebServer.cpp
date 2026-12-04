@@ -2358,13 +2358,13 @@ void CrossPointWebServer::handlePostWifiNetwork() {
       return;
     }
 
-    LOG_DBG("WEB", "Updated Wi-Fi network at index %d (SSID: %s)", idx, ssid.c_str());
+    LOG_DBG("WEB", "Updated Wi-Fi network at index [private details omitted]");
   } else {
     if (!WIFI_STORE.addCredential(ssid, password)) {
       server->send(400, "text/plain", "Cannot add network (limit reached)");
       return;
     }
-    LOG_DBG("WEB", "Added Wi-Fi network: %s", ssid.c_str());
+    LOG_DBG("WEB", "Added Wi-Fi network [private details omitted]");
   }
 
   server->send(200, "text/plain", "OK");
@@ -2406,7 +2406,7 @@ void CrossPointWebServer::handleDeleteWifiNetwork() {
     return;
   }
 
-  LOG_DBG("WEB", "Deleted Wi-Fi network at index %d (SSID: %s)", idx, ssid->c_str());
+  LOG_DBG("WEB", "Deleted Wi-Fi network at index [private details omitted]");
   server->send(200, "text/plain", "OK");
 }
 

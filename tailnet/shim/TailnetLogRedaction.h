@@ -18,7 +18,8 @@ inline bool contains(const char* text, const char* needle) {
 // Inspect the format BEFORE formatting or forwarding varargs. Auth URLs are
 // bearer capabilities; neither serial nor the retained log ring may see them.
 inline bool sensitive(const char* format) {
-  return contains(format, "login url") || contains(format, "authurl") || contains(format, "auth_url") ||
+  return contains(format, "server_url") || contains(format, "username") || contains(format, "userkey") ||
+         contains(format, "device_id") || contains(format, "reader_id") || contains(format, "login url") || contains(format, "authurl") || contains(format, "auth_url") ||
          contains(format, "password") || contains(format, "token") || contains(format, "key") ||
          contains(format, "secret");
 }
