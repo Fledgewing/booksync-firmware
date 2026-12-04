@@ -46,7 +46,7 @@ borrowed catalog cursor before releasing its transport.
 The parser has a 128-byte input buffer, a 2,048-byte token limit, two 1,024-byte
 cursor buffers, a 16 KiB row byte limit, a 4 MiB response byte limit, and a
 12-container skip-depth limit. Manifest pages contain at most 200 records,
-metadata pages at most 100, and an enumeration at most 10,000 books. IDs remain
+metadata pages at most 100, and an enumeration at most 20,000 books. IDs remain
 opaque decimal aliases outside the adapter. Manifest IDs must increase; metadata
 rows retain server order. Page cursors must advance; empty continuing pages fail.
 Unknown fields are parsed and bounded, not interpreted. Display titles may truncate

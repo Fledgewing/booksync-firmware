@@ -37,7 +37,10 @@ void SyncRuntime::tick(SyncContext state) {
       if (done == SyncCompletion::SignInRequired) signInRequired_ = true;
       // A failed attempt is visible until explicit Retry. Neither the timer nor
       // a Wi-Fi edge starts another unattended attempt (zero auto retries).
-      if ((done == SyncCompletion::Unreachable || done == SyncCompletion::ServerBusy) && !canceled_) failed_ = true;
+      if ((done == SyncCompletion::Unreachable || done == SyncCompletion::ServerBusy ||
+           done == SyncCompletion::Memory) &&
+          !canceled_)
+        failed_ = true;
       if (done == SyncCompletion::RateLimited) {
         pending_ = backedOff_ = true;
         retry_ = state.now;

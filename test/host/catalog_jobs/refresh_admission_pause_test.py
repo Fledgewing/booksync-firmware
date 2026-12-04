@@ -1,0 +1,65 @@
+"""Execute the shipping launch policy with a memory-refused F11 lease."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+root = Path(__file__).resolve().parents[3]
+source = Path(sys.argv[1]).read_text() if len(sys.argv) > 1 else (root/'src/booksync/system/LibrarySync.cpp').read_text()
+a = source.index('bool start(void*, const SyncContext& state) {')
+b = source.index('\nvoid cancel(void*)', a)
+code = r'''
+#include <array>
+#include <atomic>
+#include <cassert>
+#include <cstdint>
+#include <cstddef>
+#define LOG_ERR(...) ((void)0)
+enum class AdmissionResult { Admitted, Memory, Busy, Reading };
+enum class Resource { Tls, Catalog };
+enum class SyncStatus { Idle, Running };
+enum class SyncWorkResult { Unavailable, Memory };
+constexpr int TAILNET_JOB_CATALOG=1;
+struct SyncContext { int owner=7; };
+struct Request { int owner; const char* device; bool(*permit)(); bool(*entropy)(uint8_t*,size_t,void*); void* context; uint64_t(*clock)(); bool(*connect)(); } request{};
+struct Publication { unsigned value=0; } publication;
+struct Token { bool held=false; explicit operator bool()const{return held;} void reset(){held=false;} } tls,catalog;
+struct Adapter { bool recoverSyncCopies(int){return true;} } adapterStorage;
+Adapter* adapter=&adapterStorage;
+struct Admission {
+  AdmissionResult answer=AdmissionResult::Memory;
+  AdmissionResult begin(int){return answer;}
+  Token acquire(Resource){return {true};}
+  bool finish(){return true;}
+} admission;
+Admission& networkAdmission(){return admission;}
+struct StatsIdentity { static bool readerId(char* p,size_t n){if(n)p[0]=0;return n;} };
+struct HalSyncNetwork { static bool entropy(uint8_t*,size_t,void*){return true;} };
+std::array<char,32> device{};
+bool permit(){return true;} bool connect(){return true;} uint64_t wallClock(){return 0;}
+bool active=false,acquiring=false;
+std::atomic<bool> canceled{true};
+SyncStatus status=SyncStatus::Idle;
+SyncWorkResult result=SyncWorkResult::Unavailable;
+void run(void*){}
+unsigned launched=0;
+bool startNetworkWorker(void(*)(void*),void*){++launched;return true;}
+BODY
+int main(){
+  SyncContext state;
+  assert(start(nullptr,state)); // Accepted terminal pause, not a retryable deferral.
+  assert(result==SyncWorkResult::Memory && active && !canceled && !launched);
+  assert(request.owner==state.owner && status==SyncStatus::Running);
+  active=false; acquiring=true; // Acquisition keeps its existing owner contract.
+  assert(!start(nullptr,state) && !launched);
+  acquiring=false; admission.answer=AdmissionResult::Busy;
+  assert(!start(nullptr,state) && !launched);
+  admission.answer=AdmissionResult::Admitted;
+  assert(start(nullptr,state) && launched==1);
+}
+'''.replace('BODY', source[a:b])
+with tempfile.TemporaryDirectory(prefix='refresh-admission-') as d:
+    p = Path(d)
+    (p/'test.cpp').write_text(code)
+    subprocess.run(['c++','-std=c++17',str(p/'test.cpp'),'-o',str(p/'test')],check=True)
+    subprocess.run([str(p/'test')],check=True)
+print('Production sync launch: memory pauses once, Busy defers, no premature worker PASS')

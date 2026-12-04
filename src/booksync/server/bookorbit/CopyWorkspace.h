@@ -7,13 +7,20 @@ namespace booksync::server {
 template <typename T>
 class CopyWorkspace final {
  public:
+  CopyWorkspace() = default;
   template <typename... Args>
   explicit CopyWorkspace(Args&&... args) {
+    init(std::forward<Args>(args)...);
+  }
+  template <typename... Args>
+  bool init(Args&&... args) {
+    if (owner_) return false;
 #if FREEINK_FB_PSRAM && !defined(SIMULATOR)
     owner_.init(MemoryPool::Psram, std::forward<Args>(args)...);
 #else
     owner_ = makeUniqueNoThrow<T>(std::forward<Args>(args)...);
 #endif
+    return bool(owner_);
   }
   void reset() { owner_.reset(); }
   T* get() { return owner_.get(); }

@@ -7,6 +7,7 @@
 
 #include "booksync/system/Memory.h"
 #include "esp_heap_caps.h"
+#include "freertos/task.h"
 using namespace booksync;
 extern "C" void* __wrap_esp_mbedtls_mem_calloc(size_t, size_t);
 extern "C" void tailnet_log_emit(const char*, ...) {}
@@ -155,5 +156,63 @@ TEST_F(Memory, C3TlsOverflowAndReserve) {
   largestInternal = 4096;
   EXPECT_EQ(__wrap_esp_mbedtls_mem_calloc(1, 1024), nullptr);
   EXPECT_EQ(attempts[0] + attempts[1], 0u);
+}
+#endif
+
+TEST_F(Memory, ReservedTlsSurvivesFragmentationWithoutHeapFallback) {
+  ASSERT_TRUE(installNetworkMemory());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  ASSERT_TRUE(reserveSyncTls());
+  const unsigned before = attempts[0] + attempts[1];
+  freeInternal = 4044;
+  largestInternal = 2292;
+  psramOk = internalOk = false;
+  auto* p = static_cast<unsigned char*>(tlsAllocate(2048));
+  ASSERT_NE(p, nullptr);
+  std::memset(p, 0x5a, 2048);
+  auto* grown = static_cast<unsigned char*>(tlsResize(p, 4096));
+  ASSERT_NE(grown, nullptr);
+  for (unsigned i = 0; i < 2048; ++i) EXPECT_EQ(grown[i], 0x5a);
+  EXPECT_EQ(tlsAllocate(128 * 1024), nullptr);  // Strict exhaustion.
+  EXPECT_EQ(attempts[0] + attempts[1], before);
+  EXPECT_FALSE(releaseSyncTls());  // A live pointer pins the backing storage.
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(2);
+  tlsRelease(grown);  // Pointer ownership survives a different cleanup task.
+  EXPECT_TRUE(releaseSyncTls());
+  EXPECT_TRUE(allocations.empty());
+}
+TEST_F(Memory, ReservedTlsIsTaskScopedAndReserveFailureIsFallible) {
+  ASSERT_TRUE(installNetworkMemory());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  psramOk = internalOk = false;
+  EXPECT_FALSE(reserveSyncTls());
+  EXPECT_TRUE(releaseSyncTls());
+  psramOk = internalOk = true;
+  ASSERT_TRUE(reserveSyncTls());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(2);
+  auto* other = tlsAllocate(128);
+  ASSERT_NE(other, nullptr);
+  const unsigned before = attempts[0] + attempts[1];
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  auto* reserved = tlsAllocate(128);
+  ASSERT_NE(reserved, nullptr);
+  EXPECT_EQ(attempts[0] + attempts[1], before);
+  tlsRelease(reserved);
+  EXPECT_TRUE(releaseSyncTls());
+  tlsRelease(other);
+  EXPECT_TRUE(allocations.empty());
+}
+
+#if !FREEINK_FB_PSRAM
+TEST_F(Memory, C3UnreservedCryptoKeepsItsOriginalSmallAllocationBehavior) {
+  ASSERT_TRUE(installNetworkMemory());
+  freeInternal = 4044;
+  largestInternal = 2292;
+  auto* p = tlsAllocate(1024);
+  ASSERT_NE(p, nullptr);  // Do not impose the S3 fallback floor on other tasks.
+  EXPECT_EQ(attempts[0], 1u);
+  EXPECT_EQ(attempts[1], 0u);
+  tlsRelease(p);
+  EXPECT_TRUE(allocations.empty());
 }
 #endif

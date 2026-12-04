@@ -20,7 +20,7 @@ gtest_discover_tests(AdmissionWorkerTest)
 
 add_executable(AdmissionC3MemoryTest MemoryTest.cpp
   ${REPO_ROOT}/src/booksync/system/Memory.cpp ${REPO_ROOT}/tailnet/shim/TailnetTlsMem.c)
-target_compile_definitions(AdmissionC3MemoryTest PRIVATE ARDUINO_ARCH_ESP32=1 FREEINK_FB_PSRAM=0)
+target_compile_definitions(AdmissionC3MemoryTest PRIVATE ARDUINO_ARCH_ESP32=1 FREEINK_FB_PSRAM=0 FREEINK_NET_WOLFSSL=1)
 target_include_directories(AdmissionC3MemoryTest PRIVATE stubs ${REPO_ROOT}/src)
 target_link_libraries(AdmissionC3MemoryTest PRIVATE GTest::gtest_main)
 gtest_discover_tests(AdmissionC3MemoryTest)

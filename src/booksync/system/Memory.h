@@ -10,8 +10,12 @@ struct MemorySnapshot {
   size_t psramFree;
 };
 MemorySnapshot memorySnapshot();
-// Boot-only, before the first TLS connection. PSRAM-capable S3 wolfSSL hook.
+// Before the first TLS connection. Other tasks retain their crypto allocator.
 bool installNetworkMemory();
+// Sole sync worker reserves once before connect; strict TLS arena on every
+// profile. Retire only after every HTTP/TLS client has closed. No reader loan.
+bool reserveSyncTls();
+bool releaseSyncTls();
 // Data only: never use this allocator for stacks, DMA buffers or ISR data.
 // Runtime-sized bounded job buffers cannot live on the small task stack.
 struct DataDeleter {

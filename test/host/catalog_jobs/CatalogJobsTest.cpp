@@ -558,3 +558,63 @@ TEST_F(CatalogJobsFixture, TwoHundredEightRowsUseOneGenerationBarrierRatherThanP
   EXPECT_EQ(store.index().count(), total);
   EXPECT_LT(std::count(card.events.begin(), card.events.end(), "file-sync:before"), 10);
 }
+
+TEST(ProjectionStore, NumericInventoryLookupIsBoundedAndChecksTheChosenRow) {
+  card = {};
+  storage::ProjectionStore inventory(7, 1, StableScope, "inventory-v1");
+  ASSERT_TRUE(inventory.begin());
+  static CatalogRow row;
+  storage::IndexRecord record{};
+  std::strcpy(record.title.data(), "Synthetic");
+  for (unsigned i = 1; i <= 1020; ++i) {
+    row = {};
+    std::snprintf(row.alias.data(), row.alias.size(), "%u", i);
+    std::strcpy(row.title.data(), "Synthetic");
+    row.fileCount = 1;
+    std::snprintf(row.files[0].alias.data(), row.files[0].alias.size(), "%u", i + 2000);
+    ASSERT_TRUE(inventory.append(row, record));
+  }
+  ASSERT_TRUE(inventory.commit());
+  card.oneReader = true;
+  for (const char* alias : {"1", "9", "10", "99", "100", "1020"}) {
+    const auto bytes = card.bytesRead, opens = card.opens;
+    ASSERT_TRUE(inventory.findNumericAlias(alias, row));
+    EXPECT_STREQ(row.alias.data(), alias);
+    EXPECT_EQ(card.opens - opens, 1u);
+    EXPECT_LT(card.bytesRead - bytes, 12000u);
+    EXPECT_EQ(card.readers, 0);
+  }
+  for (const char* alias : {"", "0", "01", "-1", "1021", "opaque"})
+    EXPECT_FALSE(inventory.findNumericAlias(alias, row));
+  auto raw = std::find_if(card.files.begin(), card.files.end(), [](const auto& f) {
+    return f.first.find(".rows-") != std::string::npos && !f.second.empty();
+  });
+  ASSERT_NE(raw, card.files.end());
+  raw->second[288 + 80] ^= 1;  // Chosen first row payload, not its search alias.
+  EXPECT_FALSE(inventory.findNumericAlias("1", row));
+  EXPECT_EQ(card.handles, 0);
+}
+
+TEST(ProjectionStore, TenThousandAppendsDoNotPublishOrScanPerRow) {
+  card = {};
+  card.recordEvents = false;
+  storage::ProjectionStore store(7, 1, StableScope);
+  ASSERT_TRUE(store.begin());
+  const auto syncs = card.syncs, opens = card.opens;
+  static CatalogRow row;
+  row = {};
+  std::strcpy(row.title.data(), "Synthetic");
+  storage::IndexRecord record{};
+  record.title = row.title;
+  for (unsigned i = 1; i <= 10020; ++i) {
+    std::snprintf(row.alias.data(), row.alias.size(), "%u", i);
+    ASSERT_TRUE(store.append(row, record));
+  }
+  EXPECT_EQ(card.syncs, syncs);
+  EXPECT_EQ(card.opens, opens);
+  EXPECT_FALSE(store.index().ready());
+  ASSERT_TRUE(store.commit());
+  EXPECT_LT(card.syncs - syncs, 10u);
+  EXPECT_LT(card.opens - opens, 10u);
+  EXPECT_EQ(store.index().count(), 10020u);
+}

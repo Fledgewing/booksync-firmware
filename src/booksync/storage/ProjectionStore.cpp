@@ -296,4 +296,40 @@ bool ProjectionStore::read(BookKey key, CatalogRow& row) {
   if (!valid || !closed) LOG_ERR("BSC", "Catalog record read/integrity failed");
   return valid && closed;
 }
+bool ProjectionStore::findNumericAlias(std::string_view wanted, CatalogRow& row) {
+  if (!index_.ready() || wanted.empty() || wanted.size() >= row.alias.size() || wanted.front() == '0') return false;
+  for (const char c : wanted)
+    if (c < '0' || c > '9') return false;
+  const auto generation = index_.provenance().generation;
+  auto file = Storage.open(paths_[5 + (generation % 2)].data(), O_RDONLY);
+  bool exact = false;
+  bool valid = file && header(file, namespace_, server_.data(), account_.data(), generation, false, &exact);
+  bool found = false;
+  uint32_t low = 0, high = index_.count();
+  std::array<char, 64> alias{};
+  while (valid && low < high) {
+    const auto mid = low + (high - low) / 2;
+    const size_t offset = HeaderBytes + size_t(mid) * RowBytes;
+    valid = file.seekSet(offset) && file.read(alias.data(), alias.size()) == int(alias.size()) &&
+            std::memchr(alias.data(), 0, alias.size());
+    if (!valid) break;
+    const std::string_view candidate(alias.data());
+    const int order = candidate.size() == wanted.size() ? candidate.compare(wanted)
+                      : candidate.size() < wanted.size() ? -1
+                                                         : 1;
+    if (!order) {
+      // Probes are only routing hints. Verify checksum AND alias on the selected
+      // full row; corrupt search data can fail closed, never attach another book.
+      found = file.seekSet(offset) && rowCodec(file, row, false, exact) && wanted == row.alias.data();
+      break;
+    }
+    if (order < 0)
+      low = mid + 1;
+    else
+      high = mid;
+  }
+  const bool closed = file.close();
+  if (!valid || !found || !closed) LOG_ERR("BSC", "Inventory lookup failed; saved projection retained");
+  return valid && found && closed;
+}
 }  // namespace booksync::storage

@@ -465,3 +465,48 @@ TEST_F(HttpTest, BulkResourceFailureAfterTlsHandshakeIsNeverUnreachable) {
   EXPECT_EQ(FakeNet::requests().size(), 1u);
   EXPECT_EQ(card.handles, 0);
 }
+
+TEST_F(HttpTest, CatalogNeverReusesAKeptSocketOrReplaysFreshAndPartialFailures) {
+  FakeNet::holdOpen() = true;
+  response("first", "Connection: keep-alive\r\n");
+  ASSERT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 200);
+  http.close();
+  response("second", "Connection: keep-alive\r\n");
+  ASSERT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 200);
+  EXPECT_EQ(FakeNet::hosts().size(), 2u);  // A new connection for each request.
+  http.close();
+  FakeNet::holdOpen() = false;
+  for (const auto& broken : {std::string{}, std::string("HTTP/1.1 200 OK\r\nContent-Length: 12\r\n\r\nshort")}) {
+    FakeNet::replies().push_back(broken);
+    response("must not replay");
+    const auto calls = FakeNet::requests().size();
+    EXPECT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 0);
+    EXPECT_EQ(FakeNet::requests().size(), calls + 1);
+    EXPECT_EQ(FakeNet::replies().size(), 1u);
+    FakeNet::replies().clear();
+    http.close();
+  }
+}
+TEST_F(HttpTest, LiveBodyDoesNotReapplyPreflightMemoryFloors) {
+  // The production HAL progress callback runs after each SDK body chunk. Drop
+  // available memory only after setup: an admitted body must keep draining.
+  response(std::string(64 * 1024, 'x'));
+  HalHttp cursor;
+  struct Dip { unsigned chunks = 0; } dip;
+  const HalHttpOptions options{0, &dip, [](void* raw, size_t) {
+    ++static_cast<Dip*>(raw)->chunks;
+    lowAfterTrust = true;
+    memoryReads = 2;
+    return true;
+  }};
+  ASSERT_EQ(cursor.open("http://synthetic/catalog", "GET", {}, nullptr, 0, "/spool", 65536,
+                        [] { return true; }, nullptr, {}, options), 200);
+  EXPECT_GT(dip.chunks, 1u);
+  char bytes[128];
+  size_t received = 0;
+  for (int n; (n = cursor.read(bytes, sizeof(bytes))) > 0;) received += n;
+  EXPECT_EQ(received, 65536u);
+  EXPECT_EQ(cursor.finish(), 200);
+  EXPECT_EQ(memoryReads, 2u);  // No hidden per-chunk memory sampling.
+  cursor.reset();
+}

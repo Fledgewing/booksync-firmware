@@ -15,7 +15,8 @@ struct IndexRecord {
 // catalog. The small manifest is atomically published via F06 after data sync.
 class Index {
  public:
-  static constexpr uint32_t MaxBooks = 10000;
+  // Disk records and streaming iteration only; never an in-RAM row array.
+  static constexpr uint32_t MaxBooks = 20000;
   static constexpr size_t RecordBytes = 1224;
   static constexpr size_t DataHeaderBytes = 40;
   Index(PublishPaths paths, const char* a, const char* b, bool catalogRecords = false)

@@ -212,7 +212,7 @@ class CatalogActivity final : public Activity {
     const auto issue = catalog_->catalogSummaryValue().syncIssue;
     const bool errorFocus = catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard &&
                             catalog_->catalogDialog() == CatalogSurface::Dialog::None &&
-                            (issue == SyncIssue::Unreachable || issue == SyncIssue::ServerBusy);
+                            (syncRetryAvailable(issue));
     if ((mappedInput.hasTouch() && !errorFocus) || catalog_->catalogFocus() != index) return false;
     // A modal owns focus; its control index must not select a background row.
     if (catalog_->catalogDialog() != CatalogSurface::Dialog::None && !paintingDialog_) return false;
@@ -496,10 +496,11 @@ class CatalogActivity final : public Activity {
     auto& label = label_;
     auto& count = count_;
     const auto& summary = catalog_->catalogSummaryValue();
-    const bool retry = summary.syncIssue == SyncIssue::Unreachable || summary.syncIssue == SyncIssue::ServerBusy;
+    const bool retry = syncRetryAvailable(summary.syncIssue);
     const char* message = summary.syncIssue == SyncIssue::ConnectingTunnel           ? tr(STR_SYNC_TUNNEL_CONNECTING)
                           : summary.signInRequired                                   ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
                           : summary.syncIssue == SyncIssue::Unreachable              ? tr(STR_SYNC_CANNOT_REACH_SERVER)
+                          : summary.syncIssue == SyncIssue::Memory                   ? tr(STR_CATALOG_LOW_MEMORY)
                           : summary.syncIssue == SyncIssue::ServerBusy               ? tr(STR_SYNC_SERVER_NOT_READY)
                           : catalog_->catalogState() == CatalogSurface::State::Error ? tr(STR_CATALOG_LOAD_ERROR)
                           : catalog_->catalogState() == CatalogSurface::State::Loading ? tr(STR_CATALOG_LOADING_SAVED)
@@ -1251,7 +1252,7 @@ class CatalogActivity final : public Activity {
       if (!mappedInput.isPhysicalPressed(MappedInputManager::Button::Confirm)) longConfirmHandled_ = false;
       const auto issue = catalog_->catalogSummaryValue().syncIssue;
       const bool errorActions = catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard &&
-                                (issue == SyncIssue::Unreachable || issue == SyncIssue::ServerBusy);
+                                (syncRetryAvailable(issue));
       if (!longConfirmHandled_ && catalog_->catalogDialog() == CatalogSurface::Dialog::None &&
           mappedInput.isPressed(MappedInputManager::Button::Confirm) && mappedInput.getHeldTime() >= 1000) {
         longConfirmHandled_ = true;

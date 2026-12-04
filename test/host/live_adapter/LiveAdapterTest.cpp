@@ -535,3 +535,27 @@ TEST(SyncHttp, ResourceEvidenceCannotLeakIntoTheNextRun) {
   EXPECT_EQ(session.openBinary(login, "/synthetic", 4096), 200);
   EXPECT_FALSE(session.resourceFailure());
 }
+
+TEST_F(LiveAdapterTest, ReservedMemoryFailureSurvivesWorkerAndTransportTeardown) {
+  auto runner = [](LiveAdapter&, Account&, HttpPort& port, const HttpLogin& login, const SyncWorkRequest&,
+                   SyncPublication&) {
+    port.open(login, "GET", "/synthetic", {}, 1024);
+    port.close();
+    return SyncWorkResult::Complete;
+  };
+  Http upstream;
+  upstream.started = true;
+  upstream.status = 0;
+  upstream.exhausted = true;
+  LiveAdapter service(upstream, runner);
+  Account account(service);
+  ASSERT_EQ(restore(account, "fixture"), AuthError::None);
+  SyncWorkRequest request;
+  request.owner = account.snapshot().ticket;
+  request.device = "synthetic-device";
+  request.permitted = [] { return true; };
+  request.entropy = [](uint8_t*, size_t, void*) { return true; };
+  SyncPublication publication;
+  EXPECT_EQ(service.synchronize(account, request, publication), SyncWorkResult::Memory);
+  EXPECT_EQ(upstream.calls, 1u);
+}

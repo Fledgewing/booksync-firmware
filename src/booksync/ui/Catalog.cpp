@@ -267,9 +267,7 @@ uint8_t CatalogSurface::catalogControls() const {
   if (dialog_ == Dialog::Choices) return choices_.count + 1;
   if (dialog_ != Dialog::None) return 2;
   if (panel_ == Panel::Dashboard)
-    return summary_.syncIssue == SyncIssue::Unreachable || summary_.syncIssue == SyncIssue::ServerBusy
-               ? 15
-               : 14;  // Shelf headers/books and four compact tiles.
+    return syncRetryAvailable(summary_.syncIssue) ? 15 : 14;  // Shelf headers/books and four compact tiles.
   if (panel_ == Panel::Browse) return catalogBrowseCount();
   if (panel_ == Panel::Groups) return catalogVisibleRows() * 2 + (catalogSeriesGroups() ? 3 : 4);
   if (panel_ == Panel::Sources && (state_ == State::Unsupported || state_ == State::Empty)) return 0;
@@ -414,7 +412,7 @@ bool CatalogSurface::pollCatalog() {
   } else if (nextSummary.publication != summary_.publication || nextSummary.online != summary_.online ||
              nextSummary.downloadLogin != summary_.downloadLogin || nextSummary.stale != summary_.stale ||
              nextSummary.syncIssue != summary_.syncIssue || nextSummary.signInRequired != summary_.signInRequired ||
-             ((nextSummary.syncIssue == SyncIssue::Unreachable || nextSummary.syncIssue == SyncIssue::ServerBusy) &&
+             ((syncRetryAvailable(nextSummary.syncIssue)) &&
               nextSummary.checkedAgeMinutes != summary_.checkedAgeMinutes)) {
     summary_ = nextSummary;
     summary_.sourceLabel.back() = 0;

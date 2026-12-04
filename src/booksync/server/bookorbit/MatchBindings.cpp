@@ -101,8 +101,6 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
   unsigned candidates = 0;
   storage::SourceIdentity selected{};
   storage::JournalResult next;
-  auto probe = makeUniqueNoThrow<storage::SourceFile>(admitted_, context_);
-  if (!probe) return false;
   while ((next = registry.next(scope_.server, scope_.account, id, id)) == storage::JournalResult::Ok) {
     auto& entry = workspace_.entry;
     auto& matched = workspace_.matched;
@@ -120,7 +118,7 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
     candidate_[opened.path.size()] = 0;
     if (closed_ && !closed_(context_, candidate_.data())) return false;
     storage::Revision actual;
-    if (!probe->fingerprint(candidate_.data(), actual) || actual != matched.source.revision) continue;
+    if (!probe_.fingerprint(candidate_.data(), actual) || actual != matched.source.revision) continue;
     if (!retainSource(entry)) return false;
     if (++candidates == 1) {
       selected = matched.source;

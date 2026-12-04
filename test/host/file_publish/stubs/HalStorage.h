@@ -24,7 +24,14 @@ struct FakeCard {
   bool oneReader = false;
   size_t reportedSize = 0;
   uint64_t capacityBytes = 1024ull * 1024 * 1024;
+  // Optional counters let large catalog models measure real I/O without keeping
+  // millions of fault events. Existing fault tests retain their original mode.
+  bool recordEvents = true;
+  uint64_t bytesRead = 0, bytesWritten = 0, opens = 0, syncs = 0;
   bool event(const std::string& name) {
+    if (name == "open") ++opens;
+    if (name == "file-sync:before" || name == "fs-sync:before") ++syncs;
+    if (!recordEvents) return true;
     events.push_back(name);
     const int n = static_cast<int>(events.size()) - 1;
     if (n == readOnlyAt) readOnly = true;
@@ -75,6 +82,7 @@ class HalFile {
     if (offset + n > bytes.size()) bytes.resize(offset + n);
     if (n) std::memcpy(bytes.data() + offset, data, n);
     offset += n;
+    card.bytesWritten += n;
     if (card.eager) card.disk = card.files;
     if (cut) {
       card.dead = true;
@@ -104,6 +112,7 @@ class HalFile {
     size = std::min(size, bytes.size() - offset);
     bytes.copy(static_cast<char*>(data), size, offset);
     offset += size;
+    card.bytesRead += size;
     return static_cast<int>(size);
   }
   struct DirectoryPosition {

@@ -23,7 +23,8 @@ enum class SyncWorkResult : uint8_t {
   SignInRequired,
   RateLimited,
   Unreachable,
-  ServerBusy
+  ServerBusy,
+  Memory
 };
 struct SyncPublication {
   std::array<char, 129> server{}, account{};

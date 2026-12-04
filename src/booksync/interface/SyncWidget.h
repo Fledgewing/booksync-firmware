@@ -14,8 +14,12 @@ enum class SyncIssue : uint8_t {
   Unsupported,
   Unreachable,
   ServerBusy,
+  Memory,
   ConnectingTunnel
 };
+constexpr bool syncRetryAvailable(SyncIssue issue) {
+  return issue == SyncIssue::Unreachable || issue == SyncIssue::ServerBusy || issue == SyncIssue::Memory;
+}
 struct SyncWidget {
   TimeCardStatus status{sizeof(SyncWidget)};
   DeliveryTicket scope{};

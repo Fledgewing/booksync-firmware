@@ -207,13 +207,14 @@ SyncWorkResult LiveAdapter::synchronize(Account& account, const SyncWorkRequest&
   if (rejected) http_.rejectAuthentication();
   const auto result = runner_(*this, account, http_, *selected_, request, publication);
   const auto stopped = http_.stopped();
+  const bool memoryFailure = http_.resourceFailure();
   if ((stopped == 401 || stopped == 403) && !rejected && !rejection->reject())
     LOG_ERR("BSA", "Authentication rejected; durable rejection not confirmed");
   endSyncSession();
   if (stopped <= 0 && !request.permitted()) return SyncWorkResult::Unavailable;
   return stopped == 401 || stopped == 403    ? SyncWorkResult::SignInRequired
          : stopped == 429                    ? SyncWorkResult::RateLimited
-         : stopped == SyncHttp::LocalFailure ? SyncWorkResult::Unavailable
+         : stopped == SyncHttp::LocalFailure ? (memoryFailure ? SyncWorkResult::Memory : SyncWorkResult::Unavailable)
          : stopped < 0                       ? SyncWorkResult::Unreachable
          : stopped >= 500 && stopped <= 599  ? SyncWorkResult::ServerBusy
                                              : result;

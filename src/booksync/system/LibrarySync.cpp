@@ -53,6 +53,7 @@ SyncIssue issue() {
   return result == SyncWorkResult::SignInRequired ? SyncIssue::SignInRequired
          : result == SyncWorkResult::Unreachable  ? SyncIssue::Unreachable
          : result == SyncWorkResult::ServerBusy   ? SyncIssue::ServerBusy
+         : result == SyncWorkResult::Memory       ? SyncIssue::Memory
                                                   : SyncIssue::NoIssue;
 }
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
@@ -87,7 +88,18 @@ bool start(void*, const SyncContext& state) {
   if (active || !StatsIdentity::readerId(device.data(), device.size())) return false;
   if (!adapter->recoverSyncCopies(state.owner)) return false;
   const auto admitted = networkAdmission().begin(TAILNET_JOB_CATALOG);
-  if (admitted != AdmissionResult::Admitted) return false;
+  if (admitted != AdmissionResult::Admitted) {
+    if (admitted != AdmissionResult::Memory || acquiring) return false;
+    // Accepted terminal result, not a launch deferral: false makes F12 retry
+    // every second. poll() still drains/restores F11 before publishing the pause.
+    request = {state.owner, device.data(), permit, HalSyncNetwork::entropy, nullptr, wallClock, connect};
+    publication = {};
+    result = SyncWorkResult::Memory;
+    canceled.store(false);
+    active = true;
+    status = SyncStatus::Running;
+    return true;
+  }
   tls = networkAdmission().acquire(Resource::Tls);
   catalog = networkAdmission().acquire(Resource::Catalog);
   canceled.store(false);
@@ -134,6 +146,7 @@ SyncCompletion poll(void*) {
     publishSyncIssue(request.owner, issue());
     return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
            : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
+           : result == SyncWorkResult::Memory       ? SyncCompletion::Memory
                                                     : SyncCompletion::Unavailable;
   }
   {
@@ -142,10 +155,14 @@ SyncCompletion poll(void*) {
                        result == SyncWorkResult::SignInRequired);
     publishSyncIssue(request.owner, issue());
     invalidateLocalCapture();
-    reader::setCaptureContext(publication.scope(), HalSyncNetwork::entropy);
+    // A pre-worker memory pause has no new scope. Keep the retained reader
+    // binding; account transitions retire it through their existing owner path.
+    if (!publication.scope().server.empty() && !publication.scope().account.empty())
+      reader::setCaptureContext(publication.scope(), HalSyncNetwork::entropy);
   }
   return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
          : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
+         : result == SyncWorkResult::Memory       ? SyncCompletion::Memory
          : result == SyncWorkResult::Unreachable  ? SyncCompletion::Unreachable
          : result == SyncWorkResult::ServerBusy   ? SyncCompletion::ServerBusy
          : result == SyncWorkResult::Complete     ? SyncCompletion::Complete

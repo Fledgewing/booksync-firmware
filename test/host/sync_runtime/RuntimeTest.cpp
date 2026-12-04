@@ -210,7 +210,7 @@ TEST_F(Fixture, ReadingCancellationCannotHideAConfirmedAuthFailureOrThrottle) {
 TEST_F(Fixture, FailureRequiresExplicitRetryDespitePeriodicOrWifiTriggers) {
   runtime.tick(state);
   unsigned expected = 1;
-  for (auto failure : {SyncCompletion::Unreachable, SyncCompletion::ServerBusy}) {
+  for (auto failure : {SyncCompletion::Unreachable, SyncCompletion::ServerBusy, SyncCompletion::Memory}) {
     completion = failure;
     runtime.tick(state);
     completion = SyncCompletion::Pending;

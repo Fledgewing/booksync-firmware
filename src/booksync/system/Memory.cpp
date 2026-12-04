@@ -7,9 +7,15 @@
 
 #include <cstdlib>
 #include <cstring>
-#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && defined(FREEINK_NET_WOLFSSL) && !defined(SIMULATOR)
+#if defined(ARDUINO_ARCH_ESP32) && defined(FREEINK_NET_WOLFSSL) && !defined(SIMULATOR)
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <wolfssl/wolfcrypt/memory.h>
 #include <wolfssl/wolfcrypt/settings.h>
+
+#include <mutex>
+
+#include "FixedArena.h"
 #define BOOKSYNC_TLS_ALLOCATOR 1
 #else
 #define BOOKSYNC_TLS_ALLOCATOR 0
@@ -64,10 +70,30 @@ DataBuffer allocateData(size_t bytes) {
 }
 #if BOOKSYNC_TLS_ALLOCATOR
 namespace {
+std::mutex arenaMutex;
+memory::FixedArena tlsArena;
+DataBuffer tlsBacking;
+TaskHandle_t tlsOwner = nullptr;
 void* tlsAllocate(size_t bytes) {
   if (!bytes) return nullptr;
+  {
+    std::lock_guard<std::mutex> lock(arenaMutex);
+    if (tlsOwner && tlsOwner == xTaskGetCurrentTaskHandle()) {
+      void* result = tlsArena.allocate(bytes);
+      if (!result) LOG_ERR("ADMISSION", "Reserved sync TLS arena exhausted");
+      return result;  // Strict: never fall back to the fragmented live heap.
+    }
+  }
   // wolfSSL owns these runtime-sized allocations, including protected-book
   // crypto. The job buffer cap must not change reader allocation semantics.
+#if !FREEINK_FB_PSRAM
+  // Installing the C3 arena hook must not apply S3's fallback admission policy
+  // to DERP/reader crypto on other tasks. C3's existing allocator was ordinary
+  // internal allocation; the sole sync owner above remains strictly reserved.
+  void* result = heap_caps_malloc(bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (!result) LOG_ERR("ADMISSION", "TLS/crypto allocation failed: %u bytes", static_cast<unsigned>(bytes));
+  return result;
+#else
   if (void* p = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)) return p;
   const auto heap = memorySnapshot();
   constexpr size_t floor = 12 * 1024;
@@ -79,8 +105,18 @@ void* tlsAllocate(size_t bytes) {
   void* result = heap_caps_malloc(bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   if (!result) LOG_ERR("ADMISSION", "TLS/crypto allocation failed: %u bytes", static_cast<unsigned>(bytes));
   return result;  // wolfSSL frees through tlsFree.
+#endif
 }
-void tlsFree(void* pointer) { DataDeleter{}(static_cast<uint8_t*>(pointer)); }
+void tlsFree(void* pointer) {
+  {
+    std::lock_guard<std::mutex> lock(arenaMutex);
+    if (tlsArena.owns(pointer)) {
+      tlsArena.release(pointer);
+      return;  // Pointer ownership permits deferred cleanup from another task.
+    }
+  }
+  DataDeleter{}(static_cast<uint8_t*>(pointer));
+}
 void* tlsReallocate(void* pointer, size_t bytes) {
   if (!bytes) {
     tlsFree(pointer);
@@ -89,7 +125,11 @@ void* tlsReallocate(void* pointer, size_t bytes) {
   DataBuffer replacement(static_cast<uint8_t*>(tlsAllocate(bytes)));
   if (!replacement) return nullptr;  // Existing TLS storage remains owned on failure.
   if (pointer) {
-    const size_t oldSize = heap_caps_get_allocated_size(pointer);
+    size_t oldSize;
+    {
+      std::lock_guard<std::mutex> lock(arenaMutex);
+      oldSize = tlsArena.owns(pointer) ? tlsArena.size(pointer) : heap_caps_get_allocated_size(pointer);
+    }
     std::memcpy(replacement.get(), pointer, bytes < oldSize ? bytes : oldSize);
     tlsFree(pointer);
   }
@@ -107,6 +147,45 @@ bool installNetworkMemory() {
     }
     installed = true;
   }
+#endif
+  return true;
+}
+bool reserveSyncTls() {
+#if BOOKSYNC_TLS_ALLOCATOR
+  if (!installNetworkMemory()) return false;
+  std::lock_guard<std::mutex> lock(arenaMutex);
+  if (tlsBacking && !tlsOwner && !tlsArena.inUse()) {
+    tlsArena.reset(nullptr, 0);
+    tlsBacking.reset();  // Deferred cleanup finished since the last release.
+  }
+  if (tlsBacking) {
+    LOG_ERR("ADMISSION", "Sync TLS reserve still owned");
+    return false;
+  }
+  // One run-scoped arena, too large for the worker stack. C3 can use the
+  // framebuffer RAM already parked by F11; S3 never consumes internal RAM.
+  constexpr size_t bytes = FREEINK_FB_PSRAM ? 64 * 1024 : 32 * 1024;
+  constexpr unsigned caps = (FREEINK_FB_PSRAM ? MALLOC_CAP_SPIRAM : MALLOC_CAP_INTERNAL) | MALLOC_CAP_8BIT;
+  tlsBacking.reset(static_cast<uint8_t*>(heap_caps_malloc(bytes, caps)));
+  if (!tlsBacking) {
+    LOG_ERR("ADMISSION", "Cannot reserve sync TLS arena before networking");
+    return false;
+  }
+  tlsArena.reset(tlsBacking.get(), bytes);
+  tlsOwner = xTaskGetCurrentTaskHandle();
+#endif
+  return true;
+}
+bool releaseSyncTls() {
+#if BOOKSYNC_TLS_ALLOCATOR
+  std::lock_guard<std::mutex> lock(arenaMutex);
+  tlsOwner = nullptr;
+  if (tlsArena.inUse()) {
+    LOG_ERR("ADMISSION", "Sync TLS cleanup pending; reserve retained");
+    return false;
+  }
+  tlsArena.reset(nullptr, 0);
+  tlsBacking.reset();
 #endif
   return true;
 }

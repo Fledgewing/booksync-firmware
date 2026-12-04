@@ -23,6 +23,9 @@ class ProjectionStore {
   CatalogTotals totals() const { return totals_; }
   void cancel();
   bool read(BookKey key, CatalogRow& row);
+  // Sorted inventory lookup. Probe only alias bytes, then validate the complete
+  // matching record before exposing transfer hints. No retained SD reader.
+  bool findNumericAlias(std::string_view alias, CatalogRow& row);
   ~ProjectionStore() { cancel(); }
   Index& index() { return index_; }
   ScopeView scope() const { return {server_.data(), account_.data()}; }

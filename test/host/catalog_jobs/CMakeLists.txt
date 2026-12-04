@@ -16,3 +16,10 @@ add_executable(CatalogJobsTest CatalogJobsTest.cpp
 target_include_directories(CatalogJobsTest PRIVATE ../file_publish/stubs ${REPO_ROOT}/src ${REPO_ROOT}/tailnet/shim)
 target_link_libraries(CatalogJobsTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(CatalogJobsTest)
+
+add_test(NAME BookSyncRefreshSdModel COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/refresh_sd_model.py)
+add_test(NAME BookSyncRefreshReservation COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/refresh_reservation_test.py)
+add_test(NAME BookSyncRefreshAdmissionPause COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/refresh_admission_pause_test.py)

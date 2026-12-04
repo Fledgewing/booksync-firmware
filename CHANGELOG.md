@@ -2,6 +2,9 @@
 
 ### Fixed
 
+- Library Sync reserves catalog and TLS workspaces before connecting on every reader, reports memory shortages with Retry, and keeps the saved catalog available.
+- Large catalog refreshes avoid full-row binary-search reads and support up to 20,000 streamed books without a whole-library RAM buffer.
+
 - Settings lists only real destinations; Previous restart appears only when a saved restart report exists, and onboarding/confirmation screens are never menu items.
 - The X3 simulator Home preview now supplies the same saved-book fixture data as Pro and checks that Continue Reading, Shelf and Browse load through the real C3 widget loader.
 

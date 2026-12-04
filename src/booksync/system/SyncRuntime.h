@@ -15,7 +15,8 @@ enum class SyncCompletion : uint8_t {
   SignInRequired,
   RateLimited,
   Unreachable,
-  ServerBusy
+  ServerBusy,
+  Memory
 };
 struct SyncRuntimePorts {
   void* context = nullptr;

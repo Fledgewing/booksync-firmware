@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "LiveAdapter.h"
+#include "CopyWorkspace.h"
 #include "NativeEvidence.h"
 #include "PhaseHttp.h"
 #include "ReadOnlyCache.h"
@@ -13,6 +14,7 @@ SyncWorkResult runLiveSync(LiveAdapter&, Account&, HttpPort&, const HttpLogin&, 
                            SyncPublication&);
 // Sole admitted worker lifetime. No clients survive its enclosing session.
 class NativeDelivery;
+class MatchBindings;
 class LiveSync final {
  public:
   LiveSync(Account&, LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, SyncPublication&);
@@ -23,6 +25,9 @@ class LiveSync final {
 
  private:
   struct NativeFrame;
+  struct CatalogFrame;
+  CopyWorkspace<CatalogFrame> catalogFrame_;
+  CopyWorkspace<MatchBindings> bindings_;
   struct Paths {
     std::array<std::array<char, 192>, 3> text{};
     bool set(const char* prefix, std::string_view key, const char* suffix);
@@ -52,7 +57,7 @@ class LiveSync final {
   bool backfill();
   __attribute__((noinline)) bool inspect();
   bool drain(bool inspection = false);
-  bool pending_ = false, matchAbsent_ = false, network_ = false;
+  bool pending_ = false, matchAbsent_ = false, network_ = false, tlsReserved_ = false;
   __attribute__((noinline)) bool inspectSource(const char*, uint16_t, const storage::SourceIdentity&, std::string_view);
   bool freeze(const storage::JournalEntry&);
   __attribute__((noinline)) PhaseOutcome dispatch(const SyncWriterToken&, const PhaseRequest&, PhaseHttp&);

@@ -251,15 +251,15 @@ TEST(Catalog, RejectsRowAndPageCapacityWithoutPublishingEnd) {
   EXPECT_EQ(count, 200u);
   EXPECT_EQ(catalog.error(), CatalogError::Oversized);
 }
-TEST(Catalog, RejectsMoreThanTenThousandBooks) {
+TEST(Catalog, RejectsBooksBeyondTheBoundedDiskRecordLimit) {
   CatalogFakeServer reply;
-  reply.total = 10001;
+  reply.total = storage::Index::MaxBooks + 1;
   server::Catalog catalog(reply);
   ASSERT_TRUE(catalog.start({}));
   static CatalogRow row;
   unsigned count = 0;
   while (catalog.next(row) == CatalogStep::Record) ++count;
-  EXPECT_EQ(count, 10000u);
+  EXPECT_EQ(count, storage::Index::MaxBooks);
   EXPECT_EQ(catalog.error(), CatalogError::Oversized);
 }
 TEST(Catalog, DisplayTruncationPreservesUtf8) {
@@ -385,6 +385,7 @@ void* operator new[](std::size_t n) { return ::operator new(n); }
 void operator delete[](void* p) noexcept { ::operator delete(p); }
 TEST(Catalog, TenThousandCursorHasNoCppHeapAllocations) {
   CatalogFakeServer reply;
+  reply.total = 10020;
   server::Catalog catalog(reply);
   static CatalogRow row;
   catalogAllocationBytes = 0;
@@ -397,7 +398,7 @@ TEST(Catalog, TenThousandCursorHasNoCppHeapAllocations) {
   countCatalogAllocations = false;
   EXPECT_TRUE(started);
   EXPECT_EQ(step, CatalogStep::End);
-  EXPECT_EQ(count, 10000u);
+  EXPECT_EQ(count, 10020u);
   EXPECT_EQ(catalogAllocationBytes, 0u);
 }
 TEST(Catalog, PreservesFullLengthDigestHintWithoutAssertingRevision) {

@@ -14,7 +14,7 @@ class MatchBindings final {
  public:
   MatchBindings(storage::ScopeView scope, storage::SourceFile::Closed admitted, void* context,
                 bool (*closed)(void*, const char*) = nullptr)
-      : scope_(scope), admitted_(admitted), context_(context), closed_(closed) {}
+      : scope_(scope), admitted_(admitted), context_(context), closed_(closed), probe_(admitted, context) {}
   bool remember(const storage::JournalEntry& confirmed, char* scratch, size_t capacity);
   bool bind(const CatalogRow&, storage::IndexRecord&, char* scratch, size_t capacity, uint64_t* file = nullptr);
   storage::MatchStatus retainedCopyClaim(const CatalogRow&, std::string_view file, DownloadSpec&, char*, size_t,
@@ -40,6 +40,9 @@ class MatchBindings final {
   bool storeReceipt(const storage::JournalEntry&, char* scratch, size_t capacity, std::string_view document);
   bool route(std::string_view book);
   storage::SourcePaths sourcePaths_;
+  // <2 KiB retained in the already-owned binding workspace, not allocated per
+  // catalog row. Its optional hash context is created only for a real receipt.
+  storage::SourceFile probe_;
   bool retainSource(const storage::JournalEntry&);
   storage::PublishPaths paths() const { return {paths_[0].data(), paths_[1].data(), paths_[2].data()}; }
 };

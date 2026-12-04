@@ -23,6 +23,7 @@
 #include "booksync/services/SyncOwner.h"
 #include "booksync/storage/ProjectionStore.h"
 #include "booksync/storage/SourceAuthority.h"
+#include "booksync/system/Memory.h"
 namespace booksync::server {
 namespace {
 void hex(const storage::Revision& value, std::array<char, 65>& out) {
@@ -34,42 +35,33 @@ void hex(const storage::Revision& value, std::array<char, 65>& out) {
   out.back() = 0;
 }
 bool same(DeliveryTicket a, DeliveryTicket b) { return a.owner == b.owner && a.epoch == b.epoch; }
-struct CatalogFrame {
+}  // namespace
+struct LiveSync::CatalogFrame {
   storage::ProjectionStore store;
   storage::ProjectionStore inventory;
   CatalogRow row{}, inventoryRow{};
   storage::IndexRecord record{};
   CatalogFrame(DeliveryTicket ticket, storage::ScopeView scope)
       : store(ticket.owner, ticket.epoch, scope), inventory(ticket.owner, ticket.epoch, scope, "inventory-v1") {}
+  static_assert(sizeof(CatalogRow) * 2 + sizeof(storage::ProjectionStore) * 2 + sizeof(storage::IndexRecord) <=
+                32 * 1024);
   bool files() {
-    // Inventory is strictly increasing by numeric alias. Read fixed records
-    // with bounded binary search; titles and transfer hints never join identity.
-    uint32_t low = 0, high = inventory.index().count();
-    const std::string_view wanted(row.alias.data());
-    while (low < high) {
-      const auto mid = low + (high - low) / 2;
-      if (!inventory.read({inventory.index().provenance(), mid}, inventoryRow)) return false;
-      const std::string_view alias(inventoryRow.alias.data());
-      const int order = alias.size() == wanted.size() ? alias.compare(wanted) : alias.size() < wanted.size() ? -1 : 1;
-      if (!order) {
-        row.files = inventoryRow.files;
-        row.fileCount = inventoryRow.fileCount;
-        return true;
-      }
-      if (order < 0)
-        low = mid + 1;
-      else
-        high = mid;
-    }
-    LOG_ERR("BSC", "Catalog changed between inventory and metadata; saved projection retained");
-    return false;
+    if (!inventory.findNumericAlias(row.alias.data(), inventoryRow)) return false;
+    row.files = inventoryRow.files;
+    row.fileCount = inventoryRow.fileCount;
+    return true;
   }
 };
-}  // namespace
 LiveSync::LiveSync(Account& account, LiveAdapter& adapter, HttpPort& http, const HttpLogin& login,
                    const SyncWorkRequest& request, SyncPublication& publication)
     : account_(account), adapter_(adapter), http_(http), login_(login), request_(request), publication_(publication) {}
-LiveSync::~LiveSync() = default;
+LiveSync::~LiveSync() {
+  if (tlsReserved_) {
+    // Arena outlives SDK control objects and every connection-owned allocation.
+    http_.release();
+    releaseSyncTls();
+  }
+}
 bool LiveSync::Paths::set(const char* prefix, std::string_view key, const char* suffix) {
   const auto n = std::snprintf(text[0].data(), text[0].size(), "%s%.*s%s", prefix, int(key.size()), key.data(), suffix);
   if (n <= 0 || size_t(n) + 4 >= text[0].size()) return false;
@@ -128,7 +120,7 @@ bool LiveSync::select() {
   return bool(delivery_);
 }
 bool LiveSync::catalog() {
-  auto frame = makeUniqueNoThrow<CatalogFrame>(request_.owner, scope_.scopeTokens());
+  auto* frame = catalogFrame_.get();
   if (!frame || !frame->store.recover() || !workerPermitted(this) || !adapter_.startCatalog(request_.device))
     return false;
   auto* source = adapter_.catalogSource();
@@ -148,7 +140,7 @@ bool LiveSync::catalog() {
   source->cancel();
   frame->inventory.cancel();
   if (!inventoryComplete || !adapter_.startMetadata(request_.device) || !frame->store.begin()) return false;
-  auto bindings = makeUniqueNoThrow<MatchBindings>(scope_.scopeTokens(), workerPermitted, this);
+  auto* bindings = bindings_.get();
   if (!bindings) {
     source->cancel();
     return false;
@@ -409,6 +401,16 @@ SyncWorkResult LiveSync::run() {
       archive->preserve(*producer, journalScratch_.get(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
     return SyncWorkResult::Unavailable;
   if (!backfill()) return SyncWorkResult::Unavailable;
+  // <32 KiB catalog frame plus bounded receipt workspace, held once for all
+  // three passes. Too large for the 6 KiB task stack; reserve before Wi-Fi/TLS
+  // fragmentation. S3 uses strict PSRAM; C3 uses fallible released-display RAM.
+  if (!catalogFrame_.init(request_.owner, scope_.scopeTokens()) ||
+      !bindings_.init(scope_.scopeTokens(), workerPermitted, this)) {
+    LOG_ERR("BSC", "Cannot reserve catalog workspaces before networking");
+    return SyncWorkResult::Memory;
+  }
+  if (!reserveSyncTls()) return SyncWorkResult::Memory;
+  tlsReserved_ = true;
   network_ = true;
   if (!workerPermitted(this)) return SyncWorkResult::Unavailable;
   if (request_.connect && !request_.connect()) return SyncWorkResult::Unreachable;
