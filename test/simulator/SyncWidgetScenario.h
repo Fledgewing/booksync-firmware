@@ -44,7 +44,7 @@ class Fixture final : public Library {
   }
   AccountView accountView() const override { return account; }
   ClockStatus clockStatus() const override {
-    if (sync.issue == SyncIssue::Unreachable || sync.issue == SyncIssue::ServerBusy)
+    if (sync.issue == SyncIssue::Unreachable || sync.issue == SyncIssue::ServerBusy || sync.issue == SyncIssue::ConnectingTunnel)
       return {ClockEvidence::Synchronized, 1795789920, 0, {2026, 11, 27, 5, 14, 32, 0}};
     return {};
   }
@@ -98,7 +98,10 @@ class Fixture final : public Library {
     input.checkKnown = true;
     input.lastCheckUtc = 1795768320;
     input.clock = clock;
-    if (sceneIndex == 1) input.checkKnown = false;
+    if (sceneIndex == 1) {
+      input.checkKnown = false;
+      if (std::getenv("BOOKSYNC_TUNNEL_WIDGET")) input.issue = SyncIssue::ConnectingTunnel;
+    }
     if (sceneIndex == 2) input = {};
     if (sceneIndex == 8) input.signInRequired = true;
     if (sceneIndex == 9) input.issue = SyncIssue::Unreachable;

@@ -15,13 +15,28 @@
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 namespace catalogSurfaceScenario {
+inline bool connectingFixture() {
+  const char* value = std::getenv("BOOKSYNC_SYNC_FAILURE");
+  return value && std::strcmp(value, "connecting") == 0;
+}
 inline bool tick() {
   const auto* output = std::getenv("BOOKSYNC_CATALOG_CAPTURES");
   if (!output) return false;
   mappedInputManager.simulatorClearInputFrame();
   static catalogFixture::SceneLibrary library;
   static unsigned frame = 0, scene = 0;
-  if (++frame == 1) {
+  ++frame;
+  if (connectingFixture() && frame > 25) {
+    if (frame == 26) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+    if (frame == 30) {
+      if (booksync::catalogSceneController()) std::_Exit(14);
+      LOG_INF("BSC", "BookSync tunnel status PASS: Back remains live");
+      std::fflush(nullptr);
+      std::_Exit(0);
+    }
+    return true;
+  }
+  if (frame == 1) {
     library.configureScene(scene);
     if (const char* failure = std::getenv("BOOKSYNC_SYNC_FAILURE"))
       library.summary.syncIssue =
@@ -116,7 +131,7 @@ inline bool tick() {
       std::_Exit(9);
     controller->selectCatalogControl(0);
   }
-  if (std::getenv("BOOKSYNC_SYNC_FAILURE")) {
+  if (std::getenv("BOOKSYNC_SYNC_FAILURE") && !connectingFixture()) {
     if (frame == 7) booksync::catalogSceneController()->selectCatalogControl(13);
     if (frame == 8 || frame == 10) mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Right);
     if (frame == 9 || frame == 11) {
@@ -174,7 +189,8 @@ inline bool tick() {
         std::filesystem::path(output) / (std::string(catalogFixture::names[scene]) + ".geometry.json");
     if (!booksync::writeCatalogGeometry(geometry.c_str())) std::_Exit(8);
   }
-  if (std::getenv("BOOKSYNC_SYNC_FAILURE")) {
+  if (connectingFixture()) return true;
+  if (std::getenv("BOOKSYNC_SYNC_FAILURE") && !connectingFixture()) {
     LOG_INF("BSC", "BookSync sync failure PASS: distinct issue, explicit Retry, saved navigation retained");
     std::fflush(nullptr);
     std::_Exit(0);
