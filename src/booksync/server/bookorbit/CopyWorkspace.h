@@ -18,6 +18,7 @@ class CopyWorkspace final {
  public:
   template <typename... Args>
   explicit CopyWorkspace(Args&&... args) { owner_.init(CopyPool, std::forward<Args>(args)...); }
+  void reset() { owner_.reset(); }
   T* get() { return owner_.get(); }
   T* operator->() { return owner_.get(); }
   T& operator*() { return *owner_; }
