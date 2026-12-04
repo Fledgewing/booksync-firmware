@@ -235,6 +235,30 @@ uint32_t EpdFont::applyLigatures(uint32_t cp, const char*& text) const {
   return cp;
 }
 
+namespace {
+// Same consume/copy-before-further-lookups contract as on-demand glyphs.
+// Per-face slots keep lookups of other fonts from invalidating this face.
+const EpdGlyph* compactGlyph(const EpdCompactGlyphStorage& storage, uint32_t index) {
+  if (index >= storage.count) return nullptr;
+  auto& cache = *storage.cache;
+  for (unsigned i = 0; i < 4; ++i)
+    if ((cache.valid & (1u << i)) && cache.indices[i] == index) return &cache.glyphs[i];
+  const auto* bytes = storage.records + index * 9;
+  const unsigned slot = cache.next;
+  cache.next = (slot + 1) & 3;
+  cache.indices[slot] = static_cast<uint16_t>(index);
+  cache.valid |= 1u << slot;
+  const uint16_t length = (uint32_t(bytes[0]) * bytes[1] + 7) / 8;
+  // Byte loads avoid unaligned wider reads on ESP32-C3.
+  cache.glyphs[slot] = EpdGlyph{
+      bytes[0], bytes[1], uint16_t(bytes[2] | uint16_t(bytes[3]) << 8),
+      int16_t(bytes[4] < 128 ? bytes[4] : int(bytes[4]) - 256),
+      int16_t(bytes[5] < 128 ? bytes[5] : int(bytes[5]) - 256), length,
+      uint32_t(bytes[6]) | uint32_t(bytes[7]) << 8 | uint32_t(bytes[8]) << 16};
+  return &cache.glyphs[slot];
+}
+} // namespace
+
 const EpdGlyph* EpdFont::findGlyph(const uint32_t cp) const {
 #if CROSSINK_SCALABLE_FONTS
   if (data->dynamicGlyphHandler) return recordGlyphLookup(data->dynamicGlyphHandler(data->glyphMissCtx, cp));
@@ -255,7 +279,8 @@ const EpdGlyph* EpdFont::findGlyph(const uint32_t cp) const {
     if (it != intervals) {
       const auto& interval = *(it - 1);
       if (cp <= interval.last) {
-        return &data->glyph[interval.offset + (cp - interval.first)];
+        const uint32_t index = interval.offset + (cp - interval.first);
+        return data->compactGlyphs ? compactGlyph(*data->compactGlyphs, index) : &data->glyph[index];
       }
     }
   }

@@ -26,6 +26,8 @@
 
 #include <cstdlib>
 
+#include "AppCapabilities.h"
+
 #include "booksync/system/BatteryRuntime.h"
 #include "booksync/system/DustRuntime.h"
 #include "booksync/system/NetworkPhase.h"
@@ -40,7 +42,6 @@
 #include <builtinFonts/inter_16_numbers.h>
 #include <uzlib.h>
 
-#include "AppCapabilities.h"
 #if FREEINK_DEVICE_PICCO
 #include "util/SlideSwitchToggle.h"
 #include "util/UsbSleepWakeToken.h"
@@ -267,19 +268,112 @@ EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, 
 // FK shares four compact UI families across every BookSync presentation.
 // Immutable bitmaps stay in flash; four renderer-map registrations are
 // the only added runtime ownership, with no per-screen font allocation.
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncBodyRegular(&booksync_body_compact_regular), booksyncBodyBold(&booksync_body_compact_bold);
+#else
 EpdFont booksyncBodyRegular(&booksync_body_regular), booksyncBodyBold(&booksync_body_bold);
+#endif
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncCaptionRegular(&booksync_caption_compact_regular), booksyncCaptionBold(&booksync_caption_compact_bold);
+#else
 EpdFont booksyncCaptionRegular(&booksync_caption_regular), booksyncCaptionBold(&booksync_caption_bold);
+#endif
 EpdFontFamily booksyncBodyFamily =
     EpdFontFamily(&booksyncBodyRegular, &booksyncBodyBold).withFallbackFonts(&smallFont, &ui10BoldFont);
 EpdFontFamily booksyncCaptionFamily =
     EpdFontFamily(&booksyncCaptionRegular, &booksyncCaptionBold).withFallbackFonts(&smallFont, &smallFont);
 
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncLabelBold(&booksync_label_compact_bold);
+#else
 EpdFont booksyncLabelBold(&booksync_label_bold);
+#endif
 EpdFontFamily booksyncLabelFamily =
     EpdFontFamily(&booksyncLabelBold, &booksyncLabelBold).withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncValueRegular(&booksync_value_compact_regular);
+#else
 EpdFont booksyncValueRegular(&booksync_value_regular);
+#endif
 EpdFontFamily booksyncValueFamily = EpdFontFamily(&booksyncValueRegular).withFallbackFonts(&smallFont, &smallFont);
+
+// Dialog glyphs are compact Latin with retained UI fallback, shared at startup.
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncDialogBold(&booksync_dialog_compact_bold);
+#else
+EpdFont booksyncDialogBold(&booksync_dialog_bold);
+#endif
+EpdFontFamily booksyncDialogFamily =
+    EpdFontFamily(&booksyncDialogBold, &booksyncDialogBold).withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncRowBold(&booksync_row_compact_bold), booksyncBackBold(&booksync_back_compact_bold);
+#else
+EpdFont booksyncRowBold(&booksync_row_bold), booksyncBackBold(&booksync_back_bold);
+#endif
+EpdFontFamily booksyncRowFamily =
+    EpdFontFamily(&booksyncRowBold, &booksyncRowBold).withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+EpdFontFamily booksyncBackFamily =
+    EpdFontFamily(&booksyncBackBold, &booksyncBackBold).withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+EpdFont booksyncTitleBold(&booksync_title_compact_bold);
+EpdFont booksyncSurfaceButtonBold(&booksync_surface_button_compact_bold);
+#else
+EpdFont booksyncTitleBold(&booksync_title_bold);
+EpdFont booksyncSurfaceButtonBold(&booksync_surface_button_bold);
+#endif
+EpdFontFamily booksyncTitleFamily = EpdFontFamily(&booksyncTitleBold, &booksyncTitleBold)
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && !CROSSINK_SCALABLE_FONTS
+    // Preserve the older C3 X4 serif's non-ASCII coverage without another table.
+    .withFallbackFonts(&bitter14RegularFont, &bitter14BoldFont);
+#else
+    .withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
+#endif
+EpdFontFamily booksyncSurfaceButtonFamily = EpdFontFamily(&booksyncSurfaceButtonBold, &booksyncSurfaceButtonBold)
+                                              .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+// Fixed startup registrations only; bitmap storage is immutable flash.
+EpdFont booksyncMicro8Regular(&booksync_micro8_regular);
+EpdFontFamily booksyncMicro8Family = EpdFontFamily(&booksyncMicro8Regular).withFallbackFonts(&smallFont, &ui10BoldFont);
+EpdFont booksyncMicro9Regular(&booksync_micro9_regular), booksyncMicro9Bold(&booksync_micro9_bold);
+EpdFontFamily booksyncMicro9Family = EpdFontFamily(&booksyncMicro9Regular, &booksyncMicro9Bold)
+    .withFallbackFonts(&smallFont, &ui10BoldFont);
+EpdFont booksyncMicro10Regular(&booksync_micro10_regular), booksyncMicro10Bold(&booksync_micro10_bold);
+EpdFontFamily booksyncMicro10Family = EpdFontFamily(&booksyncMicro10Regular, &booksyncMicro10Bold)
+    .withFallbackFonts(&smallFont, &ui10BoldFont);
+EpdFont booksyncMicro11Regular(&booksync_micro11_regular), booksyncMicro11Bold(&booksync_micro11_bold);
+EpdFontFamily booksyncMicro11Family = EpdFontFamily(&booksyncMicro11Regular, &booksyncMicro11Bold)
+    .withFallbackFonts(&smallFont, &ui10BoldFont);
+EpdFont booksyncMicro13Regular(&booksync_micro13_regular), booksyncMicro13Bold(&booksync_micro13_bold);
+EpdFontFamily booksyncMicro13Family = EpdFontFamily(&booksyncMicro13Regular, &booksyncMicro13Bold)
+    .withFallbackFonts(&smallFont, &ui10BoldFont);
+EpdFont booksyncWidgetCountSemiBold(&booksync_widget_count_semibold);
+EpdFontFamily booksyncWidgetCountFamily = EpdFontFamily(&booksyncWidgetCountSemiBold, &booksyncWidgetCountSemiBold)
+    .withFallbackFonts(&ui10BoldFont, &ui10BoldFont);
+EpdFont booksyncClockSemiBold(&booksync_clock_semibold);
+EpdFontFamily booksyncClockFamily(&booksyncClockSemiBold, &booksyncClockSemiBold);
+EpdFont booksyncWidgetTitleBold(&booksync_widget_title_bold);
+EpdFontFamily booksyncWidgetTitleFamily = EpdFontFamily(&booksyncWidgetTitleBold, &booksyncWidgetTitleBold)
+                                            .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+EpdFont booksyncWidgetEyebrowSemiBold(&booksync_widget_eyebrow_semibold);
+EpdFontFamily booksyncWidgetEyebrowFamily = EpdFontFamily(&booksyncWidgetEyebrowSemiBold, &booksyncWidgetEyebrowSemiBold)
+                                            .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+EpdFont booksyncWidgetActionSemiBold(&booksync_widget_action_semibold);
+EpdFontFamily booksyncWidgetActionFamily = EpdFontFamily(&booksyncWidgetActionSemiBold, &booksyncWidgetActionSemiBold)
+                                            .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+EpdFont booksyncWidgetLabelBold(&booksync_widget_label_bold);
+EpdFontFamily booksyncWidgetLabelFamily = EpdFontFamily(&booksyncWidgetLabelBold, &booksyncWidgetLabelBold)
+                                            .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+EpdFont booksyncSerifRegular(&booksync_serif_regular);
+EpdFontFamily booksyncSerifFamily = EpdFontFamily(&booksyncSerifRegular).withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
+EpdFont booksyncSurfaceCaptionRegular(&booksync_surface_caption_regular),
+    booksyncSurfaceCaptionBold(&booksync_surface_caption_bold);
+EpdFontFamily booksyncSurfaceCaptionFamily =
+    EpdFontFamily(&booksyncSurfaceCaptionRegular, &booksyncSurfaceCaptionBold).withFallbackFonts(&smallFont, &smallFont);
+EpdFont booksyncSurfaceRegular(&booksync_surface_regular), booksyncSurfaceBold(&booksync_surface_bold);
+EpdFontFamily booksyncSurfaceFamily =
+    EpdFontFamily(&booksyncSurfaceRegular, &booksyncSurfaceBold).withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+#endif
 
 const char* resetReasonName(const esp_reset_reason_t reason) {
   switch (reason) {
@@ -1386,6 +1480,27 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(BOOKSYNC_CAPTION_FONT_ID, booksyncCaptionFamily);
   renderer.insertFont(BOOKSYNC_LABEL_FONT_ID, booksyncLabelFamily);
   renderer.insertFont(BOOKSYNC_VALUE_FONT_ID, booksyncValueFamily);
+  renderer.insertFont(BOOKSYNC_DIALOG_FONT_ID, booksyncDialogFamily);
+  renderer.insertFont(BOOKSYNC_ROW_FONT_ID, booksyncRowFamily);
+  renderer.insertFont(BOOKSYNC_BACK_FONT_ID, booksyncBackFamily);
+  renderer.insertFont(BOOKSYNC_TITLE_FONT_ID, booksyncTitleFamily);
+  renderer.insertFont(BOOKSYNC_SURFACE_BUTTON_FONT_ID, booksyncSurfaceButtonFamily);
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+  renderer.insertFont(BOOKSYNC_MICRO8_FONT_ID, booksyncMicro8Family);
+  renderer.insertFont(BOOKSYNC_MICRO9_FONT_ID, booksyncMicro9Family);
+  renderer.insertFont(BOOKSYNC_MICRO10_FONT_ID, booksyncMicro10Family);
+  renderer.insertFont(BOOKSYNC_MICRO11_FONT_ID, booksyncMicro11Family);
+  renderer.insertFont(BOOKSYNC_MICRO13_FONT_ID, booksyncMicro13Family);
+  renderer.insertFont(BOOKSYNC_CLOCK_FONT_ID, booksyncClockFamily);
+  renderer.insertFont(BOOKSYNC_WIDGET_COUNT_FONT_ID, booksyncWidgetCountFamily);
+  renderer.insertFont(BOOKSYNC_SURFACE_FONT_ID, booksyncSurfaceFamily);
+  renderer.insertFont(BOOKSYNC_SERIF_FONT_ID, booksyncSerifFamily);
+  renderer.insertFont(BOOKSYNC_WIDGET_LABEL_FONT_ID, booksyncWidgetLabelFamily);
+  renderer.insertFont(BOOKSYNC_WIDGET_TITLE_FONT_ID, booksyncWidgetTitleFamily);
+  renderer.insertFont(BOOKSYNC_WIDGET_EYEBROW_FONT_ID, booksyncWidgetEyebrowFamily);
+  renderer.insertFont(BOOKSYNC_WIDGET_ACTION_FONT_ID, booksyncWidgetActionFamily);
+  renderer.insertFont(BOOKSYNC_SURFACE_CAPTION_FONT_ID, booksyncSurfaceCaptionFamily);
+#endif
   renderer.insertFont(SERIES_NUMBER_FONT_ID, seriesNumberFontFamily);
   // Network screens can return Home without another reboot. Keep the lookup
   // callback available for the next reader, without loading font data here.

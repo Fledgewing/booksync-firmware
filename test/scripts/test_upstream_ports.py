@@ -94,7 +94,8 @@ end = gfx.index('\n  const auto fontIt = fontMap.find(resolvedFontId);', start +
 source += function(gfx_header, 'struct BitmapTextSize {') + ';\n'
 source += r'''
 int measure(const char* text, int advance = 17, EpdFontFamily::Style style = EpdFontFamily::REGULAR,
-            int8_t characterSpacing = 0, uint32_t followingCp = 0, int kern = 0, int points = 10) {
+            int8_t characterSpacing = 0, uint32_t followingCp = 0, int kern = 0, int points = 10,
+            bool cssTracking = false) {
   const BitmapTextSize size{1, 10, points};
   const int resolvedFontId = size.sourceId;
   SdCardFont sd{advance};
@@ -134,6 +135,13 @@ int main() {
     assert(measure("abcd", 17, EpdFontFamily::REGULAR, level) == 4 + fp4::toPixel(3*level*8));
     assert(measure("abcd", 17, EpdFontFamily::REGULAR, level, 'e', 7) == 3 + fp4::toPixel(24) + fp4::toPixel(4*level*8));
   }
+  // Exercise the production opt-in CSS mode too: 1/64px tracking includes
+  // spaces, while retained reader spacing keeps its existing half-pixel rule.
+  assert(measure("a b", 17, EpdFontFamily::REGULAR, 32, 0, 0, 10, true) == 4);
+  assert(measure("a b", 17, EpdFontFamily::REGULAR, 32, 0, 0, 10, false) == 3);
+  assert(measure("abcd", 17, EpdFontFamily::REGULAR, 64, 0, 0, 10, true) == 7);
+  assert(measure("abcd", 17, EpdFontFamily::REGULAR, -64, 0, 0, 10, true) == 1);
+  assert(measure("abc", 17, EpdFontFamily::REGULAR, 64, 'd', 0, 10, true) == 6);
   assert(measure("") == 0);
 }
 '''

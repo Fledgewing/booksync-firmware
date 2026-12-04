@@ -15,7 +15,7 @@ assert profile in ('x4-pro-simulator','x4-classic-simulator','simulator-X3')
 out = root / 'reports' / profile / 'catalog-surface'
 out.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory(prefix='booksync-catalog-') as directory:
-    env = dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',
+    env = dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',SDL_RENDER_DRIVER='software',
                BOOKSYNC_CATALOG_CAPTURES=str(out),BOOKSYNC_KIT_GEOMETRY=str(out/"kit-geometry.txt"),CROSSPOINT_SIM_SD=str(Path(directory)/'fs_'))
     start = time.monotonic()
     run = subprocess.run([str(root/'.pio/build'/profile/'program')],cwd=directory,env=env,capture_output=True,text=True,timeout=180)
@@ -37,6 +37,29 @@ with tempfile.TemporaryDirectory(prefix='booksync-catalog-') as directory:
     assert len(list(out.glob('*.pgm'))) == 30
     assert all(p.stat().st_size>1000 for p in out.glob('*.pgm'))
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
+# Check actual panel pixels: numbered covers must be flat gray with black
+# digits, never the restored black base or a dot-pattern screenshot proxy.
+if profile != 'simulator-X3':
+    header, dimensions, maximum, pixels = (out/'authors.pgm').read_bytes().split(b'\n', 3)
+    width, height = map(int, dimensions.split())
+    assert header == b'P5' and maximum == b'255' and len(pixels) == width * height
+    bands = []
+    for y in range(height):
+        row = pixels[y * width:(y + 1) * width]
+        xs = [x for x, value in enumerate(row) if value == 200]
+        if not xs:
+            continue
+        if not bands or y != bands[-1][-1] + 1:
+            bands.append([])
+        bands[-1].append(y)
+    assert len(bands) == 3, ('expected three native gray placeholders', len(bands))
+    for band in bands:
+        points = [(x, y) for y in band for x in range(width) if pixels[y * width + x] == 200]
+        left, right = min(x for x, _ in points), max(x for x, _ in points)
+        interior = [pixels[y * width + x] for y in band for x in range(left, right + 1)]
+        assert set(interior) == {0, 200}, 'flat native gray and solid black digit only'
+        assert interior.count(0) > 4 and interior.count(200) > len(interior) * .9, 'digit ink and light background'
+    print('Native gray placeholders: three flat fills and crisp black digits PASS')
 from catalog_geometry import check
 check(out)
 print(f'F36a {profile}: 30 approved states PASS')

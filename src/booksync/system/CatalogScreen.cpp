@@ -133,6 +133,13 @@ class CatalogActivity final : public Activity {
   };
   mutable std::array<Hit, 32> hits_{};
   mutable uint8_t hitCount_ = 0;
+  struct Placeholder {
+    Rect box{};
+    unsigned number = 0;
+  };
+  // Bounded replay metadata in the existing activity allocation; no second framebuffer.
+  mutable std::array<Placeholder, 8> placeholders_{};
+  mutable uint8_t placeholderCount_ = 0;
   mutable Rect textContainer_{};
   // Reused paint scratch in the existing fallible Activity allocation (304 B).
   // Keeping it off the C3 render-task stack avoids large nested formatting frames.
@@ -173,7 +180,9 @@ class CatalogActivity final : public Activity {
     return advance;
   }
   BookSyncPresentation::Frame presentation() const {
-    return BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), textOnly_);
+    auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), textOnly_);
+    f.surface = true;
+    return f;
   }
   int headerBottom() const {
     const auto bounds = presentation().header();
@@ -192,7 +201,9 @@ class CatalogActivity final : public Activity {
   void text(Rect r, const char* label, int size = 18, bool bold = false, int align = 0) const {
     if (!label || !*label || r.width <= 0 || r.height <= 0) return;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    const int pixels = catalogPixels(size), scale = pixels * 256 / 22;
+    const int pixels = catalogPixels(size);
+    const auto face = BookSyncPresentation::sansFace(pixels, true, bold);
+    const int scale = pixels * 256 / face.sourcePixels;
     const int line = (pixels * (size >= 29 ? 11 : 13) + 9) / 10;
     const auto* cursor = reinterpret_cast<const unsigned char*>(label);
     int y = r.y;
@@ -206,7 +217,7 @@ class CatalogActivity final : public Activity {
         const auto cp = utf8NextCodepoint(&cursor);
         int32_t advance = 0;
         int top = 0;
-        renderer.getCodepointMetrics(UI_10_FONT_ID, cp, style, advance, top);
+        renderer.getCodepointMetrics(face.id, cp, style, advance, top);
         const int next = catalogSymbol(cp) ? catalogSymbolWidth(cp, pixels) : (advance * scale / 256 + 8) / 16;
         if (width + next > r.width && length) {
           cursor = before;
@@ -228,8 +239,8 @@ class CatalogActivity final : public Activity {
       const int x = align == 1 ? r.x + (r.width - width) / 2 : align == 2 ? r.x + r.width - width : r.x;
       const int baseline = y + (line * 10 + pixels * 7 + 10) / 20;
 #ifdef SIMULATOR
-      const auto bounds = renderer.getTextVerticalBounds(UI_10_FONT_ID, part, style);
-      const int ascender = renderer.getFontAscenderSize(UI_10_FONT_ID);
+      const auto bounds = renderer.getTextVerticalBounds(face.id, part, style);
+      const int ascender = renderer.getFontAscenderSize(face.id);
       const int inkTop = std::min(y, baseline + (bounds.top - ascender) * scale / 256);
       const int inkBottom = std::max(y + line, baseline + ((bounds.bottom - ascender) * scale + 255) / 256);
       recordCatalogText(Rect{x, inkTop, width, inkBottom - inkTop}, r, textContainer_, part, geometryLayer);
@@ -240,7 +251,7 @@ class CatalogActivity final : public Activity {
       while (*glyph) {
         const auto cp = utf8NextCodepoint(&glyph);
         pen += catalogSymbol(cp) ? paintCatalogSymbol(cp, pen, baseline, pixels)
-                                 : renderer.drawScaledCodepoint(UI_10_FONT_ID, cp, style, pen, baseline, scale);
+                                 : renderer.drawScaledCodepoint(face.id, cp, style, pen, baseline, scale);
       }
       y += line;
       if (*cursor == '\n') ++cursor;
@@ -280,6 +291,23 @@ class CatalogActivity final : public Activity {
       std::snprintf(value, sizeof(value), "%s", all ? tr(STR_CATALOG_ALL_UNKNOWN) : "—");
     text(r, value, all ? 14 : textOnly_ ? 29 : 31, true, all ? 2 : 0);
   }
+  void paintPlaceholder(Rect r, unsigned number, bool gray) const {
+    char value[16];
+    std::snprintf(value, sizeof(value), "%u", number);
+    const int pixels = catalogPixels(16);
+    const auto face = BookSyncPresentation::sansFace(pixels, true, false);
+    const int scale = pixels * 256 / face.sourcePixels;
+    const int width = renderer.getTextWidth(face.id, value) * scale / 256;
+    const Rect label{r.x + 1, r.y + (r.height - catalogPixels(24)) / 2, r.width - 2, catalogPixels(24)};
+    const Rect halo{r.x + (r.width - width) / 2 - 2, label.y, width + 4, label.height};
+    BookSyncPresentation::coverPlaceholder(renderer, r, halo, gray);
+    // Scaled glyph drawing intentionally ignores grayscale modes. Here the
+    // solid black digit is a mask in each plane, so paint that mask as BW.
+    const auto mode = renderer.getRenderMode();
+    renderer.setRenderMode(GfxRenderer::BW);
+    text(label, value, 16, false, 1);
+    renderer.setRenderMode(mode);
+  }
   void paintCatalogCover(Rect r, const BookRow& book, uint8_t index, unsigned placeholder = 0) const {
     if (r.width <= 2 || r.height <= 2) return;
     if (textOnly_) {
@@ -290,12 +318,10 @@ class CatalogActivity final : public Activity {
     const CoverBitmap* bitmap = bitmaps_ && index < loaded_.size() && loaded_[index].id ? &bitmaps_[index] : nullptr;
     if (!bitmap || !bitmap->width || !bitmap->height || bitmap->width > CoverWidth || bitmap->height > CoverHeight) {
       if (placeholder) {
-        for (int y = r.y + 2; y < r.y + r.height - 2; y += 4)
-          for (int x = r.x + 2; x < r.x + r.width - 2; x += 4) renderer.drawPixel(x, y);
-        char value[16];
-        std::snprintf(value, sizeof(value), "%u", placeholder);
-        text(Rect{r.x + 1, r.y + (r.height - catalogPixels(24)) / 2, r.width - 2, catalogPixels(24)}, value, 16, false,
-             1);
+        const bool gray = placeholderCount_ < placeholders_.size() && renderer.supportsTextGrayscale() &&
+                          catalog_->catalogDialog() == CatalogSurface::Dialog::None;
+        if (gray) placeholders_[placeholderCount_++] = {r, placeholder};
+        paintPlaceholder(r, placeholder, gray);
       } else
         text(Rect{r.x + 5, r.y + 6, r.width - 10, r.height - 12}, book.title.data(), 16);
       return;
@@ -1107,12 +1133,9 @@ class CatalogActivity final : public Activity {
     std::string path;
     if (takeIndexedOpenRequest(path)) activityManager.goToReader(path);
   }
-  void render(RenderLock&&) override {
-    if (!catalog_ || !catalog_->catalogLive()) return;
-#ifdef SIMULATOR
-    ++paints;
-#endif
+  void paintFrame() {
     hitCount_ = 0;
+    placeholderCount_ = 0;
     renderer.clearScreen();
     const auto s = safe();
     textContainer_ = s;
@@ -1135,7 +1158,6 @@ class CatalogActivity final : public Activity {
 #ifdef SIMULATOR
       BookSyncPresentation::setGeometrySink(nullptr);
 #endif
-      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
       return;
     }
     BookSyncPresentation::header(renderer, presentation(),
@@ -1155,7 +1177,33 @@ class CatalogActivity final : public Activity {
       list();
     paintCatalogFooter();
     if (catalog_->catalogDialog() != CatalogSurface::Dialog::None) paintCatalogDialog();
-    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  }
+  void render(RenderLock&&) override {
+    if (!catalog_ || !catalog_->catalogLive()) return;
+#ifdef SIMULATOR
+    ++paints;
+#endif
+    renderer.setRenderMode(GfxRenderer::BW);
+    paintFrame();
+    if (!placeholderCount_) {
+      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+      return;
+    }
+    renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
+    for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+      renderer.clearScreen(0x00);
+      renderer.setRenderMode(mode);
+      for (uint8_t i = 0; i < placeholderCount_; ++i)
+        paintPlaceholder(placeholders_[i].box, placeholders_[i].number, true);
+      if (mode == GfxRenderer::GRAYSCALE_LSB)
+        renderer.copyGrayscaleLsbBuffers();
+      else
+        renderer.copyGrayscaleMsbBuffers();
+    }
+    renderer.displayGrayBuffer();
+    renderer.setRenderMode(GfxRenderer::BW);
+    paintFrame();
+    renderer.cleanupGrayscaleWithFrameBuffer();
   }
 };
 }  // namespace

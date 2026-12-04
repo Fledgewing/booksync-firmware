@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/widgets/Continue.h"
+#include "booksync/interface/Style.h"
 namespace booksync::widgets {
 WindowRequest Continue::request() { return {0, 1, LibraryBytes, WindowSource::Continue}; }
 WidgetView Continue::view(WidgetView viewValue) { return viewValue; }
@@ -67,9 +68,13 @@ void Continue::paint(Canvas& canvas, WidgetView viewValue, const ContinueValues&
   const int desiredActionY = fullContext ? top + titleHeight + 78 : box.height - 58;
   const int actionY = desiredActionY < box.height - 58 ? desiredActionY : box.height - 58;
   const int actionWidth = fullContext ? 108 : 86;
-  if (focused && !box.touch) canvas.border({textX - 4, actionY - 4, actionWidth + 8, 58}, false, 2, 27);
-  canvas.fill({textX, actionY, actionWidth, 50}, false, 24);
-  canvas.border({textX, actionY, actionWidth, 50}, black, 1, 24);
+  if (focused && !box.touch) {
+    const auto focus = BookSyncStyle::focus(BookSyncStyle::FocusKind::WidgetAction, BookSyncStyle::widgetActionRadius);
+    canvas.border({textX - focus.outset, actionY - focus.outset, actionWidth + focus.outset * 2,
+                   50 + focus.outset * 2}, false, focus.width, focus.radius);
+  }
+  canvas.fill({textX, actionY, actionWidth, 50}, false, BookSyncStyle::widgetActionRadius);
+  canvas.border({textX, actionY, actionWidth, 50}, black, BookSyncStyle::widgetActionBorder, BookSyncStyle::widgetActionRadius);
   canvas.text({textX + 8, actionY + 14, actionWidth - 16, microLine}, Label::Resume, true, true);
   const int metaX = textX + actionWidth + 12;
   if (values.timeLeftKnown && box.width - metaX >= 120)

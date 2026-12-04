@@ -1,0 +1,39 @@
+--- a/src/booksync/system/SavedChangesScreen.cpp
++++ b/src/booksync/system/SavedChangesScreen.cpp
+@@ -112,21 +112,12 @@
+   uint8_t focus = 0;
+   bool wasReading = true, savedBooksOpened = false;
+   kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+-  int titleTop() const {
+-    const auto f = frame();
+-    return f.content().y + f.unit(26);
+-  }
+-  int bodyTop() const {
+-    const auto f = frame();
+-    return titleTop() +
+-           kit::paragraphHeight(renderer, f, f.content().width, I18N.get(title(controller.scene())), kit::Type::Title) +
+-           f.unit(16);
+-  }
+-  int rowsTop() const {
+-    const auto f = frame();
+-    return bodyTop() + kit::paragraphHeight(renderer, f, f.content().width, I18N.get(body(controller.scene()))) +
+-           f.unit(22);
+-  }
++  kit::Flow layout() const {
++    return kit::flow(renderer, frame(), I18N.get(title(controller.scene())), I18N.get(body(controller.scene())), rows());
++  }
++  int titleTop() const { return layout().titleY; }
++  int bodyTop() const { return layout().bodyY; }
++  int rowsTop() const { return layout().rowsY; }
+   int rows() const {
+     return controller.scene() == SavedChangesScene::Status      ? 2
+            : controller.scene() == SavedChangesScene::Recovered ? 1
+@@ -134,7 +125,7 @@
+   }
+   TouchActionButtons::Layout actionLayout() const {
+     const auto f = frame();
+-    return f.actions(rowsTop() + rows() * f.unit(62) + f.unit(16), controller.actions());
++    return f.actions(layout().actionsY, controller.actions());
+   }
+ 
+  public:

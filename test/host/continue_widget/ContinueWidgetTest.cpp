@@ -140,17 +140,24 @@ TEST(ContinueRenderer, NativeMainRetainsContextAndReadableFilledResume) {
   widgets::Continue::paint(canvas, {WidgetState::Known, &book, 1, 1, false}, values, {456, 224, 26, false, true},
                            false);
   unsigned context = 0;
-  bool filled = false, caption = false;
+  bool filled = false, outlined = false, caption = false;
   for (unsigned i = 0; i < canvas.count; ++i) {
     const auto& c = canvas.commands[i];
     if (c.kind == widgets::Drawing::Title && !c.bold) ++context;
-    if (c.kind == widgets::Drawing::Fill && c.radius == 24) {
-      filled = !c.black && c.box.w == 108 && c.box.h == 50;
+    if (c.kind == widgets::Drawing::Fill && c.box.w == 108 && c.box.h == 50) {
+      filled = !c.black;
+      EXPECT_EQ(c.radius, 23);  // Approved widget pill, distinct from 24px surface actions.
+    }
+    if (c.kind == widgets::Drawing::Border && c.box.w == 108 && c.box.h == 50) {
+      outlined = !c.black;
+      EXPECT_EQ(c.radius, 23);
+      EXPECT_EQ(c.thickness, 1);
     }
     if (c.kind == widgets::Drawing::Text && c.label == widgets::Label::Resume) caption = c.black;
   }
   EXPECT_EQ(context, 2);
   EXPECT_TRUE(filled);
+  EXPECT_TRUE(outlined);
   EXPECT_TRUE(caption);
 }
 

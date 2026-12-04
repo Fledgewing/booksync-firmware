@@ -11,6 +11,33 @@
 
 ### Fixed
 
+- Align Recommended book titles to the same approved column on Classic and Pro.
+- Touch BookSync screens hide physical-button footer hints; button devices retain them.
+
+- Keep Series file-size values inside choice controls by measuring the same caption font used to draw them.
+
+- Keep native Lists captions at their approved right edge and verify complete caption ink and Classic Home header clearance against the native font and focus geometry.
+
+- Recover firmware update headroom by storing native Inter UI glyph metrics losslessly, preserving every glyph and rendered pixel.
+
+- BookSync outlined and filled action labels share the heavier ink weight on every profile; compact pills, keyboard labels and plain Back actions retain readable label stems.
+
+- Pro primary action labels use heavier ink for better contrast.
+
+- BookSync widgets share public focus geometry without depending on private native components; typography inputs are covered by the complete boundary and host checks.
+
+- BookSync keeps its existing pixels and glyph coverage while storing built-in font metrics more compactly to recover firmware reserve.
+
+- BookSync small captions retain legible stems and crossbars at native pixel sizes; Home clock digits use native 34px semibold glyphs.
+
+- BookSync list-row titles use bold on every profile; shared role weights retain bold action labels, exact semibold widget labels and regular Word terms.
+
+- BookSync uses less font flash without changing its rendered glyphs, and matches Classic action strokes and rounded focus rings to the approved designs.
+
+- Keep the full BookSync page indicator visible and cover numbers crisp with native gray or a clean monochrome halo.
+
+- BookSync shares corrected title and sans metrics, dotted lowercase i glyphs, dialog and action spacing, and light-grey missing-cover placeholders across its screens.
+
 - BookSync Library uses its approved plain ‹ Back header link beside the page title.
 - BookSync’s main-size Lists widget keeps the complete book-count caption visible inside the card.
 

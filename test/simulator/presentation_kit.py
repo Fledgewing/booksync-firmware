@@ -51,6 +51,19 @@ def main(profile):
                              text=True, capture_output=True, timeout=90)
         (out / 'scenario.log').write_text(run.stdout + run.stderr)
         assert run.returncode == 0 and 'BookSync FK kit PASS' in run.stdout + run.stderr, out
+    if profile != 'simulator-X3':
+        assert run.stdout.count('heading: width=') == 4, run.stdout
+        assert run.stdout.count('lines=1 ') == 4, run.stdout
+    else:
+        assert 'registered face PASS' in run.stdout, run.stdout
+    assert 'Weight roles: row-title=BOLD button-label=BOLD' in run.stdout, run.stdout
+    assert run.stdout.count('distinct PASS') == (4 if profile == 'simulator-X3' else 18), run.stdout
+    assert (out / 'legibility/probe.pgm').exists()
+    assert (out / 'legibility/year-text-fixture.pgm').exists()
+    assert 'Focus pixels:' in run.stdout, run.stdout
+    assert 'Footer: full ‹ 1 / 6 › fits' in run.stdout, run.stdout
+    assert 'uniform native gray planes PASS' in run.stdout, run.stdout
+    assert run.stdout.count('bands=2 dot_pixels=') == 2, run.stdout
     assert len(list(out.glob('*.pgm'))) == 6
     frames, texts = check_geometry(geometry)
     (out / 'metrics.json').write_text(json.dumps({

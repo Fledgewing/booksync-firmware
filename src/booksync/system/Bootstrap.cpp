@@ -207,7 +207,9 @@ class HomeSettingsActivity final : public Activity {
         renderer.drawText(UI_10_FONT_ID, safe.x + 36, top + i * 56 + 8, label);
     }
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_HOME_PREV), tr(STR_HOME_NEXT));
+#if !CROSSINK_APP_CAP_TOUCH
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+#endif
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   }
 };
@@ -553,12 +555,20 @@ class ShellActivity final : public Activity {
   }
   void paintTimeText(Rect rect, WidgetCell cell, const char* text, int font = SMALL_FONT_ID, int scale = 192,
                      bool bold = false) const {
+    BookSyncPresentation::nativeSmallText(font, scale, bold);
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     int x = rect.x + cell.x;
     const int right = x + cell.width;
     const int baseline = rect.y + cell.y + renderer.getFontAscenderSize(font) * scale / 256;
     const auto* cursor = reinterpret_cast<const unsigned char*>(text);
     renderer.beginTextClip(x, rect.y + cell.y, cell.width, cell.height);
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+    if (font == BOOKSYNC_CLOCK_FONT_ID && scale == 256) {
+      renderer.drawTextCss(font, x, baseline - renderer.getFontAscenderSize(font), text, -87, true, style);
+      renderer.endTextClip();
+      return;
+    }
+#endif
     while (*cursor) {
       const auto cp = utf8NextCodepoint(&cursor);
       int32_t advance = 0;
@@ -1468,7 +1478,19 @@ class ShellActivity final : public Activity {
                           : mark.line == widgets::TimeLine::Next                                                ? 160
                           : mark.line == widgets::TimeLine::TimeSource || mark.line == widgets::TimeLine::Stale ? 144
                                                                                                                 : 192;
-        paintTimeText(rect, c, text, font, scale, title || date || value || phase);
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+        if (value && kind == WidgetKind::Clock && BookSyncPresentation::clockDigits(text)) {
+          paintTimeText(rect, c, text, BookSyncPresentation::font(BookSyncPresentation::Type::Clock), 256, true);
+          continue;
+        }
+#endif
+        if (kind == WidgetKind::Clock && date) {
+          paintTimeText(rect, c, text, BOOKSYNC_CAPTION_FONT_ID, 256, true);
+        } else if (kind == WidgetKind::Clock && mark.line == widgets::TimeLine::TimeSource) {
+          paintTimeText(rect, c, text, BookSyncPresentation::sansFace(9).id, 256);
+        } else {
+          paintTimeText(rect, c, text, font, scale, title || date || value || phase);
+        }
       }
     }
   }
@@ -1636,6 +1658,12 @@ class ShellActivity final : public Activity {
   // line scratch is reused; no string allocation, font loading or Library call.
   void paintWidgetText(int x, int y, int width, int height, const char* caption, bool black, int font, int scale,
                        bool bold = false, bool alignRight = false, int rightReserve = 0) const {
+    if (font == UI_10_FONT_ID) {
+      const int pixels = (22 * scale + 128) / 256;
+      const auto face = BookSyncPresentation::sansFace(pixels, false, bold);
+      font = face.id;
+      scale = pixels <= 14 ? 256 : pixels * 256 / face.sourcePixels;
+    }
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const int line = renderer.getLineHeight(font) * scale / 256;
     if (line <= 0 || width <= 0 || height <= 0 || !caption) return;
@@ -1741,7 +1769,7 @@ class ShellActivity final : public Activity {
       }
       if (command.kind == widgets::Drawing::Title || command.kind == widgets::Drawing::SerifTitle) {
         const int face = command.kind == widgets::Drawing::SerifTitle ? BITTER_10_FONT_ID
-                         : command.bold                               ? UI_10_FONT_ID
+                         : command.bold                               ? (command.scale ? UI_10_FONT_ID : BookSyncPresentation::font(BookSyncPresentation::Type::WidgetTitle))
                                                                       : SMALL_FONT_ID;
         if (command.scale)
           paintWidgetText(x, y, b.w, b.h, command.caption, black, face, command.scale, command.bold);
@@ -1974,14 +2002,21 @@ class ShellActivity final : public Activity {
         default:
           break;
       }
+      const bool headerLink = command.label == widgets::Label::AllBooks || command.label == widgets::Label::AllLists;
+      if (command.label == widgets::Label::Reading || command.label == widgets::Label::Resume || headerLink) {
+        namespace kit = BookSyncPresentation;
+        const auto role = command.label == widgets::Label::Reading ? kit::Type::WidgetEyebrow : kit::Type::WidgetAction;
+        const int width = headerLink ? std::min(b.w, renderer.getTextWidth(kit::font(role), value, kit::weight(role))) : b.w;
+        kit::text(renderer, noticeFrame(), Rect{x + b.w - width, y, width, b.h}, value, role,
+                  command.label == widgets::Label::Resume, black);
+        continue;
+      }
       int font = command.bold ? UI_10_FONT_ID : SMALL_FONT_ID;
       int scale = command.scale ? command.scale : 192;
       bool rightAligned = false;
-      if (command.label == widgets::Label::Reading) scale = 144;
-      if (command.label == widgets::Label::Resume) scale = 166;
       if (command.label == widgets::Label::Progress) {
-        font = UI_10_FONT_ID;
-        scale = 230;
+        font = BookSyncPresentation::font(BookSyncPresentation::Type::Body);
+        scale = 256;
         rightAligned = true;
       }
       if (command.label == widgets::Label::SavedAge || command.label == widgets::Label::SavedUnknown ||
@@ -2017,6 +2052,19 @@ class ShellActivity final : public Activity {
       if (command.label == widgets::Label::LibraryBooksCaption || command.label == widgets::Label::OnCardCaption)
         scale = 144;
       if (command.label == widgets::Label::StorageFree) scale = 128;
+      if (command.label == widgets::Label::StorageFree) {
+        font = BookSyncPresentation::sansFace(9).id;
+        scale = 256;
+      }
+      if (command.label == widgets::Label::LibraryBooksCaption || command.label == widgets::Label::OnCardCaption) {
+        font = BookSyncPresentation::sansFace(10).id;
+        scale = 256;
+      }
+      if (command.label == widgets::Label::ListBooksCaption) {
+        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetCount);
+        scale = 256;
+      }
+
       if (command.label == widgets::Label::AllLists) {
         scale = 154;
         rightAligned = true;
@@ -2036,9 +2084,9 @@ class ShellActivity final : public Activity {
         scale = 192;
       if (command.label == widgets::Label::ReadingHistory) scale = 144;
       if (command.label == widgets::Label::ListBooksCaption) {
-        // Per-glyph scaled advances round separately from whole-string measurement.
-        // Leave ink room inside the caption's clip rather than cutting its final glyph.
-        paintWidgetText(x, y, b.w, b.h, value, black, font, scale, command.bold, rightAligned, 4);
+        // The native semibold face fits without the legacy scaled-glyph reserve.
+        // Keep the complete caption at the specimen's right edge.
+        paintWidgetText(x, y, b.w, b.h, value, black, font, scale, command.bold, rightAligned);
       } else if (command.label == widgets::Label::AuthorsLink || command.label == widgets::Label::SeriesLink ||
                  command.label == widgets::Label::CollectionsLink || command.label == widgets::Label::Resume) {
         const int measured = renderer.getTextWidth(font, value, EpdFontFamily::BOLD) * scale / 256;
@@ -2050,7 +2098,8 @@ class ShellActivity final : public Activity {
   }
 #endif
   void paintStatText(int font, int x, int y, const char* text, int width, int scale = 224) const {
-    // Existing bitmap glyph scaling: no new font, buffer, filesystem or allocation.
+    BookSyncPresentation::nativeSmallText(font, scale);
+    // Native small roles and retained large values share the existing draw path.
     const auto* cursor = reinterpret_cast<const unsigned char*>(text);
     const int right = x + width;
     const int baseline = y + renderer.getFontAscenderSize(font) * scale / 256;
@@ -2097,8 +2146,9 @@ class ShellActivity final : public Activity {
     else
       std::snprintf(text, sizeof(text), "%s", tr(STR_HOME_STATS_LAST_MONTH_UNKNOWN));
     if (expandedYear) {
-      const int width = std::min(r.width * 2 / 3 - 20, renderer.getTextWidth(UI_10_FONT_ID, text) * 160 / 256 + 12);
-      paintStatText(UI_10_FONT_ID, r.x + r.width - 10 - width, r.y + line + 12, text, width, 160);
+      const int width = std::min(r.width / 2 - 10, renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, text));
+      paintStatText(BOOKSYNC_CAPTION_FONT_ID, r.x + r.width - 12 - width, r.y + line + 12, text,
+                    r.width / 2 - 10, 256);
     } else
       paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 74 * std::min(r.height, 108) / 108, text,
                     summaryWidth + (yearTile ? 0 : 8), yearTile ? metadataScale : metadataScale * 9 / 10);
@@ -3162,7 +3212,8 @@ class ShellActivity final : public Activity {
     if (!wordValue) return;
     auto& drawing = wordDrawing;
     if (!widgets::Word::layoutWord(*wordValue, widgetBox(index), drawing)) return;
-    wordText(r, drawing.title, tr(STR_HOME_WORD), 192, true, UI_10_FONT_ID);
+    wordText(r, drawing.title, tr(STR_HOME_WORD), 256, true,
+             BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel));
     const int iconX = r.x + r.width - 29, iconY = r.y + 5;
     auto iconStroke = [&](int ax, int ay, int bx, int by) {
       renderer.drawLine(iconX + ax * 21 / 24, iconY + ay * 21 / 24, iconX + bx * 21 / 24, iconY + by * 21 / 24);
@@ -3174,7 +3225,8 @@ class ShellActivity final : public Activity {
     iconStroke(17, 8, 17, 16);
     const auto state = wordValue ? widgets::Word::wordCardState(*wordValue) : StatsCardState::NotSaved;
     if (state == StatsCardState::Ready) {
-      wordText(r, drawing.word, wordValue->word.data(), 219, false, BITTER_14_FONT_ID);
+      wordText(r, drawing.word, wordValue->word.data(), 256, false,
+               BookSyncPresentation::font(BookSyncPresentation::Type::Serif));
       wordCaption(r, drawing.source, tr(STR_HOME_WORD_SOURCE), 160);
       if (drawing.lookup.width) {
         const auto cell = drawing.lookup;
@@ -3409,7 +3461,7 @@ class ShellActivity final : public Activity {
     }
 #if CROSSINK_APP_CAP_HOME_EDITOR && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
     if (!textOnly && selected && !mappedInput.hasTouch())
-      renderer.drawRoundedRect(r.x - 3, r.y - 3, r.width + 6, r.height + 6, 2, 12, true);
+      TouchActionButtons::drawFocus(renderer, r, BookSyncStyle::FocusKind::Card, BookSyncStyle::cardRadius);
     if (!textOnly && (p.kind == WidgetKind::Library || p.kind == WidgetKind::Lists)) {
       if (p.kind == WidgetKind::Library)
         libraryRenderer.paint(continueDrawing, widgets->libraryValues(), widgetBox(index), selected ? focusRow : 255,
@@ -4556,8 +4608,13 @@ class ShellActivity final : public Activity {
                       footer.width / 4 - 24);
       paintFittedText(SMALL_FONT_ID, footer.x + footer.width * 3 / 4 + 12, top + 11, tr(STR_HOME_NEXT),
                       footer.width / 4 - 24);
-    } else
+    } else {
+#if CROSSINK_APP_CAP_TOUCH
+      if (!editing) GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+#else
       GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+#endif
+    }
     renderer.displayBuffer(initialRefresh);
     initialRefresh = HalDisplay::FAST_REFRESH;
   }

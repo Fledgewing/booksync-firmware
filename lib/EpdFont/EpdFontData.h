@@ -176,6 +176,21 @@ typedef struct {
 } EPD_PACKED_ATTR EpdLigaturePair;
 EPD_PACKED_END
 
+// Lossless built-in-only metric storage. EpdGlyph remains the 16-byte SD
+// record; packed records are nine explicit little-endian bytes in flash.
+// Each face owns four decoded slots (76 bytes), no heap or per-frame buffer.
+struct EpdCompactGlyphCache {
+  EpdGlyph glyphs[4]{};
+  uint16_t indices[4]{};
+  uint8_t next = 0;
+  uint8_t valid = 0;
+};
+struct EpdCompactGlyphStorage {
+  const uint8_t* records;
+  EpdCompactGlyphCache* cache;
+  uint16_t count;
+};
+
 /// Data stored for FONT AS A WHOLE
 typedef struct EpdFontData {
   const uint8_t* bitmap;                ///< Glyph bitmaps, concatenated
@@ -243,6 +258,14 @@ typedef struct EpdFontData {
   const void* sizeFamily = nullptr;
   uint8_t pointSize = 0;
 #endif
+  // Only generated, uncompressed 1-bit built-ins opt in. Readers and .cpfont
+  // records retain their existing arrays and serialization.
+  const EpdCompactGlyphStorage* compactGlyphs = nullptr;
+  constexpr EpdFontData withCompactGlyphs(const EpdCompactGlyphStorage* storage) const {
+    auto result = *this;
+    result.compactGlyphs = storage;
+    return result;
+  }
 } EpdFontData;
 
 namespace syntheticGlyph {

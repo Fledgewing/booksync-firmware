@@ -46,9 +46,57 @@
 #include <builtinFonts/inter_12_regular.h>
 #include <builtinFonts/inter_8_regular.h>
 
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+#include <builtinFonts/booksync_caption_compact_regular.h>
+#include <builtinFonts/booksync_caption_compact_bold.h>
+#include <builtinFonts/booksync_body_compact_regular.h>
+#include <builtinFonts/booksync_row_compact_bold.h>
+#include <builtinFonts/booksync_back_compact_bold.h>
+#include <builtinFonts/booksync_title_compact_bold.h>
+#include <builtinFonts/booksync_surface_button_compact_bold.h>
+#include <builtinFonts/booksync_body_compact_bold.h>
+#include <builtinFonts/booksync_label_compact_bold.h>
+#include <builtinFonts/booksync_value_compact_regular.h>
+
+#else
 #include <builtinFonts/booksync_caption_regular.h>
 #include <builtinFonts/booksync_caption_bold.h>
 #include <builtinFonts/booksync_body_regular.h>
 #include <builtinFonts/booksync_body_bold.h>
 #include <builtinFonts/booksync_label_bold.h>
 #include <builtinFonts/booksync_value_regular.h>
+
+#endif
+
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+#include <builtinFonts/booksync_dialog_compact_bold.h>
+#else
+#include <builtinFonts/booksync_dialog_bold.h>
+#include <builtinFonts/booksync_row_bold.h>
+#include <builtinFonts/booksync_back_bold.h>
+#include <builtinFonts/booksync_surface_caption_regular.h>
+#include <builtinFonts/booksync_surface_caption_bold.h>
+#include <builtinFonts/booksync_surface_regular.h>
+#include <builtinFonts/booksync_surface_bold.h>
+#include <builtinFonts/booksync_surface_button_bold.h>
+#include <builtinFonts/booksync_title_bold.h>
+#include <builtinFonts/booksync_serif_regular.h>
+#include <builtinFonts/booksync_widget_label_bold.h>
+#include <builtinFonts/booksync_widget_title_bold.h>
+#include <builtinFonts/booksync_widget_eyebrow_semibold.h>
+#include <builtinFonts/booksync_widget_action_semibold.h>
+#endif
+
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+#include <builtinFonts/booksync_micro8_regular.h>
+#include <builtinFonts/booksync_micro9_regular.h>
+#include <builtinFonts/booksync_micro9_bold.h>
+#include <builtinFonts/booksync_micro10_regular.h>
+#include <builtinFonts/booksync_micro10_bold.h>
+#include <builtinFonts/booksync_micro11_regular.h>
+#include <builtinFonts/booksync_micro11_bold.h>
+#include <builtinFonts/booksync_micro13_regular.h>
+#include <builtinFonts/booksync_micro13_bold.h>
+#include <builtinFonts/booksync_clock_semibold.h>
+#include <builtinFonts/booksync_widget_count_semibold.h>
+#endif

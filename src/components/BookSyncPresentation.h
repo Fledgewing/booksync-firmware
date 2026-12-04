@@ -7,11 +7,15 @@
 // Presentation only: callers supply translated labels and cached values. No
 // Library/device-status reads, storage, allocations, or second framebuffer.
 namespace BookSyncPresentation {
-enum class Type : uint8_t { Title, Body, Label, Value, Caption, Section, Brand, SurfaceTitle };
+enum class Type : uint8_t { Title, Body, Label, Value, Caption, Section, Brand, SurfaceTitle, Button, Back, Dialog, Serif, WidgetLabel, SurfaceButton, WidgetTitle, WidgetAction, WidgetEyebrow, Clock, WidgetCount };
 struct Frame {
   Rect area;
   bool touch;
   bool textDevice;
+  // Absolute usable boundaries; the design canvas itself starts at panel zero.
+  int16_t safeTop = 0, safeRight = 0, safeBottom = 0, safeLeft = 0;
+  uint8_t footerPixels = 50;
+  bool surface = false;
   int unit(int value) const {  // Keep the approved type/control scale on the wider X3 viewport; extra
     // width is available to text rather than increasing every vertical gap.
     const int width = area.width < 480 ? area.width : 480;
@@ -26,14 +30,31 @@ struct Frame {
   Rect row(int y, int height = 62) const;
   TouchActionButtons::Layout actions(int y, uint8_t count, bool stacked = true) const;
 };
-static_assert(sizeof(Frame) <= 24);
+static_assert(sizeof(Frame) <= 32);
 static_assert(sizeof(TouchActionButtons::Layout) <= 96);
 Frame frame(const GfxRenderer& renderer, bool touch, bool textDevice);
+// CSS semantic weight; measurement and painting must use the same style.
+EpdFontFamily::Style weight(Type type);
 int font(Type type, bool textDevice = false);
+int lineHeight(Type type, bool textDevice = false);
+struct PixelFace { int id; int sourcePixels; };
+PixelFace sansFace(int pixels, bool surface = false, bool bold = false);
+// Adapt legacy UI point sizes once, then draw small roles at their native pixels.
+void nativeSmallText(int& font, int& scale, bool bold = false);
+bool clockDigits(const char* text);
+// CSS section/title/body margins and collapsed paragraph/action spacing.
+struct Flow { int titleY, bodyY, rowsY, actionsY; };
+Flow flow(const GfxRenderer& renderer, const Frame& frame, const char* title, const char* body,
+          unsigned rows = 0, int rowPixels = 62);
+Frame surfaceFrame(const GfxRenderer& renderer, bool touch, bool textDevice);
+Rect dialogBounds(const GfxRenderer& renderer, const Frame& frame, const char* title);
+Rect dialogTitle(const Frame& frame, Rect bounds);
+Rect dialogAction(const Frame& frame, Rect bounds);
+void coverPlaceholder(const GfxRenderer& renderer, Rect bounds, Rect halo = Rect(), bool gray = false);
 // Single-line labels ellipsize at a UTF-8 boundary. Paragraphs wrap into the
 // supplied container. Both use a bounded 128-byte stack scratch buffer.
 void text(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label, Type type,
-          bool centered = false, bool black = true);
+          bool centered = false, bool black = true, bool reinforce = false);
 int paragraph(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label,
               Type type = Type::Body);
 int paragraphHeight(const GfxRenderer& renderer, const Frame& frame, int width, const char* label,
@@ -41,7 +62,7 @@ int paragraphHeight(const GfxRenderer& renderer, const Frame& frame, int width, 
 // Surface headers use the plain Back link; branded account headers keep the capsule.
 void backLink(const GfxRenderer& renderer, const Frame& frame);
 void header(const GfxRenderer& renderer, const Frame& frame, const char* subtitle, const char* iconLabel = nullptr,
-            bool pageTitle = false);
+            bool pageTitle = false, const char* backOverride = nullptr, bool backEnabled = true, bool disabledBadge = false);
 // Same per-screen label API as F36c #74; omitted labels retain account defaults.
 void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen, const char* leading = nullptr,
             const char* trailing = nullptr);
@@ -49,6 +70,10 @@ void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen,
 // compose outline with their existing wrapped labels; pill uses the kit value face.
 void outline(const GfxRenderer& renderer, const Frame& frame, Rect bounds, bool focused = false, bool rounded = true);
 void pill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false);
+// Shared key shapes and bounded text, also used by downstream reader controls.
+enum class KeySymbol : uint8_t { None, Erase, Accept };
+void keyboardKey(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false,
+                 KeySymbol symbol = KeySymbol::None);
 void backCapsule(const GfxRenderer& renderer, const Frame& frame);
 void headerAction(const GfxRenderer& renderer, const Frame& frame, const char* label, bool search = false,
                   bool focused = false);

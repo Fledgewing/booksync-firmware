@@ -1,5 +1,6 @@
 #!python3
 import zlib
+import json
 import sys
 import re
 import math
@@ -27,9 +28,15 @@ parser.add_argument("--force-autohint", dest="force_autohint", action="store_tru
 parser.add_argument("--pnum", dest="pnum", action="store_true", help="Use proportional numerals (pnum OpenType feature) instead of default tabular figures. Reduces visual gaps between digits in running prose.")
 parser.add_argument("--darken-aa", dest="darken_aa", action="store_true", help="Use darker 2-bit anti-aliasing thresholds for reader fonts.")
 parser.add_argument("--dpi", type=int, default=150, help="Rasterization DPI; retained faces default to 150.")
+parser.add_argument("--monochrome", action="store_true", help="Native hinted 1-bit glyphs; opt-in for tiny UI text.")
 parser.add_argument("--bw-threshold", type=int, choices=range(1, 16), default=2, help="1-bit coverage threshold (1..15); default 2 preserves existing faces.")
+parser.add_argument("--codepoints-file", help="Intersect requested intervals with a JSON codepoints list (UI subsets only).")
 parser.add_argument("--no-default-intervals", action="store_true", help="Export only explicitly requested intervals, without default characters or controls.")
+parser.add_argument("--horizontal-scale", type=float, default=1.0,
+                    help="Scale bitmap outlines, advances and kerning horizontally; default 1 preserves retained faces.")
 args = parser.parse_args()
+if not 0 < args.horizontal_scale <= 4:
+    parser.error("--horizontal-scale must be greater than zero and at most four")
 
 import freetype
 from fontTools.ttLib import TTFont
@@ -37,11 +44,17 @@ from fontTools.ttLib import TTFont
 GlyphProps = namedtuple("GlyphProps", ["width", "height", "advance_x", "left", "top", "data_length", "data_offset", "code_point"])
 
 font_stack = [freetype.Face(f) for f in args.fontstack]
+if args.horizontal_scale != 1.0:
+    transform = freetype.Matrix(round(args.horizontal_scale * 65536), 0, 0, 65536)
+    for face in font_stack:
+        face.set_transform(transform, freetype.Vector(0, 0))
 is2Bit = args.is2Bit
 size = args.size
 font_name = args.name
 aa_thresholds = (3, 6, 10) if args.darken_aa else (4, 8, 12)
 load_flags = freetype.FT_LOAD_RENDER | freetype.FT_LOAD_NO_BITMAP
+if args.monochrome:
+    load_flags |= freetype.FT_LOAD_FORCE_AUTOHINT | freetype.FT_LOAD_TARGET_MONO
 if args.force_autohint:
     load_flags |= freetype.FT_LOAD_FORCE_AUTOHINT
 
@@ -315,11 +328,16 @@ for i_start, i_end in unmerged_intervals:
         continue
     unvalidated_intervals.append((i_start, i_end))
 
+requested_codepoints = None
+if args.codepoints_file:
+    with open(args.codepoints_file, encoding="utf-8") as source:
+        requested_codepoints = set(json.load(source)["codepoints"])
+
 for i_start, i_end in unvalidated_intervals:
     start = i_start
     for code_point in range(i_start, i_end + 1):
         face = load_glyph(code_point)
-        if face is None and not is_synthetic_blank_codepoint(code_point):
+        if (requested_codepoints is not None and code_point not in requested_codepoints) or (face is None and not is_synthetic_blank_codepoint(code_point)):
             if start < code_point:
                 intervals.append((start, code_point - 1))
             start = code_point + 1
@@ -368,7 +386,13 @@ for i_start, i_end in intervals:
         # Build out 4-bit greyscale bitmap
         pixels4g = []
         px = 0
-        for i, v in enumerate(bitmap.buffer):
+        # MONO rows are byte-padded. Expand by pitch before the existing
+        # packed output path; treating this as coverage bytes loses stems.
+        buffer = bitmap.buffer
+        if bitmap.pixel_mode == freetype.FT_PIXEL_MODE_MONO:
+            buffer = [255 if buffer[y * bitmap.pitch + x // 8] & (0x80 >> (x % 8)) else 0
+                      for y in range(bitmap.rows) for x in range(bitmap.width)]
+        for i, v in enumerate(buffer):
             y = i / bitmap.width
             x = i % bitmap.width
             if x % 2 == 0:
@@ -457,7 +481,7 @@ for i_start, i_end in intervals:
             height = bitmap.rows,
             # We use linearHoriAdvance (16.16 fixed-point, unhinted) instead of
             # advance.x (26.6 fixed-point, grid-fitted to whole pixels by hinter)
-            advance_x = fp4_from_ft16_16(face.glyph.linearHoriAdvance),
+            advance_x = fp4_from_ft16_16(round(face.glyph.linearHoriAdvance * args.horizontal_scale)),
             left = face.glyph.bitmap_left,
             top = face.glyph.bitmap_top,
             data_length = len(packed),
@@ -620,7 +644,7 @@ kern_map = {}  # (leftCp, rightCp) -> adjust
 for face_idx, cps in face_idx_cps.items():
     font_path = args.fontstack[face_idx]
     subs = pnum_kern_subs.get(face_idx) if args.pnum else None
-    kern_map.update(extract_kerning_fonttools(font_path, cps, ppem, pnum_subs=subs))
+    kern_map.update(extract_kerning_fonttools(font_path, cps, ppem * args.horizontal_scale, pnum_subs=subs))
 
 print(f"kerning: {len(kern_map)} pairs extracted", file=sys.stderr)
 

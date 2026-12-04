@@ -5,31 +5,121 @@ set -e
 cd "$(dirname "$0")"
 
 case "${1:-}" in
-  ""|--ui-only|--booksync-only|--series-only) ;;
-  *) echo "Usage: $0 [--ui-only|--booksync-only|--series-only]" >&2; exit 2 ;;
+  ""|--ui-only|--booksync-only|--series-only|--booksync-title-only|--booksync-surfaces-only) ;;
+  *) echo "Usage: $0 [--ui-only|--booksync-only|--series-only|--booksync-title-only|--booksync-surfaces-only]" >&2; exit 2 ;;
 esac
+
+# OFL metric-compatible Arial/Helvetica substitute for Library/Series surfaces.
+if [[ "${1:-}" == "--booksync-surfaces-only" ]]; then
+  for spec in 'surface 18 Regular' 'surface 18 Bold' 'surface_button 15 Bold' 'surface_button_compact 15 Bold' 'surface_caption 12 Regular' 'surface_caption 12 Bold' 'dialog 23 Bold' 'dialog_compact 23 Bold'; do
+    read -r role pixels style <<< "$spec"
+    name="booksync_${role}_$(echo "$style" | tr '[:upper:]' '[:lower:]')"
+    # C3 retains ASCII dialog glyphs; registered UI fallbacks supply punctuation
+    # and other scripts. Full surface/dialog faces are gated to S3.
+    latin_end=0x017F
+    punctuation_end=0x206F
+    if [[ "$role" == dialog ]]; then latin_end=0x00FF; punctuation_end=0x203F; fi
+    intervals=(--additional-intervals "0x2000,${punctuation_end}")
+    if [[ "$role" == dialog_compact ]]; then latin_end=0x007E; intervals=(); fi
+    if [[ "$role" == surface_button_compact ]]; then latin_end=0x007E; intervals=(--additional-intervals 0x2039,0x203A); fi
+    raster_args=()
+    if [[ "$role" == surface_caption ]]; then raster_args=(--monochrome --additional-intervals 0x03B4,0x03B4); fi
+    "${PYTHON:-python3}" fontconvert.py "$name" "$pixels" "${raster_args[@]}" --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json \
+      --no-default-intervals --additional-intervals "0x0020,${latin_end}" \
+      "${intervals[@]}" \
+      "../builtinFonts/source/LiberationSans/LiberationSans-${style}.ttf" \
+      > "../builtinFonts/${name}.h.tmp"
+    mv "../builtinFonts/${name}.h.tmp" "../builtinFonts/${name}.h"
+  done
+  exit 0
+fi
+
+# BookSync titles use the mockup's 28 CSS pixels, not the retained reader's
+# 14pt at 150 DPI (29.17px). Keep reader assets and converter defaults intact.
+if [[ "${1:-}" == "--booksync-title-only" ]]; then
+  "${PYTHON:-python3}" fontconvert.py booksync_title_bold 14 --dpi 144 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json \
+    --no-default-intervals --additional-intervals 0x0020,0x017F \
+    --additional-intervals 0x2000,0x206F \
+    ../builtinFonts/source/Bitter/Bitter-Bold.ttf \
+    > ../builtinFonts/booksync_title_bold.h.tmp
+  mv ../builtinFonts/booksync_title_bold.h.tmp ../builtinFonts/booksync_title_bold.h
+  # The same C3 binary serves older X4 serif screens. Keep their English
+  # titles at 28px too; registered UI fallbacks supply other characters.
+  "${PYTHON:-python3}" fontconvert.py booksync_title_compact_bold 14 --dpi 144 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json \
+    --no-default-intervals --additional-intervals 0x0020,0x007E \
+    ../builtinFonts/source/Bitter/Bitter-Bold.ttf \
+    > ../builtinFonts/booksync_title_compact_bold.h.tmp
+  mv ../builtinFonts/booksync_title_compact_bold.h.tmp ../builtinFonts/booksync_title_compact_bold.h
+  # Word's CSS role is regular 24px. Calibrate the licensed serif's width
+  # separately from bold screen headings; retain reader font assets.
+  "${PYTHON:-python3}" fontconvert.py booksync_serif_regular 24 --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json --horizontal-scale 0.94 \
+    --no-default-intervals --additional-intervals 0x0020,0x017F \
+    --additional-intervals 0x2000,0x206F \
+    ../builtinFonts/source/Bitter/Bitter-UIRegular.ttf \
+    > ../builtinFonts/booksync_serif_regular.h.tmp
+  mv ../builtinFonts/booksync_serif_regular.h.tmp ../builtinFonts/booksync_serif_regular.h
+  exit 0
+fi
 
 # FK compact UI faces reuse the retained font source/converter. These are not
 # reader-selectable families; only the BookSync presentation registers them.
 if [[ "${1:-}" == "--booksync-only" ]]; then
   generate_booksync_face() {
     local role="$1" size="$2" style="$3" dpi="$4"
-    local name="booksync_${role}_$(echo "$style" | tr '[:upper:]' '[:lower:]')"
-    "${PYTHON:-python3}" fontconvert.py "$name" "$size" --dpi "$dpi" --bw-threshold 8 \
-      --no-default-intervals --additional-intervals 0x0020,0x017F \
-      --additional-intervals 0x2000,0x206F \
+    local variant="${5:-}" latin_end=0x017F punctuation_end=0x206F
+    if [[ "$variant" == _compact ]]; then latin_end=0x00FF; punctuation_end=0x203F; fi
+    local name="booksync_${role}${variant}_$(echo "$style" | tr '[:upper:]' '[:lower:]')"
+    # Inter's body advances are about 2% wider than Avenir Next. Calibrate
+    # outlines and advances together, retaining CSS size and zero tracking.
+    local symbol_args=()
+    if [[ "$role" == caption || "$role" == micro* || "$role" == widget_count ]]; then symbol_args=(--additional-intervals 0x2248,0x2248); fi
+    local width_args=()
+    local raster_args=()
+    if [[ "$role" == caption || "$role" == value || "$role" == back || "$role" == micro* || "$role" == widget_eyebrow || "$role" == widget_action || "$role" == widget_count ]]; then
+      raster_args=(--monochrome --additional-intervals 0x03B4,0x03B4)
+    fi
+    if [[ "$role" == body ]]; then width_args=(--horizontal-scale 0.98); fi
+    "${PYTHON:-python3}" fontconvert.py "$name" "$size" --dpi "$dpi" --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json "${width_args[@]}" "${symbol_args[@]}" "${raster_args[@]}" \
+      --no-default-intervals --additional-intervals "0x0020,${latin_end}" \
+      --additional-intervals "0x2000,${punctuation_end}" \
       "../builtinFonts/source/Inter/Inter-${style}.ttf" \
       > "../builtinFonts/${name}.h.tmp"
     mv "../builtinFonts/${name}.h.tmp" "../builtinFonts/${name}.h"
   }
   # CSS pixels: 6pt/9pt at 144 DPI are exactly 12px/18px. Retained UI
   # fallback faces supply scripts outside this compact Latin/punctuation set.
+  generate_booksync_face micro8 8 Regular 72
+  for pixels in 9 10 11 13; do
+    generate_booksync_face micro${pixels} "$pixels" Regular 72
+    generate_booksync_face micro${pixels} "$pixels" Bold 72
+  done
+  "${PYTHON:-python3}" fontconvert.py booksync_clock_semibold 34 --dpi 72 --bw-threshold 8 --codepoints-file booksync-ui-codepoints.json \
+    --no-default-intervals --additional-intervals 0x0030,0x003A \
+    ../builtinFonts/source/Inter/Inter-SemiBold.ttf > ../builtinFonts/booksync_clock_semibold.h
   generate_booksync_face caption 6 Regular 144
   generate_booksync_face caption 6 Bold 144
   generate_booksync_face body 9 Regular 144
   generate_booksync_face body 9 Bold 144
-  generate_booksync_face label 8 Bold 150
+  generate_booksync_face label 16 Bold 72
+  generate_booksync_face widget_label 15 Bold 72
+  generate_booksync_face widget_title 21 Bold 72
+  generate_booksync_face widget_eyebrow 11 SemiBold 72
+  generate_booksync_face widget_action 12 SemiBold 72
+  generate_booksync_face widget_count 10 SemiBold 72
+  generate_booksync_face row 17 Bold 72
+  generate_booksync_face back 14 Bold 72
   generate_booksync_face value 7 Regular 144
+  # C3 keeps Latin-1 at native role metrics. Extended Latin uses the existing
+  # registered UI fallback, instead of duplicating its glyphs in every role.
+  generate_booksync_face caption 6 Regular 144 _compact
+  generate_booksync_face caption 6 Bold 144 _compact
+  generate_booksync_face body 9 Regular 144 _compact
+  generate_booksync_face body 9 Bold 144 _compact
+  generate_booksync_face label 16 Bold 72 _compact
+  generate_booksync_face value 7 Regular 144 _compact
+  generate_booksync_face row 17 Bold 72 _compact
+  generate_booksync_face back 14 Bold 72 _compact
+
   exit 0
 fi
 

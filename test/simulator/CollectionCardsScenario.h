@@ -311,11 +311,13 @@ inline void captionReference(const char* output) {
   renderer.clearScreen();
   const auto* cursor = reinterpret_cast<const uint8_t*>(tr(STR_HOME_BOOKS_CAPTION));
   int pen = 2;
-  const int baseline = renderer.getFontAscenderSize(SMALL_FONT_ID) * 144 / 256;
+  // Independent, unclipped native 10px semibold reference (PR #125 a8aa12e91).
+  const int font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetCount);
+  const int baseline = renderer.getFontAscenderSize(font);
   uint32_t prior = 0;
   while (const uint32_t cp = utf8NextCodepoint(&cursor)) {
-    if (prior) pen += renderer.getKerning(SMALL_FONT_ID, prior, cp, EpdFontFamily::REGULAR) * 144 / 256;
-    pen += renderer.drawScaledCodepoint(SMALL_FONT_ID, cp, EpdFontFamily::REGULAR, pen, baseline, 144, true);
+    if (prior) pen += renderer.getKerning(font, prior, cp, EpdFontFamily::REGULAR);
+    pen += renderer.drawScaledCodepoint(font, cp, EpdFontFamily::REGULAR, pen, baseline, 256, true);
     prior = cp;
   }
   const auto path = std::filesystem::path(output) / "books-caption.reference";

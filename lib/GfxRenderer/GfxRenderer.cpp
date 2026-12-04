@@ -1,4 +1,6 @@
 #include "GfxRenderer.h"
+
+#include "ScaledGlyph.h"
 #if CROSSINK_SCALABLE_FONTS
 #include <HalScalableFont.h>
 #endif
@@ -51,15 +53,16 @@ int32_t resolveSdCardAdvanceFP(const SdCardFont& sdFont, const EpdFontFamily& fo
   return glyph ? glyph->advanceX : 0;
 }
 
-bool characterSpacingBoundary(const uint32_t left, const uint32_t right) {
-  const auto base = [](const uint32_t cp) {
-    return cp > 0x20 && !syntheticGlyph::isSpaceFallback(cp) && !utf8IsCombiningMark(cp) &&
-           !utf8IsVariationSelector(cp) && !BidiUtils::isTransparentMark(cp);
+bool characterSpacingBoundary(const uint32_t left, const uint32_t right, const bool cssTracking = false) {
+  const auto base = [cssTracking](const uint32_t cp) {
+    return (cssTracking && cp == 0x20) || (cp > 0x20 && !syntheticGlyph::isSpaceFallback(cp) && !utf8IsCombiningMark(cp) &&
+           !utf8IsVariationSelector(cp) && !BidiUtils::isTransparentMark(cp));
   };
   return base(left) && base(right);
 }
 
-int characterSpacingPixels(const int gaps, const int8_t level) {
+int characterSpacingPixels(const int gaps, const int8_t level, const bool cssTracking = false) {
+  if (cssTracking) return (gaps * int(level) + 32) >> 6;
   return fp4::toPixel(gaps * std::clamp<int>(level, -5, 5) * 8);
 }
 
@@ -970,6 +973,27 @@ void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
     glyphBitmap::clipToRect(frame, textClipLeft_, textClipTop_, textClipRight_, textClipBottom_, clip);
   }
 
+#ifdef SIMULATOR
+  if (widgetTextAudit_ && textClipActive_) {
+    bool reported = false;
+    for (int sy = 0; sy < height; ++sy)
+      for (int sx = 0; sx < width; ++sx) {
+        const int px = frame.x + sx * frame.dxX + sy * frame.dyX;
+        const int py = frame.y + sx * frame.dxY + sy * frame.dyY;
+        if (px < textClipLeft_ || px >= textClipRight_ || (py >= textClipTop_ && py < textClipBottom_)) continue;
+        const int pos = sy * width + sx;
+        const bool ink =
+            twoBit ? ((bitmap[pos / 4] >> ((3 - pos % 4) * 2)) & 3) != 0 : (bitmap[pos / 8] & (0x80 >> (pos % 8))) != 0;
+        if (!ink) continue;
+        ++widgetTextClips_;
+        if (!reported) {
+          LOG_ERR("GFX", "Vertical glyph clip bitmap y=%d clip=%d..%d", py, textClipTop_, textClipBottom_);
+          reported = true;
+        }
+      }
+  }
+#endif
+
   // Writes go to the framebuffer, or to the strip scratch in tiled grayscale
   // mode; getWriteOriginY()/getWriteRows() bound the rows that exist there.
   glyphBitmap::Target target{getWriteTarget(), panelWidth, panelWidthBytes, getWriteOriginY(), getWriteRows(), {}};
@@ -1296,10 +1320,15 @@ void GfxRenderer::drawText(const int fontId, const int x, const int y, const cha
   drawOrMeasureText(fontId, x, y, text, black, style, baseDir, characterSpacing, nullptr);
 }
 
+void GfxRenderer::drawTextCss(const int fontId, const int x, const int y, const char* text, const int8_t tracking64,
+                              const bool black, const EpdFontFamily::Style style, const BidiUtils::BidiBaseDir baseDir) const {
+  drawOrMeasureText(fontId, x, y, text, black, style, baseDir, tracking64, nullptr, nullptr, true);
+}
+
 void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, const char* text, const bool black,
                                     const EpdFontFamily::Style style, const BidiUtils::BidiBaseDir baseDir,
                                     const int8_t characterSpacing, TextVerticalBounds* bounds,
-                                    LetterInk* letters) const {
+                                    LetterInk* letters, const bool cssTracking) const {
   // cannot draw a NULL / empty string
   if (text == nullptr || *text == '\0') {
     return;
@@ -1435,9 +1464,9 @@ void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, 
       if (prevScaledSmallCap || scaledSmallCap) {
         kernFP = smallCapsAdvanceFP(kernFP);
       }
-      if (characterSpacing != 0 && characterSpacingBoundary(prevCp, cp)) {
-        lastBaseX += characterSpacingPixels(trackingGaps + 1, characterSpacing) -
-                     characterSpacingPixels(trackingGaps, characterSpacing);
+      if (characterSpacing != 0 && characterSpacingBoundary(prevCp, cp, cssTracking)) {
+        lastBaseX += characterSpacingPixels(trackingGaps + 1, characterSpacing, cssTracking) -
+                     characterSpacingPixels(trackingGaps, characterSpacing, cssTracking);
         ++trackingGaps;
       }
       lastBaseX += fp4::toPixel(prevAdvanceFP + kernFP);  // snap 12.4 fixed-point to nearest pixel
@@ -3020,6 +3049,16 @@ int GfxRenderer::getKerning(const int fontId, const uint32_t leftCp, const uint3
 
 int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFontFamily::Style style,
                                  const uint32_t followingCp, const int8_t characterSpacing) const {
+  return measureTextAdvanceX(fontId, text, style, followingCp, characterSpacing, false);
+}
+
+int GfxRenderer::getTextAdvanceXCss(const int fontId, const char* text, const EpdFontFamily::Style style,
+                                    const int8_t tracking64) const {
+  return measureTextAdvanceX(fontId, text, style, 0, tracking64, true);
+}
+
+int GfxRenderer::measureTextAdvanceX(const int fontId, const char* text, const EpdFontFamily::Style style,
+                                     const uint32_t followingCp, const int8_t characterSpacing, const bool cssTracking) const {
 #if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
 #endif
@@ -3067,9 +3106,9 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
       // accumulation independently so spacing does not round up at every gap.
       if (lastCp != 0) widthPx += fp4::toPixel(prevAdvanceFP);
       prevAdvanceFP = isSupSub ? halfAdvanceFP(advFP) : (scaledSmallCap ? smallCapsAdvanceFP(advFP) : advFP);
-      if (characterSpacing != 0 && characterSpacingBoundary(lastCp, cp)) {
-        widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing) -
-                   characterSpacingPixels(trackingGaps, characterSpacing);
+      if (characterSpacing != 0 && characterSpacingBoundary(lastCp, cp, cssTracking)) {
+        widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing, cssTracking) -
+                   characterSpacingPixels(trackingGaps, characterSpacing, cssTracking);
         ++trackingGaps;
       }
       lastCp = cp;
@@ -3086,9 +3125,9 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
         kernFP = smallCapsAdvanceFP(kernFP);
       }
       prevAdvanceFP += kernFP;
-      if (characterSpacing != 0 && characterSpacingBoundary(lastCp, followingCp)) {
-        widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing) -
-                   characterSpacingPixels(trackingGaps, characterSpacing);
+      if (characterSpacing != 0 && characterSpacingBoundary(lastCp, followingCp, cssTracking)) {
+        widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing, cssTracking) -
+                   characterSpacingPixels(trackingGaps, characterSpacing, cssTracking);
       }
     }
     return size.scale(widthPx + fp4::toPixel(prevAdvanceFP));
@@ -3131,9 +3170,9 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
       if (prevScaledSmallCap || scaledSmallCap) {
         kernFP = smallCapsAdvanceFP(kernFP);
       }
-      if (characterSpacing != 0 && characterSpacingBoundary(prevCp, cp)) {
-        widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing) -
-                   characterSpacingPixels(trackingGaps, characterSpacing);
+      if (characterSpacing != 0 && characterSpacingBoundary(prevCp, cp, cssTracking)) {
+        widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing, cssTracking) -
+                   characterSpacingPixels(trackingGaps, characterSpacing, cssTracking);
         ++trackingGaps;
       }
       widthPx += fp4::toPixel(prevAdvanceFP + kernFP);  // snap 12.4 fixed-point to nearest pixel
@@ -3189,9 +3228,9 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
     if (prevScaledSmallCap || followingScaledSmallCap) {
       kernFP = smallCapsAdvanceFP(kernFP);
     }
-    if (characterSpacing != 0 && characterSpacingBoundary(prevCp, followingCp)) {
-      widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing) -
-                 characterSpacingPixels(trackingGaps, characterSpacing);
+    if (characterSpacing != 0 && characterSpacingBoundary(prevCp, followingCp, cssTracking)) {
+      widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing, cssTracking) -
+                 characterSpacingPixels(trackingGaps, characterSpacing, cssTracking);
     }
     widthPx += fp4::toPixel(prevAdvanceFP + kernFP);
   } else {
@@ -3222,6 +3261,28 @@ bool GfxRenderer::getCodepointMetrics(const int fontId, const uint32_t cp, const
   return true;
 }
 
+GfxRenderer::TextVerticalBounds GfxRenderer::getScaledTextInkBounds(int fontId, const char* text,
+                                                                    EpdFontFamily::Style style, int scale256) const {
+  TextVerticalBounds bounds;
+  if (!text || !*text) return bounds;
+  const auto size = bitmapTextSize(fontId);
+  scale256 = size.scale(scale256);
+  if (scale256 <= 0 || scale256 > 4096) return bounds;
+#if CROSSINK_SCALABLE_FONTS
+  ScalableFontAccess access;
+#endif
+  const auto found = fontMap.find(size.sourceId);
+  if (found == fontMap.end()) return bounds;
+  const auto* cursor = reinterpret_cast<const uint8_t*>(text);
+  while (const auto cp = utf8NextCodepoint(&cursor)) {
+    const auto resolved = found->second.getGlyphData(cp, style);
+    const auto* glyph = resolved.glyph;
+    if (!glyph || !glyph->width || !glyph->height) continue;
+    bounds.include(-glyph->top * scale256 / 256, (glyph->height * scale256 + 255) / 256);
+  }
+  return bounds;
+}
+
 int GfxRenderer::drawScaledCodepoint(int fontId, const uint32_t cp, const EpdFontFamily::Style style, const int x,
                                      const int baselineY, int scale256, const bool pixelState) const {
   const auto size = bitmapTextSize(fontId);
@@ -3243,10 +3304,13 @@ int GfxRenderer::drawScaledCodepoint(int fontId, const uint32_t cp, const EpdFon
   if (syntheticGlyph::isBlankSpace(cp, cp == 0x1680 && font.findGlyphData(cp, style).glyph)) {
     return fp4::toPixel(static_cast<int32_t>(font.getSpaceAdvanceX(cp, style)) * scale256 / 256);
   }
-  const EpdGlyph* glyph = font.getGlyph(cp, style);
-  if (!glyph) return 0;
+  // A fallback glyph's bitmap offset belongs to its own face, not the primary
+  // family. Keep the resolved glyph and data together (including replacement).
+  const auto resolved = font.getGlyphData(cp, style);
+  const EpdGlyph* glyph = resolved.glyph;
+  if (!glyph || !resolved.fontData) return 0;
   const int advance = fp4::toPixel(static_cast<int32_t>(glyph->advanceX) * scale256 / 256);
-  const EpdFontData* fontData = font.getData(style);
+  const EpdFontData* fontData = resolved.fontData;
   const uint8_t* bitmap = getGlyphBitmap(fontData, glyph);
   if (!bitmap) return advance;
 
@@ -3269,18 +3333,39 @@ int GfxRenderer::drawScaledCodepoint(int fontId, const uint32_t cp, const EpdFon
   // Source position of each destination pixel centre, 16.16 fixed point.
   const int32_t step = (256 << 16) / scale256;
   const int32_t origin = step / 2 - (1 << 15);
+#ifdef SIMULATOR
+  bool clipReported = false;
+#endif
+  const auto inkPixel = [&](int px, int py) {
+#ifdef SIMULATOR
+    if (widgetTextAudit_ && textClipActive_ && px >= textClipLeft_ && px < textClipRight_ &&
+        (py < textClipTop_ || py >= textClipBottom_)) {
+      ++widgetTextClips_;
+      if (!clipReported) {
+        LOG_ERR("GFX", "Vertical glyph clip font=%d cp=%u y=%d clip=%d..%d", fontId, cp, py, textClipTop_,
+                textClipBottom_);
+        clipReported = true;
+      }
+    }
+#endif
+    drawPixel(px, py, pixelState);
+  };
   for (int dy = 0; dy < dstH; ++dy) {
     const int32_t sy = origin + dy * step;
     const int y0 = sy >> 16;
     const int fy = (sy >> 8) & 0xFF;
     for (int dx = 0; dx < dstW; ++dx) {
+      if (scale256 < 256) {
+        if (scaledGlyph::ink(bitmap, is2Bit, srcW, srcH, dx, dy, scale256)) inkPixel(left + dx, top + dy);
+        continue;
+      }
       const int32_t sx = origin + dx * step;
       const int x0 = sx >> 16;
       const int fx = (sx >> 8) & 0xFF;
       const int upper = sample(x0, y0) * (256 - fx) + sample(x0 + 1, y0) * fx;
       const int lower = sample(x0, y0 + 1) * (256 - fx) + sample(x0 + 1, y0 + 1) * fx;
       // Ink where interpolated coverage reaches half of full black (3).
-      if ((upper * (256 - fy) + lower * fy) * 2 >= 3 * 256 * 256) drawPixel(left + dx, top + dy, pixelState);
+      if ((upper * (256 - fy) + lower * fy) * 2 >= 3 * 256 * 256) inkPixel(left + dx, top + dy);
     }
   }
   return advance;
