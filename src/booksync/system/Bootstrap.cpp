@@ -1013,7 +1013,8 @@ class ShellActivity final : public Activity {
           text = tr(STR_RETRY);
           break;
         default:
-          text = value->issue == SyncIssue::Unreachable      ? tr(STR_SYNC_CANNOT_REACH_SERVER)
+          text = value->issue == SyncIssue::ConnectingTunnel ? tr(STR_SYNC_TUNNEL_CONNECTING)
+                 : value->issue == SyncIssue::Unreachable ? tr(STR_SYNC_CANNOT_REACH_SERVER)
                  : value->issue == SyncIssue::ServerBusy     ? tr(STR_SYNC_SERVER_NOT_READY)
                  : value->issue == SyncIssue::SignInRequired ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
                  : state == TimeCardState::Off               ? tr(STR_HOME_SOURCE_OFF)

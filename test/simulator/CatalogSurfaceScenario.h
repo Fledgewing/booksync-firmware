@@ -25,7 +25,7 @@ inline bool tick() {
     library.configureScene(scene);
     if (const char* failure = std::getenv("BOOKSYNC_SYNC_FAILURE"))
       library.summary.syncIssue =
-          std::strcmp(failure, "busy") == 0 ? booksync::SyncIssue::ServerBusy : booksync::SyncIssue::Unreachable;
+          std::strcmp(failure, "connecting") == 0 ? booksync::SyncIssue::ConnectingTunnel : std::strcmp(failure, "busy") == 0 ? booksync::SyncIssue::ServerBusy : booksync::SyncIssue::Unreachable;
     if (std::getenv("BOOKSYNC_SYNC_FAILURE"))
       library.summary.checkedAgeMinutes = std::getenv("BOOKSYNC_UNKNOWN_CATALOG_AGE") ? UINT32_MAX : 360;
     booksync::showCatalogScene(renderer, mappedInputManager, library);

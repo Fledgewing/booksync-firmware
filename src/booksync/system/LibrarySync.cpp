@@ -180,11 +180,19 @@ void initializeLibrarySync(Account& value, ServerAdapter& service) {
 }
 void librarySyncTick() {
   if (account) runtime.tick(context());
+  static bool connecting = false;
+  const bool next = active && networkTunnelConnecting();
+  if (next != connecting) {
+    connecting = next;
+    RenderLock lock;
+    publishSyncIssue(request.owner, next ? SyncIssue::ConnectingTunnel : active ? SyncIssue::NoIssue : issue());
+  }
 }
 bool librarySyncBusy() { return active || runtime.running(); }
 bool drainLibrarySync() {
   if (!active) return true;
   canceled.store(true);
+  networkAdmission().finish();
   return false;  // Normal main-loop polling performs the join and teardown.
 }
 }  // namespace booksync

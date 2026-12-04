@@ -230,7 +230,7 @@ void refreshFromHandle() {
       memcpy(s_url, url, sizeof(s_url));
       portEXIT_CRITICAL(&s_url_lock);
       if (changed) {
-        TLOGW("Tailscale login needed: %s", url);
+        TLOGW("Tailscale login needed");
         s_generation.fetch_add(1);
 #if CONFIG_ML_LITE
         saveLoginUrl(url);

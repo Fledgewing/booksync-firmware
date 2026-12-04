@@ -11,7 +11,8 @@ enum class SyncIssue : uint8_t {
   SignInRequired,
   Unsupported,
   Unreachable,
-  ServerBusy
+  ServerBusy,
+  ConnectingTunnel
 };
 struct SyncWidget {
   TimeCardStatus status{sizeof(SyncWidget)};

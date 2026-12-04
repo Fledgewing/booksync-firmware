@@ -409,7 +409,8 @@ class CatalogActivity final : public Activity {
     auto& count = count_;
     const auto& summary = catalog_->catalogSummaryValue();
     const bool retry = summary.syncIssue == SyncIssue::Unreachable || summary.syncIssue == SyncIssue::ServerBusy;
-    const char* message = summary.signInRequired                                     ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
+    const char* message = summary.syncIssue == SyncIssue::ConnectingTunnel ? tr(STR_SYNC_TUNNEL_CONNECTING)
+                          : summary.signInRequired ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
                           : summary.syncIssue == SyncIssue::Unreachable              ? tr(STR_SYNC_CANNOT_REACH_SERVER)
                           : summary.syncIssue == SyncIssue::ServerBusy               ? tr(STR_SYNC_SERVER_NOT_READY)
                           : catalog_->catalogState() == CatalogSurface::State::Error ? tr(STR_CATALOG_LOAD_ERROR)

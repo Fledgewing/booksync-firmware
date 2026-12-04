@@ -24,10 +24,11 @@ void projectSyncWidget(SyncInput input, TimeProjection options, SyncWidget& out)
     out.issue = SyncIssue::SignInRequired;
     return;
   }
-  if (connected && (input.issue == SyncIssue::Unreachable || input.issue == SyncIssue::ServerBusy)) {
+  if (connected && (input.issue == SyncIssue::Unreachable || input.issue == SyncIssue::ServerBusy ||
+                    input.issue == SyncIssue::ConnectingTunnel)) {
     out.status.state = TimeCardState::Empty;
     out.issue = input.issue;
-    out.canSync = true;
+    out.canSync = input.issue != SyncIssue::ConnectingTunnel;
     return;
   }
   const bool saved = input.checkKnown && input.resultOwner.owner && input.resultOwner.epoch &&
