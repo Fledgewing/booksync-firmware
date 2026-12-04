@@ -76,13 +76,13 @@ bool owner(const std::string& path, const char* fallback, char* out, bool create
   const bool interrupted =
       exists && !unreadable && !Storage.exists(path.c_str()) && !Storage.exists((path + ".bak").c_str());
   if (exists && !interrupted) {
-    LOG_ERR("StatsOrigin", "Cannot read stats origin: %s", path.c_str());
+    LOG_ERR("StatsOrigin", "Cannot read stats origin");
     return false;
   }
   snprintf(out, 32, "%s", fallback);
   if (!create) return true;
   if (interrupted && !Storage.remove((path + ".tmp").c_str())) {
-    LOG_ERR("StatsOrigin", "Cannot retry interrupted stats origin: %s", path.c_str());
+    LOG_ERR("StatsOrigin", "Cannot retry interrupted stats origin");
     return false;
   }
   SyncFiles::Writer writer(path.c_str());
@@ -91,7 +91,7 @@ bool owner(const std::string& path, const char* fallback, char* out, bool create
   char stored[32]{};
   snprintf(stored, sizeof(stored), "%s", fallback);
   if (writer.open() && writer.pod(uint8_t{1}) && writer.write(stored, sizeof(stored)) && writer.commit()) return true;
-  LOG_ERR("StatsOrigin", "Cannot preserve stats origin: %s", path.c_str());
+  LOG_ERR("StatsOrigin", "Cannot preserve stats origin");
   return false;
 }
 }  // namespace
@@ -143,7 +143,7 @@ static std::string resolvePath(const std::string& legacyPath, bool directory, bo
     if (!Storage.exists(from.c_str())) continue;
     if (Storage.exists(to.c_str())) continue;
     if (!Storage.rename(from.c_str(), to.c_str())) {
-      LOG_ERR("StatsOrigin", "Cannot migrate stats: %s", from.c_str());
+      LOG_ERR("StatsOrigin", "Cannot migrate stats");
       return {};
     }
   }
@@ -233,7 +233,7 @@ bool StatsStorage::directoryCounterId(const std::string& directory, StatsCounter
       }
       return true;
     }
-    LOG_ERR("StatsOrigin", "Cannot read daily counter identity: %s", path.c_str());
+    LOG_ERR("StatsOrigin", "Cannot read daily counter identity");
     return false;
   }
   // Publish the identity before the first daily file. An old nonempty directory

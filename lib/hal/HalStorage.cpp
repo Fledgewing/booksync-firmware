@@ -279,7 +279,6 @@ bool HalStorage::usedBytes(uint64_t& out) {
   return true;
 }
 
-
 std::vector<String> HalStorage::listFiles(const char* path, int maxFiles) {
   HAL_STORAGE_WRAPPED_CALL(listFiles, path, maxFiles);
 }
@@ -300,7 +299,7 @@ bool HalStorage::readFileToString(const char* moduleName, const std::string& pat
   if (!openFileForRead(moduleName, path, file)) return false;
   const size_t size = file.fileSize();
   if (file.isDirectory() || size > cap || heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < size + 512) {
-    LOG_ERR(moduleName, "File too large or unreadable: %s", path.c_str());
+    LOG_ERR(moduleName, "File too large or unreadable");
     file.close();
     return false;
   }
@@ -308,7 +307,7 @@ bool HalStorage::readFileToString(const char* moduleName, const std::string& pat
   const bool readOk = size == 0 || file.read(out.data(), size) == static_cast<int>(size);
   const bool closeOk = file.close();
   if (!readOk || !closeOk) {
-    LOG_ERR(moduleName, "Could not read file: %s", path.c_str());
+    LOG_ERR(moduleName, "Could not read file");
     out.clear();
     return false;
   }
@@ -394,8 +393,7 @@ HalFile HalStorage::open(const char* path, const oflag_t oflag) {
   void* const storage = HalFile::allocateImplStorage();
   HalFile::ImplPtr impl(storage ? ::new (storage) HalFile::Impl(std::move(fsFile), anchorFirstWrite) : nullptr);
   if (!impl) {
-    LOG_ERR("SD", "OOM: HalFile wrapper for %s (%u free, %u max alloc)", path, ESP.getFreeHeap(),
-            ESP.getMaxAllocHeap());
+    LOG_ERR("SD", "OOM: HalFile wrapper for");
     StorageLock lock;
     fsFile.close();
     HalFile failed;
@@ -430,8 +428,7 @@ bool HalStorage::openFileForRead(const char* moduleName, const char* path, HalFi
   void* const storage = HalFile::allocateImplStorage();
   HalFile::ImplPtr impl(storage ? ::new (storage) HalFile::Impl(std::move(fsFile)) : nullptr);
   if (!impl) {
-    LOG_ERR(moduleName, "OOM: HalFile read wrapper for %s (%u free, %u max alloc)", path, ESP.getFreeHeap(),
-            ESP.getMaxAllocHeap());
+    LOG_ERR(moduleName, "OOM: HalFile read wrapper for");
     StorageLock lock;
     fsFile.close();
     return false;
@@ -462,8 +459,7 @@ bool HalStorage::openFileForWrite(const char* moduleName, const char* path, HalF
   void* const storage = HalFile::allocateImplStorage();
   HalFile::ImplPtr impl(storage ? ::new (storage) HalFile::Impl(std::move(fsFile), true) : nullptr);
   if (!impl) {
-    LOG_ERR(moduleName, "OOM: HalFile write wrapper for %s (%u free, %u max alloc)", path, ESP.getFreeHeap(),
-            ESP.getMaxAllocHeap());
+    LOG_ERR(moduleName, "OOM: HalFile write wrapper for");
     StorageLock lock;
     fsFile.close();
     return false;

@@ -12,7 +12,7 @@ class DeviceHttp final : public HttpPort {
   // The borrower is destroyed before its retained trust snapshot.
   NativeTrust trust_;
   HalHttp http_;
-  bool started_ = false, binary_ = false;
+  bool started_ = false, binary_ = false, resourceFailure_ = false;
 
  public:
   int open(const HttpLogin& login, const char* method, std::string_view path, std::string_view payload,
@@ -44,12 +44,14 @@ class DeviceHttp final : public HttpPort {
               size_t maximum, HalHttpUpload upload, bool binary = false, bool health = false) {
     close();
     started_ = false;
+    resourceFailure_ = false;
     if (!permitted() || !maximum || maximum > (binary ? 512ull * 1024 * 1024 : Catalog::MaxPageBytes) || path.empty() ||
         path.front() != '/' || path.find_first_of(std::string_view("\r\n\0", 3)) != path.npos)
       return 0;
     // Evidence/cursor allocations may have followed initial phase admission.
     const auto memory = memorySnapshot();
     if (memory.internalFree < Admission::minimumFree || memory.internalLargest < Admission::minimumLargest) {
+      resourceFailure_ = true;
       LOG_ERR("BSH", "Sync deferred: internal memory below admission floor");
       return 0;
     }
@@ -74,6 +76,7 @@ class DeviceHttp final : public HttpPort {
     const auto ready = memorySnapshot();
     if (ready.internalFree < Admission::minimumFree || ready.internalLargest < Admission::minimumLargest) {
       trust_.reset();
+      resourceFailure_ = true;
       LOG_ERR("BSH", "Sync deferred: trust workspace below admission floor");
       return 0;
     }
@@ -88,14 +91,26 @@ class DeviceHttp final : public HttpPort {
     }
     if (!payload.empty() || upload.read) headers[count++] = {"Content-Type", "application/json"};
     binary_ = binary || health;
-    const auto status = http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
-                                   trust_.selectedRoots(), upload, {0, nullptr, nullptr, health, static_cast<uint16_t>(path == "/koreader/plugin/catalog/dashboard" ? 45000 : 15000)});
+    const auto status =
+        http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
+                   trust_.selectedRoots(), upload,
+                   {0, nullptr, nullptr, health,
+                    static_cast<uint16_t>(path == "/koreader/plugin/catalog/dashboard" ? 45000 : 15000)});
     started_ = http_.requestStarted();
+    // A handshake can succeed before the response fails under fragmentation.
+    // Sample before teardown releases TLS buffers and hides that evidence.
+    resourceFailure_ = http_.resourceFailure();
+    if (status <= 0) {
+      const auto after = memorySnapshot();
+      resourceFailure_ = resourceFailure_ || after.internalFree < Admission::minimumFree ||
+                         after.internalLargest < Admission::minimumLargest;
+    }
     return status;
   }
 
  public:
   bool requestStarted() const override { return started_; }
+  bool resourceFailure() const override { return resourceFailure_; }
   int read(char* out, size_t size) override { return http_.read(out, size); }
   int finish() override { return http_.finish(); }
   void close() override {

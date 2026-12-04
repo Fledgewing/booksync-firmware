@@ -37,10 +37,8 @@ struct Frame {
   int16_t safeTop = 0, safeRight = 0, safeBottom = 0, safeLeft = 0;
   uint8_t footerPixels = 50;
   bool surface = false;
-  int unit(int value) const {
-    // A legacy 62-unit row maps to a physical 9 mm target on each panel.
-    return (value * (textDevice ? 92 : 77) + 31) / 62;
-  }
+  // 0.11 physical-pixel spacing, identical on X3 and the X4 family.
+  int unit(int value) const { return value; }
   Rect content() const;
   Rect header() const;
   Rect back() const;

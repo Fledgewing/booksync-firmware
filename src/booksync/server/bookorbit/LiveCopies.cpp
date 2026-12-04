@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "BookAuthority.h"
+#include "CopyWorkspace.h"
 #include "Download.h"
 #include "MatchBindings.h"
 #include "SyncScopes.h"
@@ -26,15 +27,15 @@ uint64_t freeBytes(void*) {
   return total >= used ? total - used : 0;
 }
 bool link(void* raw, const DownloadSpec& spec) {
-  auto binding = makeUniqueNoThrow<MatchBindings>(storage::ScopeView{spec.server.data(), spec.account.data()},
-                                                  copyAdmitted, nullptr);
-  auto scratch = makeUniqueNoThrow<char[]>(6000);
+  CopyWorkspace<MatchBindings> binding(storage::ScopeView{spec.server.data(), spec.account.data()}, copyAdmitted,
+                                       nullptr);
+  auto scratch = copyScratch();
   if (!binding || !scratch) {
     LOG_ERR("BSC", "Copy link workspace unavailable");
     return false;
   }
-  return raw && *static_cast<bool*>(raw) ? binding->acquired(spec, scratch.get(), 6000)
-                                         : binding->replaced(spec, scratch.get(), 6000);
+  return raw && *static_cast<bool*>(raw) ? binding->acquired(spec, reinterpret_cast<char*>(scratch.get()), 6000)
+                                         : binding->replaced(spec, reinterpret_cast<char*>(scratch.get()), 6000);
 }
 struct CopyPass final : DownloadTransport {
   LiveAdapter& adapter;
@@ -47,7 +48,11 @@ struct CopyPass final : DownloadTransport {
   std::array<char, 6000> scratch{};
   bool opened = false;
   DownloadError failure = DownloadError::Unavailable;
-  DownloadError error() const override { return failure; }
+  DownloadError error() const override {
+    return http.resourceFailure()                                            ? DownloadError::Memory
+           : failure == DownloadError::Unavailable && !http.requestStarted() ? DownloadError::Busy
+                                                                             : failure;
+  }
   __attribute__((noinline)) CopyPass(LiveAdapter& adapter, HttpPort& http, const HttpLogin& login,
                                      const SyncWorkRequest& request)
       : adapter(adapter), http(http), login(login), request(request) {}
@@ -144,12 +149,12 @@ bool LiveCopies::run(LiveAdapter& adapter, HttpPort& http, const HttpLogin& logi
   if (resumeOnly && !retained) return true;
   // ~19 KiB bounded cursor/row/evidence scratch exceeds the task stack;
   // allocated once per admitted copy pass and reused across all catalog rows.
-  auto pass = makeUniqueNoThrow<CopyPass>(adapter, http, login, request);
+  CopyWorkspace<CopyPass> pass(adapter, http, login, request);
   if (!pass) {
     LOG_ERR("BSC", "Copy selection workspace unavailable");
     return false;
   }
-  auto download = makeUniqueNoThrow<Download>(*pass);
+  CopyWorkspace<Download> download(*pass);
   if (!download) {
     LOG_ERR("BSC", "Copy verifier workspace unavailable");
     return false;
@@ -164,12 +169,12 @@ bool LiveCopies::run(LiveAdapter& adapter, HttpPort& http, const HttpLogin& logi
     return replaced_;
   }
   if (!jobs_.recover(scope, owner_)) return false;
-  auto projection = makeUniqueNoThrow<storage::ProjectionStore>(owner_.owner, owner_.epoch, scope);
+  CopyWorkspace<storage::ProjectionStore> projection(owner_.owner, owner_.epoch, scope);
   if (!projection || !projection->recover()) {
     LOG_ERR("BSC", "Copy projection unavailable");
     return false;
   }
-  auto bindings = makeUniqueNoThrow<MatchBindings>(scope, copyAdmitted, nullptr);
+  CopyWorkspace<MatchBindings> bindings(scope, copyAdmitted, nullptr);
   if (!bindings) {
     LOG_ERR("BSC", "Copy evidence workspace unavailable");
     return false;

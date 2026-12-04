@@ -235,3 +235,14 @@ TEST_F(QueueStoreTest, MatchingChecksumNeverAcknowledgesAnotherValidRecord) {
   EXPECT_EQ(card.files["/series.0"], old);
 }
 }  // namespace
+
+TEST_F(QueueStoreTest, MemoryFailureSurvivesRestartWithoutChangingRecordWidths) {
+  record.books[0].state = SeriesRowState::Failed;
+  record.books[0].error = DownloadError::Memory;
+  ASSERT_TRUE(store.save(0, record));
+  const auto bytes = card.files["/series.0"].size();
+  EXPECT_EQ(bytes, SeriesQueueStore::RecordBase + record.count * SeriesQueueStore::BookBytes);
+  card.restart();
+  ASSERT_TRUE(store.load(0, record.id, result));
+  EXPECT_EQ(result.books[0].error, DownloadError::Memory);
+}

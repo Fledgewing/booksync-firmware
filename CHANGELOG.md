@@ -2,6 +2,10 @@
 
 ### Fixed
 
+- BookSync uses one cancelable 30-second Tailscale startup window and keeps private connection and storage values out of logs.
+- S3 transfers keep copy workspaces in PSRAM and report local memory failures distinctly from server connection failures.
+- Home, Library and Settings use the 0.11 native text and row spacing; Home cards fit their content, touch pagers omit button hints, and Device settings uses full-width rows without the old subtitle or crowded action buttons.
+
 - BookSync restores older MAC-obfuscated BookOrbit sign-ins, activates the imported service when no choice was saved, and reports import outcomes without credential details.
 - Home uses larger native text, paged cards, a visible Settings button, the reader clock, and touch swipes. Touch screens omit button hints; button-device hints are centred.
 - Settings uses full-row physical touch targets with paging instead of shrinking rows.

@@ -1,11 +1,11 @@
 #include <gtest/gtest.h>
-#include "test/host/WidgetGeometryAssertions.h"
 
 #include "booksync/services/Layout.h"
 #include "booksync/services/LayoutEditor.h"
 #include "booksync/services/LayoutGeometry.h"
 #include "booksync/services/widgets/Sync.h"
 #include "booksync/ui/widgets/Sync.h"
+#include "test/host/WidgetGeometryAssertions.h"
 using namespace booksync;
 namespace {
 SyncInput connected() {
@@ -316,7 +316,7 @@ TEST(SyncLayout, CompactErrorsKeepExplanationOutsideRetryAndHideOnShortTiles) {
   value.status.state = TimeCardState::Oversize;
   widgets::SyncDrawing drawing;
   ASSERT_TRUE(widgets::Sync::layoutSync(value, {220, 104}, drawing));
-  test::expectRetryBelowMessage({220,104}, drawing.marks[1].cell, drawing.action);
+  test::expectRetryBelowMessage({220, 104}, drawing.marks[1].cell, drawing.action);
   EXPECT_FALSE(widgets::Sync::layoutSync(value, {220, 103}, drawing));
 }
 TEST(SyncProjection, SelectedRetainedConnectorWorksWithoutWebSignIn) {
@@ -370,5 +370,23 @@ TEST(SyncProjection, FirstFailureReplacesSavedSuccessWithDistinctRetryableIssue)
     widgets::SyncDrawing drawing;
     ASSERT_TRUE(widgets::Sync::layoutSync(out, {224, 108, 18, false, true}, drawing));
     EXPECT_GT(drawing.action.width, 0);
+  }
+}
+
+TEST(SyncProjection, ConnectingTunnelIsVisibleAndDoesNotOfferAnotherSync) {
+  auto in = connected();
+  in.issue = SyncIssue::ConnectingTunnel;
+  SyncWidget out;
+  projectSyncWidget(in, {}, out);
+  EXPECT_EQ(out.issue, SyncIssue::ConnectingTunnel);
+  EXPECT_EQ(out.status.state, TimeCardState::Empty);
+  EXPECT_FALSE(out.canSync);
+  EXPECT_EQ(widgets::Sync::syncState(out), TimeCardState::Empty);
+  widgets::SyncDrawing drawing;
+  ASSERT_TRUE(widgets::Sync::layoutSync(out, {224, 108, 18, false, true}, drawing));
+  EXPECT_EQ(drawing.action.width, 0);
+  for (unsigned i = 0; i < drawing.count; ++i) {
+    EXPECT_NE(drawing.marks[i].line, widgets::SyncLine::Retry);
+    EXPECT_NE(drawing.marks[i].line, widgets::SyncLine::Action);
   }
 }

@@ -2517,3 +2517,6 @@ STR_DETAIL_SERIES_SEQUENCE_FORMAT: "%s · Book %s"
 STR_SERIES_FEWER: "Fewer"
 
 STR_CATALOG_AGE_UNKNOWN: "Age unknown"
+
+STR_SYNC_TUNNEL_CONNECTING: "Connecting through Tailscale…"
+STR_CATALOG_LOW_MEMORY: "Not enough free memory."

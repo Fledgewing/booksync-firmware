@@ -142,7 +142,7 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
   const uint8_t cfgVersion = doc["cfgVersion"] | (uint8_t)1;
   if (cfgVersion < 2) {
     if (getServerUrl().empty() && hasCredentials()) {
-      LOG_DBG("KRS", "Pre-v2 config used the old default server; pinning %s", LEGACY_DEFAULT_SERVER_URL);
+      LOG_DBG("KRS", "Pre-v2 config used the old default server; pinning");
       setServerUrl(LEGACY_DEFAULT_SERVER_URL);
     }
     needsResave = true;  // stamp cfgVersion so this migration runs once

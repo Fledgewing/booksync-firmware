@@ -338,7 +338,7 @@ bool FontDownloadActivity::fetchAndParseManifest() {
       LOG_INF("FONT", "Font list loading cancelled");
       return false;
     }
-    LOG_ERR("FONT", "Failed to fetch manifest from %s", FONT_MANIFEST_URL);
+    LOG_ERR("FONT", "Failed to fetch manifest from");
     errorMessage_ = "Failed to fetch font list";
     return false;
   }

@@ -3507,3 +3507,8 @@ The scoped F07 removal journal retains one payload-only transaction per original
 A durable receipt precedes rename. Recovery checks the complete receipt, source bytes and both destinations: an original copy with no held payload is an unstarted move/completed Undo; an absent original and exact held payload is a recoverable removal; conflicting bytes or two existing copies fail closed. Recovered foreground tokens are fresh. Undo restores to an empty original path; release deletes only the exact held payload. Receipt cleanup follows the durable filesystem result, so interrupted cleanup is reconciled without a second mutation.
 
 The F20 position-delivery checkpoint `BSFD` is 174 bytes: marker (4), the `BSBF` binding (128), both exact native position slots (40), and their byte lengths (2). This evidence survives retirement of the delivered position row, so subsequent native position changes—including identical coordinates with a newer native sequence—reject stale Undo/status application. An admitted status whose native apply failed retries the same F20 id and frozen proof; it never appends a replacement behind the unapplied event. The worker can recover an unapplied choice only while the native version and position fence remain current.
+
+The Series Queue one-byte error field also accepts code 10 for a local memory
+failure (8/9 retain authentication/connection codes). Record widths, field order,
+CRC and existing codes are unchanged; older readers reject unknown error values
+rather than interpreting them as a transport failure.

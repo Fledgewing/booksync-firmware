@@ -148,12 +148,12 @@ Frame frame(const GfxRenderer& r, bool touch, bool textDevice) {
           int16_t(safe.x)};
 }
 int font(Type type, bool textDevice) {
-  if (type == Type::Title || type == Type::Dialog || type == Type::SurfaceTitle) return BOOKSYNC_TITLE_FONT_ID;
-  return textDevice ? UI_12_FONT_ID : UI_10_FONT_ID;
+  if (type == Type::Title || type == Type::Dialog || type == Type::SurfaceTitle) return UI_12_FONT_ID;
+  return UI_10_FONT_ID;
 }
 
 int lineHeight(Type type, bool textDevice) {
-  return type == Type::Title || type == Type::Dialog || type == Type::SurfaceTitle ? 42 : textDevice ? 34 : 30;
+  return type == Type::Title || type == Type::Dialog || type == Type::SurfaceTitle ? 30 : 25;
 }
 
 PixelFace sansFace(int pixels, bool surface, bool bold) {
@@ -489,7 +489,7 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
   r.drawLine(h.x, h.y + h.height, h.x + h.width - 1, h.y + h.height);
 }
 void footer(const GfxRenderer& r, const Frame& f, const char*, const char* leading, const char* trailing) {
-  if (f.touch) return;
+  if (f.touch || CROSSINK_APP_CAP_TOUCH) return;
   const auto b = f.footer();
   r.drawLine(b.x, b.y, b.x + b.width - 1, b.y);
   char hint[128];

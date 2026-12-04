@@ -5,7 +5,7 @@ namespace booksync::widgets {
 TimeCardState Sync::syncState(const SyncWidget& cardValue) {
   if (cardValue.status.bytes > sizeof(cardValue)) return TimeCardState::Oversize;
   if (cardValue.status.bytes != sizeof(cardValue) || cardValue.status.state > TimeCardState::Oversize ||
-      cardValue.issue > SyncIssue::ServerBusy)
+      cardValue.issue > SyncIssue::ConnectingTunnel)
     return TimeCardState::Unavailable;
   if (cardValue.canSync && (!cardValue.scope.owner || !cardValue.scope.epoch)) return TimeCardState::Unavailable;
   if (cardValue.ageKnown && cardValue.ageSeconds > UINT32_MAX) return TimeCardState::Unavailable;

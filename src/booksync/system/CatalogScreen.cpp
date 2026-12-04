@@ -121,6 +121,8 @@ const char* stateTitle(CatalogSurface::State state, bool sources = false) {
 }
 const char* errorTitle(DownloadError error) {
   switch (error) {
+    case DownloadError::Memory:
+      return tr(STR_CATALOG_LOW_MEMORY);
     case DownloadError::NoSpace:
       return tr(STR_CATALOG_SPACE);
     case DownloadError::Edition:
@@ -221,8 +223,8 @@ class CatalogActivity final : public Activity {
   void paintCatalogFocus(Rect r, int radius = 0) const {
     const int inset = catalogPixels(textOnly_ ? 4 : 5);
 #ifdef SIMULATOR
-    recordCatalogFocus(Rect{r.x - inset, r.y - inset, r.width + inset * 2, r.height + inset * 2},
-                       textOnly_ ? 2 : 3, catalogPixels(radius));
+    recordCatalogFocus(Rect{r.x - inset, r.y - inset, r.width + inset * 2, r.height + inset * 2}, textOnly_ ? 2 : 3,
+                       catalogPixels(radius));
 #endif
     renderer.drawRoundedRect(r.x - inset, r.y - inset, r.width + inset * 2, r.height + inset * 2, textOnly_ ? 2 : 3,
                              catalogPixels(radius), true);
@@ -231,11 +233,14 @@ class CatalogActivity final : public Activity {
            bool black = true, bool measure = false, bool reinforce = false) const {
     if (!label || !*label || r.width <= 0 || r.height <= 0) return 0;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    const int pixels = catalogPixels(size);
+    // 0.11 catalog/list body uses the native UI_10 face on every profile.
+    // Keep cover lettering and compact metadata in their dedicated roles.
+    const bool nativeBody = face == UI_10_FONT_ID && size >= 16 && size < 29;
+    const int pixels = nativeBody ? 22 : catalogPixels(size);
     const auto sourceFace = BookSyncPresentation::sansFace(pixels, true, bold);
-    const int scale = pixels * 256 / (face == UI_10_FONT_ID ? sourceFace.sourcePixels : 22);
-    if (face == UI_10_FONT_ID) face = sourceFace.id;
-    const int line = (pixels * (size >= 29 ? 11 : 13) + 9) / 10;
+    const int scale = nativeBody ? 256 : pixels * 256 / (face == UI_10_FONT_ID ? sourceFace.sourcePixels : 22);
+    if (face == UI_10_FONT_ID && !nativeBody) face = sourceFace.id;
+    const int line = nativeBody ? renderer.getLineHeight(face) : (pixels * (size >= 29 ? 11 : 13) + 9) / 10;
     const auto* cursor = reinterpret_cast<const unsigned char*>(label);
     int y = r.y;
     while (*cursor) {
@@ -277,7 +282,8 @@ class CatalogActivity final : public Activity {
       const int inkTop = std::min(y, baseline + (bounds.top - ascender) * scale / 256);
       const int inkBottom = std::max(y + line, baseline + ((bounds.bottom - ascender) * scale + 255) / 256);
       if (!measure)
-        recordCatalogText(Rect{x, inkTop, inkWidth, inkBottom - inkTop}, r, textContainer_, part, geometryLayer, baseline);
+        recordCatalogText(Rect{x, inkTop, inkWidth, inkBottom - inkTop}, r, textContainer_, part, geometryLayer,
+                          baseline);
 #endif
       const auto* glyph = reinterpret_cast<const unsigned char*>(part);
       int pen = x;
@@ -491,7 +497,8 @@ class CatalogActivity final : public Activity {
     auto& count = count_;
     const auto& summary = catalog_->catalogSummaryValue();
     const bool retry = summary.syncIssue == SyncIssue::Unreachable || summary.syncIssue == SyncIssue::ServerBusy;
-    const char* message = summary.signInRequired                                     ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
+    const char* message = summary.syncIssue == SyncIssue::ConnectingTunnel           ? tr(STR_SYNC_TUNNEL_CONNECTING)
+                          : summary.signInRequired                                   ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
                           : summary.syncIssue == SyncIssue::Unreachable              ? tr(STR_SYNC_CANNOT_REACH_SERVER)
                           : summary.syncIssue == SyncIssue::ServerBusy               ? tr(STR_SYNC_SERVER_NOT_READY)
                           : catalog_->catalogState() == CatalogSurface::State::Error ? tr(STR_CATALOG_LOAD_ERROR)
@@ -1469,7 +1476,9 @@ bool writeCatalogGeometry(const char* path) {
     }
   }
   std::fclose(trace);
-  if (!kitTexts) return false;
+  // Touch screens can draw their entire catalog with the native catalog path:
+  // a hidden physical footer is no longer guaranteed to contribute kit text.
+  if (!kitTexts && !catalogGeometryCount) return false;
   FILE* file = std::fopen(path, "w");
   if (!file) return false;
   std::fprintf(file, "{\"screen\":[0,0,%d,%d],\"back_link\":[%d,%d,%d,%d],\"capacity_exhausted\":%s,\"texts\":[",

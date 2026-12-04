@@ -75,13 +75,22 @@ class SettingsControlActivity final : public Activity {
     result.actionsY = result.rowsY + visibleRows() * rowHeight() + previewHeight() + pagingHeight() + frame().unit(14);
     return result;
   }
-  kit::Flow baseLayout() const { return kit::flow(renderer, frame(), title(), body(), 0); }
+  kit::Flow baseLayout() const {
+    if (panel.scene() == Scene::Hub) {
+      const auto c = frame().content();
+      const int top = frame().safeTop;
+      return {top, top + rowHeight(), top + rowHeight() + 12, 0};
+    }
+    return kit::flow(renderer, frame(), title(), body(), 0);
+  }
   int bodyTop() const { return baseLayout().bodyY; }
   int rowsTop() const { return baseLayout().rowsY; }
   int rowHeight() const { return DeviceMetrics::target(gpio.deviceIsX3()); }
   int pagingHeight() const { return rows() > controlRowsPerPage() ? rowHeight() : 0; }
   uint8_t controlRowsPerPage() const {
-    const int reserve = frame().actions(0, controlActionCount(), false).container.height + rowHeight() + 28;
+    const int reserve =
+        (panel.scene() == Scene::Hub ? 0 : frame().actions(0, controlActionCount(), false).container.height) +
+        rowHeight() + 28;
     return std::max(1, (frame().footer().y - rowsTop() - reserve - previewHeight()) / rowHeight());
   }
   uint8_t firstRow() const { return focus < rows() ? focus / controlRowsPerPage() * controlRowsPerPage() : 0; }
@@ -94,7 +103,7 @@ class SettingsControlActivity final : public Activity {
     if (noLight()) return 0;
     switch (panel.scene()) {
       case Scene::Hub:
-        return 11;
+        return 11 + CROSSINK_APP_CAP_VERIFIED_UPDATES + CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE;
       case Scene::Display:
         return panel.draft().sunlightSupported ? 3 : 2;
       case Scene::Calibration:
@@ -121,7 +130,7 @@ class SettingsControlActivity final : public Activity {
     if (noLight()) return 1;
     switch (panel.scene()) {
       case Scene::Hub:
-        return (CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE ? 2 : 1) + CROSSINK_APP_CAP_VERIFIED_UPDATES;
+        return 0;
       case Scene::CalibrationEdit:
       case Scene::CalibrationCorners:
       case Scene::LightTime:
@@ -187,7 +196,11 @@ class SettingsControlActivity final : public Activity {
                                         StrId::STR_CONNECTION_PRIVATE_OFF_TITLE,
                                         StrId::STR_SCREEN_CALIBRATION,
                                         StrId::STR_ABOUT};
-        return I18N.get(ids[index]);
+        if (index < 11) return I18N.get(ids[index]);
+#if CROSSINK_APP_CAP_VERIFIED_UPDATES
+        if (index == 11) return tr(STR_C3_UP_MENU_TITLE);
+#endif
+        return tr(STR_C4_MORE_SETTINGS);
       }
       case Scene::Display:
         return I18N.get(index == 0                                      ? StrId::STR_C4_CALIBRATION_TITLE
@@ -350,16 +363,16 @@ class SettingsControlActivity final : public Activity {
       showSettingsSecurity(renderer, mappedInput);
       return;
     }
-    if (panel.scene() == Scene::Hub && index >= rows()) {
+    if (panel.scene() == Scene::Hub && index >= 11) {
 #if CROSSINK_APP_CAP_VERIFIED_UPDATES
-      if (index == rows()) {
+      if (index == 11) {
         showUpdates(renderer, mappedInput);
         return;
       }
       --index;
 #endif
 #if CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE
-      if (index == rows())
+      if (index == 11)
         activityManager.goToSettings();
       else
         panel.back();
@@ -469,19 +482,25 @@ class SettingsControlActivity final : public Activity {
     renderer.clearScreen();
     const auto f = frame();
     const auto c = f.content();
-    kit::header(renderer, f, tr(STR_C4_SUBTITLE));
-    const bool error = panel.scene() == Scene::CalibrationFailed || panel.scene() == Scene::SaveFailed;
-    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
-                 I18N.get(noLight()                                  ? StrId::STR_C4_UNAVAILABLE_CAP
-                          : error                                    ? StrId::STR_CONNECTION_WIFI_FAILED_CAPTION
-                          : panel.scene() == Scene::CalibrationReset ? StrId::STR_CONNECTION_WIFI_SAVE_CAPTION
-                          : panel.scene() == Scene::LightClock       ? StrId::STR_CONNECTION_WIFI_CAPTIVE_CAPTION
-                          : panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ||
-                                  panel.scene() == Scene::LightTime
-                              ? StrId::STR_CONNECTION_WIFI_HIDDEN_CAPTION
-                              : StrId::STR_ACCOUNT_READY));
-    kit::paragraph(renderer, f, Rect{c.x, controlLayout().titleY, c.width, f.unit(100)}, title(), kit::Type::Title);
-    kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(100)}, body());
+    if (panel.scene() != Scene::Hub) kit::header(renderer, f, tr(STR_C4_SUBTITLE));
+    if (panel.scene() == Scene::Hub) {
+      kit::text(renderer, f, frame().back(), tr(STR_BACK), kit::Type::Body, true);
+      kit::text(renderer, f, Rect{c.x + 108, baseLayout().titleY, c.width - 108, rowHeight()}, title(),
+                kit::Type::Title);
+    } else {
+      const bool error = panel.scene() == Scene::CalibrationFailed || panel.scene() == Scene::SaveFailed;
+      kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
+                   I18N.get(noLight()                                  ? StrId::STR_C4_UNAVAILABLE_CAP
+                            : error                                    ? StrId::STR_CONNECTION_WIFI_FAILED_CAPTION
+                            : panel.scene() == Scene::CalibrationReset ? StrId::STR_CONNECTION_WIFI_SAVE_CAPTION
+                            : panel.scene() == Scene::LightClock       ? StrId::STR_CONNECTION_WIFI_CAPTIVE_CAPTION
+                            : panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ||
+                                    panel.scene() == Scene::LightTime
+                                ? StrId::STR_CONNECTION_WIFI_HIDDEN_CAPTION
+                                : StrId::STR_ACCOUNT_READY));
+      kit::paragraph(renderer, f, Rect{c.x, controlLayout().titleY, c.width, f.unit(100)}, title(), kit::Type::Title);
+      kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(100)}, body());
+    }
     for (uint8_t i = firstRow(); i < firstRow() + visibleRows(); ++i) {
       const bool selected = panel.scene() == Scene::Lines            ? i == panel.draft().lines
                             : panel.scene() == Scene::ShortcutChoice ? panel.draft().backAction == (i == 0   ? 26
@@ -494,10 +513,16 @@ class SettingsControlActivity final : public Activity {
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), unsigned(i + 1), label);
         label = numbered;
       }
-      kit::row(renderer, f, control(i), label, selected ? tr(STR_SELECTED) : controlRowValue(i),
-               !f.touch && focus == i);
+      if (panel.scene() == Scene::Hub) {
+        const auto r = control(i);
+        renderer.drawRect(r.x, r.y, r.width, r.height, !f.touch && focus == i ? 3 : 1, true);
+        kit::text(renderer, f, Rect{r.x + 12, r.y, r.width - 24, r.height}, label, kit::Type::Body);
+      } else {
+        kit::row(renderer, f, control(i), label, selected ? tr(STR_SELECTED) : controlRowValue(i),
+                 !f.touch && focus == i);
+      }
     }
-    if (pagingHeight()) {
+    if (pagingHeight() && !mappedInput.hasTouch()) {
       auto r = paging();
       r.width /= 2;
       kit::text(renderer, f, r, tr(STR_HOME_PREV), kit::Type::Body, true);
@@ -538,10 +563,11 @@ class SettingsControlActivity final : public Activity {
       }
     }
     const char* labels[3] = {actionLabel(0), actionLabel(1), actionLabel(2)};
-    drawControlActions(renderer, f, controlActions(), labels, 0,
-                       focus >= rows() + (panel.scene() == Scene::Calibration ? 1 : 0)
-                           ? focus - rows() - (panel.scene() == Scene::Calibration ? 1 : 0)
-                           : -1);
+    if (controlActionCount())
+      drawControlActions(renderer, f, controlActions(), labels, 0,
+                         focus >= rows() + (panel.scene() == Scene::Calibration ? 1 : 0)
+                             ? focus - rows() - (panel.scene() == Scene::Calibration ? 1 : 0)
+                             : -1);
     kit::footer(renderer, f, title(), f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT),
                 tr(STR_BOOKSYNC_FOOTER_BRAND));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);

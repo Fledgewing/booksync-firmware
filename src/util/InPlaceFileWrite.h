@@ -20,7 +20,7 @@ inline bool writeFileInPlace(const char* moduleName, const char* path, const uin
                              const bool padWithSpaces = false) {
   HalFile file = Storage.open(path, O_RDWR | O_CREAT);
   if (!file) {
-    LOG_ERR(moduleName, "Could not open %s for in-place write", path);
+    LOG_ERR(moduleName, "Could not open");
     return false;
   }
   const size_t pad = padWithSpaces && file.fileSize() > size ? file.fileSize() - size : 0;
@@ -28,17 +28,17 @@ inline bool writeFileInPlace(const char* moduleName, const char* path, const uin
     // Nothing shrinks in practice; a longer file would keep stale trailing bytes.
     file.close();
     if (!Storage.remove(path)) {
-      LOG_ERR(moduleName, "Could not remove oversized %s", path);
+      LOG_ERR(moduleName, "Could not remove oversized");
       return false;
     }
     file = Storage.open(path, O_RDWR | O_CREAT);
     if (!file) {
-      LOG_ERR(moduleName, "Could not recreate %s", path);
+      LOG_ERR(moduleName, "Could not recreate");
       return false;
     }
   }
   if (!file.seekSet(0)) {
-    LOG_ERR(moduleName, "Could not seek %s", path);
+    LOG_ERR(moduleName, "Could not seek");
     file.close();
     return false;
   }
@@ -52,8 +52,7 @@ inline bool writeFileInPlace(const char* moduleName, const char* path, const uin
     left -= n;
   }
   if (written != size) {
-    LOG_ERR(moduleName, "Short in-place write to %s: %u/%u bytes", path, static_cast<unsigned>(written),
-            static_cast<unsigned>(size));
+    LOG_ERR(moduleName, "Short in-place write to");
     file.close();
     return false;
   }
@@ -61,7 +60,7 @@ inline bool writeFileInPlace(const char* moduleName, const char* path, const uin
   const bool synced = file.sync();
   const bool closed = file.close();
   if (!synced || !closed) {
-    LOG_ERR(moduleName, "Could not commit in-place write to %s", path);
+    LOG_ERR(moduleName, "Could not commit in-place write to");
     return false;
   }
   return true;

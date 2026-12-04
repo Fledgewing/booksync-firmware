@@ -13,3 +13,15 @@ foreach(target tailnet_lock tailnet_resolver tailnet_lease)
 endforeach()
 
 add_test(NAME TailnetIdentity COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/identity_test.py)
+
+add_executable(tailnet_session_window session_window_test.cpp)
+target_include_directories(tailnet_session_window PRIVATE ${REPO_ROOT}/tailnet/shim)
+target_compile_options(tailnet_session_window PRIVATE -UNDEBUG)
+add_test(NAME TailnetSessionWindow COMMAND tailnet_session_window)
+
+add_test(NAME FirmwareLogPrivacy COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/log_privacy_test.py)
+
+add_test(NAME SecureNetResourceFailure COMMAND ${Python3_EXECUTABLE}
+  ${REPO_ROOT}/freeink-sdk/libs/network/SecureNet/test/host/test_resource_failure.py)
+
+add_test(NAME TailnetTunnelWait COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tunnel_wait_test.py)

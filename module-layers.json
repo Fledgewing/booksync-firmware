@@ -11755,6 +11755,7 @@
     "src/booksync/server/bookorbit/LiveCopies.cpp": {
       "includes": [
         "BookAuthority.h",
+        "CopyWorkspace.h",
         "Download.h",
         "KOReaderDocumentId.h",
         "LiveCopies.h",
@@ -13732,7 +13733,15 @@
     },
     "src/booksync/storage/SeriesQueueStore.cpp": {
       "rationale": "F36c little-endian scoped checksummed queue publications and exact-ID backup recovery; one file handle, bounded codec scratch.",
-      "role": "storage"
+      "role": "storage",
+      "includes": [
+        "Logging.h",
+        "SeriesQueueStore.h",
+        "algorithm",
+        "cstdio",
+        "cstring",
+        "limits"
+      ]
     },
     "src/booksync/storage/SeriesQueueStore.h": {
       "rationale": "F36c fixed versioned scoped queue/index storage and immutable projection; streamed F15 publication, no implicit repair/eviction or execution.",
@@ -13928,7 +13937,10 @@
     },
     "src/booksync/system/Admission.cpp": {
       "rationale": "F11 worker-only bounded resource admission and PSRAM-first data allocation; main-loop display ownership uses HAL and F10 leases, never UI or backend protocol.",
-      "role": "system"
+      "role": "system",
+      "includes": [
+        "Admission.h"
+      ]
     },
     "src/booksync/system/Admission.h": {
       "includes": [
@@ -13989,12 +14001,17 @@
       "includes": [
         "ArtworkCache.h",
         "BatteryRuntime.h",
+        "BitmapHelpers.h",
         "BookDetailScreen.h",
         "Bootstrap.h",
         "CatalogScreen.h",
         "CrossPointState.h",
         "DeviceRuntime.h",
+        "Epub.h",
         "FreeInkUIGfxRenderer.h",
+        "FreeInkUIIcon.h",
+        "FsHelpers.h",
+        "HalClock.h",
         "HalStorage.h",
         "I18n.h",
         "LibrarySync.h",
@@ -14004,12 +14021,14 @@
         "NetworkPhase.h",
         "ReadingGate.h",
         "RecentBooksStore.h",
+        "RecoveryScreen.h",
         "ReminderSettingsScreen.h",
         "SavedChangesScreen.h",
         "ScalableBuiltins.h",
         "SettingsControlScreen.h",
         "SettingsSecurityRuntime.h",
         "SettingsSecurityScreen.h",
+        "StorageScreen.h",
         "Utf8.h",
         "WiFi.h",
         "activities/Activity.h",
@@ -14017,15 +14036,21 @@
         "algorithm",
         "atomic",
         "booksync/import/Activation.h",
+        "booksync/interface/DeviceMetrics.h",
         "booksync/reader/Bridge.h",
         "booksync/services/Layout.h",
         "booksync/services/LocalLibrary.h",
         "booksync/services/OfflineLibrary.h",
         "booksync/services/ServerAdapter.h",
         "booksync/system/CatalogScreen.h",
+        "booksync/system/WidgetCopy.h",
+        "booksync/system/WidgetFocus.h",
+        "booksync/system/WidgetText.h",
         "booksync/ui/CompactGrid.h",
         "booksync/ui/EditorAddRemove.h",
         "booksync/ui/Home.h",
+        "booksync/ui/HomeGesture.h",
+        "booksync/ui/WidgetChrome.h",
         "booksync/ui/WidgetHost.h",
         "booksync/ui/widgets/Achievements.h",
         "booksync/ui/widgets/Battery.h",
@@ -14059,6 +14084,7 @@
         "booksync/ui/widgets/YearAgo.h",
         "components/BookSyncPresentation.h",
         "components/UITheme.h",
+        "components/icons/widgetIcons.h",
         "cstdio",
         "cstdlib",
         "cstring",
@@ -14340,6 +14366,8 @@
       "includes": [
         "../../../lib/hal/HalSyncNetwork.h",
         "Arduino.h",
+        "ConnectionsRuntime.h",
+        "LibraryAccount.h",
         "LibrarySync.h",
         "Logging.h",
         "NetworkPhase.h",
@@ -14349,7 +14377,6 @@
         "SyncRuntime.h",
         "TrustedTime.h",
         "Upgrade.h",
-        "WifiCredentialStore.h",
         "Worker.h",
         "activities/Activity.h",
         "activities/ActivityManager.h",
@@ -14393,11 +14420,23 @@
     },
     "src/booksync/system/NetworkPhase.cpp": {
       "rationale": "F11 worker-only bounded resource admission and PSRAM-first data allocation; main-loop display ownership uses HAL and F10 leases, never UI or backend protocol.",
-      "role": "system"
+      "role": "system",
+      "includes": [
+        "HalDisplay.h",
+        "Logging.h",
+        "NetworkPhase.h",
+        "Tailnet.h",
+        "WiFi.h",
+        "Worker.h",
+        "activities/Activity.h"
+      ]
     },
     "src/booksync/system/NetworkPhase.h": {
       "rationale": "F11 worker-only bounded resource admission and PSRAM-first data allocation; main-loop display ownership uses HAL and F10 leases, never UI or backend protocol.",
-      "role": "system"
+      "role": "system",
+      "includes": [
+        "Admission.h"
+      ]
     },
     "src/booksync/system/NvsGuard.cpp": {
       "rationale": "F29: immutable retained-import activation, durable removal/notice checkpoints, pre-Arduino NVS retention and strict identity reuse; no legacy reading or queue replay.",
@@ -14698,9 +14737,11 @@
         "SettingsControlRuntime.h",
         "SettingsControlScreen.h",
         "SettingsSecurityScreen.h",
+        "UpdateScreen.h",
         "activities/Activity.h",
         "activities/settings/ClockSyncActivity.h",
         "algorithm",
+        "booksync/interface/DeviceMetrics.h",
         "booksync/ui/settings/DeviceControls.h",
         "booksync/ui/settings/SettingsList.h",
         "components/BookSyncPresentation.h",
@@ -15563,7 +15604,11 @@
     },
     "src/booksync/ui/widgets/Sync.cpp": {
       "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
-      "role": "ui"
+      "role": "ui",
+      "includes": [
+        "booksync/ui/WidgetChrome.h",
+        "booksync/ui/widgets/Sync.h"
+      ]
     },
     "src/booksync/ui/widgets/Sync.h": {
       "rationale": "F40w approved Sync now: one bounded neutral provider projection and geometry renderer, existing Sync intent only, cached account/clock values, explicit missing/stale/oversize states and X3 off.",
@@ -19240,6 +19285,7 @@
         "RelayRegionCache.h",
         "Tailnet.h",
         "TailnetNetPhase.h",
+        "TailnetSessionWindow.h",
         "TailnetSysSwitches.h",
         "WiFi.h",
         "atomic",
@@ -19517,6 +19563,20 @@
       "includes": [],
       "rationale": "Native portal source; scanned alongside generated output for backend leakage.",
       "role": "retained-resource"
+    },
+    "tailnet/shim/TailnetSessionWindow.h": {
+      "includes": [
+        "cstdint"
+      ],
+      "rationale": "Pure wrap-safe shared startup deadline; no network, allocation or UI dependency.",
+      "role": "transport"
+    },
+    "src/booksync/server/bookorbit/CopyWorkspace.h": {
+      "includes": [
+        "Memory.h"
+      ],
+      "rationale": "Plugin-private fallible copy workspace ownership; strict S3 PSRAM capability, ordinary C3/native allocation, no internal fallback on S3.",
+      "role": "server"
     }
   },
   "generators": {
@@ -19526,7 +19586,7 @@
     "web": "scripts/build_web.py"
   },
   "pinned": {
-    "freeink-sdk": "6b7d0e62d113604d83328a0ac8c26c13375c0298",
+    "freeink-sdk": "1bcdf48d765ddfaabd4c512da7dc00defe27e645",
     "freeink-sdk-inputs": [
       ".gitattributes",
       ".github/FUNDING.yml",
@@ -20526,6 +20586,7 @@
       "libs/network/SecureNet/test/host/test_hostname_evidence.py",
       "libs/network/SecureNet/test/host/test_http_headers.cpp",
       "libs/network/SecureNet/test/host/test_record_reservation.py",
+      "libs/network/SecureNet/test/host/test_resource_failure.py",
       "libs/network/SecureNet/test/host/test_resumable_fetch.cpp",
       "libs/ui/FreeInkUI/include/FreeInkApp.h",
       "libs/ui/FreeInkUI/include/FreeInkUI.h",

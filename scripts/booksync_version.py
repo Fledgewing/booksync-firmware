@@ -28,7 +28,7 @@ env.AddBuildMiddleware(stamp, '*src/booksync/system/Version.cpp')
 # Xtensa ignores retain; force the dormant F31 budget root into hardware links.
 # LINKFLAGS avoids putting a linker-only change in every compile command.
 if 'simulator' not in env['PIOENV']:
-    env.Append(CPPDEFINES=['FREEINK_NET_HOSTNAME_EVIDENCE'])
+    env.Append(CPPDEFINES=['FREEINK_NET_HOSTNAME_EVIDENCE', 'FREEINK_NET_RESOURCE_EVIDENCE'])
     # The inventory declares build bridges alongside their owning source.
     import json
     manifest = json.loads((root / 'module-layers.json').read_text())

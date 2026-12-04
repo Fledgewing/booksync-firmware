@@ -17,12 +17,12 @@ extern "C" {
 #endif
 
 typedef enum {
-  TAILNET_OFF = 0,       // WiFi is down, or the service is disabled
-  TAILNET_STARTING,      // contacting the control plane
-  TAILNET_NEEDS_LOGIN,   // tailnet_login_url() has the URL to show
-  TAILNET_CONNECTED,     // has a 100.x address; tailnet hosts are reachable
+  TAILNET_OFF = 0,      // WiFi is down, or the service is disabled
+  TAILNET_STARTING,     // contacting the control plane
+  TAILNET_NEEDS_LOGIN,  // tailnet_login_url() has the URL to show
+  TAILNET_CONNECTED,    // has a 100.x address; tailnet hosts are reachable
   TAILNET_RECONNECTING,
-  TAILNET_FAILED,        // auth rejected or a hard error; see the serial log
+  TAILNET_FAILED,  // auth rejected or a hard error; see the serial log
 } tailnet_status_t;
 
 tailnet_status_t tailnet_status(void);
@@ -57,6 +57,8 @@ void tailnet_logout(void);
 // Block until the tailnet is connected, while it is starting or reconnecting.
 // Returns false at once when it is off, failed or waiting for a login.
 bool tailnet_wait_connected(uint32_t timeout_ms);
+// Read-only UI status; no render or network work on the main thread.
+bool tailnet_session_connecting(void);
 // The same, logging "<what> waiting for Tailscale (up to N ms)" and the outcome.
 // Never waits on MicroLink's own tasks, lwIP's or the Tailscale worker.
 bool tailnet_wait_connected_for(const char* what, uint32_t timeout_ms);
@@ -66,18 +68,18 @@ bool tailnet_wait_connected_for(const char* what, uint32_t timeout_ms);
 // priority peer (remembered in NVS) and restarts MicroLink so it is added
 // (with one-shot control, the C3 build: runs a control session for a fresh
 // map instead, and runs one more if the peer's tunnel does not come up).
-// Tried once per peer per WiFi session. Blocks up to about 2 x timeout_ms.
+// Tried once per peer per WiFi session. Shares one 30-second window from MicroLink start.
 bool tailnet_ensure_peer(uint32_t ip, uint32_t timeout_ms);
 
 // Diagnostics for the Tailscale screen.
 typedef struct {
-  int peer_count;      // peers MicroLink tracks now
-  int peer_capacity;   // size of its peer table (full = the reader sees too much)
-  uint32_t pin_ip;     // pinned (priority) peer, 0 if none
-  uint32_t target_ip;  // last tailnet address the reader connected to (else the pin)
-  bool target_known;   // ...is in MicroLink's peer table
-  bool target_online;  // ...is online according to the control plane
-  bool target_direct;  // ...is reached directly (else via a DERP relay)
+  int peer_count;        // peers MicroLink tracks now
+  int peer_capacity;     // size of its peer table (full = the reader sees too much)
+  uint32_t pin_ip;       // pinned (priority) peer, 0 if none
+  uint32_t target_ip;    // last tailnet address the reader connected to (else the pin)
+  bool target_known;     // ...is in MicroLink's peer table
+  bool target_online;    // ...is online according to the control plane
+  bool target_direct;    // ...is reached directly (else via a DERP relay)
   char home_relay[8];    // our home relay region code (closest), e.g. "sea"
   char target_relay[8];  // the server's home relay region code
 } tailnet_diag_t;
@@ -154,8 +156,9 @@ void tailnet_log_path(const char* what);
 bool tailnet_log_line(int newest_index, char* buf, size_t len);
 uint32_t tailnet_log_seq(void);
 // Log a shim line (printf format, with its own level prefix and newline).
-void tailnet_log_emit(const char* format, ...) __attribute__((format(printf, 1, 2)));  // changes whenever a line is added
-void tailnet_log_install(void);  // called once at startup by the shim
+void tailnet_log_emit(const char* format, ...)
+    __attribute__((format(printf, 1, 2)));  // changes whenever a line is added
+void tailnet_log_install(void);             // called once at startup by the shim
 
 // Resolve a tailnet name ("peer", "peer.<tail>.ts.net") to an IPv4
 // address in host byte order via MicroLink's peer list. 0 if unknown.

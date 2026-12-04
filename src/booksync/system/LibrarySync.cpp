@@ -103,7 +103,10 @@ bool start(void*, const SyncContext& state) {
   LOG_ERR("BSS", "Sync worker launch deferred");
   return false;
 }
-void cancel(void*) { canceled.store(true); }
+void cancel(void*) {
+  canceled.store(true);
+  networkAdmission().finish();
+}
 SyncCompletion poll(void*) {
   if (!pollNetworkWorker()) return SyncCompletion::Pending;
   tls.reset();
@@ -229,6 +232,13 @@ void librarySyncTick() {
     return;
   }
   runtime.tick(context());
+  static bool connecting = false;
+  const bool next = active && networkTunnelConnecting();
+  if (next != connecting) {
+    connecting = next;
+    RenderLock lock;
+    publishSyncIssue(request.owner, next ? SyncIssue::ConnectingTunnel : active ? SyncIssue::NoIssue : issue());
+  }
 }
 uint32_t libraryConnectionOwner() {
   if (!selected || !account || !adapter) return 0;
@@ -247,6 +257,7 @@ bool drainLibrarySync() {
   }
   if (!active) return true;
   canceled.store(true);
+  networkAdmission().finish();
   return false;  // Normal main-loop polling performs the join and teardown.
 }
 }  // namespace booksync

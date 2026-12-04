@@ -76,6 +76,7 @@ class HalHttp final {
     http_->begin("");
     return complete ? status : 0;
   }
+  bool resourceFailure() const { return resourceFailure_; }
   bool requestStarted() const { return requestStarted_; }
   int responseStatus() const { return responseStatus_; }
   bool htmlResponse() const { return htmlResponse_; }
@@ -111,7 +112,7 @@ class HalHttp final {
   Permitted permitted_ = nullptr;
   int status_ = 0, responseStatus_ = 0;
   bool htmlResponse_ = false, hostnameMismatch_ = false;
-  bool complete_ = false, requestStarted_ = false;
+  bool complete_ = false, requestStarted_ = false, resourceFailure_ = false;
   size_t read_ = 0, size_ = 0;
 };
 

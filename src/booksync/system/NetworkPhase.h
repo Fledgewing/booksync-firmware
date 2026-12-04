@@ -7,6 +7,7 @@ namespace booksync {
 Admission& networkAdmission();
 void setNetworkReading(bool reading);
 bool networkDisplayReady();
+bool networkTunnelConnecting();
 void networkAdmissionTick();
 // Main-loop activity owners share one phase across nested Wi-Fi/keyboard flows.
 // The last owner releases only after its derived activity has closed clients.
