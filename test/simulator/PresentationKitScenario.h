@@ -30,13 +30,13 @@ inline bool tick() {
   auto buttonFrame = f;
   buttonFrame.touch = false;
   kit::setGeometrySink(footerInk);
-  kit::footer(renderer, buttonFrame, tr(STR_SERIES_BUTTON_HINT));
+  kit::footer(renderer, buttonFrame, "", tr(STR_SERIES_BUTTON_HINT));
 #if CROSSINK_APP_CAP_TOUCH
   if (footerPhysicalInk) std::_Exit(81);
 #else
   if (!footerPhysicalInk) std::_Exit(82);
 #endif
-  kit::footer(renderer, f, tr(STR_BOOKSYNC_FOOTER_HINT));
+  kit::footer(renderer, f, "", tr(STR_BOOKSYNC_FOOTER_HINT));
   if (!footerTouchInk) std::_Exit(83);
   kit::setGeometrySink(nullptr);
 
