@@ -42,7 +42,7 @@ def write_changed(path, text):
 
 
 BITMAP = re.compile(r"static const uint8_t (booksync_\w+Bitmaps)\[\d+\] = \{\n(.*?)^\};", re.M | re.S)
-GLYPHS = re.compile(r"static const EpdGlyph (booksync_\w+Glyphs)\[\] = \{\n(.*?)^\};", re.M | re.S)
+GLYPHS = re.compile(r"static const EpdGlyph ((?:booksync|inter)_\w+Glyphs)\[\] = \{\n(.*?)^\};", re.M | re.S)
 GLYPH_ROW = re.compile(r"\{\s*(-?\d+(?:\s*,\s*-?\d+){6})\s*\}")
 
 
@@ -101,7 +101,7 @@ def compact_booksync_glyphs(faces):
     """Pack exact metrics, preserving canonical assets and every bitmap byte."""
     result = dict(faces)
     for name, face in faces.items():
-        if not name.startswith("booksync_") or "* mode: 1-bit\n" not in face:
+        if not name.startswith(("booksync_", "inter_")) or "* mode: 1-bit\n" not in face:
             continue
         glyphs = GLYPHS.search(face)
         if not glyphs:

@@ -61,6 +61,8 @@
 
 ### Fixed
 
+- Recover firmware update headroom by storing native Inter UI glyph metrics losslessly, preserving every glyph and rendered pixel.
+
 - Library sync errors retain saved-catalog context and check age, use one focus marker, and match the server-failure wording. Sync-widget Retry uses the shared secondary-action typography.
 
 - C3 navigation keys cancel a network wait while its framebuffer is parked, then apply once to the same screen after safe network drain.
