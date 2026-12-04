@@ -16,7 +16,7 @@ inline void pagerInk(Rect ink, const char* label, bool fits) {
 }
 inline bool footerPhysicalInk = false, footerTouchInk = false;
 inline void footerInk(Rect, const char* label, bool) {
-  if (!std::strcmp(label, tr(STR_SERIES_BUTTON_HINT))) footerPhysicalInk = true;
+  if (!std::strcmp(label, tr(STR_BACK))) footerPhysicalInk = true;
   if (!std::strcmp(label, tr(STR_BOOKSYNC_FOOTER_HINT))) footerTouchInk = true;
 }
 inline bool tick() {
@@ -29,13 +29,23 @@ inline bool tick() {
   // Device capability wins even for a button-layout specimen on a touch build.
   auto buttonFrame = f;
   buttonFrame.touch = false;
+  const auto footerProbeFrame = [&] {
+    renderer.clearScreen();
+    if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY"))
+      if (FILE* file = std::fopen(path, "a")) {
+        std::fprintf(file, "frame 0 0 %d %d\n", renderer.getScreenWidth(), renderer.getScreenHeight());
+        std::fclose(file);
+      }
+  };
+  footerProbeFrame();
   kit::setGeometrySink(footerInk);
-  kit::footer(renderer, buttonFrame, "", tr(STR_SERIES_BUTTON_HINT));
+  kit::footer(renderer, buttonFrame, "", tr(STR_BACK));
 #if CROSSINK_APP_CAP_TOUCH
   if (footerPhysicalInk) std::_Exit(81);
 #else
   if (!footerPhysicalInk) std::_Exit(82);
 #endif
+  footerProbeFrame();
   kit::footer(renderer, f, "", tr(STR_BOOKSYNC_FOOTER_HINT));
   if (!footerTouchInk) std::_Exit(83);
   kit::setGeometrySink(nullptr);
