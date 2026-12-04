@@ -35,3 +35,8 @@ endforeach()
 
 add_test(NAME BookSyncRefreshRejectedStage COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/refresh_round4_benchmark.py --rejected-stage)
+
+add_test(NAME BookSyncRefreshCompactBudget COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/refresh_round4_benchmark.py --budget)
+
+target_compile_definitions(CatalogJobsTest PRIVATE REFRESH_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")

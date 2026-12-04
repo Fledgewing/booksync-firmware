@@ -11,3 +11,7 @@ gtest_discover_tests(BookSyncLayoutTest)
 
 add_test(NAME BookSyncFooterPolicy COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/footer_policy_test.py)
 add_test(NAME BookSyncDeviceSizing COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/device_sizing_test.py)
+foreach(check progress back memory)
+  add_test(NAME BookSyncRefreshPresentation_${check} COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/refresh_presentation_test.py --check ${check})
+endforeach()

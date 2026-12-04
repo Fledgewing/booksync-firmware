@@ -162,7 +162,16 @@ def private_product_symbols(root):
             public.update(re.findall(r'\b\w+\b', code))
         else:
             private.update(re.findall(r'\b(?:class|struct)\s+(\w+)', code))
-            private.update(re.findall(r'(?<![.>])\b(\w+)\s*\([^;{}]*\)\s*(?:const\s*)?(?:override\s*)?[;{]', code))
+            # Qualified calls are not declarations; their classes and header
+            # declarations remain private symbols. Reject member-expression
+            # arguments as variable initializers, while retaining real defaulted
+            # parameter declarations (expressions after '=' are not types).
+            for declaration in re.finditer(r'(?<![.>:])\b(\w+)\s*\(([^;{}]*)\)\s*(?:const\s*)?(?:override\s*)?[;{]', code):
+                if code[:declaration.start()].rstrip().endswith((',', ':')):
+                    continue  # Constructor member initializers are not functions.
+                parameters = declaration[2].split('=', 1)[0]
+                if not re.search(r'\.|->', parameters):
+                    private.add(declaration[1])
     keywords = {'if', 'for', 'while', 'switch', 'catch', 'sizeof', 'alignof', 'decltype', 'static_assert', 'return', 'new', 'delete', 'noexcept', 'int', 'unsigned', 'char', 'bool', 'long', 'short', 'float', 'double', 'void'}
     return private - public - keywords
 

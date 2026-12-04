@@ -7,7 +7,7 @@ import argparse, subprocess, tempfile, shutil, os
 HERE=Path(__file__).resolve().parent
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--root',type=Path,default=HERE.parents[2]);p.add_argument('--resume',action='store_true');p.add_argument('--rejected-stage',action='store_true')
-p.add_argument('--passes',type=int,default=3);p.add_argument('--cap',type=int,default=49152);p.add_argument('--books',type=int,default=10020)
+p.add_argument('--budget',action='store_true');p.add_argument('--passes',type=int,default=3);p.add_argument('--cap',type=int,default=49152);p.add_argument('--books',type=int,default=10020)
 a=p.parse_args();root=a.root.resolve()
 s=(root/'src/booksync/server/bookorbit/LiveSync.cpp').read_text();start=s.index('struct LiveSync::CatalogFrame {');end=s.index('\n};',start)+3
 frame=s[start:end].replace('struct LiveSync::CatalogFrame','struct CatalogFrame')
@@ -23,4 +23,5 @@ with tempfile.TemporaryDirectory(prefix='refresh-round4-') as t:
       *[str(root/'src/booksync'/s) for s in sources],'-o',str(t/'probe')]
  subprocess.run(cmd,check=True)
  if os.environ.get('BOOKSYNC_KEEP_PROBE'):shutil.copy2(t/'probe',os.environ['BOOKSYNC_KEEP_PROBE'])
- subprocess.run([str(t/'probe'),str(t/'sd'),str(a.books),str(a.cap),str(a.passes),*(['resume'] if a.resume else ['rejected'] if a.rejected_stage else [])],check=True)
+ subprocess.run([str(t/'probe'),str(t/'sd'),str(a.books),str(a.cap),str(a.passes),*(['resume'] if a.resume else ['rejected'] if a.rejected_stage else [])],check=True,env=dict(os.environ,**({'BOOKSYNC_REFRESH_BUDGET':'1'} if a.budget else {})))
+ if os.environ.get('BOOKSYNC_KEEP_SD'):shutil.copytree(t/'sd',os.environ['BOOKSYNC_KEEP_SD'])

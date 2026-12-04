@@ -4,6 +4,7 @@
 #include <Logging.h>
 
 #include <cstring>
+#include <new>
 namespace booksync::storage {
 namespace {
 constexpr size_t HeaderBytes = 48;
@@ -41,21 +42,24 @@ bool Index::fail(const char* step) {
 bool Index::validate(FsFile& f, void* context) {
   uint8_t h[HeaderBytes];
   const bool catalog = context && static_cast<Index*>(context)->catalogRecords_;
-  const bool valid = f.fileSize() == HeaderBytes && f.read(h, sizeof(h)) == sizeof(h) &&
-                     (!memcmp(h, catalog ? "BSI2" : "BSI1", 4) || (catalog && !memcmp(h, "BSI3", 4))) && h[4] < 2 &&
-                     !h[5] && !h[6] && !h[7] && get(h + 8, 4) > 0 && get(h + 12, 4) > 0 && get(h + 32, 4) <= MaxBooks &&
-                     get(h + 36, 4) == RecordBytes && get(h + 40, 4) == 0 && get(h + 44, 4) == checksum(h, 44);
+  const bool valid =
+      f.fileSize() == HeaderBytes && f.read(h, sizeof(h)) == sizeof(h) &&
+      (!memcmp(h, catalog ? "BSI2" : "BSI1", 4) || (catalog && (!memcmp(h, "BSI3", 4) || !memcmp(h, "BSI4", 4)))) &&
+      h[4] < 2 && !h[5] && !h[6] && !h[7] && get(h + 8, 4) > 0 && get(h + 12, 4) > 0 && get(h + 32, 4) <= MaxBooks &&
+      get(h + 36, 4) == (h[3] == '4' ? ReferenceBytes : RecordBytes) && get(h + 40, 4) == 0 &&
+      get(h + 44, 4) == checksum(h, 44);
   if (!valid || !context) return valid;
   auto& index = *static_cast<Index*>(context);
   auto data = Storage.open(index.slots_[h[4]], O_RDONLY);
   uint8_t dataHeader[DataHeaderBytes]{};
   const bool complete = data &&
-                        (h[3] == '3' ? data.fileSize() >= DataHeaderBytes + get(h + 32, 4) * RecordBytes
+                        (h[3] >= '3' ? data.fileSize() >= DataHeaderBytes + get(h + 32, 4) * get(h + 36, 4)
                                      : data.fileSize() == DataHeaderBytes + get(h + 32, 4) * RecordBytes) &&
                         data.read(dataHeader, sizeof(dataHeader)) == sizeof(dataHeader) &&
                         (!memcmp(dataHeader, catalog ? "BSD2" : "BSD1", 4) ||
-                         (catalog && h[3] == '3' && !memcmp(dataHeader, "BSD3", 4))) &&
-                        !memcmp(dataHeader + 4, h + 8, 24) && get(dataHeader + 28, 4) == RecordBytes &&
+                         (catalog && ((h[3] == '3' && !memcmp(dataHeader, "BSD3", 4)) ||
+                                      (h[3] == '4' && !memcmp(dataHeader, "BSD4", 4))))) &&
+                        !memcmp(dataHeader + 4, h + 8, 24) && get(dataHeader + 28, 4) == get(h + 36, 4) &&
                         get(dataHeader + 32, 4) == 0 && get(dataHeader + 36, 4) == checksum(dataHeader, 36);
   const bool closed = data.close();
   return complete && closed;
@@ -80,6 +84,7 @@ bool Index::recover() {
   provenance_ = decode(h + 8);
   count_ = get(h + 32, 4);
   slot_ = h[4];
+  compact_ = h[3] == '4';
   ready_ = true;
   failed_ = false;
   return true;
@@ -95,6 +100,7 @@ bool Index::begin(Provenance p) {
                   p.owner != provenance_.owner)))
     return fail("generation/scope");
   pending_ = p;
+  pendingCompact_ = catalogRecords_ && compactReader_;
   pendingCount_ = 0;
   pendingSlot_ = 1 - slot_;
   failed_ = false;
@@ -102,9 +108,9 @@ bool Index::begin(Provenance p) {
   if (!writing_) return fail("data open");
   active_ = true;
   uint8_t dataHeader[DataHeaderBytes]{};
-  memcpy(dataHeader, catalogRecords_ ? "BSD3" : "BSD1", 4);
+  memcpy(dataHeader, pendingCompact_ ? "BSD4" : catalogRecords_ ? "BSD3" : "BSD1", 4);
   encode(dataHeader + 4, pending_);
-  put(dataHeader + 28, RecordBytes, 4);
+  put(dataHeader + 28, pendingCompact_ ? ReferenceBytes : RecordBytes, 4);
   put(dataHeader + 36, checksum(dataHeader, 36), 4);
   if (writing_.write(dataHeader, sizeof(dataHeader)) != sizeof(dataHeader)) {
     fail("data header write");
@@ -128,22 +134,31 @@ bool Index::resume(Provenance p, uint32_t count) {
   failed_ = false;
   auto f = Storage.open(slots_[pendingSlot_], O_RDONLY);
   uint8_t h[DataHeaderBytes]{};
-  bool ok = f && f.fileSize() >= DataHeaderBytes + size_t(count) * RecordBytes && f.read(h, sizeof(h)) == sizeof(h) &&
-            !memcmp(h, catalogRecords_ ? "BSD3" : "BSD1", 4) && decode(h + 4) == p && get(h + 36, 4) == checksum(h, 36);
-  for (uint32_t i = 0; ok && i < count; ++i)
-    ok = f.read(scratch_.data(), RecordBytes) == RecordBytes &&
-         get(scratch_.data() + 188, 4) == checksum(scratch_.data(), 188) &&
-         get(scratch_.data() + RecordBytes - 4, 4) == checksum(scratch_.data() + 192, RecordBytes - 196);
+  bool ok = f && f.read(h, sizeof(h)) == sizeof(h) &&
+            (!memcmp(h, catalogRecords_ ? "BSD3" : "BSD1", 4) || (catalogRecords_ && !memcmp(h, "BSD4", 4))) &&
+            decode(h + 4) == p && get(h + 36, 4) == checksum(h, 36);
+  pendingCompact_ = ok && h[3] == '4';
+  const size_t width = pendingCompact_ ? ReferenceBytes : RecordBytes;
+  ok = ok && get(h + 28, 4) == width && f.fileSize() >= DataHeaderBytes + size_t(count) * width;
+  for (uint32_t i = 0; ok && i < count; ++i) {
+    ok = f.read(scratch_.data(), width) == int(width);
+    if (pendingCompact_) {
+      IndexReference ref;
+      ok = ok && decodeReference(scratch_.data(), ref);
+    } else
+      ok = ok && get(scratch_.data() + 188, 4) == checksum(scratch_.data(), 188) &&
+           get(scratch_.data() + RecordBytes - 4, 4) == checksum(scratch_.data() + 192, RecordBytes - 196);
+  }
   const bool closed = f.close();
   if (!ok || !closed) return fail("resume prefix");
   writing_ = Storage.open(slots_[pendingSlot_], O_WRONLY);
-  if (!writing_ || !writing_.seekSet(DataHeaderBytes + size_t(count) * RecordBytes)) return fail("resume writer");
+  if (!writing_ || !writing_.seekSet(DataHeaderBytes + size_t(count) * width)) return fail("resume writer");
   active_ = true;
   return true;
 }
 bool Index::append(const IndexRecord& r) {
-  if (!active_ || failed_ || pendingCount_ >= MaxBooks || !path(r.path.data(), r.path.size(), catalogRecords_) ||
-      !text(r.title.data(), r.title.size()))
+  if (!active_ || failed_ || pendingCompact_ || pendingCount_ >= MaxBooks ||
+      !path(r.path.data(), r.path.size(), catalogRecords_) || !text(r.title.data(), r.title.size()))
     return fail("record bounds");
   auto* p = scratch_.data();
   scratch_.fill(0);
@@ -184,11 +199,11 @@ bool Index::commit() {
   active_ = false;
   if (!synced || !closed) return fail("data sync/close");
   uint8_t h[HeaderBytes]{};
-  memcpy(h, catalogRecords_ ? "BSI3" : "BSI1", 4);
+  memcpy(h, pendingCompact_ ? "BSI4" : catalogRecords_ ? "BSI3" : "BSI1", 4);
   h[4] = pendingSlot_;
   encode(h + 8, pending_);
   put(h + 32, pendingCount_, 4);
-  put(h + 36, RecordBytes, 4);
+  put(h + 36, pendingCompact_ ? ReferenceBytes : RecordBytes, 4);
   put(h + 44, checksum(h, 44), 4);
   FilePublish publication(paths_, validate, this);
   if (!publication.begin(sizeof(h)) || !publication.write(h, sizeof(h)) || !publication.finish()) {
@@ -198,13 +213,86 @@ bool Index::commit() {
     return fail("manifest publish");
   }
   slot_ = pendingSlot_;
+  compact_ = pendingCompact_;
   provenance_ = pending_;
   count_ = pendingCount_;
   ready_ = true;
   return true;
 }
+bool Index::decodeReference(const uint8_t* p, IndexReference& r) {
+  if (get(p + 28, 4) != checksum(p, 28) || !get(p + 24, 4)) return false;
+  r = {get(p, 8), get(p + 8, 8), uint32_t(get(p + 16, 4)), uint32_t(get(p + 20, 4)), uint32_t(get(p + 24, 4))};
+  return true;
+}
+bool Index::appendReference(const IndexReference& r) {
+  if (!active_ || failed_ || !pendingCompact_ || pendingCount_ >= MaxBooks || !r.bytes) return fail("reference bounds");
+  auto* p = scratch_.data();
+  put(p, r.offset, 8);
+  put(p + 8, r.alias, 8);
+  put(p + 16, r.rowHash, 4);
+  put(p + 20, r.indexHash, 4);
+  put(p + 24, r.bytes, 4);
+  put(p + 28, checksum(p, 28), 4);
+  if (writing_.write(p, ReferenceBytes) != ReferenceBytes) return fail("reference write");
+  ++pendingCount_;
+  return true;
+}
+bool Index::validatePending(bool (*check)(void*, const IndexReference&), void* context) {
+  if (!active_ || !pendingCompact_ || !check) return false;
+  auto file = Storage.open(slots_[pendingSlot_], O_RDONLY);
+  bool ok = file && file.seekSet(DataHeaderBytes);
+  for (uint32_t n = 0; ok && n < pendingCount_; ++n) {
+    IndexReference ref;
+    ok = file.read(scratch_.data(), ReferenceBytes) == ReferenceBytes && decodeReference(scratch_.data(), ref) &&
+         check(context, ref);
+  }
+  const bool closed = file.close();
+  return ok && closed;
+}
+bool Index::reference(BookKey key, IndexReference& r) {
+  if (!ready_ || !compact_ || key.provenance != provenance_ || key.ordinal >= count_) return false;
+  auto f = Storage.open(slots_[slot_], O_RDONLY);
+  const bool ok = f && f.seekSet(DataHeaderBytes + size_t(key.ordinal) * ReferenceBytes) &&
+                  f.read(scratch_.data(), ReferenceBytes) == ReferenceBytes && decodeReference(scratch_.data(), r);
+  const bool closed = f.close();
+  return ok && closed;
+}
+bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) {
+  if (!ready_ || !compact_ || !alias || !count_) return false;
+  auto f = Storage.open(slots_[slot_], O_RDONLY);
+  auto read = [&](uint32_t n) {
+    return f && f.seekSet(DataHeaderBytes + size_t(n) * ReferenceBytes) &&
+           f.read(scratch_.data(), ReferenceBytes) == ReferenceBytes && decodeReference(scratch_.data(), r);
+  };
+  bool ok = read(0);
+  const uint64_t first = r.alias;
+  ok = ok && read(count_ - 1);
+  const bool ascending = first <= r.alias;
+  uint32_t low = 0, high = count_;
+  bool found = false;
+  while (ok && low < high) {
+    const auto mid = low + (high - low) / 2;
+    ok = read(mid);
+    if (!ok) break;
+    if (r.alias == alias) {
+      found = true;
+      if (ordinal) *ordinal = mid;
+      break;
+    }
+    if (ascending ? r.alias < alias : r.alias > alias)
+      low = mid + 1;
+    else
+      high = mid;
+  }
+  const bool closed = f.close();
+  return ok && found && closed;
+}
 bool Index::read(BookKey key, IndexRecord& r) {
   if (!ready_ || key.provenance != provenance_ || key.ordinal >= count_) return false;
+  if (compact_) {
+    IndexReference ref;
+    return compactReader_ && reference(key, ref) && compactReader_(compactContext_, ref, r);
+  }
   auto f = Storage.open(slots_[slot_], O_RDONLY);
   auto* p = scratch_.data();
   const bool read =
@@ -229,6 +317,31 @@ bool Index::read(BookKey key, IndexRecord& r) {
 }
 bool Index::summary(BookKey key, BookRow& row) {
   if (!ready_ || key.provenance != provenance_ || key.ordinal >= count_) return false;
+  if (compact_) {
+    IndexReference ref;
+    if (!compactReader_ || !reference(key, ref)) return false;
+    static_assert(sizeof(IndexRecord) <= RecordBytes);
+    // Reuse the aligned owned codec scratch, avoiding a 1.2 KiB task-stack copy.
+    auto* record = ::new (static_cast<void*>(scratch_.data())) IndexRecord{};
+    const bool ok = compactReader_(compactContext_, ref, *record);
+    if (ok) {
+      row = {};
+      row.key = key;
+      row.book = record->source.book.bytes;
+      row.edition = record->source.edition.bytes;
+      row.revision = record->source.revision.bytes;
+      row.title = record->title;
+      row.identityKnown = valid(record->source);
+      row.page = record->page;
+      row.pages = record->pages;
+      row.seconds = record->seconds;
+      row.readingKnown = record->readingKnown;
+      row.statsKnown = record->statsKnown;
+      row.titleTruncated = record->titleTruncated;
+    }
+    record->~IndexRecord();
+    return ok;
+  }
   auto* p = scratch_.data();
   constexpr size_t SummaryBytes = 192;
   auto f = Storage.open(slots_[slot_], O_RDONLY);

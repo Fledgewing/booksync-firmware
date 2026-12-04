@@ -13594,7 +13594,8 @@
       "includes": [
         "Index.h",
         "Logging.h",
-        "cstring"
+        "cstring",
+        "new"
       ]
     },
     "src/booksync/storage/Index.h": {
@@ -13701,7 +13702,8 @@
         "RefreshControl.h",
         "cstdio",
         "cstring",
-        "limits"
+        "limits",
+        "type_traits"
       ],
       "rationale": "F21 scoped catalog generations and refresh leases; worker-only F16 streaming through F11 admission into F13 snapshots, with F12 presentation retirement kept independent.",
       "role": "storage"
@@ -19627,7 +19629,7 @@
     "src/booksync/ui/settings/HomeSettingsMenu.h": {
       "role": "ui",
       "includes": [
-        "I18nKeys.h",
+        "booksync/interface/SettingsMenu.h",
         "cstdint"
       ],
       "rationale": "Fixed translated Settings destination list with report-gated restart entry; no onboarding routes, storage reads or allocation."
@@ -19680,6 +19682,13 @@
       ],
       "role": "system",
       "rationale": "Bounded allocation-free TLS arena owned by the serialized network memory hook; no UI or transport API. Boot reserve hands the same arena to the admitted sync worker."
+    },
+    "src/booksync/interface/SettingsMenu.h": {
+      "includes": [
+        "cstdint"
+      ],
+      "role": "interface",
+      "rationale": "Bounded Settings label tokens isolate the UI destination model from generated translation identifiers; the composition root resolves the existing strings."
     }
   },
   "generators": {

@@ -44,10 +44,12 @@ void run(void*){}
 unsigned launched=0;
 bool startNetworkWorker(void(*)(void*),void*){++launched;return true;}
 struct RefreshView {int percent=0;};
-enum class RefreshStep {Inventory};
+enum class RefreshStep {Inventory,Preparing};
 struct Progress {RefreshView read(){return {};} template<class T>void publish(T){} };
 struct ProgressStub {RefreshView read(){return {};} void publish(std::initializer_list<int>){} };
-struct TestProgress {RefreshView read(){return {};} struct View{RefreshStep phase;int done,total,eta,percent;bool running;};void publish(View){} } progress;
+struct TestProgress {void reset(){}void seed(uint8_t){}RefreshView read(){return {};} struct View{RefreshStep phase;int done,total,eta,percent;bool running;};void publish(View){} } progress;
+bool attemptPrepared=false;
+namespace storage{struct RefreshControl{inline static uint32_t highWater=0;static bool beginProgress(){return true;}};}
 bool visibleRefresh=false,launchFrame=false,memoryPrepared=false,startOver=false;
 std::atomic<bool> presented{false};
 struct ActivityManager{void requestUpdate(){}} activityManager;
@@ -64,6 +66,11 @@ int main(){
   assert(!start(nullptr,state) && !launched);
   admission.answer=AdmissionResult::Admitted;
   assert(start(nullptr,state) && launched==1);
+  active=false;tls.reset();catalog.reset();attemptPrepared=false;
+  admission.answer=AdmissionResult::Memory;visibleRefresh=true;presented=true;launchFrame=true;
+  assert(!start(nullptr,state)&&!presented&&!launchFrame); // A new visible refresh cannot reuse its old complete frame.
+  presented=true;assert(!start(nullptr,state)&&!presented&&launchFrame);
+  presented=true;assert(start(nullptr,state)&&result==SyncWorkResult::Memory&&launched==1);
 }
 '''.replace('BODY', source[a:b])
 with tempfile.TemporaryDirectory(prefix='refresh-admission-') as d:

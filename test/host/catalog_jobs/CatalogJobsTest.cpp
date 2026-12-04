@@ -177,7 +177,7 @@ TEST_F(CatalogJobsFixture, RecoverRetainsOpaqueRecordsAndRejectsStaleKeys) {
   key.provenance.owner = 8;
   EXPECT_FALSE(recovered.read(key, row));
   const auto raw = std::find_if(card.files.begin(), card.files.end(),
-                                [](const auto& item) { return item.first.ends_with(".rows-b"); });
+                                [](const auto& item) { return item.first.ends_with(".pack-a"); });
   ASSERT_NE(raw, card.files.end());
   raw->second[288] ^= 1;
   EXPECT_FALSE(recovered.read({recovered.index().provenance(), 0}, row));
@@ -552,7 +552,7 @@ TEST_F(CatalogJobsFixture, TwoHundredEightRowsUseOneGenerationBarrierRatherThanP
   const auto run = jobs.start(request(), {7, 1});
   ASSERT_NE(run, 0u);
   while (rows < total) ASSERT_TRUE(jobs.tick({7, 1}));
-  EXPECT_EQ(std::count(card.events.begin(), card.events.end(), "file-sync:before"), 0);
+  EXPECT_EQ(std::count(card.events.begin(), card.events.end(), "file-sync:before"), 1);
   EXPECT_FALSE(store.index().ready());
   finish(run);
   EXPECT_EQ(store.index().count(), total);
@@ -580,14 +580,14 @@ TEST(ProjectionStore, NumericInventoryLookupIsBoundedAndChecksTheChosenRow) {
     const auto bytes = card.bytesRead, opens = card.opens;
     ASSERT_TRUE(inventory.findNumericAlias(alias, row));
     EXPECT_STREQ(row.alias.data(), alias);
-    EXPECT_EQ(card.opens - opens, 1u);
+    EXPECT_EQ(card.opens - opens, 2u);
     EXPECT_LT(card.bytesRead - bytes, 12000u);
     EXPECT_EQ(card.readers, 0);
   }
   for (const char* alias : {"", "0", "01", "-1", "1021", "opaque"})
     EXPECT_FALSE(inventory.findNumericAlias(alias, row));
   auto raw = std::find_if(card.files.begin(), card.files.end(), [](const auto& f) {
-    return f.first.find(".rows-") != std::string::npos && !f.second.empty();
+    return f.first.find(".pack-") != std::string::npos && !f.second.empty();
   });
   ASSERT_NE(raw, card.files.end());
   raw->second[288 + 80] ^= 1;  // Chosen first row payload, not its search alias.

@@ -22,6 +22,7 @@ void prepareLibraryRefreshBoot(bool panic);
 bool libraryRefreshBootPending();
 RefreshView libraryRefreshView();
 void libraryRefreshPainted();
+void libraryRefreshHidden();
 void libraryRefreshStartOver();
 void libraryRefreshCancel();
 #ifdef SIMULATOR

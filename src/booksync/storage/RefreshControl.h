@@ -130,6 +130,19 @@ class RefreshControl {
     if (!(f & Requested)) highWater = 0;
     return save(f | Requested);
   }
+  static bool beginProgress() {
+    uint32_t f;
+    if (!load(f)) return false;
+    if (f & Requested) return true;  // A retry retains its saved high-water mark.
+    highWater = 0;
+    return save(f);  // A new background refresh starts at zero too.
+  }
+  static bool finishProgress() {
+    uint32_t f;
+    if (!load(f)) return false;
+    highWater = 100;
+    return save(f & ~(Requested | Pending | Worker | Decode));
+  }
   static bool progress(uint32_t value) {
     uint32_t f;
     if (!load(f)) return false;

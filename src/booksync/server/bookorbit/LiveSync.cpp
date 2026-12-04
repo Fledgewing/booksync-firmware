@@ -58,12 +58,8 @@ struct LiveSync::CatalogFrame {
   bool update(const CatalogCheckpoint& cp) {
     auto& self = *this;
     if (self.request && self.request->progress) {
-      const uint32_t total = cp.total;
-      const uint8_t fraction = total ? uint8_t(std::min<uint64_t>(100, uint64_t(cp.rows) * 100 / total)) : 0;
-      self.request->progress->sample(
-          self.metadata ? RefreshStep::Metadata : RefreshStep::Inventory, cp.rows, total,
-          uint8_t(self.pass * 30 + (self.metadata ? 10 + fraction * 18 / 100 : fraction * 10 / 100)),
-          self.request->millis ? self.request->millis() : 0);
+      self.request->progress->catalogSample(self.pass, self.metadata, cp.rows, cp.total,
+                                            self.request->millis ? self.request->millis() : 0);
     }
     return self.request && self.request->progress
                ? storage::RefreshControl::progress(self.request->progress->read().percent)
@@ -518,7 +514,7 @@ SyncWorkResult LiveSync::run() {
     return storage::RefreshControl::flags() & storage::RefreshControl::Quarantine ? SyncWorkResult::Quarantined
                                                                                   : SyncWorkResult::Unavailable;
   if (request_.progress)
-    request_.progress->sample(RefreshStep::Reading, 0, 0, 30, request_.millis ? request_.millis() : 0);
+    request_.progress->sample(RefreshStep::Reading, 0, 0, 70, request_.millis ? request_.millis() : 0);
   const bool firstSweep = sweep();
   if (!workerPermitted(this)) return SyncWorkResult::Unavailable;
   if (!drain() || !delivery_->run([](void* self) { return static_cast<LiveSync*>(self)->drain(); }) || !inspect() ||
@@ -529,7 +525,7 @@ SyncWorkResult LiveSync::run() {
                                                                                   : SyncWorkResult::Unavailable;
   if (request_.progress) {
     const auto old = request_.progress->read();
-    request_.progress->sample(RefreshStep::Finishing, old.done, old.total, 98, request_.millis ? request_.millis() : 0);
+    request_.progress->sample(RefreshStep::Finishing, old.done, old.total, 99, request_.millis ? request_.millis() : 0);
   }
   if (!sweep()) return SyncWorkResult::Unavailable;
   if (!firstSweep || pending_ || journal_->pending()) return SyncWorkResult::Unavailable;
@@ -537,11 +533,9 @@ SyncWorkResult LiveSync::run() {
   const auto now = request_.wallClock ? request_.wallClock() : 0;
   if (now && check_ && check_->save(now)) publication_.lastCheckUtc = now;
 #endif
-  if (request_.progress) {
-    const auto old = request_.progress->read();
-    request_.progress->sample(RefreshStep::Complete, old.done, old.total, 100, request_.millis ? request_.millis() : 0,
-                              false);
-  }
+  if (!storage::RefreshControl::finishProgress()) return SyncWorkResult::Unavailable;
+  if (request_.progress)
+    request_.progress->finishRefresh(catalogFrame_->store.index().count(), request_.millis ? request_.millis() : 0);
   return SyncWorkResult::Complete;
 }
 SyncWorkResult runLiveSync(LiveAdapter& adapter, Account& account, HttpPort& http, const HttpLogin& login,

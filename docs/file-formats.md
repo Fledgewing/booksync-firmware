@@ -3536,3 +3536,21 @@ valid same-owner stages remain resumable. Native books and reading journals are
 never deleted by this recovery protocol.
 
 BRC2 also records the exact projection namespace before decode. A different account cannot clear an active-generation quarantine by repairing its own unrelated catalog.
+
+### Compact catalog generations (BCP6 / BSI4 / BSD4 / BCS2)
+
+BCP6 catalog metadata retains the exact scope header and totals, and selects one
+of two append-only payload packs. BSI4/BSD4 generation maps contain 32-byte checked
+references: pack offset (high bit selects the pack), numeric alias, catalog and
+index checksums, encoded length, and reference checksum. Payloads encode bounded
+length-prefixed strings and only populated author/format/file entries, with
+independent index and catalog checksums. Unchanged rows reuse an existing checked
+payload after byte comparison; a new generation writes only its small reference
+map plus changed payloads. The old manifest remains authoritative until commit.
+BCS2 additionally persists the durable pack end and selected pack for page resume.
+Durable pack ends are padded to a 512-byte sector boundary before checkpoint or
+commit, so subsequent appends do not rewrite a sector containing published data.
+A pack above 32 MiB is compacted into the other pack while the published pack is
+kept intact. At most one bounded generation is appended past that threshold.
+BCP2–5 and BSI2–3 remain readable; an interrupted BCS1 generation completes with
+its original fixed-width writer before its next refresh migrates to BCP6.

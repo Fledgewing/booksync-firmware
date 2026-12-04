@@ -142,6 +142,20 @@ class HomeSettingsActivity;
 #ifdef SIMULATOR
 HomeSettingsActivity* homeSettingsScene = nullptr;
 #endif
+constexpr StrId settingsMenuLabel(SettingsMenuLabel value){
+ switch(value){
+ case SettingsMenuLabel::WidgetsMenu:return StrId::STR_HOME_WIDGETS;
+ case SettingsMenuLabel::RemindersMenu:return StrId::STR_REMINDERS;
+ case SettingsMenuLabel::DeviceMenu:return StrId::STR_C4_HUB_TITLE;
+ case SettingsMenuLabel::SyncMenu:return StrId::STR_HOME_SYNC_NOW;
+ case SettingsMenuLabel::ChangesMenu:return StrId::STR_SAVED_CHANGES;
+ case SettingsMenuLabel::StorageMenu:return StrId::STR_C4_STORAGE;
+ case SettingsMenuLabel::ResetMenu:return StrId::STR_SAVED_RESET;
+ case SettingsMenuLabel::RestartMenu:return StrId::STR_RECOVERY_CRASH_SUMMARY_TITLE;
+ case SettingsMenuLabel::BackMenu:return StrId::STR_BACK;
+ }
+ return StrId::STR_BACK;
+}
 class HomeSettingsActivity final : public Activity {
   uint8_t focus = 0;
   SyncStatus sync = SyncStatus::Idle;
@@ -171,7 +185,7 @@ class HomeSettingsActivity final : public Activity {
         if (homeLibrary().recoveryView().reports)
           showRecovery(renderer, mappedInput, homeLibrary(), RecoveryScene::Summary);
         break;
-      case Destination::SavedChanges:
+      case Destination::ChangesPage:
         showSavedChanges(renderer, mappedInput, homeLibrary(), SavedChangesScene::Status);
         break;
       case Destination::Reset:
@@ -187,7 +201,7 @@ class HomeSettingsActivity final : public Activity {
       case Destination::Device:
         showDeviceSettings(renderer, mappedInput);
         break;
-      case Destination::Reminders:
+      case Destination::RemindersPage:
         selectRemindersEntry();
         break;
       case Destination::Widgets:
@@ -315,7 +329,7 @@ class HomeSettingsActivity final : public Activity {
       const unsigned i = first + row;
       renderer.drawRect(safe.x + 24, top + row * menuRowHeight(), safe.width - 48, menuRowHeight(), focus == i ? 3 : 1,
                         true);
-      const char* label = I18N.get(entry(i).label);
+      const char* label = I18N.get(settingsMenuLabel(entry(i).label));
       if constexpr (CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
         char numbered[96]{};
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);

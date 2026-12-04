@@ -45,9 +45,18 @@ class ProjectionStore {
   bool scopeValid_ = false;
   // Stable path storage outlives Index. 10*96 bytes are object storage, never
   // copied onto a worker task stack or allocated per record.
-  std::array<std::array<char, 96>, 10> paths_{};
+  std::array<std::array<char, 96>, 12> paths_{};
   Index index_;
-  FsFile catalog_;
+  FsFile catalog_, payload_;
+  bool compact_ = false, writingCompact_ = false, compacting_ = false;
+  uint8_t packSlot_ = 0;
+  uint64_t packEnd_ = 0;
+  static constexpr uint64_t PackBit = uint64_t(1) << 63;
+  static bool readCompactIndex(void*, const IndexReference&, IndexRecord&);
+  bool readCompactRow(const IndexReference&, CatalogRow&);
+  bool samePayload(const IndexReference&, const CatalogRow&, const IndexRecord&);
+  bool openPack(bool truncate, uint64_t at = 0);
+  bool flushPayload();
   CatalogTotals totals_{};
   uint32_t pendingGeneration_ = 0, pendingCount_ = 0;
   bool failed_ = false, exactStatus_ = false;

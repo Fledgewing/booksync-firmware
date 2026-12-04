@@ -11,6 +11,10 @@ struct IndexRecord {
   uint32_t page = 0, pages = 0, seconds = 0;
   bool readingKnown = false, statsKnown = false, titleTruncated = false;
 };
+struct IndexReference {
+  uint64_t offset = 0, alias = 0;
+  uint32_t rowHash = 0, indexHash = 0, bytes = 0;
+};
 // Worker-only, externally serialized. Data slots stream records, never a resident
 // catalog. The small manifest is atomically published via F06 after data sync.
 class Index {
@@ -27,6 +31,17 @@ class Index {
   bool append(const IndexRecord& record);
   bool resume(Provenance, uint32_t count);
   bool flush();
+  using CompactReader = bool (*)(void*, const IndexReference&, IndexRecord&);
+  void compactReader(CompactReader reader, void* context) {
+    compactReader_ = reader;
+    compactContext_ = context;
+  }
+  bool appendReference(const IndexReference&);
+  bool reference(BookKey, IndexReference&);
+  bool findReference(uint64_t alias, IndexReference&, uint32_t* ordinal = nullptr);
+  bool compact() const { return compact_; }
+  bool pendingCompact() const { return pendingCompact_; }
+  bool validatePending(bool (*)(void*, const IndexReference&), void*);
   bool commit();
   void cancel();
   // Hide rejected recovered bytes without deleting or repairing them. Used by
@@ -49,8 +64,13 @@ class Index {
   uint32_t count_ = 0, pendingCount_ = 0;
   uint8_t slot_ = 1, pendingSlot_ = 0;
   bool ready_ = false, active_ = false, failed_ = false;
+  bool compact_ = false, pendingCompact_ = false;
+  CompactReader compactReader_ = nullptr;
+  void* compactContext_ = nullptr;
+  static constexpr size_t ReferenceBytes = 32;
+  static bool decodeReference(const uint8_t*, IndexReference&);
   // Reused 1224-byte codec scratch avoids large worker stacks and per-row heap churn.
-  std::array<uint8_t, RecordBytes> scratch_{};
+  alignas(IndexRecord) std::array<uint8_t, RecordBytes> scratch_{};
   static bool validate(FsFile&, void*);
   bool fail(const char*);
 };

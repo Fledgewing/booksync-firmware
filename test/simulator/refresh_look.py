@@ -15,12 +15,19 @@ with tempfile.TemporaryDirectory(prefix='refresh-look-') as d:
  assert r.returncode==0,(r.returncode,out/'scenario.log')
  for state in ('progress','preparing','memory-pause'):
   im=Image.open(out/(state+'.pgm'));assert im.size==((480,800) if name=='x4-pro' else (528,792));assert im.getextrema()[0]<128
-  im.save(out/(state+'.png'));labels=(out/(state+'.txt')).read_text()
+  im.save(out/(state+'.png'));labels=(out/(state+'.txt')).read_text();flat=' '.join(labels.split())
   assert 'Library refresh' in labels and 'Back' in labels
-  if name=='x4-pro':assert 'Select' not in labels and 'Back ·' not in labels
-  if state=='progress':assert '7600 / 10020 books' in labels and 'Saving book inventory' in labels
+  if name=='x4-pro':
+   assert 'Select' not in labels and 'Back ·' not in labels
+   assert labels.splitlines().count('Back')==0, 'Touch uses only header Back'
+  else:assert sum(line in ('Back','› Back') for line in labels.splitlines())==1, 'Button devices use one Back action'
+  if state=='progress':
+   assert 'This step: 7600 / 10020 books' in labels and 'Step 2 of 3: Saving book details' in flat
+   assert 'Overall: 60%' in labels and 'min remaining' not in labels
   if state=='preparing':assert 'Preparing…' in labels and 'Not enough free memory.' not in labels
-  if state=='memory-pause':assert 'Not enough free memory.' in labels and 'Start over' in labels
+  if state=='memory-pause':
+   assert 'Refresh paused to free memory. Nothing is lost.' in flat and 'Start over' in labels
+   assert 'Start over resumes the saved refresh.' in flat and 'saved library stays available' in flat
  print(name,'refresh progress/Preparing/memory pause: real device pixels PASS')
 
 # Two actual native process lifetimes, same SD. First must exit through the

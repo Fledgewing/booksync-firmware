@@ -3,6 +3,8 @@
 
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 
 #include "booksync/services/RefreshProgress.h"
 #include "booksync/storage/ProjectionStore.h"
@@ -340,6 +342,249 @@ TEST_F(RefreshLifecycle, OrdinaryInterruptedExplicitRefreshReturnsToProgressAtBo
   EXPECT_TRUE(RefreshControl::resumedBoot);
   EXPECT_FALSE(RefreshControl::flags() & RefreshControl::Quarantine);
   EXPECT_TRUE(RefreshControl::prepareRestart());
+}
+TEST_F(RefreshLifecycle, CompactDeltaReusesPayloadAndWritesOnlyChangedRows) {
+  card.recordEvents = false;
+  static CatalogRow data;
+  IndexRecord index;
+  ProjectionStore store(7, 1, Scope);
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 1; n <= 10020; ++n) {
+    row(n, data, index);
+    ASSERT_TRUE(store.append(data, index));
+  }
+  ASSERT_TRUE(store.commit());
+  auto packs = []() {
+    size_t total = 0;
+    for (const auto& f : card.files)
+      if (f.first.find(".pack-") != f.first.npos) total += f.second.size();
+    return total;
+  };
+  const auto initial = packs();
+  EXPECT_LT(initial, 5u * 1024 * 1024);
+  const auto before = card.bytesWritten;
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 1; n <= 10020; ++n) {
+    row(n, data, index);
+    ASSERT_TRUE(store.append(data, index));
+  }
+  EXPECT_EQ(store.index().count(), 10020u);
+  ASSERT_TRUE(store.commit());
+  EXPECT_EQ(packs(), initial);
+  EXPECT_LT(card.bytesWritten - before, 400000u);  // New map only, not 10,020 payloads.
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 1; n <= 10020; ++n) {
+    row(n, data, index);
+    if (n == 7600) strcpy(data.title.data(), "Changed title");
+    ASSERT_TRUE(store.append(data, index));
+  }
+  ASSERT_TRUE(store.commit());
+  EXPECT_GT(packs(), initial);
+  EXPECT_LT(packs() - initial, 1024u);
+  ASSERT_TRUE(store.read({store.index().provenance(), 7599}, data));
+  EXPECT_STREQ(data.title.data(), "Changed title");
+}
+TEST_F(RefreshLifecycle, CompactDeletionAndReorderingKeepPublishedRowsUntilCommit) {
+  static CatalogRow data;
+  IndexRecord index;
+  ProjectionStore store(7, 1, Scope);
+  ASSERT_TRUE(store.begin());
+  for (unsigned n : {1u, 2u, 3u}) {
+    row(n, data, index);
+    ASSERT_TRUE(store.append(data, index));
+  }
+  ASSERT_TRUE(store.commit());
+  ASSERT_TRUE(store.begin());
+  for (unsigned n : {3u, 1u}) {
+    row(n, data, index);
+    ASSERT_TRUE(store.append(data, index));
+  }
+  ASSERT_TRUE(store.read({store.index().provenance(), 1}, data));
+  EXPECT_STREQ(data.alias.data(), "2");
+  ASSERT_TRUE(store.commit());
+  EXPECT_EQ(store.index().count(), 2u);
+  ASSERT_TRUE(store.read({store.index().provenance(), 0}, data));
+  EXPECT_STREQ(data.alias.data(), "3");
+}
+TEST_F(RefreshLifecycle, CompactPackRolloverDoesNotDestroyPublishedGeneration) {
+  card.recordEvents = false;
+  static CatalogRow data;
+  IndexRecord index;
+  ProjectionStore store(7, 1, Scope);
+  ASSERT_TRUE(store.begin());
+  row(1, data, index);
+  ASSERT_TRUE(store.append(data, index));
+  ASSERT_TRUE(store.commit());
+  for (auto& f : card.files)
+    if (f.first.find(".pack-a") != f.first.npos) f.second.resize(33u * 1024 * 1024, 0);
+  card.disk = card.files;
+  ASSERT_TRUE(store.begin());
+  row(2, data, index);
+  ASSERT_TRUE(store.append(data, index));
+  ASSERT_TRUE(store.read({store.index().provenance(), 0}, data));
+  EXPECT_STREQ(data.alias.data(), "1");
+  store.cancel();
+  card.restart();
+  ProjectionStore resumed(8, 2, Scope);
+  ASSERT_TRUE(resumed.recover());
+  ASSERT_TRUE(resumed.read({resumed.index().provenance(), 0}, data));
+  EXPECT_STREQ(data.alias.data(), "1");
+  ASSERT_TRUE(resumed.begin());
+  row(2, data, index);
+  ASSERT_TRUE(resumed.append(data, index));
+  ASSERT_TRUE(resumed.commit());
+  ASSERT_TRUE(resumed.read({resumed.index().provenance(), 0}, data));
+  EXPECT_STREQ(data.alias.data(), "2");
+}
+TEST_F(RefreshLifecycle, DeltaCompareSeekFailureCannotOverwritePublishedPayload) {
+  static CatalogRow data;
+  IndexRecord index;
+  {
+    ProjectionStore seed(7, 1, Scope);
+    ASSERT_TRUE(seed.begin());
+    for (unsigned n : {1u, 2u}) {
+      row(n, data, index);
+      ASSERT_TRUE(seed.append(data, index));
+    }
+    ASSERT_TRUE(seed.commit());
+  }
+  const auto stable = card.disk;
+  card.events.clear();
+  {
+    ProjectionStore writer(8, 2, Scope);
+    ASSERT_TRUE(writer.begin());
+    row(1, data, index);
+    ASSERT_TRUE(writer.append(data, index));
+  }
+  const auto events = card.events;
+  for (size_t n = 0; n < events.size(); ++n) {
+    card = {};
+    card.disk = stable;
+    card.files = stable;
+    card.fail = int(n);
+    {
+      ProjectionStore writer(8, 2, Scope);
+      if (writer.begin()) {
+        row(1, data, index);
+        writer.append(data, index);
+      }
+    }
+    card.fail = -1;
+    card.restart();
+    ProjectionStore published(9, 3, Scope);
+    ASSERT_TRUE(published.recover()) << n;
+    ASSERT_TRUE(published.read({published.index().provenance(), 0}, data)) << n;
+    EXPECT_STREQ(data.title.data(), "Book 1");
+  }
+}
+TEST_F(RefreshLifecycle, HistoricalR4CheckpointResumesBeforeNextGenerationMigrates) {
+  for (const auto& file : std::filesystem::directory_iterator(std::filesystem::path(REFRESH_FIXTURES) / "r4-pending")) {
+    if (file.path().extension() != ".fixture") continue;
+    std::ifstream input(file.path(), std::ios::binary);
+    card.files["/.booksync/" + file.path().stem().string()] = std::string(std::istreambuf_iterator<char>(input), {});
+    input.close();
+  }
+  card.disk = card.files;
+  static CatalogRow data;
+  IndexRecord index;
+  CatalogCheckpoint cp;
+  ProjectionStore store(7, 1, Scope);
+  ASSERT_TRUE(store.recover());
+  EXPECT_FALSE(store.index().compact());
+  ASSERT_TRUE(store.read({store.index().provenance(), 0}, data));
+  EXPECT_STREQ(data.title.data(), "Prior complete");
+  ASSERT_TRUE(store.beginResume(cp, data));
+  EXPECT_EQ(cp.rows, 1u);
+  EXPECT_TRUE(cp.complete);
+  ASSERT_TRUE(store.commit());
+  EXPECT_FALSE(store.index().compact());
+  ASSERT_TRUE(store.read({store.index().provenance(), 0}, data));
+  EXPECT_STREQ(data.title.data(), "Synthetic book 1");
+  ASSERT_TRUE(store.retireStage());
+  ASSERT_TRUE(store.index().read({store.index().provenance(), 0}, index));
+  ASSERT_TRUE(store.begin());
+  strcpy(data.title.data(), "Migrated");
+  ASSERT_TRUE(store.append(data, index));
+  ASSERT_TRUE(store.commit());
+  EXPECT_TRUE(store.index().compact());
+  ASSERT_TRUE(store.read({store.index().provenance(), 0}, data));
+  EXPECT_STREQ(data.title.data(), "Migrated");
+}
+TEST_F(RefreshLifecycle, SavedPackBoundariesAreSectorSealedBeforeLaterAppends) {
+  static CatalogRow data;
+  IndexRecord index;
+  ProjectionStore store(7, 1, Scope);
+  ASSERT_TRUE(store.begin());
+  row(1, data, index);
+  ASSERT_TRUE(store.append(data, index));
+  ASSERT_TRUE(store.commit());
+  std::string path;
+  for (const auto& f : card.files)
+    if (f.first.find(".pack-a") != f.first.npos) path = f.first;
+  ASSERT_FALSE(path.empty());
+  const auto published = card.files.at(path);
+  EXPECT_EQ(published.size() % 512, 0u);
+  ASSERT_TRUE(store.begin());
+  row(1, data, index);
+  strcpy(data.title.data(), "Changed");
+  ASSERT_TRUE(store.append(data, index));
+  EXPECT_EQ(card.files.at(path).substr(0, published.size()), published);
+  CatalogCheckpoint cp;
+  cp.rows = 1;
+  cp.lastId = 1;
+  cp.total = 2;
+  strcpy(cp.cursor.data(), "1");
+  ASSERT_TRUE(store.checkpoint(cp));
+  const auto saved = card.disk.at(path);
+  EXPECT_EQ(saved.size() % 512, 0u);
+  row(2, data, index);
+  ASSERT_TRUE(store.append(data, index));
+  EXPECT_EQ(card.files.at(path).substr(0, saved.size()), saved);
+}
+TEST_F(RefreshLifecycle, NewBackgroundRefreshResetsProgressButRetryRetainsIt) {
+  ASSERT_TRUE(RefreshControl::request());
+  ASSERT_TRUE(RefreshControl::progress(60));
+  ASSERT_TRUE(RefreshControl::beginProgress());
+  EXPECT_EQ(RefreshControl::highWater, 60u);
+  ASSERT_TRUE(RefreshControl::cancel());
+  ASSERT_TRUE(RefreshControl::beginProgress());
+  EXPECT_EQ(RefreshControl::highWater, 0u);
+  EXPECT_FALSE(RefreshControl::prepareRestart());
+  ASSERT_TRUE(RefreshControl::request());
+  ASSERT_TRUE(RefreshControl::change(RefreshControl::Worker));
+  ASSERT_TRUE(RefreshControl::finishProgress());
+  card.restart();
+  ASSERT_TRUE(RefreshControl::boot(false));
+  EXPECT_FALSE(RefreshControl::resumedBoot);
+  EXPECT_EQ(RefreshControl::highWater, 100u);
+  ASSERT_TRUE(RefreshControl::beginProgress());
+  EXPECT_EQ(RefreshControl::highWater, 0u);
+}
+TEST(RefreshProgress, OverallAndThreeStepCountersCannotBeMistakenForOnePhaseEta) {
+  RefreshProgress p;
+  p.catalogSample(0, false, 7600, 10020, 1000);
+  EXPECT_EQ(p.read().percent, 22);
+  EXPECT_EQ(p.read().etaSeconds, 0u);
+  p.catalogSample(0, true, 7600, 10020, 5000);
+  EXPECT_EQ(p.read().percent, 60);
+  EXPECT_EQ(p.read().done, 7600u);
+  EXPECT_EQ(p.read().total, 10020u);
+  EXPECT_EQ(p.read().step, RefreshStep::Metadata);
+  p.catalogSample(1, false, 10020, 10020, 10000);
+  EXPECT_EQ(p.read().percent, 74);
+  EXPECT_EQ(p.read().step, RefreshStep::Finishing);
+  p.catalogSample(1, true, 100, 10020, 11000);
+  EXPECT_GT(p.read().done, 10020u);
+  EXPECT_EQ(p.read().total, 40080u);
+  EXPECT_GE(p.read().percent, 74);
+  p.catalogSample(2, true, 10020, 10020, 20000);
+  EXPECT_EQ(p.read().percent, 98);
+  EXPECT_EQ(p.read().done, 40080u);
+  EXPECT_EQ(p.read().etaSeconds, 0u);
+  p.finishRefresh(10020, 21000);
+  EXPECT_EQ(p.read().done, 10020u);
+  EXPECT_EQ(p.read().total, 10020u);
+  EXPECT_EQ(p.read().percent, 100);
 }
 TEST(RefreshProgress, RealSamplesIdleClockWrapAndResumeNeverRegressPercent) {
   RefreshProgress p;

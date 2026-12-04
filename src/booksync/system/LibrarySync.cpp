@@ -54,6 +54,7 @@ std::array<char, 32> device{};
 bool active = false, acquiring = false;
 RefreshProgress progress;
 bool bootScreenPending = false;
+bool attemptPrepared = false;
 bool visibleRefresh = false, preparing = false, restartPlanned = false, startOver = false, memoryPrepared = false,
      launchFrame = false;
 std::atomic<bool> presented{false};
@@ -115,6 +116,20 @@ SyncContext context() {
   return state;
 }
 bool start(void*, const SyncContext& state) {
+  if (!acquiring && !attemptPrepared) {
+    if (!storage::RefreshControl::beginProgress()) return false;
+    if (!visibleRefresh || storage::RefreshControl::highWater == 0) {
+      progress.reset();
+      progress.seed(uint8_t(storage::RefreshControl::highWater));
+      if (visibleRefresh) {
+        progress.publish({RefreshStep::Preparing, 0, 0, 0, 0, true});
+        presented = false;
+        launchFrame = false;
+        activityManager.requestUpdate();
+      }
+    }
+    attemptPrepared = true;
+  }
   if (visibleRefresh && !presented.load()) return false;
   if (visibleRefresh && !launchFrame) {
     launchFrame = true;
@@ -179,6 +194,7 @@ SyncCompletion poll(void*) {
       storage::RefreshControl::cancel();
       preparing = false;
       active = false;
+      attemptPrepared = false;
       status = SyncStatus::Failed;
       const auto old = progress.read();
       progress.publish({RefreshStep::Paused, old.done, old.total, 0, old.percent, false});
@@ -211,6 +227,7 @@ SyncCompletion poll(void*) {
     return SyncCompletion::Pending;
   }
   active = false;
+  attemptPrepared = false;
   startOver = false;
   if (!acquiring) {
     const auto old = progress.read();
@@ -425,12 +442,14 @@ void prepareLibraryRefreshBoot(bool panic) {
     if (!reserveSyncTlsEarly() || !reserveRefreshWorkspaces()) LOG_ERR("BSC", "Early refresh reserve incomplete");
   }
 }
+void libraryRefreshHidden() { visibleRefresh = false; }
 RefreshView libraryRefreshView() { return progress.read(); }
 void libraryRefreshPainted() { presented = true; }
 void libraryRefreshStartOver() {
   if (active || networkAdmission().busy()) return;
   if (!storage::RefreshControl::request(true)) return;
   startOver = true;
+  attemptPrepared = false;
   preparing = false;
   canceled = false;
   presented = false;
@@ -448,6 +467,7 @@ void libraryRefreshCancel() {
   visibleRefresh = false;
   if (!networkAdmission().busy()) {
     storage::RefreshControl::cancel();
+    attemptPrepared = false;
     releaseRefreshWorkspaces();
     releaseSyncTls();
   } else

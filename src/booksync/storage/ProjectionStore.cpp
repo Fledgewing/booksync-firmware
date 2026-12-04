@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <type_traits>
 
 #include "RefreshControl.h"
 namespace booksync::storage {
@@ -20,18 +21,32 @@ constexpr size_t TotalsBytes = 36;  // v4 trailer, covered by its own checksum.
 constexpr uint32_t CacheEpoch = 1;  // Durable cache domain, never a process-local account epoch.
 struct Codec {
   FsFile& file;
-  bool writing, ok = true;
+  bool writing, compact = false, measure = false, compare = false, ok = true;
   uint32_t hash = 2166136261u;
+  size_t count = 0;
   void bytes(void* p, size_t n) {
     if (!ok) return;
-    ok = writing ? file.write(p, n) == n : file.read(p, n) == static_cast<int>(n);
-    if (ok)
+    if (!measure) {
+      if (compare) {
+        uint8_t chunk[64];
+        size_t at = 0;
+        while (ok && at < n) {
+          const size_t size = std::min(sizeof(chunk), n - at);
+          ok = file.read(chunk, size) == int(size) && !memcmp(chunk, static_cast<uint8_t*>(p) + at, size);
+          at += size;
+        }
+      } else
+        ok = writing ? file.write(p, n) == n : file.read(p, n) == int(n);
+    }
+    if (ok) {
       for (size_t i = 0; i < n; ++i) hash = (hash ^ static_cast<uint8_t*>(p)[i]) * 16777619u;
+      count += n;
+    }
   }
   void number(uint64_t& v, size_t n) {
     uint8_t b[8]{};
     if (writing)
-      for (size_t i = 0; i < n; ++i) b[i] = static_cast<uint8_t>(v >> (8 * i));
+      for (size_t i = 0; i < n; ++i) b[i] = uint8_t(v >> (8 * i));
     bytes(b, n);
     if (!writing) {
       v = 0;
@@ -40,16 +55,40 @@ struct Codec {
   }
   template <size_t N>
   void text(std::array<char, N>& value) {
-    bytes(value.data(), value.size());
-    ok = ok && std::memchr(value.data(), 0, N);
+    if (!compact) {
+      bytes(value.data(), N);
+      ok = ok && memchr(value.data(), 0, N);
+      return;
+    }
+    uint64_t n = writing ? strnlen(value.data(), N) : 0;
+    number(n, 2);
+    ok = ok && n < N;
+    if (!ok) return;
+    if (!writing) value.fill(0);
+    bytes(value.data(), size_t(n));
+    ok = ok && (writing || !memchr(value.data(), 0, size_t(n)));
+  }
+  void skipText(size_t bound) {
+    uint64_t n = 0;
+    number(n, 2);
+    if (n >= bound) {
+      ok = false;
+      return;
+    }
+    uint8_t chunk[64];
+    while (ok && n) {
+      const size_t size = std::min<uint64_t>(n, sizeof(chunk));
+      bytes(chunk, size);
+      n -= size;
+    }
   }
   void scopeText(const char* expected) {
-    if (writing) {
-      bytes(const_cast<char*>(expected), 129);  // Write never modifies the caller's immutable scope.
-    } else {
-      char actual[129]{};  // One bounded comparison buffer, reused for both scope fields.
+    if (writing)
+      bytes(const_cast<char*>(expected), 129);
+    else {
+      char actual[129]{};
       bytes(actual, sizeof(actual));
-      ok = ok && !std::memcmp(actual, expected, sizeof(actual));
+      ok = ok && !memcmp(actual, expected, sizeof(actual));
     }
   }
   void flag(bool& v) {
@@ -58,16 +97,43 @@ struct Codec {
     ok = ok && b <= 1;
     if (!writing) v = b;
   }
+  bool finish(uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr) {
+    uint64_t expected = hash, sum = hash;
+    number(sum, 4);
+    if (sumOut) *sumOut = uint32_t(expected);
+    if (bytesOut) *bytesOut = count;
+    return ok && (writing || sum == expected);
+  }
 };
-bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = true) {
-  Codec c{file, writing};
+bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = true, bool compact = false,
+              bool measure = false, bool compare = false, uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr) {
+  Codec c{file, writing, compact, measure, compare};
+  uint64_t a = row.authorCount, f = row.formatCount, n = row.fileCount;
+  if (compact) {
+    c.number(a, 1);
+    c.number(f, 1);
+    c.number(n, 1);
+  }
+  c.ok = c.ok && a <= row.authors.size() && f <= row.formats.size() && n <= row.files.size();
+  if (!c.ok) return false;
+  if (!writing && compact) {
+    row.authorCount = a;
+    row.formatCount = f;
+    row.fileCount = n;
+    for (auto& value : row.authors) value.fill(0);
+    for (auto& value : row.formats) value.fill(0);
+    static_assert(std::is_trivially_copyable_v<CatalogFile>);
+    // Plain byte arrays, flags and integers: clear in place, without a large aggregate temporary.
+    memset(static_cast<void*>(row.files.data()), 0, sizeof(row.files));
+  }
   c.text(row.alias);
   c.text(row.title);
   c.text(row.series);
   c.text(row.sequence);
-  for (auto& a : row.authors) c.text(a);
-  for (auto& f : row.formats) c.text(f);
-  for (auto& f : row.files) {
+  for (size_t i = 0; i < (compact ? a : row.authors.size()); ++i) c.text(row.authors[i]);
+  for (size_t i = 0; i < (compact ? f : row.formats.size()); ++i) c.text(row.formats[i]);
+  for (size_t i = 0; i < (compact ? n : row.files.size()); ++i) {
+    auto& f = row.files[i];
     c.text(f.alias);
     c.text(f.version);
     c.text(f.digest);
@@ -82,10 +148,11 @@ bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = tr
     c.number(f.bytes, 8);
     c.flag(f.sizeKnown);
   }
-  uint64_t a = row.authorCount, f = row.formatCount, n = row.fileCount;
-  c.number(a, 1);
-  c.number(f, 1);
-  c.number(n, 1);
+  if (!compact) {
+    c.number(a, 1);
+    c.number(f, 1);
+    c.number(n, 1);
+  }
   c.ok = c.ok && a <= row.authors.size() && f <= row.formats.size() && n <= row.files.size();
   if (!writing) {
     row.authorCount = a;
@@ -115,14 +182,14 @@ bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = tr
   uint64_t reserved = 0;
   c.number(reserved, 1);
   c.ok = c.ok && !reserved;
-  uint64_t sum = c.hash, expected = sum;
-  c.number(sum, 4);
-  return c.ok && (writing || sum == expected);
+  return c.finish(sumOut, bytesOut);
 }
 bool header(FsFile& file, uint64_t namespaceId, const char* server, const char* account, uint32_t generation,
-            bool writing, bool* exactStatus = nullptr, bool* hasTotals = nullptr) {
+            bool writing, bool* exactStatus = nullptr, bool* hasTotals = nullptr, int* compactSlot = nullptr,
+            bool writeCompact = false, uint8_t slot = 0) {
   Codec c{file, writing};
-  uint64_t magic = 0x35504342, scope = namespaceId, g = generation, bytes = RowBytes;
+  uint64_t magic = writeCompact ? 0x36504342 : 0x35504342, scope = namespaceId, g = generation,
+           bytes = writeCompact ? slot : RowBytes;
   uint64_t serverLength = std::strlen(server), accountLength = std::strlen(account), reserved = 0;
   c.number(magic, 4);
   c.number(scope, 8);
@@ -135,11 +202,16 @@ bool header(FsFile& file, uint64_t namespaceId, const char* server, const char* 
   c.number(reserved, 2);
   uint64_t sum = c.hash, expected = sum;
   c.number(sum, 4);
-  if (exactStatus) *exactStatus = magic == 0x33504342 || magic == 0x34504342 || magic == 0x35504342;
-  if (hasTotals) *hasTotals = magic == 0x34504342 || magic == 0x35504342;
-  return c.ok && (magic == 0x32504342 || magic == 0x33504342 || magic == 0x34504342 || magic == 0x35504342) &&
-         scope == namespaceId && g == generation && bytes == RowBytes && serverLength == std::strlen(server) &&
-         accountLength == std::strlen(account) && !reserved && (writing || sum == expected);
+  if (compactSlot) *compactSlot = magic == 0x36504342 && bytes <= 1 ? int(bytes) : -1;
+  if (exactStatus)
+    *exactStatus = magic == 0x36504342 || magic == 0x33504342 || magic == 0x34504342 || magic == 0x35504342;
+  if (hasTotals) *hasTotals = magic == 0x36504342 || magic == 0x34504342 || magic == 0x35504342;
+  return c.ok &&
+         (magic == 0x32504342 || magic == 0x33504342 || magic == 0x34504342 || magic == 0x35504342 ||
+          magic == 0x36504342) &&
+         scope == namespaceId && g == generation && (magic == 0x36504342 ? bytes <= 1 : bytes == RowBytes) &&
+         serverLength == std::strlen(server) && accountLength == std::strlen(account) && !reserved &&
+         (writing || sum == expected);
 }
 bool totalsCodec(FsFile& file, CatalogTotals& totals, bool writing) {
   Codec c{file, writing};
@@ -157,6 +229,47 @@ bool totalsCodec(FsFile& file, CatalogTotals& totals, bool writing) {
   c.number(sum, 4);
   return c.ok && (writing || sum == expected);
 }
+bool compactIndexCodec(FsFile& file, IndexRecord* record, bool writing, bool measure = false, bool compare = false,
+                       uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr) {
+  Codec c{file, writing, true, measure, compare};
+  if (record) {
+    c.bytes(record->source.book.bytes.data(), 16);
+    c.bytes(record->source.edition.bytes.data(), 16);
+    c.bytes(record->source.revision.bytes.data(), 32);
+    c.text(record->path);
+    c.text(record->title);
+    for (auto* field : {&record->page, &record->pages, &record->seconds}) {
+      uint64_t v = *field;
+      c.number(v, 4);
+      if (!writing) *field = uint32_t(v);
+    }
+    c.flag(record->readingKnown);
+    c.flag(record->statsKnown);
+    c.flag(record->titleTruncated);
+  } else {
+    uint8_t bytes[64];
+    c.bytes(bytes, sizeof(bytes));
+    c.skipText(1025);
+    c.skipText(96);
+    uint64_t value = 0;
+    for (unsigned i = 0; i < 3; ++i) c.number(value, 4);
+    for (unsigned i = 0; i < 3; ++i) {
+      c.number(value, 1);
+      c.ok = c.ok && value <= 1;
+    }
+  }
+  if (record) c.ok = c.ok && record->title[0] && (!record->path[0] || record->path[0] == '/');
+  return c.finish(sumOut, bytesOut);
+}
+uint64_t numericAlias(std::string_view value) {
+  if (value.empty() || value.front() == '0') return 0;
+  uint64_t n = 0;
+  for (char ch : value) {
+    if (ch < '0' || ch > '9' || n > (UINT64_MAX - uint64_t(ch - '0')) / 10) return 0;
+    n = n * 10 + uint64_t(ch - '0');
+  }
+  return n;
+}
 bool token(std::string_view value) { return !value.empty() && value.size() <= 128 && value.find('\0') == value.npos; }
 }  // namespace
 ProjectionStore::ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope)
@@ -165,6 +278,7 @@ ProjectionStore::ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope
     : owner_(owner),
       epoch_(epoch),
       index_({paths_[0].data(), paths_[1].data(), paths_[2].data()}, paths_[3].data(), paths_[4].data(), true) {
+  index_.compactReader(readCompactIndex, this);
   scopeValid_ = token(scope.server) && token(scope.account) && domain.size() <= 32 && domain.find('\0') == domain.npos;
   if (!scopeValid_) return;
   std::memcpy(server_.data(), scope.server.data(), scope.server.size());
@@ -180,8 +294,8 @@ ProjectionStore::ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope
     for (const auto byte : domain) namespace_ = (namespace_ ^ static_cast<uint8_t>(byte)) * 1099511628211ull;
   }
   if (!namespace_) namespace_ = 1;
-  static constexpr const char* suffix[] = {"index",  "index.tmp", "index.bak", "a",         "b",
-                                           "rows-a", "rows-b",    "stage",     "stage.tmp", "stage.bak"};
+  static constexpr const char* suffix[] = {"index",  "index.tmp", "index.bak", "a",         "b",      "rows-a",
+                                           "rows-b", "stage",     "stage.tmp", "stage.bak", "pack-a", "pack-b"};
   for (unsigned i = 0; i < paths_.size(); ++i)
     std::snprintf(paths_[i].data(), paths_[i].size(), "/.booksync/catalog-%016llx.%s",
                   static_cast<unsigned long long>(namespace_), suffix[i]);
@@ -243,9 +357,23 @@ bool ProjectionStore::begin() {
   pendingGeneration_ = generation + 1;
   pendingCount_ = 0;
   failed_ = false;
+  writingCompact_ = true;
+  compacting_ = !index_.ready() || !compact_;
+  if (compact_) {
+    auto pack = Storage.open(paths_[10 + packSlot_].data(), O_RDONLY);
+    const bool large = pack && pack.fileSize() > 32u * 1024 * 1024;
+    const bool closed = pack.close();
+    if (!closed) return false;
+    if (large) {
+      packSlot_ = 1 - packSlot_;
+      compacting_ = true;
+    }
+  }
+  if (!openPack(compacting_)) return false;
   if (!openIndexWriter({pendingGeneration_, CacheEpoch, namespace_, 0}, false)) return false;
   catalog_ = Storage.open(paths_[5 + (pendingGeneration_ % 2)].data(), O_WRONLY | O_CREAT | O_TRUNC);
-  if (!catalog_ || !header(catalog_, namespace_, server_.data(), account_.data(), pendingGeneration_, true)) {
+  if (!catalog_ || !header(catalog_, namespace_, server_.data(), account_.data(), pendingGeneration_, true, nullptr,
+                           nullptr, nullptr, true, packSlot_)) {
     LOG_ERR("BSC", "Catalog record stream open/header failed");
     cancel();
     return false;
@@ -256,11 +384,12 @@ bool ProjectionStore::validStage(FsFile& file, void* raw) {
   auto& self = *static_cast<ProjectionStore*>(raw);
   auto& b = self.checkpointBytes_;
   return file.fileSize() == b.size() && file.read(b.data(), b.size()) == int(b.size()) &&
-         !memcmp(b.data(), "BCS1", 4) && RefreshControl::get(b.data() + 4, 8) == self.namespace_ &&
-         RefreshControl::get(b.data() + 12, 4) > 0 && RefreshControl::get(b.data() + 16, 4) <= Index::MaxBooks &&
-         RefreshControl::get(b.data() + 20, 4) > 0 && RefreshControl::get(b.data() + 32, 4) <= Index::MaxBooks &&
-         b[36] <= 1 && !memcmp(b.data() + 40, self.server_.data(), 129) &&
-         !memcmp(b.data() + 169, self.account_.data(), 129) && memchr(b.data() + 298, 0, 1025) &&
+         (!memcmp(b.data(), "BCS1", 4) || !memcmp(b.data(), "BCS2", 4)) &&
+         RefreshControl::get(b.data() + 4, 8) == self.namespace_ && RefreshControl::get(b.data() + 12, 4) > 0 &&
+         RefreshControl::get(b.data() + 16, 4) <= Index::MaxBooks && RefreshControl::get(b.data() + 20, 4) > 0 &&
+         RefreshControl::get(b.data() + 32, 4) <= Index::MaxBooks && b[36] <= 1 &&
+         !memcmp(b.data() + 40, self.server_.data(), 129) && !memcmp(b.data() + 169, self.account_.data(), 129) &&
+         memchr(b.data() + 298, 0, 1025) &&
          RefreshControl::get(b.data() + 1404, 4) == RefreshControl::sum(b.data(), 1404);
 }
 bool ProjectionStore::retireStage() {
@@ -284,8 +413,8 @@ bool ProjectionStore::discardStage(bool activeToo) {
   return true;
 }
 bool ProjectionStore::checkpoint(const CatalogCheckpoint& cp) {
-  if (!catalog_ || failed_ || cp.rows != pendingCount_ || !memchr(cp.cursor.data(), 0, cp.cursor.size()) ||
-      !catalog_.sync() || !index_.flush()) {
+  if (!catalog_ || failed_ || !flushPayload() || cp.rows != pendingCount_ ||
+      !memchr(cp.cursor.data(), 0, cp.cursor.size()) || !catalog_.sync() || !index_.flush()) {
     LOG_ERR("BSC", "Checkpoint data flush failed");
     return false;
   }
@@ -293,7 +422,7 @@ bool ProjectionStore::checkpoint(const CatalogCheckpoint& cp) {
   if (!out.begin(checkpointBytes_.size())) return false;
   auto& b = checkpointBytes_;
   b.fill(0);
-  memcpy(b.data(), "BCS1", 4);
+  memcpy(b.data(), writingCompact_ ? "BCS2" : "BCS1", 4);
   RefreshControl::put(b.data() + 4, namespace_, 8);
   RefreshControl::put(b.data() + 12, pendingGeneration_, 4);
   RefreshControl::put(b.data() + 16, cp.rows, 4);
@@ -304,11 +433,21 @@ bool ProjectionStore::checkpoint(const CatalogCheckpoint& cp) {
   memcpy(b.data() + 40, server_.data(), 129);
   memcpy(b.data() + 169, account_.data(), 129);
   memcpy(b.data() + 298, cp.cursor.data(), 1025);
+  if (writingCompact_) {
+    RefreshControl::put(b.data() + 1328, payload_.position(), 8);
+    b[1336] = packSlot_;
+    b[1337] = compacting_;
+  }
   RefreshControl::put(b.data() + 1404, RefreshControl::sum(b.data(), 1404), 4);
   return out.write(b.data(), b.size()) && out.finish();
 }
 bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
-  cp = {};
+  cp.cursor.fill(0);
+  cp.rows = 0;
+  cp.page = 1;
+  cp.total = 0;
+  cp.lastId = 0;
+  cp.complete = false;
   const auto flags = RefreshControl::flags();
   if (flags & (RefreshControl::Quarantine | RefreshControl::Active)) {
     LOG_ERR("BSC", "Stage decode bypassed by quarantine");
@@ -327,6 +466,16 @@ bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
   const bool closed = file.close();
   if (!read || !closed) return false;
   const auto* b = checkpointBytes_.data();
+  writingCompact_ = b[3] == '2';
+  if (writingCompact_) {
+    packEnd_ = RefreshControl::get(b + 1328, 8);
+    packSlot_ = b[1336];
+    compacting_ = b[1337];
+    if (packSlot_ > 1 || b[1337] > 1 || packEnd_ < HeaderBytes) {
+      RefreshControl::quarantine(false);
+      return false;
+    }
+  }
   pendingGeneration_ = RefreshControl::get(b + 12, 4);
   pendingCount_ = RefreshControl::get(b + 16, 4);
   cp.rows = pendingCount_;
@@ -344,28 +493,141 @@ bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
     RefreshControl::quarantine(false);
     return false;
   }
-  file = Storage.open(paths_[5 + (pendingGeneration_ % 2)].data(), O_RDONLY);
-  bool exact = false;
-  bool ok = file && header(file, namespace_, server_.data(), account_.data(), pendingGeneration_, false, &exact) &&
-            file.fileSize() >= HeaderBytes + size_t(cp.rows) * RowBytes;
-  for (uint32_t i = 0; ok && i < cp.rows; ++i) ok = rowCodec(file, scratch, false, exact);
-  const bool done = file.close();
-  if (!ok || !done) {
-    index_.cancel();
-    RefreshControl::quarantine(false);
-    return false;
-  }
-  catalog_ = Storage.open(paths_[5 + (pendingGeneration_ % 2)].data(), O_WRONLY);
-  if (!catalog_ || !catalog_.seekSet(HeaderBytes + size_t(cp.rows) * RowBytes)) {
-    cancel();
-    return false;
+  if (writingCompact_) {
+    file = Storage.open(paths_[5 + (pendingGeneration_ % 2)].data(), O_RDONLY);
+    int slot = -1;
+    bool ok =
+        file &&
+        header(file, namespace_, server_.data(), account_.data(), pendingGeneration_, false, nullptr, nullptr, &slot) &&
+        slot == packSlot_;
+    const bool closed = file.close();
+    if (!ok || !closed || !openPack(false, packEnd_)) {
+      index_.cancel();
+      RefreshControl::quarantine(false);
+      return false;
+    }
+    struct Prefix {
+      ProjectionStore* store;
+      CatalogRow* row;
+    };
+    Prefix prefix{this, &scratch};
+    const bool checked = index_.validatePending(
+        [](void* raw, const IndexReference& ref) {
+          auto& ctx = *static_cast<Prefix*>(raw);
+          auto& self = *ctx.store;
+          const auto at = ref.offset & ~PackBit;
+          if (uint8_t(ref.offset >> 63) != self.packSlot_ || at < HeaderBytes || at > self.packEnd_ ||
+              ref.bytes > self.packEnd_ - at)
+            return false;
+          uint32_t indexHash = 0, rowHash = 0;
+          return self.payload_.seekSet(size_t(at)) &&
+                 compactIndexCodec(self.payload_, nullptr, false, false, false, &indexHash) &&
+                 indexHash == ref.indexHash &&
+                 rowCodec(self.payload_, *ctx.row, false, true, true, false, false, &rowHash) &&
+                 rowHash == ref.rowHash && self.payload_.position() == at + ref.bytes;
+        },
+        &prefix);
+    if (!checked || !payload_.seekSet(size_t(packEnd_))) {
+      cancel();
+      RefreshControl::quarantine(false);
+      return false;
+    }
+    catalog_ = Storage.open(paths_[5 + (pendingGeneration_ % 2)].data(), O_WRONLY);
+    if (!catalog_ || !catalog_.seekSet(HeaderBytes)) {
+      cancel();
+      return false;
+    }
+  } else {
+    file = Storage.open(paths_[5 + (pendingGeneration_ % 2)].data(), O_RDONLY);
+    bool exact = false;
+    bool ok = file && header(file, namespace_, server_.data(), account_.data(), pendingGeneration_, false, &exact) &&
+              file.fileSize() >= HeaderBytes + size_t(cp.rows) * RowBytes;
+    for (uint32_t i = 0; ok && i < cp.rows; ++i) ok = rowCodec(file, scratch, false, exact);
+    const bool done = file.close();
+    if (!ok || !done) {
+      index_.cancel();
+      RefreshControl::quarantine(false);
+      return false;
+    }
+    catalog_ = Storage.open(paths_[5 + (pendingGeneration_ % 2)].data(), O_WRONLY);
+    if (!catalog_ || !catalog_.seekSet(HeaderBytes + size_t(cp.rows) * RowBytes)) {
+      cancel();
+      return false;
+    }
   }
   failed_ = false;
   return true;
 }
+bool ProjectionStore::openPack(bool truncate, uint64_t at) {
+  if (packSlot_ > 1) return false;
+  payload_ = Storage.open(paths_[10 + packSlot_].data(), O_RDWR | O_CREAT | (truncate ? O_TRUNC : 0));
+  if (!payload_) return false;
+  if (truncate || payload_.fileSize() == 0) {
+    if (!header(payload_, namespace_, server_.data(), account_.data(), 0, true, nullptr, nullptr, nullptr, true,
+                packSlot_) ||
+        !payload_.sync())
+      return false;
+  }
+  const uint64_t end = at ? at : payload_.fileSize();
+  return end >= HeaderBytes && end <= payload_.fileSize() && payload_.seekSet(size_t(end));
+}
+bool ProjectionStore::flushPayload() {
+  if (!writingCompact_) return true;
+  // Seal a durable boundary on a new SD sector. Later appends never rewrite
+  // a sector containing a published payload (or a saved page prefix).
+  static constexpr uint8_t zeros[64]{};
+  size_t padding = (512 - payload_.position() % 512) % 512;
+  while (padding) {
+    const auto n = std::min(padding, sizeof(zeros));
+    if (payload_.write(zeros, n) != n) return false;
+    padding -= n;
+  }
+  return payload_.sync();
+}
+bool ProjectionStore::samePayload(const IndexReference& ref, const CatalogRow& row, const IndexRecord& record) {
+  if (uint8_t(ref.offset >> 63) != packSlot_) return false;
+  auto& file = payload_;
+  const auto end = file.position();
+  const uint64_t at = ref.offset & ~PackBit;
+  const bool same =
+      file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
+      file.seekSet(size_t(at)) && compactIndexCodec(file, const_cast<IndexRecord*>(&record), true, false, true) &&
+      rowCodec(file, const_cast<CatalogRow&>(row), true, true, true, false, true) && file.position() == at + ref.bytes;
+  const bool restored = file.seekSet(end);
+  if (!restored) failed_ = true;
+  return same && restored;
+}
 bool ProjectionStore::append(const CatalogRow& row, const IndexRecord& record) {
-  // Codec never changes values while writing. Avoid a second 10 KiB row copy.
-  if (!catalog_ || !row.alias[0] || !rowCodec(catalog_, const_cast<CatalogRow&>(row), true) || !index_.append(record)) {
+  if (!catalog_ || !row.alias[0] || !record.title[0] || (record.path[0] && record.path[0] != '/')) {
+    failed_ = true;
+    return false;
+  }
+  bool ok = false;
+  if (writingCompact_) {
+    IndexReference ref;
+    size_t indexBytes = 0, rowBytes = 0;
+    ok = compactIndexCodec(catalog_, const_cast<IndexRecord*>(&record), true, true, false, &ref.indexHash,
+                           &indexBytes) &&
+         rowCodec(catalog_, const_cast<CatalogRow&>(row), true, true, true, true, false, &ref.rowHash, &rowBytes);
+    ref.alias = numericAlias({row.alias.data(), strnlen(row.alias.data(), row.alias.size())});
+    ref.bytes = uint32_t(indexBytes + rowBytes);
+    IndexReference prior;
+    const bool located = ok && !compacting_ &&
+                         ((index_.reference({index_.provenance(), pendingCount_}, prior) && prior.alias == ref.alias) ||
+                          index_.findReference(ref.alias, prior));
+    const bool reused = located && prior.rowHash == ref.rowHash && prior.indexHash == ref.indexHash &&
+                        prior.bytes == ref.bytes && samePayload(prior, row, record);
+    if (reused)
+      ref.offset = prior.offset;
+    else if (ok && !failed_) {
+      ref.offset = payload_.position() | (packSlot_ ? PackBit : 0);
+      ok = compactIndexCodec(payload_, const_cast<IndexRecord*>(&record), true) &&
+           rowCodec(payload_, const_cast<CatalogRow&>(row), true, true, true);
+    }
+    ok = ok && !failed_ && index_.appendReference(ref);
+  } else
+    ok = rowCodec(catalog_, const_cast<CatalogRow&>(row), true) && index_.append(record);
+  if (!ok) {
     LOG_ERR("BSC", "Catalog record publication failed");
     failed_ = true;
     return false;
@@ -380,11 +642,19 @@ bool ProjectionStore::commit(CatalogTotals totals) {
     return false;
   }
   if (totals.known && totals.books != pendingCount_) totals = {};
+  const bool packSynced = flushPayload();
+  const bool packClosed = payload_.close();
+  if (!packSynced || !packClosed) {
+    cancel();
+    return false;
+  }
   const bool encoded = totalsCodec(catalog_, totals, true);
   const bool synced = encoded && catalog_.sync();
   // Inspect the length after flushing: native HAL implementations may use
   // buffered stdio, whose descriptor size can lag writes until sync().
-  const bool complete = synced && catalog_.fileSize() >= HeaderBytes + size_t(pendingCount_) * RowBytes + TotalsBytes;
+  const bool complete =
+      synced &&
+      catalog_.fileSize() >= HeaderBytes + (writingCompact_ ? 0 : size_t(pendingCount_) * RowBytes) + TotalsBytes;
   const bool closed = catalog_.close();
   if (!synced || !complete || !closed) {
     LOG_ERR("BSC", "Catalog stream sync/close failed");
@@ -396,11 +666,13 @@ bool ProjectionStore::commit(CatalogTotals totals) {
   const bool committed = index_.commit();
   if (committed) {
     exactStatus_ = true;
+    compact_ = writingCompact_;
     totals_ = totals;
   }
   return committed;
 }
 void ProjectionStore::cancel() {
+  if (payload_ && !payload_.close()) LOG_ERR("BSC", "Payload close failed");
   if (catalog_ && !catalog_.close()) LOG_ERR("BSC", "Catalog close failed");
   index_.cancel();
 }
@@ -413,20 +685,39 @@ bool ProjectionStore::validCatalog() {
   uint8_t magic[4]{};
   const bool modern = file && file.read(magic, 4) == 4 && magic[3] == '5';
   const bool rewound = file && file.seekSet(0);
-  const bool valid =
-      rewound &&
-      header(file, namespace_, server_.data(), account_.data(), p.generation, false, &exactStatus_, &hasTotals) &&
-      (modern ? file.fileSize() >= end + TotalsBytes : file.fileSize() == end + (hasTotals ? TotalsBytes : 0)) &&
-      (!hasTotals ||
-       (file.seekSet(end) && totalsCodec(file, totals_, false) && (!totals_.known || totals_.books == index_.count())));
+  int slot = -1;
+  const bool valid = rewound &&
+                     header(file, namespace_, server_.data(), account_.data(), p.generation, false, &exactStatus_,
+                            &hasTotals, &slot) &&
+                     (slot >= 0 ? file.fileSize() == HeaderBytes + TotalsBytes
+                                : (modern ? file.fileSize() >= end + TotalsBytes
+                                          : file.fileSize() == end + (hasTotals ? TotalsBytes : 0))) &&
+                     (!hasTotals || (file.seekSet(slot >= 0 ? HeaderBytes : end) && totalsCodec(file, totals_, false) &&
+                                     (!totals_.known || totals_.books == index_.count())));
   const bool closed = file.close();
-  if (!valid || !closed) LOG_ERR("BSC", "Catalog stream integrity/scope failed; bytes retained");
-  return valid && closed;
+  compact_ = slot >= 0;
+  packSlot_ = compact_ ? uint8_t(slot) : 0;
+  bool packValid = true;
+  if (valid && closed && compact_) {
+    auto pack = Storage.open(paths_[10 + packSlot_].data(), O_RDONLY);
+    int selected = -1;
+    packValid = pack &&
+                header(pack, namespace_, server_.data(), account_.data(), 0, false, nullptr, nullptr, &selected) &&
+                selected == packSlot_;
+    const bool done = pack.close();
+    packValid = packValid && done;
+  }
+  if (!valid || !closed || !packValid) LOG_ERR("BSC", "Catalog stream integrity/scope failed; bytes retained");
+  return valid && closed && packValid;
 }
 bool ProjectionStore::read(BookKey key, CatalogRow& row) {
   if (!index_.ready() || key.provenance.owner != namespace_ || key.provenance.accountEpoch != CacheEpoch ||
       key.provenance != index_.provenance() || key.ordinal >= index_.count())
     return false;
+  if (compact_) {
+    IndexReference ref;
+    return index_.reference(key, ref) && readCompactRow(ref, row);
+  }
   auto file = Storage.open(paths_[5 + (key.provenance.generation % 2)].data(), O_RDONLY);
   bool exactStatus = false;
   const bool valid =
@@ -437,10 +728,45 @@ bool ProjectionStore::read(BookKey key, CatalogRow& row) {
   if (!valid || !closed) LOG_ERR("BSC", "Catalog record read/integrity failed");
   return valid && closed;
 }
+bool ProjectionStore::readCompactIndex(void* raw, const IndexReference& ref, IndexRecord& record) {
+  auto& self = *static_cast<ProjectionStore*>(raw);
+  const uint8_t slot = ref.offset >> 63;
+  const uint64_t at = ref.offset & ~PackBit;
+  auto file = Storage.open(self.paths_[10 + slot].data(), O_RDONLY);
+  uint32_t hash = 0;
+  int pack = -1;
+  const bool ok =
+      file &&
+      header(file, self.namespace_, self.server_.data(), self.account_.data(), 0, false, nullptr, nullptr, &pack) &&
+      pack == slot && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
+      file.seekSet(size_t(at)) && compactIndexCodec(file, &record, false, false, false, &hash) && hash == ref.indexHash;
+  const bool closed = file.close();
+  return ok && closed;
+}
+bool ProjectionStore::readCompactRow(const IndexReference& ref, CatalogRow& row) {
+  const uint8_t slot = ref.offset >> 63;
+  const uint64_t at = ref.offset & ~PackBit;
+  auto file = Storage.open(paths_[10 + slot].data(), O_RDONLY);
+  uint32_t indexHash = 0, rowHash = 0;
+  int pack = -1;
+  const bool ok =
+      file && header(file, namespace_, server_.data(), account_.data(), 0, false, nullptr, nullptr, &pack) &&
+      pack == slot && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
+      file.seekSet(size_t(at)) && compactIndexCodec(file, nullptr, false, false, false, &indexHash) &&
+      indexHash == ref.indexHash && rowCodec(file, row, false, true, true, false, false, &rowHash) &&
+      rowHash == ref.rowHash && file.position() == at + ref.bytes &&
+      (!ref.alias || numericAlias({row.alias.data(), strnlen(row.alias.data(), row.alias.size())}) == ref.alias);
+  const bool closed = file.close();
+  return ok && closed;
+}
 bool ProjectionStore::findNumericAlias(std::string_view wanted, CatalogRow& row) {
   if (!index_.ready() || wanted.empty() || wanted.size() >= row.alias.size() || wanted.front() == '0') return false;
   for (const char c : wanted)
     if (c < '0' || c > '9') return false;
+  if (compact_) {
+    IndexReference ref;
+    return index_.findReference(numericAlias(wanted), ref) && readCompactRow(ref, row) && wanted == row.alias.data();
+  }
   const auto generation = index_.provenance().generation;
   auto file = Storage.open(paths_[5 + (generation % 2)].data(), O_RDONLY);
   bool exact = false;

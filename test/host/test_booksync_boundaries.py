@@ -196,6 +196,20 @@ class Boundaries(unittest.TestCase):
             self.assertNotIn('unsigned', names)
             self.assertIn('secretPort', names)
 
+    def test_qualified_calls_and_local_initializers_are_not_private_declarations(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);private=root/'src/booksync/services';private.mkdir(parents=True)
+            (root/'src/booksync/interface').mkdir()
+            (private/'Probe.cpp').write_text("""
+              int secretPort(); class PrivateEngine { void privateMethod(int n=0); };
+              void run() { return Menu::item(1); }
+              void probe() { const std::string_view candidate(alias.data()); }
+              Owner::Owner(Value account): first_(0), account_(account) {}
+            """)
+            names=boundary.private_product_symbols(root)
+            for name in ('secretPort','PrivateEngine','privateMethod'):self.assertIn(name,names)
+            for name in ('item','candidate','account_','first_'):self.assertNotIn(name,names)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -153,6 +153,7 @@ int main(int argc,char** argv){
     assert(bindings->bind(owned->row,owned->record,scratch.get(),6000));
     assert(owned->store.append(owned->row,owned->record)&&ack(*cursor));
   }
+  if(getenv("BOOKSYNC_LEGACY_STAGE"))return 0; // Historical fixture generation only.
   assert(step==CatalogStep::End&&owned->store.commit(cursor->totals()));
 #if REFRESH_CHECKPOINTS
   assert(owned->store.retireStage()&&owned->inventory.retireStage());
@@ -166,5 +167,6 @@ int main(int argc,char** argv){
   printf("books=%u passes=%u requests=%u manifestPages=%u firstResumed=%u peakAppBytes=%zu physicalWritesBytes=%llu readsBytes=%llu opens=%llu barriers=%llu cpuSeconds=%.3f sdModelSeconds=%.3f totalModelSeconds=%.3f\n",
     total,passes,reply.requests,reply.manifestRequests,reply.firstResumed,budget::peak,(unsigned long long)diskStats.writes,
     (unsigned long long)diskStats.reads,(unsigned long long)diskStats.opens,(unsigned long long)diskStats.syncs,cpu,sd,cpu+sd);
+  if(getenv("BOOKSYNC_REFRESH_BUDGET")){assert(sd+cpu<=600.0);assert(diskStats.writes<=100000000ull);}
   assert(budget::peak<=budget::cap);puts("PASS bounded distinct-author publication; prior generation retained");
 }

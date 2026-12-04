@@ -21,11 +21,11 @@ elif a.item=='progress':
  catalog=worker[worker.index('bool LiveSync::catalog()'):worker.index('bool LiveSync::drain(')]
  assert 'frame->rejected(source->error())' in ''.join(catalog.split()), 'Inventory rejection must quarantine before canceling the source'
  assert 'source->checkpoint()' in catalog and 'frame->update(frame->checkpoint)' in catalog, 'Counters must come from committed pages including resumed pages'
- assert 'progress->sample(RefreshStep::Complete,old.done,old.total,100' in ''.join(worker.split()), 'Complete must preserve actual counters'
+ assert 'progress->finishRefresh(catalogFrame_->store.index().count(),' in ''.join(worker.split()), 'Complete must preserve actual counters'
  screen=(root/'src/booksync/system/RefreshScreen.cpp')
  assert screen.exists(), 'Refresh must have a production device screen'
  text=screen.read_text();assert 'isCurrentActivityNamed' not in text, 'Use the shipping ActivityManager API, not a simulator-only hook'
- assert 'STR_REFRESH_COUNT_FORMAT' in text and 'STR_REFRESH_ETA_FORMAT' in text
+ assert 'STR_REFRESH_STEP_COUNT_FORMAT' in text and 'STR_REFRESH_OVERALL_FORMAT' in text and 'STR_REFRESH_ETA_FORMAT' not in text
  assert 'f.touch?nullptr:' in ''.join(text.split()), 'Touch footer must omit button hints'
 else:
  assert 'prepareLibraryRefreshBoot(rebootedFromPanic)' in main, 'Physical bypass must be applied before catalog consumers boot'

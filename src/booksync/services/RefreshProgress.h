@@ -89,6 +89,25 @@ class RefreshProgress {
     high_ = std::max(high_, overall);
     publish({phase, n, count, estimate_, high_, active});
   }
+  void catalogSample(uint8_t pass, bool metadata, uint32_t rows, uint32_t books, uint32_t now) {
+    static constexpr uint8_t starts[3][2] = {{0, 30}, {70, 74}, {83, 87}};
+    static constexpr uint8_t ends[3][2] = {{30, 70}, {74, 83}, {87, 98}};
+    pass = std::min<uint8_t>(pass, 2);
+    const unsigned feed = metadata ? 1 : 0;
+    const uint32_t fraction = books ? uint32_t(std::min<uint64_t>(100, uint64_t(rows) * 100 / books)) : 0;
+    const uint8_t overall = starts[pass][feed] + fraction * (ends[pass][feed] - starts[pass][feed]) / 100;
+    const uint32_t done = pass ? ((uint32_t(pass) - 1) * 2 + feed) * books + rows : rows;
+    sample(pass       ? RefreshStep::Finishing
+           : metadata ? RefreshStep::Metadata
+                      : RefreshStep::Inventory,
+           done, pass ? books * 4 : books, overall, now);
+    // One phase's throughput cannot predict TLS, delivery and later checks.
+    // Omit an overall ETA until a whole-refresh calibration exists.
+    auto value = read();
+    value.etaSeconds = 0;
+    publish(value);
+  }
+  void finishRefresh(uint32_t books, uint32_t now) { sample(RefreshStep::Complete, books, books, 100, now, false); }
   RefreshView read() const {
     for (;;) {
       const auto before = serial.load();

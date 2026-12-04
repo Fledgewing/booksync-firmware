@@ -61,7 +61,7 @@ inline booksync::RefreshView durableProgress() {
       work->cp.total = 10020;
       snprintf(work->cp.cursor.data(), work->cp.cursor.size(), "%u", n);
       require(work->store.checkpoint(work->cp));
-      work->progress.sample(RefreshStep::Inventory, n, 10020, uint8_t(n * 10 / 10020), n == 7200 ? 1000 : 5000);
+      work->progress.catalogSample(0, true, n, 10020, n == 7200 ? 1000 : 5000);
     }
   }
   work->store.cancel();

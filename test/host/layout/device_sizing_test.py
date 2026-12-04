@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as d:
  labels=['STR_HOME_WIDGETS','STR_REMINDERS','STR_C4_HUB_TITLE','STR_HOME_SYNC_NOW',
          'STR_SAVED_CHANGES','STR_C4_STORAGE','STR_SAVED_RESET','STR_RECOVERY_CRASH_SUMMARY_TITLE','STR_BACK']
  (p/'I18nKeys.h').write_text('enum class StrId { '+','.join(labels)+' };\n')
- pairs=list(zip(('Widgets','Reminders','Device','Sync','SavedChanges','StoragePage','Reset'),labels))
+ pairs=list(zip(('Widgets','RemindersPage','Device','Sync','ChangesPage','StoragePage','Reset'),labels))
  checks=[]
  for report in (False,True):
   state='true' if report else 'false'
@@ -27,9 +27,10 @@ with tempfile.TemporaryDirectory() as d:
   checks.append(f'static_assert(Menu::count({state})=={len(expected)});')
   for i,(dest,label) in enumerate(expected):
    checks.append(f'static_assert(Menu::item({i},{state}).destination==Menu::Destination::{dest});')
-   checks.append(f'static_assert(Menu::item({i},{state}).label==StrId::{label});')
+   checks.append(f'static_assert(settingsMenuLabel(Menu::item({i},{state}).label)==StrId::{label});')
   checks.append(f'static_assert(Menu::item({len(expected)},{state}).destination==Menu::Destination::Back);')
- (p/'menu.cpp').write_text('#include "booksync/ui/settings/HomeSettingsMenu.h"\nusing Menu=booksync::HomeSettingsMenu;\n'+'\n'.join(checks)+'\nint main(){}\n')
+ label_source=s[s.index('constexpr StrId settingsMenuLabel('):s.index('class HomeSettingsActivity final')]
+ (p/'menu.cpp').write_text('#include <I18nKeys.h>\n#include "booksync/ui/settings/HomeSettingsMenu.h"\nusing namespace booksync;\nusing Menu=booksync::HomeSettingsMenu;\n'+label_source+'\n'.join(checks)+'\nint main(){}\n')
  subprocess.run(['c++','-std=c++17','-I'+str(p),'-I'+str(root/'src'),str(p/'menu.cpp'),'-o',str(p/'menu')],check=True)
 assert 'homeLibrary().recoveryView().reports' in menu
 assert 'RecoveryScene::FirstRun' not in menu and 'RecoveryScene::News' not in menu

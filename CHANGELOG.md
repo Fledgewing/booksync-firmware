@@ -2,6 +2,10 @@
 
 ### Fixed
 
+- Large Library refreshes store compact records and reuse unchanged payloads, reducing SD writes while preserving durable page resume and the prior published catalog.
+- Refresh screens distinguish step counters from overall progress, omit uncalibrated time estimates, keep one Back control, and explain how memory-pause recovery works.
+- UI boundary checks no longer misclassify qualified calls and local initializers; Settings translation identifiers stay in the composition root.
+
 - Library refresh resumes durable pages after interruptions while keeping the prior complete catalog available. Start over resumes a valid stage and bypasses a quarantined one.
 - Memory recovery shows Preparing before one saved warm restart, then pauses cleanly if memory is still unavailable. Refresh screens show saved-book counters, named steps and a smoothed estimate with progress that never moves backwards; touch screens omit button hints.
 
