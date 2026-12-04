@@ -211,3 +211,17 @@ TEST_F(MemoryPoolPolicyTest, CopyPsramFailureNeverFallsBackToInternalMemory) {
   EXPECT_FALSE(copy);
   EXPECT_TRUE(fakeheap::live.empty());
 }
+
+TEST_F(MemoryPoolPolicyTest, CopyScratchNeedsNoLargeInternalBlockAndDoesNotFallBack) {
+  fakeheap::internal.free = fakeheap::internal.largest = 2292;
+  {
+    auto scratch = booksync::server::copyScratch();
+    ASSERT_TRUE(scratch);
+    EXPECT_EQ(byteBufferPool(scratch.get()), MemoryPool::Psram);
+  }
+  fakeheap::internal.free = fakeheap::internal.largest = 1024 * 1024;
+  const auto internalAttempts = fakeheap::internal.attempts;
+  fakeheap::external.fail = 1;
+  EXPECT_FALSE(booksync::server::copyScratch());
+  EXPECT_EQ(fakeheap::internal.attempts, internalAttempts);
+}
