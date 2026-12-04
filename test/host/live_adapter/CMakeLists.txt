@@ -31,6 +31,7 @@ target_include_directories(BookSyncHttpTest PRIVATE ../file_publish/stubs
   ${REPO_ROOT}/freeink-sdk/libs/network/SecureNet/test/host/stubs
   ${REPO_ROOT}/freeink-sdk/libs/network/SecureNet/include
   ${REPO_ROOT}/src ${REPO_ROOT}/tailnet/shim ${REPO_ROOT}/lib/Memory)
+target_compile_definitions(BookSyncHttpTest PRIVATE FREEINK_NET_RESOURCE_EVIDENCE)
 target_link_libraries(BookSyncHttpTest PRIVATE GTest::gtest_main)
 gtest_discover_tests(BookSyncHttpTest)
 
