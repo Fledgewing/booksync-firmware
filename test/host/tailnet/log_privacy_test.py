@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Guard private request values at firmware log sinks, including multiline calls."""
 from pathlib import Path
-import re
+import re, sys
 pat=re.compile(r'\b(?:LOG_(?:ERR|INF|DBG)|TLOG[IEW]|ESP_LOG[EWIDV]|tailnet_log_emit|Serial\.(?:printf|println))\s*\(')
 strings=re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*[\s\S]*?\*/')
 def calls(s):
@@ -23,7 +23,7 @@ assert violations('LOG_INF("T", "failed %s",\n credentials.username);')
 assert violations('TLOGW("device %s", device_id);')
 assert violations('LOG_ERR("T", "key %s", userkey);')
 assert not violations('LOG_ERR("T", "Catalog stopped: %u", unsigned(error));')
-root = Path(__file__).resolve().parents[3]
+root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[3]
 failures = []
 count = 0
 for folder in ('src', 'lib', 'tailnet/shim', 'freeink-sdk/libs'):
