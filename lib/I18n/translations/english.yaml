@@ -1869,3 +1869,4 @@ STR_SAVED_RESET_ACTION: "Reset settings"
 STR_CATALOG_AGE_UNKNOWN: "Age unknown"
 
 STR_SYNC_TUNNEL_CONNECTING: "Connecting through Tailscale…"
+STR_CATALOG_LOW_MEMORY: "Not enough free memory."

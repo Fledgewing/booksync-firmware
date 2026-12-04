@@ -381,4 +381,12 @@ TEST(SyncProjection, ConnectingTunnelIsVisibleAndDoesNotOfferAnotherSync) {
   EXPECT_EQ(out.issue, SyncIssue::ConnectingTunnel);
   EXPECT_EQ(out.status.state, TimeCardState::Empty);
   EXPECT_FALSE(out.canSync);
+  EXPECT_EQ(widgets::Sync::syncState(out), TimeCardState::Empty);
+  widgets::SyncDrawing drawing;
+  ASSERT_TRUE(widgets::Sync::layoutSync(out, {224, 108, 18, false, true}, drawing));
+  EXPECT_EQ(drawing.action.width, 0);
+  for (unsigned i = 0; i < drawing.count; ++i) {
+    EXPECT_NE(drawing.marks[i].line, widgets::SyncLine::Retry);
+    EXPECT_NE(drawing.marks[i].line, widgets::SyncLine::Action);
+  }
 }

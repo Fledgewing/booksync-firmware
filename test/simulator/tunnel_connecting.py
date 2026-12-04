@@ -41,8 +41,13 @@ with tempfile.TemporaryDirectory(prefix='copy-memory-') as d:
  assert run.returncode==0 and 'BookSync F36a PASS' in run.stdout+run.stderr
  labels=[t['label'] for t in json.loads((memory/'download-failed.geometry.json').read_text())['texts']]
  text=' '.join(labels)
- assert 'Not enough free memory to finish sync. Please retry.' in text,text
+ assert 'Not enough free memory.' in text,text
  assert 'Connection lost' not in text and "Can't reach your server" not in text,text
+ geometry=json.loads((memory/'download-failed.geometry.json').read_text())
+ body=next(t for t in geometry['texts'] if 'Not enough free memory.' in t['label'])
+ body_bottom=max(t['ink'][1]+t['ink'][3] for t in geometry['texts'] if t['slot']==body['slot'])
+ button_top=min(c['bounds'][1] for c in geometry['controls'] if c['layer']==body['layer'])
+ assert body_bottom+8<=button_top, (body_bottom,button_top,'memory text crowds actions')
 (out/'tunnel-result.json').write_text(json.dumps(dict(profile=profile,exit=0,started_at_unix=started,
  program_sha256=hashlib.sha256(program.read_bytes()).hexdigest(),status='translated tunnel status; live Back'),indent=2))
 print(profile+': translated Library tunnel status, native Back and widget fixture PASS')
