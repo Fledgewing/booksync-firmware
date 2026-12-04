@@ -64,3 +64,8 @@ from PR 125 `ca73927bcd90f037b33832eee4b09d99c9ce0980`. The old per-profile
 bearing compensation placed the title at x=62 on Classic, while the retained
 pixel assertion requires x=63 on both profiles. Port the constant title origin
 from that commit; keep its existing vertical placement and all tests unchanged.
+
+Port the matching exact host origin assertion from PR 125
+`c3769e61e94e0a8c14fb829b67e0a370d9ad7944` as well. The former Classic x=62
+expectation contradicts the unchanged native pixel assertion. Both now require
+x=63, with no range or tolerance added.
