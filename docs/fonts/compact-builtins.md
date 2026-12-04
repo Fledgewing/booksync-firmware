@@ -1,6 +1,6 @@
 # Lossless built-in UI metrics
 
-`share_builtin_tables.py` transforms only BookSync's uncompressed 1-bit
+`share_builtin_tables.py` transforms BookSync's and native Inter UI uncompressed 1-bit
 built-ins at build time. Canonical font assets remain unchanged. Each glyph's
 16-byte native record becomes nine explicit little-endian bytes: width and
 height (one byte each), fp4 advance (two), signed left and top (one each), and
@@ -13,7 +13,8 @@ ESP32 targets). This avoids heap allocation or expanding a whole face in RAM.
 Consume or copy the returned metric record before further lookups, as with
 on-demand fonts. Rendering uses the existing renderer lock; these UI-only
 caches are not a concurrent font service. Other faces cannot evict these slots.
-Reader fonts, compressed font groups and SD `.cpfont` serialization retain
+The Inter faces add seven 76-byte static caches (532 bytes); no heap allocation
+is introduced. Retained Bitter/Lexend reader fonts, compressed font groups and SD `.cpfont` serialization retain
 their native records and existing paths.
 
 Run `python3 test/scripts/test_compact_builtin_glyphs.py` to compare the

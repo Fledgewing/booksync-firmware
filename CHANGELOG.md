@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- Recover firmware update headroom by storing native Inter UI glyph metrics losslessly, preserving every glyph and rendered pixel.
+
 - BookSync outlined and filled action labels share the heavier ink weight on every profile; compact pills, keyboard labels and plain Back actions retain readable label stems.
 
 - Pro primary action labels use heavier ink for better contrast.
