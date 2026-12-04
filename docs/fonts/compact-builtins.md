@@ -13,7 +13,7 @@ ESP32 targets). This avoids heap allocation or expanding a whole face in RAM.
 Consume or copy the returned metric record before further lookups, as with
 on-demand fonts. Rendering uses the existing renderer lock; these UI-only
 caches are not a concurrent font service. Other faces cannot evict these slots.
-The Inter faces add seven 76-byte static caches (532 bytes); no heap allocation
+The five Inter UI faces add five 76-byte static caches (380 bytes); no heap allocation
 is introduced. Retained Bitter/Lexend reader fonts, compressed font groups and SD `.cpfont` serialization retain
 their native records and existing paths.
 
