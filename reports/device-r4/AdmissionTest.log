@@ -1,0 +1,29 @@
+Running main() from <repo>/build/host/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 10 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 10 tests from Admission
+[ RUN      ] Admission.FailClosedAndNoAdmissionWhileReading
+[       OK ] Admission.FailClosedAndNoAdmissionWhileReading (0 ms)
+[ RUN      ] Admission.LargestInternalBlockIsIndependentOfTotalAndPsram
+[       OK ] Admission.LargestInternalBlockIsIndependentOfTotalAndPsram (0 ms)
+[ RUN      ] Admission.FailedAdmissionRestoresDisplayAndReleasesTransport
+[       OK ] Admission.FailedAdmissionRestoresDisplayAndReleasesTransport (0 ms)
+[ RUN      ] Admission.BoundedResourcesAndMoveOnlyLifetime
+[       OK ] Admission.BoundedResourcesAndMoveOnlyLifetime (0 ms)
+[ RUN      ] Admission.DrainAndRestoreFailuresKeepDisplayAndOwnerBlocked
+[       OK ] Admission.DrainAndRestoreFailuresKeepDisplayAndOwnerBlocked (0 ms)
+[ RUN      ] Admission.AllocationFailureAndLowMemoryRecheckReleaseReservations
+[       OK ] Admission.AllocationFailureAndLowMemoryRecheckReleaseReservations (0 ms)
+[ RUN      ] Admission.ExternalLeaseCannotBeStolen
+[       OK ] Admission.ExternalLeaseCannotBeStolen (0 ms)
+[ RUN      ] Admission.PreparedLeaseCannotStartTransportBeforeDisplayProof
+[       OK ] Admission.PreparedLeaseCannotStartTransportBeforeDisplayProof (0 ms)
+[ RUN      ] Admission.FailedDisplayReleaseNeverStartsTransport
+[       OK ] Admission.FailedDisplayReleaseNeverStartsTransport (0 ms)
+[ RUN      ] Admission.ForegroundC3RetainsFramebufferWithoutParkProofAndStillRevokesOnReading
+[       OK ] Admission.ForegroundC3RetainsFramebufferWithoutParkProofAndStillRevokesOnReading (0 ms)
+[----------] 10 tests from Admission (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 10 tests from 1 test suite ran. (0 ms total)
+[  PASSED  ] 10 tests.

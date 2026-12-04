@@ -1,0 +1,8 @@
+src/booksync/ui/Catalog.cpp: private product symbol candidate
+src/booksync/ui/Catalog.cpp: private product symbol item
+src/booksync/ui/Catalog.h: private product symbol item
+src/booksync/ui/Series.cpp: private product symbol item
+src/booksync/ui/settings/HomeSettingsMenu.h: private/unapproved include I18nKeys.h
+src/booksync/ui/settings/HomeSettingsMenu.h: private product symbol Reminders
+src/booksync/ui/settings/HomeSettingsMenu.h: private product symbol SavedChanges
+src/booksync/ui/settings/HomeSettingsMenu.h: private product symbol item

@@ -1,0 +1,71 @@
+Running main() from <repo>/build/host/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 28 tests from 3 test suites.
+[----------] Global test environment set-up.
+[----------] 21 tests from LiveAdapterTest
+[ RUN      ] LiveAdapterTest.RestoreNeverMakesAnAuthenticationRequestAndErasesInput
+[       OK ] LiveAdapterTest.RestoreNeverMakesAnAuthenticationRequestAndErasesInput (0 ms)
+[ RUN      ] LiveAdapterTest.SelectedSessionOwnsCatalogCredentials
+[       OK ] LiveAdapterTest.SelectedSessionOwnsCatalogCredentials (0 ms)
+[ RUN      ] LiveAdapterTest.RemovingOneConnectorCannotEraseAnother
+[       OK ] LiveAdapterTest.RemovingOneConnectorCannotEraseAnother (0 ms)
+[ RUN      ] LiveAdapterTest.ExpiredCredentialsCannotBecomeAnEmptySuccessfulCatalog
+[       OK ] LiveAdapterTest.ExpiredCredentialsCannotBecomeAnEmptySuccessfulCatalog (0 ms)
+[ RUN      ] LiveAdapterTest.OfflineAndUnknownSessionNeverFallBackToAnotherLogin
+[       OK ] LiveAdapterTest.OfflineAndUnknownSessionNeverFallBackToAnotherLogin (0 ms)
+[ RUN      ] LiveAdapterTest.ConnectorCapacityIsBoundedAndRemovedSlotsCanBeReused
+[       OK ] LiveAdapterTest.ConnectorCapacityIsBoundedAndRemovedSlotsCanBeReused (0 ms)
+[ RUN      ] LiveAdapterTest.IndependentLoginSignOutDoesNotEraseItsRetainedConnector
+[       OK ] LiveAdapterTest.IndependentLoginSignOutDoesNotEraseItsRetainedConnector (0 ms)
+[ RUN      ] LiveAdapterTest.HeaderInjectionAndMalformedAdditionalAuthorizationStayUnavailable
+[       OK ] LiveAdapterTest.HeaderInjectionAndMalformedAdditionalAuthorizationStayUnavailable (0 ms)
+[ RUN      ] LiveAdapterTest.WorkerSessionRetirementDropsTheParserButPreservesItsLogin
+[       OK ] LiveAdapterTest.WorkerSessionRetirementDropsTheParserButPreservesItsLogin (0 ms)
+[ RUN      ] LiveAdapterTest.RequestedAwardsAreSavedOnlyInsideTheSelectedAdmittedSession
+[       OK ] LiveAdapterTest.RequestedAwardsAreSavedOnlyInsideTheSelectedAdmittedSession (0 ms)
+[ RUN      ] LiveAdapterTest.OfflineRestoreUsesTheFullSavedAccountScope
+[       OK ] LiveAdapterTest.OfflineRestoreUsesTheFullSavedAccountScope (0 ms)
+[ RUN      ] LiveAdapterTest.FailedFramingKeepsThePreviousSavedAwardsAndMarksThemStale
+[       OK ] LiveAdapterTest.FailedFramingKeepsThePreviousSavedAwardsAndMarksThemStale (0 ms)
+[ RUN      ] LiveAdapterTest.RemovedLoginCannotExposeItsCachedAwards
+[       OK ] LiveAdapterTest.RemovedLoginCannotExposeItsCachedAwards (0 ms)
+[ RUN      ] LiveAdapterTest.HealthSkipsMissingAndStaleConfiguredConnectorWithoutHttp
+[       OK ] LiveAdapterTest.HealthSkipsMissingAndStaleConfiguredConnectorWithoutHttp (0 ms)
+[ RUN      ] LiveAdapterTest.HealthClassifiesOnlyPortalEvidenceAndUsesExistingHealthRoute
+[       OK ] LiveAdapterTest.HealthClassifiesOnlyPortalEvidenceAndUsesExistingHealthRoute (0 ms)
+[ RUN      ] LiveAdapterTest.WorkerResultCannotHideAuthenticationRejectionOrThrottling
+[       OK ] LiveAdapterTest.WorkerResultCannotHideAuthenticationRejectionOrThrottling (0 ms)
+[ RUN      ] LiveAdapterTest.RejectedCredentialsRemainBlockedAfterRebootUntilTheCredentialChanges
+[       OK ] LiveAdapterTest.RejectedCredentialsRemainBlockedAfterRebootUntilTheCredentialChanges (0 ms)
+[ RUN      ] LiveAdapterTest.WorkerResultCannotHideTransportFailureOrBusyServer
+[       OK ] LiveAdapterTest.WorkerResultCannotHideTransportFailureOrBusyServer (0 ms)
+[ RUN      ] LiveAdapterTest.LocalPreflightFailureStopsTheRunWithoutBlamingTheServer
+[       OK ] LiveAdapterTest.LocalPreflightFailureStopsTheRunWithoutBlamingTheServer (0 ms)
+[ RUN      ] LiveAdapterTest.CanceledWifiJoinDoesNotBecomeAnUnreachableServer
+[       OK ] LiveAdapterTest.CanceledWifiJoinDoesNotBecomeAnUnreachableServer (0 ms)
+[ RUN      ] LiveAdapterTest.ReservedMemoryFailureSurvivesWorkerAndTransportTeardown
+[       OK ] LiveAdapterTest.ReservedMemoryFailureSurvivesWorkerAndTransportTeardown (0 ms)
+[----------] 21 tests from LiveAdapterTest (0 ms total)
+
+[----------] 1 test from LiveSyncRegistration
+[ RUN      ] LiveSyncRegistration.UsesOnlyExactRetainedSessionAndReleasesItBeforeReturning
+[       OK ] LiveSyncRegistration.UsesOnlyExactRetainedSessionAndReleasesItBeforeReturning (0 ms)
+[----------] 1 test from LiveSyncRegistration (0 ms total)
+
+[----------] 6 tests from SyncHttp
+[ RUN      ] SyncHttp.UnauthorizedAndThrottledRunsDoNotRetryForOtherBooksOrPhases
+[       OK ] SyncHttp.UnauthorizedAndThrottledRunsDoNotRetryForOtherBooksOrPhases (0 ms)
+[ RUN      ] SyncHttp.NoRemoteProgressAndOfflineDoNotBecomeAuthenticationFailures
+[       OK ] SyncHttp.NoRemoteProgressAndOfflineDoNotBecomeAuthenticationFailures (0 ms)
+[ RUN      ] SyncHttp.FirstTransportOrServerFailureStopsTheWholeRun
+[       OK ] SyncHttp.FirstTransportOrServerFailureStopsTheWholeRun (0 ms)
+[ RUN      ] SyncHttp.FailureWhileFinishingBodyAlsoStopsFurtherRequests
+[       OK ] SyncHttp.FailureWhileFinishingBodyAlsoStopsFurtherRequests (0 ms)
+[ RUN      ] SyncHttp.MemoryFailureAfterHandshakeIsLocalAndStopsTheRun
+[       OK ] SyncHttp.MemoryFailureAfterHandshakeIsLocalAndStopsTheRun (0 ms)
+[ RUN      ] SyncHttp.ResourceEvidenceCannotLeakIntoTheNextRun
+[       OK ] SyncHttp.ResourceEvidenceCannotLeakIntoTheNextRun (0 ms)
+[----------] 6 tests from SyncHttp (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 28 tests from 3 test suites ran. (0 ms total)
+[  PASSED  ] 28 tests.

@@ -1,0 +1,55 @@
+Running main() from <repo>/build/host/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 23 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 23 tests from Catalog
+[ RUN      ] Catalog.NormalizesManifestWithoutInventingIdentity
+[       OK ] Catalog.NormalizesManifestWithoutInventingIdentity (0 ms)
+[ RUN      ] Catalog.RejectsMalformedAndOversized
+[       OK ] Catalog.RejectsMalformedAndOversized (0 ms)
+[ RUN      ] Catalog.EveryTruncatedPrefixFails
+[       OK ] Catalog.EveryTruncatedPrefixFails (0 ms)
+[ RUN      ] Catalog.PermissionLossAtOpenAndAtEnd
+[       OK ] Catalog.PermissionLossAtOpenAndAtEnd (0 ms)
+[ RUN      ] Catalog.RestartIsExplicitAndNeverEmptySuccess
+[       OK ] Catalog.RestartIsExplicitAndNeverEmptySuccess (0 ms)
+[ RUN      ] Catalog.BoundedTenThousandIngestAndRestart
+[       OK ] Catalog.BoundedTenThousandIngestAndRestart (19 ms)
+[ RUN      ] Catalog.FailedLaterPageRetainsPublishedGeneration
+[       OK ] Catalog.FailedLaterPageRetainsPublishedGeneration (1 ms)
+[ RUN      ] Catalog.RejectsNonadvancingRowsAndBounds
+[       OK ] Catalog.RejectsNonadvancingRowsAndBounds (0 ms)
+[ RUN      ] Catalog.QueryEscapesAndCancelClosesExactlyOnce
+[       OK ] Catalog.QueryEscapesAndCancelClosesExactlyOnce (0 ms)
+[ RUN      ] Catalog.RejectsReadFailureAndInvalidUtf8
+[       OK ] Catalog.RejectsReadFailureAndInvalidUtf8 (0 ms)
+[ RUN      ] Catalog.NormalizesMetadataAndCompleteness
+[       OK ] Catalog.NormalizesMetadataAndCompleteness (0 ms)
+[ RUN      ] Catalog.RejectsRowAndPageCapacityWithoutPublishingEnd
+[       OK ] Catalog.RejectsRowAndPageCapacityWithoutPublishingEnd (0 ms)
+[ RUN      ] Catalog.RejectsBooksBeyondTheBoundedDiskRecordLimit
+[       OK ] Catalog.RejectsBooksBeyondTheBoundedDiskRecordLimit (7 ms)
+[ RUN      ] Catalog.DisplayTruncationPreservesUtf8
+[       OK ] Catalog.DisplayTruncationPreservesUtf8 (0 ms)
+[ RUN      ] Catalog.PreservesRenditionAndNullableTransferEvidence
+[       OK ] Catalog.PreservesRenditionAndNullableTransferEvidence (0 ms)
+[ RUN      ] Catalog.UnresolvedBindingCancelsAndPreservesIndex
+[       OK ] Catalog.UnresolvedBindingCancelsAndPreservesIndex (0 ms)
+[ RUN      ] Catalog.BoundsTotalResponseEvenForWhitespace
+[       OK ] Catalog.BoundsTotalResponseEvenForWhitespace (4 ms)
+[ RUN      ] Catalog.MetadataPagesPreserveServerOrderAndRejectChangedTotals
+[       OK ] Catalog.MetadataPagesPreserveServerOrderAndRejectChangedTotals (0 ms)
+[ RUN      ] Catalog.TenThousandCursorHasNoCppHeapAllocations
+[       OK ] Catalog.TenThousandCursorHasNoCppHeapAllocations (3 ms)
+[ RUN      ] Catalog.PreservesFullLengthDigestHintWithoutAssertingRevision
+[       OK ] Catalog.PreservesFullLengthDigestHintWithoutAssertingRevision (0 ms)
+[ RUN      ] Catalog.PercentageNumbersAreBoundedAndHandleExponents
+[       OK ] Catalog.PercentageNumbersAreBoundedAndHandleExponents (0 ms)
+[ RUN      ] Catalog.LiveSummaryRequiresCompleteBoundedCountsAndMatchingEnumeration
+[       OK ] Catalog.LiveSummaryRequiresCompleteBoundedCountsAndMatchingEnumeration (0 ms)
+[ RUN      ] Catalog.MissingNullAndEmptyTitlesRemainUnidentifiedInsteadOfUsingAnAlias
+[       OK ] Catalog.MissingNullAndEmptyTitlesRemainUnidentifiedInsteadOfUsingAnAlias (0 ms)
+[----------] 23 tests from Catalog (37 ms total)
+
+[----------] Global test environment tear-down
+[==========] 23 tests from 1 test suite ran. (37 ms total)
+[  PASSED  ] 23 tests.

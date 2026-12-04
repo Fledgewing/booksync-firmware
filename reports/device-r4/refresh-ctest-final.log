@@ -1,0 +1,23 @@
+Test project <repo>/build/host
+    Start 3241: BookSyncRefreshSdModel
+1/9 Test #3241: BookSyncRefreshSdModel ...................   Passed   14.80 sec
+    Start 3242: BookSyncRefreshReservation
+2/9 Test #3242: BookSyncRefreshReservation ...............   Passed    0.02 sec
+    Start 3243: BookSyncRefreshAdmissionPause
+3/9 Test #3243: BookSyncRefreshAdmissionPause ............   Passed    0.26 sec
+    Start 3244: BookSyncRefreshResume
+4/9 Test #3244: BookSyncRefreshResume ....................   Passed   15.02 sec
+    Start 3245: BookSyncRefreshCappedPause
+5/9 Test #3245: BookSyncRefreshCappedPause ...............   Passed    3.28 sec
+    Start 3246: BookSyncRefreshIntegration_preparation
+6/9 Test #3246: BookSyncRefreshIntegration_preparation ...   Passed    0.03 sec
+    Start 3247: BookSyncRefreshIntegration_progress
+7/9 Test #3247: BookSyncRefreshIntegration_progress ......   Passed    0.03 sec
+    Start 3248: BookSyncRefreshIntegration_quarantine
+8/9 Test #3248: BookSyncRefreshIntegration_quarantine ....   Passed    0.03 sec
+    Start 3249: BookSyncRefreshRejectedStage
+9/9 Test #3249: BookSyncRefreshRejectedStage .............   Passed    3.31 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Total Test time (real) =  36.94 sec

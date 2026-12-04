@@ -1,0 +1,26 @@
+[
+  {
+    "profile": "x4-pro",
+    "commit": "7b67b3800408add6e41b4b063309dcf0daad1355",
+    "bytes": 6370832,
+    "reserve": 182768,
+    "static_ram": 163800,
+    "sha256": "da5eb36631e7bae4716b00d763fbc5864cad7f65d24768c16669b4db724562fc"
+  },
+  {
+    "profile": "x4-classic",
+    "commit": "7b67b3800408add6e41b4b063309dcf0daad1355",
+    "bytes": 6228000,
+    "reserve": 325600,
+    "static_ram": 160104,
+    "sha256": "91c28e54eb6d84288218707ad5949bc96f78ab7d0f2328858190cd3de453f474"
+  },
+  {
+    "profile": "default",
+    "commit": "7b67b3800408add6e41b4b063309dcf0daad1355",
+    "bytes": 6363696,
+    "reserve": 189904,
+    "static_ram": 100300,
+    "sha256": "535585b018b5213f698a84d00085e54901ab699f16decf748a51fe8947d3f5cd"
+  }
+]

@@ -1,0 +1,28 @@
+{
+  "implementation": "7b67b3800408add6e41b4b063309dcf0daad1355",
+  "baseline": "0d9b3992a9eb4bbf9d478e99119fe29a79db013b",
+  "source": "401989b372d214a5849607f11946c54b80e8c4e5",
+  "hostCases": 235,
+  "refreshChecks": 9,
+  "nativeProfiles": [
+    "x4-pro-simulator",
+    "simulator-X3"
+  ],
+  "nativeWarmProcessExits": [
+    75,
+    0
+  ],
+  "serverBoundary": "PASS",
+  "uiBoundaryExistingFailures": [
+    "src/booksync/ui/Catalog.cpp: private product symbol candidate",
+    "src/booksync/ui/Catalog.cpp: private product symbol item",
+    "src/booksync/ui/Catalog.h: private product symbol item",
+    "src/booksync/ui/Series.cpp: private product symbol item",
+    "src/booksync/ui/settings/HomeSettingsMenu.h: private product symbol Reminders",
+    "src/booksync/ui/settings/HomeSettingsMenu.h: private product symbol SavedChanges",
+    "src/booksync/ui/settings/HomeSettingsMenu.h: private product symbol item",
+    "src/booksync/ui/settings/HomeSettingsMenu.h: private/unapproved include I18nKeys.h"
+  ],
+  "physicalDeviceAccess": false,
+  "downloadedToolchainsOrPackages": false
+}
