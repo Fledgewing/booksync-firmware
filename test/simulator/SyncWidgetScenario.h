@@ -89,7 +89,8 @@ class Fixture final : public Library {
         TimeCardState::Unsupported, TimeCardState::Ready, TimeCardState::Unavailable, TimeCardState::Ready,
         TimeCardState::Ready,       TimeCardState::Ready, TimeCardState::Ready};
     const ClockStatus clock{ClockEvidence::Synchronized, 1795789920, 0, {2026, 11, 27, 5, 14, 32, 0}};
-    const TimeProjection options{states[sceneIndex], sceneIndex == 7 ? 2u : 0u, true, sceneIndex == 7};
+    const TimeProjection options{sceneIndex == 1 && std::getenv("BOOKSYNC_TUNNEL_WIDGET")
+                                     ? TimeCardState::Ready : states[sceneIndex], sceneIndex == 7 ? 2u : 0u, true, sceneIndex == 7};
     SyncInput input;
     input.account.available = input.account.signedIn = input.account.syncSupported = input.account.syncReady = true;
     input.account.selectedService = 1;
@@ -108,6 +109,10 @@ class Fixture final : public Library {
     if (sceneIndex == 10) input.issue = SyncIssue::ServerBusy;
     account = input.account;
     projectSyncWidget(input, options, sync);
+    if (sceneIndex == 1 && std::getenv("BOOKSYNC_TUNNEL_WIDGET")) {
+      if (sync.issue != SyncIssue::ConnectingTunnel || sync.canSync) std::_Exit(12);
+      LOG_INF("BST", "BookSync tunnel widget projection PASS");
+    }
     if (sceneIndex == 5) ++sync.status.bytes;
     batches = reads = syncReads = commands = 0;
   }

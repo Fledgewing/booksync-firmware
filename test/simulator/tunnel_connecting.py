@@ -9,9 +9,10 @@ started=time.time()
 with tempfile.TemporaryDirectory(prefix='tunnel-status-') as d:
  env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',SDL_RENDER_DRIVER='software',
           BOOKSYNC_CI_POST_SETUP='1',BOOKSYNC_CATALOG_CAPTURES=str(out),BOOKSYNC_SYNC_FAILURE='connecting',
+          BOOKSYNC_KIT_GEOMETRY=str(out/'kit-geometry.txt'),
           CROSSPOINT_SIM_SD=str(Path(d)/'fs_'))
  run=subprocess.run([str(program)],cwd=d,env=env,capture_output=True,text=True,timeout=90)
- (out/'runner.log').write_text(run.stdout+run.stderr)
+ (out/'native.log').write_text(run.stdout+run.stderr)
  assert run.returncode==0 and 'BookSync tunnel status PASS' in run.stdout+run.stderr
  geometry=json.loads((out/'library.geometry.json').read_text())
  labels=[t['label'] for t in geometry['texts']]
@@ -25,16 +26,18 @@ if profile!='simulator-X3':
   env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',BOOKSYNC_CI_POST_SETUP='1',
            BOOKSYNC_SYNC_WIDGET_CAPTURES=str(widget),BOOKSYNC_TUNNEL_WIDGET='1',CROSSPOINT_SIM_SD=str(Path(d)/'fs_'))
   run=subprocess.run([str(program)],cwd=d,env=env,capture_output=True,text=True,timeout=120)
-  (widget/'runner.log').write_text(run.stdout+run.stderr)
+  (widget/'native.log').write_text(run.stdout+run.stderr)
   assert run.returncode==0 and 'BookSync Sync widget PASS' in run.stdout+run.stderr
+  assert 'BookSync tunnel widget projection PASS' in run.stdout+run.stderr
   assert (widget/'empty.pgm').stat().st_size>1000
 memory=out/'copy-memory';memory.mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(prefix='copy-memory-') as d:
  env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',SDL_RENDER_DRIVER='software',
           BOOKSYNC_CI_POST_SETUP='1',BOOKSYNC_CATALOG_CAPTURES=str(memory),BOOKSYNC_COPY_MEMORY='1',
+          BOOKSYNC_KIT_GEOMETRY=str(memory/'kit-geometry.txt'),
           CROSSPOINT_SIM_SD=str(Path(d)/'fs_'))
  run=subprocess.run([str(program)],cwd=d,env=env,capture_output=True,text=True,timeout=180)
- (memory/'runner.log').write_text(run.stdout+run.stderr)
+ (memory/'native.log').write_text(run.stdout+run.stderr)
  assert run.returncode==0 and 'BookSync F36a PASS' in run.stdout+run.stderr
  labels=[t['label'] for t in json.loads((memory/'download-failed.geometry.json').read_text())['texts']]
  text=' '.join(labels)
