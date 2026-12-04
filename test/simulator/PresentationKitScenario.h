@@ -157,6 +157,14 @@ inline bool tick() {
       if (value / 0.385508f < 0.8f) std::_Exit(74);
     }
   }
+  for (bool surface : {false, true}) {
+    auto choiceFrame = f;
+    choiceFrame.surface = surface;
+    weightFrame();
+    renderer.clearScreen();
+    // Measure and paint the same caption face, including reinforced ink.
+    kit::choicePill(renderer, choiceFrame, weightBox, "EPUB", "1.2 MB");
+  }
   weightFrame();
   renderer.clearScreen();
   kit::pill(renderer, f, weightBox, "Filter");

@@ -42,3 +42,19 @@ with a main-size Lists card and Continue card. Check the complete right-aligned
 books caption in known/stale states. On Classic focus Continue and verify that
 its outer ring remains visible with a white gap below the header, then focus
 Resume and check its separate outline. No EPUB cache reset is required.
+
+## Failure exposed after the collection group
+
+The complete local runner then reached Series surfaces and rejected the Files
+scene: “1.2 MB” and “1.6 MB” were outside their choice-value clips. The shared
+`choicePill()` measured `font(Type::Caption)` but `text()` rendered
+`roleFont(Type::Caption, f)`, which selects a different surface face. The
+reinforced “1.2 MB” run measured 38 pixels against its 37-pixel clip. Use the
+resolved role font for both measurement and drawing, keeping the one-pixel ink
+reserve. No geometry guard changes are needed. The component probe now renders
+ordinary and surface choices; restoring the old measurement makes its existing
+containment assertion fail. The fixed probe and all 31 Series scenes pass.
+
+Combined r13 avoids this old choice-painter path through PR 117's compact Series
+rows (`b09a203e013e5b43c70ce8b7448a065984f6fb0a`). This shared typography fix
+belongs in PR 130 and does not import the unrelated Series redesign.

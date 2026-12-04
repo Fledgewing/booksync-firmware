@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- Keep Series file-size values inside choice controls by measuring the same caption font used to draw them.
+
 - Keep native Lists captions at their approved right edge and verify complete caption ink and Classic Home header clearance against the native font and focus geometry.
 
 - Recover firmware update headroom by storing native Inter UI glyph metrics losslessly, preserving every glyph and rendered pixel.
