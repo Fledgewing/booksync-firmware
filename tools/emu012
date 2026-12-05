@@ -323,35 +323,6 @@ def checked_reboot(state, monitor):
 r.rom_reboot_hang = checked_reboot
 
 
-def resume_owned_group(process):
-    """Resume only an OS-stopped process group created by this Session."""
-    import signal
-
-    if (
-        process is None
-        or process.poll() is not None
-        or os.getpgid(process.pid) != process.pid
-    ):
-        return False
-    status = subprocess.run(
-        ["ps", "-axo", "pgid=,stat="],
-        capture_output=True,
-        text=True,
-        timeout=2,
-        check=False,
-    )
-    stopped = any(
-        len(parts := line.split()) == 2
-        and parts[0] == str(process.pid)
-        and parts[1].startswith("T")
-        for line in status.stdout.splitlines()
-    )
-    if status.returncode or not stopped or process.poll() is not None:
-        return False
-    os.killpg(process.pid, signal.SIGCONT)
-    return True
-
-
 class Session(r.Session):
     def __init__(self, args, directory):
         super().__init__(args, directory)
@@ -365,29 +336,8 @@ class Session(r.Session):
         finally:
             if SUPERVISOR is not None:
                 SUPERVISOR.unregister(self.process)
-            if hasattr(self, "host_guard_stop"):
-                self.host_guard_stop.set()
-                self.host_guard.join(timeout=3)
 
     def start(self):
-        import threading
-
-        self.host_resumes = []
-        self.host_guard_errors = 0
-        self.host_guard_stop = threading.Event()
-        started = time.monotonic()
-
-        def guard():
-            while not self.host_guard_stop.wait(0.5):
-                try:
-                    if resume_owned_group(self.process):
-                        self.host_resumes.append(round(time.monotonic() - started, 3))
-                        print("[EMU-HOST] resumed-owned-process-group", flush=True)
-                except (OSError, subprocess.SubprocessError):
-                    self.host_guard_errors += 1
-
-        self.host_guard = threading.Thread(target=guard, daemon=True)
-        self.host_guard.start()
         tracing = getattr(self.args, "trace", False)
         if tracing:
             self.env["EINK_QEMU_PLUGINS"] = str(
@@ -577,9 +527,9 @@ def drive(args, binary, scenario, steps, monitor=False):
         # uses 0.11 logs and is superseded only by explicit OCR below.
         result = r.telemetry(args, session, "boot", output)
         result["elapsedHostSeconds"] = round(time.monotonic() - started, 3)
-        result["hostProcessResumes"] = getattr(session, "host_resumes", [])
-        result["hostGuardErrors"] = getattr(session, "host_guard_errors", 0)
-        result["externalHostResumes"] = SUPERVISOR.records_since(started) if SUPERVISOR is not None else []
+        result["identityInterruptions"] = SUPERVISOR.records_since(started) if SUPERVISOR is not None else []
+        if result["identityInterruptions"]:
+            result["reasons"].append("shared-identity-interference")
         result["adapterError"] = error
         result["firmwareSHA256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
         result["runnerSHA256"] = hashlib.sha256(RUNNER.read_bytes()).hexdigest()
@@ -1200,6 +1150,8 @@ def run_all(ns, output, states):
                 lease_path.parent.mkdir(parents=True, exist_ok=True)
                 identity_lease = lease_path.open("a")
                 fcntl.flock(identity_lease.fileno(), fcntl.LOCK_EX)
+                if SUPERVISOR is not None:
+                    SUPERVISOR.wait_available()
             capture = scenario == "screens" or scenario.startswith("settings-")
             if scenario in ("upgrade", "full-refresh"):
                 if device == "x4pro":
@@ -1478,6 +1430,8 @@ def run_all(ns, output, states):
             ),
             flush=True,
         )
+        if result.get("identityInterruptions"):
+            break  # Retain this invalidated attempt; require a fresh exclusive run.
     summary = {
         "ok": all(x["ok"] for x in results),
         "device": device,
@@ -1528,7 +1482,7 @@ def main():
         global SUPERVISOR
         host = r.module(ROOT / "tools/emu012_host.py", "emu012_host_supervision")
         try:
-            with host.Supervisor(output / "host-supervision.jsonl") as SUPERVISOR:
+            with host.Supervisor(output / "identity-isolation.jsonl") as SUPERVISOR:
                 code = run_all(ns, output, states)
         finally:
             SUPERVISOR = None

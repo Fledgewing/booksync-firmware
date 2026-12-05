@@ -1,9 +1,9 @@
-"""Lease-bound supervision of this adapter and its isolated emulator groups."""
+"""Observe and respect the existing copied-identity isolation controller."""
 
 import json
 import os
+import re
 import select
-import signal
 import subprocess
 import tempfile
 import time
@@ -24,35 +24,45 @@ def processes():
     return rows
 
 
+def active_isolations(folder=Path("/tmp")):
+    """Read only known controller receipts; stale files cannot block."""
+    active = []
+    for path in folder.glob("booksync-r11-isolation-v2-*.json"):
+        match = re.fullmatch(r"booksync-r11-isolation-v2-(\d+)\.json", path.name)
+        if not match:
+            continue
+        pid = int(match[1])
+        result = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "args="],
+            capture_output=True, text=True, check=False, timeout=2,
+        )
+        if result.returncode or "booksync-r11-isolated-gate" not in result.stdout:
+            continue
+        try:
+            paused = json.loads(path.read_text())
+            ids = {int(row[0]) for row in paused if isinstance(row, list) and len(row) == 2}
+            active.append((pid, ids))
+        except (OSError, ValueError, TypeError):
+            continue
+    return active
+
+
 def watch(owner, lease, acknowledgement, registry, log):
-    # The inherited lease, not a reusable PID, bounds this supervisor's lifetime.
-    # It contains no input or credentials; EOF means the adapter has exited.
+    # Observation only. Never counteract another test's intentional isolation.
+    observed = set()
     try:
         while True:
             if select.select([lease], [], [], 0.25)[0] and not os.read(lease, 1):
                 break
             try:
-                rows = processes()
-                resumes = []
-                if owner in rows and rows[owner][2].startswith("T"):
-                    os.kill(owner, signal.SIGCONT)  # Only the adapter PID, never its terminal group.
-                    resumes.append(("adapter", owner))
-                groups = json.loads(registry.read_text())
-                for group in groups:
-                    leader = rows.get(group)
-                    # Isolated child leader must still belong to this live owner.
-                    if not leader or leader[:2] != (owner, group):
-                        continue
-                    if any(row[1] == group and row[2].startswith("T") for row in rows.values()):
-                        os.killpg(group, signal.SIGCONT)
-                        resumes.append(("emulator-group", group))
-                if resumes:
-                    with log.open("a") as stream:
-                        for role, pid in resumes:
-                            stream.write(json.dumps({"role": role, "pid": pid, "hostMonotonic": time.monotonic()}) + "\n")
+                ours = {owner, *json.loads(registry.read_text())}
+                for controller, paused in active_isolations():
+                    key = (controller, tuple(sorted(ours & paused)))
+                    if key not in observed and ours & paused:
+                        with log.open("a") as stream:
+                            stream.write(json.dumps({"controller": controller, "hostMonotonic": time.monotonic()}) + "\n")
+                        observed.add(key)
             except (OSError, ValueError, subprocess.SubprocessError):
-                # A disappearing process/atomic registry replacement is retried;
-                # no arbitrary exception text or process arguments are retained.
                 continue
     finally:
         os.close(lease)
@@ -61,14 +71,26 @@ def watch(owner, lease, acknowledgement, registry, log):
 
 
 class Supervisor:
+    """Independent receipt observer, with no process-resumption capability."""
+
     def __init__(self, log):
         self.log = Path(log)
         self.log.parent.mkdir(parents=True, exist_ok=True)
-        self.directory = tempfile.TemporaryDirectory(prefix="emu012-host-")
+        self.directory = tempfile.TemporaryDirectory(prefix="emu012-isolation-")
         self.registry = Path(self.directory.name) / "groups.json"
         self.groups = set()
         self.registry.write_text("[]\n")
         self.owner = os.getpid()
+
+    def wait_available(self):
+        announced = False
+        while active_isolations():
+            if not announced:
+                print("[EMU-ISOLATION] waiting for existing signed-identity gate", flush=True)
+                announced = True
+            time.sleep(1)
+        if announced:
+            print("[EMU-ISOLATION] existing gate released", flush=True)
 
     def __enter__(self):
         read_lease, self.write_lease = os.pipe()
@@ -78,11 +100,8 @@ class Supervisor:
             os.close(self.write_lease)
             os.close(self.read_ack)
             os.setsid()
-            second = os.fork()
-            if second:
+            if os.fork():
                 os._exit(0)
-            # The independent watcher must not hold a tool's pipes or copied
-            # reader images open. launchd/init reaps it after lease EOF.
             low = 0
             for keep in sorted((read_lease, write_ack)):
                 os.closerange(low, keep)
@@ -121,18 +140,16 @@ class Supervisor:
         if not self.log.exists():
             return []
         return [
-            {"role": row["role"], "hostSeconds": round(row["hostMonotonic"] - started, 3)}
+            {"controller": row["controller"], "hostSeconds": round(row["hostMonotonic"] - started, 3)}
             for line in self.log.read_text().splitlines()
             if (row := json.loads(line))["hostMonotonic"] >= started
         ]
 
     def __exit__(self, *unused):
         os.close(self.write_lease)
-        # An acknowledgement proves the independent child closed its lease and
-        # stopped; it cannot survive as an unattended state writer.
         if not select.select([self.read_ack], [], [], 5)[0]:
-            raise RuntimeError("host supervisor shutdown acknowledgement absent")
+            raise RuntimeError("isolation observer shutdown acknowledgement absent")
         if os.read(self.read_ack, 32) != b"stopped":
-            raise RuntimeError("host supervisor shutdown incomplete")
+            raise RuntimeError("isolation observer shutdown incomplete")
         os.close(self.read_ack)
         self.directory.cleanup()

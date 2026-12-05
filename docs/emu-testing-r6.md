@@ -1,5 +1,13 @@
 # 0.12 r6 emulator fix round
 
+Current qualification remains pending an exclusive signed-identity gate. The
+later investigation identified the 0.11 isolation controller as the source of
+OS pauses and confirmed another active copy had the same WireGuard identity.
+The forced-resumption guards described in the historical sections below have
+been removed. Those overlapping network runs are not valid firmware
+qualification; their failed results and attribution receipts remain retained.
+
+
 ## Missing first-publication authorities
 
 `FilePublish::validateCurrent` attempted to open an absent current file and logged
@@ -716,3 +724,37 @@ remain unchanged.
 Regression now explicitly delays 31 host seconds with the guest still in its
 initial second and requires wake; a real 31-guest-second sleep stays rejected.
 All 21 adapter tests pass. This is a setup fix, not a firmware success claim.
+
+## Confirmed shared-node interference; cooperative isolation
+
+Another active 0.11 copied-state emulator had the same retained WireGuard public
+key as the signed-in snapshot. The comparison read only the two NVS blobs in
+memory and emitted a boolean; no key, identity value or digest was printed or
+saved. The controller `/tmp/booksync-r11-isolated-gate-v7.py` explicitly matches
+retained identities and SIGSTOPs competing emulators and their controllers. Its
+live isolation receipt positively includes our failed adapter PID. Evidence:
+`20261205-091451-11241/x4pro/upgrade/isolation-attribution.json`.
+
+This explains the formerly unattributed OS stops. Resuming those processes was
+the wrong response and permitted simultaneous use of one node identity, which
+invalidates the network gate. The latest overlapping upgrade ended at metadata
+1,800/10,020 (36%): 35,880 / 29,684 B, 1,297.829 host seconds, no job restart,
+retained sign-in and Wi-Fi imported. Four unmatched-handshake responses and
+unknown receiver packets preceded TCP setup failure. These observations are
+retained, but cannot distinguish a firmware key-rollover defect from the now
+confirmed competing identity. No additional TCP change was committed: the
+initially considered MicroLink TCP API is not the active HTTP transport path.
+
+All forced-resumption code is removed. Before signed-state work the adapter
+waits for the verified live 0.11 isolation controller to release its receipt; it
+does not edit, signal or reconfigure that worker. The independent helper is now
+observation-only: it records any controller receipt naming this adapter or its
+registered group and makes the scenario fail `shared-identity-interference`.
+Affected scenarios require a fresh copy; firmware failures are not retried or
+allowlisted. Existing per-identity locks still serialize 0.12 jobs. A common
+lease across runners is the generalization needed.
+
+Regressions cover waiting/release, live versus stale receipts, interruption
+recording without any signaling, non-child rejection, and acknowledged observer
+shutdown. Three isolation tests and 19 adapter tests pass. An exclusive gate is
+now required before declaring the current firmware passes.

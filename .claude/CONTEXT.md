@@ -82,4 +82,4 @@ Refer to https://freeink.org/llms.txt for guidance.
 ## BookSync emulator gate
 
 - X3's current HAL panel is 792×528: its single 1-bit framebuffer is 52,272 bytes. Use runtime dimensions when budgeting or restoring it.
-- This host can OS-suspend an emulator child or the adapter itself. Use the lease-bound supervisor and retain resume receipts; guest sleep is a different state. Initial Pro USB wake uses guest time so host suspension cannot expire its setup window.
+- Copies of the signed snapshot share one network identity. Serialize across runner versions and respect the existing isolation controller; never SIGCONT its deliberate pauses. Retain interruption receipts and rerun from a fresh copy. Initial Pro USB wake uses guest time so host suspension cannot expire setup.

@@ -166,10 +166,10 @@ must continue to avoid physical devices and serial ports.
 
 ## Runner generalizations needed
 
-- Detect and record host OS suspension independently of RTC sleep. The local
-  adapter resumes only the isolated process group it created, from its parent;
-  it checks every member of that owned process group, records every resume, and leaves guest clocks and progress limits intact.
-
+- Coordinate by copied network identity across runner versions. The local
+  adapter waits for the existing 0.11 isolation controller before signed-state
+  work. It observes interruption receipts independently and rejects an affected
+  run. It never resumes a process deliberately paused by another identity gate.
 
 - Initial Pro USB wake must observe the modeled RTC sleep flag instead of
   waiting on a guest clock that can already be suspended. The local adapter
@@ -200,9 +200,12 @@ See [the fix-round evidence](emu-testing-r6.md) for firmware causes, regressions
 and the current candidate verdict. [The first-round findings](emu-testing-findings.md)
 remain historical evidence.
 
-The `all` command also uses an independent, lease-bound host supervisor because
-the observed host can suspend the adapter itself. It resumes only this adapter
-and its registered isolated emulator groups; every action is recorded in
-`host-supervision.jsonl` and scenario `externalHostResumes`. The supervisor exits
-on lease EOF and acknowledges normal shutdown. This is host process management,
-not a guest wake/reset, network retry, clock-mode change or weakened gate.
+The `all` command respects active `/tmp/booksync-r11-isolation-v2-*.json`
+receipts after verifying their controller is live. Signed-state scenarios wait
+before cloning/booting. A lease-bound independent observer records any later
+interruption in `identity-isolation.jsonl` and scenario `identityInterruptions`;
+that scenario fails with `shared-identity-interference` and must be rerun from a
+fresh copy. The observer never signals another process. Stale receipts do not
+block, and observer shutdown is acknowledged. No guest clock, firmware retry or
+heap threshold changes are involved. A shared cross-runner lease should replace
+this compatibility adapter when both runners can adopt it.

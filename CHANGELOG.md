@@ -6,7 +6,7 @@
 
 - Tailscale renews a silent established tunnel after unanswered data instead of waiting for its keys to expire.
 
-- Emulator automation distinguishes host process suspension from guest sleep and records resumes of its own isolated processes.
+- Emulator gates wait for other tests using the same signed-in identity and reject externally interrupted runs instead of undoing isolation.
 
 - Tailscale path discovery and direct-to-relay roaming preserve valid sessions; only traffic requests initiate new sessions.
 

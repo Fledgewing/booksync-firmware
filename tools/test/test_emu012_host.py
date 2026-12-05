@@ -1,51 +1,66 @@
-"""Real stopped-parent/child recovery and lease-bound supervisor shutdown."""
+"""Cooperative waiting, interruption receipts and acknowledged observer exit."""
 
+import importlib.util
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+MODULE = Path(__file__).resolve().parents[1] / "emu012_host.py"
+spec = importlib.util.spec_from_file_location("emu012_isolation_test", MODULE)
+host = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(host)
 
 
-class HostSupervisorTests(unittest.TestCase):
-    def test_stopped_adapter_and_owned_child_recover_and_supervisor_exits(self):
-        module = Path(__file__).resolve().parents[1] / "emu012_host.py"
-        with tempfile.TemporaryDirectory(prefix="emu012-host-test-") as temporary:
-            log = Path(temporary) / "resumes.jsonl"
+class IsolationTests(unittest.TestCase):
+    def test_waits_for_controller_without_resuming_it(self):
+        with patch.object(host, "active_isolations", side_effect=[[(42, set())], []]), patch.object(host.time, "sleep") as sleep:
+            host.Supervisor.__new__(host.Supervisor).wait_available()
+            sleep.assert_called_once_with(1)
+
+    def test_live_controller_receipt_and_stale_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder / "booksync-r11-isolation-v2-42.json").write_text(json.dumps([[123, "test-start"]]))
+            result = subprocess.CompletedProcess([], 0, "python /tmp/booksync-r11-isolated-gate-v7.py", "")
+            with patch.object(host.subprocess, "run", return_value=result):
+                self.assertEqual(host.active_isolations(folder), [(42, {123})])
+                result.stdout = "unrelated process"
+                self.assertEqual(host.active_isolations(folder), [])
+
+    def test_observer_records_only_and_acknowledges_shutdown(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            log = Path(temporary) / "receipts.jsonl"
             program = f"""
-import os,signal,subprocess,sys,time,runpy
+import os,runpy,subprocess,sys,time
 from pathlib import Path
 from types import SimpleNamespace
-api=runpy.run_path({str(module)!r})
-with api['Supervisor'](Path({str(log)!r})) as supervisor:
+api=runpy.run_path({str(MODULE)!r})
+owner=os.getpid()
+api['watch'].__globals__['active_isolations']=lambda:[(42,{{owner}})]
+def forbidden(*args):raise AssertionError('observer must not signal processes')
+os.kill=os.killpg=forbidden
+with api['Supervisor'](Path({str(log)!r})) as observer:
     try:
-        supervisor.register(SimpleNamespace(pid=os.getpid(),poll=lambda:None))
+        observer.register(SimpleNamespace(pid=owner,poll=lambda:None))
         raise AssertionError('non-child ownership accepted')
-    except ValueError:
-        pass
-    child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(10)'],start_new_session=True)
-    try:
-        supervisor.register(child)
-        os.kill(child.pid,signal.SIGSTOP)
-        os.kill(os.getpid(),signal.SIGSTOP)
-        time.sleep(0.6)
-        assert not api['processes']()[child.pid][2].startswith('T')
-    finally:
-        os.killpg(child.pid,signal.SIGCONT)
-        os.killpg(child.pid,signal.SIGTERM)
-        child.wait(timeout=3)
-        supervisor.unregister(child)
+    except ValueError:pass
+    child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(1)'],start_new_session=True)
+    observer.register(child)
+    time.sleep(0.6)
+    child.wait(timeout=3)
+    observer.unregister(child)
 print('shutdown acknowledged')
 """
-            result = subprocess.run(
-                [sys.executable, "-c", program], capture_output=True, text=True,
-                start_new_session=True, timeout=15, check=True,
-            )
+            result = subprocess.run([sys.executable, "-c", program], capture_output=True, text=True, start_new_session=True, timeout=10, check=True)
             self.assertEqual(result.stdout.strip(), "shutdown acknowledged")
             records = [json.loads(line) for line in log.read_text().splitlines()]
-            self.assertEqual({row["role"] for row in records}, {"adapter", "emulator-group"})
-            self.assertTrue(all(set(row) == {"role", "pid", "hostMonotonic"} for row in records))
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0]["controller"], 42)
+            self.assertEqual(set(records[0]), {"controller", "hostMonotonic"})
 
 
 if __name__ == "__main__":
