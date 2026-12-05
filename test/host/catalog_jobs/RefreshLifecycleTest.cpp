@@ -575,16 +575,53 @@ TEST(RefreshProgress, OverallAndThreeStepCountersCannotBeMistakenForOnePhaseEta)
   EXPECT_EQ(p.read().step, RefreshStep::Finishing);
   p.catalogSample(1, true, 100, 10020, 11000);
   EXPECT_GT(p.read().done, 10020u);
-  EXPECT_EQ(p.read().total, 40080u);
+  EXPECT_EQ(p.read().total, 50100u);
   EXPECT_GE(p.read().percent, 74);
   p.catalogSample(2, true, 10020, 10020, 20000);
   EXPECT_EQ(p.read().percent, 98);
-  EXPECT_EQ(p.read().done, 40080u);
+  EXPECT_EQ(p.read().done, 50100u);
   EXPECT_EQ(p.read().etaSeconds, 0u);
   p.finishRefresh(10020, 21000);
   EXPECT_EQ(p.read().done, 10020u);
   EXPECT_EQ(p.read().total, 10020u);
   EXPECT_EQ(p.read().percent, 100);
+}
+TEST(RefreshProgress, CompletedLocalRowsBridgeTheCatalogVerificationPasses) {
+  RefreshProgress p;
+  constexpr uint32_t books = 10020;
+  p.catalogSample(1, true, books, books, 1000);
+  uint8_t percent = p.read().percent;
+  for (uint32_t rows = 0; rows <= books; rows += 100) {
+    p.copySample(rows, books, 1000 + rows * 100);
+    const auto value = p.read();
+    EXPECT_EQ(value.step, RefreshStep::Finishing);
+    EXPECT_EQ(value.done, books * 2 + rows);
+    EXPECT_EQ(value.total, books * 5);
+    EXPECT_EQ(value.etaSeconds, 0u);
+    EXPECT_GE(value.percent, percent);
+    EXPECT_TRUE(value.running);
+    percent = value.percent;
+  }
+  p.copySample(books, books, 1100000);
+  EXPECT_EQ(p.read().done, books * 3);
+  EXPECT_EQ(p.read().percent, 85);
+  // Inventory omits its total until the final page. Reuse only a published
+  // earlier-pass count, keeping completed verification work in the counter.
+  p.catalogSample(2, false, 0, 0, 1101000, books);
+  EXPECT_EQ(p.read().done, books * 3);
+  EXPECT_EQ(p.read().percent, 85);
+  EXPECT_EQ(p.read().total, books * 5);
+  p.catalogSample(2, false, 100, 0, 1101500, books);
+  EXPECT_EQ(p.read().done, books * 3 + 100);
+  p.catalogSample(2, true, 0, books, 1102000);
+  EXPECT_EQ(p.read().done, books * 4);
+  EXPECT_EQ(p.read().percent, 88);
+  p.catalogSample(2, true, books, books, 1200000);
+  EXPECT_EQ(p.read().done, books * 5);
+  EXPECT_EQ(p.read().percent, 98);
+  p.finishRefresh(books, 1201000);
+  EXPECT_EQ(p.read().percent, 100);
+  EXPECT_FALSE(p.read().running);
 }
 TEST(RefreshProgress, RealSamplesIdleClockWrapAndResumeNeverRegressPercent) {
   RefreshProgress p;

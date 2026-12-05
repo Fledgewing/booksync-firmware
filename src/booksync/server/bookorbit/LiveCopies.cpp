@@ -14,7 +14,9 @@
 #include "MatchBindings.h"
 #include "SyncScopes.h"
 #include "booksync/services/BookFileAccess.h"
+#include "booksync/services/RefreshProgress.h"
 #include "booksync/storage/ProjectionStore.h"
+#include "booksync/storage/RefreshControl.h"
 #include "booksync/system/NetworkPhase.h"
 namespace booksync::server {
 namespace {
@@ -57,6 +59,15 @@ struct CopyPass final : DownloadTransport {
                                      const SyncWorkRequest& request)
       : adapter(adapter), http(http), login(login), request(request) {}
   bool permitted() const { return request.permitted && request.permitted(); }
+  bool copiedRows(uint32_t rows, uint32_t total) {
+    if (!request.progress) return true;
+    const auto previous = request.progress->read().percent;
+    request.progress->copySample(rows, total, request.millis ? request.millis() : 0);
+    const auto percent = request.progress->read().percent;
+    // Persist only an actual percentage advance, never a record-by-record
+    // recovery-file read/write while walking a large local projection.
+    return percent <= previous || storage::RefreshControl::progress(percent);
+  }
   bool resolve(const DownloadSpec& saved, DownloadTarget& target) override {
     if (!permitted()) return false;
     if (!adapter.startCatalog(request.device)) {
@@ -181,7 +192,11 @@ bool LiveCopies::run(LiveAdapter& adapter, HttpPort& http, const HttpLogin& logi
   }
   // At most one replacement per admitted sync. Remaining discoveries stay in
   // the scoped projection and are reconsidered on the existing next trigger.
-  for (uint32_t i = 0; pass->permitted() && i < projection->index().count(); ++i) {
+  const auto total = projection->index().count();
+  uint32_t i = 0;
+  for (; pass->permitted() && i < total; ++i) {
+    // i counts rows already completed, including rows with no local copy.
+    if (!pass->copiedRows(i, total)) return false;
     const BookKey key{projection->index().provenance(), i};
     if (!projection->read(key, pass->row)) return false;
     pass->local.source = {};
@@ -223,7 +238,7 @@ bool LiveCopies::run(LiveAdapter& adapter, HttpPort& http, const HttpLogin& logi
       return jobs_.result(id, owner_) == DeliveryResult::Ready && jobs_.retireComplete(owner_);
     }
   }
-  return pass->permitted();
+  return pass->permitted() && i == total && pass->copiedRows(i, total);
 }
 bool LiveCopies::recovered(storage::ScopeView scope, const CatalogRow& row, DownloadStatus& out,
                            uint8_t& ordinal) const {

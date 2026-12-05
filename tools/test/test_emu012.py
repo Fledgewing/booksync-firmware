@@ -18,6 +18,31 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_long_host_wait_keeps_sixty_second_guest_stall_deadline(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        class Session:
+            args = SimpleNamespace(timeout=14400)
+            calls = 0
+
+            def command(self, *args):
+                guest = 0 if self.calls == 0 else 61000
+                self.calls += 1
+                return "\n".join(
+                    json.dumps({"step": "hmp", "guest_ms": guest, "output": output})
+                    for output in ("0x1000: 2 2 0 0 0 0 1", "0x1000: 2")
+                )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            session = Session()
+            with patch.object(m, "progress_address", return_value=0x1000):
+                result = m.refresh_monitor(session, Path("unused.bin"), Path(temporary))
+            self.assertFalse(result["complete"])
+            self.assertEqual(result["reason"], "progress-stalled")
+            self.assertEqual(session.calls, 2)
+
     def test_interrupted_old_boot_never_launches_updated_app(self):
         import json
         from types import SimpleNamespace

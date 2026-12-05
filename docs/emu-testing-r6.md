@@ -1,7 +1,8 @@
 # 0.12 r6 emulator fix round
 
-Current qualification remains pending a rebuilt idle-sleep fix and an exclusive
-signed-identity gate. The
+Current qualification remains pending a rebuilt local-copy progress fix and an
+exclusive signed-identity gate. The idle-sleep fix now runs beyond its former
+cutoff; the next failure was an unreported local-copy walk at 83%. The
 later investigation identified the 0.11 isolation controller as the source of
 OS pauses and confirmed another active copy had the same WireGuard identity.
 The forced-resumption guards described in the historical sections below have
@@ -99,6 +100,61 @@ on the rebuilt binary; the failed run is not discarded or allowlisted.
 Human check after the complete gate: set a short idle timeout, start a long
 refresh from Home, leave it untouched, and expect completion before the normal
 idle interval begins. A deliberate Power sleep must still cancel and drain.
+
+## Local-copy verification needs actual row progress
+
+The rebuilt `726f60152429` default binary
+`5ab6d487a07510aea9d8f27f188e02c7487e433d5aac05c546c59bca85fbab84`
+stays awake beyond ten minutes and completes two catalog passes. It then fails
+the optional X3 gate at 83%, with 11,724 B minimum internal heap, 3,956 B largest
+sampled block, 2,359.741 host seconds, zero restarts and no identity interruption.
+Evidence: `20261205-125357-91447/x3/full-refresh/` under the capture root,
+including `firmware.log`, `result.json` and `refresh-monitor.jsonl`. Its
+`home.png` is an initial synthetic capture; no terminal failure image was
+produced. The monitor's last unchanged record is:
+
+```json
+{"guestSeconds":1188.967,"phase":5,"done":20040,"total":40080,"percent":83,"running":1}
+```
+
+The finishing counts describe catalog verification passes, not an index build.
+Between the second and final passes, `LiveCopies::run` scans every published row
+for a possible local replacement. It had no progress callback. Its roughly
+19 KiB cursor/evidence owner overlaps the retained catalog owner on C3; S3 copy
+workspaces use PSRAM. The X3 memory deficit remains separately unresolved:
+21,044 B below the internal-minimum gate and 12,428 B below the sampled-largest
+gate. These values do not establish that the feature cannot fit on X3.
+
+The scan now reports only rows actually completed, including rows without a
+local copy, and never completes unvisited rows after cancellation. Five bounded
+finishing units per book account for the four verification feeds and the local
+walk. Later inventory requests use the already published count until the server
+provides their total, preserving completed work in the counter. Only actual
+percentage advances checkpoint recovery state; there is no per-row recovery I/O
+or timer heartbeat. No owner allocation or seven-word observation layout changes.
+
+Regression: the actual production coordinator test fails before the change
+(83%, done 2/4 after the complete one-row walk), then passes with 85%, done 3/5.
+Cancellation retains only completed work. Eighteen acquisition and 56
+catalog/progress tests pass, including a 10,020-book progress sequence and the
+unknown-total transition. Twenty-one adapter tests pass; a four-hour host wait
+still fails after 61 guest seconds without work. The host ceiling is increased
+to accommodate three large catalog passes; heap and guest-time gates are intact.
+
+The superseded Pro run `20261205-125303-89922/x4pro/` passed the tour and all
+20 stress cycles (80,228/42,996 B tour; 133,212/90,100 B no Wi-Fi;
+65,092/31,732 B connected; 76,028/42,996 B rejected). It also booted 1025,
+imported login and Wi-Fi without input, and reached 4,100 metadata records over
+the retained connection. Lowest observed free/large samples were
+41,628/32,024 B; these are samples, not a completed scenario's watermark result.
+That partial upgrade was explicitly marked superseded and its owned processes
+cleaned up (exit 137), with sanitized firmware log and failed summary retained.
+It cannot qualify the binary. The separate synthetic Pro diagnostic remains
+independent evidence; a fresh complete gate is required for the new fix.
+
+Human check after the gate: leave a large refresh untouched through its local
+copy checks. Completed checks must advance between the catalog passes; cancel
+must stop without claiming unvisited rows. No cache reset is needed.
 
 
 ## Missing first-publication authorities

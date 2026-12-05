@@ -60,7 +60,8 @@ struct LiveSync::CatalogFrame {
     auto& self = *this;
     if (self.request && self.request->progress) {
       self.request->progress->catalogSample(self.pass, self.metadata, cp.rows, cp.total,
-                                            self.request->millis ? self.request->millis() : 0);
+                                            self.request->millis ? self.request->millis() : 0,
+                                            self.store.index().count());
     }
     return self.request && self.request->progress
                ? storage::RefreshControl::progress(self.request->progress->read().percent)

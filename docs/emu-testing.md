@@ -32,6 +32,9 @@ selects one diagnostic scenario and always returns nonzero: it cannot bypass the
 complete gate. `tour` and `signed-probe` are diagnostic commands, not acceptance.
 Use `--timeout SECONDS` to bound a scenario's host wait. Progress still has a
 60-second guest-time deadline; increasing a host timeout never relaxes it.
+The default host ceiling is four hours per scenario: the 10,020-book refresh
+performs three catalog passes and a local-copy walk under sampled emulation.
+Heap floors, guest progress deadlines and terminal-success checks are unchanged.
 
 The adapter lives in this repository. It imports
 `~/booksync-review/wt/emu-loop/tools/emu-loop` without modifying that checkout,

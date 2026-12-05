@@ -7,6 +7,7 @@
 #include "booksync/server/bookorbit/LiveCopies.h"
 #include "booksync/server/bookorbit/SyncScopes.h"
 #include "booksync/services/BookFileAccess.h"
+#include "booksync/services/RefreshProgress.h"
 #include "booksync/storage/ProjectionStore.h"
 #include "booksync/storage/SourceFile.h"
 #include "booksync/system/NetworkPhase.h"
@@ -126,6 +127,34 @@ class LiveAcquisitionTest : public testing::Test {
     return copies.acquire(adapter, http, login, request, selection, observer);
   }
 };
+TEST_F(LiveAcquisitionTest, LocalReplacementWalkReportsCompletedRowsWithoutDownloading) {
+  RefreshProgress progress;
+  progress.catalogSample(1, true, 1, 1, 0);
+  request.progress = &progress;
+  static uint32_t clock = 0;
+  clock = 0;
+  request.millis = []() { return clock += 1000; };
+  ASSERT_TRUE(copies.run(adapter, http, login, request, scope.scopeTokens(), false));
+  EXPECT_EQ(progress.read().step, RefreshStep::Finishing);
+  EXPECT_EQ(progress.read().percent, 85);
+  EXPECT_EQ(progress.read().done, 3u);
+  EXPECT_EQ(progress.read().total, 5u);
+  EXPECT_EQ(progress.read().etaSeconds, 0u);
+  EXPECT_EQ(http.binaries, 0u);
+  EXPECT_EQ(card.handles, 0);
+}
+TEST_F(LiveAcquisitionTest, CancelledReplacementWalkDoesNotReportUnvisitedRows) {
+  RefreshProgress progress;
+  progress.catalogSample(1, true, 1, 1, 0);
+  request.progress = &progress;
+  request.permitted = []() { return false; };
+  EXPECT_FALSE(copies.run(adapter, http, login, request, scope.scopeTokens(), false));
+  EXPECT_EQ(progress.read().percent, 83);
+  EXPECT_EQ(progress.read().done, 2u);
+  EXPECT_EQ(progress.read().total, 5u);
+  EXPECT_EQ(http.binaries, 0u);
+  EXPECT_EQ(card.handles, 0);
+}
 TEST_F(LiveAcquisitionTest, VerifiedFirstCopyLinksAndResolvesOfflineAfterRestart) {
   const auto result = run();
   ASSERT_EQ(result.state, DownloadState::Complete);

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Full refresh reports completed local-copy checks between catalog passes, so large libraries do not appear stalled at 83%.
+
 - Long Library refreshes stay awake through background publication and teardown, then resume the configured idle-sleep timeout.
 
 - Tailscale keeps relay routing until direct discovery proves the return path, and restores the relay when a direct path goes silent.

@@ -1485,7 +1485,7 @@ def main():
     p.add_argument(
         "--x3-baseline", choices=("transferred", "e2e"), default="transferred"
     )
-    p.add_argument("--timeout", type=int, default=7200)
+    p.add_argument("--timeout", type=int, default=14400)
     ns = p.parse_args()
     os.umask(0o077)
     emulator = BASE / "toolchains/eink-qemu"
