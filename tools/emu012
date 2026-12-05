@@ -317,6 +317,32 @@ def checked_reboot(state, monitor):
 r.rom_reboot_hang = checked_reboot
 
 
+def resume_owned_group(process):
+    """Resume only an OS-stopped process group created by this Session."""
+    import signal
+
+    if (
+        process is None
+        or process.poll() is not None
+        or os.getpgid(process.pid) != process.pid
+    ):
+        return False
+    status = subprocess.run(
+        ["ps", "-p", str(process.pid), "-o", "stat="],
+        capture_output=True,
+        text=True,
+        timeout=2,
+    )
+    if (
+        status.returncode
+        or not status.stdout.strip().startswith("T")
+        or process.poll() is not None
+    ):
+        return False
+    os.killpg(process.pid, signal.SIGCONT)
+    return True
+
+
 class Session(r.Session):
     def __init__(self, args, directory):
         super().__init__(args, directory)
@@ -324,7 +350,33 @@ class Session(r.Session):
             p.unlink()
             p.symlink_to(Path(__file__).resolve())
 
+    def stop(self):
+        try:
+            return super().stop()
+        finally:
+            if hasattr(self, "host_guard_stop"):
+                self.host_guard_stop.set()
+                self.host_guard.join(timeout=3)
+
     def start(self):
+        import threading
+
+        self.host_resumes = []
+        self.host_guard_errors = 0
+        self.host_guard_stop = threading.Event()
+        started = time.monotonic()
+
+        def guard():
+            while not self.host_guard_stop.wait(0.5):
+                try:
+                    if resume_owned_group(self.process):
+                        self.host_resumes.append(round(time.monotonic() - started, 3))
+                        print("[EMU-HOST] resumed-owned-process-group", flush=True)
+                except (OSError, subprocess.SubprocessError):
+                    self.host_guard_errors += 1
+
+        self.host_guard = threading.Thread(target=guard, daemon=True)
+        self.host_guard.start()
         tracing = getattr(self.args, "trace", False)
         if tracing:
             self.env["EINK_QEMU_PLUGINS"] = str(
@@ -510,6 +562,8 @@ def drive(args, binary, scenario, steps, monitor=False):
         # uses 0.11 logs and is superseded only by explicit OCR below.
         result = r.telemetry(args, session, "boot", output)
         result["elapsedHostSeconds"] = round(time.monotonic() - started, 3)
+        result["hostProcessResumes"] = getattr(session, "host_resumes", [])
+        result["hostGuardErrors"] = getattr(session, "host_guard_errors", 0)
         result["adapterError"] = error
         result["firmwareSHA256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
         result["runnerSHA256"] = hashlib.sha256(RUNNER.read_bytes()).hexdigest()

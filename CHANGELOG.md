@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Emulator automation distinguishes host process suspension from guest sleep and records resumes of its own isolated processes.
+
 - Tailscale path discovery and direct-to-relay roaming preserve valid sessions; only traffic requests initiate new sessions.
 
 - Emulator Pro setup wakes initial USB sleep without waiting on a stopped guest clock.

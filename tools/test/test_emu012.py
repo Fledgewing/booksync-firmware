@@ -105,6 +105,33 @@ class AdapterTests(unittest.TestCase):
         m.cold_boot_wake(late, monitor, True, 31)
         self.assertEqual(monitor.presses, [False, True, False])
 
+    def test_only_owned_os_stopped_group_is_resumed(self):
+        import os, signal, subprocess, time, sys
+
+        process = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(10)"],
+            start_new_session=True,
+        )
+        try:
+            os.killpg(process.pid, signal.SIGSTOP)
+            for _ in range(20):
+                if m.resume_owned_group(process):
+                    break
+                time.sleep(0.05)
+            else:
+                self.fail("owned stopped process was not resumed")
+            time.sleep(0.05)
+            self.assertFalse(m.resume_owned_group(process))
+            from unittest.mock import patch
+
+            with patch.object(m.os, "getpgid", return_value=process.pid + 1):
+                self.assertFalse(m.resume_owned_group(process))
+        finally:
+            os.killpg(process.pid, signal.SIGCONT)
+            os.killpg(process.pid, signal.SIGTERM)
+            process.wait(timeout=3)
+        self.assertFalse(m.resume_owned_group(process))
+
     def test_import_projection_is_idempotent(self):
         line = "[123] [INF] [BSA] BookOrbit import: imported"
         safe = m.sanitize(line, parser)

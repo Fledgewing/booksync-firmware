@@ -165,6 +165,11 @@ must continue to avoid physical devices and serial ports.
 
 ## Runner generalizations needed
 
+- Detect and record host OS suspension independently of RTC sleep. The local
+  adapter resumes only the isolated process group it created, from its parent;
+  it records every resume and leaves guest clocks and progress limits intact.
+
+
 - Initial Pro USB wake must observe the modeled RTC sleep flag instead of
   waiting on a guest clock that can already be suspended. The local adapter
   issues one initial wake through the existing QMP watchdog, with the same

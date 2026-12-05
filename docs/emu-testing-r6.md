@@ -441,9 +441,11 @@ complete page within the unchanged 60-second progress gate, without re-entry.
 
 ## Initial Pro USB sleep and frozen guest clock
 
-The required all run's old 1025 setup entered modeled USB sleep at 356 ms.
-The external runner waited five guest seconds before Power; the suspended
-guest could not advance that clock. No new-firmware worker was running.
+An old 1025 setup stopped advancing at 356 ms. This was initially attributed
+to USB sleep, but a later observed OS-stopped CLI/shim/QEMU process group means
+that attribution is not established. No new-firmware worker was running.
+The initial RTC sleep/wake handler below is independently verified; it does
+not address an OS-suspended host process group.
 The local adapter now observes the modeled RTC deep-sleep property through
 the existing private QMP watchdog connection. Only the initial POWERON boot
 can receive one fresh Power edge; it retains the existing 1,500 guest-ms hold.
@@ -516,3 +518,23 @@ refresh and cannot rely on a larger timeout as a substitute.
 Human verification after the required gate: move a synthetic peer between a
 working direct route and relay during a large refresh; expect uninterrupted
 session identity/counters, bounded progress and complete publication.
+
+## Host process-group suspension
+
+During `20261205-065349-93846/x4pro/upgrade-old/`, the CLI, Python shim and
+QEMU are all in OS `T` state in their owned process group, while the gate
+parent is running. The stop lasts more than six host minutes. This is
+separate from a guest RTC sleep and can invalidate live Tailscale/TCP timing.
+Evidence: `host-suspension.json` in that scenario directory. The source of the
+host signal is unknown; no other worker or process group was changed. Earlier
+transport timing failures cannot be attributed uniquely to firmware while
+this uncontrolled host condition existed. Verified firmware regressions remain
+valid, but the complete emulator command must run again under supervision.
+
+The adapter now checks its own isolated CLI process group from the parent and
+resumes it if OS-stopped. Every resume is recorded as a numeric host time in
+the scenario result; no guest reset, clock acceleration, transport retry or
+threshold change is performed. Guest sleep still uses the RTC path. Eighteen
+adapter tests pass, including stopping/resuming a real disposable child process
+group, refusing unrelated groups and leaving exited/running processes alone.
+The final report must disclose any recorded host resumes.
