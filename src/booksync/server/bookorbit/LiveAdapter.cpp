@@ -54,7 +54,7 @@ AuthReply LiveAdapter::stage(LoginKind kind, std::string_view origin, std::strin
   // <=3 KiB per present connector, at most ten. Credentials must survive boot
   // restore's erased buffers; stack cannot own them and absent slots cost only a
   // pointer. No allocation per request, catalog row or retry.
-  candidate_ = makeUniqueNoThrow<HttpLogin>();
+  candidate_.init();
   if (!candidate_) {
     LOG_ERR("BSA", "Cannot retain private connector (%u bytes)", unsigned(sizeof(HttpLogin)));
     return {};
@@ -73,7 +73,7 @@ void LiveAdapter::finishAuth(bool accept) {
   if (candidate_ && accept) {
     for (auto& login : logins_) {
       if (!login) {
-        login = std::move(candidate_);
+        login.swap(candidate_);
         break;
       }
     }
@@ -137,7 +137,7 @@ bool LiveAdapter::selectSyncSession(uint32_t owner) {
         // <=5 KiB parser/cursor workspace, too large for the 6 KiB worker stack.
         // Allocate once per worker session, reuse for all pages, release before
         // returning network ownership so reading retains no parser workspace.
-        cursor_ = makeUniqueNoThrow<Cursor>(http_);
+        cursor_.init(http_);
         if (!cursor_) {
           LOG_ERR("BSC", "Cannot allocate catalog cursor (%u bytes)", unsigned(sizeof(Cursor)));
           return false;

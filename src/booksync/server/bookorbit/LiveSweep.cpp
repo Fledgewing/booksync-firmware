@@ -80,7 +80,7 @@ bool LiveSync::backfill() {
     return false;
   }
   for (uint32_t seen = 0; workerPermitted(this) && seen < storage::Index::MaxBooks * 64; ++seen) {
-    const auto next = frame->records.next(frame->entry, journalScratch_.get(), SyncOwner::ScratchBytes);
+    const auto next = frame->records.next(frame->entry, journalScratch_->data(), SyncOwner::ScratchBytes);
     if (next == storage::JournalResult::NotFound) return true;
     if (next != storage::JournalResult::Ok) return false;
     if (frame->entry.document != "native-source") continue;
@@ -97,6 +97,25 @@ bool LiveSync::backfill() {
   return false;
 }
 bool LiveSync::sweep() {
+  // No local book means no progress/state payload to decode. Probe with small
+  // metadata first, then retire it before reserving either large payload.
+  struct Probe {
+    SdIndexSource files;
+    storage::IndexRecord row{};
+    ~Probe() { files.close(); }
+  };
+  {
+    CopyWorkspace<Probe> probe;
+    if (!probe.init() || !probe->files.start()) return false;
+    const auto source = probe->files.source();
+    ScanStep step;
+    do {
+      if (!workerPermitted(this)) return false;
+      step = source.next(source.context, probe->row);
+    } while (step == ScanStep::Skip);
+    if (step == ScanStep::End) return true;
+    if (step != ScanStep::Record) return false;
+  }
   // Two reusable 32/24-KiB payload buffers stay separate to avoid a large
   // contiguous C3 allocation. Lifecycle phase buffers have already retired.
   // Allocate once for the sweep; no per-book client or payload heap.
@@ -109,7 +128,7 @@ bool LiveSync::sweep() {
   if (!frame->files.start()) return false;
   auto& wire = frame->wire;
   memo_.workspace(frame->wireBytes.get(), PhaseHttp::ScratchBytes);
-  SyncOwner owner(*journal_, adapter_, scope_.server.data(), scope_.account.data(), journalScratch_.get(),
+  SyncOwner owner(*journal_, adapter_, scope_.server.data(), scope_.account.data(), journalScratch_->data(),
                   SyncOwner::ScratchBytes);
   if (owner.activate() != SyncResult::Ready) return false;
   struct Work {
@@ -154,7 +173,8 @@ bool LiveSync::sweep() {
         continue;
       }
       if (!receipt.pending()) continue;
-      if (receipt.read(1, f.entry, self.journalScratch_.get(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok ||
+      if (receipt.read(1, f.entry, self.journalScratch_->data(), SyncOwner::ScratchBytes) !=
+              storage::JournalResult::Ok ||
           f.entry.adapter != f.scope.server || f.entry.owner != f.scope.account ||
           !reader::Capture::decodeOpen(f.entry.payload, f.opened) ||
           !LifecycleMatch::decode(f.entry.checkpoint, f.match) || !f.opened.bound ||

@@ -7,6 +7,7 @@
 #include "ReadOnlyCache.h"
 #include "SyncScopes.h"
 #include "booksync/interface/WidgetBuild.h"
+#include "booksync/services/SyncOwner.h"
 #include "booksync/storage/SourceFile.h"
 #include "booksync/storage/SyncCheck.h"
 namespace booksync::server {
@@ -51,11 +52,16 @@ class LiveSync final {
   ReadOnlyCache memo_;
   std::array<char, 65> scopeKey_{}, sourceKey_{};
   std::array<char, 1064> proof_{};
-  std::unique_ptr<char[]> journalScratch_, output_, statusScratch_;
+  // Run-owned non-DMA data: S3 uses PSRAM, C3 uses fallible internal RAM.
+  CopyWorkspace<std::array<char, SyncOwner::ScratchBytes>> journalScratch_, statusScratch_;
+  CopyWorkspace<std::array<char, storage::LifecycleJournal::MaxCheckpoint>> output_;
   storage::PageJournal pages_{"/.booksync/pages"};
   std::unique_ptr<storage::LifecycleJournal> journal_;
   std::unique_ptr<NativeDelivery> delivery_;
   bool select();
+  bool nativeWorkspace();
+  bool deliverNative();
+  bool nativeRecords_ = false;
   bool catalog();
   bool sweep();
   bool backfill();

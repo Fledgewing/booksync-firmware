@@ -40,7 +40,8 @@ bool same(DeliveryTicket a, DeliveryTicket b) { return a.owner == b.owner && a.e
 struct LiveSync::CatalogFrame {
   storage::ProjectionStore store;
   storage::ProjectionStore inventory;
-  CatalogRow row{}, inventoryRow{};
+  CatalogRow row{};
+  CatalogMetadata metadataRow{};
   storage::IndexRecord record{};
   CatalogCheckpoint checkpoint{};
   storage::ProjectionStore* writing = nullptr;
@@ -67,12 +68,15 @@ struct LiveSync::CatalogFrame {
   }
   CatalogFrame(DeliveryTicket ticket, storage::ScopeView scope)
       : store(ticket.owner, ticket.epoch, scope), inventory(ticket.owner, ticket.epoch, scope, "inventory-v1") {}
-  static_assert(sizeof(CatalogRow) * 2 + sizeof(storage::ProjectionStore) * 2 + sizeof(storage::IndexRecord) <=
+  static_assert(sizeof(CatalogRow) + sizeof(CatalogMetadata) + sizeof(storage::ProjectionStore) * 2 +
+                    sizeof(storage::IndexRecord) <=
                 32 * 1024);
   bool files() {
-    if (!inventory.findNumericAlias(row.alias.data(), inventoryRow)) return false;
-    row.files = inventoryRow.files;
-    row.fileCount = inventoryRow.fileCount;
+    // Inventory lookup validates a complete row in the existing decode buffer.
+    // Preserve only metadata, not another 7 KiB of unused file hints.
+    metadataRow = row;
+    if (!inventory.findNumericAlias(metadataRow.alias.data(), row)) return false;
+    static_cast<CatalogMetadata&>(row) = metadataRow;
     return true;
   }
 };
@@ -105,9 +109,9 @@ LiveSync::LiveSync(Account& account, LiveAdapter& adapter, HttpPort& http, const
     : account_(account), adapter_(adapter), http_(http), login_(login), request_(request), publication_(publication) {}
 LiveSync::~LiveSync() {
   storage::RefreshControl::change(0, storage::RefreshControl::Worker | storage::RefreshControl::Decode);
+  http_.release();
   if (tlsReserved_) {
     // Arena outlives SDK control objects and every connection-owned allocation.
-    http_.release();
     releaseSyncTls();
   }
 }
@@ -157,23 +161,37 @@ bool LiveSync::select() {
   memo_.begin(scope_.scopeTokens(), runId);
   if (!queuePaths_.set("/.booksync/queue-", scopeKey_.data(), ".journal")) return false;
   journal_ = makeUniqueNoThrow<storage::LifecycleJournal>(queuePaths_.publicationPaths());
-  journalScratch_ = makeUniqueNoThrow<char[]>(SyncOwner::ScratchBytes);
-  statusScratch_ = makeUniqueNoThrow<char[]>(SyncOwner::ScratchBytes);
-  output_ = makeUniqueNoThrow<char[]>(storage::LifecycleJournal::MaxCheckpoint);
-  if (!journal_ || !journalScratch_ || !statusScratch_ || !output_) {
+  journalScratch_.init();
+  if (!journal_ || !journalScratch_) {
     memoryFailed_ = true;
     LOG_ERR("BSS", "Cannot allocate bounded sync journal owner");
     return false;
   }
   if (journal_->recover() != storage::JournalResult::Ok || pages_.recover() != storage::JournalResult::Ok) return false;
-  delivery_ = makeUniqueNoThrow<NativeDelivery>(scope_.scopeTokens(), *journal_, pages_, workerPermitted, this);
-  if (!delivery_) {
+  return true;
+}
+bool LiveSync::nativeWorkspace() {
+  if (!statusScratch_) statusScratch_.init();
+  if (!output_) output_.init();
+  if (!delivery_)
+    delivery_ = makeUniqueNoThrow<NativeDelivery>(scope_.scopeTokens(), *journal_, pages_, workerPermitted, this);
+  if (!statusScratch_ || !output_ || !delivery_) {
     memoryFailed_ = true;
-    LOG_ERR("BSS", "Cannot allocate bounded sync delivery owner");
+    LOG_ERR("BSS", "Cannot allocate bounded native phase owner");
+    return false;
   }
-  return bool(delivery_);
+  return true;
+}
+bool LiveSync::deliverNative() {
+  if (!nativeRecords_) return true;
+  return nativeWorkspace() && delivery_->run([](void* self) { return static_cast<LiveSync*>(self)->drain(); });
 }
 bool LiveSync::catalog() {
+  // Native callbacks have returned before each catalog pass. Their buffers do
+  // not overlap catalog paging, so return them before the next HTTP request.
+  delivery_.reset();
+  statusScratch_.reset();
+  output_.reset();
   auto* frame = catalogFrame_.get();
   if (!frame || !workerPermitted(this)) return false;
   frame->writing = &frame->inventory;
@@ -218,7 +236,8 @@ bool LiveSync::catalog() {
     frame->record = {};
     frame->record.title = frame->row.title;
     frame->record.titleTruncated = frame->row.titleTruncated;
-    if (!frame->files() || !bindings->bind(frame->row, frame->record, journalScratch_.get(), SyncOwner::ScratchBytes) ||
+    if (!frame->files() ||
+        !bindings->bind(frame->row, frame->record, journalScratch_->data(), SyncOwner::ScratchBytes) ||
         !frame->store.append(frame->row, frame->record) || !source->checkpoint())
       break;
   }
@@ -235,6 +254,9 @@ bool LiveSync::catalog() {
   return committed;
 }
 bool LiveSync::drain(bool inspection) {
+  if (!workerPermitted(this)) return false;
+  if (!journal_->pending()) return true;
+  if (!nativeWorkspace()) return false;
   // Bounded reused metadata keeps a blocked book ordered while other books
   // progress. No queued capture is evicted or acknowledged to bypass it.
   struct Walk {
@@ -278,8 +300,8 @@ bool LiveSync::drain(bool inspection) {
       return source && source->positionDelivered(scope, entry);
     }
   } proof(source, scope_.scopeTokens());
-  Finish finish(*journal_, proof, statusScratch_.get(), SyncOwner::ScratchBytes);
-  SyncOwner owner(*journal_, adapter_, scope_.server.data(), scope_.account.data(), journalScratch_.get(),
+  Finish finish(*journal_, proof, statusScratch_->data(), SyncOwner::ScratchBytes);
+  SyncOwner owner(*journal_, adapter_, scope_.server.data(), scope_.account.data(), journalScratch_->data(),
                   SyncOwner::ScratchBytes, observer, confirmed, &finish);
   if (owner.activate() != SyncResult::Ready) return false;
   while (workerPermitted(this)) {
@@ -288,7 +310,7 @@ bool LiveSync::drain(bool inspection) {
     if (next == storage::JournalResult::NotFound) return true;
     storage::JournalEntry entry;
     if (next != storage::JournalResult::Ok ||
-        journal_->read(id, entry, journalScratch_.get(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
+        journal_->read(id, entry, journalScratch_->data(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
       return false;
     const bool statusEntry = Finish::recognizes(entry.payload);
     const bool positionEntry = isBookPosition(entry.payload);
@@ -298,7 +320,7 @@ bool LiveSync::drain(bool inspection) {
     }
     storage::BookId book;
     if (statusEntry || positionEntry) {
-      if (!bookStatusIdentity(entry, *journal_, statusScratch_.get(), SyncOwner::ScratchBytes, book)) return false;
+      if (!bookStatusIdentity(entry, *journal_, statusScratch_->data(), SyncOwner::ScratchBytes, book)) return false;
     } else {
       if (!reader::Capture::decodeOpen(entry.payload, walk->opened) || !walk->opened.bound ||
           walk->opened.binding.scope != scope_.scopeTokens())
@@ -412,13 +434,15 @@ bool LiveSync::inspectSource(const char* path, uint16_t format, const storage::S
   storage::JournalResult next;
   while ((next = journal_->next(scope_.server.data(), scope_.account.data(), queued, queued)) ==
          storage::JournalResult::Ok) {
-    if (journal_->read(queued, inspection->entry, journalScratch_.get(), SyncOwner::ScratchBytes) !=
+    if (journal_->read(queued, inspection->entry, journalScratch_->data(), SyncOwner::ScratchBytes) !=
         storage::JournalResult::Ok)
       return false;
     if (Finish::recognizes(inspection->entry.payload) || isBookPosition(inspection->entry.payload)) {
+      if (!nativeWorkspace()) return false;
       if (Finish::settled(inspection->entry)) continue;
       storage::BookId statusBook;
-      if (!bookStatusIdentity(inspection->entry, *journal_, statusScratch_.get(), SyncOwner::ScratchBytes, statusBook))
+      if (!bookStatusIdentity(inspection->entry, *journal_, statusScratch_->data(), SyncOwner::ScratchBytes,
+                              statusBook))
         return false;
       if (statusBook == identity.book) return true;
     } else {
@@ -445,7 +469,7 @@ bool LiveSync::inspectSource(const char* path, uint16_t format, const storage::S
   }
   uint64_t id = 0;
   if (journal_->next(scope_.server.data(), scope_.account.data(), 0, id) != storage::JournalResult::Ok ||
-      journal_->read(id, inspection->entry, journalScratch_.get(), SyncOwner::ScratchBytes) !=
+      journal_->read(id, inspection->entry, journalScratch_->data(), SyncOwner::ScratchBytes) !=
           storage::JournalResult::Ok ||
       !reader::Capture::decodeOpen(inspection->entry.payload, inspection->opened) || !inspection->opened.inspection ||
       inspection->opened.path != path || inspection->opened.format != format ||
@@ -460,7 +484,12 @@ bool LiveSync::inspectSource(const char* path, uint16_t format, const storage::S
   return prepared && prepared->save({inspection->payload.data(), size});
 }
 SyncWorkResult LiveSync::run() {
+  // A plaintext server cannot use this arena (redirects are not followed).
+  // Return any early-boot TLS reserve before allocating the catalog owner.
+  const bool needsTls = login_.usesTls();
+  if (!needsTls && !releaseSyncTls()) return SyncWorkResult::Memory;
   if (!select()) return memoryFailed_ ? SyncWorkResult::Memory : SyncWorkResult::Unavailable;
+  reportMemory("sync selected");
   auto producer = reader::capturedJournal();
   auto archive = makeUniqueNoThrow<storage::NativeArchive>(
       storage::PublishPaths{"/.booksync/reader.history", "/.booksync/reader.history.tmp",
@@ -470,8 +499,9 @@ SyncWorkResult LiveSync::run() {
     LOG_ERR("BSS", "Sync archive owner unavailable");
     return SyncWorkResult::Memory;
   }
-  if (archive->preserve(*producer, journalScratch_.get(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
+  if (archive->preserve(*producer, journalScratch_->data(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
     return SyncWorkResult::Unavailable;
+  nativeRecords_ = archive->count() || producer->pending();
   if (!backfill()) return SyncWorkResult::Unavailable;
   // <32 KiB catalog frame plus bounded receipt workspace, held once for all
   // three passes. Too large for the 6 KiB task stack; reserve before Wi-Fi/TLS
@@ -497,8 +527,9 @@ SyncWorkResult LiveSync::run() {
       return SyncWorkResult::Unavailable;
   }
   if (!storage::RefreshControl::change(storage::RefreshControl::Worker)) return SyncWorkResult::Unavailable;
-  if (!reserveSyncTls()) return SyncWorkResult::Memory;
-  tlsReserved_ = true;
+  if (needsTls && !reserveSyncTls()) return SyncWorkResult::Memory;
+  tlsReserved_ = needsTls;
+  reportMemory("sync catalog");
   if (request_.progress) {
     storage::RefreshControl::flags();
     request_.progress->seed(storage::RefreshControl::highWater);
@@ -506,6 +537,7 @@ SyncWorkResult LiveSync::run() {
   network_ = true;
   if (!workerPermitted(this)) return SyncWorkResult::Unavailable;
   if (request_.connect && !request_.connect()) return SyncWorkResult::Unreachable;
+  reportMemory("sync network");
   // Resume/link a published copy before inspection can issue identity for its
   // new revision. Account-scoped native captures remain untouched on failure.
   if (adapter_.copies_ && !adapter_.copies_->run(adapter_, http_, login_, request_, scope_.scopeTokens(), true))
@@ -517,8 +549,7 @@ SyncWorkResult LiveSync::run() {
     request_.progress->sample(RefreshStep::Reading, 0, 0, 70, request_.millis ? request_.millis() : 0);
   const bool firstSweep = sweep();
   if (!workerPermitted(this)) return SyncWorkResult::Unavailable;
-  if (!drain() || !delivery_->run([](void* self) { return static_cast<LiveSync*>(self)->drain(); }) || !inspect() ||
-      !catalog() ||
+  if (!drain() || !deliverNative() || !inspect() || !catalog() ||
       (adapter_.copies_ && !adapter_.copies_->run(adapter_, http_, login_, request_, scope_.scopeTokens(), false)) ||
       !catalog())
     return storage::RefreshControl::flags() & storage::RefreshControl::Quarantine ? SyncWorkResult::Quarantined
@@ -542,7 +573,7 @@ SyncWorkResult runLiveSync(LiveAdapter& adapter, Account& account, HttpPort& htt
                            const SyncWorkRequest& request, SyncPublication& publication) {
   // Optional worker metadata exceeds the small task-frame policy; scope, path
   // codecs and scratch live only for this admitted run and close before join.
-  auto session = makeUniqueNoThrow<LiveSync>(account, adapter, http, login, request, publication);
+  CopyWorkspace<LiveSync> session(account, adapter, http, login, request, publication);
   if (!session) {
     LOG_ERR("BSS", "Cannot allocate live sync session");
     return SyncWorkResult::Memory;

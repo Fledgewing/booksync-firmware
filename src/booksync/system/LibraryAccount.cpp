@@ -20,7 +20,11 @@
 #include "booksync/services/ServerAdapter.h"
 namespace booksync {
 namespace {
+#if FREEINK_FB_PSRAM && !defined(SIMULATOR)
+HeapObject<AccountSignIn> flow;
+#else
 std::unique_ptr<AccountSignIn> flow;
+#endif
 Admission::Token tls;
 std::atomic<bool> canceled{false};
 bool active = false;
@@ -37,7 +41,11 @@ void initializeLibraryAccount(Account& authority, ServerAdapter& adapter) {
   // Optional foreground/worker lifetime mailbox, <=2560 bytes. It must survive
   // both tasks and cannot live on their small stacks; absent on retained-only
   // adapters. One allocation reused across all attempts, no per-frame churn.
+#if FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  flow.init(MemoryPool::Psram, *port);
+#else
   flow = makeUniqueNoThrow<AccountSignIn>(*port);
+#endif
   if (!flow) {
     LOG_ERR("BSA", "Account workspace allocation failed");
     return;

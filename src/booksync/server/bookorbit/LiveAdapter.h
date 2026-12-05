@@ -6,6 +6,7 @@
 #include "AccountPassword.h"
 #include "Auth.h"
 #include "Catalog.h"
+#include "CopyWorkspace.h"
 #include "booksync/services/AchievementSummary.h"
 #include "booksync/services/BookStatus.h"
 #include "booksync/services/ServerAdapter.h"
@@ -24,6 +25,17 @@ struct HttpLogin final {
   std::unique_ptr<AchievementSummary> awards;
   uint64_t awardsRevision = 0;
   bool awardsWanted = false, awardsStale = false;
+  // Only an explicit plaintext origin needs no sync TLS workspace. Missing or
+  // unrecognized schemes retain the existing HTTPS default; never downgrade.
+  bool usesTls() const {
+    constexpr std::string_view plain = "http://";
+    for (size_t i = 0; i < plain.size(); ++i) {
+      char c = origin[i];
+      if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+      if (c != plain[i]) return true;
+    }
+    return false;
+  }
   ~HttpLogin() {
     awards.reset();
     eraseSecret(this, sizeof(*this));
@@ -236,9 +248,9 @@ class LiveAdapter final : public ServerAdapter {
   SyncRunner runner_;
   LoginTransport authTransport_{*this};
   Auth auth_{authTransport_};
-  std::array<std::unique_ptr<HttpLogin>, 10> logins_{};
-  std::unique_ptr<HttpLogin> candidate_;
-  std::unique_ptr<Cursor> cursor_;
+  std::array<CopyWorkspace<HttpLogin>, 10> logins_{};
+  CopyWorkspace<HttpLogin> candidate_;
+  CopyWorkspace<Cursor> cursor_;
   HttpLogin* selected_ = nullptr;
   uint32_t nextOwner_ = 1;
   void* phaseContext_ = nullptr;

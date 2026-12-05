@@ -163,3 +163,26 @@ zero partial-body publication, successful retry, and preserved genuine HTTP 401,
 allocation and incomplete-framing failures. Emulator stress is still being rerun.
 Human check after the gate: leave a slow synthetic refresh and then retry; expect
 clean cancellation with no partial catalog, and a healthy request on retry.
+
+## Bounded sync phase owners
+
+Catalog joining retained two complete file-hint rows although inventory lookup
+needs only one row and a metadata backup. It now reuses the decode row and saves
+only metadata during the checked lookup. Native delivery/status scratch is lazy,
+returned before catalog passes, and empty source sweeps skip the 32/24 KiB phase
+payloads. Explicit plaintext origins return the unused TLS arena; HTTPS and
+unrecognized schemes retain TLS reservation. S3 metadata/scratch has strict PSRAM
+ownership, while C3 keeps fallible internal allocation and every format limit.
+
+Regression: actual production catalog/resolver, 10,020 books and three passes,
+completes 459 requests at a 39,000-byte application allocation cap. Peak falls
+from 44,648 to 37,392 bytes. Native-phase lifetime tests cover empty and canceled
+work, queued evidence, buffer reuse and catalog retirement; empty-sweep tests
+cover skips/errors/cancel and reader closure. PSRAM ownership tests cover release
+and failure without an internal fallback. HTTP-origin policy tests keep missing
+or unknown schemes on TLS. The X3 emulator now completes framed catalog pages;
+its connected minimum still falls below the gate, so this is not a passing X3 claim.
+
+Human verification after the gate: refresh an empty reader, then one with queued
+reading changes, over HTTP and HTTPS. Both must preserve the prior saved catalog
+on interruption and reconcile queued evidence without lowering memory floors.

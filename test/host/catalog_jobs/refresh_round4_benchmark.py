@@ -7,9 +7,10 @@ import argparse, subprocess, tempfile, shutil, os
 HERE=Path(__file__).resolve().parent
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--root',type=Path,default=HERE.parents[2]);p.add_argument('--resume',action='store_true');p.add_argument('--rejected-stage',action='store_true')
+p.add_argument('--join-source', type=Path)
 p.add_argument('--budget',action='store_true');p.add_argument('--passes',type=int,default=3);p.add_argument('--cap',type=int,default=49152);p.add_argument('--books',type=int,default=10020)
 a=p.parse_args();root=a.root.resolve()
-s=(root/'src/booksync/server/bookorbit/LiveSync.cpp').read_text();start=s.index('struct LiveSync::CatalogFrame {');end=s.index('\n};',start)+3
+s=(a.join_source or root/'src/booksync/server/bookorbit/LiveSync.cpp').read_text();start=s.index('struct LiveSync::CatalogFrame {');end=s.index('\n};',start)+3
 frame=s[start:end].replace('struct LiveSync::CatalogFrame','struct CatalogFrame')
 modern='CatalogCheckpoint checkpoint' in frame
 code=(HERE/'RefreshBenchmark.cpp.in').read_text().replace('@FRAME@',frame)

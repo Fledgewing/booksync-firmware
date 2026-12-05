@@ -28,14 +28,14 @@ enum class CatalogReading : uint8_t {
   OnHold,
   Abandoned
 };
-struct CatalogRow {
+// Metadata can be preserved while the same row decodes checked inventory files.
+struct CatalogMetadata {
   std::array<char, 64> alias{};
   std::array<char, 96> title{}, series{};
   std::array<char, 32> sequence{};
   std::array<std::array<char, 96>, 8> authors{};
   std::array<std::array<char, 16>, 8> formats{};
-  std::array<CatalogFile, 4> files{};
-  uint8_t authorCount = 0, formatCount = 0, fileCount = 0;
+  uint8_t authorCount = 0, formatCount = 0;
   std::array<char, 64> seriesAlias{};
   std::array<char, 40> added{}, updated{}, lastOpened{};
   std::array<char, 513> artwork{}, detail{};
@@ -43,6 +43,10 @@ struct CatalogRow {
   CatalogReading reading = CatalogReading::Unknown;
   bool fractionKnown = false, artworkKnown = false, artworkPresent = false;
   bool titleTruncated = false;
+};
+struct CatalogRow : CatalogMetadata {
+  std::array<CatalogFile, 4> files{};
+  uint8_t fileCount = 0;
 };
 // Server-owned catalog-wide counts, captured with a completed enumeration.
 // These are entity totals, never primary-series membership counts.

@@ -33,8 +33,11 @@ class CopyWorkspace final {
     return true;  // Bounded metadata constructors do not allocate or throw.
   }
   T* get() { return owner_.get(); }
+  const T* get() const { return owner_.get(); }
   T* operator->() { return owner_.get(); }
-  T& operator*() { return *owner_; }
+  const T* operator->() const { return owner_.get(); }
+  T& operator*() { return *owner_.get(); }
+  const T& operator*() const { return *owner_.get(); }
   explicit operator bool() const { return bool(owner_); }
 
  private:

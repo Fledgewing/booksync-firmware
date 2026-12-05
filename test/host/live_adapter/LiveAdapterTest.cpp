@@ -559,3 +559,16 @@ TEST_F(LiveAdapterTest, ReservedMemoryFailureSurvivesWorkerAndTransportTeardown)
   EXPECT_EQ(service.synchronize(account, request, publication), SyncWorkResult::Memory);
   EXPECT_EQ(upstream.calls, 1u);
 }
+
+TEST(HttpLogin, OnlyExplicitPlainHttpCanOmitTheTlsArena) {
+  HttpLogin login;
+  for (const char* origin : {"http://synthetic.invalid", "HTTP://synthetic.invalid"}) {
+    std::snprintf(login.origin.data(), login.origin.size(), "%s", origin);
+    EXPECT_FALSE(login.usesTls());
+  }
+  for (const char* origin : {"", "synthetic.invalid", "https://synthetic.invalid", "HTTPS://synthetic.invalid",
+                             "httpx://synthetic.invalid"}) {
+    std::snprintf(login.origin.data(), login.origin.size(), "%s", origin);
+    EXPECT_TRUE(login.usesTls());
+  }
+}

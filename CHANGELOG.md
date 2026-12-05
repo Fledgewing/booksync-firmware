@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Catalog refresh reuses row storage and allocates native delivery buffers only while those phases need them; Pro metadata uses PSRAM.
+
 - Canceled refresh responses close cleanly without misreporting intentional navigation as a transport failure.
 
 - Retire stopped Tailscale sessions on Pro so canceled refreshes can finish navigation.
