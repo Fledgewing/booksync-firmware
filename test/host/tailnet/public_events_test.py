@@ -1,10 +1,10 @@
 """Compile actual transformed event sites with all private logging disabled."""
 
-from pathlib import Path
 import re
 import runpy
 import subprocess
 import tempfile
+from pathlib import Path
 
 root = Path(__file__).resolve().parents[3]
 api = runpy.run_path(str(root / "tailnet/public_events.py"))
@@ -13,11 +13,15 @@ with tempfile.TemporaryDirectory(prefix="emu012-public-events-") as temporary:
     folder = Path(temporary)
     calls = []
     for name in api["EVENTS"]:
-        generated = api["prepare"](vendor / name, folder / name).read_text()
+        source = vendor / name if name != "wireguardif.c" else vendor.parent / "components/wireguard_lwip/src" / name
+        generated = api["prepare"](source, folder / name).read_text()
         calls += re.findall(r"tailnet_public_event\(\d+\);", generated)
+        if name == "ml_derp.c":
+            assert generated.count("tailnet_public_rate(frx, ftx,") == 1
+            assert '"Tunnel rate 10 s:' not in generated
         # Private log sites remain subject to LOG_LOCAL_LEVEL=0, not enabled.
         assert "ESP_LOG" in generated
-    assert len(calls) == 10
+    assert len(calls) == 14
     code = (
         """#include <cassert>
 #include <set>
@@ -31,8 +35,8 @@ ESP_LOGI("ml_coord", "server_url=%s userkey=%s", ++evaluated, ++evaluated);
 """
         + "\n".join(calls)
         + """
-assert(!evaluated && events.size()==10);
-for(unsigned n=1;n<=10;++n)assert(events.count(n));
+assert(!evaluated && events.size()==14);
+for(unsigned n=1;n<=14;++n)assert(events.count(n));
 }
 """
     )

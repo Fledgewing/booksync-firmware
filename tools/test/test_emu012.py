@@ -18,6 +18,14 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_transport_counters_keep_numbers_only(self):
+        line = "[TAILNET-RATE] " + " ".join(str(n) for n in range(11))
+        self.assertEqual(line, m.sanitize(line, parser))
+        self.assertNotIn("private-name", m.sanitize(line + " private-name", parser))
+        for code in (11, 12, 13, 14):
+            line = "[TAILNET-EVENT] " + str(code) + " 123"
+            self.assertEqual(line, m.sanitize(line, parser))
+
     def test_private_prose_is_dropped(self):
         for value in (
             "serverUrl=https://private.invalid/signed?token=secret",
@@ -106,7 +114,11 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(monitor.presses, [False, True, False])
 
     def test_only_owned_os_stopped_group_is_resumed(self):
-        import os, signal, subprocess, time, sys
+        import os
+        import signal
+        import subprocess
+        import sys
+        import time
 
         process = subprocess.Popen(
             [sys.executable, "-c", "import time; time.sleep(10)"],

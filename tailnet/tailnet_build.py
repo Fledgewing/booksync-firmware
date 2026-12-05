@@ -148,8 +148,11 @@ def _process_project_deps_with_tailnet(env):
         objs.append(ml_env.Object(os.path.join(build_dir, "ml", name.replace(".c", ".o")),
                                   source))
     for name in WG_SRCS:
+        source = os.path.join(wg_dir, name)
+        if name in event_api["EVENTS"]:
+            source = str(event_api["prepare"](Path(source), Path(build_dir) / "event-src" / name))
         objs.append(ml_env.Object(os.path.join(build_dir, "wg", name.replace(".c", ".o")),
-                                  os.path.join(wg_dir, name)))
+                                  source))
     hot_env = ml_env.Clone()
     hot_env.Append(CCFLAGS=["-O2"])  # WireGuard + DISCO crypto, as MicroLink's CMake does
     for name in WG_CRYPTO:

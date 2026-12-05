@@ -538,3 +538,23 @@ threshold change is performed. Guest sleep still uses the RTC path. Eighteen
 adapter tests pass, including stopping/resuming a real disposable child process
 group, refusing unrelated groups and leaving exited/running processes alone.
 The final report must disclose any recorded host resumes.
+
+## Continued transport diagnosis after host supervision
+
+The supervised `20261205-071102-5037/x4pro/upgrade` still fails with
+34,884 B internal minimum / 31,732 B largest in 488.211 host seconds. Import
+and WireGuard succeed, with no job restart, but inventory stops at 4,400.
+The last response is HTTP 200, 151,546 body bytes, incomplete; no partial
+body cursor is published. No relay disconnect or direct-expiry event precedes
+this failure. The separate refresh also fails at 6,000 (37,324 / 31,732 B;
+594.075 host seconds), so host resumption and the path fix alone do not qualify.
+Private scenarios intentionally have no screenshots.
+
+The build now projects the existing ten-second tunnel packet/drop/time counters
+and four WireGuard handshake outcomes through numeric-only sinks. Neither
+private library logs nor their arguments are enabled. Counted source anchors
+and compiled event tests guard against pin drift; adapter privacy tests reject
+extra prose. These are diagnostics, not a transport recovery claim. The heap
+walker takes approximately 10–13 host milliseconds in the measured run; a
+copy-free monitor diagnostic is being used to check measurement effects, not
+to claim that those brief pauses explain the failure.

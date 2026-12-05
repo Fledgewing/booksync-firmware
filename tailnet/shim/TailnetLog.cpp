@@ -167,3 +167,10 @@ extern "C" uint32_t tailnet_log_seq(void) {
 extern "C" void tailnet_public_event(unsigned event) {
   printf("[TAILNET-EVENT] %u %u\n", event, unsigned(pdTICKS_TO_MS(xTaskGetTickCount())));
 }
+
+extern "C" void tailnet_public_rate(unsigned rxFrames, unsigned txFrames, unsigned rxBytes, unsigned txBytes,
+                                    unsigned directBytes, unsigned rxDrops, unsigned txDrops, unsigned directDrops,
+                                    unsigned readUs, unsigned wgUs) {
+  printf("[TAILNET-RATE] %u %u %u %u %u %u %u %u %u %u %u\n", unsigned(pdTICKS_TO_MS(xTaskGetTickCount())), rxFrames,
+         txFrames, rxBytes, txBytes, directBytes, rxDrops, txDrops, directDrops, readUs, wgUs);
+}

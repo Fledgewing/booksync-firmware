@@ -78,7 +78,9 @@ def sanitize(line, redactor):
         r"(?:\[\d+\] )?\[TRANSPORT\] tls-read-failed -?\d+ \d+ \d+", line.strip()
     ):
         return line.strip()
-    if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-EVENT\] (?:[1-9]|10) \d+", line.strip()):
+    if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-EVENT\] (?:[1-9]|1[0-4]) \d+", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-RATE\](?: \d+){11}", line.strip()):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?\[EMU-WAKE\] initial-usb-sleep", line.strip()):
         return line.strip()
@@ -332,6 +334,7 @@ def resume_owned_group(process):
         capture_output=True,
         text=True,
         timeout=2,
+        check=False,
     )
     if (
         status.returncode

@@ -1,10 +1,9 @@
 """Compile pinned path/roam methods and explicit handshake API before/after."""
 
-from pathlib import Path
-import re
 import runpy
 import subprocess
 import tempfile
+from pathlib import Path
 
 root = Path(__file__).resolve().parents[3]
 base = root / "tailnet/third_party/microlink/components/microlink"
@@ -110,7 +109,7 @@ with tempfile.TemporaryDirectory(prefix="emu012-path-roam-") as temporary:
         cpp, exe = folder / (label + ".cpp"), folder / label
         cpp.write_text(code)
         subprocess.run(["c++", "-std=c++20", str(cpp), "-o", str(exe)], check=True)
-        result = subprocess.run([str(exe)], capture_output=True)
+        result = subprocess.run([str(exe)], capture_output=True, check=False)
         assert (result.returncode == 0) == (label == "after")
 print(
     "Production discovery/route changes preserve sessions; explicit dual-path handshakes retained; old source rejected: PASS"
