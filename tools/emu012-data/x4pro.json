@@ -1,0 +1,22 @@
+{
+  "settings": [
+    "touch:390,70"
+  ],
+  "device": [
+    "touch:200,187"
+  ],
+  "back": [
+    "touch:45,30"
+  ],
+  "library_page": [
+    "touch:90%,97%",
+    "wait:3",
+    "touch:90%,97%"
+  ],
+  "library": [
+    "touch:160,160"
+  ],
+  "detail": [
+    "touch:160,180:1200"
+  ]
+}

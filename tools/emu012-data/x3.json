@@ -1,0 +1,23 @@
+{
+  "settings": [
+    "press:down"
+  ],
+  "device": [
+    "press:right",
+    "press:right",
+    "press:confirm"
+  ],
+  "back": [
+    "press:back"
+  ],
+  "library_page": [
+    "press:right",
+    "press:right"
+  ],
+  "library": [
+    "press:confirm"
+  ],
+  "detail": [
+    "press:confirm:1200"
+  ]
+}

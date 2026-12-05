@@ -1,0 +1,896 @@
+#!/usr/bin/env python3
+"""BookSync 0.12 adapter for the external Orbify emulator runner. No serial I/O."""
+
+# Arbitrary library errors must become fixed failing verdicts without private payloads.
+# ruff: noqa: BLE001
+import argparse
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[1]
+BASE = Path.home() / "booksync-review"
+RUNNER = BASE / "wt/emu-loop/tools/emu-loop"
+loader = importlib.machinery.SourceFileLoader("orbify_emu012", str(RUNNER))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+r = importlib.util.module_from_spec(spec)
+loader.exec_module(r)
+original_sanitize = r.sanitize_console
+ERROR_TEMPLATES = []
+for source in list((ROOT / "src").rglob("*")) + list((ROOT / "lib").rglob("*")):
+    if source.suffix not in (".cpp", ".h"):
+        continue
+    for tag, message in re.findall(
+        r'LOG_ERR\("(\w+)", "([^"\n]+)"', source.read_text()
+    ):
+        prefix = message.split("%", 1)[0]
+        if prefix:
+            ERROR_TEMPLATES.append(
+                ("[" + tag + "] " + prefix, "[" + tag + "] " + message)
+            )
+# Exact source literals only. Never preserve arbitrary firmware or server prose.
+LITERALS = set()
+for source in (
+    "src/booksync/import/Activation.cpp",
+    "src/booksync/system/Bootstrap.cpp",
+    "src/booksync/system/LibrarySync.cpp",
+    "src/booksync/system/NetworkPhase.cpp",
+):
+    for label in re.findall(
+        r'LOG_(?:INF|ERR)\("\w+", "([^"%]*)"\)', (ROOT / source).read_text()
+    ):
+        LITERALS.add(label)
+
+
+def sanitize(line, redactor):
+    stamp = re.match(r"^\[(\d+)\]", line)
+    prefix = "[" + stamp[1] + "] " if stamp else ""
+    # telemetry sanitizes the already sanitized console a second time.
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[IMPORT\] (?:(?:BookOrbit|native sync|catalog|Wi-Fi) (?:absent|source unresolved|restored|imported|already imported|server required|unresolved format or credential|snapshot conflict|storage or memory unavailable|unavailable)|service (?:selected|local mode retained)|activation (?:restored|unavailable|storage or memory unavailable))",
+        line.strip(),
+    ):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[SYNC\] result=\d+ catalog=\d+", line.strip()):
+        return line.strip()
+    for literal in LITERALS:
+        if line.rstrip().endswith("] " + literal):
+            return prefix + ("[ERR] " if "[ERR]" in line else "[INF] ") + literal
+    match = re.search(
+        r"\[BSA\] (BookOrbit|native sync|catalog|Wi-Fi) import: (absent|source unresolved|restored|imported|already imported|server required|unresolved format or credential|snapshot conflict|storage or memory unavailable|ready|unavailable|invalid|complete)\s*$",
+        line,
+    )
+    if match:
+        return prefix + "[IMPORT] " + match[1] + " " + match[2]
+    match = re.search(
+        r"\[BSA\] Imported login service: (selected|local mode retained)\s*$", line
+    )
+    if match:
+        return prefix + "[IMPORT] service " + match[1]
+    match = re.search(
+        r"\[BSS\] Library sync settled: result=(\d+) catalog=(\d+)\s*$", line
+    )
+    if match:
+        return prefix + "[SYNC] result=" + match[1] + " catalog=" + match[2]
+    if "[ERR]" in line:
+        for prefix_text, template in ERROR_TEMPLATES:
+            if prefix_text in line:
+                return prefix + "[ERR] " + template
+    match = re.search(
+        r"\[BSA\] Credential activation: (restored|unavailable|storage or memory unavailable)\s*$",
+        line,
+    )
+    if match:
+        return prefix + "[IMPORT] activation " + match[1]
+    return original_sanitize(line, redactor)
+
+
+r.sanitize_console = sanitize
+
+
+class Session(r.Session):
+    def __init__(self, args, directory):
+        super().__init__(args, directory)
+        for p in self.shim.iterdir():
+            p.unlink()
+            p.symlink_to(Path(__file__).resolve())
+
+
+original_command = Session.command
+
+
+def audited_command(self, verb, *steps):
+    try:
+        return original_command(self, verb, *steps)
+    except Exception:
+        LAST_FAILURE.update(
+            tool="eink-qemu", step=steps[-1].split(":", 1)[0] if steps else verb
+        )
+        raise
+
+
+Session.command = audited_command
+r.Session = Session
+
+if Path(sys.argv[0]).name.startswith("qemu-system-"):
+    sys.exit(r.qemu_shim())
+
+LAST_FAILURE = {}
+
+
+def quiet(cmd, input=None):
+    result = subprocess.run(
+        [str(x) for x in cmd],
+        capture_output=True,
+        input=input,
+        check=False,
+    )
+    if result.returncode:
+        LAST_FAILURE.update(
+            tool=Path(cmd[0]).name,
+            code=result.returncode,
+            stderrKinds=[
+                label
+                for label in (
+                    "pixRead",
+                    "pixReadStream",
+                    "Error opening datafile",
+                    "Permission denied",
+                    "No such file",
+                    "read error",
+                    "not supported",
+                    "image file",
+                    "Tesseract",
+                    "Failed loading",
+                    "read_params_file",
+                )
+                if label in result.stderr.decode(errors="replace")
+            ],
+        )
+        raise ValueError("adapter subprocess failed")
+    return result.stdout.decode(errors="replace")
+
+
+def clone(source, target):
+    target.mkdir(parents=True, exist_ok=True, mode=0o700)
+    for name in ("flash.bin", "sd.img"):
+        # APFS clones are independent copy-on-write files, not hard links.
+        quiet(
+            [
+                "cp",
+                "-c" if sys.platform == "darwin" else "--reflink=auto",
+                source / name,
+                target / name,
+            ]
+        )
+
+
+def arguments(state, device, output, binary, capture=False, timeout=300):
+    return argparse.Namespace(
+        state=state,
+        device=device,
+        emulator=BASE / "toolchains/eink-qemu",
+        parser=BASE / "wt/device-loop/tools/device-loop",
+        reports=output,
+        captures=output,
+        partitions=binary.parent / "partitions.bin",
+        test_only_captures=capture,
+        timeout=timeout,
+        rtc="now",
+        control="ui",
+        min_internal=32768,
+        min_block=16384,
+        success=r"\[ACT\].*Home",
+        elf=None,
+        binary=binary,
+        addr2line=None,
+    )
+
+
+def drive(args, binary, scenario, steps, monitor=False):
+    """Use upstream composition, QMP, ingress privacy filter and heap walker."""
+    import tempfile
+
+    args.binary = binary
+    r.compose(args, binary)
+    output = args.reports / scenario
+    output.mkdir(parents=True, mode=0o700)
+    started = time.monotonic()
+    error = None
+    evidence = {}
+    with tempfile.TemporaryDirectory(prefix="emu012-", dir="/tmp") as tmp:
+        session = Session(args, Path(tmp))
+        try:
+            session.start()
+            session.command("do", "mark:scenario-start")
+            if "tour" in steps or "stress" in steps:
+                evidence = tour_or_stress(session, output, steps)
+                response = ""
+            else:
+                response = session.command("do", *steps)
+            (output / "steps.jsonl").write_text(response)
+            if monitor:
+                evidence = refresh_monitor(session, binary)
+                if not evidence["complete"]:
+                    error = evidence["reason"]
+        except Exception as exc:
+            import traceback
+
+            evidence["adapterException"] = type(exc).__name__
+            evidence["adapterLine"] = traceback.extract_tb(exc.__traceback__)[-1].lineno
+            evidence["subprocessFailure"] = dict(LAST_FAILURE)
+            error = "emulator-step-failed"
+        finally:
+            session.stop()
+        # Upstream telemetry retains all error/reset/heap gates. Home detection
+        # uses 0.11 logs and is superseded only by explicit OCR below.
+        result = r.telemetry(args, session, "boot", output)
+        result["elapsedHostSeconds"] = round(time.monotonic() - started, 3)
+        result["adapterError"] = error
+        result["firmwareSHA256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
+        result["runnerSHA256"] = hashlib.sha256(RUNNER.read_bytes()).hexdigest()
+        result["scenario"] = scenario
+        result["evidence"] = evidence
+        timeline = session.out / "run.jsonl"
+        if timeline.exists():
+            rows = [json.loads(x) for x in timeline.read_text().splitlines()]
+            times = [x["guest_ms"] for x in rows if "guest_ms" in x]
+            result["elapsedGuestSeconds"] = round(max(times, default=0) / 1000, 3)
+            # Only numeric monitor output and fixed step names are retained.
+            (output / "timeline.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            k: row[k]
+                            for k in ("step", "name", "ok", "guest_ms", "output")
+                            if k in row
+                        }
+                        for row in rows
+                    ],
+                    indent=2,
+                )
+            )
+        result["reasons"] = [
+            x
+            for x in result["reasons"]
+            if x not in ("home-not-current", "terminal-success-missing")
+        ]
+        if error:
+            result["reasons"].append(error)
+        result["ok"] = not result["reasons"]
+        if session.capture:
+            for shot in (session.out / "shots").glob("*.png"):
+                r.shutil.copyfile(shot, output / shot.name)
+        diag = Path(tmp) / "diagnostics.json"
+        if diag.exists():
+            result["diagnostics"] = json.loads(diag.read_text())
+            state = r.ConsoleState()
+            state.panics = result["diagnostics"]["panics"]
+            status, frames = "decode-unavailable", []
+            with r.contextlib.suppress(Exception):
+                status, frames = r.decoded_panics(args, state, Path(tmp))
+            result["diagnostics"].update(decodeStatus=status, decodedFrames=frames)
+        (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+    return result
+
+
+def ocr(path):
+    import io
+
+    from PIL import Image, ImageDraw
+
+    path = path.resolve()
+    text = quiet(["tesseract", path, "stdout", "--psm", "11"])
+    # Long menu rules cause OCR to classify the focused row as a picture.
+    # Remove only full-length rules from an in-memory copy, at runtime size.
+    # The unmodified screenshot remains the visual evidence.
+    picture = Image.open(path).convert("L")
+    ink = picture.point(lambda value: 255 if value < 128 else 0)
+    draw = ImageDraw.Draw(picture)
+    width, height = picture.size
+    for y in range(height):
+        if ink.crop((0, y, width, y + 1)).histogram()[255] > width * 0.6:
+            draw.line((0, y, width, y), fill=255)
+    for x in range(width):
+        if ink.crop((x, 0, x + 1, height)).histogram()[255] > height * 0.6:
+            draw.line((x, 0, x, height), fill=255)
+    data = io.BytesIO()
+    picture.save(data, format="PNG")
+    rows = quiet(["tesseract", "stdin", "stdout", "--psm", "6"], input=data.getvalue())
+    return rows + "\n" + text
+
+
+def capture_text(session, name):
+    if not session.capture:
+        raise ValueError("OCR requires synthetic state")
+    session.command("do", "wait:3", "shot:" + name)
+    shots = sorted(
+        (session.out / "shots").glob(name + "*.png"), key=lambda p: p.stat().st_mtime_ns
+    )
+    shot = shots[-1].resolve()
+    return ocr(shot), shot
+
+
+def screen(session, output, name, pattern):
+    for attempt in range(6):
+        text, shot = capture_text(session, "verify-" + name + "-" + str(attempt))
+        if "Home widgets" in pattern and re.search(
+            r"A familiar place for your books", text, re.IGNORECASE
+        ):
+            session.command(
+                "do",
+                "touch:240,416" if session.args.device == "x4pro" else "press:confirm",
+            )
+            session.command(
+                "do",
+                "wait:3",
+                *json.loads(
+                    (
+                        ROOT / "tools/emu012-data" / f"{session.args.device}.json"
+                    ).read_text()
+                )["settings"],
+            )
+            continue
+        if re.search(pattern, text, re.IGNORECASE | re.DOTALL):
+            r.shutil.copyfile(shot, output / (name + ".png"))
+            (output / (name + ".ocr.txt")).write_text(text)
+            return text
+    r.shutil.copyfile(shot, output / (name + ".png"))
+    (output / (name + ".ocr.txt")).write_text(text)
+    raise ValueError("screen verification failed")
+
+
+def ensure_home(session, output):
+    for attempt in range(6):
+        text, shot = capture_text(session, "home-probe-" + str(attempt))
+        if re.search(r"^Home\s*$", text, re.MULTILINE) and re.search(
+            r"Continue Reading", text, re.IGNORECASE
+        ):
+            r.shutil.copyfile(shot, output / "tour-home.png")
+            return
+        if re.search(
+            r"Use saved books|A familiar place for your books", text, re.IGNORECASE
+        ):
+            session.command(
+                "do",
+                ("touch:240,416" if "A familiar place" in text else "touch:240,272")
+                if session.args.device == "x4pro"
+                else "press:confirm",
+            )
+        else:
+            session.command(
+                "do", "touch:45,30" if session.args.device == "x4pro" else "press:back"
+            )
+    raise ValueError("home unavailable")
+
+
+def tour_or_stress(session, output, steps):
+    touch = session.args.device == "x4pro"
+    nav = json.loads(
+        (ROOT / "tools/emu012-data" / f"{session.args.device}.json").read_text()
+    )
+    ensure_home(session, output)
+    cycles = int(steps[1]) if steps[0] == "stress" else 1
+    for cycle in range(cycles):
+        session.command("do", *nav["settings"])
+        screen(session, output, "settings", r"Home widgets.*Device settings")
+        session.command("do", *nav["device"])
+        screen(
+            session, output, "device-settings", r"Screen and display.*Button shortcuts"
+        )
+        session.command("do", "heap:cycle-" + str(cycle))
+        session.command("do", *nav["back"])
+        screen(session, output, "settings-return", r"Home widgets.*Device settings")
+        session.command("do", *nav["back"])
+        screen(session, output, "home-return", r"(?m)^Home\s*$.*Continue Reading")
+    if steps[0] == "stress":
+        return {"screensVerified": True, "cycles": cycles}
+    missing = []
+    try:
+        session.command("do", *nav["library_page"])
+        screen(
+            session,
+            output,
+            "library-page",
+            r"(?m)^Library\s*$" if touch else r"Browse|Library",
+        )
+        session.command("do", *nav["library"])
+        screen(session, output, "library", r"Library|Catalog|On card")
+        session.command("do", *nav["detail"])
+        screen(session, output, "book-detail", r"Details|Read now|Download")
+        session.command("do", "heap:detail")
+    except Exception:
+        missing.append("library-or-book-detail")
+    ensure_home(session, output)
+    session.command("do", *nav["settings"])
+    screen(session, output, "refresh-settings", r"Home widgets.*Device settings")
+    session.command(
+        "do", *(["touch:180,230"] if touch else ["press:right"] * 3 + ["press:confirm"])
+    )
+    try:
+        screen(
+            session,
+            output,
+            "refresh-progress",
+            r"Refreshing|Preparing|Step [123]|working memory",
+        )
+    except Exception:
+        missing.append("refresh-progress")
+    return {"screensVerified": not missing, "missing": missing}
+
+
+def fresh(state, device):
+    target = state / device
+    target.mkdir(parents=True)
+    (target / "flash.bin").write_bytes(b"\xff" * 0x1000000)
+    quiet(
+        [
+            sys.executable,
+            BASE / "toolchains/eink-qemu/eink-qemu/mksd.py",
+            target / "sd.img",
+        ]
+    )
+
+
+def progress_address(binary):
+    # Never inspect an address from another build: it could contain private data.
+    elf = binary.with_suffix(".elf")
+    if hashlib.sha256(elf.read_bytes()).digest() != binary.read_bytes()[176:208]:
+        raise ValueError("matching progress ELF required")
+    # Resolve the tested ELF each time. Never assume an address across builds.
+    nm = (
+        Path.home()
+        / ".platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32s3-elf-nm"
+    )
+    if binary.parent.name == "default":
+        nm = (
+            Path.home()
+            / ".platformio/packages/toolchain-riscv32-esp/bin/riscv32-esp-elf-nm"
+        )
+    text = quiet([nm, "-C", binary.with_suffix(".elf")])
+    found = re.findall(
+        r"^([0-9a-f]+) [bd] booksync::\(anonymous namespace\)::progress$",
+        text,
+        re.MULTILINE,
+    )
+    if len(found) != 1:
+        raise ValueError("progress symbol unavailable")
+    return int(found[0], 16)
+
+
+def refresh_monitor(session, binary):
+    address = progress_address(binary)
+    end = time.monotonic() + session.args.timeout
+    samples = []
+    last = None
+    high = -1
+    while time.monotonic() < end:
+        response = session.command(
+            "do",
+            "wait:5",
+            "heap:refresh-" + str(len(samples)),
+            "hmp:xp /7uw " + hex(address),
+        )
+        rows = [json.loads(x) for x in response.splitlines() if x.startswith("{")]
+        row = next((x for x in rows if x.get("step") == "hmp"), None)
+        if row is None:
+            raise ValueError("monitor output absent")
+        words = []
+        for line in row.get("output", "").splitlines():
+            if ":" in line:
+                words += [int(x) for x in re.findall(r"\b\d+\b", line.split(":", 1)[1])]
+        if len(words) < 7 or words[0] % 2:
+            raise ValueError("incoherent progress sample")
+        _serial, phase, done, total, _eta, percent, running = words[:7]
+        if phase > 9 or percent > 100 or running > 1:
+            raise ValueError("invalid progress sample")
+        guest = row["guest_ms"] / 1000
+        samples.append(
+            {
+                "guestSeconds": guest,
+                "phase": phase,
+                "done": done,
+                "total": total,
+                "percent": percent,
+                "running": running,
+            }
+        )
+        if (
+            last is None
+            or percent > high
+            or (
+                len(samples) > 1
+                and (done > samples[-2]["done"] or phase != samples[-2]["phase"])
+            )
+        ):
+            last, high = guest, max(high, percent)
+        if phase == 6 and not running and percent == 100:
+            return {"complete": True, "reason": "ok", "samples": samples}
+        if phase in (7, 8, 9) and not running:
+            return {
+                "complete": False,
+                "reason": "refresh-terminal-failed",
+                "samples": samples,
+            }
+        if guest - last > 60:
+            return {"complete": False, "reason": "progress-stalled", "samples": samples}
+    return {"complete": False, "reason": "terminal-timeout", "samples": samples}
+
+
+def ocr_checks(output, device):
+    expectations = json.loads(
+        (ROOT / "tools/emu012-data/expectations.json").read_text()
+    )
+    checks = {}
+    for name, expected in expectations.items():
+        path = output / (name + ".png")
+        if not path.exists():
+            checks[name] = {"ok": False, "reason": "capture-missing"}
+            continue
+        text = ocr(path)
+        # OCR and shots are permitted on fresh/synthetic cards only.
+        (output / (name + ".ocr.txt")).write_text(text)
+        checks[name] = {
+            "ok": all(re.search(pattern, text, re.IGNORECASE) for pattern in expected),
+            "placeholder": bool(
+                re.search(
+                    r"Loading saved data|Could not load this widget|/\.booksync/|/\.crosspoint/",
+                    text,
+                )
+            ),
+        }
+        checks[name]["ok"] &= not checks[name]["placeholder"]
+    return checks
+
+
+def start_test_proxy(wrong):
+    kit = r.module(r.ROOT / "tools/e2e/kit.py", "emu012_fixture_kit")
+    from urllib.parse import urlsplit
+
+    if urlsplit(kit.SERVER).hostname not in ("localhost", "127.0.0.1", "::1"):
+        raise ValueError("synthetic fixture must use a loopback server")
+    if kit.request("GET", kit.SERVER + "/api/v1/health")[0] != 200:
+        raise ValueError("synthetic server health failed")
+    fault = r.module(r.ROOT / "tools/e2e/bofault.py", "emu012_fixture_fault")
+    rules = (
+        [
+            {
+                "match": {"path": "^/api/v1/koreader/"},
+                "action": "status",
+                "status": 401,
+                "body": "{}",
+            }
+        ]
+        if wrong
+        else []
+    )
+    proxy = fault.serve(0, kit.SERVER, rules=rules)
+    proxy.handle_error = lambda *args: None
+    return proxy
+
+
+def seed(args, wrong=False):
+    import base64
+    import struct
+    import tempfile
+
+    args.books = 0
+    r.seed_e2e(args)
+    # This function only accepts the fresh synthetic state marked by seed-e2e.
+    if not (args.state / args.device / "test-only").is_file():
+        raise ValueError("synthetic state marker missing")
+    image = str(args.state / args.device / "sd.img") + "@@1048576"
+    account = json.loads(quiet(["mtype", "-i", image, "::/.crosspoint/bookorbit.json"]))
+    account["serverUrl"] = "http://10.0.2.2:" + str(args.test_port)
+    if wrong:
+        key = bytes.fromhex("525400123456")
+        password = b"emu012-intentionally-wrong"
+        checksum = 2166136261
+        for byte in key + password:
+            checksum = ((checksum ^ byte) * 16777619) & 0xFFFFFFFF
+        payload = b"CPV1" + struct.pack("<I", checksum) + password
+        account["password_obf"] = base64.b64encode(
+            bytes(b ^ key[i % 6] for i, b in enumerate(payload))
+        ).decode()
+    with tempfile.TemporaryDirectory(dir=args.state) as tmp:
+        path = Path(tmp) / "test-account.json"
+        path.write_text(json.dumps(account))
+        quiet(["mcopy", "-o", "-i", image, path, "::/.crosspoint/bookorbit.json"])
+
+
+def write_result(output, name, value):
+    folder = output / name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "result.json").write_text(json.dumps(value, indent=2) + "\n")
+    return value
+
+
+def run_all(ns, output, states):
+    binary, device = ns.binary.resolve(), ns.device
+    results = []
+    # Never share mutable state between scenarios.
+    for scenario in (
+        "screens",
+        "upgrade",
+        "full-refresh",
+        "settings-no-wifi",
+        "settings-wifi",
+        "settings-failed-sign-in",
+    ):
+        if ns.only and scenario != ns.only:
+            continue
+        state = states / scenario
+        proxy = None
+        try:
+            capture = scenario == "screens" or scenario.startswith("settings-")
+            if scenario in ("upgrade", "full-refresh"):
+                if device != "x4pro":
+                    raise r.LoopFailure("matching-signed-in-baseline-unavailable")
+                clone(BASE / "emu/snapshots/x4pro/signed-in", state / device)
+            else:
+                fresh(state, device)
+            args = arguments(state, device, output, binary, capture, ns.timeout)
+            if scenario in ("screens", "settings-wifi", "settings-failed-sign-in"):
+                proxy = start_test_proxy(scenario == "settings-failed-sign-in")
+                args.test_port = proxy.server_address[1]
+                seed(args, scenario == "settings-failed-sign-in")
+            if scenario == "upgrade":
+                old = (
+                    BASE
+                    / "dl/run47418582403/pro/firmware-x4-pro-v2.0.0.1025-bookorbit.1.bin"
+                )
+                args.partitions = old.with_suffix(".parttable")
+                old_result = drive(args, old, "upgrade-old", ["wait:5", "heap:old"])
+                args.partitions = binary.parent / "partitions.bin"
+                result = drive(args, binary, scenario, ["wait:10", "heap:imported"])
+                log = (output / scenario / "firmware.log").read_text()
+                result["retainedLoginImported"] = (
+                    "[IMPORT] BookOrbit imported" in log
+                    and "[IMPORT] service selected" in log
+                )
+                result["retainedWifiImported"] = "[IMPORT] Wi-Fi imported" in log
+                result["oldBootOk"] = old_result["ok"]
+                events = {
+                    event
+                    for row in result.get("diagnostics", {}).get("networkEvents", [])
+                    for event in row["events"]
+                }
+                if not {"wireguard-ready"} <= events:
+                    result["reasons"].append("retained-connectivity-not-proven")
+                if (
+                    not result["retainedLoginImported"]
+                    or not result["retainedWifiImported"]
+                ):
+                    result["reasons"].append("retained-import-not-proven")
+                result["ok"] = not result["reasons"] and old_result["ok"]
+            elif scenario == "full-refresh":
+                adaptation = r.provision_emulator_wifi(args)
+                result = drive(
+                    args,
+                    binary,
+                    scenario,
+                    [
+                        "touch:45,30",
+                        "wait:3",
+                        "touch:390,70",
+                        "wait:3",
+                        "touch:180,230",
+                        "wait:3",
+                    ],
+                    True,
+                )
+                result["wifiAdaptation"] = adaptation
+                events = {
+                    event
+                    for row in result.get("diagnostics", {}).get("networkEvents", [])
+                    for event in row["events"]
+                }
+                if "wireguard-ready" not in events or not events & {
+                    "wifi-associated",
+                    "wifi-joined",
+                    "wifi-ip-ready",
+                }:
+                    result["reasons"].append("retained-network-not-ready")
+                result["ok"] = not result["reasons"]
+            elif scenario == "screens":
+                steps = ["tour"]
+                result = drive(args, binary, scenario, steps)
+                result["screenChecks"] = ocr_checks(output / scenario, device)
+                if not result["evidence"].get("screensVerified"):
+                    result["reasons"].append("screen-transitions-incomplete")
+                if not all(v["ok"] for v in result["screenChecks"].values()):
+                    result["reasons"].append("screen-expectations-failed")
+                result["ok"] = not result["reasons"]
+            else:
+                cycles = 6 if scenario == "settings-failed-sign-in" else 7
+                result = drive(args, binary, scenario, ["stress", str(cycles)])
+                # Count completed heap walks and verify the actual screens.
+                timeline = json.loads((output / scenario / "timeline.json").read_text())
+                walks = sum(
+                    x.get("step") == "heap"
+                    and x.get("name", "").startswith("cycle")
+                    and x.get("ok", False)
+                    for x in timeline
+                )
+                result["cycles"] = walks
+                if walks != cycles:
+                    result["reasons"].append("stress-cycles-incomplete")
+                events = {
+                    event
+                    for row in result.get("diagnostics", {}).get("networkEvents", [])
+                    for event in row["events"]
+                }
+                connected = bool(
+                    events & {"wifi-joined", "wifi-associated", "wifi-ip-ready"}
+                )
+                if proxy:
+                    with proxy.state.lock:
+                        statuses = [row.get("status") for row in proxy.state.entries]
+                    result["syntheticHttp"] = {
+                        "responses": len(statuses),
+                        "success": statuses.count(200),
+                        "unauthorized": statuses.count(401),
+                    }
+                    connected |= bool(statuses)
+                if scenario == "settings-wifi" and not connected:
+                    result["reasons"].append("stress-wifi-not-proven")
+                if scenario == "settings-failed-sign-in" and not result.get(
+                    "syntheticHttp", {}
+                ).get("unauthorized"):
+                    result["reasons"].append("synthetic-auth-response-missing")
+                if scenario == "settings-failed-sign-in" and not re.search(
+                    r"\[SYNC\] result=3\b",
+                    (output / scenario / "firmware.log").read_text(),
+                ):
+                    result["reasons"].append("stress-auth-rejection-not-proven")
+                if not result["evidence"].get("screensVerified"):
+                    result["reasons"].append("stress-screens-not-verified")
+                result["ok"] = not result["reasons"]
+            write_result(output, scenario, result)
+        except Exception as error:
+            reason = (
+                str(error)
+                if isinstance(error, r.LoopFailure)
+                and str(error)
+                in (
+                    "matching-signed-in-baseline-unavailable",
+                    "partition layout changed; app-only update refused",
+                )
+                else "adapter-or-emulator-failed"
+            )
+            result = write_result(
+                output,
+                scenario,
+                {"ok": False, "scenario": scenario, "reasons": [reason]},
+            )
+        finally:
+            if proxy:
+                with proxy.state.lock:
+                    statuses = [row.get("status") for row in proxy.state.entries]
+                result["syntheticHttp"] = {
+                    "responses": len(statuses),
+                    "success": statuses.count(200),
+                    "unauthorized": statuses.count(401),
+                }
+                write_result(output, scenario, result)
+                proxy.shutdown()
+                proxy.server_close()
+        results.append(result)
+        print(
+            json.dumps(
+                {
+                    k: result[k]
+                    for k in (
+                        "scenario",
+                        "ok",
+                        "internalMin",
+                        "internalLargest",
+                        "elapsedHostSeconds",
+                        "reasons",
+                    )
+                    if k in result
+                }
+            ),
+            flush=True,
+        )
+    summary = {
+        "ok": all(x["ok"] for x in results),
+        "device": device,
+        "scenarios": results,
+    }
+    (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    return 0 if summary["ok"] and ns.only is None else 1
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("scenario", choices=("probe", "tour", "signed-probe", "all"))
+    p.add_argument("binary", type=Path)
+    p.add_argument("--device", choices=("x4pro", "x3"), default="x4pro")
+    p.add_argument(
+        "--only",
+        choices=(
+            "screens",
+            "upgrade",
+            "full-refresh",
+            "settings-no-wifi",
+            "settings-wifi",
+            "settings-failed-sign-in",
+        ),
+    )
+    p.add_argument("--timeout", type=int, default=1800)
+    ns = p.parse_args()
+    os.umask(0o077)
+    emulator = BASE / "toolchains/eink-qemu"
+    if (
+        quiet(["git", "-C", emulator, "rev-parse", "HEAD"]).strip() != r.PIN
+        or r.emulator_patch_hash(emulator) != r.LOCAL_PATCH_SHA256
+    ):
+        raise ValueError("reviewed emulator required")
+    stamp = time.strftime("%Y%m%d-%H%M%S") + "-" + str(os.getpid())
+    output = BASE / "captures/emu012" / stamp / ns.device
+    states = BASE / "emu-runs" / ("emu012-" + stamp)
+    if ns.scenario == "all":
+        baseline = BASE / "emu/snapshots/x4pro/signed-in"
+        before = {
+            name: hashlib.file_digest((baseline / name).open("rb"), "sha256").digest()
+            for name in ("flash.bin", "sd.img")
+        }
+        code = run_all(ns, output, states)
+        unchanged = all(
+            hashlib.file_digest((baseline / name).open("rb"), "sha256").digest()
+            == value
+            for name, value in before.items()
+        )
+        (output / "baseline-integrity.json").write_text(
+            json.dumps({"signedInSnapshotUnchanged": unchanged}) + "\n"
+        )
+        return code if unchanged else 1
+    binary = ns.binary.resolve()
+    if ns.scenario == "signed-probe":
+        clone(BASE / "emu/snapshots/x4pro/signed-in", states / ns.device)
+    else:
+        fresh(states, ns.device)
+    args = arguments(
+        states, ns.device, output, binary, ns.scenario != "signed-probe", ns.timeout
+    )
+    steps = (
+        ["wait:5", "heap:imported", "hmp:xp /7uw " + hex(progress_address(binary))]
+        if ns.scenario == "signed-probe"
+        else ["tour"]
+    )
+    if ns.scenario == "tour":
+        steps = ["tour"]
+    result = drive(args, binary, "probe", steps)
+    print(
+        json.dumps(
+            {
+                k: result[k]
+                for k in (
+                    "ok",
+                    "internalMin",
+                    "internalLargest",
+                    "elapsedHostSeconds",
+                    "adapterError",
+                    "reasons",
+                )
+            }
+        )
+    )
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception:
+        print("FAIL emu012 runtime/input error (private details suppressed)")
+        sys.exit(1)

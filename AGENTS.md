@@ -164,6 +164,12 @@ SDK.
 - For crash debugging, check serial logs, internal heap with `ESP.getFreeHeap()` and `ESP.getMaxAllocHeap()`, task stack high-water marks, and whether cache files need clearing. On S3 targets, also inspect PSRAM free space and largest allocatable block; abundant PSRAM does not prove that internal-RAM or DMA-capable allocations can succeed.
 - Hardware verification should mention the concrete device path to test, expected UI/log behavior, and any cache reset needed.
 
+For BookSync 0.12 candidates, run the copied-state emulator gate before human
+handoff: `tools/emu012 all .pio/build/x4-pro/firmware.bin` and the matching
+`--device x3` default build. Treat any failure or missing device baseline as a
+blocked handoff; see `docs/emu-testing.md`. Never use physical devices or serial
+ports for this agent gate.
+
 ## Generated Files
 
 - Do not edit generated files directly.

@@ -1,0 +1,8 @@
+{
+  "tour-home": ["Home", "Continue Reading"],
+  "settings": ["Home widgets", "Reminders", "Device settings", "Syn[ce] now", "Saved changes", "Storage"],
+  "device-settings": ["Screen and display", "Button shortcuts"],
+  "library": ["Library|Catalog|On card"],
+  "book-detail": ["Details|Read now|Download"],
+  "refresh-progress": ["Refreshing|Preparing|Step|working memory"]
+}
