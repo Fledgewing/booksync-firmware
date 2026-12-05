@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <atomic>
 
 #include "RelayRegionCache.h"
@@ -225,6 +226,13 @@ tailnet_status_t mapState(microlink_state_t st) {
 void refreshFromHandle() {
   if (!s_ml || !s_running) return;
   const microlink_state_t st = microlink_get_state(s_ml);
+  static int reportedState = -1;
+  if (reportedState != int(st)) {
+    reportedState = int(st);
+    TLOGI("Session state=%u internal=%u largest=%u", unsigned(st),
+          unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+          unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+  }
   if (st == ML_STATE_NEEDS_LOGIN) {
     char url[MICROLINK_AUTH_URL_MAX] = {};
     if (microlink_get_auth_url(s_ml, url, sizeof(url)) == ESP_OK && url[0]) {
@@ -990,7 +998,11 @@ static bool tunnelReady(bool ready) {
 static bool bringUpTunnelOrRefresh(uint32_t ip, uint32_t timeout_ms) {
   if (s_ml && tailnet_service_wait_permitted() && tailnet_ml_tunnel_up(s_ml, ip)) return tunnelReady(true);
   if (!timeout_ms) return false;
-  if (bringUpTunnel(ip, timeout_ms)) return tunnelReady(true);
+  // A cached peer can have rotated keys or relay endpoints. Reserve time for
+  // a fresh one-shot map instead of consuming the entire window on stale data.
+  const bool cached = s_ml && microlink_control_oneshot() && microlink_control_cached(s_ml);
+  const uint32_t firstAttempt = cached ? std::min(timeout_ms, uint32_t(10000)) : timeout_ms;
+  if (bringUpTunnel(ip, firstAttempt)) return tunnelReady(true);
   if (!sessionLeft() || !tailnet_service_wait_permitted() || !microlink_control_oneshot() ||
       s_tunnel_refreshed.exchange(ip) == ip)
     return false;
@@ -1006,7 +1018,8 @@ extern "C" bool tailnet_ensure_peer(uint32_t ip, uint32_t timeout_ms) {
   // Connected may predate the first request. The session window still begins
   // at MicroLink start; DNS, control and TCP do not each get a new 30 seconds.
   if (!tailnet_wait_connected_for("server connection", timeout_ms)) return false;
-  while (s_ml && microlink_control_busy(s_ml) && sessionLeft() && tailnet_service_wait_permitted())
+  while (s_ml && microlink_control_oneshot() && microlink_control_busy(s_ml) && sessionLeft() &&
+         tailnet_service_wait_permitted())
     vTaskDelay(pdMS_TO_TICKS(50));
   for (unsigned i = 0; i < 30 && !peerKnown(ip) && sessionLeft() && tailnet_service_wait_permitted(); ++i)
     vTaskDelay(pdMS_TO_TICKS(100));
@@ -1272,7 +1285,7 @@ extern "C" bool tailnet_wait_ready(uint32_t timeout_ms) {
   }
   // The one-shot control session closes once its map is in: its task stack
   // and Noise/H2 buffers come back then, and the request's heap check needs them.
-  while (s_ml && microlink_control_busy(s_ml) && left() > 0) vTaskDelay(pdMS_TO_TICKS(50));
+  while (s_ml && microlink_control_oneshot() && microlink_control_busy(s_ml) && left() > 0) vTaskDelay(pdMS_TO_TICKS(50));
   if (s_ml && microlink_control_busy(s_ml)) TLOGW("Control session still running");
   const uint32_t ip = serverIp();
   bool up = false;

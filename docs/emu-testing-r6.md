@@ -229,3 +229,31 @@ printed or saved outside the disposable emulator state. Full gate is in progress
 Human check after the gate: refresh a synthetic anthology with 32 authors, inspect
 its bounded author summary and open another book; no enumeration failure or
 changed download identity is expected.
+
+## Control session ownership and Pro radio budget
+
+`microlink_control_busy` means the coordinator task is alive, including the
+persistent Pro long-poll. Waiting unconditionally in `tailnet_ensure_peer`
+consumed the entire 30-second startup window before requesting a WireGuard
+handshake. Only one-shot control is now drained. A cached peer's first tunnel
+attempt also reserves time for an actual fresh-map retry within the same window.
+Pro uses the pinned library's existing cached/one-shot control and shared
+relay/WireGuard task topology; direct UDP remains enabled. The finite service no
+longer retains a 12 KiB coordinator stack throughout catalog work. Pro radio
+buffers are bounded at 2 static RX, 4 dynamic RX/TX and 3 management buffers,
+with AMPDU TX off and an RX BA window no larger than the receive budget.
+
+Regression: compiled production peer admission covers persistent control,
+one-shot drain and cancellation. The cached-peer test proves map refresh and
+retry finish in 10.7 seconds within the original 30-second window. Actual pinned
+task descriptors retain every service role and save 17,920 internal stack bytes;
+production radio-wrapper tests verify caps, immutable caller configuration and
+lease refusal on both profiles. Copied signed Pro now reports WireGuard ready
+and complete HTTP 200 pages without re-entry; measured minimum/largest are
+34,884/31,732 bytes. The current run subsequently failed a new TCP connection,
+so complete-refresh qualification remains pending. Evidence:
+`20261205-034604-97529/x4pro/full-refresh/` (private captures disabled).
+
+Human check after the required gate: refresh over Tailscale, then rotate a
+synthetic server peer's session and refresh again. Expect bounded reconnect,
+clean cancellation and retained direct/relay functionality without sign-in.

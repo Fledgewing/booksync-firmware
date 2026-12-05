@@ -88,7 +88,11 @@ SyncIssue issue() {
                                                   : SyncIssue::NoIssue;
 }
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
-bool connect() { return connectSavedWifi(permit); }
+bool connect() {
+  const bool connected = connectSavedWifi(permit);
+  if (connected) LOG_INF("BSS", "WiFi connected");
+  return connected;
+}
 void run(void*) {
   result = SyncWorkResult::Unavailable;
   publication = {};
