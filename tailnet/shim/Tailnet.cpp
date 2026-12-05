@@ -585,17 +585,19 @@ void reconcile() {
   // own control fallback. Once the framebuffer is back (tailnet_probe_permit_unparked
   // posts a recheck), a late cached-relay failure must not start a control session.
   if (s_ml && s_unparked.load()) microlink_cached_start_peer(s_ml, serverIp(), false);
+#endif
   if (!s_wifi_up || !tailnet_service_permitted()) {
-    // Free the context too (microlink_init again on the next start), so the
-    // display can get its framebuffer back in one block.
+    // Lazy workers on every profile exit only after their stopped context is
+    // retired. Retaining the S3 context keeps stop_and_wait waiting forever.
     if (s_ml && !s_running) {
       microlink_destroy(s_ml);
       s_ml = nullptr;
     }
+#if CONFIG_ML_LITE
     s_low_memory = false;
     if (tailnet_display_unpark) tailnet_display_unpark();
-  }
 #endif
+  }
 }
 
 void workerTask(void*) {
@@ -981,14 +983,19 @@ static bool refreshControl(uint32_t timeout_ms, const char* why) {
 // Bring up the tunnel; with one-shot control, a peer that does not answer
 // may have moved (new key, relay or endpoints) since the map was fetched:
 // fetch a fresh one once per WiFi session and try again.
+static bool tunnelReady(bool ready) {
+  if (ready) TLOGI("WireGuard session ready");
+  return ready;
+}
 static bool bringUpTunnelOrRefresh(uint32_t ip, uint32_t timeout_ms) {
-  if (s_ml && tailnet_service_wait_permitted() && tailnet_ml_tunnel_up(s_ml, ip)) return true;
+  if (s_ml && tailnet_service_wait_permitted() && tailnet_ml_tunnel_up(s_ml, ip)) return tunnelReady(true);
   if (!timeout_ms) return false;
-  if (bringUpTunnel(ip, timeout_ms)) return true;
+  if (bringUpTunnel(ip, timeout_ms)) return tunnelReady(true);
   if (!sessionLeft() || !tailnet_service_wait_permitted() || !microlink_control_oneshot() ||
       s_tunnel_refreshed.exchange(ip) == ip)
     return false;
-  return refreshControl(sessionLeft(), "no WireGuard handshake") && sessionLeft() && bringUpTunnel(ip, sessionLeft());
+  return tunnelReady(refreshControl(sessionLeft(), "no WireGuard handshake") && sessionLeft() &&
+                     bringUpTunnel(ip, sessionLeft()));
 }
 
 extern "C" bool tailnet_ensure_peer(uint32_t ip, uint32_t timeout_ms) {

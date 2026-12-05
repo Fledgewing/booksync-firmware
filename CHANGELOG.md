@@ -2,6 +2,10 @@
 
 ### Fixed
 
+- Retire stopped Tailscale sessions on Pro so canceled refreshes can finish navigation.
+
+### Fixed
+
 - Home allocates position-decoding scratch only for saved records and reuses a bounded buffer that grows with validated data.
 
 - HTTP catalog reads preserve their streaming chunk size without placing a 2 KiB buffer on the small sync-worker stack.

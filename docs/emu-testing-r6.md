@@ -130,3 +130,21 @@ initialization and reaches no server, so the gate is not qualified.
 Human verification after the gate: Home must retain native reading position
 with no saved remote record and show a newer saved remote percentage correctly
 after reopening Home. Large/unknown position locators must remain intact.
+
+## Tailnet teardown ownership
+
+A stopped full-profile MicroLink context was destroyed only inside the C3 build
+branch. The lazy Pro worker could therefore never retire, and the activity
+transition waited forever after the sync worker had already joined. Context
+retirement now applies to both profiles; live or incompletely stopped contexts
+remain owned. A WireGuard-ready marker is emitted only after the existing tunnel
+success predicate, with no endpoint or identity data.
+
+Regression: compiled production reconciliation tests cover full/lite successful
+stop, incomplete stop, subsequent retirement and idempotence. The previous source
+fails the full-profile case. Pro replay `20261205-025910-73398/x4pro/full-refresh`
+now reaches a terminal memory result after joining; the former indefinite wait
+is gone. This is teardown evidence, not a successful refresh claim.
+
+Human check after the gate: cancel a synthetic refresh while Tailscale connects;
+return navigation must complete after transport shutdown, with no restart.
