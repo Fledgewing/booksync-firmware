@@ -156,6 +156,47 @@ Human check after the gate: leave a large refresh untouched through its local
 copy checks. Completed checks must advance between the catalog passes; cancel
 must stop without claiming unvisited rows. No cache reset is needed.
 
+The independent superseded Pro diagnostic also reproduces this gap cleanly:
+`20261205-125303-89923/x4pro/synthetic-full-refresh/`, exact Pro binary
+`f96c6e81d835003484f65ca9c909a6d79d9fff7c042e3ffc74024727d99bdc58`.
+Its only failure is `progress-stalled`, at done 20,040/40,080 and 83%, with
+65,072 B internal minimum, 31,732 B largest sampled block, zero job restarts,
+and 306 guest requests / 306 HTTP 200 replies. Elapsed: 5,968.891 host seconds;
+last guest sample 1,363.416 seconds. No firmware error line or packet-allocation
+panic was reported. `synthetic-terminal.png` is the inspected retained upgrade
+notice behind the background worker, not a rendered error dialog. The numeric
+monitor log is the failure evidence; `emulator-pin.json` binds the reviewed
+patched emulator. This confirms the shared progress defect on Pro while keeping
+the separate X3 memory failure distinct.
+
+## External interruptions retry only the affected fresh-state scenario
+
+The `5648dc948671` Pro attempt `20261205-140235-22347/x4pro/` passed its tour
+and all 20 stress cycles, then booted the copied 1025 baseline (158,948 B minimum,
+118,772 B largest, 57.841 host seconds). A new external isolation controller
+paused its adapter and upgraded guest during private-state boot. The independent
+receipt observer positively recorded that interruption. Its imported login and
+Wi-Fi markers, sanitized log, failed summary and receipt are retained; only
+its own disposable process tree was cleaned up (exit 137). This is inconclusive
+firmware evidence, not a passing upgrade and not an independent transport fault.
+
+Repeated controllers can start after long gaps, so testing only for an active
+controller before cloning cannot guarantee a complete private-state window.
+The wrapper now stops continuing a session once its recorded suspension is
+observed, while always permitting owned-session cleanup. It archives that
+attempt's log/capture folders and private state, waits cooperatively, then
+retries only the affected scenario from the immutable baseline. Earlier valid
+independent cases remain accepted within the invocation. Summary evidence
+includes every archived attempt. Genuine firmware/setup failures stop the gate
+without retries; zero requires all planned scenarios to have valid passing
+results. No external process is resumed or signaled.
+
+Regressions: an interrupted 1025 boot is archived, cloned fresh and booted again
+before launching 0.12; cleanup is allowed while normal commands are refused;
+a genuine heap-floor failure executes once and remains failed. Twenty-three
+adapter and three observation-only ownership/isolation tests pass. A common
+lease across runners is still the upstream generalization needed.
+
 
 ## Missing first-publication authorities
 

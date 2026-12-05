@@ -43,7 +43,7 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(result["reason"], "progress-stalled")
             self.assertEqual(session.calls, 2)
 
-    def test_interrupted_old_boot_never_launches_updated_app(self):
+    def test_interrupted_old_boot_retries_fresh_before_updated_app(self):
         import json
         from types import SimpleNamespace
         from unittest.mock import patch
@@ -65,28 +65,116 @@ class AdapterTests(unittest.TestCase):
             args = SimpleNamespace()
             interrupted = {
                 "ok": False,
-                "scenario": "upgrade-old",
                 "reasons": ["shared-identity-interference"],
                 "identityInterruptions": [{"controller": 123}],
+            }
+
+            def clean():
+                return {
+                    "ok": True,
+                    "reasons": [],
+                    "identityInterruptions": [],
+                    "diagnostics": {"networkEvents": [{"events": ["wireguard-ready"]}]},
+                }
+
+            outcomes = [interrupted, clean(), clean()]
+
+            def drive(*call):
+                scenario = call[2]
+                folder = output / scenario
+                folder.mkdir(exist_ok=True)
+                (folder / "firmware.log").write_text(
+                    "[IMPORT] BookOrbit imported\n[IMPORT] service selected\n[IMPORT] Wi-Fi imported\n"
+                )
+                return dict(outcomes.pop(0), scenario=scenario)
+
+            def clone(_source, target):
+                target.mkdir(parents=True)
+
+            with (
+                patch.object(m, "BASE", root),
+                patch.object(m, "SUPERVISOR", None),
+                patch.object(m, "clone", side_effect=clone) as copies,
+                patch.object(m, "arguments", return_value=args),
+                patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m, "drive", side_effect=drive) as drives,
+            ):
+                self.assertEqual(m.run_all(ns, output, root / "states"), 1)
+            self.assertEqual(
+                [call.args[2] for call in drives.call_args_list],
+                ["upgrade-old", "upgrade-old", "upgrade"],
+            )
+            self.assertEqual(copies.call_count, 2)
+            summary = json.loads((output / "summary.json").read_text())
+            self.assertTrue(summary["ok"])
+            self.assertEqual(len(summary["scenarios"]), 1)
+            self.assertTrue(summary["scenarios"][0]["oldBootOk"])
+            rejected = summary["inconclusiveAttempts"][0]
+            self.assertEqual(
+                rejected["identityInterruptions"], interrupted["identityInterruptions"]
+            )
+            self.assertFalse(rejected["oldBootOk"])
+            self.assertTrue((output / rejected["artifact"] / "result.json").is_file())
+            self.assertTrue((root / "states" / rejected["artifact"] / "x4pro").is_dir())
+
+    def test_genuine_firmware_failure_is_not_retried(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            binary = root / "firmware.bin"
+            binary.write_bytes(b"test")
+            output = root / "captures"
+            output.mkdir()
+            ns = SimpleNamespace(
+                binary=binary,
+                device="x4pro",
+                only="full-refresh",
+                x3_baseline="transferred",
+                timeout=30,
+                trace=False,
+            )
+            failed = {
+                "ok": False,
+                "reasons": ["internal-heap-floor"],
+                "identityInterruptions": [],
+                "scenario": "full-refresh",
+                "diagnostics": {
+                    "networkEvents": [{"events": ["wireguard-ready", "wifi-joined"]}]
+                },
             }
             with (
                 patch.object(m, "BASE", root),
                 patch.object(m, "SUPERVISOR", None),
                 patch.object(m, "clone"),
-                patch.object(m, "arguments", return_value=args),
+                patch.object(m, "arguments", return_value=SimpleNamespace()),
                 patch.object(m.r, "provision_emulator_wifi", return_value={}),
-                patch.object(m, "drive", return_value=interrupted) as drive,
+                patch.object(m, "drive", return_value=failed) as drive,
             ):
                 self.assertEqual(m.run_all(ns, output, root / "states"), 1)
             self.assertEqual(drive.call_count, 1)
-            self.assertEqual(drive.call_args.args[2], "upgrade-old")
             summary = json.loads((output / "summary.json").read_text())
             self.assertFalse(summary["ok"])
+            self.assertEqual(summary["inconclusiveAttempts"], [])
             self.assertEqual(
-                summary["scenarios"][0]["identityInterruptions"],
-                interrupted["identityInterruptions"],
+                summary["scenarios"][0]["reasons"], ["internal-heap-floor"]
             )
-            self.assertFalse(summary["scenarios"][0]["oldBootOk"])
+
+    def test_interrupted_session_cannot_continue_but_cleanup_is_allowed(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        owner = SimpleNamespace(identity_started=10)
+        supervisor = SimpleNamespace(
+            records_since=lambda _started: [{"controller": 123}]
+        )
+        with patch.object(m, "SUPERVISOR", supervisor):
+            with self.assertRaises(m.r.LoopFailure):
+                m.check_identity(owner)
+            owner.identity_stopping = True
+            m.check_identity(owner)
 
     def test_missing_binary_fails_before_scenario_setup(self):
         from types import SimpleNamespace

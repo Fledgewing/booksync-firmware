@@ -212,8 +212,15 @@ The `all` command respects active `/tmp/booksync-r11-isolation-v2-*.json`
 receipts after verifying their controller is live. Signed-state scenarios wait
 before cloning/booting. A lease-bound independent observer records any later
 interruption in `identity-isolation.jsonl` and scenario `identityInterruptions`;
-that scenario fails with `shared-identity-interference` and must be rerun from a
-fresh copy. The observer never signals another process. Stale receipts do not
+that attempt is retained as `shared-identity-interference`. Its capture folder
+and private copied state are archived as `inconclusive-<scenario>-<attempt>`;
+the same invocation waits for release and retries only that scenario from a
+fresh copy. Earlier independent valid scenarios stay accepted. All archived
+attempts remain in `summary.json` under `inconclusiveAttempts`; they are never
+presented as firmware passes. Any failure without a verified interruption stops
+the gate and is never automatically retried. Zero still requires all selected
+scenarios to have uninterrupted passing results, and `--only` remains diagnostic.
+The observer never signals another process. Stale receipts do not
 block, and observer shutdown is acknowledged. No guest clock, firmware retry or
 heap threshold changes are involved. A shared cross-runner lease should replace
 this compatibility adapter when both runners can adopt it.
