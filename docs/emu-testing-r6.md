@@ -1,13 +1,42 @@
 # 0.12 r6 emulator fix round
 
-Current qualification remains pending a rebuilt local-copy progress fix and an
-exclusive signed-identity gate. The idle-sleep fix now runs beyond its former
-cutoff; the next failure was an unreported local-copy walk at 83%. The
+Current qualification remains pending the required signed-in Pro gate. The
+idle-sleep and local-copy progress fixes are built and the optional X3 worker
+now reaches Complete, but that profile still fails memory/display restoration.
+The
 later investigation identified the 0.11 isolation controller as the source of
 OS pauses and confirmed another active copy had the same WireGuard identity.
 The forced-resumption guards described in the historical sections below have
 been removed. Those overlapping network runs are not valid firmware
 qualification; their failed results and attribution receipts remain retained.
+
+## Current required Pro candidate
+
+Firmware source `5648dc948671d34bf178f03a69d9eb92781dec20`, immutable Pro
+SHA-256 `b0a1fb2c50065b400689d7f51c3d52b4342094446ce54839303d2e23fc44d608`.
+The complete invocation uses replay-capable adapter `578e0cdb3` and capture root
+`20261205-150107-99051/x4pro/`. It is **not yet qualified**. Final bins have not
+been promoted; build artifacts remain under `dl/dev012-r6/work/` until the
+required gate succeeds.
+
+| Profile / scenario | Current result | Internal minimum B | Largest sampled B | Host seconds |
+| --- | --- | ---: | ---: | ---: |
+| Pro six-screen tour | PASS, visually reviewed | 80,204 | 42,996 | 307.214 |
+| Pro no-Wi-Fi settings, 7 cycles | PASS | 133,212 | 90,100 | 533.908 |
+| Pro connected settings, 7 cycles | Running | — | — | — |
+| Pro rejected-sign-in settings, 6 cycles | Pending | — | — | — |
+| Pro 1025 upgrade and retained refresh | Pending | — | — | — |
+| Pro signed-in full refresh | Pending | — | — | — |
+| Optional X3 synthetic full refresh, 10,020 books | FAIL: heap floors and blank display after worker completion | 11,720 | 3,956 | 4,109.988 |
+| X4 Classic | Blocked: no compatible emulator machine | — | — | — |
+
+Current default artifact:
+`a3cb52c35982a0f52674f0bb7d1a55af14b7ba254b04d6d33a0d30a8a1b084b3`.
+Its complete synthetic evidence and terminal image are under
+`20261205-140437-23906/x3/full-refresh/`; it is unqualified and is not the
+required overnight profile. The detailed fix notes below retain earlier
+candidate failures and their status at the time; this table is the current
+candidate verdict.
 
 ## Superseded C7 candidate results
 
@@ -196,6 +225,40 @@ before launching 0.12; cleanup is allowed while normal commands are refused;
 a genuine heap-floor failure executes once and remains failed. Twenty-three
 adapter and three observation-only ownership/isolation tests pass. A common
 lease across runners is still the upstream generalization needed.
+
+## Current default artifact: worker completes, display restoration still fails
+
+Exact default binary:
+`a3cb52c35982a0f52674f0bb7d1a55af14b7ba254b04d6d33a0d30a8a1b084b3`
+from firmware source `5648dc948671`. The optional synthetic X3 replay
+`20261205-140437-23906/x3/full-refresh/` now crosses the former 83% gap and
+processes all 10,020 books through all three catalog passes and the local-copy
+walk. The last worker observation is phase 6, done/total 10,020/10,020, 100%,
+running false, at 2,060.518 guest seconds. There are 459 guest requests and
+459 HTTP 200 responses, zero restarts and no identity interference.
+
+It still **fails**, with 11,720 B internal minimum and 3,956 B largest sampled
+block, in 4,109.988 host seconds / 2,061.548 measured guest seconds. Main-loop
+settlement is not reached: the framebuffer cannot be restored. The inspected
+`synthetic-terminal.png` is a blank panel, not a successful Home screen.
+The worker's Complete record alone must not be described as a successful device
+handoff. `result.json`, `firmware.log`, `refresh-monitor.jsonl` and the permitted
+terminal image retain the evidence. The source snapshot integrity check is true.
+
+Sanitized excerpt:
+
+```text
+[2057092] [ADMISSION] worker joined: internal free=97776 largest=42996 psram free=0 stack never-used=1808 bytes
+[2061566] [ERR] Framebuffer restore deferred; display remains leased
+```
+
+Observed deficits remain 21,048 B against the internal-minimum gate and
+12,428 B against the sampled-largest gate. After join there is enough aggregate
+free memory, but the 52,272 B framebuffer needs 9,276 B more contiguous space
+than the observed 42,996 B block, before allocator overhead. No feature or
+threshold is disabled to hide these failures. This default binary is unqualified;
+the authorized required profile remains Pro. Retained real X3 Tailscale pairing
+is still unproved. A new real sign-in is not awaited for the overnight gate.
 
 
 ## Missing first-publication authorities
