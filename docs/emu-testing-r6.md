@@ -294,3 +294,18 @@ All six Pro captures in `20261205-035009-1358/x4pro/screens/` pass and were visu
 inspected: no overlaps, clipped text, raw paths or stuck loading placeholders.
 The intentional offline/not-saved labels describe the fresh local fixture.
 Connected and rejected stress, upgrade and full refresh remain required.
+
+## Text-only Browse intent
+
+The X3 tour proved Browse remained on Home despite a valid local book. The
+text-only widget submits `Intent::BrowseOnDevice`, but the actual Library
+composition did not handle that intent. It now delegates to the existing
+on-device source route, with no extra allocation or I/O in input dispatch.
+
+Regression: the real Library test fails before the fix and all 63 index/Library
+tests pass afterward, including one-shot route consumption and preserved
+unsupported-source behavior. The emulator's physical Browse action is rerun
+against the rebuilt candidate. The earlier Pro all run was stopped after its
+passing six-screen phase so the final gate can use the current firmware.
+Human check after the gate: on X3 focus Browse and press Confirm; expect the
+on-card catalog, then hold Confirm on a book to open Book detail.

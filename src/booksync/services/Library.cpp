@@ -1233,6 +1233,7 @@ class OfflineLibrary final : public Library {
       catalogRequested = true;
       return CommandStatus::Accepted;
     }
+    if (intent == Intent::BrowseOnDevice) return browseSource(WindowSource::OnDevice);
     if (intent == Intent::ConnectReminderTime) {
       if (!reminderConnectHook) return CommandStatus::Unavailable;
       reminderConnectHook();

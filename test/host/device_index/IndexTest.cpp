@@ -1575,3 +1575,15 @@ TEST_F(IndexTest, NetworkParkReleasesHomeOwnerAndRestoresSavedIndex) {
   restoreLocalLibrary();
   EXPECT_FALSE(localLibraryActive());
 }
+
+TEST_F(IndexTest, TextOnlyBrowseIntentUsesTheExistingOnDeviceCatalogRoute) {
+  leaveLocalLibrary();
+  auto& library = offlineLibrary();
+  WindowSource source = WindowSource::Unknown;
+  while (takeSourceBrowseRequest(source)) {}
+  EXPECT_EQ(library.submit(Intent::BrowseOnDevice), CommandStatus::Accepted);
+  ASSERT_TRUE(takeSourceBrowseRequest(source));
+  EXPECT_EQ(source, WindowSource::OnDevice);
+  EXPECT_FALSE(takeSourceBrowseRequest(source));
+  EXPECT_EQ(library.browseSource(WindowSource::Continue), CommandStatus::Unsupported);
+}
