@@ -18,6 +18,51 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_interrupted_old_boot_never_launches_updated_app(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            binary = root / "firmware.bin"
+            binary.write_bytes(b"test")
+            output = root / "captures"
+            output.mkdir()
+            ns = SimpleNamespace(
+                binary=binary,
+                device="x4pro",
+                only="upgrade",
+                x3_baseline="transferred",
+                timeout=30,
+                trace=False,
+            )
+            args = SimpleNamespace()
+            interrupted = {
+                "ok": False,
+                "scenario": "upgrade-old",
+                "reasons": ["shared-identity-interference"],
+                "identityInterruptions": [{"controller": 123}],
+            }
+            with (
+                patch.object(m, "BASE", root),
+                patch.object(m, "SUPERVISOR", None),
+                patch.object(m, "clone"),
+                patch.object(m, "arguments", return_value=args),
+                patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m, "drive", return_value=interrupted) as drive,
+            ):
+                self.assertEqual(m.run_all(ns, output, root / "states"), 1)
+            self.assertEqual(drive.call_count, 1)
+            self.assertEqual(drive.call_args.args[2], "upgrade-old")
+            summary = json.loads((output / "summary.json").read_text())
+            self.assertFalse(summary["ok"])
+            self.assertEqual(
+                summary["scenarios"][0]["identityInterruptions"],
+                interrupted["identityInterruptions"],
+            )
+            self.assertFalse(summary["scenarios"][0]["oldBootOk"])
+
     def test_missing_binary_fails_before_scenario_setup(self):
         from types import SimpleNamespace
 

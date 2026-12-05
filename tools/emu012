@@ -79,7 +79,9 @@ def sanitize(line, redactor):
         r"(?:\[\d+\] )?\[TRANSPORT\] tls-read-failed -?\d+ \d+ \d+", line.strip()
     ):
         return line.strip()
-    if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-EVENT\] (?:[1-9]|1\d|2[0-3]) \d+", line.strip()):
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[TAILNET-EVENT\] (?:[1-9]|1\d|2[0-3]) \d+", line.strip()
+    ):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-FAULT\] [1-6] \d+ \d+", line.strip()):
         return line.strip()
@@ -527,7 +529,9 @@ def drive(args, binary, scenario, steps, monitor=False):
         # uses 0.11 logs and is superseded only by explicit OCR below.
         result = r.telemetry(args, session, "boot", output)
         result["elapsedHostSeconds"] = round(time.monotonic() - started, 3)
-        result["identityInterruptions"] = SUPERVISOR.records_since(started) if SUPERVISOR is not None else []
+        result["identityInterruptions"] = (
+            SUPERVISOR.records_since(started) if SUPERVISOR is not None else []
+        )
         if result["identityInterruptions"]:
             result["reasons"].append("shared-identity-interference")
         result["adapterError"] = error
@@ -1209,6 +1213,26 @@ def run_all(ns, output, states):
                 old_result = drive(
                     args, old, scenario + "-old", ["wait:15", "heap:old"]
                 )
+                if old_result.get("identityInterruptions"):
+                    # A later app boot cannot repair an interrupted baseline.
+                    # Retain its receipts and stop before launching more work
+                    # with the shared identity.
+                    result = dict(old_result)
+                    result["scenario"] = scenario
+                    result["oldBootOk"] = False
+                    write_result(output, scenario, result)
+                    results.append(result)
+                    print(
+                        json.dumps(
+                            {
+                                "scenario": scenario,
+                                "ok": False,
+                                "reasons": result["reasons"],
+                            }
+                        ),
+                        flush=True,
+                    )
+                    break
                 args.partitions = binary.parent / "partitions.bin"
             if scenario == "upgrade":
                 result = drive(args, binary, scenario, ["wait:5"], True)

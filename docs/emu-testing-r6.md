@@ -758,3 +758,41 @@ Regressions cover waiting/release, live versus stale receipts, interruption
 recording without any signaling, non-child rejection, and acknowledged observer
 shutdown. Three isolation tests and 19 adapter tests pass. An exclusive gate is
 now required before declaring the current firmware passes.
+
+## Current default/X3 diagnostic on the final-source build
+
+The exact default binary `eaae160bb188cb175c9e7bc977010463f496754fc9e1e5c3ec0cce55574c66b3`
+(source `c7dd07d90701`) was tested against the synthetic 10,020-book e2e
+library using the X3 machine and a copied 1025 synthetic baseline. It fails:
+25,464 B internal minimum, 22,516 B largest sampled block, 1,170.784 host
+seconds / 671.424 guest seconds, zero job restarts and no identity interruptions.
+Evidence: `20261205-104518-96192/x3/full-refresh/` (`firmware.log`,
+`refresh-monitor.jsonl`, `result.json`, and the synthetic `home.png`; no terminal
+failure screenshot was produced). The gate remains unchanged.
+
+Inventory and metadata advance, then finishing stalls at 70%, done 8,400.
+Worker join reports 97,768 B free but only 42,996 B contiguous, with 1,824 B
+stack never used. The X3 framebuffer is 52,272 B: its contiguous deficit is
+9,276 B before allocator overhead. The aggregate internal minimum is 7,304 B
+below the 32,768 B gate. The log repeatedly reports
+`[ERR] Framebuffer restore deferred; display remains leased`. This current
+default build is unqualified; no feature or threshold was disabled to make it
+pass. These current measurements supersede the older default-build byte counts
+for this artifact; they do not claim that a real X3 sign-in was transferred.
+
+## Interrupted baseline stops before the app update
+
+The current ordered Pro run `20261205-100706-79795/x4pro/` passed the tour
+and all 20 synthetic stress cycles, then waited for the external identity lease.
+It started the 1025 baseline when that lease ended. A new external isolation
+controller subsequently paused its adapter and emulator; the observation-only
+helper retained a receipt in `identity-isolation.jsonl`. No private screenshots
+are taken. This attempt cannot qualify the candidate.
+
+The adapter previously continued to the new app after an interrupted baseline
+before eventually rejecting the overall result. It now copies that baseline's
+failure and interruption receipts into the upgrade result and stops before
+launching the new app. The orchestration regression supplies an interrupted old
+boot and verifies exactly one emulator drive, a failed summary and retained
+receipts. All 20 adapter tests pass. This is a test-control fix; the firmware
+binary remains unchanged, and a fresh exclusive gate is still required.
