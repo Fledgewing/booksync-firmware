@@ -17,3 +17,19 @@ This boot check is not yet proof of retained connectivity or complete refresh.
 Human hardware check after the complete emulator gate: app-only upgrade a
 synthetic paired reader; expect import restored and no publication-open errors.
 No cache reset is required.
+
+## TLS method lifetime
+
+The SDK created a wolfSSL method before cancellable TCP setup. TCP failure or
+cancellation returned without giving that allocated method to a context. A leaked
+method in the task-owned TLS arena prevented cleanup. SDK commit `65cce8e` creates
+the method only when ownership transfers immediately to `wolfSSL_CTX_new`; the
+pinned wolfSSL implementation also consumes it on context-construction failure.
+
+Regression: extracted production connection tests cover ten failed TCP attempts
+and cancellation with zero live method allocations. SecureNet bulk, hostname,
+resource and record-reservation suites pass. X4 Pro firmware builds. Emulator
+refresh validation is ongoing; this fix alone is not a passing refresh claim.
+
+Human hardware verification after the gate: interrupt a synthetic server TCP
+connection, retry refresh, and expect no retained TLS-arena cleanup warning.

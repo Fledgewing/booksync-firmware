@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Failed or cancelled TCP setup no longer retains a TLS method allocation and pins the sync TLS arena.
+
 - First-time upgrade and sync authority creation no longer reports missing current records as publication errors; damaged existing records still fail validation.
 
 - Large Library refreshes store compact records and reuse unchanged payloads, reducing SD writes while preserving durable page resume and the prior published catalog.
