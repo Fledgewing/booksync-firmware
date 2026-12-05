@@ -173,7 +173,7 @@ must continue to avoid physical devices and serial ports.
 
 - Initial Pro USB wake must observe the modeled RTC sleep flag instead of
   waiting on a guest clock that can already be suspended. The local adapter
-  issues one initial wake through the existing QMP watchdog, with the same
+  issues one initial wake through the existing QMP watchdog, with a 30-guest-second initial window and the same
   1,500 guest-ms hold; later sleeps remain test failures or explicit actions.
 
 

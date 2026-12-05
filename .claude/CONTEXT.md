@@ -78,3 +78,8 @@ Refer to https://freeink.org/llms.txt for guidance.
 
 - BookSync upgrade must seed an absent `service.choice` after restoring a sync connector; restoring credentials alone leaves the default local-only selection. Preserve every existing choice artifact, including explicit local-only and damaged/pending records.
 - SDK single-touch `wasSwipe()` accepts only <=700 ms flicks. Device-first Home tracks HAL down/held/release samples for slower gestures; preserve the queued down origin before reading the latest held point.
+
+## BookSync emulator gate
+
+- X3's current HAL panel is 792×528: its single 1-bit framebuffer is 52,272 bytes. Use runtime dimensions when budgeting or restoring it.
+- This host can OS-suspend an emulator child or the adapter itself. Use the lease-bound supervisor and retain resume receipts; guest sleep is a different state. Initial Pro USB wake uses guest time so host suspension cannot expire its setup window.

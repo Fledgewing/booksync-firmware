@@ -124,7 +124,12 @@ class AdapterTests(unittest.TestCase):
         m.cold_boot_wake(late, monitor, True, 0)
         monitor.sleep = True
         m.cold_boot_wake(late, monitor, True, 31)
-        self.assertEqual(monitor.presses, [False, True, False])
+        self.assertEqual(monitor.presses, [False, True, False, False, True])
+        # A genuinely later guest sleep remains outside initial setup.
+        monitor.clock = 31_000_000_000
+        later_guest = SimpleNamespace(resets=["0x1"])
+        m.cold_boot_wake(later_guest, monitor, True, 100)
+        self.assertEqual(monitor.presses, [False, True, False, False, True])
 
     def test_only_owned_os_stopped_group_is_resumed(self):
         import os

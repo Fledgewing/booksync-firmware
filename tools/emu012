@@ -288,9 +288,10 @@ def cold_boot_wake(state, monitor, is_pro, now=None):
         return
     if getattr(state, "cold_wake_done", False) or tuple(state.resets) != ("0x1",):
         return
-    if not hasattr(state, "cold_wake_watch_start"):
-        state.cold_wake_watch_start = now
-    if now - state.cold_wake_watch_start > 30:
+    clock = monitor.call("qom-get", path="/objects/eink-clock", property="ns")
+    # Host suspension must not expire the initial boot window before the
+    # guest executes it. A later auto-sleep is outside this guest-time window.
+    if clock > 30_000_000_000:
         state.cold_wake_done = True
         return
     asleep = monitor.call(

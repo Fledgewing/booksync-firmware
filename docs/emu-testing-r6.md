@@ -694,3 +694,25 @@ The real-process regression stops a disposable adapter and its registered child,
 requires both to recover, rejects non-child ownership, and requires acknowledged
 supervisor shutdown. This test and all 21 adapter tests pass. Normal firmware
 qualification must still run from fresh copies with this supervisor.
+
+## Initial wake window follows guest time
+
+The clean `c7dd07d90701` build (`6af3dc1f…da162b42`) passes six reviewed
+screens at 126,884 / 86,004 B in 298.123 seconds. Its copied 1025 setup passes
+at 158,948 / 118,772 B in 111.040 seconds. The upgraded startup did not reach
+a refresh verdict before this setup correction; evidence is retained at
+`20261205-090226-72437/x4pro/upgrade/diagnostic-stop.json`. The independent
+supervisor recorded both adapter and emulator suspensions.
+
+The initial USB-sleep wake helper used a 30-host-second observation window.
+Host suspension could expire that window while the guest had executed less
+than a second, making the helper permanently ignore initial modeled sleep.
+The window now uses the existing guest-clock observation (30 guest seconds);
+it still requires the initial POWERON-only reset sequence and permits one
+initial wake. Later guest sleep is not auto-woken. The same 1,500-guest-ms hold,
+20-host-second release fallback, progress/network timeouts and heap floors
+remain unchanged.
+
+Regression now explicitly delays 31 host seconds with the guest still in its
+initial second and requires wake; a real 31-guest-second sleep stays rejected.
+All 21 adapter tests pass. This is a setup fix, not a firmware success claim.
