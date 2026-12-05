@@ -25,7 +25,9 @@ python3 tools/test/test_emu012.py
 python3 tools/test/test_emu012_host.py
 ```
 
-The command returns zero only when every required scenario passes. `--only`
+The command runs the tour and synthetic stress before signed-state scenarios,
+so independent work can proceed while another runner holds the copied identity.
+It returns zero only when every required scenario passes. `--only`
 selects one diagnostic scenario and always returns nonzero: it cannot bypass the
 complete gate. `tour` and `signed-probe` are diagnostic commands, not acceptance.
 Use `--timeout SECONDS` to bound a scenario's host wait. Progress still has a

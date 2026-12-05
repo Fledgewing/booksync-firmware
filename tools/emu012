@@ -1127,11 +1127,11 @@ def run_all(ns, output, states):
     # Never share mutable state between scenarios.
     for scenario in (
         "screens",
-        "upgrade",
-        "full-refresh",
         "settings-no-wifi",
         "settings-wifi",
         "settings-failed-sign-in",
+        "upgrade",
+        "full-refresh",
     ):
         if ns.only and scenario != ns.only:
             continue
