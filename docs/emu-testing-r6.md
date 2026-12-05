@@ -368,3 +368,12 @@ terminal success. Evidence for the preceding deficit: live upgrade run
 `20261205-043707-27166/x4pro/upgrade/` under the capture root.
 Human verification after the required gate: refresh a large synthetic catalog
 over congested Wi-Fi, checking bounded progress and complete response framing.
+
+The preceding upgrade also ended at inventory record 9,400 with complete prior
+HTTP 200 bodies followed by status -1 / zero body bytes, CatalogError::Unavailable
+(site 52), result 5. Login/Wi-Fi import and WireGuard were proved; job restarts
+were zero. A fixed `tcp-connect-failed` diagnostic now distinguishes TCP setup
+from TLS/body framing without retaining hosts, addresses or arbitrary labels.
+Fourteen adapter regressions pass, including idempotent fixed TCP projection and
+rejection of unknown labels. The TX cap is not claimed as this transport error's
+root cause. Private screenshots are intentionally absent.

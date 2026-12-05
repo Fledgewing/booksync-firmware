@@ -62,6 +62,10 @@ def sanitize(line, redactor):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?\[SYNC\] result=\d+ catalog=\d+", line.strip()):
         return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[TRANSPORT\] tcp-connect-failed", line.strip()):
+        return line.strip()
+    if re.search(r"\[SecureClient\] TCP connect failed \((?:auto|tls1\.2)\)\s*$", line):
+        return prefix + "[TRANSPORT] tcp-connect-failed"
     catalog_site = re.search(r"Catalog stopped: ([0-6]) site=(\d+)", line)
     if catalog_site:
         return (

@@ -29,6 +29,18 @@ class AdapterTests(unittest.TestCase):
             for secret in ("private.invalid", "private-name", "secret"):
                 self.assertNotIn(secret, safe)
 
+    def test_tcp_failure_keeps_only_fixed_reason(self):
+        for label in ("auto", "tls1.2"):
+            safe = m.sanitize(
+                "[12] [SecureClient] TCP connect failed (" + label + ")", parser
+            )
+            self.assertEqual("[12] [TRANSPORT] tcp-connect-failed", safe)
+            self.assertEqual(safe, m.sanitize(safe, parser))
+        self.assertNotIn(
+            "private-name",
+            m.sanitize("[SecureClient] TCP connect failed (private-name)", parser),
+        )
+
     def test_import_projection_is_idempotent(self):
         line = "[123] [INF] [BSA] BookOrbit import: imported"
         safe = m.sanitize(line, parser)
