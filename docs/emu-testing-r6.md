@@ -649,3 +649,22 @@ noise. Secondary relay read/write/idle/unreachable events and dropped handshake
 responses are also projected as fixed codes. Private library arguments remain
 compiled out. Production sink tests verify bounded output and invalid-code
 rejection; generated-site tests verify all counted anchors and numeric codes.
+
+## Host suspension of QEMU alone
+
+The `20261205-083711-r6-receive-resume` replay stopped before firmware startup.
+Process inspection showed the adapter, CLI and shim running (`S`), but its QEMU
+child OS-stopped (`T`) in the same owned isolated process group for over three
+host minutes. The leader-only guard missed this case. No network inference is
+made from this replay; `host-child-suspension.json` records the observation.
+The signal source remains unknown. Earlier transport timings may also have
+host-suspension interference, so they do not uniquely identify a firmware cause.
+
+The guard now checks only numeric process-group/state columns and resumes its
+own isolated group if any member is OS-stopped. Ownership, live leader and
+process-group checks remain mandatory; other groups are untouched. It records
+every resume, without changing guest clocks, resets, network policy or gates.
+Regression stops only a disposable child while its group leader keeps running,
+then verifies recovery; existing unrelated/exited/running/whole-group cases also
+pass. All 21 adapter tests pass. Fresh copied-state diagnostics must verify the
+network after this host-supervision correction.

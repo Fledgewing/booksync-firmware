@@ -332,17 +332,19 @@ def resume_owned_group(process):
     ):
         return False
     status = subprocess.run(
-        ["ps", "-p", str(process.pid), "-o", "stat="],
+        ["ps", "-axo", "pgid=,stat="],
         capture_output=True,
         text=True,
         timeout=2,
         check=False,
     )
-    if (
-        status.returncode
-        or not status.stdout.strip().startswith("T")
-        or process.poll() is not None
-    ):
+    stopped = any(
+        len(parts := line.split()) == 2
+        and parts[0] == str(process.pid)
+        and parts[1].startswith("T")
+        for line in status.stdout.splitlines()
+    )
+    if status.returncode or not stopped or process.poll() is not None:
         return False
     os.killpg(process.pid, signal.SIGCONT)
     return True

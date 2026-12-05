@@ -167,7 +167,7 @@ must continue to avoid physical devices and serial ports.
 
 - Detect and record host OS suspension independently of RTC sleep. The local
   adapter resumes only the isolated process group it created, from its parent;
-  it records every resume and leaves guest clocks and progress limits intact.
+  it checks every member of that owned process group, records every resume, and leaves guest clocks and progress limits intact.
 
 
 - Initial Pro USB wake must observe the modeled RTC sleep flag instead of

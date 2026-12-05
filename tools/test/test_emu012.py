@@ -157,6 +157,43 @@ class AdapterTests(unittest.TestCase):
             process.wait(timeout=3)
         self.assertFalse(m.resume_owned_group(process))
 
+    def test_stopped_child_is_resumed_with_running_group_leader(self):
+        import os
+        import signal
+        import subprocess
+        import sys
+        import time
+
+        program = (
+            "import subprocess,sys,time; "
+            "child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(10)']); "
+            "print(child.pid,flush=True); time.sleep(10)"
+        )
+        process = subprocess.Popen(
+            [sys.executable, "-c", program],
+            start_new_session=True,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            child = int(process.stdout.readline())
+            self.assertEqual(os.getpgid(child), process.pid)
+            os.kill(child, signal.SIGSTOP)
+            for _ in range(20):
+                if m.resume_owned_group(process):
+                    break
+                time.sleep(0.05)
+            else:
+                self.fail("owned stopped child was not resumed")
+            self.assertIsNone(process.poll())
+            time.sleep(0.05)
+            self.assertFalse(m.resume_owned_group(process))
+        finally:
+            os.killpg(process.pid, signal.SIGCONT)
+            os.killpg(process.pid, signal.SIGTERM)
+            process.wait(timeout=3)
+            process.stdout.close()
+
     def test_import_projection_is_idempotent(self):
         line = "[123] [INF] [BSA] BookOrbit import: imported"
         safe = m.sanitize(line, parser)
