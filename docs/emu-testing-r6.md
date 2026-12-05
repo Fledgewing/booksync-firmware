@@ -398,3 +398,12 @@ messages. A subsequent unchanged-startup replay reaches 5,200 records before
 its deliberately short 360-second diagnostic timeout. A sleep/startup cause is
 not established, so no firmware or startup workaround is claimed. Full gate
 qualification is still pending the transport investigation.
+
+The first runtime-only event attempt produced no relay events because the
+MicroLink build deliberately compiles private logs out (`LOG_LOCAL_LEVEL=0`).
+The event instrumentation therefore rewrites ten counted sites in build-local
+source copies; it discards the entire original argument list before compiling.
+Every other library log stays disabled, and the vendor checkout is unchanged.
+The compiled regression proves all ten public codes survive with private logs
+disabled and rejects a changed source anchor. No private string is evaluated
+or passed to the event sink. The whole-firmware log privacy scan still passes.

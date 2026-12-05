@@ -105,11 +105,6 @@ void IRAM_ATTR __wrap_esp_log(esp_log_config_t config, const char* tag, const ch
   // An ISR/cache-disabled caller cannot safely inspect flash strings. Fail
   // closed in IRAM before any tag/format access, locking or varargs formatting.
   if (config.opts.constrained_env) return;
-  if (const unsigned event = tailnetlog::publicEvent(tag, format)) {
-    // Only a fixed code and uptime cross this boundary. Never consume varargs.
-    printf("[TAILNET-EVENT] %u %u\n", event, unsigned(pdTICKS_TO_MS(xTaskGetTickCount())));
-    return;
-  }
   if (tailnetlog::libraryData(tag) || tailnetlog::sensitive(format)) return;
   va_list args;
   va_start(args, format);
@@ -165,4 +160,10 @@ extern "C" uint32_t tailnet_log_seq(void) {
   const uint32_t v = s_ring.seq;
   portEXIT_CRITICAL(&s_lock);
   return v;
+}
+
+// Build-local MicroLink event sites call this instead of formatting private
+// library messages. LOG_LOCAL_LEVEL remains zero for every other library log.
+extern "C" void tailnet_public_event(unsigned event) {
+  printf("[TAILNET-EVENT] %u %u\n", event, unsigned(pdTICKS_TO_MS(xTaskGetTickCount())));
 }
