@@ -168,6 +168,15 @@ extern "C" void tailnet_public_event(unsigned event) {
   printf("[TAILNET-EVENT] %u %u\n", event, unsigned(pdTICKS_TO_MS(xTaskGetTickCount())));
 }
 
+extern "C" void tailnet_receive_fault(unsigned code) {
+  static unsigned counts[6] = {};
+  if (!code || code > 6) return;
+  const unsigned count = __atomic_add_fetch(&counts[code - 1], 1, __ATOMIC_RELAXED);
+  // Bound noisy failures to the first occurrence and powers of two.
+  if ((count & (count - 1)) == 0)
+    printf("[TAILNET-FAULT] %u %u %u\n", code, count, unsigned(pdTICKS_TO_MS(xTaskGetTickCount())));
+}
+
 extern "C" void tailnet_public_rate(unsigned rxFrames, unsigned txFrames, unsigned rxBytes, unsigned txBytes,
                                     unsigned directBytes, unsigned rxDrops, unsigned txDrops, unsigned directDrops,
                                     unsigned readUs, unsigned wgUs) {

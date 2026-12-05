@@ -32,9 +32,12 @@ class AdapterTests(unittest.TestCase):
         line = "[TAILNET-RATE] " + " ".join(str(n) for n in range(11))
         self.assertEqual(line, m.sanitize(line, parser))
         self.assertNotIn("private-name", m.sanitize(line + " private-name", parser))
-        for code in (11, 12, 13, 14, 15, 16):
+        for code in range(11, 24):
             line = "[TAILNET-EVENT] " + str(code) + " 123"
             self.assertEqual(line, m.sanitize(line, parser))
+        line = "[TAILNET-FAULT] 2 64 123"
+        self.assertEqual(line, m.sanitize(line, parser))
+        self.assertNotIn("private-name", m.sanitize(line + " private-name", parser))
 
     def test_private_prose_is_dropped(self):
         for value in (

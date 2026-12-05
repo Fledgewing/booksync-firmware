@@ -624,3 +624,28 @@ are diagnostic evidence, not proof that heap walking caused earlier stalls.
 Human hardware verification after qualification: refresh through Tailscale,
 move a synthetic peer between networks, and verify relay recovery plus later
 direct reconnection without re-entry or partial catalog publication.
+
+## Remaining transport failure and clock comparison
+
+Candidate `0a4687f64fe7` (`2989c1db…9109916`) still fails upgraded refresh at
+4,000 inventory records: 34,888 / 31,732 B, 486.994 host seconds.
+Evidence: `20261205-080858-43096/x4pro/upgrade/`. Its six reviewed screens pass
+at 67,752 / 31,732 B in 331.298 seconds; 1025 setup passes at 158,948 / 118,772 B
+in 64.145 seconds. This is not a qualified build.
+
+A controlled diagnostic of the exact same bin used adaptive instruction-clock
+pacing with accurate peripherals and `sleep=on`, without changing thresholds.
+Guest/host clocks became approximately aligned, and later initiator handshakes
+succeeded, but refresh still failed at 4,800 records (HTTP 200, 49,904 body
+bytes, incomplete). Minimum internal heap fell to 32,456 B, below the gate.
+Evidence: `20261205-082518-52063/x4pro/full-refresh/`. Therefore clock pacing
+alone does not fix the failure; the acceptance runner retains its normal clock.
+Neither failed run is discarded or promoted. Private screenshots remain off.
+
+Receive diagnostics now cover missing key/peer, decryption, replay/stale state,
+expired key and IP-input failure. Six numeric counters cost 24 static bytes,
+without heap allocation, and print only first/power-of-two occurrences to bound
+noise. Secondary relay read/write/idle/unreachable events and dropped handshake
+responses are also projected as fixed codes. Private library arguments remain
+compiled out. Production sink tests verify bounded output and invalid-code
+rejection; generated-site tests verify all counted anchors and numeric codes.
