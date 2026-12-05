@@ -1,18 +1,26 @@
 """Compile production native phase admission and lifetime boundaries."""
+
 from pathlib import Path
 import subprocess, tempfile
-root=Path(__file__).resolve().parents[3]
-source=(root/'src/booksync/server/bookorbit/LiveSync.cpp').read_text()
-start=source.index('bool LiveSync::nativeWorkspace() {')
-end=source.index('bool LiveSync::catalog() {',start)
-methods=source[start:end]
-start=source.index('bool LiveSync::drain(bool inspection) {')
-end=source.index('  // Bounded reused metadata',start)
-drain=source[start:end]+'  ++drains; return true;\n}\n'
-start=source.index('bool LiveSync::catalog() {')
-end=source.index('  auto* frame = catalogFrame_.get();',start)
-release=source[start:end].replace('bool LiveSync::catalog()', 'void LiveSync::catalogBoundary()')+'}\n'
-code=r'''
+
+root = Path(__file__).resolve().parents[3]
+source = (root / "src/booksync/server/bookorbit/LiveSync.cpp").read_text()
+start = source.index("bool LiveSync::nativeWorkspace() {")
+end = source.index("bool LiveSync::catalog() {", start)
+methods = source[start:end]
+start = source.index("bool LiveSync::drain(bool inspection) {")
+end = source.index("  // Bounded reused metadata", start)
+drain = source[start:end] + "  ++drains; return true;\n}\n"
+start = source.index("bool LiveSync::catalog() {")
+end = source.index("  auto* frame = catalogFrame_.get();", start)
+release = (
+    source[start:end].replace(
+        "bool LiveSync::catalog()", "void LiveSync::catalogBoundary()"
+    )
+    + "}\n"
+)
+code = (
+    r"""
 #include <cassert>
 #include <array>
 #include "booksync/server/bookorbit/CopyWorkspace.h"
@@ -35,7 +43,11 @@ struct LiveSync {
  static bool workerPermitted(void* p){return static_cast<LiveSync*>(p)->allowed;}
  bool nativeWorkspace(); bool deliverNative(); bool drain(bool inspection=false); void catalogBoundary();
 };
-'''+methods+drain+release+r'''
+"""
+    + methods
+    + drain
+    + release
+    + r"""
 int main(){
  LiveSync work; NativeDelivery::context=&work;
  assert(work.drain() && work.deliverNative());
@@ -51,9 +63,25 @@ int main(){
  work.catalogBoundary(); work.allowed=false;
  assert(!work.drain() && !work.statusScratch_ && !work.output_ && !NativeDelivery::live);
 }
-'''
-with tempfile.TemporaryDirectory(prefix='emu012-native-phase-') as directory:
- p=Path(directory);(p/'test.cpp').write_text(code)
- subprocess.run(['c++','-std=c++20','-Wno-unused-parameter','-I'+str(root/'src'),'-I'+str(root/'lib/Memory'),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
- subprocess.run([str(p/'test')],check=True)
-print('Production native phase: empty/canceled skip owners, queued work reuses buffers, catalog returns scratch: PASS')
+"""
+)
+with tempfile.TemporaryDirectory(prefix="emu012-native-phase-") as directory:
+    p = Path(directory)
+    (p / "test.cpp").write_text(code)
+    subprocess.run(
+        [
+            "c++",
+            "-std=c++20",
+            "-Wno-unused-parameter",
+            "-I" + str(root / "src"),
+            "-I" + str(root / "lib/Memory"),
+            str(p / "test.cpp"),
+            "-o",
+            str(p / "test"),
+        ],
+        check=True,
+    )
+    subprocess.run([str(p / "test")], check=True)
+print(
+    "Production native phase: empty/canceled skip owners, queued work reuses buffers, catalog returns scratch: PASS"
+)

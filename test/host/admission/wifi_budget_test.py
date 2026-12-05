@@ -1,17 +1,29 @@
 """Exercise the production radio configuration wrapper with each build column."""
+
 import ast
 from pathlib import Path
 import subprocess
 import tempfile
+
 root = Path(__file__).resolve().parents[3]
-source = (root / 'tailnet/shim/TailnetWifiMem.c').read_text()
-tree = ast.parse((root / 'tailnet/tailnet_build.py').read_text())
-switches = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
-                and any(isinstance(t, ast.Name) and t.id == 'SWITCHES' for t in n.targets))
+source = (root / "tailnet/shim/TailnetWifiMem.c").read_text()
+tree = ast.parse((root / "tailnet/tailnet_build.py").read_text())
+switches = next(
+    ast.literal_eval(n.value)
+    for n in tree.body
+    if isinstance(n, ast.Assign)
+    and any(isinstance(t, ast.Name) and t.id == "SWITCHES" for t in n.targets)
+)
 for column in (0, 1):
-    definitions = '\n'.join(f'#define {name} {row[column]}' for name, row in switches.items()
-                            if name.startswith('TAILNET_WIFI_'))
-    code = '#include <cassert>\n#include <cstddef>\n' + definitions + r'''
+    definitions = "\n".join(
+        f"#define {name} {row[column]}"
+        for name, row in switches.items()
+        if name.startswith("TAILNET_WIFI_")
+    )
+    code = (
+        "#include <cassert>\n#include <cstddef>\n"
+        + definitions
+        + r"""
 #define TAILNET_STACK_LOG 0
 #define TAILNET_WIFI_SMALL_BUFFERS 1
 #define TAILNET_WIFI_PARKED_TIER (TAILNET_WIFI_PARKED_STATIC_RX > 0)
@@ -32,13 +44,14 @@ struct wifi_init_config_t {
 };
 wifi_init_config_t received;
 int __real_esp_wifi_init(const wifi_init_config_t* cfg) { ++calls; if (cfg) received=*cfg; return 0; }
-'''
-    start = source.index('typedef struct {')
-    end = source.index('\n#if TAILNET_WIFI_ALLOC_COUNT', start)
+"""
+    )
+    start = source.index("typedef struct {")
+    end = source.index("\n#if TAILNET_WIFI_ALLOC_COUNT", start)
     code += source[start:end]
-    start = source.index('#if TAILNET_WIFI_SMALL_BUFFERS\nstatic int lower')
+    start = source.index("#if TAILNET_WIFI_SMALL_BUFFERS\nstatic int lower")
     code += source[start:]
-    code += r'''
+    code += r"""
 int main() {
  wifi_init_config_t config;
  assert(__wrap_esp_wifi_init(&config) == 0);
@@ -50,10 +63,13 @@ int main() {
  permit = false;
  assert(__wrap_esp_wifi_init(&config) == ESP_ERR_INVALID_STATE && calls == 1);
 }
-'''
-    with tempfile.TemporaryDirectory(prefix='emu012-wifi-') as directory:
+"""
+    with tempfile.TemporaryDirectory(prefix="emu012-wifi-") as directory:
         p = Path(directory)
-        (p/'test.cpp').write_text(code)
-        subprocess.run(['c++','-std=c++20',str(p/'test.cpp'),'-o',str(p/'test')],check=True)
-        subprocess.run([str(p/'test')],check=True)
-print('Production C3/Pro Wi-Fi buffer caps, BA window, no NVS and lease refusal: PASS')
+        (p / "test.cpp").write_text(code)
+        subprocess.run(
+            ["c++", "-std=c++20", str(p / "test.cpp"), "-o", str(p / "test")],
+            check=True,
+        )
+        subprocess.run([str(p / "test")], check=True)
+print("Production C3/Pro Wi-Fi buffer caps, BA window, no NVS and lease refusal: PASS")

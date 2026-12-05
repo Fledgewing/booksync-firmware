@@ -1,15 +1,26 @@
 # BookSync 0.12 emulator gate
 
 Run the emulator gate on every candidate before handing a build to a human.
-A failed or incomplete scenario blocks handoff; it is not a reason to retry the
-firmware until it passes. Recorder/navigation corrections may replay a scenario,
-with the earlier evidence retained and the correction recorded.
+A failed or incomplete required scenario blocks handoff. Retain the evidence,
+find the cause, add its regression, rebuild and repeat the gate. A diagnostic
+replay used to distinguish a transient failure also retains the earlier result.
+Never qualify a candidate by discarding a failed run.
+
+The overnight r6 gate uses signed-in X4 Pro after the attempted cross-profile
+state transfer: the Pro peer-cache blob is 740 bytes, but the compiled X3 cache
+accepts 280 bytes and rejects the larger blob. BookOrbit credentials import on
+X3, but retained WireGuard connectivity is unproved. No user sign-in is awaited.
+X3's e2e diagnostics use 10,020 books (the maximum catalog count recorded in the
+reviewed Pro reports); they remain optional and unqualified while below the same
+heap/progress floors. A real X3 pairing/connectivity test is still needed before
+claiming that profile passes. This is the user's explicit overnight fallback,
+not a lowered threshold or disabled firmware feature.
 
 ```sh
 pio run -e x4-pro -j 6
 tools/emu012 all .pio/build/x4-pro/firmware.bin
 pio run -e default -j 6
-tools/emu012 all .pio/build/default/firmware.bin --device x3
+tools/emu012 all .pio/build/default/firmware.bin --device x3 --x3-baseline e2e
 python3 tools/test/test_emu012.py
 ```
 
@@ -45,7 +56,9 @@ pair. On macOS, copies use APFS copy-on-write clones, never hard links. There is
 no `--state` override that can accidentally point this adapter at the original.
 The signed-in source is `~/booksync-review/emu/snapshots/x4pro/signed-in`.
 Before/after full-image hashes are compared in memory; the result records only
-whether both originals stayed unchanged. The canonical live state is never used.
+whether both originals stayed unchanged. The canonical live state is never used. Signed-in copied-state jobs also take
+an advisory lock under `emu-runs/`: separate state directories still retain the
+same Tailscale identity and must not change each other's endpoint concurrently.
 
 Signed-in upgrade and refresh runs cannot capture screenshots. Only fresh or
 explicitly synthetic states can capture. Console ingress drops unknown text and
@@ -66,38 +79,52 @@ placeholder content. OCR checks are necessary but do not replace visual review.
 
 ## Scenarios and assertions
 
-* **Screens:** provision a synthetic e2e account, dismiss onboarding, verify
-  Home, Settings and Device settings transitions, then try Library, Book detail
-  and the real refresh progress screen. Missing screens and persistent loading
+* **Screens:** use a fresh local-only card with a generated EPUB for Home,
+  Settings, Device settings, Library and Book detail. This avoids making layout
+  depend on importing the entire shared e2e catalog. A second fresh synthetic
+  signed-in card supplies the actual refresh-progress screen; both runs must
+  pass the same heap/error gates. Navigation verifies the Library dashboard and
+  On card destination before opening Book detail, rather than accepting a Home
+  page whose title happens to say Library. Missing screens and persistent loading
   placeholders fail. Navigation lives in `tools/emu012-data/{x4pro,x3}.json`;
   text expectations live in `expectations.json`. X3's portrait menu Down maps
   to physical Right and its Settings shortcut maps to physical Down.
 * **Upgrade:** boot build 1025 from a signed-in copy, then replace only the app
   and OTA selection, boot 0.12 and require retained login/Wi-Fi import plus
-  positive retained-network evidence. Imported bytes alone are not a pass.
+  positive retained-network evidence and a complete post-upgrade refresh.
+  Provision the known emulator AP on the copy before booting 1025. Imported bytes
+  alone are not a pass. Cross-profile SD/NVS transfer is diagnostic only: it keeps
+  C3's bootloader/table/app, copies NVS only when partition sizes match and adds
+  the emulator's X3 board-detection entry in an erased NVS page.
 * **Full refresh:** a different signed-in copy receives the known synthetic open
   emulator AP credential **before** 0.12 import. The original 0.11 snapshot has
   a last-connected open AP but no saved credential for it, as documented by the
-  runner. This provisioning is recorded separately and is not proof of Wi-Fi
-  upgrade retention. The user's account is used only for the read-only catalog
+  runner. This test-only provisioning occurs before the old upgrade boot and is
+  recorded separately; no real AP credential is changed. The user's account is used only for the read-only catalog
   refresh; no failed sign-ins or test faults target that account. Import does not
   replay legacy queues (see F29). Require Wi-Fi and WireGuard evidence, terminal
   Complete with 100%, advancement within 60 guest seconds, internal heap minimum
   >=32,768 B and largest block >=16,384 B. Panics, heap corruption, restarts and
-  unexpected errors fail, including an intentional warm restart in this strict
-  no-restart scenario. Only the modeled missing IMU uses the runner's existing
+  unexpected errors fail. The adapter separately counts resets after the
+  scenario-start boundary; a restart during the monitored job fails. Setup/boot
+  resets remain visible in the runner diagnostics. Only the modeled missing IMU uses the runner's existing
   narrow exception.
 * **Settings stress:** independent synthetic cards attempt seven no-Wi-Fi,
   seven connected and six failed-sign-in Settings/Device settings open/close
   cycles. Each screen is verified and each cycle has a heap walk. The failed
   account uses a deliberately wrong synthetic password against Orbify's local
   e2e proxy; Tailscale remains off. Connected and rejected-auth preconditions
-  must have positive evidence. Twenty delivered input sequences alone do not
+  must have positive evidence. The owned proxy must record actual guest
+  requests and completed 200 responses for connected stress, and guest requests
+  plus 401 responses and terminal SignInRequired for rejected stress. Only that
+  precisely proved expected catalog rejection is qualified; other errors fail. Twenty delivered input sequences alone do not
   pass. Incomplete navigation or unproven preconditions fail.
 
 The refresh adapter reads seven bounded atomic scalar fields from the exact
 `RefreshProgress` symbol in the tested ELF through QEMU's monitor. It checks
-phase/percent/running ranges and the seqlock parity, and retains numeric samples.
+phase/percent/running ranges and reads the sequence again afterward. Both
+sequence values must match and be even; torn samples are discarded. The verified
+numeric samples are retained per scenario.
 This is an emulator observation, not a firmware hook. Zero errors and 100%
 without the Complete phase cannot pass. The upstream parser aggregates firmware
 `[MEM]` watermarks and independent INTERNAL heap walks, excluding PSRAM.

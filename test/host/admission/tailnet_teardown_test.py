@@ -1,14 +1,21 @@
 """Exercise production reconcile on full S3 and lite C3, including failed stop."""
+
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
-root=Path(__file__).resolve().parents[3]
-source=(Path(sys.argv[1]) if len(sys.argv)>1 else root/'tailnet/shim/Tailnet.cpp').read_text()
-start=source.index('void reconcile() {');end=source.index('\nvoid workerTask(',start)
-body=source[start:end]
-for lite in (0,1):
-    code=f'#define CONFIG_ML_LITE {lite}\n'+r'''
+
+root = Path(__file__).resolve().parents[3]
+source = (
+    Path(sys.argv[1]) if len(sys.argv) > 1 else root / "tailnet/shim/Tailnet.cpp"
+).read_text()
+start = source.index("void reconcile() {")
+end = source.index("\nvoid workerTask(", start)
+body = source[start:end]
+for lite in (0, 1):
+    code = (
+        f"#define CONFIG_ML_LITE {lite}\n"
+        + r"""
 #include <atomic>
 #include <cassert>
 #include <cstdint>
@@ -25,7 +32,9 @@ uint32_t serverIp(){return 0;}
 void microlink_cached_start_peer(void*,uint32_t,bool){}
 void unpark(){++unparked;}
 void (*tailnet_display_unpark)()=unpark;
-'''+body+r'''
+"""
+        + body
+        + r"""
 int main(){
  reconcile();assert(starts==1 && s_running && s_ml && !destroyed);
  s_wifi_up=false;canStop=false;reconcile();
@@ -36,9 +45,16 @@ int main(){
  permit=false;reconcile();assert(!s_running && !s_ml && destroyed==2);
  reconcile();assert(destroyed==2); // Repeated drains are idempotent.
 }
-'''
-    with tempfile.TemporaryDirectory(prefix='emu012-tailnet-stop-') as directory:
-        p=Path(directory);(p/'test.cpp').write_text(code)
-        subprocess.run(['c++','-std=c++20',str(p/'test.cpp'),'-o',str(p/'test')],check=True)
-        subprocess.run([str(p/'test')],check=True)
-print('Production full/lite teardown releases stopped contexts and retains live ones: PASS')
+"""
+    )
+    with tempfile.TemporaryDirectory(prefix="emu012-tailnet-stop-") as directory:
+        p = Path(directory)
+        (p / "test.cpp").write_text(code)
+        subprocess.run(
+            ["c++", "-std=c++20", str(p / "test.cpp"), "-o", str(p / "test")],
+            check=True,
+        )
+        subprocess.run([str(p / "test")], check=True)
+print(
+    "Production full/lite teardown releases stopped contexts and retains live ones: PASS"
+)

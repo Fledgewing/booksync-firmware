@@ -1,5 +1,9 @@
 # BookSync 0.12 emulator findings
 
+Historical first-round evidence. The firmware fix round and current qualification
+status are tracked in [emu-testing-r6.md](emu-testing-r6.md); do not interpret the
+original candidate verdict below as a verdict on later binaries.
+
 Candidate firmware source: `a78aaa3e4`, branch `dev/0.12-device`. Firmware was
 built without test hooks for `x4-pro`, `default`, and `x4-classic`; all three
 builds passed. No firmware/SDK fix was made. The acceptance gate is **FAIL**;

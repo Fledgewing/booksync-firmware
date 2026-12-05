@@ -85,6 +85,101 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual("[99] [SYNC] result=3 catalog=0", safe)
         self.assertEqual(safe, m.sanitize(safe, parser))
 
+    def test_progress_seqlock_rejects_torn_or_odd_samples(self):
+        first = {"output": "3fca0000: 8 6 10020 10020\n3fca0010: 0 100 0"}
+        after = {"output": "3fca0000: 8"}
+        self.assertEqual(
+            m.coherent_progress(first, after), [8, 6, 10020, 10020, 0, 100, 0]
+        )
+        self.assertIsNone(m.coherent_progress(first, {"output": "3fca0000: 10"}))
+        self.assertIsNone(
+            m.coherent_progress(
+                {"output": "3fca0000: 9 6 1 1 0 100 0"}, {"output": "3fca0000: 9"}
+            )
+        )
+
+    def test_private_numeric_diagnostics_are_idempotent(self):
+        for raw in (
+            "[123] Event registration failed err=257 default=80 internal=80 largest=60",
+            "[123] [HTTP] Framing status=200 bytes=123 complete=1 aborted=0 callback=0 resource=0",
+            "[123] [ERR] [BSC] Catalog stopped: 2",
+            "[123] WireGuard session ready",
+        ):
+            safe = m.sanitize(raw, parser)
+            self.assertEqual(safe, m.sanitize(safe, parser))
+            self.assertNotEqual(safe, "[suppressed]")
+
+    def test_expected_401_requires_guest_request_and_terminal_auth_failure(self):
+        log = "[12] [ERR] [CATALOG] stopped=2\n[13] [SYNC] result=3 catalog=0\n"
+        result = {
+            "reasons": ["error-line"],
+            "syntheticHttp": {"guestRequests": 1, "unauthorized": 1},
+        }
+        m.qualify_rejected_sign_in(result, log)
+        self.assertEqual(result["reasons"], [])
+        for extra in ("[14] [ERR] [HTTP] Response incomplete", ""):
+            failed = {
+                "reasons": ["error-line"],
+                "syntheticHttp": {"guestRequests": 0, "unauthorized": 0},
+            }
+            m.qualify_rejected_sign_in(failed, log + extra)
+            self.assertEqual(failed["reasons"], ["error-line"])
+        failed = {
+            "reasons": ["error-line"],
+            "syntheticHttp": {"guestRequests": 1, "unauthorized": 1},
+        }
+        m.qualify_rejected_sign_in(
+            failed, log + "[14] [ERR] [HTTP] Response incomplete"
+        )
+        self.assertEqual(failed["reasons"], ["error-line"])
+
+    def test_cross_profile_transfer_keeps_c3_boot_and_original_nvs_entries(self):
+        import shutil
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        mk = m.r.module(
+            m.BASE / "toolchains/eink-qemu/eink-qemu/mkflash.py", "emu012_test_flash"
+        )
+        nvs = mk.mknvs
+        off, size = 0x9000, 0x5000
+        original = bytearray(b"\xff" * 0x1000000)
+        original[:8] = b"PRO-BOOT"
+        original[off : off + size] = nvs.image(size, "fixture", {"value": 37})
+        c3 = bytearray(b"\xff" * 0x1000000)
+        c3[:8] = b"C3--BOOT"
+        fixture = SimpleNamespace(
+            make_flash=lambda *args: bytes(c3),
+            read_partitions=lambda *args: [(1, 2, off, size)],
+            mknvs=nvs,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "untouched"
+            source.mkdir()
+            (source / "flash.bin").write_bytes(original)
+            (source / "sd.img").write_bytes(b"synthetic card")
+
+            def copied(_source, target):
+                shutil.copytree(source, target)
+
+            with (
+                patch.object(m, "clone", copied),
+                patch.object(m.r, "module", return_value=fixture),
+            ):
+                result = m.transfer_pro_state_to_x3(
+                    root / "copy", Path("synthetic.bin")
+                )
+            self.assertTrue(all(result.values()))
+            self.assertEqual((source / "flash.bin").read_bytes(), bytes(original))
+            self.assertEqual((root / "copy/x3/sd.img").read_bytes(), b"synthetic card")
+            flash = (root / "copy/x3/flash.bin").read_bytes()
+            self.assertEqual(flash[:off], bytes(c3[:off]))
+            self.assertEqual(flash[off : off + 4096], bytes(original[off : off + 4096]))
+            self.assertIn(b"cphw\0", flash[off + 4096 : off + 8192])
+            self.assertIn(b"dev_det\0", flash[off + 4096 : off + 8192])
+            self.assertEqual(flash[off + size :], bytes(c3[off + size :]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Emulator acceptance verifies Library and Book detail navigation, retained post-upgrade refresh, coherent progress, real synthetic server traffic and private copied-state isolation.
+
 - Long series and author display labels keep valid UTF-8 and show truncation without stopping refresh or changing group identity.
 
 - Tailscale refresh no longer waits for a persistent control task to exit before connecting; Pro returns control-session memory between finite jobs.

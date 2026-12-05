@@ -14,9 +14,12 @@
     "touch:90%,97%"
   ],
   "library": [
-    "touch:160,160"
+    "touch:160,390"
   ],
   "detail": [
     "touch:160,180:1200"
+  ],
+  "on_card": [
+    "touch:350,670"
   ]
 }

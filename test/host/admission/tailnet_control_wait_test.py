@@ -1,12 +1,15 @@
 """Compile production peer admission against persistent and one-shot control."""
+
 from pathlib import Path
 import subprocess, tempfile
-root=Path(__file__).resolve().parents[3]
-s=(root/'tailnet/shim/Tailnet.cpp').read_text()
-start=s.index('extern "C" bool tailnet_ensure_peer(')
-end=s.index('\nextern "C" void tailnet_get_diag',start)
-method=s[start:end]
-code=r'''
+
+root = Path(__file__).resolve().parents[3]
+s = (root / "tailnet/shim/Tailnet.cpp").read_text()
+start = s.index('extern "C" bool tailnet_ensure_peer(')
+end = s.index('\nextern "C" void tailnet_get_diag', start)
+method = s[start:end]
+code = (
+    r"""
 #include <cassert>
 #include <cstdint>
 #include <atomic>
@@ -32,7 +35,9 @@ int tailnet_status(){return 1;}
 constexpr int TAILNET_CONNECTED=1,REQ_REPIN=2;
 void post(int){}
 bool tailnet_wait_connected(uint32_t){return true;}
-'''+method+r'''
+"""
+    + method
+    + r"""
 int main(){
  assert(tailnet_ensure_peer(1,30000)); assert(handshakeAt==0 && tick==0);
  oneShot=true; tick=handshakeAt=0;
@@ -40,19 +45,26 @@ int main(){
  permit=false; tick=handshakeAt=0;
  assert(!tailnet_ensure_peer(1,30000)); assert(!tick && !handshakeAt);
 }
-'''
-with tempfile.TemporaryDirectory(prefix='emu012-control-wait-') as directory:
- p=Path(directory);(p/'test.cpp').write_text(code)
- subprocess.run(['c++','-std=c++20',str(p/'test.cpp'),'-o',str(p/'test')],check=True)
- subprocess.run([str(p/'test')],check=True)
-print('Production peer admission: persistent control does not consume deadline, one-shot drains, cancel refuses: PASS')
+"""
+)
+with tempfile.TemporaryDirectory(prefix="emu012-control-wait-") as directory:
+    p = Path(directory)
+    (p / "test.cpp").write_text(code)
+    subprocess.run(
+        ["c++", "-std=c++20", str(p / "test.cpp"), "-o", str(p / "test")], check=True
+    )
+    subprocess.run([str(p / "test")], check=True)
+print(
+    "Production peer admission: persistent control does not consume deadline, one-shot drains, cancel refuses: PASS"
+)
 
 # Also exercise the production cached-peer retry budget, not a copied formula.
-original=(root/'tailnet/shim/Tailnet.cpp').read_text()
-start=original.index('static bool tunnelReady(')
-end=original.index('extern "C" bool tailnet_ensure_peer(',start)
-retry=original[start:end]
-code=r'''
+original = (root / "tailnet/shim/Tailnet.cpp").read_text()
+start = original.index("static bool tunnelReady(")
+end = original.index('extern "C" bool tailnet_ensure_peer(', start)
+retry = original[start:end]
+code = (
+    r"""
 #include <algorithm>
 #include <atomic>
 #include <cassert>
@@ -70,7 +82,9 @@ bool microlink_control_cached(int*){return cached;}
 unsigned sessionLeft(){return tick<30000 ? 30000-tick:0;}
 bool bringUpTunnel(uint32_t,unsigned ms){waits.push_back(ms);tick+=waits.size()==1?ms:200;return waits.size()>1;}
 bool refreshControl(unsigned ms,const char*){assert(ms>=19500);++refreshes;tick+=500;return true;}
-'''+retry+r'''
+"""
+    + retry
+    + r"""
 int main(){
  assert(bringUpTunnelOrRefresh(1,30000));
  assert(waits.size()==2 && waits[0]==10000 && waits[1]==19500 && refreshes==1 && tick==10700);
@@ -79,9 +93,15 @@ int main(){
  waits.clear();tick=0;up=true;
  assert(bringUpTunnelOrRefresh(1,30000) && waits.empty());
 }
-'''
-with tempfile.TemporaryDirectory(prefix='emu012-cached-peer-') as directory:
- p=Path(directory);(p/'test.cpp').write_text(code)
- subprocess.run(['c++','-std=c++20',str(p/'test.cpp'),'-o',str(p/'test')],check=True)
- subprocess.run([str(p/'test')],check=True)
-print('Production cached tunnel reserves time for map refresh and retry within the same deadline: PASS')
+"""
+)
+with tempfile.TemporaryDirectory(prefix="emu012-cached-peer-") as directory:
+    p = Path(directory)
+    (p / "test.cpp").write_text(code)
+    subprocess.run(
+        ["c++", "-std=c++20", str(p / "test.cpp"), "-o", str(p / "test")], check=True
+    )
+    subprocess.run([str(p / "test")], check=True)
+print(
+    "Production cached tunnel reserves time for map refresh and retry within the same deadline: PASS"
+)

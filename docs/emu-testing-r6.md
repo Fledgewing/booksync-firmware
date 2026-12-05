@@ -274,3 +274,23 @@ minimum/largest before this failure. Evidence:
 `20261205-035433-4274/x4pro/full-refresh/`; only numeric lengths were inspected.
 Human check after the required gate: refresh a synthetic book with a long series
 label and open that series; the shortened label must retain the correct group.
+
+## Adapter acceptance and visual navigation
+
+The external runner remains unchanged. The adapter now supports the C3 LTO
+progress symbol, verifies matching ELF bytes, reads the seqlock sequence twice,
+records per-scenario samples and rejects restarts after the job boundary. Setup
+provisions the emulator AP before the old upgrade boot. Layout captures use a
+local generated EPUB and a separate connected progress fixture. The Pro pager
+is traversed until Library is verified, then its actual Library card and On card
+tile are selected before opening Book detail. The X3 route uses its Browse card.
+
+Thirteen adapter tests pass, including privacy projection, private state refusal,
+ELF mismatch, torn progress samples, exact expected 401 qualification and copied
+NVS/C3 bootloader preservation. The proxy records actual guest arrivals and 401
+headers independently of response-body completion. A shared signed-identity lock
+prevents parallel instances of this adapter from moving the same node endpoint.
+All six Pro captures in `20261205-035009-1358/x4pro/screens/` pass and were visually
+inspected: no overlaps, clipped text, raw paths or stuck loading placeholders.
+The intentional offline/not-saved labels describe the fresh local fixture.
+Connected and rejected stress, upgrade and full refresh remain required.
