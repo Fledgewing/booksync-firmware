@@ -1,19 +1,23 @@
 # 0.12 r6 emulator fix round
 
-Current qualification remains pending an exclusive signed-identity gate. The
+Current qualification remains pending a rebuilt idle-sleep fix and an exclusive
+signed-identity gate. The
 later investigation identified the 0.11 isolation controller as the source of
 OS pauses and confirmed another active copy had the same WireGuard identity.
 The forced-resumption guards described in the historical sections below have
 been removed. Those overlapping network runs are not valid firmware
 qualification; their failed results and attribution receipts remain retained.
 
-## Current candidate results
+## Superseded C7 candidate results
 
 Firmware source is `c7dd07d90701`; subsequent changes affect only test control
 and documentation. The fresh complete Pro attempt uses adapter commit
 `14c0a98c5`, capture root `20261205-112103-46760/x4pro/`, and exact firmware
 SHA-256 `6af3dc1f14fa6b08fa583011c9d3e54fcc3929d207eaad611a3ed65dda162b42`.
-It is **not qualified while the signed-state scenarios remain pending**.
+It is **not qualified**: the additional 10,020-book synthetic run reproduced
+automatic sleep cancelling final publication. Its waiting private-state work was
+stopped as superseded (exit 143); earlier results and an explicit failed summary
+remain retained. Neither private-state scenario was run in this attempt.
 
 | Profile / scenario | Result | Internal minimum B | Largest sampled B | Host seconds |
 | --- | --- | ---: | ---: | ---: |
@@ -21,8 +25,9 @@ It is **not qualified while the signed-state scenarios remain pending**.
 | Pro no-Wi-Fi settings, 7 cycles | PASS | 133,212 | 90,100 | 479.675 |
 | Pro connected settings, 7 cycles | PASS | 65,108 | 31,732 | 718.771 |
 | Pro rejected-sign-in settings, 6 cycles | PASS | 76,052 | 42,996 | 601.296 |
-| Pro 1025 upgrade and retained refresh | Waiting for shared identity | — | — | — |
-| Pro signed-in full refresh | Waiting for shared identity | — | — | — |
+| Pro 1025 upgrade and retained refresh | Not run: candidate superseded | — | — | — |
+| Pro signed-in full refresh | Not run: candidate superseded | — | — | — |
+| Pro additional synthetic full refresh, 10,020 books | FAIL: idle sleep | 65,044 | 31,732 | 2,723.537 |
 | X3 optional synthetic full refresh, 10,020 books | FAIL | 25,464 | 22,516 | 1,170.784 |
 | X3 remaining scenarios on this exact binary | Not run | — | — | — |
 | X4 Classic | Blocked: no compatible S3 Classic emulator machine | — | — | — |
@@ -35,6 +40,11 @@ checks. All six actual tour screenshots are visually reviewed; Home is
 The current X3 default binary is
 `eaae160bb188cb175c9e7bc977010463f496754fc9e1e5c3ec0cce55574c66b3`;
 its failed result and byte deficits are detailed below.
+
+Inspection note: one runner source dump included fixed synthetic emulator
+network constants. It contained no real-account addresses or credentials.
+Subsequent network setup inspection was restricted to redacted/numeric fields;
+no such constants are reproduced in this report.
 
 ## Requested fixes and verification map
 
@@ -52,6 +62,43 @@ its failed result and byte deficits are detailed below.
 Additional bounded transport recovery changes and their negative regressions
 are detailed below. Shared-identity overlap invalidates a network attempt; it
 must not be used to attribute a transport failure to firmware.
+
+## Background refresh must count as activity
+
+The same C7 Pro binary completed inventory and all 10,020 metadata records on
+the e2e server, then failed during final publication at 70%, done 5,200. There
+were 180 guest requests and 180 HTTP 200 responses, 65,044 B minimum internal
+heap, 31,732 B largest sampled block and zero job restarts. At 625.656 guest
+seconds it was paused, not complete. Evidence:
+`20261205-120150-10605/x4pro/synthetic-full-refresh/` under the capture root,
+including `firmware.log`, `result.json`, `refresh-monitor.jsonl` and
+`synthetic-terminal.png` (visually inspected: the actual sleeping screen).
+`emulator-pin.json` verifies the reviewed RX/reset-patched emulator.
+
+Sanitized excerpt:
+
+```text
+[621435] [SYNC] result=2 catalog=1
+[623807] [ERR] [MAIN] Automatic reading-stats backup failed before deep sleep
+```
+
+The inactivity reset in `src/main.cpp` accounted for foreground activities but
+not the independently running Library owner. Its ten-minute timer expired while
+finishing; normal sleep drain revoked and cancelled that owner. Active Library
+work now resets the existing idle timer and keeps normal CPU frequency until
+publication and teardown settle. It uses the existing `librarySyncBusy()` query,
+adds no allocation, and leaves explicit sleep/cancellation behavior intact.
+
+Regression: `BackgroundSyncIdleSleep` compiles the actual production inactivity
+and timeout blocks. The unchanged source aborts the test at the old cutoff;
+the fix passes 24 minutes of background work, a full idle interval after join,
+the existing foreground veto and a disabled idle timeout. Both fixed and normal
+idle behavior are checked. The emulator catalog scenario must now be repeated
+on the rebuilt binary; the failed run is not discarded or allowlisted.
+
+Human check after the complete gate: set a short idle timeout, start a long
+refresh from Home, leave it untouched, and expect completion before the normal
+idle interval begins. A deliberate Power sleep must still cancel and drain.
 
 
 ## Missing first-publication authorities

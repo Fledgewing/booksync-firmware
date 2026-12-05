@@ -2254,8 +2254,10 @@ void loop() {
   // Check for any user activity (button press or release) or active background work
   static unsigned long lastActivityTime = millis();
   const bool transitionWasAborted = storageTransitionAborted.exchange(false, std::memory_order_relaxed);
-  if (userInputReceived || activityManager.preventAutoSleep() || transitionWasAborted || sleepAttemptEnded ||
-      usbResult == UsbSerialFileTransfer::ProcessResult::SyncActivity) {
+  // A refresh can run behind Home and its final publication outlives the
+  // network task. Keep that owner awake until it has joined and settled.
+  if (userInputReceived || activityManager.preventAutoSleep() || booksync::librarySyncBusy() || transitionWasAborted ||
+      sleepAttemptEnded || usbResult == UsbSerialFileTransfer::ProcessResult::SyncActivity) {
     sleepAttemptEnded = false;
     lastActivityTime = millis();         // Reset inactivity timer
     powerManager.setPowerSaving(false);  // Restore normal CPU frequency on user activity

@@ -40,6 +40,7 @@ target_link_libraries(NetworkSequenceTest PRIVATE GTest::gtest_main)
 gtest_discover_tests(NetworkSequenceTest)
 
 add_test(NAME PendingNavigationDispatch COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/navigation_dispatch_test.py)
+add_test(NAME BackgroundSyncIdleSleep COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/background_sleep_test.py)
 add_test(NAME WifiBufferBudget COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/wifi_budget_test.py)
 
 add_test(NAME TailnetTeardown COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tailnet_teardown_test.py)
