@@ -144,10 +144,14 @@ proofs, while all six Tailnet key blobs stay in NVS. Reading history and other
 legacy queues are not imported. No partition migration is documented or needed
 for this supplied image pair.
 
-Only an X4 Pro signed-in baseline was supplied. X3 builds/tours/stress can run,
-but its upgrade and user-server refresh deliberately fail as unavailable until
-a matching X3 baseline exists. A Pro flash/NVS identity is not transplanted into
-an X3. X4 Classic builds ESP32-S3 (image chip ID 9), while eink-qemu's `x4`
+The X3 transfer diagnostic copies SD and compatible NVS bytes while retaining
+C3's own bootloader, table and application. Its copied BookOrbit credentials
+import, but the oversized Pro peer cache cannot load in the X3 profile. The
+required overnight gate therefore uses the supplied Pro signed-in snapshot.
+`--device x3 --x3-baseline e2e` creates an independent 1025 synthetic baseline
+with 10,020 books and tests its app-only upgrade; this does not claim real X3
+pairing or user-server coverage. X4 Classic builds ESP32-S3 (image chip ID 9),
+while eink-qemu's `x4`
 machine expects ESP32-C3 (ID 5): the emulator's image validator rejects it.
 An X4 Pro run does not count as X4 Classic coverage. A compatible board model
 is required before Classic can enter this gate.
@@ -156,7 +160,7 @@ Emulation does not replace a maintainer's hardware qualification. After these
 gates pass, a human should test the actual app-only upgrade on the matching
 reader, verify retained Wi-Fi/private pairing without re-entry, inspect these
 screens and refresh to completion while observing internal heap and stack
-watermarks. No EPUB cache reset is needed for these test-only changes. Agents
+watermarks. No EPUB cache reset is needed for these changes. Agents
 must continue to avoid physical devices and serial ports.
 
 ## Runner generalizations needed
@@ -175,5 +179,11 @@ must continue to avoid physical devices and serial ports.
 6. Explicit partition/OTA mode receipts and a baseline registry per device.
    Missing baselines or incompatible machine/image pairs must remain failures.
 
-See [the recorded findings](emu-testing-findings.md) for this candidate. No
-firmware fix or test-only firmware hook was introduced in this round.
+7. Locks by retained network identity in addition to per-copy state locks;
+   copied Tailscale nodes must not move each other's endpoints concurrently.
+8. Positive guest traffic and expected-failure receipts from isolated proxies,
+   and explicit cross-profile state-format compatibility checks.
+
+See [the fix-round evidence](emu-testing-r6.md) for firmware causes, regressions
+and the current candidate verdict. [The first-round findings](emu-testing-findings.md)
+remain historical evidence.
