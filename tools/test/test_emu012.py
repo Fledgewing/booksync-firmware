@@ -18,11 +18,21 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_missing_binary_fails_before_scenario_setup(self):
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary)
+            args = SimpleNamespace(binary=path / "absent.bin", device="x4pro")
+            with self.assertRaisesRegex(ValueError, "firmware binary absent"):
+                m.run_all(args, path / "captures", path / "state")
+            self.assertEqual(list(path.iterdir()), [])
+
     def test_transport_counters_keep_numbers_only(self):
         line = "[TAILNET-RATE] " + " ".join(str(n) for n in range(11))
         self.assertEqual(line, m.sanitize(line, parser))
         self.assertNotIn("private-name", m.sanitize(line + " private-name", parser))
-        for code in (11, 12, 13, 14):
+        for code in (11, 12, 13, 14, 15):
             line = "[TAILNET-EVENT] " + str(code) + " 123"
             self.assertEqual(line, m.sanitize(line, parser))
 

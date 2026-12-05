@@ -1158,6 +1158,8 @@ def write_result(output, name, value):
 
 def run_all(ns, output, states):
     binary, device = ns.binary.resolve(), ns.device
+    if not binary.is_file():
+        raise ValueError("firmware binary absent")
     results = []
     # Never share mutable state between scenarios.
     for scenario in (

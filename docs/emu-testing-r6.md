@@ -566,7 +566,7 @@ responder key, or an invalid active session. Established sessions had no
 new-handshake timer after outbound data stopped getting authenticated replies.
 That leaves a dropped path waiting for ordinary key expiry instead of repairing
 it. This is a missing recovery mechanism, not proof of what first lost a packet.
-The [WireGuard timer implementation](https://git.zx2c4.com/wireguard-go/tree/device/timers.go?id=32519aa087031fbe3f5548ed05caf1adc5c55cc5)
+The [WireGuard timer implementation](https://git.zx2c4.com/wireguard-go/tree/device/timers.go)
 arms this recovery after outbound data and cancels it on authenticated input.
 
 The counted build-local `tailnet/recovery_sources.py` restores the 15-second
