@@ -7,6 +7,52 @@ The forced-resumption guards described in the historical sections below have
 been removed. Those overlapping network runs are not valid firmware
 qualification; their failed results and attribution receipts remain retained.
 
+## Current candidate results
+
+Firmware source is `c7dd07d90701`; subsequent changes affect only test control
+and documentation. The fresh complete Pro attempt uses adapter commit
+`14c0a98c5`, capture root `20261205-112103-46760/x4pro/`, and exact firmware
+SHA-256 `6af3dc1f14fa6b08fa583011c9d3e54fcc3929d207eaad611a3ed65dda162b42`.
+It is **not qualified while the signed-state scenarios remain pending**.
+
+| Profile / scenario | Result | Internal minimum B | Largest sampled B | Host seconds |
+| --- | --- | ---: | ---: | ---: |
+| Pro tour, including progress fixture | PASS | 126,884 | 86,004 | 271.366 |
+| Pro no-Wi-Fi settings, 7 cycles | PASS | 133,212 | 90,100 | 479.675 |
+| Pro connected settings, 7 cycles | PASS | 65,108 | 31,732 | 718.771 |
+| Pro rejected-sign-in settings, 6 cycles | PASS | 76,052 | 42,996 | 601.296 |
+| Pro 1025 upgrade and retained refresh | Waiting for shared identity | — | — | — |
+| Pro signed-in full refresh | Waiting for shared identity | — | — | — |
+| X3 optional synthetic full refresh, 10,020 books | FAIL | 25,464 | 22,516 | 1,170.784 |
+| X3 remaining scenarios on this exact binary | Not run | — | — | — |
+| X4 Classic | Blocked: no compatible S3 Classic emulator machine | — | — | — |
+
+Connected stress records 16 guest requests and 16 HTTP 200 responses. Rejected
+stress records one guest request and one HTTP 401, plus the expected service
+rejection result. These are owned synthetic-proxy receipts, not host health
+checks. All six actual tour screenshots are visually reviewed; Home is
+`screens/tour-home.png`, not the initial upgrade-notice `screens/home.png`.
+The current X3 default binary is
+`eaae160bb188cb175c9e7bc977010463f496754fc9e1e5c3ec0cce55574c66b3`;
+its failed result and byte deficits are detailed below.
+
+## Requested fixes and verification map
+
+| Work item | Cause and change | Regression and emulator evidence |
+| --- | --- | --- |
+| Inventory 0%, TLS retention, repeated activity pushes | Failed TCP setup leaked an SDK TLS method; queued navigation dispatched its requester repeatedly. Transfer TLS ownership only after TCP setup; process pending navigation before redispatch and allow a progress observer to keep its job. | Production allocation-failure/cancellation and ActivityManager dispatch tests; copied-state terminal refresh remains the required acceptance check. |
+| 1025 publication-open error and retained connectivity | First publication incorrectly opened missing current authority files. Check existence before validation, while still rejecting corrupt existing files. | 14 FilePublish tests, including absent current/backup rejection; actual 1025 app-only upgrade must independently prove imports, Wi-Fi, WireGuard and terminal refresh. |
+| Upgrade notice overlap | A 25-pixel heading advanced only 16 pixels. Measure and paint each wrapped block with the same paragraph layout. | Six production simulator Now/Later/Back flows across Pro/X3; inspected notice and actual tour captures. |
+| Pro packet-allocation exception | A 2 KiB HTTP body buffer consumed a large part of the sync task's stack; the fault persisted with the reviewed Wi-Fi RX/reset patches. Reuse a fallible client-owned buffer outside the task stack. | Actual production reader frame drops from 2,160 to 96/80 bytes; allocation, framing and 8,193-byte body regressions. Patched-QEMU scenarios must remain panic-free. |
+| X3 memory and teardown | Multiple phase workspaces and idle display caches overlapped network work; bound their lifetimes, lazy scratch, streaming row ownership and radio queues. Remaining default-build failure is documented below with exact byte deficits. | Production 10,020-book/three-pass workload, Library park/restore and allocation-failure tests. Current synthetic X3 refresh fails 25,464 B minimum; it is optional under the overnight Pro fallback and is not qualified. |
+| Library/Book detail tour | Text-only Browse intent was not delegated to the actual Library route. Fix delegation and verify each destination before capture. | 63 Library/index tests and actual local publication fixture; six permitted screenshots reviewed, including `tour-home.png`, Library and Book detail. |
+| Connected/rejected stress proof | Host health checks did not prove guest requests. Record responses at an owned synthetic proxy; inject a scoped 401 only there. | Adapter regressions plus 20-cycle gate requiring actual guest HTTP 200 and 401 receipts. Never send rejected sign-ins to the real account. |
+| Sign-in reasons | 0.12 discarded transport/HTTP reasons. Port the bounded reason enum and status; translated screens distinguish credentials, reachability and other HTTP replies, logging fixed reason codes only. | 42 account/service and nine password/reason tests; synthetic rejected-sign-in gate verifies HTTP 401 and the service rejection result. |
+
+Additional bounded transport recovery changes and their negative regressions
+are detailed below. Shared-identity overlap invalidates a network attempt; it
+must not be used to attribute a transport failure to firmware.
+
 
 ## Missing first-publication authorities
 
@@ -796,3 +842,12 @@ launching the new app. The orchestration regression supplies an interrupted old
 boot and verifies exactly one emulator drive, a failed summary and retained
 receipts. All 20 adapter tests pass. This is a test-control fix; the firmware
 binary remains unchanged, and a fresh exclusive gate is still required.
+
+The paused invalid attempt was explicitly marked failed and cleaned up by
+terminating only its own disposable process tree (exit 137); the external
+controller was neither changed nor signaled. Its failed summary and receipt
+remain retained. The fresh complete attempt is
+`20261205-112103-46760/x4pro/`. Its actual verified Home image is
+`screens/tour-home.png`; the upstream initial `screens/home.png` shows the
+upgrade notice. All six actual tour screenshots were visually inspected again
+and their exact filenames are recorded in `screens/visual-review.json`.

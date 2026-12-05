@@ -79,6 +79,9 @@ is the visual reference for the current Home, Library, Settings and Device
 settings spacing; fixture content and clocks need not match pixel for pixel.
 An agent must inspect the screenshots for overlap, clipping, raw paths and
 placeholder content. OCR checks are necessary but do not replace visual review.
+The verified Home screenshot is `screens/tour-home.png`. The upstream initial
+`screens/home.png` may show the upgrade notice before navigation dismisses it;
+do not label that initial capture as Home in a review or handoff.
 
 ## Scenarios and assertions
 
