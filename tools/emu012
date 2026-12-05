@@ -78,7 +78,7 @@ def sanitize(line, redactor):
         r"(?:\[\d+\] )?\[TRANSPORT\] tls-read-failed -?\d+ \d+ \d+", line.strip()
     ):
         return line.strip()
-    if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-EVENT\] (?:[1-9]|1[0-5]) \d+", line.strip()):
+    if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-EVENT\] (?:[1-9]|1[0-6]) \d+", line.strip()):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-RATE\](?: \d+){11}", line.strip()):
         return line.strip()

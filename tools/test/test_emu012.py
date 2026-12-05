@@ -32,7 +32,7 @@ class AdapterTests(unittest.TestCase):
         line = "[TAILNET-RATE] " + " ".join(str(n) for n in range(11))
         self.assertEqual(line, m.sanitize(line, parser))
         self.assertNotIn("private-name", m.sanitize(line + " private-name", parser))
-        for code in (11, 12, 13, 14, 15):
+        for code in (11, 12, 13, 14, 15, 16):
             line = "[TAILNET-EVENT] " + str(code) + " 123"
             self.assertEqual(line, m.sanitize(line, parser))
 

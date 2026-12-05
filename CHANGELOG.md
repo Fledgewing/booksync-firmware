@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Tailscale keeps relay routing until direct discovery proves the return path, and restores the relay when a direct path goes silent.
+
 - Tailscale renews a silent established tunnel after unanswered data instead of waiting for its keys to expire.
 
 - Emulator automation distinguishes host process suspension from guest sleep and records resumes of its own isolated processes.

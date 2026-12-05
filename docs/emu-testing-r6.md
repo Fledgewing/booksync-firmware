@@ -585,3 +585,42 @@ Emulator validation is pending. Fixed public event 15 records the recovery.
 Human hardware verification after qualification: during a synthetic refresh,
 interrupt the network briefly; expect bounded handshake recovery and either an
 intact complete response or a clean failure without publishing a partial cursor.
+
+## Direct endpoint trust and silent-path fallback
+
+Required candidate `67fc30dd0be8` reaches all 10,020 inventory records but fails
+metadata at 400/10,020 (31%): 34,884 B minimum / 31,732 B largest, 898.876 host
+seconds, no job restart. Evidence: `20261205-074241-27042/x4pro/upgrade/`;
+private screenshots remain disabled. Event 15 fires at 250.169 guest seconds,
+but no successful recovery handshake follows before incomplete-body failure.
+Small direct UDP packets appear in the counters while this happens.
+
+`wireguardif.c:204` accepted any authenticated UDP source as its outbound
+endpoint, independently of DISCO's validated candidate and trust timer. Thus
+a one-way NAT path or a different peer source could silently replace the relay,
+while the manager's `has_direct_path` flag remained false: its expiry fallback
+never covered that address. The new-handshake timer also retried that same
+silent direct route. Authentication proves the sender, not return reachability.
+
+The build-local adapter now accepts learned direct endpoints only when they
+match the DISCO-selected address and port. New-handshake recovery clears both
+current and future endpoints to relay routing, retaining keys and discovery
+candidates. Later successful discovery still enables direct UDP; no feature or
+heap gate is disabled. Event 16 records silent-direct fallback without addresses.
+No new allocations, peer fields or tasks are needed. This addresses a concrete
+route-selection defect; the exact first dropped packet is not attributed.
+
+Regression compiles the production endpoint learner before/after: old code fails;
+new code preserves relay against unproved UDP, accepts validated direct roaming,
+rejects mismatched ports/unusable underlays, preserves counters, and prevents a
+stray packet undoing fallback. The recovery regression additionally requires both
+endpoint copies to clear. Emulator qualification is pending on the rebuilt bin.
+
+The copy-free-monitor comparison `20261205-073353-21215` was intentionally
+stopped after complete inventory and metadata 200; it has no terminal-success
+claim. Its repeated authenticated renewals and zero post-startup measured drops
+are diagnostic evidence, not proof that heap walking caused earlier stalls.
+
+Human hardware verification after qualification: refresh through Tailscale,
+move a synthetic peer between networks, and verify relay recovery plus later
+direct reconnection without re-entry or partial catalog publication.

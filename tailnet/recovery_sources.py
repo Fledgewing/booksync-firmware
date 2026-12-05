@@ -18,6 +18,17 @@ def prepare(source: Path, output: Path) -> Path:
         raise RuntimeError("MicroLink keypair last_tx ownership changed")
     text = replace_once(
         text,
+        "\tWG_DEBUG(\"[WG] update_peer_addr: %s:%u\", ipaddr_ntoa(addr), port);",
+        """    // Tailscale direct paths require a round trip proved by DISCO.
+    // An authenticated packet proves who sent it, not that our outbound
+    // packets can reach its source through this NAT. Do not bypass the
+    // manager's trust/expiry record with an independently learned endpoint.
+    if (!peer->connect_port || peer->connect_port != port ||
+        !ip_addr_cmp(&peer->connect_ip, addr)) return;
+\tWG_DEBUG("[WG] update_peer_addr: %s:%u", ipaddr_ntoa(addr), port);""",
+    )
+    text = replace_once(
+        text,
         "\t\twg_peer_dest_get(peer, &dest);",
         """        // Arm once: retransmissions must not postpone silent-peer recovery.
         // Existing unused keypair.last_tx stores this pending-data timestamp.
@@ -48,6 +59,12 @@ def prepare(source: Path, output: Path) -> Path:
             wireguard_expired(peer->curr_keypair.last_tx, KEEPALIVE_TIMEOUT + REKEY_TIMEOUT)) {
             peer->curr_keypair.last_tx = 0;
             peer->send_handshake = true;
+            // Repair a silent direct path over the relay. The manager retains
+            // its discovery candidates and may validate a direct path again.
+            if (!ip_addr_isany(&peer->ip)) tailnet_public_event(16);
+            ip_addr_set_any(false, &peer->ip);
+            ip_addr_set_any(false, &peer->connect_ip);
+            peer->port = peer->connect_port = 0;
             tailnet_public_event(15);
         }
 \t\tif (peer->send_handshake) {""",

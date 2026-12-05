@@ -16,11 +16,15 @@ prefix = r"""
 constexpr unsigned REKEY_TIMEOUT=5, KEEPALIVE_TIMEOUT=10, REJECT_AFTER_TIME=180, MAX_TIMER_HANDSHAKES=18;
 unsigned now=0, events=0;
 uint32_t wireguard_sys_now(){return now;}
-void tailnet_public_event(unsigned code){assert(code==15);++events;}
+void tailnet_public_event(unsigned code){assert(code==15 || code==16);if(code==15)++events;}
+struct ip_addr_t {unsigned addr=0;};
+bool ip_addr_isany(const ip_addr_t* ip){return !ip->addr;}
+void ip_addr_set_any(bool,ip_addr_t* ip){ip->addr=0;}
 struct pair { bool valid=true,initiator=true; unsigned last_tx=0,keypair_millis=0; };
 struct wireguard_peer {
  bool send_handshake=false,active=true; unsigned last_initiation_tx=0,handshake_attempts=0,keepalive_interval=25;
  pair curr_keypair,prev_keypair,next_keypair;
+ ip_addr_t ip{77},connect_ip{77}; unsigned port=9,connect_port=9;
 };
 """
 checks = r"""
@@ -31,6 +35,7 @@ int main(){
  now=15999;assert(!should_send_initiation(&p));
  now=16000;assert(should_send_initiation(&p) && events==1 && p.send_handshake);
  assert(!p.curr_keypair.last_tx);
+ assert(!p.ip.addr && !p.connect_ip.addr && !p.port && !p.connect_port);
  // Authenticated inbound data and keepalives cancel outstanding recovery.
  p={};now=20000;arm(&p,100);received(&p);
  now=40000;assert(!should_send_initiation(&p));
