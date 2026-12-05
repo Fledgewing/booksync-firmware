@@ -206,7 +206,10 @@ bool FilePublish::confirm() {
   return true;
 }
 bool FilePublish::validateCurrent(PublishPaths paths, FileValidator validator, void* context) {
-  return validPaths(paths) && validator && validate(paths.current, validator, context);
+  // First publication has no current authority yet. Absence is not an I/O
+  // failure; existing unreadable/corrupt candidates still go through validate.
+  return validPaths(paths) && validator && Storage.exists(paths.current) &&
+         validate(paths.current, validator, context);
 }
 bool FilePublish::finish() { return finishImpl(true); }
 bool FilePublish::finishNew() { return finishImpl(false); }

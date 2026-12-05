@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- First-time upgrade and sync authority creation no longer reports missing current records as publication errors; damaged existing records still fail validation.
+
 - Large Library refreshes store compact records and reuse unchanged payloads, reducing SD writes while preserving durable page resume and the prior published catalog.
 - Refresh screens distinguish step counters from overall progress, omit uncalibrated time estimates, keep one Back control, and explain how memory-pause recovery works.
 - UI boundary checks no longer misclassify qualified calls and local initializers; Settings translation identifiers stay in the composition root.

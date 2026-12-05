@@ -205,3 +205,12 @@ TEST(FilePublish, CurrentAuthorityCannotFallBackToCompleteBackup) {
   EXPECT_EQ(FilePublish::select(paths, valid), PublishedFile::Backup);
   EXPECT_EQ(card.files.at(paths.current), "torn");
 }
+
+TEST(FilePublish, MissingCurrentIsNotOpenedAndNeverBorrowsBackup) {
+  card = {};
+  card.files[paths.backup] = oldBytes;
+  EXPECT_FALSE(FilePublish::validateCurrent(paths, valid));
+  EXPECT_EQ(card.opens, 0u);
+  EXPECT_EQ(card.handles, 0);
+  EXPECT_EQ(card.files.at(paths.backup), oldBytes);
+}
