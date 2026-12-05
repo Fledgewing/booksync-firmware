@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Home allocates position-decoding scratch only for saved records and reuses a bounded buffer that grows with validated data.
+
 - HTTP catalog reads preserve their streaming chunk size without placing a 2 KiB buffer on the small sync-worker stack.
 
 - Opening refresh progress preserves its running background job; queued navigation waits for teardown without repeatedly dispatching the requesting screen.

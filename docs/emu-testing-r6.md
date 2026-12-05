@@ -110,3 +110,23 @@ complete emulator fidelity.
 
 Human verification after the gate: page a large synthetic catalog repeatedly
 on Pro; expect no task-stack canary exception and complete response framing.
+
+## Home position workspace
+
+ProgressView embedded a maximum 16 KiB payload in every Home owner, even with no
+position records. It now allocates only after a validated current/backup size is
+known, grows geometrically (512 bytes through the same 16 KiB maximum) and reuses
+the buffer. PositionStore revalidates size/binding and rejects a short buffer
+without replacing output. Full-format and backup recovery semantics are retained.
+
+Regression: six ProgressView tests and 87 position-policy/store tests pass,
+including absent data, growth/shrink, exact-size and short buffers, backup
+selection, maximum locators and publication cuts. ProgressView stays below
+2 KiB before any saved payload exists. The copied 0.11→0.12 X3 replay
+`20261205-023806-64339/x3/full-refresh` has internal minimum 37,352 bytes and
+largest block 32,756 bytes, up from 9,500/17,396. It still asserts during Wi-Fi
+initialization and reaches no server, so the gate is not qualified.
+
+Human verification after the gate: Home must retain native reading position
+with no saved remote record and show a newer saved remote percentage correctly
+after reopening Home. Large/unknown position locators must remain intact.
