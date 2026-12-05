@@ -62,7 +62,10 @@ with tempfile.TemporaryDirectory(prefix="emu012-recovery-") as temporary:
     common += method(original, "static bool wireguardif_can_send_initiation(")
     common += "void arm(wireguard_peer* peer,unsigned unpadded_len){" + arm + "}\n"
     common += "void received(wireguard_peer* peer){" + cancel + "}\n"
-    for label, source in (("before", original), ("after", updated)):
+    fallback_start = updated.index("            // Repair a silent direct path")
+    fallback_end = updated.index("            tailnet_public_event(15);", fallback_start)
+    without_fallback = updated[:fallback_start] + updated[fallback_end:]
+    for label, source in (("before", original), ("without-fallback", without_fallback), ("after", updated)):
         cpp, executable = folder / (label + ".cpp"), folder / label
         cpp.write_text(common + method(source, "static bool should_send_initiation(") + checks)
         subprocess.run(["c++", "-std=c++20", str(cpp), "-o", str(executable)], check=True)
