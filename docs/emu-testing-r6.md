@@ -90,3 +90,23 @@ low internal minimum and unfinished teardown; this is not a green gate.
 
 Human verification after the gate: start sync then open its progress screen;
 progress must continue. Back to another screen must cancel and join cleanly.
+
+## HTTP reader stack
+
+Both fixed and close-delimited SDK body readers placed a 2 KiB buffer on the
+6 KiB sync task's deep TCP/allocator call chain. The same catalog panic recurred
+with the Wi-Fi RX/reset emulator patches, with `readFixed` in the decoded chain.
+SDK `42fc7d7` owns one fallible buffer per client and reuses it across requests,
+retaining 2 KiB reads without task-stack storage.
+
+Regression: actual production-reader host frames fall from 2,160 bytes (negative
+control fails the 512-byte ceiling) to 96/80. Bulk tests cover failed allocation,
+retry, no per-page churn and exact fixed/chunked/close bodies beyond 8 KiB.
+SecureNet suites pass. Patched-emulator replay
+`20261205-021453-41153/x4pro/screens` has no panic and joins with 1,792 bytes
+never used. It still fails catalog access/navigation, so this does not qualify
+full refresh. The evidence supports firmware stack pressure, not a claim of
+complete emulator fidelity.
+
+Human verification after the gate: page a large synthetic catalog repeatedly
+on Pro; expect no task-stack canary exception and complete response framing.

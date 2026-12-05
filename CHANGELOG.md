@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- HTTP catalog reads preserve their streaming chunk size without placing a 2 KiB buffer on the small sync-worker stack.
+
 - Opening refresh progress preserves its running background job; queued navigation waits for teardown without repeatedly dispatching the requesting screen.
 
 - Failed sign-ins distinguish wrong credentials, an unreachable server and other HTTP replies, without exposing private server details.
