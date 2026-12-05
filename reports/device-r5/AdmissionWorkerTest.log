@@ -1,0 +1,15 @@
+Running main() from <repo>/build/host/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 3 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 3 tests from WorkerFault
+[ RUN      ] WorkerFault.StackFailureReleasesWorkerPermit
+[       OK ] WorkerFault.StackFailureReleasesWorkerPermit (0 ms)
+[ RUN      ] WorkerFault.TaskCreationFailureFreesInternalStackAndPermit
+[       OK ] WorkerFault.TaskCreationFailureFreesInternalStackAndPermit (0 ms)
+[ RUN      ] WorkerFault.CompletedTaskMustSuspendBeforeStackIsFreed
+[       OK ] WorkerFault.CompletedTaskMustSuspendBeforeStackIsFreed (0 ms)
+[----------] 3 tests from WorkerFault (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 3 tests from 1 test suite ran. (0 ms total)
+[  PASSED  ] 3 tests.

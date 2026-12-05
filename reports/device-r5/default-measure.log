@@ -1,0 +1,8 @@
+BookSync F04 map guard PASS (1 maps)
+| Device | .bin bytes | Free app-slot bytes | Static RAM bytes | Budget |
+|---|---:|---:|---:|---|
+| X3 / C3 X4 | 6,373,088 | 180,512 | 100,300 | PASS |
+
+Static RAM is PlatformIO's linked application data/BSS total; it does not measure runtime heap, stacks or PSRAM demand.
+
+BookSync F05: no retired native writer symbols or map objects

@@ -1,0 +1,10 @@
+{
+  "environment": "x4-classic",
+  "device": "X4 Classic",
+  "bin_bytes": 6236304,
+  "app_slot_bytes": 6553600,
+  "free_bytes": 317296,
+  "minimum_free_bytes": 131072,
+  "static_ram_bytes": 160120,
+  "budget_pass": true
+}

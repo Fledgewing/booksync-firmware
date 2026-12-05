@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "<repo>/test/host/layout/refresh_presentation_test.py", line 35, in <module>
+    else:globals()[a.check](labels)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/test/host/layout/refresh_presentation_test.py", line 7, in progress
+    assert 'Step 2 of 3: Saving book details' in flat, 'Name and number the current step'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Name and number the current step

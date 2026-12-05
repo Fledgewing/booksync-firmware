@@ -1,10 +1,10 @@
-‹ Back
 BookSync
 Sync now
 Library refresh
-Not enough free memory.
-7600 / 10020 books
-7%
+Refresh paused to free memory. Nothing is lost.
+Start over resumes the saved refresh. If its
+checkpoint is damaged, it starts a fresh refresh.
+Your saved library stays available.
 › Back
 Start over
 Cancel

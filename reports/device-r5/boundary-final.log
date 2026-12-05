@@ -1,0 +1,7 @@
+BookSync UI boundary: PASS
+.........................
+----------------------------------------------------------------------
+Ran 25 tests in 1.137s
+
+OK
+BookSync Library: UI-only compile/link and two offline stub boots PASS

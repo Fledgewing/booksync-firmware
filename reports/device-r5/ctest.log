@@ -1,0 +1,35 @@
+Test project <repo>/build/host
+      Start 3110: BookSyncFooterPolicy
+ 1/15 Test #3110: BookSyncFooterPolicy .....................   Passed    0.46 sec
+      Start 3111: BookSyncDeviceSizing
+ 2/15 Test #3111: BookSyncDeviceSizing .....................   Passed    0.09 sec
+      Start 3112: BookSyncRefreshPresentation_progress
+ 3/15 Test #3112: BookSyncRefreshPresentation_progress .....   Passed    0.03 sec
+      Start 3113: BookSyncRefreshPresentation_back
+ 4/15 Test #3113: BookSyncRefreshPresentation_back .........   Passed    0.03 sec
+      Start 3114: BookSyncRefreshPresentation_memory
+ 5/15 Test #3114: BookSyncRefreshPresentation_memory .......   Passed    0.03 sec
+      Start 3252: BookSyncRefreshSdModel
+ 6/15 Test #3252: BookSyncRefreshSdModel ...................   Passed    8.78 sec
+      Start 3253: BookSyncRefreshReservation
+ 7/15 Test #3253: BookSyncRefreshReservation ...............   Passed    0.02 sec
+      Start 3254: BookSyncRefreshAdmissionPause
+ 8/15 Test #3254: BookSyncRefreshAdmissionPause ............   Passed    0.17 sec
+      Start 3255: BookSyncRefreshResume
+ 9/15 Test #3255: BookSyncRefreshResume ....................   Passed    9.14 sec
+      Start 3256: BookSyncRefreshCappedPause
+10/15 Test #3256: BookSyncRefreshCappedPause ...............   Passed    3.14 sec
+      Start 3257: BookSyncRefreshIntegration_preparation
+11/15 Test #3257: BookSyncRefreshIntegration_preparation ...   Passed    0.03 sec
+      Start 3258: BookSyncRefreshIntegration_progress
+12/15 Test #3258: BookSyncRefreshIntegration_progress ......   Passed    0.03 sec
+      Start 3259: BookSyncRefreshIntegration_quarantine
+13/15 Test #3259: BookSyncRefreshIntegration_quarantine ....   Passed    0.03 sec
+      Start 3260: BookSyncRefreshRejectedStage
+14/15 Test #3260: BookSyncRefreshRejectedStage .............   Passed    3.18 sec
+      Start 3261: BookSyncRefreshCompactBudget
+15/15 Test #3261: BookSyncRefreshCompactBudget .............   Passed    9.49 sec
+
+100% tests passed, 0 tests failed out of 15
+
+Total Test time (real) =  34.74 sec

@@ -1,0 +1,10 @@
+{
+  "environment": "x4-pro",
+  "device": "X4 Pro",
+  "bin_bytes": 6379424,
+  "app_slot_bytes": 6553600,
+  "free_bytes": 174176,
+  "minimum_free_bytes": 131072,
+  "static_ram_bytes": 163816,
+  "budget_pass": true
+}

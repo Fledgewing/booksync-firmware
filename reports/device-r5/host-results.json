@@ -1,0 +1,62 @@
+[
+  {
+    "suite": "AdmissionC3MemoryTest",
+    "cases": 7,
+    "passed": true
+  },
+  {
+    "suite": "AdmissionMemoryTest",
+    "cases": 10,
+    "passed": true
+  },
+  {
+    "suite": "AdmissionTest",
+    "cases": 10,
+    "passed": true
+  },
+  {
+    "suite": "AdmissionWorkerTest",
+    "cases": 3,
+    "passed": true
+  },
+  {
+    "suite": "BookSyncCatalogTest",
+    "cases": 23,
+    "passed": true
+  },
+  {
+    "suite": "BookSyncHttpTest",
+    "cases": 44,
+    "passed": true
+  },
+  {
+    "suite": "BookSyncIndexTest",
+    "cases": 61,
+    "passed": true
+  },
+  {
+    "suite": "BookSyncLiveAdapterTest",
+    "cases": 28,
+    "passed": true
+  },
+  {
+    "suite": "BookSyncRuntimeTest",
+    "cases": 16,
+    "passed": true
+  },
+  {
+    "suite": "BookSyncSyncWidgetTest",
+    "cases": 24,
+    "passed": true
+  },
+  {
+    "suite": "CatalogJobsTest",
+    "cases": 55,
+    "passed": true
+  },
+  {
+    "suite": "NativeEvidenceTest",
+    "cases": 23,
+    "passed": true
+  }
+]

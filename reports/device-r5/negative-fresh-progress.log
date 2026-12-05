@@ -1,0 +1,7 @@
+Assertion failed: (!start(nullptr,state)&&!presented&&!launchFrame), function main, file test.cpp, line 111.
+Traceback (most recent call last):
+  File "<repo>/test/host/catalog_jobs/refresh_admission_pause_test.py", line 80, in <module>
+    subprocess.run([str(p/'test')],check=True)
+  File "<python>/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['<temporary>']' died with <Signals.SIGABRT: 6>.

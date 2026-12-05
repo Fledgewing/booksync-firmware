@@ -1,0 +1,8 @@
+Assertion failed: (sd+cpu<=600.0), function main, file main.cpp, line 211.
+books=10020 passes=3 requests=459 manifestPages=153 firstResumed=4294967295 peakAppBytes=44184 physicalWritesBytes=653982591 readsBytes=324303125 opens=33305 barriers=3650 cpuSeconds=13.061 sdModelSeconds=2192.818 totalModelSeconds=2205.878
+Traceback (most recent call last):
+  File "<repo>/test/host/catalog_jobs/refresh_round4_benchmark.py", line 26, in <module>
+    subprocess.run([str(t/'probe'),str(t/'sd'),str(a.books),str(a.cap),str(a.passes),*(['resume'] if a.resume else ['rejected'] if a.rejected_stage else [])],check=True,env=dict(os.environ,**({'BOOKSYNC_REFRESH_BUDGET':'1'} if a.budget else {})))
+  File "<python>/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['<temporary>', '<temporary>', '10020', '49152', '3']' died with <Signals.SIGABRT: 6>.

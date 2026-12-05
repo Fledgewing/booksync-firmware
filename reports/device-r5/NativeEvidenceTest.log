@@ -1,0 +1,64 @@
+Running main() from <repo>/build/host/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 23 tests from 4 test suites.
+[----------] Global test environment set-up.
+[----------] 7 tests from NativeEvidenceFixture
+[ RUN      ] NativeEvidenceFixture.MatchUsesCapturedProofAndExactIndependentSource
+[       OK ] NativeEvidenceFixture.MatchUsesCapturedProofAndExactIndependentSource (0 ms)
+[ RUN      ] NativeEvidenceFixture.LegacyOrOtherAccountCannotAcquireCurrentAccountProof
+[       OK ] NativeEvidenceFixture.LegacyOrOtherAccountCannotAcquireCurrentAccountProof (0 ms)
+[ RUN      ] NativeEvidenceFixture.LiveMutableSampleIsNotDeliveryEvidence
+[       OK ] NativeEvidenceFixture.LiveMutableSampleIsNotDeliveryEvidence (0 ms)
+[ RUN      ] NativeEvidenceFixture.StatsKeepNativeOpenAcrossDeliveryJournalRenumbering
+[       OK ] NativeEvidenceFixture.StatsKeepNativeOpenAcrossDeliveryJournalRenumbering (0 ms)
+[ RUN      ] NativeEvidenceFixture.OversizedAndUnknownProofAreNotTruncatedSuccess
+[       OK ] NativeEvidenceFixture.OversizedAndUnknownProofAreNotTruncatedSuccess (0 ms)
+[ RUN      ] NativeEvidenceFixture.ConflictingEditionWindowCannotOverrideCapturedProof
+[       OK ] NativeEvidenceFixture.ConflictingEditionWindowCannotOverrideCapturedProof (0 ms)
+[ RUN      ] NativeEvidenceFixture.AccountEpochChangeRejectsProviderEvenWhenProcessOwnerIsReused
+[       OK ] NativeEvidenceFixture.AccountEpochChangeRejectsProviderEvenWhenProcessOwnerIsReused (0 ms)
+[----------] 7 tests from NativeEvidenceFixture (2 ms total)
+
+[----------] 4 tests from SourceAuthority
+[ RUN      ] SourceAuthority.IssuesIndependentIdsAndRestoresWithoutReissuing
+[       OK ] SourceAuthority.IssuesIndependentIdsAndRestoresWithoutReissuing (0 ms)
+[ RUN      ] SourceAuthority.OtherScopeRevisionAndCorruptionCannotReissueAuthority
+[       OK ] SourceAuthority.OtherScopeRevisionAndCorruptionCannotReissueAuthority (0 ms)
+[ RUN      ] SourceAuthority.EveryPublicationCutKeepsPublishedIdentityOrNoAuthority
+[       OK ] SourceAuthority.EveryPublicationCutKeepsPublishedIdentityOrNoAuthority (0 ms)
+[ RUN      ] SourceAuthority.FailedOrRepeatedEntropyCannotPublishIds
+[       OK ] SourceAuthority.FailedOrRepeatedEntropyCannotPublishIds (0 ms)
+[----------] 4 tests from SourceAuthority (0 ms total)
+
+[----------] 8 tests from MatchBindingsTest
+[ RUN      ] MatchBindingsTest.ConfirmedTupleBindsOnlyExactClosedFileAndSurvivesRestart
+[       OK ] MatchBindingsTest.ConfirmedTupleBindsOnlyExactClosedFileAndSurvivesRestart (0 ms)
+[ RUN      ] MatchBindingsTest.ChangedSourceAndOtherAccountNeverBecomeCurrentPathAuthority
+[       OK ] MatchBindingsTest.ChangedSourceAndOtherAccountNeverBecomeCurrentPathAuthority (0 ms)
+[ RUN      ] MatchBindingsTest.UnacknowledgedAndAliasedScratchCannotCreateReceipts
+[       OK ] MatchBindingsTest.UnacknowledgedAndAliasedScratchCannotCreateReceipts (0 ms)
+[ RUN      ] MatchBindingsTest.VerifiedReplacementRetainsCanonicalEditionAndRejectsForeignFile
+[       OK ] MatchBindingsTest.VerifiedReplacementRetainsCanonicalEditionAndRejectsForeignFile (0 ms)
+[ RUN      ] MatchBindingsTest.ReplacementLinkCutsNeverMintAnotherCanonicalEdition
+[       OK ] MatchBindingsTest.ReplacementLinkCutsNeverMintAnotherCanonicalEdition (110 ms)
+[ RUN      ] MatchBindingsTest.LocalCopyReceiptNeverClaimsARemoteLifecycleAcknowledgement
+[       OK ] MatchBindingsTest.LocalCopyReceiptNeverClaimsARemoteLifecycleAcknowledgement (0 ms)
+[ RUN      ] MatchBindingsTest.FirstAcquisitionLinksWithoutAnExistingReceiptAndSurvivesRestart
+[       OK ] MatchBindingsTest.FirstAcquisitionLinksWithoutAnExistingReceiptAndSurvivesRestart (0 ms)
+[ RUN      ] MatchBindingsTest.FirstAcquisitionCannotReplaceAnExistingBookAssociation
+[       OK ] MatchBindingsTest.FirstAcquisitionCannotReplaceAnExistingBookAssociation (0 ms)
+[----------] 8 tests from MatchBindingsTest (112 ms total)
+
+[----------] 4 tests from NativeDeliveryTest
+[ RUN      ] NativeDeliveryTest.PromotionRetainsOriginalOpenAndNeverDuplicatesPendingChild
+[       OK ] NativeDeliveryTest.PromotionRetainsOriginalOpenAndNeverDuplicatesPendingChild (0 ms)
+[ RUN      ] NativeDeliveryTest.CompletionProofPrecedesRetirementAndPreventsReenqueueAfterRestart
+[       OK ] NativeDeliveryTest.CompletionProofPrecedesRetirementAndPreventsReenqueueAfterRestart (0 ms)
+[ RUN      ] NativeDeliveryTest.EveryEnqueueAndMappingCutRecoversExactlyOneFrozenChild
+[       OK ] NativeDeliveryTest.EveryEnqueueAndMappingCutRecoversExactlyOneFrozenChild (28 ms)
+[ RUN      ] NativeDeliveryTest.AnotherAccountOrChangedSourceNeverAcquiresProducerEvidence
+[       OK ] NativeDeliveryTest.AnotherAccountOrChangedSourceNeverAcquiresProducerEvidence (0 ms)
+[----------] 4 tests from NativeDeliveryTest (29 ms total)
+
+[----------] Global test environment tear-down
+[==========] 23 tests from 4 test suites ran. (145 ms total)
+[  PASSED  ] 23 tests.

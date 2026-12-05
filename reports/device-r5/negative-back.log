@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "<repo>/test/host/layout/refresh_presentation_test.py", line 34, in <module>
+    if a.check=='back':back(labels,profile)
+                       ^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/test/host/layout/refresh_presentation_test.py", line 15, in back
+    assert 'Back' in lines[0] and lines.count('Back')==0, 'Touch has only header Back'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Touch has only header Back

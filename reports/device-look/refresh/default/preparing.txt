@@ -1,4 +1,3 @@
-‹ Back
 BookSync
 Sync now
 Library refresh

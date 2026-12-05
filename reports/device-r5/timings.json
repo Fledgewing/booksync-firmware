@@ -1,0 +1,52 @@
+{
+  "commit": "376cc6e83a1124981f299fb05fb7a74424b94eee",
+  "capBytes": 49152,
+  "runs": [
+    {
+      "books": 10020,
+      "passes": 3,
+      "requests": 459,
+      "manifestPages": 153,
+      "firstResumed": 4294967295,
+      "peakAppBytes": 44648,
+      "physicalWritesBytes": 7283364,
+      "readsBytes": 43129246,
+      "opens": 113548,
+      "barriers": 4175,
+      "cpuSeconds": 5.656,
+      "sdModelSeconds": 551.561,
+      "totalModelSeconds": 557.216
+    },
+    {
+      "books": 10020,
+      "passes": 3,
+      "requests": 459,
+      "manifestPages": 153,
+      "firstResumed": 7600,
+      "peakAppBytes": 44648,
+      "physicalWritesBytes": 7283364,
+      "readsBytes": 45399511,
+      "opens": 113564,
+      "barriers": 4175,
+      "cpuSeconds": 6.02,
+      "sdModelSeconds": 556.029,
+      "totalModelSeconds": 562.049
+    },
+    {
+      "books": 10020,
+      "passes": 3,
+      "requests": 459,
+      "manifestPages": 153,
+      "firstResumed": 4294967295,
+      "peakAppBytes": 44648,
+      "physicalWritesBytes": 7283364,
+      "readsBytes": 43129246,
+      "opens": 113548,
+      "barriers": 4175,
+      "cpuSeconds": 6.231,
+      "sdModelSeconds": 551.561,
+      "totalModelSeconds": 557.791
+    }
+  ],
+  "model": "20 ms sync, 2 ms open, 0.2 ms lookup, 512 bytes/ms sequential, two HTTP temporary passes"
+}

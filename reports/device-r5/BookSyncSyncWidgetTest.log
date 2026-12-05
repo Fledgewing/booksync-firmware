@@ -1,0 +1,66 @@
+Running main() from <repo>/build/host/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 24 tests from 4 test suites.
+[----------] Global test environment set-up.
+[----------] 14 tests from SyncProjection
+[ RUN      ] SyncProjection.SixHourSavedResultUsesKnownClock
+[       OK ] SyncProjection.SixHourSavedResultUsesKnownClock (0 ms)
+[ RUN      ] SyncProjection.KnownZeroAgeIsNotEmpty
+[       OK ] SyncProjection.KnownZeroAgeIsNotEmpty (0 ms)
+[ RUN      ] SyncProjection.NoSavedCheckIsCompleteEmpty
+[       OK ] SyncProjection.NoSavedCheckIsCompleteEmpty (0 ms)
+[ RUN      ] SyncProjection.ProductionUntilLiveSyncIsNotConnectedYet
+[       OK ] SyncProjection.ProductionUntilLiveSyncIsNotConnectedYet (0 ms)
+[ RUN      ] SyncProjection.ExplicitUnsupportedSourceKeepsReason
+[       OK ] SyncProjection.ExplicitUnsupportedSourceKeepsReason (0 ms)
+[ RUN      ] SyncProjection.WrongAccountOrOldEpochCannotDonateAResult
+[       OK ] SyncProjection.WrongAccountOrOldEpochCannotDonateAResult (0 ms)
+[ RUN      ] SyncProjection.UnknownClockKeepsSavedResultWithoutGuessedAge
+[       OK ] SyncProjection.UnknownClockKeepsSavedResultWithoutGuessedAge (0 ms)
+[ RUN      ] SyncProjection.FutureOrInvalidResultCannotClaimSuccessAge
+[       OK ] SyncProjection.FutureOrInvalidResultCannotClaimSuccessAge (0 ms)
+[ RUN      ] SyncProjection.StaleRetainsActualSavedResultAndAgeLabel
+[       OK ] SyncProjection.StaleRetainsActualSavedResultAndAgeLabel (0 ms)
+[ RUN      ] SyncProjection.SelectedRetainedConnectorWorksWithoutWebSignIn
+[       OK ] SyncProjection.SelectedRetainedConnectorWorksWithoutWebSignIn (0 ms)
+[ RUN      ] SyncProjection.LocalSelectionDoesNotOfferAnUnavailableSyncIntent
+[       OK ] SyncProjection.LocalSelectionDoesNotOfferAnUnavailableSyncIntent (0 ms)
+[ RUN      ] SyncProjection.AuthenticationRejectionSurfacesSignInWithoutRetryOrSavedSuccessAge
+[       OK ] SyncProjection.AuthenticationRejectionSurfacesSignInWithoutRetryOrSavedSuccessAge (0 ms)
+[ RUN      ] SyncProjection.FirstFailureReplacesSavedSuccessWithDistinctRetryableIssue
+[       OK ] SyncProjection.FirstFailureReplacesSavedSuccessWithDistinctRetryableIssue (0 ms)
+[ RUN      ] SyncProjection.ConnectingTunnelIsVisibleAndDoesNotOfferAnotherSync
+[       OK ] SyncProjection.ConnectingTunnelIsVisibleAndDoesNotOfferAnotherSync (0 ms)
+[----------] 14 tests from SyncProjection (0 ms total)
+
+[----------] 3 tests from SyncDrawing
+[ RUN      ] SyncDrawing.AllStatesBothProfilesAndMainSize
+[       OK ] SyncDrawing.AllStatesBothProfilesAndMainSize (0 ms)
+[ RUN      ] SyncDrawing.OversizeAndMalformedDeliveryAreIsolated
+[       OK ] SyncDrawing.OversizeAndMalformedDeliveryAreIsolated (0 ms)
+[ RUN      ] SyncDrawing.X3AndInsufficientGeometryRefuseNewFace
+[       OK ] SyncDrawing.X3AndInsufficientGeometryRefuseNewFace (0 ms)
+[----------] 3 tests from SyncDrawing (0 ms total)
+
+[----------] 5 tests from SyncHost
+[ RUN      ] SyncHost.OneBatchCopiesOnceAndPaintReadsNothing
+[       OK ] SyncHost.OneBatchCopiesOnceAndPaintReadsNothing (0 ms)
+[ RUN      ] SyncHost.DispatchUsesSyncIntentAndRejectsOldAccountView
+[       OK ] SyncHost.DispatchUsesSyncIntentAndRejectsOldAccountView (0 ms)
+[ RUN      ] SyncHost.ExplicitActionTargetAndOversizeRetryLeaveSiblingUsable
+[       OK ] SyncHost.ExplicitActionTargetAndOversizeRetryLeaveSiblingUsable (0 ms)
+[ RUN      ] SyncHost.EmptyResultStillAllowsManualSyncAndDisconnectedNeverDoes
+[       OK ] SyncHost.EmptyResultStillAllowsManualSyncAndDisconnectedNeverDoes (0 ms)
+[ RUN      ] SyncHost.TooSmallCustomGeometryCannotExposeAnInvisibleAction
+[       OK ] SyncHost.TooSmallCustomGeometryCannotExposeAnInvisibleAction (0 ms)
+[----------] 5 tests from SyncHost (0 ms total)
+
+[----------] 2 tests from SyncLayout
+[ RUN      ] SyncLayout.MainSizeOnlyAndExplicitlyHiddenOnX3
+[       OK ] SyncLayout.MainSizeOnlyAndExplicitlyHiddenOnX3 (1 ms)
+[ RUN      ] SyncLayout.CompactErrorsKeepExplanationOutsideRetryAndHideOnShortTiles
+[       OK ] SyncLayout.CompactErrorsKeepExplanationOutsideRetryAndHideOnShortTiles (0 ms)
+[----------] 2 tests from SyncLayout (1 ms total)
+
+[----------] Global test environment tear-down
+[==========] 24 tests from 4 test suites ran. (1 ms total)
+[  PASSED  ] 24 tests.
