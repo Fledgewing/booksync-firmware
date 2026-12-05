@@ -71,3 +71,22 @@ firmware builds. Emulator rejected-sign-in coverage remains pending server proof
 Human verification after the gate: on the synthetic server try an invalid
 password, unavailable server and HTTP 503; expect the three corresponding
 messages and fixed reason log codes, with no private values in logs.
+
+## Navigation during sync
+
+ActivityManager continued dispatching the requester while a pending transition
+waited for network teardown. Its repeated push attempts generated errors and
+could replace a destination. It now processes the pending transition and yields
+until it finishes. A refresh progress observer can be pushed without cancelling
+its background job; observer entry reads no storage and starts no I/O. Other
+navigation retains normal cancellation/drain behavior.
+
+Regression: the compiled production dispatch prefix holds Push/Pop/Replace and
+deferred returns for three teardown ticks without dispatching the requester.
+The Pro replay `20261205-020615-33634/x4pro/full-refresh` has zero repeated
+pending-activity errors and zero TLS-retention warnings, versus 163 repeated
+activity errors in the preceding run. It still fails for incomplete HTTP body,
+low internal minimum and unfinished teardown; this is not a green gate.
+
+Human verification after the gate: start sync then open its progress screen;
+progress must continue. Back to another screen must cancel and join cleanly.

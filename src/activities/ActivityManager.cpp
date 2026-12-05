@@ -557,6 +557,13 @@ void ActivityManager::loop() {
   booksync::workRecovery();
   booksync::publishRuntimeClock();
   booksync::networkAdmissionTick();
+  // A transition can wait for network teardown across many loop ticks. Its
+  // requester has already yielded; polling it again can enqueue the same child
+  // repeatedly and replace a pending destination before it is entered.
+  if (pendingAction != PendingAction::None || (afterReturnActivity && afterReturnOwnerExited)) {
+    processPendingActivities();
+    return;
+  }
   if (currentActivity && currentActivity->networkEntryRefused) {
     processPendingActivities();
     return;
@@ -721,8 +728,9 @@ void ActivityManager::processPendingActivities() {
     // Recheck every action: a pop result handler can queue a reader/replace
     // during this same loop. Only nested foreground navigation keeps the phase.
     if (booksync::networkAdmission().busy() &&
-        (!booksync::foregroundNetworkActive() || pendingAction == PendingAction::Replace ||
-         (pendingActivity && pendingActivity->isBookReaderActivity()) ||
+        ((!booksync::foregroundNetworkActive() &&
+          !(pendingAction == PendingAction::Push && pendingActivity && pendingActivity->observesNetworkWork())) ||
+         pendingAction == PendingAction::Replace || (pendingActivity && pendingActivity->isBookReaderActivity()) ||
          (afterReturnActivity && afterReturnOwnerExited)) &&
         !booksync::networkAdmission().finish())
       return;

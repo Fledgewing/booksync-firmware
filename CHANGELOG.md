@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Opening refresh progress preserves its running background job; queued navigation waits for teardown without repeatedly dispatching the requesting screen.
+
 - Failed sign-ins distinguish wrong credentials, an unreachable server and other HTTP replies, without exposing private server details.
 
 - Upgrade notice headings reserve their measured line height, preventing overlap with the following explanation.

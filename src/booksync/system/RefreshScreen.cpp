@@ -64,9 +64,11 @@ class RefreshScreen final : public Activity {
  public:
   RefreshScreen(GfxRenderer& r, MappedInputManager& i) : Activity("Library refresh", r, i) {}
   void onEnter() override {
-    Activity::onEnter();
+    // This observer can enter while the worker owns SD and the C3 framebuffer.
+    // Its built-in typography is already registered at boot; no font SD load.
     requestUpdate();
   }
+  bool observesNetworkWork() const override { return true; }
   bool allowGlobalHomeSwipeGesture() const override { return false; }
   void onExit() override {
     libraryRefreshHidden();
