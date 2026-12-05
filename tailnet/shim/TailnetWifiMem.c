@@ -9,30 +9,18 @@
 // The struct comes from the same framework headers the caller and the prebuilt
 // library use, so its layout and magic are untouched; only values change.
 //
-// What each change buys (ESP-IDF esp_wifi Kconfig help and the "Wi-Fi Buffer
-// Usage" section of the ESP32-C3 Wi-Fi guide; buffers are ~1.6 KB each):
-//  - static RX 4 -> 3: static RX buffers are allocated in esp_wifi_init and held
-//    until esp_wifi_deinit. One fewer is ~1.6 KB for the whole WiFi session.
-//    3 is the guide's "Minimum" rank for the C3; Kconfig allows 2..25.
-//  - dynamic RX 32 -> 8: allocated per received frame and held until lwIP is
-//    done with it (TCP keeps unread segments). Bounds the RX worst case at
-//    ~13 KB instead of ~51 KB. TCP_WND is 5760 (4 x MSS), so one HTTPS or relay
-//    connection never has more than 4 full segments in flight. Must stay >=
-//    static RX (Kconfig).
-//  - dynamic TX 32 -> 8: same, for frames lwIP hands the driver; bounds TX at
-//    ~13 KB instead of ~51 KB. TCP_SND_BUF is 5744 (4 x MSS). A full queue makes
-//    lwIP retry, it does not drop the connection.
-//  - AMPDU TX off: the reader sends little (requests, ACKs). Without it the
-//    driver keeps no TX block-ack session nor up to TX_BA_WIN (6) frames waiting
-//    for a block ack (~10 KB worst case).
-//  - AMPDU RX stays on (APs expect it, and downloads need it), with the RX BA
-//    window kept <= min(2 x static RX, dynamic RX) as the guide requires: 6.
-// The buffer cuts above are TAILNET_WIFI_STATIC_RX/DYNAMIC_RX/DYNAMIC_TX (the C3).
-//
-// Two tiers, chosen per boot (tierForBoot()): the live catalog keeps the framebuffer
-// and runs on the small counts (TAILNET_WIFI_STATIC_RX/...), while the boots that park
-// it (syncs, the download, Home refresh, login) have the heap for more and take
-// TAILNET_WIFI_PARKED_* (the X3: 3/8/8, RX mgmt 5). AMPDU TX stays off in both.
+// Current C3/Pro caps and their memory domains (ESP-IDF Wi-Fi Buffer Usage):
+//  - static RX 4 -> 2: each driver-owned DMA buffer is about 1.6 KiB. Kconfig
+//    permits 2..25; keep these buffers internal, including on PSRAM boards.
+//  - dynamic RX/TX 32 -> 4: bound each queued direction near 6.5 KiB rather
+//    than 51 KiB. TCP_WND/TCP_SND_BUF are four MSS; the owned service serializes
+//    app requests. Backpressure/retransmission preserves transport semantics.
+//  - AMPDU TX off: requests and ACKs need no retained TX block-ack session.
+//  - AMPDU RX remains enabled; cap its BA window at min(2*static RX,dynamic RX).
+// Both ordinary and parked roles keep the same cap. Parking lends framebuffer
+// storage to catalog workspaces; it is not spare RAM for larger radio queues.
+// Typed lease/display proof still controls which configured role is selected.
+// Values remain per profile in tailnet_build.py; 0 keeps the framework's count.
 //
 // Further cuts, each its own switch:
 //  - TAILNET_WIFI_RX_MGMT: static RX management buffers 5 -> N (Kconfig range
@@ -86,7 +74,7 @@ void tailnet_log_emit(const char* format, ...);  // TailnetLog.cpp
 #define TAILNET_WIFI_DYNAMIC_TX TAILNET_WIFI_COUNT_DEFAULT(8)
 #endif
 // Parked tier (per env in tailnet_build.py): the counts for a network boot that parks the
-// framebuffer (or never draws while WiFi is up) and so has ~80-118 KB free; any
+// framebuffer (or never draws while WiFi is up); any
 // count 0 = that boot takes the counts above.
 #ifndef TAILNET_WIFI_PARKED_STATIC_RX
 #define TAILNET_WIFI_PARKED_STATIC_RX 0

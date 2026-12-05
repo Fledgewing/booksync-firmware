@@ -60,8 +60,13 @@ int main() {
  assert(received.dynamic_tx_buf_num == TAILNET_WIFI_DYNAMIC_TX);
  assert(received.rx_ba_win <= received.dynamic_rx_buf_num && !received.ampdu_tx_enable);
  assert(received.nvs_enable == 0 && config.static_rx_buf_num == 10);
+ // Parking lends the framebuffer to catalog data; it is not extra radio RAM.
+ parked = true;
+ assert(__wrap_esp_wifi_init(&config) == 0);
+ assert(received.static_rx_buf_num <= 2 && received.dynamic_rx_buf_num <= 4 && received.dynamic_tx_buf_num <= 4);
+ assert(received.rx_mgmt_buf_num <= 3);
  permit = false;
- assert(__wrap_esp_wifi_init(&config) == ESP_ERR_INVALID_STATE && calls == 1);
+ assert(__wrap_esp_wifi_init(&config) == ESP_ERR_INVALID_STATE && calls == 2);
 }
 """
     with tempfile.TemporaryDirectory(prefix="emu012-wifi-") as directory:

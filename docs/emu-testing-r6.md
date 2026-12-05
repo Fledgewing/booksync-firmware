@@ -329,3 +329,21 @@ previous isolated TCP timeout to this cause without packet evidence.
 Human check after the required gate: keep a large refresh running beyond the
 initial startup period and repeat after a temporary relay disconnect; expect
 bounded recovery without restarting or asking for credentials.
+
+## C3 parked radio queues
+
+The parked role still requested 3/8/8 radio buffers, treating the released
+framebuffer as extra networking RAM. Catalog owners now occupy that storage.
+The role uses the same 2/4/4 and three management-buffer budget as the ordinary
+C3 role and the tested Pro profile. This keeps static DMA buffers internal,
+AMPDU RX enabled and the BA window within its receive budget; it bounds queue
+memory rather than disabling a feature or changing heap thresholds.
+
+Regression: the production radio-wrapper test fails before the change when the
+parked role exceeds its new cap; both C3 and Pro roles pass afterward, including
+lease refusal and immutable input configuration. The maximum queued reduction
+is roughly 12.8 KiB across RX/TX plus about 2.6 KiB static/management storage;
+actual low-water marks must come from the rebuilt emulator run. The preceding
+C3 diagnostic minimum was 21,916 bytes, 10,852 below the unchanged gate.
+Human check after the required gate: page a large synthetic catalog on X3 under
+ordinary and congested Wi-Fi, checking complete responses, progress and heap.

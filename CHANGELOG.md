@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- X3 keeps bounded radio queues while refresh uses the released framebuffer for catalog work.
+
 - Long Tailscale jobs can establish a later connection after relay reconnect or key renewal while preserving the initial startup deadline.
 
 - Browse on a text-only Home page now opens the on-device catalog through the existing route.
