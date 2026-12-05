@@ -165,6 +165,12 @@ must continue to avoid physical devices and serial ports.
 
 ## Runner generalizations needed
 
+- Initial Pro USB wake must observe the modeled RTC sleep flag instead of
+  waiting on a guest clock that can already be suspended. The local adapter
+  issues one initial wake through the existing QMP watchdog, with the same
+  1,500 guest-ms hold; later sleeps remain test failures or explicit actions.
+
+
 1. Pluggable, idempotent log vocabularies: 0.12 has spaced activity names, new
    import/settlement messages and no release INFO activity-open markers.
 2. Profile-specific onboarding, key maps, menus and screen expectations. Read

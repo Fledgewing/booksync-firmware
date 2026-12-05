@@ -438,3 +438,24 @@ no buffer. Emulator recovery and complete-gate qualification remain pending.
 Human verification after the required gate: refresh over Tailscale, interrupt
 a synthetic direct path while retaining relay reachability, and expect a
 complete page within the unchanged 60-second progress gate, without re-entry.
+
+## Initial Pro USB sleep and frozen guest clock
+
+The required all run's old 1025 setup entered modeled USB sleep at 356 ms.
+The external runner waited five guest seconds before Power; the suspended
+guest could not advance that clock. No new-firmware worker was running.
+The local adapter now observes the modeled RTC deep-sleep property through
+the existing private QMP watchdog connection. Only the initial POWERON boot
+can receive one fresh Power edge; it retains the existing 1,500 guest-ms hold.
+It does not auto-wake later sleeps or restart a running job. The observation
+window and held-key cleanup are bounded by host time; network/progress gates
+remain guest-time checks. The external runner is unchanged.
+
+Regression: seventeen adapter tests pass, including a frozen 356-ms guest
+clock, no wake while awake, exact one-shot/release behavior, no C3 input,
+and refusal to auto-wake later sleep. Actual 1025 synthetic cold boot passes
+with 157,348 / 118,772 B heap minimum/largest and 70.975 s host elapsed; its
+log records one fixed EMU-WAKE marker and reset order 0x1 then 0x5. Evidence:
+`20261205-061748-r6-oldboot/x4pro/oldboot-cold/`. The current private replay
+reaches 9,800 inventory records; the failed old setup prevents qualification,
+so the complete command must be repeated with this adapter.

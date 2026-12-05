@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Emulator Pro setup wakes initial USB sleep without waiting on a stopped guest clock.
+
 - Sync response bodies allow bounded direct-to-relay recovery without widening connection/header deadlines or accepting incomplete responses.
 
 - Refresh bounds the internal Wi-Fi transmit queue while retaining its receive window and radio capabilities.

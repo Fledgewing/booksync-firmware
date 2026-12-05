@@ -60,6 +60,51 @@ class AdapterTests(unittest.TestCase):
         )
         self.assertEqual(m.elapsed_guest([{"guest_ms": None}]), 0)
 
+    def test_initial_usb_sleep_wakes_without_waiting_for_guest_clock(self):
+        from types import SimpleNamespace
+
+        class Monitor:
+            def __init__(self):
+                self.clock = 356000000
+                self.sleep = False
+                self.presses = []
+
+            def call(self, command, **args):
+                if command == "qom-get":
+                    return (
+                        self.sleep if args["property"] == "deep-sleep" else self.clock
+                    )
+                self.presses.append(args["value"])
+
+        state = SimpleNamespace(resets=["0x1"])
+        monitor = Monitor()
+        m.cold_boot_wake(state, monitor, True, 0)
+        self.assertEqual(monitor.presses, [])
+        monitor.sleep = True
+        m.cold_boot_wake(state, monitor, True, 1)
+        self.assertEqual(monitor.presses, [False, True])
+        m.cold_boot_wake(state, monitor, True, 2)
+        self.assertEqual(
+            monitor.presses, [False, True]
+        )  # Frozen clock does not deadlock wake.
+        monitor.clock += 1500000000
+        state.resets.append("0x5")
+        m.cold_boot_wake(state, monitor, True, 3)
+        self.assertEqual(monitor.presses, [False, True, False])
+        m.cold_boot_wake(state, monitor, True, 4)
+        self.assertEqual(
+            monitor.presses, [False, True, False]
+        )  # Later sleep is never auto-woken.
+        other = SimpleNamespace(resets=["0x1"])
+        m.cold_boot_wake(other, monitor, False, 5)
+        self.assertFalse(hasattr(other, "cold_wake_done"))
+        late = SimpleNamespace(resets=["0x1"])
+        monitor.sleep = False
+        m.cold_boot_wake(late, monitor, True, 0)
+        monitor.sleep = True
+        m.cold_boot_wake(late, monitor, True, 31)
+        self.assertEqual(monitor.presses, [False, True, False])
+
     def test_import_projection_is_idempotent(self):
         line = "[123] [INF] [BSA] BookOrbit import: imported"
         safe = m.sanitize(line, parser)

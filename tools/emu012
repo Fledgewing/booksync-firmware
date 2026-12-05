@@ -80,6 +80,8 @@ def sanitize(line, redactor):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-EVENT\] (?:[1-9]|10) \d+", line.strip()):
         return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[EMU-WAKE\] initial-usb-sleep", line.strip()):
+        return line.strip()
     catalog_site = re.search(r"Catalog stopped: ([0-6]) site=(\d+)", line)
     if catalog_site:
         return (
@@ -263,6 +265,58 @@ def sanitize(line, redactor):
 r.sanitize_console = sanitize
 
 
+def cold_boot_wake(state, monitor, is_pro, now=None):
+    """Wake only initial Pro USB sleep; its guest clock may already be stopped."""
+    if not is_pro:
+        return
+    now = time.monotonic() if now is None else now
+    if getattr(state, "cold_wake_clock", None) is not None:
+        clock = monitor.call("qom-get", path="/objects/eink-clock", property="ns")
+        if (
+            clock - state.cold_wake_clock >= 1_500_000_000
+            or now - state.cold_wake_host >= 20
+        ):
+            monitor.call(
+                "qom-set", path="/machine/x4pro-keys", property="power", value=False
+            )
+            state.cold_wake_clock = None
+        return
+    if getattr(state, "cold_wake_done", False) or tuple(state.resets) != ("0x1",):
+        return
+    if not hasattr(state, "cold_wake_watch_start"):
+        state.cold_wake_watch_start = now
+    if now - state.cold_wake_watch_start > 30:
+        state.cold_wake_done = True
+        return
+    asleep = monitor.call(
+        "qom-get", path="/machine/soc/rtc_cntl", property="deep-sleep"
+    )
+    if not asleep:
+        return
+    # Initial power-boot hold may itself be frozen. Release it before a fresh
+    # edge, then hold for the same 1500 guest ms used by the original runner.
+    monitor.call("qom-set", path="/machine/x4pro-keys", property="power", value=False)
+    state.cold_wake_clock = monitor.call(
+        "qom-get", path="/objects/eink-clock", property="ns"
+    )
+    state.cold_wake_host = now
+    state.cold_wake_done = True
+    monitor.call("qom-set", path="/machine/x4pro-keys", property="power", value=True)
+    print("[EMU-WAKE] initial-usb-sleep", flush=True)
+
+
+original_reboot_check = r.rom_reboot_hang
+
+
+def checked_reboot(state, monitor):
+    is_pro = any(arg == "x4pro" or arg.startswith("x4pro,") for arg in sys.argv)
+    cold_boot_wake(state, monitor, is_pro)
+    return original_reboot_check(state, monitor)
+
+
+r.rom_reboot_hang = checked_reboot
+
+
 class Session(r.Session):
     def __init__(self, args, directory):
         super().__init__(args, directory)
@@ -285,6 +339,11 @@ class Session(r.Session):
                 and command[1] == "run"
             ):
                 command = list(command)
+                if self.args.device == "x4pro":
+                    for i in range(len(command) - 1):
+                        if command[i : i + 2] == ["wait:5", "press:power"]:
+                            del command[i : i + 2]
+                            break
                 # The upstream ready detector recognizes 0.11 Home markers.
                 # 0.12 can already own/park its display for the initial sync.
                 # Use a bounded boot wait; scenario OCR/terminal/heap checks
