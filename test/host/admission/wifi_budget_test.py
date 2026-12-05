@@ -59,11 +59,14 @@ int main() {
  assert(received.dynamic_rx_buf_num == TAILNET_WIFI_DYNAMIC_RX);
  assert(received.dynamic_tx_buf_num == TAILNET_WIFI_DYNAMIC_TX);
  assert(received.rx_ba_win <= received.dynamic_rx_buf_num && !received.ampdu_tx_enable);
+ assert(received.ampdu_rx_enable && received.dynamic_rx_buf_num == 4);
+ // At most two queued TX frames: do not spend the DMA reserve on a larger burst.
+ assert(received.dynamic_tx_buf_num <= 2);
  assert(received.nvs_enable == 0 && config.static_rx_buf_num == 10);
  // Parking lends the framebuffer to catalog data; it is not extra radio RAM.
  parked = true;
  assert(__wrap_esp_wifi_init(&config) == 0);
- assert(received.static_rx_buf_num <= 2 && received.dynamic_rx_buf_num <= 4 && received.dynamic_tx_buf_num <= 4);
+ assert(received.static_rx_buf_num <= 2 && received.dynamic_rx_buf_num <= 4 && received.dynamic_tx_buf_num <= 2);
  assert(received.rx_mgmt_buf_num <= 3);
  permit = false;
  assert(__wrap_esp_wifi_init(&config) == ESP_ERR_INVALID_STATE && calls == 2);

@@ -347,3 +347,24 @@ actual low-water marks must come from the rebuilt emulator run. The preceding
 C3 diagnostic minimum was 21,916 bytes, 10,852 below the unchanged gate.
 Human check after the required gate: page a large synthetic catalog on X3 under
 ordinary and congested Wi-Fi, checking complete responses, progress and heap.
+
+## Internal TX burst budget
+
+The complete upgraded Pro replay reaches later inventory pages but its live
+internal minimum falls to 32,460 bytes, 308 below the unchanged floor. The radio
+wrapper still allowed four internal dynamic TX frames. Requests are serialized,
+and retaining a four-frame TX burst spends about 3.2 KiB more than two frames.
+Both C3 and Pro now cap TX at two while retaining four dynamic RX frames, two
+static DMA RX buffers, AMPDU RX and the receive BA window. TCP backpressure and
+retransmission retain delivery semantics; no networking feature is disabled.
+This is a queue budget change, not attribution of every low-water allocation
+to a captured driver call stack.
+
+Regression: the production wrapper test rejects the previous four-frame budget
+and passes with two; it also requires unchanged RX capacity and AMPDU RX,
+immutable caller configuration and lease refusal. The maximum queued saving is
+about 3.2 KiB; the next rebuilt full gate must measure actual watermarks and
+terminal success. Evidence for the preceding deficit: live upgrade run
+`20261205-043707-27166/x4pro/upgrade/` under the capture root.
+Human verification after the required gate: refresh a large synthetic catalog
+over congested Wi-Fi, checking bounded progress and complete response framing.

@@ -12,9 +12,10 @@
 // Current C3/Pro caps and their memory domains (ESP-IDF Wi-Fi Buffer Usage):
 //  - static RX 4 -> 2: each driver-owned DMA buffer is about 1.6 KiB. Kconfig
 //    permits 2..25; keep these buffers internal, including on PSRAM boards.
-//  - dynamic RX/TX 32 -> 4: bound each queued direction near 6.5 KiB rather
-//    than 51 KiB. TCP_WND/TCP_SND_BUF are four MSS; the owned service serializes
-//    app requests. Backpressure/retransmission preserves transport semantics.
+//  - dynamic RX 32 -> 4 and TX 32 -> 2: RX retains its four-frame window;
+//    TX bounds the internal queued burst near 3.2 KiB instead of 6.5 KiB.
+//    The owned service serializes app requests. TCP backpressure/retransmission
+//    preserves transport semantics without retaining four driver TX frames.
 //  - AMPDU TX off: requests and ACKs need no retained TX block-ack session.
 //  - AMPDU RX remains enabled; cap its BA window at min(2*static RX,dynamic RX).
 // Both ordinary and parked roles keep the same cap. Parking lends framebuffer
@@ -56,7 +57,7 @@
 void tailnet_log_emit(const char* format, ...);  // TailnetLog.cpp
 // The owned runtime lease selects the buffer tier before Wi-Fi starts.
 // Buffer counts, per env from the switch table in tailnet_build.py (the X3:
-// 2/4/4); 0 keeps the framework's count. ESP-IDF's floors: static RX >= 2,
+// 2/4/2); 0 keeps the framework's count. ESP-IDF's floors: static RX >= 2,
 // dynamic TX >= 1; the RX BA window is capped below. Without the table the
 // cut follows CONFIG_ML_LITE (3/8/8).
 #if defined(CONFIG_ML_LITE) && CONFIG_ML_LITE
