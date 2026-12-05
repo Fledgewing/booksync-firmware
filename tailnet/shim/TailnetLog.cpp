@@ -9,6 +9,7 @@
 #include <esp_attr.h>
 #include <esp_log.h>
 #include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,23 +24,23 @@ namespace {
 // the Diagnostics page. RTC_NOINIT survives software restarts (as CrossInk's
 // silentReboot flags do); a power-on leaves garbage, caught by the magic.
 constexpr int LINES = 16;
-constexpr int WIDTH = 80;  // RTC memory is small: ~1.7 KB free on the S3
+constexpr int WIDTH = 80;               // RTC memory is small: ~1.7 KB free on the S3
 constexpr uint32_t MAGIC = 0x544c4732;  // "TLOG"
 
 struct Ring {
   uint32_t magic;
-  int head;       // next slot to write
-  int count;      // lines held
-  uint32_t seq;   // lines ever stored
+  int head;      // next slot to write
+  int count;     // lines held
+  uint32_t seq;  // lines ever stored
   char lines[LINES][WIDTH];
 };
 RTC_NOINIT_ATTR Ring s_ring;
 bool s_checked = false;  // this boot
 portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 
-const char* const TAGS[] = {"tailnet",  "microlink", "ml_coord", "ml_coord_tls", "ml_derp",    "ml_filter", "ml_h2",
-                            "ml_net_io", "ml_noise",  "ml_peer_nvs", "ml_stun",  "ml_tcp",     "ml_udp",    "ml_wg_mgr",
-                            "ml_zc",    "wg"};
+const char* const TAGS[] = {
+    "tailnet",  "microlink",   "ml_coord", "ml_coord_tls", "ml_derp", "ml_filter", "ml_h2", "ml_net_io",
+    "ml_noise", "ml_peer_nvs", "ml_stun",  "ml_tcp",       "ml_udp",  "ml_wg_mgr", "ml_zc", "wg"};
 
 bool ours(const char* tag) {
   if (!tag) return false;
@@ -63,8 +64,7 @@ void push(const char* text) {
 void checkRing() {
   if (s_checked) return;
   s_checked = true;
-  if (s_ring.magic != MAGIC || s_ring.head < 0 || s_ring.head >= LINES || s_ring.count < 0 ||
-      s_ring.count > LINES) {
+  if (s_ring.magic != MAGIC || s_ring.head < 0 || s_ring.head >= LINES || s_ring.count < 0 || s_ring.count > LINES) {
     memset(&s_ring, 0, sizeof(s_ring));
     s_ring.magic = MAGIC;
   } else if (s_ring.count) {
@@ -105,6 +105,11 @@ void IRAM_ATTR __wrap_esp_log(esp_log_config_t config, const char* tag, const ch
   // An ISR/cache-disabled caller cannot safely inspect flash strings. Fail
   // closed in IRAM before any tag/format access, locking or varargs formatting.
   if (config.opts.constrained_env) return;
+  if (const unsigned event = tailnetlog::publicEvent(tag, format)) {
+    // Only a fixed code and uptime cross this boundary. Never consume varargs.
+    printf("[TAILNET-EVENT] %u %u\n", event, unsigned(pdTICKS_TO_MS(xTaskGetTickCount())));
+    return;
+  }
   if (tailnetlog::libraryData(tag) || tailnetlog::sensitive(format)) return;
   va_list args;
   va_start(args, format);
@@ -120,7 +125,6 @@ void IRAM_ATTR __wrap_esp_log(esp_log_config_t config, const char* tag, const ch
   }
   va_end(args);
 }
-
 }
 
 // The shim's own lines (TLOG, connect lines): kept and printed directly.

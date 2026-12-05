@@ -50,6 +50,8 @@ for source in (
     ):
         LITERALS.add(label)
 
+LITERALS.update({"Entering deep sleep", "AfterUSBPower route: returning to sleep"})
+
 
 def sanitize(line, redactor):
     stamp = re.match(r"^\[(\d+)\]", line)
@@ -66,6 +68,18 @@ def sanitize(line, redactor):
         return line.strip()
     if re.search(r"\[SecureClient\] TCP connect failed \((?:auto|tls1\.2)\)\s*$", line):
         return prefix + "[TRANSPORT] tcp-connect-failed"
+    tls_read = re.search(
+        r"\[SecureClient\] read failed: (-?\d+), free heap (\d+), max block (\d+)\s*$",
+        line,
+    )
+    if tls_read:
+        return prefix + "[TRANSPORT] tls-read-failed " + " ".join(tls_read.groups())
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[TRANSPORT\] tls-read-failed -?\d+ \d+ \d+", line.strip()
+    ):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-EVENT\] (?:[1-9]|10) \d+", line.strip()):
+        return line.strip()
     catalog_site = re.search(r"Catalog stopped: ([0-6]) site=(\d+)", line)
     if catalog_site:
         return (
@@ -386,6 +400,13 @@ def arguments(state, device, output, binary, capture=False, timeout=300):
     )
 
 
+def elapsed_guest(rows):
+    # Failed emulator steps can have an unknown timestamp. Preserve the failure
+    # and known clock samples instead of replacing it with a TypeError.
+    times = [x["guest_ms"] for x in rows if isinstance(x.get("guest_ms"), (int, float))]
+    return round(max(times, default=0) / 1000, 3)
+
+
 def drive(args, binary, scenario, steps, monitor=False):
     """Use upstream composition, QMP, ingress privacy filter and heap walker."""
     import tempfile
@@ -446,8 +467,7 @@ def drive(args, binary, scenario, steps, monitor=False):
         timeline = session.out / "run.jsonl"
         if timeline.exists():
             rows = [json.loads(x) for x in timeline.read_text().splitlines()]
-            times = [x["guest_ms"] for x in rows if "guest_ms" in x]
-            result["elapsedGuestSeconds"] = round(max(times, default=0) / 1000, 3)
+            result["elapsedGuestSeconds"] = elapsed_guest(rows)
             # Only numeric monitor output and fixed step names are retained.
             (output / "timeline.json").write_text(
                 json.dumps(
@@ -1279,10 +1299,20 @@ def run_all(ns, output, states):
                 )
                 else "adapter-or-emulator-failed"
             )
+            import traceback
+
+            frames = traceback.extract_tb(error.__traceback__)
             result = write_result(
                 output,
                 scenario,
-                {"ok": False, "scenario": scenario, "reasons": [reason]},
+                {
+                    "ok": False,
+                    "scenario": scenario,
+                    "reasons": [reason],
+                    "adapterException": type(error).__name__,
+                    "adapterLine": frames[-1].lineno,
+                    "subprocessFailure": dict(LAST_FAILURE),
+                },
             )
         finally:
             if identity_lease:

@@ -41,6 +41,25 @@ class AdapterTests(unittest.TestCase):
             m.sanitize("[SecureClient] TCP connect failed (private-name)", parser),
         )
 
+    def test_tls_read_failure_keeps_only_numeric_code_and_heap(self):
+        safe = m.sanitize(
+            "[12] [SecureClient] read failed: -308, free heap 99999, max block 44444",
+            parser,
+        )
+        self.assertEqual("[12] [TRANSPORT] tls-read-failed -308 99999 44444", safe)
+        self.assertEqual(safe, m.sanitize(safe, parser))
+        self.assertNotIn(
+            "private-name",
+            m.sanitize("[SecureClient] read failed: private-name", parser),
+        )
+
+    def test_failed_step_unknown_clock_does_not_mask_original_error(self):
+        self.assertEqual(
+            m.elapsed_guest([{"guest_ms": None}, {"guest_ms": 1234}, {"ok": False}]),
+            1.234,
+        )
+        self.assertEqual(m.elapsed_guest([{"guest_ms": None}]), 0)
+
     def test_import_projection_is_idempotent(self):
         line = "[123] [INF] [BSA] BookOrbit import: imported"
         safe = m.sanitize(line, parser)

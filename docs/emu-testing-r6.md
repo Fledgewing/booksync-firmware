@@ -377,3 +377,24 @@ from TLS/body framing without retaining hosts, addresses or arbitrary labels.
 Fourteen adapter regressions pass, including idempotent fixed TCP projection and
 rejection of unknown labels. The TX cap is not claimed as this transport error's
 root cause. Private screenshots are intentionally absent.
+
+## Transport and runner diagnostics
+
+The two-frame Pro replay satisfies the heap floor (34,884 B minimum / 26,612 B
+largest) but stops after 6,800 records: HTTP 200, 21,880 body bytes, incomplete
+framing, then CatalogError::Unavailable. This is distinct from the earlier
+TCP-setup failure. No partial body cursor is published. Relay read/write/reconnect,
+connection/disconnection and direct-path expiry now emit only fixed event codes
+and uptime before the private library-log sink discards all format arguments.
+Nineteen Connections tests and the firmware privacy scan pass; existing private
+log suppression is retained. The adapter also projects existing TLS read failure
+codes and heap numbers without arbitrary prose.
+
+A separate failed monitor step had an unknown guest timestamp, causing the
+reporter to replace the original failure with TypeError. Numeric samples now
+exclude unknown timestamps; sixteen adapter tests pass. Outer errors retain
+exception type/source line and bounded subprocess categories, never exception
+messages. A subsequent unchanged-startup replay reaches 5,200 records before
+its deliberately short 360-second diagnostic timeout. A sleep/startup cause is
+not established, so no firmware or startup workaround is claimed. Full gate
+qualification is still pending the transport investigation.

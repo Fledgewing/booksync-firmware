@@ -210,6 +210,16 @@ TEST(Connections, SensitiveLogFormatsAreRejectedBeforeFormatting) {
   EXPECT_FALSE(tailnetlog::libraryData("tailnet"));
   EXPECT_FALSE(tailnetlog::libraryData("ADMISSION"));
 }
+TEST(Connections, PublicTunnelEventsDiscardPrivateFormatArguments) {
+  EXPECT_EQ(tailnetlog::publicEvent("ml_derp", "DERP read error: %d"), 1u);
+  EXPECT_EQ(tailnetlog::publicEvent("ml_derp", "DERP reconnect requested (was %s)"), 3u);
+  EXPECT_EQ(tailnetlog::publicEvent("ml_wg_mgr", "Direct path to %s expired, reverting to DERP"), 6u);
+  EXPECT_EQ(tailnetlog::publicEvent("ml_derp", "DERP handshake complete, connected"), 4u);
+  EXPECT_EQ(tailnetlog::publicEvent("ml_coord", "server_url=%s userkey=%s"), 0u);
+  EXPECT_EQ(tailnetlog::publicEvent("ml_derp", "Unknown response: %s"), 0u);
+  EXPECT_TRUE(tailnetlog::libraryData("ml_derp"));
+  EXPECT_TRUE(tailnetlog::sensitive("server_url=%s"));
+}
 TEST(Connections, HiddenNextAndPasswordRetryPreserveOnlyNetworkName) {
   Harness h;
   ASSERT_EQ(h.send(A::Hidden), CommandStatus::Accepted);

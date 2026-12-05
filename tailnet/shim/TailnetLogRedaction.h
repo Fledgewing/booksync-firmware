@@ -23,6 +23,23 @@ inline bool sensitive(const char* format) {
          contains(format, "authurl") || contains(format, "auth_url") || contains(format, "password") ||
          contains(format, "token") || contains(format, "key") || contains(format, "secret");
 }
+// Fixed public event codes discard the format arguments entirely. In particular,
+// a direct-path event can carry a private hostname: it must never be formatted.
+inline unsigned publicEvent(const char* tag, const char* format) {
+  if (contains(tag, "ml_derp")) {
+    if (contains(format, "derp read error:")) return 1;
+    if (contains(format, "derp write failed")) return 2;
+    if (contains(format, "derp reconnect requested")) return 3;
+    if (contains(format, "derp handshake complete, connected")) return 4;
+    if (contains(format, "derp disconnected")) return 5;
+    if (contains(format, "derp payload timeout")) return 7;
+    if (contains(format, "tls read failed:")) return 8;
+    if (contains(format, "tls write failed:")) return 9;
+    if (contains(format, "derp reconnect attempt")) return 10;
+  }
+  if (contains(tag, "ml_wg_mgr") && contains(format, "expired, reverting to derp")) return 6;
+  return 0;
+}
 // Third-party control/crypto logs include anonymous JSON fields and raw map
 // snippets, so their format alone cannot establish that arguments are public.
 // Keep the shim's bounded status/heap/error diagnostics; suppress library data.
