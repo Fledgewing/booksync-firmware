@@ -459,3 +459,60 @@ log records one fixed EMU-WAKE marker and reset order 0x1 then 0x5. Evidence:
 `20261205-061748-r6-oldboot/x4pro/oldboot-cold/`. The current private replay
 reaches 9,800 inventory records; the failed old setup prevents qualification,
 so the complete command must be repeated with this adapter.
+
+## Remaining X3 diagnostic on the exact new binary
+
+Default firmware SHA-256
+`471dd1dae3daefa51bc0b5bbe4225d4ac6bad880015d266ce7bc6cf6713e7611`
+(source `4152d4ae0f5d`) was tested with the X3 machine and a 10,020-book e2e
+catalog. Evidence: `20261205-060403-72757/x3/full-refresh/`. It remains FAIL:
+25,492 B internal minimum (7,276 B below the floor), 25,588 B minimum sampled
+largest block, 1,159.174 s host / 671.764 s guest, no job restarts. Inventory
+and metadata advance, but final progress stays at 70% / 8,400 records after
+the worker joins. Framebuffer restoration repeatedly defers. At join there
+are 97,804 B free but only a 30,708 B largest block. This X3 panel is 792×528
+(pinned BoardConfig), so its single 1-bit framebuffer needs 52,272 B before
+allocator overhead: that contiguous request is at least 21,564 B short.
+The copied SD has ample free capacity; this is not a full-card explanation.
+No feature or threshold was disabled to make this diagnostic green.
+
+The earlier X3 layout run `20261205-043728-27294/x3/screens/` proves the Browse
+intent now reaches On device (capture `library.png`), but Book detail still
+cannot allocate its bounded workspace: 15,452 B minimum / 9,204 B largest.
+Its failed detail capture is evidence of the failure, not a passing detail
+screen. Pro remains the required signed-in gate under the user's explicit
+fallback; a compatible real X3 sign-in/baseline remains needed for a future
+real-account X3 gate. X4 Classic remains blocked by the missing S3 Classic
+emulator machine.
+
+## Path discovery must not establish sessions
+
+The 45-second body budget alone does not qualify the gate. In
+`20261205-062217-80547/x4pro/upgrade/`, inventory stops at 6,000 records after
+multiple direct-expiry events at 152.899–155.045 s, relay write failure and
+reconnect at 172.818 s, and incomplete HTTP 200 framing at 185.584 s. The
+minimum/largest are 34,880 / 26,612 B. These event codes deliberately do not
+identify peers, so multiple expiry events are not proof of one peer flapping.
+
+The pinned manager's direct-pong handler establishes a new WG session even
+though DISCO only discovered an endpoint. Its expiry handler also restarts
+a handshake for an already-valid session. This couples background discovery
+and route changes to expensive crypto and possible cross-region relay connects
+on the shared I/O/manager task. Build-local, counted transformations now leave
+a discovered endpoint available for an explicit request. A valid session roams
+to DERP with the existing locked `wireguardif_set_endpoint` API, clearing both
+current and future transport endpoints while preserving keys, send counters,
+retry state and initiation timers. Direct UDP, peer discovery, inbound sessions
+and the explicit TCP/UDP dual-path establishment API remain available. There
+is no new allocation; the relay endpoint is one bounded local IP value.
+
+Regression: compiled pinned production methods reject the old source, store
+discovered endpoints without handshakes, preserve the explicit request's DERP
+and direct handshake attempts, roam to DERP without changing session counters,
+and return to Direct without re-establishment. Existing event/anchor/privacy
+tests pass. The vendor checkout remains unchanged. This corrects a verified
+path/session lifetime bug; the next emulator gate must still prove the large
+refresh and cannot rely on a larger timeout as a substitute.
+Human verification after the required gate: move a synthetic peer between a
+working direct route and relay during a large refresh; expect uninterrupted
+session identity/counters, bounded progress and complete publication.

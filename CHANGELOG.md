@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Tailscale path discovery and direct-to-relay roaming preserve valid sessions; only traffic requests initiate new sessions.
+
 - Emulator Pro setup wakes initial USB sleep without waiting on a stopped guest clock.
 
 - Sync response bodies allow bounded direct-to-relay recovery without widening connection/header deadlines or accepting incomplete responses.

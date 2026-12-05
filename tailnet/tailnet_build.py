@@ -13,6 +13,7 @@ config_h = os.path.join(here, "ml_config.h")
 pioenv = env.subst("$PIOENV")
 packet_api = runpy.run_path(os.path.join(here, "packet_sources.py"))
 event_api = runpy.run_path(os.path.join(here, "public_events.py"))
+path_api = runpy.run_path(os.path.join(here, "path_sources.py"))
 SIMULATOR = "simulator" in pioenv
 # The build matrix declares this capability; MCU family alone is not proof of PSRAM.
 has_psram = not SIMULATOR and "-DFREEINK_FB_PSRAM=1" in env.get("BUILD_FLAGS", [])
@@ -140,6 +141,8 @@ def _process_project_deps_with_tailnet(env):
         source = strict_path if name == "microlink.c" else os.path.join(ml_dir, "src", name)
         if has_psram and name in packet_api["SOURCES"]:
             source = str(packet_api["prepare"](Path(source), Path(build_dir) / "packet-src" / name))
+        if name == "ml_wg_mgr.c":
+            source = str(path_api["prepare"](Path(source), Path(build_dir) / "path-src" / name))
         if name in event_api["EVENTS"]:
             source = str(event_api["prepare"](Path(source), Path(build_dir) / "event-src" / name))
         objs.append(ml_env.Object(os.path.join(build_dir, "ml", name.replace(".c", ".o")),
