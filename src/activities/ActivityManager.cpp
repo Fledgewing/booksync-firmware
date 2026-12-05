@@ -1689,3 +1689,12 @@ ActivityManager::ReminderContext ActivityManager::reminderContext() const {
 void ActivityManager::notifyReminderReadingInput() {
   if (currentActivity && currentActivity->isBookReaderActivity()) booksync::reminderInput();
 }
+
+void ActivityManager::parkNetworkCaches() {
+  for (auto& activity : stackActivities) activity->parkNetworkCaches();
+  if (currentActivity) currentActivity->parkNetworkCaches();
+}
+void ActivityManager::restoreNetworkCaches() {
+  for (auto& activity : stackActivities) activity->restoreNetworkCaches();
+  if (currentActivity) currentActivity->restoreNetworkCaches();
+}

@@ -13,9 +13,8 @@
 #include "BookRemoval.h"
 #include "BookStatus.h"
 #include "Clock.h"
-#include "CoverRaster.h"
 #include "Connections.h"
-#include "UpdateBinding.h"
+#include "CoverRaster.h"
 #include "DeviceBridge.h"
 #include "DustWorker.h"
 #include "LayoutGeometry.h"
@@ -31,6 +30,7 @@
 #include "SavedChanges.h"
 #include "SavedLookupPoolSource.h"
 #include "SdIndexSource.h"
+#include "UpdateBinding.h"
 #include "WordWorker.h"
 #include "booksync/storage/LayoutStore.h"
 #include "widgets/AchievementsWorker.h"
@@ -128,7 +128,11 @@ struct DetailWorkspace {
 };
 static_assert(sizeof(DetailWorkspace) <= 16 * 1024);
 struct LocalState {
+#if FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  HeapObject<ProgressView> progress;
+#else
   std::unique_ptr<ProgressView> progress;
+#endif
   std::unique_ptr<LocalRemovalState> removal;
   std::unique_ptr<LocalStatusState> status;
   std::unique_ptr<AcquisitionWorkspace> acquisition;
@@ -208,6 +212,9 @@ static_assert(sizeof(LocalState) <= 30 * 1024);
 // buffers and the <=4 KiB editor splice workspace exceed the task stack; releasing them before reader entry keeps C3
 // buffers out of the reader lifetime. HAL owns its bounded directory-handle allocations.
 std::unique_ptr<LocalState> local;
+bool localParked = false;
+ServerAdapter* parkedStatsSource = nullptr;
+uint8_t parkedPage = 0;
 SleepView currentSleep{};
 Connections* connections = nullptr;
 DeviceBridge* devices = nullptr;
@@ -937,7 +944,7 @@ class OfflineLibrary final : public Library {
       if (request.action == DetailAction::MarkUnread) detail.desired = ReadingStatus::Unread;
       if (detail.desired == ReadingStatus::Unknown && request.action != DetailAction::Undo)
         return CommandStatus::Unavailable;
-      BookStatusRequest intent{request.owner, request.book, request.request, request.operation,
+      BookStatusRequest intent{request.owner, request.book,        request.request, request.operation,
                                request.token, detail.statusAction, detail.desired};
       const auto accepted = bookStatus(intent);
       if (accepted != CommandStatus::Accepted) return accepted;
@@ -1567,7 +1574,7 @@ bool takeHomeOpenRequest() {
 bool localLibraryActive() { return bool(local); }
 void enterLocalLibrary(ServerAdapter* savedStatsSource) {
   reader::captureChanged = invalidateLocalCapture;
-  if (local) return;
+  if (local || localParked) return;
   if (!Storage.exists("/.booksync") && !Storage.mkdir("/.booksync")) {
     LOG_ERR("BSI", "Cannot create index directory");
     return;
@@ -1576,7 +1583,11 @@ void enterLocalLibrary(ServerAdapter* savedStatsSource) {
   if (local) {
     // One optional ~18 KiB worker projection scratch, shared by queries/Home;
     // too large for task/static storage, released on reader entry.
+#if FREEINK_FB_PSRAM && !defined(SIMULATOR)
+    local->progress.init(MemoryPool::Psram);
+#else
     local->progress = makeUniqueNoThrow<ProgressView>();
+#endif
     if (!local->progress) LOG_ERR("BSI", "Progress view workspace unavailable; retaining native display");
     local->model.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
   }
@@ -1615,7 +1626,24 @@ bool deviceStatusWanted() { return deviceWanted; }
 void notifyDevicePublication() {
   if (local) local->model.notifyQueryPublication();
 }
+void parkLocalLibrary() {
+  if (!local || localParked) return;
+  parkedStatsSource = local->savedStatsSource;
+  parkedPage = local->wantedPage;
+  local->worker.cancel();
+  local->source.close();
+  local.reset();
+  localParked = true;
+}
+void restoreLocalLibrary() {
+  if (!localParked) return;
+  localParked = false;
+  enterLocalLibrary(parkedStatsSource);
+  if (local) { local->wantedPage = parkedPage; local->layoutPending = true; }
+}
 void leaveLocalLibrary() {
+  localParked = false;
+  parkedStatsSource = nullptr;
   shellLibrary().catalogPending = false;
   shellLibrary().requestedSource = WindowSource::Unknown;
   if (!local) return;

@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "NetworkPhase.h"
 
+#include <FontCacheManager.h>
 #include <HalDisplay.h>
 #include <Logging.h>
 #include <WiFi.h>
 
 #include "Worker.h"
+#include "booksync/services/LocalLibrary.h"
 #include "activities/Activity.h"
 #ifndef SIMULATOR
 #include "Tailnet.h"
 #endif
+extern FontCacheManager fontCacheManager;
 namespace booksync {
 namespace {
 unsigned foregroundOwners = 0;
@@ -21,7 +24,17 @@ bool park(void*) {
   // through AdmissionPorts rather than editing the simulator dependency.
   return true;
 #else
-  return display.releaseNetworkBuffers();
+  reportMemory("display before park");
+  // C3 cannot render while the worker borrows its sole framebuffer. Retaining
+  // regenerable glyph caches through that interval only competes with I/O.
+  fontCacheManager.releaseSdFontCaches();
+  const bool released = display.releaseNetworkBuffers();
+  if (released) {
+    activityManager.parkNetworkCaches();
+    parkLocalLibrary();
+  }
+  reportMemory("display parked");
+  return released;
 #endif
 }
 bool restore(void*) {
@@ -32,8 +45,11 @@ bool restore(void*) {
 #else
   const bool ready = display.restoreNetworkBuffers();
 #endif
-  if (ready)
+  if (ready) {
+    restoreLocalLibrary();
+    activityManager.restoreNetworkCaches();
     activityManager.requestUpdate();
+  }
   else
     LOG_ERR("ADMISSION", "Framebuffer restore deferred; display remains leased");
   return ready;

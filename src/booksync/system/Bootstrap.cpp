@@ -4999,6 +4999,22 @@ class ShellActivity final : public Activity {
         initialRefresh(refresh) {
     if (reviewUpgrade) notice.review();
   }
+  bool networkCachesParked = false;
+  uint8_t networkPage = 0;
+  void parkNetworkCaches() override {
+    if (networkCachesParked || !widgets) return;
+    networkPage = widgets->page().page;
+    widgets.reset();
+    networkCachesParked = true;
+  }
+  void restoreNetworkCaches() override {
+    if (!networkCachesParked) return;
+    widgets = makeUniqueNoThrow<WidgetHost>(library);
+    if (!widgets) { LOG_ERR("BSH", "Cannot restore widget host"); return; }
+    widgets->enter(networkPage);
+    networkCachesParked = false;
+    requestUpdate();
+  }
   bool isHomeActivity() const override { return !editorOnly; }
   bool allowsReminderOverlay() const override {
     if (editorOnly || notice.visible()) return false;

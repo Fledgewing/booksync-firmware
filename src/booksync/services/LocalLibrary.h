@@ -142,6 +142,9 @@ struct PersonalHomeSources {
 bool bindHomePersonalSources(PersonalHomeSources);
 bool bindHomeBookListSource(BookListSource, ReadingScope, uint16_t year);
 void leaveLocalLibrary();
+// Main loop under RenderLock, while the display is exclusively network-owned.
+void parkLocalLibrary();
+void restoreLocalLibrary();
 void workLocalLibrary();
 void reloadOwnedSettings();
 // Pure main-loop values; safe while a network lease owns storage. Never paint.

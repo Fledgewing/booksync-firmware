@@ -1550,3 +1550,28 @@ TEST_F(IndexTest, DetailActionsUseJournaledStatusAndProtectedRemovalProducers) {
   bindBookFileAccess({});
 }
 }  // namespace
+
+TEST_F(IndexTest, NetworkParkReleasesHomeOwnerAndRestoresSavedIndex) {
+  leaveLocalLibrary();
+  card = {};
+  Index runtime{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
+                "/.booksync/device.a", "/.booksync/device.b"};
+  ASSERT_TRUE(runtime.begin({1, 1, 0, 0}));
+  row(0);
+  ASSERT_TRUE(runtime.append(record));
+  ASSERT_TRUE(runtime.commit());
+  enterLocalLibrary();
+  ASSERT_TRUE(localLibraryActive());
+  parkLocalLibrary();
+  EXPECT_FALSE(localLibraryActive());
+  enterLocalLibrary();  // A stray Home request cannot reacquire the parked owner.
+  EXPECT_FALSE(localLibraryActive());
+  workLocalLibrary();
+  restoreLocalLibrary();
+  ASSERT_TRUE(localLibraryActive());
+  EXPECT_EQ(offlineLibrary().snapshot().generation, 1u);
+  parkLocalLibrary();
+  leaveLocalLibrary();  // Navigation away retires the restore intent too.
+  restoreLocalLibrary();
+  EXPECT_FALSE(localLibraryActive());
+}

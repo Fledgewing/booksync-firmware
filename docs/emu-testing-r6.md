@@ -186,3 +186,25 @@ its connected minimum still falls below the gate, so this is not a passing X3 cl
 Human verification after the gate: refresh an empty reader, then one with queued
 reading changes, over HTTP and HTTPS. Both must preserve the prior saved catalog
 on interruption and reconcile queued evidence without lowering memory floors.
+
+## C3 display lease also parks Home caches
+
+The worker borrowed the framebuffer but retained both Home's index/model owner
+and its copied widget publication. Those regenerable caches competed with Wi-Fi
+startup. Under the existing render lock, the exclusive display lease now closes
+the local scan and retires both owners. It reconstructs saved state and the Home
+page only after network shutdown and framebuffer restoration. Navigation away
+retires the restore intent. Sign-in, settings and durable journals are separate.
+The smaller Pro ProgressView owner also explicitly uses PSRAM.
+
+Regression: all 62 actual Library/index host tests pass, including park/restore,
+no stray reacquisition and navigation retirement. Extracted production activity
+hooks cover a Home below a progress observer, page retention and idempotence.
+X3 available RAM at park rises from 100,296 to 146,816 bytes. The 10,020-book
+synthetic emulator now joins Wi-Fi and pages both feeds instead of asserting
+with 80 bytes left during event registration; independent connected minimum is
+still below 32,768 bytes and remains an unqualified diagnostic.
+
+Human check after the required gate: on X3 start refresh from a different Home
+page, then return after completion/cancel; the saved page and index must reload
+without a second framebuffer, changed credentials or a cache reset.
