@@ -14,6 +14,7 @@ class CatalogTransport {
   virtual int read(char*, size_t capacity) = 0;
   virtual int finish() = 0;
   virtual void close() = 0;
+  virtual bool canceled() const { return false; }
 };
 enum class CatalogFeed : uint8_t { Inventory, Metadata };
 struct CatalogRequest {

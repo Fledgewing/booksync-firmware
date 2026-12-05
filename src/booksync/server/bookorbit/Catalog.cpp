@@ -25,8 +25,12 @@ bool bounded(std::string_view value, char* out, size_t capacity) {
 }  // namespace
 bool Catalog::fail(CatalogError error) {
   if (error_ == CatalogError::None) {
+    if (transport_.canceled()) error = CatalogError::Canceled;
     error_ = error;
-    LOG_ERR("BSC", "Catalog stopped: %u", unsigned(error));
+    if (error == CatalogError::Canceled)
+      LOG_INF("BSC", "Catalog canceled");
+    else
+      LOG_ERR("BSC", "Catalog stopped: %u", unsigned(error));
   }
   if (open_) {
     transport_.close();

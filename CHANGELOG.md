@@ -2,9 +2,9 @@
 
 ### Fixed
 
-- Retire stopped Tailscale sessions on Pro so canceled refreshes can finish navigation.
+- Canceled refresh responses close cleanly without misreporting intentional navigation as a transport failure.
 
-### Fixed
+- Retire stopped Tailscale sessions on Pro so canceled refreshes can finish navigation.
 
 - Home allocates position-decoding scratch only for saved records and reuses a bounded buffer that grows with validated data.
 

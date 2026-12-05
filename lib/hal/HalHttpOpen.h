@@ -65,8 +65,8 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
                           ? http_->sendRequestStream(method, upload.size, upload.read, upload.context, receive, abort)
                           : http_->sendRequest(method, reinterpret_cast<const uint8_t*>(payload.data()), payload.size(),
                                                receive, abort);
+  responseStatus_ = status;
   if (options.captureEvidence) {
-    responseStatus_ = status;
     hostnameMismatch_ = http_->hostnameMismatch();
     // The SDK owns a bounded header map. Its value-copy getter is used only
     // for this cold health probe, never for catalog pages or binary transfers.
@@ -76,7 +76,11 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
     htmlResponse_ = type.find("text/html") != type.npos || type.find("application/xhtml+xml") != type.npos;
   }
   resourceFailure_ = http_->resourceFailure();
+  const bool canceled = http_->aborted() || !permitted();
   complete_ = written && http_->responseComplete() && !http_->callbackAborted() && !http_->aborted();
+  LOG_INF("HTTP", "Framing status=%d bytes=%u complete=%u aborted=%u callback=%u resource=%u", status, unsigned(bytes),
+          unsigned(complete_), unsigned(http_->aborted()), unsigned(http_->callbackAborted()),
+          unsigned(resourceFailure_));
   if (!body_.close()) {
     LOG_ERR("HTTP", "Response spool close failed");
     complete_ = false;
@@ -93,7 +97,10 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
       status_ = 0;
     }
   } else {
-    LOG_ERR("HTTP", "Response incomplete; no body cursor published");
+    if (canceled)
+      LOG_INF("HTTP", "Response canceled; no body cursor published");
+    else
+      LOG_ERR("HTTP", "Response incomplete; no body cursor published");
   }
   return status_;
 }

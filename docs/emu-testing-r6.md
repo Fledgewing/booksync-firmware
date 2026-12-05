@@ -148,3 +148,18 @@ is gone. This is teardown evidence, not a successful refresh claim.
 
 Human check after the gate: cancel a synthetic refresh while Tailscale connects;
 return navigation must complete after transport shutdown, with no restart.
+
+## Intentional HTTP cancellation
+
+A revoked navigation lease was reported as an incomplete response and catalog
+transport error, even though closing the spool was the expected cancellation
+path. Cancellation now propagates through the HTTP/catalog interfaces separately
+from failed framing and HTTP rejection. A partial body is still never published.
+Manual 401/403 remains a real permission failure; its stress expectation requires
+proxy evidence of a guest request and a 401 plus the terminal SignInRequired result.
+
+Regression: 45 HTTP and 24 catalog tests pass, including cancel during body read,
+zero partial-body publication, successful retry, and preserved genuine HTTP 401,
+allocation and incomplete-framing failures. Emulator stress is still being rerun.
+Human check after the gate: leave a slow synthetic refresh and then retry; expect
+clean cancellation with no partial catalog, and a healthy request on retry.

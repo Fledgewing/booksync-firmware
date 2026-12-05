@@ -15,6 +15,7 @@ unsigned insecureCalls = 0;
 unsigned memoryReads = 0;
 bool lowAfterTrust = false;
 bool failBulkRead = false;
+bool cancelOnBulkRead = false;
 const char* observedRoots = nullptr;
 std::string observedRootBytes;
 bool fakeHostnameMismatch = false;
@@ -27,6 +28,7 @@ void SecureClient::setCACert(const char* roots) {
 void SecureClient::setInsecure() { ++insecureCalls; }
 int SecureClient::connect(IPAddress ip, uint16_t port) { return _transport.connect(ip, port); }
 int SecureClient::connect(const char* host, uint16_t port) {
+  _resourceFailure = false;
   _hostnameMismatch = fakeHostnameMismatch;
   return _hostnameMismatch ? 0 : _transport.connect(host, port);
 }
@@ -35,6 +37,10 @@ size_t SecureClient::write(const uint8_t* p, size_t n) { return _transport.write
 int SecureClient::available() { return _transport.available(); }
 int SecureClient::read() { return _transport.read(); }
 int SecureClient::read(uint8_t* p, size_t n) {
+  if (cancelOnBulkRead) {
+    cancelOnBulkRead = false;
+    booksync::networkAdmission().finish();
+  }
   if (failBulkRead) {
     _resourceFailure = true;
     _transport.stop();
@@ -74,6 +80,7 @@ class HttpTest : public testing::Test {
     memoryReads = 0;
     lowAfterTrust = false;
     failBulkRead = false;
+    cancelOnBulkRead = false;
     observedRoots = nullptr;
     observedRootBytes.clear();
     fakeHostnameMismatch = false;
@@ -492,15 +499,19 @@ TEST_F(HttpTest, LiveBodyDoesNotReapplyPreflightMemoryFloors) {
   // available memory only after setup: an admitted body must keep draining.
   response(std::string(64 * 1024, 'x'));
   HalHttp cursor;
-  struct Dip { unsigned chunks = 0; } dip;
+  struct Dip {
+    unsigned chunks = 0;
+  } dip;
   const HalHttpOptions options{0, &dip, [](void* raw, size_t) {
-    ++static_cast<Dip*>(raw)->chunks;
-    lowAfterTrust = true;
-    memoryReads = 2;
-    return true;
-  }};
-  ASSERT_EQ(cursor.open("http://synthetic/catalog", "GET", {}, nullptr, 0, "/spool", 65536,
-                        [] { return true; }, nullptr, {}, options), 200);
+                                 ++static_cast<Dip*>(raw)->chunks;
+                                 lowAfterTrust = true;
+                                 memoryReads = 2;
+                                 return true;
+                               }};
+  ASSERT_EQ(cursor.open(
+                "http://synthetic/catalog", "GET", {}, nullptr, 0, "/spool", 65536, [] { return true; }, nullptr, {},
+                options),
+            200);
   EXPECT_GT(dip.chunks, 1u);
   char bytes[128];
   size_t received = 0;
@@ -509,4 +520,15 @@ TEST_F(HttpTest, LiveBodyDoesNotReapplyPreflightMemoryFloors) {
   EXPECT_EQ(cursor.finish(), 200);
   EXPECT_EQ(memoryReads, 2u);  // No hidden per-chunk memory sampling.
   cursor.reset();
+}
+
+TEST_F(HttpTest, CancellationDuringBodyIsNotAResourceFailureOrPartialPublication) {
+  strcpy(login.origin.data(), "https://synthetic");
+  FakeNet::replies().push_back("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nabc");
+  cancelOnBulkRead = true;
+  EXPECT_EQ(http.open(login, "GET", "/synthetic", {}, 4096), 0);
+  EXPECT_TRUE(http.canceled());
+  EXPECT_FALSE(http.resourceFailure());
+  char byte = 0;
+  EXPECT_LE(http.read(&byte, 1), 0);
 }

@@ -34,6 +34,7 @@ struct LiveAdapter::Cursor final : CatalogTransport {
   int read(char* out, size_t count) override { return http.read(out, count); }
   int finish() override { return http.finish(); }
   void close() override { http.close(); }
+  bool canceled() const override { return http.canceled(); }
 };
 LiveAdapter::LiveAdapter(HttpPort& http, SyncRunner runner, CopyFactory copies, StatusFactory status)
     : statusFactory_(status), copyFactory_(copies), http_(http), runner_(runner) {}

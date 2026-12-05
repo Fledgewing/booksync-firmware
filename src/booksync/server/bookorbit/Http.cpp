@@ -15,6 +15,7 @@ class DeviceHttp final : public HttpPort {
   bool started_ = false, binary_ = false, resourceFailure_ = false;
 
  public:
+  bool canceled() const override { return !networkAdmission().permitted(); }
   int open(const HttpLogin& login, const char* method, std::string_view path, std::string_view payload,
            size_t maximum) override {
     return request(login, method, path, payload, maximum, {});

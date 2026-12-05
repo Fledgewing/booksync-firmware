@@ -12,6 +12,8 @@ struct Reply : server::CatalogTransport {
   std::string body, request;
   size_t pos = 0, chunk = 1, cut = SIZE_MAX;
   int code = 200, terminal = 200;
+  bool revoked = false;
+  bool canceled() const override { return revoked; }
   unsigned closes = 0;
   int open(std::string_view path) override {
     request = path;
@@ -485,5 +487,23 @@ TEST(Catalog, MissingNullAndEmptyTitlesRemainUnidentifiedInsteadOfUsingAnAlias) 
     ASSERT_EQ(source.next(row), CatalogStep::Record);
     EXPECT_EQ(row.title[0], 0);
     EXPECT_STREQ(row.alias.data(), "7");
+  }
+}
+
+TEST(Catalog, ExplicitCancellationIsDistinctFromTransportAndCredentialFailure) {
+  for (bool canceled : {false, true}) {
+    Reply reply;
+    reply.code = 0;
+    reply.revoked = canceled;
+    server::Catalog catalog(reply);
+    EXPECT_FALSE(catalog.start({}));
+    EXPECT_EQ(catalog.error(), canceled ? CatalogError::Canceled : CatalogError::Unavailable);
+  }
+  for (int status : {401, 403}) {
+    Reply reply;
+    reply.code = status;
+    server::Catalog catalog(reply);
+    EXPECT_FALSE(catalog.start({}));
+    EXPECT_EQ(catalog.error(), CatalogError::PermissionLost);
   }
 }
