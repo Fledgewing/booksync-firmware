@@ -33,3 +33,21 @@ refresh validation is ongoing; this fix alone is not a passing refresh claim.
 
 Human hardware verification after the gate: interrupt a synthetic server TCP
 connection, retry refresh, and expect no retained TLS-arena cleanup warning.
+
+## Upgrade notice layout
+
+The notice advanced section headings by 16 pixels although the font line is
+25 pixels. All blocks now use the same measured paragraph layout for paint
+and vertical advance, including wrapping. The geometry trace now starts a
+separate frame for Home's custom header; otherwise the preceding notice and
+following Home appeared to overlap in the test trace.
+
+Regression: actual production simulator Now/Later/Back flows pass measured-ink
+container and intersection checks on both Pro and X3 (six scenarios). Both
+notice screenshots were visually inspected: no heading/body overlap or clipping.
+Evidence: `r6-notice-after/{x4-pro-simulator,simulator-X3}/upgrade-notice/now/`
+under the capture root. `BOOKSYNC_TEST_OUTPUT` keeps test artifacts outside
+the pre-existing reports. Emulator upgrade capture remains part of the gate.
+
+Human check after the gate: app-only upgrade and inspect the notice on Pro/X3;
+all headings must sit above their explanations with both actions fully visible.

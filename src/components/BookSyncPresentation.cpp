@@ -450,15 +450,20 @@ void backLink(const GfxRenderer& r, const Frame& f) {
   std::snprintf(label, sizeof(label), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
   text(r, f, f.backLink(), label, Type::Caption, false, true, true);
 }
-void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const char* iconLabel, bool pageTitle,
-            const char* backOverride, bool backEnabled, bool disabledBadge) {
 #ifdef SIMULATOR
+void auditFrame(const Frame& f) {
   if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
     if (FILE* log = std::fopen(path, "a")) {
       std::fprintf(log, "frame %d %d %d %d\n", f.area.x, f.area.y, f.area.width, f.area.height);
       std::fclose(log);
     }
   }
+}
+#endif
+void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const char* iconLabel, bool pageTitle,
+            const char* backOverride, bool backEnabled, bool disabledBadge) {
+#ifdef SIMULATOR
+  auditFrame(f);
 #endif
   const auto h = f.header();
   const int right = iconLabel ? f.icon().x - f.unit(10) : h.x + h.width - f.unit(12);

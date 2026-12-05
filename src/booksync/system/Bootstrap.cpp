@@ -4290,14 +4290,8 @@ class ShellActivity final : public Activity {
     const auto c = f.content();
     int y = c.y + f.unit(12);
     auto flow = [&](const char* label, kit::Type type) {
-      const int height =
-          type == kit::Type::Section ? f.unit(16) : kit::paragraphHeight(renderer, f, c.width, label, type);
-      if (paint) {
-        if (type == kit::Type::Section)
-          kit::section(renderer, f, Rect{c.x, y, c.width, height}, label);
-        else
-          kit::paragraph(renderer, f, Rect{c.x, y, c.width, height}, label, type);
-      }
+      const int height = kit::paragraphHeight(renderer, f, c.width, label, type);
+      if (paint) kit::paragraph(renderer, f, Rect{c.x, y, c.width, height}, label, type);
       y += height;
     };
     flow(tr(STR_UPGRADE_TITLE), kit::Type::Title);
@@ -5378,6 +5372,9 @@ class ShellActivity final : public Activity {
       paintNotice();
       return;
     }
+#ifdef SIMULATOR
+    BookSyncPresentation::auditFrame(noticeFrame());
+#endif
     if (deviceHome()) {
       paintDeviceHome();
       return;

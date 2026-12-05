@@ -51,6 +51,10 @@ struct Frame {
 static_assert(sizeof(Frame) <= 32);
 static_assert(sizeof(TouchActionButtons::Layout) <= 96);
 Frame frame(const GfxRenderer& renderer, bool touch, bool textDevice);
+#ifdef SIMULATOR
+// Start an ink-audit frame for screens which do not use the shared header.
+void auditFrame(const Frame& frame);
+#endif
 // CSS semantic weight; measurement and painting must use the same style.
 EpdFontFamily::Style weight(Type type);
 int font(Type type, bool textDevice = false);

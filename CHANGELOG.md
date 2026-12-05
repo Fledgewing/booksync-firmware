@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Upgrade notice headings reserve their measured line height, preventing overlap with the following explanation.
+
 - Failed or cancelled TCP setup no longer retains a TLS method allocation and pins the sync TLS arena.
 
 - First-time upgrade and sync authority creation no longer reports missing current records as publication errors; damaged existing records still fail validation.
