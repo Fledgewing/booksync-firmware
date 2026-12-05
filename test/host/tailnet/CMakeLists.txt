@@ -29,3 +29,4 @@ add_test(NAME TailnetTunnelWait COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SO
 add_test(NAME TailnetPublicEvents COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/public_events_test.py)
 
 add_test(NAME TailnetPathRoam COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/path_roam_test.py)
+add_test(NAME TailnetRecovery COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/recovery_test.py)

@@ -558,3 +558,30 @@ extra prose. These are diagnostics, not a transport recovery claim. The heap
 walker takes approximately 10–13 host milliseconds in the measured run; a
 copy-free monitor diagnostic is being used to check measurement effects, not
 to claim that those brief pauses explain the failure.
+
+## WireGuard recovery after unanswered data
+
+`wireguardif.c:1358` only considered an explicit handshake request, an aged
+responder key, or an invalid active session. Established sessions had no
+new-handshake timer after outbound data stopped getting authenticated replies.
+That leaves a dropped path waiting for ordinary key expiry instead of repairing
+it. This is a missing recovery mechanism, not proof of what first lost a packet.
+The [WireGuard timer implementation](https://git.zx2c4.com/wireguard-go/tree/device/timers.go?id=32519aa087031fbe3f5548ed05caf1adc5c55cc5)
+arms this recovery after outbound data and cancels it on authenticated input.
+
+The counted build-local `tailnet/recovery_sources.py` restores the 15-second
+decision under the existing WireGuard state lock, keeping five-second handshake
+spacing, key lifetimes and invalid-session attempt caps. Retransmissions do not
+postpone the first unanswered-data timestamp; empty keepalives do not arm it.
+Authenticated incoming transport, including keepalives, cancels it. It reuses
+the pinned keypair `last_tx` field, otherwise only initialized and unused, and
+refuses source drift. No peer ABI, task, heap allocation or buffer changes.
+
+Regression compiles the production decision and inserted state mutations:
+before fails; after passes deadline, retransmission, cancellation, empty packet,
+retry spacing, tick wrap, established explicit rekey and invalid-session give-up.
+Emulator validation is pending. Fixed public event 15 records the recovery.
+
+Human hardware verification after qualification: during a synthetic refresh,
+interrupt the network briefly; expect bounded handshake recovery and either an
+intact complete response or a clean failure without publishing a partial cursor.

@@ -14,6 +14,7 @@ pioenv = env.subst("$PIOENV")
 packet_api = runpy.run_path(os.path.join(here, "packet_sources.py"))
 event_api = runpy.run_path(os.path.join(here, "public_events.py"))
 path_api = runpy.run_path(os.path.join(here, "path_sources.py"))
+recovery_api = runpy.run_path(os.path.join(here, "recovery_sources.py"))
 SIMULATOR = "simulator" in pioenv
 # The build matrix declares this capability; MCU family alone is not proof of PSRAM.
 has_psram = not SIMULATOR and "-DFREEINK_FB_PSRAM=1" in env.get("BUILD_FLAGS", [])
@@ -149,6 +150,8 @@ def _process_project_deps_with_tailnet(env):
                                   source))
     for name in WG_SRCS:
         source = os.path.join(wg_dir, name)
+        if name == "wireguardif.c":
+            source = str(recovery_api["prepare"](Path(source), Path(build_dir) / "recovery-src" / name))
         if name in event_api["EVENTS"]:
             source = str(event_api["prepare"](Path(source), Path(build_dir) / "event-src" / name))
         objs.append(ml_env.Object(os.path.join(build_dir, "wg", name.replace(".c", ".o")),
