@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Long series and author display labels keep valid UTF-8 and show truncation without stopping refresh or changing group identity.
+
 - Tailscale refresh no longer waits for a persistent control task to exit before connecting; Pro returns control-session memory between finite jobs.
 
 - Anthologies with more than eight authors no longer stop catalog refresh; their display summary marks omitted names.

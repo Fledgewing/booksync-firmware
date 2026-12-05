@@ -10,6 +10,15 @@
 namespace booksync::server {
 namespace {
 bool digit(int c) { return c >= '0' && c <= '9'; }
+void displayEllipsis(char* text, size_t capacity) {
+  constexpr std::string_view suffix = " …";
+  const size_t size = std::strlen(text);
+  if (size >= suffix.size() && std::string_view(text + size - suffix.size()) == suffix) return;
+  size_t kept = std::min(size, capacity - suffix.size() - 1);
+  while (kept && (static_cast<unsigned char>(text[kept]) & 0xc0) == 0x80) --kept;
+  std::memcpy(text + kept, suffix.data(), suffix.size());
+  text[kept + suffix.size()] = 0;
+}
 int hex(int c) {
   if (digit(c)) return c - '0';
   if (c >= 'a' && c <= 'f') return c - 'a' + 10;
@@ -350,7 +359,10 @@ bool Catalog::copy(char* out, size_t capacity, bool truncate, bool* truncated) {
     while (n && (static_cast<unsigned char>(text_[n]) & 0xc0) == 0x80) --n;
   memcpy(out, text_.data(), n);
   out[n] = 0;
-  if (truncated) *truncated = n != length_;
+  if (truncated)
+    *truncated = n != length_;
+  else if (truncate && n != length_)
+    displayEllipsis(out, capacity);
   return true;
 }
 bool Catalog::unsignedNumber(uint64_t& result) {
@@ -433,15 +445,7 @@ bool Catalog::strings(char* base, size_t stride, size_t capacity, uint8_t& count
       // Author names are presentation summaries, never identity/transfer proof.
       // Consume and validate every omitted name without enlarging the row.
       if (!string()) return false;
-      char* last = base + (capacity - 1) * stride;
-      const size_t size = std::strlen(last);
-      constexpr std::string_view suffix = " …";
-      if (size < suffix.size() || std::string_view(last + size - suffix.size()) != suffix) {
-        size_t kept = std::min(size, stride - suffix.size() - 1);
-        while (kept && (static_cast<unsigned char>(last[kept]) & 0xc0) == 0x80) --kept;
-        std::memcpy(last + kept, suffix.data(), suffix.size());
-        last[kept + suffix.size()] = 0;
-      }
+      displayEllipsis(base + (capacity - 1) * stride, stride);
     } else {
       if (!copy(base + count * stride, stride, displayOnly)) return false;
       ++count;
@@ -653,7 +657,7 @@ bool Catalog::row(CatalogRow& out) {
         ok = strings(out.authors[0].data(), out.authors[0].size(), out.authors.size(), out.authorCount, true);
         break;
       case Series:
-        ok = peek() == 'n' ? literal("null") : copy(out.series.data(), out.series.size());
+        ok = peek() == 'n' ? literal("null") : copy(out.series.data(), out.series.size(), true);
         break;
       case Sequence:
         if (peek() == 'n')

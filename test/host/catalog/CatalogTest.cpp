@@ -538,3 +538,30 @@ TEST(Catalog, OmittedAuthorEntriesStillRequireValidStrings) {
   EXPECT_EQ(catalog.next(row), CatalogStep::Error);
   EXPECT_NE(catalog.error(), CatalogError::None);
 }
+
+TEST(Catalog, LongSeriesLabelsAreMarkedDisplaySummariesWithoutChangingSeriesIdentity) {
+  Reply reply;
+  reply.body = page("{\"id\":1,\"title\":\"a\",\"seriesId\":42,\"seriesName\":\"" + std::string(120, 's') + "\"}");
+  server::Catalog catalog(reply);
+  ASSERT_TRUE(catalog.start({}));
+  static CatalogRow row;
+  ASSERT_EQ(catalog.next(row), CatalogStep::Record);
+  EXPECT_EQ(strlen(row.series.data()), 95u);
+  EXPECT_EQ(std::string(row.series.data()), std::string(91, 's') + " …");
+  EXPECT_STREQ(row.seriesAlias.data(), "42");
+  EXPECT_EQ(catalog.next(row), CatalogStep::End);
+}
+TEST(Catalog, LongAuthorDisplayNamesKeepUtf8BoundariesAndMarkTruncation) {
+  Reply reply;
+  std::string name;
+  for (int i = 0; i < 36; ++i) name += "🌙";
+  reply.body = page("{\"id\":1,\"title\":\"a\",\"authors\":[\"" + name + "\"]}");
+  server::Catalog catalog(reply);
+  ASSERT_TRUE(catalog.start({}));
+  static CatalogRow row;
+  ASSERT_EQ(catalog.next(row), CatalogStep::Record);
+  std::string expected;
+  for (int i = 0; i < 22; ++i) expected += "🌙";
+  EXPECT_EQ(std::string(row.authors[0].data()), expected + " …");
+  EXPECT_EQ(catalog.next(row), CatalogStep::End);
+}

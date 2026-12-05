@@ -257,3 +257,20 @@ so complete-refresh qualification remains pending. Evidence:
 Human check after the required gate: refresh over Tailscale, then rotate a
 synthetic server peer's session and refresh again. Expect bounded reconnect,
 clean cancellation and retained direct/relay functionality without sign-in.
+
+## Long series display labels
+
+The next private catalog failure was a 120-byte series display name copied into
+a 96-byte summary. Series names now use the bounded UTF-8 display-copy policy;
+the exact series alias remains unchanged. Truncated names and series labels
+carry an ellipsis, while the existing title flag retains its prior semantics.
+No transfer URL, format, identity or record-size bound is relaxed.
+
+Regression: long series and multibyte author fixtures both fail before the fix;
+all 28 catalog tests pass afterward, including exact series identity, UTF-8
+boundaries, malformed omitted names and strict transfer bounds. The preceding
+Pro replay reached 3,800 inventory records with 34,880/31,732-byte internal
+minimum/largest before this failure. Evidence:
+`20261205-035433-4274/x4pro/full-refresh/`; only numeric lengths were inspected.
+Human check after the required gate: refresh a synthetic book with a long series
+label and open that series; the shortened label must retain the correct group.
