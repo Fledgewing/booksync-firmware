@@ -24,6 +24,8 @@ struct Store : AccountSessionStore {
 };
 struct Http : AccountHttp {
   int status = 200;
+  bool oom = false;
+  bool resourceFailure() const override { return oom; }
   std::string response;
   std::string path, body, authorization;
   unsigned calls = 0;
@@ -108,6 +110,38 @@ TEST_F(PasswordTest, RejectedAndMalformedResponsesNeverBecomeReady) {
     EXPECT_NE(reply.outcome, SignInOutcome::Ready);
   }
   EXPECT_EQ(store.writes, 0u);
+}
+TEST_F(PasswordTest, FailureReasonsKeepOnlyBoundedStatusAndNeverAdopt) {
+  login();
+  for (const int status : {0, -1, 401, 403, 429, 500, 302, 999}) {
+    http.status = status;
+    adapter.manualSignIn(input, reply, {});
+    EXPECT_EQ(reply.failure, signInReason(status));
+    EXPECT_EQ(reply.httpStatus, status >= 100 && status <= 599 ? status : 0);
+    EXPECT_EQ(reply.outcome, SignInOutcome::Failed);
+    EXPECT_FALSE(store.saved);
+  }
+  http.status = 0;
+  http.oom = true;
+  adapter.manualSignIn(input, reply, {});
+  EXPECT_EQ(reply.failure, SignInReason::LowMemory);
+  http.oom = false;
+  http.status = 200;
+  http.response = "{}";
+  adapter.manualSignIn(input, reply, {});
+  EXPECT_EQ(reply.failure, SignInReason::BadReply);
+  input.clear();
+  adapter.manualSignIn(input, reply, {});
+  EXPECT_EQ(reply.failure, SignInReason::NoCredentials);
+  EXPECT_EQ(reply.httpStatus, 0);
+}
+TEST(SignInReason, ClassificationPriorityMatches011) {
+  EXPECT_EQ(signInReason(401, true, true, true), SignInReason::NoCredentials);
+  EXPECT_EQ(signInReason(401, true, false, true), SignInReason::LowMemory);
+  EXPECT_EQ(signInReason(401, false, false, true), SignInReason::BadReply);
+  EXPECT_STREQ(signInReasonCode(signInReason(401)), "wrong-credentials");
+  EXPECT_STREQ(signInReasonCode(signInReason(0)), "unreachable");
+  EXPECT_STREQ(signInReasonCode(signInReason(503)), "server-reply");
 }
 TEST_F(PasswordTest, ExpiredNativeSessionIsRemovedOnlyAtJoinedFencedHandoff) {
   login();

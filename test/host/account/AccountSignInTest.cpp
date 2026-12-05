@@ -11,6 +11,8 @@ namespace {
 struct Plugin : AccountSignInAdapter {
   SignInCapabilities caps{true, true};
   SignInOutcome result = SignInOutcome::Pending;
+  SignInReason failure = SignInReason::BadReply;
+  uint16_t httpStatus = 0;
   const char* link = "https://approval.example/approve/public-code";
   unsigned calls = 0, adoptions = 0, discards = 0;
   bool allowAdopt = true, malformed = false;
@@ -21,6 +23,8 @@ struct Plugin : AccountSignInAdapter {
   void reply(SignInReply& out) {
     ++calls;
     out.outcome = result;
+    out.failure = failure;
+    out.httpStatus = httpStatus;
     std::snprintf(out.publicLink.data(), out.publicLink.size(), "%s", link);
     out.lifetimeMs = 1000;
   }
@@ -86,6 +90,19 @@ struct SignInTest : testing::Test {
               CommandStatus::Accepted);
   }
 };
+TEST_F(SignInTest, JoinedFailurePublishesReasonAndRetryClearsIt) {
+  submitManual();
+  plugin.result = SignInOutcome::Failed;
+  plugin.failure = SignInReason::WrongCredentials;
+  plugin.httpStatus = 401;
+  EXPECT_FALSE(finish());
+  EXPECT_EQ(flow.signInView().scene, AccountScene::Failed);
+  EXPECT_EQ(flow.signInView().failure, SignInReason::WrongCredentials);
+  EXPECT_EQ(flow.signInView().httpStatus, 401);
+  manual();
+  EXPECT_EQ(flow.signInView().failure, SignInReason::BadReply);
+  EXPECT_EQ(flow.signInView().httpStatus, 0);
+}
 TEST_F(SignInTest, ManualEntryErasedAndMaskedFromSnapshot) {
   manual();
   AccountEntry entry;

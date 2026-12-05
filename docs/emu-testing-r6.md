@@ -51,3 +51,23 @@ the pre-existing reports. Emulator upgrade capture remains part of the gate.
 
 Human check after the gate: app-only upgrade and inspect the notice on Pro/X3;
 all headings must sit above their explanations with both actions fully visible.
+
+## Private sign-in failure reasons
+
+The 0.12 service discarded transport status and the failed screen always used
+generic copy. Ported 0.11 SignInReason classification into a pure interface:
+missing credentials, allocation failure, malformed reply, unreachable, 401/403,
+then other HTTP reply. The joined view retains only a reason enum and a bounded
+HTTP status. Retry clears both. Manual 403 is now a credential rejection rather
+than an unsupported-service screen. Native session-expiry behavior is preserved.
+The screen uses translated Wrong username or password / Server not reachable /
+Server answered HTTP <n>. Logs contain only the fixed reason word.
+
+Regression: 42 account/service tests and nine password/reason tests pass, including
+classification priority, TCP failure, 401/403/429/500, malformed replies, allocation
+evidence, status bounds, no adoption on failure and cleared retry state. Pro
+firmware builds. Emulator rejected-sign-in coverage remains pending server proof.
+
+Human verification after the gate: on the synthetic server try an invalid
+password, unavailable server and HTTP 503; expect the three corresponding
+messages and fixed reason log codes, with no private values in logs.

@@ -152,22 +152,32 @@ bool AccountPassword::request(Work& w, const char* path, const AccountBody* body
                                     body ? std::string_view{} : std::string_view(candidate_->access.data()),
                                     w.response.data(), w.response.size(), w.bytes, permit);
   if (!permit.permitted()) return false;
+  out.httpStatus = status >= 100 && status <= 599 ? uint16_t(status) : 0;
+  out.failure = signInReason(status, http_.resourceFailure());
   if (status == 200 || status == 201) return true;
-  out.outcome = status == 404 || status == 426 ? SignInOutcome::TooOld
-                : status == 403                ? SignInOutcome::Unsupported
-                                               : SignInOutcome::Failed;
+  out.outcome = SignInOutcome::Failed;
   return false;
 }
 void AccountPassword::manualSignIn(const CredentialCapture& input, SignInReply& out, SignInPermit permit) {
   discard();
   out = {};
+  struct FailureLog {
+    SignInReply& reply;
+    ~FailureLog() {
+      if (reply.outcome != SignInOutcome::Ready) LOG_ERR("BSA", "%s", signInReasonCode(reply.failure));
+    }
+  } failureLog{out};
+  if (input.user().empty() || input.secret().empty() || input.origin().empty()) {
+    out.failure = SignInReason::NoCredentials;
+    return;
+  }
   changed_ = true;
   // One bounded cold-worker parse workspace, reused for the complete exchange.
   // Too large for the 6 KiB task stack; never retained by paint or snapshots.
   auto work = makeUniqueNoThrow<Work>();
   candidate_ = makeUniqueNoThrow<AccountSession>();
   if (!work || !candidate_) {
-    LOG_ERR("BSA", "Account request allocation failed");
+    out.failure = SignInReason::LowMemory;
     return;
   }
   if (!copy(candidate_->server, input.origin()) || !copy(candidate_->user, input.user())) return;

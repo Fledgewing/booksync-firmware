@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Failed sign-ins distinguish wrong credentials, an unreachable server and other HTTP replies, without exposing private server details.
+
 - Upgrade notice headings reserve their measured line height, preventing overlap with the following explanation.
 
 - Failed or cancelled TCP setup no longer retains a TLS method allocation and pins the sync TLS arena.

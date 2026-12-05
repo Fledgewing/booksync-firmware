@@ -32,6 +32,7 @@ class AccountFormActivity final : public Activity {
   AccountForm form;
   bool shifted = false, symbols = false, expandedKeys = false;
   uint8_t control = 0;
+  mutable char failureText_[64]{};
   kit::Frame presentation() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   kit::Frame paragraphFrame() const {
     auto f = presentation();
@@ -159,6 +160,13 @@ class AccountFormActivity final : public Activity {
       case AccountScene::Expired:
         return tr(STR_ACCOUNT_EXPIRED_BODY);
       case AccountScene::Failed:
+        if (form.view().failure == SignInReason::WrongCredentials) return tr(STR_ACCOUNT_WRONG_CREDENTIALS);
+        if (form.view().failure == SignInReason::Unreachable) return tr(STR_ACCOUNT_UNREACHABLE);
+        if (form.view().failure == SignInReason::ServerReply && form.view().httpStatus) {
+          std::snprintf(failureText_, sizeof(failureText_), tr(STR_ACCOUNT_HTTP_FORMAT),
+                        unsigned(form.view().httpStatus));
+          return failureText_;
+        }
         return tr(STR_ACCOUNT_FAILED_BODY);
       default:
         return tr(STR_ACCOUNT_OLD_BODY);

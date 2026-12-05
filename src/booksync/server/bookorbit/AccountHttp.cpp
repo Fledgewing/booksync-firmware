@@ -15,10 +15,14 @@ namespace booksync::server {
 namespace {
 bool accountHttpPermitted() { return networkAdmission().permitted(); }
 class DeviceAccountHttp final : public AccountHttp {
+  bool resourceFailure_ = false;
+
  public:
+  bool resourceFailure() const override { return resourceFailure_; }
   int exchange(std::string_view origin, const char* path, const AccountBody* body, std::string_view bearer,
                char* response, size_t capacity, size_t& bytes, SignInPermit permit) override {
     bytes = 0;
+    resourceFailure_ = false;
     if (!permit.permitted() || origin.empty() || origin.size() > 512 ||
         origin.find_first_of("\r\n?#@\\") != origin.npos || origin.find('\0') != origin.npos)
       return 0;
@@ -40,8 +44,10 @@ class DeviceAccountHttp final : public AccountHttp {
     if (!trust.prepare(url, accountHttpPermitted)) return 0;
     const auto memory = memorySnapshot();
     if (!networkAdmission().permitted() || memory.internalFree < Admission::minimumFree ||
-        memory.internalLargest < Admission::minimumLargest)
+        memory.internalLargest < Admission::minimumLargest) {
+      resourceFailure_ = true;
       return 0;
+    }
     HalHttp client;
     const std::string authorization = bearer.empty() ? std::string{} : std::string("Bearer ") + std::string(bearer);
     HalHttpHeader headers[3]{{"Accept", "application/json"}};
@@ -54,9 +60,11 @@ class DeviceAccountHttp final : public AccountHttp {
     const auto allowed = [](void* context) {
       return static_cast<SignInPermit*>(context)->permitted() && networkAdmission().permitted();
     };
-    return client.exchangeMemory(
+    const int status = client.exchangeMemory(
         url, body ? "POST" : "GET", headers, count, response, capacity, bytes, trust.selectedRoots(),
         body ? HalHttpUpload{body->size(), read, const_cast<AccountBody*>(body)} : HalHttpUpload{}, allowed, &permit);
+    resourceFailure_ = client.resourceFailure();
+    return status;
   }
 };
 class DeviceAccountSessionStore final : public AccountSessionStore {
