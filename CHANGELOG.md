@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Anthologies with more than eight authors no longer stop catalog refresh; their display summary marks omitted names.
+
 - X3 releases cached Home data while refresh borrows its display memory, then restores the saved page after network teardown.
 
 - Catalog refresh reuses row storage and allocates native delivery buffers only while those phases need them; Pro metadata uses PSRAM.

@@ -23,14 +23,14 @@ bool bounded(std::string_view value, char* out, size_t capacity) {
   return true;
 }
 }  // namespace
-bool Catalog::fail(CatalogError error) {
+bool Catalog::fail(CatalogError error, unsigned site) {
   if (error_ == CatalogError::None) {
     if (transport_.canceled()) error = CatalogError::Canceled;
     error_ = error;
     if (error == CatalogError::Canceled)
       LOG_INF("BSC", "Catalog canceled");
     else
-      LOG_ERR("BSC", "Catalog stopped: %u", unsigned(error));
+      LOG_ERR("BSC", "Catalog stopped: %u site=%u", unsigned(error), site);
   }
   if (open_) {
     transport_.close();
@@ -419,7 +419,7 @@ bool Catalog::identifier(char* out, size_t capacity, uint64_t* id) {
   if (id) *id = value;
   return true;
 }
-bool Catalog::strings(char* base, size_t stride, size_t capacity, uint8_t& count) {
+bool Catalog::strings(char* base, size_t stride, size_t capacity, uint8_t& count, bool displayOnly) {
   if (!expect('[')) return false;
   count = 0;
   space();
@@ -428,9 +428,24 @@ bool Catalog::strings(char* base, size_t stride, size_t capacity, uint8_t& count
     return true;
   }
   do {
-    if (count == capacity) return fail(CatalogError::Oversized);
-    if (!copy(base + count * stride, stride)) return false;
-    ++count;
+    if (count == capacity) {
+      if (!displayOnly) return fail(CatalogError::Oversized);
+      // Author names are presentation summaries, never identity/transfer proof.
+      // Consume and validate every omitted name without enlarging the row.
+      if (!string()) return false;
+      char* last = base + (capacity - 1) * stride;
+      const size_t size = std::strlen(last);
+      constexpr std::string_view suffix = " …";
+      if (size < suffix.size() || std::string_view(last + size - suffix.size()) != suffix) {
+        size_t kept = std::min(size, stride - suffix.size() - 1);
+        while (kept && (static_cast<unsigned char>(last[kept]) & 0xc0) == 0x80) --kept;
+        std::memcpy(last + kept, suffix.data(), suffix.size());
+        last[kept + suffix.size()] = 0;
+      }
+    } else {
+      if (!copy(base + count * stride, stride, displayOnly)) return false;
+      ++count;
+    }
     space();
     if (peek() == ']') {
       take();
@@ -635,7 +650,7 @@ bool Catalog::row(CatalogRow& out) {
         ok = peek() == 'n' ? literal("null") : copy(out.title.data(), out.title.size(), true, &out.titleTruncated);
         break;
       case Authors:
-        ok = strings(out.authors[0].data(), out.authors[0].size(), out.authors.size(), out.authorCount);
+        ok = strings(out.authors[0].data(), out.authors[0].size(), out.authors.size(), out.authorCount, true);
         break;
       case Series:
         ok = peek() == 'n' ? literal("null") : copy(out.series.data(), out.series.size());

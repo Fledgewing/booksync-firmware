@@ -63,7 +63,7 @@ class Catalog final : public CatalogSource {
   CatalogFeed feed_ = CatalogFeed::Inventory;
   bool open_ = false, array_ = false, first_ = true, more_ = false, restart_ = false, done_ = false;
   CatalogError error_ = CatalogError::None;
-  bool fail(CatalogError error);
+  bool fail(CatalogError error, unsigned site = __builtin_LINE());
   bool status(int code);
   bool openPage();
   int peek();
@@ -82,7 +82,7 @@ class Catalog final : public CatalogSource {
   bool envelope(bool initial);
   bool row(CatalogRow&);
   bool file(CatalogFile&);
-  bool strings(char* base, size_t stride, size_t capacity, uint8_t& count);
+  bool strings(char* base, size_t stride, size_t capacity, uint8_t& count, bool displayOnly = false);
   bool files(CatalogRow&);
 };
 }  // namespace booksync::server

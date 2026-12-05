@@ -178,7 +178,7 @@ TEST(Catalog, FailedLaterPageRetainsPublishedGeneration) {
 TEST(Catalog, RejectsNonadvancingRowsAndBounds) {
   for (const auto& body : {std::string(R"({"items":[{"id":1,"title":"a"},{"id":1,"title":"b"}],"hasNext":false})"),
                            std::string(R"({"items":[],"hasNext":true,"nextCursor":"x"})"),
-                           page(R"({"id":1,"title":"a","authors":["a","b","c","d","e","f","g","h","i"]})"),
+                           page(R"({"id":1,"title":"a","formats":["a","b","c","d","e","f","g","h","i"]})"),
                            page(R"({"id":1,"title":"a","x":[[[[[[[[[[[[[0]]]]]]]]]]]]]})")}) {
     Reply reply;
     reply.body = body;
@@ -506,4 +506,35 @@ TEST(Catalog, ExplicitCancellationIsDistinctFromTransportAndCredentialFailure) {
     EXPECT_FALSE(catalog.start({}));
     EXPECT_EQ(catalog.error(), CatalogError::PermissionLost);
   }
+}
+
+TEST(Catalog, LargeAuthorListsAreBoundedDisplayMetadataNotAnEnumerationFailure) {
+  Reply reply;
+  std::string authors;
+  for (unsigned i = 0; i < 32; ++i)
+    authors += (i ? "," : "") + std::string("\"Synthetic author ") + std::to_string(i) + "\"";
+  reply.body = page("{\"id\":1,\"title\":\"Anthology\",\"authors\":[" + authors + "]}");
+  reply.chunk = 3;
+  server::Catalog catalog(reply);
+  ASSERT_TRUE(catalog.start({}));
+  static CatalogRow row;
+  ASSERT_EQ(catalog.next(row), CatalogStep::Record);
+  EXPECT_EQ(row.authorCount, row.authors.size());
+  EXPECT_STREQ(row.authors.front().data(), "Synthetic author 0");
+  EXPECT_STREQ(row.authors.back().data(), "Synthetic author 7 …");
+  EXPECT_EQ(catalog.next(row), CatalogStep::End);
+  EXPECT_EQ(catalog.error(), CatalogError::None);
+  reply.body = page(R"({"id":1,"title":"a","formats":["a","b","c","d","e","f","g","h","i"]})");
+  ASSERT_TRUE(catalog.start({}));
+  EXPECT_EQ(catalog.next(row), CatalogStep::Error);
+  EXPECT_EQ(catalog.error(), CatalogError::Oversized);
+}
+TEST(Catalog, OmittedAuthorEntriesStillRequireValidStrings) {
+  Reply reply;
+  reply.body = page(R"({"id":1,"title":"a","authors":["a","b","c","d","e","f","g","h",{}]})");
+  server::Catalog catalog(reply);
+  ASSERT_TRUE(catalog.start({}));
+  static CatalogRow row;
+  EXPECT_EQ(catalog.next(row), CatalogStep::Error);
+  EXPECT_NE(catalog.error(), CatalogError::None);
 }

@@ -208,3 +208,24 @@ still below 32,768 bytes and remains an unqualified diagnostic.
 Human check after the required gate: on X3 start refresh from a different Home
 page, then return after completion/cancel; the saved page and index must reload
 without a second framebuffer, changed credentials or a cache reset.
+
+## Anthology author lists
+
+A complete first manifest response stopped with CatalogError::Oversized because
+one book had 32 authors and the normalized display row stores eight. This is
+presentation text, not identity or transfer evidence. The parser now validates
+and consumes the whole list, keeps eight bounded display names and marks omitted
+names with an ellipsis. Row size and on-card format do not grow. File, format,
+identity, URL, JSON depth, page and byte bounds remain strict. Failure diagnostics
+retain a numeric source site as well as the fixed reason code, never field data.
+
+Regression: the 32-author three-byte-read fixture fails before the fix and passes
+after it; malformed omitted entries still fail, as do excess transfer formats.
+All 26 catalog tests pass. A copied signed Pro replay now reads subsequent
+manifest pages instead of failing on the first anthology. Only response lengths
+and array counts were inspected; no private titles, authors or field values were
+printed or saved outside the disposable emulator state. Full gate is in progress.
+
+Human check after the gate: refresh a synthetic anthology with 32 authors, inspect
+its bounded author summary and open another book; no enumeration failure or
+changed download identity is expected.
