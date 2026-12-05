@@ -19,6 +19,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
 ADAPTER_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 BASE = Path.home() / "booksync-review"
+SUPERVISOR = None
 RUNNER = BASE / "wt/emu-loop/tools/emu-loop"
 loader = importlib.machinery.SourceFileLoader("orbify_emu012", str(RUNNER))
 spec = importlib.util.spec_from_loader(loader.name, loader)
@@ -361,6 +362,8 @@ class Session(r.Session):
         try:
             return super().stop()
         finally:
+            if SUPERVISOR is not None:
+                SUPERVISOR.unregister(self.process)
             if hasattr(self, "host_guard_stop"):
                 self.host_guard_stop.set()
                 self.host_guard.join(timeout=3)
@@ -392,11 +395,12 @@ class Session(r.Session):
         launch = r.subprocess.Popen
 
         def traced(command, *a, **kw):
-            if (
+            owned = (
                 len(command) > 2
                 and str(command[0]) == str(self.cli)
                 and command[1] == "run"
-            ):
+            )
+            if owned:
                 command = list(command)
                 if self.args.device == "x4pro":
                     for i in range(len(command) - 1):
@@ -418,7 +422,10 @@ class Session(r.Session):
                         "--elf",
                         str(self.args.binary.with_suffix(".elf")),
                     ]
-            return launch(command, *a, **kw)
+            process = launch(command, *a, **kw)
+            if owned and SUPERVISOR is not None:
+                SUPERVISOR.register(process)
+            return process
 
         r.subprocess.Popen = traced
         try:
@@ -571,6 +578,7 @@ def drive(args, binary, scenario, steps, monitor=False):
         result["elapsedHostSeconds"] = round(time.monotonic() - started, 3)
         result["hostProcessResumes"] = getattr(session, "host_resumes", [])
         result["hostGuardErrors"] = getattr(session, "host_guard_errors", 0)
+        result["externalHostResumes"] = SUPERVISOR.records_since(started) if SUPERVISOR is not None else []
         result["adapterError"] = error
         result["firmwareSHA256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
         result["runnerSHA256"] = hashlib.sha256(RUNNER.read_bytes()).hexdigest()
@@ -1516,7 +1524,13 @@ def main():
             name: hashlib.file_digest((baseline / name).open("rb"), "sha256").digest()
             for name in ("flash.bin", "sd.img")
         }
-        code = run_all(ns, output, states)
+        global SUPERVISOR
+        host = r.module(ROOT / "tools/emu012_host.py", "emu012_host_supervision")
+        try:
+            with host.Supervisor(output / "host-supervision.jsonl") as SUPERVISOR:
+                code = run_all(ns, output, states)
+        finally:
+            SUPERVISOR = None
         unchanged = all(
             hashlib.file_digest((baseline / name).open("rb"), "sha256").digest()
             == value

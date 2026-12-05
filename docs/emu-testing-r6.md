@@ -668,3 +668,29 @@ Regression stops only a disposable child while its group leader keeps running,
 then verifies recovery; existing unrelated/exited/running/whole-group cases also
 pass. All 21 adapter tests pass. Fresh copied-state diagnostics must verify the
 network after this host-supervision correction.
+
+## Independent lease-bound host supervision
+
+The fresh receive diagnostic `20261205-084158-60549` reached inventory 6,600
+with clear receive-failure codes, then its guest clock stopped advancing.
+Inspection showed the adapter itself and all emulator members OS-stopped.
+An in-process guard cannot run while its parent is stopped. Its startup also
+recorded hundreds of child resumes. CLI stdin is `/dev/null` and QEMU stdin a
+pipe, ruling out the proposed inherited-terminal explanation. Signal-sender
+tracing was unavailable without additional privileges; no sender is attributed.
+This host-interrupted diagnostic is not a qualifying refresh.
+
+`tools/emu012_host.py` now supervises `all` independently of that suspended
+process tree. A pipe lease bounds its lifetime: EOF stops it, and normal exit
+requires a shutdown acknowledgement. It holds no reader images or tool pipes.
+It resumes only the adapter PID and registered isolated emulator groups whose
+live leaders still have that adapter as their parent. It reads only numeric
+process metadata and never sends messages or touches another worker's groups.
+The top-level `host-supervision.jsonl` and per-scenario `externalHostResumes`
+retain every action. Clocks, guest resets, network semantics and gate thresholds
+are unchanged; QEMU guest sleep is not an OS-stopped process.
+
+The real-process regression stops a disposable adapter and its registered child,
+requires both to recover, rejects non-child ownership, and requires acknowledged
+supervisor shutdown. This test and all 21 adapter tests pass. Normal firmware
+qualification must still run from fresh copies with this supervisor.

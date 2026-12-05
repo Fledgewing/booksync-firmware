@@ -22,6 +22,7 @@ tools/emu012 all .pio/build/x4-pro/firmware.bin
 pio run -e default -j 6
 tools/emu012 all .pio/build/default/firmware.bin --device x3 --x3-baseline e2e
 python3 tools/test/test_emu012.py
+python3 tools/test/test_emu012_host.py
 ```
 
 The command returns zero only when every required scenario passes. `--only`
@@ -198,3 +199,10 @@ must continue to avoid physical devices and serial ports.
 See [the fix-round evidence](emu-testing-r6.md) for firmware causes, regressions
 and the current candidate verdict. [The first-round findings](emu-testing-findings.md)
 remain historical evidence.
+
+The `all` command also uses an independent, lease-bound host supervisor because
+the observed host can suspend the adapter itself. It resumes only this adapter
+and its registered isolated emulator groups; every action is recorded in
+`host-supervision.jsonl` and scenario `externalHostResumes`. The supervisor exits
+on lease EOF and acknowledges normal shutdown. This is host process management,
+not a guest wake/reset, network retry, clock-mode change or weakened gate.
