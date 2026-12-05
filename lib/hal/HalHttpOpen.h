@@ -36,6 +36,9 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
     return 0;
   }
   http_->setTimeout(options.timeoutMs);
+#if defined(FREEINK_NET_BODY_IDLE_TIMEOUT) && FREEINK_NET_BODY_IDLE_TIMEOUT
+  http_->setBodyIdleTimeout(options.bodyIdleMs);
+#endif
   http_->setFollowRedirects(options.redirects <= 3 ? options.redirects : 3);
   http_->setAllowRedirectDowngrade(false);
   http_->setReuse(false);

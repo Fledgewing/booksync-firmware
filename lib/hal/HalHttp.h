@@ -19,6 +19,7 @@ struct HalHttpOptions {
   bool (*progress)(void*, size_t bytes) = nullptr;
   bool captureEvidence = false;
   uint16_t timeoutMs = 15000;
+  uint16_t bodyIdleMs = 0;  // Zero inherits connection/header timeout.
 };
 struct HalHttpUpload {
   size_t size = 0;
@@ -57,6 +58,9 @@ class HalHttp final {
     if (!http_->begin(url)) return 0;
     http_->setCACert(roots);
     http_->setTimeout(15000);
+#if defined(FREEINK_NET_BODY_IDLE_TIMEOUT) && FREEINK_NET_BODY_IDLE_TIMEOUT
+    http_->setBodyIdleTimeout(0);
+#endif
     http_->setFollowRedirects(0);
     http_->setReuse(false);
     http_->setUserAgent("BookSync");

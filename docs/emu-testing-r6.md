@@ -407,3 +407,34 @@ Every other library log stays disabled, and the vendor checkout is unchanged.
 The compiled regression proves all ten public codes survive with private logs
 disabled and rejects a changed source anchor. No private string is evaluated
 or passed to the event sink. The whole-firmware log privacy scan still passes.
+
+## Body idle budget across direct-path fallback
+
+Compiled event replay `20261205-054248-r6-relay-resume-ui/x4pro/resume-diagnostic/`
+proves a direct path expires at 58.608 s while a response is stalled. HTTP 200
+has delivered 49,904 bytes; its 15-second body deadline expires at 60.392 s,
+leaving less than two seconds for TCP retransmission through DERP. There is no
+relay read/write error or TLS read failure. This supports a mismatch between
+the application's body-idle budget and the existing path recovery, rather
+than attributing every earlier TCP timeout to the same cause.
+
+The SDK now optionally separates body idle from connection/header timeouts.
+BookSync sync allows 45 seconds of body idle, retaining its prior connection
+and header policy, cancellation and exact framing. It does not retry requests
+or publish partial spools. The emulator's 60-second row/phase progress gate,
+heap floors and terminal-success requirement are unchanged. Sign-in memory
+responses reset the override and keep their original policy. The SDK option
+is enabled globally for BookSync to preserve a consistent class layout.
+
+Regression: production SDK fixed/chunked/close bodies pause after three bytes
+for 20 seconds. The default policy fails; the 45-second override completes
+exactly one request with exact bytes. A copied production negative control
+that ignores the override fails. Header deadlines stay 15 seconds; cancel
+stops at 5 seconds, and a 50-second stall stops at 45 seconds without success.
+All bulk/header/resume tests pass in default and opt-in builds. Body-reader
+frames remain 96/80 bytes. The Xtensa non-user probe has unchanged 508-byte
+class layout and text 9,981→9,977 bytes; opt-in adds one four-byte policy field,
+no buffer. Emulator recovery and complete-gate qualification remain pending.
+Human verification after the required gate: refresh over Tailscale, interrupt
+a synthetic direct path while retaining relay reachability, and expect a
+complete page within the unchanged 60-second progress gate, without re-entry.

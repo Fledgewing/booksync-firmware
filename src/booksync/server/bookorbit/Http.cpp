@@ -92,11 +92,13 @@ class DeviceHttp final : public HttpPort {
     }
     if (!payload.empty() || upload.read) headers[count++] = {"Content-Type", "application/json"};
     binary_ = binary || health;
+    // A direct path can expire before DERP takes over. Body idle allows that
+    // bounded fallback and TCP retransmission; TCP/header policy is unchanged.
     const auto status =
         http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
                    trust_.selectedRoots(), upload,
                    {0, nullptr, nullptr, health,
-                    static_cast<uint16_t>(path == "/koreader/plugin/catalog/dashboard" ? 45000 : 15000)});
+                    static_cast<uint16_t>(path == "/koreader/plugin/catalog/dashboard" ? 45000 : 15000), 45000});
     started_ = http_.requestStarted();
     // A handshake can succeed before the response fails under fragmentation.
     // Sample before teardown releases TLS buffers and hides that evidence.
