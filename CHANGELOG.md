@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Long Tailscale jobs can establish a later connection after relay reconnect or key renewal while preserving the initial startup deadline.
+
 - Browse on a text-only Home page now opens the on-device catalog through the existing route.
 
 - Emulator acceptance verifies Library and Book detail navigation, retained post-upgrade refresh, coherent progress, real synthetic server traffic and private copied-state isolation.

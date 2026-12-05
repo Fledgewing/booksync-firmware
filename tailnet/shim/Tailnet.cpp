@@ -71,6 +71,7 @@ bool s_running = false;       // worker task only
 // microlink_stop() has returned. Read by tailnet_stop_before_wifi_off() on other tasks.
 std::atomic<bool> s_ml_live{false};
 std::atomic<uint32_t> s_session_started{0};
+std::atomic<bool> s_tunnel_ready{false};
 std::atomic<unsigned> s_connecting{0};
 struct ConnectionWait {
   ConnectionWait() { s_connecting.fetch_add(1); }
@@ -567,6 +568,7 @@ void startMl() {
   prepareMl(true);
 #endif
   setStatus(TAILNET_STARTING);
+  s_tunnel_ready.store(false);
   s_session_started.store(pdTICKS_TO_MS(xTaskGetTickCount()));
   const esp_err_t err = microlink_start(s_ml);
   if (err != ESP_OK) {
@@ -992,7 +994,10 @@ static bool refreshControl(uint32_t timeout_ms, const char* why) {
 // may have moved (new key, relay or endpoints) since the map was fetched:
 // fetch a fresh one once per WiFi session and try again.
 static bool tunnelReady(bool ready) {
-  if (ready) TLOGI("WireGuard session ready");
+  if (ready) {
+    s_tunnel_ready.store(true);
+    TLOGI("WireGuard session ready");
+  }
   return ready;
 }
 static bool bringUpTunnelOrRefresh(uint32_t ip, uint32_t timeout_ms) {
@@ -1012,6 +1017,10 @@ static bool bringUpTunnelOrRefresh(uint32_t ip, uint32_t timeout_ms) {
 
 extern "C" bool tailnet_ensure_peer(uint32_t ip, uint32_t timeout_ms) {
   ConnectionWait waiting;
+  // DNS/control/first handshake share the original startup window. Once a
+  // tunnel worked, each later TCP connection may need bounded re-establishment
+  // after relay reconnect or key expiry; startup age is not a job lifetime.
+  if (s_tunnel_ready.load()) s_session_started.store(pdTICKS_TO_MS(xTaskGetTickCount()));
   s_last_target.store(ip);
   tailnet_start_on_demand("server connection");
   if (!timeout_ms || !tailnet_service_wait_permitted()) return false;

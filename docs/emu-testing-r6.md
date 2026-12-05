@@ -309,3 +309,23 @@ against the rebuilt candidate. The earlier Pro all run was stopped after its
 passing six-screen phase so the final gate can use the current firmware.
 Human check after the gate: on X3 focus Browse and press Confirm; expect the
 on-card catalog, then hold Confirm on a book to open Book detail.
+
+## Reconnect after the initial startup window
+
+An independent long-job regression found that `sessionLeft()` kept measuring
+from MicroLink start forever. After 30 seconds, an established peer needing a
+new handshake had no recovery budget. Initial DNS/control/first handshake still
+share the same bounded startup window. Only after a tunnel has actually worked
+does a later TCP connection get a bounded reconnect window. Starting MicroLink
+again clears that established state; failed initial startup cannot renew itself.
+This adds one atomic flag and no allocation or unbounded retry.
+
+Regression: the production peer-admission test fails before the fix at 45
+seconds after an established tunnel, then passes. It also rejects an expired
+never-established session, preserves cancellation, and keeps the existing
+single-deadline tunnel tests passing. The full-refresh emulator scenario covers
+longer jobs against the same signed-in server. This does not attribute the
+previous isolated TCP timeout to this cause without packet evidence.
+Human check after the required gate: keep a large refresh running beyond the
+initial startup period and repeat after a temporary relay disconnect; expect
+bounded recovery without restarting or asking for credentials.

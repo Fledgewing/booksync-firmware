@@ -15,14 +15,17 @@ code = (
 #include <atomic>
 struct ConnectionWait{};
 int context; int* s_ml=&context;
-std::atomic<uint32_t> s_last_target{0}, s_pin{0};
+std::atomic<uint32_t> s_last_target{0}, s_pin{0}, s_session_started{0};
+std::atomic<bool> s_tunnel_ready{false};
 uint32_t tick=0,handshakeAt=0; bool oneShot=false,permit=true;
 bool tailnet_service_wait_permitted(){return permit;}
 bool microlink_control_oneshot(){return oneShot;}
 bool microlink_control_busy(int*){return !oneShot || tick<150;}
 void tailnet_start_on_demand(const char*){}
 bool tailnet_wait_connected_for(const char*,uint32_t){return permit;}
-uint32_t sessionLeft(){return tick<30000 ? 30000-tick:0;}
+uint32_t sessionLeft(){unsigned elapsed=tick-s_session_started.load(); return elapsed<30000 ? 30000-elapsed:0;}
+unsigned xTaskGetTickCount(){return tick;}
+#define pdTICKS_TO_MS(ms) (ms)
 #define pdMS_TO_TICKS(ms) (ms)
 void vTaskDelay(uint32_t ms){tick+=ms;}
 bool peerKnown(uint32_t){return true;}
@@ -42,6 +45,12 @@ int main(){
  assert(tailnet_ensure_peer(1,30000)); assert(handshakeAt==0 && tick==0);
  oneShot=true; tick=handshakeAt=0;
  assert(tailnet_ensure_peer(1,30000)); assert(handshakeAt==150);
+ // An established connection can need a fresh WireGuard handshake long
+ // after initial startup (for example after key expiry or relay reconnect).
+ oneShot=false; tick=45000; s_tunnel_ready=true;
+ assert(tailnet_ensure_peer(1,30000) && handshakeAt==45000);
+ s_tunnel_ready=false; s_session_started=0; tick=90000;
+ assert(!tailnet_ensure_peer(1,30000)); // Initial failure still cannot renew its window.
  permit=false; tick=handshakeAt=0;
  assert(!tailnet_ensure_peer(1,30000)); assert(!tick && !handshakeAt);
 }
@@ -75,6 +84,7 @@ int context; int* s_ml=&context;
 bool permitted=true,cached=true,oneshot=true,up=false;
 unsigned tick=0,refreshes=0; std::vector<unsigned> waits;
 std::atomic<uint32_t> s_tunnel_refreshed{0};
+std::atomic<bool> s_tunnel_ready{false};
 bool tailnet_service_wait_permitted(){return permitted;}
 bool tailnet_ml_tunnel_up(int*,uint32_t){return up;}
 bool microlink_control_oneshot(){return oneshot;}
@@ -87,6 +97,7 @@ bool refreshControl(unsigned ms,const char*){assert(ms>=19500);++refreshes;tick+
     + r"""
 int main(){
  assert(bringUpTunnelOrRefresh(1,30000));
+ assert(s_tunnel_ready.load());
  assert(waits.size()==2 && waits[0]==10000 && waits[1]==19500 && refreshes==1 && tick==10700);
  waits.clear();tick=refreshes=0;s_tunnel_refreshed=0;oneshot=false;cached=false;
  assert(!bringUpTunnelOrRefresh(1,30000) && waits.size()==1 && waits[0]==30000 && !refreshes);
