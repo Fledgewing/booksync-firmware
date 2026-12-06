@@ -57,6 +57,17 @@ LITERALS.update({"Entering deep sleep", "AfterUSBPower route: returning to sleep
 def sanitize(line, redactor):
     stamp = re.match(r"^\[(\d+)\]", line)
     prefix = "[" + stamp[1] + "] " if stamp else ""
+    rx_error = re.fullmatch(
+        r"(?:\[\d+\] )?E tailnet: (invalid Wi-Fi software packet length|Wi-Fi software packet allocation refused|Wi-Fi software packet copy refused)\s*",
+        line,
+    )
+    if rx_error:
+        return prefix + "[ERR] [WIFI-RX] " + rx_error[1]
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[ERR\] \[WIFI-RX\] (invalid Wi-Fi software packet length|Wi-Fi software packet allocation refused|Wi-Fi software packet copy refused)",
+        line.strip(),
+    ):
+        return line.strip()
     # telemetry sanitizes the already sanitized console a second time.
     if re.fullmatch(
         r"(?:\[\d+\] )?\[IMPORT\] (?:(?:BookOrbit|native sync|catalog|Wi-Fi) (?:absent|source unresolved|restored|imported|already imported|server required|unresolved format or credential|snapshot conflict|storage or memory unavailable|unavailable)|service (?:selected|local mode retained)|activation (?:restored|unavailable|storage or memory unavailable))",

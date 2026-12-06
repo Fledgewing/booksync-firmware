@@ -190,12 +190,25 @@ class AdapterTests(unittest.TestCase):
         line = "[TAILNET-RATE] " + " ".join(str(n) for n in range(11))
         self.assertEqual(line, m.sanitize(line, parser))
         self.assertNotIn("private-name", m.sanitize(line + " private-name", parser))
+
         for code in range(11, 24):
             line = "[TAILNET-EVENT] " + str(code) + " 123"
             self.assertEqual(line, m.sanitize(line, parser))
         line = "[TAILNET-FAULT] 2 64 123"
         self.assertEqual(line, m.sanitize(line, parser))
         self.assertNotIn("private-name", m.sanitize(line + " private-name", parser))
+
+    def test_wifi_rx_errors_preserve_only_exact_fixed_reasons(self):
+        for reason in (
+            "invalid Wi-Fi software packet length",
+            "Wi-Fi software packet allocation refused",
+            "Wi-Fi software packet copy refused",
+        ):
+            raw = "[123] E tailnet: " + reason
+            safe = "[123] [ERR] [WIFI-RX] " + reason
+            self.assertEqual(safe, m.sanitize(raw, parser))
+            self.assertEqual(safe, m.sanitize(safe, parser))
+            self.assertNotIn("private-name", m.sanitize(raw + " private-name", parser))
 
     def test_private_prose_is_dropped(self):
         for value in (

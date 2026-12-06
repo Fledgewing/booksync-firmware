@@ -1,17 +1,37 @@
 # 0.12 r6 emulator fix round
 
-Current qualification fails the required signed-in Pro gate: an uninterrupted
-upgrade attempt stopped on an incomplete HTTP 200 body at inventory 3,600. The
-idle-sleep and local-copy progress fixes are built and the optional X3 worker
-now reaches Complete, but that profile still fails memory/display restoration.
-The
-later investigation identified the 0.11 isolation controller as the source of
+The previous candidate failed the required signed-in Pro gate on an incomplete
+HTTP body. A receive-buffer ownership fix is now built and under fresh gate
+testing; no final bin is qualified yet. The idle-sleep and local-copy progress
+fixes are built and the optional X3 worker reaches Complete, but that profile
+still fails memory/display restoration.
+The investigation identified the 0.11 isolation controller as the source of
 OS pauses and confirmed another active copy had the same WireGuard identity.
 The forced-resumption guards described in the historical sections below have
 been removed. Those overlapping network runs are not valid firmware
 qualification; their failed results and attribution receipts remain retained.
 
-## Current required Pro candidate
+## Receive-ownership candidate under test
+
+Firmware source `84936a4a91e093933b1878b5289cc5a77cf81053` is pushed.
+The immutable Pro binary SHA-256 is
+`d084c68463be5881387d27e173993dfc3a125f5510d46da6812fe98eda48cebb`;
+default is
+`17e08f0c833e233c497c36c74b31fbdc1ceb7633dbbaa332f20072f66642560e`.
+Both PlatformIO builds pass (81.619 / 94.630 seconds), and six related host
+checks plus 24 adapter / three isolation-observer tests pass.
+
+The first complete invocation at `20261205-230927-68856/x4pro/` was
+intentionally interrupted by this agent while connected stress was starting,
+so the final invocation can include exact fixed RX error projections. Its
+partial results remain evidence, not complete qualification. The tour is
+visually reviewed; its two guest HTTP responses are 200. A separate fresh
+upgrade diagnostic at `20261205-230806-67308/x4pro/` has passed both previous
+inventory cutoff points, with 37,336 B minimum / 32,024 B largest sampled
+block so far. These are intermediate observations, not a terminal PASS.
+Neither final output directory has been populated.
+
+## Previous required Pro candidate (failed)
 
 Firmware source `5648dc948671d34bf178f03a69d9eb92781dec20`, immutable Pro
 SHA-256 `b0a1fb2c50065b400689d7f51c3d52b4342094446ce54839303d2e23fc44d608`.
@@ -37,7 +57,7 @@ interrupted attempt is archived when its controller releases it. The adapter
 does not resume an externally paused process or treat partial imports, heap
 samples, or inventory completion as a private-scenario PASS.
 
-| Profile / scenario | Current result | Internal minimum B | Largest sampled B | Host seconds |
+| Profile / scenario | Previous candidate result | Internal minimum B | Largest sampled B | Host seconds |
 | --- | --- | ---: | ---: | ---: |
 | Pro six-screen tour | PASS, visually reviewed | 80,204 | 42,996 | 307.214 |
 | Pro no-Wi-Fi settings, 7 cycles | PASS | 133,212 | 90,100 | 533.908 |
@@ -54,7 +74,7 @@ Its complete synthetic evidence and terminal image are under
 `20261205-140437-23906/x3/full-refresh/`; it is unqualified and is not the
 required overnight profile. The detailed fix notes below retain earlier
 candidate failures and their status at the time; this table is the current
-candidate verdict.
+candidate verdict for the previous artifact.
 
 ## Uninterrupted retained-state failure after isolation cleared
 
@@ -1152,3 +1172,15 @@ ownership case exhausts all four driver buffers. Six related host tests pass.
 This establishes the ownership defect; a fresh required signed-in emulator
 gate is still needed to establish that it resolves the observed relay stall.
 No threshold, timeout, Wi-Fi feature or queue cap changes accompany this fix.
+
+The Pro link map confirms both integration edges: prebuilt wlanif_input
+references `__wrap_esp_pbuf_allocate`, and prebuilt pbuf allocation references
+`__wrap_mem_malloc`. Numeric/boolean proof is retained with the candidate as
+`RX-OWNERSHIP-LINK.json`; no live packet payload or endpoint was inspected.
+
+Hardware verification after the emulator gate: on X4 Pro, install the app-only
+update over signed-in build 1025, confirm retained connectivity, then run Library
+Full refresh to completion with the internal heap floors unchanged. Verify Home
+returns after completion and that Settings still opens and closes after a failed
+sign-in against an owned test server. Agent verification uses emulator copies
+only; no physical device or serial port is used.
