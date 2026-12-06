@@ -1,6 +1,7 @@
 # 0.12 r6 emulator fix round
 
-Current qualification remains pending the required signed-in Pro gate. The
+Current qualification fails the required signed-in Pro gate: an uninterrupted
+upgrade attempt stopped on an incomplete HTTP 200 body at inventory 3,600. The
 idle-sleep and local-copy progress fixes are built and the optional X3 worker
 now reaches Complete, but that profile still fails memory/display restoration.
 The
@@ -29,14 +30,21 @@ records login/Wi-Fi imports and successful old boot, zero job restarts,
 37,280 B internal minimum and 31,732 B largest sampled block over 794.250 host
 seconds (219.468 guest seconds). Those figures are inconclusive, not PASS.
 
+Subsequent retries have also been paused by positively identified external
+isolation controllers. Every completed interrupted attempt is retained under
+`inconclusive-upgrade-*/`, with its own old-build baseline; the current
+interrupted attempt is archived when its controller releases it. The adapter
+does not resume an externally paused process or treat partial imports, heap
+samples, or inventory completion as a private-scenario PASS.
+
 | Profile / scenario | Current result | Internal minimum B | Largest sampled B | Host seconds |
 | --- | --- | ---: | ---: | ---: |
 | Pro six-screen tour | PASS, visually reviewed | 80,204 | 42,996 | 307.214 |
 | Pro no-Wi-Fi settings, 7 cycles | PASS | 133,212 | 90,100 | 533.908 |
 | Pro connected settings, 7 cycles | PASS; 16 guest HTTP 200 responses | 65,284 | 31,732 | 767.475 |
 | Pro rejected-sign-in settings, 6 cycles | PASS; guest HTTP 401 recorded | 76,052 | 42,996 | 607.735 |
-| Pro 1025 upgrade and retained refresh | Pending | — | — | — |
-| Pro signed-in full refresh | Pending | — | — | — |
+| Pro 1025 upgrade and retained refresh | FAIL: incomplete HTTP 200 body | 34,872 | 26,612 | 437.038 |
+| Pro signed-in full refresh | Not run: preceding required scenario failed | — | — | — |
 | Optional X3 synthetic full refresh, 10,020 books | FAIL: heap floors and blank display after worker completion | 11,720 | 3,956 | 4,109.988 |
 | X4 Classic | Blocked: no compatible emulator machine | — | — | — |
 
@@ -47,6 +55,46 @@ Its complete synthetic evidence and terminal image are under
 required overnight profile. The detailed fix notes below retain earlier
 candidate failures and their status at the time; this table is the current
 candidate verdict.
+
+## Uninterrupted retained-state failure after isolation cleared
+
+The accepted 1025 baseline passed in 61.385 host seconds (158,948 B internal
+minimum, 118,772 B largest sampled block). The upgraded application imported
+login and Wi-Fi, brought WireGuard up and received repeated complete HTTP 200
+catalog pages without re-entry. It then received only 2,366 bytes of a later
+HTTP 200 body and timed out after the unchanged 45-second body-idle policy.
+The all command exited 1. There were zero job restarts, no panic and no recorded
+identity interruption in this attempt. No other emulator frontend was running
+when the failed command ended. This is retained as a genuine failed gate,
+not automatically retried or relabeled as identity interference.
+
+Evidence: `20261205-150107-99051/x4pro/upgrade/firmware.log`, `result.json`
+and `refresh-monitor.jsonl`. Private-state screenshots are disabled; the
+reviewed six-screen fixture remains in the sibling `screens/` directory.
+Sanitized excerpt:
+
+```text
+[136287] [HTTP] Framing status=200 bytes=2366 complete=0 aborted=0 callback=0 resource=0
+[136290] [ERR] [HTTP] Response incomplete; no body cursor published
+[136290] [ERR] [CATALOG] stopped=1 site=52
+[136361] [ADMISSION] worker joined: internal free=54248 largest=26612 psram free=5419032 stack never-used=520 bytes
+[136471] [SYNC] result=5 catalog=0
+```
+
+The relay's rate diagnostics ceased during the receive stall, but their source
+emits them only while traffic flows; this alone does not prove its task blocked.
+A numeric TCP-window/queue diagnostic is the next investigation step. No timeout,
+heap gate or genuine-error allowlist has been relaxed. Final binaries remain
+unpromoted.
+
+The diagnostic-only replay uses the same immutable Pro binary and capture root
+`20261205-195723-97775/x4pro/`. Its exact ELF matches the checked TCP structure
+layout. It reads only TCP state, window/queue counters and pointer-presence flags
+while briefly pausing its own guest; endpoint address fields and payloads are
+never requested. Early samples take about 0.3–0.4 host seconds. It has completed
+inventory and reached metadata 1,600/10,020 without reproducing the stall;
+34,900 B internal minimum remains above the floor. This is an investigation,
+not an accepted full all gate, and the failure cause remains unresolved.
 
 ## Superseded C7 candidate results
 
@@ -81,8 +129,8 @@ The current X3 default binary is
 `eaae160bb188cb175c9e7bc977010463f496754fc9e1e5c3ec0cce55574c66b3`;
 its failed result and byte deficits are detailed below.
 
-Inspection note: one runner source dump included fixed synthetic emulator
-network constants. It contained no real-account addresses or credentials.
+Inspection note: source searches included fixed synthetic emulator network
+constants. It contained no real-account addresses or credentials.
 Subsequent network setup inspection was restricted to redacted/numeric fields;
 no such constants are reproduced in this report.
 
