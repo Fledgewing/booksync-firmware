@@ -193,6 +193,8 @@ def _process_project_deps_with_tailnet(env):
                           "-Wl,--wrap=esp_mbedtls_mem_calloc",
                           # TailnetWifiMem.c: the WiFi init switches
                           "-Wl,--wrap=esp_wifi_init",
+                          # TailnetWifiRx.c: TCP queues must not retain scarce driver RX buffers.
+                          "-Wl,--wrap=esp_pbuf_allocate",
                           # TailnetStacks.c: MicroLink stops before WiFi goes off
                           "-Wl,--wrap=esp_wifi_stop",
                           # TailnetLwipLock.c: Arduino's hostByName clears the DNS cache

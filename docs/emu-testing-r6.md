@@ -1116,3 +1116,39 @@ remain retained. The fresh complete attempt is
 `screens/tour-home.png`; the upstream initial `screens/home.png` shows the
 upgrade notice. All six actual tour screenshots were visually inspected again
 and their exact filenames are recorded in `screens/visual-review.json`.
+
+## Receive-buffer ownership investigation
+
+The uninterrupted numeric TCP diagnostic at
+`20261205-195723-97775/x4pro/upgrade/` also failed, without an identity
+interruption: 37,500 B internal minimum, 28,660 B largest sampled block,
+469.143 host seconds / 156.259 guest seconds, zero job restarts. Inventory
+reached 5,200 before an incomplete response. The outer relay TCP connection
+retained out-of-order data and retransmitted four times, while the inner
+HTTP connection had an open receive window. All direct discovery trusts
+expired during the stall. This points below HTTP framing.
+
+The pinned IDF 5.5.5 headers permit four TCP out-of-order pbufs. Our radio
+configuration permits four dynamic RX buffers. Its zero-copy `wlanif_input`
+path transfers the driver buffer to a custom pbuf; `esp_pbuf_free` releases
+that buffer only when lwIP retires the pbuf. A full out-of-order queue can
+therefore consume the entire receive pool and prevent the missing segment
+from arriving. Sources: [wlanif_input](https://github.com/espressif/esp-idf/blob/v5.5.5/components/esp_netif/lwip/netif/wlanif.c)
+and [custom pbuf ownership](https://github.com/espressif/esp-idf/blob/v5.5.5/components/esp_netif/lwip/netif/esp_pbuf_ref.c).
+
+`TailnetWifiRx.c` applies the SDK's L2-to-L3 copy ownership boundary to the
+prebuilt library: each successful receive copies to a lwIP-owned PBUF_RAM
+and immediately releases the driver buffer. Pro's existing software-packet
+allocator places this CPU-only copy in PSRAM; C3 uses internal RAM. Neither
+DMA buffers nor task stacks move. The extra copy is bounded by the received
+frame, and independent packets need independent storage because TCP can
+retain them beyond the callback. On failure, the caller still owns and frees
+the driver buffer, exactly matching wlanif_input's NULL-return contract.
+
+`WifiRxOwnership` compiles the production wrapper and exercises a retained
+four-packet queue, a fifth receive, independent bytes after driver reuse,
+allocation failure, copy failure, and invalid lengths. Its negative original
+ownership case exhausts all four driver buffers. Six related host tests pass.
+This establishes the ownership defect; a fresh required signed-in emulator
+gate is still needed to establish that it resolves the observed relay stall.
+No threshold, timeout, Wi-Fi feature or queue cap changes accompany this fix.

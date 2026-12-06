@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Queued TCP packets release Wi-Fi receive buffers immediately, so a missing packet can still arrive during long Tailscale refreshes.
+
 - Emulator gates retain externally interrupted attempts and retry the affected scenario from fresh state, preserving valid independent results without retrying firmware failures.
 
 - Full refresh reports completed local-copy checks between catalog passes, so large libraries do not appear stalled at 83%.
