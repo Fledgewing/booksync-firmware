@@ -88,6 +88,25 @@ baseline. The adapter waits for release and never uses an interrupted baseline
 to launch the upgraded application. Both required private scenarios remain
 unqualified.
 
+The final uninterrupted attempt in `20261206-033309-49322/x4pro/` failed
+at the transition from completed metadata to reading-state acquisition. It
+recorded **35,796 / 31,732 B**, 3,322.842 host / 771.828 guest seconds, zero
+job restarts, successful sign-in/Wi-Fi imports, WireGuard-ready events and no
+external interruption. The last HTTP responses were complete 200s. The next
+CLI `wait` step failed at guest 771.828 seconds; `subprocessFailure.step=hmp`
+previously named the command's last requested step, not the failing step.
+There is no captured panic or terminal sync result. Original snapshot integrity
+passes. This invocation exits 1; required full-refresh was not run.
+
+This is an unresolved emulator-control/process failure, not a proven firmware
+cause. The adapter now retains the first observed QEMU process exit code and
+whether it preceded requested teardown, plus the launcher status at command
+failure. Only numeric status and a boolean are persisted. Two regressions prove
+unexpected exits are distinguished from requested teardown and cannot be
+rewritten by later cleanup. No firmware retry or acceptance relaxation was
+added. A new same-binary gate is required with this diagnostic instrumentation.
+No failure screenshot was retained for the private case.
+
 The optional current default diagnostic at
 `20261206-001020-44245/x3/` fails with the immutable default artifact above.
 It used the 1025 e2e baseline and 10,020 books. Its final internal minimum /

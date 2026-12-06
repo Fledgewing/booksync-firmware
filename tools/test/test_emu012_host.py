@@ -16,6 +16,46 @@ spec.loader.exec_module(host)
 
 
 class IsolationTests(unittest.TestCase):
+    def test_exit_before_teardown_is_retained_without_private_output(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            output, stop = root / "exit.json", root / "stop"
+            process = SimpleNamespace(poll=Mock(side_effect=[None, -15, -15]))
+            host.observe_exit(process, output, stop)
+            self.assertIsNone(process.poll())
+            self.assertFalse(output.exists())
+            self.assertEqual(process.poll(), -15)
+            stop.touch()
+            process.poll()
+            self.assertEqual(
+                json.loads(output.read_text()),
+                {
+                    "code": -15,
+                    "beforeStopRequest": True,
+                },
+            )
+
+    def test_requested_teardown_is_distinguished_from_unexpected_exit(self):
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            stop = root / "stop"
+            stop.touch()
+            process = SimpleNamespace(poll=lambda: -15)
+            host.observe_exit(process, root / "exit.json", stop)
+            process.poll()
+            self.assertEqual(
+                json.loads((root / "exit.json").read_text()),
+                {
+                    "code": -15,
+                    "beforeStopRequest": False,
+                },
+            )
+
     def test_waits_for_controller_without_resuming_it(self):
         with patch.object(host, "active_isolations", side_effect=[[(42, set())], []]), patch.object(host.time, "sleep") as sleep:
             host.Supervisor.__new__(host.Supervisor).wait_available()

@@ -10,6 +10,31 @@ import time
 from pathlib import Path
 
 
+def observe_exit(process, output, stop_request):
+    """Record the first observed exit, before teardown can obscure its cause."""
+    poll = process.poll
+    recorded = False
+
+    def observed():
+        nonlocal recorded
+        code = poll()
+        if code is not None and not recorded:
+            recorded = True
+            Path(output).write_text(
+                json.dumps(
+                    {
+                        "code": code,
+                        "beforeStopRequest": not Path(stop_request).exists(),
+                    }
+                )
+                + "\n"
+            )
+        return code
+
+    process.poll = observed
+    return process
+
+
 def processes():
     result = subprocess.run(
         ["ps", "-axo", "pid=,ppid=,pgid=,stat="],

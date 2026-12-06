@@ -345,6 +345,7 @@ class Session(r.Session):
 
     def stop(self):
         self.identity_stopping = True
+        (self.directory / "stop-request").touch()
         try:
             return super().stop()
         finally:
@@ -425,7 +426,9 @@ def audited_command(self, verb, *steps):
         return value
     except Exception:
         LAST_FAILURE.update(
-            tool="eink-qemu", step=steps[-1].split(":", 1)[0] if steps else verb
+            tool="eink-qemu",
+            step=steps[-1].split(":", 1)[0] if steps else verb,
+            launcherExitCode=(self.process.poll() if self.process else None),
         )
         raise
 
@@ -434,6 +437,19 @@ Session.command = audited_command
 r.Session = Session
 
 if Path(sys.argv[0]).name.startswith("qemu-system-"):
+    host_exit = r.module(ROOT / "tools/emu012_host.py", "emu012_exit_observer")
+    original_launch = r.subprocess.Popen
+
+    def observed_launch(command, *args, **kwargs):
+        process = original_launch(command, *args, **kwargs)
+        if Path(command[0]).name.startswith("qemu-system-"):
+            directory = Path(os.environ["BOOKSYNC_CONSOLE"]).parent
+            host_exit.observe_exit(
+                process, directory / "emulator-exit.json", directory / "stop-request"
+            )
+        return process
+
+    r.subprocess.Popen = observed_launch
     sys.exit(r.qemu_shim())
 
 LAST_FAILURE = {}
@@ -615,6 +631,10 @@ def drive(args, binary, scenario, steps, monitor=False):
             with r.contextlib.suppress(Exception):
                 status, frames = r.decoded_panics(args, state, Path(tmp))
             result["diagnostics"].update(decodeStatus=status, decodedFrames=frames)
+        exit_record = Path(tmp) / "emulator-exit.json"
+        if exit_record.exists():
+            # Numeric process status and teardown ordering only; no console text.
+            result["emulatorExit"] = json.loads(exit_record.read_text())
         (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
 
