@@ -21,7 +21,8 @@ default is
 Both PlatformIO builds pass (81.619 / 94.630 seconds), and six related host
 checks plus 32 adapter / three isolation-observer tests pass.
 
-The current complete invocation uses adapter `7801f647b` and capture root
+The first completed invocation with the new monitor uses adapter `7801f647b`
+and capture root
 `20261206-001020-44247/x4pro/`. Its tour passes (80,728 / 42,996 B,
 309.548 host seconds; two guest HTTP 200 responses), no-Wi-Fi settings passes
 seven cycles (133,236 / 90,100 B, 535.929 seconds), and connected settings
@@ -29,10 +30,35 @@ passes seven cycles (72,584 / 32,756 B, 722.015 seconds; 16 guest HTTP 200s).
 The six current screens are visually reviewed, with hashes in
 `screens/visual-review.json`. Rejected-sign-in stress also passes six cycles
 (76,248 / 42,996 B, 595.838 seconds), with one guest HTTP 401 and the expected
-terminal sign-in reason. Both private scenarios remain pending; the runner
-retains positive external isolation receipts and replays interrupted attempts
-from fresh state. A process-bound host idle-sleep assertion ends with this gate;
-no persistent power setting is changed.
+terminal sign-in reason. The uninterrupted upgrade then failed on a complete
+HTTP 503 response at
+inventory 4,600 (37,296 / 31,732 B; 341.747 host / 117.854 guest seconds,
+zero job restarts). Sign-in and Wi-Fi imports and the old-build boot passed.
+The full-refresh case was consequently not run. The signed-in snapshot
+integrity check passed. This invocation exits 1 and remains failed. No terminal
+screenshot was retained for this server-error case; its evidence is the
+sanitized log and structural response receipt.
+
+Sanitized evidence in `upgrade/firmware.log`:
+
+```text
+[112151] [HTTP] Framing status=200 bytes=187831 complete=1 aborted=0 callback=0 resource=0
+[114413] [HTTP] Framing status=503 bytes=20 complete=1 aborted=0 callback=0 resource=0
+[114416] [ERR] [CATALOG] stopped=1 site=52
+[114487] [ADMISSION] worker joined: internal free=63940 largest=31732 psram free=5425892 stack never-used=520 bytes
+[114727] [SYNC] result=6 catalog=0
+```
+
+`server-response-structure.json` classifies the 20-byte body as a known generic
+reverse-proxy response indicating no available backend; body content and private
+values are excluded. This is a complete server response, unlike the previous
+candidate's incomplete-body stall. A later credential-free, read-only health
+probe returned HTTP 200 (`server-health-probe.json`). No firmware retry was
+added to hide the 503. A fresh same-binary complete invocation is running at
+`20261206-033309-49322/x4pro/`; it must pass independently. Earlier failures and
+positive external interruption receipts remain retained. A process-bound host
+idle-sleep assertion ends with the new invocation; no persistent power setting
+is changed.
 
 The optional current default diagnostic at
 `20261206-001020-44245/x3/` fails with the immutable default artifact above.
@@ -1181,6 +1207,12 @@ that buffer only when lwIP retires the pbuf. A full out-of-order queue can
 therefore consume the entire receive pool and prevent the missing segment
 from arriving. Sources: [wlanif_input](https://github.com/espressif/esp-idf/blob/v5.5.5/components/esp_netif/lwip/netif/wlanif.c)
 and [custom pbuf ownership](https://github.com/espressif/esp-idf/blob/v5.5.5/components/esp_netif/lwip/netif/esp_pbuf_ref.c).
+The IDF tag pins esp-lwIP `fd432e4ee2cfb7f7f1c7eb7227e0173412e7b84e`;
+[its segment-copy implementation](https://github.com/espressif/esp-lwip/blob/fd432e4ee2cfb7f7f1c7eb7227e0173412e7b84e/src/core/tcp.c#L1676)
+retains the pbuf reference, and TCP out-of-order insertion calls that function.
+It does not detach the driver's payload into independent storage. The source
+revision and boolean integration checks are retained as `RX-QUEUE-REFERENCE.json`
+with the immutable work candidate.
 
 `TailnetWifiRx.c` applies the SDK's L2-to-L3 copy ownership boundary to the
 prebuilt library: each successful receive copies to a lwIP-owned PBUF_RAM
