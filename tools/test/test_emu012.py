@@ -72,9 +72,11 @@ class AdapterTests(unittest.TestCase):
                     frames[self.position][-1] if self.position >= 0 else ""
                 )
 
-        with tempfile.TemporaryDirectory() as temporary:
-            with patch.object(m, "progress_address", return_value=0x1000):
-                return m.refresh_monitor(Session(), Path("unused.bin"), Path(temporary))
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.object(m, "progress_address", return_value=0x1000),
+        ):
+            return m.refresh_monitor(Session(), Path("unused.bin"), Path(temporary))
 
     def test_main_loop_completion_survives_cleared_terminal_view(self):
         result = self.monitor_samples(
