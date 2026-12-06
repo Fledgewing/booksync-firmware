@@ -19,14 +19,30 @@ The immutable Pro binary SHA-256 is
 default is
 `17e08f0c833e233c497c36c74b31fbdc1ceb7633dbbaa332f20072f66642560e`.
 Both PlatformIO builds pass (81.619 / 94.630 seconds), and six related host
-checks plus 24 adapter / three isolation-observer tests pass.
+checks plus 32 adapter / three isolation-observer tests pass.
 
-The current complete invocation uses adapter `fe33fe5ec` and capture root
-`20261205-232802-83616/x4pro/`. Its tour passes (80,728 / 42,996 B,
-295.473 host seconds; two guest HTTP 200 responses), and no-Wi-Fi settings
-passes seven cycles (133,236 / 90,100 B, 528.348 seconds). The six current
-screens are visually reviewed, with hashes in `screens/visual-review.json`.
-Connected and rejected-sign-in stress and both private scenarios remain pending.
+The current complete invocation uses adapter `7801f647b` and capture root
+`20261206-001020-44247/x4pro/`. Its tour passes (80,728 / 42,996 B,
+309.548 host seconds; two guest HTTP 200 responses), no-Wi-Fi settings passes
+seven cycles (133,236 / 90,100 B, 535.929 seconds), and connected settings
+passes seven cycles (72,584 / 32,756 B, 722.015 seconds; 16 guest HTTP 200s).
+The six current screens are visually reviewed, with hashes in
+`screens/visual-review.json`. Rejected-sign-in stress also passes six cycles
+(76,248 / 42,996 B, 595.838 seconds), with one guest HTTP 401 and the expected
+terminal sign-in reason. Both private scenarios remain pending; the runner
+retains positive external isolation receipts and replays interrupted attempts
+from fresh state. A process-bound host idle-sleep assertion ends with this gate;
+no persistent power setting is changed.
+
+The optional current default diagnostic at
+`20261206-001020-44245/x3/` fails with the immutable default artifact above.
+It used the 1025 e2e baseline and 10,020 books. Its final internal minimum /
+largest sampled block were **11,708 / 6,644 B**, over 4,271.122 host seconds /
+2,138.870 guest seconds, with zero job restarts and 459/459 guest HTTP 200s.
+The minimum is 21,060 B short of the gate and the block floor is 9,740 B short.
+The worker reached Complete/100%, but main-loop settlement never occurred:
+framebuffer restoration remained leased and the terminal image is blank.
+No feature or threshold was disabled to hide this failure.
 
 The first complete invocation at `20261205-230927-68856/x4pro/` was
 intentionally interrupted by this agent while connected stress was starting,
@@ -1224,3 +1240,35 @@ gate and both heap floors are unchanged. The prior required invocation at
 `20261205-232802-83616/x4pro/` passed all four independent scenarios before this
 agent interrupted it while waiting for the shared identity. Its private cases
 had not started. A fresh complete invocation is required with this monitor fix.
+
+## Current X3 failure: memory floors and framebuffer restoration
+
+The 1025 synthetic baseline passed (128,024 / 114,676 B, 47.418 host seconds).
+The upgraded default build reached all three 10,020-book catalog passes and
+worker completion, without a publication-candidate-open failure, credential
+error or restart. The minimum dropped during local-copy checks. At worker join:
+
+```text
+[2072820] [ADMISSION] worker joined: internal free=97776 largest=42996 psram free=0 stack never-used=1808 bytes
+[ERR] Framebuffer restore deferred; display remains leased
+```
+
+The latter fixed error appeared 17,990 times while the monitor waited for
+main-loop settlement. A 52,272-byte framebuffer needs at least 9,276 additional
+contiguous bytes beyond the observed 42,996-byte block, before allocator
+overhead, despite 97,776 bytes free in aggregate. The monitor rejected the raw
+Complete/100% counter because there was no main-loop publication result.
+The case fails both unchanged heap floors and end-to-end completion.
+
+Evidence: `20261206-001020-44245/x3/full-refresh/{result.json,firmware.log,
+refresh-monitor.jsonl,synthetic-terminal.png}`. The terminal image was directly
+reviewed and is blank. This is optional under the user's retained-state fallback;
+the current default binary remains unqualified, with no real X3 Tailnet pairing
+proved. The Pro required gate is independent of this failed diagnostic.
+
+The updated terminal monitor also passes a replay of the actual recorded Pro
+large-library trace: 476 previously seqlock-validated samples, job start at
+9.385 guest seconds and main-loop success at 2,398.829 seconds. The real last
+sample is Idle, not a fabricated Complete. This is a host regression over
+recorded emulator evidence, **not** a fresh required-gate pass. Its receipt is
+`20261205-204419-42718/x4pro/synthetic-full-refresh/observer-replay/result.json`.
