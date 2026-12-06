@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Emulator refresh checks retain the main-loop completion result when the progress screen clears between samples or the next scheduled sync starts.
+
 - Queued TCP packets release Wi-Fi receive buffers immediately, so a missing packet can still arrive during long Tailscale refreshes.
 
 - Emulator gates retain externally interrupted attempts and retry the affected scenario from fresh state, preserving valid independent results without retrying firmware failures.

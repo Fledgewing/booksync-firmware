@@ -27,6 +27,9 @@ class AdapterTests(unittest.TestCase):
             args = SimpleNamespace(timeout=14400)
             calls = 0
 
+            def log(self):
+                return ""
+
             def command(self, *args):
                 guest = 0 if self.calls == 0 else 61000
                 self.calls += 1
@@ -42,6 +45,148 @@ class AdapterTests(unittest.TestCase):
             self.assertFalse(result["complete"])
             self.assertEqual(result["reason"], "progress-stalled")
             self.assertEqual(session.calls, 2)
+
+    def monitor_samples(self, frames, anchored=True):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        class Session:
+            args = SimpleNamespace(timeout=14400)
+            position = -1
+
+            def command(self, *args):
+                self.position += 1
+                guest, phase, done, percent, running, _log = frames[self.position]
+                return "\n".join(
+                    json.dumps({"step": "hmp", "guest_ms": guest, "output": value})
+                    for value in (
+                        f"0x1000: 2 {phase} {done} 10020 0 {percent} {running}",
+                        "0x1000: 2",
+                    )
+                )
+
+            def log(self):
+                entry = "[2000] [ADMISSION] sync selected: internal free=60000 largest=30000 psram free=7000000 stack never-used=1000 bytes\n"
+                return (entry if anchored else "") + (
+                    frames[self.position][-1] if self.position >= 0 else ""
+                )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch.object(m, "progress_address", return_value=0x1000):
+                return m.refresh_monitor(Session(), Path("unused.bin"), Path(temporary))
+
+    def test_main_loop_completion_survives_cleared_terminal_view(self):
+        result = self.monitor_samples(
+            [
+                (5000, 5, 49980, 97, 1, ""),
+                (10000, 0, 0, 0, 0, "[8000] [SYNC] result=0 catalog=1"),
+            ]
+        )
+        self.assertTrue(result["complete"])
+        self.assertTrue(result["terminal"]["progressCleared"])
+        self.assertEqual(
+            result["samples"][-1]["phase"], 0
+        )  # Do not fabricate Complete.
+
+    def test_worker_complete_waits_for_main_loop_adoption(self):
+        result = self.monitor_samples(
+            [
+                (5000, 5, 49980, 97, 1, ""),
+                (10000, 6, 10020, 100, 0, ""),
+                (15000, 0, 0, 0, 0, "[12000] [SYNC] result=0 catalog=1"),
+            ]
+        )
+        self.assertTrue(result["complete"])
+        self.assertEqual(len(result["samples"]), 3)
+
+    def test_stale_success_cannot_qualify_unsettled_worker(self):
+        old = "[1000] [SYNC] result=0 catalog=1"
+        result = self.monitor_samples(
+            [
+                (5000, 5, 49980, 97, 1, old),
+                (10000, 6, 10020, 100, 0, old),
+                (71000, 6, 10020, 100, 0, old),
+            ]
+        )
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["reason"], "progress-stalled")
+
+    def test_latest_main_loop_failure_or_missing_catalog_rejects_success(self):
+        for terminal in (
+            "[8000] [SYNC] result=5 catalog=0",
+            "[8000] [SYNC] result=0 catalog=0",
+        ):
+            with self.subTest(terminal=terminal):
+                result = self.monitor_samples(
+                    [
+                        (5000, 5, 49980, 97, 1, "[1000] [SYNC] result=0 catalog=1"),
+                        (
+                            10000,
+                            0,
+                            0,
+                            0,
+                            0,
+                            "[1000] [SYNC] result=0 catalog=1\n" + terminal,
+                        ),
+                    ]
+                )
+                self.assertFalse(result["complete"])
+                self.assertEqual(result["reason"], "refresh-terminal-failed")
+
+    def test_target_completion_survives_next_periodic_job_start(self):
+        result = self.monitor_samples(
+            [
+                (5000, 5, 49980, 97, 1, ""),
+                (
+                    10000,
+                    2,
+                    200,
+                    0,
+                    1,
+                    "[8000] [SYNC] result=0 catalog=1\n[9000] [ADMISSION] sync selected: internal free=60000",
+                ),
+            ]
+        )
+        self.assertTrue(result["complete"])
+        self.assertTrue(result["terminal"]["sampleRunning"])
+        self.assertEqual(result["terminal"]["jobStartedGuestSeconds"], 2)
+
+    def test_later_success_cannot_hide_target_failure(self):
+        result = self.monitor_samples(
+            [
+                (5000, 5, 49980, 97, 1, ""),
+                (
+                    15000,
+                    0,
+                    0,
+                    0,
+                    0,
+                    "[8000] [SYNC] result=5 catalog=0\n[9000] [ADMISSION] sync selected: internal free=60000\n[12000] [SYNC] result=0 catalog=1",
+                ),
+            ]
+        )
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["terminal"]["result"], 5)
+
+    def test_unanchored_success_cannot_qualify_a_refresh(self):
+        result = self.monitor_samples(
+            [
+                (5000, 0, 0, 0, 0, "[3000] [SYNC] result=0 catalog=1"),
+                (66000, 0, 0, 0, 0, "[3000] [SYNC] result=0 catalog=1"),
+            ],
+            anchored=False,
+        )
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["reason"], "progress-stalled")
+
+    def test_fast_boot_completion_has_no_required_active_sample(self):
+        result = self.monitor_samples(
+            [
+                (5000, 0, 0, 0, 0, "[3000] [SYNC] result=0 catalog=1"),
+            ]
+        )
+        self.assertTrue(result["complete"])
 
     def test_interrupted_old_boot_retries_fresh_before_updated_app(self):
         import json

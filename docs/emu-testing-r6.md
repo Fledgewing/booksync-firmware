@@ -21,15 +21,25 @@ default is
 Both PlatformIO builds pass (81.619 / 94.630 seconds), and six related host
 checks plus 24 adapter / three isolation-observer tests pass.
 
+The current complete invocation uses adapter `fe33fe5ec` and capture root
+`20261205-232802-83616/x4pro/`. Its tour passes (80,728 / 42,996 B,
+295.473 host seconds; two guest HTTP 200 responses), and no-Wi-Fi settings
+passes seven cycles (133,236 / 90,100 B, 528.348 seconds). The six current
+screens are visually reviewed, with hashes in `screens/visual-review.json`.
+Connected and rejected-sign-in stress and both private scenarios remain pending.
+
 The first complete invocation at `20261205-230927-68856/x4pro/` was
 intentionally interrupted by this agent while connected stress was starting,
 so the final invocation can include exact fixed RX error projections. Its
-partial results remain evidence, not complete qualification. The tour is
-visually reviewed; its two guest HTTP responses are 200. A separate fresh
-upgrade diagnostic at `20261205-230806-67308/x4pro/` has passed both previous
-inventory cutoff points, with 37,336 B minimum / 32,024 B largest sampled
-block so far. These are intermediate observations, not a terminal PASS.
-Neither final output directory has been populated.
+partial results remain evidence, not complete qualification.
+
+A separate fresh upgrade diagnostic at `20261205-230806-67308/x4pro/`
+passed both previous inventory cutoff points, completed inventory and reached
+at least 1,500 metadata records. Its observed minimum / largest sampled block
+were 37,336 / 32,024 B. This agent stopped it to release the shared identity for
+the complete required gate. Its `agent-interruption.json` marks it inconclusive;
+these intermediate observations are not a terminal PASS. Neither final output
+directory has been populated.
 
 ## Previous required Pro candidate (failed)
 
@@ -1184,3 +1194,33 @@ Full refresh to completion with the internal heap floors unchanged. Verify Home
 returns after completion and that Settings still opens and closes after a failed
 sign-in against an owned test server. Agent verification uses emulator copies
 only; no physical device or serial port is used.
+
+## Terminal observation race after the large synthetic refresh
+
+The Pro synthetic run under `20261205-204419-42718/x4pro/` reached main-loop
+`result=0 catalog=1` at guest 2,398.829 seconds, with 65,280 B internal minimum,
+32,024 B largest sampled block, and zero job restarts through that result.
+Its next sampled progress view was cleared to Idle. The old monitor missed the
+transient Complete/100% view, so it did not return. Because this emulated job
+exceeded the existing 900-second periodic interval, a subsequent scheduled
+refresh then started. This was scheduled work, not a reset or a retry of failure.
+The original diagnostic was stopped after retaining the first result, numeric
+heap observations, ingress-filtered log and a screenshot of the later periodic
+work. It remains **unqualified**, with `terminal-observer-finding.json`; it has
+not been relabeled as a successful required gate.
+
+The adapter now anchors the target to its existing `sync selected` marker and
+consumes its first main-loop settlement result. `LibrarySync.cpp:237–251`
+publishes Complete/100%, finishes resource adoption, and then emits that result.
+A raw worker Complete without settlement remains insufficient (including the
+X3 display-restoration failure). The monitor preserves the real cleared or
+subsequent-job samples rather than manufacturing a Complete sample. Earlier
+successes are ignored; later successes cannot mask the target's failure.
+
+Thirty-two adapter regressions pass, including cleared progress, delayed
+adoption, stale/unanchored success, missing catalog publication, a subsequent
+periodic job, and failure followed by later success. The guest 60-second stall
+gate and both heap floors are unchanged. The prior required invocation at
+`20261205-232802-83616/x4pro/` passed all four independent scenarios before this
+agent interrupted it while waiting for the shared identity. Its private cases
+had not started. A fresh complete invocation is required with this monitor fix.

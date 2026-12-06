@@ -134,8 +134,14 @@ The refresh adapter reads seven bounded atomic scalar fields from the exact
 phase/percent/running ranges and reads the sequence again afterward. Both
 sequence values must match and be even; torn samples are discarded. The verified
 numeric samples are retained per scenario.
-This is an emulator observation, not a firmware hook. Zero errors and 100%
-without the Complete phase cannot pass. The upstream parser aggregates firmware
+This is an emulator observation, not a firmware hook. Completion requires the
+job-anchored main-loop `result=0 catalog=1` marker, emitted after Complete/100%
+and resource/display adoption (`LibrarySync.cpp:237–251`). A worker-only Complete
+cannot pass. The progress view can clear between samples, or a subsequent
+15-minute scheduled job can start after a long emulated refresh; the monitor
+retains actual samples and consumes the target job's first settlement result.
+An earlier success, an unanchored marker, or a later success following target
+failure cannot qualify the refresh. The upstream parser aggregates firmware
 `[MEM]` watermarks and independent INTERNAL heap walks, excluding PSRAM.
 
 ## Upgrade path and device coverage
@@ -193,7 +199,9 @@ must continue to avoid physical devices and serial ports.
 3. Injectable stress scripts and cycle/precondition assertions; the existing
    stress path is hardcoded to 0.11's Auth screen and five intentional resets.
 4. A versioned progress observation interface. 0.12 exposes no ordinary percent
-   logs; this adapter uses the matching ELF's numeric seqlock observation.
+   logs; this adapter uses the matching ELF's numeric seqlock observation plus a
+   job-anchored durable main-loop settlement marker. Transient UI state is not
+   a reliable terminal-event interface.
 5. Generic boot success evidence from verified screens, without weakening
    panic/reset/error/heap gates or accepting a delivered step as success.
 6. Explicit partition/OTA mode receipts and a baseline registry per device.

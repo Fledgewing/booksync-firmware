@@ -878,6 +878,13 @@ def refresh_monitor(session, binary, output=None):
     samples = []
     last = None
     high = -1
+    # This dedicated session runs one initial refresh. Anchor it before polling;
+    # a slow emulated refresh can finish after the periodic interval has elapsed,
+    # allowing the next job to start before the next progress sample.
+    starts = re.findall(
+        r"^\[(\d+)\] \[ADMISSION\] sync selected:", session.log(), re.MULTILINE
+    )
+    job_started_ms = int(starts[-1]) if starts else None
     while time.monotonic() < end:
         response = session.command(
             "do",
@@ -919,8 +926,39 @@ def refresh_monitor(session, binary, output=None):
             )
         ):
             last, high = guest, max(high, percent)
-        if phase == 6 and not running and percent == 100:
-            return {"complete": True, "reason": "ok", "samples": samples}
+        # Main-loop settlement follows publication and resource/display adoption.
+        # Its durable marker cannot be lost when the progress view is cleared.
+        log = session.log()
+        if job_started_ms is None:
+            starts = re.findall(
+                r"^\[(\d+)\] \[ADMISSION\] sync selected:", log, re.MULTILINE
+            )
+            if starts:
+                job_started_ms = int(starts[0])
+        terminals = re.finditer(
+            r"^\[(\d+)\] \[SYNC\] result=(\d+) catalog=(\d+)\s*$", log, re.MULTILINE
+        )
+        for terminal in terminals:
+            stamp, result, catalog = (int(value) for value in terminal.groups())
+            if job_started_ms is None or stamp < job_started_ms:
+                continue
+            # Consume the target's first result: a later periodic success must
+            # never hide a failed first attempt. Keep the actual sampled view.
+            complete = result == 0 and catalog == 1
+            return {
+                "complete": complete,
+                "reason": "ok" if complete else "refresh-terminal-failed",
+                "samples": samples,
+                "terminal": {
+                    "source": "main-loop",
+                    "jobStartedGuestSeconds": job_started_ms / 1000,
+                    "guestSeconds": stamp / 1000,
+                    "result": result,
+                    "catalog": catalog,
+                    "progressCleared": phase == 0,
+                    "sampleRunning": bool(running),
+                },
+            }
         if phase in (7, 8, 9) and not running:
             return {
                 "complete": False,
