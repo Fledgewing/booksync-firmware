@@ -60,6 +60,27 @@ positive external interruption receipts remain retained. A process-bound host
 idle-sleep assertion ends with the new invocation; no persistent power setting
 is changed.
 
+The independent 10,020-book Pro synthetic diagnostic at
+`20261206-022441-9820/x4pro/synthetic-full-refresh/` passes on the exact Pro
+binary above: **72,536 / 31,732 B**, 11,489.312 host / 2,397.039 guest seconds,
+459/459 guest HTTP 200 responses and zero restarts. Its first target job settled
+in the main loop at guest 2,392.013 seconds with `result=0 catalog=1`; the last
+sample is genuinely Idle, rather than a fabricated Complete sample. The
+terminal screenshot and hashed visual-review receipt show the still-foreground
+upgrade notice, with no blank display or heading/body overlap. This diagnostic
+uses an owned e2e identity without Tailscale and does not replace either required
+real signed-in scenario. Its diagnostic driver deliberately exits 1 regardless
+of the scenario outcome, so its actual `result.json` is the evidence of PASS.
+
+In the fresh required invocation at `20261206-033309-49322/x4pro/`, the tour and
+all 20 settings cycles pass. The tour is visually reviewed (80,728 / 42,996 B;
+306.901 host seconds); no-Wi-Fi stress passes seven cycles (133,236 / 90,100 B;
+529.863 seconds); connected stress passes seven (72,564 / 31,732 B; 730.312
+seconds; 17 guest HTTP 200s); rejected-sign-in stress passes six (76,268 /
+42,996 B; 600.787 seconds; one actual guest HTTP 401). After waiting for a live
+conflicting identity lease, the 1025 Pro baseline boot passes (158,948 /
+118,772 B; 65.609 seconds). The required upgraded refresh is now running.
+
 The optional current default diagnostic at
 `20261206-001020-44245/x3/` fails with the immutable default artifact above.
 It used the 1025 e2e baseline and 10,020 books. Its final internal minimum /
