@@ -16,6 +16,40 @@ spec.loader.exec_module(host)
 
 
 class IsolationTests(unittest.TestCase):
+    def test_control_failure_projection_drops_private_error_text(self):
+        rows = [{"error": "the guest clock did not advance 5000 ms within 55 s"},
+                {"error": "the guest crashed: PRIVATE"}, {"error": "PRIVATE"}]
+        projected = host.control_failures(rows)
+        self.assertEqual(projected[0], {"kind": "guest-clock-host-timeout",
+                                       "guestMilliseconds": 5000.0, "hostSeconds": 55})
+        self.assertNotIn("PRIVATE", json.dumps(projected))
+        self.assertEqual(projected[-1], {"kind": "unclassified"})
+
+    def test_control_probe_keeps_only_executable_pcs(self):
+        class Monitor:
+            cpu = 0
+
+            def call(self, command, **arguments):
+                if command == "query-status":
+                    return {"running": True, "private": "PRIVATE"}
+                if command == "qom-get":
+                    return 123000000 if arguments["property"] == "ns" else False
+                text = arguments["command-line"]
+                if text.startswith("cpu "):
+                    self.cpu = int(text[-1])
+                    return ""
+                return "PC=42000100 A0=PRIVATE" if self.cpu == 0 else "PC=12345678 A0=PRIVATE"
+
+        with tempfile.TemporaryDirectory() as temporary:
+            monitor = Monitor()
+            host.write_control_probe(monitor, temporary)
+            encoded = (Path(temporary) / "control-probe.json").read_text()
+            self.assertNotIn("PRIVATE", encoded)
+            self.assertEqual(json.loads(encoded), {"running": True,
+                             "guestNanoseconds": 123000000, "deepSleep": False,
+                             "codePCs": [0x42000100, None]})
+            self.assertEqual(monitor.cpu, 0)
+
     def test_exit_before_teardown_is_retained_without_private_output(self):
         from types import SimpleNamespace
         from unittest.mock import Mock

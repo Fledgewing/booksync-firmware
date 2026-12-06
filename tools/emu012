@@ -25,6 +25,7 @@ loader = importlib.machinery.SourceFileLoader("orbify_emu012", str(RUNNER))
 spec = importlib.util.spec_from_loader(loader.name, loader)
 r = importlib.util.module_from_spec(spec)
 loader.exec_module(r)
+host_diag = r.module(ROOT / "tools/emu012_host.py", "emu012_control_diagnostics")
 original_sanitize = r.sanitize_console
 ERROR_TEMPLATES = []
 for source in list((ROOT / "src").rglob("*")) + list((ROOT / "lib").rglob("*")):
@@ -328,6 +329,12 @@ original_reboot_check = r.rom_reboot_hang
 
 
 def checked_reboot(state, monitor):
+    if "BOOKSYNC_CONSOLE" in os.environ:
+        directory = Path(os.environ["BOOKSYNC_CONSOLE"]).parent
+        if (directory / "probe-request").exists() and not (
+            directory / "control-probe.json"
+        ).exists():
+            host_diag.write_control_probe(monitor, directory)
     is_pro = any(arg == "x4pro" or arg.startswith("x4pro,") for arg in sys.argv)
     cold_boot_wake(state, monitor, is_pro)
     return original_reboot_check(state, monitor)
@@ -430,6 +437,14 @@ def audited_command(self, verb, *steps):
             step=steps[-1].split(":", 1)[0] if steps else verb,
             launcherExitCode=(self.process.poll() if self.process else None),
         )
+        if not (SUPERVISOR and SUPERVISOR.records_since(self.identity_started)):
+            (self.directory / "probe-request").touch()
+            deadline = time.monotonic() + 25
+            while (
+                not (self.directory / "control-probe.json").exists()
+                and time.monotonic() < deadline
+            ):
+                time.sleep(0.05)
         raise
 
 
@@ -437,14 +452,13 @@ Session.command = audited_command
 r.Session = Session
 
 if Path(sys.argv[0]).name.startswith("qemu-system-"):
-    host_exit = r.module(ROOT / "tools/emu012_host.py", "emu012_exit_observer")
     original_launch = r.subprocess.Popen
 
     def observed_launch(command, *args, **kwargs):
         process = original_launch(command, *args, **kwargs)
         if Path(command[0]).name.startswith("qemu-system-"):
             directory = Path(os.environ["BOOKSYNC_CONSOLE"]).parent
-            host_exit.observe_exit(
+            host_diag.observe_exit(
                 process, directory / "emulator-exit.json", directory / "stop-request"
             )
         return process
@@ -596,6 +610,7 @@ def drive(args, binary, scenario, steps, monitor=False):
         timeline = session.out / "run.jsonl"
         if timeline.exists():
             rows = [json.loads(x) for x in timeline.read_text().splitlines()]
+            result["controlFailures"] = host_diag.control_failures(rows)
             result["elapsedGuestSeconds"] = elapsed_guest(rows)
             # Only numeric monitor output and fixed step names are retained.
             (output / "timeline.json").write_text(
@@ -635,6 +650,9 @@ def drive(args, binary, scenario, steps, monitor=False):
         if exit_record.exists():
             # Numeric process status and teardown ordering only; no console text.
             result["emulatorExit"] = json.loads(exit_record.read_text())
+        probe = Path(tmp) / "control-probe.json"
+        if probe.exists():
+            result["controlProbe"] = json.loads(probe.read_text())
         (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
 

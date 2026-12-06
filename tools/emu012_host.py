@@ -35,6 +35,65 @@ def observe_exit(process, output, stop_request):
     return process
 
 
+def control_failures(rows):
+    """Project CLI failures without retaining its error text or log tail."""
+    failures = []
+    for row in rows:
+        message = row.get("error")
+        if not isinstance(message, str):
+            continue
+        clock = re.fullmatch(
+            r"the guest clock did not advance (\d+(?:\.\d+)?) ms within (\d+) s", message
+        )
+        if clock:
+            failures.append({"kind": "guest-clock-host-timeout",
+                             "guestMilliseconds": float(clock[1]), "hostSeconds": int(clock[2])})
+        else:
+            kind = "unclassified"
+            for prefix, label in (
+                ("the guest crashed:", "guest-crash"),
+                ("the emulator is no longer running:", "emulator-not-running"),
+                ("the session closed the connection", "session-closed"),
+            ):
+                if message.startswith(prefix):
+                    kind = label
+                    break
+            failures.append({"kind": kind})
+    return failures
+
+
+def write_control_probe(monitor, directory):
+    """Read status, clock and executable PCs; never retain register contents."""
+    output = Path(directory) / "control-probe.json"
+    result = {}
+    try:
+        status = monitor.call("query-status")
+        result["running"] = status.get("running") is True
+        result["guestNanoseconds"] = monitor.call(
+            "qom-get", path="/objects/eink-clock", property="ns"
+        )
+        result["deepSleep"] = monitor.call(
+            "qom-get", path="/machine/soc/rtc_cntl", property="deep-sleep"
+        ) is True
+        result["codePCs"] = []
+        for cpu in (0, 1):
+            monitor.call("human-monitor-command", **{"command-line": "cpu " + str(cpu)})
+            registers = monitor.call("human-monitor-command", **{"command-line": "info registers"})
+            match = re.search(r"\bPC\s*[:=]\s*(?:0x)?([0-9a-fA-F]{8})\b", registers)
+            pc = int(match[1], 16) if match else 0
+            result["codePCs"].append(pc if 0x40000000 <= pc < 0x43000000 else None)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        result["monitorFailure"] = True
+    finally:
+        try:
+            monitor.call("human-monitor-command", **{"command-line": "cpu 0"})
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            result["monitorFailure"] = True
+    temporary = output.with_suffix(".tmp")
+    temporary.write_text(json.dumps(result) + "\n")
+    temporary.replace(output)
+
+
 def processes():
     result = subprocess.run(
         ["ps", "-axo", "pid=,ppid=,pgid=,stat="],

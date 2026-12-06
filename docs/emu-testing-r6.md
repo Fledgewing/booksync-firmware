@@ -107,6 +107,22 @@ rewritten by later cleanup. No firmware retry or acceptance relaxation was
 added. A new same-binary gate is required with this diagnostic instrumentation.
 No failure screenshot was retained for the private case.
 
+The exit-observer invocation at `20261206-091223-26626/x4pro/` also fails at
+the same metadata/reading transition: **37,608 / 31,732 B**, 3,320.852 host /
+768.481 guest seconds, zero job restarts and no external interruption. All
+four independent scenarios pass again. QEMU remained alive at command failure
+(`launcherExitCode=null`) and exited normally after requested teardown
+(`emulatorExit={code:0,beforeStopRequest:false}`). This excludes an observed
+unexpected QEMU process exit; it does not establish a firmware cause. No panic
+or terminal sync result was captured. The original snapshot remains unchanged.
+
+The next diagnostic retains fixed CLI failure categories rather than error
+text, and asks the existing private monitor for running/sleep state, guest clock
+and executable program counters before teardown. Other register contents are
+never retained. Privacy regressions inject private error/register text and
+verify it cannot enter the projected evidence. These probes do not alter any
+acceptance floor, timeout or firmware behavior.
+
 The optional current default diagnostic at
 `20261206-001020-44245/x3/` fails with the immutable default artifact above.
 It used the 1025 e2e baseline and 10,020 books. Its final internal minimum /
