@@ -19,12 +19,22 @@ The complete invocation uses replay-capable adapter `578e0cdb3` and capture root
 been promoted; build artifacts remain under `dl/dev012-r6/work/` until the
 required gate succeeds.
 
+The first private upgrade attempt reached inventory 10,020 before a verified
+external identity controller paused it. It is retained as
+`inconclusive-upgrade-1/` with its 1025 baseline sibling; the replay-capable
+adapter waits for release and starts that scenario from a fresh copy. The four
+independent synthetic scenario passes remain accepted. This interruption is
+not a firmware failure or a qualifying network result. Its partial result
+records login/Wi-Fi imports and successful old boot, zero job restarts,
+37,280 B internal minimum and 31,732 B largest sampled block over 794.250 host
+seconds (219.468 guest seconds). Those figures are inconclusive, not PASS.
+
 | Profile / scenario | Current result | Internal minimum B | Largest sampled B | Host seconds |
 | --- | --- | ---: | ---: | ---: |
 | Pro six-screen tour | PASS, visually reviewed | 80,204 | 42,996 | 307.214 |
 | Pro no-Wi-Fi settings, 7 cycles | PASS | 133,212 | 90,100 | 533.908 |
-| Pro connected settings, 7 cycles | Running | — | — | — |
-| Pro rejected-sign-in settings, 6 cycles | Pending | — | — | — |
+| Pro connected settings, 7 cycles | PASS; 16 guest HTTP 200 responses | 65,284 | 31,732 | 767.475 |
+| Pro rejected-sign-in settings, 6 cycles | PASS; guest HTTP 401 recorded | 76,052 | 42,996 | 607.735 |
 | Pro 1025 upgrade and retained refresh | Pending | — | — | — |
 | Pro signed-in full refresh | Pending | — | — | — |
 | Optional X3 synthetic full refresh, 10,020 books | FAIL: heap floors and blank display after worker completion | 11,720 | 3,956 | 4,109.988 |
@@ -84,7 +94,7 @@ no such constants are reproduced in this report.
 | 1025 publication-open error and retained connectivity | First publication incorrectly opened missing current authority files. Check existence before validation, while still rejecting corrupt existing files. | 14 FilePublish tests, including absent current/backup rejection; actual 1025 app-only upgrade must independently prove imports, Wi-Fi, WireGuard and terminal refresh. |
 | Upgrade notice overlap | A 25-pixel heading advanced only 16 pixels. Measure and paint each wrapped block with the same paragraph layout. | Six production simulator Now/Later/Back flows across Pro/X3; inspected notice and actual tour captures. |
 | Pro packet-allocation exception | A 2 KiB HTTP body buffer consumed a large part of the sync task's stack; the fault persisted with the reviewed Wi-Fi RX/reset patches. Reuse a fallible client-owned buffer outside the task stack. | Actual production reader frame drops from 2,160 to 96/80 bytes; allocation, framing and 8,193-byte body regressions. Patched-QEMU scenarios must remain panic-free. |
-| X3 memory and teardown | Multiple phase workspaces and idle display caches overlapped network work; bound their lifetimes, lazy scratch, streaming row ownership and radio queues. Remaining default-build failure is documented below with exact byte deficits. | Production 10,020-book/three-pass workload, Library park/restore and allocation-failure tests. Current synthetic X3 refresh fails 25,464 B minimum; it is optional under the overnight Pro fallback and is not qualified. |
+| X3 memory and teardown | Multiple phase workspaces and idle display caches overlapped network work; bound their lifetimes, lazy scratch, streaming row ownership and radio queues. Remaining default-build failure is documented below with exact byte deficits. | Production 10,020-book/three-pass workload, Library park/restore and allocation-failure tests. Current synthetic X3 refresh fails 11,720 B minimum and cannot restore its framebuffer; it is optional under the overnight Pro fallback and is not qualified. |
 | Library/Book detail tour | Text-only Browse intent was not delegated to the actual Library route. Fix delegation and verify each destination before capture. | 63 Library/index tests and actual local publication fixture; six permitted screenshots reviewed, including `tour-home.png`, Library and Book detail. |
 | Connected/rejected stress proof | Host health checks did not prove guest requests. Record responses at an owned synthetic proxy; inject a scoped 401 only there. | Adapter regressions plus 20-cycle gate requiring actual guest HTTP 200 and 401 receipts. Never send rejected sign-ins to the real account. |
 | Sign-in reasons | 0.12 discarded transport/HTTP reasons. Port the bounded reason enum and status; translated screens distinguish credentials, reachability and other HTTP replies, logging fixed reason codes only. | 42 account/service and nine password/reason tests; synthetic rejected-sign-in gate verifies HTTP 401 and the service rejection result. |
