@@ -79,7 +79,14 @@ all 20 settings cycles pass. The tour is visually reviewed (80,728 / 42,996 B;
 seconds; 17 guest HTTP 200s); rejected-sign-in stress passes six (76,268 /
 42,996 B; 600.787 seconds; one actual guest HTTP 401). After waiting for a live
 conflicting identity lease, the 1025 Pro baseline boot passes (158,948 /
-118,772 B; 65.609 seconds). The required upgraded refresh is now running.
+118,772 B; 65.609 seconds). Its first private attempt reached inventory 6,600
+before another external controller paused it. `inconclusive-upgrade-1/` records
+37,304 / 31,732 B over 565.326 host / 178.089 guest seconds and positive
+isolation ownership; it is not a firmware failure or PASS. Its old baseline is
+retained alongside it. A subsequent controller has also paused the fresh replay
+baseline. The adapter waits for release and never uses an interrupted baseline
+to launch the upgraded application. Both required private scenarios remain
+unqualified.
 
 The optional current default diagnostic at
 `20261206-001020-44245/x3/` fails with the immutable default artifact above.
