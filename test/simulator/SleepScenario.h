@@ -118,9 +118,32 @@ static bool sleepScenarioTick() {
     std::fflush(nullptr);
     std::_Exit(ok ? 0 : 1);
   };
-  if (++ticks > 30000) finish(false, "reader failed to settle");
+  static const uint32_t scenarioStarted = millis();
+  if (++ticks > 30000 || millis() - scenarioStarted > 30000) finish(false, "reader failed to settle");
   if (!phase) {
     SETTINGS.pluginsEnabled = 0;
+    // This fresh fixture owes the optional setup notice. Acknowledge it with
+    // real Back input before opening its first book, so the next process boot
+    // can retain the strict native Home/crash-owner assertion below.
+    if (!resuming) {
+      static uint32_t setupStarted = millis(), homeReady = 0;
+      static bool setupBack = false;
+      const bool pendingSetup = homeLibrary().recoveryNoticePending();
+      if (pendingSetup && !setupBack && activityManager.isCurrentActivityNamed("Recovery")) {
+        mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+        setupBack = true;
+      }
+      if (pendingSetup || (setupBack && !activityManager.isHomeActivity())) {
+        if (millis() - setupStarted > 5000) finish(false, "setup notice did not retire before reader entry");
+        return true;
+      }
+      if (setupBack) {
+        if (!homeReady) homeReady = millis();
+        // Let the release that dismissed setup expire before opening a reader.
+        if (millis() - homeReady < 200) return true;
+        mappedInputManager.simulatorClearInputFrame();
+      }
+    }
     if (!std::strcmp(mode, "cold")) {
       // An unclean reader reboot intentionally lands at Home. Preserve that
       // native crash guard, then exercise an explicit saved-book reopen.
@@ -144,7 +167,15 @@ static bool sleepScenarioTick() {
   auto& reader = *static_cast<EpubReaderActivity*>(activityManager.simulatorCurrentActivity());
   {
     RenderLock lock;
-    if (!reader.section || reader.section->isBuilding() || reader.pendingRelayoutReposition) return true;
+    if (!reader.section || reader.pendingRelayoutReposition) return true;
+    // Complete this small synthetic chapter one native layout slice at a time.
+    // Windowed rendering stops at the visible page; merely waiting for the
+    // chapter to finish would deadlock the fixture's durable-anchor precondition.
+    if (reader.section->isBuilding()) {
+      reader.section->buildSomeMore(1);
+      reader.requestUpdate();
+      return true;
+    }
     if (reader.section->pageCount < 2) return true;
     if (resuming) {
       auto saved = Storage.open("/sleep-expected", O_RDONLY);
