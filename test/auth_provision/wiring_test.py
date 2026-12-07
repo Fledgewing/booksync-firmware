@@ -46,7 +46,7 @@ fixture = fixture.replace('"../../tailnet/shim/', '"'+str(root/'tailnet/shim')+'
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     (path/'test.cpp').write_text(fixture)
-    subprocess.run(['c++','-std=c++17','-Wall','-Wextra','-I'+str(root/'test/auth_provision/stubs'),
+    subprocess.run(['c++','-std=c++17','-DESP_PLATFORM','-Wall','-Wextra','-I'+str(root/'test/auth_provision/stubs'),
                     str(path/'test.cpp'),'-o',str(path/'test')], check=True)
     result = subprocess.run([str(path/'test')], capture_output=True, check=True)
     assert result.stdout == result.stderr == b'', 'provisioning emitted diagnostics'

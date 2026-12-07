@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <stddef.h>
-#ifndef SIMULATOR
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
 #include <nvs.h>
 #endif
 
 // Optional emulator identity, independent of the eFuse MAC used to decode the
 // signed-in account. Physical readers without provisioning keep their identity.
 inline bool tailnet_reader_identity(char* out, size_t capacity) {
-#ifdef SIMULATOR
+#if !defined(ESP_PLATFORM) || defined(SIMULATOR)
   (void)out;
   (void)capacity;
   return false;

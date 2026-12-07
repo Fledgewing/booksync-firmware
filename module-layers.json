@@ -3388,7 +3388,6 @@
     },
     "lib/KOReaderSync/KOReaderSyncClient.cpp": {
       "includes": [
-        "../../tailnet/shim/ReaderIdentity.h",
         "ArduinoJson.h",
         "ArduinoJsonStringCompat.h",
         "Epub.h",
@@ -3415,7 +3414,7 @@
         "memory",
         "string"
       ],
-      "rationale": "Native baseline only; not callable from product UI. F05 owns writer retirement before SyncOwner activation. Explicit emulator reader override is shared with the owned client; no server or UI dependency.",
+      "rationale": "Native baseline only; not callable from product UI. F05 owns writer retirement before SyncOwner activation.",
       "role": "retained-native-network"
     },
     "lib/KOReaderSync/KOReaderSyncClient.h": {
