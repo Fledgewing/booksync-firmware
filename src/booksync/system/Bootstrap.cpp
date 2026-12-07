@@ -1974,7 +1974,7 @@ class ShellActivity final : public Activity {
         const WidgetCell textCell{c.x, c.y, c.width, phase ? 16 : c.height};
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
         if (value && kind == WidgetKind::Clock && BookSyncPresentation::clockDigits(text)) {
-          paintTimeText(rect, c, text, BookSyncPresentation::font(BookSyncPresentation::Type::Clock), 256, true);
+          paintTimeText(rect, c, text, BOOKSYNC_CLOCK_FONT_ID, 256, true);
           continue;
         }
 #endif
