@@ -164,6 +164,35 @@ TEST_F(DeltaFixture, AuthorOnlyEditIsFoundWithoutClock) {
   EXPECT_EQ(selectedCalls, 1u);
   verify(400);
 }
+TEST_F(DeltaFixture, ClockedCoverAndSeriesEditsHydrateUnchangedManifestRows) {
+  auto& cover = live[200];
+  cover.artworkKnown = cover.artworkPresent = true;
+  strcpy(cover.artwork.data(), "/cover");
+  strcpy(cover.updated.data(), "2026-12-06T12:09:59.000Z");
+  auto& series = live[300];
+  strcpy(series.series.data(), "Replacement series");
+  strcpy(series.sequence.data(), "2");
+  strcpy(series.updated.data(), "2026-12-06T12:09:59.000Z");
+  ASSERT_EQ(run(), server::DeltaResult::Complete);
+  ASSERT_TRUE(store.read({store.index().provenance(), 200}, row));
+  EXPECT_EQ(row.artwork, cover.artwork);
+  EXPECT_TRUE(row.artworkPresent);
+  ASSERT_TRUE(store.read({store.index().provenance(), 300}, row));
+  EXPECT_EQ(row.series, series.series);
+  EXPECT_EQ(row.sequence, series.sequence);
+}
+TEST_F(DeltaFixture, EveryUnclockedReadStateAndEqualCountSwapIsCurrent) {
+  const CatalogReading states[] = {CatalogReading::InProgress, CatalogReading::Finished,  CatalogReading::Unstarted,
+                                   CatalogReading::WantToRead, CatalogReading::Rereading, CatalogReading::OnHold,
+                                   CatalogReading::Abandoned};
+  for (const auto value : states) {
+    live[200].reading = value;
+    live[300].reading = value == CatalogReading::Finished ? CatalogReading::InProgress : CatalogReading::Finished;
+    ASSERT_EQ(run(), server::DeltaResult::Complete);
+    verify(200);
+    verify(300);
+  }
+}
 TEST_F(DeltaFixture, RemovalAndNetZeroReplacementUseExactCensus) {
   live.erase(live.begin() + 200);
   CatalogRow added = live.back();
