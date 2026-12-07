@@ -18,6 +18,27 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_numeric_heap_timeline_discards_payload_addresses_and_bad_names(self):
+        import json
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "heaps").mkdir()
+            (root / "run.jsonl").write_text(json.dumps({"step": "heap", "ok": True,
+                "name": "screen-library", "guest_ms": 10, "secret": "PRIVATE"}) + "\n" +
+                json.dumps({"step": "heap", "ok": True, "name": "../PRIVATE"}) + "\n")
+            (root / "heaps/screen-library.json").write_text(json.dumps({"heaps": [
+                {"caps": ["INTERNAL"], "infoMinFree": 40000, "largest": 20000, "address": "PRIVATE"},
+                {"caps": ["SPIRAM"], "infoMinFree": 8000000, "largest": 4000000}]}))
+            receipt = m.numeric_heap_timeline(root)
+            self.assertEqual(receipt, [{"name": "screen-library", "guestMs": 10,
+                                       "internalMin": 40000, "internalLargest": 20000}])
+            self.assertNotIn("PRIVATE", json.dumps(receipt))
+
+    def test_hard_guest_time_budget_stops_a_live_refresh_despite_progress(self):
+        result = self.monitor_samples([(1803000, 5, 9000, 80, 1, "")])
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["reason"], "refresh-hard-time-budget")
+
     def test_fixture_preflight_rejects_inconsistent_database_without_saving_rows(self):
         class Device:
             calls = 0

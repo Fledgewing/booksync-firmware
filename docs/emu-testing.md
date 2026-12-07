@@ -258,3 +258,9 @@ Completed refreshes must also meet the admission-to-main-loop guest-time gate:
 900 seconds on Pro, 1,800 on X3. Missing or nonfinite timestamps fail. Timing
 does not replace the unchanged 60-second progress, heap, restart or success
 checks. Diagnostic baselines may finish beyond the timing budget but fail it.
+
+Screen verification also samples cumulative internal heap after each confirmed
+transition and retains a numeric `heapTimeline` (fixed step names, guest times,
+minimum bytes and largest block only). Refresh monitoring stops an unfinished
+job after 1,800 guest seconds even if it continues making progress; successful
+Pro jobs still have the stricter 900-second qualification target.

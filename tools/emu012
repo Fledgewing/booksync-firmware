@@ -552,6 +552,27 @@ def elapsed_guest(rows):
     return round(max(times, default=0) / 1000, 3)
 
 
+def numeric_heap_timeline(directory):
+    records = directory / "run.jsonl"
+    receipts = []
+    if not records.exists():
+        return receipts
+    for record in (json.loads(line) for line in records.read_text().splitlines()):
+        name = record.get("name", "")
+        if record.get("step") != "heap" or not record.get("ok") or not re.fullmatch(r"[a-z0-9-]+", name):
+            continue
+        snapshot = directory / "heaps" / (name + ".json")
+        if not snapshot.exists():
+            continue
+        regions = [region for region in json.loads(snapshot.read_text()).get("heaps", [])
+                   if "INTERNAL" in region.get("caps", [])]
+        if regions:
+            receipts.append({"name": name, "guestMs": record.get("guest_ms"),
+                             "internalMin": sum(region["infoMinFree"] for region in regions),
+                             "internalLargest": max(region["largest"] for region in regions)})
+    return receipts
+
+
 def drive(args, binary, scenario, steps, monitor=False):
     """Use upstream composition, QMP, ingress privacy filter and heap walker."""
     import tempfile
@@ -599,6 +620,7 @@ def drive(args, binary, scenario, steps, monitor=False):
         # Upstream telemetry retains all error/reset/heap gates. Home detection
         # uses 0.11 logs and is superseded only by explicit OCR below.
         result = r.telemetry(args, session, "boot", output)
+        result["heapTimeline"] = numeric_heap_timeline(session.out)
         result["elapsedHostSeconds"] = round(time.monotonic() - started, 3)
         result["identityInterruptions"] = (
             SUPERVISOR.records_since(started) if SUPERVISOR is not None else []
@@ -726,6 +748,7 @@ def screen(session, output, name, pattern):
             )
             continue
         if re.search(pattern, text, re.IGNORECASE | re.DOTALL):
+            session.command("do", "heap:screen-" + name)
             r.shutil.copyfile(shot, output / (name + ".png"))
             (output / (name + ".ocr.txt")).write_text(text)
             return text
@@ -740,6 +763,7 @@ def ensure_home(session, output):
         if re.search(r"^Home\s*$", text, re.MULTILINE) and re.search(
             r"Continue Reading", text, re.IGNORECASE
         ):
+            session.command("do", "heap:screen-home")
             r.shutil.copyfile(shot, output / "tour-home.png")
             return
         if re.search(
@@ -769,6 +793,7 @@ def tour_or_stress(session, output, steps):
             if re.search(
                 r"Refreshing|Preparing|Step [123]|working memory", text, re.IGNORECASE
             ):
+                session.command("do", "heap:screen-progress")
                 r.shutil.copyfile(shot, output / "refresh-progress.png")
                 return {"screensVerified": True}
             if "Welcome to BookSync 0.12" in text:
@@ -1029,6 +1054,8 @@ def refresh_monitor(session, binary, output=None):
                 "reason": "refresh-terminal-failed",
                 "samples": samples,
             }
+        if job_started_ms is not None and guest - job_started_ms / 1000 > 1800:
+            return {"complete": False, "reason": "refresh-hard-time-budget", "samples": samples}
         if guest - last > 60:
             return {"complete": False, "reason": "progress-stalled", "samples": samples}
     return {"complete": False, "reason": "terminal-timeout", "samples": samples}

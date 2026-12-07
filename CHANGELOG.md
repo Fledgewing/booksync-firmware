@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Emulator gates record numeric heap watermarks at screen transitions and stop live refreshes beyond the 30-minute ceiling.
+
 - Library releases its cached presentation beneath Book detail and restores the same navigation on return, reducing the foreground peak on X3.
 
 - Refresh catalog reads coalesce small fields using existing scratch memory while preserving exact record boundaries and checksums.
