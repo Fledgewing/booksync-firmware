@@ -189,6 +189,13 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(m.sanitize(safe, parser), safe)
         self.assertNotIn("PRIVATE", m.sanitize(line + " PRIVATE", parser) or "")
 
+    def test_tunnel_state_is_numeric_and_rejects_private_suffix(self):
+        line = "[12] tailnet: Session state=3 internal=70000 largest=31000"
+        safe = m.sanitize(line, parser)
+        self.assertIn("[TAILNET-STATE] 3 70000 31000", safe)
+        self.assertEqual(m.sanitize(safe, parser), safe)
+        self.assertNotIn("TAILNET-STATE", m.sanitize(line + " PRIVATE", parser) or "")
+
     def test_sdk_publication_fragmentation_cannot_hide_behind_heap_walk(self):
         log = ("[ADMISSION] Heap proof: internalMin=33180 integrity=1\n"
                "[ADMISSION] sync published: internal free=35000 largest=13300 psram free=0 stack never-used=2048 bytes")

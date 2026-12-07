@@ -136,7 +136,7 @@ def sanitize(line, redactor):
         r"(?:\[\d+\] )?\[ERR\] \[CATALOG\] stopped=[0-6] site=\d+", line.strip()
     ):
         return line.strip()
-    session = re.search(r"Session state=(\d+) internal=(\d+) largest=(\d+)", line)
+    session = re.search(r"Session state=(\d+) internal=(\d+) largest=(\d+)\s*$", line)
     if session:
         return prefix + "[TAILNET-STATE] " + " ".join(session.groups())
     if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-STATE](?: \d+){3}", line.strip()):
