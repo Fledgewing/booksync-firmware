@@ -727,9 +727,9 @@ bool ProjectionStore::append(const CatalogRow& row, const IndexRecord& record) {
     ref.alias = numericAlias({row.alias.data(), strnlen(row.alias.data(), row.alias.size())});
     ref.bytes = uint32_t(indexBytes + rowBytes);
     IndexReference prior;
-    const bool located = ok && !compacting_ &&
-                         ((index_.reference({index_.provenance(), pendingCount_}, prior) && prior.alias == ref.alias) ||
-                          index_.findReference(ref.alias, prior));
+    // Restore already found this row in the immutable generation. Let the
+    // checked lookup reuse it instead of seeking to an unrelated output ordinal.
+    const bool located = ok && !compacting_ && index_.findReference(ref.alias, prior);
     const bool reused = located && prior.rowHash == ref.rowHash && prior.indexHash == ref.indexHash &&
                         prior.bytes == ref.bytes && samePayload(prior, row, record);
     if (reused)

@@ -621,3 +621,26 @@ pass, including 18 guest 200s and one guest 401. The selected six captures were
 visually reviewed; the small one-book plural-count wording remains documented.
 The real X3 sign-in remains unproven, and required Pro after timing is still
 pending the shared signed-identity lease. No final artifact is promoted yet.
+
+## Repeated and reverse joins (r6 follow-up)
+
+`Index::findReference` predicted only the next physical row. Metadata can walk
+the inventory backwards, and `ProjectionStore::append` repeated an alias lookup
+after probing an unrelated pending ordinal. A retained immutable reader now
+keeps one CRC-validated 32-byte wire reference, follows either adjacent direction,
+and reuses the exact alias during append. Positional probes and pending writes
+cannot overwrite that cache. Closing, failed reads and generation transitions
+retire it. No disk format, padding, commit pointer or synchronization order changes.
+
+The 10,020-row gapped, reverse/repeated host regression reads 10,297,152 reference
+bytes before and 641,376 after, in both stored directions. The cache adds 32 bytes
+per Index owner; firmware budget and emulator results must include that cost.
+74 index, 28 catalog, 19 live acquisition, 63 catalog jobs and 36 query tests pass,
+including corrupt candidates, failed closes and generation retirement.
+
+The preceding source `713d0e483` completed the real Pro upgrade refresh at
+983.527 guest seconds (3692.310 host seconds), terminal result 0/catalog 1, no
+restart, internal minimum 32,084 B and largest 29,684 B. It fails both the 900-second
+target and 32,768-byte minimum. Evidence: `captures/emu012/20261207-083653-95827/`
+under the review directory. The existing signed snapshot remained unchanged.
+Its X3 synthetic complete gate passed, but neither result qualifies a later binary.

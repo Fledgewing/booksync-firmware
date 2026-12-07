@@ -144,6 +144,121 @@ TEST_F(IndexTest, GappedShuffledNumericJoinsRefineTheValidatedBracket) {
     EXPECT_FALSE(compact.findReference(descending ? UINT64_MAX - 18 : 18, ref));
   }
 }
+TEST_F(IndexTest, ReverseRepeatedGappedJoinsDoNotRepeatTheReferenceSearchAfterAPositionalProbe) {
+  constexpr unsigned count = 10020;
+  const auto value = [](unsigned n) { return uint64_t(1) + uint64_t(n) * n * 97 + n * 13; };
+  for (const bool descending : {false, true}) {
+    card = {};
+    Index compact{Paths, "/data-a", "/data-b", true};
+    compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+    ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+    for (unsigned n = 0; n < count; ++n) {
+      const auto alias = descending ? UINT64_MAX - value(n) : value(n);
+      ASSERT_TRUE(compact.appendReference({n, alias, 1, 2, 30}));
+    }
+    ASSERT_TRUE(compact.commit());
+    compact.retainReads(true);
+    const auto before = card.bytesRead;
+    for (unsigned n = 0; n < count; ++n) {
+      const auto position = count - 1 - n;
+      const auto alias = descending ? UINT64_MAX - value(position) : value(position);
+      IndexReference found, positional;
+      uint32_t ordinal = UINT32_MAX;
+      ASSERT_TRUE(compact.findReference(alias, found, &ordinal));
+      EXPECT_EQ(ordinal, position);
+      EXPECT_EQ(found.alias, alias);
+      // Metadata restore and append can revisit the same alias around a
+      // different positional-reuse probe in the current immutable generation.
+      ASSERT_TRUE(compact.reference({compact.provenance(), n}, positional));
+      ASSERT_TRUE(compact.findReference(alias, found, &ordinal));
+      EXPECT_EQ(ordinal, position);
+      EXPECT_EQ(found.alias, alias);
+    }
+    RecordProperty(descending ? "descendingRepeatedBytes" : "ascendingRepeatedBytes", card.bytesRead - before);
+    EXPECT_LE(card.bytesRead - before, 2u * count * 32u + 8u * 32u);
+    compact.retainReads(false);
+  }
+}
+TEST_F(IndexTest, ValidatedReferenceCacheRetiresWithItsLeaseAndGeneration) {
+  Index compact{Paths, "/data-a", "/data-b", true};
+  compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+  ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+  ASSERT_TRUE(compact.appendReference({100, 1, 1, 2, 30}));
+  ASSERT_TRUE(compact.appendReference({200, 3, 3, 4, 40}));
+  ASSERT_TRUE(compact.commit());
+  compact.retainReads(true);
+  IndexReference ref;
+  uint32_t ordinal = UINT32_MAX;
+  ASSERT_TRUE(compact.findReference(3, ref, &ordinal));
+  const auto warm = card.bytesRead;
+  ASSERT_TRUE(compact.findReference(3, ref, &ordinal));
+  EXPECT_EQ(ref.offset, 200u);
+  EXPECT_EQ(ordinal, 1u);
+  EXPECT_EQ(card.bytesRead, warm);
+  compact.retainReads(false);
+  compact.retainReads(true);
+  ASSERT_TRUE(compact.findReference(3, ref, &ordinal));
+  EXPECT_GT(card.bytesRead, warm);
+  ASSERT_TRUE(compact.begin({2, 1, 7, 12}));
+  ASSERT_TRUE(compact.appendReference({900, 3, 5, 6, 70}));
+  ASSERT_TRUE(compact.commit());
+  ASSERT_TRUE(compact.findReference(3, ref, &ordinal));
+  EXPECT_EQ(ref.offset, 900u);
+  EXPECT_EQ(ref.bytes, 70u);
+  EXPECT_EQ(ordinal, 0u);
+  compact.retire();
+  EXPECT_FALSE(compact.findReference(3, ref, &ordinal));
+}
+TEST_F(IndexTest, CorruptDirectionalCandidateCannotBeIgnoredByAFallback) {
+  Index compact{Paths, "/data-a", "/data-b", true};
+  compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+  ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+  for (const unsigned alias : {1, 3, 9, 18, 1000}) ASSERT_TRUE(compact.appendReference({0, alias, 1, 2, 30}));
+  ASSERT_TRUE(compact.commit());
+  compact.retainReads(true);
+  IndexReference ref;
+  ASSERT_TRUE(compact.findReference(1, ref));
+  card.files["/data-a"][Index::DataHeaderBytes + 32 + 31] ^= 1;
+  uint32_t ordinal = UINT32_MAX;
+  EXPECT_FALSE(compact.findReference(1000, ref, &ordinal));
+  EXPECT_EQ(ordinal, UINT32_MAX);
+}
+TEST_F(IndexTest, FailedReadRetiresTheCachedReferenceBeforeAReaderReopens) {
+  Index compact{Paths, "/data-a", "/data-b", true};
+  compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+  ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+  for (const unsigned alias : {1, 3, 9, 18, 1000}) ASSERT_TRUE(compact.appendReference({0, alias, 1, 2, 30}));
+  ASSERT_TRUE(compact.commit());
+  compact.retainReads(true);
+  IndexReference ref;
+  ASSERT_TRUE(compact.findReference(1, ref));
+  card.files["/data-a"][Index::DataHeaderBytes + 32 + 31] ^= 1;
+  EXPECT_FALSE(compact.findReference(1000, ref));
+  card.files["/data-a"][Index::DataHeaderBytes + 32 + 31] ^= 1;
+  ASSERT_TRUE(compact.reference({compact.provenance(), 2}, ref));
+  const auto before = card.bytesRead;
+  ASSERT_TRUE(compact.findReference(1, ref));
+  EXPECT_GT(card.bytesRead, before);
+}
+TEST_F(IndexTest, FailedReferenceCloseCannotPublishAnOrdinal) {
+  Index compact{Paths, "/data-a", "/data-b", true};
+  compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+  ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+  ASSERT_TRUE(compact.appendReference({100, 1, 1, 2, 30}));
+  ASSERT_TRUE(compact.commit());
+  card.events.clear();
+  IndexReference ref;
+  ASSERT_TRUE(compact.findReference(1, ref));
+  const auto close = std::find(card.events.begin(), card.events.end(), "close");
+  ASSERT_NE(close, card.events.end());
+  const int closeEvent = int(close - card.events.begin());
+  ASSERT_TRUE(compact.recover());
+  card.events.clear();
+  card.fail = closeEvent;
+  uint32_t ordinal = UINT32_MAX;
+  EXPECT_FALSE(compact.findReference(1, ref, &ordinal));
+  EXPECT_EQ(ordinal, UINT32_MAX);
+}
 TEST_F(IndexTest, InterpolatedBracketRejectsACorruptProbeWithoutPublishingAnOrdinal) {
   Index compact{Paths, "/data-a", "/data-b", true};
   compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);

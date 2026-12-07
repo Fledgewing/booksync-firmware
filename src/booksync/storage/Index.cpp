@@ -273,7 +273,10 @@ bool Index::validatePending(bool (*check)(void*, const IndexReference&), void* c
   const bool closed = file.close();
   return ok && closed;
 }
-bool Index::closeReads() { return !reading_ || reading_.close(); }
+bool Index::closeReads() {
+  referenceCache_.fill(0);
+  return !reading_ || reading_.close();
+}
 void Index::retainReads(bool enabled) {
   if (!enabled && !closeReads()) LOG_ERR("BSI", "Index reader retirement failed");
   retainReads_ = enabled;
@@ -284,11 +287,16 @@ FsFile& Index::referenceFile(FsFile& local) {
   return file;
 }
 bool Index::finishReference(FsFile& file, bool valid) {
-  const bool closed = (retainReads_ && valid) || file.close();
+  const bool retained = retainReads_ && valid;
+  if (!retained) referenceCache_.fill(0);
+  const bool closed = retained || file.close();
   return valid && closed;
 }
 bool Index::reference(BookKey key, IndexReference& r) {
   if (!ready_ || !compact_ || key.provenance != provenance_ || key.ordinal >= count_) return false;
+  if (retainReads_ && reading_ && referenceHint_ && key.ordinal == referenceHint_ - 1 &&
+      get(referenceCache_.data() + 8, 8))
+    return decodeReference(referenceCache_.data(), r);
   FsFile local;
   auto& f = referenceFile(local);
   const bool ok = f && f.seekSet(DataHeaderBytes + size_t(key.ordinal) * ReferenceBytes) &&
@@ -297,18 +305,29 @@ bool Index::reference(BookKey key, IndexReference& r) {
 }
 bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) {
   if (!ready_ || !compact_ || !alias || !count_) return false;
+  const auto cachedAlias = retainReads_ && reading_ && referenceHint_ ? get(referenceCache_.data() + 8, 8) : 0;
+  if (cachedAlias == alias && referenceHint_ <= count_) {
+    if (!decodeReference(referenceCache_.data(), r)) return false;
+    if (ordinal) *ordinal = referenceHint_ - 1;
+    return true;
+  }
   FsFile local;
   auto& f = referenceFile(local);
   auto read = [&](uint32_t n) {
     return f && f.seekSet(DataHeaderBytes + size_t(n) * ReferenceBytes) &&
            f.read(scratch_.data(), ReferenceBytes) == ReferenceBytes && decodeReference(scratch_.data(), r);
   };
-  // Native feeds normally enumerate the same physical order. Check one exact
-  // reference before falling back to binary search for holes/reordered input.
-  bool found = referenceHint_ < count_ && read(referenceHint_) && r.alias == alias;
   uint32_t selected = referenceHint_;
   bool ok = true;
-  if (!found) {
+  // Feeds may walk either direction, or revisit a restored row during append.
+  // The candidate is still checksum/key validated; it is never an identity.
+  if (cachedAlias && referenceRangeKnown_) {
+    const bool forward = referenceRange_[0] <= referenceRange_[1] ? alias > cachedAlias : alias < cachedAlias;
+    if (!forward) selected = referenceHint_ >= 2 ? referenceHint_ - 2 : count_;
+  }
+  if (selected < count_) ok = read(selected);
+  bool found = ok && selected < count_ && r.alias == alias;
+  if (ok && !found) {
     if (!referenceRangeKnown_) {
       ok = read(0);
       referenceRange_[0] = r.alias;
@@ -360,11 +379,11 @@ bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) 
         high = mid;
     }
   }
-  if (ok && found) {
-    referenceHint_ = selected + 1;
-    if (ordinal) *ordinal = selected;
-  }
-  return finishReference(f, ok) && found;
+  if (!finishReference(f, ok) || !found) return false;
+  referenceHint_ = selected + 1;
+  if (retainReads_) referenceCache_ = scratch_;
+  if (ordinal) *ordinal = selected;
+  return true;
 }
 bool Index::read(BookKey key, IndexRecord& r) {
   if (!ready_ || key.provenance != provenance_ || key.ordinal >= count_) return false;

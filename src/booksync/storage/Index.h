@@ -75,7 +75,10 @@ class Index {
   bool compact_ = false, pendingCompact_ = false;
   std::array<uint64_t, 2> referenceRange_{};
   bool referenceRangeKnown_ = false;
-  uint32_t referenceHint_ = 0;  // Next ordinal is a hint, never identity.
+  uint32_t referenceHint_ = 0;  // One past the last exact ordinal; never identity.
+  // One validated wire record while an immutable read lease is held. Separate
+  // from scratch_: positional probes and pending-generation writes reuse it.
+  std::array<uint8_t, 32> referenceCache_{};
   CompactReader compactReader_ = nullptr;
   void* compactContext_ = nullptr;
   static constexpr size_t ReferenceBytes = 32;

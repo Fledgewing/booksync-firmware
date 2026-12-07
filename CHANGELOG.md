@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Catalog joins reuse a validated reference across repeated aliases and follow either feed direction, reducing SD reads without changing publication files.
+
 - Signed emulator gates wait on the existing shared key lease without polling windows that let later gates repeatedly overtake them.
 
 - Constrained Home screens release storage for widgets excluded by their existing profile, preserving contiguous heap after refresh without changing enabled widgets.
