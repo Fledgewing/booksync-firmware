@@ -16,6 +16,9 @@ bool selectHomeReminderEntryScene();
 // Scenario-only counter; caller holds RenderLock.
 uint32_t homeScenePaints();
 bool noticeControlCenter(uint8_t index, int& x, int& y);
-void showHomeScene(GfxRenderer& renderer, MappedInputManager& input, Library& library, bool edit = false);
+// Compact widget specimens retain their approved component coordinates. Device
+// scenarios opt into the live Home layout used by production showHome().
+void showHomeScene(GfxRenderer& renderer, MappedInputManager& input, Library& library, bool edit = false,
+                   bool deviceLayout = false);
 #endif
 }  // namespace booksync

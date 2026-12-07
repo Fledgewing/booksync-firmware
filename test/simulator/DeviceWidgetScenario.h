@@ -136,7 +136,7 @@ inline bool tick() {
   static unsigned frame = 0, scene = 0;
   if (frame++ == 0) {
     fixture.scene(scene);
-    showHomeScene(renderer, mappedInputManager, fixture);
+    showHomeScene(renderer, mappedInputManager, fixture, false, true);
   }
   if (frame == 20 && scene == 0 && !fixture.page.textOnly) {
 #if CROSSINK_APP_CAP_TOUCH
