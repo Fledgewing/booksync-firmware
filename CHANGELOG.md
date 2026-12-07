@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Catalog payload encoding coalesces small field writes into existing 512-byte scratch blocks without changing on-card bytes or publication barriers.
+
 - Ordered inventory joins check the next exact compact reference before binary search, reducing small SD reads while preserving sparse and reordered lookup.
 
 - Catalog work no longer retains an unused 2 KiB memo buffer or the completed archive setup owner; read-only sweep phases reuse their existing buffers.

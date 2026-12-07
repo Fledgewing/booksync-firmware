@@ -25,6 +25,12 @@ struct Codec {
   bool writing, compact = false, measure = false, compare = false, ok = true;
   uint32_t hash = 2166136261u;
   size_t count = 0;
+  uint8_t* buffer = nullptr;
+  size_t buffered = 0;
+  void flush() {
+    if (ok && buffered) ok = file.write(buffer, buffered) == buffered;
+    buffered = 0;
+  }
   void bytes(void* p, size_t n) {
     if (!ok) return;
     if (!measure) {
@@ -35,6 +41,15 @@ struct Codec {
           const size_t size = std::min(sizeof(chunk), n - at);
           ok = file.read(chunk, size) == int(size) && !memcmp(chunk, static_cast<uint8_t*>(p) + at, size);
           at += size;
+        }
+      } else if (writing && buffer) {
+        size_t at = 0;
+        while (ok && at < n) {
+          const auto size = std::min(size_t(512) - buffered, n - at);
+          memcpy(buffer + buffered, static_cast<uint8_t*>(p) + at, size);
+          buffered += size;
+          at += size;
+          if (buffered == 512) flush();
         }
       } else
         ok = writing ? file.write(p, n) == n : file.read(p, n) == int(n);
@@ -103,12 +118,15 @@ struct Codec {
     number(sum, 4);
     if (sumOut) *sumOut = uint32_t(expected);
     if (bytesOut) *bytesOut = count;
+    flush();  // Logical offsets are physical before the caller appends a reference.
     return ok && (writing || sum == expected);
   }
 };
 bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = true, bool compact = false,
-              bool measure = false, bool compare = false, uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr) {
+              bool measure = false, bool compare = false, uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr,
+              uint8_t* buffer = nullptr) {
   Codec c{file, writing, compact, measure, compare};
+  c.buffer = buffer;
   uint64_t a = row.authorCount, f = row.formatCount, n = row.fileCount;
   if (compact) {
     c.number(a, 1);
@@ -231,8 +249,9 @@ bool totalsCodec(FsFile& file, CatalogTotals& totals, bool writing) {
   return c.ok && (writing || sum == expected);
 }
 bool compactIndexCodec(FsFile& file, IndexRecord* record, bool writing, bool measure = false, bool compare = false,
-                       uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr) {
+                       uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr, uint8_t* buffer = nullptr) {
   Codec c{file, writing, true, measure, compare};
+  c.buffer = buffer;
   if (record) {
     c.bytes(record->source.book.bytes.data(), 16);
     c.bytes(record->source.edition.bytes.data(), 16);
@@ -621,6 +640,12 @@ bool ProjectionStore::append(const CatalogRow& row, const IndexRecord& record) {
     failed_ = true;
     return false;
   }
+  if (!prepareCheckpoint()) {
+    failed_ = true;
+    return false;
+  }
+  // A row finishes before any checkpoint uses this same owned storage.
+  auto* buffer = checkpointScratch_->bytes.data();
   bool ok = false;
   if (writingCompact_) {
     IndexReference ref;
@@ -640,12 +665,14 @@ bool ProjectionStore::append(const CatalogRow& row, const IndexRecord& record) {
       ref.offset = prior.offset;
     else if (ok && !failed_) {
       ref.offset = payload_.position() | (packSlot_ ? PackBit : 0);
-      ok = compactIndexCodec(payload_, const_cast<IndexRecord*>(&record), true) &&
-           rowCodec(payload_, const_cast<CatalogRow&>(row), true, true, true);
+      ok = compactIndexCodec(payload_, const_cast<IndexRecord*>(&record), true, false, false, nullptr, nullptr,
+                             buffer) &&
+           rowCodec(payload_, const_cast<CatalogRow&>(row), true, true, true, false, false, nullptr, nullptr, buffer);
     }
     ok = ok && !failed_ && index_.appendReference(ref);
   } else
-    ok = rowCodec(catalog_, const_cast<CatalogRow&>(row), true) && index_.append(record);
+    ok = rowCodec(catalog_, const_cast<CatalogRow&>(row), true, true, false, false, false, nullptr, nullptr, buffer) &&
+         index_.append(record);
   if (!ok) {
     LOG_ERR("BSC", "Catalog record publication failed");
     failed_ = true;

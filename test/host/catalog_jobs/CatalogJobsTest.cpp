@@ -626,6 +626,40 @@ TEST(ProjectionStore, NumericInventoryLookupIsBoundedAndChecksTheChosenRow) {
   EXPECT_EQ(card.handles, 0);
 }
 
+TEST(ProjectionStore, CompactPayloadCoalescesFieldsWithoutChangingExactBytesOrSyncBoundary) {
+  card = {};
+  storage::ProjectionStore store(7, 1, StableScope);
+  ASSERT_TRUE(store.begin());
+  static CatalogRow row;
+  row = {};
+  strcpy(row.alias.data(), "123");
+  strcpy(row.title.data(), "Synthetic buffered row");
+  row.authorCount = 2;
+  strcpy(row.authors[0].data(), "First");
+  strcpy(row.authors[1].data(), "Second");
+  row.fileCount = 1;
+  strcpy(row.files[0].alias.data(), "456");
+  strcpy(row.files[0].format.data(), "epub");
+  storage::IndexRecord record;
+  record.title = row.title;
+  const auto writes = card.writes;
+  const auto syncs = card.syncs;
+  ASSERT_TRUE(store.append(row, record));
+  EXPECT_LE(card.writes - writes, 4);
+  EXPECT_EQ(card.syncs, syncs);
+  ASSERT_TRUE(store.commit());
+  const auto firstBytes = card.bytesWritten;
+  const auto key = BookKey{store.index().provenance(), 0};
+  ASSERT_TRUE(store.read(key, row));
+  EXPECT_STREQ(row.title.data(), "Synthetic buffered row");
+  EXPECT_STREQ(row.files[0].alias.data(), "456");
+  ASSERT_TRUE(store.begin());
+  ASSERT_TRUE(store.append(row, record));
+  ASSERT_TRUE(store.commit());
+  // An unchanged row still reuses its exact byte-checked payload. No encoding
+  // difference may silently append a second copy after introducing buffering.
+  EXPECT_LT(card.bytesWritten - firstBytes, 2048u);
+}
 TEST(ProjectionStore, TenThousandAppendsDoNotPublishOrScanPerRow) {
   card = {};
   card.recordEvents = false;
