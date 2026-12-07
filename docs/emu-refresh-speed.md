@@ -282,3 +282,25 @@ numbers, fails inconsistent or undersized shapes, and attaches this numeric
 proof to every scenario result. This prevents another mixed-database setup
 from being accepted as a 10k catalog run. The separate progress-screen state
 uses the same selected fixture without modifying or reseeding its catalog.
+
+## Serialized read leases
+
+`Index::reference/findReference` and `ProjectionStore::readCompactRow/Index`
+now support an opt-in worker lease. LiveSync's two serialized stores enable it;
+UI and standalone stores keep their previous per-call lifetime. Each leased
+store retains at most one index reader and one immutable payload reader.
+No payload reader is retained while its writer is open. All recover/begin,
+resume, commit, cancel and destruction paths retire the applicable handles
+before a generation can be selected or reused. A pack-slot change revalidates
+its scope header; every row still checks the exact reference, index checksum,
+row checksum, byte extent and alias. No table, response cache or new byte
+buffer is introduced. HAL wrapper/backend storage replaces the repeated
+open/close churn and must still be measured against X3's narrow margin.
+
+A production native regression reads 100 rows and their native records with
+two opens instead of 400, zero extra syncs; verifies old-key rejection at a
+generation change, corruption rejection with immediate payload retirement,
+and zero handles after cancel. All 60 catalog/publication cases pass,
+including the existing power-cut oracles. Copied-state speed/heap verification
+is pending. Hardware: full refresh twice on a 10k catalog, then browse and
+refresh again; check terminal success and the unchanged memory gates.

@@ -69,7 +69,10 @@ struct LiveSync::CatalogFrame {
   }
   CatalogFrame(DeliveryTicket ticket, storage::ScopeView scope)
       : store(ticket.owner, ticket.epoch, scope, {}, &checkpointScratch),
-        inventory(ticket.owner, ticket.epoch, scope, "inventory-v1", &checkpointScratch) {}
+        inventory(ticket.owner, ticket.epoch, scope, "inventory-v1", &checkpointScratch) {
+    store.retainReads();
+    inventory.retainReads();
+  }
   static_assert(sizeof(CatalogRow) + sizeof(storage::ProjectionStore) * 2 + sizeof(storage::IndexRecord) <= 32 * 1024);
   bool files(char* scratch, size_t capacity) { return inventory.mergeFiles(row, scratch, capacity); }
 };

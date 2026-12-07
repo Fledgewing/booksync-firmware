@@ -66,6 +66,7 @@ bool Index::validate(FsFile& f, void* context) {
   return complete && closed;
 }
 bool Index::recover() {
+  if (!closeReads()) return fail("reader close before recovery");
   referenceHint_ = 0;
   if (active_) return fail("recover during scan");
   ready_ = false;
@@ -193,6 +194,7 @@ bool Index::append(const IndexRecord& r) {
   return true;
 }
 void Index::cancel() {
+  if (!closeReads()) LOG_ERR("BSI", "Index reader close failed");
   referenceHint_ = 0;
   if (writing_ && !writing_.close()) LOG_ERR("BSI", "Index close failed");
   active_ = false;
@@ -204,6 +206,10 @@ void Index::retire() {
   count_ = 0;
 }
 bool Index::commit() {
+  if (!closeReads()) {
+    cancel();
+    return fail("reader close before commit");
+  }
   if (!active_ || failed_) {
     cancel();
     return false;
@@ -264,17 +270,32 @@ bool Index::validatePending(bool (*check)(void*, const IndexReference&), void* c
   const bool closed = file.close();
   return ok && closed;
 }
+bool Index::closeReads() { return !reading_ || reading_.close(); }
+void Index::retainReads(bool enabled) {
+  if (!enabled && !closeReads()) LOG_ERR("BSI", "Index reader retirement failed");
+  retainReads_ = enabled;
+}
+FsFile& Index::referenceFile(FsFile& local) {
+  auto& file = retainReads_ ? reading_ : local;
+  if (!file) file = Storage.open(slots_[slot_], O_RDONLY);
+  return file;
+}
+bool Index::finishReference(FsFile& file, bool valid) {
+  const bool closed = (retainReads_ && valid) || file.close();
+  return valid && closed;
+}
 bool Index::reference(BookKey key, IndexReference& r) {
   if (!ready_ || !compact_ || key.provenance != provenance_ || key.ordinal >= count_) return false;
-  auto f = Storage.open(slots_[slot_], O_RDONLY);
+  FsFile local;
+  auto& f = referenceFile(local);
   const bool ok = f && f.seekSet(DataHeaderBytes + size_t(key.ordinal) * ReferenceBytes) &&
                   f.read(scratch_.data(), ReferenceBytes) == ReferenceBytes && decodeReference(scratch_.data(), r);
-  const bool closed = f.close();
-  return ok && closed;
+  return finishReference(f, ok);
 }
 bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) {
   if (!ready_ || !compact_ || !alias || !count_) return false;
-  auto f = Storage.open(slots_[slot_], O_RDONLY);
+  FsFile local;
+  auto& f = referenceFile(local);
   auto read = [&](uint32_t n) {
     return f && f.seekSet(DataHeaderBytes + size_t(n) * ReferenceBytes) &&
            f.read(scratch_.data(), ReferenceBytes) == ReferenceBytes && decodeReference(scratch_.data(), r);
@@ -309,8 +330,7 @@ bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) 
     referenceHint_ = selected + 1;
     if (ordinal) *ordinal = selected;
   }
-  const bool closed = f.close();
-  return ok && found && closed;
+  return finishReference(f, ok) && found;
 }
 bool Index::read(BookKey key, IndexRecord& r) {
   if (!ready_ || key.provenance != provenance_ || key.ordinal >= count_) return false;

@@ -41,6 +41,8 @@ class Index {
   bool appendReference(const IndexReference&);
   bool reference(BookKey, IndexReference&);
   bool findReference(uint64_t alias, IndexReference&, uint32_t* ordinal = nullptr);
+  // Serialized worker lease only; every generation transition retires it.
+  void retainReads(bool enabled = true);
   bool compact() const { return compact_; }
   bool pendingCompact() const { return pendingCompact_; }
   bool validatePending(bool (*)(void*, const IndexReference&), void*);
@@ -61,7 +63,11 @@ class Index {
   const bool catalogRecords_;
   PublishPaths paths_;
   const char* slots_[2];
-  FsFile writing_;
+  FsFile writing_, reading_;
+  bool retainReads_ = false;
+  FsFile& referenceFile(FsFile& local);
+  bool finishReference(FsFile& file, bool valid);
+  bool closeReads();
   Provenance provenance_{}, pending_{};
   uint32_t count_ = 0, pendingCount_ = 0;
   uint8_t slot_ = 1, pendingSlot_ = 0;

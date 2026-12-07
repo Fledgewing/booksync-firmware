@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Refresh workers reuse generation-scoped catalog readers, removing repeated SD opens and payload-header reads while retaining per-row integrity checks.
+
 - Synthetic emulator gates verify consistent numeric catalog totals and page sizes before using an existing fixture.
 
 - Library queries budget ranking storage for the visible page and avoid a remote-row buffer in local lists; catalogs above 10,000 books remain queryable within the storage limit.

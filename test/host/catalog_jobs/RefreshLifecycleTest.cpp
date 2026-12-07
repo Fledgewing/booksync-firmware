@@ -373,6 +373,48 @@ TEST_F(RefreshLifecycle, OrdinaryInterruptedExplicitRefreshReturnsToProgressAtBo
   EXPECT_FALSE(RefreshControl::flags() & RefreshControl::Quarantine);
   EXPECT_TRUE(RefreshControl::prepareRestart());
 }
+TEST_F(RefreshLifecycle, WorkerReadLeasesReuseFilesAndRetireAtGenerationBoundaries) {
+  static CatalogRow data;
+  IndexRecord index;
+  ProjectionStore store(7, 1, Scope);
+  store.retainReads();
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 1; n <= 100; ++n) {
+    row(n, data, index);
+    ASSERT_TRUE(store.append(data, index));
+  }
+  ASSERT_TRUE(store.commit());
+  const auto key = store.index().provenance();
+  const auto opens = card.opens;
+  const auto syncs = card.syncs;
+  for (unsigned n = 0; n < 100; ++n) {
+    ASSERT_TRUE(store.read({key, n}, data));
+    ASSERT_TRUE(store.index().read({key, n}, index));
+    EXPECT_STREQ(data.title.data(), index.title.data());
+  }
+  EXPECT_EQ(card.opens - opens, 2u);  // One index and one pack, not four opens per row.
+  EXPECT_EQ(card.syncs, syncs);       // Read leases introduce no publication barrier.
+  EXPECT_EQ(card.readers, 2);
+  ASSERT_TRUE(store.begin());
+  EXPECT_EQ(card.readers, 0);
+  row(101, data, index);
+  ASSERT_TRUE(store.append(data, index));
+  ASSERT_TRUE(store.commit());
+  EXPECT_FALSE(store.read({key, 0}, data));
+  ASSERT_TRUE(store.read({store.index().provenance(), 0}, data));
+  EXPECT_STREQ(data.alias.data(), "101");
+  // Reused handles still validate every referenced row, including its checksum.
+  storage::IndexReference ref;
+  ASSERT_TRUE(store.index().reference({store.index().provenance(), 0}, ref));
+  for (auto& [path, bytes] : card.files) {
+    const auto suffix = (ref.offset >> 63) ? ".pack-b" : ".pack-a";
+    if (path.find(suffix) != path.npos) bytes[size_t(ref.offset & ~(uint64_t(1) << 63)) + ref.bytes - 1] ^= 1;
+  }
+  EXPECT_FALSE(store.read({store.index().provenance(), 0}, data));
+  EXPECT_EQ(card.readers, 1);  // Failed payload handle retired immediately.
+  store.cancel();
+  EXPECT_EQ(card.handles, 0);
+}
 TEST_F(RefreshLifecycle, CompactDeltaReusesPayloadAndWritesOnlyChangedRows) {
   card.recordEvents = false;
   static CatalogRow data;

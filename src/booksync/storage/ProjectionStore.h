@@ -18,6 +18,8 @@ class ProjectionStore {
                   ProjectionCheckpointScratch* checkpointScratch = nullptr);
   ProjectionStore(const ProjectionStore&) = delete;
   ProjectionStore& operator=(const ProjectionStore&) = delete;
+  // Opt-in worker read lease; no UI owner retains an SD handle.
+  void retainReads(bool enabled = true);
   bool recover();
   bool matches(DeliveryTicket ticket) const;
   bool accepts(ScopeView scope) const;
@@ -33,7 +35,7 @@ class ProjectionStore {
   void cancel();
   bool read(BookKey key, CatalogRow& row);
   // Sorted inventory lookup. Probe only alias bytes, then validate the complete
-  // matching record before exposing transfer hints. No retained SD reader.
+  // matching record before exposing transfer hints.
   bool findNumericAlias(std::string_view alias, CatalogRow& row);
   // Merge validated inventory hints while preserving metadata in caller-owned
   // transient storage. No scratch view survives this call.
@@ -54,7 +56,12 @@ class ProjectionStore {
   // copied onto a worker task stack or allocated per record.
   std::array<std::array<char, 96>, 12> paths_{};
   Index index_;
-  FsFile catalog_, payload_;
+  FsFile catalog_, payload_, reading_;
+  bool retainReads_ = false;
+  uint8_t readingSlot_ = 2;
+  bool closeReads();
+  FsFile& packFile(uint8_t slot, FsFile& local);
+  bool finishRead(FsFile&, bool valid);
   bool compact_ = false, writingCompact_ = false, compacting_ = false;
   uint8_t packSlot_ = 0;
   uint64_t packEnd_ = 0;

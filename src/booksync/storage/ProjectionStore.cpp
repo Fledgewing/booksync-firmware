@@ -328,7 +328,45 @@ bool ProjectionStore::accepts(ScopeView scope) const {
 bool ProjectionStore::matches(DeliveryTicket ticket) const {
   return scopeValid_ && owner_ && epoch_ && ticket.owner == owner_ && ticket.epoch == epoch_;
 }
+bool ProjectionStore::closeReads() {
+  readingSlot_ = 2;
+  return !reading_ || reading_.close();
+}
+void ProjectionStore::retainReads(bool enabled) {
+  if (!enabled && !closeReads()) LOG_ERR("BSC", "Catalog reader retirement failed");
+  retainReads_ = enabled;
+  index_.retainReads(enabled);
+}
+FsFile& ProjectionStore::packFile(uint8_t slot, FsFile& local) {
+  // A writer owns its payload path exclusively. Leases are only for immutable,
+  // committed packs; generation transitions retire them before any mutation.
+  const bool retained = retainReads_ && !payload_ && !catalog_;
+  if (retained && reading_ && readingSlot_ != slot && !closeReads()) return local;
+  auto& file = retained ? reading_ : local;
+  if (!file) {
+    file = Storage.open(paths_[10 + slot].data(), O_RDONLY);
+    int selected = -1;
+    const bool valid =
+        file && header(file, namespace_, server_.data(), account_.data(), 0, false, nullptr, nullptr, &selected) &&
+        selected == slot;
+    if (!valid) {
+      if (!file.close()) LOG_ERR("BSC", "Invalid pack reader close failed");
+    } else if (retained) {
+      readingSlot_ = slot;
+    }
+  }
+  return file;
+}
+bool ProjectionStore::finishRead(FsFile& file, bool valid) {
+  const bool closed = (&file == &reading_ && valid) || file.close();
+  if (&file == &reading_ && !valid) readingSlot_ = 2;
+  return valid && closed;
+}
 bool ProjectionStore::recover() {
+  if (!closeReads()) {
+    LOG_ERR("BSC", "Reader close before recovery failed");
+    return false;
+  }
   if (!matches({owner_, epoch_})) {
     LOG_ERR("BSC", "Invalid catalog account lifetime");
     return false;
@@ -597,6 +635,10 @@ bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
   return true;
 }
 bool ProjectionStore::openPack(bool truncate, uint64_t at) {
+  if (!closeReads()) {
+    LOG_ERR("BSC", "Reader close before payload writer failed");
+    return false;
+  }
   if (packSlot_ > 1) return false;
   payload_ = Storage.open(paths_[10 + packSlot_].data(), O_RDWR | O_CREAT | (truncate ? O_TRUNC : 0));
   if (!payload_) return false;
@@ -718,6 +760,7 @@ bool ProjectionStore::commit(CatalogTotals totals) {
   return committed;
 }
 void ProjectionStore::cancel() {
+  if (!closeReads()) LOG_ERR("BSC", "Catalog reader close failed");
   if (payload_ && !payload_.close()) LOG_ERR("BSC", "Payload close failed");
   if (catalog_ && !catalog_.close()) LOG_ERR("BSC", "Catalog close failed");
   index_.cancel();
@@ -778,32 +821,27 @@ bool ProjectionStore::readCompactIndex(void* raw, const IndexReference& ref, Ind
   auto& self = *static_cast<ProjectionStore*>(raw);
   const uint8_t slot = ref.offset >> 63;
   const uint64_t at = ref.offset & ~PackBit;
-  auto file = Storage.open(self.paths_[10 + slot].data(), O_RDONLY);
+  FsFile local;
+  auto& file = self.packFile(slot, local);
   uint32_t hash = 0;
-  int pack = -1;
-  const bool ok =
-      file &&
-      header(file, self.namespace_, self.server_.data(), self.account_.data(), 0, false, nullptr, nullptr, &pack) &&
-      pack == slot && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
-      file.seekSet(size_t(at)) && compactIndexCodec(file, &record, false, false, false, &hash) && hash == ref.indexHash;
-  const bool closed = file.close();
-  return ok && closed;
+  const bool ok = file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
+                  file.seekSet(size_t(at)) && compactIndexCodec(file, &record, false, false, false, &hash) &&
+                  hash == ref.indexHash;
+  return self.finishRead(file, ok);
 }
 bool ProjectionStore::readCompactRow(const IndexReference& ref, CatalogRow& row) {
   const uint8_t slot = ref.offset >> 63;
   const uint64_t at = ref.offset & ~PackBit;
-  auto file = Storage.open(paths_[10 + slot].data(), O_RDONLY);
+  FsFile local;
+  auto& file = packFile(slot, local);
   uint32_t indexHash = 0, rowHash = 0;
-  int pack = -1;
   const bool ok =
-      file && header(file, namespace_, server_.data(), account_.data(), 0, false, nullptr, nullptr, &pack) &&
-      pack == slot && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
+      file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
       file.seekSet(size_t(at)) && compactIndexCodec(file, nullptr, false, false, false, &indexHash) &&
       indexHash == ref.indexHash && rowCodec(file, row, false, true, true, false, false, &rowHash) &&
       rowHash == ref.rowHash && file.position() == at + ref.bytes &&
       (!ref.alias || numericAlias({row.alias.data(), strnlen(row.alias.data(), row.alias.size())}) == ref.alias);
-  const bool closed = file.close();
-  return ok && closed;
+  return finishRead(file, ok);
 }
 bool ProjectionStore::mergeFiles(CatalogRow& row, void* scratch, size_t capacity) {
   const auto a = reinterpret_cast<uintptr_t>(scratch), b = reinterpret_cast<uintptr_t>(&row);
