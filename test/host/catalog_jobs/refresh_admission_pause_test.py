@@ -49,7 +49,7 @@ struct Progress {RefreshView read(){return {};} template<class T>void publish(T)
 struct ProgressStub {RefreshView read(){return {};} void publish(std::initializer_list<int>){} };
 struct TestProgress {void reset(){}void seed(uint8_t){}RefreshView read(){return {};} struct View{RefreshStep phase;int done,total,eta,percent;bool running;};void publish(View){} } progress;
 bool attemptPrepared=false;
-namespace storage{struct RefreshControl{inline static uint32_t highWater=0;static bool beginProgress(){return true;}};}
+namespace storage{struct RefreshControl{enum{Full=128};static uint32_t flags(){return 0;}inline static uint32_t highWater=0;static bool beginProgress(){return true;}};}
 bool visibleRefresh=false,launchFrame=false,memoryPrepared=false,startOver=false;
 std::atomic<bool> presented{false};
 struct ActivityManager{void requestUpdate(){}} activityManager;

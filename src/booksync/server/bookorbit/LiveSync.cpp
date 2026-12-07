@@ -113,6 +113,12 @@ CopyWorkspace<MatchBindings>& LiveSync::bootBindings() {
 }
 bool LiveSync::reserveBoot() {
   static_assert(sizeof(CatalogFrame) <= 32 * 1024);
+#if !FREEINK_FB_PSRAM
+  // C3 parks its framebuffer and completes radio startup before reserving the
+  // large catalog owners. Holding both during radio initialization violates
+  // the internal floor; prepareCatalog checks the post-radio budget instead.
+  return true;
+#else
   // One early reservation of the exact runtime owners. Scope is installed in
   // place by the admitted worker; constructors never decode or allocate.
   if (!bootCatalog().init(DeliveryTicket{}, storage::ScopeView{}) ||
@@ -122,6 +128,7 @@ bool LiveSync::reserveBoot() {
     return false;
   }
   return true;
+#endif
 }
 void LiveSync::releaseBoot() {
   bootBindings().reset();
@@ -220,9 +227,9 @@ bool LiveSync::catalog() {
   if (!frame || !workerPermitted(this)) return false;
   // One incoming snapshot per quiet run. Later local delivery passes only
   // rebuild it when this run actually changed bound state/paths.
-  const bool rebind = bindingsDirty_ || frame->confirmedAt != publication_.confirmedChanges ||
-                      (adapter_.copies_ && adapter_.copies_->bindingsChanged());
-  if (frame->pass && !rebind) return true;
+  const bool rebind = bindingsDirty_ || (adapter_.copies_ && adapter_.copies_->bindingsChanged());
+  const bool remoteChanged = frame->confirmedAt != publication_.confirmedChanges;
+  if (frame->pass && !rebind && !remoteChanged) return true;
   frame->confirmedAt = publication_.confirmedChanges;
   // Directory enumeration opens child handles. Retire both catalog leases
   // before rebuilding absence hints, preserving one reader per SD path.
@@ -587,9 +594,21 @@ bool LiveSync::inspectSource(const char* path, uint16_t format, const storage::S
   return prepared && prepared->save({inspection->payload.data(), size});
 }
 SyncWorkResult LiveSync::prepareCatalog() {
+#if !FREEINK_FB_PSRAM
+  const auto available = memorySnapshot();
+  // Include the two fallible SD read blocks and allocator overhead. Fail before
+  // any BookOrbit request rather than borrowing the required heap floors.
+  constexpr size_t owners = sizeof(CatalogFrame) + sizeof(MatchBindings) + 2 * 512 + 256;
+  if (available.internalFree < owners + 32768 || available.internalLargest < sizeof(CatalogFrame) + 16384) {
+    LOG_ERR("BSC", "Catalog owner budget unavailable: free=%u largest=%u needed=%u", unsigned(available.internalFree),
+            unsigned(available.internalLargest), unsigned(owners + 32768));
+    return SyncWorkResult::Memory;
+  }
+#endif
   // <32 KiB catalog frame plus bounded receipt workspace, held once for all
-  // three passes. Too large for the 6 KiB task stack; reserve before Wi-Fi/TLS
-  // fragmentation. S3 uses strict PSRAM; C3 uses fallible released-display RAM.
+  // three passes. Too large for the worker stack. S3 reserves PSRAM before
+  // networking; C3 reserves fallible released-display RAM after radio startup,
+  // before any BookOrbit request, to avoid that transient allocation peak.
   const bool earlyCatalog = bool(bootCatalog()), earlyBinding = bool(bootBindings());
   if (earlyCatalog) catalogFrame_.swap(bootCatalog());
   if (earlyBinding) bindings_.swap(bootBindings());
@@ -655,8 +674,10 @@ SyncWorkResult LiveSync::run() {
     const auto preserved = preserveNative();
     if (preserved != SyncWorkResult::Complete) return preserved;
   }
+#if FREEINK_FB_PSRAM
   const auto prepared = prepareCatalog();
   if (prepared != SyncWorkResult::Complete) return prepared;
+#endif
   if (needsTls && !reserveSyncTls()) return SyncWorkResult::Memory;
   tlsReserved_ = needsTls;
   reportMemory("sync catalog");
@@ -668,6 +689,10 @@ SyncWorkResult LiveSync::run() {
   if (!workerPermitted(this)) return SyncWorkResult::Unavailable;
   if (request_.connect && !request_.connect()) return SyncWorkResult::Unreachable;
   reportMemory("sync network");
+#if !FREEINK_FB_PSRAM
+  const auto prepared = prepareCatalog();
+  if (prepared != SyncWorkResult::Complete) return prepared;
+#endif
   if (readOnlyProfile) {
     if (!catalog()) return SyncWorkResult::Unavailable;
     if (request_.progress)

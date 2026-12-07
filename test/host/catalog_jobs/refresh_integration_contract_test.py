@@ -31,7 +31,7 @@ else:
  assert 'prepareLibraryRefreshBoot(rebootedFromPanic)' in main, 'Physical bypass must be applied before catalog consumers boot'
  assert main.index('prepareLibraryRefreshBoot(rebootedFromPanic)')<main.index('initializeUpgrade();')
  store=(root/'src/booksync/storage/ProjectionStore.cpp').read_text()
- recover=store[store.index('bool ProjectionStore::recover()'):store.index('bool ProjectionStore::begin()')]
+ recover=store[store.index('bool ProjectionStore::recover()'):store.index('bool ProjectionStore::begin(')]
  assert 'RefreshControl::load(flags)' in recover and 'RefreshControl::Active' in recover, 'Actual physical catalog recovery must honor durable bypass'
  assert recover.index('RefreshControl::Active')<recover.index('index_.recover()'), 'Never decode first and quarantine afterward'
 print(a.item,'production integration contract PASS')

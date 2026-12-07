@@ -134,3 +134,20 @@ snapshot has been copied or modified and no real API result is claimed yet.
 This is the implementation target, not a later port. Catalog rows, derived memberships, deleted IDs and the watermark are published by ProjectionStore's single commit pointer. The disposable inventory feed is never the UI's publication authority; a resumed attempt compares against the committed catalog, so an inventory-only completion cannot hide pending author or path changes. Old projection readers remain pinned until publication.
 
 Android and 0.11 behavior are unchanged. No server code, new endpoints, components, physical devices, releases or tags are involved.
+
+## Radio and transport ownership
+
+C3 reserves its catalog owners after radio startup, before any BookOrbit request,
+with explicit free-heap and largest-block headroom checks. It does not reserve a
+32 KiB TLS arena while its framebuffer is live at boot; an admitted TLS worker
+reserves that arena after display parking and before connection. S3 keeps its
+PSRAM reservations. These lifetime changes address failed X3 heap-floor and
+framebuffer-restoration runs; qualification remains required.
+
+Catalog GETs opt into the pinned SDK's clean, origin-scoped keep-alive support.
+Only completely consumed, validly framed network responses may retain a socket.
+Private request headers are cleared between pages. Other requests and writes
+start fresh; worker teardown closes all sockets and releases trust/TLS ownership.
+There is no retry of an uncertain write. Confirming outgoing remote work causes
+a new incoming snapshot when necessary, without forcing every file binding to
+be hydrated again. Actual file-binding changes retain the rebinding path.

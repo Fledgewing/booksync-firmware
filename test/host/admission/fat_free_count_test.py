@@ -1,5 +1,6 @@
 """Exercise the pinned FAT implementation and independently count sector reads."""
 import configparser
+import importlib.util
 import os
 import re
 import subprocess
@@ -16,6 +17,10 @@ for target in ('default', 'x4-pro'):
     assert '${base.build_flags}' in config['env:' + target]['build_flags'], 'shared SdFat ABI flag lost'
 sources = sorted((root / '.pio/libdeps').glob('*/SdFat/src'))
 assert sources, 'install pinned PlatformIO dependencies first'
+spec = importlib.util.spec_from_file_location('host_sdfat_patches', root / 'scripts/patch_sdfat.py')
+patches = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(patches)
+patches.apply_patches(root, sources[0].parent)
 with tempfile.TemporaryDirectory(prefix='booksync-fat-count-') as directory:
     binary = Path(directory) / 'free-count'
     command = [os.environ.get('CXX', 'c++'), '-std=c++17', '-O2',

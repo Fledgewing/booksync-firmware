@@ -183,6 +183,13 @@ bool reserveSyncTls() {
   return true;
 }
 bool reserveSyncTlsEarly() {
+#if !FREEINK_FB_PSRAM
+  // C3 still owns its framebuffer during boot. Reserving another 32 KiB here
+  // violates the internal floor before F11 can park it, even for plaintext.
+  // The admitted worker reserves its arena after display parking and before
+  // opening any network connection, through reserveSyncTls().
+  return installNetworkMemory();
+#else
   if (!reserveSyncTls()) return false;
 #if BOOKSYNC_TLS_ALLOCATOR
   std::lock_guard<std::mutex> lock(arenaMutex);
@@ -190,6 +197,7 @@ bool reserveSyncTlsEarly() {
   earlyTls = true;
 #endif
   return true;
+#endif
 }
 bool releaseSyncTls() {
 #if BOOKSYNC_TLS_ALLOCATOR

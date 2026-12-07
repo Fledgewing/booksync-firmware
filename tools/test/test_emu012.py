@@ -580,6 +580,14 @@ class AdapterTests(unittest.TestCase):
                 m.run_all(args, path / "captures", path / "state")
             self.assertEqual(list(path.iterdir()), [])
 
+    def test_delta_numbers_survive_real_log_prefix_and_second_sanitization(self):
+        safe = "[123] [BSC] Delta committed: elapsedMs=102000 changed=0 removed=0 rows=10020"
+        raw = safe.replace("[BSC]", "[INF] [BSC]")
+        self.assertEqual(m.sanitize(raw, parser), safe)
+        self.assertEqual(m.sanitize(safe, parser), safe)
+        self.assertNotIn("private-name", m.sanitize(raw + " private-name", parser))
+        self.assertNotIn("PRIVATE", m.sanitize(raw.replace("changed=0", "changed=PRIVATE"), parser))
+
     def test_transport_counters_keep_numbers_only(self):
         line = "[TAILNET-RATE] " + " ".join(str(n) for n in range(11))
         self.assertEqual(line, m.sanitize(line, parser))

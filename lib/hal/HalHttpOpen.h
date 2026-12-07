@@ -8,6 +8,9 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
                                      Permitted permitted, const char* trustedRoots, HalHttpUpload upload,
                                      HalHttpOptions options) {
   close();
+  // A write, health probe or other non-pooled request always starts fresh.
+  if (!options.keepConnection && http_) http_->end();
+  keepConnection_ = false;
   requestStarted_ = false;
   resourceFailure_ = false;
   responseStatus_ = 0;
@@ -42,7 +45,7 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
 #endif
   http_->setFollowRedirects(options.redirects <= 3 ? options.redirects : 3);
   http_->setAllowRedirectDowngrade(false);
-  http_->setReuse(false);
+  http_->setReuse(options.keepConnection);
   http_->setCACert(trustedRoots);
   http_->setUserAgent("BookSync");
   for (size_t i = 0; i < count; ++i) http_->addHeader(std::string(headers[i].name), std::string(headers[i].value));
@@ -93,8 +96,9 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
     LOG_ERR("HTTP", "Response spool close failed");
     complete_ = false;
   }
-  http_->end();
-  http_->begin("");  // Release SDK-owned private header references.
+  keepConnection_ = options.keepConnection && complete_ && permitted();
+  if (!keepConnection_) http_->end();
+  http_->begin("");  // Clear headers; the SDK separately scopes any kept socket to its origin.
   status_ = complete_ ? status : 0;
   size_ = bytes;
   if (complete_) {

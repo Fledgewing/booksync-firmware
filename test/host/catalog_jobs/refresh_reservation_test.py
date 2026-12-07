@@ -1,4 +1,4 @@
-"""Keep sync's bounded workspaces ahead of the first radio operation."""
+"""Keep bounded owners ahead of requests without overlapping C3 radio startup."""
 from pathlib import Path
 import sys
 root = Path(__file__).resolve().parents[3]
@@ -9,6 +9,11 @@ if 'SyncWorkResult LiveSync::prepareCatalog()' in source:
     prepare = source[source.index('SyncWorkResult LiveSync::prepareCatalog()'):source.index('SyncWorkResult LiveSync::run()')]
     assert run.index('prepareCatalog()') < connect
     assert run.index('if (prepared != SyncWorkResult::Complete) return prepared;') < connect
+    late = run[connect:run.index('if (readOnlyProfile) {', connect)]
+    assert '#if !FREEINK_FB_PSRAM' in late and 'prepareCatalog()' in late
+    assert 'available.internalFree < owners + 32768' in prepare
+    assert 'available.internalLargest < sizeof(CatalogFrame) + 16384' in prepare
+    assert prepare.index('available.internalFree') < prepare.index('catalogFrame_.init(')
 else:
     prepare = run[:connect]  # Historical source used by the retained benchmark.
 for reserve in ('catalogFrame_.init(', 'bindings_.init('):
