@@ -203,6 +203,31 @@
       "case": "real signed-in no-change after successful 10020-book baseline",
       "result": "first TCP connection failed before any response; original snapshot unchanged",
       "fix": "Preserve lazy Tailnet link readiness across unrelated Wi-Fi events; production callback regression fails before and passes after. Post-fix real timing is reported separately in PR #140."
+    },
+    {
+      "case": "post-integration X3 no-change on post-move card",
+      "result": "catalog committed but largest-block qualification failed at 12276 B; retained as failure",
+      "fix": "Prime persistent Tailnet NVS flag controls before lending the framebuffer; the same case passes at 33132 B internal minimum and 17396 B largest block. No threshold changed."
+    },
+    {
+      "case": "next boot after successful real read-only baseline",
+      "result": "identity audit rejected one newly written derived cache",
+      "fix": "Accept the existing typed relay_regions cache without changing identity fingerprints. Unknown keys and wrong types remain rejected; two-boot read-only audit regression passes."
+    }
+  ],
+  "postIntegrationChecks": [
+    {
+      "sourceHead": "0ee52c6b082d82603c79a192edd75a1169414814",
+      "device": "x3",
+      "case": "no-change after library move; post-integration check",
+      "books": 10019,
+      "refreshGuestSeconds": 125.768,
+      "bootThroughSuccessGuestSeconds": 136.588,
+      "internalMin": 33132,
+      "internalLargest": 17396,
+      "firmwareSHA256": "7529d0504f899771f66925d8ead75d8d61dd248e4ada6f5c42fc2c0160dba233",
+      "sdkIntegrity": true,
+      "ok": true
     }
   ]
 }
