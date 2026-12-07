@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-query-stack-') as directory:
     for source in ('src/booksync/services/Queries.cpp', 'test/host/queries/StackProbe.cpp'):
         output = directory / (Path(source).stem + '.o')
         subprocess.run([compiler, '-std=c++20', '-Os', '-fstack-usage', '-fno-rtti',
-                        '-I' + str(root / 'test/host/file_publish/stubs'), '-I' + str(root / 'src'),
+                        '-I' + str(root / 'test/host/file_publish/stubs'), '-I' + str(root / 'lib/Memory'), '-I' + str(root / 'src'),
                         '-c', str(root / source), '-o', str(output)], check=True)
     measured = []
     for evidence in directory.glob('*.su'):

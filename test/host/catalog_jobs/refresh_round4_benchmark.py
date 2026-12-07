@@ -14,6 +14,8 @@ s=(a.join_source or root/'src/booksync/server/bookorbit/LiveSync.cpp').read_text
 frame=s[start:end].replace('struct LiveSync::CatalogFrame','struct CatalogFrame')
 modern='CatalogCheckpoint checkpoint' in frame
 code=(HERE/'RefreshBenchmark.cpp.in').read_text().replace('@FRAME@',frame)
+if 'files(char* scratch, size_t capacity)' in frame:
+ code=code.replace('owned->files()', 'owned->files(scratch.get(),6000)')
 sources=['server/bookorbit/Catalog.cpp','storage/ProjectionStore.cpp','storage/Index.cpp','storage/Identity.cpp',
  'storage/FilePublish.cpp','server/bookorbit/MatchBindings.cpp','storage/SourceFile.cpp','storage/SourceAuthority.cpp',
  'storage/SourcePaths.cpp','storage/LifecycleJournal.cpp','server/bookorbit/LifecycleMatch.cpp','reader/Capture.cpp','reader/CaptureBinding.cpp','reader/IdentityClaim.cpp','reader/PreparedCapture.cpp']

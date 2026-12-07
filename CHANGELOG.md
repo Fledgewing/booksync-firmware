@@ -6,6 +6,10 @@
 
 ### Fixed
 
+- Native refresh and stack-budget checks use the current borrowed-scratch API and memory helper include path.
+
+- Shuffled catalog metadata probes a validated numeric-position hint before binary search, reducing inventory seeks without using row aliases as identity.
+
 - Unchanged catalog payload comparisons reuse bounded read prefetch without rewriting published bytes.
 
 - Home omits cached statistics, personal, award and dust payloads when those widgets are already excluded by the selected build profile.
