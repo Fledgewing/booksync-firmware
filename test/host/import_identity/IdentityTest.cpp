@@ -156,6 +156,16 @@ int main(int argc, char** argv) {
   std::reverse(entries.begin(), entries.end());
   assert(audit().fingerprint == first.fingerprint);
   entries = original;
+  entries.push_back({"tailnet", "auth_key", NVS_TYPE_STR, {'s', 0}});
+  entries.push_back({"tailnet", "device_name", NVS_TYPE_STR, {'n', 0}});
+  entries.push_back({"tailnet", "reader_id", NVS_TYPE_STR, {'r', 0}});
+  assert(audit().status == IdentityStatus::RetainedInPlace && audit().provisioning);
+  assert(audit().fingerprint == first.fingerprint);
+  entries.erase(entries.begin() + 8, entries.begin() + 12); // new node/machine identity not generated yet
+  assert(audit().status == IdentityStatus::Incomplete && audit().provisioning);
+  entries.back().type = NVS_TYPE_BLOB;
+  assert(audit().status == IdentityStatus::Corrupt);
+  entries = original;
   entries[8].bytes[0] ^= 1;
   assert(audit().fingerprint != first.fingerprint);
   entries = original;

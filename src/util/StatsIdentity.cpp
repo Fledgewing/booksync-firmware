@@ -1,3 +1,4 @@
+#include "../../tailnet/shim/ReaderIdentity.h"
 // Native stats identity extracted from the retained GPL-3.0 KOReaderSyncClient.
 #include <StatsIdentity.h>
 
@@ -8,6 +9,7 @@
 #endif
 namespace StatsIdentity {
 bool readerId(char* out, const size_t capacity) {
+  if (tailnet_reader_identity(out, capacity)) return true;
 #ifdef SIMULATOR
   const int n = snprintf(out, capacity, "crossink-simulator");
 #else

@@ -2,6 +2,8 @@
 // callbacks only post requests to it, because microlink_stop() can block for
 // up to CONFIG_ML_STOP_TIMEOUT_MS and must not run on Arduino's event task.
 #include "Tailnet.h"
+#include "TailnetProvision.h"
+#include "ReaderIdentity.h"
 
 #include <WiFi.h>
 #include <esp_heap_caps.h>
@@ -65,6 +67,7 @@ const char* NVS_KEY_SERVER_IP = "srv_ip";       // tailnet address last connecte
 enum Request : uint8_t { REQ_WIFI_UP, REQ_WIFI_DOWN, REQ_RECHECK, REQ_LOGOUT, REQ_REPIN, REQ_RELAY, REQ_REFRESH };
 
 QueueHandle_t s_queue = nullptr;
+tailnet_provision::Config s_provision;
 microlink_t* s_ml = nullptr;  // owned by the worker task
 bool s_running = false;       // worker task only
 // MicroLink's tasks are alive: set once microlink_start() succeeds, cleared once
@@ -251,6 +254,7 @@ void refreshFromHandle() {
       }
     }
   }
+  if (st == ML_STATE_CONNECTED) s_provision.connected();
   s_ip.store(st == ML_STATE_CONNECTED ? microlink_get_vpn_ip(s_ml) : 0);
   if (st == ML_STATE_CONNECTED && !loadFlag(NVS_KEY_JOINED, s_joined)) {
     storeFlag(NVS_KEY_JOINED, s_joined, true);
@@ -468,14 +472,17 @@ void storePin(uint32_t ip) {
 
 bool initMl() {
   if (s_ml) return true;
-  if (!booksync::retainedIdentityReady()) {
+  s_provision.load();
+  char reader[24]{};
+  if (!booksync::retainedIdentityReady() && !s_provision.key() &&
+      !tailnet_reader_identity(reader, sizeof(reader))) {
     TLOGE("Retained identity unavailable; no key generation or fallback");
     setStatus(TAILNET_FAILED);
     return false;
   }
   microlink_config_t cfg = {};
-  cfg.auth_key = nullptr;     // interactive login; nothing secret in the image
-  cfg.device_name = nullptr;  // esp32-<mac>; rename it in the admin console
+  cfg.auth_key = s_provision.key();
+  cfg.device_name = s_provision.deviceName();
   s_ml = microlink_init(&cfg);
   if (!s_ml) {
     TLOGE("microlink_init failed (free heap %u)", (unsigned)esp_get_free_heap_size());

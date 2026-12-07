@@ -3388,6 +3388,7 @@
     },
     "lib/KOReaderSync/KOReaderSyncClient.cpp": {
       "includes": [
+        "../../tailnet/shim/ReaderIdentity.h",
         "ArduinoJson.h",
         "ArduinoJsonStringCompat.h",
         "Epub.h",
@@ -3414,7 +3415,7 @@
         "memory",
         "string"
       ],
-      "rationale": "Native baseline only; not callable from product UI. F05 owns writer retirement before SyncOwner activation.",
+      "rationale": "Native baseline only; not callable from product UI. F05 owns writer retirement before SyncOwner activation. Explicit emulator reader override is shared with the owned client; no server or UI dependency.",
       "role": "retained-native-network"
     },
     "lib/KOReaderSync/KOReaderSyncClient.h": {
@@ -19159,12 +19160,13 @@
     },
     "src/util/StatsIdentity.cpp": {
       "includes": [
+        "../../tailnet/shim/ReaderIdentity.h",
         "StatsIdentity.h",
         "cstdint",
         "cstdio",
         "esp_mac.h"
       ],
-      "rationale": "BookSync F05: local stats identity extracted unchanged from the retired transport; no network dependency.",
+      "rationale": "BookSync F05: local stats identity extracted unchanged from the retired transport; no network dependency. Optional emulator provisioning uses the NVS reader override without changing credential decoding.",
       "role": "retained-system"
     },
     "src/util/StatsStorage.cpp": {
@@ -19336,9 +19338,11 @@
     },
     "tailnet/shim/Tailnet.cpp": {
       "includes": [
+        "ReaderIdentity.h",
         "RelayRegionCache.h",
         "Tailnet.h",
         "TailnetNetPhase.h",
+        "TailnetProvision.h",
         "TailnetSessionWindow.h",
         "TailnetSysSwitches.h",
         "WiFi.h",
@@ -19360,7 +19364,7 @@
         "stdio.h",
         "string.h"
       ],
-      "rationale": "F29 boot-only retained activation and private owned Wi-Fi storage; legacy sources untouched. Tailnet admission uses a neutral atomic identity gate; no new reader/network writer. Combined 0.12: reviewed union of feature lifecycle, progress/completion, About/sleep/trim and packet-memory dependencies.",
+      "rationale": "F29 boot-only retained activation and private owned Wi-Fi storage; legacy sources untouched. Tailnet admission uses a neutral atomic identity gate; no new reader/network writer. Combined 0.12: reviewed union of feature lifecycle, progress/completion, About/sleep/trim and packet-memory dependencies. Optional emulator provisioning uses the NVS reader override without changing credential decoding. Optional emulator provisioning uses the NVS reader override without changing credential decoding.",
       "role": "transport"
     },
     "tailnet/shim/Tailnet.h": {
@@ -19783,6 +19787,21 @@
       ],
       "rationale": "Reusable gzip framing/header/CRC/ISIZE/EOF validation and bounded pull decoding; no application, server or credential dependency. ESP ROM CRC accelerates the same generic checksum.",
       "role": "retained-library"
+    },
+    "tailnet/shim/TailnetProvision.h": {
+      "includes": [
+        "nvs.h"
+      ],
+      "rationale": "Explicit emulator NVS provisioning; bounded fixed storage, no UI or server calls. Ordinary retained readers preserve existing behavior.",
+      "role": "transport"
+    },
+    "tailnet/shim/ReaderIdentity.h": {
+      "includes": [
+        "nvs.h",
+        "stddef.h"
+      ],
+      "rationale": "Explicit emulator NVS provisioning; bounded fixed storage, no UI or server calls. Ordinary retained readers preserve existing behavior.",
+      "role": "retained-system"
     }
   },
   "generators": {

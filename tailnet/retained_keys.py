@@ -12,5 +12,13 @@ def strict_identity_source(source):
         raise ValueError('Pinned identity loader changed; review strict reuse integration')
     if source.count('load_or_generate_keys(ml)') != 1:
         raise ValueError('Pinned identity call changed; review strict reuse integration')
-    result = source[:start] + '#include "RetainedKeys.h"\n' + source[end:]
-    return result.replace('load_or_generate_keys(ml)', 'booksync_load_retained_keys(ml)')
+    # Keep generation reachable only for an explicitly provisioned auth key.
+    # Normal retained-reader boots still use the read-only loader below.
+    provision = source[start:end].replace('load_or_generate_keys', 'booksync_provision_keys')
+    failure_start = provision.index('    if (err != ESP_OK) {')
+    failure_end = provision.index('\n    size_t key_len', failure_start)
+    provision = provision[:failure_start] + '    if (err != ESP_OK) return err;\n' + provision[failure_end:]
+    result = source[:start] + '#include "RetainedKeys.h"\n' + provision + source[end:]
+    return result.replace('load_or_generate_keys(ml)',
+                          '((ml->config.auth_key && ml->config.auth_key[0]) ? '
+                          'booksync_provision_keys(ml) : booksync_load_retained_keys(ml))')

@@ -21,7 +21,7 @@ struct Field {
   const char* key;
   nvs_type_t type;
 };
-// Exact 0.11/F10 persistent names and types; no identity is renamed or derived.
+// Retained names plus explicit emulator provisioning strings; no identity is renamed or derived.
 static const Field fields[] = {
     {"microlink", "machine_pri", NVS_TYPE_BLOB}, {"microlink", "machine_pub", NVS_TYPE_BLOB},
     {"microlink", "wg_private", NVS_TYPE_BLOB},  {"microlink", "wg_public", NVS_TYPE_BLOB},
@@ -33,6 +33,8 @@ static const Field fields[] = {
     {"ml_wg", "ts_floor", NVS_TYPE_U64},         {"microlink", "ctl_cache", NVS_TYPE_BLOB},
     {"ml_peers", "tbl", NVS_TYPE_BLOB},          {"ml_config", "settings", NVS_TYPE_BLOB},
     {"ml_config", "peers", NVS_TYPE_BLOB},       {"ml_config", "wifi_list", NVS_TYPE_BLOB},
+    {"tailnet", "auth_key", NVS_TYPE_STR},       {"tailnet", "device_name", NVS_TYPE_STR},
+    {"tailnet", "reader_id", NVS_TYPE_STR},
 };
 static const char* const spaces[] = {"microlink", "tailnet", "ml_wg", "ml_peers", "ml_config"};
 void erase(void* data, size_t size) {
@@ -208,6 +210,7 @@ IdentityAudit auditIdentityImpl() {
       return result;
     }
   }
+  result.provisioning = (present & (uint32_t{1} << 20)) != 0;
   if (corrupt)
     result.status = IdentityStatus::Corrupt;
   else if (unsupported)
@@ -225,7 +228,8 @@ IdentityAudit auditIdentity() {
   auto result = auditIdentityImpl();
   if (result.status == IdentityStatus::ReadError)
     LOG_ERR("IMPORT", "Identity audit read failed; source retained");
-  else if (result.status != IdentityStatus::RetainedInPlace && result.status != IdentityStatus::Absent)
+  else if (result.status != IdentityStatus::RetainedInPlace && result.status != IdentityStatus::Absent &&
+           !(result.status == IdentityStatus::Incomplete && result.provisioning))
     LOG_ERR("IMPORT", "Identity audit unresolved; source retained");
   return result;
 }

@@ -1,3 +1,4 @@
+#include "../../tailnet/shim/ReaderIdentity.h"
 #include "KOReaderSyncClient.h"
 
 #include <ArduinoJson.h>
@@ -763,6 +764,7 @@ KOReaderSyncClient::Error KOReaderSyncClient::getProgressChanges(const uint32_t 
 }
 
 bool KOReaderSyncClient::readerId(char* out, const size_t capacity) {
+  if (tailnet_reader_identity(out, capacity)) return true;
 #ifdef SIMULATOR
   // Deliberately separate from hardware identities; never overwrite a reader.
   const int n = snprintf(out, capacity, "crossink-simulator");

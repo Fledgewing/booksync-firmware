@@ -413,3 +413,5 @@ include(ProgressSupport.cmake)
 add_subdirectory(host/device_gestures)
 
 add_subdirectory(host/gzip)
+
+add_subdirectory(auth_provision)

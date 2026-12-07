@@ -13,6 +13,7 @@ struct IdentityAudit {
   IdentityStatus status = IdentityStatus::ReadError;
   uint8_t identityBlobs = 0;
   bool joined = false;
+  bool provisioning = false;  // explicit auth-key bootstrap; no credential contents
   std::array<uint8_t, 32> fingerprint{};
 };
 #if !defined(SIMULATOR)
