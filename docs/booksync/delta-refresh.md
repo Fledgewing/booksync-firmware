@@ -5,16 +5,16 @@ Status: building on 0.12; fast delta approved by the user, 12-06 (2026-12-06).
 The user approved: “fast delta for now; genre and tag only edits do not happen often enough after import to worry about, and they will be covered later another way.” Tag-only and genre-only edits, and equal-count scope or collection swaps, are left to Full refresh. There is no rolling validation or periodic detail sweep. 0.11 and Orbify PR 318 remain unchanged; implementation is in booksync-firmware on dev/0.12-device.
 This proposal adds no server code, endpoint, service or physical-device operation.
 The implementation base is booksync-firmware `origin/dev/0.12-device` at
-`ffb918ba9` (rebased integration base). Orbify PR 318 and the other 0.12 worker worktree are outside this change.
+`b1219c5e2` (rebased integration base). Orbify PR 318 and the other 0.12 worker worktree are outside this change.
 
 ## Platform scope
 
 | Platform | This change |
 |---|---|
 | Android / KOReader | Unchanged; its companion worker is outside this repository. |
-| X4 Pro | The shared bounded ProjectionStore delta; guest measurements required. |
+| X4 Pro | The shared bounded ProjectionStore delta; guest measurements below. |
 | X4 Classic | The same S3 delta path; physical build and native simulator CI, no matching QEMU machine. |
-| X3 | The same streaming protocol and bounded workspace on internal RAM; guest measurements and unchanged memory floors required. |
+| X3 | The same streaming protocol and bounded workspace on internal RAM; guest measurements below; unchanged memory floors. |
 
 A short Home/Library activation requests delta. A one-second hold, the Full refresh menu and the refresh screen's **Start over** action request the full baseline repair; that intent survives warm restart. A normal request with a compatible checkpoint uses delta. A missing checkpoint needs one full baseline; there is no rolling or periodic detail validation.
 
@@ -45,9 +45,11 @@ Measured response structure:
 | `sections/smart-scopes` | Scope entries and optional counts/previews | No predicate, predicate revision or membership digest in the plugin projection. |
 | `catalog/books?fields=id` | HTTP 400 | There is no server-side field-selection option. `ids=` is an input filter, not an IDs-only output. |
 
-The book-query DTO supports `ids` up to 200 and manifest up to 500, but they
-still return normal rich rows (`server/src/modules/koreader/dto/koreader-catalog-query.dto.ts:87,113-121,175,200-208`).
-The deployed synthetic API rejects manifest size 500 despite the DTO ceiling; firmware retains the measured size 200. Firmware's JSON projection reduces retained memory, not server response bytes.
+The book-list input filter accepts up to 200 IDs and the manifest input
+filter up to 500 IDs; both return normal rich rows. Page-size ceilings are
+100 books and 200 manifest rows, matching the measurements
+(`server/src/modules/koreader/dto/koreader-catalog-query.dto.ts:87,113-121,175,200-208`).
+Firmware's JSON projection reduces retained memory, not server response bytes.
 Book-list mapping is `koreader-catalog.service.ts:1187-1205`; manifest mapping
 is `:599-669`; collection/library/scope projections are `:852-916`.
 
@@ -70,7 +72,7 @@ change. Author-only edits changed the manifest but not the book clock.
 | Cover added/replaced | Yes, measured | Manifest row unchanged; detail changes | Hydrate the clocked row and publish a new catalog generation (cache keys include generation). |
 | Primary/secondary series replacement | Yes, measured | Manifest changes for primary series; secondary relation needs scoped reconciliation | Rebuild primary-series membership from the committed rows; secondary-series offline membership is not yet represented. |
 | Removed book | No surviving row to timestamp, measured | Total decreases; recent head can remain identical | Complete accessible-ID census; do not rely on net total difference alone. |
-| Move library | Yes, source-backed | Move writes `books.updatedAt` and file paths | Update accessible IDs and manifest transfer paths. Dedicated offline library membership is not yet represented. Guest move mutation below verifies the existing move API. |
+| Move library | **Yes**, measured on the verified 10,020-book fixture | Move writes `books.updatedAt` and file paths | Update accessible IDs and manifest transfer paths. Dedicated offline library membership is not yet represented. The existing move API also changed the filtered manifest row and preserved visibility in the destination library. |
 | Collection add/remove | **No**, measured | Detail collections change; scoped membership changes | Outside fast delta: manual Full refresh. This store currently refreshes collection totals only. |
 | Equal-count collection replacement behind page 1 | **No**, measured | **Same total and same first 100 IDs** | Approved exception: manual Full refresh; equal heads/totals cannot detect it. |
 | SmartScope predicate change | **No**, measured | Book detail can remain identical | Outside fast delta: manual Full refresh; opaque offline memberships are not yet represented. |
@@ -121,19 +123,93 @@ firmware profiles. On copied synthetic cards with one identical committed
 10,020-book baseline, run independent N=0, 10, 500 cases plus deletion and
 membership replacement. Report refresh-only guest seconds separately from
 boot/navigation, requests/bytes, internal minimum and largest block. Failed
-runs stay in the report. Pro and X3 results remain pending.
+runs stay in the report. The completed results follow.
 
-For the real no-change case, acquire the existing shared signed-identity lock,
-copy the immutable signed-in Pro snapshot into a new owned run directory and
-run only that copy. All real-server traffic stays read-only through existing
-plugin routes. The lock was busy during initial investigation; no source
-snapshot has been copied or modified and no real API result is claimed yet.
+### Guest results on the verified 10,020-book fixture
+
+All ten runs passed, using instrumented physical firmware from
+`877ad7b740d4cd917b9ad8a3981a726edea230cb`. Later changes repair native UI
+paging and test instrumentation; the measured acquisition implementation is
+unchanged. See the [numeric receipt](delta-refresh-results.json), including
+firmware hashes, changed/removed counts, heap evidence and failed-attempt history.
+Both cards start from the same committed BSI5 baseline and advance together.
+N=10 and N=500 are metadata edits; removal and library move each affect one book.
+There is no Full/start-over flag in these runs.
+
+| Change | Pro refresh s | X3 refresh s | Pro boot → success s | X3 boot → success s |
+|---|---:|---:|---:|---:|
+| N=0 | 75.542 | 125.451 | 85.680 | 136.271 |
+| N=10 | 73.480 | 125.927 | 83.615 | 136.730 |
+| N=500 | 84.895 | 136.422 | 95.025 | 147.225 |
+| Removal | 74.500 | 125.838 | 84.637 | 136.641 |
+| Library move | 73.479 | 125.841 | 83.615 | 136.644 |
+
+Refresh time is normal job selection through successful publication, measured
+on the guest clock. Boot-inclusive success time is reported separately, rather
+than discarding startup/admission cost. The minimum internal heap was 67,956 B
+on Pro and 33,076 B on X3; the smallest observed internal blocks were 31,732 B
+and 17,396 B respectively. These combine heap walks with numeric SDK admission,
+post-publication and historical minimum/integrity evidence. All meet the
+32,768/16,384 B floors. Every final heap walk was complete and integrity passed.
+These are emulator results for an unbound catalog, not physical-device evidence
+or a qualification of every possible local-copy workload.
+
+**The one-minute goal is not met on this 10k fixture.** Even N=0 requires a
+complete manifest and reading-state census because the existing API has no
+membership revision or user-state clock. The fixed cost is roughly 75 s on Pro
+and 125 s on X3. There is no claim that small deltas complete in under a minute,
+and no rolling validation or silently omitted reading-state changes.
+
+The library-move fixture initially created its owned destination directory as
+root. The SSE stream reported a permission failure and no book moved; both
+failed setup requests are retained. Giving that disposable directory application
+write permission fixed setup. Only after confirming the move through the plugin
+API did either guest run. No user server was mutated.
+
+The real no-change protocol uses the shared signed-identity lease and an
+owned copy of the signed-in Pro snapshot. It prepares a compatible baseline
+read-only, then times a second no-change delta. Results and lease status are
+reported separately in PR #140; this receipt covers synthetic measurements.
+The original snapshot is never run or modified; its hashes are checked before
+and after the owned-copy experiment. An earlier read-only baseline failed
+unreachable after 12 GETs; its failure and unchanged-original receipt are retained.
+
+### Validation evidence
+
+`DeltaRefreshTest.cpp` and `RefreshLifecycleTest.cpp` cover clocked edits,
+author-only changes, state-only changes, net-zero accessible ID replacement,
+removal, library-path changes, overlap/ties, more than one recent page, rejected
+feeds and writes, and publication interruption. Approved invisible tag/genre and
+opaque-list changes remain explicitly manual Full cases. The native process
+power-cut oracle passed 64 scenarios with 18 cut points and compares every
+catalog authority file. The 10k bounded model also exercises resume and rejected
+staging. Legacy references get one baseline rather than an unsafe partial delta.
+
+Physical Pro, Classic and X3 builds pass the 512-byte application-frame gates.
+The local retained host suite passed all except a renderer stub subsequently
+fixed and verified by the focused memory suite; exact-head CI remains the final
+aggregate authority. Emulator adapter regression tests cover hard host/guest
+time budgets, incomplete heap walks, SDK fragmentation and privacy filtering.
+The seed transport tests assert drained connection reuse and no replay of a
+failed POST. The 0.11 Android scheduler changes do not apply to this repository
+and were not copied or pushed to that line.
 
 ## 0.12 publication contract
 
-This is the implementation target, not a later port. Catalog rows, derived memberships, deleted IDs and the watermark are published by ProjectionStore's single commit pointer. The disposable inventory feed is never the UI's publication authority; a resumed attempt compares against the committed catalog, so an inventory-only completion cannot hide pending author or path changes. Old projection readers remain pinned until publication.
+The requested 0.12 port is implemented here, rather than deferred. Catalog rows, derived memberships, deleted IDs and the watermark are published by ProjectionStore's single commit pointer. The disposable inventory feed is never the UI's publication authority; a resumed attempt compares against the committed catalog, so an inventory-only completion cannot hide pending author or path changes. Old projection readers remain pinned until publication.
 
-Android and 0.11 behavior are unchanged. No server code, new endpoints, components, physical devices, releases or tags are involved.
+Migration uses BCP7's checksummed watermark trailer, BCS2 baseline-start clock,
+and BSI5/BSD5 immutable row summaries; BCP2–6 and BSI4 remain readable. A legacy
+catalog without the required watermark/fingerprint gets one Full baseline.
+Stage records, surviving references/tombstones, derived memberships, totals and
+the watermark; flush/validate the stage; publish only the canonical reference
+commit pointer. After interruption discard or resume private work against that
+same committed generation. Never make inventory completion an independent
+publication. Future Android integration must use its owned worker and the same
+adapter capabilities; opaque offline memberships require their own model work.
+
+Android and 0.11 behavior are unchanged. No server code, new endpoints,
+components, physical devices, releases or tags are involved.
 
 ## Radio and transport ownership
 
