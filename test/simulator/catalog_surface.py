@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-catalog-') as directory:
     log = run.stdout+run.stderr
     (out/'catalog-surface.log').write_text(log)
     if run.returncode or 'BookSync F36a PASS: 30 approved states' not in log:
-        raise SystemExit(f'F36a {profile}: failure; see reports/{profile}/catalog-surface/catalog-surface.log')
+        raise SystemExit(f'F36a {profile}: failure ({run.returncode}); see reports/{profile}/catalog-surface/catalog-surface.log')
     requests = re.findall(r'Catalog bounded allocation: controller=(\d+) thumbnails=(\d+)',log)
     assert requests, 'missing allocation bounds'
     peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
