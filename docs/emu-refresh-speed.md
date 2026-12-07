@@ -256,3 +256,22 @@ verification: Home → Library → On card → Book detail → Back, including a
 or filtered list. Check that Back restores its page/focus and Home restores its
 original widget page; no allocation errors, clipped screens or cache reset are
 expected.
+
+## Visible-page query budget
+
+`Queries.cpp` formerly retained 24 ranked rows (12,480 B) even for a three-row
+page, and `StoredQuerySource` retained a 9,688 B remote catalog row in local-only
+lists. Ranking now allocates once for the admitted limit (1,560 B for three,
+12,480 B maximum), reuses it, and explicitly fails denied growth. Remote row
+storage is allocated once only for a remote scan. These buffers cannot live on
+the small task stack and belong to the cancellable query owner. This removes
+20,608 B of unused payload from a three-row local query, before owner-pointer
+overhead. Full 24-row queries retain capacity and behavior. The query count cap
+now follows the durable index's 20,000-book limit; the former 10,000 cap rejected
+the real 10,020-book catalog.
+
+All 34 query tests and 65 index/provider tests pass, including allocation
+failure/retry, three-to-24 growth, bounded 10,020-book scans and valid legacy
+fixed-record compatibility. Copied-state verification is pending. Hardware:
+open local and remote Library lists, enter Book detail, and return to the same
+page; a 10,020-book saved catalog must not show an unsupported placeholder.

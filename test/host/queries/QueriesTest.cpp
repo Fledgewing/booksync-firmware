@@ -2,8 +2,26 @@
 #include <gtest/gtest.h>
 
 #include <cstring>
+#include <new>
 
 #include "booksync/services/Queries.h"
+#include "booksync/storage/ProjectionStore.h"
+namespace {
+bool denyQueryArrays = false;
+size_t deniedObjectBytes = 0;
+struct AllocationFaultReset {
+  ~AllocationFaultReset() {
+    denyQueryArrays = false;
+    deniedObjectBytes = 0;
+  }
+};
+}  // namespace
+void* operator new[](size_t bytes, const std::nothrow_t&) noexcept {
+  return denyQueryArrays ? nullptr : ::operator new[](bytes);
+}
+void* operator new(size_t bytes, const std::nothrow_t&) noexcept {
+  return deniedObjectBytes && deniedObjectBytes == bytes ? nullptr : ::operator new(bytes);
+}
 using namespace booksync;
 namespace {
 struct QueryFixture : testing::Test {
@@ -62,6 +80,58 @@ struct QueryFixture : testing::Test {
     query.copyResult(result);
   }
 };
+TEST_F(QueryFixture, PageSizedRankingHandlesGrowthFailureWithoutReducingFullCapacity) {
+  static_assert(sizeof(Queries) < 24 * 1024);
+  static_assert(sizeof(StoredQuerySource) < 2048);
+  AllocationFaultReset reset;
+  request.limit = 3;
+  run();
+  ASSERT_EQ(result.count, 3u);
+  denyQueryArrays = true;
+  ASSERT_TRUE(query.start(request));  // Same-sized pages reuse the admitted allocation.
+  query.cancel();
+  request.limit = LibraryRows;
+  EXPECT_FALSE(query.start(request));
+  query.copyResult(result);
+  EXPECT_EQ(result.availability, Availability::Unavailable);
+  EXPECT_EQ(result.count, 0u);
+  denyQueryArrays = false;
+  run();
+  EXPECT_EQ(result.count, LibraryRows);
+}
+TEST_F(QueryFixture, RealCatalogCountAndStorageBoundRemainQueryableWithBoundedTicks) {
+  books = 10020;
+  request.limit = 3;
+  run();
+  EXPECT_EQ(result.availability, Availability::Ready);
+  EXPECT_EQ(result.matchedBooks, 10020u);
+  EXPECT_EQ(result.count, 3);
+  books = storage::Index::MaxBooks + 1;
+  run();
+  EXPECT_EQ(result.availability, Availability::Unsupported);
+}
+TEST(StoredQueryBudget, RemoteRowAllocationFailureIsExplicitAndRetryKeepsExactProjection) {
+  AllocationFaultReset reset;
+  card = {};
+  storage::ProjectionStore store(7, 1, {"synthetic-server", "synthetic-account"});
+  ASSERT_TRUE(store.begin());
+  static CatalogRow row;
+  row = {};
+  strcpy(row.alias.data(), "7");
+  strcpy(row.title.data(), "Synthetic");
+  storage::IndexRecord record;
+  record.title = row.title;
+  ASSERT_TRUE(store.append(row, record));
+  ASSERT_TRUE(store.commit());
+  StoredQuerySource stored(store);
+  const auto source = stored.source();
+  QueryRecord output;
+  deniedObjectBytes = sizeof(CatalogRow);
+  EXPECT_FALSE(source.read(source.context, {store.index().provenance(), 0}, output));
+  deniedObjectBytes = 0;
+  ASSERT_TRUE(source.read(source.context, {store.index().provenance(), 0}, output));
+  EXPECT_STREQ(output.book.title.data(), "Synthetic");
+}
 TEST_F(QueryFixture, SearchFiltersBeforePagingAndCountsWholeSelection) {
   std::strcpy(request.filter.text.data(), "BOOK writer");
   request.filter.where = QueryWhere::OnDevice;
@@ -525,18 +595,31 @@ TEST(StoredQueries, OlderCatalogRetainsRowsWithoutClaimingExactStatusEvidence) {
   ASSERT_TRUE(store.commit());
   for (auto& [path, bytes] : card.files) {
     if (path.find("rows-") == std::string::npos || bytes.size() < 288) continue;
-    // A real v2 stream predates the v4 totals trailer. Retagging the header
-    // alone would construct corrupt mixed-version bytes, not a legacy cache.
-    bytes.resize(bytes.size() - 36);
+    // Build a real v2 fixed-width stream. The current v6 writer stores rows
+    // separately, so simply retagging its header is not a legacy fixture.
+    constexpr size_t fileBytes = 64 * 2 + 65 + 16 + 513 * 3 + 24 * 2 + 3 + 8;
+    constexpr size_t rowBytes =
+        64 + 96 * 2 + 32 + 96 * 8 + 16 * 8 + fileBytes * 4 + 3 + 64 + 40 * 3 + 513 * 2 + 8 + 1 + 5 + 4;
+    bytes.resize(288);
     bytes[3] = '2';
-    uint32_t sum = 2166136261u;
-    for (size_t i = 0; i < 284; ++i) sum = (sum ^ uint8_t(bytes[i])) * 16777619u;
-    for (unsigned i = 0; i < 4; ++i) bytes[284 + i] = char(sum >> (8 * i));
+    for (unsigned i = 0; i < 4; ++i) bytes[16 + i] = char(rowBytes >> (8 * i));
+    auto checksum = [](std::string& data, size_t at, size_t count) {
+      uint32_t sum = 2166136261u;
+      for (size_t i = at; i < at + count; ++i) sum = (sum ^ uint8_t(data[i])) * 16777619u;
+      for (unsigned i = 0; i < 4; ++i) data[at + count + i] = char(sum >> (8 * i));
+    };
+    checksum(bytes, 0, 284);
+    bytes.resize(288 + rowBytes, 0);
+    bytes.replace(288, 1, "1");
+    bytes.replace(288 + 64, 11, "Saved title");
+    checksum(bytes, 288, rowBytes - 4);
   }
   storage::ProjectionStore old(7, 1, {"fixture-server", "fixture-account"});
   ASSERT_TRUE(old.recover());
   EXPECT_EQ(old.index().count(), 1u);
   EXPECT_FALSE(old.exactStatus());
+  ASSERT_TRUE(old.read({old.index().provenance(), 0}, row));
+  EXPECT_STREQ(row.title.data(), "Saved title");
   StoredQuerySource source(old);
   Queries query(source.source());
   QueryRequest request{};

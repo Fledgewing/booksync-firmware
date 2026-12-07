@@ -2,6 +2,7 @@
 #include "Queries.h"
 
 #include <Logging.h>
+#include <Memory.h>
 
 #include <algorithm>
 #include <cmath>
@@ -168,9 +169,20 @@ bool Queries::start(const QueryRequest& request) {
     finish(Availability::NotSaved);
     return true;
   }
-  if (state_.count > 10000) {
+  if (state_.count > storage::Index::MaxBooks) {
     finish(Availability::Unsupported);
     return true;
+  }
+  if (selectedCapacity_ < request.limit) {
+    selected_.reset();  // Prior selection is unpublished after cancel; avoid a double-allocation peak.
+    selectedCapacity_ = 0;
+    selected_ = makeUniqueNoThrow<Ranked[]>(request.limit);
+    if (!selected_) {
+      LOG_ERR("BSQ", "Query ranking workspace allocation failed: %u bytes", unsigned(sizeof(Ranked) * request.limit));
+      finish(Availability::Unavailable);
+      return false;
+    }
+    selectedCapacity_ = request.limit;
   }
   labelCursor_ = {};
   nextLabel_ = {};
@@ -575,8 +587,13 @@ bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
     // Reading-page totals are layout-dependent, not bibliographic length metadata.
     return true;
   }
-  if (!self.catalog_->read(key, self.catalogRow_)) return false;
-  const auto& row = self.catalogRow_;
+  if (!self.catalogRow_) self.catalogRow_ = makeUniqueNoThrow<CatalogRow>();
+  if (!self.catalogRow_) {
+    LOG_ERR("BSQ", "Remote query row allocation failed: %u bytes", unsigned(sizeof(CatalogRow)));
+    return false;
+  }
+  if (!self.catalog_->read(key, *self.catalogRow_)) return false;
+  const auto& row = *self.catalogRow_;
   if (!self.index_.read(key, self.localRecord_)) return false;
   out.onDevice = out.book.identityKnown && self.localRecord_.path[0] && Storage.exists(self.localRecord_.path.data())
                      ? QueryTruth::Yes

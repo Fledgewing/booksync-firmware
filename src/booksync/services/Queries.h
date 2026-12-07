@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <memory>
+
 #include "booksync/interface/Queries.h"
 namespace booksync {
 using QueryFields = uint32_t;
@@ -122,7 +124,9 @@ class Queries {
   QueryRequest request_{};
   QueryResult result_{};
   QueryRecord row_{};
-  std::array<Ranked, LibraryRows> selected_{};
+  // Ranked rows scale with the admitted page, not the maximum public result.
+  std::unique_ptr<Ranked[]> selected_;
+  uint16_t selectedCapacity_ = 0;
   Ranked candidate_{}, cursor_{};
   std::array<char, 96> labelCursor_{}, nextLabel_{};
   uint32_t labelBooks_ = 0;
@@ -172,7 +176,9 @@ class StoredQuerySource {
   storage::ScopeView progressScope_{};
   storage::Index& index_;
   storage::ProjectionStore* catalog_ = nullptr;
-  CatalogRow catalogRow_{};
+  // Local-only queries never decode a remote catalog row. One fallible remote
+  // owner is reused across the entire scan, never allocated per record.
+  std::unique_ptr<CatalogRow> catalogRow_;
   storage::IndexRecord localRecord_{};
   static QueryState state(void*);
   static bool read(void*, BookKey, QueryRecord&);

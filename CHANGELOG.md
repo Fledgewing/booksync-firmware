@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Library queries budget ranking storage for the visible page and avoid a remote-row buffer in local lists; catalogs above 10,000 books remain queryable within the storage limit.
+
 - Covered Home and Library screens release regenerable widget/query workspaces before opening a child, preserving the page and navigation while giving X3 enough room for Book detail.
 
 - Emulator stall diagnostics retain executable exception PCs and numeric causes while discarding data registers and fault addresses.
