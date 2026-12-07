@@ -40,17 +40,22 @@ struct Display {
  bool releaseNetworkBuffers(){if(failRelease)return false;frame=false;return true;}
  bool restoreNetworkBuffers(){if(fragment)return false;frame=true;return true;}
 } display;
+struct Renderer {
+ bool bound=true;
+ void detachFrameBufferBinding(){bound=false;}
+ bool restoreFrameBufferBinding(){bound=frame;return bound;}
+} renderer;
 struct Activities {void parkNetworkCaches(){home=false;}void restoreNetworkCaches(){home=true;}void requestUpdate(){} } activityManager;
 void parkLocalLibrary(){library=false;}void restoreLocalLibrary(){library=true;}
 '''
 code += method(source, "bool park(void*)") + "\n" + method(source, "bool restore(void*)")
 code += r'''
-void reset(){frame=true;permanent=fragment=failControl=failRelease=false;home=library=true;radioStarts=0;}
+void reset(){frame=true;permanent=fragment=failControl=failRelease=false;home=library=true;renderer.bound=true;radioStarts=0;}
 int main(){
- reset();assert(park(nullptr));assert(!frame&&!home&&!library);
+ reset();assert(park(nullptr));assert(!frame&&!home&&!library&&!renderer.bound);
  // Wi-Fi would initialize the shared control layer here if park did not.
  assert(HalSyncNetwork::prepareControl());
- assert(restore(nullptr));assert(frame&&home&&library);assert(radioStarts==0);
+ assert(restore(nullptr));assert(frame&&home&&library&&renderer.bound);assert(radioStarts==0);
  reset();failControl=true;assert(!park(nullptr));assert(frame&&home&&library);
  reset();failRelease=true;assert(!park(nullptr));assert(frame&&home&&library);
 }
