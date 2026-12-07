@@ -1940,7 +1940,7 @@ class ShellActivity final : public Activity {
         const bool title = mark.line == widgets::TimeLine::Title;
         const bool code = mark.line == widgets::TimeLine::GlyphCode;
         const int size = title ? 192 : code ? 242 : mark.line == widgets::TimeLine::Stale ? 144 : 160;
-        const int font = code    ? BookSyncPresentation::font(BookSyncPresentation::Type::Body)
+        const int font = code    ? BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Body)
                          : title ? UI_10_FONT_ID
                                  : SMALL_FONT_ID;
         paintTimeText(rect, c, text, font, size, title);
