@@ -129,8 +129,8 @@ runs stay in the report. The completed results follow.
 
 All ten runs passed, using instrumented physical firmware from
 `877ad7b740d4cd917b9ad8a3981a726edea230cb`. Later changes repair native UI
-paging and test instrumentation; the measured acquisition implementation is
-unchanged. See the [numeric receipt](delta-refresh-results.json), including
+paging, test instrumentation and Wi-Fi event readiness; the measured catalog
+acquisition algorithm is unchanged. See the [numeric receipt](delta-refresh-results.json), including
 firmware hashes, changed/removed counts, heap evidence and failed-attempt history.
 Both cards start from the same committed BSI5 baseline and advance together.
 N=10 and N=500 are metadata edits; removal and library move each affect one book.
@@ -173,6 +173,13 @@ reported separately in PR #140; this receipt covers synthetic measurements.
 The original snapshot is never run or modified; its hashes are checked before
 and after the owned-copy experiment. An earlier read-only baseline failed
 unreachable after 12 GETs; its failure and unchanged-original receipt are retained.
+A later read-only baseline completed 10,020 books, but the following cold-boot
+delta failed on its first TCP connection before any response bytes. Its failed
+receipt and unchanged-original hashes are retained. The lazy Tailnet readiness
+flag was being cleared by every unrelated Wi-Fi event; a compiled callback
+regression reproduces the failure on scan/IPv6/other notifications. The fix only
+clears readiness on address loss, disconnection or stop. Post-fix real timing
+and qualification are reported in the PR, separately from this synthetic table.
 
 ### Validation evidence
 

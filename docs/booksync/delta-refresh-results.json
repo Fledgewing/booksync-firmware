@@ -198,6 +198,11 @@
       "case": "synthetic library move setup",
       "result": "two SSE failures, no book moved",
       "fix": "Give owned disposable destination directory application write permission; validate SSE and plugin-visible destination before guest run."
+    },
+    {
+      "case": "real signed-in no-change after successful 10020-book baseline",
+      "result": "first TCP connection failed before any response; original snapshot unchanged",
+      "fix": "Preserve lazy Tailnet link readiness across unrelated Wi-Fi events; production callback regression fails before and passes after. Post-fix real timing is reported separately in PR #140."
     }
   ]
 }
