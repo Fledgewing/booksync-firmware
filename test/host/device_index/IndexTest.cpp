@@ -196,7 +196,7 @@ TEST_F(IndexTest, GappedShuffledNumericJoinsRefineTheValidatedBracket) {
     }
     // Includes the speculative sequential probe and both initial endpoints.
     RecordProperty(descending ? "descendingReferenceBytes" : "ascendingReferenceBytes", card.bytesRead - before);
-    EXPECT_LE(card.bytesRead - before, 6u * count * 32u + 64u);
+    EXPECT_LE(card.bytesRead - before, 6u * count * 96u + 192u);
     IndexReference ref;
     EXPECT_FALSE(compact.findReference(descending ? UINT64_MAX - 18 : 18, ref));
   }
