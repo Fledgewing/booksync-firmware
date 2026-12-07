@@ -17,8 +17,12 @@ class LiveCopies final : public LiveCopyCoordinator {
                          AcquisitionObserver) override;
   bool run(LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, storage::ScopeView,
            bool resumeOnly) override;
+  bool runBorrowed(LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, storage::ScopeView,
+                   bool resumeOnly, CopyBorrow&) override;
 
  private:
+  bool runImpl(LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, storage::ScopeView, bool resumeOnly,
+               CopyBorrow*);
   CopyJobs jobs_;
   DeliveryTicket owner_{};
   bool acquisition_ = false;

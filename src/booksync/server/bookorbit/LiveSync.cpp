@@ -545,9 +545,11 @@ SyncWorkResult LiveSync::run() {
   if (!workerPermitted(this)) return SyncWorkResult::Unavailable;
   if (request_.connect && !request_.connect()) return SyncWorkResult::Unreachable;
   reportMemory("sync network");
+  CopyBorrow copyBorrow{catalogFrame_->store, *bindings_, catalogFrame_->row, catalogFrame_->record, *journalScratch_};
   // Resume/link a published copy before inspection can issue identity for its
   // new revision. Account-scoped native captures remain untouched on failure.
-  if (adapter_.copies_ && !adapter_.copies_->run(adapter_, http_, login_, request_, scope_.scopeTokens(), true))
+  if (adapter_.copies_ &&
+      !adapter_.copies_->runBorrowed(adapter_, http_, login_, request_, scope_.scopeTokens(), true, copyBorrow))
     return SyncWorkResult::Unavailable;
   if (!catalog())
     return storage::RefreshControl::flags() & storage::RefreshControl::Quarantine ? SyncWorkResult::Quarantined
@@ -562,7 +564,8 @@ SyncWorkResult LiveSync::run() {
     return storage::RefreshControl::flags() & storage::RefreshControl::Quarantine ? SyncWorkResult::Quarantined
                                                                                   : SyncWorkResult::Unavailable;
   ledger_.phase(7);
-  if ((adapter_.copies_ && !adapter_.copies_->run(adapter_, http_, login_, request_, scope_.scopeTokens(), false)) ||
+  if ((adapter_.copies_ &&
+       !adapter_.copies_->runBorrowed(adapter_, http_, login_, request_, scope_.scopeTokens(), false, copyBorrow)) ||
       !catalog())
     return storage::RefreshControl::flags() & storage::RefreshControl::Quarantine ? SyncWorkResult::Quarantined
                                                                                   : SyncWorkResult::Unavailable;

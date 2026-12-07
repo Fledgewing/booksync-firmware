@@ -15,6 +15,7 @@
 #include "SyncScopes.h"
 #include "booksync/services/BookFileAccess.h"
 #include "booksync/services/RefreshProgress.h"
+#include "booksync/services/SyncOwner.h"
 #include "booksync/storage/ProjectionStore.h"
 #include "booksync/storage/RefreshControl.h"
 #include "booksync/system/NetworkPhase.h"
@@ -39,15 +40,20 @@ bool link(void* raw, const DownloadSpec& spec) {
   return raw && *static_cast<bool*>(raw) ? binding->acquired(spec, reinterpret_cast<char*>(scratch.get()), 6000)
                                          : binding->replaced(spec, reinterpret_cast<char*>(scratch.get()), 6000);
 }
-struct CopyPass final : DownloadTransport {
+struct CopyData {
+  CatalogRow row{};
+  storage::IndexRecord local{};
+  std::array<char, 6000> scratch{};
+};
+struct CopyPass : DownloadTransport {
   LiveAdapter& adapter;
   HttpPort& http;
   const HttpLogin& login;
   const SyncWorkRequest& request;
-  CatalogRow row{};
-  storage::IndexRecord local{};
+  CatalogRow& row;
+  storage::IndexRecord& local;
   DownloadSpec spec{};
-  std::array<char, 6000> scratch{};
+  std::span<char> scratch;
   bool opened = false;
   DownloadError failure = DownloadError::Unavailable;
   DownloadError error() const override {
@@ -56,8 +62,9 @@ struct CopyPass final : DownloadTransport {
                                                                              : failure;
   }
   __attribute__((noinline)) CopyPass(LiveAdapter& adapter, HttpPort& http, const HttpLogin& login,
-                                     const SyncWorkRequest& request)
-      : adapter(adapter), http(http), login(login), request(request) {}
+                                     const SyncWorkRequest& request, CatalogRow& row, storage::IndexRecord& local,
+                                     std::span<char> scratch)
+      : adapter(adapter), http(http), login(login), request(request), row(row), local(local), scratch(scratch) {}
   bool permitted() const { return request.permitted && request.permitted(); }
   bool copiedRows(uint32_t rows, uint32_t total) {
     if (!request.progress) return true;
@@ -130,7 +137,15 @@ struct CopyPass final : DownloadTransport {
     opened = false;
   }
 };
-static_assert(sizeof(CopyPass) <= 20 * 1024);
+struct OwnedCopyPass final : private CopyData, CopyPass {
+  using CopyPass::local;
+  using CopyPass::row;
+  using CopyPass::scratch;
+  OwnedCopyPass(LiveAdapter& adapter, HttpPort& http, const HttpLogin& login, const SyncWorkRequest& request)
+      : CopyPass(adapter, http, login, request, CopyData::row, CopyData::local, CopyData::scratch) {}
+};
+static_assert(sizeof(OwnedCopyPass) <= 20 * 1024);
+static_assert(sizeof(CopyPass) <= 2 * 1024);
 }  // namespace
 std::unique_ptr<LiveCopyCoordinator> liveCopyCoordinator() { return makeUniqueNoThrow<LiveCopies>(); }
 LiveCopies::LiveCopies()
@@ -150,6 +165,15 @@ bool LiveCopies::recover(DeliveryTicket owner) {
 }
 bool LiveCopies::run(LiveAdapter& adapter, HttpPort& http, const HttpLogin& login, const SyncWorkRequest& request,
                      storage::ScopeView scope, bool resumeOnly) {
+  return runImpl(adapter, http, login, request, scope, resumeOnly, nullptr);
+}
+bool LiveCopies::runBorrowed(LiveAdapter& adapter, HttpPort& http, const HttpLogin& login,
+                             const SyncWorkRequest& request, storage::ScopeView scope, bool resumeOnly,
+                             CopyBorrow& borrow) {
+  return runImpl(adapter, http, login, request, scope, resumeOnly, &borrow);
+}
+bool LiveCopies::runImpl(LiveAdapter& adapter, HttpPort& http, const HttpLogin& login, const SyncWorkRequest& request,
+                         storage::ScopeView scope, bool resumeOnly, CopyBorrow* borrow) {
   acquisition_ = jobs_.firstAcquisition();
   if (!ready_ || owner_.owner != request.owner.owner || owner_.epoch != request.owner.epoch) return false;
   if (replaced_) return true;
@@ -158,9 +182,21 @@ bool LiveCopies::run(LiveAdapter& adapter, HttpPort& http, const HttpLogin& logi
   // result. Leave it intact while the current account runs its own phases.
   if (retained && jobs_.scope() != scope) return true;
   if (resumeOnly && !retained) return true;
-  // ~19 KiB bounded cursor/row/evidence scratch exceeds the task stack;
-  // allocated once per admitted copy pass and reused across all catalog rows.
-  CopyWorkspace<CopyPass> pass(adapter, http, login, request);
+  if (borrow && (!borrow->projection.accepts(scope) || !borrow->projection.matches(owner_) || !borrow->bindings.accepts(scope) ||
+                 borrow->scratch.size() < SyncOwner::ScratchBytes || !borrow->scratch.data())) {
+    LOG_ERR("BSC", "Borrowed copy workspace scope or capacity invalid");
+    return false;
+  }
+  // Sync already owns this row and evidence scratch. Standalone copy execution
+  // reserves the bounded 17 KiB payload once; never put it on the task stack.
+  CopyWorkspace<CopyData> owned;
+  if (!borrow && !owned.init()) {
+    LOG_ERR("BSC", "Copy row workspace unavailable");
+    return false;
+  }
+  CopyWorkspace<CopyPass> pass(adapter, http, login, request, borrow ? borrow->row : owned->row,
+                               borrow ? borrow->record : owned->local,
+                               borrow ? borrow->scratch : std::span<char>(owned->scratch));
   if (!pass) {
     LOG_ERR("BSC", "Copy selection workspace unavailable");
     return false;
@@ -180,12 +216,16 @@ bool LiveCopies::run(LiveAdapter& adapter, HttpPort& http, const HttpLogin& logi
     return replaced_;
   }
   if (!jobs_.recover(scope, owner_)) return false;
-  CopyWorkspace<storage::ProjectionStore> projection(owner_.owner, owner_.epoch, scope);
-  if (!projection || !projection->recover()) {
+  CopyWorkspace<storage::ProjectionStore> ownedProjection;
+  if (!borrow) ownedProjection.init(owner_.owner, owner_.epoch, scope);
+  auto* projection = borrow ? &borrow->projection : ownedProjection.get();
+  if (!projection || (borrow ? !projection->index().ready() : !projection->recover())) {
     LOG_ERR("BSC", "Copy projection unavailable");
     return false;
   }
-  CopyWorkspace<MatchBindings> bindings(scope, copyAdmitted, nullptr);
+  CopyWorkspace<MatchBindings> ownedBindings;
+  if (!borrow) ownedBindings.init(scope, copyAdmitted, nullptr);
+  auto* bindings = borrow ? &borrow->bindings : ownedBindings.get();
   if (!bindings) {
     LOG_ERR("BSC", "Copy evidence workspace unavailable");
     return false;
@@ -354,7 +394,7 @@ DownloadStatus LiveCopies::acquire(LiveAdapter& adapter, HttpPort& http, const H
   acquisition_ = true;
   // CopyPass, Download and ProjectionStore total <32 KiB. One fallible cold
   // worker workspace per admitted run; never placed on the 6 KiB task stack.
-  auto pass = makeUniqueNoThrow<CopyPass>(adapter, http, login, request);
+  auto pass = makeUniqueNoThrow<OwnedCopyPass>(adapter, http, login, request);
   if (!pass) {
     LOG_ERR("BSA", "Acquisition cursor unavailable");
     return failed(DownloadError::Unavailable);

@@ -15,6 +15,7 @@ class MatchBindings final {
   MatchBindings(storage::ScopeView scope, storage::SourceFile::Closed admitted, void* context,
                 bool (*closed)(void*, const char*) = nullptr)
       : scope_(scope), admitted_(admitted), context_(context), closed_(closed), probe_(admitted, context) {}
+  bool accepts(storage::ScopeView scope) const { return scope == scope_; }
   bool remember(const storage::JournalEntry& confirmed, char* scratch, size_t capacity);
   bool bind(const CatalogRow&, storage::IndexRecord&, char* scratch, size_t capacity, uint64_t* file = nullptr);
   storage::MatchStatus retainedCopyClaim(const CatalogRow&, std::string_view file, DownloadSpec&, char*, size_t,

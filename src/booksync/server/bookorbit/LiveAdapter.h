@@ -2,6 +2,7 @@
 #pragma once
 #include <array>
 #include <memory>
+#include <span>
 
 #include "AccountPassword.h"
 #include "Auth.h"
@@ -11,7 +12,18 @@
 #include "booksync/services/BookStatus.h"
 #include "booksync/services/ServerAdapter.h"
 
+namespace booksync::storage {
+class ProjectionStore;
+}
 namespace booksync::server {
+class MatchBindings;
+struct CopyBorrow {
+  storage::ProjectionStore& projection;
+  MatchBindings& bindings;
+  CatalogRow& row;
+  storage::IndexRecord& record;
+  std::span<char> scratch;
+};
 // Private, bounded copies: restore callers erase their borrowed inputs. Secret
 // slots exist only for retained live logins and are wiped on local revocation.
 struct HttpLogin final {
@@ -154,6 +166,10 @@ class LiveCopyCoordinator {
   }
   virtual bool run(LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, storage::ScopeView,
                    bool resumeOnly) = 0;
+  virtual bool runBorrowed(LiveAdapter& adapter, HttpPort& http, const HttpLogin& login, const SyncWorkRequest& request,
+                           storage::ScopeView scope, bool resumeOnly, CopyBorrow&) {
+    return run(adapter, http, login, request, scope, resumeOnly);
+  }
 };
 std::unique_ptr<LiveCopyCoordinator> liveCopyCoordinator();
 class LiveAdapter final : public ServerAdapter {

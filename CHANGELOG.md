@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Refresh reuses its catalog and binding workspaces during local-copy checks, avoiding a second large allocation on X3 while preserving standalone downloads.
+
 - Inventory and metadata checkpoints share one serialized worker buffer while retaining separate durable cursors and the existing publication order.
 
 - Compact catalog indexes keep only reference scratch during refresh; legacy records and Library summaries reserve their larger codec buffer when needed.
