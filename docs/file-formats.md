@@ -3555,12 +3555,12 @@ kept intact. At most one bounded generation is appended past that threshold.
 BCP2–5 and BSI2–3 remain readable; an interrupted BCS1 generation completes with
 its original fixed-width writer before its next refresh migrates to BCP6.
 
-### Delta catalog watermark (BCP7 / BSI4 / BSD4 / BCS2)
+### Delta catalog watermark (BCP7 / BSI5 / BSD5 / BCS2)
 
 BCP7 retains the BCP6 scope and pack-selection header. Its catalog trailer adds
 an eight-byte little-endian server UTC millisecond watermark before the known
 flags and checksum (44 bytes total). Rows, derived memberships, tombstones by
-omission, counts and watermark share the BSI4 commit pointer. BCP2–6 remain
+omission, counts and watermark share the BSI5 commit pointer. BCP2–6 remain
 readable; an absent watermark requires a complete baseline before a delta.
 BCS2 checkpoints use bytes 1344–1351 for the full enumeration's start watermark;
 old zero-filled checkpoints remain valid and cannot invent a delta boundary.
@@ -3570,3 +3570,14 @@ Delta reference rewrites keep the existing pack append-only even above 32 MiB;
 manual Full refresh retains the existing pack compaction path. No old payload
 is reclaimed or overwritten while named by the published generation. Interruption
 before pointer publication leaves the previous watermark and record set selected.
+
+BSI5/BSD5 retain the compact headers with reference width 96. Each reference
+contains offset/u64 (0), alias/u64 (8), catalog FNV/u32 (16), index FNV/u32 (20),
+encoded payload length/u32 (24), inventory SHA-256 (28), metadata SHA-256 (60),
+and FNV/u32 of bytes 0–91 (92). The digests cover the canonical row encoding
+with separate versioned domains: inventory contains the manifest fields; metadata
+contains list-row fields with file hints omitted. Digests are comparison summaries,
+never identity or publication authority. Payload checksums remain checked when
+a payload is read. BSI4/BSD4 remain readable and resumable; one complete baseline
+creates fingerprints before the first fast delta. Worker-only fallible 512-byte
+transfer buffers coalesce reference I/O and retire on generation transitions.

@@ -8,6 +8,13 @@
 #include <cstring>
 #include <limits>
 #include <type_traits>
+#if defined(ARDUINO) && !defined(SIMULATOR)
+#include <mbedtls/sha256.h>
+#elif defined(__APPLE__)
+#include <CommonCrypto/CommonDigest.h>
+#else
+#include <openssl/evp.h>
+#endif
 
 #include "RefreshControl.h"
 namespace booksync::storage {
@@ -54,6 +61,39 @@ bool readWindowEndsAt(FsFile& file, const ReadWindow* window, uint64_t expected)
   // its logical extent directly; comparison/writer cursors still retire below.
   return physical >= unused && physical - unused == expected;
 }
+struct FingerprintHash {
+#if defined(ARDUINO) && !defined(SIMULATOR)
+  mbedtls_sha256_context state;
+  FingerprintHash() { mbedtls_sha256_init(&state); }
+  ~FingerprintHash() { mbedtls_sha256_free(&state); }
+  bool begin() { return mbedtls_sha256_starts(&state, 0) == 0; }
+  bool add(const void* p, size_t n) { return mbedtls_sha256_update(&state, static_cast<const uint8_t*>(p), n) == 0; }
+  bool finish(uint8_t* p) { return mbedtls_sha256_finish(&state, p) == 0; }
+#elif defined(__APPLE__)
+  CC_SHA256_CTX state{};
+  bool begin() { return CC_SHA256_Init(&state) == 1; }
+  bool add(const void* p, size_t n) { return CC_SHA256_Update(&state, p, static_cast<CC_LONG>(n)) == 1; }
+  bool finish(uint8_t* p) { return CC_SHA256_Final(p, &state) == 1; }
+#else
+  // Native-only opaque OpenSSL ownership is reused per serialized thread;
+  // no allocation occurs per book. Embedded contexts use <=256 stack bytes.
+  struct Native {
+    EVP_MD_CTX* state = EVP_MD_CTX_new();
+    ~Native() { EVP_MD_CTX_free(state); }
+  };
+  static EVP_MD_CTX* native() {
+    thread_local Native owner;
+    return owner.state;
+  }
+  bool begin() { return native() && EVP_DigestInit_ex(native(), EVP_sha256(), nullptr) == 1; }
+  bool add(const void* p, size_t n) { return native() && EVP_DigestUpdate(native(), p, n) == 1; }
+  bool finish(uint8_t* p) {
+    unsigned n = 0;
+    return native() && EVP_DigestFinal_ex(native(), p, &n) == 1 && n == 32;
+  }
+#endif
+};
+static_assert(sizeof(FingerprintHash) <= 256);
 struct Codec {
   FsFile& file;
   bool writing, compact = false, measure = false, compare = false, ok = true;
@@ -62,6 +102,7 @@ struct Codec {
   uint8_t* buffer = nullptr;
   size_t buffered = 0, readAt = 0;
   ReadWindow* shared = nullptr;
+  FingerprintHash* digest = nullptr;
   void flush() {
     if (ok && buffered) ok = file.write(buffer, buffered) == buffered;
     buffered = 0;
@@ -111,6 +152,10 @@ struct Codec {
         ok = writing ? file.write(p, n) == n : file.read(p, n) == int(n);
     }
     if (ok) {
+      if (digest && !digest->add(p, n)) {
+        ok = false;
+        return;
+      }
       for (size_t i = 0; i < n; ++i) hash = (hash ^ static_cast<uint8_t*>(p)[i]) * 16777619u;
       count += n;
     }
@@ -186,7 +231,7 @@ struct Codec {
 };
 bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = true, bool compact = false,
               bool measure = false, bool compare = false, uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr,
-              uint8_t* buffer = nullptr, ReadWindow* shared = nullptr, bool inventoryOnly = false) {
+              uint8_t* buffer = nullptr, ReadWindow* shared = nullptr, bool inventoryOnly = false, bool metadataOnly = false, FingerprintHash* digest = nullptr) {
   if (shared && (measure || (writing && !compare) || !buffer || shared->buffer != buffer)) {
     LOG_ERR("BSC", "Invalid shared compact read window");
     return false;
@@ -194,7 +239,8 @@ bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = tr
   Codec c{file, writing, compact, measure, compare};
   c.buffer = buffer;
   c.shared = shared;
-  uint64_t a = row.authorCount, f = row.formatCount, n = row.fileCount;
+  c.digest = digest;
+  uint64_t a = row.authorCount, f = row.formatCount, n = metadataOnly ? 0 : row.fileCount;
   if (compact) {
     c.number(a, 1);
     c.number(f, 1);
@@ -777,6 +823,29 @@ bool ProjectionStore::samePayload(const IndexReference& ref, const CatalogRow& r
   if (!restored) failed_ = true;
   return same && restored;
 }
+bool ProjectionStore::fingerprints(const CatalogRow& row, CatalogFingerprints& out) {
+  FingerprintHash hash;
+  return hash.begin() && hash.add("catalog-inventory-v1", 20) &&
+         rowCodec(catalog_, const_cast<CatalogRow&>(row), true, true, true, true, false, nullptr, nullptr, nullptr,
+                  true, false, &hash) &&
+         hash.finish(out.inventory.data()) && hash.begin() && hash.add("catalog-metadata-v1", 19) &&
+         rowCodec(catalog_, const_cast<CatalogRow&>(row), true, true, true, true, false, nullptr, nullptr, nullptr,
+                  false, true, &hash) &&
+         hash.finish(out.metadata.data());
+}
+bool ProjectionStore::sameIndexPayload(const IndexReference& ref, const IndexRecord& record) {
+  auto& file = payload_;
+  const auto end = file.position();
+  const auto at = ref.offset & ~PackBit;
+  auto* buffer = checkpointScratch_ ? checkpointScratch_->bytes.data() : nullptr;
+  const bool same =
+      file && uint8_t(ref.offset >> 63) == packSlot_ && at >= HeaderBytes && at <= file.fileSize() &&
+      ref.bytes <= file.fileSize() - at && file.seekSet(size_t(at)) &&
+      compactIndexCodec(file, const_cast<IndexRecord*>(&record), true, false, true, nullptr, nullptr, buffer);
+  const bool restored = file.seekSet(end);
+  if (!restored) failed_ = true;
+  return same && restored;
+}
 bool ProjectionStore::stageRow(const CatalogRow& row, const IndexRecord& record, IndexReference& ref) {
   if (!catalog_ || !row.alias[0] || !record.title[0] || (record.path[0] && record.path[0] != '/')) {
     failed_ = true;
@@ -790,6 +859,10 @@ bool ProjectionStore::stageRow(const CatalogRow& row, const IndexRecord& record,
   auto* buffer = checkpointScratch_->bytes.data();
   bool ok = false;
   if (writingCompact_) {
+    if (!fingerprints(row, ref.fingerprints)) {
+      failed_ = true;
+      return false;
+    }
     size_t indexBytes = 0, rowBytes = 0;
     ok = compactIndexCodec(catalog_, const_cast<IndexRecord*>(&record), true, true, false, &ref.indexHash,
                            &indexBytes) &&
@@ -800,8 +873,10 @@ bool ProjectionStore::stageRow(const CatalogRow& row, const IndexRecord& record,
     // Restore already found this row in the immutable generation. Let the
     // checked lookup reuse it instead of seeking to an unrelated output ordinal.
     const bool located = ok && !compacting_ && index_.findReference(ref.alias, prior);
-    const bool reused = located && prior.rowHash == ref.rowHash && prior.indexHash == ref.indexHash &&
-                        prior.bytes == ref.bytes && samePayload(prior, row, record);
+    const bool reused =
+        located && prior.rowHash == ref.rowHash && prior.indexHash == ref.indexHash && prior.bytes == ref.bytes &&
+        (index_.hasFingerprints() ? prior.fingerprints == ref.fingerprints && sameIndexPayload(prior, record)
+                                  : samePayload(prior, row, record));
     if (reused)
       ref.offset = prior.offset;
     else if (ok && !failed_) {
@@ -840,6 +915,10 @@ bool ProjectionStore::appendReference(const IndexReference& ref) {
 }
 bool ProjectionStore::inventoryMatches(const IndexReference& ref, const CatalogRow& row) {
   if (!compact_) return false;
+  if (index_.hasFingerprints()) {
+    CatalogFingerprints incoming;
+    return fingerprints(row, incoming) && incoming.inventory == ref.fingerprints.inventory;
+  }
   FsFile local;
   auto& file = packFile(uint8_t(ref.offset >> 63), local);
   const uint64_t at = ref.offset & ~PackBit;
@@ -850,6 +929,11 @@ bool ProjectionStore::inventoryMatches(const IndexReference& ref, const CatalogR
       compactIndexCodec(file, nullptr, false, false, false, &hash, nullptr, scratch) && hash == ref.indexHash &&
       rowCodec(file, const_cast<CatalogRow&>(row), true, true, true, false, true, nullptr, nullptr, scratch, nullptr, true);
   return finishRead(file, same);
+}
+bool ProjectionStore::metadataMatches(const IndexReference& ref, const CatalogRow& row, bool& known) {
+  CatalogFingerprints incoming;
+  known = index_.hasFingerprints() && fingerprints(row, incoming);
+  return known && incoming.metadata == ref.fingerprints.metadata;
 }
 bool ProjectionStore::commit(CatalogTotals totals) {
   if (!catalog_ || failed_) {

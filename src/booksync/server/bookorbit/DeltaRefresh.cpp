@@ -40,6 +40,12 @@ bool DeltaRefresh::oldMetadata(uint32_t& ordinal, bool& different) {
     different = true;
     return true;
   }
+  bool known = false;
+  const bool same = store_.metadataMatches(ref, row_, known);
+  if (known) {
+    different = !same;
+    return true;
+  }
   void* bytes = scratch_;
   size_t size = capacity_;
   if (!std::align(alignof(CatalogMetadata), sizeof(CatalogMetadata), bytes, size)) return false;
@@ -185,7 +191,8 @@ DeltaResult DeltaRefresh::run(std::string_view device, bool rebind) {
   [[maybe_unused]] const auto started = port_.milliseconds();
   changed = removed = 0;
   if (!store_.recover()) return DeltaResult::Failed;
-  if (!store_.index().ready() || !store_.index().compact() || !store_.totals().updatedThrough)
+  if (!store_.index().ready() || !store_.index().compact() || !store_.hasFingerprints() ||
+      !store_.totals().updatedThrough)
     return DeltaResult::BaselineNeeded;
   struct Close {
     CatalogSource& source;

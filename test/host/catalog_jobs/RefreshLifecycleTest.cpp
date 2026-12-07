@@ -522,7 +522,8 @@ TEST_F(RefreshLifecycle, CompactDeltaReusesPayloadAndWritesOnlyChangedRows) {
   EXPECT_EQ(store.index().count(), 10020u);
   ASSERT_TRUE(store.commit());
   EXPECT_EQ(packs(), initial);
-  EXPECT_LT(card.bytesWritten - before, 400000u);  // New map only, not 10,020 payloads.
+  EXPECT_LT(card.bytesWritten - before,
+            10020u * 96u + 4096u);  // SHA/reference map plus bounded headers and sector seal.
   ASSERT_TRUE(store.begin());
   for (unsigned n = 1; n <= 10020; ++n) {
     row(n, data, index);

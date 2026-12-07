@@ -27,6 +27,8 @@ class ProjectionStore {
   bool stageRow(const CatalogRow&, const IndexRecord&, IndexReference&);
   bool appendReference(const IndexReference&);
   bool inventoryMatches(const IndexReference&, const CatalogRow&);
+  bool metadataMatches(const IndexReference&, const CatalogRow&, bool& known);
+  bool hasFingerprints() const { return index_.hasFingerprints(); }
   bool beginResume(CatalogCheckpoint&, CatalogRow& scratch);
   bool checkpoint(const CatalogCheckpoint&);
   bool retireStage();
@@ -74,6 +76,8 @@ class ProjectionStore {
   static bool readCompactIndex(void*, const IndexReference&, IndexRecord&);
   bool readCompactRow(const IndexReference&, CatalogRow&, uint8_t* scratch = nullptr);
   bool samePayload(const IndexReference&, const CatalogRow&, const IndexRecord&);
+  bool sameIndexPayload(const IndexReference&, const IndexRecord&);
+  __attribute__((noinline)) bool fingerprints(const CatalogRow&, CatalogFingerprints&);
   bool openPack(bool truncate, uint64_t at = 0);
   bool flushPayload();
   CatalogTotals totals_{};

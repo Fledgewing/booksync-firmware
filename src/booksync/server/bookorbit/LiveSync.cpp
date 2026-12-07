@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <new>
+#include <type_traits>
 
 #include "DeltaRefresh.h"
 #ifdef SIMULATOR
@@ -45,12 +47,30 @@ struct LiveSync::CatalogFrame {
   storage::ProjectionStore inventory;
   CatalogRow row{};
   storage::IndexRecord record{};
-  CatalogCheckpoint checkpoint{};
+  union {
+    CatalogCheckpoint checkpoint;
+    DeltaWorkspace delta;
+  };
+  bool deltaActive = false;
+  void useDelta() {
+    if (!deltaActive) {
+      ::new (static_cast<void*>(&delta)) DeltaWorkspace;
+      deltaActive = true;
+    }
+  }
+  void useBaseline() {
+    if (deltaActive) {
+      ::new (static_cast<void*>(&checkpoint)) CatalogCheckpoint;
+      deltaActive = false;
+    }
+  }
+  static_assert(std::is_trivially_destructible_v<CatalogCheckpoint> &&
+                std::is_trivially_destructible_v<DeltaWorkspace>);
+
   storage::ProjectionStore* writing = nullptr;
   const SyncWorkRequest* request = nullptr;
   uint8_t pass = 0;
   bool metadata = false;
-  DeltaWorkspace delta;  // Bounded bitsets and 32 reference slots, reused for the entire worker.
   uint64_t watermark = 0;
   uint32_t confirmedAt = 0;
   static void rejected(CatalogError error) {
@@ -75,7 +95,8 @@ struct LiveSync::CatalogFrame {
   }
   CatalogFrame(DeliveryTicket ticket, storage::ScopeView scope)
       : store(ticket.owner, ticket.epoch, scope, {}, &checkpointScratch),
-        inventory(ticket.owner, ticket.epoch, scope, "inventory-v1", &checkpointScratch) {
+        inventory(ticket.owner, ticket.epoch, scope, "inventory-v1", &checkpointScratch),
+        checkpoint{} {
     store.retainReads();
     inventory.retainReads();
   }
@@ -234,6 +255,7 @@ bool LiveSync::catalog() {
     auto* source = adapter_.catalogSource();
     if (!source) return false;
     ledger_.phase(frame->pass ? 5 : 1);
+    frame->useDelta();
     DeltaRefresh delta(frame->store, frame->inventory, *source, port, frame->delta, frame->row, frame->record,
                        journalScratch_->data(), journalScratch_->size());
     const auto result = delta.run(request_.device, rebind);
@@ -248,6 +270,7 @@ bool LiveSync::catalog() {
       return result == DeltaResult::Complete;
     }
   }
+  frame->useBaseline();
   frame->watermark = 0;
   // Read server time before acquisition. A completed run never skips edits
   // which occurred while it was enumerating. Missing server time keeps a full
