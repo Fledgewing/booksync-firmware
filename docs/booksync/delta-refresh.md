@@ -267,3 +267,22 @@ GDMA channels are initialized at that same early control boundary.
 The C3 warm-up input must be mutable internal RAM: the SDK silently takes its
 non-DMA fallback for flash input. A compiled physical-path regression checks
 DMA threshold, alignment and stack lifetime, plus socket/hash failure cleanup.
+
+
+## Post-integration checks
+
+A further X3 no-change run after the library move completed the catalog but
+failed the largest-block floor (12,276 B). That run is retained as a failure.
+Persistent Tailnet flag/NVS controls are now initialized before lending the
+framebuffer. The production park/restore lifetime oracle fails against the
+previous callback and passes with this ordering. The same 10,019-book case
+passes at 125.768 refresh guest seconds (136.588 boot-inclusive), 33,132 B
+internal minimum and 17,396 B largest block, with complete/integral heaps.
+Its source and immutable firmware hash are in the numeric receipt.
+
+The successful real baseline also wrote the firmware's existing `relay_regions`
+cache. That was the sole field its next boot's identity audit did not recognize.
+The audit now accepts this named typed cache while keeping the identity
+fingerprint unchanged across cache updates; unknown fields and wrong types
+remain errors. Two independent read-only process boots and all 58 read-fault
+cuts pass. The original signed-in snapshot remains unmodified.
