@@ -13,8 +13,17 @@ namespace booksync::storage {
 // Main/F11 serialized, like the projection writer; never called from painting.
 class RefreshControl {
  public:
-  enum Flag : uint32_t { Requested = 1, Spent = 2, Pending = 4, Worker = 8, Decode = 16, Quarantine = 32, Active = 64 };
-  static constexpr uint32_t Mask = 127;
+  enum Flag : uint32_t {
+    Requested = 1,
+    Spent = 2,
+    Pending = 4,
+    Worker = 8,
+    Decode = 16,
+    Quarantine = 32,
+    Active = 64,
+    Full = 128
+  };
+  static constexpr uint32_t Mask = 255;
   static constexpr PublishPaths Paths{"/.booksync/refresh.control", "/.booksync/refresh.control.tmp",
                                       "/.booksync/refresh.control.bak"};
   static constexpr const char* Block = "/.booksync/refresh.block";
@@ -128,7 +137,7 @@ class RefreshControl {
     if (!load(f)) return startOver && repair();
     if (!(f & Requested) || (startOver && (f & (Quarantine | Active)))) f &= ~Spent;
     if (!(f & Requested)) highWater = 0;
-    return save(f | Requested);
+    return save(f | Requested | (startOver ? uint32_t(Full) : 0));
   }
   static bool beginProgress() {
     uint32_t f;
@@ -141,7 +150,7 @@ class RefreshControl {
     uint32_t f;
     if (!load(f)) return false;
     highWater = 100;
-    return save(f & ~(Requested | Pending | Worker | Decode));
+    return save(f & ~(Requested | Pending | Worker | Decode | Full));
   }
   static bool progress(uint32_t value) {
     uint32_t f;
@@ -155,7 +164,7 @@ class RefreshControl {
     if (!load(f) || !(f & Requested) || (f & Spent)) return false;
     return save(f | Spent | Pending | Requested);
   }
-  static bool cancel() { return change(0, Requested | Pending); }
+  static bool cancel() { return change(0, Requested | Pending | Full); }
   static bool repair() {
     // Persist bypass BEFORE retiring any damaged recovery pointer.
     if (!Storage.exists("/.booksync") && !Storage.mkdir("/.booksync")) return false;
@@ -167,7 +176,7 @@ class RefreshControl {
     for (const char* p : {Paths.current, Paths.staging, Paths.backup})
       if (Storage.exists(p) && !Storage.remove(p)) return false;
     decodeNamespace = 0;
-    if (!save(Requested | Quarantine | Active)) return false;
+    if (!save(Requested | Quarantine | Active | Full)) return false;
     if (!Storage.remove(Block) || !FilePublish::syncParent(Block)) return false;
     bootBlocked = false;
     return true;

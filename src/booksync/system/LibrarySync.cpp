@@ -144,6 +144,7 @@ bool start(void*, const SyncContext& state) {
     return false;
   }
   if (active || !StatsIdentity::readerId(device.data(), device.size())) return false;
+  startOver = startOver || (storage::RefreshControl::flags() & storage::RefreshControl::Full);
   if (!adapter->recoverSyncCopies(state.owner)) return false;
   memoryPrepared = false;
   const auto admitted = networkAdmission().begin(TAILNET_JOB_CATALOG);
@@ -305,29 +306,29 @@ bool select(void*, uint8_t value) {
   runtime.observe(context());
   return true;
 }
+bool submitRefresh(DeliveryTicket owner, bool full);
 bool submitQuick(void*, DeliveryTicket owner) {
   if (!account || !adapter || context().reading) return false;
   const auto current = account->snapshot().ticket;
   if (owner.owner != current.owner || owner.epoch != current.epoch) return false;
   const auto flags = storage::RefreshControl::flags();
-  const auto reason = flags & (storage::RefreshControl::Quarantine | storage::RefreshControl::Active)
-                          ? FullRefreshReason::Repair
-                      : offlineLibrary().snapshot().catalog != Availability::Ready
-                          ? FullRefreshReason::FirstSync
-                          : FullRefreshReason::QuickUnavailable;
-  // This adapter currently exposes only the exhaustive pipeline. A capability
-  // without an installed quick worker must fail closed, never fall through to Full.
-  if (adapter->capabilities().quickRefresh) return false;
+  const auto reason =
+      flags & (storage::RefreshControl::Quarantine | storage::RefreshControl::Active) ? FullRefreshReason::Repair
+      : offlineLibrary().snapshot().catalog != Availability::Ready ? FullRefreshReason::FirstSync
+                                                                   : FullRefreshReason::QuickUnavailable;
+  if (adapter->capabilities().quickRefresh && reason == FullRefreshReason::QuickUnavailable)
+    return submitRefresh(owner, false);
   return offerFullRefresh(renderer, mappedInputManager, owner, reason);
 }
-bool submit(void*, DeliveryTicket owner) {
+bool submitRefresh(DeliveryTicket owner, bool full) {
   if (active || networkAdmission().busy()) {
     if (!visibleRefresh) {
       visibleRefresh = showLibraryRefresh(renderer, mappedInputManager);
     }
     return active;  // Coalesce without touching physical recovery while the worker owns SD.
   }
-  if (!storage::RefreshControl::request()) return false;
+  if (!storage::RefreshControl::request(full)) return false;
+  startOver = full;
   if (!visibleRefresh) {
     visibleRefresh = true;
     presented = false;
@@ -342,6 +343,7 @@ bool submit(void*, DeliveryTicket owner) {
   if (!runtime.running()) status = SyncStatus::Waiting;
   return true;
 }
+bool submit(void*, DeliveryTicket owner) { return submitRefresh(owner, true); }
 }  // namespace
 bool connectLibraryNetwork(bool (*allowed)()) { return allowed && connectSavedWifi(allowed); }
 bool recoverLibraryCopiesAtBoot() {
