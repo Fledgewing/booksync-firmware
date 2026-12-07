@@ -75,7 +75,7 @@ class HttpTest : public testing::Test {
   HttpPort& http = deviceHttpPort();
   HttpLogin login;
   void SetUp() override {
-    http.close();
+    http.release();
     insecureCalls = 0;
     memoryReads = 0;
     lowAfterTrust = false;
@@ -99,7 +99,7 @@ class HttpTest : public testing::Test {
     ASSERT_EQ(a.begin(TAILNET_JOB_CATALOG), AdmissionResult::Admitted);
   }
   void TearDown() override {
-    http.close();
+    http.release();
     EXPECT_TRUE(networkAdmission().finish());
   }
   void response(std::string body, const char* framing = "") {
@@ -582,4 +582,52 @@ TEST_F(HttpTest, CatalogRejectsStackedEncodingAndCancellationCannotCompleteAGzip
   networkAdmission().setReading(false);
   EXPECT_EQ(http.read(out, sizeof(out)), -1);
   http.release();
+}
+
+TEST_F(HttpTest, CatalogPagesReuseOnlyCleanFramingAndClearPrivateHeaders) {
+  strcpy(login.origin.data(), "https://synthetic");
+  FakeNet::holdOpen() = true;
+  FakeNet::replies().push_back(
+      "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\none"
+      "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\ntwo");
+  strcpy(login.authorizationUser.data(), "synthetic-access");
+  strcpy(login.authorizationSecret.data(), "synthetic-token");
+  char bytes[4]{};
+  ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books?page=1", {}, 1024), 200);
+  ASSERT_EQ(http.read(bytes, 3), 3);
+  EXPECT_STREQ(bytes, "one");
+  http.close();
+  login.authorizationUser.fill(0);
+  login.authorizationSecret.fill(0);
+  ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books?page=2", {}, 1024), 200);
+  ASSERT_EQ(http.read(bytes, 3), 3);
+  EXPECT_STREQ(bytes, "two");
+  ASSERT_EQ(FakeNet::hosts().size(), 1u);
+  const auto& requests = FakeNet::requests().front();
+  const auto second = requests.find("GET /api/v1/koreader/plugin/catalog/books?page=2");
+  ASSERT_NE(second, requests.npos);
+  EXPECT_EQ(requests.find("synthetic-access", second), requests.npos);
+  EXPECT_NE(requests.find("Connection: keep-alive"), requests.npos);
+}
+TEST_F(HttpTest, NonCatalogWriteRetiresKeptConnectionAndIsSentOnce) {
+  FakeNet::holdOpen() = true;
+  response("one");
+  response("two");
+  ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books", {}, 1024), 200);
+  http.close();
+  ASSERT_EQ(http.open(login, "POST", "/koreader/plugin/synthetic-state", "{}", 1024), 200);
+  ASSERT_EQ(FakeNet::hosts().size(), 2u);
+  ASSERT_EQ(FakeNet::requests().size(), 2u);
+  EXPECT_NE(FakeNet::requests().back().find("Connection: close"), std::string::npos);
+  EXPECT_EQ(FakeNet::requests().back().find("Connection: keep-alive"), std::string::npos);
+}
+TEST_F(HttpTest, TruncatedCatalogBodyAndWorkerReleaseCannotKeepConnections) {
+  FakeNet::replies().push_back("HTTP/1.1 200 OK\r\nContent-Length: 12\r\n\r\nshort");
+  ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books", {}, 1024), 0);
+  response("clean");
+  ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books", {}, 1024), 200);
+  http.release();
+  response("new worker");
+  ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books", {}, 1024), 200);
+  EXPECT_EQ(FakeNet::hosts().size(), 3u);
 }

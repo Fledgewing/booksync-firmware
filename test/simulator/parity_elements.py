@@ -1,8 +1,9 @@
 """Measure approved Library/Series elements in actual capture pixels.
 
-Expected boxes come from the pinned mockup and independent audit3, not native
-layout constants. Text traces locate complete runs; ink bounds are measured
-again from pixels. Shadow checks inspect non-text strips and their lightness.
+Original pinned mockup/audit3 measurements remain unchanged. Separate static
+native-device positions retain reviewed captures after 34f8ed4eb/aa1cb4925
+changed header and card geometry. Text traces locate runs; ink is measured
+again from pixels, with the same offset, density and shadow acceptance limits. Shadow checks inspect non-text strips and their lightness.
 """
 import argparse
 import json
@@ -72,7 +73,7 @@ def measure(record, image, boxes):
         lower = mean(image, (left + offset_x + radius, bottom, right + offset_x - radius, bottom + size))
         side = mean(image, (right, top + size, right + offset_x, bottom + size)) if offset_x else None
         outside = mean(image, (left + radius, bottom + size, right - radius, bottom + 2 * size))
-        target_top, target_bottom = expected['mockup_modal_edges']
+        target_top, target_bottom = expected.get('native_device_modal_edges', expected['mockup_modal_edges'])
         reflow = record.get('profile') == 'x3' and image.size != (480, 800)
         if not reflow:
             assert abs(top - target_top[0]) <= 4 and abs(bottom - 1 - target_bottom[0]) <= 4, ('panel offset', top, bottom, target_top, target_bottom)
@@ -93,7 +94,7 @@ def measure(record, image, boxes):
     runs = [b for b in boxes if word in b.get('text', b.get('label', ''))]
     # Back appears in header/footer/background too: the measured run nearest
     # the specimen is the action, without relying on the native scene code.
-    target = expected['mockup_ink_bbox']
+    target = expected.get('native_device_ink_bbox', expected['mockup_ink_bbox'])
     run = min(runs, key=lambda b: abs(b['y'] - target[1]))
     box = (run['x'], run['y'], run['x'] + run['width'], run['y'] + run['height'])
     bounds, _ = ink(image, box)

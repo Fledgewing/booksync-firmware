@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
             assert number['x'] == 188 and reading['x'] == 206, (profile, capture.stem, number, reading)
         check_header(capture, boxes)
         check_emphasis(capture, boxes, profile)
-        check_footer(capture.stem, boxes, profile)
+        check_footer(capture.stem, boxes, profile, capture)
         check_download_layout(capture, boxes)
         for index, a in enumerate(boxes):
             assert a['width'] > 0 and a['height'] > 0, (geometry.name, a)

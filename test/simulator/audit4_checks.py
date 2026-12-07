@@ -19,11 +19,11 @@ def check_download(image, data):
 
 
 def check_counter(image, boxes):
-    value = next(b for b in boxes if b['text'] == '1' and b['y'] == 160)
-    label = next(b for b in boxes if b['text'] == 'reading' and b['y'] == 181)
+    value = next(b for b in boxes if b['text'] == '1' and b['y'] == 176)
+    label = next(b for b in boxes if b['text'] == 'reading' and b['y'] == 197)
     assert value['x'] == 188 and label['x'] == 206, ('reading counter position', value, label)
     # The numeral's actual ink begins one pixel right of its text origin.
-    points = [(x, y) for y in range(160, 200) for x in range(180, 210)
+    points = [(x, y) for y in range(176, 216) for x in range(180, 210)
               if image.getpixel((x, y)) == 0]
     assert points and min(x for x, _ in points) == 189, 'reading counter ink position'
 

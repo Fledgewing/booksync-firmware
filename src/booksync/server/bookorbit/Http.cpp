@@ -110,11 +110,11 @@ class DeviceHttp final : public HttpPort {
     binary_ = binary || health;
     // A direct path can expire before DERP takes over. Body idle allows that
     // bounded fallback and TCP retransmission; TCP/header policy is unchanged.
-    const auto status = http_.open(
-        url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted, trust_.selectedRoots(),
-        upload,
-        {0, nullptr, nullptr, health,
-         static_cast<uint16_t>(path == "/koreader/plugin/catalog/dashboard" ? 45000 : 15000), 45000, catalogGet});
+    const auto status = http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
+                                   trust_.selectedRoots(), upload,
+                                   {0, nullptr, nullptr, health,
+                                    static_cast<uint16_t>(path == "/koreader/plugin/catalog/dashboard" ? 45000 : 15000),
+                                    45000, catalogGet, catalogGet});
     started_ = http_.requestStarted();
     // A handshake can succeed before the response fails under fragmentation.
     // Sample before teardown releases TLS buffers and hides that evidence.

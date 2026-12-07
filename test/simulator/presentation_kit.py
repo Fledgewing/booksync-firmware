@@ -66,7 +66,7 @@ def main(profile):
     assert (out / 'legibility/year-text-fixture.pgm').exists()
     assert 'Paused badge: bold Back pixels; plain status remains caption PASS' in run.stdout, run.stdout
     assert 'Focus pixels:' in run.stdout, run.stdout
-    assert 'Footer: full ‹ 1 / 6 › fits' in run.stdout, run.stdout
+    assert ('Footer: touch uses no hint strip PASS' if profile == 'x4-pro-simulator' else 'Footer: full ‹ 1 / 6 › fits') in run.stdout, run.stdout
     assert 'uniform native gray planes PASS' in run.stdout, run.stdout
     assert run.stdout.count('bands=2 dot_pixels=') == 2, run.stdout
     assert len(list(out.glob('*.pgm'))) == 6

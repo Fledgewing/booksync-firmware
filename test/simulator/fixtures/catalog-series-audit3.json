@@ -258,6 +258,18 @@
             24,
             456
           ]
+        ],
+        "native_device_modal_edges": [
+          [
+            276,
+            24,
+            456
+          ],
+          [
+            523,
+            24,
+            456
+          ]
         ]
       }
     },
@@ -315,6 +327,18 @@
           ],
           [
             512,
+            24,
+            456
+          ]
+        ],
+        "native_device_modal_edges": [
+          [
+            276,
+            24,
+            456
+          ],
+          [
+            523,
             24,
             456
           ]
@@ -484,7 +508,13 @@
           250,
           410
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          155,
+          412,
+          325,
+          429
+        ]
       }
     },
     {
@@ -499,7 +529,13 @@
           250,
           410
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          155,
+          412,
+          325,
+          429
+        ]
       }
     },
     {
@@ -514,7 +550,13 @@
           250,
           411
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          155,
+          412,
+          325,
+          429
+        ]
       }
     },
     {
@@ -529,7 +571,13 @@
           250,
           411
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          155,
+          412,
+          325,
+          429
+        ]
       }
     },
     {
@@ -544,7 +592,13 @@
           172,
           411
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          84,
+          412,
+          397,
+          433
+        ]
       }
     },
     {
@@ -559,7 +613,13 @@
           172,
           411
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          84,
+          412,
+          397,
+          433
+        ]
       }
     },
     {
@@ -574,7 +634,13 @@
           213,
           364
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          141,
+          366,
+          340,
+          383
+        ]
       }
     },
     {
@@ -589,7 +655,13 @@
           217,
           364
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          134,
+          366,
+          347,
+          383
+        ]
       }
     },
     {
@@ -604,7 +676,13 @@
           213,
           364
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          141,
+          366,
+          340,
+          383
+        ]
       }
     },
     {
@@ -619,7 +697,13 @@
           217,
           364
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          134,
+          366,
+          347,
+          383
+        ]
       }
     },
     {
@@ -634,7 +718,13 @@
           99,
           513
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          40,
+          525,
+          138,
+          537
+        ]
       }
     },
     {
@@ -649,7 +739,13 @@
           99,
           513
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          40,
+          508,
+          138,
+          520
+        ]
       }
     },
     {
@@ -664,7 +760,13 @@
           258,
           464
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          216,
+          476,
+          266,
+          493
+        ]
       }
     },
     {
@@ -679,7 +781,13 @@
           262,
           464
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          209,
+          459,
+          273,
+          476
+        ]
       }
     },
     {
@@ -694,7 +802,13 @@
           258,
           478
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          216,
+          491,
+          266,
+          508
+        ]
       }
     },
     {
@@ -709,7 +823,13 @@
           262,
           478
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          209,
+          474,
+          273,
+          491
+        ]
       }
     },
     {
@@ -724,7 +844,13 @@
           177,
           334
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          349,
+          181,
+          361
+        ]
       }
     },
     {
@@ -739,7 +865,13 @@
           177,
           334
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          332,
+          181,
+          344
+        ]
       }
     },
     {
@@ -754,7 +886,13 @@
           177,
           291
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          306,
+          181,
+          318
+        ]
       }
     },
     {
@@ -769,7 +907,13 @@
           177,
           291
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          289,
+          181,
+          301
+        ]
       }
     },
     {
@@ -784,7 +928,13 @@
           177,
           291
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          306,
+          181,
+          318
+        ]
       }
     },
     {
@@ -799,7 +949,13 @@
           177,
           291
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          289,
+          181,
+          301
+        ]
       }
     },
     {
@@ -814,7 +970,13 @@
           177,
           291
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          306,
+          181,
+          318
+        ]
       }
     },
     {
@@ -829,7 +991,13 @@
           177,
           291
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          289,
+          181,
+          301
+        ]
       }
     },
     {
@@ -844,7 +1012,13 @@
           177,
           334
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          349,
+          181,
+          361
+        ]
       }
     },
     {
@@ -859,7 +1033,13 @@
           177,
           334
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          332,
+          181,
+          344
+        ]
       }
     },
     {
@@ -874,7 +1054,13 @@
           177,
           337
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          352,
+          181,
+          364
+        ]
       }
     },
     {
@@ -889,7 +1075,13 @@
           177,
           337
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          335,
+          181,
+          347
+        ]
       }
     },
     {
@@ -904,7 +1096,13 @@
           177,
           371
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          385,
+          181,
+          397
+        ]
       }
     },
     {
@@ -919,7 +1117,13 @@
           177,
           371
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          368,
+          181,
+          380
+        ]
       }
     },
     {
@@ -934,7 +1138,13 @@
           177,
           371
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          385,
+          181,
+          397
+        ]
       }
     },
     {
@@ -949,7 +1159,13 @@
           177,
           371
         ],
-        "offset_exemption": 4
+        "offset_exemption": 4,
+        "native_device_ink_bbox": [
+          138,
+          368,
+          181,
+          380
+        ]
       }
     },
     {
@@ -973,7 +1189,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            245,
+            16,
+            464
+          ],
+          [
+            649,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1021,7 +1249,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            228,
+            16,
+            464
+          ],
+          [
+            632,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1045,7 +1285,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            245,
+            16,
+            464
+          ],
+          [
+            649,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1093,7 +1345,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            228,
+            16,
+            464
+          ],
+          [
+            632,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1117,7 +1381,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            264,
+            16,
+            464
+          ],
+          [
+            629,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1165,7 +1441,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            247,
+            16,
+            464
+          ],
+          [
+            612,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1189,7 +1477,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            155,
+            16,
+            464
+          ],
+          [
+            738,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1237,7 +1537,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            138,
+            16,
+            464
+          ],
+          [
+            721,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1261,7 +1573,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            321,
+            16,
+            464
+          ],
+          [
+            572,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1309,7 +1633,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            304,
+            16,
+            464
+          ],
+          [
+            555,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1333,7 +1669,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            279,
+            16,
+            464
+          ],
+          [
+            614,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1381,7 +1729,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            262,
+            16,
+            464
+          ],
+          [
+            597,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1405,7 +1765,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            377,
+            16,
+            464
+          ],
+          [
+            518,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1453,7 +1825,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            360,
+            16,
+            464
+          ],
+          [
+            501,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1477,7 +1861,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            362,
+            16,
+            464
+          ],
+          [
+            533,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1525,7 +1921,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            345,
+            16,
+            464
+          ],
+          [
+            516,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1549,7 +1957,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            377,
+            16,
+            464
+          ],
+          [
+            518,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1597,7 +2017,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            360,
+            16,
+            464
+          ],
+          [
+            501,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1621,7 +2053,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            347,
+            16,
+            464
+          ],
+          [
+            548,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1669,7 +2113,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            330,
+            16,
+            464
+          ],
+          [
+            531,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1693,7 +2149,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            362,
+            16,
+            464
+          ],
+          [
+            533,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1741,7 +2209,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            345,
+            16,
+            464
+          ],
+          [
+            516,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1765,7 +2245,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            347,
+            16,
+            464
+          ],
+          [
+            548,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1813,7 +2305,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            330,
+            16,
+            464
+          ],
+          [
+            531,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1837,7 +2341,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            221,
+            16,
+            464
+          ],
+          [
+            673,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1885,7 +2401,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            204,
+            16,
+            464
+          ],
+          [
+            656,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1909,7 +2437,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            178,
+            16,
+            464
+          ],
+          [
+            715,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1957,7 +2497,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            161,
+            16,
+            464
+          ],
+          [
+            698,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -1981,7 +2533,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            178,
+            16,
+            464
+          ],
+          [
+            715,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -2029,7 +2593,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            161,
+            16,
+            464
+          ],
+          [
+            698,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -2053,7 +2629,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            178,
+            16,
+            464
+          ],
+          [
+            715,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -2101,7 +2689,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            161,
+            16,
+            464
+          ],
+          [
+            698,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -2125,7 +2725,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            221,
+            16,
+            464
+          ],
+          [
+            673,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -2173,7 +2785,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            204,
+            16,
+            464
+          ],
+          [
+            656,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -2197,7 +2821,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            224,
+            16,
+            464
+          ],
+          [
+            669,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -2245,7 +2881,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            207,
+            16,
+            464
+          ],
+          [
+            652,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -2269,7 +2917,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            257,
+            16,
+            464
+          ],
+          [
+            636,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -2317,7 +2977,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            240,
+            16,
+            464
+          ],
+          [
+            619,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -2341,7 +3013,19 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            257,
+            16,
+            464
+          ],
+          [
+            636,
+            16,
+            464
+          ]
+        ]
       }
     },
     {
@@ -2389,8 +3073,21 @@
             464
           ]
         ],
-        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px"
+        "mockup_css_shadow": "rgba(0, 0, 0, 0.2) 0px 3px 0px 0px",
+        "native_device_modal_edges": [
+          [
+            240,
+            16,
+            464
+          ],
+          [
+            619,
+            16,
+            464
+          ]
+        ]
       }
     }
-  ]
+  ],
+  "native_device_reference": "Native device sizing from 34f8ed4eb/aa1cb4925; reviewed Series/group captures. Original mockup metrics and acceptance limits are retained."
 }

@@ -46,3 +46,6 @@ target_compile_definitions(CatalogJobsTest PRIVATE REFRESH_FIXTURES="${CMAKE_CUR
 
 add_test(NAME BookSyncDeltaFixtureTransport COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/fixture_transport_test.py)
+
+add_test(NAME BookSyncCatalogRefreshPolicy COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/catalog_refresh_policy_test.py)

@@ -37,6 +37,7 @@ struct Frame {
   int16_t safeTop = 0, safeRight = 0, safeBottom = 0, safeLeft = 0;
   uint8_t footerPixels = 50;
   bool surface = false;
+  bool navigationFooter = false;
   // 0.11 physical-pixel spacing, identical on X3 and the X4 family.
   int unit(int value) const { return value; }
   Rect content() const;
@@ -58,6 +59,9 @@ void auditFrame(const Frame& frame);
 // CSS semantic weight; measurement and painting must use the same style.
 EpdFontFamily::Style weight(Type type);
 int font(Type type, bool textDevice = false);
+// Compact widget/editor specimens retain hinted pixel faces independently of
+// native device screens and their larger text/list spacing.
+int widgetFont(Type type);
 int lineHeight(Type type, bool textDevice = false);
 struct PixelFace {
   int id;

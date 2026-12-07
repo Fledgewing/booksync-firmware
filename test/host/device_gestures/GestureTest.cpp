@@ -39,7 +39,10 @@ TEST(DeviceGesture, ReleaseIsOnceOnlyAndTimestampWrapIsSafe) {
   EXPECT_EQ(g.trackHomeContact(false, false, true, false, 0, 0, 116, 800, 77), A::Next);
   EXPECT_EQ(g.trackHomeContact(false, false, true, false, 0, 0, 132, 800, 77), A::None);
 }
-TEST(DeviceMetrics, NineMillimetreMinimum) {
-  EXPECT_GE(booksync::DeviceMetrics::target(false) * 25.4 / 217.0, 9.0);
-  EXPECT_GE(booksync::DeviceMetrics::target(true) * 25.4 / 257.3, 9.0);
+TEST(DeviceMetrics, MatchesRestoredNative011RowsAndSpacing) {
+  // aa1cb4925 restored the native 0.11 sizing on both device profiles.
+  EXPECT_EQ(booksync::DeviceMetrics::target(false), 44);
+  EXPECT_EQ(booksync::DeviceMetrics::target(true), 44);
+  EXPECT_EQ(booksync::DeviceMetrics::padding, 12);
+  EXPECT_EQ(booksync::DeviceMetrics::gap, 8);
 }

@@ -60,8 +60,13 @@ LITERALS.update({"Entering deep sleep", "AfterUSBPower route: returning to sleep
 
 
 def sanitize(line, redactor):
-    if re.fullmatch(r"(?:\[\d+\] )?\[BSC\] Delta committed: elapsedMs=\d+ changed=\d+ removed=\d+ rows=\d+", line.strip()):
-        return line.strip()
+    delta = re.fullmatch(
+        r"(?P<stamp>\[\d+\] )?(?:\[INF\] )?\[BSC\] "
+        r"(?P<body>Delta committed: elapsedMs=\d+ changed=\d+ removed=\d+ rows=\d+)",
+        line.strip(),
+    )
+    if delta:
+        return (delta["stamp"] or "") + "[BSC] " + delta["body"]
 
     stamp = re.match(r"^\[(\d+)\]", line)
     prefix = "[" + stamp[1] + "] " if stamp else ""
