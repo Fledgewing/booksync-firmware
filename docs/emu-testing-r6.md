@@ -1,21 +1,29 @@
 # 0.12 r6 emulator fix round
 
-The current frozen firmware source is `f536dbea4`; both profiles have built
+The current frozen firmware source is `713d0e483`; both profiles have built
 successfully. Fresh complete gates and the guarded large-catalog tour are
 running. The Pro gate is queued behind another live signed-key lease and has
 not yet qualified. The current candidate includes bounded lookup brackets,
-foreground borrowed-window buffering and typed normal-match absence. Historical
-passes below apply only to their named immutable binaries. No final artifacts
-are promoted until the current exact binaries pass.
+foreground borrowed-window buffering, typed normal-match absence and complete
+ownership of C3-disabled Home payloads. Historical passes below apply only to
+their named immutable binaries. No final artifacts are promoted until the
+current exact binaries pass.
 
 ## Active exact candidate
 
-Both immutable profile builds are at `f536dbea4`:
+Both immutable profile builds are at `713d0e483`:
 
 | Profile | Firmware SHA-256 | Qualification |
 | --- | --- | --- |
-| default / X3 | `4c57ef5ef028da51651a058e311445e69647e90bdb655398d9b310108b0fe223` | Full copied-state gate running |
-| x4-pro | `de5fea4a2798fcfe79f6cf0d0fc538b206fabccca149ac43b34d41f3c15279de` | Required signed-state gate waiting for shared identity lease |
+| default / X3 | `b7f1a43cdbd7465b646b4210092c2e9bb6e94d5b7014c6c2976bf1ccf8cbb884` | Focused screen regression passes; fresh complete gate running |
+| x4-pro | `186d1d204ad62a6d2748c79dfcec260e22a499ea7ac198f7c4e84839ee6b09ae` | Required signed-state gate waiting for shared identity lease |
+
+The prior `f536dbea4` X3 command failed its later progress fixture at a
+16,372 B largest block despite both passing refreshes. Completing storage
+ownership for already-excluded Home cards reduces the actual C3 host from
+8,256 to 7,168 B. The focused replay passes at **33,272/27,636 B**; its deliberate
+`--only screens` exit 1 cannot qualify a whole build. Fresh complete gates remain
+required. Detailed failure evidence and the unchanged thresholds are below.
 
 The older `82f8567cf` X3 invocation completed upgrade and separate full refresh
 in **786.965 / 787.127 guest seconds**, with minimum/largest
@@ -25,9 +33,10 @@ also fixes expected foreground-query cancellation logging. Its case results
 remain valid measurements, but its interrupted `all` command does not qualify a
 binary. `superseded.json` records that distinction in its capture directory.
 
-Final artifacts are not promoted yet. The frozen `137d2b35b` default binary now
-passes the complete synthetic X3 invocation (exit 0), including both 10,020-book
-refreshes. A fresh complete Pro invocation is running with the shared runner identity
+## Historical `137d2b35b` attempts
+
+The frozen `137d2b35b` default binary passed the complete synthetic X3 invocation (exit 0), including both 10,020-book
+refreshes. A fresh complete Pro invocation then used the shared runner identity
 lease. The preceding uninterrupted upgrade failed on a complete HTTP 503; it
 remains failed and is retained below.
 
@@ -53,7 +62,7 @@ Current per-phase timing, byte budgets and source-level mechanisms are recorded
 in [emu-refresh-speed.md](emu-refresh-speed.md). Historical attempts below retain
 their original verdicts; they do not qualify the latest firmware.
 
-## Current `137d2b35b` gate progress
+## Historical `137d2b35b` gate progress
 
 X3 upgrade from the owned synthetic build-1025 baseline passes with 459 guest
 HTTP 200 responses, retained login/Wi-Fi imports, no job restart and main-loop
@@ -1691,7 +1700,7 @@ device controls (88 B) and sync (48 B), totaling **1,032 B**, plus account ticke
 and publication control. Existing feature flags now own those payloads, their
 provider reads, reset code and public getter fallbacks. No widget flag or enabled
 feature changes. The C3 host ABI shrinks **8,256 → 7,168 B (1,088 B)**; target
-ELF and emulator after measurements remain pending.
+ELF also confirms 7,168 B. Both builds pass (47.52 / 63.89 host seconds).
 
 The C3 budget/provider regression verifies a normal publication without any
 excluded provider/account copies, null unsupported getters and a 7,200 B host
@@ -1703,3 +1712,16 @@ must be rebuilt and the progress fixture replayed, followed by fresh complete
 gates. Hardware: refresh an already signed-in X3, return to Home, open Settings
 and Sync now, then Back; the Home cards and progress screen must remain usable
 without losing contiguous heap. No cache reset is required.
+
+
+The `713d0e483` focused screen replay passes both the tour and its fresh connected
+progress fixture at **33,272/27,636 B**, compared with the failed fixture's
+33,276/16,372 B. The largest-block change is an observed **11,264 B**, rather
+than a claim that payload bytes and largest-block bytes change one-for-one;
+allocator placement changes too. The smaller 7,168 B owner can fit in the
+retired worker's 8 KiB stack-sized hole, unlike the old 8,256 B owner; that is a
+size-based placement explanation, not a recorded allocation-address trace.
+The targeted command deliberately exits 1 because `--only screens` is diagnostic.
+Fresh complete default and Pro gates still determine final qualification.
+
+Focused replay evidence: `~/booksync-review/captures/emu012/20261207-065954-49773/x3/`. Both `screens/result.json` and `screens-progress/result.json` pass; `partial-exit.json` records the intentional diagnostic child exit 1.

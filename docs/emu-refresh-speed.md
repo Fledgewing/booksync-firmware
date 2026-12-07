@@ -606,8 +606,8 @@ whole gate fails a later Home/progress fixture's largest block at 16,372 B.
 Home still retained 1,032 B of rich-card payloads excluded by the existing C3
 matrix, plus their account/publication state. Completing that same ownership
 rule reduces its host ABI from 8,256 to 7,168 B, without disabling a feature or
-changing book rows, catalog bytes or refresh thresholds. Target/emulator after
-measurements are pending. The retained numerical per-phase comparison is
+changing book rows, catalog bytes or refresh thresholds. The target ELF also confirms 7,168 B. The focused screen replay passes at
+33,272/27,636 B; fresh complete gates still determine qualification. The retained numerical per-phase comparison is
 `phase-comparison-993-to-f536.json` in the X3 capture root named in the r6 findings.
 Its first/second metadata phases are 121.869/137.688 guest seconds, versus
 361.917/442.546 in the earlier completed phases. The older run is incomplete,

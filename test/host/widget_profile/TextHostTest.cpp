@@ -50,7 +50,7 @@ class TextLibrary final : public Library {
 };
 TEST(WidgetProfileTextHost, ProductionHostLinksWithOnlyRetainedRenderers) {
   // No rich-card storage is needed by this profile: keep Home below the
-  // measured 7.2 KiB budget after worker/display cache restoration.
+  // measured 7,200-byte budget after worker/display cache restoration.
   static_assert(sizeof(WidgetHost) <= 7200);
   TextLibrary library;
   WidgetHost host(library);
