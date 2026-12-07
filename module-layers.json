@@ -14211,6 +14211,10 @@
       "rationale": "F36a approved compact Library/list projection and foreground navigation. Public bounded values/intents only in UI; composition root owns the activity, mapped input, cached painting and optional S3 thumbnails. No transport or competing writer.",
       "role": "system"
     },
+    "src/booksync/system/ClockLabel.h": {
+      "rationale": "Bounded header formatting of the worker-published ClockStatus; no direct RTC, system clock, storage or network access.",
+      "role": "system"
+    },
     "src/booksync/system/ClockRuntime.cpp": {
       "rationale": "R1 immutable wall-clock provenance published through Library on the main loop. No UI, network callback presentation, storage, timer task or expiry-floor inference.",
       "role": "system"

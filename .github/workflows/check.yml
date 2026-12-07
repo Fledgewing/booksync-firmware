@@ -2,7 +2,7 @@ name: BookSync firmware checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, dev/0.12-device]
   push:
     branches: [main]
 

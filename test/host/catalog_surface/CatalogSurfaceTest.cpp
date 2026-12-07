@@ -1248,3 +1248,27 @@ TEST(CatalogSurface, FailureAgeChangesOnceAndUnknownDoesNotInventAClock) {
   EXPECT_EQ(ui.catalogSummaryValue().checkedAgeMinutes, 360u);
   for (unsigned i = 0; i < 400; ++i) EXPECT_FALSE(ui.pollCatalog());
 }
+
+TEST(CatalogSurface, UnknownBookTotalCannotClaimTheLastPageWhileMoreRemain) {
+  Fixture f;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::OnCard);
+  f.ready();
+  f.result.matchedBooks = 0;
+  f.result.hasMore = true;
+  ui.pollCatalog();
+  EXPECT_EQ(ui.catalogPageCount().availability, Availability::NotSaved);
+}
+TEST(CatalogSurface, KnownBookTotalIsStableFromFirstPage) {
+  Fixture f;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::OnCard);
+  f.ready();
+  f.result.matchedBooks = 10020;
+  f.result.hasMore = true;
+  ui.pollCatalog();
+  EXPECT_EQ(ui.catalogPageCount().availability, Availability::Ready);
+  EXPECT_EQ(ui.catalogPageCount().value, (10020u + ui.catalogPageRows() - 1) / ui.catalogPageRows());
+}

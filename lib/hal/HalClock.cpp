@@ -64,6 +64,14 @@ void HalClock::begin() {
 }
 
 bool HalClock::getTime(uint8_t& hour, uint8_t& minute) const {
+  if (trustedtime::clockStatus() != trustedtime::ClockSource::Unknown) {
+    const time_t now = time(nullptr);
+    tm utc{};
+    if (!gmtime_r(&now, &utc)) return false;
+    hour = utc.tm_hour;
+    minute = utc.tm_min;
+    return true;
+  }
   if (!_available) return false;
 
   const unsigned long now = millis();
@@ -123,6 +131,10 @@ bool HalClock::formatTime(char* buf, size_t bufSize, uint8_t utcOffsetQuarterHou
 }
 
 bool HalClock::getDate(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute) const {
+  if (trustedtime::clockStatus() != trustedtime::ClockSource::Unknown) {
+    uint8_t second;
+    return getReadingDateTime(year, month, day, hour, minute, second);
+  }
   if (!_available) return false;
 
   const unsigned long now = millis();
@@ -249,7 +261,7 @@ bool HalClock::syncSystemTimeFromNTP() {
 
 bool HalClock::getReadingDateTime(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute,
                                   uint8_t& second) const {
-  if (_available) {
+  if (_available && trustedtime::clockStatus() == trustedtime::ClockSource::Unknown) {
     Rtc::DateTime dt;
     if (!_sdkRtc.now(dt)) return false;
     year = dt.year;

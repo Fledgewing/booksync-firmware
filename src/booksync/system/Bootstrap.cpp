@@ -1,3 +1,4 @@
+#include "booksync/system/ClockLabel.h"
 #include "Bootstrap.h"
 
 #include <BitmapHelpers.h>
@@ -520,10 +521,7 @@ class ShellActivity final : public Activity {
   bool deviceHomeInput() {
     if (!deviceHome()) return false;
     char clock[sizeof(nativeClock)]{};
-    if (!halClock.formatTime(clock, sizeof(clock), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1)) {
-      const auto value = library.clockStatus();
-      if (value.hasDateTime()) std::snprintf(clock, sizeof(clock), "%02u:%02u", value.local.hour, value.local.minute);
-    }
+    clockLabel(library.clockStatus(), clock, sizeof(clock), SETTINGS.clockFormat == 1);
     if (std::strcmp(clock, nativeClock)) {
       std::memcpy(nativeClock, clock, sizeof(clock));
       requestUpdate();
