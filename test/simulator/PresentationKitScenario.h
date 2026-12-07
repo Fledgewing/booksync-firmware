@@ -345,9 +345,10 @@ inline bool tick() {
   }
 #if !CROSSINK_SCALABLE_FONTS
   // U+0149 exists in the retained Bitter face but not the Inter UI fallback.
+  // The retained component family is separate from the native sans title.
   // Compare actual compressed fallback glyph pixels to the original face.
   renderer.clearScreen();
-  const int serifFace = kit::font(kit::Type::Title, false);
+  const int serifFace = BOOKSYNC_TITLE_FONT_ID;
   renderer.drawScaledCodepoint(serifFace, 0x0149, EpdFontFamily::BOLD, 40, 80, 256);
   renderer.drawScaledCodepoint(BITTER_14_FONT_ID, 0x0149, EpdFontFamily::BOLD, 104, 80, 256);
   unsigned serifInk = 0;
