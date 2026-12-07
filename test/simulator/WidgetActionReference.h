@@ -6,6 +6,7 @@
 #include <filesystem>
 #include "activities/RenderLock.h"
 #include "components/BookSyncPresentation.h"
+#include "fontIds.h"
 extern GfxRenderer renderer;
 // Simulator-only independent reference: the shared role, not the consumer's
 // compact-caption adapter. Compare normalized ink to catch a 700 override.
@@ -13,7 +14,15 @@ inline void widgetActionReference(const char* output, const char* name, const ch
                                   BookSyncPresentation::Type role = BookSyncPresentation::Type::WidgetAction,
                                   int scale = 256, bool forceBold = false, bool positionedRun = false) {
   renderer.clearScreen();
-  const int font = BookSyncPresentation::font(role);
+  // Compact component specimens retain explicit hinted sizes. Native screen
+  // roles deliberately grew to 0.11 device sizing and no longer name these
+  // small widget fonts. Keep this independent reference at the approved size.
+  using Type = BookSyncPresentation::Type;
+  const int font = role == Type::Value ? BOOKSYNC_VALUE_FONT_ID
+                 : role == Type::Caption ? BOOKSYNC_CAPTION_FONT_ID
+                 : role == Type::Body ? BOOKSYNC_BODY_FONT_ID
+                 : role == Type::Button ? BOOKSYNC_LABEL_FONT_ID
+                 : BookSyncPresentation::font(role);
   const auto style = forceBold ? EpdFontFamily::BOLD : BookSyncPresentation::weight(role);
   if (role == BookSyncPresentation::Type::Clock) {
     renderer.drawTextCss(font, 2, 70 - renderer.getFontAscenderSize(font), label, -87, true, style);
