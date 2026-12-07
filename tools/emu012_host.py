@@ -48,12 +48,40 @@ def external_signed_copies(base, own_state=None):
         return []
     if reference is None:
         return []
+    # A runner can be waiting without a live guest; only a QEMU descendant can
+    # move this identity's endpoint. Never wait on an idle copied-state wrapper.
+    try:
+        tree = subprocess.check_output(["ps", "-axo", "pid=,ppid=,comm="], text=True)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    parents = {}
+    guests = []
+    for line in tree.splitlines():
+        fields = line.strip().split(None, 2)
+        if len(fields) != 3:
+            continue
+        try:
+            pid, parent = int(fields[0]), int(fields[1])
+        except ValueError:
+            continue
+        parents[pid] = parent
+        if "qemu-system" in fields[2]:
+            guests.append(pid)
+    active = set()
+    for guest in guests:
+        seen = set()
+        while guest in parents and guest not in seen:
+            seen.add(guest)
+            active.add(guest)
+            guest = parents[guest]
     conflicts = []
     for line in processes.splitlines():
         fields = line.strip().split(None, 1)
         if len(fields) != 2:
             continue
         try:
+            if int(fields[0]) not in active:
+                continue
             args = shlex.split(fields[1])
             if "--state" not in args:
                 continue

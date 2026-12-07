@@ -53,9 +53,11 @@ class IsolationTests(unittest.TestCase):
             reference = base / "emu/snapshots/x4pro/signed-in/flash.bin"
             def key(path): return b"different" if path == other / "x4pro/flash.bin" else b"synthetic"
             processes = f"123 python runner --state {peer} --secret PRIVATE\n124 python runner --state {own}\n125 python runner --state {other}\n"
-            with patch.object(host, "_wireguard_key", side_effect=key), patch.object(host.subprocess, "check_output", return_value=processes):
+            with patch.object(host, "_wireguard_key", side_effect=key), patch.object(host.subprocess, "check_output", side_effect=[processes, "123 1 Python\n124 1 Python\n125 1 Python\n126 123 qemu-system-xtensa\n127 124 qemu-system-xtensa\n128 125 qemu-system-xtensa\n"]):
                 result = host.external_signed_copies(base, own)
             self.assertEqual(result, [{"pid": 123, "sameSignedIdentity": True}])
+            with patch.object(host, "_wireguard_key", side_effect=key), patch.object(host.subprocess, "check_output", side_effect=[processes, "123 1 Python\n"]):
+                self.assertEqual(host.external_signed_copies(base, own), [])
             self.assertNotIn("PRIVATE", json.dumps(result))
             self.assertNotIn("synthetic", json.dumps(result))
             self.assertNotIn(str(reference), json.dumps(result))
