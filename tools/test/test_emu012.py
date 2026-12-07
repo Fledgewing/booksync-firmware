@@ -57,6 +57,25 @@ class AdapterTests(unittest.TestCase):
                                        "internalMin": 40000, "internalLargest": 20000}])
             self.assertNotIn("PRIVATE", json.dumps(receipt))
 
+    def test_incomplete_heap_is_not_a_floor_measurement(self):
+        import json
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "heaps").mkdir()
+            (root / "run.jsonl").write_text(json.dumps({"step": "heap", "ok": True,
+                "name": "terminal", "guest_ms": 42}) + "\n")
+            (root / "heaps/terminal.json").write_text(json.dumps({"missing": 1, "heaps": [
+                {"caps": ["INTERNAL"], "infoMinFree": 4, "largest": 2}]}))
+            self.assertEqual(m.numeric_heap_timeline(root), [{"name": "terminal", "guestMs": 42,
+                             "complete": False, "missingRegions": 1}])
+
+    def test_sdk_heap_proof_is_numeric_and_rejects_private_suffix(self):
+        line = "[12] [INF] [ADMISSION] Heap proof: internalMin=33180 integrity=1"
+        safe = m.sanitize(line, parser)
+        self.assertIn("internalMin=33180 integrity=1", safe)
+        self.assertEqual(m.sanitize(safe, parser), safe)
+        self.assertNotIn("PRIVATE", m.sanitize(line + " PRIVATE", parser) or "")
+
     def test_hard_guest_time_budget_stops_a_live_refresh_despite_progress(self):
         result = self.monitor_samples([(1801000, 5, 9000, 80, 1, "")])
         self.assertFalse(result["complete"])

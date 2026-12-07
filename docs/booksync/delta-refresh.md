@@ -169,3 +169,11 @@ manifest cursor reuses its token buffer after sending a request, retaining a
 Socket-control and SHA first-use locks initialize before lending the display;
 the existing acquisition-clock GET precedes the large C3 catalog allocation.
 These changes preserve normal TCP teardown and the heap floors.
+
+C3 teardown also rebinds the renderer after framebuffer reallocation, before
+restoring any activity caches. The old network path freed/reallocated display
+storage while `GfxRenderer` retained the old pointer; repaint could overwrite
+freed heap blocks. A moved-buffer regression runs the production pixel writer
+against retained heap canaries. Opt-in measurement builds emit numeric SDK heap
+minimum/integrity proofs after publication. An incomplete emulator heap walk
+fails explicitly; omitted regions are never presented as numeric floor samples.

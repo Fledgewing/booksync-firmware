@@ -2,6 +2,7 @@
 #include "NetworkPhase.h"
 
 #include <FontCacheManager.h>
+#include <GfxRenderer.h>
 #include <HalDisplay.h>
 #include <Logging.h>
 #include <WiFi.h>
@@ -15,6 +16,7 @@
 #include "Tailnet.h"
 #endif
 extern FontCacheManager fontCacheManager;
+extern GfxRenderer renderer;
 namespace booksync {
 namespace {
 unsigned foregroundOwners = 0;
@@ -41,6 +43,7 @@ bool park(void*) {
     return false;
   }
   const bool released = display.releaseNetworkBuffers();
+  if (released) renderer.detachFrameBufferBinding();
   if (!released) {
     restoreLocalLibrary();
     activityManager.restoreNetworkCaches();
@@ -55,7 +58,7 @@ bool restore(void*) {
   display.clearScreen();
   const bool ready = true;
 #else
-  const bool ready = display.restoreNetworkBuffers();
+  const bool ready = display.restoreNetworkBuffers() && renderer.restoreFrameBufferBinding();
 #endif
   if (ready) {
     restoreLocalLibrary();

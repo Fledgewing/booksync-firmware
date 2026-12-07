@@ -222,6 +222,11 @@ void reportMemory(const char* phase, size_t stackHighWaterBytes) {
   LOG_INF("ADMISSION", "%s: internal free=%u largest=%u psram free=%u stack never-used=%u bytes", phase,
           static_cast<unsigned>(heap.internalFree), static_cast<unsigned>(heap.internalLargest),
           static_cast<unsigned>(heap.psramFree), static_cast<unsigned>(stackHighWaterBytes));
+#if BOOKSYNC_REFRESH_PROFILE
+  LOG_INF("ADMISSION", "Heap proof: internalMin=%u integrity=%u",
+          unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+          unsigned(heap_caps_check_integrity_all(false)));
+#endif
 #endif
 }
 }  // namespace booksync
