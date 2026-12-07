@@ -274,3 +274,16 @@ memory before using the signed snapshot. A matching external process with a live
 wait without signalling that process. Idle wrappers do not hold the identity. A match appearing during a signed scenario
 invalidates that attempt and queues a fresh copy. Receipts contain only process
 IDs and match booleans; keys, state contents and process arguments are not saved.
+
+The adapter now acquires the upstream `identity_lock` around both boots of each
+signed-in upgrade and around full refresh. A busy key lease waits and retries;
+invalid NVS or a state already in use fails closed. The earlier global emu012
+lock remains a fallback only when the shared runner lacks this API. This lets
+properly provisioned distinct identities coexist without bypassing same-key
+exclusion. The live-process guard still catches legacy runners which do not
+participate. No other process is signalled or modified.
+
+Runner source is read once, compiled from those bytes and hashed once at import.
+A later edit in the shared checkout cannot make a result claim it executed those
+later bytes. A regression changes the apparent file after import and verifies
+that the drive receipt retains the executed source hash.

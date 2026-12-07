@@ -18,6 +18,29 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_drive_records_executed_runner_bytes_when_shared_file_changes(self):
+        import hashlib
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        class Session:
+            capture = False
+            def __init__(self, args, directory): self.out = directory / "run"
+            def start(self): pass
+            def stop(self): pass
+            def log(self): return ""
+            def command(self, *args): return ""
+        def changed_source():
+            raise AssertionError("later file bytes must not replace executed provenance")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            binary = root / "firmware.bin"
+            binary.write_bytes(b"test")
+            with (patch.object(m, "Session", Session), patch.object(m, "SUPERVISOR", None),
+                  patch.object(m.r, "compose"), patch.object(m.r, "telemetry", return_value={"reasons": []}),
+                  patch.object(m, "RUNNER", SimpleNamespace(read_bytes=changed_source))):
+                result = m.drive(SimpleNamespace(reports=root), binary, "probe", [])
+            self.assertEqual(result["runnerSHA256"], hashlib.sha256(m.RUNNER_SOURCE).hexdigest())
+
     def test_numeric_heap_timeline_discards_payload_addresses_and_bad_names(self):
         import json
         with tempfile.TemporaryDirectory() as temporary:
@@ -336,6 +359,7 @@ class AdapterTests(unittest.TestCase):
 
             with (
                 patch.object(m, "BASE", root),
+                patch.object(m.host_diag, "acquire_identity", return_value=SimpleNamespace(close=lambda: None)),
                 patch.object(m, "SUPERVISOR", None),
                 patch.object(m, "clone", side_effect=clone) as copies,
                 patch.object(m, "arguments", return_value=args),
@@ -390,6 +414,7 @@ class AdapterTests(unittest.TestCase):
             }
             with (
                 patch.object(m, "BASE", root),
+                patch.object(m.host_diag, "acquire_identity", return_value=SimpleNamespace(close=lambda: None)),
                 patch.object(m, "SUPERVISOR", None),
                 patch.object(m, "clone"),
                 patch.object(m, "arguments", return_value=SimpleNamespace()),

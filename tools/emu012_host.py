@@ -1,5 +1,6 @@
 """Observe and respect the existing copied-identity isolation controller."""
 
+import contextlib
 import json
 import os
 import re
@@ -108,6 +109,39 @@ def wait_signed_identity(base):
         time.sleep(2)
     if announced:
         print("[EMU-IDENTITY] other signed copy released", flush=True)
+
+
+def acquire_identity(runner, args, base):
+    """Use the runner's shared key lease; keep the old lock only as fallback."""
+    stack = contextlib.ExitStack()
+    shared = getattr(runner, "identity_lock", None)
+    try:
+        if not callable(shared):
+            import fcntl
+            path = Path(base) / "emu-runs/emu012-signed-identity.lock"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            lease = stack.enter_context(path.open("a"))
+            print("[EMU-IDENTITY] acquiring legacy signed-identity lease", flush=True)
+            fcntl.flock(lease.fileno(), fcntl.LOCK_EX)
+            return stack
+        announced = False
+        while True:
+            try:
+                stack.enter_context(shared(args))
+            except runner.LoopFailure as error:
+                if str(error) != "emulator identity is already in use":
+                    raise
+                if not announced:
+                    print("[EMU-IDENTITY] waiting for shared runner identity lease", flush=True)
+                    announced = True
+                time.sleep(2)
+            else:
+                if announced:
+                    print("[EMU-IDENTITY] shared runner identity lease acquired", flush=True)
+                return stack
+    except BaseException:
+        stack.close()
+        raise
 
 
 def observe_exit(process, output, stop_request):

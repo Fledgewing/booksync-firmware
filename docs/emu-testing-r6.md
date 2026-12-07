@@ -1442,3 +1442,25 @@ There was no recorded identity interruption or heap-floor violation. The cause
 is unclassified pending fresh evidence, rather than claimed as a firmware fix.
 `home.png` is the safe synthetic initial capture; no terminal screenshot was
 possible after monitor control failed. The result remains FAIL.
+
+## Shared runner key lease integration
+
+The shared runner now exposes `identity_lock` (`tools/emu-loop:1410`). The .12
+adapter's independent global lock did not participate in that key-specific
+lease, allowing a late overlapping node even though each runner serialized its
+own calls. The adapter now uses the shared API around the complete two-boot
+upgrade or full-refresh scenario, with the old lock only as a compatibility
+fallback. Its live-process comparison remains for legacy callers.
+
+The queued Pro owner 66665 was superseded with no active guest; its independent
+screen/stress results and interrupted signed attempt remain under their original
+capture directory with `superseded.json` and `qualified=false`. No external
+worker was stopped. Fresh complete gates will use the shared lease and the
+stronger boot-to-terminal time policy. The original X3 run remains useful
+evidence but will not substitute for the final invocation.
+
+The adapter also caches and executes the same runner source bytes at import.
+Previously its later telemetry reread the mutable shared file to compute a hash;
+that could misidentify which version ran. Host regressions cover shared-lease
+wait/release, invalid identity rejection without fallback, legacy fallback, and
+retaining the actual executed runner hash after a simulated file edit.

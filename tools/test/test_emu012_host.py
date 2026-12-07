@@ -62,6 +62,58 @@ class IsolationTests(unittest.TestCase):
             self.assertNotIn("synthetic", json.dumps(result))
             self.assertNotIn(str(reference), json.dumps(result))
 
+    def test_shared_runner_identity_busy_waits_and_closes_without_legacy_lock(self):
+        import contextlib
+        from types import SimpleNamespace
+        class Runner:
+            class LoopFailure(Exception): pass
+            attempts = 0
+            closed = False
+            @classmethod
+            @contextlib.contextmanager
+            def identity_lock(cls, _args):
+                cls.attempts += 1
+                if cls.attempts == 1:
+                    raise cls.LoopFailure("emulator identity is already in use")
+                try: yield
+                finally: cls.closed = True
+        with tempfile.TemporaryDirectory() as temporary, patch.object(host.time, "sleep") as sleep:
+            lease = host.acquire_identity(Runner, SimpleNamespace(), Path(temporary))
+            self.assertEqual(Runner.attempts, 2)
+            self.assertFalse(Runner.closed)
+            self.assertFalse((Path(temporary) / "emu-runs").exists())
+            sleep.assert_called_once_with(2)
+            lease.close()
+            self.assertTrue(Runner.closed)
+
+    def test_shared_runner_identity_errors_fail_without_fallback(self):
+        import contextlib
+        from types import SimpleNamespace
+        class Runner:
+            class LoopFailure(Exception): pass
+            @staticmethod
+            @contextlib.contextmanager
+            def identity_lock(_args):
+                raise Runner.LoopFailure("cannot determine emulator identity from NVS")
+                yield
+        with tempfile.TemporaryDirectory() as temporary, patch.object(host.time, "sleep") as sleep:
+            with self.assertRaises(Runner.LoopFailure):
+                host.acquire_identity(Runner, SimpleNamespace(), Path(temporary))
+            sleep.assert_not_called()
+            self.assertFalse((Path(temporary) / "emu-runs").exists())
+
+    def test_old_runner_uses_legacy_lease_and_releases_file(self):
+        import fcntl
+        import os
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as temporary, patch.object(fcntl, "flock") as lock:
+            lease = host.acquire_identity(SimpleNamespace(), SimpleNamespace(), Path(temporary))
+            descriptor = lock.call_args.args[0]
+            os.fstat(descriptor)
+            self.assertTrue((Path(temporary) / "emu-runs/emu012-signed-identity.lock").is_file())
+            lease.close()
+            with self.assertRaises(OSError): os.fstat(descriptor)
+
     def test_control_failure_projection_drops_private_error_text(self):
         rows = [{"error": "the guest clock did not advance 5000 ms within 55 s"},
                 {"error": "the guest crashed: PRIVATE"}, {"error": "PRIVATE"}]

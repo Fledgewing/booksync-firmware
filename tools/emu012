@@ -25,7 +25,10 @@ RUNNER = BASE / "wt/emu-loop/tools/emu-loop"
 loader = importlib.machinery.SourceFileLoader("orbify_emu012", str(RUNNER))
 spec = importlib.util.spec_from_loader(loader.name, loader)
 r = importlib.util.module_from_spec(spec)
-loader.exec_module(r)
+RUNNER_SOURCE = RUNNER.read_bytes()
+RUNNER_SHA256 = hashlib.sha256(RUNNER_SOURCE).hexdigest()
+# Import the trusted runner from the same bytes whose hash is retained.
+exec(compile(RUNNER_SOURCE, str(RUNNER), "exec"), r.__dict__)  # noqa: S102
 host_diag = r.module(ROOT / "tools/emu012_host.py", "emu012_control_diagnostics")
 original_sanitize = r.sanitize_console
 ERROR_TEMPLATES = []
@@ -636,7 +639,7 @@ def drive(args, binary, scenario, steps, monitor=False):
             result["reasons"].append("shared-identity-interference")
         result["adapterError"] = error
         result["firmwareSHA256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
-        result["runnerSHA256"] = hashlib.sha256(RUNNER.read_bytes()).hexdigest()
+        result["runnerSHA256"] = RUNNER_SHA256
         result["adapterSHA256"] = ADAPTER_SHA256
         result["scenario"] = scenario
         result["evidence"] = evidence
@@ -1384,14 +1387,6 @@ def run_all(ns, output, states):
             if scenario in ("upgrade", "full-refresh") and (
                 device == "x4pro" or ns.x3_baseline == "transferred"
             ):
-                import fcntl
-
-                # Copied directories retain the same Tailscale node. Parallel
-                # candidate gates must not move each other's endpoint.
-                lease_path = BASE / "emu-runs/emu012-signed-identity.lock"
-                lease_path.parent.mkdir(parents=True, exist_ok=True)
-                identity_lease = lease_path.open("a")
-                fcntl.flock(identity_lease.fileno(), fcntl.LOCK_EX)
                 if SUPERVISOR is not None:
                     SUPERVISOR.wait_available()
                 host_diag.wait_signed_identity(BASE)
@@ -1415,6 +1410,8 @@ def run_all(ns, output, states):
             args = arguments(state, device, output, binary, capture, ns.timeout)
             args.trace = ns.trace
             args.signed_identity = scenario in ("upgrade", "full-refresh") and (device == "x4pro" or ns.x3_baseline == "transferred")
+            if args.signed_identity:
+                identity_lease = host_diag.acquire_identity(r, args, BASE)
             args.fixture_ports = ports
             if scenario in ("screens", "settings-wifi", "settings-failed-sign-in"):
                 proxy = (start_test_proxy(scenario == "settings-failed-sign-in", ports) if ports
@@ -1799,7 +1796,12 @@ def main():
     )
     if ns.scenario == "tour":
         steps = ["tour"]
-    result = drive(args, binary, "probe", steps)
+    lease = host_diag.acquire_identity(r, args, BASE) if args.signed_identity else None
+    try:
+        result = drive(args, binary, "probe", steps)
+    finally:
+        if lease is not None:
+            lease.close()
     print(
         json.dumps(
             {

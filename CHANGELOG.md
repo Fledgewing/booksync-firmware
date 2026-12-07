@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Emulator qualification shares the upstream identity lease and records the runner bytes actually executed when another worker updates the shared checkout.
+
 - Emulator refresh timing includes early recovery before the selection marker, preventing an understated end-to-end result.
 
 - Signed emulator gates detect concurrent copies of the same network identity and replay interrupted attempts from fresh state.
