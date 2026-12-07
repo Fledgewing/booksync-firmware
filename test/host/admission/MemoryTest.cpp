@@ -220,10 +220,19 @@ TEST_F(Memory, C3UnreservedCryptoKeepsItsOriginalSmallAllocationBehavior) {
 TEST_F(Memory, BootTlsReserveTransfersToWorkerWithoutASecondAllocation) {
   fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
   ASSERT_TRUE(reserveSyncTlsEarly());
+#if FREEINK_FB_PSRAM
   const auto before = attempts[0] + attempts[1];
   psramOk = internalOk = false;
+#else
+  // C3 defers the arena until its admitted worker has parked the display.
+  EXPECT_TRUE(allocations.empty());
+#endif
   fakeMemoryTask = reinterpret_cast<TaskHandle_t>(2);
   ASSERT_TRUE(reserveSyncTls());
+#if !FREEINK_FB_PSRAM
+  const auto before = attempts[0] + attempts[1];
+  psramOk = internalOk = false;
+#endif
   auto* p = tlsAllocate(4096);
   ASSERT_NE(p, nullptr);
   EXPECT_EQ(attempts[0] + attempts[1], before);

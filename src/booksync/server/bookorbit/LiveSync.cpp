@@ -302,6 +302,7 @@ bool LiveSync::catalog() {
     }
     frame->record = {};
     frame->record.title = frame->row.title;
+    frame->record.titleTruncated = frame->row.titleTruncated;
     if (!frame->inventory.append(frame->row, frame->record) || !source->checkpoint()) break;
   }
   frame->rejected(source->error());

@@ -570,7 +570,7 @@ TEST(ProjectionStore, InventoryMergeBorrowsTransientScratchAndPreservesMetadataO
   row.fileCount = 1;
   strcpy(row.files[0].alias.data(), "99");
   storage::IndexRecord record;
-  strcpy(record.title.data(), "Index title");
+  record.title = row.title;  // Production private inventories have no independent native summary.
   ASSERT_TRUE(inventory.append(row, record));
   ASSERT_TRUE(inventory.commit());
   strcpy(row.title.data(), "Authoritative metadata");
@@ -933,4 +933,34 @@ TEST(ProjectionStore, SharedCompareWindowRestoresAppendCursorAfterReadFailure) {
   }
   store.cancel();
   EXPECT_EQ(card.handles, 0);
+}
+TEST(ProjectionStore, PrivateManifestReusesUnboundPayloadWithoutSeekingThroughItsPack) {
+  card = {};
+  storage::ProjectionCheckpointScratch scratch;
+  storage::ProjectionStore inventory{7, 1, StableScope, "inventory-v1", &scratch};
+  inventory.retainReads();
+  CatalogRow row{};
+  strcpy(row.alias.data(), "1");
+  strcpy(row.title.data(), "Manifest title");
+  row.titleTruncated = true;
+  storage::IndexRecord record{};
+  record.title = row.title;
+  record.titleTruncated = true;
+  ASSERT_TRUE(inventory.begin());
+  ASSERT_TRUE(inventory.append(row, record));
+  ASSERT_TRUE(inventory.commit());
+  inventory.cancel();
+  ASSERT_TRUE(inventory.begin());
+  const auto before = card.bytesRead;
+  ASSERT_TRUE(inventory.append(row, record));
+  EXPECT_EQ(card.bytesRead - before, 96u);  // Checked map only, no payload seek/read.
+  ASSERT_TRUE(inventory.commit());
+  inventory.cancel();
+  const auto prior = inventory.index().provenance();
+  ASSERT_TRUE(inventory.begin());
+  strcpy(record.path.data(), "/native.epub");
+  EXPECT_FALSE(inventory.append(row, record));
+  inventory.cancel();
+  ASSERT_TRUE(inventory.recover());
+  EXPECT_EQ(inventory.index().provenance(), prior);
 }
