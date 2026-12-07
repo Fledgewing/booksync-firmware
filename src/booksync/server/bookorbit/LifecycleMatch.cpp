@@ -64,6 +64,13 @@ PhaseOutcome LifecycleMatch::run(const SyncWriterToken& token, const PhaseReques
     LOG_ERR("BSM", "Match outcome uncertain; reconcile before acknowledgement");
     return PhaseOutcome::Uncertain;
   }
+  if (reply.absent) {
+    if (reply.count || reply.result == MatchResult::Uncertain) return unavailable();
+    // A local file need not exist in the server catalog. Keep its exact capture
+    // pending; this valid lookup result is not a transport/evidence failure.
+    LOG_INF("BSM", "Match deferred reason=1; captured evidence retained");
+    return PhaseOutcome::Unavailable;
+  }
   if (reply.result != MatchResult::Ok || reply.count > MaxRows || (!reply.rows && reply.count)) return unavailable();
   const MatchRow* found = nullptr;
   for (size_t i = 0; i < reply.count; ++i) {

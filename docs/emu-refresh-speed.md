@@ -565,3 +565,29 @@ pending a rebuilt binary and the repeatable loaded tour. Hardware: after a full
 refresh, open Library → Catalog → All books and open a remote Book detail; verify
 populated rows and correct on-card membership, then remove a local fixture and
 repeat. No cache reset is required.
+
+## Complete real `137d2b35b` before phases
+
+The real 10,020-book catalog settles at **1,205.477 guest seconds** from boot
+(4,672.672 host seconds, 34,520/29,684 B, no restart). It fails the 900-second
+budget and the normal-no-match logging issue described in the r6 findings.
+It is retained as before evidence and does not qualify a binary.
+
+| Phase | Guest s | Worker CPU s | HTTP s | Requests |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 7.022 | 0.872 | 0 | 0 |
+| 1 | 114.085 | 33.832 | 47.258 | 51 |
+| 2 | 246.170 | 64.256 | 61.647 | 102 |
+| 3 | 0.028 | 0.007 | 0 | 0 |
+| 4 | 2.063 | 0.420 | 1.534 | 1 |
+| 5 | 122.989 | 39.976 | 39.454 | 51 |
+| 6 | 271.617 | 72.237 | 59.387 | 102 |
+| 7 | 35.263 | 7.424 | 0 | 0 |
+| 8 | 123.164 | 40.043 | 39.231 | 51 |
+| 9 | 280.669 | 73.089 | 59.119 | 102 |
+| 10 | 0.083 | 0.014 | 0 | 0 |
+| 11 | 0.217 | 0.025 | 0 | 0 |
+
+CPU/HTTP/HAL intervals overlap. The conservative boot-to-main-loop total has
+different boundaries from phase sums. After timings must come from the new
+exact binary, not from the host lookup-read reduction.

@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- A validated lookup with no server binding keeps the local capture pending without reporting a transport error; malformed and uncertain replies remain errors.
+
 - Interrupted emulator cases retain an explicit failed result instead of inheriting the preceding case during cleanup.
 
 - Saved catalog queries reuse idle path storage for buffered metadata reads, reducing small SD operations without another allocation.

@@ -15,3 +15,5 @@ if(NOT APPLE)
   find_package(OpenSSL REQUIRED)
   target_link_libraries(LifecycleMatchTest PRIVATE OpenSSL::Crypto)
 endif()
+
+target_include_directories(LifecycleMatchTest BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs)

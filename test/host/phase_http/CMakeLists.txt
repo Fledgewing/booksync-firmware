@@ -26,6 +26,7 @@ add_executable(BookSyncPhaseHttpTest TransportTest.cpp
   ${REPO_ROOT}/src/booksync/storage/FilePublish.cpp
   ${REPO_ROOT}/src/booksync/storage/Identity.cpp)
 target_include_directories(BookSyncPhaseHttpTest PRIVATE ../file_publish/stubs ${REPO_ROOT}/src)
+target_include_directories(BookSyncPhaseHttpTest BEFORE PRIVATE ${REPO_ROOT}/lib/Memory)
 target_link_libraries(BookSyncPhaseHttpTest PRIVATE GTest::gtest_main)
 gtest_discover_tests(BookSyncPhaseHttpTest)
 

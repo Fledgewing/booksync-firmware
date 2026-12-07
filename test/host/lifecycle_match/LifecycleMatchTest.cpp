@@ -1,4 +1,5 @@
 #include <HalStorage.h>
+#include <Logging.h>
 #include <gtest/gtest.h>
 
 #include <array>
@@ -47,6 +48,7 @@ class Remote final : public MatchTransport {
   Account* revoke = nullptr;
   std::array<MatchRow, 2> rows{{{hash, 11, 22, true}, {hash, 12, 23, false}}};
   size_t count = 1;
+  bool absent = false;
   MatchReply check(const SyncWriterToken&, const MatchQuery& q, bool reconcile) override {
     ++calls;
     reconciles += reconcile;
@@ -66,7 +68,7 @@ class Remote final : public MatchTransport {
     if (revoke) EXPECT_EQ(revoke->signOut(revoke->snapshot().ticket), AuthError::None);
     if (cut) throw PowerCut{};
     if (timeout) return {MatchResult::Uncertain};
-    return {MatchResult::Ok, rows.data(), count};
+    return {MatchResult::Ok, rows.data(), count, absent};
   }
 };
 class Adapter final : public ServerAdapter {
@@ -173,6 +175,30 @@ TEST_F(LifecycleMatchTest, CrashOnEitherSideOfRemoteCommitReconciles) {
     EXPECT_EQ(step(), SyncResult::Advanced);
     EXPECT_EQ(adapter.remote.commits, 1);
   }
+}
+TEST_F(LifecycleMatchTest, ValidatedAbsentBindingStaysPendingWithoutAnErrorOrAcknowledgement) {
+  adapter.remote.count = 0;
+  adapter.remote.absent = true;
+  const auto errors = matchErrorLogs, infos = matchInfoLogs;
+  EXPECT_EQ(step(), SyncResult::Unavailable);
+  const auto saved = read();
+  EXPECT_EQ(saved.acknowledged, 0);
+  EXPECT_EQ(saved.payload, "capture");
+  EXPECT_EQ(saved.checkpoint, "native");
+  EXPECT_EQ(matchErrorLogs, errors);
+  EXPECT_GT(matchInfoLogs, infos);
+  // Absence without validated parser proof still fails as an error.
+  adapter.remote.absent = false;
+  EXPECT_EQ(step(), SyncResult::Unavailable);
+  EXPECT_GT(matchErrorLogs, errors);
+  EXPECT_EQ(read().acknowledged, 0);
+}
+TEST_F(LifecycleMatchTest, ContradictoryAbsentProofCannotConfirmAValidLookingRow) {
+  adapter.remote.absent = true;
+  const auto errors = matchErrorLogs;
+  EXPECT_EQ(step(), SyncResult::Unavailable);
+  EXPECT_GT(matchErrorLogs, errors);
+  EXPECT_EQ(read().acknowledged, 0);
 }
 TEST_F(LifecycleMatchTest, MissingWrongHashAndAmbiguousRepliesStayPending) {
   adapter.remote.count = 0;

@@ -1562,3 +1562,39 @@ regression injects Ctrl-C with a stale PASS already present, verifies the failed
 case identity and confirms proxy cleanup. All 58 adapter/isolation tests pass.
 This reporting fix changes no firmware bytes or qualification threshold. Every
 qualified gate also requires its actual process exit 0, not a case JSON alone.
+
+## Complete real before ledger and unmatched-file classification
+
+The real `137d2b35b` diagnostic at
+`~/booksync-review/captures/emu012/20261207-031341-6265/x4pro/full-refresh/`
+settles in the main loop at **1,205.477 guest seconds (20.09 minutes)**, with
+**34,520/29,684 B**, zero restarts and 4,672.672 host seconds. It fails the
+900-second target and an `error-line`; it is not a qualified gate. Main-loop
+settlement is `result=0 catalog=1`. Its complete numeric phase ledger is
+`complete-phase-ledger.json`. No private screenshot is retained.
+
+The error is the fixed literal `Match unavailable; captured evidence and pending
+phase retained` during native inspection. `PhaseHttp` already distinguishes a
+complete, validated absent binding through `matchAbsent()`. `LiveSync::drain()`
+only permits an unavailable inspection match to coexist with terminal catalog
+success when that exact absence proof is true; otherwise `pending_` prevents
+completion. Thus the trace plus control flow identifies a normal missing
+association, not a successful native acknowledgement or an inferred server body.
+
+`MatchReply` now carries that existing typed absence proof to `LifecycleMatch`.
+A valid empty/unmatched lookup logs informational `Match deferred reason=1` and
+still returns Unavailable, retaining the exact pending capture without an ACK.
+Contradictory proof, wrong hashes, malformed/incomplete replies and HTTP failures
+retain their error/uncertain behavior. No matcher, endpoint, request, retry,
+server or qualification allowlist changes. The new field is a transient reply
+boolean; there is no allocation or retained memory owner.
+
+All 16 lifecycle-match and 26 actual phase-HTTP cases pass. Tests observe log
+severity and unchanged payload/checkpoint/acknowledgement, reject contradictory
+absence proof, and verify that incomplete replies and HTTP 503 cannot claim
+absence. The HTTP host target now includes the real memory-helper directory
+before its older stub, matching its current `CopyWorkspace` dependency.
+Rebuilt emulator confirmation remains required. Hardware: refresh with a local
+file that is absent from the server, verify catalog success and the informational
+reason, then associate/download the correct edition and retry native delivery;
+no invented match or acknowledgement is allowed. No cache reset is needed.
