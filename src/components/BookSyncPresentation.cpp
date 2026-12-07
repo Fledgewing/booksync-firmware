@@ -148,6 +148,9 @@ Frame frame(const GfxRenderer& r, bool touch, bool textDevice) {
           int16_t(safe.x)};
 }
 int font(Type type, bool textDevice) {
+  if (type == Type::WidgetLabel || type == Type::WidgetTitle || type == Type::WidgetAction ||
+      type == Type::WidgetEyebrow || type == Type::WidgetCount || type == Type::Clock || type == Type::Serif ||
+      type == Type::CoverCaption) return widgetFont(type);
   if (type == Type::Title || type == Type::Dialog || type == Type::SurfaceTitle) return UI_12_FONT_ID;
   return UI_10_FONT_ID;
 }
@@ -182,6 +185,14 @@ int widgetFont(Type type) {
 }
 
 int lineHeight(Type type, bool textDevice) {
+  if (type == Type::WidgetLabel) return 19;
+  if (type == Type::WidgetTitle) return 24;
+  if (type == Type::WidgetAction) return 18;
+  if (type == Type::WidgetEyebrow) return 14;
+  if (type == Type::WidgetCount) return 13;
+  if (type == Type::Clock) return 37;
+  if (type == Type::Serif) return 26;
+  if (type == Type::CoverCaption) return 16;
   return type == Type::Title || type == Type::Dialog || type == Type::SurfaceTitle ? 30 : 25;
 }
 
@@ -305,7 +316,7 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   // existing action wording using its compact face before adding ellipsis.
   if (f.surface && type == Type::SurfaceButton && r.getTextWidth(id, label, style) > box.width)
     id = BOOKSYNC_SURFACE_BUTTON_FONT_ID;
-  constexpr int8_t spacing = 0;
+  const int8_t spacing = type == Type::Clock ? -87 : type == Type::WidgetEyebrow ? 35 : 0;
   char visible[128];
   unsigned n = prefix(r, id, label, visible, box.width, style, spacing);
   if (label[n]) {
