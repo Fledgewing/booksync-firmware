@@ -8,6 +8,7 @@ import hashlib
 import importlib.machinery
 import importlib.util
 import json
+import math
 import os
 import re
 import subprocess
@@ -582,6 +583,10 @@ def drive(args, binary, scenario, steps, monitor=False):
                 evidence = refresh_monitor(session, binary, output)
                 if not evidence["complete"]:
                     error = evidence["reason"]
+                else:
+                    evidence["timing"] = qualify_refresh_time(evidence, args.device)
+                    if not evidence["timing"]["ok"]:
+                        error = evidence["timing"]["reason"]
         except Exception as exc:
             import traceback
 
@@ -916,6 +921,21 @@ def coherent_progress(first, after):
     return words
 
 
+def qualify_refresh_time(evidence, device):
+    """Require the first job's main-loop settlement within the guest-time budget."""
+    terminal = evidence.get("terminal", {})
+    start = terminal.get("jobStartedGuestSeconds")
+    end = terminal.get("guestSeconds")
+    limit = 900 if device == "x4pro" else 1800
+    if (type(start) not in (int, float) or type(end) not in (int, float)
+            or not math.isfinite(start) or not math.isfinite(end) or end < start):
+        return {"ok": False, "limitGuestSeconds": limit, "reason": "refresh-time-missing"}
+    elapsed = end - start
+    return {"ok": elapsed <= limit, "limitGuestSeconds": limit,
+            "elapsedGuestSeconds": round(elapsed, 3),
+            "reason": "ok" if elapsed <= limit else "refresh-time-budget"}
+
+
 def refresh_monitor(session, binary, output=None):
     address = progress_address(binary)
     end = time.monotonic() + session.args.timeout
@@ -1042,10 +1062,28 @@ def ocr_checks(output, device):
     return checks
 
 
-def start_test_proxy(wrong):
+def fixture_ports(state):
+    """Accept only a completed disposable synthetic shape, never saved accounts."""
+    state = state.resolve()
+    if not state.is_relative_to((BASE / "emu-runs").resolve()):
+        raise ValueError("fixture must be under disposable emu-runs")
+    if not (state / "ready").is_file():
+        raise ValueError("fixture is not ready")
+    summary = json.loads((state / "numeric-summary.json").read_text())
+    if type(summary.get("books")) is not int or summary["books"] < 10020:
+        raise ValueError("fixture requires at least 10020 books")
+    ports = json.loads((state / "ports.json").read_text())
+    if any(type(ports.get(k)) is not int or not 1024 <= ports[k] < 65536 for k in ("app", "proxy")):
+        raise ValueError("invalid fixture ports")
+    return ports
+
+
+def start_test_proxy(wrong, ports=None):
     kit = r.module(r.ROOT / "tools/e2e/kit.py", "emu012_fixture_kit")
     from urllib.parse import urlsplit
 
+    if ports is not None:
+        kit.SERVER = "http://localhost:" + str(ports["app"])
     if urlsplit(kit.SERVER).hostname not in ("localhost", "127.0.0.1", "::1"):
         raise ValueError("synthetic fixture must use a loopback server")
     if kit.request("GET", kit.SERVER + "/api/v1/health")[0] != 200:
@@ -1098,7 +1136,20 @@ def seed(args, wrong=False, books=0):
     os.environ.setdefault(
         "ORBIFY_E2E_STATE", str(BASE / "emu-runs/emu012-e2e-fixtures")
     )
-    r.seed_e2e(args)
+    ports = getattr(args, "fixture_ports", None)
+    original_module = r.module
+
+    def with_ports(path, name):
+        module = original_module(path, name)
+        if name == "emu_kit" and ports is not None:
+            module.ENV.update(APP_PORT=str(ports["app"]), BOFAULT_PORT=str(ports["proxy"]))
+        return module
+
+    try:
+        r.module = with_ports
+        r.seed_e2e(args)
+    finally:
+        r.module = original_module
     # This function only accepts the fresh synthetic state marked by seed-e2e.
     if not (args.state / args.device / "test-only").is_file():
         raise ValueError("synthetic state marker missing")
@@ -1244,6 +1295,7 @@ def run_all(ns, output, states):
     binary, device = ns.binary.resolve(), ns.device
     if not binary.is_file():
         raise ValueError("firmware binary absent")
+    ports = fixture_ports(ns.fixture_state) if getattr(ns, "fixture_state", None) else None
     results = []
     inconclusive = []
     attempts = {}
@@ -1300,8 +1352,10 @@ def run_all(ns, output, states):
                 fresh(state, device)
             args = arguments(state, device, output, binary, capture, ns.timeout)
             args.trace = ns.trace
+            args.fixture_ports = ports
             if scenario in ("screens", "settings-wifi", "settings-failed-sign-in"):
-                proxy = start_test_proxy(scenario == "settings-failed-sign-in")
+                proxy = (start_test_proxy(scenario == "settings-failed-sign-in", ports) if ports
+                         else start_test_proxy(scenario == "settings-failed-sign-in"))
                 args.test_port = proxy.server_address[1]
                 seed(args, scenario == "settings-failed-sign-in")
                 if scenario == "screens":
@@ -1328,9 +1382,9 @@ def run_all(ns, output, states):
                 and ns.x3_baseline == "e2e"
                 and scenario in ("upgrade", "full-refresh")
             ):
-                proxy = start_test_proxy(False)
+                proxy = start_test_proxy(False, ports) if ports else start_test_proxy(False)
                 args.test_port = proxy.server_address[1]
-                seed(args, books=10020)
+                seed(args, books=0 if ports else 10020)
             if scenario in ("upgrade", "full-refresh"):
                 adaptation = r.provision_emulator_wifi(args)
             if scenario == "upgrade" or (device == "x3" and scenario == "full-refresh"):
@@ -1625,6 +1679,7 @@ def main():
     p.add_argument(
         "--x3-baseline", choices=("transferred", "e2e"), default="transferred"
     )
+    p.add_argument("--fixture-state", type=Path, help="completed isolated shape seed under emu-runs")
     p.add_argument("--timeout", type=int, default=14400)
     ns = p.parse_args()
     os.umask(0o077)

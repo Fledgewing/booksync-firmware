@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Emulator gates enforce refresh guest-time budgets and can reuse a validated isolated 10,020-book synthetic shape without reseeding it.
+
 - Catalog inventory lookup borrows idle journal scratch to preserve metadata, avoiding a retained duplicate metadata row on X3.
 
 - Refresh reuses its catalog and binding workspaces during local-copy checks, avoiding a second large allocation on X3 while preserving standalone downloads.

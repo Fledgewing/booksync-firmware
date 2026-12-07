@@ -236,3 +236,25 @@ The observer never signals another process. Stale receipts do not
 block, and observer shutdown is acknowledged. No guest clock, firmware retry or
 heap threshold changes are involved. A shared cross-runner lease should replace
 this compatibility adapter when both runners can adopt it.
+
+### Shape-matched synthetic acceptance
+
+A completed isolated PR315 shape seed can be reused without uploading the basic
+fixture again. Keep its server/proxy owner alive and pass its state directory:
+
+```sh
+tools/emu012 all .pio/build/default/firmware.bin --device x3 --x3-baseline e2e \
+  --fixture-state ~/booksync-review/emu-runs/emu012-r6-speed-shape
+```
+
+The adapter requires a ready marker, numeric book count at least 10,020 and
+valid local port numbers under `emu-runs/`. Each scenario still gets a fresh
+flash/card copy and guest-request/401 proof. Provisioning invokes the external
+runner's unchanged `seed-e2e` with zero uploads and the owned fixture's ports.
+No server code or API changes are involved. Without this option the existing
+basic synthetic provisioning remains available.
+
+Completed refreshes must also meet the admission-to-main-loop guest-time gate:
+900 seconds on Pro, 1,800 on X3. Missing or nonfinite timestamps fail. Timing
+does not replace the unchanged 60-second progress, heap, restart or success
+checks. Diagnostic baselines may finish beyond the timing budget but fail it.

@@ -18,6 +18,35 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_guest_time_gate_bounds_first_job_and_rejects_missing_clock(self):
+        for device, limit in (("x4pro", 900), ("x3", 1800)):
+            for elapsed, expected in ((limit, True), (limit + .001, False)):
+                evidence = {"terminal": {"jobStartedGuestSeconds": 10,
+                                        "guestSeconds": 10 + elapsed}}
+                self.assertEqual(m.qualify_refresh_time(evidence, device)["ok"], expected)
+            for end in (None, True, float("nan"), float("inf"), 9):
+                evidence = {"terminal": {"jobStartedGuestSeconds": 10, "guestSeconds": end}}
+                self.assertFalse(m.qualify_refresh_time(evidence, device)["ok"])
+            self.assertFalse(m.qualify_refresh_time({}, device)["ok"])
+
+    def test_fixture_requires_disposable_completed_large_shape(self):
+        import json
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            state = root / "emu-runs" / "shape"
+            state.mkdir(parents=True)
+            (state / "ready").touch()
+            (state / "numeric-summary.json").write_text(json.dumps({"books": 10020}))
+            ports = {"app": 12345, "proxy": 12346}
+            (state / "ports.json").write_text(json.dumps(ports))
+            with patch.object(m, "BASE", root):
+                self.assertEqual(m.fixture_ports(state), ports)
+                for count in (10019, True, "10020"):
+                    (state / "numeric-summary.json").write_text(json.dumps({"books": count}))
+                    with self.assertRaises(ValueError): m.fixture_ports(state)
+                with self.assertRaises(ValueError): m.fixture_ports(root / "emu")
+
     def test_refresh_ledger_is_numeric_only_and_idempotent(self):
         groups = {
             "R012": ["phase", "us", "cpuUs", "httpUs", "requests", "received"],
