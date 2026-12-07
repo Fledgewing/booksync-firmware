@@ -56,7 +56,7 @@ class ProjectionStore {
   const uint64_t epoch_;
   std::array<char, 129> server_{}, account_{};
   uint64_t namespace_ = 0;
-  bool scopeValid_ = false;
+  bool scopeValid_ = false, inventoryOnly_ = false;
   // Stable path storage outlives Index. 10*96 bytes are object storage, never
   // copied onto a worker task stack or allocated per record.
   std::array<std::array<char, 96>, 12> paths_{};

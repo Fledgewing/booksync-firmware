@@ -151,3 +151,10 @@ start fresh; worker teardown closes all sockets and releases trust/TLS ownership
 There is no retry of an uncertain write. Confirming outgoing remote work causes
 a new incoming snapshot when necessary, without forcing every file binding to
 be hydrated again. Actual file-binding changes retain the rebinding path.
+
+The private inventory namespace rejects native source/path/state data and mirrors
+the manifest label exactly. Its unchanged SHA-256 row summaries can therefore
+reuse a reference without seeking through the payload pack to compare an
+unbound index prefix. Canonical native bindings retain the exact index-payload
+comparison. This targets the redundant per-row seeks observed in a quiet
+10k census without adding an authority, sweep or server endpoint.

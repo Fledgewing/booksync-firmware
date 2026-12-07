@@ -383,6 +383,7 @@ ProjectionStore::ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope
       index_({paths_[0].data(), paths_[1].data(), paths_[2].data()}, paths_[3].data(), paths_[4].data(), true),
       checkpointScratch_(checkpointScratch) {
   index_.compactReader(readCompactIndex, this);
+  inventoryOnly_ = domain == "inventory-v1";
   scopeValid_ = token(scope.server) && token(scope.account) && domain.size() <= 32 && domain.find('\0') == domain.npos;
   if (!scopeValid_) return;
   std::memcpy(server_.data(), scope.server.data(), scope.server.size());
@@ -803,6 +804,13 @@ bool ProjectionStore::stageRow(const CatalogRow& row, const IndexRecord& record,
     failed_ = true;
     return false;
   }
+  if (inventoryOnly_ && (record.source != SourceIdentity{} || record.path[0] || record.title != row.title ||
+                         record.titleTruncated != row.titleTruncated || record.page || record.pages || record.seconds ||
+                         record.readingKnown || record.statsKnown)) {
+    LOG_ERR("BSC", "Private inventory cannot contain native binding data");
+    failed_ = true;
+    return false;
+  }
   if (!prepareCheckpoint()) {
     failed_ = true;
     return false;
@@ -827,8 +835,9 @@ bool ProjectionStore::stageRow(const CatalogRow& row, const IndexRecord& record,
                           index_.findReference(ref.alias, prior));
     const bool reused =
         located && prior.rowHash == ref.rowHash && prior.indexHash == ref.indexHash && prior.bytes == ref.bytes &&
-        (index_.hasFingerprints() ? prior.fingerprints == ref.fingerprints && sameIndexPayload(prior, record)
-                                  : samePayload(prior, row, record));
+        (index_.hasFingerprints()
+             ? prior.fingerprints == ref.fingerprints && (inventoryOnly_ || sameIndexPayload(prior, record))
+             : samePayload(prior, row, record));
     if (reused)
       ref.offset = prior.offset;
     else if (ok && !failed_) {
