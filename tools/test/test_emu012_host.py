@@ -27,18 +27,18 @@ class IsolationTests(unittest.TestCase):
 
     def test_control_probe_keeps_only_executable_pcs(self):
         class Monitor:
-            cpu = 0
+            inspected = []
 
             def call(self, command, **arguments):
                 if command == "query-status":
                     return {"running": True, "private": "PRIVATE"}
                 if command == "qom-get":
                     return 123000000 if arguments["property"] == "ns" else False
-                text = arguments["command-line"]
-                if text.startswith("cpu "):
-                    self.cpu = int(text[-1])
-                    return ""
-                return "PC=42000100 A0=PRIVATE" if self.cpu == 0 else "PC=12345678 A0=PRIVATE"
+                # Real QMP HMP calls do not retain CPU selection.
+                assert arguments["command-line"] == "info registers"
+                cpu = arguments.get("cpu-index", 0)
+                self.inspected.append(cpu)
+                return "PC=42000100 A0=PRIVATE" if cpu == 0 else "PC=12345678 A0=PRIVATE"
 
         with tempfile.TemporaryDirectory() as temporary:
             monitor = Monitor()
@@ -48,7 +48,7 @@ class IsolationTests(unittest.TestCase):
             self.assertEqual(json.loads(encoded), {"running": True,
                              "guestNanoseconds": 123000000, "deepSleep": False,
                              "codePCs": [0x42000100, None]})
-            self.assertEqual(monitor.cpu, 0)
+            self.assertEqual(monitor.inspected, [0, 1])
 
     def test_exit_before_teardown_is_retained_without_private_output(self):
         from types import SimpleNamespace

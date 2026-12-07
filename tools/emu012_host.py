@@ -77,18 +77,15 @@ def write_control_probe(monitor, directory):
         ) is True
         result["codePCs"] = []
         for cpu in (0, 1):
-            monitor.call("human-monitor-command", **{"command-line": "cpu " + str(cpu)})
-            registers = monitor.call("human-monitor-command", **{"command-line": "info registers"})
+            # QMP creates a new HMP context for every call; CPU selection is
+            # an argument, not persistent monitor state.
+            registers = monitor.call("human-monitor-command", **{
+                "command-line": "info registers", "cpu-index": cpu})
             match = re.search(r"\bPC\s*[:=]\s*(?:0x)?([0-9a-fA-F]{8})\b", registers)
             pc = int(match[1], 16) if match else 0
             result["codePCs"].append(pc if 0x40000000 <= pc < 0x43000000 else None)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         result["monitorFailure"] = True
-    finally:
-        try:
-            monitor.call("human-monitor-command", **{"command-line": "cpu 0"})
-        except (OSError, ValueError, TypeError, KeyError, AttributeError):
-            result["monitorFailure"] = True
     temporary = output.with_suffix(".tmp")
     temporary.write_text(json.dumps(result) + "\n")
     temporary.replace(output)

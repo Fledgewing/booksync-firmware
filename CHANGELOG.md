@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Emulator stall probes select each CPU explicitly, so dual-core diagnostics report both execution locations.
+
 - Storage free-space checks maintain FAT cluster counts instead of repeatedly scanning the card.
 
 - Emulator checks preserve process exit status and fixed control-failure diagnostics before cleanup without retaining private console or register contents.
