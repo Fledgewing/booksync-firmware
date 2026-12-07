@@ -179,10 +179,19 @@ def _process_project_deps_with_tailnet(env):
     # picked; the shim needs WiFi (and Network, which WiFi.h includes).
     fw_dir = env.PioPlatform().get_package_dir("framework-arduinoespressif32")
     shim_env.Append(CPPPATH=[os.path.join(fw_dir, "libraries", lib, "src") for lib in ("WiFi", "Network")])
-    shim_objs = [
-        shim_env.Object(os.path.join(build_dir, "shim", os.path.splitext(f)[0] + ".o"), os.path.join(shim_dir, f))
-        for f in sorted(os.listdir(shim_dir)) if f.endswith((".cpp", ".c"))
-    ]
+    shim_objs = []
+    for f in sorted(os.listdir(shim_dir)):
+        if not f.endswith((".cpp", ".c")):
+            continue
+        object_env = shim_env
+        if not has_psram and f == "TailnetLog.cpp":
+            # RISC-V ld rejects suffix-merged literals referenced from the IRAM
+            # log wrapper ("access beyond end of merged section"). Keep this
+            # object's constants separate; retain optimization elsewhere.
+            object_env = shim_env.Clone()
+            object_env.Append(CCFLAGS=["-fno-merge-constants"])
+        shim_objs.append(object_env.Object(os.path.join(build_dir, "shim", os.path.splitext(f)[0] + ".o"),
+                                           os.path.join(shim_dir, f)))
     env.Append(PIOBUILDFILES=shim_objs)
     env.Append(LIBS=[microlink_lib])
     env.Append(LINKFLAGS=["-Wl,--wrap=nvs_flash_init", "-Wl,--wrap=lwip_getaddrinfo", "-Wl,--wrap=lwip_connect",
