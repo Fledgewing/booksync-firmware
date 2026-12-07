@@ -9,5 +9,6 @@ struct Capabilities {
   bool delivery = false;
   ReminderCapabilities reminders{};
   bool bookStatus = false;
+  bool quickRefresh = false;  // Bounded changed-books validation, separate from exhaustive Sync.
 };
 }  // namespace booksync

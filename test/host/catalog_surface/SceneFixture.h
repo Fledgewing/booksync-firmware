@@ -138,7 +138,7 @@ class SceneLibrary final : public Library {
   }
   Subscription subscribe() const override { return {sequence, 1, true}; }
   CommandStatus submit(Intent intent) override {
-    if (intent == Intent::Sync) ++syncCalls;
+    if (intent == Intent::QuickSync || intent == Intent::Sync) ++syncCalls;
     return CommandStatus::Accepted;
   }
   bool requestWindow(WindowRequest value) override {

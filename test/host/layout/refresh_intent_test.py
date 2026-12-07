@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Owned UI short/hold intent and explicit unsupported-quick offer regression."""
+from pathlib import Path
+import subprocess
+import tempfile
+import os
+root=Path(__file__).resolve().parents[3]
+def read(name):return (root/name).read_text()
+commands=read('src/booksync/interface/Commands.h')
+widgets=read('src/booksync/ui/WidgetHost.cpp')
+catalog=read('src/booksync/ui/Catalog.cpp')
+home=read('src/booksync/system/Bootstrap.cpp')
+screen=read('src/booksync/system/CatalogScreen.cpp')
+runtime=read('src/booksync/system/LibrarySync.cpp')
+offer=read('src/booksync/system/RefreshScreen.cpp')
+assert 'Intent::QuickSync' in commands, 'short activation needs an independent public Library intent'
+assert 'return library_.submit(refreshIntent(fullRefresh));' in widgets
+assert 'focus_ == 14) return library_.submit(refreshIntent(fullRefresh))' in catalog
+assert 'catalog_->activateCatalog(true)' in screen and 'catalog_->activateCatalog(heldMs >= 1000)' in screen
+assert 'refreshHoldInput()' in home and 'suppressNextConfirmRelease()' in home
+assert home.index('if (refreshHoldInput()) return;') < home.index('if (deviceHomeInput()) return;')
+quick=runtime[runtime.index('bool submitQuick('):runtime.index('bool submit(void*')]
+assert 'offerFullRefresh(' in quick and 'RefreshControl::request(' not in quick
+assert 'submit(' not in quick, 'unsupported quick must never dispatch the exhaustive worker'
+assert 'adapter->capabilities().quickRefresh' in quick, 'capability gate must be neutral'
+assert 'approved.owner == current.owner && approved.epoch == current.epoch' in runtime
+assert 'fullApproval = {}' in offer
+header=read('src/booksync/system/RefreshScreen.h')
+klass=offer[offer.index('DeliveryTicket fullApproval{};'):offer.index('class RefreshScreen final')]
+take=offer[offer.index('bool takeFullRefreshApproval('):offer.index('bool showLibraryRefresh(')]
+code=r'''
+#include <cassert>
+#include <functional>
+#include <cstdint>
+#include "booksync/interface/Commands.h"
+using namespace booksync;
+struct GfxRenderer{};
+struct MappedInputManager{};
+struct RenderLock{};
+struct DeliveryTicket{uint32_t owner=0;uint64_t epoch=0;};
+enum class FullRefreshReason:uint8_t {FirstSync,Repair,QuickUnavailable};
+namespace StrId {enum {STR_REFRESH_QUICK_REPAIR,STR_REFRESH_QUICK_FIRST,STR_REFRESH_QUICK_UNAVAILABLE,STR_BACK,STR_REFRESH_FULL};}
+using namespace StrId;
+const char* tr(int n){static const char* text[]={"repair","first","unavailable","Back","Full refresh"};return text[n];}
+struct Translator {const char* get(int n){return tr(n);}} I18N;
+struct Manager {bool open=true;bool hasActivityNamed(const char*){return open;}} activityManager;
+struct Activity {
+ GfxRenderer& renderer;MappedInputManager& mappedInput;bool closed=false;
+ Activity(const char*,GfxRenderer& r,MappedInputManager& i):renderer(r),mappedInput(i){}
+ virtual void onEnter(){}virtual void loop(){}virtual void render(RenderLock&&){}
+ void finish(){closed=true;}void requestUpdate(){}
+};
+struct OptionPopup {
+ inline static std::function<void(int)> choose;inline static int initial=-1;
+ void show(const char*,const char* const* labels,int count,int focus,std::function<void(int)> f){
+  assert(count==2);assert(std::string(labels[0])=="Back");assert(std::string(labels[1])=="Full refresh");initial=focus;choose=f;
+ }
+ void setPrimaryOptionIndex(int){}
+ bool handleInput(MappedInputManager&,std::function<void()>){return true;}
+ void processRender(GfxRenderer&,MappedInputManager&){}
+};
+''' + klass + take + r'''
+int main(){
+ for(bool touch:{false,true})for(unsigned duration:{100u,600u,999u,1000u,1200u}){
+  (void)touch;
+  assert(refreshIntent(duration>=1000)==(duration>=1000?Intent::Sync:Intent::QuickSync));
+ }
+ GfxRenderer renderer;MappedInputManager input;
+ for(auto reason:{FullRefreshReason::FirstSync,FullRefreshReason::Repair,FullRefreshReason::QuickUnavailable})
+ for(int choice:{0,1}){
+  fullApproval={};activityManager.open=true;FullRefreshOffer offer(renderer,input,{7,19},reason);offer.onEnter();
+  assert(OptionPopup::initial==0);assert(!fullApproval.owner);
+  OptionPopup::choose(choice);assert(offer.closed);
+  DeliveryTicket result;assert(!takeFullRefreshApproval(result));
+  activityManager.open=false;assert(takeFullRefreshApproval(result)==bool(choice));
+  if(choice){assert(result.owner==7 && result.epoch==19);assert(!takeFullRefreshApproval(result));}
+ }
+}
+'''
+with tempfile.TemporaryDirectory() as directory:
+ d=Path(directory);(d/'test.cpp').write_text(code)
+ subprocess.run([os.environ.get('CXX','c++'),'-std=c++17','-I'+str(root/'src'),str(d/'test.cpp'),'-o',str(d/'test')],check=True)
+ subprocess.run([str(d/'test')],check=True)
+print('PASS Home/Library touch/Confirm duration intent; explicit first-sync/repair/unsupported offer, Back and same-account one-use approval')

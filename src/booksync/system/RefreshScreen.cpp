@@ -10,9 +10,36 @@
 #include "LibrarySync.h"
 #include "NetworkPhase.h"
 #include "activities/Activity.h"
+#include "components/OptionPopup.h"
 namespace booksync {
 namespace {
 namespace kit = BookSyncPresentation;
+DeliveryTicket fullApproval{};
+class FullRefreshOffer final : public Activity {
+  OptionPopup popup_;
+  DeliveryTicket owner_;
+  FullRefreshReason reason_;
+ public:
+  FullRefreshOffer(GfxRenderer& r, MappedInputManager& i, DeliveryTicket owner, FullRefreshReason reason)
+      : Activity("Full refresh offer", r, i), owner_(owner), reason_(reason) {}
+  void onEnter() override {
+    Activity::onEnter();
+    const auto reason = reason_ == FullRefreshReason::Repair ? StrId::STR_REFRESH_QUICK_REPAIR
+                        : reason_ == FullRefreshReason::FirstSync ? StrId::STR_REFRESH_QUICK_FIRST
+                                                                 : StrId::STR_REFRESH_QUICK_UNAVAILABLE;
+    const char* options[] = {tr(STR_BACK), tr(STR_REFRESH_FULL)};
+    popup_.show(I18N.get(reason), options, 2, 0, [this](int index) {
+      if (index == 1) fullApproval = owner_;
+      finish();
+    });
+    popup_.setPrimaryOptionIndex(1);
+    requestUpdate();
+  }
+  void loop() override {
+    if (!popup_.handleInput(mappedInput, [this] { requestUpdate(); })) finish();
+  }
+  void render(RenderLock&&) override { popup_.processRender(renderer, mappedInput); }
+};
 class RefreshScreen final : public Activity {
   uint8_t focus_ = 0;
   bool closing_ = false;
@@ -179,6 +206,21 @@ class RefreshScreen final : public Activity {
   }
 };
 }  // namespace
+bool offerFullRefresh(GfxRenderer& renderer, MappedInputManager& input, DeliveryTicket owner, FullRefreshReason reason) {
+  if (activityManager.hasActivityNamed("Full refresh offer")) return true;
+  // One small foreground popup owner; no network buffers or catalog allocations.
+  auto offer = makeUniqueNoThrow<FullRefreshOffer>(renderer, input, owner, reason);
+  if (!offer) { LOG_ERR("BSC", "Full refresh offer unavailable"); return false; }
+  fullApproval = {};
+  activityManager.pushActivity(std::move(offer));
+  return true;
+}
+bool takeFullRefreshApproval(DeliveryTicket& owner) {
+  if (activityManager.hasActivityNamed("Full refresh offer") || !fullApproval.owner) return false;
+  owner = fullApproval;
+  fullApproval = {};
+  return true;
+}
 bool showLibraryRefresh(GfxRenderer& r, MappedInputManager& i) {
   if (activityManager.hasActivityNamed("Library refresh")) return true;
   auto screen = makeUniqueNoThrow<RefreshScreen>(r, i);

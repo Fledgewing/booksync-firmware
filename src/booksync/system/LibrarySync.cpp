@@ -305,6 +305,21 @@ bool select(void*, uint8_t value) {
   runtime.observe(context());
   return true;
 }
+bool submitQuick(void*, DeliveryTicket owner) {
+  if (!account || !adapter || context().reading) return false;
+  const auto current = account->snapshot().ticket;
+  if (owner.owner != current.owner || owner.epoch != current.epoch) return false;
+  const auto flags = storage::RefreshControl::flags();
+  const auto reason = flags & (storage::RefreshControl::Quarantine | storage::RefreshControl::Active)
+                          ? FullRefreshReason::Repair
+                      : offlineLibrary().snapshot().catalog != Availability::Ready
+                          ? FullRefreshReason::FirstSync
+                          : FullRefreshReason::QuickUnavailable;
+  // This adapter currently exposes only the exhaustive pipeline. A capability
+  // without an installed quick worker must fail closed, never fall through to Full.
+  if (adapter->capabilities().quickRefresh) return false;
+  return offerFullRefresh(renderer, mappedInputManager, owner, reason);
+}
 bool submit(void*, DeliveryTicket owner) {
   if (active || networkAdmission().busy()) {
     if (!visibleRefresh) {
@@ -354,7 +369,7 @@ void initializeLibrarySync(Account& value, ServerAdapter& service, bool imported
   view.selectedService = selected;
   publishAccountView(view);
   status = SyncStatus::Idle;
-  bindLibrarySync({nullptr, select, submit, [](void*) { return status; }});
+  bindLibrarySync({nullptr, select, submit, [](void*) { return status; }, submitQuick});
   initializeLibraryAccount(value, service);
   if (storage::RefreshControl::resumedBoot && value.snapshot().syncReady) {
     visibleRefresh = true;
@@ -388,6 +403,11 @@ void librarySyncTick() {
     visibleRefresh = showLibraryRefresh(renderer, mappedInputManager);
     bootScreenPending = !visibleRefresh;
     if (bootScreenPending) return;
+  }
+  DeliveryTicket approved;
+  if (takeFullRefreshApproval(approved) && account && !context().reading) {
+    const auto current = account->snapshot().ticket;
+    if (approved.owner == current.owner && approved.epoch == current.epoch) submit(nullptr, approved);
   }
   libraryAccountTick();
   if (!account || (libraryAccountBusy() && !active)) return;
