@@ -31,7 +31,8 @@ class Fixture final : public Library {
   bool requestHomePage(uint8_t) override { return true; }
   Subscription subscribe() const override { return {publication.publication, 1, true}; }
   CommandStatus submit(Intent intent) override {
-    if (intent != Intent::Sync) std::_Exit(8);
+    // The fixture injects a short activation: everyday refresh must use delta.
+    if (intent != Intent::QuickSync) std::_Exit(8);
     ++commands;
     return CommandStatus::Accepted;
   }
