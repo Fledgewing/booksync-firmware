@@ -177,3 +177,7 @@ freed heap blocks. A moved-buffer regression runs the production pixel writer
 against retained heap canaries. Opt-in measurement builds emit numeric SDK heap
 minimum/integrity proofs after publication. An incomplete emulator heap walk
 fails explicitly; omitted regions are never presented as numeric floor samples.
+The raw FreeRTOS worker explicitly calls lwIP's thread cleanup after its clients
+return and before terminal suspension, releasing that task's netconn semaphore.
+The pre-display SHA warm-up uses an update above the SDK DMA threshold so shared
+GDMA channels are initialized at that same early control boundary.

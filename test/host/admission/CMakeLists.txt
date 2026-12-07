@@ -14,6 +14,7 @@ add_test(NAME AdmissionStackContract COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRE
 add_executable(AdmissionWorkerTest WorkerTest.cpp
   ${REPO_ROOT}/src/booksync/system/Worker.cpp ${REPO_ROOT}/src/booksync/system/Admission.cpp
   ${REPO_ROOT}/tailnet/shim/TailnetNetPhase.cpp)
+target_compile_definitions(AdmissionWorkerTest PRIVATE ARDUINO_ARCH_ESP32=1)
 target_include_directories(AdmissionWorkerTest PRIVATE stubs ${REPO_ROOT}/src ${REPO_ROOT}/tailnet/shim)
 target_link_libraries(AdmissionWorkerTest PRIVATE GTest::gtest_main)
 gtest_discover_tests(AdmissionWorkerTest)

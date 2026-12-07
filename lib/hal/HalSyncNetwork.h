@@ -31,10 +31,11 @@ inline bool prepareControl() {
   const bool closed = lwip_close(socket) == 0;
   mbedtls_sha256_context state;
   mbedtls_sha256_init(&state);
-  static constexpr uint8_t block[64]{};
+  static constexpr uint8_t block[1024]{};
   uint8_t digest[32];
   bool hashed = mbedtls_sha256_starts(&state, 0) == 0;
-  for (unsigned i = 0; hashed && i < 4; ++i) hashed = mbedtls_sha256_update(&state, block, sizeof(block)) == 0;
+  // A single update above the SDK DMA threshold warms shared GDMA channels.
+  hashed = hashed && mbedtls_sha256_update(&state, block, sizeof(block)) == 0;
   hashed = hashed && mbedtls_sha256_finish(&state, digest) == 0;
   mbedtls_sha256_free(&state);
   return closed && hashed;

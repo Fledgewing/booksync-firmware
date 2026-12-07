@@ -14,11 +14,12 @@ bool createSuccess = false;
 void (*entry)(void*) = nullptr;
 eTaskState workerState = eRunning;
 std::jmp_buf suspended;
-bool joinWhileRunning = false;
+bool joinWhileRunning = false, workFinished = false;
+unsigned threadCleanups = 0;
 TaskHandle_t highWaterTask = nullptr;
 booksync::MemorySnapshot snapshot(void*) { return {128 * 1024, 64 * 1024, 0}; }
 bool ready(void*) { return true; }
-void work(void*) {}
+void work(void*) { workFinished = true; }
 }  // namespace
 TaskHandle_t xTaskCreateStatic(void (*function)(void*), const char*, uint32_t bytes, void*, int, StackType_t* stack,
                                StaticTask_t* tcb) {
@@ -30,6 +31,12 @@ TaskHandle_t xTaskCreateStatic(void (*function)(void*), const char*, uint32_t by
   workerState = eRunning;
   return createSuccess ? reinterpret_cast<TaskHandle_t>(1) : nullptr;
 }
+void netconn_thread_cleanup() {
+  EXPECT_TRUE(workFinished);
+  EXPECT_EQ(workerState, eRunning);
+  EXPECT_EQ(liveWorkerStacks, 1u);
+  ++threadCleanups;
+}
 void vTaskDelete(TaskHandle_t) { workerState = eDeleted; }
 eTaskState eTaskGetState(TaskHandle_t) { return workerState; }
 unsigned uxTaskGetStackHighWaterMark(TaskHandle_t task) {
@@ -37,6 +44,7 @@ unsigned uxTaskGetStackHighWaterMark(TaskHandle_t task) {
   return 2048;
 }
 void vTaskSuspend(TaskHandle_t) {
+  EXPECT_EQ(threadCleanups, 1u);
   // Completion has been published, but this task is still running here.
   joinWhileRunning = booksync::pollNetworkWorker();
   workerState = eSuspended;
@@ -106,6 +114,7 @@ TEST(WorkerFault, CompletedTaskMustSuspendBeforeStackIsFreed) {
   EXPECT_EQ(highWaterTask, reinterpret_cast<TaskHandle_t>(1));
   EXPECT_EQ(booksync::networkWorkerStackHighWater(), 2048u);
   EXPECT_EQ(liveWorkerStacks, 0u);
+  EXPECT_EQ(threadCleanups, 1u);
   EXPECT_FALSE(booksync::networkWorkerRunning());
   EXPECT_TRUE(a.finish());
   createSuccess = false;
