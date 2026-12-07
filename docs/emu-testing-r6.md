@@ -2,8 +2,9 @@
 
 Final artifacts are not promoted yet. The frozen `137d2b35b` default binary now
 passes the complete synthetic X3 invocation (exit 0), including both 10,020-book
-refreshes. The Pro invocation is restarting with the shared runner identity
-lease after verified interference invalidated its first signed-in attempt.
+refreshes. A fresh complete Pro invocation is running with the shared runner identity
+lease. The preceding uninterrupted upgrade failed on a complete HTTP 503; it
+remains failed and is retained below.
 
 The real Pro 8 KiB-stack/gzip diagnostic reached metadata row 8,700, then
 received an incomplete status -1 response and settled Unreachable; minimum
@@ -59,9 +60,33 @@ The timer now counts dedicated guest boot through first main-loop success.
 `sync selected` follows scope recovery and previously understated the interval.
 Boundary regressions reject a late selection that would hide an overrun, and
 stop an unfinished guest beyond 1,800 seconds even without a selection marker.
-All 50 adapter/isolation tests pass. Existing in-flight runs keep their original
+All 54 adapter/isolation tests pass. Existing in-flight runs keep their original
 results; qualification additionally applies the stronger timing audit to their
 captured terminal timestamps. No firmware bytes or thresholds change.
+
+## Current Pro upstream-error finding
+
+The shared-lease invocation at
+`~/booksync-review/captures/emu012/20261207-012904-49573/x4pro/`
+passed the six-screen tour and all 20 settings cycles. Its uninterrupted
+build-1025 upgrade then failed after 25 successful inventory responses on a
+complete HTTP 503. Minimum/largest were **35,572/29,684 B** over 271.220 host
+seconds, with no job restart, identity interference or emulator-control failure.
+The first main-loop result was ServerBusy at guest 81.557 seconds:
+
+```text
+[81148] [HTTP] Framing status=503 bytes=20 complete=1 aborted=0 callback=0 resource=0
+[81151] [ERR] [CATALOG] stopped=1 site=52
+[81214] [REFRESH] R012 phase=1 us=70315336 cpuUs=18340642 httpUs=35795607 requests=26 received=710146
+[81557] [SYNC] result=6 catalog=0
+```
+
+This proves a complete upstream error response; its cause and private body are
+not inferred. No signed-in screenshot is retained under the privacy policy.
+The failed invocation exits 1 and does not qualify this binary. No firmware
+retry or acceptance exception was added to conceal the failure. A fresh real
+full-refresh diagnostic and a fresh complete invocation use the same immutable
+binary; their results must stand independently.
 
 ## Historical receive-ownership investigations
 
