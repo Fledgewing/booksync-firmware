@@ -73,16 +73,24 @@ class WidgetHost {
   HomePage page_{};
   LibraryWindow data_{};
   NextStopWidget route_{};
+#if BOOKSYNC_WIDGET_STATS
   StatsWidgetBatch stats_{};
+#endif
   BatteryWidgetValue battery_{};
+#if BOOKSYNC_WIDGET_YEAR_AGO || BOOKSYNC_WIDGET_HIGHLIGHT
   PersonalWidgetBatch personal_{};
+#endif
   WordWidget word_{};
   BuddyWidget buddy_{};
   DeliveryTicket statsAccount_{};
   TimeWidgetBatch time_{};
+#if BOOKSYNC_WIDGET_ACHIEVEMENTS
   AchievementWidget achievements_{};
+#endif
   DeliveryTicket achievementAccount_{};
+#if BOOKSYNC_WIDGET_DUST
   DustWidget dust_{};
+#endif
   DeliveryTicket personalScope_{};
   SyncWidget sync_{};
   bool syncPublished_ = false;

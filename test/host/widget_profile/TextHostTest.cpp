@@ -28,12 +28,17 @@ class TextLibrary final : public Library {
   }
 };
 TEST(WidgetProfileTextHost, ProductionHostLinksWithOnlyRetainedRenderers) {
+  static_assert(sizeof(WidgetHost) < 10000);
   TextLibrary library;
   WidgetHost host(library);
   host.enter();
   EXPECT_TRUE(host.pollWidgets());
   EXPECT_EQ(host.page().count, 3);
   EXPECT_EQ(library.batch.count, 3);
+  EXPECT_EQ(host.statsCard(0), nullptr);
+  EXPECT_EQ(host.yearAgoCard(0), nullptr);
+  EXPECT_EQ(host.achievementCard(0), nullptr);
+  EXPECT_EQ(host.dustCard(0), nullptr);
   EXPECT_EQ(library.batch.personalWidgets, 0);
   EXPECT_FALSE(library.batch.word);
   EXPECT_FALSE(library.batch.battery);

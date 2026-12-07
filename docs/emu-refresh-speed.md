@@ -356,3 +356,13 @@ admission without writes or a stuck Pending result, successful retry, durable
 Reset and reuse for a second edit. All 66 index/facade cases pass. Emulator
 verification remains pending. Hardware: Home widgets → edit/reset → Back;
 repeat after a sync, checking that saved layout and navigation still work.
+
+WidgetHost also used to retain statistics (3,528 B), personal widgets (2,880 B),
+achievements (720 B) and dust (256 B) on C3 even though its existing WidgetBuild
+matrix excludes those widgets. Storage now follows those exact feature flags,
+including independent overrides; the supported widget set is unchanged. This
+removes 7,384 B of unused payload per C3 Home host, before alignment. No feature
+was disabled to meet a gate. The native C3 link/size oracle and all 31 full-host
+cases pass, as does the UI boundary suite. Actual copied-state verification is
+pending. Hardware: compare the same Home pages before/after Wi-Fi sync, then
+open Settings and Back; Pro retains all enabled rich widgets.
