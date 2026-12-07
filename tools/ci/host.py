@@ -22,7 +22,7 @@ if (root / 'module-layers.json').exists() or any(p.exists() for p in guards):
         run(sys.executable, str(guard))
 else:
     print('F01 not landed: boundary guards pending', flush=True)
-run('cmake', '-S', 'test', '-B', 'build/host')
+run('cmake', '-S', 'test', '-B', 'build/host', '-DPython3_EXECUTABLE=' + sys.executable)
 run('cmake', '--build', 'build/host', '-j', '2')
 # Explicitly run every widget executable; CTest test-name collisions must not
 # conceal a failing widget case. The aggregate continues through all binaries.
