@@ -11,7 +11,7 @@ The owned 0.12 adapter currently implements the exhaustive sync pipeline only. I
 | X4 Classic | Short offers Full; hold requests Full | Same adapter; button controls use the shared intent. |
 | X3 | Short offers Full; hold requests Full | Same adapter and bounded popup owner; no PSRAM is required. |
 
-Regression: `python3 test/host/layout/refresh_intent_test.py`, plus SyncWidget and CatalogSurface host tests. The same source contract fails on the parent because every short activation submits exhaustive Sync. The popup test compiles the production offer class and checks all three reasons, default Back, both choices, and one-use approval. Native tests exercise the shipped UI controllers' short/full routing.
+Regression: `python3 test/host/layout/refresh_intent_test.py`, plus SyncWidget and CatalogSurface host tests. The same source contract fails on the parent because every short activation submits exhaustive Sync. The popup test compiles the production offer class and checks all three reasons, default Back, both choices, and one-use approval. The `refresh_input_routes_test.py` regression also compiles the production Home and Library input handlers: touch/Confirm at 100/600/999/1000/1200ms, both Home layouts, Sync/Quick Controls, repeat holds, release suppression and unrelated widgets. Native tests exercise the shipped UI controllers' short/full routing.
 
 Emulator checks use disposable states via `tools/emu012`. Hardware verification, performed only by the maintainer, is Home Sync and Library Refresh: short activation shows an explanatory offer without starting work; Back leaves the saved catalog intact; Full refresh explicitly starts progress; holding Confirm or touch for one second starts Full directly. No cache reset is needed.
 

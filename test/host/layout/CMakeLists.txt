@@ -17,3 +17,6 @@ foreach(check progress back memory)
 endforeach()
 add_test(NAME refresh_intent_contract
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/refresh_intent_test.py)
+
+add_test(NAME refresh_input_routes
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/refresh_input_routes_test.py)
