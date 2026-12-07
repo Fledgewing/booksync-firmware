@@ -2,6 +2,7 @@
 #include "ProjectionStore.h"
 
 #include <Logging.h>
+#include <Memory.h>
 
 #include <cstdio>
 #include <cstring>
@@ -274,10 +275,12 @@ bool token(std::string_view value) { return !value.empty() && value.size() <= 12
 }  // namespace
 ProjectionStore::ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope)
     : ProjectionStore(owner, epoch, scope, {}) {}
-ProjectionStore::ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope, std::string_view domain)
+ProjectionStore::ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope, std::string_view domain,
+                                 ProjectionCheckpointScratch* checkpointScratch)
     : owner_(owner),
       epoch_(epoch),
-      index_({paths_[0].data(), paths_[1].data(), paths_[2].data()}, paths_[3].data(), paths_[4].data(), true) {
+      index_({paths_[0].data(), paths_[1].data(), paths_[2].data()}, paths_[3].data(), paths_[4].data(), true),
+      checkpointScratch_(checkpointScratch) {
   index_.compactReader(readCompactIndex, this);
   scopeValid_ = token(scope.server) && token(scope.account) && domain.size() <= 32 && domain.find('\0') == domain.npos;
   if (!scopeValid_) return;
@@ -380,9 +383,22 @@ bool ProjectionStore::begin() {
   }
   return true;
 }
+bool ProjectionStore::prepareCheckpoint() {
+  if (checkpointScratch_) return true;
+  // Standalone stores own 1408 bytes only when staging; paired catalog feeds
+  // borrow one worker-owned buffer because their checkpoints are serialized.
+  if (!ownedCheckpoint_) ownedCheckpoint_ = makeUniqueNoThrow<ProjectionCheckpointScratch>();
+  if (!ownedCheckpoint_) {
+    LOG_ERR("BSC", "1408-byte checkpoint workspace allocation failed");
+    return false;
+  }
+  checkpointScratch_ = ownedCheckpoint_.get();
+  return true;
+}
 bool ProjectionStore::validStage(FsFile& file, void* raw) {
   auto& self = *static_cast<ProjectionStore*>(raw);
-  auto& b = self.checkpointBytes_;
+  if (!self.prepareCheckpoint()) return false;
+  auto& b = self.checkpointScratch_->bytes;
   return file.fileSize() == b.size() && file.read(b.data(), b.size()) == int(b.size()) &&
          (!memcmp(b.data(), "BCS1", 4) || !memcmp(b.data(), "BCS2", 4)) &&
          RefreshControl::get(b.data() + 4, 8) == self.namespace_ && RefreshControl::get(b.data() + 12, 4) > 0 &&
@@ -418,9 +434,10 @@ bool ProjectionStore::checkpoint(const CatalogCheckpoint& cp) {
     LOG_ERR("BSC", "Checkpoint data flush failed");
     return false;
   }
+  if (!prepareCheckpoint()) return false;
+  auto& b = checkpointScratch_->bytes;
   FilePublish out(stagePaths(), validStage, this);
-  if (!out.begin(checkpointBytes_.size())) return false;
-  auto& b = checkpointBytes_;
+  if (!out.begin(b.size())) return false;
   b.fill(0);
   memcpy(b.data(), writingCompact_ ? "BCS2" : "BCS1", 4);
   RefreshControl::put(b.data() + 4, namespace_, 8);
@@ -461,11 +478,13 @@ bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
     LOG_ERR("BSC", "Stage checksum failed; quarantined");
     return false;
   }
+  if (!prepareCheckpoint()) return false;
+  auto& checkpointBytes = checkpointScratch_->bytes;
   auto file = Storage.open(selected == PublishedFile::Current ? stagePaths().current : stagePaths().backup, O_RDONLY);
-  const bool read = file && file.read(checkpointBytes_.data(), checkpointBytes_.size()) == int(checkpointBytes_.size());
+  const bool read = file && file.read(checkpointBytes.data(), checkpointBytes.size()) == int(checkpointBytes.size());
   const bool closed = file.close();
   if (!read || !closed) return false;
-  const auto* b = checkpointBytes_.data();
+  const auto* b = checkpointBytes.data();
   writingCompact_ = b[3] == '2';
   if (writingCompact_) {
     packEnd_ = RefreshControl::get(b + 1328, 8);

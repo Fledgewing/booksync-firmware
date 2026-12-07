@@ -65,6 +65,36 @@ TEST_F(RefreshLifecycle, MarkerFailureAndPreparationCancellationNeverRestart) {
   ASSERT_TRUE(RefreshControl::boot(false));
   EXPECT_FALSE(RefreshControl::resumedBoot);
 }
+TEST_F(RefreshLifecycle, SerializedFeedsShareCheckpointScratchWithoutSharingDurableState) {
+  ProjectionCheckpointScratch scratch;
+  ProjectionStore metadata(7, 1, Scope, {}, &scratch);
+  ProjectionStore inventory(7, 1, Scope, "inventory-v1", &scratch);
+  static CatalogRow data;
+  IndexRecord index;
+  CatalogCheckpoint cp;
+  ASSERT_TRUE(metadata.begin());
+  row(1, data, index);
+  ASSERT_TRUE(metadata.append(data, index));
+  cp.rows = 1;
+  cp.lastId = 1;
+  strcpy(cp.cursor.data(), "metadata-page");
+  ASSERT_TRUE(metadata.checkpoint(cp));
+  ASSERT_TRUE(inventory.begin());
+  row(2, data, index);
+  ASSERT_TRUE(inventory.append(data, index));
+  cp.lastId = 2;
+  strcpy(cp.cursor.data(), "inventory-page");
+  ASSERT_TRUE(inventory.checkpoint(cp));
+  metadata.cancel();
+  inventory.cancel();
+  scratch.bytes.fill(0xa5);
+  ASSERT_TRUE(metadata.beginResume(cp, data));
+  EXPECT_EQ(cp.lastId, 1u);
+  EXPECT_STREQ(cp.cursor.data(), "metadata-page");
+  ASSERT_TRUE(inventory.beginResume(cp, data));
+  EXPECT_EQ(cp.lastId, 2u);
+  EXPECT_STREQ(cp.cursor.data(), "inventory-page");
+}
 TEST_F(RefreshLifecycle, Row7600ResumesWithoutReplacingPublishedGenerationOrRewritingPrefix) {
   card.recordEvents = false;
   static CatalogRow data;

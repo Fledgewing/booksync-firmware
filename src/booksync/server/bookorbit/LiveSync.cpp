@@ -38,6 +38,7 @@ void hex(const storage::Revision& value, std::array<char, 65>& out) {
 bool same(DeliveryTicket a, DeliveryTicket b) { return a.owner == b.owner && a.epoch == b.epoch; }
 }  // namespace
 struct LiveSync::CatalogFrame {
+  storage::ProjectionCheckpointScratch checkpointScratch;
   storage::ProjectionStore store;
   storage::ProjectionStore inventory;
   CatalogRow row{};
@@ -68,7 +69,8 @@ struct LiveSync::CatalogFrame {
                : true;
   }
   CatalogFrame(DeliveryTicket ticket, storage::ScopeView scope)
-      : store(ticket.owner, ticket.epoch, scope), inventory(ticket.owner, ticket.epoch, scope, "inventory-v1") {}
+      : store(ticket.owner, ticket.epoch, scope, {}, &checkpointScratch),
+        inventory(ticket.owner, ticket.epoch, scope, "inventory-v1", &checkpointScratch) {}
   static_assert(sizeof(CatalogRow) + sizeof(CatalogMetadata) + sizeof(storage::ProjectionStore) * 2 +
                     sizeof(storage::IndexRecord) <=
                 32 * 1024);

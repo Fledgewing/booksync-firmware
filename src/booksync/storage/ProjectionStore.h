@@ -8,10 +8,14 @@ namespace booksync::storage {
 // Stable opaque server/account tokens own files across reboot; tickets only
 // admit live work. A cache bucket hash is never identity or authorization.
 // Uses F13's checksummed catalog-v2 index and F06 publication protocol.
+struct ProjectionCheckpointScratch {
+  std::array<uint8_t, 1408> bytes{};
+};
 class ProjectionStore {
  public:
   ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope);
-  ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope, std::string_view domain);
+  ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope, std::string_view domain,
+                  ProjectionCheckpointScratch* checkpointScratch = nullptr);
   ProjectionStore(const ProjectionStore&) = delete;
   ProjectionStore& operator=(const ProjectionStore&) = delete;
   bool recover();
@@ -60,7 +64,9 @@ class ProjectionStore {
   CatalogTotals totals_{};
   uint32_t pendingGeneration_ = 0, pendingCount_ = 0;
   bool failed_ = false, exactStatus_ = false;
-  std::array<uint8_t, 1408> checkpointBytes_{};  // Reused fallible-owner codec, never task stack.
+  ProjectionCheckpointScratch* checkpointScratch_ = nullptr;
+  std::unique_ptr<ProjectionCheckpointScratch> ownedCheckpoint_;
+  bool prepareCheckpoint();
   bool validCatalog();
   bool openIndexWriter(Provenance, bool resume, uint32_t count = 0);
   static bool validStage(FsFile&, void*);
