@@ -20,11 +20,11 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 class AdapterTests(unittest.TestCase):
     def test_normal_match_marker_is_numeric_idempotent_and_cannot_hide_an_error(self):
         raw = "[42] [BSM] Match deferred reason=1; captured evidence retained"
-        safe = m.sanitize_console(raw)
+        safe = m.sanitize(raw, parser)
         self.assertEqual(safe, "[42] [MATCH] deferred reason=1")
-        self.assertEqual(m.sanitize_console(safe), safe)
-        self.assertNotEqual(m.sanitize_console(raw.replace("[BSM]", "[ERR] [BSM]")), safe)
-        self.assertNotIn("PRIVATE", m.sanitize_console(raw + " PRIVATE"))
+        self.assertEqual(m.sanitize(safe, parser), safe)
+        self.assertNotEqual(m.sanitize(raw.replace("[BSM]", "[ERR] [BSM]"), parser), safe)
+        self.assertNotIn("PRIVATE", m.sanitize(raw + " PRIVATE", parser))
 
     def test_loaded_synthetic_copy_restores_capture_marker_only_after_validation(self):
         from unittest.mock import patch
