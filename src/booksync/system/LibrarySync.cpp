@@ -282,6 +282,9 @@ SyncCompletion poll(void*) {
     if (!publication.scope().server.empty() && !publication.scope().account.empty())
       reader::setCaptureContext(publication.scope(), HalSyncNetwork::entropy);
   }
+#if BOOKSYNC_REFRESH_PROFILE
+  reportMemory("sync published");
+#endif
   return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
          : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
          : result == SyncWorkResult::Memory       ? SyncCompletion::Memory

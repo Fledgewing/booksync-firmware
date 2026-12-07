@@ -247,8 +247,11 @@ def sanitize(line, redactor):
     )
     if framing:
         return prefix + "[HTTP] " + framing[0].split("[HTTP] ", 1)[1].strip()
+    heap_proof = re.search(r"\[ADMISSION\] Heap proof: internalMin=(\d+) integrity=([01])\s*$", line)
+    if heap_proof:
+        return prefix + heap_proof[0]
     safe_numeric = re.search(
-        r"\[ADMISSION\] (worker joined|sync selected|sync catalog|sync network|display before park|display parked): internal free=(\d+) largest=(\d+) psram free=(\d+) stack never-used=(\d+) bytes\s*$",
+        r"\[ADMISSION\] (worker joined|sync selected|sync catalog|sync network|display before park|display parked|sync published): internal free=(\d+) largest=(\d+) psram free=(\d+) stack never-used=(\d+) bytes\s*$",
         line,
     )
     if safe_numeric:
@@ -597,7 +600,12 @@ def numeric_heap_timeline(directory):
         snapshot = directory / "heaps" / (name + ".json")
         if not snapshot.exists():
             continue
-        regions = [region for region in json.loads(snapshot.read_text()).get("heaps", [])
+        data = json.loads(snapshot.read_text())
+        if data.get("missing", 0):
+            receipts.append({"name": name, "guestMs": record.get("guest_ms"),
+                             "complete": False, "missingRegions": data["missing"]})
+            continue  # An omitted region is never a numeric heap-floor sample.
+        regions = [region for region in data.get("heaps", [])
                    if "INTERNAL" in region.get("caps", [])]
         if regions:
             receipts.append({"name": name, "guestMs": record.get("guest_ms"),
@@ -655,6 +663,17 @@ def drive(args, binary, scenario, steps, monitor=False):
         # uses 0.11 logs and is superseded only by explicit OCR below.
         result = r.telemetry(args, session, "boot", output)
         result["heapTimeline"] = numeric_heap_timeline(session.out)
+        if any(not row.get("complete", True) for row in result["heapTimeline"]):
+            result["reasons"].append("heap-snapshot-incomplete")
+        proof = [tuple(map(int, match)) for match in re.findall(
+            r"\[ADMISSION\] Heap proof: internalMin=(\d+) integrity=([01])", session.log())]
+        if proof:
+            result["sdkHeapProof"] = {"samples": len(proof), "internalMin": min(x[0] for x in proof),
+                                      "integrity": all(x[1] for x in proof)}
+            if not result["sdkHeapProof"]["integrity"]:
+                result["reasons"].append("heap-integrity-failed")
+            if result["sdkHeapProof"]["internalMin"] < args.min_internal:
+                result["reasons"].append("internal-heap-floor")
         result["elapsedHostSeconds"] = round(time.monotonic() - started, 3)
         result["identityInterruptions"] = (
             SUPERVISOR.records_since(started) if SUPERVISOR is not None else []

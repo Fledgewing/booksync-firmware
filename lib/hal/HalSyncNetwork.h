@@ -8,8 +8,10 @@
 #include <Network.h>
 #include <WiFi.h>
 #include <esp_random.h>
+#if defined(ARDUINO_ARCH_ESP32) && !FREEINK_FB_PSRAM
 #include <lwip/sockets.h>
 #include <mbedtls/sha256.h>
+#endif
 #endif
 // Generic worker radio boundary; no service, credentials store or UI policy.
 namespace HalSyncNetwork {
@@ -20,7 +22,7 @@ inline bool prepareControl() {
   return true;
 #else
   if (!Network.begin()) return false;
-#if !FREEINK_FB_PSRAM
+#if defined(ARDUINO_ARCH_ESP32) && !FREEINK_FB_PSRAM
   // First-use socket and hardware-SHA locks outlive a radio session. Establish
   // their small control allocations before lending the contiguous framebuffer.
   // The unconnected socket sends nothing and closes without TCP TIME_WAIT.
