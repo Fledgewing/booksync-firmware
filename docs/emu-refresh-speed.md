@@ -667,3 +667,13 @@ source analysis alone does not qualify the heap watermark. Hardware verification
 is a Full refresh after importing 1025, with a native local file present: expect
 no re-entry, pending unmatched capture retained, terminal catalog success, and
 internal min/largest at least 32,768/16,384 B. No physical hardware was accessed.
+
+A blank-state run of the exact old Pro `713d0e483` binary reads the allocator's
+`malloc_alwaysinternal_limit` after startup: **4096 bytes**. This is runtime
+evidence rather than an assumption from `platformio.ini` (whose custom setting
+says 1024). The 1136/2688/2936-byte native owners are below that actual internal
+preference threshold. The diagnostic seeds no account, reads no signed state,
+returns success and retains only the numeric word plus ordinary synthetic
+evidence under `captures/emu012/allocator-profile-*/`. New owners explicitly
+request PSRAM regardless of libc preference; the required real gate must still
+measure the resulting watermark.
