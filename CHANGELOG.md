@@ -33,7 +33,7 @@
 - Empty native history no longer retains a 5.5 KiB decoding buffer; nonempty history admits one buffer for its read-only walk and releases it at the end.
 
 - Emulator gates record numeric heap watermarks at screen transitions and stop live refreshes beyond the 30-minute ceiling.
-- Home and Library short refresh activations no longer silently run the exhaustive sync. They explain when quick refresh is unavailable and offer Back / Full refresh; hold for one second to request Full refresh directly. The current adapter does not yet provide a bounded changed-books worker.
+- Home and Library short refresh activations no longer silently run the exhaustive sync. They explain when quick refresh is unavailable and offer Back / Full refresh; hold for one second to request Full refresh directly. The owned adapter now supplies the approved delta worker for compatible baselines.
 
 - Library releases its cached presentation beneath Book detail and restores the same navigation on return, reducing the foreground peak on X3.
 

@@ -72,6 +72,7 @@ bool Index::validate(FsFile& f, void* context) {
 bool Index::recover() {
   if (!closeReads()) return fail("reader close before recovery");
   referenceHint_ = 0;
+  lastReference_ = UINT32_MAX;
   referenceRangeKnown_ = false;
   if (active_) return fail("recover during scan");
   ready_ = false;
@@ -213,6 +214,7 @@ void Index::cancel() {
   writingBlock_.reset();
   if (!closeReads()) LOG_ERR("BSI", "Index reader close failed");
   referenceHint_ = 0;
+  lastReference_ = UINT32_MAX;
   referenceRangeKnown_ = false;
   if (writing_ && !writing_.close()) LOG_ERR("BSI", "Index close failed");
   active_ = false;
@@ -252,6 +254,7 @@ bool Index::commit() {
     return fail("manifest publish");
   }
   referenceHint_ = 0;
+  lastReference_ = UINT32_MAX;
   referenceRangeKnown_ = false;
   slot_ = pendingSlot_;
   compact_ = pendingCompact_;
@@ -433,7 +436,11 @@ bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) 
     }
   }
   if (ok && found) {
-    referenceHint_ = selected + 1;
+    // Learn the current feed's traversal direction only as an exact lookup
+    // hint. The first mismatch still uses validated interpolation/binary search.
+    const bool descending = lastReference_ != UINT32_MAX && selected < lastReference_;
+    referenceHint_ = descending ? (selected ? selected - 1 : UINT32_MAX) : selected + 1;
+    lastReference_ = selected;
     if (ordinal) *ordinal = selected;
   }
   return finishReference(f, ok) && found;

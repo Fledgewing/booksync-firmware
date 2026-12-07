@@ -84,6 +84,7 @@ class Index {
   std::array<uint64_t, 2> referenceRange_{};
   bool referenceRangeKnown_ = false;
   uint32_t referenceHint_ = 0;  // Next ordinal is a hint, never identity.
+  uint32_t lastReference_ = UINT32_MAX;
   CompactReader compactReader_ = nullptr;
   void* compactContext_ = nullptr;
   static constexpr size_t LegacyReferenceBytes = 32, ReferenceBytes = 96;

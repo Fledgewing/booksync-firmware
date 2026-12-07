@@ -218,6 +218,23 @@ TEST_F(DeltaFixture, RemovalAndNetZeroReplacementUseExactCensus) {
   EXPECT_FALSE(store.index().findReference(201, ref));
   verify(599);
 }
+TEST_F(DeltaFixture, AnAddedAccessibleIdIsHydratedEvenWithAnOldClock) {
+  auto added = live.back();
+  strcpy(added.alias.data(), "601");
+  strcpy(added.title.data(), "Newly accessible old book");
+  live.push_back(added);
+  ASSERT_EQ(run(), server::DeltaResult::Complete);
+  EXPECT_EQ(store.index().count(), 601u);
+  EXPECT_EQ(selectedCalls, 1u);
+  verify(600);
+}
+TEST_F(DeltaFixture, MissingServerStartClockPreservesCommittedCatalog) {
+  clockValue = 0;
+  const auto prior = store.index().provenance();
+  ASSERT_EQ(run(), server::DeltaResult::Failed);
+  EXPECT_EQ(store.index().provenance(), prior);
+  verify(599);
+}
 TEST_F(DeltaFixture, LibraryMoveUpdatesTransferHints) {
   auto& r = live[350];
   r.fileCount = 1;

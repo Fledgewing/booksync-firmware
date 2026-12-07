@@ -62,18 +62,18 @@ change. Author-only edits changed the manifest but not the book clock.
 |---|---|---|---|
 | Added book | Yes, measured (new row) | Newly visible ID and total; insertion initializes clock | Hydrate new ID, update every affected index. |
 | Title edit | Yes, measured | Manifest row changes | Watermark walk plus changed-row hydration. |
-| Description edit | Yes, measured | Manifest row unchanged; detail changes | Fetch detail from clock signal. |
+| Description edit | Yes, measured | Manifest row unchanged; detail changes | Clock selects the changed row; descriptions are not exposed by the current 0.12 offline model. |
 | Author-only edit | **No**, measured | Manifest authors change | Full lightweight manifest or list census; invalidate affected author facets. |
-| Tag-only edit | **No**, measured | Detail changes; manifest row unchanged | Cannot select this book cheaply from these probes; see completeness decision below. |
-| Genre-only edit | **No**, measured | Detail changes; manifest row unchanged | Same restriction as tag-only edits. |
+| Tag-only edit | **No**, measured | Detail changes; manifest row unchanged | Approved exception: manual Full refresh; no tag projection is added here. |
+| Genre-only edit | **No**, measured | Detail changes; manifest row unchanged | Approved exception: manual Full refresh; no genre projection is added here. |
 | Age/content policy | No independent age field in the pinned book-edit DTO | Policy is user tag/genre inclusion/exclusion; changing account rules need not write books | Census the whole accessible ID set, including equal-count replacements. Source-backed, not mutation-measured yet. |
-| Cover added/replaced | Yes, measured | Manifest row unchanged; detail changes | Hydrate changed detail and invalidate its saved cover version. |
-| Primary/secondary series replacement | Yes, measured | Manifest changes for primary series; secondary relation needs scoped reconciliation | Reconcile both old and new affected series, including unchanged counts. |
+| Cover added/replaced | Yes, measured | Manifest row unchanged; detail changes | Hydrate the clocked row and publish a new catalog generation (cache keys include generation). |
+| Primary/secondary series replacement | Yes, measured | Manifest changes for primary series; secondary relation needs scoped reconciliation | Rebuild primary-series membership from the committed rows; secondary-series offline membership is not yet represented. |
 | Removed book | No surviving row to timestamp, measured | Total decreases; recent head can remain identical | Complete accessible-ID census; do not rely on net total difference alone. |
-| Move library | Yes, source-backed | Move writes `books.updatedAt` and file paths | Reconcile both library memberships and detail. Live mutation not yet measured. |
-| Collection add/remove | **No**, measured | Detail collections change; scoped membership changes | Enumerate membership of every opaque collection. |
-| Equal-count collection replacement behind page 1 | **No**, measured | **Same total and same first 100 IDs** | Heads/totals cannot safely skip this membership walk. |
-| SmartScope predicate change | **No**, measured | Book detail can remain identical | Enumerate every accessible SmartScope; count/head equality is insufficient. |
+| Move library | Yes, source-backed | Move writes `books.updatedAt` and file paths | Update accessible IDs and manifest transfer paths. Dedicated offline library membership is not yet represented. Guest move mutation below verifies the existing move API. |
+| Collection add/remove | **No**, measured | Detail collections change; scoped membership changes | Outside fast delta: manual Full refresh. This store currently refreshes collection totals only. |
+| Equal-count collection replacement behind page 1 | **No**, measured | **Same total and same first 100 IDs** | Approved exception: manual Full refresh; equal heads/totals cannot detect it. |
+| SmartScope predicate change | **No**, measured | Book detail can remain identical | Outside fast delta: manual Full refresh; opaque offline memberships are not yet represented. |
 | Reading / read / unread / want-to-read | **No**, measured for all four | Book detail changes; manifest unchanged | Reconcile state using a full list-row census and shelf membership. |
 
 Source corroboration: recently-updated sorts `books.updatedAt`, not metadata,
@@ -100,7 +100,7 @@ Tag-only and genre-only edits, and equal-count collection/SmartScope swaps, are 
 
 ProjectionStore stages changed payload records, the exact surviving reference set (including derived author/series/reading memberships), totals and watermark. The new reference index is the only commit pointer. Unchanged payload references are reused, rather than copying or parsing the whole catalog into RAM. Failure or interruption leaves the old pointer and watermark selected. A full repair rebuilds a baseline when the saved layout has no delta checkpoint. The current 0.12 store materializes author, primary-series and reading memberships, plus manifest transfer paths. Opaque library/collection/SmartScope member lists are not yet represented by this store; this change does not add those offline list features. Counts still come from the existing dashboard.
 
-The worker uses bounded scratch allocated once, including an eight-ID hydration batch, two 20,000-bit sets, and 512-byte reference transfer buffers. The inactive full-refresh checkpoint shares storage with the delta workspace. SHA-256 summaries stored in each committed reference avoid reading full payloads during the census; older references receive one complete baseline. No per-book heap allocations or catalog-sized JSON trees are introduced. Both Pro and X3 retain the required internal free/largest-block floors of 32,768/16,384 B. UI code continues to call BookSync's library interface; protocol access stays private to the BookOrbit adapter.
+The worker uses bounded scratch allocated once, including an eight-ID hydration batch, two 20,000-bit sets, and 512-byte reference transfer buffers. The inactive full-refresh checkpoint shares storage with the delta workspace. SHA-256 summaries stored in each committed reference avoid reading full payloads during the census; older references receive one complete baseline. No per-book heap allocations or catalog-sized JSON trees are introduced. Both Pro and X3 must retain the required internal free/largest-block floors of 32,768/16,384 B. UI code continues to call BookSync's library interface; protocol access stays private to the BookOrbit adapter.
 
 ## Regression and emulator acceptance plan
 
