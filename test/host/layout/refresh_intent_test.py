@@ -32,6 +32,7 @@ take=offer[offer.index('bool takeFullRefreshApproval('):offer.index('bool showLi
 code=r'''
 #include <cassert>
 #include <functional>
+#include <string>
 #include <cstdint>
 #include "booksync/interface/Commands.h"
 using namespace booksync;
