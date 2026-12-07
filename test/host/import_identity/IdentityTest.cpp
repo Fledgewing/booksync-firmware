@@ -167,6 +167,17 @@ int main(int argc, char** argv) {
   entries = original;
   entries[3].bytes = {99, 0, 0, 0};
   assert(audit().status == IdentityStatus::Unsupported);
+  // A successful Tailnet session writes this derived cache. Its presence
+  // and refresh on the next boot must not invalidate the retained identity.
+  entries = original;
+  entries.push_back({"tailnet", "relay_regions", NVS_TYPE_BLOB, {1, 2, 3}});
+  assert(audit().status == IdentityStatus::RetainedInPlace);
+  assert(audit().fingerprint == first.fingerprint);
+  entries.back().bytes = {4, 5};
+  assert(audit().status == IdentityStatus::RetainedInPlace);
+  assert(audit().fingerprint == first.fingerprint);
+  entries.back().type = NVS_TYPE_STR;
+  assert(audit().status == IdentityStatus::Corrupt);
   entries = original;
   entries.push_back({"ml_config", "settings", NVS_TYPE_BLOB, {1, 2, 3}});
   assert(audit().status == IdentityStatus::RetainedInPlace);

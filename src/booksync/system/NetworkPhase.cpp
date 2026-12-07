@@ -42,6 +42,11 @@ bool park(void*) {
     LOG_ERR("ADMISSION", "Network control preparation failed");
     return false;
   }
+  // A later lazy-worker admission can be the first Tailnet flag lookup.
+  // Prime its persistent NVS controls while the framebuffer still owns its
+  // extent; an unrelated Wi-Fi event must not move that first use into it.
+  (void)tailnet_enabled();
+  (void)tailnet_joined();
   const bool released = display.releaseNetworkBuffers();
   if (released) renderer.detachFrameBufferBinding();
   if (!released) {
@@ -61,6 +66,7 @@ bool restore(void*) {
   const bool ready = display.restoreNetworkBuffers() && renderer.restoreFrameBufferBinding();
 #endif
   if (ready) {
+    reportMemory("display restored");
     restoreLocalLibrary();
     activityManager.restoreNetworkCaches();
     activityManager.requestUpdate();
