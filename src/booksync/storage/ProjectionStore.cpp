@@ -26,7 +26,7 @@ struct Codec {
   uint32_t hash = 2166136261u;
   size_t count = 0;
   uint8_t* buffer = nullptr;
-  size_t buffered = 0;
+  size_t buffered = 0, readAt = 0;
   void flush() {
     if (ok && buffered) ok = file.write(buffer, buffered) == buffered;
     buffered = 0;
@@ -40,6 +40,20 @@ struct Codec {
         while (ok && at < n) {
           const size_t size = std::min(sizeof(chunk), n - at);
           ok = file.read(chunk, size) == int(size) && !memcmp(chunk, static_cast<uint8_t*>(p) + at, size);
+          at += size;
+        }
+      } else if (!writing && buffer) {
+        size_t at = 0;
+        while (ok && at < n) {
+          if (readAt == buffered) {
+            const int got = file.read(buffer, 512);
+            ok = got > 0 && got <= 512;
+            buffered = ok ? size_t(got) : 0;
+            readAt = 0;
+          }
+          const auto size = std::min(n - at, buffered - readAt);
+          if (size) memcpy(static_cast<uint8_t*>(p) + at, buffer + readAt, size);
+          readAt += size;
           at += size;
         }
       } else if (writing && buffer) {
@@ -118,7 +132,14 @@ struct Codec {
     number(sum, 4);
     if (sumOut) *sumOut = uint32_t(expected);
     if (bytesOut) *bytesOut = count;
-    flush();  // Logical offsets are physical before the caller appends a reference.
+    if (writing)
+      flush();  // Logical offsets are physical before the caller appends a reference.
+    else if (buffer && buffered > readAt) {
+      // The next codec starts exactly after this checksum. Return unused
+      // prefetch bytes so reference extents and corruption checks stay exact.
+      const size_t unused = buffered - readAt;
+      ok = ok && file.position() >= unused && file.seekSet(file.position() - unused);
+    }
     return ok && (writing || sum == expected);
   }
 };
@@ -823,9 +844,11 @@ bool ProjectionStore::readCompactIndex(void* raw, const IndexReference& ref, Ind
   const uint64_t at = ref.offset & ~PackBit;
   FsFile local;
   auto& file = self.packFile(slot, local);
+  auto* scratch = self.retainReads_ && self.checkpointScratch_ ? self.checkpointScratch_->bytes.data() : nullptr;
   uint32_t hash = 0;
   const bool ok = file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
-                  file.seekSet(size_t(at)) && compactIndexCodec(file, &record, false, false, false, &hash) &&
+                  file.seekSet(size_t(at)) &&
+                  compactIndexCodec(file, &record, false, false, false, &hash, nullptr, scratch) &&
                   hash == ref.indexHash;
   return self.finishRead(file, ok);
 }
@@ -834,11 +857,12 @@ bool ProjectionStore::readCompactRow(const IndexReference& ref, CatalogRow& row)
   const uint64_t at = ref.offset & ~PackBit;
   FsFile local;
   auto& file = packFile(slot, local);
+  auto* scratch = retainReads_ && checkpointScratch_ ? checkpointScratch_->bytes.data() : nullptr;
   uint32_t indexHash = 0, rowHash = 0;
   const bool ok =
       file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
-      file.seekSet(size_t(at)) && compactIndexCodec(file, nullptr, false, false, false, &indexHash) &&
-      indexHash == ref.indexHash && rowCodec(file, row, false, true, true, false, false, &rowHash) &&
+      file.seekSet(size_t(at)) && compactIndexCodec(file, nullptr, false, false, false, &indexHash, nullptr, scratch) &&
+      indexHash == ref.indexHash && rowCodec(file, row, false, true, true, false, false, &rowHash, nullptr, scratch) &&
       rowHash == ref.rowHash && file.position() == at + ref.bytes &&
       (!ref.alias || numericAlias({row.alias.data(), strnlen(row.alias.data(), row.alias.size())}) == ref.alias);
   return finishRead(file, ok);

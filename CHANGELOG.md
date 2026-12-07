@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Refresh catalog reads coalesce small fields using existing scratch memory while preserving exact record boundaries and checksums.
+
 - Refresh workers reuse generation-scoped catalog readers, removing repeated SD opens and payload-header reads while retaining per-row integrity checks.
 
 - Synthetic emulator gates verify consistent numeric catalog totals and page sizes before using an existing fixture.

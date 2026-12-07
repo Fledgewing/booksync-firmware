@@ -373,6 +373,47 @@ TEST_F(RefreshLifecycle, OrdinaryInterruptedExplicitRefreshReturnsToProgressAtBo
   EXPECT_FALSE(RefreshControl::flags() & RefreshControl::Quarantine);
   EXPECT_TRUE(RefreshControl::prepareRestart());
 }
+TEST_F(RefreshLifecycle, WorkerPrefetchKeepsLogicalExtentsAndReducesFieldReads) {
+  static CatalogRow data;
+  IndexRecord index;
+  ProjectionCheckpointScratch scratch;
+  ProjectionStore store(7, 1, Scope, {}, &scratch);
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 1; n <= 3; ++n) {
+    row(n, data, index);
+    // Span multiple prefetch blocks, including a short final read.
+    data.files[0].destination.fill('x');
+    data.files[0].destination.back() = 0;
+    data.fileCount = 1;
+    ASSERT_TRUE(store.append(data, index));
+  }
+  ASSERT_TRUE(store.commit());
+  const auto provenance = store.index().provenance();
+  auto reads = []() { return std::count(card.events.begin(), card.events.end(), "read"); };
+  const auto before = reads();
+  ASSERT_TRUE(store.read({provenance, 1}, data));
+  ASSERT_TRUE(store.index().read({provenance, 1}, index));
+  const auto unbuffered = reads() - before;
+  const auto cardBytes = card.files;
+  store.retainReads();
+  const auto start = reads();
+  ASSERT_TRUE(store.read({provenance, 1}, data));
+  ASSERT_TRUE(store.index().read({provenance, 1}, index));
+  const auto buffered = reads() - start;
+  EXPECT_LT(buffered * 3, unbuffered);
+  EXPECT_STREQ(data.alias.data(), "2");
+  EXPECT_STREQ(index.title.data(), "Book 2");
+  ASSERT_TRUE(store.read({provenance, 2}, data));
+  EXPECT_STREQ(data.alias.data(), "3");
+  EXPECT_EQ(card.files, cardBytes);
+  // Failed repositioning must reject the row and retire the cached payload.
+  card.fail = int(card.events.size()) + 3;
+  EXPECT_FALSE(store.read({provenance, 0}, data));
+  card.fail = -1;
+  ASSERT_TRUE(store.read({provenance, 0}, data));
+  store.cancel();
+  EXPECT_EQ(card.handles, 0);
+}
 TEST_F(RefreshLifecycle, WorkerReadLeasesReuseFilesAndRetireAtGenerationBoundaries) {
   static CatalogRow data;
   IndexRecord index;

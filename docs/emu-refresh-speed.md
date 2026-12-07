@@ -304,3 +304,18 @@ and zero handles after cancel. All 60 catalog/publication cases pass,
 including the existing power-cut oracles. Copied-state speed/heap verification
 is pending. Hardware: full refresh twice on a 10k catalog, then browse and
 refresh again; check terminal success and the unchanged memory gates.
+
+## Bounded field prefetch
+
+Worker compact index/row decoders reuse the first 512 bytes of their serialized
+checkpoint scratch for input prefetch. This scratch is idle during inventory
+joins and local scans; metadata backup uses the separate journal scratch.
+The decoder returns any unread prefetch to the exact logical checksum boundary
+before returning, so the next codec and reference-extent check see unchanged
+positions. Standalone/UI readers without a worker lease keep direct reads.
+No allocation or per-store byte buffer was added. A native multi-block/short-
+final-read oracle verifies more than a threefold field-read reduction, identical
+card bytes and row contents, failed seek rejection, safe retry and cleanup.
+All 61 catalog/publication cases pass. The emulator must establish actual
+guest-time savings and unchanged heap gates before promotion. Hardware:
+refresh a large catalog twice and inspect both short and long metadata rows.
