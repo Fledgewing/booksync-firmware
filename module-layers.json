@@ -4809,6 +4809,7 @@
     },
     "lib/hal/HalHttp.h": {
       "includes": [
+        "HalHttpEncoding.h",
         "HalHttpOpen.h",
         "HalStorage.h",
         "Logging.h",
@@ -4819,7 +4820,7 @@
         "string",
         "string_view"
       ],
-      "rationale": "F46a/F46c1 generic SDK HTTP wrapper owns bounded verified-framing response spooling, known-length streamed request upload and cancellation, with a fallible worker-session client and no protocol/account policy. Header-only for native profiles that replace board HAL sources. C1 optionally captures bounded health-response status/HTML/hostname evidence before transport cleanup; other requests avoid header-copy work. Physical SDK streaming is instantiated once in the measured HAL translation unit; application frame gates remain unchanged.",
+      "rationale": "F46a/F46c1 generic SDK HTTP wrapper owns bounded verified-framing response spooling, known-length streamed request upload and cancellation, with a fallible worker-session client and no protocol/account policy. Header-only for native profiles that replace board HAL sources. C1 optionally captures bounded health-response status/HTML/hostname evidence before transport cleanup; other requests avoid header-copy work. Physical SDK streaming is instantiated once in the measured HAL translation unit; application frame gates remain unchanged. Generic optional response encoding capture retains only the fixed enum before SDK header cleanup.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalHttpOpen.h": {
@@ -4915,13 +4916,14 @@
     },
     "lib/hal/HalSyncNetwork.h": {
       "includes": [
+        "Network.h",
         "WiFi.h",
         "cstddef",
         "cstdint",
         "esp_random.h",
         "openssl/rand.h"
       ],
-      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work.",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work. Prepares persistent SDK TCP/IP/event control without enabling or joining the radio, allowing a caller to establish long-lived allocations before lending transient framebuffer memory.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalSystem.cpp": {
@@ -19755,6 +19757,32 @@
       ],
       "rationale": "Preserves lwIP ownership and caller cleanup on failure while copying CPU packet data out of the bounded Wi-Fi driver RX pool.",
       "role": "transport"
+    },
+    "lib/hal/HalHttpEncoding.h": {
+      "includes": [
+        "string_view"
+      ],
+      "rationale": "Generic exact content-encoding classification retains only a fixed enum; no protocol, account data, I/O or logging.",
+      "role": "hal-wrapper"
+    },
+    "lib/miniz/src/GzipStream.h": {
+      "includes": [
+        "MinizConfig.h",
+        "cstddef",
+        "cstdint"
+      ],
+      "rationale": "Bounded caller-owned streaming gzip decoder; no allocation, file, URL, account or application policy. Uses the pinned renamed miniz state to avoid ROM ABI capture.",
+      "role": "retained-library"
+    },
+    "lib/miniz/src/GzipStream.cpp": {
+      "includes": [
+        "GzipStream.h",
+        "algorithm",
+        "cstring",
+        "esp_rom_crc.h"
+      ],
+      "rationale": "Reusable gzip framing/header/CRC/ISIZE/EOF validation and bounded pull decoding; no application, server or credential dependency. ESP ROM CRC accelerates the same generic checksum.",
+      "role": "retained-library"
     }
   },
   "generators": {
