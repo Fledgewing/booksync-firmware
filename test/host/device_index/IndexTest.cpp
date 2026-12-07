@@ -36,6 +36,31 @@ class IndexTest : public testing::Test {
     ASSERT_TRUE(index.commit());
   }
 };
+TEST_F(IndexTest, CompactReferencesKeepSmallOwnerAndSummaryDecodesWithoutCorruptingNextReference) {
+  // Two retained compact indexes must not each reserve a legacy record buffer.
+  static_assert(sizeof(Index) < 512);
+  Index compact{Paths, "/data-a", "/data-b", true};
+  compact.compactReader(
+      [](void*, const IndexReference& ref, IndexRecord& out) {
+        out = {};
+        snprintf(out.title.data(), out.title.size(), "Alias %llu", static_cast<unsigned long long>(ref.alias));
+        return true;
+      },
+      nullptr);
+  ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+  ASSERT_TRUE(compact.appendReference({100, 41, 1, 2, 30}));
+  ASSERT_TRUE(compact.appendReference({130, 42, 3, 4, 40}));
+  ASSERT_TRUE(compact.commit());
+  BookRow summary;
+  ASSERT_TRUE(compact.summary({compact.provenance(), 0}, summary));
+  EXPECT_STREQ(summary.title.data(), "Alias 41");
+  IndexReference ref;
+  ASSERT_TRUE(compact.reference({compact.provenance(), 1}, ref));
+  EXPECT_EQ(ref.alias, 42u);
+  ASSERT_TRUE(compact.summary({compact.provenance(), 1}, summary));
+  EXPECT_STREQ(summary.title.data(), "Alias 42");
+  EXPECT_FALSE(compact.summary({compact.provenance(), 2}, summary));
+}
 TEST_F(IndexTest, TenThousandBooksAndWarmWindowNeverLoadCatalog) {
   publish(10000);
   Index warm{Paths, "/data-a", "/data-b"};
@@ -1555,7 +1580,8 @@ TEST_F(IndexTest, NetworkParkReleasesHomeOwnerAndRestoresSavedIndex) {
   leaveLocalLibrary();
   card = {};
   Index runtime{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
-                "/.booksync/device.a", "/.booksync/device.b"};
+                "/.booksync/device.a",
+                "/.booksync/device.b"};
   ASSERT_TRUE(runtime.begin({1, 1, 0, 0}));
   row(0);
   ASSERT_TRUE(runtime.append(record));
@@ -1580,7 +1606,8 @@ TEST_F(IndexTest, TextOnlyBrowseIntentUsesTheExistingOnDeviceCatalogRoute) {
   leaveLocalLibrary();
   auto& library = offlineLibrary();
   WindowSource source = WindowSource::Unknown;
-  while (takeSourceBrowseRequest(source)) {}
+  while (takeSourceBrowseRequest(source)) {
+  }
   EXPECT_EQ(library.submit(Intent::BrowseOnDevice), CommandStatus::Accepted);
   ASSERT_TRUE(takeSourceBrowseRequest(source));
   EXPECT_EQ(source, WindowSource::OnDevice);

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <memory>
+
 #include "FilePublish.h"
 #include "Identity.h"
 #include "booksync/interface/Models.h"
@@ -69,8 +71,14 @@ class Index {
   void* compactContext_ = nullptr;
   static constexpr size_t ReferenceBytes = 32;
   static bool decodeReference(const uint8_t*, IndexReference&);
-  // Reused 1224-byte codec scratch avoids large worker stacks and per-row heap churn.
-  alignas(IndexRecord) std::array<uint8_t, RecordBytes> scratch_{};
+  std::array<uint8_t, ReferenceBytes> scratch_{};
+  struct RecordScratch {
+    alignas(IndexRecord) std::array<uint8_t, RecordBytes> bytes{};
+  };
+  // Compact catalog workers need only 32 bytes. Legacy records and UI summaries
+  // allocate 1224 bytes once per owner, never on the task stack or per row.
+  std::unique_ptr<RecordScratch> recordScratch_;
+  uint8_t* recordScratch();
   static bool validate(FsFile&, void*);
   bool fail(const char*);
 };

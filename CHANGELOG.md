@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Compact catalog indexes keep only reference scratch during refresh; legacy records and Library summaries reserve their larger codec buffer when needed.
+
 - Emulator stall probes select each CPU explicitly, so dual-core diagnostics report both execution locations.
 
 - Storage free-space checks maintain FAT cluster counts instead of repeatedly scanning the card.

@@ -2,6 +2,7 @@
 #include "Index.h"
 
 #include <Logging.h>
+#include <Memory.h>
 
 #include <cstring>
 #include <new>
@@ -119,6 +120,14 @@ bool Index::begin(Provenance p) {
   }
   return true;
 }
+uint8_t* Index::recordScratch() {
+  if (!recordScratch_) recordScratch_ = makeUniqueNoThrow<RecordScratch>();
+  if (!recordScratch_) {
+    fail("1224-byte record workspace allocation");
+    return nullptr;
+  }
+  return recordScratch_->bytes.data();
+}
 bool Index::flush() {
   if (!active_ || failed_ || !writing_.sync()) return fail("checkpoint data sync");
   return true;
@@ -140,14 +149,16 @@ bool Index::resume(Provenance p, uint32_t count) {
   pendingCompact_ = ok && h[3] == '4';
   const size_t width = pendingCompact_ ? ReferenceBytes : RecordBytes;
   ok = ok && get(h + 28, 4) == width && f.fileSize() >= DataHeaderBytes + size_t(count) * width;
+  auto* bytes = pendingCompact_ ? scratch_.data() : recordScratch();
+  ok = ok && bytes;
   for (uint32_t i = 0; ok && i < count; ++i) {
-    ok = f.read(scratch_.data(), width) == int(width);
+    ok = f.read(bytes, width) == int(width);
     if (pendingCompact_) {
       IndexReference ref;
-      ok = ok && decodeReference(scratch_.data(), ref);
+      ok = ok && decodeReference(bytes, ref);
     } else
-      ok = ok && get(scratch_.data() + 188, 4) == checksum(scratch_.data(), 188) &&
-           get(scratch_.data() + RecordBytes - 4, 4) == checksum(scratch_.data() + 192, RecordBytes - 196);
+      ok = ok && get(bytes + 188, 4) == checksum(bytes, 188) &&
+           get(bytes + RecordBytes - 4, 4) == checksum(bytes + 192, RecordBytes - 196);
   }
   const bool closed = f.close();
   if (!ok || !closed) return fail("resume prefix");
@@ -160,8 +171,9 @@ bool Index::append(const IndexRecord& r) {
   if (!active_ || failed_ || pendingCompact_ || pendingCount_ >= MaxBooks ||
       !path(r.path.data(), r.path.size(), catalogRecords_) || !text(r.title.data(), r.title.size()))
     return fail("record bounds");
-  auto* p = scratch_.data();
-  scratch_.fill(0);
+  auto* p = recordScratch();
+  if (!p) return false;
+  memset(p, 0, RecordBytes);
   memcpy(p, r.source.book.bytes.data(), 16);
   memcpy(p + 16, r.source.edition.bytes.data(), 16);
   memcpy(p + 32, r.source.revision.bytes.data(), 32);
@@ -293,8 +305,9 @@ bool Index::read(BookKey key, IndexRecord& r) {
     IndexReference ref;
     return compactReader_ && reference(key, ref) && compactReader_(compactContext_, ref, r);
   }
+  auto* p = recordScratch();
+  if (!p) return false;
   auto f = Storage.open(slots_[slot_], O_RDONLY);
-  auto* p = scratch_.data();
   const bool read =
       f && f.seekSet(DataHeaderBytes + size_t(key.ordinal) * RecordBytes) && f.read(p, RecordBytes) == RecordBytes;
   const bool closed = f.close();
@@ -322,7 +335,9 @@ bool Index::summary(BookKey key, BookRow& row) {
     if (!compactReader_ || !reference(key, ref)) return false;
     static_assert(sizeof(IndexRecord) <= RecordBytes);
     // Reuse the aligned owned codec scratch, avoiding a 1.2 KiB task-stack copy.
-    auto* record = ::new (static_cast<void*>(scratch_.data())) IndexRecord{};
+    auto* bytes = recordScratch();
+    if (!bytes) return false;
+    auto* record = ::new (static_cast<void*>(bytes)) IndexRecord{};
     const bool ok = compactReader_(compactContext_, ref, *record);
     if (ok) {
       row = {};
@@ -342,7 +357,8 @@ bool Index::summary(BookKey key, BookRow& row) {
     record->~IndexRecord();
     return ok;
   }
-  auto* p = scratch_.data();
+  auto* p = recordScratch();
+  if (!p) return false;
   constexpr size_t SummaryBytes = 192;
   auto f = Storage.open(slots_[slot_], O_RDONLY);
   const bool read =
