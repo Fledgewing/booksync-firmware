@@ -58,3 +58,4 @@ add_test(NAME NativePhaseBudget COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SO
 add_test(NAME FramebufferControlLifetime COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/frame_restore_test.py)
 
 add_test(NAME NetworkFramebufferBinding COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/framebuffer_binding_test.py)
+add_test(NAME NetworkPersistentWarmup COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/network_warmup_test.py)

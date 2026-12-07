@@ -181,3 +181,6 @@ The raw FreeRTOS worker explicitly calls lwIP's thread cleanup after its clients
 return and before terminal suspension, releasing that task's netconn semaphore.
 The pre-display SHA warm-up uses an update above the SDK DMA threshold so shared
 GDMA channels are initialized at that same early control boundary.
+The C3 warm-up input must be mutable internal RAM: the SDK silently takes its
+non-DMA fallback for flash input. A compiled physical-path regression checks
+DMA threshold, alignment and stack lifetime, plus socket/hash failure cleanup.

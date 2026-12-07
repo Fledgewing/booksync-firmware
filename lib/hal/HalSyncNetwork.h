@@ -31,7 +31,9 @@ inline bool prepareControl() {
   const bool closed = lwip_close(socket) == 0;
   mbedtls_sha256_context state;
   mbedtls_sha256_init(&state);
-  static constexpr uint8_t block[1024]{};
+  // Flash input takes the SDK block-mode fallback. This bounded internal
+  // stack block exceeds C3's 128-byte threshold and is DMA-accessible.
+  alignas(4) uint8_t block[192]{};
   uint8_t digest[32];
   bool hashed = mbedtls_sha256_starts(&state, 0) == 0;
   // A single update above the SDK DMA threshold warms shared GDMA channels.
