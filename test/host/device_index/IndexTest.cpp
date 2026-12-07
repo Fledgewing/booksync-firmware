@@ -36,6 +36,38 @@ class IndexTest : public testing::Test {
     ASSERT_TRUE(index.commit());
   }
 };
+TEST_F(IndexTest, SequentialCompactJoinsReadOneReferenceAndSparseQueriesKeepExactFallback) {
+  for (bool descending : {false, true}) {
+    card = {};
+    Index compact{Paths, "/data-a", "/data-b", true};
+    compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+    ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+    for (unsigned n = 0; n < 100; ++n) {
+      const auto alias = descending ? 1000 - 3 * n : 1 + 3 * n;
+      ASSERT_TRUE(compact.appendReference({n, alias, 1, 2, 30}));
+    }
+    ASSERT_TRUE(compact.commit());
+    const auto before = card.bytesRead;
+    IndexReference ref;
+    for (unsigned n = 0; n < 100; ++n) {
+      const auto alias = descending ? 1000 - 3 * n : 1 + 3 * n;
+      uint32_t ordinal = 999;
+      ASSERT_TRUE(compact.findReference(alias, ref, &ordinal));
+      EXPECT_EQ(ref.alias, alias);
+      EXPECT_EQ(ordinal, n);
+    }
+    EXPECT_EQ(card.bytesRead - before, 100u * 32);
+    EXPECT_FALSE(compact.findReference(2, ref));
+    ASSERT_TRUE(compact.findReference(descending ? 850 : 151, ref));
+    EXPECT_EQ(ref.alias, descending ? 850u : 151u);
+    ASSERT_TRUE(compact.begin({2, 1, 7, 12}));
+    ASSERT_TRUE(compact.appendReference({0, 10000, 3, 4, 50}));
+    ASSERT_TRUE(compact.commit());
+    ASSERT_TRUE(compact.findReference(10000, ref));
+    EXPECT_EQ(ref.bytes, 50u);
+    EXPECT_FALSE(compact.findReference(151, ref));
+  }
+}
 TEST_F(IndexTest, CompactReferencesKeepSmallOwnerAndSummaryDecodesWithoutCorruptingNextReference) {
   // Two retained compact indexes must not each reserve a legacy record buffer.
   static_assert(sizeof(Index) < 512);

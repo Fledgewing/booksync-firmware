@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Ordered inventory joins check the next exact compact reference before binary search, reducing small SD reads while preserving sparse and reordered lookup.
+
 - Catalog work no longer retains an unused 2 KiB memo buffer or the completed archive setup owner; read-only sweep phases reuse their existing buffers.
 
 - Emulator gates enforce refresh guest-time budgets and can reuse a validated isolated 10,020-book synthetic shape without reseeding it.

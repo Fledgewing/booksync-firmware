@@ -67,6 +67,7 @@ class Index {
   uint8_t slot_ = 1, pendingSlot_ = 0;
   bool ready_ = false, active_ = false, failed_ = false;
   bool compact_ = false, pendingCompact_ = false;
+  uint32_t referenceHint_ = 0;  // Next ordinal is a hint, never identity.
   CompactReader compactReader_ = nullptr;
   void* compactContext_ = nullptr;
   static constexpr size_t ReferenceBytes = 32;

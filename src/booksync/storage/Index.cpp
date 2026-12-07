@@ -66,6 +66,7 @@ bool Index::validate(FsFile& f, void* context) {
   return complete && closed;
 }
 bool Index::recover() {
+  referenceHint_ = 0;
   if (active_) return fail("recover during scan");
   ready_ = false;
   provenance_ = {};
@@ -192,6 +193,7 @@ bool Index::append(const IndexRecord& r) {
   return true;
 }
 void Index::cancel() {
+  referenceHint_ = 0;
   if (writing_ && !writing_.close()) LOG_ERR("BSI", "Index close failed");
   active_ = false;
 }
@@ -224,6 +226,7 @@ bool Index::commit() {
     if (!recover()) LOG_ERR("BSI", "Cannot reconcile index after publication failure");
     return fail("manifest publish");
   }
+  referenceHint_ = 0;
   slot_ = pendingSlot_;
   compact_ = pendingCompact_;
   provenance_ = pending_;
@@ -276,25 +279,35 @@ bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) 
     return f && f.seekSet(DataHeaderBytes + size_t(n) * ReferenceBytes) &&
            f.read(scratch_.data(), ReferenceBytes) == ReferenceBytes && decodeReference(scratch_.data(), r);
   };
-  bool ok = read(0);
-  const uint64_t first = r.alias;
-  ok = ok && read(count_ - 1);
-  const bool ascending = first <= r.alias;
-  uint32_t low = 0, high = count_;
-  bool found = false;
-  while (ok && low < high) {
-    const auto mid = low + (high - low) / 2;
-    ok = read(mid);
-    if (!ok) break;
-    if (r.alias == alias) {
-      found = true;
-      if (ordinal) *ordinal = mid;
-      break;
+  // Native feeds normally enumerate the same physical order. Check one exact
+  // reference before falling back to binary search for holes/reordered input.
+  bool found = referenceHint_ < count_ && read(referenceHint_) && r.alias == alias;
+  uint32_t selected = referenceHint_;
+  bool ok = true;
+  if (!found) {
+    ok = read(0);
+    const uint64_t first = r.alias;
+    ok = ok && read(count_ - 1);
+    const bool ascending = first <= r.alias;
+    uint32_t low = 0, high = count_;
+    while (ok && low < high) {
+      const auto mid = low + (high - low) / 2;
+      ok = read(mid);
+      if (!ok) break;
+      if (r.alias == alias) {
+        found = true;
+        selected = mid;
+        break;
+      }
+      if (ascending ? r.alias < alias : r.alias > alias)
+        low = mid + 1;
+      else
+        high = mid;
     }
-    if (ascending ? r.alias < alias : r.alias > alias)
-      low = mid + 1;
-    else
-      high = mid;
+  }
+  if (ok && found) {
+    referenceHint_ = selected + 1;
+    if (ordinal) *ordinal = selected;
   }
   const bool closed = f.close();
   return ok && found && closed;
