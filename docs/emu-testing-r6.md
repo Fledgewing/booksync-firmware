@@ -1495,3 +1495,20 @@ The earlier 993 upgrade's complete HTTP 500 remains a retained failure at
 It did not recur in either successful refresh above. No server or API change
 is claimed as a fix. Its safe initial screenshot is `home.png`; the sanitized
 log records framing status 500 followed by sync result 6 / catalog 0.
+
+## X3 live display limitation (pre-existing policy)
+
+The complete synthetic gate passes worker progress and terminal settlement. It
+does not establish live C3 screen repaint during networking. `NetworkPhase.cpp`
+already borrowed the sole framebuffer at baseline `a78aaa3e4`; this round keeps
+that policy. While borrowed, the last progress frame stays on the display and
+the in-memory progress counter continues. Completion/cancel joins the worker,
+stops transport and restores the display. Pro's framebuffer is in PSRAM.
+
+The X3 framebuffer is **52,272 B**. At network admission the cold run had
+**51,908 B internal free / 49,140 B largest**, so retaining the framebuffer while
+also keeping the 32,768 B floor would require **at least 33,132 B more internal
+RAM**, plus allocator overhead, at that boundary alone. No live-display feature
+is newly disabled and no threshold is relaxed. `display-budget.json` retains
+the numeric evidence. Human X3 testing should expect this screen pause; the
+791/790-second completion evidence is not a claim of continuous visible updates.

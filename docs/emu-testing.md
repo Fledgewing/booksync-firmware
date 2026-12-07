@@ -286,3 +286,10 @@ Runner source is read once, compiled from those bytes and hashed once at import.
 A later edit in the shared checkout cannot make a result claim it executed those
 later bytes. A regression changes the apparent file after import and verifies
 that the drive receipt retains the executed source hash.
+
+On C3, the existing network admission policy borrows the sole framebuffer. The
+progress deadline observes the worker's seqlock counter while the last displayed
+frame remains visible; rendering resumes after completion/cancel and transport
+teardown. The current X3 budget and the 52,272-byte framebuffer cost are recorded
+in [the r6 findings](emu-testing-r6.md). A passing gate must not be described as
+proof of live C3 progress repaint.
