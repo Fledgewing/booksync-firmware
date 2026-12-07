@@ -102,7 +102,9 @@ class SeriesActivity final : public Activity {
   int seriesTextLine() const { return textLine_; }
   int seriesTop() const { return chrome().header().y + chrome().header().height + seriesScale(6); }
   BookSyncPresentation::Frame chrome() const {
-    return BookSyncPresentation::surfaceFrame(renderer, CROSSINK_APP_CAP_TOUCH, CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS);
+    auto f = BookSyncPresentation::surfaceFrame(renderer, CROSSINK_APP_CAP_TOUCH, CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS);
+    f.paginationFooter = true;
+    return f;
   }
   int bottom() const { return chrome().footer().y; }
   void text(Rect r, const char* value, bool bold = false, int font = 0) const {

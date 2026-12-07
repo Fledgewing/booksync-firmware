@@ -45,8 +45,8 @@ class ParityElementsTest(unittest.TestCase):
         for delta in (0, 4, 5):
             image = Image.new('L', (480, 800), 255)
             draw = ImageDraw.Draw(image)
-            draw.rectangle((29, 255 + delta, 460, 609 + delta), fill=153)
-            draw.rectangle((24, 250 + delta, 455, 604 + delta), fill=255, outline=0, width=2)
+            draw.rectangle((29, 233 + delta, 460, 587 + delta), fill=153)
+            draw.rectangle((24, 228 + delta, 455, 582 + delta), fill=255, outline=0, width=2)
             if delta <= 4:
                 self.assertEqual(elements.measure(record, image, [], native_frame=True)['shadow_width'], 5)
             else:
