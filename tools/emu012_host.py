@@ -76,7 +76,10 @@ def write_control_probe(monitor, directory):
             "qom-get", path="/machine/soc/rtc_cntl", property="deep-sleep"
         ) is True
         result["codePCs"] = []
-        for cpu in (0, 1):
+        cpus = monitor.call("query-cpus-fast")
+        indexes = sorted({row["cpu-index"] for row in cpus
+                          if type(row.get("cpu-index")) is int and 0 <= row["cpu-index"] <= 1})
+        for cpu in indexes:
             # QMP creates a new HMP context for every call; CPU selection is
             # an argument, not persistent monitor state.
             registers = monitor.call("human-monitor-command", **{

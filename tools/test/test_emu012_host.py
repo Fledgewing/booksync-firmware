@@ -27,11 +27,14 @@ class IsolationTests(unittest.TestCase):
 
     def test_control_probe_keeps_only_executable_pcs(self):
         class Monitor:
-            inspected = []
+            def __init__(self):
+                self.inspected = []
 
             def call(self, command, **arguments):
                 if command == "query-status":
                     return {"running": True, "private": "PRIVATE"}
+                if command == "query-cpus-fast":
+                    return [{"cpu-index": 0}, {"cpu-index": 1}]
                 if command == "qom-get":
                     return 123000000 if arguments["property"] == "ns" else False
                 # Real QMP HMP calls do not retain CPU selection.
@@ -49,6 +52,20 @@ class IsolationTests(unittest.TestCase):
                              "guestNanoseconds": 123000000, "deepSleep": False,
                              "codePCs": [0x42000100, None]})
             self.assertEqual(monitor.inspected, [0, 1])
+
+    def test_control_probe_queries_only_single_cpu_on_x3(self):
+        class Monitor:
+            def call(self, command, **arguments):
+                if command == "query-status": return {"running": True}
+                if command == "query-cpus-fast": return [{"cpu-index": 0}]
+                if command == "qom-get": return 100 if arguments["property"] == "ns" else False
+                assert arguments["cpu-index"] == 0
+                return "PC=42000100"
+        with tempfile.TemporaryDirectory() as temporary:
+            host.write_control_probe(Monitor(), temporary)
+            value = json.loads((Path(temporary) / "control-probe.json").read_text())
+            self.assertEqual(value["codePCs"], [0x42000100])
+            self.assertNotIn("monitorFailure", value)
 
     def test_exit_before_teardown_is_retained_without_private_output(self):
         from types import SimpleNamespace
