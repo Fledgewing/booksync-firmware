@@ -18,6 +18,58 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_loaded_tour_rejects_private_or_unmarked_state_before_reading_account(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            state = root / "emu-runs/synthetic"
+            (state / "x4pro").mkdir(parents=True)
+            with patch.object(m, "BASE", root), patch.object(m, "quiet") as read:
+                for path, device in ((root / "snapshots/signed-in", "x4pro"), (state, "x3"), (state, "x4pro")):
+                    with self.assertRaisesRegex(ValueError, "^owned synthetic state required$"):
+                        m.synthetic_copy_port(path, device)
+                read.assert_not_called()
+            (state / "x4pro/test-only").touch()
+            with (patch.object(m, "BASE", root), patch.object(m.host_diag, "_wireguard_key", return_value=b"x" * 32),
+                  patch.object(m, "quiet") as read):
+                with self.assertRaisesRegex(ValueError, "^owned synthetic state required$"):
+                    m.synthetic_copy_port(state, "x4pro")
+                read.assert_not_called()
+
+    def test_loaded_tour_origin_guard_returns_only_a_port_and_redacts_errors(self):
+        import json
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            state = root / "emu-runs/synthetic"
+            (state / "x4pro").mkdir(parents=True)
+            (state / "x4pro/test-only").touch()
+            with (patch.object(m, "BASE", root), patch.object(m.host_diag, "_wireguard_key", return_value=None)):
+                with patch.object(m, "quiet", return_value=json.dumps({"serverUrl": "http://10.0.2.2:18081"})):
+                    self.assertEqual(m.synthetic_copy_port(state, "x4pro"), 18081)
+                for origin in ("https://PRIVATE", "http://PRIVATE@10.0.2.2:18081", "http://10.0.2.2:18081/PRIVATE",
+                               "http://10.0.2.2:PRIVATE", "http://10.0.2.2:80"):
+                    with (patch.object(m, "quiet", return_value=json.dumps({"serverUrl": origin})),
+                          self.assertRaisesRegex(ValueError, "^owned synthetic state required$")):
+                        m.synthetic_copy_port(state, "x4pro")
+
+    def test_loaded_tour_never_taps_a_row_while_its_list_is_loading(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        session = SimpleNamespace(capture=True, args=SimpleNamespace(device="x4pro"), command=lambda *a: None)
+        screens = []
+        calls = 0
+        def text(*args):
+            nonlocal calls
+            calls += 1
+            return ("Home" if calls == 1 else "Library" if calls == 2 else "All books\nLoading saved data", Path("unused"))
+        with (patch.object(m, "capture_text", side_effect=text), patch.object(m, "ensure_home"),
+              patch.object(m, "screen", side_effect=lambda s, o, n, p: screens.append(n)),
+              self.assertRaisesRegex(ValueError, "catalog rows unavailable")):
+            m.loaded_tour(session, Path("unused"))
+        self.assertNotIn("loaded-book-detail", screens)
+        self.assertEqual(calls, 242)
+
     def test_drive_records_executed_runner_bytes_when_shared_file_changes(self):
         import hashlib
         from types import SimpleNamespace

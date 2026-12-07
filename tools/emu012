@@ -603,7 +603,7 @@ def drive(args, binary, scenario, steps, monitor=False):
             )
             session.command("do", "mark:scenario-start")
             if any(
-                step in steps for step in ("tour", "stress", "refresh", "progress-shot")
+                step in steps for step in ("tour", "stress", "refresh", "progress-shot", "loaded-tour")
             ):
                 evidence = tour_or_stress(session, output, steps)
                 response = ""
@@ -792,7 +792,43 @@ def ensure_home(session, output):
     raise ValueError("home unavailable")
 
 
+def loaded_tour(session, output):
+    if not session.capture or session.args.device != "x4pro":
+        raise ValueError("synthetic Pro capture required")
+    for _ in range(8):
+        text, _ = capture_text(session, "loaded-home-navigation")
+        if re.search(r"(?m)^Home\s*$", text):
+            session.command("do", "touch:390,70", "wait:3", "touch:45,30", "wait:3")
+            break
+        session.command("do", "touch:45,30")
+    ensure_home(session, output)
+    for _ in range(20):
+        text, _ = capture_text(session, "loaded-library-navigation")
+        if re.search(r"(?m)^Library\s*$", text):
+            break
+        session.command("do", "touch:90%,97%")
+    else:
+        raise ValueError("library page unavailable")
+    session.command("do", "touch:160,390")
+    screen(session, output, "loaded-library", r"Authors.*Series.*On card")
+    session.command("do", "touch:120,560")
+    screen(session, output, "loaded-browse", r"All books.*Collections")
+    session.command("do", "touch:120,140")
+    for _ in range(240):
+        text, shot = capture_text(session, "loaded-all-books-ready")
+        if re.search(r"All books", text, re.IGNORECASE) and not re.search(r"Loading saved data", text, re.IGNORECASE):
+            r.shutil.copyfile(shot, output / "loaded-all-books.png")
+            break
+    else:
+        raise ValueError("catalog rows unavailable")
+    session.command("do", "touch:160,180:1200")
+    screen(session, output, "loaded-book-detail", r"Book details|Read now|Download")
+    return {"screensVerified": True, "loadedScreensVerified": True}
+
+
 def tour_or_stress(session, output, steps):
+    if steps[0] == "loaded-tour":
+        return loaded_tour(session, output)
     touch = session.args.device == "x4pro"
     nav = json.loads(
         (ROOT / "tools/emu012-data" / f"{session.args.device}.json").read_text()
@@ -1140,7 +1176,7 @@ def fixture_catalog_shape(device):
         raise ValueError("synthetic catalog preflight failed") from None
 
 
-def start_test_proxy(wrong, ports=None):
+def start_test_proxy(wrong, ports=None, listen_port=0):
     kit = r.module(r.ROOT / "tools/e2e/kit.py", "emu012_fixture_kit")
     from urllib.parse import urlsplit
 
@@ -1164,7 +1200,7 @@ def start_test_proxy(wrong, ports=None):
         if wrong
         else []
     )
-    proxy = fault.serve(0, kit.SERVER, rules=rules)
+    proxy = fault.serve(listen_port, kit.SERVER, rules=rules)
     proxy.handle_error = lambda *args: None
     proxy.fixture_shape = shape
     proxy.guest_requests = proxy.guest_401 = 0
@@ -1367,12 +1403,12 @@ def run_all(ns, output, states):
     planned = [
         scenario
         for scenario in (
+            "upgrade",
+            "full-refresh",
             "screens",
             "settings-no-wifi",
             "settings-wifi",
             "settings-failed-sign-in",
-            "upgrade",
-            "full-refresh",
         )
         if ns.only is None or scenario == ns.only
     ]
@@ -1724,9 +1760,32 @@ def run_all(ns, output, states):
     return 0 if summary["ok"] and ns.only is None else 1
 
 
+def synthetic_copy_port(state, device):
+    from urllib.parse import urlsplit
+
+    try:
+        state = state.resolve()
+        if device != "x4pro" or not state.is_relative_to((BASE / "emu-runs").resolve()):
+            raise ValueError()
+        if not (state / device / "test-only").is_file():
+            raise ValueError()
+        if host_diag._wireguard_key(state / device / "flash.bin") is not None:
+            raise ValueError()
+        account = json.loads(quiet(["mtype", "-i", str(state / device / "sd.img") + "@@1048576",
+                                    "::/.crosspoint/bookorbit.json"]))
+        origin = urlsplit(account["serverUrl"])
+        if (origin.scheme != "http" or origin.hostname != "10.0.2.2" or origin.username or origin.password
+                or origin.query or origin.fragment or origin.path not in ("", "/")
+                or not origin.port or not 1024 <= origin.port < 65536):
+            raise ValueError()
+        return origin.port
+    except Exception:
+        raise ValueError("owned synthetic state required") from None
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("scenario", choices=("probe", "tour", "signed-probe", "all"))
+    p.add_argument("scenario", choices=("probe", "tour", "loaded-tour", "signed-probe", "all"))
     p.add_argument("binary", type=Path)
     p.add_argument("--device", choices=("x4pro", "x3"), default="x4pro")
     p.add_argument(
@@ -1740,6 +1799,7 @@ def main():
             "settings-failed-sign-in",
         ),
     )
+    p.add_argument("--synthetic-state", type=Path, help="completed test-only synthetic state; copied before use")
     p.add_argument("--trace", action="store_true")
     p.add_argument(
         "--x3-baseline", choices=("transferred", "e2e"), default="transferred"
@@ -1747,6 +1807,8 @@ def main():
     p.add_argument("--fixture-state", type=Path, help="completed isolated shape seed under emu-runs")
     p.add_argument("--timeout", type=int, default=14400)
     ns = p.parse_args()
+    if ns.synthetic_state is not None and ns.scenario != "loaded-tour":
+        raise ValueError("synthetic copy is only supported by loaded-tour")
     os.umask(0o077)
     emulator = BASE / "toolchains/eink-qemu"
     if (
@@ -1780,6 +1842,21 @@ def main():
         )
         return code if unchanged else 1
     binary = ns.binary.resolve()
+    if ns.scenario == "loaded-tour":
+        if ns.synthetic_state is None or ns.fixture_state is None:
+            raise ValueError("synthetic state and fixture required")
+        port = synthetic_copy_port(ns.synthetic_state, ns.device)
+        clone(ns.synthetic_state / ns.device, states / ns.device)
+        proxy = start_test_proxy(False, fixture_ports(ns.fixture_state), port)
+        try:
+            args = arguments(states, ns.device, output, binary, True, ns.timeout)
+            result = drive(args, binary, "loaded-tour", ["loaded-tour"])
+            return 0 if result["ok"] and result["evidence"].get("loadedScreensVerified") else 1
+        finally:
+            proxy.shutdown()
+            proxy.server_close()
+    if ns.synthetic_state is not None:
+        raise ValueError("synthetic copy is only supported by loaded-tour")
     if ns.scenario == "signed-probe":
         host_diag.wait_signed_identity(BASE)
         clone(BASE / "emu/snapshots/x4pro/signed-in", states / ns.device)

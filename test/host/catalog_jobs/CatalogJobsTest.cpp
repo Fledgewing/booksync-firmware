@@ -626,6 +626,43 @@ TEST(ProjectionStore, NumericInventoryLookupIsBoundedAndChecksTheChosenRow) {
   EXPECT_EQ(card.handles, 0);
 }
 
+TEST(ProjectionStore, BorrowedReadWindowRejectsAliasingShortStorageAndCorruptPayload) {
+  card = {};
+  storage::ProjectionStore store(7, 1, StableScope);
+  CatalogRow row{};
+  storage::IndexRecord record{};
+  std::strcpy(row.alias.data(), "123");
+  std::strcpy(row.title.data(), "Borrowed window title");
+  record.title = row.title;
+  ASSERT_TRUE(store.begin());
+  ASSERT_TRUE(store.append(row, record));
+  ASSERT_TRUE(store.commit());
+  const BookKey key{store.index().provenance(), 0};
+  std::array<uint8_t, 512> scratch{};
+  const auto before = card.bytesRead;
+  EXPECT_FALSE(store.read(key, row, scratch.data(), scratch.size() - 1));
+  EXPECT_FALSE(store.read(key, row, &row, sizeof(row)));
+  EXPECT_EQ(card.bytesRead, before);
+  EXPECT_STREQ(row.title.data(), "Borrowed window title");
+  card.oneReader = true;
+  ASSERT_TRUE(store.read(key, row, scratch.data(), scratch.size()));
+  EXPECT_STREQ(row.title.data(), "Borrowed window title");
+  EXPECT_EQ(card.handles, 0);
+  storage::IndexReference ref;
+  ASSERT_TRUE(store.index().reference(key, ref));
+  const auto slot = ref.offset >> 63;
+  const auto suffix = slot ? ".pack-b" : ".pack-a";
+  auto pack = std::find_if(card.files.begin(), card.files.end(), [suffix](const auto& f) {
+    return f.first.size() >= 7 && f.first.compare(f.first.size() - 7, 7, suffix) == 0;
+  });
+  ASSERT_NE(pack, card.files.end());
+  const size_t end = (ref.offset & ~(uint64_t(1) << 63)) + ref.bytes;
+  ASSERT_LE(end, pack->second.size());
+  pack->second[end - 1] ^= 1;  // Complete row checksum, not just a routing hint.
+  EXPECT_FALSE(store.read(key, row, scratch.data(), scratch.size()));
+  EXPECT_EQ(card.handles, 0);
+}
+
 TEST(ProjectionStore, CompactPayloadCoalescesFieldsWithoutChangingExactBytesOrSyncBoundary) {
   card = {};
   storage::ProjectionStore store(7, 1, StableScope);

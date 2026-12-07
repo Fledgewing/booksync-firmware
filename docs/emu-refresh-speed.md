@@ -538,3 +538,30 @@ The subsequent native boundary completed; this run has not yet reached final
 settlement. The new bracket candidate is `b1219c5e2`, built successfully for
 default and Pro in 90.79/65.14 host seconds. Fresh complete gates are running;
 no after timing or final qualification is inferred from the host reduction.
+
+## Foreground remote-row buffering
+
+The supplemental 10,020-book tour reached Browse library but remained in
+`Loading saved data` for 180 guest seconds after its refresh worker stopped.
+The expired initial proxy makes that first attempt nonqualifying; a live-proxy
+replay also reached the loading list. This prompted a host measurement rather
+than an assumed renderer or server fix. `StoredQuerySource::read()` used the
+unbuffered `ProjectionStore::read()` path: 100 remote rows caused **10,600 small
+reads**. It now borrows the previous row's idle `IndexRecord::path` storage as a
+512-byte synchronous codec window, then reloads that record before checking
+on-card membership. The same fixture makes **6,300 reads**, with correct title,
+author and verified file membership before/after file deletion.
+
+There is no new allocation, static buffer, retained SD reader or scratch owner.
+The existing path holds 1,025 bytes and is overwritten by the subsequent index
+read anyway. Short or overlapping borrowed windows fail before I/O; a damaged
+payload checksum still fails closed and all handles close. Legacy record
+formats and worker checkpoint buffering are unchanged. The single commit pointer,
+padding and payload/catalog/index sync order are unchanged.
+
+All 35 query, 63 catalog/publication and 69 index/facade cases pass, plus the
+query stack contract and 57 adapter/isolation tests. Emulator confirmation is
+pending a rebuilt binary and the repeatable loaded tour. Hardware: after a full
+refresh, open Library → Catalog → All books and open a remote Book detail; verify
+populated rows and correct on-card membership, then remove a local fixture and
+repeat. No cache reset is required.

@@ -592,7 +592,11 @@ bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
     LOG_ERR("BSQ", "Remote query row allocation failed: %u bytes", unsigned(sizeof(CatalogRow)));
     return false;
   }
-  if (!self.catalog_->read(key, *self.catalogRow_)) return false;
+  // The previous row's local path is idle until the index read below replaces
+  // it. Borrow its first sector for synchronous metadata decoding, avoiding
+  // field-sized SD reads without adding a query allocation or stack buffer.
+  if (!self.catalog_->read(key, *self.catalogRow_, self.localRecord_.path.data(), self.localRecord_.path.size()))
+    return false;
   const auto& row = *self.catalogRow_;
   if (!self.index_.read(key, self.localRecord_)) return false;
   out.onDevice = out.book.identityKnown && self.localRecord_.path[0] && Storage.exists(self.localRecord_.path.data())

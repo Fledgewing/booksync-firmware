@@ -293,3 +293,25 @@ frame remains visible; rendering resumes after completion/cancel and transport
 teardown. The current X3 budget and the 52,272-byte framebuffer cost are recorded
 in [the r6 findings](emu-testing-r6.md). A passing gate must not be described as
 proof of live C3 progress repaint.
+
+### Supplemental loaded-catalog tour
+
+`all` now runs upgrade/full-refresh before the tour/settings cases to expose
+heap and timing failures earlier; exit 0 still requires all six scenarios.
+For the foreground metadata-read regression, use a completed owned synthetic
+Pro state containing the 10,020-book catalog:
+
+```sh
+tools/emu012 loaded-tour <x4-pro/firmware.bin> --synthetic-state <completed-state-root> --fixture-state <owned-shape-state>
+```
+
+The adapter copies that state under `emu-runs`, requires its `test-only` marker,
+rejects every WireGuard identity and any non-emulator account origin, and starts
+the e2e proxy on the original synthetic port to retain the saved scope. That
+port must be free. It never reseeds the copied catalog or edits the supplied
+state. The matching e2e fixture must still be healthy. Navigation opens Settings
+and returns through the normal UI before browsing. A loading label cannot pass
+as a populated list, and Book detail must actually be reached. This supplemental
+command does not replace `all` or qualify a real signed-in baseline. It permits
+only synthetic screenshots. Numeric counts and screenshots are retained in its
+capture directory; private runtime exceptions remain suppressed.

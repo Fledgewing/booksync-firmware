@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Saved catalog queries reuse idle path storage for buffered metadata reads, reducing small SD operations without another allocation.
+
 - Catalog refresh narrows validated numeric lookup brackets for gapped IDs, avoiding a full index search after each near miss.
 
 - Emulator qualification shares the upstream identity lease and records the runner bytes actually executed when another worker updates the shared checkout.

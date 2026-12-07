@@ -34,6 +34,8 @@ class ProjectionStore {
   CatalogTotals totals() const { return totals_; }
   void cancel();
   bool read(BookKey key, CatalogRow& row);
+  // Synchronous borrowed read window; never retained and must not overlap row.
+  bool read(BookKey key, CatalogRow& row, void* scratch, size_t capacity);
   // Sorted inventory lookup. Probe only alias bytes, then validate the complete
   // matching record before exposing transfer hints.
   bool findNumericAlias(std::string_view alias, CatalogRow& row);
@@ -67,7 +69,7 @@ class ProjectionStore {
   uint64_t packEnd_ = 0;
   static constexpr uint64_t PackBit = uint64_t(1) << 63;
   static bool readCompactIndex(void*, const IndexReference&, IndexRecord&);
-  bool readCompactRow(const IndexReference&, CatalogRow&);
+  bool readCompactRow(const IndexReference&, CatalogRow&, uint8_t* scratch = nullptr);
   bool samePayload(const IndexReference&, const CatalogRow&, const IndexRecord&);
   bool openPack(bool truncate, uint64_t at = 0);
   bool flushPayload();

@@ -828,13 +828,20 @@ bool ProjectionStore::validCatalog() {
   if (!valid || !closed || !packValid) LOG_ERR("BSC", "Catalog stream integrity/scope failed; bytes retained");
   return valid && closed && packValid;
 }
-bool ProjectionStore::read(BookKey key, CatalogRow& row) {
+bool ProjectionStore::read(BookKey key, CatalogRow& row) { return read(key, row, nullptr, 0); }
+bool ProjectionStore::read(BookKey key, CatalogRow& row, void* scratch, size_t capacity) {
+  const auto a = reinterpret_cast<uintptr_t>(scratch), b = reinterpret_cast<uintptr_t>(&row);
+  const bool overlaps = a <= b ? b - a < capacity : a - b < sizeof(row);
+  if (scratch && (capacity < 512 || overlaps)) {
+    LOG_ERR("BSC", "Catalog read window unavailable");
+    return false;
+  }
   if (!index_.ready() || key.provenance.owner != namespace_ || key.provenance.accountEpoch != CacheEpoch ||
       key.provenance != index_.provenance() || key.ordinal >= index_.count())
     return false;
   if (compact_) {
     IndexReference ref;
-    return index_.reference(key, ref) && readCompactRow(ref, row);
+    return index_.reference(key, ref) && readCompactRow(ref, row, static_cast<uint8_t*>(scratch));
   }
   auto file = Storage.open(paths_[5 + (key.provenance.generation % 2)].data(), O_RDONLY);
   bool exactStatus = false;
@@ -860,12 +867,12 @@ bool ProjectionStore::readCompactIndex(void* raw, const IndexReference& ref, Ind
                   hash == ref.indexHash;
   return self.finishRead(file, ok);
 }
-bool ProjectionStore::readCompactRow(const IndexReference& ref, CatalogRow& row) {
+bool ProjectionStore::readCompactRow(const IndexReference& ref, CatalogRow& row, uint8_t* borrowed) {
   const uint8_t slot = ref.offset >> 63;
   const uint64_t at = ref.offset & ~PackBit;
   FsFile local;
   auto& file = packFile(slot, local);
-  auto* scratch = retainReads_ && checkpointScratch_ ? checkpointScratch_->bytes.data() : nullptr;
+  auto* scratch = borrowed ? borrowed : retainReads_ && checkpointScratch_ ? checkpointScratch_->bytes.data() : nullptr;
   uint32_t indexHash = 0, rowHash = 0;
   const bool ok =
       file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&

@@ -582,6 +582,45 @@ TEST(StoredQueries, LiveMetadataKeepsEveryStatusAndVerifiedDeviceMembershipDisti
   EXPECT_EQ(result.matchedBooks, 0u);
 }
 
+TEST(StoredQueries, RemoteQueryReadsAreBoundedAndVerifiedDeviceMembershipSurvivesScratchReuse) {
+  card = {};
+  storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
+  CatalogRow row{};
+  storage::IndexRecord index{};
+  std::strcpy(row.title.data(), "Saved buffered title");
+  row.authorCount = 1;
+  std::strcpy(row.authors[0].data(), "Synthetic author");
+  index.title = row.title;
+  index.source.book.bytes[0] = 1;
+  index.source.edition.bytes[0] = 2;
+  index.source.revision.bytes[0] = 3;
+  std::strcpy(index.path.data(), "/fixture.epub");
+  card.files[index.path.data()] = "verified fixture";
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 0; n < 100; ++n) {
+    std::snprintf(row.alias.data(), row.alias.size(), "%u", n + 1);
+    ASSERT_TRUE(store.append(row, index));
+  }
+  ASSERT_TRUE(store.commit());
+  StoredQuerySource source(store);
+  const auto port = source.source();
+  QueryRecord out{};
+  card.events.clear();
+  for (unsigned n = 0; n < 100; ++n) {
+    ASSERT_TRUE(port.read(port.context, {store.index().provenance(), n}, out));
+    EXPECT_STREQ(out.book.title.data(), "Saved buffered title");
+    EXPECT_STREQ(out.authors[0].data(), "Synthetic author");
+    EXPECT_EQ(out.onDevice, QueryTruth::Yes);
+  }
+  const auto reads = std::count(card.events.begin(), card.events.end(), "read");
+  RecordProperty("remoteQueryReads", reads);
+  EXPECT_LE(reads, 100 * 64);
+  // A borrowed codec window must not destroy the index path used afterward.
+  card.files.erase("/fixture.epub");
+  ASSERT_TRUE(port.read(port.context, {store.index().provenance(), 0}, out));
+  EXPECT_EQ(out.onDevice, QueryTruth::No);
+}
+
 TEST(StoredQueries, OlderCatalogRetainsRowsWithoutClaimingExactStatusEvidence) {
   card = {};
   storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
