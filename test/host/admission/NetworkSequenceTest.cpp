@@ -66,3 +66,17 @@ TEST_F(NetworkSequence, AssociationTimeoutIsBounded) {
   EXPECT_FALSE(HalSyncNetwork::join("fixture", "", permit));
   EXPECT_EQ(clockMs, 15000u);
 }
+
+TEST(NetworkControl, PreparationDoesNotJoinOrEnableTheRadioAndPropagatesFailure) {
+  station = false;
+  networkControlStarts = 0;
+  networkControlReady = true;
+  EXPECT_TRUE(HalSyncNetwork::prepareControl());
+  EXPECT_EQ(networkControlStarts, 1u);
+  EXPECT_FALSE(station);
+  networkControlReady = false;
+  EXPECT_FALSE(HalSyncNetwork::prepareControl());
+  EXPECT_EQ(networkControlStarts, 2u);
+  EXPECT_FALSE(station);
+  networkControlReady = true;
+}
