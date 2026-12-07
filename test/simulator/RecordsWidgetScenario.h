@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "booksync/interface/DeviceMetrics.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -154,8 +155,9 @@ inline bool tick() {
 #if CROSSINK_APP_CAP_TOUCH
       if (mappedInputManager.hasTouch()) {
         const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-        const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-        const int y = header.y + header.height + renderer.getLineHeight(UI_10_FONT_ID) + 48;
+        // The native Home menu uses fixed device rows, independent of font height.
+        const int row = booksync::DeviceMetrics::target(false);
+        const int y = safe.y + row + 24 + row / 2;
         mappedInputManager.simulatorInjectTouchDown(safe.x + 50, y);
         mappedInputManager.simulatorInjectTouchRelease(safe.x + 50, y);
       } else
