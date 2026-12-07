@@ -40,7 +40,9 @@ class DeltaRefresh {
         record_(record),
         scratch_(scratch),
         capacity_(capacity) {}
-  DeltaResult run(std::string_view device, bool rebind = false);
+  // Keep the delta phases out of LiveSync's full-baseline frame. LTO must not
+  // combine both paths into a frame above the constrained-worker stack gate.
+  __attribute__((noinline)) DeltaResult run(std::string_view device, bool rebind = false);
   uint32_t changed = 0, removed = 0;
 
  private:
