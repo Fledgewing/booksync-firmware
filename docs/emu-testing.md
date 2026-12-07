@@ -315,3 +315,10 @@ as a populated list, and Book detail must actually be reached. This supplemental
 command does not replace `all` or qualify a real signed-in baseline. It permits
 only synthetic screenshots. Numeric counts and screenshots are retained in its
 capture directory; private runtime exceptions remain suppressed.
+
+The generic copy helper omits capture markers for signed-state safety. The loaded
+tour restores `test-only` only after checking the source marker, absence of node
+keys and the emulator-only origin, and only into a fresh target under `emu-runs`.
+A missing marker therefore fails closed rather than permitting a screenshot.
+The informational match absence event retains only `[MATCH] deferred reason=1`;
+error-prefixed or extended messages cannot be converted into that marker.

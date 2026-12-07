@@ -18,6 +18,38 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_normal_match_marker_is_numeric_idempotent_and_cannot_hide_an_error(self):
+        raw = "[42] [BSM] Match deferred reason=1; captured evidence retained"
+        safe = m.sanitize_console(raw)
+        self.assertEqual(safe, "[42] [MATCH] deferred reason=1")
+        self.assertEqual(m.sanitize_console(safe), safe)
+        self.assertNotEqual(m.sanitize_console(raw.replace("[BSM]", "[ERR] [BSM]")), safe)
+        self.assertNotIn("PRIVATE", m.sanitize_console(raw + " PRIVATE"))
+
+    def test_loaded_synthetic_copy_restores_capture_marker_only_after_validation(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "emu-runs/source"
+            target = root / "emu-runs/copy"
+            def clone(src, dst):
+                self.assertEqual(src, source / "x4pro")
+                dst.mkdir(parents=True)
+            with (patch.object(m, "BASE", root), patch.object(m, "synthetic_copy_port", return_value=18081) as guard,
+                  patch.object(m, "clone", side_effect=clone) as copy):
+                self.assertEqual(m.clone_synthetic(source, "x4pro", target), 18081)
+                guard.assert_called_once_with(source, "x4pro")
+                copy.assert_called_once()
+                self.assertTrue((target / "x4pro/test-only").is_file())
+                with self.assertRaisesRegex(ValueError, "fresh synthetic copy target required"):
+                    m.clone_synthetic(source, "x4pro", target)
+            rejected = root / "emu-runs/rejected"
+            with (patch.object(m, "BASE", root), patch.object(m, "synthetic_copy_port", side_effect=ValueError("rejected")),
+                  patch.object(m, "clone") as copy, self.assertRaises(ValueError)):
+                m.clone_synthetic(source, "x4pro", rejected)
+            copy.assert_not_called()
+            self.assertFalse(rejected.exists())
+
     def test_interrupted_case_cannot_inherit_a_previous_pass_during_proxy_cleanup(self):
         import json
         import threading

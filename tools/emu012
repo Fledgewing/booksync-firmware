@@ -87,6 +87,10 @@ def sanitize(line, redactor):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?\[SYNC\] result=\d+ catalog=\d+", line.strip()):
         return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[MATCH\] deferred reason=1", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[BSM\] Match deferred reason=1; captured evidence retained", line.strip()):
+        return prefix + "[MATCH] deferred reason=1"
     if re.fullmatch(r"(?:\[\d+\] )?\[TRANSPORT\] tcp-connect-failed", line.strip()):
         return line.strip()
     if re.search(r"\[SecureClient\] TCP connect failed \((?:auto|tls1\.2)\)\s*$", line):
@@ -1789,6 +1793,18 @@ def synthetic_copy_port(state, device):
         raise ValueError("owned synthetic state required") from None
 
 
+def clone_synthetic(state, device, target):
+    target = target.resolve()
+    if target.exists() or not target.is_relative_to((BASE / "emu-runs").resolve()):
+        raise ValueError("fresh synthetic copy target required")
+    port = synthetic_copy_port(state, device)
+    clone(state / device, target / device)
+    # clone() deliberately omits trust markers for signed-state use. Restore
+    # this marker only after the independent synthetic origin/key checks.
+    (target / device / "test-only").touch()
+    return port
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("scenario", choices=("probe", "tour", "loaded-tour", "signed-probe", "all"))
@@ -1851,8 +1867,7 @@ def main():
     if ns.scenario == "loaded-tour":
         if ns.synthetic_state is None or ns.fixture_state is None:
             raise ValueError("synthetic state and fixture required")
-        port = synthetic_copy_port(ns.synthetic_state, ns.device)
-        clone(ns.synthetic_state / ns.device, states / ns.device)
+        port = clone_synthetic(ns.synthetic_state, ns.device, states)
         proxy = start_test_proxy(False, fixture_ports(ns.fixture_state), port)
         try:
             args = arguments(states, ns.device, output, binary, True, ns.timeout)

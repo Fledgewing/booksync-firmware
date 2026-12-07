@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Copied synthetic loaded tours restore capture permission only after origin and identity validation, and reject existing targets.
+
 - A validated lookup with no server binding keeps the local capture pending without reporting a transport error; malformed and uncertain replies remain errors.
 
 - Interrupted emulator cases retain an explicit failed result instead of inheriting the preceding case during cleanup.
