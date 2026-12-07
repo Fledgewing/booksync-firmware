@@ -12,7 +12,7 @@ simulator = Path(env.subst("$PROJECT_LIBDEPS_DIR")) / env.subst("$PIOENV") / "si
 # panel readback (including gray output) with its software renderer fallback.
 # This is an edit of the fetched build package, never an upstream source change.
 def software_panel_renderer(node_env, node):
-    display = Path(node.get_abspath())
+    display = Path(node.srcnode().get_abspath())
     original = "  sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);"
     fallback = original + "\n  if (!sdl_renderer) sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);"
     source = display.read_text()

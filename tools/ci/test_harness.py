@@ -12,6 +12,35 @@ from measure import validate_partitions, validate_partition_binary, saved_change
 CONFIG = {'app_slot_bytes': 6553600}
 
 class HarnessTests(unittest.TestCase):
+    def test_linux_panel_patch_uses_fetched_source_not_missing_variant(self):
+        root = Path(__file__).resolve().parents[2]
+        callbacks = {}
+        class Env:
+            def subst(self, value): return 'unused'
+            def AddBuildMiddleware(self, callback, pattern): callbacks[pattern] = callback
+            def Append(self, **values): pass
+            def Object(self, node): return node
+        class Node:
+            def __init__(self, path, source=None): self.path, self.source = path, source
+            def get_abspath(self): return str(self.path)
+            def srcnode(self): return self.source or self
+        script = (root / 'tools/ci/simulator_build.py').read_text().replace(
+            'if sys.platform != "linux":', 'if False:')
+        env = Env()
+        exec(compile(script, 'simulator_build.py', 'exec'), {'env': env, 'Import': lambda *a: None})
+        patch = callbacks['*/simulator/src/HalDisplay.cpp']
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'HalDisplay.cpp'
+            source.write_text('  sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);')
+            variant = Node(Path(directory) / 'missing-build-variant.cpp', Node(source))
+            self.assertIs(patch(env, variant), variant)
+            once = source.read_text()
+            self.assertIn('SDL_RENDERER_SOFTWARE', once)
+            patch(env, variant)
+            self.assertEqual(source.read_text(), once)
+            source.write_text('changed pin')
+            with self.assertRaises(RuntimeError): patch(env, variant)
+
     def test_reading_stack_middleware_has_one_builder_per_source(self):
         import fnmatch
         root = Path(__file__).resolve().parents[2]
