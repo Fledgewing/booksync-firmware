@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -105,13 +106,24 @@ inline bool tick() {
         std::fclose(file);
       }
   };
+  // Touch capsules curve into this crop. Subtract the same empty control's
+  // pixels so this measures glyph weight independently of its outline.
+  weightFrame();
+  renderer.clearScreen();
+  const char* emptyWeightLabels[] = {""};
+  kit::drawActions(renderer, f, weightLayout, emptyWeightLabels, -1, -1);
+  std::array<bool, 240 * 50> buttonOutline{};
+  for (int y = 0; y < weightBox.height; ++y)
+    for (int x = 0; x < weightBox.width; ++x)
+      buttonOutline[y * weightBox.width + x] = renderer.isPixelBlack(weightBox.x + x, weightBox.y + y);
   weightFrame();
   renderer.clearScreen();
   kit::drawActions(renderer, f, weightLayout, weightLabels, -1, -1);
   unsigned paintedButtonInk = 0;
   for (int y = weightBox.y + 5; y < weightBox.y + weightBox.height - 5; ++y)
     for (int x = weightBox.x + (f.textDevice ? 8 : 20); x < weightBox.x + weightBox.width - 8; ++x)
-      paintedButtonInk += renderer.isPixelBlack(x, y);
+      paintedButtonInk += renderer.isPixelBlack(x, y) &&
+                          !buttonOutline[(y - weightBox.y) * weightBox.width + x - weightBox.x];
   unsigned reinforcedButtonInk = 0;
   for (unsigned y = 0; y < buttonB.glyph->height; ++y)
     for (unsigned x = 0; x <= buttonB.glyph->width; ++x) {

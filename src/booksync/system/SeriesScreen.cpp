@@ -353,8 +353,22 @@ class SeriesActivity final : public Activity {
     }
     if (series_.scene() == SeriesScene::Review) {
       const int y = r.y + r.height - seriesScale(68);
-      return Rect{r.x + seriesScale(18) + i * (r.width - seriesScale(27)) / 2, y, (r.width - seriesScale(45)) / 2,
-                  seriesScale(50)};
+      const int gap = seriesScale(9), available = r.width - seriesScale(36) - gap;
+      int firstWidth = available / 2;
+      if (!CROSSINK_APP_CAP_TOUCH) {
+        // The native button face and focus prefix can exceed half the row on
+        // Classic. Preserve both complete action labels before splitting it.
+        const int face = BookSyncPresentation::font(BookSyncPresentation::Type::SurfaceButton);
+        const auto style = BookSyncPresentation::weight(BookSyncPresentation::Type::SurfaceButton);
+        char focused[128];
+        std::snprintf(focused, sizeof(focused), "› %s", tr(STR_SERIES_START));
+        const int startWidth = renderer.getTextWidth(face, focused, style) + seriesScale(26);
+        std::snprintf(focused, sizeof(focused), "› %s", tr(STR_BACK));
+        const int backWidth = renderer.getTextWidth(face, focused, style) + seriesScale(26);
+        firstWidth = std::min(std::max(firstWidth, startWidth), available - backWidth);
+      }
+      return Rect{r.x + seriesScale(18) + (i ? firstWidth + gap : 0), y,
+                  i ? available - firstWidth : firstWidth, seriesScale(50)};
     }
     return Rect{r.x + seriesScale(18), r.y + r.height - seriesScale(9) - (actionCount() - i) * seriesScale(59),
                 r.width - seriesScale(36), seriesScale(50)};

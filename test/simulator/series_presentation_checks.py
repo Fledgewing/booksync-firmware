@@ -67,7 +67,9 @@ def check_emphasis(capture, boxes, profile):
     label = SECONDARY.get(state)
     if label is None:
         return
-    box = [b for b in boxes if b['text'].lstrip('› ') == label][-1]
+    matches = [b for b in boxes if b['text'].lstrip('› ') == label]
+    assert matches, (profile, state, 'complete action label missing', label)
+    box = matches[-1]
     # Sample blank button interior below the measured text, not a glyph or
     # outline. Every approved preview and page action here is secondary.
     x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] + 4
