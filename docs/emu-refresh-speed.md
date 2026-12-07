@@ -644,3 +644,26 @@ restart, internal minimum 32,084 B and largest 29,684 B. It fails both the 900-s
 target and 32,768-byte minimum. Evidence: `captures/emu012/20261207-083653-95827/`
 under the review directory. The existing signed snapshot remained unchanged.
 Its X3 synthetic complete gate passed, but neither result qualifies a later binary.
+
+## Native inspection allocation budget
+
+The Pro upgrade run's low-water mark falls during native delivery/inspection,
+from 35,524 to 32,084 B, then free memory recovers. Several cold, CPU-only
+workspaces still used ordinary `new`, which follows libc's size-dependent heap
+preference rather than promising PSRAM. Target ELF sizes include a 1,136-byte
+queue walk, 2,688-byte NativeFrame and 2,936-byte PreparedCapture. Their nested
+lifetimes compete with transport buffers despite available PSRAM. They, the
+inspection scan/envelope, and native evidence/phase owners now use the existing
+CopyWorkspace policy: explicit PSRAM on S3 and the original fallible unique owner
+on C3. Allocation failure remains a visible deferred/error result; there is no
+internal fallback on S3. No task, DMA or ISR storage moves.
+
+A capability-allocator regression holds three sub-4-KiB owners concurrently,
+checks internal free bytes are unchanged, injects nested PSRAM failure and
+checks destruction releases every owner. All three allocator and 27 native
+evidence cases pass, plus the compiled production native-phase admission and
+empty-sweep checks. The following emulator run must establish the actual gain;
+source analysis alone does not qualify the heap watermark. Hardware verification
+is a Full refresh after importing 1025, with a native local file present: expect
+no re-entry, pending unmatched capture retained, terminal catalog success, and
+internal min/largest at least 32,768/16,384 B. No physical hardware was accessed.

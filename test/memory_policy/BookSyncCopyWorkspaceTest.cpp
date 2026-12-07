@@ -34,3 +34,29 @@ TEST(BookSyncCopyWorkspace, PsramFailureFailsClosedWithoutInternalFallback) {
   EXPECT_FALSE(owner);
   EXPECT_TRUE(fakeheap::live.empty());
 }
+
+// Native inspection owners are below libc's PSRAM preference threshold. Their
+// explicit capability must hold for these sizes too, while nested owners live.
+TEST(BookSyncCopyWorkspace, SmallNativeOwnersNeverBorrowPacketRam) {
+  fakeheap::reset();
+  const auto before = fakeheap::internal.free;
+  {
+    CopyWorkspace<std::array<char, 1136>> walk;
+    CopyWorkspace<std::array<char, 2688>> frame;
+    CopyWorkspace<std::array<char, 2936>> capture;
+    ASSERT_TRUE(walk.init());
+    ASSERT_TRUE(frame.init());
+    ASSERT_TRUE(capture.init());
+    EXPECT_EQ(byteBufferPool(walk.get()), MemoryPool::Psram);
+    EXPECT_EQ(byteBufferPool(frame.get()), MemoryPool::Psram);
+    EXPECT_EQ(byteBufferPool(capture.get()), MemoryPool::Psram);
+    EXPECT_EQ(fakeheap::internal.free, before);
+    fakeheap::external.fail = 1;
+    CopyWorkspace<std::array<char, 192>> evidence;
+    EXPECT_FALSE(evidence.init());
+    EXPECT_EQ(fakeheap::internal.free, before);
+    EXPECT_EQ(fakeheap::live.size(), 3u);
+  }
+  EXPECT_TRUE(fakeheap::live.empty());
+  EXPECT_EQ(fakeheap::internal.free, before);
+}

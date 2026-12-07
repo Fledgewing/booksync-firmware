@@ -272,7 +272,10 @@ bool LiveSync::drain(bool inspection) {
     size_t count = 0;
     uint64_t after = 0;
   };
-  auto walk = makeUniqueNoThrow<Walk>();
+  // Cold CPU-only native metadata must not compete with Tailnet packet RAM on
+  // S3. C3 retains the same fallible internal owner and allocation lifetime.
+  CopyWorkspace<Walk> walk;
+  walk.init();
   if (!walk || journal_->limits().entries > walk->blocked.size()) {
     LOG_ERR("BSS", "Bounded queue walk unavailable");
     return false;
@@ -378,7 +381,8 @@ bool LiveSync::inspect() {
     std::array<char, 1064> proof{};
     explicit Scan(LiveSync* owner) : probe(workerPermitted, owner) {}
   };
-  auto scan = makeUniqueNoThrow<Scan>(this);
+  CopyWorkspace<Scan> scan;
+  scan.init(this);
   if (!scan || !scan->source.start()) return false;
   auto source = scan->source.source();
   bool complete = false;
@@ -434,7 +438,8 @@ bool LiveSync::inspectSource(const char* path, uint16_t format, const storage::S
     reader::OpenCapture opened;
     reader::Sample sample;
   };
-  auto inspection = makeUniqueNoThrow<Inspection>();
+  CopyWorkspace<Inspection> inspection;
+  inspection.init();
   if (!inspection) {
     LOG_ERR("BSS", "Cold source capture workspace unavailable");
     return false;
@@ -490,7 +495,8 @@ bool LiveSync::inspectSource(const char* path, uint16_t format, const storage::S
   std::memcpy(inspection->payload.data(), inspection->entry.payload.data(), size);
   if (!drain(true)) return false;
   if (journal_->pending()) return true;  // Exact attempt/capture remains available for later reconciliation.
-  auto prepared = makeUniqueNoThrow<reader::PreparedCapture>(scope_.scopeTokens(), path);
+  CopyWorkspace<reader::PreparedCapture> prepared;
+  prepared.init(scope_.scopeTokens(), path);
   return prepared && prepared->save({inspection->payload.data(), size});
 }
 SyncWorkResult LiveSync::run() {

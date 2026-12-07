@@ -103,16 +103,19 @@ struct LiveSync::NativeFrame {
   };
 };
 bool LiveSync::freeze(const storage::JournalEntry& entry) {
-  auto frame = makeUniqueNoThrow<NativeFrame>(*this);
+  CopyWorkspace<NativeFrame> frame;
+  frame.init(*this);
   if (!frame || !frame->prepare(entry)) return false;
   {
-    auto state = makeUniqueNoThrow<NativeFrame::StateOwner>(*frame);
+    CopyWorkspace<NativeFrame::StateOwner> state;
+    state.init(*frame);
     if (!state || !state->ready() || !state->evidence.freeze(entry)) {
       LOG_ERR("BSS", "Native state capture deferred");
       return false;
     }
   }
-  auto progress = makeUniqueNoThrow<NativeFrame::ProgressOwner>(*frame);
+  CopyWorkspace<NativeFrame::ProgressOwner> progress;
+  progress.init(*frame);
   // Inspection never manufactures an outgoing position. F19 owns explicit
   // delivery/override intents; the real GET result is retained in PositionStore.
   if (!progress || !progress->ready() || !progress->evidence.freeze(entry, {}, false)) {
@@ -166,7 +169,8 @@ PhaseOutcome LiveSync::dispatch(const SyncWriterToken& token, const PhaseRequest
                   : PhaseOutcome::Unavailable;
   }
   if (request.phase == storage::LifecyclePhase::Match || request.phase == storage::LifecyclePhase::Stats) {
-    auto evidence = makeUniqueNoThrow<NativeEvidence>(account_, scope_.scopeTokens(), pages_);
+    CopyWorkspace<NativeEvidence> evidence;
+    evidence.init(account_, scope_.scopeTokens(), pages_);
     if (evidence) {
       if (request.phase == storage::LifecyclePhase::Match) {
         LifecycleMatch handler(account_, *evidence, wire, output_->data(), storage::LifecycleJournal::MaxCheckpoint);
@@ -181,10 +185,12 @@ PhaseOutcome LiveSync::dispatch(const SyncWriterToken& token, const PhaseRequest
       }
     }
   } else {
-    auto frame = makeUniqueNoThrow<NativeFrame>(*this);
+    CopyWorkspace<NativeFrame> frame;
+    frame.init(*this);
     if (frame && frame->prepare(request.entry)) {
       if (request.phase == storage::LifecyclePhase::Annotations) {
-        auto annotations = makeUniqueNoThrow<NativeFrame::AnnotationOwner>(*frame, request.entry);
+        CopyWorkspace<NativeFrame::AnnotationOwner> annotations;
+        annotations.init(*frame, request.entry);
         if (annotations && annotations->ready() &&
             delivery_->claims(frame->open.binding.source, &annotations->native,
                               [](void* native, std::string_view claim) {
@@ -194,7 +200,8 @@ PhaseOutcome LiveSync::dispatch(const SyncWriterToken& token, const PhaseRequest
           outcome = handler.run(token, request);
         }
       } else if (request.phase == storage::LifecyclePhase::State) {
-        auto state = makeUniqueNoThrow<NativeFrame::StateOwner>(*frame);
+        CopyWorkspace<NativeFrame::StateOwner> state;
+        state.init(*frame);
         if (state && state->ready()) {
           MemoState transport(
               wire, memo_, frame->open.binding.source,
@@ -207,7 +214,8 @@ PhaseOutcome LiveSync::dispatch(const SyncWriterToken& token, const PhaseRequest
             outcome = PhaseOutcome::Unavailable;
         }
       } else if (request.phase == storage::LifecyclePhase::Progress) {
-        auto progress = makeUniqueNoThrow<NativeFrame::ProgressOwner>(*frame);
+        CopyWorkspace<NativeFrame::ProgressOwner> progress;
+        progress.init(*frame);
         if (progress && progress->ready()) {
           MemoProgress transport(
               wire, memo_, frame->open.binding.source,
