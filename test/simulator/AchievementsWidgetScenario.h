@@ -170,7 +170,7 @@ inline bool tick() {
   if (fixture.page.textOnly || ++scene == 14) {
     LOG_INF("BSAW", "BookSync Achievements PASS: scenes=%u paint-io=0", fixture.page.textOnly ? 1 : 14);
     std::fflush(nullptr);
-    widgetActionReference(output, "total.reference", "/ 12", BookSyncPresentation::Type::Body, 242, true);
+    widgetActionReference(output, "total.reference", "/ 12", BookSyncPresentation::Type::Body, 242, true, false, BOOKSYNC_BODY_FONT_ID);
     std::_Exit(0);
   }
   frame = 0;

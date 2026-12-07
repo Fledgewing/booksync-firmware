@@ -150,7 +150,7 @@ inline bool tick() {
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
     if (!fixture.page.textOnly && (scene == 0 || scene == 7))
-      widgetActionReference(output, "quote.reference", "“The", BookSyncPresentation::Type::Serif, 181);
+      widgetActionReference(output, "quote.reference", "“The", BookSyncPresentation::Type::Value, 256);
     if (!fixture.page.textOnly && scene >= 1 && scene <= 6) {
       static constexpr const char* messages[] = {"", "No saved highlights.", "Not saved yet",
           "Source off or widget hidden.", "Unavailable from this source / device.",
