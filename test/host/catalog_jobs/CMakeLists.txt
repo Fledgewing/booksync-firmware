@@ -22,6 +22,8 @@ add_test(NAME BookSyncRefreshSdModel COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/refresh_sd_model.py)
 add_test(NAME BookSyncRefreshReservation COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/refresh_reservation_test.py)
+add_test(NAME BookSyncEmulatorRefreshStartup COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/emu_refresh_start_test.py)
 add_test(NAME BookSyncRefreshAdmissionPause COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/refresh_admission_pause_test.py)
 target_sources(CatalogJobsTest PRIVATE RefreshLifecycleTest.cpp)
