@@ -334,3 +334,16 @@ actual controller destruction/recreation, nested source history and stale-owner
 rejection. Copied-state heap and visual verification remain pending. Hardware:
 Library → paged/filtered local or remote list → Book detail → Back → Back,
 expect the same location/focus and no stale-account rows or allocation errors.
+
+## Cold foreground buffers
+
+Named heap checkpoints show the X3 local-list low watermark occurs at Library
+entry (16,316 B), before detail. LocalState retained a 5,504 B native history
+record buffer even with no history. NativeHistory now checks the recovered
+stream's pending state at start and admits one fallible buffer only for a
+nonempty walk, reuses it across records, and releases it at end/error. The last
+borrowed path is cleared before retirement; card bytes are unchanged. Five
+archive cases and 65 real facade/index cases pass, including denied admission,
+empty streams without allocation, exact retry and multi-generation deduplication.
+Emulator verification is pending. Hardware: browse an empty-history card, then
+a card with reading history; positions must remain unchanged after reboot.

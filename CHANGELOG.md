@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Empty native history no longer retains a 5.5 KiB decoding buffer; nonempty history admits one buffer for its read-only walk and releases it at the end.
+
 - Emulator gates record numeric heap watermarks at screen transitions and stop live refreshes beyond the 30-minute ceiling.
 
 - Library releases its cached presentation beneath Book detail and restores the same navigation on return, reducing the foreground peak on X3.
