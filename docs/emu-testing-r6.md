@@ -1,12 +1,29 @@
 # 0.12 r6 emulator fix round
 
-The current frozen firmware source is `82f8567cf`; both profiles have built
+The current frozen firmware source is `f536dbea4`; both profiles have built
 successfully. Fresh complete gates and the guarded large-catalog tour are
 running. The Pro gate is queued behind another live signed-key lease and has
 not yet qualified. The current candidate includes bounded lookup brackets,
 foreground borrowed-window buffering and typed normal-match absence. Historical
 passes below apply only to their named immutable binaries. No final artifacts
 are promoted until the current exact binaries pass.
+
+## Active exact candidate
+
+Both immutable profile builds are at `f536dbea4`:
+
+| Profile | Firmware SHA-256 | Qualification |
+| --- | --- | --- |
+| default / X3 | `4c57ef5ef028da51651a058e311445e69647e90bdb655398d9b310108b0fe223` | Full copied-state gate running |
+| x4-pro | `de5fea4a2798fcfe79f6cf0d0fc538b206fabccca149ac43b34d41f3c15279de` | Required signed-state gate waiting for shared identity lease |
+
+The older `82f8567cf` X3 invocation completed upgrade and separate full refresh
+in **786.965 / 787.127 guest seconds**, with minimum/largest
+**33,084/19,628 B** and **33,048/19,628 B** respectively. It was deliberately
+interrupted only after both refresh cases completed, because the final candidate
+also fixes expected foreground-query cancellation logging. Its case results
+remain valid measurements, but its interrupted `all` command does not qualify a
+binary. `superseded.json` records that distinction in its capture directory.
 
 Final artifacts are not promoted yet. The frozen `137d2b35b` default binary now
 passes the complete synthetic X3 invocation (exit 0), including both 10,020-book
@@ -1633,3 +1650,16 @@ error. A rebuilt complete gate and loaded-tour replay remain required.
 Hardware: open Library, enter Catalog/All books while shelves are loading, then
 return/change a filter during the scan; the old result must retire cleanly and
 the new selection must publish. An actual storage fault must still fail visibly.
+
+
+## Current populated-screen regression replay
+
+The `f536dbea4` replay at
+`~/booksync-review/captures/emu012/20261207-055628-80328/x4pro/loaded-tour/`
+passes with `loadedScreensVerified=true`, no error reasons and
+**70,364/31,732 B** internal minimum/largest. All four synthetic captures were
+visually inspected and hashed in `visual-review.json`. The populated All books
+rows and remote Book detail fit without overlap, clipped layout, raw paths or
+debug placeholders. Offline metadata labels and missing-cover fallbacks are
+truthful saved-state UI. The former cancellation-error attempt remains failed.
+This supplemental tour alone does not qualify the required signed-state gate.
