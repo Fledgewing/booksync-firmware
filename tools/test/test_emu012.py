@@ -411,6 +411,19 @@ class AdapterTests(unittest.TestCase):
             owner.identity_stopping = True
             m.check_identity(owner)
 
+    def test_late_external_identity_invalidates_signed_session_with_numeric_receipt(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        owner = SimpleNamespace(args=SimpleNamespace(signed_identity=True, state=Path("synthetic")),
+                                identity_conflicts=[])
+        with patch.object(m.host_diag, "external_signed_copies", return_value=[{"pid": 456, "sameSignedIdentity": True}]):
+            with self.assertRaises(m.r.LoopFailure):
+                m.check_identity(owner)
+            self.assertEqual(owner.identity_conflicts[0]["peers"], [{"pid": 456, "sameSignedIdentity": True}])
+            owner.identity_stopping = True
+            m.check_identity(owner)
+
     def test_missing_binary_fails_before_scenario_setup(self):
         from types import SimpleNamespace
 

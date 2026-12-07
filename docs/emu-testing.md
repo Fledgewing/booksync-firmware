@@ -264,3 +264,9 @@ transition and retains a numeric `heapTimeline` (fixed step names, guest times,
 minimum bytes and largest block only). Refresh monitoring stops an unfinished
 job after 1,800 guest seconds even if it continues making progress; successful
 Pro jobs still have the stricter 900-second qualification target.
+
+The adapter also compares the WireGuard private key of live copied states in
+memory before using the signed snapshot. A matching external process makes it
+wait without signalling that process. A match appearing during a signed scenario
+invalidates that attempt and queues a fresh copy. Receipts contain only process
+IDs and match booleans; keys, state contents and process arguments are not saved.

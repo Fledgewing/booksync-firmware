@@ -4,10 +4,82 @@ import json
 import os
 import re
 import select
+import shlex
+import struct
 import subprocess
 import tempfile
 import time
 from pathlib import Path
+
+
+# Identity bytes remain in this process only: callers retain PID/bool receipts,
+# never keys, origin fields, paths from process arguments, or NVS contents.
+def _wireguard_key(path):
+    data=path.read_bytes()
+    nvs=None
+    for at in range(0x8000,0x8c00,32):
+        e=data[at:at+32]
+        if len(e)<32 or e[:2]!=b'\xaaP':continue
+        if e[2:4]==b'\x01\x02':
+            off,size=struct.unpack_from('<II',e,4);nvs=data[off:off+size];break
+    if nvs is None:return None
+    entries=[]; namespaces=set()
+    for off in range(0,len(nvs),4096):
+        page=nvs[off:off+4096]
+        if len(page)!=4096 or struct.unpack_from('<I',page)[0] not in (0xfffffffe,0xfffffffc):continue
+        seq=struct.unpack_from('<I',page,4)[0]
+        for i in range(126):
+            if (page[32+i//4]>>((i%4)*2))&3!=2:continue
+            e=page[64+32*i:96+32*i]
+            name=e[8:24].split(b'\0')[0]
+            if e[0]==0 and e[1]==1 and name==b'microlink':namespaces.add(e[24])
+            if name==b'wg_private' and e[1] in (0x41,0x42) and e[2]>=2 and struct.unpack_from('<H',e,24)[0]==32:
+                value=page[96+32*i:128+32*i]
+                if len(value)==32 and value not in (b'\0'*32,b'\xff'*32):entries.append((seq,i,e[0],value))
+    valid=sorted((s,i,value) for s,i,ns,value in entries if ns in namespaces)
+    return valid[-1][2] if valid else None
+
+def external_signed_copies(base, own_state=None):
+    base = Path(base).resolve()
+    try:
+        reference = _wireguard_key(base / "emu/snapshots/x4pro/signed-in/flash.bin")
+        processes = subprocess.check_output(["ps", "-axo", "pid=,args="], text=True)
+    except (OSError, ValueError, struct.error, subprocess.SubprocessError):
+        return []
+    if reference is None:
+        return []
+    conflicts = []
+    for line in processes.splitlines():
+        fields = line.strip().split(None, 1)
+        if len(fields) != 2:
+            continue
+        try:
+            args = shlex.split(fields[1])
+            if "--state" not in args:
+                continue
+            state = Path(args[args.index("--state") + 1]).resolve()
+            if not state.is_relative_to(base / "emu-runs") or (own_state is not None and state == Path(own_state).resolve()):
+                continue
+            for image in (state / "x4pro/flash.bin", state / "flash.bin"):
+                if image.is_file():
+                    peer = _wireguard_key(image)
+                    if peer is not None and reference == peer:
+                        conflicts.append({"pid": int(fields[0]), "sameSignedIdentity": True})
+                    break
+        except (OSError, ValueError, IndexError, struct.error):
+            continue
+    return conflicts
+
+
+def wait_signed_identity(base):
+    announced = False
+    while external_signed_copies(base):
+        if not announced:
+            print("[EMU-IDENTITY] waiting for another live copy of the signed node", flush=True)
+            announced = True
+        time.sleep(2)
+    if announced:
+        print("[EMU-IDENTITY] other signed copy released", flush=True)
 
 
 def observe_exit(process, output, stop_request):

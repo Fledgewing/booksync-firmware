@@ -368,6 +368,7 @@ class Session(r.Session):
 
     def start(self):
         self.identity_stopping = False
+        self.identity_conflicts = []
         self.identity_started = time.monotonic()
         tracing = getattr(self.args, "trace", False)
         if tracing:
@@ -422,6 +423,12 @@ original_command = Session.command
 
 
 def check_identity(session):
+    if getattr(getattr(session, "args", None), "signed_identity", False) and not getattr(session, "identity_stopping", False):
+        conflicts = host_diag.external_signed_copies(BASE, session.args.state)
+        if conflicts:
+            session.identity_conflicts.append({"kind": "external-signed-copy", "peers": conflicts,
+                                               "observedHostMonotonic": time.monotonic()})
+            raise r.LoopFailure("shared-identity-interference")
     started = getattr(session, "identity_started", None)
     if (
         SUPERVISOR is not None
@@ -444,7 +451,7 @@ def audited_command(self, verb, *steps):
             step=steps[-1].split(":", 1)[0] if steps else verb,
             launcherExitCode=(self.process.poll() if self.process else None),
         )
-        if not (SUPERVISOR and SUPERVISOR.records_since(self.identity_started)):
+        if not (SUPERVISOR and SUPERVISOR.records_since(self.identity_started)) and not getattr(self, "identity_conflicts", []):
             (self.directory / "probe-request").touch()
             deadline = time.monotonic() + 25
             while (
@@ -624,7 +631,7 @@ def drive(args, binary, scenario, steps, monitor=False):
         result["elapsedHostSeconds"] = round(time.monotonic() - started, 3)
         result["identityInterruptions"] = (
             SUPERVISOR.records_since(started) if SUPERVISOR is not None else []
-        )
+        ) + getattr(session, "identity_conflicts", [])
         if result["identityInterruptions"]:
             result["reasons"].append("shared-identity-interference")
         result["adapterError"] = error
@@ -1383,6 +1390,7 @@ def run_all(ns, output, states):
                 fcntl.flock(identity_lease.fileno(), fcntl.LOCK_EX)
                 if SUPERVISOR is not None:
                     SUPERVISOR.wait_available()
+                host_diag.wait_signed_identity(BASE)
             capture = scenario == "screens" or scenario.startswith("settings-")
             if scenario in ("upgrade", "full-refresh"):
                 if device == "x4pro":
@@ -1402,6 +1410,7 @@ def run_all(ns, output, states):
                 fresh(state, device)
             args = arguments(state, device, output, binary, capture, ns.timeout)
             args.trace = ns.trace
+            args.signed_identity = scenario in ("upgrade", "full-refresh") and (device == "x4pro" or ns.x3_baseline == "transferred")
             args.fixture_ports = ports
             if scenario in ("screens", "settings-wifi", "settings-failed-sign-in"):
                 proxy = (start_test_proxy(scenario == "settings-failed-sign-in", ports) if ports
@@ -1771,12 +1780,14 @@ def main():
         return code if unchanged else 1
     binary = ns.binary.resolve()
     if ns.scenario == "signed-probe":
+        host_diag.wait_signed_identity(BASE)
         clone(BASE / "emu/snapshots/x4pro/signed-in", states / ns.device)
     else:
         fresh(states, ns.device)
     args = arguments(
         states, ns.device, output, binary, ns.scenario != "signed-probe", ns.timeout
     )
+    args.signed_identity = ns.scenario == "signed-probe"
     steps = (
         ["wait:5", "heap:imported", "hmp:xp /7uw " + hex(progress_address(binary))]
         if ns.scenario == "signed-probe"

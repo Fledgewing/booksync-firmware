@@ -3,8 +3,8 @@
 No final bin is qualified yet. The speed-port candidate `99371eeff` now passes
 the full tour and all 20 settings cycles on both profiles, including actual
 synthetic HTTP 200s and 401s. Its signed-in and 10k refresh scenarios are still
-under investigation. The newer validated numeric lookup and match-journal
-absence hints require fresh builds/gates before promotion.
+under investigation. Candidate `137d2b35b` includes the validated numeric lookup and match-journal
+absence hints. Its fresh gates are pending; no binary is promoted.
 
 The real Pro 8 KiB-stack/gzip diagnostic reached metadata row 8,700, then
 received an incomplete status -1 response and settled Unreachable; minimum
@@ -14,6 +14,13 @@ stack overflow remains a separate established finding. The synthetic X3
 upgrade on `99371eeff` received a complete HTTP 500 at metadata row 1,600
 and failed without any heap-floor violation (33,484 / 20,120 B). Its separate
 full-refresh diagnostic continues. Neither failure is turned into a pass.
+
+An external live emulator was confirmed to have the same WireGuard key as the
+signed snapshot, using an in-memory comparison. The Pro transport failures above
+therefore require an exclusive-identity replay before attributing them to firmware.
+The adapter now waits for such a process and invalidates any late overlap. It never
+stops another worker and retains numeric evidence only. Original failed verdicts
+remain unchanged.
 
 Current per-phase timing, byte budgets and source-level mechanisms are recorded
 in [emu-refresh-speed.md](emu-refresh-speed.md). Historical attempts below retain

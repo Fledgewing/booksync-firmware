@@ -16,6 +16,50 @@ spec.loader.exec_module(host)
 
 
 class IsolationTests(unittest.TestCase):
+    def test_nvs_identity_is_read_only_and_missing_or_foreign_namespace_is_not_a_match(self):
+        import struct
+        def flash(key, namespace=b"microlink"):
+            data = bytearray(b"\xff" * 0xe000)
+            data[0x8000:0x8004] = b"\xaaP\x01\x02"
+            struct.pack_into("<II", data, 0x8004, 0x9000, 0x5000)
+            page = memoryview(data)[0x9000:0xa000]
+            struct.pack_into("<II", page, 0, 0xfffffffe, 1)
+            for i in range(3): page[32 + i//4] &= ~(1 << ((i%4)*2))
+            entry = bytearray(32); entry[1] = 1; entry[2] = 1
+            entry[8:24] = namespace.ljust(16, b"\0"); entry[24] = 1
+            page[64:96] = entry
+            entry = bytearray(32); entry[0] = 1; entry[1] = 0x42; entry[2] = 2
+            entry[8:24] = b"wg_private".ljust(16, b"\0")
+            struct.pack_into("<H", entry, 24, 32)
+            page[96:128] = entry; page[128:160] = key
+            return bytes(data)
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "flash.bin"
+            original = flash(bytes(range(32)))
+            path.write_bytes(original)
+            self.assertEqual(host._wireguard_key(path), bytes(range(32)))
+            self.assertEqual(path.read_bytes(), original)
+            path.write_bytes(flash(bytes(range(32)), b"unrelated"))
+            self.assertIsNone(host._wireguard_key(path))
+            path.write_bytes(b"\xff" * 0xe000)
+            self.assertIsNone(host._wireguard_key(path))
+
+    def test_external_identity_receipts_keep_only_pids_and_match_booleans(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve(); peer = base / "emu-runs/PRIVATE-peer"
+            own = base / "emu-runs/our-copy"; other = base / "emu-runs/other-key"
+            for path in (peer, own, other):
+                (path / "x4pro").mkdir(parents=True); (path / "x4pro/flash.bin").touch()
+            reference = base / "emu/snapshots/x4pro/signed-in/flash.bin"
+            def key(path): return b"different" if path == other / "x4pro/flash.bin" else b"synthetic"
+            processes = f"123 python runner --state {peer} --secret PRIVATE\n124 python runner --state {own}\n125 python runner --state {other}\n"
+            with patch.object(host, "_wireguard_key", side_effect=key), patch.object(host.subprocess, "check_output", return_value=processes):
+                result = host.external_signed_copies(base, own)
+            self.assertEqual(result, [{"pid": 123, "sameSignedIdentity": True}])
+            self.assertNotIn("PRIVATE", json.dumps(result))
+            self.assertNotIn("synthetic", json.dumps(result))
+            self.assertNotIn(str(reference), json.dumps(result))
+
     def test_control_failure_projection_drops_private_error_text(self):
         rows = [{"error": "the guest clock did not advance 5000 ms within 55 s"},
                 {"error": "the guest crashed: PRIVATE"}, {"error": "PRIVATE"}]
