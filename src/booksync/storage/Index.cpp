@@ -72,6 +72,7 @@ bool Index::validate(FsFile& f, void* context) {
 bool Index::recover() {
   if (!closeReads()) return fail("reader close before recovery");
   referenceHint_ = 0;
+  lastReference_ = UINT32_MAX;
   referenceRangeKnown_ = false;
   if (active_) return fail("recover during scan");
   ready_ = false;
@@ -213,6 +214,7 @@ void Index::cancel() {
   writingBlock_.reset();
   if (!closeReads()) LOG_ERR("BSI", "Index reader close failed");
   referenceHint_ = 0;
+  lastReference_ = UINT32_MAX;
   referenceRangeKnown_ = false;
   if (writing_ && !writing_.close()) LOG_ERR("BSI", "Index close failed");
   active_ = false;
@@ -252,6 +254,7 @@ bool Index::commit() {
     return fail("manifest publish");
   }
   referenceHint_ = 0;
+  lastReference_ = UINT32_MAX;
   referenceRangeKnown_ = false;
   slot_ = pendingSlot_;
   compact_ = pendingCompact_;

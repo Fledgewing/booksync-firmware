@@ -171,6 +171,21 @@ TEST_F(IndexTest, MissingAndDamagedProbesCannotLeaveASequentialCursorProof) {
   EXPECT_EQ(ref.offset, 400u);
   EXPECT_GT(std::count(card.events.begin(), card.events.end(), "seek"), 0);
 }
+TEST_F(IndexTest, ReverseCensusReusesReferenceBlocksInsteadOfReadingTwicePerBook) {
+  Index compact{Paths, "/data-a", "/data-b", true};
+  compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+  ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+  for (unsigned n = 0; n < 10020; ++n) ASSERT_TRUE(compact.appendReference({n, uint64_t(n) + 1, 1, 2, 30}));
+  ASSERT_TRUE(compact.commit());
+  compact.retainReads();
+  const auto before = card.bytesRead;
+  for (unsigned n = 10020; n > 0; --n) {
+    IndexReference ref;
+    ASSERT_TRUE(compact.findReference(n, ref));
+    EXPECT_EQ(ref.alias, n);
+  }
+  EXPECT_LE(card.bytesRead - before, 10020u * 96u + 5u * 512u);
+}
 TEST_F(IndexTest, FingerprintsSurvivePublicationAndLegacyCompactReferencesRemainReadable) {
   Index compact{Paths, "/data-a", "/data-b", true};
   compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
