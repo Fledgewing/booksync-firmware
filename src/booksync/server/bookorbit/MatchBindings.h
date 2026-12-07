@@ -41,7 +41,7 @@ class MatchBindings final {
   storage::SourceFile::Closed admitted_;
   void* context_;
   bool (*closed_)(void*, const char*);
-  struct Details {
+  struct ExactBindingWorkspace {
     std::array<std::array<char, 128>, 3> paths{};
     std::array<char, 1025> candidate{};
     struct Workspace {
@@ -51,11 +51,11 @@ class MatchBindings final {
     } workspace;
     storage::SourcePaths sourcePaths;
     storage::SourceFile probe;
-    Details(storage::SourceFile::Closed admitted, void* context) : probe(admitted, context) {}
+    ExactBindingWorkspace(storage::SourceFile::Closed admitted, void* context) : probe(admitted, context) {}
   };
   // Created once only when exact receipt work is possible, never per row.
-  CopyWorkspace<Details> details_;
-  bool prepareDetails();
+  CopyWorkspace<ExactBindingWorkspace> details_;
+  bool prepareExactWorkspace();
   bool link(const DownloadSpec&, char*, size_t, bool first);
   bool storeReceipt(const storage::JournalEntry&, char* scratch, size_t capacity, std::string_view document);
   bool route(std::string_view book);
