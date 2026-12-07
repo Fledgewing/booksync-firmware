@@ -3554,3 +3554,19 @@ A pack above 32 MiB is compacted into the other pack while the published pack is
 kept intact. At most one bounded generation is appended past that threshold.
 BCP2–5 and BSI2–3 remain readable; an interrupted BCS1 generation completes with
 its original fixed-width writer before its next refresh migrates to BCP6.
+
+### Delta catalog watermark (BCP7 / BSI4 / BSD4 / BCS2)
+
+BCP7 retains the BCP6 scope and pack-selection header. Its catalog trailer adds
+an eight-byte little-endian server UTC millisecond watermark before the known
+flags and checksum (44 bytes total). Rows, derived memberships, tombstones by
+omission, counts and watermark share the BSI4 commit pointer. BCP2–6 remain
+readable; an absent watermark requires a complete baseline before a delta.
+BCS2 checkpoints use bytes 1344–1351 for the full enumeration's start watermark;
+old zero-filled checkpoints remain valid and cannot invent a delta boundary.
+A resumed old-generation trailer retains its original format.
+
+Delta reference rewrites keep the existing pack append-only even above 32 MiB;
+manual Full refresh retains the existing pack compaction path. No old payload
+is reclaimed or overwritten while named by the published generation. Interruption
+before pointer publication leaves the previous watermark and record set selected.

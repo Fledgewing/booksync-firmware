@@ -23,7 +23,10 @@ class ProjectionStore {
   bool recover();
   bool matches(DeliveryTicket ticket) const;
   bool accepts(ScopeView scope) const;
-  bool begin();
+  bool begin(bool preservePayload = false);
+  bool stageRow(const CatalogRow&, const IndexRecord&, IndexReference&);
+  bool appendReference(const IndexReference&);
+  bool inventoryMatches(const IndexReference&, const CatalogRow&);
   bool beginResume(CatalogCheckpoint&, CatalogRow& scratch);
   bool checkpoint(const CatalogCheckpoint&);
   bool retireStage();
@@ -64,7 +67,7 @@ class ProjectionStore {
   bool closeReads();
   FsFile& packFile(uint8_t slot, FsFile& local);
   bool finishRead(FsFile&, bool valid);
-  bool compact_ = false, writingCompact_ = false, compacting_ = false;
+  bool compact_ = false, writingCompact_ = false, compacting_ = false, writingWatermark_ = true;
   uint8_t packSlot_ = 0;
   uint64_t packEnd_ = 0;
   static constexpr uint64_t PackBit = uint64_t(1) << 63;

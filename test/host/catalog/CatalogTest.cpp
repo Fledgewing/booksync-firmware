@@ -565,3 +565,71 @@ TEST(Catalog, LongAuthorDisplayNamesKeepUtf8BoundariesAndMarkTruncation) {
   EXPECT_EQ(std::string(row.authors[0].data()), expected + " …");
   EXPECT_EQ(catalog.next(row), CatalogStep::End);
 }
+
+#include "booksync/server/bookorbit/CatalogClock.h"
+TEST(CatalogClock, StrictUtcMillisecondsAndLeapDays) {
+  uint64_t t = 0;
+  EXPECT_TRUE(server::catalogClock("1970-01-01T00:00:00Z", t));
+  EXPECT_EQ(t, 0u);
+  EXPECT_TRUE(server::catalogClock("2024-02-29T00:00:00.123Z", t));
+  EXPECT_EQ(t, 1709164800123ull);
+  for (const auto value : {"2023-02-29T00:00:00Z", "2024-13-01T00:00:00Z", "2024-01-01T24:00:00Z",
+                           "2024-01-01T00:00:00+00:00", "", "2024-01-01T00:00:00.12Z"})
+    EXPECT_FALSE(server::catalogClock(value, t));
+}
+TEST(Catalog, RecentWalkKeepsTiesAcrossPagesAndStopsOnlyAfterValidatedOverlapPage) {
+  struct Pages : Reply {
+    unsigned opens = 0;
+    int open(std::string_view path) override {
+      ++opens;
+      body = "{\"items\":[";
+      for (unsigned n = 0; n < 100; ++n) {
+        if (n) body += ",";
+        const unsigned id = (opens - 1) * 100 + n + 1;
+        body +=
+            "{\"id\":" + std::to_string(id) + ",\"title\":\"Book\",\"updatedAt\":\"" +
+            (opens == 1 || n < 50 ? std::string("2026-12-06T12:02:00.000Z") : std::string("2026-12-06T12:00:00.000Z")) +
+            "\"}";
+      }
+      body += "],\"total\":1000,\"size\":100,\"hasNext\":true}";
+      return Reply::open(path);
+    }
+  } reply;
+  server::Catalog catalog(reply);
+  uint64_t since = 0;
+  ASSERT_TRUE(server::catalogClock("2026-12-06T12:01:00.000Z", since));
+  ASSERT_TRUE(catalog.start({{}, "original", server::CatalogFeed::Recent, since, {}}));
+  static CatalogRow row;
+  unsigned count = 0;
+  while (catalog.next(row) == CatalogStep::Record) ++count;
+  EXPECT_EQ(catalog.error(), CatalogError::None);
+  EXPECT_EQ(count, 200u);
+  EXPECT_EQ(reply.opens, 2u);
+  EXPECT_NE(reply.request.find("sort=recently_updated&order=desc"), std::string::npos);
+}
+TEST(Catalog, UnknownAndNonmonotoneRecentClocksCannotAdvance) {
+  for (
+      const auto body :
+      {std::string(R"({"items":[{"id":1,"title":"Book"}],"total":1})"),
+       std::string(
+           R"({"items":[{"id":1,"updatedAt":"2026-12-06T12:00:00Z"},{"id":2,"updatedAt":"2026-12-06T12:01:00Z"}],"total":2})")}) {
+    Reply reply;
+    reply.body = body;
+    server::Catalog catalog(reply);
+    ASSERT_TRUE(catalog.start({{}, "original", server::CatalogFeed::Recent}));
+    static CatalogRow row;
+    while (catalog.next(row) == CatalogStep::Record) {
+    }
+    EXPECT_EQ(catalog.error(), CatalogError::Invalid);
+  }
+}
+TEST(Catalog, ServerClockIsReadWithoutExposingAccountFields) {
+  Reply reply;
+  reply.body = R"({"generatedAt":"2026-12-06T12:01:00.001Z","username":"synthetic","unknown":{"items":[]}})";
+  server::Catalog catalog(reply);
+  uint64_t actual = 0, expected = 0;
+  ASSERT_TRUE(server::catalogClock("2026-12-06T12:01:00.001Z", expected));
+  ASSERT_TRUE(catalog.readClock(actual));
+  EXPECT_EQ(actual, expected);
+  EXPECT_EQ(reply.request, "/koreader/plugin/catalog/dashboard");
+}

@@ -1,4 +1,5 @@
-add_executable(CatalogJobsTest CatalogJobsTest.cpp
+add_executable(CatalogJobsTest CatalogJobsTest.cpp DeltaRefreshTest.cpp
+  ${REPO_ROOT}/src/booksync/server/bookorbit/DeltaRefresh.cpp
   ${REPO_ROOT}/src/booksync/services/CatalogJobs.cpp
   ${REPO_ROOT}/src/booksync/services/CatalogSource.cpp
   ${REPO_ROOT}/src/booksync/services/Delivery.cpp
@@ -40,3 +41,6 @@ add_test(NAME BookSyncRefreshCompactBudget COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/refresh_round4_benchmark.py --budget)
 
 target_compile_definitions(CatalogJobsTest PRIVATE REFRESH_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+
+add_test(NAME BookSyncDeltaFixtureTransport COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/fixture_transport_test.py)
