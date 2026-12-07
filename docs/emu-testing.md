@@ -322,3 +322,17 @@ keys and the emulator-only origin, and only into a fresh target under `emu-runs`
 A missing marker therefore fails closed rather than permitting a screenshot.
 The informational match absence event retains only `[MATCH] deferred reason=1`;
 error-prefixed or extended messages cannot be converted into that marker.
+
+
+### Shared-key waiting
+
+The .12 adapter preserves the runner's identity/NVS derivation and key namespace.
+During lease entry only, it temporarily substitutes the runner module's `fcntl`
+binding so a busy shared-key file waits in `flock`, rather than retrying every two
+seconds. Mutable state-copy locks remain nonblocking errors. The stdlib module
+and runner checkout are unchanged, and the binding is restored before a guest
+starts, including after interruption. Opaque older runners keep the safe retry
+fallback. Upstream should expose `identity_lock(..., wait=True)` so this narrow
+adapter hook can be removed. A wait does not promise OS-level FIFO scheduling.
+No active guest is stopped or rekeyed. Three cross-process/cleanup regressions
+plus the existing adapter/isolation suite pass (63 cases total).

@@ -111,6 +111,52 @@ def wait_signed_identity(base):
         print("[EMU-IDENTITY] other signed copy released", flush=True)
 
 
+class _QueuedKeyFlock:
+    """Wait on upstream key locks without duplicating identity/NVS derivation."""
+
+    def __init__(self, original, base):
+        self.original = original
+        self.directory = (Path(base) / "emu/private/identity-locks").resolve()
+        self.waited = False
+
+    def __getattr__(self, name):
+        return getattr(self.original, name)
+
+    def flock(self, descriptor, flags):
+        try:
+            return self.original.flock(descriptor, flags)
+        except BlockingIOError:
+            name = getattr(descriptor, "name", None)
+            if not isinstance(name, (str, os.PathLike)):
+                raise
+            # A busy state copy remains an error. Only the runner's shared key
+            # files become blocking; names and identity material are never logged.
+            if not (flags & self.LOCK_EX and flags & self.LOCK_NB):
+                raise
+            if Path(name).resolve().parent != self.directory:
+                raise
+            if not self.waited:
+                print("[EMU-IDENTITY] waiting for shared runner identity lease", flush=True)
+            self.waited = True
+            return self.original.flock(descriptor, flags & ~self.LOCK_NB)
+
+
+@contextlib.contextmanager
+def _queued_key_locks(runner, base):
+    original = getattr(runner, "fcntl", None)
+    if original is None or not callable(getattr(original, "flock", None)):
+        yield None  # Older/opaque runners retain the existing safe retry path.
+        return
+    proxy = _QueuedKeyFlock(original, base)
+    # Adapter-local module binding, not a stdlib/global monkeypatch or runner
+    # checkout edit. Restore before any guest starts, including on interruption.
+    runner.fcntl = proxy
+    try:
+        yield proxy
+    finally:
+        runner.fcntl = original
+
+
 def acquire_identity(runner, args, base):
     """Use the runner's shared key lease; keep the old lock only as fallback."""
     stack = contextlib.ExitStack()
@@ -127,7 +173,8 @@ def acquire_identity(runner, args, base):
         announced = False
         while True:
             try:
-                stack.enter_context(shared(args))
+                with _queued_key_locks(runner, base) as waiter:
+                    stack.enter_context(shared(args))
             except runner.LoopFailure as error:
                 if str(error) != "emulator identity is already in use":
                     raise
@@ -136,7 +183,7 @@ def acquire_identity(runner, args, base):
                     announced = True
                 time.sleep(2)
             else:
-                if announced:
+                if announced or (waiter is not None and waiter.waited):
                     print("[EMU-IDENTITY] shared runner identity lease acquired", flush=True)
                 return stack
     except BaseException:

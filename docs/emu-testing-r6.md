@@ -1757,3 +1757,29 @@ The complete 12-phase after ledger is in `full-refresh/complete-phase-ledger.jso
 
 
 The current Pro synthetic loaded tour also exits **0** on the exact `186d1d204ad62a6d2748c79dfcec260e22a499ea7ac198f7c4e84839ee6b09ae` candidate. Its four selected captures were visually inspected and hashed, without layout faults. It takes **601.141 guest / 2,262.914 host seconds**, at **70,388/31,732 B**. Evidence: `~/booksync-review/captures/emu012/20261207-070215-50974/x4pro/loaded-tour/`, including the actual `cli-exit.json` receipt. This supplemental tour cannot replace the required signed-state gate.
+
+
+## Signed-key polling-window starvation
+
+While the required Pro waiter remained queued, a different newly started gate
+obtained the original shared key. The prior adapter retried the runner's
+nonblocking lock every two seconds; releasing and retrying creates a window for
+later arrivals. The runner checkout remains untouched. During entry to its real
+identity context, a temporary module-local `fcntl` facade waits only on busy
+files in the existing shared-key directory. The runner still derives identities
+and chooses lock files; no additional identity parser or credential export is
+introduced. State-copy contention still fails immediately. The facade is
+restored before guest startup and on interruption; the stdlib binding is never
+changed. This removes the polling window, without claiming OS-level FIFO order.
+
+All 63 adapter/isolation cases pass, including a real second process holding the
+key, a waiter that may not poll, ownership until explicit close, busy-state
+rejection and interrupted-acquisition cleanup. The first new harness revision
+also mocked subprocess cleanup's sleep; its mock was narrowed to the adapter
+binding and the suite rerun successfully. Ruff passes. Only our still-queued
+Pro invocation was interrupted to replay this test-only fix; no other guest was
+stopped. Firmware source and immutable binary hashes remain `713d0e483`; the
+already-passing synthetic X3 branch does not acquire a signed key. A fresh Pro
+invocation must prove the required real-server scenarios; no final artifacts
+are promoted before that complete exit 0. Upstream needs a public blocking
+identity-lock option to replace this narrow adapter.

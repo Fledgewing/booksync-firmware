@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Signed emulator gates wait on the existing shared key lease without polling windows that let later gates repeatedly overtake them.
+
 - Constrained Home screens release storage for widgets excluded by their existing profile, preserving contiguous heap after refresh without changing enabled widgets.
 
 - Switching Library pages or cancelling a pending query clears its old result without reporting a storage failure; genuine query failures remain errors.
