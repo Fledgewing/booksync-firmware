@@ -137,8 +137,9 @@ Android and 0.11 behavior are unchanged. No server code, new endpoints, componen
 
 ## Radio and transport ownership
 
-C3 reserves its catalog owners after radio startup, before any BookOrbit request,
-with explicit free-heap and largest-block headroom checks. It does not reserve a
+C3 reads the existing acquisition clock after radio startup, then reserves its
+catalog owners before enumeration, with explicit free-heap and largest-block
+headroom checks. It does not reserve a
 32 KiB TLS arena while its framebuffer is live at boot; an admitted TLS worker
 reserves that arena after display parking and before connection. S3 keeps its
 PSRAM reservations. These lifetime changes address failed X3 heap-floor and
@@ -158,3 +159,13 @@ reuse a reference without seeking through the payload pack to compare an
 unbound index prefix. Canonical native bindings retain the exact index-payload
 comparison. This targets the redundant per-row seeks observed in a quiet
 10k census without adding an authority, sweep or server endpoint.
+
+C3 catalog paging returns the idle 5,504-byte lifecycle scratch and uses one
+metadata-sized merge buffer only when the complete registry census proves no
+local bindings. Exact binding workspaces are allocated once on the first real
+receipt operation; empty catalogs retain only the small routing hint. The
+manifest cursor reuses its token buffer after sending a request, retaining a
+64-bit repeat fingerprint (a collision conservatively rejects the page).
+Socket-control and SHA first-use locks initialize before lending the display;
+the existing acquisition-clock GET precedes the large C3 catalog allocation.
+These changes preserve normal TCP teardown and the heap floors.

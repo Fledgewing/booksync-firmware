@@ -201,6 +201,12 @@ bool LiveSync::select() {
   if (journal_->recover() != storage::JournalResult::Ok || pages_.recover() != storage::JournalResult::Ok) return false;
   return true;
 }
+bool LiveSync::catalogClock(uint64_t& out) {
+  if (!clockPrepared_) return adapter_.readCatalogClock(out);
+  clockPrepared_ = false;
+  out = preparedClock_;
+  return clockValid_;
+}
 bool LiveSync::nativeWorkspace() {
   if (!statusScratch_) statusScratch_.init();
   if (!output_) output_.init();
@@ -239,16 +245,39 @@ bool LiveSync::catalog() {
   frame->store.retainReads();
   frame->inventory.retainReads();
   if (!hints) return false;
+  // An exact empty registry needs no full lifecycle decoder during paging.
+  // Return that owner before HTTP allocations, retaining only metadata merge
+  // scratch. Restore it before any native/copy phase can consume the journal.
+  const bool unbound = bindings_->registryKnownEmpty();
+  if (unbound) {
+    journalScratch_.reset();
+    if (!catalogScratch_.init()) {
+      memoryFailed_ = true;
+      LOG_ERR("BSC", "Catalog metadata scratch unavailable");
+      return false;
+    }
+  }
+  const bool result = acquireCatalog(rebind);
+  catalogScratch_.reset();
+  if (unbound && !journalScratch_.init()) {
+    memoryFailed_ = true;
+    LOG_ERR("BSC", "Native journal scratch unavailable after catalog");
+    return false;
+  }
+  return result;
+}
+bool LiveSync::acquireCatalog(bool rebind) {
+  auto* frame = catalogFrame_.get();
   if (!request_.startOver) {
     struct Port final : DeltaPort {
       LiveSync& owner;
       explicit Port(LiveSync& o) : owner(o) {}
       bool permitted() override { return workerPermitted(&owner); }
-      bool clock(uint64_t& out) override { return owner.adapter_.readCatalogClock(out); }
+      bool clock(uint64_t& out) override { return owner.catalogClock(out); }
       uint32_t milliseconds() const override { return owner.request_.millis ? owner.request_.millis() : 0; }
       bool start(CatalogRequest request) override { return owner.adapter_.startCatalogFeed(request); }
       bool bind(const CatalogRow& row, storage::IndexRecord& record) override {
-        return owner.bindings_->bind(row, record, owner.journalScratch_->data(), SyncOwner::ScratchBytes);
+        return owner.bindings_->bind(row, record, owner.catalogBytes(), owner.catalogCapacity());
       }
       void progress(unsigned phase, uint32_t done, uint32_t total) override {
         if (owner.request_.progress)
@@ -264,7 +293,7 @@ bool LiveSync::catalog() {
     ledger_.phase(frame->pass ? 5 : 1);
     frame->useDelta();
     DeltaRefresh delta(frame->store, frame->inventory, *source, port, frame->delta, frame->row, frame->record,
-                       journalScratch_->data(), journalScratch_->size());
+                       catalogBytes(), catalogCapacity());
     const auto result = delta.run(request_.device, rebind);
     if (result != DeltaResult::BaselineNeeded) {
       if (result == DeltaResult::Complete) {
@@ -282,7 +311,7 @@ bool LiveSync::catalog() {
   // Read server time before acquisition. A completed run never skips edits
   // which occurred while it was enumerating. Missing server time keeps a full
   // baseline usable but cannot mint a delta checkpoint.
-  (void)adapter_.readCatalogClock(frame->watermark);
+  (void)catalogClock(frame->watermark);
   frame->writing = &frame->inventory;
   frame->request = &request_;
   frame->metadata = false;
@@ -335,8 +364,8 @@ bool LiveSync::catalog() {
     frame->record = {};
     frame->record.title = frame->row.title;
     frame->record.titleTruncated = frame->row.titleTruncated;
-    if (!frame->files(journalScratch_->data(), journalScratch_->size()) ||
-        !bindings->bind(frame->row, frame->record, journalScratch_->data(), SyncOwner::ScratchBytes) ||
+    if (!frame->files(catalogBytes(), catalogCapacity()) ||
+        !bindings->bind(frame->row, frame->record, catalogBytes(), catalogCapacity()) ||
         !frame->store.append(frame->row, frame->record) || !source->checkpoint())
       break;
   }
@@ -691,6 +720,11 @@ SyncWorkResult LiveSync::run() {
   if (request_.connect && !request_.connect()) return SyncWorkResult::Unreachable;
   reportMemory("sync network");
 #if !FREEINK_FB_PSRAM
+  // Read the acquisition clock and establish its kept connection before the
+  // large temporary catalog owner. TCP control state must not divide the
+  // framebuffer extent once those owners are returned at teardown.
+  clockValid_ = adapter_.readCatalogClock(preparedClock_);
+  clockPrepared_ = true;
   const auto prepared = prepareCatalog();
   if (prepared != SyncWorkResult::Complete) return prepared;
 #endif

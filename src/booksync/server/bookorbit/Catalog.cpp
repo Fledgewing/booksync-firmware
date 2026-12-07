@@ -11,6 +11,15 @@
 #include "CatalogClock.h"
 namespace booksync::server {
 namespace {
+uint64_t cursorHash(const std::array<char, 1025>& value) {
+  uint64_t hash = 14695981039346656037ull;
+  for (const unsigned char c : value) {
+    hash ^= c;
+    hash *= 1099511628211ull;
+  }
+  return hash;
+}
+
 bool digit(int c) { return c >= '0' && c <= '9'; }
 void displayEllipsis(char* text, size_t capacity) {
   constexpr std::string_view suffix = " …";
@@ -211,6 +220,7 @@ bool Catalog::openPage() {
   if (feed_ == CatalogFeed::Inventory && (!query("&deviceId=", device_.data()) ||
                                           !query("&variant=", variant_.data()) || !query("&cursor=", cursor_.data())))
     return fail(CatalogError::Oversized);
+  requestCursorHash_ = cursorHash(cursor_);
   open_ = true;  // Even failed open may hold a transport/session resource.
   if (!status(transport_.open({text_.data(), n}))) return false;
   bytes_ = pos_ = available_ = rowStart_ = 0;
@@ -218,7 +228,7 @@ bool Catalog::openPage() {
   total_ = 0;
   array_ = more_ = restart_ = false;
   first_ = true;
-  nextCursor_.fill(0);
+  cursor_.fill(0);
   return true;
 }
 int Catalog::peek() {
@@ -860,7 +870,7 @@ bool Catalog::envelope(bool initial) {
         if (!boolean(more_)) return false;
         break;
       case Cursor:
-        if (!(peek() == 'n' ? literal("null") : copy(nextCursor_.data(), nextCursor_.size()))) return false;
+        if (!(peek() == 'n' ? literal("null") : copy(cursor_.data(), cursor_.size()))) return false;
         break;
       case Restart:
         if (!boolean(restart_)) return false;
@@ -1067,8 +1077,8 @@ bool Catalog::finishPage() {
     needPage_ = true;
     return publishCheckpoint();
   }
-  if (!(seen_ & 2) || !(seen_ & 4) || (more_ && (!pageRows_ || !nextCursor_[0] || cursor_ == nextCursor_)) ||
-      (!more_ && nextCursor_[0])) {
+  if (!(seen_ & 2) || !(seen_ & 4) ||
+      (more_ && (!pageRows_ || !cursor_[0] || requestCursorHash_ == cursorHash(cursor_))) || (!more_ && cursor_[0])) {
     fail(CatalogError::Invalid);
     return false;
   }
@@ -1076,7 +1086,6 @@ bool Catalog::finishPage() {
     done_ = true;
     return publishCheckpoint();
   }
-  cursor_ = nextCursor_;
   needPage_ = true;
   return publishCheckpoint();
 }

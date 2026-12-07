@@ -633,3 +633,30 @@ TEST(Catalog, ServerClockIsReadWithoutExposingAccountFields) {
   EXPECT_EQ(actual, expected);
   EXPECT_EQ(reply.request, "/koreader/plugin/catalog/dashboard");
 }
+
+TEST(Catalog, ReusedCursorBufferRetainsMaximumTokenAndRejectsARepeatedPageToken) {
+  struct PagedReply : Reply {
+    std::string pages[2];
+    unsigned opens = 0;
+    int open(std::string_view path) override {
+      if (opens >= 2) return 500;
+      body = pages[opens++];
+      return Reply::open(path);
+    }
+  } reply;
+  static_assert(sizeof(server::Catalog) < 4000);
+  const std::string token(1024, 'a');
+  for (unsigned i = 0; i < 2; ++i)
+    reply.pages[i] = "{\"items\":[{\"id\":" + std::to_string(i + 1) +
+                     ",\"title\":\"synthetic\"}],\"hasNext\":true,\"nextCursor\":\"" + token +
+                     "\",\"restartRequired\":false}";
+  server::Catalog catalog(reply);
+  ASSERT_TRUE(catalog.start({}));
+  static CatalogRow row;
+  ASSERT_EQ(catalog.next(row), CatalogStep::Record);
+  ASSERT_EQ(catalog.next(row), CatalogStep::Record);
+  EXPECT_NE(reply.request.find("&cursor=" + token), std::string::npos);
+  EXPECT_EQ(catalog.next(row), CatalogStep::Error);
+  EXPECT_EQ(catalog.error(), CatalogError::Invalid);
+  EXPECT_EQ(reply.opens, 2u);
+}

@@ -59,7 +59,8 @@ class Catalog final : public CatalogSource {
   bool publishCheckpoint();
   std::array<char, 129> device_{};
   std::array<char, 32> variant_{};
-  std::array<char, 1025> cursor_{}, nextCursor_{};
+  std::array<char, 1025> cursor_{};
+  uint64_t requestCursorHash_ = 0;
   std::array<char, MaxString + 1> text_{};
   std::array<char, 128> input_{};
   size_t pos_ = 0, available_ = 0, bytes_ = 0, rowStart_ = 0, length_ = 0;

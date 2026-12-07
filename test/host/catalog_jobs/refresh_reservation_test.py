@@ -28,4 +28,5 @@ print('Production reservation order, reuse across catalog passes and TLS teardow
 bindings = (root/'src/booksync/server/bookorbit/MatchBindings.cpp').read_text()
 bind = bindings[bindings.index('bool MatchBindings::bind('):bindings.index('storage::MatchStatus MatchBindings::retainedCopyClaim(')]
 assert 'makeUniqueNoThrow<storage::SourceFile>' not in bind
-assert 'probe_.fingerprint(' in bind
+assert 'details_->probe.fingerprint(' in bind
+assert bind.index('registryHints_.knownEmpty()') < bind.index('route(row.alias.data())')

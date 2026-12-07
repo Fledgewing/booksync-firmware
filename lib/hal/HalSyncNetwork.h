@@ -8,6 +8,8 @@
 #include <Network.h>
 #include <WiFi.h>
 #include <esp_random.h>
+#include <lwip/sockets.h>
+#include <mbedtls/sha256.h>
 #endif
 // Generic worker radio boundary; no service, credentials store or UI policy.
 namespace HalSyncNetwork {
@@ -17,7 +19,26 @@ inline bool prepareControl() {
 #ifdef SIMULATOR
   return true;
 #else
-  return Network.begin();
+  if (!Network.begin()) return false;
+#if !FREEINK_FB_PSRAM
+  // First-use socket and hardware-SHA locks outlive a radio session. Establish
+  // their small control allocations before lending the contiguous framebuffer.
+  // The unconnected socket sends nothing and closes without TCP TIME_WAIT.
+  const int socket = lwip_socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+  if (socket < 0) return false;
+  const bool closed = lwip_close(socket) == 0;
+  mbedtls_sha256_context state;
+  mbedtls_sha256_init(&state);
+  static constexpr uint8_t block[64]{};
+  uint8_t digest[32];
+  bool hashed = mbedtls_sha256_starts(&state, 0) == 0;
+  for (unsigned i = 0; hashed && i < 4; ++i) hashed = mbedtls_sha256_update(&state, block, sizeof(block)) == 0;
+  hashed = hashed && mbedtls_sha256_finish(&state, digest) == 0;
+  mbedtls_sha256_free(&state);
+  return closed && hashed;
+#else
+  return true;
+#endif
 #endif
 }
 inline bool connected() {
