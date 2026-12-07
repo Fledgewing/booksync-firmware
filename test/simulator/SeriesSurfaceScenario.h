@@ -489,14 +489,24 @@ inline bool tick() {
     RenderLock lock;
     if (groups.reads != reads || groups.writes != writes || groups.connects || !catalogSceneController() ||
         catalogSceneController()->catalogPanel() != CatalogSurface::Panel::Groups ||
-        catalogSceneController()->catalogVisibleRows() != 2)
+        catalogSceneController()->catalogVisibleRows() != 2) {
+      LOG_ERR("BSS", "Group context assertion: reads=%u/%u writes=%u/%u connects=%u panel=%d rows=%u",
+              groups.reads, reads, groups.writes, writes, groups.connects,
+              catalogSceneController() ? int(catalogSceneController()->catalogPanel()) : -1,
+              catalogSceneController() ? unsigned(catalogSceneController()->catalogVisibleRows()) : 0);
+      std::fflush(nullptr);
       std::_Exit(39);
+    }
     if (!seriesScenarioInvariant()) std::_Exit(36);
     const auto geometry = std::filesystem::path(directory) / "series-group-context.geometry.json";
     seriesScenarioGeometry(geometry.c_str());
     if (catalogSceneController()->catalogGroupPreviewCount(0) != 4 ||
-        catalogSceneController()->catalogGroupPreviewCount(1) != 4)
+        catalogSceneController()->catalogGroupPreviewCount(1) != 4) {
+      LOG_ERR("BSS", "Group preview counts: %u/%u", unsigned(catalogSceneController()->catalogGroupPreviewCount(0)),
+              unsigned(catalogSceneController()->catalogGroupPreviewCount(1)));
+      std::fflush(nullptr);
       std::_Exit(39);
+    }
     rawCapture(directory, "series-group-context", renderer.getScreenWidth(), renderer.getScreenHeight());
     if (fixture.opens || groups.opens) std::_Exit(35);
   }

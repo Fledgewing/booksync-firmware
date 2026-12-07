@@ -118,7 +118,7 @@ Rect Frame::icon() const {
 }
 
 Rect Frame::footer() const {
-  if (touch) return Rect{area.x, safeBottom, area.width, 0};
+  if (touch && !navigationFooter) return Rect{area.x, safeBottom, area.width, 0};
   return Rect{area.x, area.y + area.height - unit(footerPixels), area.width, unit(footerPixels)};
 }
 Rect Frame::content() const {
@@ -150,6 +150,35 @@ Frame frame(const GfxRenderer& r, bool touch, bool textDevice) {
 int font(Type type, bool textDevice) {
   if (type == Type::Title || type == Type::Dialog || type == Type::SurfaceTitle) return UI_12_FONT_ID;
   return UI_10_FONT_ID;
+}
+
+int widgetFont(Type type) {
+  switch (type) {
+    case Type::Body: return BOOKSYNC_BODY_FONT_ID;
+    case Type::Value: return BOOKSYNC_VALUE_FONT_ID;
+    case Type::Caption: return BOOKSYNC_CAPTION_FONT_ID;
+    case Type::Button: return BOOKSYNC_LABEL_FONT_ID;
+    case Type::Back: return BOOKSYNC_BACK_FONT_ID;
+    case Type::CoverCaption: return BOOKSYNC_COVER_CAPTION_FONT_ID;
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+    case Type::WidgetLabel: return BOOKSYNC_WIDGET_LABEL_FONT_ID;
+    case Type::WidgetTitle: return BOOKSYNC_WIDGET_TITLE_FONT_ID;
+    case Type::WidgetEyebrow: return BOOKSYNC_WIDGET_EYEBROW_FONT_ID;
+    case Type::WidgetAction: return BOOKSYNC_WIDGET_ACTION_FONT_ID;
+    case Type::WidgetCount: return BOOKSYNC_WIDGET_COUNT_FONT_ID;
+    case Type::Clock: return BOOKSYNC_CLOCK_FONT_ID;
+    case Type::Serif: return BOOKSYNC_SERIF_FONT_ID;
+#else
+    case Type::WidgetLabel: return BOOKSYNC_LABEL_FONT_ID;
+    case Type::WidgetTitle: return BOOKSYNC_BODY_FONT_ID;
+    case Type::WidgetEyebrow:
+    case Type::WidgetAction:
+    case Type::WidgetCount: return BOOKSYNC_CAPTION_FONT_ID;
+    case Type::Clock:
+    case Type::Serif: return UI_12_FONT_ID;
+#endif
+    default: return font(type);
+  }
 }
 
 int lineHeight(Type type, bool textDevice) {
@@ -260,15 +289,22 @@ void coverPlaceholder(const GfxRenderer& r, Rect b, Rect halo, bool gray) {
   r.fillRect(halo.x, halo.y, halo.width, halo.height, false);
 }
 namespace {
-int roleFont(Type type, const Frame& f) { return font(type, f.textDevice); }
+int roleFont(Type type, const Frame& f) {
+  if (f.surface && (type == Type::Caption || type == Type::Back || type == Type::CoverCaption)) return widgetFont(type);
+  return font(type, f.textDevice);
+}
 
 }  // namespace
 void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool centered, bool black,
           bool reinforce) {
   if (!label || box.width <= 0 || box.height <= 0) return;
   reinforce = false;  // Native bold outlines already carry the intended weight.
-  const int id = roleFont(type, f);
+  int id = roleFont(type, f);
   const auto style = weight(type);
+  // Focus chevrons consume space on button-only readers. Retain the full
+  // existing action wording using its compact face before adding ellipsis.
+  if (f.surface && type == Type::SurfaceButton && r.getTextWidth(id, label, style) > box.width)
+    id = BOOKSYNC_SURFACE_BUTTON_FONT_ID;
   constexpr int8_t spacing = 0;
   char visible[128];
   unsigned n = prefix(r, id, label, visible, box.width, style, spacing);

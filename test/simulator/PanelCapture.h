@@ -12,6 +12,8 @@
 namespace panelCapture {
 inline void write(FILE* file, GfxRenderer& renderer) {
   display.presentIfNeeded();
+  // Settle queued SDL resize events before asserting 1:1 panel readback.
+  SDL_PumpEvents();
   SDL_Renderer* output = nullptr;
   for (uint32_t id = 1; id < 32; ++id)
     if (auto* window = SDL_GetWindowFromID(id))
@@ -20,7 +22,8 @@ inline void write(FILE* file, GfxRenderer& renderer) {
   const int fullWidth = renderer.getScreenWidth(), fullHeight = renderer.getScreenHeight();
   if (!output || SDL_GetRendererOutputSize(output, &width, &height) || width != fullWidth - 4 ||
       height != fullHeight - 4 || width > 1024) {
-    LOG_ERR("BSW", "Native 1x SDL panel readback unavailable");
+    LOG_ERR("BSW", "Native 1x SDL panel readback unavailable: output=%dx%d expected=%dx%d", width, height, fullWidth - 4, fullHeight - 4);
+    std::fflush(nullptr);
     std::_Exit(140);
   }
   // Host-only one-row readback scratch; never built into device firmware.

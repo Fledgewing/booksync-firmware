@@ -481,6 +481,9 @@ class SettingsControlActivity final : public Activity {
 #endif
     renderer.clearScreen();
     const auto f = frame();
+#ifdef SIMULATOR
+    if (panel.scene() == Scene::Hub) kit::auditFrame(f);
+#endif
     const auto c = f.content();
     if (panel.scene() != Scene::Hub) kit::header(renderer, f, tr(STR_C4_SUBTITLE));
     if (panel.scene() == Scene::Hub) {

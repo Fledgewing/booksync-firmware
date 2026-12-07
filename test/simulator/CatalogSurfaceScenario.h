@@ -114,11 +114,8 @@ inline bool tick() {
     if (!controller || (!next && controller->catalogOffset() != 5)) std::_Exit(8);
 #if CROSSINK_APP_CAP_TOUCH
     if (mappedInputManager.hasTouch()) {
-      const auto f = BookSyncPresentation::frame(renderer, true, false);
-      const auto footer = f.footer();
-      const int width = (footer.width - 3 * f.unit(18)) / 2;
-      const int x = footer.x + footer.width - f.unit(18) - width + width * (next ? 3 : 1) / 4;
-      const int y = footer.y + footer.height / 2;
+      int x = 0, y = 0;
+      { RenderLock lock; if (!booksync::catalogScenarioPageTarget(next, x, y)) std::_Exit(8); }
       mappedInputManager.simulatorInjectTouchDown(x, y);
       mappedInputManager.simulatorInjectTouchRelease(x, y);
     } else

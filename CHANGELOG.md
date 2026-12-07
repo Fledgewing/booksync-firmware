@@ -37,6 +37,10 @@
 - Emulator qualification shares the upstream identity lease and records the runner bytes actually executed when another worker updates the shared checkout.
 
 - Emulator refresh timing includes early recovery before the selection marker, preventing an understated end-to-end result.
+- Native Library retains touch paging controls, black digits in gray placeholders, and complete titles inside their text slots.
+- Compact widget/status typography stays separate from native screen sizing; wrapped download explanations leave room for their actions.
+- Integration CI installs the retained host dependencies and uses platform-appropriate dead-code linker flags, while keeping strict visual and memory checks.
+
 
 - Signed emulator gates detect concurrent copies of the same network identity and replay interrupted attempts from fresh state.
 

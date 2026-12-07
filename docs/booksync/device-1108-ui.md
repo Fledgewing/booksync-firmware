@@ -11,3 +11,10 @@ The legacy “Full refresh done at” Home banner and disk-restoration path do n
 Clock regressions execute the production runtime projection with process TZ forced to UTC and a configured Pacific offset. They cover winter midnight rollover, 12-hour formatting, unknown clocks and explicit offsets on both sides of spring/fall DST transitions. Automatic region/DST selection remains a separate design decision in the parent BookSync repair.
 
 Catalog tests cover known 10,020-book totals from the first page, unknown book totals, existing known-author totals and unknown group continuation. The workflow accepts this integration branch's pull requests so these exact heads receive the same read-only checks as main.
+
+Enabling this branch's CI also exposed old visual fixtures using native screen
+font roles for compact widgets. Those roles are now separate, preserving
+14px values, 13px count captions and small status/cover metadata while native
+Home and menus retain their device sizing. Native Series position references
+are stored alongside the original mockup measurements after visual review;
+the four-pixel tolerance, density floors and shadow checks remain unchanged.

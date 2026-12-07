@@ -1435,7 +1435,8 @@ SeriesHeaderStatus readSeriesHeaderStatus(const Library& library) {
 }
 void drawSeriesHeaderStatus(GfxRenderer& renderer, int x, int y, int width, const SeriesHeaderStatus& status) {
   namespace kit = BookSyncPresentation;
-  const kit::Frame frame{Rect{x, y, width, 16}, false, false};
+  kit::Frame frame{Rect{x, y, width, 16}, false, false};
+  frame.surface = true;
   char label[12];
   if (status.timeKnown) {
     std::snprintf(label, sizeof(label), tr(STR_HOME_CLOCK_TIME_FORMAT), unsigned(status.hour), unsigned(status.minute));
@@ -1444,7 +1445,7 @@ void drawSeriesHeaderStatus(GfxRenderer& renderer, int x, int y, int width, cons
   if (status.batteryKnown) {
     std::snprintf(label, sizeof(label), tr(STR_SERIES_PERCENT_FORMAT), unsigned(status.percent));
     const int gx = x + width - frame.unit(22), gy = y + frame.unit(7);
-    const int labelWidth = renderer.getTextWidth(kit::font(kit::Type::Caption), label);
+    const int labelWidth = renderer.getTextWidth(kit::widgetFont(kit::Type::Caption), label);
     kit::text(renderer, frame, Rect{gx - frame.unit(4) - labelWidth, y, labelWidth, frame.unit(16)}, label,
               kit::Type::Caption);
     for (int row = 0; row < frame.unit(5); ++row)
