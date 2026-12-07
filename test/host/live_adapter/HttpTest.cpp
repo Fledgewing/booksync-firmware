@@ -583,3 +583,30 @@ TEST_F(HttpTest, CatalogRejectsStackedEncodingAndCancellationCannotCompleteAGzip
   EXPECT_EQ(http.read(out, sizeof(out)), -1);
   http.release();
 }
+
+TEST_F(HttpTest, CatalogReconnectsAfterLocalWorkEvenWhenIdleSocketAppearsConnected) {
+  FakeNet::holdOpen() = true;
+  // Local catalog work can outlive the peer's keep-alive timer. The old socket
+  // can still appear connected until its next read; only a fresh connection
+  // receives the next reply. Never paper over a fresh failure by replaying it.
+  response("first");
+  response("second");
+  char body[32]{};
+  ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books", {}, 1024), 200);
+  ASSERT_EQ(http.read(body, sizeof(body)), 5);
+  ASSERT_EQ(http.finish(), 200);
+  http.close();
+  ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books?page=2", {}, 1024), 200);
+  ASSERT_EQ(http.read(body, sizeof(body)), 6);
+  EXPECT_EQ(std::string(body, 6), "second");
+  EXPECT_EQ(http.finish(), 200);
+  EXPECT_EQ(FakeNet::hosts().size(), 2u);
+  unsigned requests = 0;
+  for (const auto& wire : FakeNet::requests())
+    for (size_t at = 0; (at = wire.find("GET ", at)) != std::string::npos; at += 4) ++requests;
+  EXPECT_EQ(requests, 2u);  // No stale request before the fresh request.
+  http.release();
+  response("third");
+  ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books", {}, 1024), 200);
+  EXPECT_EQ(FakeNet::hosts().size(), 3u);
+}
