@@ -17,7 +17,8 @@ inline void widgetActionReference(const char* output, const char* name, const ch
   // Compact widget units/messages retain their hinted 14/12 px faces;
   // live device-wide Value/Caption roles now resolve to native menu sizing.
   const int compact = role == BookSyncPresentation::Type::Value ? BOOKSYNC_VALUE_FONT_ID
-                    : role == BookSyncPresentation::Type::Caption ? BOOKSYNC_CAPTION_FONT_ID : 0;
+                    : role == BookSyncPresentation::Type::Caption ? BOOKSYNC_CAPTION_FONT_ID
+                    : role == BookSyncPresentation::Type::WidgetAction ? BOOKSYNC_WIDGET_ACTION_FONT_ID : 0;
   const int font = specimenFont ? specimenFont : compact ? compact : BookSyncPresentation::font(role);
   const auto style = forceBold ? EpdFontFamily::BOLD : BookSyncPresentation::weight(role);
   if (role == BookSyncPresentation::Type::Clock) {

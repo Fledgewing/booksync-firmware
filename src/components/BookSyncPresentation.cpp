@@ -267,7 +267,13 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
           bool reinforce) {
   if (!label || box.width <= 0 || box.height <= 0) return;
   reinforce = false;  // Native bold outlines already carry the intended weight.
-  const int id = roleFont(type, f);
+  int id = roleFont(type, f);
+  // Compact status/cover cells predate native menu sizing. Keep their hinted
+  // caption faces when the native menu face cannot fit the supplied height.
+  if (r.getLineHeight(id) > box.height) {
+    if (type == Type::Caption) id = BOOKSYNC_CAPTION_FONT_ID;
+    if (type == Type::CoverCaption) id = BOOKSYNC_COVER_CAPTION_FONT_ID;
+  }
   const auto style = weight(type);
   constexpr int8_t spacing = 0;
   char visible[128];

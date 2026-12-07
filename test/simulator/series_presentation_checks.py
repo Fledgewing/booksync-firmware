@@ -77,12 +77,17 @@ def check_emphasis(capture, boxes, profile):
 
 
 def check_footer(state, boxes, profile):
+    # The device branch uses the native kit policy: touch screens reserve no
+    # footer; bezel screens paint one centered, fitted hint instead of the old
+    # pair of separate specimen labels. Geometry is still checked per glyph.
+    if profile == 'x4-pro-simulator':
+        assert not any(b['text'] == 'BookSync · Series' for b in boxes), (state, 'unexpected touch footer')
+        return
+    leading = '‹ 1–3 of 8 ›' if state in PAGED else 'Back · Select · Previous · Next'
     bottom = max(b['y'] for b in boxes)
-    # Caption glyph ascenders can shift measured ink within the same footer line.
-    labels = {b['text'] for b in boxes if b['y'] >= bottom - 2}
-    leading = ('‹ 1–3 of 8 ›' if state in PAGED else 'Tap to choose'
-               if profile == 'x4-pro-simulator' else 'Back · Select · Previous · Next')
-    assert labels == {leading, 'BookSync · Series'}, (profile, state, 'footer', labels)
+    labels = [b['text'] for b in boxes if b['y'] >= bottom - 2]
+    assert len(labels) == 1 and labels[0].startswith(leading), (profile, state, 'native footer', labels)
+    assert labels[0].endswith('BookSync · Series') or labels[0].endswith('…'), (profile, state, labels)
 
 
 def check_download_layout(capture, boxes):
@@ -100,21 +105,25 @@ def check_download_layout(capture, boxes):
 
     if state in PAGED:
         heading = next(b for b in boxes if b['text'] in ('Download the next 3', 'Series downloads'))
-        # Specimen card-heading ink begins at 248..251 on all profiles.
-        assert 245 <= ink(heading)[1] <= 255, (state, 'card heading inset', ink(heading))
+        # Native headers have a different height from the retired specimen.
+        # Retain the card's own approved inset rather than an absolute screen Y.
+        border = max(y for y in range(heading['y'] - 40, heading['y'])
+                     if sum(pixels[y * width + x] == 0 for x in range(32, width - 32)) >= width - 72)
+        assert 23 <= ink(heading)[1] - border <= 32, (state, 'card heading inset', ink(heading), border)
         if state in ('series-saved', 'series-unknown'):
             helper = next(b for b in boxes if b['y'] > heading['y'] and
                           b['text'] in ('Every remaining book is on this device.',
                                         'Device state not saved'))
             bounds = ink(helper)
-            assert 299 <= bounds[1] <= 310, (state, 'helper position', bounds)
+            assert 50 <= bounds[1] - ink(heading)[1] <= 62, (state, 'helper position', bounds)
             assert bounds[3] - bounds[1] >= 13, (state, 'body helper size', bounds)
     if state in ('series-count', 'series-count-invalid'):
         # The download icon shares the Count heading's 30px inset, not the
         # generic modal's 18px inset. This crop contains only icon ink.
-        points = [(x, y) for y in range(94, 145) for x in range(width - 49, width - 20)
+        title = next(b for b in boxes if b['layer'] == 1 and b['text'].startswith('Download how many?'))
+        points = [(x, y) for y in range(title['y'] - 2, title['y'] + 34) for x in range(width - 49, width - 20)
                   if pixels[y * width + x] == 0]
-        assert points and 110 <= min(y for x, y in points) <= 118, (state, 'count icon inset', points[:1])
+        assert points and 0 <= min(y for x, y in points) - title['y'] <= 8, (state, 'count icon alignment', points[:1])
     if state == 'series-review':
         value = next(b for b in boxes if b['layer'] == 1 and b['text'] == 'Configured Books folder')
         previous = next(b for b in boxes if b['layer'] == 1 and b['text'] == 'No supported file · will fail')
