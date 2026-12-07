@@ -9,3 +9,5 @@ target_link_libraries(QueriesTest PRIVATE crosspoint_test_common GTest::gtest_ma
 gtest_discover_tests(QueriesTest)
 add_test(NAME BookSyncQueryStack
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/stack_contract.py ${CMAKE_CXX_COMPILER})
+
+target_include_directories(QueriesTest BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs)

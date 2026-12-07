@@ -538,6 +538,9 @@ bool Queries::tick(uint16_t allowance) {
 void Queries::finish(Availability value) {
   if (value == Availability::Unavailable || value == Availability::Unsupported)
     LOG_ERR("BSQ", "Query not published: %u", unsigned(value));
+  publishResult(value);
+}
+void Queries::publishResult(Availability value) {
   busy_ = false;
   result_.availability = value;
   result_.publication = ++publication_;
@@ -557,7 +560,9 @@ void Queries::finish(Availability value) {
   }
 }
 void Queries::cancel() {
-  if (busy_) finish(Availability::Unavailable);
+  // Navigation/superseding a request intentionally retires its publication;
+  // reserve failure logging for an actual source/query error.
+  if (busy_) publishResult(Availability::Unavailable);
 }
 }  // namespace booksync
 

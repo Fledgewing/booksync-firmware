@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Switching Library pages or cancelling a pending query clears its old result without reporting a storage failure; genuine query failures remain errors.
+
 - Copied synthetic loaded tours restore capture permission only after origin and identity validation, and reject existing targets.
 
 - A validated lookup with no server binding keeps the local capture pending without reporting a transport error; malformed and uncertain replies remain errors.

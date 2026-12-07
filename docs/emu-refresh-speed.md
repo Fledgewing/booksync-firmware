@@ -591,3 +591,9 @@ It is retained as before evidence and does not qualify a binary.
 CPU/HTTP/HAL intervals overlap. The conservative boot-to-main-loop total has
 different boundaries from phase sums. After timings must come from the new
 exact binary, not from the host lookup-read reduction.
+
+The guarded loaded tour confirms the foreground buffer path can decode the
+10,020-book saved catalog and open a remote detail. It remains failed because
+intentional query replacement was logged as a storage error; the r6 findings
+retain its evidence and the separate cancellation classification fix. No
+emulator speedup ratio is inferred from the shorter, interrupted before tours.

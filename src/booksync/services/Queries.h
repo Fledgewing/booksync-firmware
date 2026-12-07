@@ -151,6 +151,7 @@ class Queries {
   void projectLabels();
   void finishPass();
   void finish(Availability);
+  void publishResult(Availability);
 };
 static_assert(sizeof(Queries) <= 32 * 1024);
 }  // namespace booksync

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <Logging.h>
 #include <gtest/gtest.h>
 
 #include <cstring>
@@ -692,4 +693,37 @@ TEST_F(QueryFixture, AbsentPrimaryDoesNotInventAnUnseriesedGroupWhenMembershipIs
   EXPECT_EQ(result.availability, Availability::Ready);
   EXPECT_FALSE(result.membershipComplete);
   EXPECT_EQ(result.count, 0);
+}
+
+TEST(QueryCancellation, NavigationRetiresPublicationQuietlyButSourceFailureRemainsAnError) {
+  QuerySource source{nullptr,
+                     [](void*) { return QueryState{{1, 1, 1, 1}, 2, queryField(QueryField::Title), true, false}; },
+                     [](void*, BookKey, QueryRecord&) { return false; }};
+  Queries query(source);
+  QueryRequest request{};
+  request.requestId = 1;
+  ASSERT_TRUE(query.start(request));
+  ASSERT_TRUE(query.busy());
+  const auto errors = queryErrorLogs;
+  request.requestId = 2;
+  ASSERT_TRUE(query.start(request));  // Supersede the still-running shelf request.
+  EXPECT_TRUE(query.busy());
+  EXPECT_EQ(queryErrorLogs, errors);
+  query.cancel();
+  EXPECT_FALSE(query.busy());
+  QueryResult result{};
+  query.copyResult(result);
+  EXPECT_EQ(result.requestId, 2u);
+  EXPECT_EQ(result.availability, Availability::Unavailable);
+  EXPECT_EQ(result.count, 0u);
+  EXPECT_FALSE(result.hasMore);
+  EXPECT_EQ(queryErrorLogs, errors);
+  request.requestId = 3;
+  ASSERT_TRUE(query.start(request));
+  query.tick();
+  query.copyResult(result);
+  EXPECT_EQ(result.requestId, 3u);
+  EXPECT_EQ(result.availability, Availability::Unavailable);
+  EXPECT_EQ(result.count, 0u);
+  EXPECT_GT(queryErrorLogs, errors);
 }

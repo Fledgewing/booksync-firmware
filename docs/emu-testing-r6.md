@@ -1,11 +1,12 @@
 # 0.12 r6 emulator fix round
 
-The latest firmware candidate is now `b1219c5e2` (bounded validated lookup
-brackets for gapped IDs). Both builds succeeded and fresh complete gates are
-running. The complete `137d2b35b` X3 pass below remains retained evidence for
-that exact older binary. The real `137d2b35b` diagnostic has passed the previous
-post-metadata failure boundary and is collecting the remaining before phases.
-No final binary is promoted until the new exact candidate passes.
+The current frozen firmware source is `82f8567cf`; both profiles have built
+successfully. Fresh complete gates and the guarded large-catalog tour are
+running. The Pro gate is queued behind another live signed-key lease and has
+not yet qualified. The current candidate includes bounded lookup brackets,
+foreground borrowed-window buffering and typed normal-match absence. Historical
+passes below apply only to their named immutable binaries. No final artifacts
+are promoted until the current exact binaries pass.
 
 Final artifacts are not promoted yet. The frozen `137d2b35b` default binary now
 passes the complete synthetic X3 invocation (exit 0), including both 10,020-book
@@ -1598,3 +1599,37 @@ Rebuilt emulator confirmation remains required. Hardware: refresh with a local
 file that is absent from the server, verify catalog success and the informational
 reason, then associate/download the correct edition and retry native delivery;
 no invented match or acknowledgement is allowed. No cache reset is needed.
+
+## Loaded-catalog cancellation log finding
+
+The guarded `82f8567cf` synthetic tour at
+`~/booksync-review/captures/emu012/20261207-050509-19068/x4pro/loaded-tour/`
+reaches All books and remote Book detail with `loadedScreensVerified=true`,
+70,388/31,732 B and 2,293.833 host seconds. All four loaded screens were visually
+reviewed and hashed; no overlap, clipped layout, raw path or debug placeholder
+was found. Library's loading labels precede the navigation. The list scan is
+long: a read-only probe observes query row 8,720/10,020 with admission released,
+and the list subsequently populates. The numeric probe has no account data.
+
+The command nevertheless exits 1 on this fixed error literal:
+
+```text
+[50573] [ERR] [BSQ] Query not published: %u
+```
+
+At the child-page request, `Queries::start()` cancels the still-running shelf
+selection. `Queries::cancel()` called `finish(Unavailable)`, whose error log is
+intended for real source/validation failures. The child scan then succeeds;
+no error is being hidden by accepting its navigation. This attempt remains
+failed and its screenshot review does not qualify the binary.
+
+Cancellation now publishes the same unavailable/empty result through a private
+publication helper without claiming a storage error. Actual failed completion
+still uses the error-logging path. No allocation, fields, persisted format,
+threshold or allowlist changes. All 36 query and 69 index/facade tests and the
+query stack contract pass. The regression supersedes an active request and
+cancels its replacement without errors, then proves a failed read remains an
+error. A rebuilt complete gate and loaded-tour replay remain required.
+Hardware: open Library, enter Catalog/All books while shelves are loading, then
+return/change a filter during the scan; the old result must retire cleanly and
+the new selection must publish. An actual storage fault must still fail visibly.
