@@ -3,12 +3,13 @@
 
 #include <FontCacheManager.h>
 #include <HalDisplay.h>
+#include <HalSyncNetwork.h>
 #include <Logging.h>
 #include <WiFi.h>
 
 #include "Worker.h"
-#include "booksync/services/LocalLibrary.h"
 #include "activities/Activity.h"
+#include "booksync/services/LocalLibrary.h"
 #ifndef SIMULATOR
 #include "Tailnet.h"
 #endif
@@ -28,10 +29,20 @@ bool park(void*) {
   // C3 cannot render while the worker borrows its sole framebuffer. Retaining
   // regenerable glyph caches through that interval only competes with I/O.
   fontCacheManager.releaseSdFontCaches();
+  activityManager.parkNetworkCaches();
+  parkLocalLibrary();
+  // Shared TCP/IP/event tasks survive Wi-Fi OFF. Allocate them before releasing
+  // the framebuffer, so they cannot split its otherwise reusable heap block.
+  if (!HalSyncNetwork::prepareControl()) {
+    restoreLocalLibrary();
+    activityManager.restoreNetworkCaches();
+    LOG_ERR("ADMISSION", "Network control preparation failed");
+    return false;
+  }
   const bool released = display.releaseNetworkBuffers();
-  if (released) {
-    activityManager.parkNetworkCaches();
-    parkLocalLibrary();
+  if (!released) {
+    restoreLocalLibrary();
+    activityManager.restoreNetworkCaches();
   }
   reportMemory("display parked");
   return released;
@@ -49,8 +60,7 @@ bool restore(void*) {
     restoreLocalLibrary();
     activityManager.restoreNetworkCaches();
     activityManager.requestUpdate();
-  }
-  else
+  } else
     LOG_ERR("ADMISSION", "Framebuffer restore deferred; display remains leased");
   return ready;
 }

@@ -5,11 +5,21 @@
 #ifdef SIMULATOR
 #include <openssl/rand.h>
 #else
+#include <Network.h>
 #include <WiFi.h>
 #include <esp_random.h>
 #endif
 // Generic worker radio boundary; no service, credentials store or UI policy.
 namespace HalSyncNetwork {
+// Initialize long-lived TCP/IP/event control before a caller releases a large
+// buffer for transient network work. This does not enable or join the radio.
+inline bool prepareControl() {
+#ifdef SIMULATOR
+  return true;
+#else
+  return Network.begin();
+#endif
+}
 inline bool connected() {
 #ifdef SIMULATOR
   return true;

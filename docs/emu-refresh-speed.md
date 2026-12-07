@@ -201,3 +201,40 @@ and required signed-in regression results are pending. Hardware verification
 is a Full refresh with at least one local EPUB, successful native inspection
 and main-loop completion, positive worker stack watermark and the unchanged
 internal heap floors. No cache reset should be necessary.
+
+## C3 display restoration and fixture correction
+
+The first I/O candidate's connected tour fixture failed restoration after its
+initial job: 97,064 B free, largest block 51,188 B versus the 52,272 B panel
+buffer (1,084 B contiguous deficit). The worker had joined; repeated restore
+attempts could not repair fragmentation. The pinned Arduino `Network.begin()`
+initializes TCP/IP and network-event control that survives Wi-Fi OFF. The HAL
+now prepares that control after parking regenerable foreground caches but
+**before** releasing the framebuffer. This preserves the original contiguous
+block for transient work rather than placing permanent control inside it.
+The host lifetime oracle fails restoration with the old order and passes with
+the new order, including control/release failure cleanup. Emulator verification
+is pending.
+
+The first complete X3 tour also failed to enter Book detail at 16,136/9,204 B.
+The exact C3 ELF contains a 15,640 B Home widget controller, 26,120 B Catalog
+controller and 11,192 B detail workspace. Covered parent activities retain
+these allocations because pushing a child does not call onExit. That foreground
+peak still needs correction; no successful X3 all-gate claim is made.
+
+During the separate tiny stack diagnostic, an empty owned database shared the
+shape fixture's Docker network and acquired the duplicate service alias
+`postgres`. The shape application consequently returned inconsistent totals
+and item counts. The empty project was stopped and the **owned shape app only**
+restarted to retire those database connections. Fifteen subsequent page samples
+(1, 50, 51, 100, 101, repeated three times) consistently returned total 10,020
+and expected row counts. That numeric validation is retained under the fixture
+state. The real server and account were unaffected.
+
+Affected synthetic measurements are inconclusive, including late phase timings
+from the two instrumented X3 attempts and the I/O all/refresh attempts. Earlier
+valid inventory ledgers and independently observable memory/allocation failures
+remain findings; they do not establish full timing acceptance. Synthetic parts
+of the contemporaneous Pro I/O run also require a fresh gate. Real Pro timing
+diagnostics use a different server and retain their evidence. No result files
+were changed into passes or discarded.

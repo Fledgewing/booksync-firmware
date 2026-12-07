@@ -53,3 +53,5 @@ add_test(NAME EmptySweepBudget COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOU
 add_test(NAME HomeNetworkCache COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/home_cache_test.py)
 add_test(NAME TailnetControlWait COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tailnet_control_wait_test.py)
 add_test(NAME NativePhaseBudget COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../catalog_jobs/native_phase_budget_test.py)
+
+add_test(NAME FramebufferControlLifetime COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/frame_restore_test.py)

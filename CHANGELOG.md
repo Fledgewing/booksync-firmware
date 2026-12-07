@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- X3 initializes persistent network control before lending framebuffer memory, so long-lived tasks cannot split the block needed to restore the display.
+
 - Local-file refresh inspection has a budgeted 8 KiB internal worker stack, preventing a pre-request stack overflow; inspection proof storage is retained only for the local scan.
 
 - Catalog payload encoding coalesces small field writes into existing 512-byte scratch blocks without changing on-card bytes or publication barriers.
