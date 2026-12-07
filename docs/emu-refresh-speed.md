@@ -96,3 +96,24 @@ the previously committed projection readable.
 
 Before/after phase ledgers and final artifact verdicts will be recorded here
 only after the corresponding runs finish; no partial run is called a PASS.
+
+## Maintained FAT counts
+
+The port enables `MAINTAIN_FREE_CLUSTER_COUNT=1` in shared build flags, not
+in a single source file: the switch changes the in-memory FatPartition ABI.
+No disk format, API or partition layout changes. The count field is four bytes
+per FAT volume; firmware builds must apply the same definition to every user.
+
+The pinned SdFat oracle performs 1,500 queries while creating/deleting files,
+then checks growth, truncation, preallocation and fresh-volume scans:
+
+| Geometry | Before query sector reads | After query sector reads |
+| --- | ---: | ---: |
+| FAT16 | 95,622 | 0 |
+| FAT32 | 1,534,314 | 0 |
+
+The unmodified configuration fails the bounded-read regression. The maintained
+configuration passes with exact counts against independently remounted volume
+oracles. These are real FAT sector reads in a native sparse block-device test;
+they are not emulator elapsed-time claims. Profile baselines were preserved
+before changing the flag. Emulator phase effects remain to be measured.

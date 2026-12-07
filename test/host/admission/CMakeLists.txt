@@ -44,6 +44,7 @@ add_test(NAME BackgroundSyncIdleSleep COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURR
 add_test(NAME WifiBufferBudget COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/wifi_budget_test.py)
 add_test(NAME WifiRxOwnership COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/wifi_rx_ownership_test.py)
 add_test(NAME RefreshMetrics COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/refresh_metrics_test.py)
+add_test(NAME FatFreeCount COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/fat_free_count_test.py)
 
 add_test(NAME TailnetTeardown COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tailnet_teardown_test.py)
 add_test(NAME TailnetTaskBudget COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tailnet_task_budget_test.py)

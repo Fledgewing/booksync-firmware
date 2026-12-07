@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Storage free-space checks maintain FAT cluster counts instead of repeatedly scanning the card.
+
 - Emulator checks preserve process exit status and fixed control-failure diagnostics before cleanup without retaining private console or register contents.
 
 - Emulator refresh checks retain the main-loop completion result when the progress screen clears between samples or the next scheduled sync starts.
