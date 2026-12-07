@@ -653,6 +653,16 @@ recovery and unchanged publication bytes. This I/O result does not establish a
 whole-refresh speedup; rebuilt Pro/X3 candidates must pass complete fresh
 qualification.
 
+The combined `ec770eee9` candidate then reached first main-loop success at
+**929.756 guest seconds**, still above the unchanged 900-second limit. Its only
+qualification failure was `refresh-time-budget`; internal minimum/largest were
+**34,560/29,684 B**. The complete X3 gate passed all six scenarios (upgrade/full
+refresh **721.115/721.099 guest seconds**), and the original signed-in snapshot
+remained unchanged. Retain `captures/emu012/20261207-085534-5905/` as failed Pro
+evidence; do not retry that source unchanged. The next combined build includes
+the target branch's validated join-reference cache and native allocation budget
+below, and must qualify both readers again.
+
 ## Repeated and reverse joins (r6 follow-up)
 
 `Index::findReference` predicted only the next physical row. Metadata can walk
