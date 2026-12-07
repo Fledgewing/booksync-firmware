@@ -819,6 +819,12 @@ TEST(ProjectionStore, WorkerDeltaCompareSharesTheWholeRecordWindow) {
     ASSERT_TRUE(store.append(row, record));
   }
   ASSERT_TRUE(store.commit());
+  uint64_t boundedBytes = 0;
+  for (unsigned n = 1; n < count; ++n) {
+    storage::IndexReference ref;
+    ASSERT_TRUE(store.index().reference({store.index().provenance(), n}, ref));
+    boundedBytes += 32 + ref.bytes;  // Wire reference plus exactly its payload.
+  }
   const auto previous = card.files;
   store.retainReads();
   ASSERT_TRUE(store.begin());
@@ -834,6 +840,7 @@ TEST(ProjectionStore, WorkerDeltaCompareSharesTheWholeRecordWindow) {
   RecordProperty("readCalls", int(reads));
   RecordProperty("bytesRead", card.bytesRead - before);
   EXPECT_LE(reads, 2 * (count - 1));  // One reference + one exact comparison window.
+  EXPECT_EQ(card.bytesRead - before, boundedBytes);  // Never prefetch the next record.
   ASSERT_TRUE(store.commit());
   for (const auto& [path, bytes] : previous)
     if (path.find(".pack-") != path.npos) EXPECT_EQ(card.files.at(path), bytes);

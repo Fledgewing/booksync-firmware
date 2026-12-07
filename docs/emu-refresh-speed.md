@@ -663,6 +663,22 @@ evidence; do not retry that source unchanged. The next combined build includes
 the target branch's validated join-reference cache and native allocation budget
 below, and must qualify both readers again.
 
+
+The device-1108 branch then integrates target `f16116732`, whose local
+`ReadWindow` also spans unchanged-payload comparisons. Keep that shared cursor
+and its mode validation; extend it with the caller's bounded capacity (up to
+1 KiB) and validated reference end. Both compact reads and comparisons stop at
+that end, preserve independent checksums, and retain exact boundary/append
+cursor recovery. The cursor remains local and borrows existing scratch.
+
+A comparison regression now requires exactly the wire-reference and payload
+bytes for sixteen unchanged rows. The target's prior reader fails with 8,306
+bytes against the 3,064-byte bound; the integrated reader passes. All 68
+catalog/refresh, 74 index and 36 query cases pass, including the target's new
+corruption and cursor-recovery cases. Physical Pro/X3 builds pass. Fresh
+copied-state gates and exact-head CI are required for this integration; earlier
+candidate results are retained separately.
+
 ## Repeated and reverse joins (r6 follow-up)
 
 `Index::findReference` predicted only the next physical row. Metadata can walk
