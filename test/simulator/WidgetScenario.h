@@ -118,9 +118,9 @@ inline bool tick() {
   }
   // Grid specimens include the Book list's All action. The native device
   // list starts on its first book, so its second book takes one fewer move.
-  // Exercise both layouts; the retained X3 text path takes two moves.
+  // X3 starts on a shelf too: grid includes All, native starts on book one.
   if (scene == 0) {
-    if (fixture.page.textOnly ? (frame == 15 || frame == 18)
+    if (fixture.page.textOnly ? (frame == 15 || (!nativeLayout && frame == 18))
                               : (frame >= 15 && frame <= (nativeLayout ? 30u : 33u) && (frame - 15) % 3 == 0))
       mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
     if (frame == (fixture.page.textOnly ? 23u : 36u))

@@ -5,7 +5,7 @@ Status: building on 0.12; fast delta approved by the user, 12-06 (2026-12-06).
 The user approved: “fast delta for now; genre and tag only edits do not happen often enough after import to worry about, and they will be covered later another way.” Tag-only and genre-only edits, and equal-count scope or collection swaps, are left to Full refresh. There is no rolling validation or periodic detail sweep. 0.11 and Orbify PR 318 remain unchanged; implementation is in booksync-firmware on dev/0.12-device.
 This proposal adds no server code, endpoint, service or physical-device operation.
 The implementation base is booksync-firmware `origin/dev/0.12-device` at
-`43e80ecef`. Orbify PR 318 and the other 0.12 worker worktree are outside this change.
+`ffb918ba9` (rebased integration base). Orbify PR 318 and the other 0.12 worker worktree are outside this change.
 
 ## Platform scope
 
@@ -16,7 +16,7 @@ The implementation base is booksync-firmware `origin/dev/0.12-device` at
 | X4 Classic | The same S3 delta path; physical build and native simulator CI, no matching QEMU machine. |
 | X3 | The same streaming protocol and bounded workspace on internal RAM; guest measurements and unchanged memory floors required. |
 
-The refresh screen's existing **Start over** action requests the full baseline repair. A normal request with a compatible checkpoint uses delta. A missing checkpoint needs one full baseline; there is no rolling or periodic detail validation.
+A short Home/Library activation requests delta. A one-second hold, the Full refresh menu and the refresh screen's **Start over** action request the full baseline repair; that intent survives warm restart. A normal request with a compatible checkpoint uses delta. A missing checkpoint needs one full baseline; there is no rolling or periodic detail validation.
 
 ## Measurement before implementation
 
@@ -32,8 +32,7 @@ These are API measurements, not emulator guest timings.
 
 The isolated shape seed failed during upload at ordinal 7,912 with a malformed
 HTTP status line. This is retained as a setup failure, not retried into a passing
-10k result. Subsequent matrix experiments use that partial synthetic catalog.
-No 10,020-book timing claim follows from these measurements.
+10k result. The initial matrix experiments used that partial synthetic catalog. The transport bug was then fixed by draining and reusing the owned local HTTP connection, with no replay of failed uploads. A separate fresh seed completed all 10,020 uploads and its final count was verified. Only that verified fixture is eligible for the guest timing runs.
 
 Measured response structure:
 
@@ -97,7 +96,7 @@ content filters live separately from books
 
 Normal refresh walks recently_updated pages back to the last successful server-clock watermark with a 120-second overlap, including tied timestamps across page boundaries. A complete manifest supplies the cheap author check, exact ID census and updated transfer paths for library moves. Missing IDs become tombstones by omission from the staged canonical index. A bounded list-row state census catches reading changes that do not advance book timestamps; it does not fetch details or perform rolling validation.
 
-Tag-only and genre-only edits, and equal-count collection/SmartScope swaps with matching probes, require manual Full refresh. No probe claims to detect those invisible changes. Optional asynchronous file embedding is never required for correctness of this approved scope.
+Tag-only and genre-only edits, and equal-count collection/SmartScope swaps, are outside fast delta and are left to manual Full refresh. This 0.12 model does not yet expose tag, genre, description or opaque-list memberships offline; Full refresh rebuilds all fields the current model represents. No probe claims to detect those invisible changes. Optional asynchronous file embedding is never required for correctness of this approved scope.
 
 ProjectionStore stages changed payload records, the exact surviving reference set (including derived author/series/reading memberships), totals and watermark. The new reference index is the only commit pointer. Unchanged payload references are reused, rather than copying or parsing the whole catalog into RAM. Failure or interruption leaves the old pointer and watermark selected. A full repair rebuilds a baseline when the saved layout has no delta checkpoint. The current 0.12 store materializes author, primary-series and reading memberships, plus manifest transfer paths. Opaque library/collection/SmartScope member lists are not yet represented by this store; this change does not add those offline list features. Counts still come from the existing dashboard.
 
