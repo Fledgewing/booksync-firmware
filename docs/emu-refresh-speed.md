@@ -117,3 +117,42 @@ configuration passes with exact counts against independently remounted volume
 oracles. These are real FAT sector reads in a native sparse block-device test;
 they are not emulator elapsed-time claims. Profile baselines were preserved
 before changing the flag. Emulator phase effects remain to be measured.
+
+## X3 workspace budget iterations
+
+The instrumented before binary is frozen under
+`dl/dev012-r6/work/profile-before-9c14c4f18/`. Its owned shape seed contains
+10,020 books, 2,725 authors, 1,482 series and 5,135 EPUB files. The upload
+setup resumed after an incomplete response; numeric verification completed
+before either emulator used it. No firmware acceptance result depends on a
+partial seed.
+
+The first budget candidate is frozen under
+`dl/dev012-r6/work/memory-662a7b777/default/`, SHA256
+`38d32bf53eda8addfe6f4b1261366fb51fbf671737fcb5aade2d7fb9380fc473`.
+It includes maintained FAT counts and three serialized workspace changes.
+Offline GDB measurements from the exact ESP32-C3 ELFs show:
+
+| Object | Before B | Candidate B | Mechanism |
+| --- | ---: | ---: | --- |
+| Index | 1,336 | 152 | Compact reference scratch; lazy legacy/summary codec |
+| ProjectionStore | 4,288 | 1,704 | Smaller Index; borrowed/lazy checkpoint storage |
+| CatalogFrame | 22,960 | 16,784 | One checkpoint buffer; metadata borrows idle journal scratch |
+| CopyPass controller | 17,704 | 824 | Borrow existing row, record and scratch during sync |
+
+The copy pass additionally reuses the existing projection and 3,680-byte
+binding resolver, avoiding 24,848 B of duplicate live object storage in that
+phase (allocator overhead excluded). Standalone download execution retains
+owned buffers. These are object budgets, not a claim of equivalent measured
+heap improvement at every phase.
+
+The first fresh shape diagnostic already fails the unchanged heap gate:
+32,688 B cumulative internal minimum during inventory, **80 B below** 32,768.
+The instrumented before run measured 26,548 B at the same stage. The completed
+scenario/late-phase verdict is still pending; this candidate cannot be promoted.
+Evidence root: `captures/emu012/20261206-203453-64880/x3/`.
+
+Native validation passed 64 index tests, 58 catalog/recovery tests (including
+188 power-cut boundaries under two persistence models), 19 acquisition tests,
+the refresh-metrics/FAT-count oracles, 35 adapter tests, the server boundary
+and 25 UI boundary tests. Full emulator regressions remain authoritative.
