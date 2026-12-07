@@ -60,11 +60,12 @@ def mean(image, box):
 
 
 def native_shift(record, image):
-    # Pinned device migration: header 58 -> 74 physical pixels. Touch also
-    # removes the old reserved footer; bezel layouts keep it. The original
+    # Pinned device migration: header 58 -> 74 physical pixels. Interactive
+    # touch footers retain 48px (Library) or grow 37 -> 44px (Series). The original
     # mockup measurements stay immutable in their 480x800 coordinate frame.
     footer = 48 if record.get('row', '').startswith('download-') else 37
-    return (16 + image.height - 800 + (footer if record.get('profile') == 'pro' else 0)) / 2
+    touch_delta = footer - max(footer, 44) if record.get('profile') == 'pro' else 0
+    return (16 + image.height - 800 + touch_delta) / 2
 
 
 def measure(record, image, boxes, native_frame=False):

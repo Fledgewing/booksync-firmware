@@ -118,8 +118,10 @@ Rect Frame::icon() const {
 }
 
 Rect Frame::footer() const {
-  if (touch) return Rect{area.x, safeBottom, area.width, 0};
-  return Rect{area.x, area.y + area.height - unit(footerPixels), area.width, unit(footerPixels)};
+  if (touch && !paginationFooter) return Rect{area.x, safeBottom, area.width, 0};
+  const int height = touch ? std::max(unit(footerPixels), booksync::DeviceMetrics::target(textDevice))
+                           : unit(footerPixels);
+  return Rect{area.x, area.y + area.height - height, area.width, height};
 }
 Rect Frame::content() const {
   const int left = std::max(area.x + unit(18), int(safeLeft));
@@ -500,9 +502,19 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
   r.drawLine(h.x, h.y + h.height, h.x + h.width - 1, h.y + h.height);
 }
 void footer(const GfxRenderer& r, const Frame& f, const char*, const char* leading, const char* trailing) {
-  if (f.touch || CROSSINK_APP_CAP_TOUCH) return;
+  if (!f.paginationFooter && (f.touch || CROSSINK_APP_CAP_TOUCH)) return;
   const auto b = f.footer();
   r.drawLine(b.x, b.y, b.x + b.width - 1, b.y);
+  if (f.paginationFooter) {
+    // Page controls and their complete hints own a compact strip on every
+    // input profile, separately from the native menu's optional footer.
+    const int split = b.width * 3 / 5, y = b.y + (b.height - f.unit(16)) / 2;
+    text(r, f, Rect{b.x + f.unit(12), y, split - f.unit(24), f.unit(16)},
+         leading ? leading : tr(STR_BOOKSYNC_FOOTER_HINT), Type::Caption);
+    text(r, f, Rect{b.x + split, y, b.width - split - f.unit(12), f.unit(16)},
+         trailing ? trailing : tr(STR_BOOKSYNC_FOOTER_BRAND), Type::Caption, true);
+    return;
+  }
   char hint[128];
   std::snprintf(hint, sizeof(hint), "%s · %s", leading ? leading : tr(STR_BOOKSYNC_FOOTER_HINT),
                 trailing ? trailing : tr(STR_BOOKSYNC_FOOTER_BRAND));

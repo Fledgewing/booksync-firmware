@@ -77,17 +77,11 @@ def check_emphasis(capture, boxes, profile):
 
 
 def check_footer(state, boxes, profile):
-    # The device branch uses the native kit policy: touch screens reserve no
-    # footer; bezel screens paint one centered, fitted hint instead of the old
-    # pair of separate specimen labels. Geometry is still checked per glyph.
-    if profile == 'x4-pro-simulator':
-        assert not any(b['text'] == 'BookSync · Series' for b in boxes), (state, 'unexpected touch footer')
-        return
-    leading = '‹ 1–3 of 8 ›' if state in PAGED else 'Back · Select · Previous · Next'
     bottom = max(b['y'] for b in boxes)
-    labels = [b['text'] for b in boxes if b['y'] >= bottom - 2]
-    assert len(labels) == 1 and labels[0].startswith(leading), (profile, state, 'native footer', labels)
-    assert labels[0].endswith('BookSync · Series') or labels[0].endswith('…'), (profile, state, labels)
+    labels = {b['text'] for b in boxes if b['y'] >= bottom - 2}
+    leading = ('‹ 1–3 of 8 ›' if state in PAGED else 'Tap to choose'
+               if profile == 'x4-pro-simulator' else 'Back · Select · Previous · Next')
+    assert labels == {leading, 'BookSync · Series'}, (profile, state, 'footer', labels)
 
 
 def check_download_layout(capture, boxes):

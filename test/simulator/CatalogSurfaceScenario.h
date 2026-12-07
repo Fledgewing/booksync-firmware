@@ -114,7 +114,9 @@ inline bool tick() {
     if (!controller || (!next && controller->catalogOffset() != 5)) std::_Exit(8);
 #if CROSSINK_APP_CAP_TOUCH
     if (mappedInputManager.hasTouch()) {
-      const auto f = BookSyncPresentation::frame(renderer, true, false);
+      auto f = BookSyncPresentation::frame(renderer, true, false);
+      f.footerPixels = 48;
+      f.paginationFooter = true;
       const auto footer = f.footer();
       const int width = (footer.width - 3 * f.unit(18)) / 2;
       const int x = footer.x + footer.width - f.unit(18) - width + width * (next ? 3 : 1) / 4;

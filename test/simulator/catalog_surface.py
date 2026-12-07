@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-catalog-') as directory:
     log = run.stdout+run.stderr
     (out/'catalog-surface.log').write_text(log)
     if run.returncode or 'BookSync F36a PASS: 30 approved states' not in log:
-        raise SystemExit(f'F36a {profile}: failure; see reports/{profile}/catalog-surface/catalog-surface.log')
+        raise SystemExit(f'F36a {profile}: failure (exit {run.returncode}); see reports/{profile}/catalog-surface/catalog-surface.log')
     requests = re.findall(r'Catalog bounded allocation: controller=(\d+) thumbnails=(\d+)',log)
     assert requests, 'missing allocation bounds'
     peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
@@ -60,6 +60,16 @@ if profile != 'simulator-X3':
         assert set(interior) == {0, 200}, 'flat native gray and solid black digit only'
         assert interior.count(0) > 4 and interior.count(200) > len(interior) * .9, 'digit ink and light background'
     print('Native gray placeholders: three flat fills and crisp black digits PASS')
+    geometry = json.loads((out/'authors.geometry.json').read_text())
+    for action in (item for item in geometry['texts'] if item['label'] == '⋯'):
+        x, y, w, h = action['slot']
+        dots = [(px, py) for py in range(y, y+h) for px in range(x, x+w) if pixels[py*width+px] < 128]
+        assert len(dots) == 27, 'three crisp 3x3 action dots'
+        actual = [min(x for x,y in dots), min(y for x,y in dots),
+                  max(x for x,y in dots)-min(x for x,y in dots)+1,
+                  max(y for x,y in dots)-min(y for x,y in dots)+1]
+        assert actual == action['ink'], ('action trace must match painted rectangles', actual, action['ink'])
+
 from catalog_geometry import check
 check(out)
 

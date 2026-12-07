@@ -203,6 +203,7 @@ class CatalogActivity final : public Activity {
     auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), textOnly_);
     f.surface = true;
     f.footerPixels = 48;
+    f.paginationFooter = true;
     return f;
   }
   int headerBottom() const {
@@ -235,7 +236,8 @@ class CatalogActivity final : public Activity {
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     // 0.11 catalog/list body uses the native UI_10 face on every profile.
     // Keep cover lettering and compact metadata in their dedicated roles.
-    const bool nativeBody = face == UI_10_FONT_ID && size >= 16 && size < 29;
+    const bool nativeBody = face == UI_10_FONT_ID && size >= 16 && size < 29 &&
+                            r.height >= renderer.getLineHeight(face);
     const int pixels = nativeBody ? 22 : catalogPixels(size);
     const auto sourceFace = BookSyncPresentation::sansFace(pixels, true, bold);
     const int scale = nativeBody ? 256 : pixels * 256 / (face == UI_10_FONT_ID ? sourceFace.sourcePixels : 22);
@@ -277,13 +279,19 @@ class CatalogActivity final : public Activity {
       const int baseline = y + (line * 10 + pixels * 7 + 10) / 20;
       if (y + line > r.y + r.height) break;
 #ifdef SIMULATOR
-      const auto bounds = renderer.getTextVerticalBounds(face, part, style);
-      const int ascender = renderer.getFontAscenderSize(face);
-      const int inkTop = std::min(y, baseline + (bounds.top - ascender) * scale / 256);
-      const int inkBottom = std::max(y + line, baseline + ((bounds.bottom - ascender) * scale + 255) / 256);
-      if (!measure)
-        recordCatalogText(Rect{x, inkTop, inkWidth, inkBottom - inkTop}, r, textContainer_, part, geometryLayer,
-                          baseline);
+      Rect paintedInk;
+      if (std::string_view(part) == "⋯") {
+        // This action paints three rectangles, not the font's ellipsis glyph.
+        const int left = pixels * 2 / 10, right = pixels * 8 / 10 + 3;
+        paintedInk = Rect{x + left, baseline - pixels / 4, right - left, 3};
+      } else {
+        const auto bounds = renderer.getTextVerticalBounds(face, part, style);
+        const int ascender = renderer.getFontAscenderSize(face);
+        const int inkTop = std::min(y, baseline + (bounds.top - ascender) * scale / 256);
+        const int inkBottom = std::max(y + line, baseline + ((bounds.bottom - ascender) * scale + 255) / 256);
+        paintedInk = Rect{x, inkTop, inkWidth, inkBottom - inkTop};
+      }
+      if (!measure) recordCatalogText(paintedInk, r, textContainer_, part, geometryLayer, baseline);
 #endif
       const auto* glyph = reinterpret_cast<const unsigned char*>(part);
       int pen = x;
@@ -311,9 +319,9 @@ class CatalogActivity final : public Activity {
     const bool capsule = rounded && !textOnly_;
     const bool modal = catalog_->catalogDialog() != CatalogSurface::Dialog::None;
     if (modal) {
-      renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, capsule ? catalogPixels(22) : 0, true);
+      renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, capsule ? r.height / 2 : 0, true);
       if (catalogFocused(index) && !action)
-        renderer.drawRoundedRect(r.x - 4, r.y - 4, r.width + 8, r.height + 8, 2, capsule ? catalogPixels(26) : 0, true);
+        renderer.drawRoundedRect(r.x - 4, r.y - 4, r.width + 8, r.height + 8, 2, capsule ? (r.height + 8) / 2 : 0, true);
     } else
       BookSyncPresentation::outline(renderer, presentation(), r, catalogFocused(index) && !action, capsule);
 #ifdef SIMULATOR
@@ -655,6 +663,8 @@ class CatalogActivity final : public Activity {
   void seriesGroups() const {
     namespace kit = BookSyncPresentation;
     auto f = kit::surfaceFrame(renderer, CROSSINK_APP_CAP_TOUCH, textOnly_);
+    f.footerPixels = 48;
+    f.paginationFooter = true;
     const Rect bounds{0, 0, renderer.getScreenWidth(), renderer.getScreenHeight()};
     const auto back = f.back();
 #ifdef SIMULATOR
@@ -776,7 +786,7 @@ class CatalogActivity final : public Activity {
                 tr(STR_SERIES_CONTEXT));
     if (paged) {
       TouchActionButtons::Layout layout;
-      layout.container = Rect{bounds.x + f.unit(18), f.footer().y + f.unit(5), f.unit(118), f.unit(40)};
+      layout.container = Rect{bounds.x + f.unit(18), f.footer().y + f.unit(2), f.unit(118), f.unit(44)};
       layout.count = 2;
       layout.buttons[0] = Rect{layout.container.x, layout.container.y, f.unit(50), layout.container.height};
       layout.buttons[1] =

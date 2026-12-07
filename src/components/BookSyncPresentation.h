@@ -37,6 +37,7 @@ struct Frame {
   int16_t safeTop = 0, safeRight = 0, safeBottom = 0, safeLeft = 0;
   uint8_t footerPixels = 50;
   bool surface = false;
+  bool paginationFooter = false;
   // 0.11 physical-pixel spacing, identical on X3 and the X4 family.
   int unit(int value) const { return value; }
   Rect content() const;
