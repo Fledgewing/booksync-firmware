@@ -110,7 +110,7 @@ inline bool tick() {
   kit::drawActions(renderer, f, weightLayout, weightLabels, -1, -1);
   unsigned paintedButtonInk = 0;
   for (int y = weightBox.y + 5; y < weightBox.y + weightBox.height - 5; ++y)
-    for (int x = weightBox.x + 20; x < weightBox.x + weightBox.width - 20; ++x)
+    for (int x = weightBox.x + (f.textDevice ? 8 : 20); x < weightBox.x + weightBox.width - 8; ++x)
       paintedButtonInk += renderer.isPixelBlack(x, y);
   unsigned reinforcedButtonInk = 0;
   for (unsigned y = 0; y < buttonB.glyph->height; ++y)
@@ -121,7 +121,7 @@ inline bool tick() {
       };
       reinforcedButtonInk += (x < buttonB.glyph->width && bit(x)) || (x && bit(x - 1));
     }
-  if (paintedButtonInk != reinforcedButtonInk) std::_Exit(72);
+  if (paintedButtonInk != reinforcedButtonInk) { std::printf("Native button mismatch: painted=%u expected=%u bits=%d glyph=%ux%u\n", paintedButtonInk, reinforcedButtonInk, int(buttonB.fontData->is2Bit), unsigned(buttonB.glyph->width), unsigned(buttonB.glyph->height)); std::fflush(nullptr); std::_Exit(72); }
   weightFrame();
   renderer.clearScreen();
   kit::row(renderer, f, weightBox, "B", "");
@@ -331,7 +331,7 @@ inline bool tick() {
   // U+0149 exists in the retained Bitter face but not the Inter UI fallback.
   // Compare actual compressed fallback glyph pixels to the original face.
   renderer.clearScreen();
-  const int serifFace = kit::font(kit::Type::Title, false);
+  const int serifFace = BOOKSYNC_TITLE_FONT_ID;
   renderer.drawScaledCodepoint(serifFace, 0x0149, EpdFontFamily::BOLD, 40, 80, 256);
   renderer.drawScaledCodepoint(BITTER_14_FONT_ID, 0x0149, EpdFontFamily::BOLD, 104, 80, 256);
   unsigned serifInk = 0;

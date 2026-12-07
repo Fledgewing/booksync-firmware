@@ -16,7 +16,9 @@ inline void widgetActionReference(const char* output, const char* name, const ch
   renderer.clearScreen();
   // Compact widget units/messages retain their hinted 14/12 px faces;
   // live device-wide Value/Caption roles now resolve to native menu sizing.
-  const int compact = role == BookSyncPresentation::Type::Clock ? BOOKSYNC_CLOCK_FONT_ID
+  const int compact = role == BookSyncPresentation::Type::Button ? BOOKSYNC_LABEL_FONT_ID
+                    : role == BookSyncPresentation::Type::Body ? BOOKSYNC_BODY_FONT_ID
+                    : role == BookSyncPresentation::Type::Clock ? BOOKSYNC_CLOCK_FONT_ID
                     : role == BookSyncPresentation::Type::Value ? BOOKSYNC_VALUE_FONT_ID
                     : role == BookSyncPresentation::Type::Caption ? BOOKSYNC_CAPTION_FONT_ID
                     : role == BookSyncPresentation::Type::WidgetAction ? BOOKSYNC_WIDGET_ACTION_FONT_ID : 0;

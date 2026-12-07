@@ -121,7 +121,7 @@ inline bool tick() {
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
     if (!fixture.page.textOnly && (scene == 0 || scene == 7))
-      widgetActionReference(output, "code.reference", "U+0041", BookSyncPresentation::Type::Body, 242);
+      widgetActionReference(output, "code.reference", "U+0041", BookSyncPresentation::Type::Body, 256);
   }
   frame = 0;
   if (++scene == 8 || fixture.page.textOnly) {
