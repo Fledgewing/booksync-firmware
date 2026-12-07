@@ -1,9 +1,9 @@
 # 0.12 r6 emulator fix round
 
 The current frozen firmware source is `713d0e483`; both profiles have built
-successfully. Fresh complete gates and the guarded large-catalog tour are
-running. The Pro gate is queued behind another live signed-key lease and has
-not yet qualified. The current candidate includes bounded lookup brackets,
+successfully. The complete synthetic X3 gate and the guarded Pro large-catalog
+tour pass. The required Pro signed-state gate is queued behind the shared
+signed-key lease and has not yet qualified. The current candidate includes bounded lookup brackets,
 foreground borrowed-window buffering, typed normal-match absence and complete
 ownership of C3-disabled Home payloads. Historical passes below apply only to
 their named immutable binaries. No final artifacts are promoted until the
@@ -15,7 +15,7 @@ Both immutable profile builds are at `713d0e483`:
 
 | Profile | Firmware SHA-256 | Qualification |
 | --- | --- | --- |
-| default / X3 | `b7f1a43cdbd7465b646b4210092c2e9bb6e94d5b7014c6c2976bf1ccf8cbb884` | Focused screen regression passes; fresh complete gate running |
+| default / X3 | `b7f1a43cdbd7465b646b4210092c2e9bb6e94d5b7014c6c2976bf1ccf8cbb884` | Complete synthetic10020 all exits 0; real Tailnet not proven |
 | x4-pro | `186d1d204ad62a6d2748c79dfcec260e22a499ea7ac198f7c4e84839ee6b09ae` | Required signed-state gate waiting for shared identity lease |
 
 The prior `f536dbea4` X3 command failed its later progress fixture at a
@@ -1725,3 +1725,35 @@ The targeted command deliberately exits 1 because `--only screens` is diagnostic
 Fresh complete default and Pro gates still determine final qualification.
 
 Focused replay evidence: `~/booksync-review/captures/emu012/20261207-065954-49773/x3/`. Both `screens/result.json` and `screens-progress/result.json` pass; `partial-exit.json` records the intentional diagnostic child exit 1.
+
+
+## Non-gating C3 list-count wording
+
+The current synthetic one-book On-device list renders `1 books`. This is a copy/pluralization issue, not an overlap, clipped-layout, raw-path or debug-placeholder failure. Evidence: `~/booksync-review/captures/emu012/20261207-070435-51848/x3/screens/library.png`. All six current C3 captures were visually inspected and hashed in `screens/visual-review.json`. The wording is left unchanged during exact-binary qualification.
+
+
+## Current `713d0e483` X3 complete gate
+
+The complete invocation exits **0** on the exact frozen default binary
+`b7f1a43cdbd7465b646b4210092c2e9bb6e94d5b7014c6c2976bf1ccf8cbb884`.
+Evidence is `~/booksync-review/captures/emu012/20261207-070435-51848/x3/`.
+`gate-exit.json` records actual child exit 0 and `baseline-integrity.json`
+confirms the original signed-in snapshot is unchanged. All six selected
+screenshots were visually inspected and hashed. The non-gating singular-count
+copy observation above is retained. This owned e2e baseline has 10,020 books;
+it does **not** prove a real X3 Tailnet sign-in. The required Pro gate is still
+queued, so final artifact promotion/human handoff remain pending.
+
+| Scenario | Internal min / largest B | Guest boot → success s | Host elapsed s | Additional proof |
+| --- | ---: | ---: | ---: | --- |
+| upgrade | 33044 / 28336 | 786.913 | 1462.178 | main-loop result0/catalog1; no restart; 459 guest 200 / 0 guest 401 |
+| full-refresh | 33020 / 28336 | 786.960 | 1475.980 | main-loop result0/catalog1; no restart; 459 guest 200 / 0 guest 401 |
+| screens | 33288 / 27636 | — | 221.616 | 6 selected captures + connected progress; 3 guest 200 / 0 guest 401 |
+| settings-no-wifi | 67568 / 61428 | — | 388.497 | 7 cycles |
+| settings-wifi | 33244 / 20468 | — | 474.703 | 7 cycles; 18 guest 200 / 0 guest 401 |
+| settings-failed-sign-in | 36120 / 20468 | — | 427.630 | 6 cycles; 0 guest 200 / 1 guest 401 |
+
+The complete 12-phase after ledger is in `full-refresh/complete-phase-ledger.json`; `phase-comparison-993-to-713.json` retains the numeric timing/I/O/filesystem comparison against the earlier incomplete baseline. Do not infer a total speedup ratio from that incomplete run.
+
+
+The current Pro synthetic loaded tour also exits **0** on the exact `186d1d204ad62a6d2748c79dfcec260e22a499ea7ac198f7c4e84839ee6b09ae` candidate. Its four selected captures were visually inspected and hashed, without layout faults. It takes **601.141 guest / 2,262.914 host seconds**, at **70,388/31,732 B**. Evidence: `~/booksync-review/captures/emu012/20261207-070215-50974/x4pro/loaded-tour/`, including the actual `cli-exit.json` receipt. This supplemental tour cannot replace the required signed-state gate.

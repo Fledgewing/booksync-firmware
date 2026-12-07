@@ -612,3 +612,12 @@ changing book rows, catalog bytes or refresh thresholds. The target ELF also con
 Its first/second metadata phases are 121.869/137.688 guest seconds, versus
 361.917/442.546 in the earlier completed phases. The older run is incomplete,
 so there is no full-refresh before/after speedup ratio.
+
+
+The exact `713d0e483` default binary now passes the complete synthetic10,020
+`all` command (actual exit 0). Upgrade/full refresh take **786.913/786.960 guest
+seconds**, with **33,044/28,336 B** and **33,020/28,336 B**. All 20 settings cycles
+pass, including 18 guest 200s and one guest 401. The selected six captures were
+visually reviewed; the small one-book plural-count wording remains documented.
+The real X3 sign-in remains unproven, and required Pro after timing is still
+pending the shared signed-identity lease. No final artifact is promoted yet.
