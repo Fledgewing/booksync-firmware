@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Library releases its cached presentation beneath Book detail and restores the same navigation on return, reducing the foreground peak on X3.
+
 - Refresh catalog reads coalesce small fields using existing scratch memory while preserving exact record boundaries and checksums.
 
 - Refresh workers reuse generation-scoped catalog readers, removing repeated SD opens and payload-header reads while retaining per-row integrity checks.

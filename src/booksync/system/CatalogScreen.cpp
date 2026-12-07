@@ -140,6 +140,7 @@ class CatalogActivity final : public Activity {
   SeriesHeaderStatus headerStatus_{};
   CatalogRoute entry_{};
   std::unique_ptr<CatalogSurface> catalog_;
+  CatalogSurface::ReturnState catalogReturn_{};
   // S3-only optional decoded thumbnails: <=24.1 KiB, once per foreground
   // activity, too large for the task stack. X3 never allocates this workspace.
   std::unique_ptr<CoverBitmap[]> bitmaps_;
@@ -211,8 +212,7 @@ class CatalogActivity final : public Activity {
   bool catalogFocused(uint8_t index) const {
     const auto issue = catalog_->catalogSummaryValue().syncIssue;
     const bool errorFocus = catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard &&
-                            catalog_->catalogDialog() == CatalogSurface::Dialog::None &&
-                            (syncRetryAvailable(issue));
+                            catalog_->catalogDialog() == CatalogSurface::Dialog::None && (syncRetryAvailable(issue));
     if ((mappedInput.hasTouch() && !errorFocus) || catalog_->catalogFocus() != index) return false;
     // A modal owns focus; its control index must not select a background row.
     if (catalog_->catalogDialog() != CatalogSurface::Dialog::None && !paintingDialog_) return false;
@@ -1252,8 +1252,8 @@ class CatalogActivity final : public Activity {
       }
       if (!mappedInput.isPhysicalPressed(MappedInputManager::Button::Confirm)) longConfirmHandled_ = false;
       const auto issue = catalog_->catalogSummaryValue().syncIssue;
-      const bool errorActions = catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard &&
-                                (syncRetryAvailable(issue));
+      const bool errorActions =
+          catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard && (syncRetryAvailable(issue));
       if (!longConfirmHandled_ && catalog_->catalogDialog() == CatalogSurface::Dialog::None &&
           mappedInput.isPressed(MappedInputManager::Button::Confirm) && mappedInput.getHeldTime() >= 1000) {
         longConfirmHandled_ = true;
@@ -1340,15 +1340,37 @@ class CatalogActivity final : public Activity {
     if (takeBookDetailRequest(detailKey)) {
       auto screen = createBookDetailScreen(renderer, mappedInput, library_, detailKey);
       if (screen) {
-        // The cached page/navigation stays with this covered activity; its
-        // 40 KiB query scanner is idle until the detail child returns.
+        // Covered activities retain their object: discard regenerable rows
+        // before the child allocates its detail workspace, keeping navigation.
         {
           RenderLock lock;
-          catalog_->suspendCatalogLookup();
+          catalog_->saveCatalogReturn(catalogReturn_);
+          catalog_.reset();
+          bitmaps_.reset();
+          loaded_.fill({});
+#ifdef SIMULATOR
+          sceneController = nullptr;
+#endif
         }
         startActivityForResult(std::move(screen), [this](const ActivityResult&) {
           RenderLock lock;
-          if (catalog_) catalog_->resumeCatalogLookup();
+          catalog_ = makeUniqueNoThrow<CatalogSurface>(library_);
+          if (!catalog_) {
+            LOG_ERR("BSC", "Cannot restore catalog surface (%u bytes)", unsigned(sizeof(CatalogSurface)));
+            finish();
+            return;
+          }
+          if (!catalog_->restoreCatalogReturn(catalogReturn_)) {
+            finish();
+            return;
+          }
+          if (!textOnly_) {
+            bitmaps_ = makeUniqueNoThrow<CoverBitmap[]>(8);
+            if (!bitmaps_) LOG_ERR("BSC", "Cannot restore catalog thumbnails");
+          }
+#ifdef SIMULATOR
+          sceneController = catalog_.get();
+#endif
           requestUpdate();
         });
       }

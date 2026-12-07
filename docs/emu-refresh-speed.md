@@ -319,3 +319,18 @@ card bytes and row contents, failed seek rejection, safe retry and cleanup.
 All 61 catalog/publication cases pass. The emulator must establish actual
 guest-time savings and unchanged heap gates before promotion. Hardware:
 refresh a large catalog twice and inspect both short and long metadata rows.
+
+The three-row query budget alone does not fix the tour peak: its copied-state
+run still measured 19,856/10,152 B at detail and 18,460/6,644 B in the connected
+progress fixture. Library now also releases its 26,120 B presentation controller
+and optional thumbnails while Book detail covers it. A <2 KiB return value keeps
+only locations, source cursor descriptors, route and account identity. Returning
+recreates a cancellable controller, validates the account, requests fresh rows
+and preserves page, focus and nested Back history. Covered pixels are not
+retained as a second framebuffer.
+
+101 surface cases and the 25-case UI compile/link/boundary suite pass, including
+actual controller destruction/recreation, nested source history and stale-owner
+rejection. Copied-state heap and visual verification remain pending. Hardware:
+Library → paged/filtered local or remote list → Book detail → Back → Back,
+expect the same location/focus and no stale-account rows or allocation errors.

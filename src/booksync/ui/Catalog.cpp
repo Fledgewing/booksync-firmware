@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/Catalog.h"
+
 namespace booksync {
 namespace {
 template <typename Text>
@@ -68,6 +69,50 @@ void CatalogSurface::retireCatalog() {
   selected_ = {};
   references_.fill({});
   bitmapCount_ = 0;
+}
+void CatalogSurface::saveCatalogReturn(ReturnState& saved) {
+  saved.current = current_;
+  for (unsigned i = 0; i < 4; ++i) saved.locations[i] = history_[i];
+  saved.entry = entry_;
+  saved.sourceAccount = sourceAccount_;
+  saved.sourceCursors = sourceCursors_;
+  saved.sourceCursorCount = sourceCursorCount_;
+  saved.accountEpoch = accountEpoch_;
+  saved.depth = depth_;
+  saved.focus = focus_;
+  saved.panel = panel_;
+  saved.textOnly = textOnly_;
+  retireCatalog();
+}
+bool CatalogSurface::restoreCatalogReturn(const ReturnState& saved) {
+  const auto owner = library_.accountView().ticket;
+  if (saved.panel == Panel::Closed || library_.snapshot().accountEpoch != saved.accountEpoch ||
+      (saved.entry.destination == CatalogDestination::BookList &&
+       (owner.owner != saved.sourceAccount.owner || owner.epoch != saved.sourceAccount.epoch))) {
+    retireCatalog();
+    return false;
+  }
+  current_ = saved.current;
+  for (unsigned i = 0; i < 4; ++i) history_[i] = saved.locations[i];
+  entry_ = saved.entry;
+  sourceAccount_ = saved.sourceAccount;
+  sourceCursors_ = saved.sourceCursors;
+  sourceCursorCount_ = saved.sourceCursorCount;
+  accountEpoch_ = saved.accountEpoch;
+  depth_ = saved.depth;
+  focus_ = saved.focus;
+  panel_ = saved.panel;
+  textOnly_ = saved.textOnly;
+  summary_ = library_.catalogSummary();
+  if (summary_.provenance.accountEpoch != accountEpoch_) {
+    summary_ = {};
+    summary_.provenance.accountEpoch = accountEpoch_;
+    summary_.stale = true;
+  }
+  summary_.sourceLabel.back() = 0;
+  lookupSuspended_ = false;
+  requestCatalogPage();
+  return true;
 }
 void CatalogSurface::suspendCatalogLookup() {
   if (!catalogLive() || lookupSuspended_) return;

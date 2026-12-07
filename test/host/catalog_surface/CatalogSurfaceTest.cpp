@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <memory>
 
 #include "booksync/ui/Catalog.h"
 
@@ -86,6 +87,44 @@ class Fixture : public Library {
     result.entries[0].book.key.provenance.accountEpoch = owner.accountEpoch;
   }
 };
+TEST(CatalogSurface, CoveredChildReleasesPresentationAndRestoresOnlySameOwnerNavigation) {
+  static_assert(sizeof(CatalogSurface::ReturnState) < 2048);
+  Fixture f;
+  CatalogSurface::ReturnState saved;
+  auto ui = std::make_unique<CatalogSurface>(f);
+  ui->enterCatalog();
+  ui->browseCatalog(CatalogRoot::OnCard);
+  f.ready();
+  f.result.matchedBooks = 30;
+  f.result.hasMore = true;
+  ui->pollCatalog();
+  ASSERT_TRUE(ui->pageCatalog(1));
+  const auto offset = ui->catalogOffset();
+  const auto id = f.wanted.requestId;
+  ui->selectCatalogControl(1);
+  const auto focus = ui->catalogFocus();
+  ui->saveCatalogReturn(saved);
+  EXPECT_FALSE(ui->catalogLive());
+  EXPECT_EQ(f.retiredId, id);
+  ui.reset();  // The activity releases all 26 KiB while its child is visible.
+  f.result.clear();
+  ui = std::make_unique<CatalogSurface>(f);
+  ASSERT_TRUE(ui->restoreCatalogReturn(saved));
+  EXPECT_GT(f.wanted.requestId, id);
+  EXPECT_EQ(ui->catalogRoot(), CatalogRoot::OnCard);
+  EXPECT_EQ(ui->catalogOffset(), offset);
+  EXPECT_EQ(ui->catalogFocus(), focus);
+  EXPECT_EQ(ui->catalogState(), CatalogSurface::State::Loading);
+  f.ready();
+  ui->pollCatalog();
+  EXPECT_STREQ(ui->catalogResult().entries[0].book.title.data(), "A");
+  ui->saveCatalogReturn(saved);
+  ui.reset();
+  ++f.owner.accountEpoch;
+  ui = std::make_unique<CatalogSurface>(f);
+  EXPECT_FALSE(ui->restoreCatalogReturn(saved));
+  EXPECT_FALSE(ui->catalogLive());
+}
 TEST(CatalogSurface, CoveredDetailRetiresOnlyLookupAndResumesSamePageWithFreshIdentity) {
   Fixture f;
   CatalogSurface ui(f);
@@ -242,6 +281,27 @@ TEST(CatalogStateMachine, CancelConnectAndAccountChangeDoNotResurrect) {
   const auto reads = f.reads;
   ui.pollCatalog();
   EXPECT_EQ(f.reads, reads);
+}
+TEST(CatalogStateMachine, CoveredPresentationRestoresNestedSourceHistory) {
+  catalogFixture::SceneLibrary f;
+  f.configureScene(12);
+  CatalogSurface::ReturnState saved;
+  auto ui = std::make_unique<CatalogSurface>(f);
+  ui->enterCatalog();
+  catalogFixture::arrange(*ui, f);
+  ASSERT_EQ(ui->catalogOffset(), 5u);
+  ui->saveCatalogReturn(saved);
+  ui.reset();
+  ui = std::make_unique<CatalogSurface>(f);
+  ASSERT_TRUE(ui->restoreCatalogReturn(saved));
+  EXPECT_EQ(ui->catalogOffset(), 5u);
+  EXPECT_STREQ(ui->catalogScopeTitle(), "Short reads");
+  ui->backCatalog();
+  ui->pollCatalog();
+  EXPECT_EQ(ui->catalogPanel(), CatalogSurface::Panel::Sources);
+  EXPECT_EQ(ui->catalogFocus(), 0u);
+  ui->backCatalog();
+  EXPECT_EQ(ui->catalogPanel(), CatalogSurface::Panel::Dashboard);
 }
 TEST(CatalogStateMachine, NestedBackRestoresScopeCursorAndFocus) {
   catalogFixture::SceneLibrary f;

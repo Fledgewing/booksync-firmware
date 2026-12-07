@@ -8,6 +8,33 @@ class CatalogSurface {
   enum class Panel : uint8_t { Closed, Dashboard, Browse, Books, Groups, Sources };
   enum class Dialog : uint8_t { None, Offline, Choices, TransferInfo, Login };
   enum class State : uint8_t { Loading, Ready, Empty, NotSaved, Unsupported, Error };
+
+ private:
+  struct Location {
+    CatalogRoot root = CatalogRoot::All;
+    Panel panel = Panel::Dashboard;
+    uint32_t offset = 0;
+    uint8_t focus = 0;
+    std::array<char, 96> author{};
+    std::array<char, 64> scope{}, series{}, title{};
+    bool withoutSeries = false, withoutAuthor = false, seriesCards = false;
+  };
+
+ public:
+  // Only navigation survives a covered child; no rows, thumbnails or queries.
+  class ReturnState {
+    friend class CatalogSurface;
+    Location current{}, locations[4]{};
+    CatalogRoute entry{};
+    DeliveryTicket sourceAccount{};
+    std::array<uint32_t, 16> sourceCursors{};
+    uint32_t accountEpoch = 0;
+    uint8_t sourceCursorCount = 0, depth = 0, focus = 0;
+    Panel panel = Panel::Closed;
+    bool textOnly = false;
+  };
+  auto saveCatalogReturn(ReturnState&) -> void;
+  auto restoreCatalogReturn(const ReturnState&) -> bool;
   explicit CatalogSurface(Library& library) : library_(library) {}
   auto enterCatalog(bool textOnly = false, CatalogRoute entry = {}) -> void;
   auto retireCatalog() -> void;
@@ -85,15 +112,7 @@ class CatalogSurface {
   static State catalogAvailabilityState(Availability, uint16_t rows);
 
  private:
-  struct Location {
-    CatalogRoot root = CatalogRoot::All;
-    Panel panel = Panel::Dashboard;
-    uint32_t offset = 0;
-    uint8_t focus = 0;
-    std::array<char, 96> author{};
-    std::array<char, 64> scope{}, series{}, title{};
-    bool withoutSeries = false, withoutAuthor = false, seriesCards = false;
-  } current_{}, history_[4]{};
+  Location current_{}, history_[4]{};
   // One last-good visible page (not a second catalog/result window). It keeps
   // local rows usable after a same-owner read failure without retaining 24 rows.
   std::array<QueryEntry, 6> retained_{};
