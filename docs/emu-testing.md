@@ -6,8 +6,8 @@ find the cause, add its regression, rebuild and repeat the gate. A diagnostic
 replay used to distinguish a transient failure also retains the earlier result.
 Never qualify a candidate by discarding a failed run.
 
-The current r6 scope requires signed-in X4 Pro plus X3's owned e2e baseline
-and a 10,020-book synthetic catalog. Pro's peer-cache blob is 740 bytes; the
+The required real-account gate is signed-in X4 Pro. X3's performance run uses
+an owned e2e baseline and a 10,020-book synthetic catalog. Pro's peer-cache blob is 740 bytes; the
 compiled X3 cache accepts 280 bytes and rejects that larger blob. BookOrbit
 credentials import, but real retained X3 WireGuard connectivity remains unproved.
 No user sign-in is awaited or required for the synthetic X3 gate.
@@ -20,8 +20,8 @@ Refresh timing targets are 900 guest seconds on real Pro and 1,800 on synthetic
 X3; Pro also has an absolute 1,800-second ceiling. Both retain the same heap,
 progress, terminal-settlement and restart checks. Measurement definitions,
 per-phase ledgers and the native ProjectionStore port plan are in
-[emu-refresh-speed.md](emu-refresh-speed.md). The previous optional-X3 overnight
-fallback is superseded by this speed/memory scope. A synthetic X3 pass does not
+[emu-refresh-speed.md](emu-refresh-speed.md). The overnight fallback still applies when retained real X3 sign-in cannot
+transfer; synthetic X3 results are reported separately. A synthetic X3 pass does not
 claim that the user's real X3 account has been paired.
 
 ```sh

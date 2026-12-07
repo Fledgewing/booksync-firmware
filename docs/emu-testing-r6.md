@@ -1,22 +1,45 @@
 # 0.12 r6 emulator fix round
 
-The current frozen firmware source is `713d0e483`; both profiles have built
-successfully. The complete synthetic X3 gate and the guarded Pro large-catalog
-tour pass. The required Pro signed-state gate is queued behind the shared
-signed-key lease and has not yet qualified. The current candidate includes bounded lookup brackets,
-foreground borrowed-window buffering, typed normal-match absence and complete
-ownership of C3-disabled Home payloads. Historical passes below apply only to
-their named immutable binaries. No final artifacts are promoted until the
-current exact binaries pass.
+The current frozen firmware source is `c2e6d4461`. Both builds succeed and fresh
+gates are running. No final artifacts are qualified or promoted. Source
+`713d0e483` passed the complete synthetic X3 gate, but the real Pro upgrade
+refresh failed the heap and 900-second time gates. Historical results below
+apply only to their named binaries.
 
 ## Active exact candidate
 
-Both immutable profile builds are at `713d0e483`:
-
 | Profile | Firmware SHA-256 | Qualification |
 | --- | --- | --- |
-| default / X3 | `b7f1a43cdbd7465b646b4210092c2e9bb6e94d5b7014c6c2976bf1ccf8cbb884` | Complete synthetic10020 all exits 0; real Tailnet not proven |
-| x4-pro | `186d1d204ad62a6d2748c79dfcec260e22a499ea7ac198f7c4e84839ee6b09ae` | Required signed-state gate waiting for shared identity lease |
+| default / X3 | `acc3a8781b00b8144096e340f1c81c132709dc62590b89101d7d2fbdbe2c34c3` | Fresh synthetic 10,020-book all running; real Tailnet not proven |
+| x4-pro | `d863f73a2c6e6380348962f0075966763c102a7717254b36822d8de4e4147426` | Fresh real signed-state all queued/running |
+
+The new candidate reuses a validated 32-byte reference during repeated/reversed
+catalog joins and places cold native metadata explicitly in PSRAM on Pro. The
+C3 allocation policy is retained; its target Index is 232 B and catalog frame
+16,976 B, respectively 32/64 B larger than before. See the final sections in
+[emu-refresh-speed.md](emu-refresh-speed.md) for causes and host regressions.
+
+## Historical `713d0e483` qualification
+
+The complete X3 synthetic gate exits 0. The real Pro complete command exits 1
+at upgrade: terminal result 0/catalog 1, no restart, **983.527 guest seconds**,
+**3692.310 host seconds**, minimum **32,084 B**, largest **29,684 B**. It fails
+`internal-heap-floor` and `refresh-time-budget`; neither refresh completion nor
+the separate loaded tour qualifies this binary. Evidence is retained under
+`~/booksync-review/captures/emu012/20261207-083653-95827/x4pro/`.
+
+Numeric log evidence (the low watermark falls at the native transition):
+
+```text
+[301843] [REFRESH] R012 phase=2 us=179801166 cpuUs=53798449 httpUs=60180321 requests=102 received=422529
+[302934] [REFRESH] R012 phase=4 us=1061550 cpuUs=370068 httpUs=526639 requests=1 received=50
+[310157] [MEM] heap free=47160 total=231428 min=32084 maxAlloc=29684
+[983527] [SYNC] result=0 catalog=1
+```
+
+No screenshot is taken from the signed state. Its UI evidence is the separate
+guarded synthetic tour (`*-50974/x4pro/loaded-tour/`), reviewed without layout
+faults. The signed snapshot integrity check passes.
 
 The prior `f536dbea4` X3 command failed its later progress fixture at a
 16,372 B largest block despite both passing refreshes. Completing storage
