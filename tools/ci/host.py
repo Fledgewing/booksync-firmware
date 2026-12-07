@@ -22,6 +22,8 @@ if (root / 'module-layers.json').exists() or any(p.exists() for p in guards):
         run(sys.executable, str(guard))
 else:
     print('F01 not landed: boundary guards pending', flush=True)
+# Host presentation tests consume the same generated translation keys as firmware.
+run(sys.executable, 'scripts/gen_i18n.py', '--strip-unused')
 run('cmake', '-S', 'test', '-B', 'build/host')
 run('cmake', '--build', 'build/host', '-j', '2')
 # Explicitly run every widget executable; CTest test-name collisions must not
