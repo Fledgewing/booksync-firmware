@@ -18,6 +18,35 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_interrupted_case_cannot_inherit_a_previous_pass_during_proxy_cleanup(self):
+        import json
+        import threading
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            binary = root / "firmware.bin"
+            binary.write_bytes(b"test")
+            output = root / "captures"
+            folder = output / "settings-wifi"
+            folder.mkdir(parents=True)
+            (folder / "result.json").write_text(json.dumps({"ok": True, "scenario": "previous"}))
+            proxy = SimpleNamespace(server_address=("unused", 18081),
+                state=SimpleNamespace(lock=threading.Lock(), entries=[]),
+                guest_requests=0, guest_401=0, shutdown=Mock(), server_close=Mock())
+            ns = SimpleNamespace(binary=binary, device="x3", x3_baseline="e2e", only="settings-wifi",
+                                 fixture_state=None, trace=False, timeout=1)
+            with (patch.object(m, "fresh"), patch.object(m, "seed"),
+                  patch.object(m, "start_test_proxy", return_value=proxy),
+                  patch.object(m, "drive", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt)):
+                m.run_all(ns, output, root / "states")
+            result = json.loads((folder / "result.json").read_text())
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["scenario"], "settings-wifi")
+            self.assertEqual(result["reasons"], ["scenario-interrupted"])
+            proxy.shutdown.assert_called_once()
+            proxy.server_close.assert_called_once()
+
     def test_loaded_tour_rejects_private_or_unmarked_state_before_reading_account(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as temporary:

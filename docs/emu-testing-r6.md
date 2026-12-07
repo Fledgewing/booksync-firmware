@@ -1544,3 +1544,21 @@ RAM**, plus allocator overhead, at that boundary alone. No live-display feature
 is newly disabled and no threshold is relaxed. `display-budget.json` retains
 the numeric evidence. Human X3 testing should expect this screen pause; the
 791/790-second completion evidence is not a claim of continuous visible updates.
+
+## Interrupted-case reporting correction
+
+The superseded `b1219c5e2` X3 invocation was stopped by this worker after its
+upgrade passed, while its next full-refresh case was running. The command exited
+-2, so it never qualified. Proxy cleanup nevertheless wrote the preceding
+upgrade result into `full-refresh/result.json`. That file is **not a full-refresh
+measurement or PASS**. The original record is retained with a disqualifying
+`interruption-audit.json` at
+`~/booksync-review/captures/emu012/20261207-035029-52161/x3/full-refresh/`.
+The valid upgrade case remains separate (786.822 guest seconds, 32,900/19,444 B).
+
+The adapter now writes a fixed failed `scenario-interrupted` result before
+rethrowing cancellation, so final cleanup cannot reuse a previous case. A host
+regression injects Ctrl-C with a stale PASS already present, verifies the failed
+case identity and confirms proxy cleanup. All 58 adapter/isolation tests pass.
+This reporting fix changes no firmware bytes or qualification threshold. Every
+qualified gate also requires its actual process exit 0, not a case JSON alone.

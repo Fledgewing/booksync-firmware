@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Interrupted emulator cases retain an explicit failed result instead of inheriting the preceding case during cleanup.
+
 - Saved catalog queries reuse idle path storage for buffered metadata reads, reducing small SD operations without another allocation.
 
 - Catalog refresh narrows validated numeric lookup brackets for gapped IDs, avoiding a full index search after each near miss.

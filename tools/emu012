@@ -1690,6 +1690,12 @@ def run_all(ns, output, states):
                     "subprocessFailure": dict(LAST_FAILURE),
                 },
             )
+        except BaseException:
+            # Cancellation must not let proxy cleanup reuse the preceding
+            # scenario's successful result. The process still exits nonzero.
+            result = write_result(output, scenario, {
+                "ok": False, "scenario": scenario, "reasons": ["scenario-interrupted"]})
+            raise
         finally:
             if identity_lease:
                 identity_lease.close()
