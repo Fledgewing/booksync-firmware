@@ -16,7 +16,7 @@ assert 'StrId::STR_SETTINGS_TITLE,' not in menu
 # Compile the exact production destinations and labels in both report states.
 with tempfile.TemporaryDirectory() as d:
  p=Path(d)
- labels=['STR_HOME_WIDGETS','STR_REMINDERS','STR_C4_HUB_TITLE','STR_HOME_SYNC_NOW',
+ labels=['STR_HOME_WIDGETS','STR_REMINDERS','STR_C4_HUB_TITLE','STR_REFRESH_FULL',
          'STR_SAVED_CHANGES','STR_C4_STORAGE','STR_SAVED_RESET','STR_RECOVERY_CRASH_SUMMARY_TITLE','STR_BACK']
  (p/'I18nKeys.h').write_text('enum class StrId { '+','.join(labels)+' };\n')
  pairs=list(zip(('Widgets','RemindersPage','Device','Sync','ChangesPage','StoragePage','Reset'),labels))

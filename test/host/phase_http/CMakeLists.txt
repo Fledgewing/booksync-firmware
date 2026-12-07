@@ -61,3 +61,9 @@ if(BOOKSYNC_TEST_CURL_FOUND)
   target_include_directories(BookSyncHostPhaseE2E BEFORE PRIVATE ${REPO_ROOT}/lib/Memory)
   target_link_libraries(BookSyncHostPhaseE2E PRIVATE PkgConfig::BOOKSYNC_TEST_CURL Threads::Threads)
 endif()
+
+# CopyWorkspace is a production header; do not accidentally resolve Apple's
+# unrelated system Memory.h or rely on a different target's include search path.
+foreach(target BookSyncPhasePayloadTest BookSyncPhaseHttpTest)
+  target_include_directories(${target} BEFORE PRIVATE ${REPO_ROOT}/lib/Memory)
+endforeach()

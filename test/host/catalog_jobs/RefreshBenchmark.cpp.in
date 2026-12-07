@@ -149,7 +149,7 @@ int main(int argc,char** argv){
   assert(step==CatalogStep::End&&owned->inventory.commit());
   assert(begin(*owned,*cursor,true));
   while((step=cursor->next(owned->row))==CatalogStep::Record){
-    assert(owned->store.index().count()==(pass?total:1));assert(owned->files());owned->record={};owned->record.title=owned->row.title;
+    assert(owned->store.index().count()==(pass?total:1));assert(owned->files(scratch.get(),6000));owned->record={};owned->record.title=owned->row.title;
     assert(bindings->bind(owned->row,owned->record,scratch.get(),6000));
     assert(owned->store.append(owned->row,owned->record)&&ack(*cursor));
   }

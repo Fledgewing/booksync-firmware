@@ -2,7 +2,7 @@
 
 Home Sync and Quick controls, and Library dashboard Refresh, use the same intent on X4 Pro, X4 Classic and X3: short touch or Confirm requests quick refresh; a one-second hold explicitly requests Full refresh. The Home hold is consumed before the editor, and its release cannot launch another action. Library holds on books retain their existing Details behavior.
 
-The owned 0.12 adapter currently implements the exhaustive sync pipeline only. It has no bounded changed-books worker. Its neutral `quickRefresh` capability remains false. A short request therefore explains first sync, recovery, or unavailable quick refresh and offers **Back / Full refresh**. Back is initially selected. No recovery marker, reservation, worker, connection or exhaustive request is created until the reader chooses Full refresh. A delayed approval is consumed once and must still match the same account ticket. The existing explicit Sync menu and upgrade setup remain exhaustive actions.
+The owned 0.12 adapter currently implements the exhaustive sync pipeline only. It has no bounded changed-books worker. Its neutral `quickRefresh` capability remains false. A short request therefore explains first sync, recovery, or unavailable quick refresh and offers **Back / Full refresh**. Back is initially selected. No recovery marker, reservation, worker, connection or exhaustive request is created until the reader chooses Full refresh. A delayed approval is consumed once and must still match the same account ticket. The Settings menu is explicitly labeled Full refresh; upgrade setup remains an exhaustive action.
 
 | Platform | Behavior | Reason |
 |---|---|---|

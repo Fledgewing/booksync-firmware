@@ -3,7 +3,7 @@
 
 #include <FontCacheManager.h>
 #include <HalDisplay.h>
-#include <HalSyncNetwork.h>
+#include "../../../lib/hal/HalSyncNetwork.h"
 #include <Logging.h>
 #include <WiFi.h>
 

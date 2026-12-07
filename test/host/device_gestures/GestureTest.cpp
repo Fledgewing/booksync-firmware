@@ -39,7 +39,7 @@ TEST(DeviceGesture, ReleaseIsOnceOnlyAndTimestampWrapIsSafe) {
   EXPECT_EQ(g.trackHomeContact(false, false, true, false, 0, 0, 116, 800, 77), A::Next);
   EXPECT_EQ(g.trackHomeContact(false, false, true, false, 0, 0, 132, 800, 77), A::None);
 }
-TEST(DeviceMetrics, NineMillimetreMinimum) {
-  EXPECT_GE(booksync::DeviceMetrics::target(false) * 25.4 / 217.0, 9.0);
-  EXPECT_GE(booksync::DeviceMetrics::target(true) * 25.4 / 257.3, 9.0);
+TEST(DeviceMetrics, RetainsApprovedFortyFourPixelRowsOnBothProfiles) {
+  EXPECT_EQ(booksync::DeviceMetrics::target(false), 44);
+  EXPECT_EQ(booksync::DeviceMetrics::target(true), 44);
 }

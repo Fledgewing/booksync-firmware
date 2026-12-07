@@ -21,7 +21,7 @@ class LiveSync final {
  public:
   LiveSync(Account&, LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, SyncPublication&);
   ~LiveSync();
-  SyncWorkResult run();
+  __attribute__((noinline)) SyncWorkResult run();
   static bool reserveBoot();
   static void releaseBoot();
   PhaseOutcome finish(const SyncWriterToken&, const FinishRequest&);
@@ -59,13 +59,16 @@ class LiveSync final {
   storage::PageJournal pages_{"/.booksync/pages"};
   std::unique_ptr<storage::LifecycleJournal> journal_;
   std::unique_ptr<NativeDelivery> delivery_;
-  bool select();
+  // Preserve bounded phase frames under LTO instead of folding cold setup and
+  // native sweeps into the orchestration frame. Final-link limits stay unchanged.
+  __attribute__((noinline)) bool select();
+  __attribute__((noinline)) SyncWorkResult prepareCatalog();
   bool nativeWorkspace();
   bool deliverNative();
   bool nativeRecords_ = false;
   bool catalog();
-  bool sweep();
-  bool backfill();
+  __attribute__((noinline)) bool sweep();
+  __attribute__((noinline)) bool backfill();
   __attribute__((noinline)) bool inspect();
   bool drain(bool inspection = false);
   bool pending_ = false, matchAbsent_ = false, network_ = false, tlsReserved_ = false, memoryFailed_ = false;
