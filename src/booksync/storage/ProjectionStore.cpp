@@ -41,6 +41,18 @@ bool finishReadWindow(FsFile& file, size_t buffered, size_t readAt) {
   }
   return true;
 }
+bool readWindowEndsAt(FsFile& file, const ReadWindow* window, uint64_t expected) {
+  const auto physical = file.position();
+  if (!window) return physical == expected;
+  if (window->readAt > window->buffered) {
+    LOG_ERR("BSC", "Invalid compact read cursor");
+    return false;
+  }
+  const size_t unused = window->buffered - window->readAt;
+  // This read-only handle always seeks before decoding another record. Check
+  // its logical extent directly; comparison/writer cursors still retire below.
+  return physical >= unused && physical - unused == expected;
+}
 struct Codec {
   FsFile& file;
   bool writing, compact = false, measure = false, compare = false, ok = true;
@@ -919,8 +931,7 @@ bool ProjectionStore::readCompactRow(const IndexReference& ref, CatalogRow& row,
       compactIndexCodec(file, nullptr, false, false, false, &indexHash, nullptr, scratch, shared) &&
       indexHash == ref.indexHash &&
       rowCodec(file, row, false, true, true, false, false, &rowHash, nullptr, scratch, shared) &&
-      rowHash == ref.rowHash && (!shared || finishReadWindow(file, window.buffered, window.readAt)) &&
-      file.position() == at + ref.bytes &&
+      rowHash == ref.rowHash && readWindowEndsAt(file, shared, at + ref.bytes) &&
       (!ref.alias || numericAlias({row.alias.data(), strnlen(row.alias.data(), row.alias.size())}) == ref.alias);
   return finishRead(file, ok);
 }

@@ -1,8 +1,9 @@
 # 0.12 refresh performance
 
-The next candidate also removes redundant seeks between neighboring compact
-references. Its 201 selected host regressions pass; complete emulator gates
-remain required. The superseded query-ownership candidate passes the focused
+The next candidate removes redundant seeks between neighboring compact
+references and verifies read-only logical extents without rewinding. Its 202
+selected host regressions pass; complete emulator gates remain required.
+The superseded query-ownership candidate passes the focused
 X3 screens/progress replay at 33,236/27,636 B but is not a qualified artifact.
 
 This work ports the applicable mechanisms from
@@ -770,3 +771,37 @@ catalog, then open Library, page forward/back, enter Book detail and return.
 Repeat after a network failure and a fresh refresh; titles and counts must stay
 correct, no stale generation may appear and the saved catalog must survive a
 restart. No cache reset is required because the format is unchanged.
+
+## Read-only logical extent without a physical rewind
+
+`readCompactRow()` previously rewound unused prefetched bytes, then queried
+the file position again to check the declared record length. Its private
+read-only pack handle always seeks before the next record; no caller observes
+that intermediate cursor. The decoder now validates
+`physical position - unread bytes == declared end`, guarding both subtraction
+and cursor bounds. It retains both independently checked sections, complete
+reference extent and alias validation. Standalone codecs and comparison/writer
+cursors retain their existing rewind and append-position recovery. There is no
+new storage, allocation, on-disk encoding, padding or sync-order change.
+
+The existing 17-row shared-window regression now enforces at most **34 seeks**
+versus **51** with the old decoder, with the same reads and transferred bytes.
+A new regression builds validly checksummed references with lengths one byte
+short/long; both buffered and unbuffered decoders reject them. Exact records
+remain readable with nonzero prefetched padding, and reads leave the payload
+byte-identical. The old implementation fails the seek budget; the new one
+passes all **202 selected host cases** and all three stack/phase contracts.
+Counterfactual evidence is `/tmp/emu012-r6-logical-end-counterfactual/`; current
+receipts are `/tmp/emu012-r6-logical-end-*.xml`. Guest speed remains a fresh-gate
+measurement, not an extrapolation from these call counts.
+
+Both intermediate `a8efa5c66` firmware builds succeed. The X3 ELF confirms
+`Index` remains **232 B**: the cursor bit fits existing padding. `Queries` is
+**8,320 B**, retaining the 9,792-byte reduction. These intermediate bins are
+frozen under `work/cursor-a8efa5c66/` and are not qualified or promoted; the
+logical-extent change requires new exact binaries and complete gates.
+
+Hardware verification after the emulator gate: Full refresh, open Library and
+Book detail, repeat a refresh with unchanged books, then restart and verify the
+saved catalog. Interrupt network connectivity during a repeat and retry;
+previously published rows must remain readable. No cache reset is required.

@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Read-only catalog decoding checks the exact buffered record end without rewinding the file, reducing SD operations while preserving checksums and append recovery.
+
 - Sequential catalog joins reuse the proven position of their retained reader, avoiding redundant SD seeks while preserving checked fallback after other probes.
 
 - Saved-library queries reuse their settled page instead of keeping a second maximum-sized page, leaving more internal memory for constrained readers after networking.

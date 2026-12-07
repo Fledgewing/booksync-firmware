@@ -752,11 +752,57 @@ TEST(ProjectionStore, CompactRecordSharesOneReadWindowAcrossCheckedSections) {
     EXPECT_STREQ(row.title.data(), "Window boundary");
   }
   const auto reads = std::count(card.events.begin(), card.events.end(), "read");
+  const auto seeks = std::count(card.events.begin(), card.events.end(), "seek");
   RecordProperty("readCalls", int(reads));
+  RecordProperty("seekCalls", int(seeks));
   RecordProperty("bytesRead", card.bytesRead - before);
   EXPECT_LE(reads, 2 * count);  // One reference + one payload window per short row.
+  EXPECT_LE(seeks, 2 * count);  // The read-only decoder checks its end without rewinding prefetch.
   store.cancel();
   EXPECT_EQ(card.handles, 0);
+}
+TEST(ProjectionStore, BufferedLogicalExtentRejectsCheckedReferencesWithWrongLengths) {
+  card = {};
+  storage::ProjectionStore store(7, 1, StableScope);
+  static CatalogRow row;
+  row = {};
+  storage::IndexRecord record{};
+  std::strcpy(row.alias.data(), "123");
+  std::strcpy(row.title.data(), "Exact logical extent");
+  record.title = row.title;
+  ASSERT_TRUE(store.begin());
+  ASSERT_TRUE(store.append(row, record));
+  ASSERT_TRUE(store.commit());
+  storage::IndexReference original;
+  ASSERT_TRUE(store.index().reference({store.index().provenance(), 0}, original));
+  const auto suffix = (original.offset >> 63) ? ".pack-b" : ".pack-a";
+  auto pack =
+      std::find_if(card.files.begin(), card.files.end(), [suffix](const auto& p) { return p.first.ends_with(suffix); });
+  ASSERT_NE(pack, card.files.end());
+  const auto end = size_t(original.offset & ~(uint64_t(1) << 63)) + original.bytes;
+  ASSERT_LT(end + 1, pack->second.size());
+  // Prefetch may include padding, but it must not include padding in the
+  // logical record length or accept an otherwise checksummed shorter extent.
+  std::fill(pack->second.begin() + end, pack->second.end(), 0xa5);
+  const auto payload = pack->second;
+  std::array<uint8_t, 512> scratch{};
+  for (const int delta : {0, -1, 1, 0}) {
+    auto generation = store.index().provenance();
+    ++generation.generation;
+    ASSERT_TRUE(store.index().begin(generation));
+    auto reference = original;
+    reference.bytes = uint32_t(int(original.bytes) + delta);
+    ASSERT_TRUE(store.index().appendReference(reference));
+    ASSERT_TRUE(store.index().commit());
+    const BookKey key{store.index().provenance(), 0};
+    for (const bool buffered : {false, true}) {
+      const bool read = buffered ? store.read(key, row, scratch.data(), scratch.size()) : store.read(key, row);
+      EXPECT_EQ(read, delta == 0);
+      if (read) EXPECT_STREQ(row.title.data(), "Exact logical extent");
+      EXPECT_EQ(card.handles, 0);
+      EXPECT_EQ(pack->second, payload);
+    }
+  }
 }
 TEST(ProjectionStore, WorkerDeltaCompareSharesTheWholeRecordWindow) {
   card = {};
