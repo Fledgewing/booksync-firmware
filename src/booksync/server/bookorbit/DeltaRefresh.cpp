@@ -68,8 +68,7 @@ bool DeltaRefresh::recent(uint64_t since) {
   return false;
 }
 bool DeltaRefresh::inventory(std::string_view device) {
-  if (!inventory_.retireStage() || !inventory_.begin(true) ||
-      !port_.start({device, "original", CatalogFeed::Inventory}))
+  if (!inventory_.retireStage() || !inventory_.begin() || !port_.start({device, "original", CatalogFeed::Inventory}))
     return false;
   uint32_t count = 0;
   uint64_t last = 0;
