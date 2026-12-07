@@ -12,6 +12,10 @@ compiled X3 cache accepts 280 bytes and rejects that larger blob. BookOrbit
 credentials import, but real retained X3 WireGuard connectivity remains unproved.
 No user sign-in is awaited or required for the synthetic X3 gate.
 
+Each monitored scenario starts a fresh guest; its timing gate counts guest boot
+through the first successful main-loop settlement, including pre-selection
+recovery. Selection-to-terminal timing is retained separately.
+
 Refresh timing targets are 900 guest seconds on real Pro and 1,800 on synthetic
 X3; Pro also has an absolute 1,800-second ceiling. Both retain the same heap,
 progress, terminal-settlement and restart checks. Measurement definitions,

@@ -35,9 +35,11 @@ class AdapterTests(unittest.TestCase):
             self.assertNotIn("PRIVATE", json.dumps(receipt))
 
     def test_hard_guest_time_budget_stops_a_live_refresh_despite_progress(self):
-        result = self.monitor_samples([(1803000, 5, 9000, 80, 1, "")])
+        result = self.monitor_samples([(1801000, 5, 9000, 80, 1, "")])
         self.assertFalse(result["complete"])
         self.assertEqual(result["reason"], "refresh-hard-time-budget")
+        missing = self.monitor_samples([(1801000, 5, 9000, 80, 1, "")], anchored=False)
+        self.assertEqual(missing["reason"], "refresh-hard-time-budget")
 
     def test_fixture_preflight_rejects_inconsistent_database_without_saving_rows(self):
         class Device:
@@ -64,8 +66,14 @@ class AdapterTests(unittest.TestCase):
         for device, limit in (("x4pro", 900), ("x3", 1800)):
             for elapsed, expected in ((limit, True), (limit + .001, False)):
                 evidence = {"terminal": {"jobStartedGuestSeconds": 10,
-                                        "guestSeconds": 10 + elapsed}}
-                self.assertEqual(m.qualify_refresh_time(evidence, device)["ok"], expected)
+                                        "guestSeconds": elapsed}}
+                timing = m.qualify_refresh_time(evidence, device)
+                self.assertEqual(timing["ok"], expected)
+                self.assertEqual(timing["elapsedGuestSeconds"], elapsed)
+                self.assertEqual(timing["selectedToTerminalGuestSeconds"], elapsed - 10)
+            # A late selection marker must not hide recovery or startup time.
+            evidence = {"terminal": {"jobStartedGuestSeconds": 100, "guestSeconds": limit + 5}}
+            self.assertFalse(m.qualify_refresh_time(evidence, device)["ok"])
             for end in (None, True, float("nan"), float("inf"), 9):
                 evidence = {"terminal": {"jobStartedGuestSeconds": 10, "guestSeconds": end}}
                 self.assertFalse(m.qualify_refresh_time(evidence, device)["ok"])

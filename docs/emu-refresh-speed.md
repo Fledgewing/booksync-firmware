@@ -52,8 +52,12 @@ latency. Body bytes exclude headers and TLS wire overhead. HAL calls/bytes are
 API operations, not physical SD sectors. Metadata includes the guarded HAL
 metadata operations and space queries; seeks, opens, closes and explicit syncs
 are separate. Inclusive HAL time can overlap HTTP and CPU and must not be
-added to them. Startup/navigation, measurement overhead and remaining main-loop
-settlement stay in the full scenario guest total, outside phase samples.
+added to them. The gate counts guest boot through first main-loop success, conservatively
+including startup and recovery before the `sync selected` marker. Selection-to-
+terminal time remains a diagnostic field. The earlier marker follows scope
+recovery (`LiveSync.cpp:497–503`) and must not hide that work from the limit.
+Phase totals and this conservative end-to-end interval have different boundaries;
+CPU/HTTP/HAL intervals must not be added together.
 
 ## Retained before evidence
 
@@ -438,7 +442,10 @@ mis-associated rows, altered publication order or lower heap gates are allowed.
 `MatchBindings::bind` and `retainedCopyClaim` formerly rebuilt a private route
 and recovered its three possible journal paths for every remote row, including
 server-only books with no receipt. The worker now streams the existing local
-directory into a 256-byte bitset (259 B including state flags). It proves only
+directory into a 256-byte bitset (259 B including state flags). Linked C3 DWARF reports
+`MatchBindings` at 3,944 B versus 3,680 B before the hints: 264 B including
+alignment. The numeric range cache makes each `Index` 200 B versus 176 B.
+These are fixed owner costs, independent of catalog size. It proves only
 negative routing membership; a positive/collision still runs all original
 journal checksum, scope, source, revision and closed-file checks. A fully empty
 inventory can skip route hashing too. No catalog-sized map, new format or

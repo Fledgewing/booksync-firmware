@@ -954,16 +954,20 @@ def coherent_progress(first, after):
 
 
 def qualify_refresh_time(evidence, device):
-    """Require the first job's main-loop settlement within the guest-time budget."""
+    """Bound a dedicated fresh guest from boot through first main-loop settlement."""
     terminal = evidence.get("terminal", {})
     start = terminal.get("jobStartedGuestSeconds")
     end = terminal.get("guestSeconds")
     limit = 900 if device == "x4pro" else 1800
     if (type(start) not in (int, float) or type(end) not in (int, float)
-            or not math.isfinite(start) or not math.isfinite(end) or end < start):
+            or not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start):
         return {"ok": False, "limitGuestSeconds": limit, "reason": "refresh-time-missing"}
-    elapsed = end - start
+    # Selection is logged after scope recovery. Counting this dedicated fresh
+    # session from guest zero includes that work instead of silently dropping it.
+    elapsed = end
     return {"ok": elapsed <= limit, "limitGuestSeconds": limit,
+            "measurement": "guest-boot-to-first-main-loop-success",
+            "selectedToTerminalGuestSeconds": round(end - start, 3),
             "elapsedGuestSeconds": round(elapsed, 3),
             "reason": "ok" if elapsed <= limit else "refresh-time-budget"}
 
@@ -1061,7 +1065,7 @@ def refresh_monitor(session, binary, output=None):
                 "reason": "refresh-terminal-failed",
                 "samples": samples,
             }
-        if job_started_ms is not None and guest - job_started_ms / 1000 > 1800:
+        if guest > 1800:
             return {"complete": False, "reason": "refresh-hard-time-budget", "samples": samples}
         if guest - last > 60:
             return {"complete": False, "reason": "progress-stalled", "samples": samples}

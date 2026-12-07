@@ -13,7 +13,9 @@ proves nor disproves the stack fix on the real TLS path. The earlier 6 KiB
 stack overflow remains a separate established finding. The synthetic X3
 upgrade on `99371eeff` received a complete HTTP 500 at metadata row 1,600
 and failed without any heap-floor violation (33,484 / 20,120 B). Its separate
-full-refresh diagnostic continues. Neither failure is turned into a pass.
+full-refresh diagnostic failed when guest-clock control stopped advancing near
+1,080 guest seconds, with minimum 33,392 / largest 31,264 B. None of these
+failed attempts is turned into a pass.
 
 An external live emulator was confirmed to have the same WireGuard key as the
 signed snapshot, using an in-memory comparison. The Pro transport failures above
@@ -25,6 +27,42 @@ remain unchanged.
 Current per-phase timing, byte budgets and source-level mechanisms are recorded
 in [emu-refresh-speed.md](emu-refresh-speed.md). Historical attempts below retain
 their original verdicts; they do not qualify the latest firmware.
+
+## Current `137d2b35b` gate progress
+
+X3 upgrade from the owned synthetic build-1025 baseline passes with 459 guest
+HTTP 200 responses, retained login/Wi-Fi imports, no job restart and main-loop
+`result=0 catalog=1`. Minimum/largest are 32,964/19,628 B; host elapsed is
+1,754.625 seconds. Selection-to-terminal is 784.238 guest seconds. The stronger
+boot-to-terminal timing audit is **791.350 guest seconds (13.19 minutes)**.
+`upgrade/timing-audit.json` retains that stricter evaluation without changing
+the original result. The separate cold full-refresh scenario is still running.
+
+Both profiles have passed the six-screen tour and all 20 settings cycles. X3
+connected/rejected stress records 17 guest HTTP 200s / one guest 401; Pro records
+24 / one. The Pro signed-in attempt was interrupted by a newly started external
+guest with the same WireGuard key, proven by in-memory comparison. Evidence is
+`~/booksync-review/captures/emu012/20261207-000742-66665/x4pro/inconclusive-upgrade-1/`;
+minimum/largest were 35,560/29,684 B and host elapsed was 343.665 seconds. The
+fixed adapter verdict is:
+
+```text
+shared-identity-interference
+[EMU-ISOLATION] retained interrupted attempt; retrying fresh state
+```
+
+Its numeric receipt names external PIDs 77492/77498 and a key-match boolean,
+never key bytes or process arguments. No signed screenshot was permitted. It
+remains inconclusive and the gate is queued for a fresh copy. No firmware fault
+or success is inferred from that interrupted attempt.
+
+The timer now counts dedicated guest boot through first main-loop success.
+`sync selected` follows scope recovery and previously understated the interval.
+Boundary regressions reject a late selection that would hide an overrun, and
+stop an unfinished guest beyond 1,800 seconds even without a selection marker.
+All 50 adapter/isolation tests pass. Existing in-flight runs keep their original
+results; qualification additionally applies the stronger timing audit to their
+captured terminal timestamps. No firmware bytes or thresholds change.
 
 ## Historical receive-ownership investigations
 
@@ -1384,3 +1422,23 @@ large-library trace: 476 previously seqlock-validated samples, job start at
 sample is Idle, not a fabricated Complete. This is a host regression over
 recorded emulator evidence, **not** a fresh required-gate pass. Its receipt is
 `20261205-204419-42718/x4pro/synthetic-full-refresh/observer-replay/result.json`.
+
+## 993 synthetic X3 control timeout (retained failure)
+
+Evidence is `~/booksync-review/captures/emu012/20261206-224336-28875/x3/full-refresh/`.
+The exact diagnostic binary is the frozen `work/delta-99371eeff/default` build.
+After 3,165.531 host seconds the adapter reported two numeric control failures:
+
+```text
+guest-clock-host-timeout guestMilliseconds=5000 hostSeconds=55
+guest-clock-host-timeout guestMilliseconds=5000 hostSeconds=55
+```
+
+The last guest-clock observation was about 1,080.411 seconds, after a local-copy
+progress observation of 20,815/50,100 checks (83%). The control probe observed a
+live guest but could not finish monitor inspection. The emulator exited zero
+after the adapter requested teardown; that exit is not terminal refresh success.
+There was no recorded identity interruption or heap-floor violation. The cause
+is unclassified pending fresh evidence, rather than claimed as a firmware fix.
+`home.png` is the safe synthetic initial capture; no terminal screenshot was
+possible after monitor control failed. The result remains FAIL.
