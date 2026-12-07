@@ -54,7 +54,7 @@ def annotation_stack_usage(build):
                'NativeState.cpp', 'AnnotationRecord.cpp', 'AnnotationSpool.cpp',
                'AnnotationApplication.cpp', 'AnnotationWorkspaceSD.cpp', 'AnnotationReplica.cpp',
                'NativeAnnotationLedger.cpp', 'AnnotationIndex.cpp', 'AnnotationNativeSD.cpp',
-               'AnnotationLocator.cpp', 'LiveCopies.cpp', 'LiveSync.cpp', 'LiveSyncPhases.cpp', 'NativeDelivery.cpp', 'MatchBindings.cpp', 'SyncScopes.cpp', 'PreparedCapture.cpp', 'NativeArchive.cpp', 'ServiceChoice.cpp', 'SyncCheck.cpp', 'LibrarySync.cpp', 'SyncRuntime.cpp', 'Account.cpp', 'AccountSignIn.cpp', 'LibraryAccount.cpp', 'AccountPassword.cpp', 'AccountHttp.cpp'}
+               'AnnotationLocator.cpp', 'LiveCopies.cpp', 'DeltaRefresh.cpp', 'LiveSync.cpp', 'LiveSyncPhases.cpp', 'NativeDelivery.cpp', 'MatchBindings.cpp', 'SyncScopes.cpp', 'PreparedCapture.cpp', 'NativeArchive.cpp', 'ServiceChoice.cpp', 'SyncCheck.cpp', 'LibrarySync.cpp', 'SyncRuntime.cpp', 'Account.cpp', 'AccountSignIn.cpp', 'LibraryAccount.cpp', 'AccountPassword.cpp', 'AccountHttp.cpp'}
     seen = set()
     text = ''.join(path.read_text() for path in paths)
     for line in text.splitlines():

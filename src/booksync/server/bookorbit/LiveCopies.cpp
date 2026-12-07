@@ -188,6 +188,18 @@ bool LiveCopies::runImpl(LiveAdapter& adapter, HttpPort& http, const HttpLogin& 
     LOG_ERR("BSC", "Borrowed copy workspace scope or capacity invalid");
     return false;
   }
+  // No verified local binding means no automatic replacement candidate.
+  // Explicit/pending acquisitions above still execute even on an empty card.
+  // The hint is scoped, complete directory evidence rebuilt by catalog(); an
+  // uncertain directory or a receipt mutation never authorizes this shortcut.
+  if (!retained && borrow && borrow->bindings.registryKnownEmpty()) {
+    if (!request.permitted || !request.permitted() || !jobs_.recover(scope, owner_)) return false;
+    if (request.progress) {
+      const auto total = borrow->projection.index().count();
+      request.progress->copySample(total, total, request.millis ? request.millis() : 0);
+    }
+    return request.permitted();
+  }
   // Sync already owns this row and evidence scratch. Standalone copy execution
   // reserves the bounded 17 KiB payload once; never put it on the task stack.
   CopyWorkspace<CopyData> owned;

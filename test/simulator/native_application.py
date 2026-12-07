@@ -11,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import zlib
 
 sys.dont_write_bytecode = True
@@ -61,14 +62,35 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
     revision = hashlib.sha256((captured / 'Books/Synthetic.epub').read_bytes()).hexdigest()
     original_native = native_bytes(captured)
 
-    def run(sd, mode, label, cut=None):
+    def run(sd, mode, label, cut=None, reject=False):
         global processes
         env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', CROSSPOINT_SIM_SD=str(sd),
                    BOOKSYNC_NATIVE_APPLICATION_SCENARIO=mode, BOOKSYNC_NATIVE_APPLICATION_REVISION=revision)
         if cut is not None:
             env['BOOKSYNC_NATIVE_APPLICATION_CUT'] = str(cut)
-        result = subprocess.run([str(root / '.pio/build' / profile / 'program')], cwd=directory, env=env,
-                                capture_output=True, text=True, timeout=90)
+        before = None
+        if reject:
+            env['BOOKSYNC_NATIVE_APPLICATION_GUARD'] = '1'
+        # One deadline covers boot, the guard handshake and execution. A hung
+        # fixture is killed and reported once, never allowed to leak a process.
+        deadline = time.monotonic() + 90
+        with subprocess.Popen([str(root / '.pio/build' / profile / 'program')], cwd=directory, env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as child:
+            try:
+                if reject:
+                    while not (sd / 'native-app.guard-ready').exists():
+                        if child.poll() is not None or time.monotonic() >= deadline:
+                            raise RuntimeError('Native rejection guard did not become ready')
+                        time.sleep(.01)
+                    before = {path.name: path.read_bytes() for path in (sd / '.booksync').iterdir() if path.is_file()}
+                    (sd / 'native-app.guard-continue').touch()
+                stdout, stderr = child.communicate(timeout=max(.01, deadline - time.monotonic()))
+            except BaseException:
+                child.kill()
+                stdout, stderr = child.communicate()
+                (out / f'native-application-{label}.log').write_text(stdout + stderr)
+                raise
+            result = subprocess.CompletedProcess(child.args, child.returncode, stdout, stderr)
         processes += 1
         log = result.stdout + result.stderr
         (out / f'native-application-{label}.log').write_text(log)
@@ -78,6 +100,12 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
         current_native = native_bytes(sd)
         if (any(current_native.get(k) != v for k, v in original_native.items()) if mode.startswith('provider-') else current_native != original_native):
             raise SystemExit(f'F46b2a changed native reader bytes: {profile} {label}')
+        if reject:
+            after = {path.name: path.read_bytes() for path in (sd / '.booksync').iterdir() if path.is_file()}
+            if before != after:
+                changed = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
+                names = ','.join(re.sub(r'[a-fA-F0-9]{16,}', '<token>', name) for name in changed)
+                raise SystemExit(f'Rejected native application mutated private authority: {mode}; files={names}')
         return log
 
     run(captured, 'capture', 'capture')
@@ -137,14 +165,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
             changed = bytearray(book.read_bytes())
             changed[-1] ^= 1
             book.write_bytes(changed)
-        before = {path.name: path.read_bytes() for path in (sd / '.booksync').iterdir() if path.is_file()}
-        run(sd, mode, mode)
-        after = {path.name: path.read_bytes() for path in (sd / '.booksync').iterdir() if path.is_file()}
-        if before != after:
-            changed = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
-            # Fixture-only names; redact opaque scope tokens even in diagnostics.
-            names = ','.join(re.sub(r'[a-fA-F0-9]{16,}', '<token>', name) for name in changed)
-            raise SystemExit(f'Rejected native application mutated private authority: {mode}; files={names}')
+        run(sd, mode, mode, reject=True)
         inspect(sd)
 (out / 'native-application.json').write_text(json.dumps({
     'profile': profile, 'result': 'PASS', 'processes': processes, 'deliberate_cuts': len(cuts) + len(annotation_cuts) + len(provider_cuts),

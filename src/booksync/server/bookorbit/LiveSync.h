@@ -59,11 +59,11 @@ class LiveSync final {
   storage::PageJournal pages_{"/.booksync/pages"};
   std::unique_ptr<storage::LifecycleJournal> journal_;
   std::unique_ptr<NativeDelivery> delivery_;
-  bool select();
+  __attribute__((noinline)) bool select();
   bool nativeWorkspace();
   bool deliverNative();
   bool nativeRecords_ = false, bindingsDirty_ = false;
-  bool catalog();
+  __attribute__((noinline)) bool catalog();
   bool sweep();
   bool backfill();
   __attribute__((noinline)) bool inspect();
