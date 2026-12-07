@@ -38,7 +38,7 @@ class AdapterTests(unittest.TestCase):
             with (patch.object(m, "Session", Session), patch.object(m, "SUPERVISOR", None),
                   patch.object(m.r, "compose"), patch.object(m.r, "telemetry", return_value={"reasons": []}),
                   patch.object(m, "RUNNER", SimpleNamespace(read_bytes=changed_source))):
-                result = m.drive(SimpleNamespace(reports=root), binary, "probe", [])
+                result = m.drive(SimpleNamespace(reports=root, min_internal=32768, min_block=16384), binary, "probe", [])
             self.assertEqual(result["runnerSHA256"], hashlib.sha256(m.RUNNER_SOURCE).hexdigest())
 
     def test_numeric_heap_timeline_discards_payload_addresses_and_bad_names(self):
@@ -75,6 +75,14 @@ class AdapterTests(unittest.TestCase):
         self.assertIn("internalMin=33180 integrity=1", safe)
         self.assertEqual(m.sanitize(safe, parser), safe)
         self.assertNotIn("PRIVATE", m.sanitize(line + " PRIVATE", parser) or "")
+
+    def test_sdk_publication_fragmentation_cannot_hide_behind_heap_walk(self):
+        log = ("[ADMISSION] Heap proof: internalMin=33180 integrity=1\n"
+               "[ADMISSION] sync published: internal free=35000 largest=13300 psram free=0 stack never-used=2048 bytes")
+        evidence, reasons = m.sdk_heap_evidence(log, 32768, 16384)
+        self.assertEqual(evidence['internalLargest'], 13300)
+        self.assertEqual(reasons, ['largest-block-floor'])
+        self.assertEqual(m.sdk_heap_evidence(log.replace('13300', '17396'), 32768, 16384)[1], [])
 
     def test_hard_guest_time_budget_stops_a_live_refresh_despite_progress(self):
         result = self.monitor_samples([(1801000, 5, 9000, 80, 1, "")])

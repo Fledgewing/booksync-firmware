@@ -610,6 +610,29 @@ def numeric_heap_timeline(directory):
     return receipts
 
 
+def sdk_heap_evidence(log, min_internal, min_block):
+    """Combine historical SDK minima with fragmentation at publication seams."""
+    proof = [tuple(map(int, match)) for match in re.findall(
+        r"\[ADMISSION\] Heap proof: internalMin=(\d+) integrity=([01])", log)]
+    phases = [tuple(map(int, match)) for match in re.findall(
+        r"\[ADMISSION\] (?:worker joined|sync selected|sync catalog|sync network|display before park|display parked|sync published): internal free=(\d+) largest=(\d+) psram free=\d+ stack never-used=\d+ bytes", log)]
+    evidence, reasons = {}, []
+    if proof:
+        evidence.update(samples=len(proof), internalMin=min(x[0] for x in proof),
+                        integrity=all(x[1] for x in proof))
+        if not evidence['integrity']:
+            reasons.append('heap-integrity-failed')
+        if evidence['internalMin'] < min_internal:
+            reasons.append('internal-heap-floor')
+    if phases:
+        evidence.update(phaseSamples=len(phases), internalLargest=min(x[1] for x in phases))
+        if min(x[0] for x in phases) < min_internal and 'internal-heap-floor' not in reasons:
+            reasons.append('internal-heap-floor')
+        if evidence['internalLargest'] < min_block:
+            reasons.append('largest-block-floor')
+    return evidence, reasons
+
+
 def drive(args, binary, scenario, steps, monitor=False):
     """Use upstream composition, QMP, ingress privacy filter and heap walker."""
     import tempfile
@@ -661,15 +684,13 @@ def drive(args, binary, scenario, steps, monitor=False):
         result["heapTimeline"] = numeric_heap_timeline(session.out)
         if any(not row.get("complete", True) for row in result["heapTimeline"]):
             result["reasons"].append("heap-snapshot-incomplete")
-        proof = [tuple(map(int, match)) for match in re.findall(
-            r"\[ADMISSION\] Heap proof: internalMin=(\d+) integrity=([01])", session.log())]
-        if proof:
-            result["sdkHeapProof"] = {"samples": len(proof), "internalMin": min(x[0] for x in proof),
-                                      "integrity": all(x[1] for x in proof)}
-            if not result["sdkHeapProof"]["integrity"]:
-                result["reasons"].append("heap-integrity-failed")
-            if result["sdkHeapProof"]["internalMin"] < args.min_internal:
-                result["reasons"].append("internal-heap-floor")
+        sdk, sdk_reasons = sdk_heap_evidence(session.log(), args.min_internal, args.min_block)
+        if sdk:
+            result["sdkHeapProof"] = sdk
+            for key in ("internalMin", "internalLargest"):
+                if key in sdk:
+                    result[key] = min(result.get(key, sdk[key]), sdk[key])
+        result["reasons"].extend(sdk_reasons)
         result["elapsedHostSeconds"] = round(time.monotonic() - started, 3)
         result["identityInterruptions"] = (
             SUPERVISOR.records_since(started) if SUPERVISOR is not None else []
