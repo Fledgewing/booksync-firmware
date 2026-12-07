@@ -4,6 +4,7 @@
 #include "CaptureTextReference.h"
 #include "WidgetActionReference.h"
 #include <Logging.h>
+#include "booksync/interface/DeviceMetrics.h"
 
 #include <cstdio>
 #include <cstdlib>

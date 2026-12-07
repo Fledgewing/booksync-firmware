@@ -3,6 +3,7 @@
 #include "booksync/interface/DeviceMetrics.h"
 #include "RecoveryFixtureSetup.h"
 #include <Logging.h>
+#include "booksync/interface/DeviceMetrics.h"
 
 #include <cstdio>
 #include <cstdlib>

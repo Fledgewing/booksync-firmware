@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <Logging.h>
+#include "booksync/interface/DeviceMetrics.h"
 
 #include <cstdio>
 #include <cstdlib>
