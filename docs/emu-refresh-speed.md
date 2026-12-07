@@ -529,3 +529,12 @@ Hardware verification: refresh an unchanged catalog with deleted/gapped IDs,
 then add/remove books and repeat. Check exact book/detail association and missing
 ID rejection, successful terminal publication, unchanged heap floors and the
 phase ledger. No cache reset is needed because the persisted layout is unchanged.
+
+The real-catalog `137d2b35b` before diagnostic completed its first metadata phase
+in **246.170 guest seconds**, with 64.256 worker CPU seconds, 61.647 HTTP seconds
+and 175.479 inclusive HAL seconds. It made **173,001 reads / 171,851 seeks** and
+received 102 complete responses. These overlapping timings must not be added.
+The subsequent native boundary completed; this run has not yet reached final
+settlement. The new bracket candidate is `b1219c5e2`, built successfully for
+default and Pro in 90.79/65.14 host seconds. Fresh complete gates are running;
+no after timing or final qualification is inferred from the host reduction.

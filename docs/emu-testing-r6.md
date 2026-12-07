@@ -1,5 +1,12 @@
 # 0.12 r6 emulator fix round
 
+The latest firmware candidate is now `b1219c5e2` (bounded validated lookup
+brackets for gapped IDs). Both builds succeeded and fresh complete gates are
+running. The complete `137d2b35b` X3 pass below remains retained evidence for
+that exact older binary. The real `137d2b35b` diagnostic has passed the previous
+post-metadata failure boundary and is collecting the remaining before phases.
+No final binary is promoted until the new exact candidate passes.
+
 Final artifacts are not promoted yet. The frozen `137d2b35b` default binary now
 passes the complete synthetic X3 invocation (exit 0), including both 10,020-book
 refreshes. A fresh complete Pro invocation is running with the shared runner identity
