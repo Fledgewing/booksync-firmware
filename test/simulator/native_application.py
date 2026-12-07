@@ -157,6 +157,16 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
         run(sd, 'provider-apply', f'provider-recover-{cut}')
         run(sd, 'provider-restart', f'provider-replay-{cut}')
         inspect(sd)
+    def private_authority(sd):
+        # Refresh control rotates its own backup during normal application boot.
+        # Rejection must preserve every file owned by the native application,
+        # including nested provider/workspace records, independent of that boot work.
+        base = sd / '.booksync'
+        return {path.relative_to(base).as_posix(): path.read_bytes()
+                for path in base.rglob('*') if path.is_file()
+                and (path.relative_to(base).parts[0].startswith('native-app.')
+                     or path.relative_to(base).parts[0] in ('native-workspace', 'provider'))}
+
     for mode in ('wrong-scope', 'account-switch', 'changed-source'):
         sd = directory / mode
         shutil.copytree(captured, sd)
@@ -165,7 +175,11 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
             changed = bytearray(book.read_bytes())
             changed[-1] ^= 1
             book.write_bytes(changed)
+        before = private_authority(sd)
         run(sd, mode, mode, reject=True)
+        after = private_authority(sd)
+        if before != after:
+            raise SystemExit('Rejected native application mutated private authority')
         inspect(sd)
 (out / 'native-application.json').write_text(json.dumps({
     'profile': profile, 'result': 'PASS', 'processes': processes, 'deliberate_cuts': len(cuts) + len(annotation_cuts) + len(provider_cuts),
