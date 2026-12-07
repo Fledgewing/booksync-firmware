@@ -24,6 +24,9 @@ code = r'''
 bool frame = true, permanent = false, fragment = false, failControl = false, failRelease = false;
 bool home = true, library = true;
 unsigned radioStarts = 0;
+bool identityWarm=false;
+bool tailnet_enabled(){identityWarm=true;if(!frame)fragment=true;return false;}
+bool tailnet_joined(){identityWarm=true;if(!frame)fragment=true;return false;}
 struct NetworkControl {
  bool begin() { if (failControl) return false; if (!permanent) { permanent=true; fragment=!frame; } return true; }
 } Network;
@@ -50,9 +53,9 @@ void parkLocalLibrary(){library=false;}void restoreLocalLibrary(){library=true;}
 '''
 code += method(source, "bool park(void*)") + "\n" + method(source, "bool restore(void*)")
 code += r'''
-void reset(){frame=true;permanent=fragment=failControl=failRelease=false;home=library=true;renderer.bound=true;radioStarts=0;}
+void reset(){frame=true;permanent=fragment=failControl=failRelease=false;home=library=true;renderer.bound=true;radioStarts=0;identityWarm=false;}
 int main(){
- reset();assert(park(nullptr));assert(!frame&&!home&&!library&&!renderer.bound);
+ reset();assert(park(nullptr));assert(!frame&&!home&&!library&&!renderer.bound&&identityWarm);
  // Wi-Fi would initialize the shared control layer here if park did not.
  assert(HalSyncNetwork::prepareControl());
  assert(restore(nullptr));assert(frame&&home&&library&&renderer.bound);assert(radioStarts==0);

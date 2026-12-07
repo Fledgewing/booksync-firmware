@@ -251,7 +251,7 @@ def sanitize(line, redactor):
     if heap_proof:
         return prefix + heap_proof[0]
     safe_numeric = re.search(
-        r"\[ADMISSION\] (worker joined|sync selected|sync catalog|sync network|display before park|display parked|sync published): internal free=(\d+) largest=(\d+) psram free=(\d+) stack never-used=(\d+) bytes\s*$",
+        r"\[ADMISSION\] (worker joined|sync selected|sync catalog|sync network|display before park|display parked|display restored|sync published): internal free=(\d+) largest=(\d+) psram free=(\d+) stack never-used=(\d+) bytes\s*$",
         line,
     )
     if safe_numeric:
@@ -619,7 +619,7 @@ def sdk_heap_evidence(log, min_internal, min_block):
     proof = [tuple(map(int, match)) for match in re.findall(
         r"\[ADMISSION\] Heap proof: internalMin=(\d+) integrity=([01])", log)]
     phases = [tuple(map(int, match)) for match in re.findall(
-        r"\[ADMISSION\] (?:worker joined|sync selected|sync catalog|sync network|display before park|display parked|sync published): internal free=(\d+) largest=(\d+) psram free=\d+ stack never-used=\d+ bytes", log)]
+        r"\[ADMISSION\] (?:worker joined|sync selected|sync catalog|sync network|display before park|display parked|display restored|sync published): internal free=(\d+) largest=(\d+) psram free=\d+ stack never-used=\d+ bytes", log)]
     evidence, reasons = {}, []
     if proof:
         evidence.update(samples=len(proof), internalMin=min(x[0] for x in proof),

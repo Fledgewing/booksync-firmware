@@ -33,6 +33,8 @@ static const Field fields[] = {
     {"ml_wg", "ts_floor", NVS_TYPE_U64},         {"microlink", "ctl_cache", NVS_TYPE_BLOB},
     {"ml_peers", "tbl", NVS_TYPE_BLOB},          {"ml_config", "settings", NVS_TYPE_BLOB},
     {"ml_config", "peers", NVS_TYPE_BLOB},       {"ml_config", "wifi_list", NVS_TYPE_BLOB},
+    // Derived by the existing Tailnet region cache after a successful session.
+    {"tailnet", "relay_regions", NVS_TYPE_BLOB},
 };
 static const char* const spaces[] = {"microlink", "tailnet", "ml_wg", "ml_peers", "ml_config"};
 void erase(void* data, size_t size) {
