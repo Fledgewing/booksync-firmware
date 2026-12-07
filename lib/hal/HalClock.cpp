@@ -262,14 +262,7 @@ bool HalClock::syncSystemTimeFromNTP() {
 bool HalClock::getReadingDateTime(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute,
                                   uint8_t& second) const {
   if (_available && trustedtime::clockStatus() == trustedtime::ClockSource::Unknown) {
-    Rtc::DateTime dt;
-    if (!_sdkRtc.now(dt)) return false;
-    year = dt.year;
-    month = dt.month;
-    day = dt.day;
-    hour = dt.hour;
-    minute = dt.minute;
-    second = dt.second;
+    return readRtcDateTime(year, month, day, hour, minute, second);
   } else {
     const time_t now = time(nullptr);
     if (now < 946684800) return false;
@@ -282,5 +275,19 @@ bool HalClock::getReadingDateTime(uint16_t& year, uint8_t& month, uint8_t& day, 
     minute = utc.tm_min;
     second = utc.tm_sec;
   }
+  return isValidDate(year, month, day) && hour < 24 && minute < 60 && second < 60;
+}
+
+bool HalClock::readRtcDateTime(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute,
+                                uint8_t& second) const {
+  if (!_available) return false;
+  Rtc::DateTime dt;
+  if (!_sdkRtc.now(dt)) return false;
+  year = dt.year;
+  month = dt.month;
+  day = dt.day;
+  hour = dt.hour;
+  minute = dt.minute;
+  second = dt.second;
   return isValidDate(year, month, day) && hour < 24 && minute < 60 && second < 60;
 }

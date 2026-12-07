@@ -10,6 +10,12 @@ The legacy “Full refresh done at” Home banner and disk-restoration path do n
 
 Clock regressions execute the production runtime projection with process TZ forced to UTC and a configured Pacific offset. They cover winter midnight rollover, 12-hour formatting, unknown clocks and explicit offsets on both sides of spring/fall DST transitions. Automatic region/DST selection remains a separate design decision in the parent BookSync repair.
 
+Boot uses an explicit raw-RTC calendar read, separate from the preferred UTC
+display/calendar reader. A plausible retained system clock cannot stand in for
+missing RTC hardware or hide the live RTC seed on a warm boot. The production
+boot-call/HAL regression covers warm and cold clocks, missing/unreadable RTCs,
+and continued system-clock display when no RTC exists.
+
 Catalog tests cover known 10,020-book totals from the first page, unknown book totals, existing known-author totals and unknown group continuation. The workflow accepts this integration branch's pull requests so these exact heads receive the same read-only checks as main.
 
 Enabling this branch's CI also exposed old visual fixtures using native screen
