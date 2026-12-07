@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Catalog refresh narrows validated numeric lookup brackets for gapped IDs, avoiding a full index search after each near miss.
+
 - Emulator qualification shares the upstream identity lease and records the runner bytes actually executed when another worker updates the shared checkout.
 
 - Emulator refresh timing includes early recovery before the selection marker, preventing an understated end-to-end result.

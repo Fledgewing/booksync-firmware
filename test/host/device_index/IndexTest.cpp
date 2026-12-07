@@ -114,6 +114,48 @@ TEST_F(IndexTest, ShuffledNumericJoinsUseValidatedInterpolationAndOverflowSafeFa
     EXPECT_FALSE(compact.findReference(UINT64_MAX - 2, ref));
   }
 }
+TEST_F(IndexTest, GappedShuffledNumericJoinsRefineTheValidatedBracket) {
+  constexpr unsigned count = 10020;
+  const auto value = [](unsigned n) { return uint64_t(1) + n + (n / 17) * 3 + (n / 613) * 19; };
+  for (const bool descending : {false, true}) {
+    card = {};
+    Index compact{Paths, "/data-a", "/data-b", true};
+    compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+    ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+    for (unsigned n = 0; n < count; ++n) {
+      const auto alias = descending ? UINT64_MAX - value(n) : value(n);
+      ASSERT_TRUE(compact.appendReference({n, alias, 1, 2, 30}));
+    }
+    ASSERT_TRUE(compact.commit());
+    const auto before = card.bytesRead;
+    for (unsigned n = 0; n < count; ++n) {
+      const auto position = (n * 7919u) % count;
+      const auto alias = descending ? UINT64_MAX - value(position) : value(position);
+      IndexReference ref;
+      uint32_t ordinal = UINT32_MAX;
+      ASSERT_TRUE(compact.findReference(alias, ref, &ordinal));
+      EXPECT_EQ(ordinal, position);
+      EXPECT_EQ(ref.alias, alias);
+    }
+    // Includes the speculative sequential probe and both initial endpoints.
+    RecordProperty(descending ? "descendingReferenceBytes" : "ascendingReferenceBytes", card.bytesRead - before);
+    EXPECT_LE(card.bytesRead - before, 6u * count * 32u + 64u);
+    IndexReference ref;
+    EXPECT_FALSE(compact.findReference(descending ? UINT64_MAX - 18 : 18, ref));
+  }
+}
+TEST_F(IndexTest, InterpolatedBracketRejectsACorruptProbeWithoutPublishingAnOrdinal) {
+  Index compact{Paths, "/data-a", "/data-b", true};
+  compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+  ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+  for (const unsigned alias : {1, 3, 9, 18, 1000}) ASSERT_TRUE(compact.appendReference({0, alias, 1, 2, 30}));
+  ASSERT_TRUE(compact.commit());
+  card.files["/data-a"][Index::DataHeaderBytes + 32 + 31] ^= 1;
+  IndexReference ref;
+  uint32_t ordinal = UINT32_MAX;
+  EXPECT_FALSE(compact.findReference(18, ref, &ordinal));
+  EXPECT_EQ(ordinal, UINT32_MAX);
+}
 TEST_F(IndexTest, CompactReferencesKeepSmallOwnerAndSummaryDecodesWithoutCorruptingNextReference) {
   // Two retained compact indexes must not each reserve a legacy record buffer.
   static_assert(sizeof(Index) < 512);

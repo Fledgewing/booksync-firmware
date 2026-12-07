@@ -316,20 +316,35 @@ bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) 
       referenceRange_[1] = r.alias;
       referenceRangeKnown_ = ok;
     }
-    const auto first = referenceRange_[0], last = referenceRange_[1];
+    uint64_t first = referenceRange_[0], last = referenceRange_[1];
     const bool ascending = first <= last;
-    const uint64_t span = ascending ? last - first : first - last;
-    const bool within = ascending ? alias >= first && alias <= last : alias <= first && alias >= last;
-    const uint64_t distance = within ? (ascending ? alias - first : first - alias) : 0;
-    // Numeric ranges are routing hints only. Dense inventories usually locate
-    // a shuffled metadata row in one read; sparse/irregular ranges fall back to
-    // the exact search. Never multiply an unbounded alias into an overflow.
-    if (ok && within && span && count_ > 1 && distance <= UINT64_MAX / (count_ - 1)) {
-      selected = uint32_t(distance * (count_ - 1) / span);
-      ok = read(selected);
-      found = ok && r.alias == alias;
-    }
+    uint32_t firstOrdinal = 0, lastOrdinal = count_ - 1;
     uint32_t low = 0, high = count_;
+    // Gapped numeric IDs seldom hit the first interpolated ordinal exactly.
+    // Retain each checksummed probe as a narrower bracket instead of throwing
+    // it away and restarting a full binary search. Bound interpolation work so
+    // skewed distributions still finish with the exact binary-search fallback.
+    for (unsigned attempt = 0; ok && !found && low < high && attempt < 4; ++attempt) {
+      const uint64_t span = ascending ? last - first : first - last;
+      const bool within = ascending ? alias >= first && alias <= last : alias <= first && alias >= last;
+      const uint64_t distance = within ? (ascending ? alias - first : first - alias) : 0;
+      const uint32_t width = lastOrdinal - firstOrdinal;
+      if (!within || !span || !width || distance > UINT64_MAX / width) break;
+      selected = firstOrdinal + uint32_t(distance * width / span);
+      selected = std::max(low, std::min(selected, high - 1));
+      ok = read(selected);
+      if (!ok) break;
+      found = r.alias == alias;
+      if (ascending ? r.alias < alias : r.alias > alias) {
+        low = selected + 1;
+        first = r.alias;
+        firstOrdinal = selected;
+      } else if (!found) {
+        high = selected;
+        last = r.alias;
+        lastOrdinal = selected;
+      }
+    }
     while (ok && !found && low < high) {
       const auto mid = low + (high - low) / 2;
       ok = read(mid);

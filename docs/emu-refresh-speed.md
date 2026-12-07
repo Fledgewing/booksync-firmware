@@ -503,3 +503,29 @@ no byte-identical metadata payload claim is made.
 The complete numeric timing/CPU/HTTP/storage ledgers are retained in
 `~/booksync-review/captures/emu012/20261207-000427-59194/x3/phase-comparison-993-to-137.json`.
 The Pro real-server ledger remains pending an exclusive signed-in run.
+
+## Gapped numeric lookup brackets
+
+`Index::findReference()` previously discarded a failed interpolated probe and
+restarted binary search over the complete index. A 10,020-row shuffled fixture
+with deterministic ID gaps reads **4,412,768 reference bytes** in either numeric
+ordering. Keeping each CRC-checked probe as a narrower bracket reduces this to
+**1,222,144 bytes**, including the speculative next-reference probe and initial
+endpoints. Interpolation is limited to four probes before exact binary fallback;
+every accepted row still requires its complete reference checksum and exact
+alias. Overflow and sparse/missing cases retain fallback behavior.
+
+There is no new allocation, retained cache or on-card format change. Only bounded
+scalar search state is added on the stack; the existing reference scratch is
+reused. All 69 index/facade and 62 catalog/publication tests pass, including
+ascending/descending gapped input near UINT64_MAX and a corrupt intermediate
+probe that must not publish an ordinal. The before regression fails
+its six-reference-per-row budget in both directions; the changed implementation
+passes. Receipts are `/tmp/emu012-r6-gapped-{before,full,catalog}.log` and
+`/tmp/emu012-r6-gapped-full.xml`. Firmware/emulator comparison remains pending;
+this host result alone is not a real-catalog speedup claim.
+
+Hardware verification: refresh an unchanged catalog with deleted/gapped IDs,
+then add/remove books and repeat. Check exact book/detail association and missing
+ID rejection, successful terminal publication, unchanged heap floors and the
+phase ledger. No cache reset is needed because the persisted layout is unchanged.
