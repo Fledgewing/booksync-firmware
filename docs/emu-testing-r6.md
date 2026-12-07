@@ -1,18 +1,18 @@
 # 0.12 r6 emulator fix round
 
-The current frozen firmware source is `c2e6d4461`. Both builds succeed. The complete synthetic X3 gate and the guarded Pro loaded
-tour pass. The required Pro real-account gate remains queued for the shared
-identity; final download directories have not been promoted. Source
-`713d0e483` passed the complete synthetic X3 gate, but the real Pro upgrade
-refresh failed the heap and 900-second time gates. Historical results below
-apply only to their named binaries.
+The latest completed firmware source is `c2e6d4461`: the full synthetic X3
+gate and Pro loaded tour pass, while real Pro upgrade refresh completes but
+fails only the 900-second time target at 921.255 seconds. Its heap floors pass.
+The shared compact-record read-window fix is now host-validated and awaits fresh
+builds and complete gates. No final download directories have been promoted.
+Historical results below qualify only their named exact binaries.
 
-## Active exact candidate
+## Last completed candidate
 
 | Profile | Firmware SHA-256 | Qualification |
 | --- | --- | --- |
 | default / X3 | `acc3a8781b00b8144096e340f1c81c132709dc62590b89101d7d2fbdbe2c34c3` | Complete synthetic 10,020-book all exits 0; real Tailnet not proven |
-| x4-pro | `d863f73a2c6e6380348962f0075966763c102a7717254b36822d8de4e4147426` | Fresh real signed-state all queued/running |
+| x4-pro | `d863f73a2c6e6380348962f0075966763c102a7717254b36822d8de4e4147426` | Real signed-state all exits 1: timing only, 921.255 guest s |
 
 The new candidate reuses a validated 32-byte reference during repeated/reversed
 catalog joins and places cold native metadata explicitly in PSRAM on Pro. The
@@ -1840,3 +1840,32 @@ Book detail. Home/Library images retain truthful initial-loading states; Browse
 shows 10,020 books, 2,725 authors and 1,482 series. Evidence:
 `~/booksync-review/captures/emu012/20261207-094818-49126/x4pro/loaded-tour/`.
 This does not replace its required real-account gate.
+
+## `c2e6d4461` real Pro: memory passes, timing fails
+
+The required command has an observed child exit **1**. Upgrade from 1025
+proves retained sign-in, Wi-Fi and WireGuard without re-entry, and completes all
+10,020 books with no restart. Minimum/largest are **35,568/29,684 B**; elapsed is
+**921.255 guest / 3640.461 host seconds**. Only `refresh-time-budget` fails.
+The old baseline boot separately passes in 66.548 host seconds. The original
+signed snapshot is unchanged. Case evidence:
+`~/booksync-review/captures/emu012/20261207-094817-49107/x4pro/upgrade/`.
+
+```text
+[920550] [REFRESH] R012 phase=9 us=181196418 cpuUs=58761327 httpUs=52818415 requests=102 received=422626
+[921255] [SYNC] result=0 catalog=1
+```
+
+No signed-state screenshot is taken. The exact binary's synthetic UI reference
+is `20261207-094818-49126/x4pro/loaded-tour/loaded-all-books.png`; its five
+selected images are reviewed and hashed, not used to claim the real timing.
+The failed full command stops here; its separate full-refresh and remaining
+synthetic scenarios are not reported as passed.
+
+The next fix shares an existing 512-byte buffer across the compact index and row
+codecs, retaining both checksums and the exact logical extent. Comparisons keep
+append-position recovery on failure. It adds a three-word stack cursor and no
+heap, and preserves file format, padding and synchronization/commit order. Four
+new I/O/integrity regressions plus the existing suites total 196 passing host
+cases; all three stack/lifecycle contracts pass. New builds and full gates must
+independently establish the remaining time reduction.

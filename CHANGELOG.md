@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Large library refreshes avoid rereading stored data between decoding steps, without another heap buffer.
+
 - PSRAM readers keep short-lived native inspection and delivery metadata out of internal packet memory; constrained readers retain their existing allocation policy.
 
 - Catalog joins reuse a validated reference across repeated aliases and follow either feed direction, reducing SD reads without changing publication files.

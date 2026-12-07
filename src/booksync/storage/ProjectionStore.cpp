@@ -20,6 +20,27 @@ constexpr size_t RowBytes =
 constexpr size_t HeaderBytes = 288;
 constexpr size_t TotalsBytes = 36;  // v4 trailer, covered by its own checksum.
 constexpr uint32_t CacheEpoch = 1;  // Durable cache domain, never a process-local account epoch.
+// A record's independently checked sections share one caller-owned read buffer.
+// This control state is local; no heap allocation or durable encoding changes.
+struct ReadWindow {
+  uint8_t* buffer;
+  size_t buffered = 0, readAt = 0;
+};
+static_assert(sizeof(ReadWindow) <= 3 * sizeof(size_t));
+bool finishReadWindow(FsFile& file, size_t buffered, size_t readAt) {
+  if (readAt > buffered) {
+    LOG_ERR("BSC", "Invalid compact read cursor");
+    return false;
+  }
+  if (readAt == buffered) return true;
+  const auto end = file.position();
+  const size_t unused = buffered - readAt;
+  if (end < unused || !file.seekSet(end - unused)) {
+    LOG_ERR("BSC", "Compact read cursor restore failed");
+    return false;
+  }
+  return true;
+}
 struct Codec {
   FsFile& file;
   bool writing, compact = false, measure = false, compare = false, ok = true;
@@ -27,23 +48,26 @@ struct Codec {
   size_t count = 0;
   uint8_t* buffer = nullptr;
   size_t buffered = 0, readAt = 0;
+  ReadWindow* shared = nullptr;
   void flush() {
     if (ok && buffered) ok = file.write(buffer, buffered) == buffered;
     buffered = 0;
   }
   bool readBytes(void* p, size_t n) {
     if (!buffer) return file.read(p, n) == int(n);
+    auto& available = shared ? shared->buffered : buffered;
+    auto& cursor = shared ? shared->readAt : readAt;
     size_t at = 0;
     while (ok && at < n) {
-      if (readAt == buffered) {
+      if (cursor == available) {
         const int got = file.read(buffer, 512);
         ok = got > 0 && got <= 512;
-        buffered = ok ? size_t(got) : 0;
-        readAt = 0;
+        available = ok ? size_t(got) : 0;
+        cursor = 0;
       }
-      const auto size = std::min(n - at, buffered - readAt);
-      if (size) memcpy(static_cast<uint8_t*>(p) + at, buffer + readAt, size);
-      readAt += size;
+      const auto size = std::min(n - at, available - cursor);
+      if (size) memcpy(static_cast<uint8_t*>(p) + at, buffer + cursor, size);
+      cursor += size;
       at += size;
     }
     return ok;
@@ -139,20 +163,24 @@ struct Codec {
     if (bytesOut) *bytesOut = count;
     if (writing && !compare)
       flush();  // Logical offsets are physical before the caller appends a reference.
-    else if (buffer && buffered > readAt) {
-      // The next codec starts exactly after this checksum. Return unused
-      // prefetch bytes so reference extents and corruption checks stay exact.
-      const size_t unused = buffered - readAt;
-      ok = ok && file.position() >= unused && file.seekSet(file.position() - unused);
+    else if (buffer && !shared) {
+      // Standalone codecs retire their window here. A complete compact record
+      // retires its shared window only after both independent checksums pass.
+      ok = ok && finishReadWindow(file, buffered, readAt);
     }
     return ok && (writing || sum == expected);
   }
 };
 bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = true, bool compact = false,
               bool measure = false, bool compare = false, uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr,
-              uint8_t* buffer = nullptr) {
+              uint8_t* buffer = nullptr, ReadWindow* shared = nullptr) {
+  if (shared && (measure || (writing && !compare) || !buffer || shared->buffer != buffer)) {
+    LOG_ERR("BSC", "Invalid shared compact read window");
+    return false;
+  }
   Codec c{file, writing, compact, measure, compare};
   c.buffer = buffer;
+  c.shared = shared;
   uint64_t a = row.authorCount, f = row.formatCount, n = row.fileCount;
   if (compact) {
     c.number(a, 1);
@@ -275,9 +303,15 @@ bool totalsCodec(FsFile& file, CatalogTotals& totals, bool writing) {
   return c.ok && (writing || sum == expected);
 }
 bool compactIndexCodec(FsFile& file, IndexRecord* record, bool writing, bool measure = false, bool compare = false,
-                       uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr, uint8_t* buffer = nullptr) {
+                       uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr, uint8_t* buffer = nullptr,
+                       ReadWindow* shared = nullptr) {
+  if (shared && (measure || (writing && !compare) || !buffer || shared->buffer != buffer)) {
+    LOG_ERR("BSC", "Invalid shared compact read window");
+    return false;
+  }
   Codec c{file, writing, true, measure, compare};
   c.buffer = buffer;
+  c.shared = shared;
   if (record) {
     c.bytes(record->source.book.bytes.data(), 16);
     c.bytes(record->source.edition.bytes.data(), 16);
@@ -694,14 +728,17 @@ bool ProjectionStore::samePayload(const IndexReference& ref, const CatalogRow& r
   if (uint8_t(ref.offset >> 63) != packSlot_) return false;
   auto& file = payload_;
   auto* scratch = retainReads_ && checkpointScratch_ ? checkpointScratch_->bytes.data() : nullptr;
+  ReadWindow window{scratch};
+  auto* shared = scratch ? &window : nullptr;
   const auto end = file.position();
   const uint64_t at = ref.offset & ~PackBit;
   const bool same =
       file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
       file.seekSet(size_t(at)) &&
-      compactIndexCodec(file, const_cast<IndexRecord*>(&record), true, false, true, nullptr, nullptr, scratch) &&
-      rowCodec(file, const_cast<CatalogRow&>(row), true, true, true, false, true, nullptr, nullptr, scratch) &&
-      file.position() == at + ref.bytes;
+      compactIndexCodec(file, const_cast<IndexRecord*>(&record), true, false, true, nullptr, nullptr, scratch,
+                        shared) &&
+      rowCodec(file, const_cast<CatalogRow&>(row), true, true, true, false, true, nullptr, nullptr, scratch, shared) &&
+      (!shared || finishReadWindow(file, window.buffered, window.readAt)) && file.position() == at + ref.bytes;
   const bool restored = file.seekSet(end);
   if (!restored) failed_ = true;
   return same && restored;
@@ -873,12 +910,17 @@ bool ProjectionStore::readCompactRow(const IndexReference& ref, CatalogRow& row,
   FsFile local;
   auto& file = packFile(slot, local);
   auto* scratch = borrowed ? borrowed : retainReads_ && checkpointScratch_ ? checkpointScratch_->bytes.data() : nullptr;
+  ReadWindow window{scratch};
+  auto* shared = scratch ? &window : nullptr;
   uint32_t indexHash = 0, rowHash = 0;
   const bool ok =
       file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
-      file.seekSet(size_t(at)) && compactIndexCodec(file, nullptr, false, false, false, &indexHash, nullptr, scratch) &&
-      indexHash == ref.indexHash && rowCodec(file, row, false, true, true, false, false, &rowHash, nullptr, scratch) &&
-      rowHash == ref.rowHash && file.position() == at + ref.bytes &&
+      file.seekSet(size_t(at)) &&
+      compactIndexCodec(file, nullptr, false, false, false, &indexHash, nullptr, scratch, shared) &&
+      indexHash == ref.indexHash &&
+      rowCodec(file, row, false, true, true, false, false, &rowHash, nullptr, scratch, shared) &&
+      rowHash == ref.rowHash && (!shared || finishReadWindow(file, window.buffered, window.readAt)) &&
+      file.position() == at + ref.bytes &&
       (!ref.alias || numericAlias({row.alias.data(), strnlen(row.alias.data(), row.alias.size())}) == ref.alias);
   return finishRead(file, ok);
 }

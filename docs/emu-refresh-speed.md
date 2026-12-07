@@ -627,7 +627,7 @@ pending the shared signed-identity lease. No final artifact is promoted yet.
 `Index::findReference` predicted only the next physical row. Metadata can walk
 the inventory backwards, and `ProjectionStore::append` repeated an alias lookup
 after probing an unrelated pending ordinal. A retained immutable reader now
-keeps one CRC-validated 32-byte wire reference, follows either adjacent direction,
+keeps one checksum-validated 32-byte wire reference, follows either adjacent direction,
 and reuses the exact alias during append. Positional probes and pending writes
 cannot overwrite that cache. Closing, failed reads and generation transitions
 retire it. No disk format, padding, commit pointer or synchronization order changes.
@@ -677,3 +677,53 @@ returns success and retains only the numeric word plus ordinary synthetic
 evidence under `captures/emu012/allocator-profile-*/`. New owners explicitly
 request PSRAM regardless of libc preference; the required real gate must still
 measure the resulting watermark.
+
+## Shared compact-record read window
+
+The real `c2e6d4461` upgrade refresh completes successfully at **921.255 guest
+seconds**, 3640.461 host seconds, minimum **35,568 B**, largest **29,684 B**, no
+restart. It fails only the unchanged 900-second target. Old boot, retained
+login/Wi-Fi imports and WireGuard readiness pass; the signed snapshot is unchanged.
+Compared with `713d0e483`, the native budget fix removes the observed heap breach,
+but reference reuse alone is insufficient for the time target.
+
+| Upgrade phase | Before `713d0e483` guest s | After `c2e6d4461` guest s |
+| ---: | ---: | ---: |
+| 0 | 7.121121 | 9.067248 |
+| 1 | 113.005698 | 108.749315 |
+| 2 | 179.801166 | 162.035119 |
+| 3 | 0.028697 | 0.028671 |
+| 4 | 1.061550 | 1.004941 |
+| 5 | 123.305034 | 120.782122 |
+| 6 | 198.458601 | 180.094272 |
+| 7 | 34.622363 | 34.708799 |
+| 8 | 122.930070 | 121.070230 |
+| 9 | 199.425894 | 181.196418 |
+| 10 | 0.082996 | 0.085314 |
+| 11 | 0.217004 | 0.217465 |
+
+First metadata reads fall from 68,468 to 41,234 and seeks from 67,318 to
+40,084; syncs remain 1,049. Completed numeric ledgers and the comparison are
+retained beside the failed case, which is not relabeled as a pass.
+
+The next root cause is a redundant 512-byte read at the boundary between the
+compact index and catalog-row codecs. Each codec independently rewound its
+unconsumed prefetch, making the following codec read the same bytes again.
+A local three-word cursor now spans both independently checksummed sections,
+then returns unused bytes once at the exact referenced boundary. It borrows
+the existing worker/foreground buffer and adds no heap allocation. Unchanged
+payload comparisons use the same rule and always restore the append position.
+Write encoding, sector padding, payload/catalog/index sync order and the sole
+index commit pointer remain unchanged.
+
+The new regression reads 17 short records in **34 calls / 8,850 bytes**, versus
+51 / 16,891 before; 16 unchanged comparisons take **32 / 8,306**, versus
+48 / 15,835. Both checksum sections reject corruption, failed reads retire the
+read window, and a failed comparison preserves the published prefix and restores
+the append cursor. All 196 catalog, index/facade, query and acquisition host
+cases and three stack/lifecycle contracts pass. New physical-profile builds and
+fresh complete copied-state gates are still required.
+
+Hardware check after qualification: repeat Full refresh with an unchanged
+catalog, then open Library and Book detail. Expect the same data and final
+success, fewer SD reads, and no extra internal-heap buffer. No hardware was used.

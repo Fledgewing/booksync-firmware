@@ -85,3 +85,5 @@ Refer to https://freeink.org/llms.txt for guidance.
 - X3's current HAL panel is 792×528: its single 1-bit framebuffer is 52,272 bytes. Use runtime dimensions when budgeting or restoring it.
 - Copies of the signed snapshot share one network identity. Serialize across runner versions and respect the existing isolation controller; never SIGCONT its deliberate pauses. Retain interruption receipts and rerun from a fresh copy. Initial Pro USB wake uses guest time so host suspension cannot expire setup.
 - `emu012` calls runner functions directly, so wrap signed scenarios with the shared `identity_lock`; `Session` alone bypasses the runner entry point lease. Cache/hash the runner bytes actually loaded. C3 progress is sampled from memory while its pre-existing framebuffer lease pauses repaint.
+
+- Verify S3 `malloc_alwaysinternal_limit` at runtime: the Pro precompiled framework used 4096 bytes despite a 1024 custom sdkconfig setting. Use `CopyWorkspace` for cold worker metadata requiring explicit PSRAM; never move stacks, DMA or ISR storage with it.

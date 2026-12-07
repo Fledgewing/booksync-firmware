@@ -723,3 +723,168 @@ TEST(ProjectionStore, TenThousandAppendsDoNotPublishOrScanPerRow) {
   EXPECT_LT(card.opens - opens, 10u);
   EXPECT_EQ(store.index().count(), 10020u);
 }
+
+TEST(ProjectionStore, CompactRecordSharesOneReadWindowAcrossCheckedSections) {
+  card = {};
+  storage::ProjectionStore store(7, 1, StableScope);
+  static CatalogRow row;
+  row = {};
+  storage::IndexRecord record{};
+  std::strcpy(row.title.data(), "Window boundary");
+  record.title = row.title;
+  ASSERT_TRUE(store.begin());
+  constexpr unsigned count = 17;
+  for (unsigned n = 1; n <= count; ++n) {
+    std::snprintf(row.alias.data(), row.alias.size(), "%u", n);
+    ASSERT_TRUE(store.append(row, record));
+  }
+  ASSERT_TRUE(store.commit());
+  storage::IndexReference ref;
+  ASSERT_TRUE(store.index().reference({store.index().provenance(), 0}, ref));
+  RecordProperty("payloadBytes", ref.bytes);
+  ASSERT_LE(ref.bytes, 512u);
+  store.retainReads();
+  ASSERT_TRUE(store.read({store.index().provenance(), 0}, row));
+  card.events.clear();
+  const auto before = card.bytesRead;
+  for (unsigned n = 0; n < count; ++n) {
+    ASSERT_TRUE(store.read({store.index().provenance(), n}, row));
+    EXPECT_STREQ(row.title.data(), "Window boundary");
+  }
+  const auto reads = std::count(card.events.begin(), card.events.end(), "read");
+  RecordProperty("readCalls", int(reads));
+  RecordProperty("bytesRead", card.bytesRead - before);
+  EXPECT_LE(reads, 2 * count);  // One reference + one payload window per short row.
+  store.cancel();
+  EXPECT_EQ(card.handles, 0);
+}
+TEST(ProjectionStore, WorkerDeltaCompareSharesTheWholeRecordWindow) {
+  card = {};
+  storage::ProjectionStore store(7, 1, StableScope);
+  static CatalogRow row;
+  row = {};
+  storage::IndexRecord record{};
+  std::strcpy(row.title.data(), "Window boundary");
+  record.title = row.title;
+  ASSERT_TRUE(store.begin());
+  constexpr unsigned count = 17;
+  for (unsigned n = 1; n <= count; ++n) {
+    std::snprintf(row.alias.data(), row.alias.size(), "%u", n);
+    ASSERT_TRUE(store.append(row, record));
+  }
+  ASSERT_TRUE(store.commit());
+  const auto previous = card.files;
+  store.retainReads();
+  ASSERT_TRUE(store.begin());
+  std::strcpy(row.alias.data(), "1");
+  ASSERT_TRUE(store.append(row, record));
+  card.events.clear();
+  const auto before = card.bytesRead;
+  for (unsigned n = 2; n <= count; ++n) {
+    std::snprintf(row.alias.data(), row.alias.size(), "%u", n);
+    ASSERT_TRUE(store.append(row, record));
+  }
+  const auto reads = std::count(card.events.begin(), card.events.end(), "read");
+  RecordProperty("readCalls", int(reads));
+  RecordProperty("bytesRead", card.bytesRead - before);
+  EXPECT_LE(reads, 2 * (count - 1));  // One reference + one exact comparison window.
+  ASSERT_TRUE(store.commit());
+  for (const auto& [path, bytes] : previous)
+    if (path.find(".pack-") != path.npos) EXPECT_EQ(card.files.at(path), bytes);
+  store.cancel();
+  EXPECT_EQ(card.handles, 0);
+}
+
+TEST(ProjectionStore, SharedReadWindowChecksBothSectionsAndRetiresOnFailure) {
+  card = {};
+  storage::ProjectionStore store(7, 1, StableScope);
+  static CatalogRow row;
+  row = {};
+  storage::IndexRecord record{};
+  std::strcpy(row.alias.data(), "123");
+  std::strcpy(row.title.data(), "Checked sections");
+  record.title = row.title;
+  ASSERT_TRUE(store.begin());
+  ASSERT_TRUE(store.append(row, record));
+  ASSERT_TRUE(store.commit());
+  const BookKey key{store.index().provenance(), 0};
+  storage::IndexReference ref;
+  ASSERT_TRUE(store.index().reference(key, ref));
+  const auto suffix = (ref.offset >> 63) ? ".pack-b" : ".pack-a";
+  auto pack =
+      std::find_if(card.files.begin(), card.files.end(), [suffix](const auto& p) { return p.first.ends_with(suffix); });
+  ASSERT_NE(pack, card.files.end());
+  const auto at = size_t(ref.offset & ~(uint64_t(1) << 63));
+  const auto bytes = pack->second;
+  store.retainReads();
+  ASSERT_TRUE(store.read(key, row));
+  for (const auto offset : {at + 4, at + ref.bytes - 1}) {
+    pack->second[offset] ^= 1;
+    EXPECT_FALSE(store.read(key, row));
+    EXPECT_EQ(card.readers, 1);  // The pack lease is retired; only the index remains.
+    pack->second = bytes;
+    ASSERT_TRUE(store.read(key, row));
+    EXPECT_STREQ(row.title.data(), "Checked sections");
+  }
+  store.cancel();
+  EXPECT_EQ(card.handles, 0);
+}
+TEST(ProjectionStore, SharedCompareWindowRestoresAppendCursorAfterReadFailure) {
+  card = {};
+  storage::ProjectionStore store(7, 1, StableScope);
+  static CatalogRow row;
+  row = {};
+  storage::IndexRecord record{};
+  std::strcpy(row.title.data(), "Window boundary");
+  record.title = row.title;
+  constexpr unsigned count = 17;
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 1; n <= count; ++n) {
+    std::snprintf(row.alias.data(), row.alias.size(), "%u", n);
+    ASSERT_TRUE(store.append(row, record));
+  }
+  ASSERT_TRUE(store.commit());
+  storage::IndexReference prior;
+  ASSERT_TRUE(store.index().reference({store.index().provenance(), 2}, prior));
+  const auto suffix = (prior.offset >> 63) ? ".pack-b" : ".pack-a";
+  auto pack =
+      std::find_if(card.files.begin(), card.files.end(), [suffix](const auto& p) { return p.first.ends_with(suffix); });
+  ASSERT_NE(pack, card.files.end());
+  const auto published = pack->second;
+  store.retainReads();
+  ASSERT_TRUE(store.begin());
+  std::strcpy(row.alias.data(), "1");
+  ASSERT_TRUE(store.append(row, record));
+  card.events.clear();
+  std::strcpy(row.alias.data(), "2");
+  ASSERT_TRUE(store.append(row, record));
+  std::vector<size_t> reads;
+  for (size_t i = 0; i < card.events.size(); ++i)
+    if (card.events[i] == "read") reads.push_back(i);
+  ASSERT_GE(reads.size(), 2u);
+  // Probe the production event sequence, then fail exactly the payload read on
+  // the next same-sized row. A fresh trusted row may replace a failed compare.
+  const auto start = card.events.size();
+  card.fail = int(start + reads[1]);
+  std::strcpy(row.alias.data(), "3");
+  ASSERT_TRUE(store.append(row, record));
+  ASSERT_LT(size_t(card.fail), card.events.size());
+  EXPECT_EQ(card.events[size_t(card.fail)], "read");
+  card.fail = -1;
+  for (unsigned n = 4; n <= count; ++n) {
+    std::snprintf(row.alias.data(), row.alias.size(), "%u", n);
+    ASSERT_TRUE(store.append(row, record));
+  }
+  ASSERT_TRUE(store.commit());
+  ASSERT_GE(pack->second.size(), published.size());
+  EXPECT_EQ(pack->second.substr(0, published.size()), published);
+  storage::IndexReference replacement;
+  ASSERT_TRUE(store.index().reference({store.index().provenance(), 2}, replacement));
+  EXPECT_GE(size_t(replacement.offset & ~(uint64_t(1) << 63)), published.size());
+  for (unsigned n = 0; n < count; ++n) {
+    ASSERT_TRUE(store.read({store.index().provenance(), n}, row));
+    EXPECT_STREQ(row.title.data(), "Window boundary");
+  }
+  store.cancel();
+  EXPECT_EQ(card.handles, 0);
+}
