@@ -26,7 +26,8 @@ assert 'bool submit(void*, DeliveryTicket owner) { return submitRefresh(owner, t
 assert 'RefreshControl::request(full)' in runtime
 assert 'RefreshControl::Full' in runtime, 'full intent must survive warm restart'
 assert 'adapter->capabilities().quickRefresh' in quick, 'capability gate must be neutral'
-assert 'approved.owner == current.owner && approved.epoch == current.epoch' in runtime
+assert 'approved.owner == state.owner.owner' in runtime and 'approved.epoch == state.owner.epoch' in runtime
+assert '!state.reading && state.selected && state.credentials' in runtime
 assert 'fullApproval = {}' in offer
 header=read('src/booksync/system/RefreshScreen.h')
 klass=offer[offer.index('DeliveryTicket fullApproval{};'):offer.index('class RefreshScreen final')]

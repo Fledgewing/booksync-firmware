@@ -410,9 +410,10 @@ void librarySyncTick() {
     if (bootScreenPending) return;
   }
   DeliveryTicket approved;
-  if (takeFullRefreshApproval(approved) && account && !context().reading) {
-    const auto current = account->snapshot().ticket;
-    if (approved.owner == current.owner && approved.epoch == current.epoch) submit(nullptr, approved);
+  if (takeFullRefreshApproval(approved) && account) {
+    const auto state = context();
+    if (!state.reading && state.selected && state.credentials && approved.owner == state.owner.owner &&
+        approved.epoch == state.owner.epoch) offlineLibrary().submit(Intent::Sync);
   }
   libraryAccountTick();
   if (!account || (libraryAccountBusy() && !active)) return;

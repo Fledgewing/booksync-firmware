@@ -74,7 +74,7 @@ class LiveSync final {
   __attribute__((noinline)) SyncWorkResult prepareCatalog();
   __attribute__((noinline)) SyncWorkResult preserveNative();
   __attribute__((noinline)) bool syncCopies(bool resumeOnly);
-  bool sweep();
+  __attribute__((noinline)) bool sweep();
   __attribute__((noinline)) bool backfill();
   __attribute__((noinline)) bool inspect();
   bool drain(bool inspection = false);
