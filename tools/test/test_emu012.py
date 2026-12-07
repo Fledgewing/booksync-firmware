@@ -18,6 +18,27 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_fixture_preflight_rejects_inconsistent_database_without_saving_rows(self):
+        class Device:
+            calls = 0
+            inconsistent = False
+            def call(self, method, path):
+                self.calls += 1
+                page = int(path.rsplit("=", 1)[1])
+                total = 0 if self.inconsistent and page == 51 else 10020
+                return {"total": total, "page": page, "size": 100,
+                        "items": [{"private": "PRIVATE"}] * (20 if page == 101 else 100)}
+        import json
+        device = Device()
+        proof = m.fixture_catalog_shape(device)
+        self.assertEqual(proof, {"books": 10020, "samples": [
+            {"page": 1, "items": 100}, {"page": 51, "items": 100}, {"page": 101, "items": 20}]})
+        self.assertNotIn("PRIVATE", json.dumps(proof))
+        self.assertEqual(device.calls, 3)
+        device.inconsistent = True
+        with self.assertRaisesRegex(ValueError, "^synthetic catalog preflight failed$"):
+            m.fixture_catalog_shape(device)
+
     def test_guest_time_gate_bounds_first_job_and_rejects_missing_clock(self):
         for device, limit in (("x4pro", 900), ("x3", 1800)):
             for elapsed, expected in ((limit, True), (limit + .001, False)):

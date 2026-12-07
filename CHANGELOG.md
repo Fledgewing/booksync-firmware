@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Synthetic emulator gates verify consistent numeric catalog totals and page sizes before using an existing fixture.
+
 - Library queries budget ranking storage for the visible page and avoid a remote-row buffer in local lists; catalogs above 10,000 books remain queryable within the storage limit.
 
 - Covered Home and Library screens release regenerable widget/query workspaces before opening a child, preserving the page and navigation while giving X3 enough room for Book detail.

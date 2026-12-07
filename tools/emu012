@@ -1078,6 +1078,27 @@ def fixture_ports(state):
     return ports
 
 
+def fixture_catalog_shape(device):
+    """Retain only numeric consistency proof from the owned plugin API."""
+    try:
+        first = device.call("GET", "/plugin/catalog/books?size=100&page=1")
+        total = first.get("total")
+        if type(total) is not int or not 10020 <= total <= 20000:
+            raise ValueError("synthetic size")
+        samples = []
+        for page in sorted({1, 51, (total + 99) // 100}):
+            reply = first if page == 1 else device.call(
+                "GET", "/plugin/catalog/books?size=100&page=" + str(page))
+            count = min(100, total - (page - 1) * 100)
+            if (reply.get("total") != total or reply.get("page") != page or reply.get("size") != 100
+                    or not isinstance(reply.get("items"), list) or len(reply["items"]) != count):
+                raise ValueError("synthetic page")
+            samples.append({"page": page, "items": count})
+        return {"books": total, "samples": samples}
+    except Exception:
+        raise ValueError("synthetic catalog preflight failed") from None
+
+
 def start_test_proxy(wrong, ports=None):
     kit = r.module(r.ROOT / "tools/e2e/kit.py", "emu012_fixture_kit")
     from urllib.parse import urlsplit
@@ -1088,6 +1109,7 @@ def start_test_proxy(wrong, ports=None):
         raise ValueError("synthetic fixture must use a loopback server")
     if kit.request("GET", kit.SERVER + "/api/v1/health")[0] != 200:
         raise ValueError("synthetic server health failed")
+    shape = fixture_catalog_shape(kit.Device(base=kit.SERVER)) if ports else None
     fault = r.module(r.ROOT / "tools/e2e/bofault.py", "emu012_fixture_fault")
     rules = (
         [
@@ -1103,6 +1125,7 @@ def start_test_proxy(wrong, ports=None):
     )
     proxy = fault.serve(0, kit.SERVER, rules=rules)
     proxy.handle_error = lambda *args: None
+    proxy.fixture_shape = shape
     proxy.guest_requests = proxy.guest_401 = 0
     handler = proxy.RequestHandlerClass
     parse = handler.parse_request
@@ -1468,6 +1491,7 @@ def run_all(ns, output, states):
                 progress_args = arguments(
                     progress_state, device, output, binary, True, ns.timeout
                 )
+                progress_args.fixture_ports = ports
                 progress_args.test_port = proxy.server_address[1]
                 seed(progress_args)
                 progress_result = drive(
@@ -1537,6 +1561,8 @@ def run_all(ns, output, states):
                         "success": statuses.count(200),
                         "unauthorized": proxy.guest_401,
                     }
+                    if getattr(proxy, "fixture_shape", None) is not None:
+                        result["syntheticFixture"] = proxy.fixture_shape
                     connected |= bool(statuses)
                 if scenario == "settings-wifi" and not result.get(
                     "syntheticHttp", {}
@@ -1558,6 +1584,8 @@ def run_all(ns, output, states):
                         result, (output / scenario / "firmware.log").read_text()
                     )
                 result["ok"] = not result["reasons"]
+            if proxy and getattr(proxy, "fixture_shape", None) is not None:
+                result["syntheticFixture"] = proxy.fixture_shape
             write_result(output, scenario, result)
         except InterruptedBaseline as error:
             result = dict(error.result)

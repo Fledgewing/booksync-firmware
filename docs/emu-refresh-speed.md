@@ -275,3 +275,10 @@ failure/retry, three-to-24 growth, bounded 10,020-book scans and valid legacy
 fixed-record compatibility. Copied-state verification is pending. Hardware:
 open local and remote Library lists, enter Book detail, and return to the same
 page; a 10,020-book saved catalog must not show an unsupported placeholder.
+
+The fixture adapter now checks authenticated plugin pages 1, 51 and the final
+page before every owned-server scenario. It retains only counts and page
+numbers, fails inconsistent or undersized shapes, and attaches this numeric
+proof to every scenario result. This prevents another mixed-database setup
+from being accepted as a 10k catalog run. The separate progress-screen state
+uses the same selected fixture without modifying or reseeding its catalog.
