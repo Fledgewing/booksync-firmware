@@ -313,5 +313,18 @@
   "unmeasuredChanges": [
     "libraryMove",
     "accountContentPolicy"
-  ]
+  ],
+  "verified10020ManifestLimits": {
+    "libraryBooks": 10020,
+    "size200": {
+      "status": 200,
+      "items": 200
+    },
+    "size500": {
+      "status": 400
+    },
+    "size501": {
+      "status": 400
+    }
+  }
 }

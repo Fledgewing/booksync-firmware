@@ -22,7 +22,7 @@ The refresh screen's existing **Start over** action requests the full baseline r
 
 The source reference throughout is BookOrbit
 `c1dd6b4f1947ff50843a155e12e70f1e7d15f0c7` (the repository pin).
-`tools/e2e/probe_delta.py` observes catalog replies through the existing plugin
+The preserved Orbify `tools/e2e/probe_delta.py` investigation observes catalog replies through the existing plugin
 interface; its optional mutations use only the disposable kit's admin API.
 The helper refuses arbitrary origins and requires the owned Docker project.
 Only response field names, counts, host durations and boolean comparisons are
@@ -40,7 +40,7 @@ Measured response structure:
 | Existing route | Observed information | Limit / missing information |
 |---|---|---|
 | `catalog/books` | `total`, `size`, `page`, `hasNext`, book `updatedAt`, `addedAt`, authors, primary series, formats, cover presence, read state, progress, last-read time | 100 accepted; 200 and 500 rejected with 400. No membership digest or list revision. |
-| `catalog/manifest` | Cursor, `manifestVersion`, `restartRequired`, IDs, titles, authors, primary series, files with `contentVersion`, hash, device path and size | 200 accepted. No book clock, tags, genres, read state, total or page size in response. |
+| `catalog/manifest` | Cursor, `manifestVersion`, `restartRequired`, IDs, titles, authors, primary series, files with `contentVersion`, hash, device path and size | 200 accepted; 500 and 501 rejected on the verified 10,020-book fixture. No book clock, tags, genres, read state, total or page size in response. |
 | `sections/libraries` | Complete `items` array with member count, reading count, previews | No library membership revision or book-ID digest. |
 | `sections/collections` | Collection entries and counts/previews | No collection revision in the plugin projection. |
 | `sections/smart-scopes` | Scope entries and optional counts/previews | No predicate, predicate revision or membership digest in the plugin projection. |
@@ -48,7 +48,7 @@ Measured response structure:
 
 The book-query DTO supports `ids` up to 200 and manifest up to 500, but they
 still return normal rich rows (`server/src/modules/koreader/dto/koreader-catalog-query.dto.ts:87,113-121,175,200-208`).
-Firmware's JSON projection reduces retained memory, not server response bytes.
+The deployed synthetic API rejects manifest size 500 despite the DTO ceiling; firmware retains the measured size 200. Firmware's JSON projection reduces retained memory, not server response bytes.
 Book-list mapping is `koreader-catalog.service.ts:1187-1205`; manifest mapping
 is `:599-669`; collection/library/scope projections are `:852-916`.
 
