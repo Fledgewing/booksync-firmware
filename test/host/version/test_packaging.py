@@ -112,7 +112,7 @@ class PackagingTests(unittest.TestCase):
                 for source in ('freeink-sdk/libs/network/NetworkClient.cpp',
                                'src/booksync/interface/Library.h'):
                     self.assertEqual(flags([], [source], env, True), [])
-                self.assertEqual(env.defines, ['FREEINK_NET_HOSTNAME_EVIDENCE'])
+                self.assertEqual(env.defines, ['FREEINK_NET_HOSTNAME_EVIDENCE', 'FREEINK_NET_RESOURCE_EVIDENCE'])
                 env['middleware'][0][0](env, 'Version.cpp')
                 values = dict(env.defines)
                 self.assertIn('0.0.0-0.test.1', values['BOOKSYNC_VERSION'])

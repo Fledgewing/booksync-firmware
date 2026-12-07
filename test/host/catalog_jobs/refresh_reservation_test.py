@@ -5,8 +5,12 @@ root = Path(__file__).resolve().parents[3]
 source = Path(sys.argv[1]).read_text() if len(sys.argv) > 1 else (root/'src/booksync/server/bookorbit/LiveSync.cpp').read_text()
 run = source[source.index('SyncWorkResult LiveSync::run()'):source.index('SyncWorkResult runLiveSync(')]
 connect = run.index('request_.connect()')
-for reserve in ('catalogFrame_.init(', 'bindings_.init(', 'reserveSyncTls()'):
-    assert reserve in run and run.index(reserve) < connect, reserve
+prepare = source[source.index('SyncWorkResult LiveSync::prepareCatalog()'):source.index('SyncWorkResult LiveSync::run()')]
+assert run.index('prepareCatalog()') < connect
+assert run.index('if (prepared != SyncWorkResult::Complete) return prepared;') < connect
+for reserve in ('catalogFrame_.init(', 'bindings_.init('):
+    assert reserve in prepare, reserve
+assert run.index('reserveSyncTls()') < connect
 catalog = source[source.index('bool LiveSync::catalog()'):source.index('bool LiveSync::drain(')]
 assert 'makeUniqueNoThrow<CatalogFrame>' not in catalog
 assert 'makeUniqueNoThrow<MatchBindings>' not in catalog
