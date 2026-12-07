@@ -11882,8 +11882,19 @@
       "rationale": "F46c2 scoped successful worker-check receipt; complete exact scope and known time are atomically saved without paint-path work.",
       "role": "server"
     },
+    "src/booksync/server/bookorbit/BindingRegistryHint.h": {
+      "includes": [
+        "array",
+        "cstddef",
+        "cstdint",
+        "string_view"
+      ],
+      "rationale": "Worker-scoped 256-byte negative routing hint from complete directory inventory; exact receipt validation remains authoritative.",
+      "role": "server"
+    },
     "src/booksync/server/bookorbit/MatchBindings.h": {
       "includes": [
+        "BindingRegistryHint.h",
         "LifecycleMatch.h",
         "booksync/reader/Capture.h",
         "booksync/services/CatalogSource.h",

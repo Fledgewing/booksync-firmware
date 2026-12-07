@@ -27,9 +27,65 @@ bool MatchBindings::route(std::string_view book) {
   std::snprintf(paths_[0].data(), paths_[0].size(), "/.booksync/match-%s.journal", key.data());
   for (size_t i = 1; i < 3; ++i)
     std::snprintf(paths_[i].data(), paths_[i].size(), "%s%s", paths_[0].data(), i == 1 ? ".tmp" : ".bak");
-  return Storage.exists("/.booksync") || Storage.mkdir("/.booksync");
+  if (registryHintsEnabled_ && directoryReady_) return true;
+  const bool ready = Storage.exists("/.booksync") || Storage.mkdir("/.booksync");
+  if (registryHintsEnabled_) directoryReady_ = ready;
+  return ready;
+}
+bool MatchBindings::prepareRegistryHints() {
+  if (!registryHintsEnabled_ || registryHints_.ready()) return true;
+  if (!admitted_ || !admitted_(context_)) return false;
+  registryHints_.reset();
+  auto directory = Storage.open("/.booksync", O_RDONLY);
+  if (!directory || !directory.isDirectory()) {
+    if (directory && !directory.close()) {
+      LOG_ERR("BSC", "Binding directory close failed");
+      return false;
+    }
+    registryHints_.disableAbsenceHints();
+    registryHints_.complete();
+    LOG_INF("BSC", "Binding directory hint unavailable; using exact lookups");
+    return admitted_(context_);
+  }
+  // Canonical registry basenames are at most 82 bytes. Stream the directory;
+  // no filename table, new file format or book-sized routing map is retained.
+  char name[96];
+  bool complete = false, valid = true;
+  while (admitted_(context_)) {
+    auto child = directory.openNextFile();
+    if (!child) {
+      complete = !directory.allocationFailed() && !directory.iterationFailed();
+      break;
+    }
+    const auto size = child.getName(name, sizeof(name));
+    valid = child.close();
+    if (!valid) break;
+    // Include same-named directories too: they must reach normal recovery's
+    // malformed-artifact checks rather than being mistaken for absent files.
+    if (size && size < sizeof(name))
+      registryHints_.add({name, size});
+    else
+      registryHints_.disableAbsenceHints();
+  }
+  const bool closed = directory.close();
+  if (!valid || !closed) {
+    LOG_ERR("BSC", "Binding directory close failed");
+    return false;
+  }
+  if (!admitted_(context_)) return false;
+  if (!complete) {
+    registryHints_.disableAbsenceHints();
+    LOG_INF("BSC", "Binding directory hint incomplete; using exact lookups");
+  }
+  registryHints_.complete();
+  return true;
+}
+bool MatchBindings::registryPossible() {
+  const char* base = std::strrchr(paths_[0].data(), '/');
+  return !registryHintsEnabled_ || registryHints_.possible(base ? base + 1 : paths_[0].data());
 }
 bool MatchBindings::remember(const storage::JournalEntry& entry, char* scratch, size_t capacity) {
+  registryHints_.reset();
   return (entry.acknowledged & 1) && storeReceipt(entry, scratch, capacity, "matched-source") && retainSource(entry);
 }
 bool MatchBindings::retainSource(const storage::JournalEntry& entry) {
@@ -51,6 +107,7 @@ bool MatchBindings::retainSource(const storage::JournalEntry& entry) {
 }
 bool MatchBindings::storeReceipt(const storage::JournalEntry& entry, char* scratch, size_t capacity,
                                  std::string_view document) {
+  registryHints_.reset();
   constexpr size_t required = 3 * storage::LifecycleJournal::MaxIdentity + storage::LifecycleJournal::MaxPayload +
                               storage::LifecycleJournal::MaxCheckpoint;
   const auto overlaps = [scratch, capacity](std::string_view value) {
@@ -94,7 +151,12 @@ bool MatchBindings::storeReceipt(const storage::JournalEntry& entry, char* scrat
 bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char* scratch, size_t capacity,
                          uint64_t* file) {
   if (file) *file = 0;
+  if (registryHintsEnabled_ && registryHints_.knownEmpty()) {
+    const auto length = strnlen(row.alias.data(), row.alias.size());
+    return admitted_ && admitted_(context_) && length && length <= 20;
+  }
   if (!route(row.alias.data())) return false;
+  if (!registryPossible()) return true;
   storage::LifecycleJournal registry(paths(), {256 * 1024, 8});
   if (registry.recover() != storage::JournalResult::Ok) return false;
   uint64_t id = 0;
@@ -138,7 +200,13 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
 }
 storage::MatchStatus MatchBindings::retainedCopyClaim(const CatalogRow& row, std::string_view file, DownloadSpec& out,
                                                       char* scratch, size_t capacity, bool keepRevision) {
+  if (registryHintsEnabled_ && registryHints_.knownEmpty()) {
+    const auto length = strnlen(row.alias.data(), row.alias.size());
+    return admitted_ && admitted_(context_) && length && length <= 20 ? storage::MatchStatus::Missing
+                                                                      : storage::MatchStatus::Invalid;
+  }
   if (!route(row.alias.data())) return storage::MatchStatus::Invalid;
+  if (!registryPossible()) return storage::MatchStatus::Missing;
   storage::LifecycleJournal registry(paths(), {256 * 1024, 8});
   if (registry.recover() != storage::JournalResult::Ok) return storage::MatchStatus::Invalid;
   bool found = false;

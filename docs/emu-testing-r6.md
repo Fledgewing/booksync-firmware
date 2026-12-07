@@ -1,15 +1,25 @@
 # 0.12 r6 emulator fix round
 
-The previous candidate failed the required signed-in Pro gate on an incomplete
-HTTP body. A receive-buffer ownership fix is now built and under fresh gate
-testing; no final bin is qualified yet. The idle-sleep and local-copy progress
-fixes are built and the optional X3 worker reaches Complete, but that profile
-still fails memory/display restoration.
-The investigation identified the 0.11 isolation controller as the source of
-OS pauses and confirmed another active copy had the same WireGuard identity.
-The forced-resumption guards described in the historical sections below have
-been removed. Those overlapping network runs are not valid firmware
-qualification; their failed results and attribution receipts remain retained.
+No final bin is qualified yet. The speed-port candidate `99371eeff` now passes
+the full tour and all 20 settings cycles on both profiles, including actual
+synthetic HTTP 200s and 401s. Its signed-in and 10k refresh scenarios are still
+under investigation. The newer validated numeric lookup and match-journal
+absence hints require fresh builds/gates before promotion.
+
+The real Pro 8 KiB-stack/gzip diagnostic reached metadata row 8,700, then
+received an incomplete status -1 response and settled Unreachable; minimum
+35,460 B / largest 29,684 B. It did not reach native inspection, so it neither
+proves nor disproves the stack fix on the real TLS path. The earlier 6 KiB
+stack overflow remains a separate established finding. The synthetic X3
+upgrade on `99371eeff` received a complete HTTP 500 at metadata row 1,600
+and failed without any heap-floor violation (33,484 / 20,120 B). Its separate
+full-refresh diagnostic continues. Neither failure is turned into a pass.
+
+Current per-phase timing, byte budgets and source-level mechanisms are recorded
+in [emu-refresh-speed.md](emu-refresh-speed.md). Historical attempts below retain
+their original verdicts; they do not qualify the latest firmware.
+
+## Historical receive-ownership investigations
 
 ## Receive-ownership candidate under test
 

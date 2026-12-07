@@ -16,6 +16,9 @@ modern='CatalogCheckpoint checkpoint' in frame
 code=(HERE/'RefreshBenchmark.cpp.in').read_text().replace('@FRAME@',frame)
 if 'files(char* scratch, size_t capacity)' in frame:
  code=code.replace('owned->files()', 'owned->files(scratch.get(),6000)')
+if 'enableRegistryHints' in (root/'src/booksync/server/bookorbit/MatchBindings.h').read_text():
+ code=code.replace('  auto began=std::chrono::steady_clock::now();',
+                   '  bindings->enableRegistryHints();assert(bindings->prepareRegistryHints());\n  auto began=std::chrono::steady_clock::now();')
 sources=['server/bookorbit/Catalog.cpp','storage/ProjectionStore.cpp','storage/Index.cpp','storage/Identity.cpp',
  'storage/FilePublish.cpp','server/bookorbit/MatchBindings.cpp','storage/SourceFile.cpp','storage/SourceAuthority.cpp',
  'storage/SourcePaths.cpp','storage/LifecycleJournal.cpp','server/bookorbit/LifecycleMatch.cpp','reader/Capture.cpp','reader/CaptureBinding.cpp','reader/IdentityClaim.cpp','reader/PreparedCapture.cpp']

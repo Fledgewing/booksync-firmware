@@ -55,7 +55,7 @@ struct FakeCard {
 inline FakeCard card;
 class HalFile {
   std::string path;
-  bool opened = false, reader = false;
+  bool opened = false, reader = false, iteratorFailed_ = false;
   size_t offset = 0;
 
  public:
@@ -71,6 +71,7 @@ class HalFile {
     opened = std::exchange(other.opened, false);
     offset = other.offset;
     reader = other.reader;
+    iteratorFailed_ = other.iteratorFailed_;
     return *this;
   }
   explicit operator bool() const { return opened; }
@@ -121,11 +122,35 @@ class HalFile {
   size_t position() const { return offset; }
   DirectoryPosition directoryPosition() const { return {offset}; }
   bool seekDirectoryPosition(DirectoryPosition saved) { return seekSet(saved.offset); }
-  bool isDirectory() const { return false; }
-  HalFile openNextFile() { return {}; }
+  bool isDirectory() const { return opened && path == "/.booksync"; }
+  HalFile openNextFile() {
+    if (!isDirectory()) return {};
+    if (!card.event("directory-next")) {
+      iteratorFailed_ = true;
+      return {};
+    }
+    size_t at = 0;
+    const auto prefix = path + "/";
+    for (const auto& item : card.files) {
+      if (item.first.rfind(prefix, 0) || item.first.find('/', prefix.size()) != std::string::npos) continue;
+      if (at++ == offset) {
+        ++offset;
+        return HalFile(item.first);
+      }
+    }
+    return {};
+  }
   bool allocationFailed() const { return false; }
-  bool iterationFailed() const { return false; }
-  size_t getName(char*, size_t) { return 0; }
+  bool iterationFailed() const { return iteratorFailed_; }
+  size_t getName(char* out, size_t capacity) {
+    if (!capacity) return 0;
+    const auto at = path.find_last_of('/');
+    const auto name = path.substr(at == std::string::npos ? 0 : at + 1);
+    const auto n = std::min(name.size(), capacity - 1);
+    memcpy(out, name.data(), n);
+    out[n] = 0;
+    return n;
+  }
   bool seekSet(size_t position) {
     if (!card.event("seek") || position > fileSize()) return false;
     offset = position;
@@ -165,7 +190,10 @@ class HalStorage {
         return {};
       card.files.try_emplace(path);
       card.metadata();
-    } else if (!exists(path))
+    } else if (!exists(path) && !(std::string(path) == "/.booksync" &&
+                                  std::any_of(card.files.begin(), card.files.end(), [](const auto& item) {
+                                    return item.first.rfind("/.booksync/", 0) == 0;
+                                  })))
       return {};
     return FsFile(path, !(flags & (O_WRONLY | O_RDWR)));
   }

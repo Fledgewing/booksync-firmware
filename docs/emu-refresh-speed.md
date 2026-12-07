@@ -432,3 +432,30 @@ index/facade and 62 catalog/publication cases pass. Emulator timing remains
 pending. Hardware: full-refresh a catalog whose displayed metadata order differs
 from its numeric IDs, then repeat after additions/deletions; no missing or
 mis-associated rows, altered publication order or lower heap gates are allowed.
+
+## Match-journal absence routing
+
+`MatchBindings::bind` and `retainedCopyClaim` formerly rebuilt a private route
+and recovered its three possible journal paths for every remote row, including
+server-only books with no receipt. The worker now streams the existing local
+directory into a 256-byte bitset (259 B including state flags). It proves only
+negative routing membership; a positive/collision still runs all original
+journal checksum, scope, source, revision and closed-file checks. A fully empty
+inventory can skip route hashing too. No catalog-sized map, new format or
+server request is added.
+
+Canonical current/tmp/backup names are recognized case-insensitively for FAT.
+Ambiguous names or incomplete inventory fall back to exact lookups. Close
+failures remain errors. Every receipt mutation invalidates the hint before
+publication; subsequent reads use ordinary recovery until the next safe worker
+boundary rebuilds it. Both catalog read leases close before enumeration, so a
+child handle cannot duplicate a retained reader for the same SD path.
+
+27 native evidence cases pass, including 10,020 absent bindings with fewer than
+ten storage lookups, mutation/fallback/rebuild, backup-only recovery, corruption
+rejection, admission revocation, failed directory iteration, FAT name case,
+unknown future names and bitset saturation. Capped OS-file catalog/resolver
+checks also pass with hints enabled; all existing publication barriers remain.
+Emulator phase/heap verification is pending. Hardware: cold/warm refresh with
+no local copies, then with matched copies and after replacing one local file;
+server-only rows must stay server-only and changed files must be revalidated.

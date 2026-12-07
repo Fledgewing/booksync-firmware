@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Refresh inventories local match-journal routes once per stable worker phase, avoiding repeated missing-file recovery while retaining complete binding checks.
+
 - Native refresh and stack-budget checks use the current borrowed-scratch API and memory helper include path.
 
 - Shuffled catalog metadata probes a validated numeric-position hint before binary search, reducing inventory seeks without using row aliases as identity.

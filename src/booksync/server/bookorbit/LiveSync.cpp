@@ -191,6 +191,14 @@ bool LiveSync::catalog() {
   output_.reset();
   auto* frame = catalogFrame_.get();
   if (!frame || !workerPermitted(this)) return false;
+  // Directory enumeration opens child handles. Retire both catalog leases
+  // before rebuilding absence hints, preserving one reader per SD path.
+  frame->store.retainReads(false);
+  frame->inventory.retainReads(false);
+  const bool hints = bindings_ && bindings_->prepareRegistryHints();
+  frame->store.retainReads();
+  frame->inventory.retainReads();
+  if (!hints) return false;
   frame->writing = &frame->inventory;
   frame->request = &request_;
   frame->metadata = false;
@@ -520,6 +528,8 @@ SyncWorkResult LiveSync::run() {
     LOG_ERR("BSC", "Cannot reserve catalog workspaces before networking");
     return SyncWorkResult::Memory;
   }
+  bindings_->enableRegistryHints();
+  if (!bindings_->prepareRegistryHints()) return SyncWorkResult::Unavailable;
   const auto recovery = storage::RefreshControl::flags();
   if (recovery & (storage::RefreshControl::Quarantine | storage::RefreshControl::Active)) {
     if (!request_.startOver || !storage::RefreshControl::mayRepair(catalogFrame_->store.cacheNamespace(),

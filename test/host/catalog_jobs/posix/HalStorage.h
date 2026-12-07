@@ -1,10 +1,13 @@
 #pragma once
 // Host benchmark disk: OS files, fixed descriptors; disk contents are not charged
 // to the firmware application allocator. No STL containers in this backend.
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
+#include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -15,14 +18,20 @@ struct DiskStats {
 inline DiskStats diskStats;
 class HalFile {
   int fd_ = -1;
+  DIR* directory_ = nullptr;
+  char name_[96]{};
+  bool iterationFailed_ = false;
 
  public:
   HalFile() = default;
   explicit HalFile(int f) : fd_(f) {}
-  HalFile(HalFile&& f) noexcept : fd_(std::exchange(f.fd_, -1)) {}
+  HalFile(HalFile&& f) noexcept { *this = std::move(f); }
   HalFile& operator=(HalFile&& f) noexcept {
-    if (fd_ >= 0) ::close(fd_);
+    close();
     fd_ = std::exchange(f.fd_, -1);
+    directory_ = std::exchange(f.directory_, nullptr);
+    memcpy(name_, f.name_, sizeof(name_));
+    iterationFailed_ = f.iterationFailed_;
     return *this;
   }
   explicit operator bool() const { return fd_ >= 0; }
@@ -47,7 +56,47 @@ class HalFile {
     ++diskStats.syncs;
     return fd_ >= 0 && ::fsync(fd_) == 0;
   }
-  bool close() { return fd_ < 0 || ::close(std::exchange(fd_, -1)) == 0; }
+  bool close() {
+    const bool directory = !directory_ || ::closedir(std::exchange(directory_, nullptr)) == 0;
+    const bool file = fd_ < 0 || ::close(std::exchange(fd_, -1)) == 0;
+    return directory && file;
+  }
+  bool isDirectory() {
+    struct stat state{};
+    return fd_ >= 0 && !::fstat(fd_, &state) && S_ISDIR(state.st_mode);
+  }
+  bool iterationFailed() const { return iterationFailed_; }
+  size_t getName(char* out, size_t capacity) {
+    if (!capacity) return 0;
+    const auto n = std::min(strlen(name_), capacity - 1);
+    memcpy(out, name_, n);
+    out[n] = 0;
+    return n;
+  }
+  HalFile openNextFile() {
+    if (!directory_) directory_ = ::fdopendir(::dup(fd_));
+    if (!directory_) {
+      iterationFailed_ = true;
+      return {};
+    }
+    for (;;) {
+      errno = 0;
+      auto* entry = ::readdir(directory_);
+      if (!entry) {
+        iterationFailed_ = errno != 0;
+        return {};
+      }
+      if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+      const int fd = ::openat(fd_, entry->d_name, O_RDONLY);
+      if (fd < 0) {
+        iterationFailed_ = true;
+        return {};
+      }
+      HalFile result(fd);
+      snprintf(result.name_, sizeof(result.name_), "%s", entry->d_name);
+      return result;
+    }
+  }
   bool allocationFailed() const { return false; }
 };
 using FsFile = HalFile;

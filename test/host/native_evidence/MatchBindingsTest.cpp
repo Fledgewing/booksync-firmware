@@ -48,6 +48,110 @@ class MatchBindingsTest : public testing::Test {
   }
 };
 }  // namespace
+TEST_F(MatchBindingsTest, WorkerNegativeInventorySkipsMissingRegistriesAndInvalidatesOnReceiptWrite) {
+  card.files["/.booksync/scope-fixture"] = "directory exists";
+  MatchBindings bindings(scope, allowed, &admitted);
+  bindings.enableRegistryHints();
+  ASSERT_TRUE(bindings.prepareRegistryHints());
+  const auto lookups = card.lookups;
+  for (unsigned n = 1; n <= 10020; ++n) {
+    snprintf(row.alias.data(), row.alias.size(), "%u", n);
+    record = {};
+    ASSERT_TRUE(bindings.bind(row, record, scratch.data(), scratch.size()));
+    EXPECT_EQ(record.source, SourceIdentity{});
+    EXPECT_EQ(record.path[0], 0);
+  }
+  EXPECT_LT(card.lookups - lookups, 10u);
+  EXPECT_EQ(card.handles, 0);
+  admitted = false;
+  EXPECT_FALSE(bindings.bind(row, record, scratch.data(), scratch.size()));
+  admitted = true;
+  row.alias.fill('x');
+  row.alias.back() = 0;
+  EXPECT_FALSE(bindings.bind(row, record, scratch.data(), scratch.size()));
+  strcpy(row.alias.data(), "7");
+  ASSERT_TRUE(bindings.remember(entry, scratch.data(), scratch.size()));
+  ASSERT_TRUE(bindings.bind(row, record, scratch.data(), scratch.size()));
+  EXPECT_EQ(record.source, source);
+  EXPECT_STREQ(record.path.data(), "/book.epub");
+  EXPECT_EQ(card.handles, 0);
+  ASSERT_TRUE(bindings.prepareRegistryHints());
+  ASSERT_TRUE(bindings.bind(row, record, scratch.data(), scratch.size()));
+  EXPECT_EQ(record.source, source);
+  // A positive routing hint never replaces journal integrity checks.
+  for (auto& [path, bytes] : card.files)
+    if (path.find("/match-") != path.npos && path.size() >= 8 && path.substr(path.size() - 8) == ".journal")
+      bytes[0] ^= 1;
+  EXPECT_FALSE(bindings.bind(row, record, scratch.data(), scratch.size()));
+  EXPECT_EQ(card.handles, 0);
+}
+TEST_F(MatchBindingsTest, FailedDirectoryInventoryCannotClaimAbsenceAndCanRetry) {
+  MatchBindings bindings(scope, allowed, &admitted);
+  ASSERT_TRUE(bindings.remember(entry, scratch.data(), scratch.size()));
+  bindings.enableRegistryHints();
+  card.fail = int(card.events.size()) + 1;       // First directory-next after its open.
+  ASSERT_TRUE(bindings.prepareRegistryHints());  // Conservative direct-lookup fallback.
+  EXPECT_EQ(card.handles, 0);
+  card.fail = -1;
+  ASSERT_TRUE(bindings.bind(row, record, scratch.data(), scratch.size()));
+  EXPECT_EQ(record.source, source);
+  bindings.enableRegistryHints();
+  ASSERT_TRUE(bindings.prepareRegistryHints());
+  record = {};
+  ASSERT_TRUE(bindings.bind(row, record, scratch.data(), scratch.size()));
+  EXPECT_EQ(record.source, source);
+  EXPECT_EQ(card.handles, 0);
+}
+
+TEST_F(MatchBindingsTest, RegistryHintRecognizesBackupAndRechecksAdmission) {
+  MatchBindings bindings(scope, allowed, &admitted);
+  ASSERT_TRUE(bindings.remember(entry, scratch.data(), scratch.size()));
+  std::string original;
+  for (const auto& [path, bytes] : card.files)
+    if (path.find("/match-") != path.npos && path.size() >= 8 && path.substr(path.size() - 8) == ".journal")
+      original = path;
+  ASSERT_FALSE(original.empty());
+  card.files[original + ".bak"] = card.files.at(original);
+  card.files.erase(original);
+  bindings.enableRegistryHints();
+  ASSERT_TRUE(bindings.prepareRegistryHints());
+  ASSERT_TRUE(bindings.bind(row, record, scratch.data(), scratch.size()));
+  EXPECT_EQ(record.source, source);
+  admitted = false;
+  EXPECT_FALSE(bindings.bind(row, record, scratch.data(), scratch.size()));
+  EXPECT_EQ(card.handles, 0);
+}
+TEST(BindingRegistryHint, IncompleteMalformedAndCollidingHintsRemainConservative) {
+  static_assert(sizeof(BindingRegistryHint) <= 260);
+  BindingRegistryHint hint;
+  const std::string key = "match-" + std::string(64, 'a') + ".journal";
+  EXPECT_TRUE(hint.possible(key));
+  hint.complete();
+  EXPECT_TRUE(hint.knownEmpty());
+  EXPECT_FALSE(hint.possible(key));
+  auto upper = key;
+  for (auto& c : upper)
+    if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+  hint.add(upper + ".BAK");
+  EXPECT_TRUE(hint.possible(key));
+  EXPECT_FALSE(hint.knownEmpty());
+  EXPECT_TRUE(hint.possible(key + ".tmp"));
+  hint.reset();
+  hint.add(key + ".future");
+  hint.complete();
+  EXPECT_FALSE(hint.knownEmpty());
+  EXPECT_TRUE(hint.possible(key));
+  hint.reset();
+  EXPECT_TRUE(hint.possible(key));
+  for (unsigned bit = 0; bit < 2048; ++bit) {
+    char block[17];
+    snprintf(block, sizeof(block), "%04x000000000000", bit);
+    hint.add("match-" + std::string(block) + block + block + block + ".journal.tmp");
+  }
+  hint.complete();
+  EXPECT_TRUE(hint.possible(key));  // Saturation is a false positive, never a missing entry.
+  EXPECT_TRUE(hint.possible("unrecognized-routing-name"));
+}
 TEST_F(MatchBindingsTest, ConfirmedTupleBindsOnlyExactClosedFileAndSurvivesRestart) {
   MatchBindings bindings(scope, allowed, &admitted);
   ASSERT_TRUE(bindings.remember(entry, scratch.data(), scratch.size()));

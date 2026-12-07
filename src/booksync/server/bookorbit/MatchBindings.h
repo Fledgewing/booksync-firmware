@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "BindingRegistryHint.h"
 #include "LifecycleMatch.h"
 #include "booksync/reader/Capture.h"
 #include "booksync/services/CatalogSource.h"
@@ -15,6 +16,13 @@ class MatchBindings final {
   MatchBindings(storage::ScopeView scope, storage::SourceFile::Closed admitted, void* context,
                 bool (*closed)(void*, const char*) = nullptr)
       : scope_(scope), admitted_(admitted), context_(context), closed_(closed), probe_(admitted, context) {}
+  // Rebuild only at a worker boundary with catalog readers retired. After a
+  // receipt mutation, reads conservatively use normal recovery until rebuild.
+  bool prepareRegistryHints();
+  void enableRegistryHints() {
+    registryHintsEnabled_ = true;
+    registryHints_.reset();
+  }
   bool accepts(storage::ScopeView scope) const { return scope == scope_; }
   bool remember(const storage::JournalEntry& confirmed, char* scratch, size_t capacity);
   bool bind(const CatalogRow&, storage::IndexRecord&, char* scratch, size_t capacity, uint64_t* file = nullptr);
@@ -24,6 +32,9 @@ class MatchBindings final {
   bool acquired(const DownloadSpec&, char* scratch, size_t capacity);
 
  private:
+  BindingRegistryHint registryHints_;
+  bool registryHintsEnabled_ = false, directoryReady_ = false;
+  bool registryPossible();
   storage::ScopeView scope_;
   storage::SourceFile::Closed admitted_;
   void* context_;
