@@ -1,7 +1,8 @@
 # 0.12 r6 emulator fix round
 
-The current frozen firmware source is `c2e6d4461`. Both builds succeed and fresh
-gates are running. No final artifacts are qualified or promoted. Source
+The current frozen firmware source is `c2e6d4461`. Both builds succeed. The complete synthetic X3 gate and the guarded Pro loaded
+tour pass. The required Pro real-account gate remains queued for the shared
+identity; final download directories have not been promoted. Source
 `713d0e483` passed the complete synthetic X3 gate, but the real Pro upgrade
 refresh failed the heap and 900-second time gates. Historical results below
 apply only to their named binaries.
@@ -10,7 +11,7 @@ apply only to their named binaries.
 
 | Profile | Firmware SHA-256 | Qualification |
 | --- | --- | --- |
-| default / X3 | `acc3a8781b00b8144096e340f1c81c132709dc62590b89101d7d2fbdbe2c34c3` | Fresh synthetic 10,020-book all running; real Tailnet not proven |
+| default / X3 | `acc3a8781b00b8144096e340f1c81c132709dc62590b89101d7d2fbdbe2c34c3` | Complete synthetic 10,020-book all exits 0; real Tailnet not proven |
 | x4-pro | `d863f73a2c6e6380348962f0075966763c102a7717254b36822d8de4e4147426` | Fresh real signed-state all queued/running |
 
 The new candidate reuses a validated 32-byte reference during repeated/reversed
@@ -1806,3 +1807,36 @@ already-passing synthetic X3 branch does not acquire a signed key. A fresh Pro
 invocation must prove the required real-server scenarios; no final artifacts
 are promoted before that complete exit 0. Upstream needs a public blocking
 identity-lock option to replace this narrow adapter.
+
+## Complete `c2e6d4461` X3 gate and Pro loaded tour
+
+The exact default binary `acc3a8781b00b8144096e340f1c81c132709dc62590b89101d7d2fbdbe2c34c3`
+passes the full command with an observed child exit 0. Its six synthetic screens
+were inspected and hashed; original signed-state integrity passes. Evidence:
+`~/booksync-review/captures/emu012/20261207-094701-48255/x3/`.
+
+| Scenario | Result | Internal min / largest B | Guest / host s |
+| --- | --- | ---: | ---: |
+| Upgrade from synthetic 1025 | PASS | 32,988 / 28,336 | 782.448 / 1462.678 |
+| Independent full refresh | PASS | 32,968 / 28,336 | 782.593 / 1446.730 |
+| Six screens and connected progress fixture | PASS | 33,312 / 27,636 | — / 228.204 |
+| No-Wi-Fi settings, 7 cycles | PASS | 67,568 / 61,428 | — / 398.263 |
+| Connected settings, 7 cycles | PASS | 33,276 / 17,396 | — / 473.047 |
+| Rejected-sign-in settings, 6 cycles | PASS | 36,120 / 20,468 | — / 416.525 |
+
+Both refreshes settle on the main loop with result 0/catalog 1 and no restart.
+Upgrade independently verifies the old boot and retained login/Wi-Fi imports.
+Connected stress records 18 guest HTTP 200 responses; rejected stress records
+one guest HTTP 401. This is an owned e2e account, not real X3 Tailnet pairing.
+The existing 52,272-byte framebuffer lease still pauses C3 repaint during
+networking; the work counter proves progress and Home restoration is checked.
+The non-gating `1 books` copy finding remains visible in `screens/library.png`.
+
+The exact Pro binary `d863f73a2c6e6380348962f0075966763c102a7717254b36822d8de4e4147426`
+passes the supplemental synthetic loaded tour with observed exit 0: 605.538 guest
+seconds, 2279.483 host seconds, minimum 70,364 B and largest 32,024 B. Five
+selected images were inspected and hashed, including populated All books and
+Book detail. Home/Library images retain truthful initial-loading states; Browse
+shows 10,020 books, 2,725 authors and 1,482 series. Evidence:
+`~/booksync-review/captures/emu012/20261207-094818-49126/x4pro/loaded-tour/`.
+This does not replace its required real-account gate.
