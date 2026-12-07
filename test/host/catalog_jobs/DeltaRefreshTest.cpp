@@ -228,6 +228,16 @@ TEST_F(DeltaFixture, LibraryMoveUpdatesTransferHints) {
   ASSERT_TRUE(store.read({store.index().provenance(), 350}, row));
   EXPECT_EQ(row.files[0].destination, r.files[0].destination);
 }
+TEST_F(DeltaFixture, UnclockedFileHintMoveIsFoundByInventoryFingerprint) {
+  auto& moved = live[350];
+  moved.fileCount = 1;
+  strcpy(moved.files[0].alias.data(), "1001");
+  strcpy(moved.files[0].destination.data(), "Other library/book.epub");
+  ASSERT_EQ(run(), server::DeltaResult::Complete);
+  ASSERT_TRUE(store.read({store.index().provenance(), 350}, row));
+  EXPECT_EQ(row.files[0].destination, moved.files[0].destination);
+  EXPECT_EQ(selectedCalls, 1u);
+}
 TEST_F(DeltaFixture, UnclockedReadingStateIsCurrent) {
   live[250].reading = CatalogReading::Finished;
   live[250].fractionKnown = true;
@@ -250,7 +260,7 @@ TEST_F(DeltaFixture, InterruptedDeltaCannotAdvanceThePointerOrWatermark) {
 }
 TEST_F(DeltaFixture, AnInventoryOnlyCommitCannotHideAnAuthorChange) {
   strcpy(live[400].authors[0].data(), "Second author");
-  failAfter = 610;
+  failAfter = 1202;  // 600 recent rows + end, 600 inventory rows + end.
   ASSERT_EQ(run(), server::DeltaResult::Failed);
   failAfter = -1;
   ASSERT_EQ(run(), server::DeltaResult::Complete);

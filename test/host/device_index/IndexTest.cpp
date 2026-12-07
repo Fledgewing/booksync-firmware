@@ -62,7 +62,9 @@ TEST_F(IndexTest, SequentialCompactJoinsReadOneReferenceAndSparseQueriesKeepExac
       ASSERT_TRUE(compact.appendReference({n, alias, 1, 2, 30}));
     }
     ASSERT_TRUE(compact.commit());
+    compact.retainReads();
     const auto before = card.bytesRead;
+    const auto reads = std::count(card.events.begin(), card.events.end(), "read");
     IndexReference ref;
     for (unsigned n = 0; n < 100; ++n) {
       const auto alias = descending ? 1000 - 3 * n : 1 + 3 * n;
@@ -71,7 +73,8 @@ TEST_F(IndexTest, SequentialCompactJoinsReadOneReferenceAndSparseQueriesKeepExac
       EXPECT_EQ(ref.alias, alias);
       EXPECT_EQ(ordinal, n);
     }
-    EXPECT_EQ(card.bytesRead - before, 100u * 32);
+    EXPECT_EQ(card.bytesRead - before, 100u * 96);
+    EXPECT_EQ(std::count(card.events.begin(), card.events.end(), "read") - reads, 20);
     EXPECT_FALSE(compact.findReference(2, ref));
     ASSERT_TRUE(compact.findReference(descending ? 850 : 151, ref));
     EXPECT_EQ(ref.alias, descending ? 850u : 151u);
@@ -82,6 +85,45 @@ TEST_F(IndexTest, SequentialCompactJoinsReadOneReferenceAndSparseQueriesKeepExac
     EXPECT_EQ(ref.bytes, 50u);
     EXPECT_FALSE(compact.findReference(151, ref));
   }
+}
+TEST_F(IndexTest, FingerprintsSurvivePublicationAndLegacyCompactReferencesRemainReadable) {
+  Index compact{Paths, "/data-a", "/data-b", true};
+  compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+  ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+  IndexReference reference{100, 41, 1, 2, 30};
+  reference.fingerprints.inventory.fill(0x71);
+  reference.fingerprints.metadata.fill(0xc9);
+  ASSERT_TRUE(compact.appendReference(reference));
+  ASSERT_TRUE(compact.commit());
+  Index recovered{Paths, "/data-a", "/data-b", true};
+  ASSERT_TRUE(recovered.recover());
+  ASSERT_TRUE(recovered.hasFingerprints());
+  IndexReference read;
+  ASSERT_TRUE(recovered.reference({recovered.provenance(), 0}, read));
+  EXPECT_EQ(read.fingerprints, reference.fingerprints);
+  // Rebuild a genuine prior-version map: 32-byte records and checked headers.
+  auto seal = [](std::string& bytes, size_t end) {
+    uint32_t hash = 2166136261u;
+    for (size_t n = 0; n < end; ++n) hash = (hash ^ uint8_t(bytes[n])) * 16777619u;
+    for (size_t n = 0; n < 4; ++n) bytes[end + n] = char(hash >> (8 * n));
+  };
+  auto& manifest = card.files.at("/index");
+  auto& data = card.files.at("/data-a");
+  manifest[3] = data[3] = '4';
+  manifest[36] = data[28] = 32;
+  seal(manifest, 44);
+  seal(data, 36);
+  data.resize(40 + 32);
+  auto oldReference = data.substr(40);
+  seal(oldReference, 28);
+  data.replace(40, 32, oldReference);
+  Index legacy{Paths, "/data-a", "/data-b", true};
+  ASSERT_TRUE(legacy.recover());
+  EXPECT_FALSE(legacy.hasFingerprints());
+  ASSERT_TRUE(legacy.reference({legacy.provenance(), 0}, read));
+  EXPECT_EQ(read.alias, 41u);
+  EXPECT_EQ(read.bytes, 30u);
+  EXPECT_EQ(read.fingerprints, CatalogFingerprints{});
 }
 TEST_F(IndexTest, ShuffledNumericJoinsUseValidatedInterpolationAndOverflowSafeFallback) {
   for (const bool descending : {false, true}) {
@@ -102,7 +144,7 @@ TEST_F(IndexTest, ShuffledNumericJoinsUseValidatedInterpolationAndOverflowSafeFa
       EXPECT_EQ(ordinal, position);
       EXPECT_EQ(ref.alias, alias);
     }
-    EXPECT_LE(card.bytesRead - before, 2u * 10020u * 32u + 64u);
+    EXPECT_LE(card.bytesRead - before, 2u * 10020u * 96u + 192u);
     ASSERT_TRUE(compact.begin({2, 1, 7, 12}));
     for (const uint64_t alias : {uint64_t(1), uint64_t(2), UINT64_MAX - 1})
       ASSERT_TRUE(compact.appendReference({0, alias, 3, 4, 50}));

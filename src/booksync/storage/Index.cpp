@@ -43,12 +43,15 @@ bool Index::fail(const char* step) {
 bool Index::validate(FsFile& f, void* context) {
   uint8_t h[HeaderBytes];
   const bool catalog = context && static_cast<Index*>(context)->catalogRecords_;
-  const bool valid =
-      f.fileSize() == HeaderBytes && f.read(h, sizeof(h)) == sizeof(h) &&
-      (!memcmp(h, catalog ? "BSI2" : "BSI1", 4) || (catalog && (!memcmp(h, "BSI3", 4) || !memcmp(h, "BSI4", 4)))) &&
-      h[4] < 2 && !h[5] && !h[6] && !h[7] && get(h + 8, 4) > 0 && get(h + 12, 4) > 0 && get(h + 32, 4) <= MaxBooks &&
-      get(h + 36, 4) == (h[3] == '4' ? ReferenceBytes : RecordBytes) && get(h + 40, 4) == 0 &&
-      get(h + 44, 4) == checksum(h, 44);
+  const bool valid = f.fileSize() == HeaderBytes && f.read(h, sizeof(h)) == sizeof(h) &&
+                     (!memcmp(h, catalog ? "BSI2" : "BSI1", 4) ||
+                      (catalog && (!memcmp(h, "BSI3", 4) || (!memcmp(h, "BSI4", 4) || !memcmp(h, "BSI5", 4))))) &&
+                     h[4] < 2 && !h[5] && !h[6] && !h[7] && get(h + 8, 4) > 0 && get(h + 12, 4) > 0 &&
+                     get(h + 32, 4) <= MaxBooks &&
+                     get(h + 36, 4) == (h[3] == '5'   ? ReferenceBytes
+                                        : h[3] == '4' ? LegacyReferenceBytes
+                                                      : RecordBytes) &&
+                     get(h + 40, 4) == 0 && get(h + 44, 4) == checksum(h, 44);
   if (!valid || !context) return valid;
   auto& index = *static_cast<Index*>(context);
   auto data = Storage.open(index.slots_[h[4]], O_RDONLY);
@@ -59,7 +62,8 @@ bool Index::validate(FsFile& f, void* context) {
                         data.read(dataHeader, sizeof(dataHeader)) == sizeof(dataHeader) &&
                         (!memcmp(dataHeader, catalog ? "BSD2" : "BSD1", 4) ||
                          (catalog && ((h[3] == '3' && !memcmp(dataHeader, "BSD3", 4)) ||
-                                      (h[3] == '4' && !memcmp(dataHeader, "BSD4", 4))))) &&
+                                      (h[3] == '4' && !memcmp(dataHeader, "BSD4", 4)) ||
+                                      (h[3] == '5' && !memcmp(dataHeader, "BSD5", 4))))) &&
                         !memcmp(dataHeader + 4, h + 8, 24) && get(dataHeader + 28, 4) == get(h + 36, 4) &&
                         get(dataHeader + 32, 4) == 0 && get(dataHeader + 36, 4) == checksum(dataHeader, 36);
   const bool closed = data.close();
@@ -88,7 +92,8 @@ bool Index::recover() {
   provenance_ = decode(h + 8);
   count_ = get(h + 32, 4);
   slot_ = h[4];
-  compact_ = h[3] == '4';
+  compact_ = h[3] == '4' || h[3] == '5';
+  fingerprints_ = h[3] == '5';
   ready_ = true;
   failed_ = false;
   return true;
@@ -105,6 +110,10 @@ bool Index::begin(Provenance p) {
     return fail("generation/scope");
   pending_ = p;
   pendingCompact_ = catalogRecords_ && compactReader_;
+  pendingFingerprints_ = pendingCompact_;
+  bufferedReferences_ = 0;
+  if (pendingCompact_ && !writingBlock_) writingBlock_ = makeUniqueNoThrow<ReferenceBlock>();
+  if (pendingCompact_ && !writingBlock_) return fail("512-byte reference buffer unavailable");
   pendingCount_ = 0;
   pendingSlot_ = 1 - slot_;
   failed_ = false;
@@ -112,7 +121,7 @@ bool Index::begin(Provenance p) {
   if (!writing_) return fail("data open");
   active_ = true;
   uint8_t dataHeader[DataHeaderBytes]{};
-  memcpy(dataHeader, pendingCompact_ ? "BSD4" : catalogRecords_ ? "BSD3" : "BSD1", 4);
+  memcpy(dataHeader, pendingCompact_ ? "BSD5" : catalogRecords_ ? "BSD3" : "BSD1", 4);
   encode(dataHeader + 4, pending_);
   put(dataHeader + 28, pendingCompact_ ? ReferenceBytes : RecordBytes, 4);
   put(dataHeader + 36, checksum(dataHeader, 36), 4);
@@ -132,7 +141,7 @@ uint8_t* Index::recordScratch() {
   return recordScratch_->bytes.data();
 }
 bool Index::flush() {
-  if (!active_ || failed_ || !writing_.sync()) return fail("checkpoint data sync");
+  if (!active_ || failed_ || !flushReferences() || !writing_.sync()) return fail("checkpoint data sync");
   return true;
 }
 bool Index::resume(Provenance p, uint32_t count) {
@@ -147,10 +156,12 @@ bool Index::resume(Provenance p, uint32_t count) {
   auto f = Storage.open(slots_[pendingSlot_], O_RDONLY);
   uint8_t h[DataHeaderBytes]{};
   bool ok = f && f.read(h, sizeof(h)) == sizeof(h) &&
-            (!memcmp(h, catalogRecords_ ? "BSD3" : "BSD1", 4) || (catalogRecords_ && !memcmp(h, "BSD4", 4))) &&
+            (!memcmp(h, catalogRecords_ ? "BSD3" : "BSD1", 4) ||
+             (catalogRecords_ && (!memcmp(h, "BSD4", 4) || !memcmp(h, "BSD5", 4)))) &&
             decode(h + 4) == p && get(h + 36, 4) == checksum(h, 36);
-  pendingCompact_ = ok && h[3] == '4';
-  const size_t width = pendingCompact_ ? ReferenceBytes : RecordBytes;
+  pendingCompact_ = ok && (h[3] == '4' || h[3] == '5');
+  pendingFingerprints_ = ok && h[3] == '5';
+  const size_t width = pendingCompact_ ? (pendingFingerprints_ ? ReferenceBytes : LegacyReferenceBytes) : RecordBytes;
   ok = ok && get(h + 28, 4) == width && f.fileSize() >= DataHeaderBytes + size_t(count) * width;
   auto* bytes = pendingCompact_ ? scratch_.data() : recordScratch();
   ok = ok && bytes;
@@ -158,7 +169,7 @@ bool Index::resume(Provenance p, uint32_t count) {
     ok = f.read(bytes, width) == int(width);
     if (pendingCompact_) {
       IndexReference ref;
-      ok = ok && decodeReference(bytes, ref);
+      ok = ok && decodeReference(bytes, ref, pendingFingerprints_);
     } else
       ok = ok && get(bytes + 188, 4) == checksum(bytes, 188) &&
            get(bytes + RecordBytes - 4, 4) == checksum(bytes + 192, RecordBytes - 196);
@@ -167,6 +178,9 @@ bool Index::resume(Provenance p, uint32_t count) {
   if (!ok || !closed) return fail("resume prefix");
   writing_ = Storage.open(slots_[pendingSlot_], O_WRONLY);
   if (!writing_ || !writing_.seekSet(DataHeaderBytes + size_t(count) * width)) return fail("resume writer");
+  bufferedReferences_ = 0;
+  if (pendingCompact_ && !writingBlock_) writingBlock_ = makeUniqueNoThrow<ReferenceBlock>();
+  if (pendingCompact_ && !writingBlock_) return fail("512-byte reference buffer unavailable");
   active_ = true;
   return true;
 }
@@ -195,6 +209,8 @@ bool Index::append(const IndexRecord& r) {
   return true;
 }
 void Index::cancel() {
+  bufferedReferences_ = 0;
+  writingBlock_.reset();
   if (!closeReads()) LOG_ERR("BSI", "Index reader close failed");
   referenceHint_ = 0;
   referenceRangeKnown_ = false;
@@ -216,16 +232,17 @@ bool Index::commit() {
     cancel();
     return false;
   }
-  const bool synced = writing_.sync();
+  const bool synced = flushReferences() && writing_.sync();
   const bool closed = writing_.close();
+  writingBlock_.reset();
   active_ = false;
   if (!synced || !closed) return fail("data sync/close");
   uint8_t h[HeaderBytes]{};
-  memcpy(h, pendingCompact_ ? "BSI4" : catalogRecords_ ? "BSI3" : "BSI1", 4);
+  memcpy(h, pendingCompact_ ? (pendingFingerprints_ ? "BSI5" : "BSI4") : catalogRecords_ ? "BSI3" : "BSI1", 4);
   h[4] = pendingSlot_;
   encode(h + 8, pending_);
   put(h + 32, pendingCount_, 4);
-  put(h + 36, pendingCompact_ ? ReferenceBytes : RecordBytes, 4);
+  put(h + 36, pendingCompact_ ? (pendingFingerprints_ ? ReferenceBytes : LegacyReferenceBytes) : RecordBytes, 4);
   put(h + 44, checksum(h, 44), 4);
   FilePublish publication(paths_, validate, this);
   if (!publication.begin(sizeof(h)) || !publication.write(h, sizeof(h)) || !publication.finish()) {
@@ -238,14 +255,20 @@ bool Index::commit() {
   referenceRangeKnown_ = false;
   slot_ = pendingSlot_;
   compact_ = pendingCompact_;
+  fingerprints_ = pendingFingerprints_;
   provenance_ = pending_;
   count_ = pendingCount_;
   ready_ = true;
   return true;
 }
-bool Index::decodeReference(const uint8_t* p, IndexReference& r) {
-  if (get(p + 28, 4) != checksum(p, 28) || !get(p + 24, 4)) return false;
+bool Index::decodeReference(const uint8_t* p, IndexReference& r, bool fingerprints) {
+  const auto checksumAt = fingerprints ? 92u : 28u;
+  if (get(p + checksumAt, 4) != checksum(p, checksumAt) || !get(p + 24, 4)) return false;
   r = {get(p, 8), get(p + 8, 8), uint32_t(get(p + 16, 4)), uint32_t(get(p + 20, 4)), uint32_t(get(p + 24, 4))};
+  if (fingerprints) {
+    memcpy(r.fingerprints.inventory.data(), p + 28, 32);
+    memcpy(r.fingerprints.metadata.data(), p + 60, 32);
+  }
   return true;
 }
 bool Index::appendReference(const IndexReference& r) {
@@ -256,27 +279,53 @@ bool Index::appendReference(const IndexReference& r) {
   put(p + 16, r.rowHash, 4);
   put(p + 20, r.indexHash, 4);
   put(p + 24, r.bytes, 4);
-  put(p + 28, checksum(p, 28), 4);
-  if (writing_.write(p, ReferenceBytes) != ReferenceBytes) return fail("reference write");
+  const size_t width = pendingFingerprints_ ? ReferenceBytes : LegacyReferenceBytes;
+  if (pendingFingerprints_) {
+    memcpy(p + 28, r.fingerprints.inventory.data(), 32);
+    memcpy(p + 60, r.fingerprints.metadata.data(), 32);
+  }
+  put(p + width - 4, checksum(p, width - 4), 4);
+  if (!writingBlock_) return fail("reference buffer missing");
+  size_t at = 0;
+  while (at < width) {
+    const auto n = std::min(width - at, writingBlock_->size() - bufferedReferences_);
+    memcpy(writingBlock_->data() + bufferedReferences_, p + at, n);
+    at += n;
+    bufferedReferences_ += n;
+    if (bufferedReferences_ == writingBlock_->size() && !flushReferences()) return false;
+  }
   ++pendingCount_;
   return true;
 }
 bool Index::validatePending(bool (*check)(void*, const IndexReference&), void* context) {
-  if (!active_ || !pendingCompact_ || !check) return false;
+  if (!active_ || !pendingCompact_ || !check || !flushReferences() || !writing_.sync()) return false;
   auto file = Storage.open(slots_[pendingSlot_], O_RDONLY);
   bool ok = file && file.seekSet(DataHeaderBytes);
   for (uint32_t n = 0; ok && n < pendingCount_; ++n) {
     IndexReference ref;
-    ok = file.read(scratch_.data(), ReferenceBytes) == ReferenceBytes && decodeReference(scratch_.data(), ref) &&
-         check(context, ref);
+    ok = file.read(scratch_.data(), pendingFingerprints_ ? ReferenceBytes : LegacyReferenceBytes) ==
+             int(pendingFingerprints_ ? ReferenceBytes : LegacyReferenceBytes) &&
+         decodeReference(scratch_.data(), ref, pendingFingerprints_) && check(context, ref);
   }
   const bool closed = file.close();
   return ok && closed;
 }
-bool Index::closeReads() { return !reading_ || reading_.close(); }
+bool Index::flushReferences() {
+  if (!bufferedReferences_) return true;
+  if (!writingBlock_ || writing_.write(writingBlock_->data(), bufferedReferences_) != bufferedReferences_)
+    return fail("reference block write");
+  bufferedReferences_ = 0;
+  return true;
+}
+bool Index::closeReads() {
+  cachedFirst_ = UINT32_MAX;
+  cachedCount_ = 0;
+  return !reading_ || reading_.close();
+}
 void Index::retainReads(bool enabled) {
   if (!enabled && !closeReads()) LOG_ERR("BSI", "Index reader retirement failed");
   retainReads_ = enabled;
+  if (enabled && !readingBlock_) readingBlock_ = makeUniqueNoThrow<ReferenceBlock>();
 }
 FsFile& Index::referenceFile(FsFile& local) {
   auto& file = retainReads_ ? reading_ : local;
@@ -287,33 +336,41 @@ bool Index::finishReference(FsFile& file, bool valid) {
   const bool closed = (retainReads_ && valid) || file.close();
   return valid && closed;
 }
+bool Index::readReference(FsFile& file, uint32_t ordinal, IndexReference& out) {
+  if (!file || ordinal >= count_) return false;
+  const size_t width = fingerprints_ ? ReferenceBytes : LegacyReferenceBytes;
+  if (!retainReads_ || !readingBlock_)
+    return file.seekSet(DataHeaderBytes + size_t(ordinal) * width) && file.read(scratch_.data(), width) == int(width) &&
+           decodeReference(scratch_.data(), out, fingerprints_);
+  if (cachedFirst_ == UINT32_MAX || ordinal < cachedFirst_ || ordinal - cachedFirst_ >= cachedCount_) {
+    const auto perBlock = uint32_t(readingBlock_->size() / width);
+    const auto first = ordinal / perBlock * perBlock;
+    const auto count = std::min(perBlock, count_ - first);
+    const auto bytes = size_t(count) * width;
+    cachedFirst_ = UINT32_MAX;
+    cachedCount_ = 0;
+    if (!file.seekSet(DataHeaderBytes + size_t(first) * width) || file.read(readingBlock_->data(), bytes) != int(bytes))
+      return false;
+    cachedFirst_ = first;
+    cachedCount_ = uint16_t(count);
+  }
+  return decodeReference(readingBlock_->data() + size_t(ordinal - cachedFirst_) * width, out, fingerprints_);
+}
 bool Index::reference(BookKey key, IndexReference& r) {
   if (!ready_ || !compact_ || key.provenance != provenance_ || key.ordinal >= count_) return false;
   FsFile local;
   auto& f = referenceFile(local);
-  const bool ok = f && f.seekSet(DataHeaderBytes + size_t(key.ordinal) * ReferenceBytes) &&
-                  f.read(scratch_.data(), ReferenceBytes) == ReferenceBytes && decodeReference(scratch_.data(), r);
-  return finishReference(f, ok);
+  return finishReference(f, readReference(f, key.ordinal, r));
 }
 bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) {
   if (!ready_ || !compact_ || !alias || !count_) return false;
   FsFile local;
   auto& f = referenceFile(local);
-  auto read = [&](uint32_t n) {
-    return f && f.seekSet(DataHeaderBytes + size_t(n) * ReferenceBytes) &&
-           f.read(scratch_.data(), ReferenceBytes) == ReferenceBytes && decodeReference(scratch_.data(), r);
-  };
+  auto read = [&](uint32_t n) { return readReference(f, n, r); };
   // Native feeds normally enumerate the same physical order. Check one exact
   // reference before falling back to binary search for holes/reordered input.
   bool found = referenceHint_ < count_ && read(referenceHint_) && r.alias == alias;
   uint32_t selected = referenceHint_;
-  // Manifest IDs and metadata/state feeds commonly traverse opposite orders.
-  // Check the preceding exact neighbor before a logarithmic disk search. This
-  // remains a hint: holes, reordering and a mismatched alias use binary search.
-  if (!found && referenceHint_ >= 2 && referenceHint_ - 2 < count_ && read(referenceHint_ - 2) && r.alias == alias) {
-    found = true;
-    selected = referenceHint_ - 2;
-  }
   bool ok = true;
   if (!found) {
     if (!referenceRangeKnown_) {
@@ -326,6 +383,14 @@ bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) 
     uint64_t first = referenceRange_[0], last = referenceRange_[1];
     const bool ascending = first <= last;
     uint32_t firstOrdinal = 0, lastOrdinal = count_ - 1;
+    // Manifest IDs and metadata/state feeds commonly traverse opposite orders.
+    // Check the preceding exact neighbor before a logarithmic disk search. This
+    // remains a hint: holes, reordering and a mismatched alias use binary search.
+    if (ok && !found && referenceHint_ >= 2 && referenceHint_ - 2 < count_ && read(referenceHint_ - 2) &&
+        r.alias == alias) {
+      found = true;
+      selected = referenceHint_ - 2;
+    }
     uint32_t low = 0, high = count_;
     // Gapped numeric IDs seldom hit the first interpolated ordinal exactly.
     // Retain each checksummed probe as a narrower bracket instead of throwing

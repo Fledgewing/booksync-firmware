@@ -4,7 +4,7 @@
 #include "booksync/storage/ProjectionStore.h"
 namespace booksync::server {
 struct DeltaWorkspace {
-  static constexpr size_t Batch = 32, Bits = (storage::Index::MaxBooks + 7) / 8;
+  static constexpr size_t Batch = 8, Bits = (storage::Index::MaxBooks + 7) / 8;
   std::array<uint8_t, Bits> dirty{}, seen{};
   struct Slot {
     storage::IndexReference ref{};
