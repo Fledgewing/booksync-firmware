@@ -182,8 +182,9 @@ bool LiveCopies::runImpl(LiveAdapter& adapter, HttpPort& http, const HttpLogin& 
   // result. Leave it intact while the current account runs its own phases.
   if (retained && jobs_.scope() != scope) return true;
   if (resumeOnly && !retained) return true;
-  if (borrow && (!borrow->projection.accepts(scope) || !borrow->projection.matches(owner_) || !borrow->bindings.accepts(scope) ||
-                 borrow->scratch.size() < SyncOwner::ScratchBytes || !borrow->scratch.data())) {
+  if (borrow &&
+      (!borrow->projection.accepts(scope) || !borrow->projection.matches(owner_) || !borrow->bindings.accepts(scope) ||
+       borrow->scratch.size() < SyncOwner::ScratchBytes || !borrow->scratch.data())) {
     LOG_ERR("BSC", "Borrowed copy workspace scope or capacity invalid");
     return false;
   }
@@ -213,6 +214,7 @@ bool LiveCopies::runImpl(LiveAdapter& adapter, HttpPort& http, const HttpLogin& 
     if (jobs_.scope() != scope || !jobs_.resume(id, *download, owner_)) return false;
     while (jobs_.busy()) jobs_.tick(owner_);
     replaced_ = jobs_.result(id, owner_) == DeliveryResult::Ready && jobs_.retireComplete(owner_);
+    if (replaced_) bindingsChanged_ = true;
     return replaced_;
   }
   if (!jobs_.recover(scope, owner_)) return false;
@@ -275,7 +277,9 @@ bool LiveCopies::runImpl(LiveAdapter& adapter, HttpPort& http, const HttpLogin& 
       id = jobs_.start(spec, &binding, 1, *download, owner_);
       if (!id) return false;
       while (jobs_.busy()) jobs_.tick(owner_);
-      return jobs_.result(id, owner_) == DeliveryResult::Ready && jobs_.retireComplete(owner_);
+      const bool completed = jobs_.result(id, owner_) == DeliveryResult::Ready && jobs_.retireComplete(owner_);
+      if (completed) bindingsChanged_ = true;
+      return completed;
     }
   }
   return pass->permitted() && i == total && pass->copiedRows(i, total);

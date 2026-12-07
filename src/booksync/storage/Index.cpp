@@ -307,6 +307,13 @@ bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) 
   // reference before falling back to binary search for holes/reordered input.
   bool found = referenceHint_ < count_ && read(referenceHint_) && r.alias == alias;
   uint32_t selected = referenceHint_;
+  // Manifest IDs and metadata/state feeds commonly traverse opposite orders.
+  // Check the preceding exact neighbor before a logarithmic disk search. This
+  // remains a hint: holes, reordering and a mismatched alias use binary search.
+  if (!found && referenceHint_ >= 2 && referenceHint_ - 2 < count_ && read(referenceHint_ - 2) && r.alias == alias) {
+    found = true;
+    selected = referenceHint_ - 2;
+  }
   bool ok = true;
   if (!found) {
     if (!referenceRangeKnown_) {

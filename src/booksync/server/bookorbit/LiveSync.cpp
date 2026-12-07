@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+
+#include "DeltaRefresh.h"
 #ifdef SIMULATOR
 #include <cstdlib>
 #endif
@@ -48,13 +50,17 @@ struct LiveSync::CatalogFrame {
   const SyncWorkRequest* request = nullptr;
   uint8_t pass = 0;
   bool metadata = false;
+  DeltaWorkspace delta;  // Bounded bitsets and 32 reference slots, reused for the entire worker.
+  uint64_t watermark = 0;
+  uint32_t confirmedAt = 0;
   static void rejected(CatalogError error) {
     if (error == CatalogError::RestartRequired || error == CatalogError::Invalid)
       storage::RefreshControl::quarantine(false);  // Remote enumeration no longer accepts this stage.
   }
   static bool save(void* raw, const CatalogCheckpoint& cp) {
     auto& self = *static_cast<CatalogFrame*>(raw);
-    return self.writing && self.writing->checkpoint(cp) && self.update(cp);
+    if (self.metadata) self.checkpoint.updatedThrough = self.watermark;
+    return self.writing && self.writing->checkpoint(self.checkpoint) && self.update(self.checkpoint);
   }
   bool update(const CatalogCheckpoint& cp) {
     auto& self = *this;
@@ -191,6 +197,12 @@ bool LiveSync::catalog() {
   output_.reset();
   auto* frame = catalogFrame_.get();
   if (!frame || !workerPermitted(this)) return false;
+  // One incoming snapshot per quiet run. Later local delivery passes only
+  // rebuild it when this run actually changed bound state/paths.
+  const bool rebind = bindingsDirty_ || frame->confirmedAt != publication_.confirmedChanges ||
+                      (adapter_.copies_ && adapter_.copies_->bindingsChanged());
+  if (frame->pass && !rebind) return true;
+  frame->confirmedAt = publication_.confirmedChanges;
   // Directory enumeration opens child handles. Retire both catalog leases
   // before rebuilding absence hints, preserving one reader per SD path.
   frame->store.retainReads(false);
@@ -199,6 +211,48 @@ bool LiveSync::catalog() {
   frame->store.retainReads();
   frame->inventory.retainReads();
   if (!hints) return false;
+  if (!request_.startOver) {
+    struct Port final : DeltaPort {
+      LiveSync& owner;
+      explicit Port(LiveSync& o) : owner(o) {}
+      bool permitted() override { return workerPermitted(&owner); }
+      bool clock(uint64_t& out) override { return owner.adapter_.readCatalogClock(out); }
+      uint32_t milliseconds() const override { return owner.request_.millis ? owner.request_.millis() : 0; }
+      bool start(CatalogRequest request) override { return owner.adapter_.startCatalogFeed(request); }
+      bool bind(const CatalogRow& row, storage::IndexRecord& record) override {
+        return owner.bindings_->bind(row, record, owner.journalScratch_->data(), SyncOwner::ScratchBytes);
+      }
+      void progress(unsigned phase, uint32_t done, uint32_t total) override {
+        if (owner.request_.progress)
+          owner.request_.progress->sample(phase == 1 ? RefreshStep::Inventory : RefreshStep::Metadata, done, total,
+                                          uint8_t(phase == 1   ? 5 + done * 15 / std::max<uint32_t>(1, total)
+                                                  : phase == 2 ? 20 + done * 25 / std::max<uint32_t>(1, total)
+                                                               : 45 + done * 24 / std::max<uint32_t>(1, total)),
+                                          owner.request_.millis ? owner.request_.millis() : 0);
+      }
+    } port{*this};
+    auto* source = adapter_.catalogSource();
+    if (!source) return false;
+    ledger_.phase(frame->pass ? 5 : 1);
+    DeltaRefresh delta(frame->store, frame->inventory, *source, port, frame->delta, frame->row, frame->record,
+                       journalScratch_->data(), journalScratch_->size());
+    const auto result = delta.run(request_.device, rebind);
+    if (result != DeltaResult::BaselineNeeded) {
+      if (result == DeltaResult::Complete) {
+        ++frame->pass;
+        bindingsDirty_ = false;
+        publication_.catalog = true;
+        if (adapter_.copies_) adapter_.copies_->bindingsAdopted();
+        adapter_.refreshCatalogAchievements();
+      }
+      return result == DeltaResult::Complete;
+    }
+  }
+  frame->watermark = 0;
+  // Read server time before acquisition. A completed run never skips edits
+  // which occurred while it was enumerating. Missing server time keeps a full
+  // baseline usable but cannot mint a delta checkpoint.
+  (void)adapter_.readCatalogClock(frame->watermark);
   frame->writing = &frame->inventory;
   frame->request = &request_;
   frame->metadata = false;
@@ -227,8 +281,13 @@ bool LiveSync::catalog() {
   frame->writing = &frame->store;
   frame->metadata = true;
   ledger_.phase(frame->pass == 0 ? 2 : frame->pass == 1 ? 6 : 9);
-  if (!frame->store.beginResume(frame->checkpoint, frame->row) || !frame->update(frame->checkpoint) ||
-      !adapter_.resumeCatalog(request_.device, CatalogFeed::Metadata, frame->checkpoint, CatalogFrame::save, frame))
+  if (!frame->store.beginResume(frame->checkpoint, frame->row) || !frame->update(frame->checkpoint) || !([&] {
+        if (frame->checkpoint.rows &&
+            (!frame->checkpoint.updatedThrough || frame->checkpoint.updatedThrough < frame->watermark))
+          frame->watermark = frame->checkpoint.updatedThrough;
+        return adapter_.resumeCatalog(request_.device, CatalogFeed::Metadata, frame->checkpoint, CatalogFrame::save,
+                                      frame);
+      })())
     return false;
   auto* bindings = bindings_.get();
   if (!bindings) return false;
@@ -237,7 +296,9 @@ bool LiveSync::catalog() {
     const auto step = source->next(frame->row);
     if (step == CatalogStep::Error) break;
     if (step == CatalogStep::End) {
-      committed = !frame->store.pending() || frame->store.commit(source->totals());
+      auto totals = source->totals();
+      totals.updatedThrough = frame->watermark;
+      committed = !frame->store.pending() || frame->store.commit(totals);
       break;
     }
     frame->record = {};
@@ -254,6 +315,8 @@ bool LiveSync::catalog() {
   frame->rejected(error);
   if (committed) committed = frame->store.retireStage() && frame->inventory.retireStage();
   if (committed) {
+    bindingsDirty_ = false;
+    if (adapter_.copies_) adapter_.copies_->bindingsAdopted();
     ++frame->pass;
     adapter_.refreshCatalogAchievements();
   }
@@ -490,6 +553,7 @@ bool LiveSync::inspectSource(const char* path, uint16_t format, const storage::S
   std::memcpy(inspection->payload.data(), inspection->entry.payload.data(), size);
   if (!drain(true)) return false;
   if (journal_->pending()) return true;  // Exact attempt/capture remains available for later reconciliation.
+  bindingsDirty_ = true;  // A newly inspected local source can now be bound to an existing catalog alias.
   auto prepared = makeUniqueNoThrow<reader::PreparedCapture>(scope_.scopeTokens(), path);
   return prepared && prepared->save({inspection->payload.data(), size});
 }
@@ -501,20 +565,28 @@ SyncWorkResult LiveSync::run() {
   if (!needsTls && !releaseSyncTls()) return SyncWorkResult::Memory;
   if (!select()) return memoryFailed_ ? SyncWorkResult::Memory : SyncWorkResult::Unavailable;
   reportMemory("sync selected");
-  auto producer = reader::capturedJournal();
-  auto archive = makeUniqueNoThrow<storage::NativeArchive>(
-      storage::PublishPaths{"/.booksync/reader.history", "/.booksync/reader.history.tmp",
-                            "/.booksync/reader.history.bak"},
-      "/.booksync/reader-visit-");
-  if (!producer || !archive) {
-    LOG_ERR("BSS", "Sync archive owner unavailable");
-    return SyncWorkResult::Memory;
+  bool readOnlyProfile = false;
+#if BOOKSYNC_REFRESH_PROFILE
+  // Emulator-only measurement on a disposable card. This flag has no UI or
+  // production behavior and cannot upload native captures to a real account.
+  readOnlyProfile = Storage.exists("/.booksync/profile-delta-readonly");
+#endif
+  if (!readOnlyProfile) {
+    auto producer = reader::capturedJournal();
+    auto archive = makeUniqueNoThrow<storage::NativeArchive>(
+        storage::PublishPaths{"/.booksync/reader.history", "/.booksync/reader.history.tmp",
+                              "/.booksync/reader.history.bak"},
+        "/.booksync/reader-visit-");
+    if (!producer || !archive) {
+      LOG_ERR("BSS", "Sync archive owner unavailable");
+      return SyncWorkResult::Memory;
+    }
+    if (archive->preserve(*producer, journalScratch_->data(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
+      return SyncWorkResult::Unavailable;
+    nativeRecords_ = archive->count() || producer->pending();
+    archive.reset();  // Preserve/count is complete; catalog does not need this owner.
+    if (!backfill()) return SyncWorkResult::Unavailable;
   }
-  if (archive->preserve(*producer, journalScratch_->data(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
-    return SyncWorkResult::Unavailable;
-  nativeRecords_ = archive->count() || producer->pending();
-  archive.reset();  // Preserve/count is complete; catalog does not need this owner.
-  if (!backfill()) return SyncWorkResult::Unavailable;
   // <32 KiB catalog frame plus bounded receipt workspace, held once for all
   // three passes. Too large for the 6 KiB task stack; reserve before Wi-Fi/TLS
   // fragmentation. S3 uses strict PSRAM; C3 uses fallible released-display RAM.
@@ -552,6 +624,12 @@ SyncWorkResult LiveSync::run() {
   if (!workerPermitted(this)) return SyncWorkResult::Unavailable;
   if (request_.connect && !request_.connect()) return SyncWorkResult::Unreachable;
   reportMemory("sync network");
+  if (readOnlyProfile) {
+    if (!catalog()) return SyncWorkResult::Unavailable;
+    if (request_.progress)
+      request_.progress->finishRefresh(catalogFrame_->store.index().count(), request_.millis ? request_.millis() : 0);
+    return SyncWorkResult::Complete;
+  }
   CopyBorrow copyBorrow{catalogFrame_->store, *bindings_, catalogFrame_->row, catalogFrame_->record, *journalScratch_};
   // Resume/link a published copy before inspection can issue identity for its
   // new revision. Account-scoped native captures remain untouched on failure.

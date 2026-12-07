@@ -62,7 +62,7 @@ class LiveSync final {
   bool select();
   bool nativeWorkspace();
   bool deliverNative();
-  bool nativeRecords_ = false;
+  bool nativeRecords_ = false, bindingsDirty_ = false;
   bool catalog();
   bool sweep();
   bool backfill();

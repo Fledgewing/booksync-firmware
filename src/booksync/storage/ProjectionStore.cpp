@@ -18,8 +18,9 @@ constexpr size_t FileBytes = 64 * 2 + 65 + 16 + 513 * 3 + 24 * 2 + 3 + 8;
 constexpr size_t RowBytes =
     64 + 96 * 2 + 32 + 96 * 8 + 16 * 8 + FileBytes * 4 + 3 + 64 + 40 * 3 + 513 * 2 + 8 + 1 + 5 + 4;
 constexpr size_t HeaderBytes = 288;
-constexpr size_t TotalsBytes = 36;  // v4 trailer, covered by its own checksum.
-constexpr uint32_t CacheEpoch = 1;  // Durable cache domain, never a process-local account epoch.
+constexpr size_t TotalsBytes = 36;
+constexpr size_t DeltaTotalsBytes = TotalsBytes + 8;  // v4 trailer, covered by its own checksum.
+constexpr uint32_t CacheEpoch = 1;                    // Durable cache domain, never a process-local account epoch.
 struct Codec {
   FsFile& file;
   bool writing, compact = false, measure = false, compare = false, ok = true;
@@ -150,7 +151,7 @@ struct Codec {
 };
 bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = true, bool compact = false,
               bool measure = false, bool compare = false, uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr,
-              uint8_t* buffer = nullptr) {
+              uint8_t* buffer = nullptr, bool inventoryOnly = false) {
   Codec c{file, writing, compact, measure, compare};
   c.buffer = buffer;
   uint64_t a = row.authorCount, f = row.formatCount, n = row.fileCount;
@@ -193,6 +194,7 @@ bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = tr
     c.number(f.bytes, 8);
     c.flag(f.sizeKnown);
   }
+  if (inventoryOnly) return c.ok;  // Exact manifest prefix; retained metadata follows it.
   if (!compact) {
     c.number(a, 1);
     c.number(f, 1);
@@ -231,9 +233,9 @@ bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = tr
 }
 bool header(FsFile& file, uint64_t namespaceId, const char* server, const char* account, uint32_t generation,
             bool writing, bool* exactStatus = nullptr, bool* hasTotals = nullptr, int* compactSlot = nullptr,
-            bool writeCompact = false, uint8_t slot = 0) {
+            bool writeCompact = false, uint8_t slot = 0, bool* hasWatermark = nullptr) {
   Codec c{file, writing};
-  uint64_t magic = writeCompact ? 0x36504342 : 0x35504342, scope = namespaceId, g = generation,
+  uint64_t magic = writeCompact ? 0x37504342 : 0x35504342, scope = namespaceId, g = generation,
            bytes = writeCompact ? slot : RowBytes;
   uint64_t serverLength = std::strlen(server), accountLength = std::strlen(account), reserved = 0;
   c.number(magic, 4);
@@ -247,18 +249,21 @@ bool header(FsFile& file, uint64_t namespaceId, const char* server, const char* 
   c.number(reserved, 2);
   uint64_t sum = c.hash, expected = sum;
   c.number(sum, 4);
-  if (compactSlot) *compactSlot = magic == 0x36504342 && bytes <= 1 ? int(bytes) : -1;
+  if (hasWatermark) *hasWatermark = magic == 0x37504342;
+  if (compactSlot) *compactSlot = (magic == 0x36504342 || magic == 0x37504342) && bytes <= 1 ? int(bytes) : -1;
   if (exactStatus)
-    *exactStatus = magic == 0x36504342 || magic == 0x33504342 || magic == 0x34504342 || magic == 0x35504342;
-  if (hasTotals) *hasTotals = magic == 0x36504342 || magic == 0x34504342 || magic == 0x35504342;
+    *exactStatus =
+        magic == 0x37504342 || magic == 0x36504342 || magic == 0x33504342 || magic == 0x34504342 || magic == 0x35504342;
+  if (hasTotals) *hasTotals = magic == 0x37504342 || magic == 0x36504342 || magic == 0x34504342 || magic == 0x35504342;
   return c.ok &&
          (magic == 0x32504342 || magic == 0x33504342 || magic == 0x34504342 || magic == 0x35504342 ||
-          magic == 0x36504342) &&
-         scope == namespaceId && g == generation && (magic == 0x36504342 ? bytes <= 1 : bytes == RowBytes) &&
+          magic == 0x36504342 || magic == 0x37504342) &&
+         scope == namespaceId && g == generation &&
+         ((magic == 0x36504342 || magic == 0x37504342) ? bytes <= 1 : bytes == RowBytes) &&
          serverLength == std::strlen(server) && accountLength == std::strlen(account) && !reserved &&
          (writing || sum == expected);
 }
-bool totalsCodec(FsFile& file, CatalogTotals& totals, bool writing) {
+bool totalsCodec(FsFile& file, CatalogTotals& totals, bool writing, bool watermark = false) {
   Codec c{file, writing};
   for (auto* field : {&totals.books, &totals.authors, &totals.series, &totals.collections, &totals.libraries,
                       &totals.lists, &totals.reading}) {
@@ -266,6 +271,10 @@ bool totalsCodec(FsFile& file, CatalogTotals& totals, bool writing) {
     c.number(n, 4);
     if (!writing) *field = n;
   }
+  if (watermark)
+    c.number(totals.updatedThrough, 8);
+  else if (!writing)
+    totals.updatedThrough = 0;
   uint64_t flags = totals.known;
   c.number(flags, 4);
   c.ok = c.ok && flags <= 1;
@@ -433,7 +442,7 @@ bool ProjectionStore::openIndexWriter(Provenance value, bool resume, uint32_t co
   }
   return opened;
 }
-bool ProjectionStore::begin() {
+bool ProjectionStore::begin(bool preservePayload) {
   if ((RefreshControl::flags() & RefreshControl::Active) || !recover()) return false;
   const auto generation = index_.ready() ? index_.provenance().generation : 0;
   if (generation == std::numeric_limits<uint32_t>::max()) {
@@ -444,13 +453,14 @@ bool ProjectionStore::begin() {
   pendingCount_ = 0;
   failed_ = false;
   writingCompact_ = true;
+  writingWatermark_ = true;
   compacting_ = !index_.ready() || !compact_;
   if (compact_) {
     auto pack = Storage.open(paths_[10 + packSlot_].data(), O_RDONLY);
     const bool large = pack && pack.fileSize() > 32u * 1024 * 1024;
     const bool closed = pack.close();
     if (!closed) return false;
-    if (large) {
+    if (large && !preservePayload) {
       packSlot_ = 1 - packSlot_;
       compacting_ = true;
     }
@@ -538,6 +548,7 @@ bool ProjectionStore::checkpoint(const CatalogCheckpoint& cp) {
     b[1336] = packSlot_;
     b[1337] = compacting_;
   }
+  RefreshControl::put(b.data() + 1344, cp.updatedThrough, 8);
   RefreshControl::put(b.data() + 1404, RefreshControl::sum(b.data(), 1404), 4);
   return out.write(b.data(), b.size()) && out.finish();
 }
@@ -548,6 +559,7 @@ bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
   cp.total = 0;
   cp.lastId = 0;
   cp.complete = false;
+  cp.updatedThrough = 0;
   const auto flags = RefreshControl::flags();
   if (flags & (RefreshControl::Quarantine | RefreshControl::Active)) {
     LOG_ERR("BSC", "Stage decode bypassed by quarantine");
@@ -569,6 +581,7 @@ bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
   if (!read || !closed) return false;
   const auto* b = checkpointBytes.data();
   writingCompact_ = b[3] == '2';
+  writingWatermark_ = false;
   if (writingCompact_) {
     packEnd_ = RefreshControl::get(b + 1328, 8);
     packSlot_ = b[1336];
@@ -579,12 +592,21 @@ bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
     }
   }
   pendingGeneration_ = RefreshControl::get(b + 12, 4);
+  {
+    auto probe = Storage.open(paths_[5 + (pendingGeneration_ % 2)].data(), O_RDONLY);
+    uint8_t magic[4]{};
+    const bool read = probe && probe.read(magic, 4) == 4;
+    const bool closed = probe.close();
+    if (!read || !closed) return false;
+    writingWatermark_ = magic[3] == '7';
+  }
   pendingCount_ = RefreshControl::get(b + 16, 4);
   cp.rows = pendingCount_;
   cp.page = RefreshControl::get(b + 20, 4);
   cp.lastId = RefreshControl::get(b + 24, 8);
   cp.total = RefreshControl::get(b + 32, 4);
   cp.complete = b[36];
+  cp.updatedThrough = RefreshControl::get(b + 1344, 8);
   memcpy(cp.cursor.data(), b + 298, 1025);
   if (index_.ready() && pendingGeneration_ == index_.provenance().generation && cp.complete &&
       cp.rows == index_.count())
@@ -706,7 +728,7 @@ bool ProjectionStore::samePayload(const IndexReference& ref, const CatalogRow& r
   if (!restored) failed_ = true;
   return same && restored;
 }
-bool ProjectionStore::append(const CatalogRow& row, const IndexRecord& record) {
+bool ProjectionStore::stageRow(const CatalogRow& row, const IndexRecord& record, IndexReference& ref) {
   if (!catalog_ || !row.alias[0] || !record.title[0] || (record.path[0] && record.path[0] != '/')) {
     failed_ = true;
     return false;
@@ -719,7 +741,6 @@ bool ProjectionStore::append(const CatalogRow& row, const IndexRecord& record) {
   auto* buffer = checkpointScratch_->bytes.data();
   bool ok = false;
   if (writingCompact_) {
-    IndexReference ref;
     size_t indexBytes = 0, rowBytes = 0;
     ok = compactIndexCodec(catalog_, const_cast<IndexRecord*>(&record), true, true, false, &ref.indexHash,
                            &indexBytes) &&
@@ -740,7 +761,7 @@ bool ProjectionStore::append(const CatalogRow& row, const IndexRecord& record) {
                              buffer) &&
            rowCodec(payload_, const_cast<CatalogRow&>(row), true, true, true, false, false, nullptr, nullptr, buffer);
     }
-    ok = ok && !failed_ && index_.appendReference(ref);
+    ok = ok && !failed_;
   } else
     ok = rowCodec(catalog_, const_cast<CatalogRow&>(row), true, true, false, false, false, nullptr, nullptr, buffer) &&
          index_.append(record);
@@ -749,8 +770,37 @@ bool ProjectionStore::append(const CatalogRow& row, const IndexRecord& record) {
     failed_ = true;
     return false;
   }
+  return true;
+}
+bool ProjectionStore::append(const CatalogRow& row, const IndexRecord& record) {
+  IndexReference ref;
+  if (!stageRow(row, record, ref)) return false;
+  if (writingCompact_) return appendReference(ref);
   ++pendingCount_;
   return true;
+}
+bool ProjectionStore::appendReference(const IndexReference& ref) {
+  if (!catalog_ || failed_ || !writingCompact_ || uint8_t(ref.offset >> 63) != packSlot_ ||
+      !index_.appendReference(ref)) {
+    failed_ = true;
+    LOG_ERR("BSC", "Delta reference publication failed");
+    return false;
+  }
+  ++pendingCount_;
+  return true;
+}
+bool ProjectionStore::inventoryMatches(const IndexReference& ref, const CatalogRow& row) {
+  if (!compact_) return false;
+  FsFile local;
+  auto& file = packFile(uint8_t(ref.offset >> 63), local);
+  const uint64_t at = ref.offset & ~PackBit;
+  auto* scratch = retainReads_ && checkpointScratch_ ? checkpointScratch_->bytes.data() : nullptr;
+  uint32_t hash = 0;
+  const bool same =
+      file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at && file.seekSet(at) &&
+      compactIndexCodec(file, nullptr, false, false, false, &hash, nullptr, scratch) && hash == ref.indexHash &&
+      rowCodec(file, const_cast<CatalogRow&>(row), true, true, true, false, true, nullptr, nullptr, scratch, true);
+  return finishRead(file, same);
 }
 bool ProjectionStore::commit(CatalogTotals totals) {
   if (!catalog_ || failed_) {
@@ -765,13 +815,13 @@ bool ProjectionStore::commit(CatalogTotals totals) {
     cancel();
     return false;
   }
-  const bool encoded = totalsCodec(catalog_, totals, true);
+  const bool encoded = totalsCodec(catalog_, totals, true, writingWatermark_);
   const bool synced = encoded && catalog_.sync();
   // Inspect the length after flushing: native HAL implementations may use
   // buffered stdio, whose descriptor size can lag writes until sync().
-  const bool complete =
-      synced &&
-      catalog_.fileSize() >= HeaderBytes + (writingCompact_ ? 0 : size_t(pendingCount_) * RowBytes) + TotalsBytes;
+  const bool complete = synced && catalog_.fileSize() >= HeaderBytes +
+                                                             (writingCompact_ ? 0 : size_t(pendingCount_) * RowBytes) +
+                                                             (writingWatermark_ ? DeltaTotalsBytes : TotalsBytes);
   const bool closed = catalog_.close();
   if (!synced || !complete || !closed) {
     LOG_ERR("BSC", "Catalog stream sync/close failed");
@@ -798,20 +848,21 @@ bool ProjectionStore::validCatalog() {
   const auto p = index_.provenance();
   auto file = Storage.open(paths_[5 + (p.generation % 2)].data(), O_RDONLY);
   totals_ = {};
-  bool hasTotals = false;
+  bool hasTotals = false, hasWatermark = false;
   const size_t end = HeaderBytes + size_t(index_.count()) * RowBytes;
   uint8_t magic[4]{};
   const bool modern = file && file.read(magic, 4) == 4 && magic[3] == '5';
   const bool rewound = file && file.seekSet(0);
   int slot = -1;
-  const bool valid = rewound &&
-                     header(file, namespace_, server_.data(), account_.data(), p.generation, false, &exactStatus_,
-                            &hasTotals, &slot) &&
-                     (slot >= 0 ? file.fileSize() == HeaderBytes + TotalsBytes
-                                : (modern ? file.fileSize() >= end + TotalsBytes
-                                          : file.fileSize() == end + (hasTotals ? TotalsBytes : 0))) &&
-                     (!hasTotals || (file.seekSet(slot >= 0 ? HeaderBytes : end) && totalsCodec(file, totals_, false) &&
-                                     (!totals_.known || totals_.books == index_.count())));
+  const bool valid =
+      rewound &&
+      header(file, namespace_, server_.data(), account_.data(), p.generation, false, &exactStatus_, &hasTotals, &slot,
+             false, 0, &hasWatermark) &&
+      (slot >= 0 ? file.fileSize() == HeaderBytes + (hasWatermark ? DeltaTotalsBytes : TotalsBytes)
+                 : (modern ? file.fileSize() >= end + TotalsBytes
+                           : file.fileSize() == end + (hasTotals ? TotalsBytes : 0))) &&
+      (!hasTotals || (file.seekSet(slot >= 0 ? HeaderBytes : end) && totalsCodec(file, totals_, false, hasWatermark) &&
+                      (!totals_.known || totals_.books == index_.count())));
   const bool closed = file.close();
   compact_ = slot >= 0;
   packSlot_ = compact_ ? uint8_t(slot) : 0;

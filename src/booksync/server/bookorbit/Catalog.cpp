@@ -7,6 +7,8 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+
+#include "CatalogClock.h"
 namespace booksync::server {
 namespace {
 bool digit(int c) { return c >= '0' && c <= '9'; }
@@ -58,6 +60,58 @@ void Catalog::cancel() {
   }
   if (!done_ && error_ == CatalogError::None) error_ = CatalogError::Canceled;
 }
+bool Catalog::readClock(uint64_t& milliseconds) {
+  cancel();
+  error_ = CatalogError::None;
+  done_ = false;
+  open_ = true;
+  bytes_ = pos_ = available_ = rowStart_ = 0;
+  if (!status(transport_.open("/koreader/plugin/catalog/dashboard"))) return false;
+  bool found = false, ok = expect('{');
+  uint64_t clock = 0;
+  while (ok) {
+    space();
+    if (peek() == '}') {
+      take();
+      break;
+    }
+    if (!string()) {
+      ok = false;
+      break;
+    }
+    const bool wanted = !strcmp(text_.data(), "generatedAt");
+    if (!expect(':')) {
+      ok = false;
+      break;
+    }
+    if (wanted) {
+      ok = !found && string() && catalogClock({text_.data(), length_}, clock);
+      found = true;
+    } else
+      ok = skip();
+    space();
+    if (peek() == '}') {
+      take();
+      break;
+    }
+    if (!expect(',')) {
+      ok = false;
+      break;
+    }
+    space();
+    if (peek() == '}') {
+      ok = false;
+      break;
+    }
+  }
+  space();
+  ok = ok && found && peek() < 0 && error_ == CatalogError::None && status(transport_.finish());
+  transport_.close();
+  open_ = false;
+  done_ = true;
+  if (ok) milliseconds = clock;
+  return ok;
+}
 bool Catalog::start(CatalogRequest request) {
   cancel();
   saved_ = nullptr;
@@ -71,6 +125,11 @@ bool Catalog::start(CatalogRequest request) {
   lastId_ = 0;
   cursor_.fill(0);
   feed_ = request.feed;
+  since_ = request.since;
+  updatedThrough_ = 0;
+  previousClock_ = UINT64_MAX;
+  overlapPassed_ = false;
+  if (!bounded(request.ids, cursor_.data(), cursor_.size())) return fail(CatalogError::Oversized);
   page_ = 1;
   expectedTotal_ = 0;
   if (!bounded(request.device, device_.data(), device_.size()) ||
@@ -97,6 +156,11 @@ bool Catalog::resume(CatalogRequest request, CatalogCheckpoint& cp, bool (*save)
   save_ = save;
   saveContext_ = context;
   feed_ = request.feed;
+  since_ = 0;
+  updatedThrough_ = cp.updatedThrough;
+  previousClock_ = UINT64_MAX;
+  overlapPassed_ = false;
+  cursor_.fill(0);
   count_ = cp.rows;
   lastId_ = cp.lastId;
   page_ = cp.page;
@@ -135,10 +199,13 @@ bool Catalog::openPage() {
     }
     return true;
   };
-  if (feed_ == CatalogFeed::Metadata) {
+  if (feed_ != CatalogFeed::Inventory) {
     char page[16];
     std::snprintf(page, sizeof(page), "%u", page_);
     if (!add("/koreader/plugin/catalog/books?size=100&page=") || !add(page)) return fail(CatalogError::Oversized);
+    if (feed_ == CatalogFeed::Recent && !add("&sort=recently_updated&order=desc")) return fail(CatalogError::Oversized);
+    if (feed_ == CatalogFeed::Selected && (!cursor_[0] || !query("&ids=", cursor_.data())))
+      return fail(CatalogError::Invalid);
   } else if (!add("/koreader/plugin/catalog/manifest?size=200"))
     return fail(CatalogError::Oversized);
   if (feed_ == CatalogFeed::Inventory && (!query("&deviceId=", device_.data()) ||
@@ -743,7 +810,19 @@ bool Catalog::row(CatalogRow& out) {
   } while (true);
   rowStart_ = 0;
   if (!(seen & 2u) || (feed_ == CatalogFeed::Inventory && id <= lastId_)) return fail(CatalogError::Invalid);
+  const auto priorId = lastId_;
   lastId_ = id;
+  if (feed_ != CatalogFeed::Inventory) {
+    uint64_t clock = 0;
+    const bool valid = catalogClock(out.updated.data(), clock);
+    if (feed_ == CatalogFeed::Recent) {
+      if (!valid || clock > previousClock_ || (clock == previousClock_ && id <= priorId))
+        return fail(CatalogError::Invalid);
+      previousClock_ = clock;
+      overlapPassed_ |= clock < since_;
+    }
+    if (valid) updatedThrough_ = std::max(updatedThrough_, clock);
+  }
   if (++count_ > storage::Index::MaxBooks || ++pageRows_ > (feed_ == CatalogFeed::Inventory ? 200u : 100u))
     return fail(CatalogError::Oversized);
   return true;
@@ -943,7 +1022,8 @@ bool Catalog::publishCheckpoint() {
   saved_->page = page_;
   saved_->lastId = lastId_;
   saved_->cursor = cursor_;
-  saved_->total = feed_ == CatalogFeed::Metadata ? uint32_t(expectedTotal_) : uint32_t(total_);
+  saved_->updatedThrough = updatedThrough_;
+  saved_->total = feed_ != CatalogFeed::Inventory ? uint32_t(expectedTotal_) : uint32_t(total_);
   saved_->complete = done_;
   if (save_ && !save_(saveContext_, *saved_)) return fail(CatalogError::Unavailable);
   return true;
@@ -969,17 +1049,17 @@ bool Catalog::finishPage() {
     fail(CatalogError::RestartRequired);
     return false;
   }
-  if (feed_ == CatalogFeed::Metadata) {
+  if (feed_ != CatalogFeed::Inventory) {
     if (!(seen_ & 2) || !(seen_ & 32) || (page_ > 1 && total_ != expectedTotal_) || count_ > total_ ||
         pageRows_ != std::min(uint64_t(100), total_ - uint64_t(page_ - 1) * 100)) {
       fail(CatalogError::Invalid);
       return false;
     }
     expectedTotal_ = total_;
-    if (count_ == total_) {
+    if (count_ == total_ || (feed_ == CatalogFeed::Recent && overlapPassed_)) {
       // Optional normalized summary: older servers can still sync books. Never
       // adopt a summary whose book total disagrees with this enumeration.
-      if (!dashboardTotals()) totals_ = {};
+      if (feed_ == CatalogFeed::Metadata && !dashboardTotals()) totals_ = {};
       done_ = true;
       return publishCheckpoint();
     }

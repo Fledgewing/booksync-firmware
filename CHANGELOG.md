@@ -1,4 +1,8 @@
-## [Unreleased] - 2026-11-27
+## [Unreleased] - 2026-12-06
+
+### Changed
+
+- Normal library refresh uses a fast delta with a timestamp overlap, author/ID census and library-move detection. Tag/genre-only edits and equal-count opaque-list swaps remain Full refresh repairs.
 
 ### Added
 

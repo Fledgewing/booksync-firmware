@@ -11577,6 +11577,7 @@
     "src/booksync/server/bookorbit/Catalog.cpp": {
       "includes": [
         "Catalog.h",
+        "CatalogClock.h",
         "Logging.h",
         "algorithm",
         "cstdio",
@@ -11807,6 +11808,7 @@
     "src/booksync/server/bookorbit/LiveSync.cpp": {
       "includes": [
         "AnnotationNativeSD.h",
+        "DeltaRefresh.h",
         "KOReaderDocumentId.h",
         "LiveBookStatus.h",
         "LiveSync.h",
@@ -19794,6 +19796,34 @@
       ],
       "rationale": "Reusable gzip framing/header/CRC/ISIZE/EOF validation and bounded pull decoding; no application, server or credential dependency. ESP ROM CRC accelerates the same generic checksum.",
       "role": "retained-library"
+    },
+    "src/booksync/server/bookorbit/CatalogClock.h": {
+      "includes": [
+        "cstdint",
+        "string_view"
+      ],
+      "rationale": "Approved 0.12 private fast delta: bounded protocol translation, exact ID census and one ProjectionStore commit; no UI/API coupling or catalog-sized allocation.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/DeltaRefresh.cpp": {
+      "includes": [
+        "DeltaRefresh.h",
+        "Logging.h",
+        "algorithm",
+        "cstdio",
+        "cstring",
+        "new"
+      ],
+      "rationale": "Approved 0.12 private fast delta: bounded protocol translation, exact ID census and one ProjectionStore commit; no UI/API coupling or catalog-sized allocation.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/DeltaRefresh.h": {
+      "includes": [
+        "Catalog.h",
+        "booksync/storage/ProjectionStore.h"
+      ],
+      "rationale": "Approved 0.12 private fast delta: bounded protocol translation, exact ID census and one ProjectionStore commit; no UI/API coupling or catalog-sized allocation.",
+      "role": "server"
     }
   },
   "generators": {
