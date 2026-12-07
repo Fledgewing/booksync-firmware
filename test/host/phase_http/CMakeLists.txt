@@ -8,7 +8,7 @@ add_executable(BookSyncPhasePayloadTest PayloadTest.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/PhasePayload.cpp
   ${REPO_ROOT}/src/booksync/server/bookorbit/PhaseJson.cpp)
 target_include_directories(BookSyncPhasePayloadTest PRIVATE ../file_publish/stubs ${REPO_ROOT}/src)
-target_link_libraries(BookSyncPhasePayloadTest PRIVATE GTest::gtest_main)
+target_link_libraries(BookSyncPhasePayloadTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(BookSyncPhasePayloadTest)
 
 add_executable(BookSyncPhaseHttpTest TransportTest.cpp
@@ -27,7 +27,7 @@ add_executable(BookSyncPhaseHttpTest TransportTest.cpp
   ${REPO_ROOT}/src/booksync/storage/Identity.cpp)
 target_include_directories(BookSyncPhaseHttpTest PRIVATE ../file_publish/stubs ${REPO_ROOT}/src)
 target_include_directories(BookSyncPhaseHttpTest BEFORE PRIVATE ${REPO_ROOT}/lib/Memory)
-target_link_libraries(BookSyncPhaseHttpTest PRIVATE GTest::gtest_main)
+target_link_libraries(BookSyncPhaseHttpTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(BookSyncPhaseHttpTest)
 
 # Optional real-server runner, invoked explicitly with an owned E2E fixture.
@@ -59,5 +59,5 @@ if(BOOKSYNC_TEST_CURL_FOUND)
     ${REPO_ROOT}/tailnet/shim/TailnetNetPhase.cpp)
   target_include_directories(BookSyncHostPhaseE2E PRIVATE ../file_publish/stubs ${REPO_ROOT}/src ${REPO_ROOT}/tailnet/shim)
   target_include_directories(BookSyncHostPhaseE2E BEFORE PRIVATE ${REPO_ROOT}/lib/Memory)
-  target_link_libraries(BookSyncHostPhaseE2E PRIVATE PkgConfig::BOOKSYNC_TEST_CURL Threads::Threads)
+  target_link_libraries(BookSyncHostPhaseE2E PRIVATE crosspoint_test_common PkgConfig::BOOKSYNC_TEST_CURL Threads::Threads)
 endif()

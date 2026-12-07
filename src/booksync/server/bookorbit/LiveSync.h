@@ -60,6 +60,7 @@ class LiveSync final {
   std::unique_ptr<storage::LifecycleJournal> journal_;
   std::unique_ptr<NativeDelivery> delivery_;
   bool select();
+  __attribute__((noinline)) SyncWorkResult prepareCatalog();
   bool nativeWorkspace();
   bool deliverNative();
   bool nativeRecords_ = false;

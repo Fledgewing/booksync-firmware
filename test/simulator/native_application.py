@@ -82,6 +82,13 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
 
     run(captured, 'capture', 'capture')
     inspect(captured)
+    # Start invariance checks from a complete recovery pair. A cold boot may
+    # repair a missing identical backup; that is independent of rejected native
+    # application. Keep comparing every private file byte-for-byte below.
+    control = captured / '.booksync/refresh.control'
+    backup = captured / '.booksync/refresh.control.bak'
+    if control.exists() and not backup.exists():
+        shutil.copyfile(control, backup)
     baseline = directory / 'baseline'
     shutil.copytree(captured, baseline)
     log = run(baseline, 'apply', 'apply')

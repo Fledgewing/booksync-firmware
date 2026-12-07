@@ -499,28 +499,9 @@ bool LiveSync::inspectSource(const char* path, uint16_t format, const storage::S
   prepared.init(scope_.scopeTokens(), path);
   return prepared && prepared->save({inspection->payload.data(), size});
 }
-SyncWorkResult LiveSync::run() {
-  ledger_.begin();
-  // A plaintext server cannot use this arena (redirects are not followed).
-  // Return any early-boot TLS reserve before allocating the catalog owner.
-  const bool needsTls = login_.usesTls();
-  if (!needsTls && !releaseSyncTls()) return SyncWorkResult::Memory;
-  if (!select()) return memoryFailed_ ? SyncWorkResult::Memory : SyncWorkResult::Unavailable;
-  reportMemory("sync selected");
-  auto producer = reader::capturedJournal();
-  auto archive = makeUniqueNoThrow<storage::NativeArchive>(
-      storage::PublishPaths{"/.booksync/reader.history", "/.booksync/reader.history.tmp",
-                            "/.booksync/reader.history.bak"},
-      "/.booksync/reader-visit-");
-  if (!producer || !archive) {
-    LOG_ERR("BSS", "Sync archive owner unavailable");
-    return SyncWorkResult::Memory;
-  }
-  if (archive->preserve(*producer, journalScratch_->data(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
-    return SyncWorkResult::Unavailable;
-  nativeRecords_ = archive->count() || producer->pending();
-  archive.reset();  // Preserve/count is complete; catalog does not need this owner.
-  if (!backfill()) return SyncWorkResult::Unavailable;
+// Startup-only temporaries must not remain in the deeper network/drain call
+// chain. Keep the same fallible owners and admission order in a separate frame.
+SyncWorkResult LiveSync::prepareCatalog() {
   // <32 KiB catalog frame plus bounded receipt workspace, held once for all
   // three passes. Too large for the 6 KiB task stack; reserve before Wi-Fi/TLS
   // fragmentation. S3 uses strict PSRAM; C3 uses fallible released-display RAM.
@@ -547,6 +528,32 @@ SyncWorkResult LiveSync::run() {
       return SyncWorkResult::Unavailable;
   }
   if (!storage::RefreshControl::change(storage::RefreshControl::Worker)) return SyncWorkResult::Unavailable;
+  return SyncWorkResult::Complete;
+}
+SyncWorkResult LiveSync::run() {
+  ledger_.begin();
+  // A plaintext server cannot use this arena (redirects are not followed).
+  // Return any early-boot TLS reserve before allocating the catalog owner.
+  const bool needsTls = login_.usesTls();
+  if (!needsTls && !releaseSyncTls()) return SyncWorkResult::Memory;
+  if (!select()) return memoryFailed_ ? SyncWorkResult::Memory : SyncWorkResult::Unavailable;
+  reportMemory("sync selected");
+  auto producer = reader::capturedJournal();
+  auto archive = makeUniqueNoThrow<storage::NativeArchive>(
+      storage::PublishPaths{"/.booksync/reader.history", "/.booksync/reader.history.tmp",
+                            "/.booksync/reader.history.bak"},
+      "/.booksync/reader-visit-");
+  if (!producer || !archive) {
+    LOG_ERR("BSS", "Sync archive owner unavailable");
+    return SyncWorkResult::Memory;
+  }
+  if (archive->preserve(*producer, journalScratch_->data(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
+    return SyncWorkResult::Unavailable;
+  nativeRecords_ = archive->count() || producer->pending();
+  archive.reset();  // Preserve/count is complete; catalog does not need this owner.
+  if (!backfill()) return SyncWorkResult::Unavailable;
+  const auto prepared = prepareCatalog();
+  if (prepared != SyncWorkResult::Complete) return prepared;
   if (needsTls && !reserveSyncTls()) return SyncWorkResult::Memory;
   tlsReserved_ = needsTls;
   reportMemory("sync catalog");
