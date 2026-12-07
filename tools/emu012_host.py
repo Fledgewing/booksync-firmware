@@ -87,6 +87,17 @@ def write_control_probe(monitor, directory):
             match = re.search(r"\bPC\s*[:=]\s*(?:0x)?([0-9a-fA-F]{8})\b", registers)
             pc = int(match[1], 16) if match else 0
             result["codePCs"].append(pc if 0x40000000 <= pc < 0x43000000 else None)
+            saved = {}
+            for name in ("EPC1", "EPC2", "EPC3", "EPC4", "EPC5", "EPC6", "EPC7"):
+                match = re.search(r"\b" + name + r"\s*[:=]\s*(?:0x)?([0-9a-fA-F]{8})\b", registers)
+                value = int(match[1], 16) if match else 0
+                if 0x40000000 <= value < 0x43000000:
+                    saved[name] = value
+            if saved:
+                result.setdefault("savedExceptionPCs", []).append({"cpu": cpu, "pcs": saved})
+            cause = re.search(r"\bEXCCAUSE\s*[:=]\s*(?:0x)?([0-9a-fA-F]{8})\b", registers)
+            if cause and int(cause[1], 16) < 64:
+                result.setdefault("exceptionCauses", []).append({"cpu": cpu, "cause": int(cause[1], 16)})
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         result["monitorFailure"] = True
     temporary = output.with_suffix(".tmp")

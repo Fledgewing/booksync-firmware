@@ -53,6 +53,21 @@ class IsolationTests(unittest.TestCase):
                              "codePCs": [0x42000100, None]})
             self.assertEqual(monitor.inspected, [0, 1])
 
+    def test_control_probe_projects_exception_code_and_cause_without_data_registers(self):
+        class Monitor:
+            def call(self, command, **arguments):
+                if command == "query-status": return {"running": True}
+                if command == "query-cpus-fast": return [{"cpu-index": 0}]
+                if command == "qom-get": return 100 if arguments["property"] == "ns" else False
+                return "PC=40370000 EPC1=42001234 EPC2=12345678 EXCCAUSE=0000001c A01=PRIVATE EXCVADDR=PRIVATE"
+        with tempfile.TemporaryDirectory() as temporary:
+            host.write_control_probe(Monitor(), temporary)
+            encoded = (Path(temporary) / "control-probe.json").read_text()
+            self.assertNotIn("PRIVATE", encoded)
+            value = json.loads(encoded)
+            self.assertEqual(value["savedExceptionPCs"], [{"cpu": 0, "pcs": {"EPC1": 0x42001234}}])
+            self.assertEqual(value["exceptionCauses"], [{"cpu": 0, "cause": 28}])
+
     def test_control_probe_queries_only_single_cpu_on_x3(self):
         class Monitor:
             def call(self, command, **arguments):
