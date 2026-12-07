@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Unchanged catalog payload comparisons reuse bounded read prefetch without rewriting published bytes.
+
 - Home omits cached statistics, personal, award and dust payloads when those widgets are already excluded by the selected build profile.
 
 - Home allocates the layout editor workspace only for an explicit edit, with safe failure and retry.

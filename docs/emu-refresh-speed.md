@@ -366,3 +366,15 @@ was disabled to meet a gate. The native C3 link/size oracle and all 31 full-host
 cases pass, as does the UI boundary suite. Actual copied-state verification is
 pending. Hardware: compare the same Home pages before/after Wi-Fi sync, then
 open Settings and Back; Pro retains all enabled rich widgets.
+
+The same 512-byte worker prefetch now covers unchanged-payload comparisons in
+`samePayload`, which otherwise retained field-sized reads during the second
+and third catalog passes. Compare mode returns unused bytes to the logical
+boundary and never flushes its read buffer as a write; the enclosing writer
+restores its original append position even on mismatch. Three multi-block
+comparisons take fewer than 30 field reads and leave both payload packs byte
+identical. The existing 10,020-row delta regression now exercises worker mode;
+all 62 catalog/publication cases pass. Emulator phase timing remains pending.
+Hardware: repeat a full refresh with an unchanged catalog, then change metadata
+on the test server and refresh; unchanged payloads must stay reusable and only
+changed rows should append.

@@ -31,6 +31,23 @@ struct Codec {
     if (ok && buffered) ok = file.write(buffer, buffered) == buffered;
     buffered = 0;
   }
+  bool readBytes(void* p, size_t n) {
+    if (!buffer) return file.read(p, n) == int(n);
+    size_t at = 0;
+    while (ok && at < n) {
+      if (readAt == buffered) {
+        const int got = file.read(buffer, 512);
+        ok = got > 0 && got <= 512;
+        buffered = ok ? size_t(got) : 0;
+        readAt = 0;
+      }
+      const auto size = std::min(n - at, buffered - readAt);
+      if (size) memcpy(static_cast<uint8_t*>(p) + at, buffer + readAt, size);
+      readAt += size;
+      at += size;
+    }
+    return ok;
+  }
   void bytes(void* p, size_t n) {
     if (!ok) return;
     if (!measure) {
@@ -39,23 +56,11 @@ struct Codec {
         size_t at = 0;
         while (ok && at < n) {
           const size_t size = std::min(sizeof(chunk), n - at);
-          ok = file.read(chunk, size) == int(size) && !memcmp(chunk, static_cast<uint8_t*>(p) + at, size);
+          ok = readBytes(chunk, size) && !memcmp(chunk, static_cast<uint8_t*>(p) + at, size);
           at += size;
         }
       } else if (!writing && buffer) {
-        size_t at = 0;
-        while (ok && at < n) {
-          if (readAt == buffered) {
-            const int got = file.read(buffer, 512);
-            ok = got > 0 && got <= 512;
-            buffered = ok ? size_t(got) : 0;
-            readAt = 0;
-          }
-          const auto size = std::min(n - at, buffered - readAt);
-          if (size) memcpy(static_cast<uint8_t*>(p) + at, buffer + readAt, size);
-          readAt += size;
-          at += size;
-        }
+        ok = readBytes(p, n);
       } else if (writing && buffer) {
         size_t at = 0;
         while (ok && at < n) {
@@ -132,7 +137,7 @@ struct Codec {
     number(sum, 4);
     if (sumOut) *sumOut = uint32_t(expected);
     if (bytesOut) *bytesOut = count;
-    if (writing)
+    if (writing && !compare)
       flush();  // Logical offsets are physical before the caller appends a reference.
     else if (buffer && buffered > readAt) {
       // The next codec starts exactly after this checksum. Return unused
@@ -688,12 +693,15 @@ bool ProjectionStore::flushPayload() {
 bool ProjectionStore::samePayload(const IndexReference& ref, const CatalogRow& row, const IndexRecord& record) {
   if (uint8_t(ref.offset >> 63) != packSlot_) return false;
   auto& file = payload_;
+  auto* scratch = retainReads_ && checkpointScratch_ ? checkpointScratch_->bytes.data() : nullptr;
   const auto end = file.position();
   const uint64_t at = ref.offset & ~PackBit;
   const bool same =
       file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
-      file.seekSet(size_t(at)) && compactIndexCodec(file, const_cast<IndexRecord*>(&record), true, false, true) &&
-      rowCodec(file, const_cast<CatalogRow&>(row), true, true, true, false, true) && file.position() == at + ref.bytes;
+      file.seekSet(size_t(at)) &&
+      compactIndexCodec(file, const_cast<IndexRecord*>(&record), true, false, true, nullptr, nullptr, scratch) &&
+      rowCodec(file, const_cast<CatalogRow&>(row), true, true, true, false, true, nullptr, nullptr, scratch) &&
+      file.position() == at + ref.bytes;
   const bool restored = file.seekSet(end);
   if (!restored) failed_ = true;
   return same && restored;

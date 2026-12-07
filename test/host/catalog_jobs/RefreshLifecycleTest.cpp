@@ -456,11 +456,49 @@ TEST_F(RefreshLifecycle, WorkerReadLeasesReuseFilesAndRetireAtGenerationBoundari
   store.cancel();
   EXPECT_EQ(card.handles, 0);
 }
+TEST_F(RefreshLifecycle, WorkerDeltaComparePrefetchNeverWritesReusedPayload) {
+  static CatalogRow data;
+  IndexRecord index;
+  ProjectionCheckpointScratch scratch;
+  ProjectionStore store(7, 1, Scope, {}, &scratch);
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 1; n <= 3; ++n) {
+    row(n, data, index);
+    data.files[0].destination.fill('x');
+    data.files[0].destination.back() = 0;
+    data.fileCount = 1;
+    ASSERT_TRUE(store.append(data, index));
+  }
+  ASSERT_TRUE(store.commit());
+  const auto previous = card.files;
+  store.retainReads();
+  ASSERT_TRUE(store.begin());
+  const auto before = std::count(card.events.begin(), card.events.end(), "read");
+  for (unsigned n = 1; n <= 3; ++n) {
+    row(n, data, index);
+    data.files[0].destination.fill('x');
+    data.files[0].destination.back() = 0;
+    data.fileCount = 1;
+    ASSERT_TRUE(store.append(data, index));
+  }
+  const auto reads = std::count(card.events.begin(), card.events.end(), "read") - before;
+  EXPECT_LT(reads, 30);  // Three exact comparisons use bounded prefetch, not field-sized reads.
+  ASSERT_TRUE(store.commit());
+  for (const auto& [path, bytes] : previous)
+    if (path.find(".pack-") != path.npos) EXPECT_EQ(card.files.at(path), bytes);
+  for (unsigned n = 0; n < 3; ++n) {
+    ASSERT_TRUE(store.read({store.index().provenance(), n}, data));
+    EXPECT_EQ(strlen(data.files[0].destination.data()), 512u);
+  }
+  store.cancel();
+  EXPECT_EQ(card.handles, 0);
+}
 TEST_F(RefreshLifecycle, CompactDeltaReusesPayloadAndWritesOnlyChangedRows) {
   card.recordEvents = false;
   static CatalogRow data;
   IndexRecord index;
   ProjectionStore store(7, 1, Scope);
+  store.retainReads();
   ASSERT_TRUE(store.begin());
   for (unsigned n = 1; n <= 10020; ++n) {
     row(n, data, index);
