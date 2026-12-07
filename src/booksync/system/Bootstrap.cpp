@@ -147,7 +147,7 @@ constexpr StrId settingsMenuLabel(SettingsMenuLabel value){
  case SettingsMenuLabel::WidgetsMenu:return StrId::STR_HOME_WIDGETS;
  case SettingsMenuLabel::RemindersMenu:return StrId::STR_REMINDERS;
  case SettingsMenuLabel::DeviceMenu:return StrId::STR_C4_HUB_TITLE;
- case SettingsMenuLabel::SyncMenu:return StrId::STR_HOME_SYNC_NOW;
+ case SettingsMenuLabel::SyncMenu:return StrId::STR_REFRESH_FULL;
  case SettingsMenuLabel::ChangesMenu:return StrId::STR_SAVED_CHANGES;
  case SettingsMenuLabel::StorageMenu:return StrId::STR_C4_STORAGE;
  case SettingsMenuLabel::ResetMenu:return StrId::STR_SAVED_RESET;
@@ -611,6 +611,40 @@ class ShellActivity final : public Activity {
             widgets->dispatchWidget(i, 0);
           return true;
         }
+    }
+    return false;
+  }
+  bool refreshConfirmHeld = false;
+  bool refreshHoldInput() {
+    if (!widgets || !widgets->page().count) return false;
+    const auto refreshAction = [&](uint8_t widget, unsigned row) {
+      const auto kind = widgets->page().widgets[widget].kind;
+      return (kind == WidgetKind::Sync && row == 0) || (kind == WidgetKind::QuickControls && row == 3);
+    };
+    if (!mappedInput.isPressed(MappedInputManager::Button::Confirm)) refreshConfirmHeld = false;
+    if (refreshConfirmHeld) return true;
+    if (focus < widgets->page().count && refreshAction(focus, focusRow) && mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
+        mappedInput.getHeldTime() >= 1000) {
+      refreshConfirmHeld = true;
+      mappedInput.suppressNextConfirmRelease();
+      widgets->dispatchWidget(focus, focusRow, true);
+      return true;
+    }
+    int x = 0, y = 0;
+    unsigned long heldMs = 0;
+    if (!mappedInput.isScreenTouchTapCandidate(x, y, heldMs)) return false;
+    for (uint8_t i = 0; i < widgets->page().count; ++i) {
+      if (deviceHome() && (i < cardFirst || i >= cardFirst + visibleCards())) continue;
+      const auto rect = deviceHome() ? deviceCard(i) : tileRect(i);
+      if (x < rect.x || x >= rect.x + rect.width || y < rect.y || y >= rect.y + rect.height) continue;
+      const unsigned row = deviceHome() ? unsigned(std::max(0, (y - rect.y - 50) / physicalTarget()))
+                                       : widgets->hitWidgetRow(i, widgetBox(i), x - rect.x, y - rect.y);
+      if (!refreshAction(i, row)) return false;
+      if (heldMs >= 1000) {
+        mappedInput.suppressCurrentTouchContact();
+        widgets->dispatchWidget(i, row, true);
+      }
+      return true;  // Keep a short refresh contact away from Home's editor hold.
     }
     return false;
   }
@@ -5217,6 +5251,7 @@ class ShellActivity final : public Activity {
         showRecovery(renderer, mappedInput, library, library.recoveryNotice());
         return;
       }
+      if (refreshHoldInput()) return;
       if (deviceHomeInput()) return;
 #if CROSSINK_APP_CAP_HOME_EDITOR
       const auto beforeEditorPanel = editor.panel();

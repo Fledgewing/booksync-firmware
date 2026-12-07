@@ -2545,3 +2545,8 @@ STR_REFRESH_OVERALL_FORMAT: "Overall: %u%%"
 STR_REFRESH_WAITING_PAGE: "Waiting for the first saved page…"
 STR_REFRESH_MEMORY_PAUSE: "Refresh paused to free memory. Nothing is lost."
 STR_REFRESH_MEMORY_HELP: "Start over resumes the saved refresh. If its checkpoint is damaged, it starts a fresh refresh. Your saved library stays available."
+
+STR_REFRESH_FULL: "Full refresh"
+STR_REFRESH_QUICK_FIRST: "Your library has not been synced yet. Run Full refresh to save it?"
+STR_REFRESH_QUICK_REPAIR: "Your saved library needs repair. Run Full refresh to rebuild it?"
+STR_REFRESH_QUICK_UNAVAILABLE: "Quick refresh is not available with this connection yet. Run Full refresh instead?"

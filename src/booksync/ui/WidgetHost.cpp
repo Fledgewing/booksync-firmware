@@ -908,7 +908,7 @@ bool WidgetHost::retryWidget(uint8_t widget) {
   if (widgetState.viewState != WidgetState::Error && widgetState.viewState != WidgetState::Oversize) return false;
   return library_.requestBatch(batch_);
 }
-CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
+CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex, bool fullRefresh) {
   if (widget < page_.count && (widgetBuilt(WidgetKind::YearAgo) && page_.widgets[widget].kind == WidgetKind::YearAgo))
     return CommandStatus::Unavailable;
   if (pending_ || widget >= page_.count) return CommandStatus::Unavailable;
@@ -977,7 +977,7 @@ CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
         sync->scope.owner != account.ticket.owner || sync->scope.epoch != account.ticket.epoch ||
         (viewValue.viewState != WidgetState::Known && viewValue.viewState != WidgetState::Empty))
       return CommandStatus::Unavailable;
-    return library_.submit(Intent::Sync);
+    return library_.submit(refreshIntent(fullRefresh));
   }
   if (const auto* light = lightCard(widget); BOOKSYNC_WIDGET_LIGHT && light) {
     if ((viewValue.viewState != WidgetState::Known && viewValue.viewState != WidgetState::Off) || itemIndex >= 2 ||
@@ -993,7 +993,7 @@ CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
       if (!account.available || !account.syncReady || account.ticket.owner != controls->syncScope.owner ||
           account.ticket.epoch != controls->syncScope.epoch)
         return CommandStatus::Unavailable;
-      return library_.submit(Intent::Sync);
+      return library_.submit(refreshIntent(fullRefresh));
     }
     static constexpr DeviceAction actions[] = {DeviceAction::Wifi, DeviceAction::Night, DeviceAction::Orientation};
     return library_.deviceCommand({controls->revision, actions[itemIndex], controls->targets[itemIndex]});

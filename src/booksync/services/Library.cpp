@@ -1226,6 +1226,12 @@ class OfflineLibrary final : public Library {
       currentStorage = readStorage();
       return CommandStatus::Accepted;
     }
+    if (intent == Intent::QuickSync) {
+      if (!accountPresentation.selectedService || !accountPresentation.syncReady || !syncPorts.quickRequest)
+        return CommandStatus::Unavailable;
+      return syncPorts.quickRequest(syncPorts.context, accountPresentation.ticket) ? CommandStatus::Accepted
+                                                                                 : CommandStatus::Unavailable;
+    }
     if (intent == Intent::Sync) {
       if (!accountPresentation.selectedService || !accountPresentation.syncReady || !syncPorts.request)
         return CommandStatus::Unavailable;

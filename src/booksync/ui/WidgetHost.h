@@ -59,7 +59,7 @@ class WidgetHost {
   uint8_t widgetRows(uint8_t widget, WidgetBox itemBox) const;
   uint8_t hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y) const;
   auto retryWidget(uint8_t widget) -> bool;
-  CommandStatus dispatchWidget(uint8_t widget, uint8_t itemIndex = 0);
+  CommandStatus dispatchWidget(uint8_t widget, uint8_t itemIndex = 0, bool fullRefresh = false);
   const ContinueValues& continueValues() const { return data_.resume; }
   const LibraryWidgetValues& libraryValues() const { return data_.librarySummary; }
   const ListsWidgetValues& listsValues(uint8_t widget) const {
