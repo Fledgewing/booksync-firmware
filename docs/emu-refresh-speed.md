@@ -597,3 +597,18 @@ The guarded loaded tour confirms the foreground buffer path can decode the
 intentional query replacement was logged as a storage error; the r6 findings
 retain its evidence and the separate cancellation classification fix. No
 emulator speedup ratio is inferred from the shorter, interrupted before tours.
+
+
+## Remaining disabled-card storage on C3
+
+The `f536dbea4` refreshes complete at 787.715/786.950 guest seconds, but its
+whole gate fails a later Home/progress fixture's largest block at 16,372 B.
+Home still retained 1,032 B of rich-card payloads excluded by the existing C3
+matrix, plus their account/publication state. Completing that same ownership
+rule reduces its host ABI from 8,256 to 7,168 B, without disabling a feature or
+changing book rows, catalog bytes or refresh thresholds. Target/emulator after
+measurements are pending. The retained numerical per-phase comparison is
+`phase-comparison-993-to-f536.json` in the X3 capture root named in the r6 findings.
+Its first/second metadata phases are 121.869/137.688 guest seconds, versus
+361.917/442.546 in the earlier completed phases. The older run is incomplete,
+so there is no full-refresh before/after speedup ratio.

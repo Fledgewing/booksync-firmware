@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Constrained Home screens release storage for widgets excluded by their existing profile, preserving contiguous heap after refresh without changing enabled widgets.
+
 - Switching Library pages or cancelling a pending query clears its old result without reporting a storage failure; genuine query failures remain errors.
 
 - Copied synthetic loaded tours restore capture permission only after origin and identity validation, and reject existing targets.

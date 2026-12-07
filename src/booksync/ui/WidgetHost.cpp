@@ -35,9 +35,13 @@ void WidgetHost::enter(uint8_t page) {
 #if BOOKSYNC_WIDGET_YEAR_AGO || BOOKSYNC_WIDGET_HIGHLIGHT
   personal_.clear();
 #endif
+#if BOOKSYNC_WIDGET_SYNC
   sync_ = {};
   syncPublished_ = false;
+#endif
+#if BOOKSYNC_WIDGET_QUICK_CONTROLS || BOOKSYNC_WIDGET_LIGHT
   deviceCards_ = {};
+#endif
   library_.requestHomePage(page);
 }
 bool WidgetHost::pollWidgets() {
@@ -45,7 +49,10 @@ bool WidgetHost::pollWidgets() {
   if (!pageLayout.revision || pageLayout.page != wanted_ || pageLayout.count > HomeWidgets || !pageLayout.cols ||
       !pageLayout.rows || pageLayout.cols > 12 || pageLayout.rows > 12 || pageLayout.title.back())
     return false;
+#if BOOKSYNC_WIDGET_STATS || BOOKSYNC_WIDGET_ACHIEVEMENTS || BOOKSYNC_WIDGET_YEAR_AGO
   const auto accountTicket = library_.accountView().ticket;
+#endif
+#if BOOKSYNC_WIDGET_STATS || BOOKSYNC_WIDGET_ACHIEVEMENTS
   if ((batch_.statsWidgets || batch_.achievements) &&
       (accountTicket.owner != statsAccount_.owner || accountTicket.epoch != statsAccount_.epoch)) {
     pending_ = true;
@@ -56,7 +63,8 @@ bool WidgetHost::pollWidgets() {
     achievements_.clear();
 #endif
   }
-#if BOOKSYNC_WIDGET_YEAR_AGO || BOOKSYNC_WIDGET_HIGHLIGHT
+#endif
+#if BOOKSYNC_WIDGET_YEAR_AGO
   if (personal_.yearAgo.status.owner && (personal_.yearAgo.status.owner != accountTicket.owner ||
                                          personal_.yearAgo.status.accountEpoch != accountTicket.epoch)) {
     personal_.yearAgo.clear();
@@ -65,10 +73,11 @@ bool WidgetHost::pollWidgets() {
   }
 #endif
   bool changed = false;
+#if BOOKSYNC_WIDGET_YEAR_AGO || BOOKSYNC_WIDGET_HIGHLIGHT
   const auto current = library_.accountView().ticket;
   if (current.owner != personalScope_.owner || current.epoch != personalScope_.epoch) {
     personalScope_ = current;
-#if BOOKSYNC_WIDGET_YEAR_AGO || BOOKSYNC_WIDGET_HIGHLIGHT
+#if BOOKSYNC_WIDGET_HIGHLIGHT
     if (personal_.highlight.status.owner && (personal_.highlight.status.owner != current.owner ||
                                              personal_.highlight.status.accountEpoch != current.epoch)) {
       personal_.highlight.clear();
@@ -77,6 +86,7 @@ bool WidgetHost::pollWidgets() {
 #endif
     changed = true;
   }
+#endif
   if (pending_ || pageLayout.revision != page_.revision || pageLayout.page != page_.page) {
     page_ = pageLayout;
     uint8_t retained = 0;
@@ -91,32 +101,50 @@ bool WidgetHost::pollWidgets() {
     for (uint8_t i = 0; i < page_.count; ++i)
       if (page_.widgets[i].source == WindowSource::NamedList) page_.widgets[i].style = 1;
 #endif
+#if BOOKSYNC_WIDGET_STATS || BOOKSYNC_WIDGET_ACHIEVEMENTS || BOOKSYNC_WIDGET_YEAR_AGO
     statsAccount_ = accountTicket;
+#endif
     batch_ = {};
 #if BOOKSYNC_WIDGET_YEAR_AGO || BOOKSYNC_WIDGET_HIGHLIGHT
     personal_.clear();
 #endif
+#if BOOKSYNC_WIDGET_NEXT_STOP
     route_.clear();
+#endif
 #if BOOKSYNC_WIDGET_STATS
     stats_.requested = 0;
 #endif
+#if BOOKSYNC_WIDGET_BATTERY
     battery_.clear();
+#endif
+#if BOOKSYNC_WIDGET_WORD
     word_.clear();
+#endif
+#if BOOKSYNC_WIDGET_BUDDY
     buddy_.clear();
+#endif
 #if BOOKSYNC_WIDGET_STATS
     for (auto& statsValue : stats_.cards) statsValue.clear();
 #endif
+#if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
     time_ = {};
+#endif
+#if BOOKSYNC_WIDGET_QUICK_CONTROLS || BOOKSYNC_WIDGET_LIGHT
     deviceCards_ = {};
+#endif
+#if BOOKSYNC_WIDGET_SYNC
     sync_ = {};
     syncPublished_ = false;
+#endif
 #if BOOKSYNC_WIDGET_YEAR_AGO || BOOKSYNC_WIDGET_HIGHLIGHT
     personal_.clear();
 #endif
 #if BOOKSYNC_WIDGET_ACHIEVEMENTS
     achievements_.clear();
 #endif
+#if BOOKSYNC_WIDGET_ACHIEVEMENTS
     achievementAccount_ = accountTicket;
+#endif
     for (uint8_t i = 0; i < page_.count; ++i) {
       const auto& p = page_.widgets[i];
       if ((widgetBuilt(WidgetKind::Achievements) && p.kind == WidgetKind::Achievements) && !page_.textOnly) {
@@ -232,10 +260,18 @@ bool WidgetHost::pollWidgets() {
   const auto publication = library_.subscribe().sequence;
   if (accepted_ && publication != data_.publication) {
     library_.readWindow(data_);
+#if BOOKSYNC_WIDGET_BATTERY
     if (batch_.battery) library_.readBatteryWidget(battery_);
+#endif
+#if BOOKSYNC_WIDGET_WORD
     if (batch_.word) library_.readWordWidget(word_);
+#endif
+#if BOOKSYNC_WIDGET_BUDDY
     if (batch_.buddy) library_.readBuddyWidget(buddy_);
+#endif
+#if BOOKSYNC_WIDGET_NEXT_STOP
     if (batch_.nextStop) library_.readNextStopWidget(route_);
+#endif
 #if BOOKSYNC_WIDGET_STATS
     if (batch_.statsWidgets) {
       library_.readStatsWidgets(stats_);
@@ -247,7 +283,9 @@ bool WidgetHost::pollWidgets() {
       }
     }
 #endif
+#if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
     if (batch_.timeWidgets) library_.readTimeWidgets(time_);
+#endif
 #if BOOKSYNC_WIDGET_ACHIEVEMENTS
     if (batch_.achievements) library_.readAchievements(achievements_);
 #endif
@@ -257,11 +295,15 @@ bool WidgetHost::pollWidgets() {
 #if BOOKSYNC_WIDGET_YEAR_AGO || BOOKSYNC_WIDGET_HIGHLIGHT
     if (batch_.personalWidgets) library_.readPersonalWidgets(personal_);
 #endif
+#if BOOKSYNC_WIDGET_SYNC
     if (batch_.syncWidget) {
       sync_ = library_.syncWidget();
       syncPublished_ = true;
     }
+#endif
+#if BOOKSYNC_WIDGET_QUICK_CONTROLS || BOOKSYNC_WIDGET_LIGHT
     if (batch_.deviceWidgets) library_.readDeviceWidgets(deviceCards_);
+#endif
     return true;
   }
   return changed;
@@ -557,11 +599,16 @@ WidgetView WidgetHost::view(uint8_t widget) const {
                                       : widgets::Browse::view(viewValue);
 }
 const BatteryWidgetValue* WidgetHost::batteryCard(uint8_t widget) const {
+#if BOOKSYNC_WIDGET_BATTERY
   return widget < page_.count && !page_.textOnly &&
                  (widgetBuilt(WidgetKind::Battery) && page_.widgets[widget].kind == WidgetKind::Battery) &&
                  batch_.battery
              ? &battery_
              : nullptr;
+#else
+  (void)widget;
+  return nullptr;
+#endif
 }
 const YearAgoWidget* WidgetHost::yearAgoCard(uint8_t widget) const {
 #if BOOKSYNC_WIDGET_YEAR_AGO
@@ -593,16 +640,26 @@ const AchievementWidget* WidgetHost::achievementCard(uint8_t widget) const {
 #endif
 }
 const WordWidget* WidgetHost::wordCard(uint8_t widget) const {
+#if BOOKSYNC_WIDGET_WORD
   return widget < page_.count && !page_.textOnly &&
                  (widgetBuilt(WidgetKind::Word) && page_.widgets[widget].kind == WidgetKind::Word) && batch_.word
              ? &word_
              : nullptr;
+#else
+  (void)widget;
+  return nullptr;
+#endif
 }
 const BuddyWidget* WidgetHost::buddyCard(uint8_t widget) const {
+#if BOOKSYNC_WIDGET_BUDDY
   return widget < page_.count && !page_.textOnly &&
                  (widgetBuilt(WidgetKind::Buddy) && page_.widgets[widget].kind == WidgetKind::Buddy) && batch_.buddy
              ? &buddy_
              : nullptr;
+#else
+  (void)widget;
+  return nullptr;
+#endif
 }
 const HighlightWidget* WidgetHost::highlightCard(uint8_t widget) const {
 #if BOOKSYNC_WIDGET_HIGHLIGHT
@@ -616,28 +673,48 @@ const HighlightWidget* WidgetHost::highlightCard(uint8_t widget) const {
 #endif
 }
 const SyncWidget* WidgetHost::syncCard(uint8_t widget) const {
+#if BOOKSYNC_WIDGET_SYNC
   if (widget >= page_.count || page_.textOnly || page_.widgets[widget].kind != WidgetKind::Sync || !syncPublished_)
     return nullptr;
   return &sync_;
+#else
+  (void)widget;
+  return nullptr;
+#endif
 }
 const QuickControlsWidget* WidgetHost::controlsCard(uint8_t widget) const {
+#if BOOKSYNC_WIDGET_QUICK_CONTROLS
   if (widget >= page_.count || page_.textOnly || page_.widgets[widget].kind != WidgetKind::QuickControls ||
       !(deviceCards_.requested & deviceWidgetBit(DeviceWidget::QuickControls)))
     return nullptr;
   return &deviceCards_.controls;
+#else
+  (void)widget;
+  return nullptr;
+#endif
 }
 const LightWidget* WidgetHost::lightCard(uint8_t widget) const {
+#if BOOKSYNC_WIDGET_LIGHT
   if (widget >= page_.count || page_.textOnly || page_.widgets[widget].kind != WidgetKind::Light ||
       !(deviceCards_.requested & deviceWidgetBit(DeviceWidget::Light)))
     return nullptr;
   return &deviceCards_.light;
+#else
+  (void)widget;
+  return nullptr;
+#endif
 }
 const NextStopWidget* WidgetHost::nextStopCard(uint8_t widget) const {
+#if BOOKSYNC_WIDGET_NEXT_STOP
   return widget < page_.count && !page_.textOnly &&
                  (widgetBuilt(WidgetKind::NextStop) && page_.widgets[widget].kind == WidgetKind::NextStop) &&
                  batch_.nextStop
              ? &route_
              : nullptr;
+#else
+  (void)widget;
+  return nullptr;
+#endif
 }
 const StatsCard* WidgetHost::statsCard(uint8_t widget) const {
 #if BOOKSYNC_WIDGET_STATS
@@ -662,22 +739,37 @@ const DustWidget* WidgetHost::dustCard(uint8_t widget) const {
 #endif
 }
 const ClockWidget* WidgetHost::clockCard(uint8_t widget) const {
+#if BOOKSYNC_WIDGET_CLOCK
   if (widget >= page_.count || page_.textOnly || page_.widgets[widget].kind != WidgetKind::Clock ||
       !(time_.requested & timeWidgetBit(TimeWidget::Clock)))
     return nullptr;
   return &time_.clock;
+#else
+  (void)widget;
+  return nullptr;
+#endif
 }
 const MoonWidget* WidgetHost::moonCard(uint8_t widget) const {
+#if BOOKSYNC_WIDGET_MOON
   if (widget >= page_.count || page_.textOnly || page_.widgets[widget].kind != WidgetKind::Moon ||
       !(time_.requested & timeWidgetBit(TimeWidget::Moon)))
     return nullptr;
   return &time_.moon;
+#else
+  (void)widget;
+  return nullptr;
+#endif
 }
 const GlyphWidget* WidgetHost::glyphCard(uint8_t widget) const {
+#if BOOKSYNC_WIDGET_GLYPH
   if (widget >= page_.count || page_.textOnly || page_.widgets[widget].kind != WidgetKind::Glyph ||
       !(time_.requested & timeWidgetBit(TimeWidget::Glyph)))
     return nullptr;
   return &time_.glyph;
+#else
+  (void)widget;
+  return nullptr;
+#endif
 }
 bool WidgetHost::widgetCell(uint8_t widget, WidgetBox itemBox, uint8_t itemIndex, WidgetCell& itemCell) const {
   if (widget >= page_.count ||
@@ -731,11 +823,13 @@ uint8_t WidgetHost::widgetRows(uint8_t widget, WidgetBox itemBox) const {
   if ((widgetBuilt(WidgetKind::Battery) && page_.widgets[widget].kind == WidgetKind::Battery)) return 0;
   if ((widgetBuilt(WidgetKind::YearAgo) && page_.widgets[widget].kind == WidgetKind::YearAgo)) return 0;
   if (widgetBuilt(WidgetKind::Achievements) && page_.widgets[widget].kind == WidgetKind::Achievements) return 0;
+#if BOOKSYNC_WIDGET_WORD
   if ((widgetBuilt(WidgetKind::Word) && page_.widgets[widget].kind == WidgetKind::Word))
     return wordCard(widget) && word_.canLookup && view(widget).viewState == WidgetState::Known &&
                    widgets::Word::wordBoxFits(itemBox)
                ? 1
                : 0;
+#endif
   if ((widgetBuilt(WidgetKind::Buddy) && page_.widgets[widget].kind == WidgetKind::Buddy)) return 0;
   if (widgetBuilt(WidgetKind::NextStop) && page_.widgets[widget].kind == WidgetKind::NextStop) return 0;
   const auto viewValue = view(widget);
@@ -857,6 +951,7 @@ uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y
     const auto c = drawing.retryTarget;
     return c.width && x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height ? 0 : 255;
   }
+#if BOOKSYNC_WIDGET_WORD
   if ((widgetBuilt(WidgetKind::Word) && page_.widgets[widget].kind == WidgetKind::Word)) {
     const auto state = view(widget).viewState;
     const bool lookup = state == WidgetState::Known && word_.canLookup;
@@ -867,6 +962,7 @@ uint8_t WidgetHost::hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y
                ? 0
                : 255;
   }
+#endif
   if ((widgetBuilt(WidgetKind::Buddy) && page_.widgets[widget].kind == WidgetKind::Buddy)) {
     const auto state = view(widget).viewState;
     if (state != WidgetState::Error && state != WidgetState::Oversize) return 255;
@@ -966,10 +1062,12 @@ CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex) {
     --itemIndex;
     if (page_.widgets[widget].style == 1 && itemIndex >= 3) return CommandStatus::Unavailable;
   }
+#if BOOKSYNC_WIDGET_WORD
   if ((widgetBuilt(WidgetKind::Word) && page_.widgets[widget].kind == WidgetKind::Word))
     return itemIndex == 0 && viewValue.viewState == WidgetState::Known && word_.canLookup
                ? library_.lookupWord(word_.revision)
                : CommandStatus::Unavailable;
+#endif
   if ((widgetBuilt(WidgetKind::Sync) && page_.widgets[widget].kind == WidgetKind::Sync)) {
     const auto* sync = syncCard(widget);
     const auto account = library_.accountView();

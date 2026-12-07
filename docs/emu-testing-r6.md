@@ -1663,3 +1663,43 @@ rows and remote Book detail fit without overlap, clipped layout, raw paths or
 debug placeholders. Offline metadata labels and missing-cover fallbacks are
 truthful saved-state UI. The former cancellation-error attempt remains failed.
 This supplemental tour alone does not qualify the required signed-state gate.
+
+
+## X3 Home restoration contiguous-heap finding
+
+The complete `f536dbea4` default command exits **1**. Its 10,020-book upgrade
+and independent full refresh pass in **787.715 / 786.950 guest seconds**, with
+**33,048/19,628 B** and **33,016/19,628 B** respectively. Its later progress-screen
+fixture fails the unchanged largest-block floor at **16,372 B**, 12 B short;
+minimum is **33,276 B**. This invalidates the whole invocation despite the
+completed refreshes. Evidence is `~/booksync-review/captures/emu012/20261207-055510-79511/x3/`;
+`gate-exit.json` records actual child exit 1. Screenshots are
+`screens-progress/tour-home.png` and `screens-progress/refresh-progress.png`.
+Both selected screenshots were visually inspected and fit without overlap or
+clipped layout. The earlier boot `home.png` is a blank pre-Home capture and is
+not the selected tour image.
+
+```text
+[13274] [ADMISSION] worker joined: internal free=96840 largest=34804 psram free=0 stack never-used=3684 bytes
+[21328] [MEM] heap free=42404 total=222664 min=33276 maxAlloc=16372
+```
+
+This is post-worker Home fragmentation, rather than a lack of aggregate free
+bytes. Home's widget controller still reserves payloads for its already-excluded
+Next stop (224 B), battery (128 B), word (416 B), buddy (24 B), time (104 B),
+device controls (88 B) and sync (48 B), totaling **1,032 B**, plus account tickets
+and publication control. Existing feature flags now own those payloads, their
+provider reads, reset code and public getter fallbacks. No widget flag or enabled
+feature changes. The C3 host ABI shrinks **8,256 → 7,168 B (1,088 B)**; target
+ELF and emulator after measurements remain pending.
+
+The C3 budget/provider regression verifies a normal publication without any
+excluded provider/account copies, null unsupported getters and a 7,200 B host
+budget. Five explicit C3 Word-override cases retain real lookup/hit/publication
+behavior; individual Year Ago and Highlight builds verify independent storage
+and account guards. The 26 full Word and 31 full widget-host cases also pass,
+for **63 passing targeted cases** and two override compilation checks. Firmware
+must be rebuilt and the progress fixture replayed, followed by fresh complete
+gates. Hardware: refresh an already signed-in X3, return to Home, open Settings
+and Sync now, then Back; the Home cards and progress screen must remain usable
+without losing contiguous heap. No cache reset is required.
