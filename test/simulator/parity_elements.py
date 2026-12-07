@@ -63,7 +63,10 @@ def native_shift(record, image):
     # Pinned device migration: header 58 -> 74 physical pixels. Interactive
     # touch footers retain 48px (Library) or grow 37 -> 44px (Series). The original
     # mockup measurements stay immutable in their 480x800 coordinate frame.
-    footer = 48 if record.get('row', '').startswith('download-') else 37
+    # Catalog dialogs retain their explicit catalogRect center.
+    if record.get('row', '').startswith('download-'):
+        return 0
+    footer = 37
     touch_delta = footer - max(footer, 44) if record.get('profile') == 'pro' else 0
     return (16 + image.height - 800 + touch_delta) / 2
 

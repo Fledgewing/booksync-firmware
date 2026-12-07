@@ -236,7 +236,7 @@ class CatalogActivity final : public Activity {
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     // 0.11 catalog/list body uses the native UI_10 face on every profile.
     // Keep cover lettering and compact metadata in their dedicated roles.
-    const bool nativeBody = face == UI_10_FONT_ID && size >= 16 && size < 29 &&
+    const bool nativeBody = !paintingDialog_ && face == UI_10_FONT_ID && size >= 16 && size < 29 &&
                             r.height >= renderer.getLineHeight(face);
     const int pixels = nativeBody ? 22 : catalogPixels(size);
     const auto sourceFace = BookSyncPresentation::sansFace(pixels, true, bold);
@@ -320,7 +320,7 @@ class CatalogActivity final : public Activity {
     const bool modal = catalog_->catalogDialog() != CatalogSurface::Dialog::None;
     if (modal) {
       renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 1, capsule ? r.height / 2 : 0, true);
-      if (catalogFocused(index) && !action)
+      if (catalogFocused(index) && !action && !mappedInput.hasTouch())
         renderer.drawRoundedRect(r.x - 4, r.y - 4, r.width + 8, r.height + 8, 2, capsule ? (r.height + 8) / 2 : 0, true);
     } else
       BookSyncPresentation::outline(renderer, presentation(), r, catalogFocused(index) && !action, capsule);
@@ -1067,10 +1067,10 @@ class CatalogActivity final : public Activity {
       for (uint8_t i = 0; i < catalog_->catalogChoices().count; ++i) {
         const int y = top + 148 + i * 64;
         const auto action = catalogRect(46, y, 388, 52);
-        renderer.drawRoundedRect(action.x, action.y, action.width, action.height, 1, catalogPixels(22), true);
-        if (catalogFocused(i))
+        renderer.drawRoundedRect(action.x, action.y, action.width, action.height, 1, action.height / 2, true);
+        if (catalogFocused(i) && !mappedInput.hasTouch())
           renderer.drawRoundedRect(action.x - 4, action.y - 4, action.width + 8, action.height + 8, 2,
-                                   catalogPixels(26), true);
+                                   (action.height + 8) / 2, true);
 #ifdef SIMULATOR
         recordCatalogControl(action, catalogFocused(i) && !mappedInput.hasTouch());
 #endif
