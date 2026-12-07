@@ -21,7 +21,7 @@ class LiveSync final {
  public:
   LiveSync(Account&, LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, SyncPublication&);
   ~LiveSync();
-  SyncWorkResult run();
+  __attribute__((noinline)) SyncWorkResult run();
   static bool reserveBoot();
   static void releaseBoot();
   PhaseOutcome finish(const SyncWriterToken&, const FinishRequest&);
@@ -64,8 +64,11 @@ class LiveSync final {
   bool deliverNative();
   bool nativeRecords_ = false, bindingsDirty_ = false;
   __attribute__((noinline)) bool catalog();
+  __attribute__((noinline)) SyncWorkResult prepareCatalog();
+  __attribute__((noinline)) SyncWorkResult preserveNative();
+  __attribute__((noinline)) bool syncCopies(bool resumeOnly);
   bool sweep();
-  bool backfill();
+  __attribute__((noinline)) bool backfill();
   __attribute__((noinline)) bool inspect();
   bool drain(bool inspection = false);
   bool pending_ = false, matchAbsent_ = false, network_ = false, tlsReserved_ = false, memoryFailed_ = false;
