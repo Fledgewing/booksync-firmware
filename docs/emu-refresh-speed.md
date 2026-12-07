@@ -1,5 +1,10 @@
 # 0.12 refresh performance
 
+The next candidate also removes redundant seeks between neighboring compact
+references. Its 201 selected host regressions pass; complete emulator gates
+remain required. The superseded query-ownership candidate passes the focused
+X3 screens/progress replay at 33,236/27,636 B but is not a qualified artifact.
+
 This work ports the applicable mechanisms from
 [Orbify PR 315](https://github.com/Fledgewing/Orbify/pull/315), head
 `9ca18ff53c93e039d1e336db54c8176517e4dacb`. Its legacy rank/facet engine and
@@ -727,3 +732,41 @@ fresh complete copied-state gates are still required.
 Hardware check after qualification: repeat Full refresh with an unchanged
 catalog, then open Library and Book detail. Expect the same data and final
 success, fewer SD reads, and no extra internal-heap buffer. No hardware was used.
+
+## Retained reference cursor proof
+
+The completed `f16116732` first real metadata phase records 31,231 reads,
+30,064 seeks and 94.143162 guest seconds inside HAL calls. Its 161.143746
+guest seconds are only slightly below the preceding 162.035119: HTTP elapsed
+rose from 52.943293 to 59.118398 seconds. The existing shared codec window
+reduces reads; a separate remaining cost is seeking to the position where the
+retained reference reader already sits.
+
+`Index.cpp` now retains a one-bit cursor proof alongside the existing validated
+reference cache. A next-ordinal read can consume that proof instead of seeking.
+Every physical positional probe, fallback probe, failed operation or reader
+retirement invalidates it. Only a successful exact lookup can re-establish it.
+Repeated cached aliases preserve their independent validity after positional
+probes, but cannot claim that the physical reader moved back. Every reference
+still passes the existing checksum and alias checks; missing/gapped/reversed
+lookups retain exact fallback. No buffer or heap allocation is added. Publication
+files, sector padding, payload/catalog/index sync order and the sole commit
+pointer are unchanged. Target object sizes and guest effect require the fresh
+build and gate; no full-run improvement is inferred from partial phases.
+
+Three regressions cover a 10,020-reference feed in both stored directions,
+interleaved positional/cache reads, misses, damaged candidates and reopened
+leases. After the first reference, the sequential path performs **zero seeks**
+versus **10,019** before, retaining **320,608 read bytes** in each direction.
+The prior implementation fails both seek-budget tests when linked against the
+new regressions; the new implementation passes all **77 index, 67 catalog-job,
+38 query and 19 acquisition cases** (201 total). All three admission, native
+phase and query stack contracts pass. Counterfactual receipts are under
+`/tmp/emu012-r6-cursor-counterfactual/`; current XML receipts use
+`/tmp/emu012-r6-reference-cursor-*.xml`.
+
+Hardware verification after emulator qualification: refresh the large saved
+catalog, then open Library, page forward/back, enter Book detail and return.
+Repeat after a network failure and a fresh refresh; titles and counts must stay
+correct, no stale generation may appear and the saved catalog must survive a
+restart. No cache reset is required because the format is unchanged.

@@ -275,6 +275,7 @@ bool Index::validatePending(bool (*check)(void*, const IndexReference&), void* c
 }
 bool Index::closeReads() {
   referenceCache_.fill(0);
+  referenceCursorAtHint_ = false;
   return !reading_ || reading_.close();
 }
 void Index::retainReads(bool enabled) {
@@ -288,7 +289,10 @@ FsFile& Index::referenceFile(FsFile& local) {
 }
 bool Index::finishReference(FsFile& file, bool valid) {
   const bool retained = retainReads_ && valid;
-  if (!retained) referenceCache_.fill(0);
+  if (!retained) {
+    referenceCache_.fill(0);
+    referenceCursorAtHint_ = false;
+  }
   const bool closed = retained || file.close();
   return valid && closed;
 }
@@ -299,6 +303,7 @@ bool Index::reference(BookKey key, IndexReference& r) {
     return decodeReference(referenceCache_.data(), r);
   FsFile local;
   auto& f = referenceFile(local);
+  referenceCursorAtHint_ = false;  // A positional probe leaves the alias cache valid, but moves its reader.
   const bool ok = f && f.seekSet(DataHeaderBytes + size_t(key.ordinal) * ReferenceBytes) &&
                   f.read(scratch_.data(), ReferenceBytes) == ReferenceBytes && decodeReference(scratch_.data(), r);
   return finishReference(f, ok);
@@ -314,7 +319,9 @@ bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) 
   FsFile local;
   auto& f = referenceFile(local);
   auto read = [&](uint32_t n) {
-    return f && f.seekSet(DataHeaderBytes + size_t(n) * ReferenceBytes) &&
+    const bool contiguous = retainReads_ && referenceCursorAtHint_ && n == referenceHint_;
+    referenceCursorAtHint_ = false;  // Any probe consumes the proof, including failed or fallback reads.
+    return f && (contiguous || f.seekSet(DataHeaderBytes + size_t(n) * ReferenceBytes)) &&
            f.read(scratch_.data(), ReferenceBytes) == ReferenceBytes && decodeReference(scratch_.data(), r);
   };
   uint32_t selected = referenceHint_;
@@ -381,7 +388,10 @@ bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) 
   }
   if (!finishReference(f, ok) || !found) return false;
   referenceHint_ = selected + 1;
-  if (retainReads_) referenceCache_ = scratch_;
+  if (retainReads_) {
+    referenceCache_ = scratch_;
+    referenceCursorAtHint_ = true;
+  }
   if (ordinal) *ordinal = selected;
   return true;
 }

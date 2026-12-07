@@ -83,6 +83,91 @@ TEST_F(IndexTest, SequentialCompactJoinsReadOneReferenceAndSparseQueriesKeepExac
     EXPECT_FALSE(compact.findReference(151, ref));
   }
 }
+TEST_F(IndexTest, RetainedForwardReferencesConsumeTheProvenCursorWithoutSeeking) {
+  constexpr unsigned count = 10020;
+  for (const bool descending : {false, true}) {
+    card = {};
+    Index compact{Paths, "/data-a", "/data-b", true};
+    compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+    ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+    const auto alias = [descending](unsigned n) { return descending ? 2000000u - n * 97u : 1001u + n * 97u; };
+    for (unsigned n = 0; n < count; ++n) ASSERT_TRUE(compact.appendReference({n, alias(n), 1, 2, 30}));
+    ASSERT_TRUE(compact.commit());
+    compact.retainReads(true);
+    IndexReference ref;
+    ASSERT_TRUE(compact.findReference(alias(0), ref));
+    card.events.clear();
+    const auto bytes = card.bytesRead;
+    for (unsigned n = 1; n < count; ++n) {
+      uint32_t ordinal = UINT32_MAX;
+      ASSERT_TRUE(compact.findReference(alias(n), ref, &ordinal));
+      EXPECT_EQ(ordinal, n);
+      EXPECT_EQ(ref.offset, n);
+      // Repeated cache hits must not invalidate or advance the physical cursor.
+      ASSERT_TRUE(compact.findReference(alias(n), ref));
+      ASSERT_TRUE(compact.reference({compact.provenance(), n}, ref));
+    }
+    EXPECT_EQ(card.bytesRead - bytes, (count - 1u) * 32u);
+    const auto seeks = std::count(card.events.begin(), card.events.end(), "seek");
+    RecordProperty(descending ? "descendingForwardSeeks" : "ascendingForwardSeeks", seeks);
+    EXPECT_EQ(seeks, 0);
+    compact.retainReads(false);
+  }
+}
+TEST_F(IndexTest, PositionalProbePreservesAliasCacheButRetiresTheCursorProof) {
+  Index compact{Paths, "/data-a", "/data-b", true};
+  compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+  ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+  for (unsigned n = 0; n < 8; ++n) ASSERT_TRUE(compact.appendReference({n * 100u, 1u + n * 97u, 1, 2, 30}));
+  ASSERT_TRUE(compact.commit());
+  compact.retainReads(true);
+  IndexReference ref;
+  ASSERT_TRUE(compact.findReference(98, ref));
+  ASSERT_TRUE(compact.reference({compact.provenance(), 6}, ref));
+  const auto bytes = card.bytesRead;
+  ASSERT_TRUE(compact.findReference(98, ref));
+  EXPECT_EQ(ref.offset, 100u);
+  EXPECT_EQ(card.bytesRead, bytes);  // Alias reuse remains valid after the positional probe.
+  card.events.clear();
+  uint32_t ordinal = UINT32_MAX;
+  ASSERT_TRUE(compact.findReference(195, ref, &ordinal));
+  EXPECT_EQ(ref.offset, 200u);
+  EXPECT_EQ(ordinal, 2u);
+  EXPECT_EQ(std::count(card.events.begin(), card.events.end(), "seek"), 1);
+  card.events.clear();
+  ASSERT_TRUE(compact.findReference(292, ref));
+  EXPECT_EQ(ref.offset, 300u);
+  EXPECT_EQ(std::count(card.events.begin(), card.events.end(), "seek"), 0);
+}
+TEST_F(IndexTest, MissingAndDamagedProbesCannotLeaveASequentialCursorProof) {
+  Index compact{Paths, "/data-a", "/data-b", true};
+  compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+  ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+  for (unsigned n = 0; n < 8; ++n) ASSERT_TRUE(compact.appendReference({n * 100u, 1u + n * 97u, 1, 2, 30}));
+  ASSERT_TRUE(compact.commit());
+  compact.retainReads(true);
+  IndexReference ref;
+  ASSERT_TRUE(compact.findReference(98, ref));
+  EXPECT_FALSE(compact.findReference(200, ref));
+  uint32_t ordinal = UINT32_MAX;
+  ASSERT_TRUE(compact.findReference(195, ref, &ordinal));
+  EXPECT_EQ(ordinal, 2u);
+  auto& damaged = card.files["/data-a"][Index::DataHeaderBytes + 3 * 32 + 31];
+  damaged ^= 1;
+  EXPECT_FALSE(compact.findReference(292, ref));
+  damaged ^= 1;
+  card.events.clear();
+  ASSERT_TRUE(compact.findReference(292, ref, &ordinal));
+  EXPECT_EQ(ordinal, 3u);
+  EXPECT_EQ(ref.offset, 300u);
+  EXPECT_GT(std::count(card.events.begin(), card.events.end(), "seek"), 0);
+  compact.retainReads(false);
+  compact.retainReads(true);
+  card.events.clear();
+  ASSERT_TRUE(compact.findReference(389, ref));
+  EXPECT_EQ(ref.offset, 400u);
+  EXPECT_GT(std::count(card.events.begin(), card.events.end(), "seek"), 0);
+}
 TEST_F(IndexTest, ShuffledNumericJoinsUseValidatedInterpolationAndOverflowSafeFallback) {
   for (const bool descending : {false, true}) {
     card = {};

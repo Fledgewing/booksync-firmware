@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Sequential catalog joins reuse the proven position of their retained reader, avoiding redundant SD seeks while preserving checked fallback after other probes.
+
 - Saved-library queries reuse their settled page instead of keeping a second maximum-sized page, leaving more internal memory for constrained readers after networking.
 
 - Large library refreshes avoid rereading stored data between decoding steps, without another heap buffer.

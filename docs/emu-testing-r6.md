@@ -3,8 +3,9 @@
 The `f16116732` X3 gate fails its progress-screen fixture at a 16,372-byte
 largest block, despite both complete 10,020-book refreshes passing at about
 720 guest seconds. Its supplemental Pro loaded tour passes; the real Pro gate
-is still running. The next query ownership fix is host-validated and awaits
-fresh builds and gates. No final download directories have been promoted.
+is still running. The query ownership fix passes its focused X3 replay; a
+further checked-cursor optimization is host-validated and awaits fresh builds
+and complete gates. No final download directories have been promoted.
 Historical results below qualify only their named exact binaries.
 
 ## `f16116732` X3 transient contiguous-heap failure
@@ -43,6 +44,14 @@ regressions enforce a sub-9-KiB engine budget, independent repeat copies with
 complete counts/metadata and cleared tails, plus pending/restarted/cancelled
 publications. No framebuffer, widget, result capacity or acceptance threshold
 is disabled or reduced.
+
+The `cd9718322` rebuild confirms **8,320 B** for `Queries`, versus 18,112 B
+before; the public result remains 9,904 B. The focused screens/progress replay
+passes at **33,236/27,636 B** over **202.797 host seconds**, including the
+previously failing transition. It is deliberately a partial invocation, not an
+`all` qualification. Its later full runs were superseded by the checked cursor
+optimization, with explicit interrupted receipts. No result from those
+unfinished commands qualifies the binary.
 
 ## Last completed candidate
 
