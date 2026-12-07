@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <GzipStream.h>
+
 #include "../../../../lib/hal/HalHttp.h"
 #include "LiveAdapter.h"
 #include "NativeTrust.h"
@@ -12,7 +14,8 @@ class DeviceHttp final : public HttpPort {
   // The borrower is destroyed before its retained trust snapshot.
   NativeTrust trust_;
   HalHttp http_;
-  bool started_ = false, binary_ = false, resourceFailure_ = false;
+  CopyWorkspace<GzipStream> gzip_;
+  bool started_ = false, binary_ = false, resourceFailure_ = false, gzipResponse_ = false;
 
  public:
   bool canceled() const override { return !networkAdmission().permitted(); }
@@ -81,6 +84,18 @@ class DeviceHttp final : public HttpPort {
       LOG_ERR("BSH", "Sync deferred: trust workspace below admission floor");
       return 0;
     }
+    const bool catalogGet = !binary && !health && !strcmp(method, "GET") && payload.empty() && !upload.read &&
+                            path.starts_with("/koreader/plugin/catalog/");
+    bool acceptGzip = false;
+#if FREEINK_FB_PSRAM
+    // A full dictionary/state exceeds C3 headroom. Pro's optional transport
+    // codec is strictly PSRAM-owned and reused across pages, never a second DOM.
+    if (catalogGet) {
+      if (!gzip_) gzip_.init();
+      acceptGzip = bool(gzip_);
+      if (!acceptGzip) LOG_ERR("BSH", "Gzip workspace unavailable; requesting identity");
+    }
+#endif
     // Six borrowed header pairs (~192 bytes on host) avoid a second heap-backed
     // header list; the HAL's SDK copies them only for this bounded request.
     HalHttpHeader headers[6]{
@@ -90,15 +105,16 @@ class DeviceHttp final : public HttpPort {
       headers[count++] = {"CF-Access-Client-Id", login.authorizationUser.data()};
       headers[count++] = {"CF-Access-Client-Secret", login.authorizationSecret.data()};
     }
+    if (catalogGet) headers[count++] = {"Accept-Encoding", acceptGzip ? "gzip" : "identity"};
     if (!payload.empty() || upload.read) headers[count++] = {"Content-Type", "application/json"};
     binary_ = binary || health;
     // A direct path can expire before DERP takes over. Body idle allows that
     // bounded fallback and TCP retransmission; TCP/header policy is unchanged.
-    const auto status =
-        http_.open(url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted,
-                   trust_.selectedRoots(), upload,
-                   {0, nullptr, nullptr, health,
-                    static_cast<uint16_t>(path == "/koreader/plugin/catalog/dashboard" ? 45000 : 15000), 45000});
+    const auto status = http_.open(
+        url, method, payload, headers, count, "/.booksync/http.body.tmp", maximum, permitted, trust_.selectedRoots(),
+        upload,
+        {0, nullptr, nullptr, health,
+         static_cast<uint16_t>(path == "/koreader/plugin/catalog/dashboard" ? 45000 : 15000), 45000, catalogGet});
     started_ = http_.requestStarted();
     // A handshake can succeed before the response fails under fragmentation.
     // Sample before teardown releases TLS buffers and hides that evidence.
@@ -108,16 +124,39 @@ class DeviceHttp final : public HttpPort {
       resourceFailure_ = resourceFailure_ || after.internalFree < Admission::minimumFree ||
                          after.internalLargest < Admission::minimumLargest;
     }
+    if (status == 200 && catalogGet) {
+      const auto encoding = http_.encoding();
+      if (encoding == HalHttpEncoding::Unsupported || (encoding == HalHttpEncoding::Gzip && !acceptGzip)) {
+        LOG_ERR("BSH", "Unsupported catalog content encoding");
+        http_.close();
+        return 0;
+      }
+      if (encoding == HalHttpEncoding::Gzip) {
+        gzipResponse_ = gzip_->begin(
+            [](void* raw, uint8_t* out, size_t capacity) {
+              return static_cast<DeviceHttp*>(raw)->http_.read(reinterpret_cast<char*>(out), capacity);
+            },
+            [](void*) { return permitted(); }, this, maximum);
+        if (!gzipResponse_) {
+          LOG_ERR("BSH", "Invalid compressed catalog header");
+          http_.close();
+          return 0;
+        }
+      }
+    }
     return status;
   }
 
  public:
   bool requestStarted() const override { return started_; }
   bool resourceFailure() const override { return resourceFailure_; }
-  int read(char* out, size_t size) override { return http_.read(out, size); }
-  int finish() override { return http_.finish(); }
+  int read(char* out, size_t size) override {
+    return gzipResponse_ ? gzip_->read(reinterpret_cast<uint8_t*>(out), size) : http_.read(out, size);
+  }
+  int finish() override { return !permitted() || (gzipResponse_ && !gzip_->complete()) ? 0 : http_.finish(); }
   void close() override {
     http_.close();
+    gzipResponse_ = false;
     if (binary_ && Storage.exists("/.booksync/http.body.tmp") && !Storage.remove("/.booksync/http.body.tmp"))
       LOG_ERR("BSD", "Disposable HTTP spool cleanup deferred");
     binary_ = false;
@@ -126,6 +165,7 @@ class DeviceHttp final : public HttpPort {
   void release() override {
     close();
     http_.reset();
+    gzip_.reset();
     trust_.reset();
   }
 };

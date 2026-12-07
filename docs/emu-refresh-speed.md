@@ -156,3 +156,25 @@ Native validation passed 64 index tests, 58 catalog/recovery tests (including
 188 power-cut boundaries under two persistence models), 19 acquisition tests,
 the refresh-metrics/FAT-count oracles, 35 adapter tests, the server boundary
 and 25 UI boundary tests. Full emulator regressions remain authoritative.
+
+## Validated compressed transport port
+
+The PR315 gzip mechanism is adapted as a pull cursor in `lib/miniz`, beneath
+the existing DeviceHttp/HttpPort boundary. Pro negotiates `Accept-Encoding:
+gzip` for the existing catalog GET routes only. The HTTP framing layer keeps
+its existing compressed spool; decoded JSON goes directly to the native row
+parser. No second JSON file, DOM, cache format or server API is introduced.
+The cursor checks optional header fields/header CRC, deflate completion,
+CRC32, ISIZE, maximum output, cancellation and exact single-member EOF.
+Unknown/stacked encodings fail. Identity responses remain supported.
+
+The host cursor occupies 43,280 B (the physical ELF size will be measured).
+Pro owns it strictly in PSRAM, once per worker session, and releases it at
+transport retirement. X3 requests identity explicitly: its measured 32,264 B
+largest block cannot admit this dictionary/state, and spending another 43 KiB
+would violate its internal floor. This adds optional compression where the
+workspace fits; it does not remove an existing X3 catalog feature or reduce
+any gate. Native tests cover 959 gzip cases across fragmented inputs/outputs,
+and the actual HAL/SDK transport tests cover content negotiation, footer
+failure, identity fallback, cancellation and unchanged spool ownership.
+Emulator timings for this port are pending.

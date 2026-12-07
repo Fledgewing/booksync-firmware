@@ -10,6 +10,8 @@
 #include <string>
 #include <string_view>
 
+#include "HalHttpEncoding.h"
+
 struct HalHttpHeader {
   std::string_view name, value;
 };
@@ -19,7 +21,8 @@ struct HalHttpOptions {
   bool (*progress)(void*, size_t bytes) = nullptr;
   bool captureEvidence = false;
   uint16_t timeoutMs = 15000;
-  uint16_t bodyIdleMs = 0;  // Zero inherits connection/header timeout.
+  uint16_t bodyIdleMs = 0;       // Zero inherits connection/header timeout.
+  bool captureEncoding = false;  // Retain only a fixed encoding enum.
 };
 struct HalHttpUpload {
   size_t size = 0;
@@ -80,6 +83,7 @@ class HalHttp final {
     http_->begin("");
     return complete ? status : 0;
   }
+  HalHttpEncoding encoding() const { return encoding_; }
   bool resourceFailure() const { return resourceFailure_; }
   bool requestStarted() const { return requestStarted_; }
   int responseStatus() const { return responseStatus_; }
@@ -103,6 +107,7 @@ class HalHttp final {
     read_ = size_ = 0;
     permitted_ = nullptr;
     responseStatus_ = 0;
+    encoding_ = HalHttpEncoding::Identity;
     htmlResponse_ = hostnameMismatch_ = false;
   }
   void reset() {
@@ -115,6 +120,7 @@ class HalHttp final {
   FsFile body_;
   Permitted permitted_ = nullptr;
   int status_ = 0, responseStatus_ = 0;
+  HalHttpEncoding encoding_ = HalHttpEncoding::Identity;
   bool htmlResponse_ = false, hostnameMismatch_ = false;
   bool complete_ = false, requestStarted_ = false, resourceFailure_ = false;
   size_t read_ = 0, size_ = 0;

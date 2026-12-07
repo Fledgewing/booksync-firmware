@@ -1,5 +1,9 @@
 ## [Unreleased] - 2026-11-27
 
+### Added
+
+- Catalog refresh can use validated compressed responses on PSRAM readers, reducing transfer bytes while retaining bounded memory and framing checks.
+
 ### Fixed
 
 - Catalog payload encoding coalesces small field writes into existing 512-byte scratch blocks without changing on-card bytes or publication barriers.

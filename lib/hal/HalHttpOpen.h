@@ -82,6 +82,7 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
       if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
     htmlResponse_ = type.find("text/html") != type.npos || type.find("application/xhtml+xml") != type.npos;
   }
+  if (options.captureEncoding) encoding_ = halHttpEncoding(http_->getHeader("content-encoding"));
   resourceFailure_ = http_->resourceFailure();
   const bool canceled = http_->aborted() || !permitted();
   complete_ = written && http_->responseComplete() && !http_->callbackAborted() && !http_->aborted();

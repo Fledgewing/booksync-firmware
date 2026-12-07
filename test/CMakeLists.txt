@@ -411,3 +411,5 @@ add_test(NAME SleepArtCaptions
 include(ProgressSupport.cmake)
 
 add_subdirectory(host/device_gestures)
+
+add_subdirectory(host/gzip)

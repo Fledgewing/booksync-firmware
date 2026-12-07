@@ -59,7 +59,10 @@ target_sources(BookSyncHttpTest PRIVATE UpdateNetworkTest.cpp
   ${REPO_ROOT}/src/booksync/system/Worker.cpp
   ${REPO_ROOT}/src/booksync/storage/FilePublish.cpp
   ${REPO_ROOT}/freeink-sdk/libs/network/JsonSax/src/StreamingJsonParser.cpp)
-target_compile_definitions(BookSyncHttpTest PRIVATE SIMULATOR)
+target_compile_definitions(BookSyncHttpTest PRIVATE SIMULATOR FREEINK_FB_PSRAM=1)
+target_include_directories(BookSyncHttpTest PRIVATE ${REPO_ROOT}/lib/miniz/src)
+target_sources(BookSyncHttpTest PRIVATE ${REPO_ROOT}/lib/miniz/src/GzipStream.cpp
+  ${REPO_ROOT}/lib/miniz/src/miniz_impl.c)
 target_include_directories(BookSyncHttpTest PRIVATE ${REPO_ROOT}/freeink-sdk/libs/network/JsonSax/include)
 
 target_sources(BookSyncHttpTest PRIVATE UpdateRuntimeTest.cpp

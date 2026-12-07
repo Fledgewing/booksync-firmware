@@ -532,3 +532,54 @@ TEST_F(HttpTest, CancellationDuringBodyIsNotAResourceFailureOrPartialPublication
   char byte = 0;
   EXPECT_LE(http.read(&byte, 1), 0);
 }
+
+namespace {
+std::string gzipFixture() {
+  static constexpr uint8_t bytes[] = {
+      31,  139, 8,   0,   0,   0,   0,   0,   2,   19, 171, 86,  202, 44,  73,  205, 45,  86, 178, 138, 142,
+      213, 81,  202, 72,  44,  246, 75,  173, 40,  81, 178, 74,  75,  204, 41,  78,  213, 81, 202, 3,   114,
+      156, 75,  139, 138, 243, 139, 148, 172, 242, 74, 115, 114, 116, 148, 138, 82,  139, 75, 18,  139, 74,
+      130, 82,  11,  75,  51,  139, 82,  83,  160, 42, 107, 1,   140, 214, 13,  255, 70,  0,  0,   0};
+  return {reinterpret_cast<const char*>(bytes), sizeof(bytes)};
+}
+}  // namespace
+TEST_F(HttpTest, CatalogGzipUsesExistingSpoolAndValidatesFooterBeforeCompletion) {
+  response(gzipFixture(), "Content-Encoding: GZiP\r\n");
+  ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/manifest", {}, 1024), 200);
+  EXPECT_NE(FakeNet::requests().back().find("Accept-Encoding: gzip"), std::string::npos);
+  char out[128]{};
+  ASSERT_EQ(http.read(out, sizeof(out)), 70);
+  EXPECT_STREQ(out, "{\"items\":[],\"hasNext\":false,\"nextCursor\":null,\"restartRequired\":false}");
+  EXPECT_EQ(http.finish(), 200);
+  EXPECT_EQ(card.files.count("/.booksync/http.body.tmp"), 1u);
+  auto corrupt = gzipFixture();
+  corrupt[corrupt.size() - 8] ^= 1;
+  response(corrupt, "Content-Encoding: gzip\r\n");
+  ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/manifest", {}, 1024), 200);
+  EXPECT_EQ(http.read(out, sizeof(out)), -1);
+  EXPECT_EQ(http.finish(), 0);
+  // Subsequent identity responses cannot inherit a prior decoder or failure.
+  response("next");
+  ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books", {}, 1024), 200);
+  EXPECT_EQ(http.read(out, sizeof(out)), 4);
+  EXPECT_EQ(http.finish(), 200);
+  networkAdmission().setReading(true);
+  EXPECT_EQ(http.finish(), 0);
+  networkAdmission().setReading(false);
+  http.release();
+  EXPECT_EQ(card.handles, 0);
+}
+TEST_F(HttpTest, CatalogRejectsStackedEncodingAndCancellationCannotCompleteAGzipCursor) {
+  response(gzipFixture(), "Content-Encoding: gzip, identity\r\n");
+  EXPECT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/manifest", {}, 1024), 0);
+  EXPECT_EQ(card.handles, 0);
+  response(gzipFixture(), "Content-Encoding: gzip\r\n");
+  ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/manifest", {}, 1024), 200);
+  networkAdmission().setReading(true);
+  char out[128];
+  EXPECT_EQ(http.read(out, sizeof(out)), -1);
+  EXPECT_EQ(http.finish(), 0);
+  networkAdmission().setReading(false);
+  EXPECT_EQ(http.read(out, sizeof(out)), -1);
+  http.release();
+}
