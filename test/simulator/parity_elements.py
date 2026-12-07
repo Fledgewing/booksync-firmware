@@ -59,7 +59,15 @@ def mean(image, box):
     return sum(value * count for value, count in enumerate(histogram)) / count
 
 
-def measure(record, image, boxes):
+def native_shift(record, image):
+    # Pinned device migration: header 58 -> 74 physical pixels. Touch also
+    # removes the old reserved footer; bezel layouts keep it. The original
+    # mockup measurements stay immutable in their 480x800 coordinate frame.
+    footer = 48 if record.get('row', '').startswith('download-') else 37
+    return (16 + image.height - 800 + (footer if record.get('profile') == 'pro' else 0)) / 2
+
+
+def measure(record, image, boxes, native_frame=False):
     expected = record['expected']
     if 'mockup_shadow' in expected:
         left, top, right, bottom = panel_bounds(image)
@@ -74,16 +82,21 @@ def measure(record, image, boxes):
         outside = mean(image, (left + radius, bottom + size, right - radius, bottom + 2 * size))
         target_top, target_bottom = expected['mockup_modal_edges']
         reflow = record.get('profile') == 'x3' and image.size != (480, 800)
-        if not reflow:
+        if native_frame:
+            target_center = (target_top[0] + target_bottom[0]) / 2 + native_shift(record, image)
+            assert abs((top + bottom - 1) / 2 - target_center) <= 4, ('native panel center', top, bottom, target_center)
+        elif not reflow:
             assert abs(top - target_top[0]) <= 4 and abs(bottom - 1 - target_bottom[0]) <= 4, ('panel offset', top, bottom, target_top, target_bottom)
         assert abs(lower - gray) <= 20 and (side is None or abs(side - gray) <= 20), ('shadow missing/wrong tone', lower, side, gray)
         assert outside > 215, ('shadow extends beyond five pixels', outside)
         return {'panel': [left, top, right, bottom], 'shadow_width': size,
                 'shadow_bottom_mean': lower, 'shadow_right_mean': side, 'outside_shadow_mean': outside,
                 'top_delta': top - target_top[0], 'bottom_delta': bottom - 1 - target_bottom[0],
-                'position_rule': 'accepted X3 viewport reflow' if reflow else 'four-pixel offset limit'}
+                'position_rule': 'native viewport reflow; four-pixel center limit' if native_frame else 'accepted X3 viewport reflow' if reflow else 'four-pixel offset limit'}
     if 'mockup_density' in expected:
-        bounds, mask = ink(image, (90, 35, 181, 73))
+        header = next((b for b in boxes if b.get('text') == 'Library' and b['y'] < 100), None) if native_frame else None
+        crop = (header['x'], header['y'], header['x'] + header['width'], header['y'] + header['height']) if header else (90, 35, 181, 73)
+        bounds, mask = ink(image, crop)
         pixels = sum(mask.histogram()[1:])
         density = pixels / ((bounds[2] - bounds[0]) * (bounds[3] - bounds[1]))
         ratio = density / expected['mockup_density']
@@ -93,7 +106,12 @@ def measure(record, image, boxes):
     runs = [b for b in boxes if word in b.get('text', b.get('label', ''))]
     # Back appears in header/footer/background too: the measured run nearest
     # the specimen is the action, without relying on the native scene code.
-    target = expected['mockup_ink_bbox']
+    target = list(expected['mockup_ink_bbox'])
+    if native_frame:
+        page = record.get('row') in ('series-ready', 'series-offline', 'series-incomplete', 'series-saved', 'series-unknown')
+        shift = 16 if page else native_shift(record, image)
+        target[1] += shift
+        target[3] += shift
     run = min(runs, key=lambda b: abs(b['y'] - target[1]))
     box = (run['x'], run['y'], run['x'] + run['width'], run['y'] + run['height'])
     bounds, _ = ink(image, box)
@@ -108,7 +126,7 @@ def measure(record, image, boxes):
     return {'word': word, 'ink': bounds, 'mockup_ink': target, 'vertical_delta': delta}
 
 
-def audit(reports, profile, only_suite=None):
+def audit(reports, profile, only_suite=None, native_frame=False):
     results = []
     failures = []
     for item in json.loads(SPEC.read_text())['records']:
@@ -123,7 +141,7 @@ def audit(reports, profile, only_suite=None):
         if isinstance(boxes, dict):
             boxes = boxes['texts']
         try:
-            values = measure(item, image, boxes)
+            values = measure(item, image, boxes, native_frame)
             results.append(dict(row=row, profile=profile, passed=True, **values))
         except AssertionError as error:
             failures.append(dict(row=row, profile=profile, error=str(error)))

@@ -477,6 +477,7 @@ class AdapterTests(unittest.TestCase):
                 patch.object(m, "clone", side_effect=clone) as copies,
                 patch.object(m, "arguments", return_value=args),
                 patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m.host_diag, "acquire_legacy_identity", return_value=__import__("contextlib").ExitStack()),
                 patch.object(m, "drive", side_effect=drive) as drives,
             ):
                 self.assertEqual(m.run_all(ns, output, root / "states"), 1)
@@ -532,6 +533,7 @@ class AdapterTests(unittest.TestCase):
                 patch.object(m, "clone"),
                 patch.object(m, "arguments", return_value=SimpleNamespace()),
                 patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m.host_diag, "acquire_legacy_identity", return_value=__import__("contextlib").ExitStack()),
                 patch.object(m, "drive", return_value=failed) as drive,
             ):
                 self.assertEqual(m.run_all(ns, output, root / "states"), 1)

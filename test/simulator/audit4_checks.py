@@ -18,21 +18,22 @@ def check_download(image, data):
     assert any(c['layer'] == 1 and c['focused'] for c in data['controls']), 'missing modal focus'
 
 
-def check_counter(image, boxes):
-    value = next(b for b in boxes if b['text'] == '1' and b['y'] == 160)
-    label = next(b for b in boxes if b['text'] == 'reading' and b['y'] == 181)
+def check_counter(image, boxes, native_frame=False):
+    offset = 16 if native_frame else 0
+    value = next(b for b in boxes if b['text'] == '1' and b['y'] == 160 + offset)
+    label = next(b for b in boxes if b['text'] == 'reading' and b['y'] == 181 + offset)
     assert value['x'] == 188 and label['x'] == 206, ('reading counter position', value, label)
     # The numeral's actual ink begins one pixel right of its text origin.
-    points = [(x, y) for y in range(160, 200) for x in range(180, 210)
+    points = [(x, y) for y in range(160 + offset, 200 + offset) for x in range(180, 210)
               if image.getpixel((x, y)) == 0]
     assert points and min(x for x, _ in points) == 189, 'reading counter ink position'
 
 
-def check(directory, profile, area):
+def check(directory, profile, area, native_frame=False):
     rows = DOWNLOADS if area == 'catalog-surface' and profile != 'x4-pro-simulator' else (
         SERIES if area == 'series-surfaces' and profile != 'simulator-X3' else ())
     for row in rows:
         image = Image.open(directory / (row + '.pgm')).convert('L')
         data = json.loads((directory / (row + '.geometry.json')).read_text())
-        (check_download if area == 'catalog-surface' else check_counter)(image, data)
+        check_download(image, data) if area == 'catalog-surface' else check_counter(image, data, native_frame)
     return len(rows)
