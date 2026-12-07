@@ -1392,7 +1392,7 @@ class ShellActivity final : public Activity {
       renderer.drawRoundedRect(rect.x + c.x, rect.y + c.y, c.width, c.height, 1, 23, true);
       if (!mappedInput.hasTouch()) paintActionFocus(rect, c, 23);
       const char* caption = button ? tr(STR_HOME_DUST_NEXT) : tr(STR_OPEN);
-      const int actionFont = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+      const int actionFont = BOOKSYNC_WIDGET_ACTION_FONT_ID;
       const auto actionWeight = BookSyncPresentation::weight(BookSyncPresentation::Type::WidgetAction);
       const int textWidth =
           std::min(renderer.getTextWidth(actionFont, caption, actionWeight), c.width - (button ? 28 : 12));
@@ -1958,7 +1958,7 @@ class ShellActivity final : public Activity {
         const bool date = mark.line == widgets::TimeLine::Date;
         const bool value = mark.line == widgets::TimeLine::Value;
         const bool phase = mark.line == widgets::TimeLine::TimePhase;
-        const int font = value           ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction)
+        const int font = value           ? BOOKSYNC_WIDGET_ACTION_FONT_ID
                          : phase         ? BOOKSYNC_CAPTION_FONT_ID
                          : title || date ? UI_10_FONT_ID
                                          : SMALL_FONT_ID;
@@ -2565,12 +2565,12 @@ class ShellActivity final : public Activity {
         rightAligned = true;
       }
       if (command.label == widgets::Label::ListBooksNumber) {
-        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+        font = BOOKSYNC_WIDGET_ACTION_FONT_ID;
         scale = 427;
         rightAligned = true;
       }
       if (command.label == widgets::Label::ListBooksCaption) {
-        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+        font = BOOKSYNC_WIDGET_ACTION_FONT_ID;
         scale = 213;  // 10px/600, including the small books caption.
         rightAligned = true;
       }
@@ -2596,7 +2596,7 @@ class ShellActivity final : public Activity {
         scale = 256;
       }
       if (command.label == widgets::Label::ListBooksCaption) {
-        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetCount);
+        font = BOOKSYNC_WIDGET_COUNT_FONT_ID;  // Compact captions retain their native 13px face.
         scale = 256;
       }
       if (command.label == widgets::Label::NamedList) scale = 144;
@@ -2640,7 +2640,7 @@ class ShellActivity final : public Activity {
       }
       if (command.label == widgets::Label::AuthorsLink || command.label == widgets::Label::SeriesLink ||
           command.label == widgets::Label::CollectionsLink) {
-        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+        font = BOOKSYNC_WIDGET_ACTION_FONT_ID;
         scale = 256;
       }
       if (numberValue || rightAligned) {
@@ -3254,7 +3254,7 @@ class ShellActivity final : public Activity {
       return;
     }
     datedText(rect, d.book, value->book.title.data(),
-              BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction), 277, true);
+              BOOKSYNC_WIDGET_ACTION_FONT_ID, 277, true);
     char caption[96];
     auto metric = [&](WidgetCell c, const char* number, const char* unit, int gap = 4) {
       int width = 0;

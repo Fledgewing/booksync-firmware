@@ -202,8 +202,9 @@ class SeriesActivity final : public Activity {
   int cardListTop() const { return cardTop() + seriesTextLine() + smallLine() + seriesScale(47); }
   int cardTitleStep() const {
 #ifdef SIMULATOR
-    // Regression probe recreates the former fixed-pitch overlap; never in hardware images.
-    if (std::getenv("BOOKSYNC_SERIES_GEOMETRY_NEGATIVE")) return seriesScale(18);
+    // Force adjacent rows to overlap regardless of the current native font size.
+    // This oracle probe is never built into hardware images.
+    if (std::getenv("BOOKSYNC_SERIES_GEOMETRY_NEGATIVE")) return 1;
 #endif
     return smallLine() + seriesScale(2);
   }
@@ -427,10 +428,13 @@ class SeriesActivity final : public Activity {
     const auto back = chrome().back();
     const int backX = s.x + seriesScale(16);
     renderer.drawIcon(icon_booksync_back_25.bits, backX, cy - 12, 25);
-    BookSyncPresentation::text(renderer, chrome(), Rect{s.x + seriesScale(44), back.y, seriesScale(44), back.height},
+    const int backWidth = renderer.getTextWidth(BookSyncPresentation::font(BookSyncPresentation::Type::Back),
+                                               tr(STR_BACK), EpdFontFamily::BOLD);
+    const int titleX = s.x + seriesScale(44) + backWidth + seriesScale(16);
+    BookSyncPresentation::text(renderer, chrome(), Rect{s.x + seriesScale(44), back.y, backWidth, back.height},
                                tr(STR_BACK), BookSyncPresentation::Type::Back);
     const auto titleInk = renderer.getTextVerticalBounds(titleFont(), tr(STR_SERIES_TITLE), EpdFontFamily::BOLD);
-    text(Rect{s.x + seriesScale(92), cy - (titleInk.top + titleInk.bottom) / 2, s.width - seriesScale(160),
+    text(Rect{titleX, cy - (titleInk.top + titleInk.bottom) / 2, target.x - titleX - seriesScale(12),
               std::max(titleLine_, titleInk.bottom)},
          tr(STR_SERIES_TITLE), true, titleFont());
     const bool focused =
