@@ -17,6 +17,7 @@
 
 #include "HalFileWriteAnchor.h"
 #include "HalSpiBus.h"
+#include "HalTransferMetrics.h"
 
 #define SDCard SDCardManager::getInstance()
 
@@ -244,8 +245,9 @@ UsbDriveState HalStorage::usbDriveState() const {
 
 // For the rest of the methods, we acquire the mutex to ensure thread safety
 
-#define HAL_STORAGE_WRAPPED_CALL(method, ...) \
-  HalStorage::StorageLock lock;               \
+#define HAL_STORAGE_WRAPPED_CALL(method, ...)                              \
+  hal_transfer_metrics::Call metric(hal_transfer_metrics::Kind::Metadata); \
+  HalStorage::StorageLock lock;                                            \
   return SDCard.method(__VA_ARGS__);
 
 bool HalStorage::shutdown() {
@@ -254,6 +256,7 @@ bool HalStorage::shutdown() {
 }
 
 bool HalStorage::syncFilesystem() {
+  hal_transfer_metrics::Call metric(hal_transfer_metrics::Kind::Sync);
   StorageLock lock;
   return SDCard.syncFilesystem();
 }
@@ -261,6 +264,7 @@ bool HalStorage::syncFilesystem() {
 uint64_t HalStorage::totalBytes() const { return SDCard.sdTotalBytes(); }
 
 uint64_t HalStorage::usedBytes() {
+  hal_transfer_metrics::Call metric(hal_transfer_metrics::Kind::Metadata);
   StorageLock lock;
   uint64_t used = 0;
   if (!SDCard.sdUsedBytes(used)) {
@@ -271,6 +275,7 @@ uint64_t HalStorage::usedBytes() {
 }
 
 bool HalStorage::usedBytes(uint64_t& out) {
+  hal_transfer_metrics::Call metric(hal_transfer_metrics::Kind::Metadata);
   StorageLock lock;
   if (!SDCard.sdUsedBytes(out)) {
     LOG_ERR("HLS", "Cannot read used card bytes");
@@ -377,6 +382,7 @@ HalFile& HalFile::operator=(HalFile&& other) {
 }
 
 HalFile HalStorage::open(const char* path, const oflag_t oflag) {
+  hal_transfer_metrics::Call metric(hal_transfer_metrics::Kind::Open);
   FsFile fsFile;
   bool anchorFirstWrite = false;
   {
@@ -520,16 +526,19 @@ bool HalStorage::removeDir(const char* path) {
 // Allow doing file operations while ensuring thread safety via HalStorage's mutex.
 // Please keep the list below in sync with the HalFile.h header
 
-#define HAL_FILE_WRAPPED_CALL(method, ...) \
-  HalStorage::StorageLock lock;            \
-  assert(impl != nullptr);                 \
+#define HAL_FILE_PROFILE_CALL(kind, method, ...)                       \
+  hal_transfer_metrics::Call metric(hal_transfer_metrics::Kind::kind); \
+  HalStorage::StorageLock lock;                                        \
+  assert(impl != nullptr);                                             \
   return impl->file.method(__VA_ARGS__);
+
+#define HAL_FILE_WRAPPED_CALL(method, ...) HAL_FILE_PROFILE_CALL(Metadata, method, __VA_ARGS__)
 
 #define HAL_FILE_FORWARD_CALL(method, ...) \
   assert(impl != nullptr);                 \
   return impl->file.method(__VA_ARGS__);
 
-void HalFile::flush() { HAL_FILE_WRAPPED_CALL(flush, ); }
+void HalFile::flush() { HAL_FILE_PROFILE_CALL(Sync, flush, ); }
 size_t HalFile::getName(char* name, size_t len) { HAL_FILE_WRAPPED_CALL(getName, name, len); }
 size_t HalFile::size() { HAL_FILE_FORWARD_CALL(size, ); }              // already thread-safe, no need to wrap
 size_t HalFile::fileSize() { HAL_FILE_FORWARD_CALL(fileSize, ); }      // already thread-safe, no need to wrap
@@ -550,10 +559,10 @@ uint32_t HalFile::modificationTime() {
   if (!impl->file.getModifyDateTime(&date, &time) || date == 0) return 0;
   return (static_cast<uint32_t>(date) << 16) | time;
 }
-bool HalFile::seek(size_t pos) { HAL_FILE_WRAPPED_CALL(seekSet, pos); }
-bool HalFile::seek64(uint64_t pos) { HAL_FILE_WRAPPED_CALL(seekSet, pos); }
-bool HalFile::seekCur(int64_t offset) { HAL_FILE_WRAPPED_CALL(seekCur, offset); }
-bool HalFile::seekSet(size_t offset) { HAL_FILE_WRAPPED_CALL(seekSet, offset); }
+bool HalFile::seek(size_t pos) { HAL_FILE_PROFILE_CALL(Seek, seekSet, pos); }
+bool HalFile::seek64(uint64_t pos) { HAL_FILE_PROFILE_CALL(Seek, seekSet, pos); }
+bool HalFile::seekCur(int64_t offset) { HAL_FILE_PROFILE_CALL(Seek, seekCur, offset); }
+bool HalFile::seekSet(size_t offset) { HAL_FILE_PROFILE_CALL(Seek, seekSet, offset); }
 int HalFile::available() const { HAL_FILE_WRAPPED_CALL(available, ); }
 size_t HalFile::position() const { HAL_FILE_WRAPPED_CALL(position, ); }
 HalFile::DirectoryPosition HalFile::directoryPosition() const {
@@ -572,9 +581,24 @@ bool HalFile::seekDirectoryPosition(const DirectoryPosition& position) {
   impl->file.fsetpos(&saved);
   return true;
 }
-int HalFile::read(void* buf, size_t count) { HAL_FILE_WRAPPED_CALL(read, buf, count); }
-int HalFile::read() { HAL_FILE_WRAPPED_CALL(read, ); }
+int HalFile::read(void* buf, size_t count) {
+  hal_transfer_metrics::Call metric(hal_transfer_metrics::Kind::Read);
+  HalStorage::StorageLock lock;
+  assert(impl != nullptr);
+  const auto result = impl->file.read(buf, count);
+  if (result > 0) metric.bytes(size_t(result));
+  return result;
+}
+int HalFile::read() {
+  hal_transfer_metrics::Call metric(hal_transfer_metrics::Kind::Read);
+  HalStorage::StorageLock lock;
+  assert(impl != nullptr);
+  const int result = impl->file.read();
+  if (result >= 0) metric.bytes(1);
+  return result;
+}
 size_t HalFile::write(const void* buf, size_t count) {
+  hal_transfer_metrics::Call metric(hal_transfer_metrics::Kind::Write);
   HalStorage::StorageLock lock;
   assert(impl != nullptr);
   const bool alreadyFailed = impl->writeCheckpointFailed;
@@ -584,10 +608,12 @@ size_t HalFile::write(const void* buf, size_t count) {
   if (!alreadyFailed && impl->writeCheckpointFailed) {
     LOG_ERR("SD", "Could not checkpoint initial file allocation");
   }
+  metric.bytes(written);
   return written;
 }
 size_t HalFile::write(const uint8_t b) { return write(static_cast<const void*>(&b), 1); }
 bool HalFile::sync() {
+  hal_transfer_metrics::Call metric(hal_transfer_metrics::Kind::Sync);
   HalStorage::StorageLock lock;
   assert(impl != nullptr);
   if (impl->writeCheckpointFailed) return false;
@@ -612,6 +638,7 @@ void HalFile::rewindDirectory() {
 }
 bool HalFile::close() {
   if (!impl) return true;
+  hal_transfer_metrics::Call metric(hal_transfer_metrics::Kind::Close);
   HalStorage::StorageLock lock;
   const bool writeOk = !impl->writeCheckpointFailed;
   const bool fileClosed = impl->file.close();
@@ -622,6 +649,7 @@ bool HalFile::close() {
   return ok;
 }
 HalFile HalFile::openNextFile() {
+  hal_transfer_metrics::Call metric(hal_transfer_metrics::Kind::Open);
   allocationFailed_ = false;
   iterationFailed_ = false;
   HalStorage::StorageLock lock;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "HalHttp.h"
+#include "HalTransferMetrics.h"
 
 HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method, std::string_view payload,
                                      const HalHttpHeader* headers, size_t count, const char* spool, size_t maximum,
@@ -53,7 +54,9 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
   }
   size_t bytes = 0;
   bool written = true;
+  hal_transfer_metrics::Call networkMetric(hal_transfer_metrics::Kind::Http);
   const auto receive = [&](const uint8_t* data, size_t size) {
+    networkMetric.bytes(size);
     if (!permitted() || size > maximum - bytes) return false;
     if (body_.write(data, size) != size) {
       written = false;
@@ -68,6 +71,7 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
                           ? http_->sendRequestStream(method, upload.size, upload.read, upload.context, receive, abort)
                           : http_->sendRequest(method, reinterpret_cast<const uint8_t*>(payload.data()), payload.size(),
                                                receive, abort);
+  networkMetric.finish();
   responseStatus_ = status;
   if (options.captureEvidence) {
     hostnameMismatch_ = http_->hostnameMismatch();

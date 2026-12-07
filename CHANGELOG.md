@@ -87,6 +87,9 @@
 
 ### Added
 
+- Optional numeric refresh ledgers separate network, storage and phase work without retaining account or book data.
+
+
 - Add a fail-closed BookSync 0.12 emulator gate with copied-state upgrade, refresh, screen and settings-stress evidence.
 
 - BookSync supports manual native server account sign-in, saved-session checking and refresh, expiry and retry through its Library adapter. Passwords are transient; sessions use the existing credential store. Back rejects late results. Phone approval awaits a supported issuer contract.

@@ -18,6 +18,23 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_refresh_ledger_is_numeric_only_and_idempotent(self):
+        groups = {
+            "R012": ["phase", "us", "cpuUs", "httpUs", "requests", "received"],
+            "RIO12": ["phase", "halUs", "reads", "readBytes", "writes", "writeBytes"],
+            "RFS12": ["phase", "opens", "metadata", "seeks", "closes", "syncs"],
+        }
+        for marker, fields in groups.items():
+            body = marker + " " + " ".join(field + "=1" for field in fields)
+            safe = "[123] [REFRESH] " + body
+            self.assertEqual(m.sanitize("[123] [BSS] " + body, parser), safe)
+            self.assertEqual(m.sanitize(safe, parser), safe)
+            self.assertNotIn("PRIVATE", m.sanitize(safe + " PRIVATE", parser))
+            self.assertNotIn(
+                "PRIVATE",
+                m.sanitize(safe.replace("phase=1", "phase=PRIVATE", 1), parser),
+            )
+
     def test_long_host_wait_keeps_sixty_second_guest_stall_deadline(self):
         import json
         from types import SimpleNamespace

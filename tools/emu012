@@ -58,6 +58,12 @@ LITERALS.update({"Entering deep sleep", "AfterUSBPower route: returning to sleep
 def sanitize(line, redactor):
     stamp = re.match(r"^\[(\d+)\]", line)
     prefix = "[" + stamp[1] + "] " if stamp else ""
+    ledger = re.search(
+        r"\[(?:BSS|REFRESH)\] ((?:R012 phase=\d+ us=\d+ cpuUs=\d+ httpUs=\d+ requests=\d+ received=\d+|RIO12 phase=\d+ halUs=\d+ reads=\d+ readBytes=\d+ writes=\d+ writeBytes=\d+|RFS12 phase=\d+ opens=\d+ metadata=\d+ seeks=\d+ closes=\d+ syncs=\d+))$",
+        line,
+    )
+    if ledger:
+        return prefix + "[REFRESH] " + ledger[1]
     rx_error = re.fullmatch(
         r"(?:\[\d+\] )?E tailnet: (invalid Wi-Fi software packet length|Wi-Fi software packet allocation refused|Wi-Fi software packet copy refused)\s*",
         line,

@@ -4824,7 +4824,8 @@
     },
     "lib/hal/HalHttpOpen.h": {
       "includes": [
-        "HalHttp.h"
+        "HalHttp.h",
+        "HalTransferMetrics.h"
       ],
       "rationale": "Generic bounded HTTP cursor implementation stays in the HAL. Physical SDK streaming has its own visible 2304-byte frame gate on the existing 6144-byte worker; native profiles share the exact inline body.",
       "role": "retained-hal"
@@ -4888,6 +4889,7 @@
         "HalFileWriteAnchor.h",
         "HalSpiBus.h",
         "HalStorage.h",
+        "HalTransferMetrics.h",
         "Logging.h",
         "SDCardManager.h",
         "UsbMassStorage.h",
@@ -11835,8 +11837,10 @@
         "NativeEvidence.h",
         "PhaseHttp.h",
         "ReadOnlyCache.h",
+        "RefreshLedger.h",
         "SyncScopes.h",
         "booksync/interface/WidgetBuild.h",
+        "booksync/services/SyncOwner.h",
         "booksync/storage/SourceFile.h",
         "booksync/storage/SyncCheck.h"
       ],
@@ -19336,6 +19340,7 @@
         "TailnetSessionWindow.h",
         "TailnetSysSwitches.h",
         "WiFi.h",
+        "algorithm",
         "atomic",
         "booksync/system/Upgrade.h",
         "esp_heap_caps.h",
@@ -19372,6 +19377,7 @@
         "esp_attr.h",
         "esp_log.h",
         "freertos/FreeRTOS.h",
+        "freertos/task.h",
         "stdarg.h",
         "stdio.h",
         "string.h"
@@ -19689,6 +19695,66 @@
       ],
       "role": "interface",
       "rationale": "Bounded Settings label tokens isolate the UI destination model from generated translation identifiers; the composition root resolves the existing strings."
+    },
+    "lib/hal/HalTransferMetrics.h": {
+      "includes": [
+        "atomic",
+        "chrono",
+        "cstddef",
+        "cstdint",
+        "esp_timer.h",
+        "freertos/FreeRTOS.h",
+        "freertos/task.h"
+      ],
+      "rationale": "Opt-in numeric aggregate transfer counters and timing; no application policy, paths, credentials or retained records.",
+      "role": "hal-wrapper"
+    },
+    "scripts/booksync_refresh_profile.py": {
+      "includes": [],
+      "rationale": "Opt-in numeric-only phase metrics are defined before application and HAL compilation; no server settings or firmware policy overrides.",
+      "role": "build-tool"
+    },
+    "src/booksync/interface/SignInReason.h": {
+      "includes": [
+        "cstdint",
+        "string_view"
+      ],
+      "rationale": "Neutral sign-in reason enum shared by account service and translated form; contains no transport or account identifiers.",
+      "role": "interface"
+    },
+    "src/booksync/server/bookorbit/RefreshLedger.h": {
+      "includes": [
+        "../../../../lib/hal/HalTransferMetrics.h",
+        "Logging.h",
+        "cinttypes"
+      ],
+      "rationale": "Opt-in fixed-size current-phase ledger over generic HAL metrics; logs numeric work only and does not alter transport or publication policy.",
+      "role": "server"
+    },
+    "tailnet/path_sources.py": {
+      "includes": [],
+      "rationale": "Build-time adaptation preserves authenticated endpoint validation and relay fallback in the pinned MicroLink source; vendor gitlink remains unchanged.",
+      "role": "transport"
+    },
+    "tailnet/public_events.py": {
+      "includes": [],
+      "rationale": "Build-time numeric event projection suppresses private vendor log arguments while retaining bounded diagnostic reason codes.",
+      "role": "transport"
+    },
+    "tailnet/recovery_sources.py": {
+      "includes": [],
+      "rationale": "Build-time handshake recovery and bounded receive-fault counters for the pinned transport; no server/API or UI policy.",
+      "role": "transport"
+    },
+    "tailnet/shim/TailnetWifiRx.c": {
+      "includes": [
+        "esp_netif.h",
+        "esp_netif_net_stack.h",
+        "lwip/pbuf.h",
+        "stdint.h"
+      ],
+      "rationale": "Preserves lwIP ownership and caller cleanup on failure while copying CPU packet data out of the bounded Wi-Fi driver RX pool.",
+      "role": "transport"
     }
   },
   "generators": {
@@ -19698,7 +19764,7 @@
     "web": "scripts/build_web.py"
   },
   "pinned": {
-    "freeink-sdk": "1bcdf48d765ddfaabd4c512da7dc00defe27e645",
+    "freeink-sdk": "b54c3c2a4e8b6e126a32b7574961ee1fcd3103a8",
     "freeink-sdk-inputs": [
       ".gitattributes",
       ".github/FUNDING.yml",
@@ -20694,6 +20760,7 @@
       "libs/network/SecureNet/test/host/stubs/Client.h",
       "libs/network/SecureNet/test/host/stubs/WiFiClient.h",
       "libs/network/SecureNet/test/host/stubs/base64.h",
+      "libs/network/SecureNet/test/host/test_body_stack.py",
       "libs/network/SecureNet/test/host/test_bulk_request.cpp",
       "libs/network/SecureNet/test/host/test_hostname_evidence.py",
       "libs/network/SecureNet/test/host/test_http_headers.cpp",

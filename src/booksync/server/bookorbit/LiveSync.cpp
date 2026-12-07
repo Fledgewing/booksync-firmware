@@ -115,6 +115,7 @@ LiveSync::~LiveSync() {
     // Arena outlives SDK control objects and every connection-owned allocation.
     releaseSyncTls();
   }
+  ledger_.finish();
 }
 bool LiveSync::Paths::set(const char* prefix, std::string_view key, const char* suffix) {
   const auto n = std::snprintf(text[0].data(), text[0].size(), "%s%.*s%s", prefix, int(key.size()), key.data(), suffix);
@@ -198,6 +199,7 @@ bool LiveSync::catalog() {
   frame->writing = &frame->inventory;
   frame->request = &request_;
   frame->metadata = false;
+  ledger_.phase(frame->pass == 0 ? 1 : frame->pass == 1 ? 5 : 8);
   if (!frame->inventory.beginResume(frame->checkpoint, frame->row) || !frame->update(frame->checkpoint) ||
       !adapter_.resumeCatalog(request_.device, CatalogFeed::Inventory, frame->checkpoint, CatalogFrame::save, frame))
     return false;
@@ -221,6 +223,7 @@ bool LiveSync::catalog() {
   if (!inventoryComplete || !workerPermitted(this)) return false;
   frame->writing = &frame->store;
   frame->metadata = true;
+  ledger_.phase(frame->pass == 0 ? 2 : frame->pass == 1 ? 6 : 9);
   if (!frame->store.beginResume(frame->checkpoint, frame->row) || !frame->update(frame->checkpoint) ||
       !adapter_.resumeCatalog(request_.device, CatalogFeed::Metadata, frame->checkpoint, CatalogFrame::save, frame))
     return false;
@@ -485,6 +488,7 @@ bool LiveSync::inspectSource(const char* path, uint16_t format, const storage::S
   return prepared && prepared->save({inspection->payload.data(), size});
 }
 SyncWorkResult LiveSync::run() {
+  ledger_.begin();
   // A plaintext server cannot use this arena (redirects are not followed).
   // Return any early-boot TLS reserve before allocating the catalog owner.
   const bool needsTls = login_.usesTls();
@@ -548,10 +552,15 @@ SyncWorkResult LiveSync::run() {
                                                                                   : SyncWorkResult::Unavailable;
   if (request_.progress)
     request_.progress->sample(RefreshStep::Reading, 0, 0, 70, request_.millis ? request_.millis() : 0);
+  ledger_.phase(3);
   const bool firstSweep = sweep();
   if (!workerPermitted(this)) return SyncWorkResult::Unavailable;
-  if (!drain() || !deliverNative() || !inspect() || !catalog() ||
-      (adapter_.copies_ && !adapter_.copies_->run(adapter_, http_, login_, request_, scope_.scopeTokens(), false)) ||
+  ledger_.phase(4);
+  if (!drain() || !deliverNative() || !inspect() || !catalog())
+    return storage::RefreshControl::flags() & storage::RefreshControl::Quarantine ? SyncWorkResult::Quarantined
+                                                                                  : SyncWorkResult::Unavailable;
+  ledger_.phase(7);
+  if ((adapter_.copies_ && !adapter_.copies_->run(adapter_, http_, login_, request_, scope_.scopeTokens(), false)) ||
       !catalog())
     return storage::RefreshControl::flags() & storage::RefreshControl::Quarantine ? SyncWorkResult::Quarantined
                                                                                   : SyncWorkResult::Unavailable;
@@ -559,8 +568,10 @@ SyncWorkResult LiveSync::run() {
     const auto old = request_.progress->read();
     request_.progress->sample(RefreshStep::Finishing, old.done, old.total, 99, request_.millis ? request_.millis() : 0);
   }
+  ledger_.phase(10);
   if (!sweep()) return SyncWorkResult::Unavailable;
   if (!firstSweep || pending_ || journal_->pending()) return SyncWorkResult::Unavailable;
+  ledger_.phase(11);
 #if BOOKSYNC_WIDGET_SYNC
   const auto now = request_.wallClock ? request_.wallClock() : 0;
   if (now && check_ && check_->save(now)) publication_.lastCheckUtc = now;

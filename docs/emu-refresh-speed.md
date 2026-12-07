@@ -1,0 +1,98 @@
+# 0.12 refresh performance
+
+This work ports the applicable mechanisms from
+[Orbify PR 315](https://github.com/Fledgewing/Orbify/pull/315), head
+`9ca18ff53c93e039d1e336db54c8176517e4dacb`. Its legacy rank/facet engine and
+publication format are not the 0.12 architecture.
+
+Acceptance is a completed real 10,020-book Pro refresh within 900 guest seconds,
+with 1,800 seconds the absolute ceiling. X3 must complete the 10,020-book
+synthetic workload within 1,800 guest seconds. Both profiles retain internal
+minimum/largest-block floors of 32,768/16,384 B, progress within 60 guest
+seconds, successful main-loop settlement and no unexpected restart. Final
+artifacts require the complete copied-state `tools/emu012 all` gate, including
+upgrade and settings stress. No final artifact is currently qualified.
+
+The original signed-in X3 transfer is not usable. X3 uses an owned e2e account
+and a copied 1025 baseline; the Pro gate uses the retained real sign-in. All
+server access stays behind the existing adapter/plugin API. No server code or
+API semantics are changed. Classic remains blocked by the absent S3 machine.
+
+## Measurement
+
+Build sequentially with `BOOKSYNC_REFRESH_PROFILE=1 pio run -e default` and
+`BOOKSYNC_REFRESH_PROFILE=1 pio run -e x4-pro`. The optional pre-build hook
+defines the flag for application and HAL compilation. Without the flag, the
+ledger and call scopes have no retained counter storage or timing work.
+
+`R012`, `RIO12` and `RFS12` are numeric-only records split below the logger's
+256-byte entry limit. Each phase uses one current-phase snapshot, rather than
+a per-library or per-phase RAM table. The host checks bound the ledger at
+144 B; generic aggregate counters occupy 104 B. The profiler retains no paths,
+headers, reply text, account fields or book records. Concurrent counter tests
+check actual transferred bytes, failed opens, short reads, idempotent timing
+completion, disabled footprint and the opt-in build hook. The adapter tests
+reject nonnumeric extensions and check idempotent sanitization.
+
+| Phase | Work |
+| ---: | --- |
+| 0 | Selection, recovery, native backfill and network admission |
+| 1 / 2 | First inventory / metadata acquisition and publication |
+| 3 | First read-only native sweep |
+| 4 | Durable native delivery and inspection |
+| 5 / 6 | Second inventory / metadata acquisition |
+| 7 | Local-copy reconciliation |
+| 8 / 9 | Final inventory / metadata acquisition |
+| 10 | Final read-only native sweep |
+| 11 | Final check/publication and explicit transport cleanup |
+
+Guest phase times and worker CPU time are separate. HTTP elapsed includes
+transport handling, callback storage and scheduling; it is not packet-only
+latency. Body bytes exclude headers and TLS wire overhead. HAL calls/bytes are
+API operations, not physical SD sectors. Metadata includes the guarded HAL
+metadata operations and space queries; seeks, opens, closes and explicit syncs
+are separate. Inclusive HAL time can overlap HTTP and CPU and must not be
+added to them. Startup/navigation, measurement overhead and remaining main-loop
+settlement stay in the full scenario guest total, outside phase samples.
+
+## Retained before evidence
+
+Firmware `84936a4a91e093933b1878b5289cc5a77cf81053` is the pre-speed candidate.
+Its completed Pro synthetic diagnostic took 2,397.039 guest seconds, with
+72,536/31,732 B heap minima, 459 guest HTTP 200 responses and no restart.
+It passed the original functional checks but misses the new timing target.
+Its fixture has 10,020 books; do not treat it as byte-identical to PR 315's
+shape-matched fixture or derive a speedup ratio across different fixtures.
+
+The old X3 diagnostic took 2,138.870 guest seconds and failed at
+11,708/6,644 B with a blank terminal display. The worker's Complete state
+was insufficient: the main loop could not restore the framebuffer. It fails
+both the new time target and the unchanged memory/display gates.
+
+The real Pro candidate twice completed the first inventory/metadata feeds,
+then failed a CLI wait at the reading-state transition. The exit observer
+proved QEMU remained alive and exited normally only after requested teardown.
+It did not establish a firmware crash. A fresh pre-speed diagnostic now records
+fixed control-failure categories and monitor state at that boundary. Incomplete
+real runs are not full-refresh speedup denominators. Detailed retained evidence
+and hashes are in [emu-testing-r6.md](emu-testing-r6.md).
+
+## Storage invariants
+
+`ProjectionStore::commit()` must continue to seal and sync the payload,
+sync and close the reference/catalog stream, then publish through the sole
+`index_.commit()` pointer. Existing sector padding prevents a later append
+rewriting a sector named by a committed reference. The shared payload must
+never receive the legacy engine's exclusive-create/truncate optimization.
+Byte checks, hashes, compare/measure behavior and logical offsets remain exact.
+
+The native adapter requests 200 inventory rows and 100 metadata rows: 51 and
+101 pages for 10,020 books before auxiliary work. Measurements will distinguish
+repeated acquisition, compact payload encoding, reference/numeric joins,
+read-only sweeps and local-copy reconciliation. Any retained read window must
+have bounded ownership, generation invalidation, exact identity checks and a
+sparse/denied-admission fallback. Cancellation and publication cuts must leave
+the previously committed projection readable.
+
+Before/after phase ledgers and final artifact verdicts will be recorded here
+only after the corresponding runs finish; no partial run is called a PASS.
