@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Local-file refresh inspection has a budgeted 8 KiB internal worker stack, preventing a pre-request stack overflow; inspection proof storage is retained only for the local scan.
+
 - Catalog payload encoding coalesces small field writes into existing 512-byte scratch blocks without changing on-card bytes or publication barriers.
 
 - Ordered inventory joins check the next exact compact reference before binary search, reducing small SD reads while preserving sparse and reordered lookup.

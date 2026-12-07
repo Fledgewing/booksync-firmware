@@ -178,3 +178,26 @@ any gate. Native tests cover 959 gzip cases across fragmented inputs/outputs,
 and the actual HAL/SDK transport tests cover content negotiation, footer
 failure, identity fallback, cancellation and unchanged spool ownership.
 Emulator timings for this port are pending.
+
+## Post-metadata stack fault
+
+A separate empty owned e2e server plus one generated local EPUB reproduces the
+Pro hang without Tailscale or the real account. Two fresh copies stopped in
+`_xt_panic` on CPU 1 while CPU 0 idled. Saved EPC1 points to
+`_WindowOverflow8`, exception cause 1. A read-only Unix-socket GDB inspection
+of this synthetic guest found the `booksync-worker` stack pointer **36 B below**
+its 6,144 B allocation, with only 56 B of untouched prefix. Only code-symbol
+names and byte counts were retained; no data registers or stack bytes were
+saved. The symbols identify the nested local inspection → journal drain →
+lifecycle match → phase HTTP → request construction path.
+
+The worker now reserves 8,192 internal bytes, adding 2,048 B for this nested
+path. The 1,064 B proof moves from the whole-sync owner into the already
+fallible local scan owner, recovering that storage during catalog work. The
+stack stays internal on Pro too. Host tests verify allocation failure, task
+creation failure and suspended-before-free cleanup for the new budget; only
+the emulator exercises the ESP32 register-window/SDK stack depth. Small-fixture
+and required signed-in regression results are pending. Hardware verification
+is a Full refresh with at least one local EPUB, successful native inspection
+and main-loop completion, positive worker stack watermark and the unchanged
+internal heap floors. No cache reset should be necessary.

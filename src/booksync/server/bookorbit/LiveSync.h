@@ -53,7 +53,6 @@ class LiveSync final {
   ReadOnlyCache memo_;
   RefreshLedger ledger_;  // Opt-in current-phase counters; no retained path/row data.
   std::array<char, 65> scopeKey_{}, sourceKey_{};
-  std::array<char, 1064> proof_{};
   // Run-owned non-DMA data: S3 uses PSRAM, C3 uses fallible internal RAM.
   CopyWorkspace<std::array<char, SyncOwner::ScratchBytes>> journalScratch_, statusScratch_;
   CopyWorkspace<std::array<char, storage::LifecycleJournal::MaxCheckpoint>> output_;

@@ -362,6 +362,9 @@ bool LiveSync::inspect() {
     storage::SourceFile probe;
     storage::Revision revision, route;
     storage::SourceIdentity identity;
+    // Inspection-only proof belongs to this existing fallible scan owner, not
+    // the catalog lifetime or the small worker task stack.
+    std::array<char, 1064> proof{};
     explicit Scan(LiveSync* owner) : probe(workerPermitted, owner) {}
   };
   auto scan = makeUniqueNoThrow<Scan>(this);
@@ -400,7 +403,7 @@ bool LiveSync::inspect() {
     const auto hash = KOReaderDocumentId::calculate(path);
     std::string_view encoded;
     if (!workerPermitted(this) ||
-        !NativeEvidence::proof(hash, scan->row.title.data(), {}, proof_.data(), proof_.size(), encoded))
+        !NativeEvidence::proof(hash, scan->row.title.data(), {}, scan->proof.data(), scan->proof.size(), encoded))
       break;
     if (!inspectSource(path, format, scan->identity, encoded)) break;
   }

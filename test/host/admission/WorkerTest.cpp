@@ -22,7 +22,7 @@ void work(void*) {}
 }  // namespace
 TaskHandle_t xTaskCreateStatic(void (*function)(void*), const char*, uint32_t bytes, void*, int, StackType_t* stack,
                                StaticTask_t* tcb) {
-  EXPECT_EQ(bytes, 6144u);
+  EXPECT_EQ(bytes, 8192u);
   EXPECT_NE(stack, nullptr);
   EXPECT_NE(tcb, nullptr);
   ++taskCreates;
