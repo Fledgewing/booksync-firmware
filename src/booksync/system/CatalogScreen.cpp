@@ -1011,8 +1011,7 @@ class CatalogActivity final : public Activity {
     if (dialog == Dialog::Choices) return 229 + catalog_->catalogChoices().count * 64;
     if (dialog == Dialog::Offline) return 231;
     const auto state = catalog_->catalogTransferValue().state;
-    if (mappedInput.hasTouch() && dialog == Dialog::TransferInfo &&
-        (state == DownloadState::Failed || state == DownloadState::Canceled))
+    if (dialog == Dialog::TransferInfo && (state == DownloadState::Failed || state == DownloadState::Canceled))
       return 248;
     return 225;
   }
