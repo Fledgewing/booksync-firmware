@@ -199,6 +199,7 @@ class LiveAdapter final : public ServerAdapter {
   Capabilities capabilities() const override {
     Capabilities value{true, true, bool(copyFactory_ && runner_)};
     value.bookStatus = statusFactory_ && runner_;
+    value.quickRefresh = true;
     return value;
   }
   Snapshot cachedSnapshot() const override { return {}; }

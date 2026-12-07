@@ -19,9 +19,12 @@ assert 'focus_ == 14) return library_.submit(refreshIntent(fullRefresh))' in cat
 assert 'catalog_->activateCatalog(true)' in screen and 'catalog_->activateCatalog(heldMs >= 1000)' in screen
 assert 'refreshHoldInput()' in home and 'suppressNextConfirmRelease()' in home
 assert home.index('if (refreshHoldInput()) return;') < home.index('if (deviceHomeInput()) return;')
-quick=runtime[runtime.index('bool submitQuick('):runtime.index('bool submit(void*')]
+quick=runtime[runtime.index('bool submitQuick('):runtime.index('bool submitRefresh(DeliveryTicket owner, bool full) {')]
 assert 'offerFullRefresh(' in quick and 'RefreshControl::request(' not in quick
-assert 'submit(' not in quick, 'unsupported quick must never dispatch the exhaustive worker'
+assert 'return submitRefresh(owner, false);' in quick, 'supported quick selects delta'
+assert 'bool submit(void*, DeliveryTicket owner) { return submitRefresh(owner, true); }' in runtime
+assert 'RefreshControl::request(full)' in runtime
+assert 'RefreshControl::Full' in runtime, 'full intent must survive warm restart'
 assert 'adapter->capabilities().quickRefresh' in quick, 'capability gate must be neutral'
 assert 'approved.owner == current.owner && approved.epoch == current.epoch' in runtime
 assert 'fullApproval = {}' in offer

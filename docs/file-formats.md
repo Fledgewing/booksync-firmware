@@ -3581,3 +3581,5 @@ never identity or publication authority. Payload checksums remain checked when
 a payload is read. BSI4/BSD4 remain readable and resumable; one complete baseline
 creates fingerprints before the first fast delta. Worker-only fallible 512-byte
 transfer buffers coalesce reference I/O and retire on generation transitions.
+
+BRC2 flag bit 7 (`Full`) preserves explicit Full refresh intent across warm restart. Completion and cancellation clear it; quick requests never set it. All existing recovery bits retain their meanings.

@@ -813,3 +813,17 @@ TEST(RefreshProgress, EtaSmoothsBurstsAndSaturatesInsteadOfOverflowing) {
 }
 
 }  // namespace
+
+TEST_F(RefreshLifecycle, FullIntentSurvivesBootAndClearsOnlyAtCompletionOrCancellation) {
+  ASSERT_TRUE(RefreshControl::request(true));
+  ASSERT_TRUE(RefreshControl::prepareRestart());
+  ASSERT_TRUE(RefreshControl::boot(false));
+  EXPECT_TRUE(RefreshControl::flags() & RefreshControl::Full);
+  ASSERT_TRUE(RefreshControl::request());
+  EXPECT_TRUE(RefreshControl::flags() & RefreshControl::Full);
+  ASSERT_TRUE(RefreshControl::finishProgress());
+  EXPECT_FALSE(RefreshControl::flags() & RefreshControl::Full);
+  ASSERT_TRUE(RefreshControl::request(true));
+  ASSERT_TRUE(RefreshControl::cancel());
+  EXPECT_FALSE(RefreshControl::flags() & RefreshControl::Full);
+}
