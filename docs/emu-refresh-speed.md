@@ -378,3 +378,57 @@ all 62 catalog/publication cases pass. Emulator phase timing remains pending.
 Hardware: repeat a full refresh with an unchanged catalog, then change metadata
 on the test server and refresh; unchanged payloads must stay reusable and only
 changed rows should append.
+
+## Measured phase ledger so far
+
+All times below are guest seconds from completed phases, not host elapsed time.
+A stopped or incomplete job cannot establish whole-refresh speedup.
+
+| Profile / phase | Before | Coalesced writes | Streaming gzip |
+| --- | ---: | ---: | ---: |
+| Real Pro / first inventory | 213.206 | 205.304 | 114.667 |
+| Real Pro / first metadata | 556.134 | 551.809 | pending |
+
+The same real first-inventory responses total 8,951,881 received bytes with
+identity encoding versus 1,287,800 with gzip. Write coalescing reduced its
+732,577 writes to 45,288 before compression, while preserving 16,751,013
+written bytes and 442 syncs. It saved only about eight guest seconds there;
+it was insufficient on its own. The first metadata phase still made 977,423
+reads and 21,066 opens in the write-only build, explaining the subsequent
+read-lease/prefetch work.
+
+A valid, repaired X3 shape baseline (`frame-7c392df4f`) completed these phases:
+
+| Phase | Guest seconds | Reads | Opens |
+| --- | ---: | ---: | ---: |
+| First inventory | 107.144 | 69,343 | 460 |
+| First metadata | 395.150 | 975,082 | 21,066 |
+| Second inventory | 137.055 | 775,427 | 10,514 |
+| Second metadata | 511.179 | 1,724,150 | 30,976 |
+| Local-copy reconciliation | 297.033 | 797,707 | 20,052 |
+| Third inventory | 145.377 | 775,424 | 10,510 |
+
+It remained unfinished beyond 1,800 guest seconds and was stopped with a
+failed-budget diagnostic receipt at 1,813.114 seconds; its last internal
+watermark was 33,700 B. Completed ledgers and numeric heap evidence remain
+in its capture directory. This is not a passing binary or a full elapsed
+baseline. The new monitor enforces the ceiling automatically.
+
+## Shuffled metadata routing hint
+
+The sequential hint cannot help metadata arriving in a different order from
+the numeric inventory. Index now caches only the active generation's two end
+aliases, probes an overflow-checked interpolated ordinal, and accepts it only
+after decoding the complete checksummed reference and matching the exact alias.
+Sparse, irregular or nonmatching probes retain the binary-search fallback.
+The range is a routing hint, never book identity, and retires at every existing
+generation/cancel boundary. Storage overhead is two 64-bit scalars and a flag
+per index, with no per-row allocation or format/sync change.
+
+A 10,020-row shuffled permutation, both ascending and descending near UINT64_MAX,
+uses at most two reference reads per row plus two initial end reads; sparse and
+overflow cases still resolve exact aliases and reject absent aliases. All 67
+index/facade and 62 catalog/publication cases pass. Emulator timing remains
+pending. Hardware: full-refresh a catalog whose displayed metadata order differs
+from its numeric IDs, then repeat after additions/deletions; no missing or
+mis-associated rows, altered publication order or lower heap gates are allowed.

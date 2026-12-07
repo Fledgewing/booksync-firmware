@@ -68,6 +68,7 @@ bool Index::validate(FsFile& f, void* context) {
 bool Index::recover() {
   if (!closeReads()) return fail("reader close before recovery");
   referenceHint_ = 0;
+  referenceRangeKnown_ = false;
   if (active_) return fail("recover during scan");
   ready_ = false;
   provenance_ = {};
@@ -196,6 +197,7 @@ bool Index::append(const IndexRecord& r) {
 void Index::cancel() {
   if (!closeReads()) LOG_ERR("BSI", "Index reader close failed");
   referenceHint_ = 0;
+  referenceRangeKnown_ = false;
   if (writing_ && !writing_.close()) LOG_ERR("BSI", "Index close failed");
   active_ = false;
 }
@@ -233,6 +235,7 @@ bool Index::commit() {
     return fail("manifest publish");
   }
   referenceHint_ = 0;
+  referenceRangeKnown_ = false;
   slot_ = pendingSlot_;
   compact_ = pendingCompact_;
   provenance_ = pending_;
@@ -306,12 +309,28 @@ bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) 
   uint32_t selected = referenceHint_;
   bool ok = true;
   if (!found) {
-    ok = read(0);
-    const uint64_t first = r.alias;
-    ok = ok && read(count_ - 1);
-    const bool ascending = first <= r.alias;
+    if (!referenceRangeKnown_) {
+      ok = read(0);
+      referenceRange_[0] = r.alias;
+      ok = ok && read(count_ - 1);
+      referenceRange_[1] = r.alias;
+      referenceRangeKnown_ = ok;
+    }
+    const auto first = referenceRange_[0], last = referenceRange_[1];
+    const bool ascending = first <= last;
+    const uint64_t span = ascending ? last - first : first - last;
+    const bool within = ascending ? alias >= first && alias <= last : alias <= first && alias >= last;
+    const uint64_t distance = within ? (ascending ? alias - first : first - alias) : 0;
+    // Numeric ranges are routing hints only. Dense inventories usually locate
+    // a shuffled metadata row in one read; sparse/irregular ranges fall back to
+    // the exact search. Never multiply an unbounded alias into an overflow.
+    if (ok && within && span && count_ > 1 && distance <= UINT64_MAX / (count_ - 1)) {
+      selected = uint32_t(distance * (count_ - 1) / span);
+      ok = read(selected);
+      found = ok && r.alias == alias;
+    }
     uint32_t low = 0, high = count_;
-    while (ok && low < high) {
+    while (ok && !found && low < high) {
       const auto mid = low + (high - low) / 2;
       ok = read(mid);
       if (!ok) break;

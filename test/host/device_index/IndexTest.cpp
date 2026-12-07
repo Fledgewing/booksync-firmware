@@ -83,6 +83,37 @@ TEST_F(IndexTest, SequentialCompactJoinsReadOneReferenceAndSparseQueriesKeepExac
     EXPECT_FALSE(compact.findReference(151, ref));
   }
 }
+TEST_F(IndexTest, ShuffledNumericJoinsUseValidatedInterpolationAndOverflowSafeFallback) {
+  for (const bool descending : {false, true}) {
+    card = {};
+    Index compact{Paths, "/data-a", "/data-b", true};
+    compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+    ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+    for (unsigned n = 0; n < 10020; ++n)
+      ASSERT_TRUE(compact.appendReference({n, descending ? UINT64_MAX - n : uint64_t(n) + 1, 1, 2, 30}));
+    ASSERT_TRUE(compact.commit());
+    const auto before = card.bytesRead;
+    for (unsigned n = 0; n < 10020; ++n) {
+      const auto position = (n * 7919u) % 10020u;
+      const auto alias = descending ? UINT64_MAX - position : uint64_t(position) + 1;
+      IndexReference ref;
+      uint32_t ordinal = UINT32_MAX;
+      ASSERT_TRUE(compact.findReference(alias, ref, &ordinal));
+      EXPECT_EQ(ordinal, position);
+      EXPECT_EQ(ref.alias, alias);
+    }
+    EXPECT_LE(card.bytesRead - before, 2u * 10020u * 32u + 64u);
+    ASSERT_TRUE(compact.begin({2, 1, 7, 12}));
+    for (const uint64_t alias : {uint64_t(1), uint64_t(2), UINT64_MAX - 1})
+      ASSERT_TRUE(compact.appendReference({0, alias, 3, 4, 50}));
+    ASSERT_TRUE(compact.commit());
+    IndexReference ref;
+    ASSERT_TRUE(compact.findReference(UINT64_MAX - 1, ref));
+    EXPECT_EQ(ref.bytes, 50u);
+    ASSERT_TRUE(compact.findReference(2, ref));
+    EXPECT_FALSE(compact.findReference(UINT64_MAX - 2, ref));
+  }
+}
 TEST_F(IndexTest, CompactReferencesKeepSmallOwnerAndSummaryDecodesWithoutCorruptingNextReference) {
   // Two retained compact indexes must not each reserve a legacy record buffer.
   static_assert(sizeof(Index) < 512);
