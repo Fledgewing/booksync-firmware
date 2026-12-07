@@ -413,3 +413,6 @@ include(ProgressSupport.cmake)
 add_subdirectory(host/device_gestures)
 
 add_subdirectory(host/gzip)
+
+add_test(NAME SimulatorRendererFallback
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_simulator_renderer.py)
