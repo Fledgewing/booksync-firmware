@@ -7,6 +7,7 @@
 #include <filesystem>
 
 #include "WidgetActionReference.h"
+#include "fontIds.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Sync.h"
@@ -170,7 +171,7 @@ inline bool tick() {
             unsigned(sizeof(WidgetHost)));
     std::fflush(nullptr);
     if (!fixture.page.textOnly)
-      widgetActionReference(output, "specimen-role.pgm", "ago", BookSyncPresentation::Type::Value, 256, false);
+      widgetActionReference(output, "specimen-role.pgm", "ago", BookSyncPresentation::Type::Value, 256, false, false, BOOKSYNC_VALUE_FONT_ID);
     std::_Exit(0);
   }
   return true;

@@ -5031,6 +5031,9 @@ class ShellActivity final : public Activity {
   bool editorInput() { return false; }
 #endif
  public:
+#ifdef SIMULATOR
+
+#endif
   ShellActivity(GfxRenderer& renderer, MappedInputManager& input, HalDisplay::RefreshMode refresh,
                 Library& library = offlineLibrary(), bool editorOnly = false, bool reviewUpgrade = false)
       : Activity("Home", renderer, input),
