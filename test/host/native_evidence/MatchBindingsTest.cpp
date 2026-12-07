@@ -49,6 +49,7 @@ class MatchBindingsTest : public testing::Test {
 };
 }  // namespace
 TEST_F(MatchBindingsTest, WorkerNegativeInventorySkipsMissingRegistriesAndInvalidatesOnReceiptWrite) {
+  static_assert(sizeof(MatchBindings) <= 512);
   card.files["/.booksync/scope-fixture"] = "directory exists";
   MatchBindings bindings(scope, allowed, &admitted);
   bindings.enableRegistryHints();
@@ -57,7 +58,7 @@ TEST_F(MatchBindingsTest, WorkerNegativeInventorySkipsMissingRegistriesAndInvali
   for (unsigned n = 1; n <= 10020; ++n) {
     snprintf(row.alias.data(), row.alias.size(), "%u", n);
     record = {};
-    ASSERT_TRUE(bindings.bind(row, record, scratch.data(), scratch.size()));
+    ASSERT_TRUE(bindings.bind(row, record, nullptr, 0));
     EXPECT_EQ(record.source, SourceIdentity{});
     EXPECT_EQ(record.path[0], 0);
   }
