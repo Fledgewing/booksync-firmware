@@ -318,6 +318,9 @@ class HomeSettingsActivity final : public Activity {
     const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
     const int line = renderer.getLineHeight(UI_10_FONT_ID);
     const auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
+#ifdef SIMULATOR
+    BookSyncPresentation::auditFrame(f);
+#endif
     BookSyncPresentation::text(renderer, f, Rect{safe.x + 12, safe.y, 108, menuRowHeight()}, tr(STR_BACK),
                                BookSyncPresentation::Type::Body, true);
     BookSyncPresentation::text(renderer, f, Rect{safe.x + 132, safe.y, safe.width - 144, menuRowHeight()},

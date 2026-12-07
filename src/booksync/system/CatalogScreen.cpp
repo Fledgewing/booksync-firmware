@@ -203,6 +203,7 @@ class CatalogActivity final : public Activity {
     auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), textOnly_);
     f.surface = true;
     f.footerPixels = 48;
+    f.navigationFooter = catalog_ && (catalog_->catalogHasMore() || catalog_->catalogOffset());
     return f;
   }
   int headerBottom() const {
@@ -233,9 +234,9 @@ class CatalogActivity final : public Activity {
            bool black = true, bool measure = false, bool reinforce = false) const {
     if (!label || !*label || r.width <= 0 || r.height <= 0) return 0;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    // 0.11 catalog/list body uses the native UI_10 face on every profile.
-    // Keep cover lettering and compact metadata in their dedicated roles.
-    const bool nativeBody = face == UI_10_FONT_ID && size >= 16 && size < 29;
+    // Catalog/list body uses the native UI_10 face on every profile.
+    // Dialog copy, cover lettering and compact metadata keep their own sizes.
+    const bool nativeBody = !paintingDialog_ && face == UI_10_FONT_ID && size >= 18 && size < 29;
     const int pixels = nativeBody ? 22 : catalogPixels(size);
     const auto sourceFace = BookSyncPresentation::sansFace(pixels, true, bold);
     const int scale = nativeBody ? 256 : pixels * 256 / (face == UI_10_FONT_ID ? sourceFace.sourcePixels : 22);
@@ -277,10 +278,29 @@ class CatalogActivity final : public Activity {
       const int baseline = y + (line * 10 + pixels * 7 + 10) / 20;
       if (y + line > r.y + r.height) break;
 #ifdef SIMULATOR
-      const auto bounds = renderer.getTextVerticalBounds(face, part, style);
-      const int ascender = renderer.getFontAscenderSize(face);
-      const int inkTop = std::min(y, baseline + (bounds.top - ascender) * scale / 256);
-      const int inkBottom = std::max(y + line, baseline + ((bounds.bottom - ascender) * scale + 255) / 256);
+      // Audit the actual scaled glyphs/custom markers, not the fallback
+      // font's logical ellipsis box (the marker is painted as three squares).
+      GfxRenderer::TextVerticalBounds bounds;
+      const auto* audit = reinterpret_cast<const unsigned char*>(part);
+      while (*audit) {
+        const auto* first = audit;
+        const auto cp = utf8NextCodepoint(&audit);
+        if (cp == 0x22ef) {
+          bounds.include(-pixels / 4, 3);
+        } else if (catalogSymbol(cp)) {
+          const auto& marker = cp == 0x25cf   ? icon_booksync_read
+                               : cp == 0x25d0 ? icon_booksync_reading
+                                              : icon_booksync_unread;
+          bounds.include(-(cp == 0x25d0 ? 10 : 6), marker.h);
+        } else {
+          char glyph[5]{};
+          std::memcpy(glyph, first, size_t(audit - first));
+          const auto ink = renderer.getScaledTextInkBounds(face, glyph, style, scale);
+          bounds.include(ink.top, ink.bottom - ink.top);
+        }
+      }
+      const int inkTop = baseline + bounds.top;
+      const int inkBottom = baseline + bounds.bottom;
       if (!measure)
         recordCatalogText(Rect{x, inkTop, inkWidth, inkBottom - inkTop}, r, textContainer_, part, geometryLayer,
                           baseline);
@@ -893,7 +913,7 @@ class CatalogActivity final : public Activity {
         renderer.drawRoundedRect(row.x, row.y, row.width, row.height, 1, catalogPixels(8), true);
         if (catalogFocused(i)) paintCatalogFocus(row, 8);
         const auto& source = catalog_->catalogSourcesValue().rows[i];
-        text(catalogRect(29, y + 20, 255, 24), source.title.data(), 18, true);
+        text(catalogRect(29, y + 20, 255, 28), source.title.data(), 18, true);
         if (source.books.availability == Availability::Ready)
           std::snprintf(label, sizeof(label), tr(STR_CATALOG_SOURCE_BOOKS_FORMAT), unsigned(source.books.value));
         else
@@ -985,13 +1005,24 @@ class CatalogActivity final : public Activity {
     else
       std::snprintf(out, capacity, tr(STR_CATALOG_FILE_BYTES_FORMAT), (unsigned long long)value);
   }
+  int catalogDialogHeight() const {
+    using Dialog = CatalogSurface::Dialog;
+    const auto dialog = catalog_->catalogDialog();
+    if (dialog == Dialog::Choices) return 229 + catalog_->catalogChoices().count * 64;
+    if (dialog == Dialog::Offline) return 231;
+    const auto state = catalog_->catalogTransferValue().state;
+    if (mappedInput.hasTouch() && dialog == Dialog::TransferInfo &&
+        (state == DownloadState::Failed || state == DownloadState::Canceled))
+      return 248;
+    return 225;
+  }
   void paintCatalogDialog() const {
     paintingDialog_ = true;
     using Dialog = CatalogSurface::Dialog;
     const auto dialog = catalog_->catalogDialog();
     const auto& job = catalog_->catalogTransferValue();
     const bool choices = dialog == Dialog::Choices, offline = dialog == Dialog::Offline;
-    const int height = choices ? 229 + catalog_->catalogChoices().count * 64 : offline ? 231 : 225;
+    const int height = catalogDialogHeight();
     const int top = (800 - height) / 2;
     BookSyncPresentation::dimBackdrop(renderer, safe());
     const auto modal = catalogRect(24, top, 432, height);
@@ -1451,10 +1482,7 @@ class CatalogActivity final : public Activity {
       if (modalGray) {
         renderer.setRenderMode(GfxRenderer::BW);
         paintFrame();
-        const auto d = catalog_->catalogDialog();
-        const int height = d == CatalogSurface::Dialog::Choices   ? 229 + catalog_->catalogChoices().count * 64
-                           : d == CatalogSurface::Dialog::Offline ? 231
-                                                                  : 225;
+        const int height = catalogDialogHeight();
         const auto modal = catalogRect(24, (800 - height) / 2, 432, height);
         const int offset = catalogPixels(5);
         BookSyncPresentation::encodePlane(renderer, safe(), modal, mode == GfxRenderer::GRAYSCALE_MSB,
