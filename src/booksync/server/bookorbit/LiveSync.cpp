@@ -499,6 +499,7 @@ SyncWorkResult LiveSync::run() {
   if (archive->preserve(*producer, journalScratch_->data(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
     return SyncWorkResult::Unavailable;
   nativeRecords_ = archive->count() || producer->pending();
+  archive.reset();  // Preserve/count is complete; catalog does not need this owner.
   if (!backfill()) return SyncWorkResult::Unavailable;
   // <32 KiB catalog frame plus bounded receipt workspace, held once for all
   // three passes. Too large for the 6 KiB task stack; reserve before Wi-Fi/TLS
