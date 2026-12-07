@@ -13,14 +13,14 @@
 #include "booksync/storage/SourceAuthority.h"
 #include "booksync/storage/SourcePaths.h"
 namespace booksync::server {
-bool MatchBindings::prepareDetails() {
+bool MatchBindings::prepareExactWorkspace() {
   if (details_) return true;
   if (details_.init(admitted_, context_)) return true;
   LOG_ERR("BSC", "Exact binding workspace unavailable");
   return false;
 }
 bool MatchBindings::route(std::string_view book) {
-  if (!prepareDetails()) return false;
+  if (!prepareExactWorkspace()) return false;
   storage::Revision digest;
   if (!admitted_ || !admitted_(context_) || book.empty() || book.size() > 20 ||
       !storage::SourceFile::lookupDigest({scope_.server, scope_.account, book}, digest))
@@ -97,7 +97,7 @@ bool MatchBindings::remember(const storage::JournalEntry& entry, char* scratch, 
   return (entry.acknowledged & 1) && storeReceipt(entry, scratch, capacity, "matched-source") && retainSource(entry);
 }
 bool MatchBindings::retainSource(const storage::JournalEntry& entry) {
-  if (!prepareDetails()) return false;
+  if (!prepareExactWorkspace()) return false;
   auto& opened = details_->workspace.opened;
   auto& matched = details_->workspace.matched;
   if (entry.adapter != scope_.server || entry.owner != scope_.account ||
@@ -116,7 +116,7 @@ bool MatchBindings::retainSource(const storage::JournalEntry& entry) {
 }
 bool MatchBindings::storeReceipt(const storage::JournalEntry& entry, char* scratch, size_t capacity,
                                  std::string_view document) {
-  if (!prepareDetails()) return false;
+  if (!prepareExactWorkspace()) return false;
   registryHints_.reset();
   constexpr size_t required = 3 * storage::LifecycleJournal::MaxIdentity + storage::LifecycleJournal::MaxPayload +
                               storage::LifecycleJournal::MaxCheckpoint;
