@@ -3,6 +3,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <gtest/gtest.h>
 
+#include <new>
+
+#include "booksync/services/LayoutEditor.h"
+namespace {
+bool denyLayoutOwner = false;
+unsigned layoutOwnerAllocations = 0;
+}  // namespace
+void* operator new(size_t bytes, const std::nothrow_t&) noexcept {
+  if (bytes == sizeof(booksync::LayoutEditor)) {
+    ++layoutOwnerAllocations;
+    if (denyLayoutOwner) return nullptr;
+  }
+  return ::operator new(bytes);
+}
+
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/services/BookFileAccess.h"
 #include "booksync/services/DeviceIndex.h"
@@ -377,6 +392,41 @@ TEST_F(IndexTest, SamePathCannotOverlayDifferentEdition) {
 }
 }  // namespace
 namespace {
+TEST_F(IndexTest, LayoutEditorIsAdmittedOnlyByAnExplicitEditAndReusedAfterRetry) {
+  struct Cleanup {
+    ~Cleanup() {
+      denyLayoutOwner = false;
+      leaveLocalLibrary();
+      bindSettingsAuthorization(nullptr);
+    }
+  } cleanup;
+  layoutOwnerAllocations = 0;
+  bindSettingsAuthorization([] { return true; });
+  enterLocalLibrary();
+  workLocalLibrary();
+  auto& library = offlineLibrary();
+  ASSERT_TRUE(library.requestHomePage(0));
+  workLocalLibrary();
+  EXPECT_EQ(layoutOwnerAllocations, 0u);
+  LayoutEdit edit;
+  edit.kind = LayoutEditKind::Reset;
+  edit.revision = library.homePage().revision;
+  denyLayoutOwner = true;
+  const auto bytes = card.files;
+  EXPECT_EQ(library.editLayout(edit), CommandStatus::Unavailable);
+  denyLayoutOwner = false;
+  EXPECT_EQ(card.files, bytes);
+  EXPECT_NE(library.layoutEditResult().status, LayoutEditStatus::Pending);
+  ASSERT_EQ(library.editLayout(edit), CommandStatus::Accepted);
+  workLocalLibrary();
+  EXPECT_EQ(library.layoutEditResult().status, LayoutEditStatus::Saved);
+  const auto allocations = layoutOwnerAllocations;
+  edit.revision = library.homePage().revision;
+  ASSERT_EQ(library.editLayout(edit), CommandStatus::Accepted);
+  workLocalLibrary();
+  EXPECT_EQ(library.layoutEditResult().status, LayoutEditStatus::Saved);
+  EXPECT_EQ(layoutOwnerAllocations, allocations);
+}
 TEST_F(IndexTest, RealLibraryPaintIsIoFreeAndOpenResolvesInWorker) {
   Index runtime{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
                 "/.booksync/device.a",

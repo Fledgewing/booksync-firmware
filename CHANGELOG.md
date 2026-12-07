@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Home allocates the layout editor workspace only for an explicit edit, with safe failure and retry.
+
 - Empty native history no longer retains a 5.5 KiB decoding buffer; nonempty history admits one buffer for its read-only walk and releases it at the end.
 
 - Emulator gates record numeric heap watermarks at screen transitions and stop live refreshes beyond the 30-minute ceiling.

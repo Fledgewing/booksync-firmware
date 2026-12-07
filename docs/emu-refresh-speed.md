@@ -347,3 +347,12 @@ archive cases and 65 real facade/index cases pass, including denied admission,
 empty streams without allocation, exact retry and multi-generation deduplication.
 Emulator verification is pending. Hardware: browse an empty-history card, then
 a card with reading history; positions must remain unchanged after reboot.
+
+LocalState's 3,804 B layout editor is now an optional Home-owner allocation
+created by an explicit edit, reused for subsequent edits, and retired with
+Home. Lists, detail and network restoration do not reserve it. The real facade
+regression verifies zero editor allocations on ordinary Home entry, denied
+admission without writes or a stuck Pending result, successful retry, durable
+Reset and reuse for a second edit. All 66 index/facade cases pass. Emulator
+verification remains pending. Hardware: Home widgets → edit/reset → Back;
+repeat after a sync, checking that saved layout and navigation still work.

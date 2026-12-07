@@ -149,7 +149,7 @@ struct LocalState {
       nullptr,
       nullptr,
       true};
-  LayoutEditor editor{};
+  std::unique_ptr<LayoutEditor> editor;
   LayoutEdit edit{};
   LayoutEditResult editResult{};
   bool layoutPending = true;
@@ -1130,6 +1130,13 @@ class OfflineLibrary final : public Library {
     if ((recoveryService && recoveryService->basic())) return CommandStatus::Unavailable;
     if (!settingsMutationAllowed()) return CommandStatus::Unavailable;
     if (!local || local->editResult.status == LayoutEditStatus::Pending) return CommandStatus::Unavailable;
+    // 3.8 KiB belongs only to a Home that actually edits its layout. Allocate
+    // once for that owner; ordinary lists and network restoration do not need it.
+    if (!local->editor) local->editor = makeUniqueNoThrow<LayoutEditor>();
+    if (!local->editor) {
+      LOG_ERR("BSL", "Layout editor workspace allocation failed: %u bytes", unsigned(sizeof(LayoutEditor)));
+      return CommandStatus::Unavailable;
+    }
     local->edit = edit;
     local->editResult = {LayoutEditStatus::Pending, edit.revision};
     return CommandStatus::Accepted;
@@ -1640,7 +1647,10 @@ void restoreLocalLibrary() {
   if (!localParked) return;
   localParked = false;
   enterLocalLibrary(parkedStatsSource);
-  if (local) { local->wantedPage = parkedPage; local->layoutPending = true; }
+  if (local) {
+    local->wantedPage = parkedPage;
+    local->layoutPending = true;
+  }
 }
 void leaveLocalLibrary() {
   localParked = false;
@@ -1952,7 +1962,8 @@ void workLocalLibrary() {
   }
   workCachedCover(state);
   if (state.editResult.status == LayoutEditStatus::Pending) {
-    state.editResult.status = state.layout.edit(state.editor, state.edit);
+    state.editResult.status =
+        state.editor ? state.layout.edit(*state.editor, state.edit) : LayoutEditStatus::StorageError;
     state.wantedPage = state.edit.kind == LayoutEditKind::Reset && state.editResult.status == LayoutEditStatus::Saved
                            ? 0
                            : state.edit.page;
