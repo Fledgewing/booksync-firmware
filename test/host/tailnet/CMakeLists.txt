@@ -31,3 +31,5 @@ add_test(NAME TailnetPublicEvents COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_
 add_test(NAME TailnetPathRoam COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/path_roam_test.py)
 add_test(NAME TailnetRecovery COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/recovery_test.py)
 add_test(NAME TailnetEndpointTrust COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/endpoint_trust_test.py)
+
+add_test(NAME TailnetWifiLink COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/wifi_link_test.py)
