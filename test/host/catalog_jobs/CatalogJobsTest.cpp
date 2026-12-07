@@ -559,6 +559,37 @@ TEST_F(CatalogJobsFixture, TwoHundredEightRowsUseOneGenerationBarrierRatherThanP
   EXPECT_LT(std::count(card.events.begin(), card.events.end(), "file-sync:before"), 10);
 }
 
+TEST(ProjectionStore, InventoryMergeBorrowsTransientScratchAndPreservesMetadataOnFailure) {
+  card = {};
+  storage::ProjectionStore inventory(7, 1, StableScope, "inventory-v1");
+  ASSERT_TRUE(inventory.begin());
+  static CatalogRow row;
+  row = {};
+  strcpy(row.alias.data(), "7");
+  strcpy(row.title.data(), "Inventory title");
+  row.fileCount = 1;
+  strcpy(row.files[0].alias.data(), "99");
+  storage::IndexRecord record;
+  strcpy(record.title.data(), "Index title");
+  ASSERT_TRUE(inventory.append(row, record));
+  ASSERT_TRUE(inventory.commit());
+  strcpy(row.title.data(), "Authoritative metadata");
+  row.authorCount = 1;
+  strcpy(row.authors[0].data(), "Authoritative author");
+  const CatalogMetadata expected = row;
+  // Deliberate misalignment exercises alignment within the bounded storage.
+  std::array<char, sizeof(CatalogMetadata) + alignof(CatalogMetadata)> scratch;
+  ASSERT_TRUE(inventory.mergeFiles(row, scratch.data() + 1, scratch.size() - 1));
+  EXPECT_EQ(memcmp(static_cast<CatalogMetadata*>(&row), &expected, sizeof(expected)), 0);
+  EXPECT_STREQ(row.files[0].alias.data(), "99");
+  EXPECT_FALSE(inventory.mergeFiles(row, scratch.data(), sizeof(CatalogMetadata) - 1));
+  EXPECT_FALSE(inventory.mergeFiles(row, &row, sizeof(row)));
+  strcpy(row.alias.data(), "8");
+  EXPECT_FALSE(inventory.mergeFiles(row, scratch.data(), scratch.size()));
+  EXPECT_STREQ(row.alias.data(), "8");
+  EXPECT_STREQ(row.title.data(), "Authoritative metadata");
+  EXPECT_EQ(card.handles, 0);
+}
 TEST(ProjectionStore, NumericInventoryLookupIsBoundedAndChecksTheChosenRow) {
   card = {};
   storage::ProjectionStore inventory(7, 1, StableScope, "inventory-v1");

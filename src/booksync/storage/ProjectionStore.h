@@ -35,6 +35,9 @@ class ProjectionStore {
   // Sorted inventory lookup. Probe only alias bytes, then validate the complete
   // matching record before exposing transfer hints. No retained SD reader.
   bool findNumericAlias(std::string_view alias, CatalogRow& row);
+  // Merge validated inventory hints while preserving metadata in caller-owned
+  // transient storage. No scratch view survives this call.
+  bool mergeFiles(CatalogRow&, void* scratch, size_t capacity);
   ~ProjectionStore() { cancel(); }
   Index& index() { return index_; }
   ScopeView scope() const { return {server_.data(), account_.data()}; }

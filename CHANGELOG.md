@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Catalog inventory lookup borrows idle journal scratch to preserve metadata, avoiding a retained duplicate metadata row on X3.
+
 - Refresh reuses its catalog and binding workspaces during local-copy checks, avoiding a second large allocation on X3 while preserving standalone downloads.
 
 - Inventory and metadata checkpoints share one serialized worker buffer while retaining separate durable cursors and the existing publication order.

@@ -778,6 +778,21 @@ bool ProjectionStore::readCompactRow(const IndexReference& ref, CatalogRow& row)
   const bool closed = file.close();
   return ok && closed;
 }
+bool ProjectionStore::mergeFiles(CatalogRow& row, void* scratch, size_t capacity) {
+  const auto a = reinterpret_cast<uintptr_t>(scratch), b = reinterpret_cast<uintptr_t>(&row);
+  const bool overlaps = a <= b ? b - a < capacity : a - b < sizeof(row);
+  if (!scratch || overlaps || !std::align(alignof(CatalogMetadata), sizeof(CatalogMetadata), scratch, capacity)) {
+    LOG_ERR("BSC", "Inventory metadata workspace unavailable");
+    return false;
+  }
+  // Journal scratch is idle during inventory lookup and is overwritten only
+  // after this metadata has been restored. Avoid retaining a second 2.4 KiB row.
+  auto* metadata = ::new (scratch) CatalogMetadata(static_cast<const CatalogMetadata&>(row));
+  const bool ok = findNumericAlias(metadata->alias.data(), row);
+  static_cast<CatalogMetadata&>(row) = *metadata;
+  metadata->~CatalogMetadata();
+  return ok;
+}
 bool ProjectionStore::findNumericAlias(std::string_view wanted, CatalogRow& row) {
   if (!index_.ready() || wanted.empty() || wanted.size() >= row.alias.size() || wanted.front() == '0') return false;
   for (const char c : wanted)

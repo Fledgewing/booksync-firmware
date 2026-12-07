@@ -42,7 +42,6 @@ struct LiveSync::CatalogFrame {
   storage::ProjectionStore store;
   storage::ProjectionStore inventory;
   CatalogRow row{};
-  CatalogMetadata metadataRow{};
   storage::IndexRecord record{};
   CatalogCheckpoint checkpoint{};
   storage::ProjectionStore* writing = nullptr;
@@ -71,17 +70,8 @@ struct LiveSync::CatalogFrame {
   CatalogFrame(DeliveryTicket ticket, storage::ScopeView scope)
       : store(ticket.owner, ticket.epoch, scope, {}, &checkpointScratch),
         inventory(ticket.owner, ticket.epoch, scope, "inventory-v1", &checkpointScratch) {}
-  static_assert(sizeof(CatalogRow) + sizeof(CatalogMetadata) + sizeof(storage::ProjectionStore) * 2 +
-                    sizeof(storage::IndexRecord) <=
-                32 * 1024);
-  bool files() {
-    // Inventory lookup validates a complete row in the existing decode buffer.
-    // Preserve only metadata, not another 7 KiB of unused file hints.
-    metadataRow = row;
-    if (!inventory.findNumericAlias(metadataRow.alias.data(), row)) return false;
-    static_cast<CatalogMetadata&>(row) = metadataRow;
-    return true;
-  }
+  static_assert(sizeof(CatalogRow) + sizeof(storage::ProjectionStore) * 2 + sizeof(storage::IndexRecord) <= 32 * 1024);
+  bool files(char* scratch, size_t capacity) { return inventory.mergeFiles(row, scratch, capacity); }
 };
 CopyWorkspace<LiveSync::CatalogFrame>& LiveSync::bootCatalog() {
   static CopyWorkspace<CatalogFrame> frame;
@@ -242,7 +232,7 @@ bool LiveSync::catalog() {
     frame->record = {};
     frame->record.title = frame->row.title;
     frame->record.titleTruncated = frame->row.titleTruncated;
-    if (!frame->files() ||
+    if (!frame->files(journalScratch_->data(), journalScratch_->size()) ||
         !bindings->bind(frame->row, frame->record, journalScratch_->data(), SyncOwner::ScratchBytes) ||
         !frame->store.append(frame->row, frame->record) || !source->checkpoint())
       break;
