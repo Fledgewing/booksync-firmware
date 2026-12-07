@@ -21,7 +21,8 @@ class LiveSync final {
  public:
   LiveSync(Account&, LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, SyncPublication&);
   ~LiveSync();
-  SyncWorkResult run();
+  // LTO must keep the lifecycle frame out of the public wrapper as well.
+  __attribute__((noinline)) SyncWorkResult run();
   static bool reserveBoot();
   static void releaseBoot();
   PhaseOutcome finish(const SyncWriterToken&, const FinishRequest&);
