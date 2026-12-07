@@ -311,7 +311,6 @@
   "dataset": "Partial owned synthetic shape seed; not a 10,020-book firmware benchmark",
   "timingUnit": "host seconds, not guest seconds",
   "unmeasuredChanges": [
-    "libraryMove",
     "accountContentPolicy"
   ],
   "verified10020ManifestLimits": {
@@ -326,5 +325,11 @@
     "size501": {
       "status": 400
     }
+  },
+  "verified10020LibraryMove": {
+    "visible": true,
+    "updatedClockAdvanced": true,
+    "manifestChanged": true,
+    "destinationPluginCount": 1
   }
 }
