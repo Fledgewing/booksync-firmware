@@ -8,6 +8,23 @@ if sys.platform != "linux":
     Return()  # noqa: F821 (SCons)
 
 simulator = Path(env.subst("$PROJECT_LIBDEPS_DIR")) / env.subst("$PIOENV") / "simulator/src"
+# SDL's dummy Linux driver has no accelerated renderer. Preserve real SDL
+# panel readback (including gray output) with its software renderer fallback.
+# This is an edit of the fetched build package, never an upstream source change.
+def software_panel_renderer(node_env, node):
+    display = Path(node.get_abspath())
+    original = "  sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);"
+    fallback = original + "\n  if (!sdl_renderer) sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);"
+    source = display.read_text()
+    if fallback not in source:
+        if source.count(original) != 1:
+            raise RuntimeError("pinned simulator renderer anchor changed")
+        display.write_text(source.replace(original, fallback))
+    return node_env.Object(node)
+
+
+env.AddBuildMiddleware(software_panel_renderer, "*/simulator/src/HalDisplay.cpp")
+
 # The pinned GIF decoder uses Arduino timing on Linux without including Arduino.h.
 # Supply only that translation unit with the simulator's timing declarations.
 def animated_gif_with_arduino(node_env, node):

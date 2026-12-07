@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <Utf8.h>
+#include "fontIds.h"
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -13,7 +14,11 @@ inline void widgetActionReference(const char* output, const char* name, const ch
                                   BookSyncPresentation::Type role = BookSyncPresentation::Type::WidgetAction,
                                   int scale = 256, bool forceBold = false, bool positionedRun = false, int specimenFont = 0) {
   renderer.clearScreen();
-  const int font = specimenFont ? specimenFont : BookSyncPresentation::font(role);
+  // Compact widget units/messages retain their hinted 14/12 px faces;
+  // live device-wide Value/Caption roles now resolve to native menu sizing.
+  const int compact = role == BookSyncPresentation::Type::Value ? BOOKSYNC_VALUE_FONT_ID
+                    : role == BookSyncPresentation::Type::Caption ? BOOKSYNC_CAPTION_FONT_ID : 0;
+  const int font = specimenFont ? specimenFont : compact ? compact : BookSyncPresentation::font(role);
   const auto style = forceBold ? EpdFontFamily::BOLD : BookSyncPresentation::weight(role);
   if (role == BookSyncPresentation::Type::Clock) {
     renderer.drawTextCss(font, 2, 70 - renderer.getFontAscenderSize(font), label, -87, true, style);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <Logging.h>
+#include "booksync/interface/DeviceMetrics.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -155,7 +156,7 @@ inline bool tick() {
       if (mappedInputManager.hasTouch()) {
         const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
         const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-        const int y = header.y + header.height + renderer.getLineHeight(UI_10_FONT_ID) + 48;
+        const int y = safe.y + booksync::DeviceMetrics::target(false) * 3 / 2 + 24;
         mappedInputManager.simulatorInjectTouchDown(safe.x + 50, y);
         mappedInputManager.simulatorInjectTouchRelease(safe.x + 50, y);
       } else
