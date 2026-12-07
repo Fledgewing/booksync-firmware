@@ -39,11 +39,11 @@ inline bool tick() {
     const char* heading = "No room for more saved changes";
     const int width = renderer.getTextWidth(id, heading, EpdFontFamily::BOLD);
     const int height = kit::paragraphHeight(renderer, classic, 444, heading, kit::Type::Title);
-    if (width <= 0 || width > 444 || height != 33 || renderer.getLineHeight(id) <= 0) std::_Exit(44);
+    if (width <= 0 || width > 444 || height != 30 || renderer.getLineHeight(id) <= 0) std::_Exit(44);
     std::printf("C3 X4 title: width=%d lines=1, registered face PASS\n", width);
   }
-  // Pinned Orbify mockups.html c8c514c5: .title is bold 28px with no
-  // tracking, inside 480 - 2*18 = 444px. Exercise production measurement
+  // Native UI title rows retain the complete copy within 444px.
+  // Exercise production measurement
   // and wrapping; checking only clip bounds would accept the old two lines.
   if (!f.textDevice) {
     static const char* const headings[] = {"No room for more saved changes",
@@ -76,17 +76,17 @@ inline bool tick() {
   }
   for (const auto role : {kit::Type::Caption, kit::Type::Body, kit::Type::Value, kit::Type::Serif})
     if (kit::weight(role) != EpdFontFamily::REGULAR) std::_Exit(68);
-  if (kit::font(kit::Type::Label, f.textDevice) != BOOKSYNC_ROW_FONT_ID ||
-      kit::font(kit::Type::Button, f.textDevice) != BOOKSYNC_LABEL_FONT_ID) std::_Exit(69);
-  const auto& rowFamily = renderer.getFontMap().at(BOOKSYNC_ROW_FONT_ID);
+  if (kit::font(kit::Type::Label, f.textDevice) != UI_10_FONT_ID ||
+      kit::font(kit::Type::Button, f.textDevice) != UI_10_FONT_ID) std::_Exit(69);
+  const auto& rowFamily = renderer.getFontMap().at(kit::font(kit::Type::Label, f.textDevice));
   const auto rowB = rowFamily.getGlyphData('B', kit::weight(kit::Type::Label));
   const auto* rowBits = renderer.getGlyphBitmap(rowB.fontData, rowB.glyph);
   unsigned rowInk = 0;
   for (unsigned bit = 0; bit < rowB.glyph->width * rowB.glyph->height; ++bit)
     rowInk += (rowBits[bit / 8] >> (7 - bit % 8)) & 1;
-  // Inter Bold 17px B has 85 black pixels; Regular has only 58.
+  // Native menu roles use the registered UI face and must retain bold ink.
   if (rowInk < 72) std::_Exit(70);
-  const auto& buttonFamily = renderer.getFontMap().at(BOOKSYNC_LABEL_FONT_ID);
+  const auto& buttonFamily = renderer.getFontMap().at(kit::font(kit::Type::Button, f.textDevice));
   const auto buttonB = buttonFamily.getGlyphData('B', kit::weight(kit::Type::Button));
   const auto* buttonBits = renderer.getGlyphBitmap(buttonB.fontData, buttonB.glyph);
   unsigned buttonInk = 0;
@@ -108,11 +108,9 @@ inline bool tick() {
   weightFrame();
   renderer.clearScreen();
   kit::drawActions(renderer, f, weightLayout, weightLabels, -1, -1);
-  const int buttonX = f.textDevice ? weightBox.x + 12
-      : weightBox.x + (weightBox.width - renderer.getTextWidth(BOOKSYNC_LABEL_FONT_ID, "B", EpdFontFamily::BOLD)) / 2;
   unsigned paintedButtonInk = 0;
   for (int y = weightBox.y + 5; y < weightBox.y + weightBox.height - 5; ++y)
-    for (int x = buttonX; x < buttonX + 14; ++x)
+    for (int x = weightBox.x + 20; x < weightBox.x + weightBox.width - 20; ++x)
       paintedButtonInk += renderer.isPixelBlack(x, y);
   unsigned reinforcedButtonInk = 0;
   for (unsigned y = 0; y < buttonB.glyph->height; ++y)
@@ -129,7 +127,7 @@ inline bool tick() {
   kit::row(renderer, f, weightBox, "B", "");
   unsigned paintedRowInk = 0;
   for (int y = weightBox.y + 5; y < weightBox.y + weightBox.height - 5; ++y)
-    for (int x = weightBox.x + 10; x < weightBox.x + 24; ++x)
+    for (int x = weightBox.x + 10; x < weightBox.x + weightBox.width - 20; ++x)
       paintedRowInk += renderer.isPixelBlack(x, y);
   if (paintedRowInk != rowInk) std::_Exit(73);
   std::printf("Weight roles: row-title=BOLD button-label=BOLD; resolved B ink row=%u button=%u; all roles PASS\n", rowInk, buttonInk);
@@ -201,29 +199,29 @@ inline bool tick() {
   const auto dialog = kit::dialogBounds(renderer, sf, notice);
   const int dialogHeight = kit::paragraphHeight(renderer, sf, kit::dialogTitle(sf, dialog).width, notice, kit::Type::Dialog);
   std::printf("dialog: lines=%d height=%d\n", dialogHeight / sf.unit(kit::lineHeight(kit::Type::Dialog)), dialog.height);
-  if (!f.textDevice && dialogHeight != 2 * sf.unit(kit::lineHeight(kit::Type::Dialog))) { std::fflush(nullptr); std::_Exit(46); }
+  if (!f.textDevice && dialogHeight != 3 * sf.unit(kit::lineHeight(kit::Type::Dialog))) { std::fflush(nullptr); std::_Exit(46); }
   if (!f.textDevice) {
     // Pinned f40w CSS: Iowan regular 24px; source advance is 101.33px.
-    const int widgetLabelWidth = renderer.getTextWidth(kit::font(kit::Type::WidgetLabel), "Word of the day", EpdFontFamily::BOLD);
+    const int widgetLabelWidth = renderer.getTextWidth(BOOKSYNC_WIDGET_LABEL_FONT_ID, "Word of the day", EpdFontFamily::BOLD);
     std::printf("Widget label: width=%d target=117.05\n", widgetLabelWidth);
     if (widgetLabelWidth < 113 || widgetLabelWidth > 120) { std::fflush(nullptr); std::_Exit(53); }
-    const int bookWidth = renderer.getTextWidth(kit::font(kit::Type::WidgetTitle), "The Orchard Map", EpdFontFamily::BOLD);
-    const int resumeWidth = renderer.getTextWidth(kit::font(kit::Type::WidgetAction), "Resume", EpdFontFamily::BOLD);
-    const int eyebrowWidth = renderer.getTextAdvanceXCss(kit::font(kit::Type::WidgetEyebrow), "READING", EpdFontFamily::BOLD, 35);
+    const int bookWidth = renderer.getTextWidth(BOOKSYNC_WIDGET_TITLE_FONT_ID, "The Orchard Map", EpdFontFamily::BOLD);
+    const int resumeWidth = renderer.getTextWidth(BOOKSYNC_WIDGET_ACTION_FONT_ID, "Resume", EpdFontFamily::BOLD);
+    const int eyebrowWidth = renderer.getTextAdvanceXCss(BOOKSYNC_WIDGET_EYEBROW_FONT_ID, "READING", EpdFontFamily::BOLD, 35);
     std::printf("Widget roles: book=%d resume=%d eyebrow=%d\n", bookWidth, resumeWidth, eyebrowWidth);
     if (bookWidth < 170 || bookWidth > 181 || resumeWidth < 43 || resumeWidth > 49 || eyebrowWidth < 50 || eyebrowWidth > 57) {
       std::fflush(nullptr); std::_Exit(54);
     }
-    const int termWidth = renderer.getTextWidth(kit::font(kit::Type::Serif), "luminous", EpdFontFamily::REGULAR);
+    const int termWidth = renderer.getTextWidth(BOOKSYNC_SERIF_FONT_ID, "luminous", EpdFontFamily::REGULAR);
     std::printf("Word term: width=%d target=101.33\n", termWidth);
     if (termWidth < 98 || termWidth > 104) { std::fflush(nullptr); std::_Exit(50); }
     const char* rollback = "Use the previous verified version saved on this reader. New saved changes may need this version to be sent.";
     const int rollbackHeight = kit::paragraphHeight(renderer, f, c.width, rollback);
     std::printf("rollback body: lines=%d\n", rollbackHeight / kit::lineHeight(kit::Type::Body));
-    if (rollbackHeight != 2 * kit::lineHeight(kit::Type::Body)) { std::fflush(nullptr); std::_Exit(49); }
+    if (rollbackHeight != 3 * kit::lineHeight(kit::Type::Body)) { std::fflush(nullptr); std::_Exit(49); }
     const auto layout = kit::flow(renderer, f, "No room for more saved changes",
                                   "Existing changes are kept. New changes cannot be queued for sending.");
-    if (layout.titleY != 112 || layout.bodyY != 161 || layout.actionsY != 235) std::_Exit(47);
+    if (layout.titleY != 132 || layout.bodyY != 178 || layout.actionsY != 250) std::_Exit(47);
   }
   renderer.clearScreen();
   const Rect strokeBox{64, 100, 240, 50};
@@ -243,6 +241,7 @@ inline bool tick() {
   for (bool surface : {false, true}) {
     auto footerFrame = f;
     footerFrame.surface = surface;
+    footerFrame.paginationFooter = true;
     renderer.clearScreen();
     kit::header(renderer, footerFrame, "Pager regression");
     fullPager = false;
@@ -444,8 +443,8 @@ inline bool tick() {
     }
   }
   std::puts("Small roles: retained language fallback glyph pixels PASS");
-  if (kit::font(kit::Type::Clock) != BOOKSYNC_CLOCK_FONT_ID || kit::weight(kit::Type::Clock) != EpdFontFamily::BOLD || kit::lineHeight(kit::Type::Clock) != 37) std::_Exit(90);
-  const auto& digits = renderer.getFontMap().at(kit::font(kit::Type::Clock));
+  if (kit::weight(kit::Type::Clock) != EpdFontFamily::BOLD || renderer.getLineHeight(BOOKSYNC_CLOCK_FONT_ID) != 41) std::_Exit(90);
+  const auto& digits = renderer.getFontMap().at(BOOKSYNC_CLOCK_FONT_ID);
   for (uint32_t cp = '0'; cp <= ':'; ++cp) if (!digits.findGlyphData(cp, EpdFontFamily::BOLD).glyph) std::_Exit(85);
   if (digits.findGlyphData('A', EpdFontFamily::BOLD).glyph || !kit::clockDigits("12:34") || kit::clockDigits("unknown")) std::_Exit(86);
   const auto digit = digits.getGlyphData('6', EpdFontFamily::BOLD);

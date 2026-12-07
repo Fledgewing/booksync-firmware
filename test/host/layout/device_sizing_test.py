@@ -38,5 +38,6 @@ home=s[s.index('void paintDeviceHome()'):s.index('const char* pageLabel')]
 assert 'tr(STR_HOME_PREV)' not in home and 'tr(STR_HOME_NEXT)' not in home
 assert 'std::min(maximum, 50 + rows * physicalTarget() + 12)' in s
 catalog=(root/'src/booksync/system/CatalogScreen.cpp').read_text()
-assert 'const bool nativeBody = face == UI_10_FONT_ID' in catalog and 'nativeBody ? 256' in catalog
+assert '!paintingDialog_ && face == UI_10_FONT_ID' in catalog and 'nativeBody ? 256' in catalog
+assert 'r.height >= renderer.getLineHeight(face)' in catalog
 print('Device sizing/navigation: 44px rows, 12px padding, 8px gap, native font IDs, exact normal/report menus (7/8 destinations) and touch hints PASS')
