@@ -139,9 +139,9 @@ TEST(SignInReason, ClassificationPriorityMatches011) {
   EXPECT_EQ(signInReason(401, true, true, true), SignInReason::NoCredentials);
   EXPECT_EQ(signInReason(401, true, false, true), SignInReason::LowMemory);
   EXPECT_EQ(signInReason(401, false, false, true), SignInReason::BadReply);
-  EXPECT_STREQ(signInReasonCode(signInReason(401)), "wrong-credentials");
-  EXPECT_STREQ(signInReasonCode(signInReason(0)), "unreachable");
-  EXPECT_STREQ(signInReasonCode(signInReason(503)), "server-reply");
+  EXPECT_STREQ(signInReasonCode(signInReason(401)).data(), "wrong-credentials");
+  EXPECT_STREQ(signInReasonCode(signInReason(0)).data(), "unreachable");
+  EXPECT_STREQ(signInReasonCode(signInReason(503)).data(), "server-reply");
 }
 TEST_F(PasswordTest, ExpiredNativeSessionIsRemovedOnlyAtJoinedFencedHandoff) {
   login();

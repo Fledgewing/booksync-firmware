@@ -164,7 +164,7 @@ void AccountPassword::manualSignIn(const CredentialCapture& input, SignInReply& 
   struct FailureLog {
     SignInReply& reply;
     ~FailureLog() {
-      if (reply.outcome != SignInOutcome::Ready) LOG_ERR("BSA", "%s", signInReasonCode(reply.failure));
+      if (reply.outcome != SignInOutcome::Ready) LOG_ERR("BSA", "%s", signInReasonCode(reply.failure).data());
     }
   } failureLog{out};
   if (input.user().empty() || input.secret().empty() || input.origin().empty()) {

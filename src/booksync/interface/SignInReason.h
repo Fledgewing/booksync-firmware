@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <cstdint>
+#include <string_view>
 
 namespace booksync {
 enum class SignInReason : uint8_t { WrongCredentials, Unreachable, ServerReply, BadReply, LowMemory, NoCredentials };
@@ -14,7 +15,8 @@ inline SignInReason signInReason(int status, bool lowMemory = false, bool noCred
   if (status == 200 || status == 201) return SignInReason::BadReply;
   return SignInReason::ServerReply;
 }
-inline const char* signInReasonCode(SignInReason reason) {
+// Public value, backed only by these null-terminated static literals.
+inline constexpr std::string_view signInReasonCode(SignInReason reason) {
   switch (reason) {
     case SignInReason::WrongCredentials:
       return "wrong-credentials";
