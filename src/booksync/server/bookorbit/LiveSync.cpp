@@ -563,36 +563,7 @@ bool LiveSync::inspectSource(const char* path, uint16_t format, const storage::S
   prepared.init(scope_.scopeTokens(), path);
   return prepared && prepared->save({inspection->payload.data(), size});
 }
-SyncWorkResult LiveSync::run() {
-  ledger_.begin();
-  // A plaintext server cannot use this arena (redirects are not followed).
-  // Return any early-boot TLS reserve before allocating the catalog owner.
-  const bool needsTls = login_.usesTls();
-  if (!needsTls && !releaseSyncTls()) return SyncWorkResult::Memory;
-  if (!select()) return memoryFailed_ ? SyncWorkResult::Memory : SyncWorkResult::Unavailable;
-  reportMemory("sync selected");
-  bool readOnlyProfile = false;
-#if BOOKSYNC_REFRESH_PROFILE
-  // Emulator-only measurement on a disposable card. This flag has no UI or
-  // production behavior and cannot upload native captures to a real account.
-  readOnlyProfile = Storage.exists("/.booksync/profile-delta-readonly");
-#endif
-  if (!readOnlyProfile) {
-    auto producer = reader::capturedJournal();
-    auto archive = makeUniqueNoThrow<storage::NativeArchive>(
-        storage::PublishPaths{"/.booksync/reader.history", "/.booksync/reader.history.tmp",
-                              "/.booksync/reader.history.bak"},
-        "/.booksync/reader-visit-");
-    if (!producer || !archive) {
-      LOG_ERR("BSS", "Sync archive owner unavailable");
-      return SyncWorkResult::Memory;
-    }
-    if (archive->preserve(*producer, journalScratch_->data(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
-      return SyncWorkResult::Unavailable;
-    nativeRecords_ = archive->count() || producer->pending();
-    archive.reset();  // Preserve/count is complete; catalog does not need this owner.
-    if (!backfill()) return SyncWorkResult::Unavailable;
-  }
+SyncWorkResult LiveSync::prepareCatalog() {
   // <32 KiB catalog frame plus bounded receipt workspace, held once for all
   // three passes. Too large for the 6 KiB task stack; reserve before Wi-Fi/TLS
   // fragmentation. S3 uses strict PSRAM; C3 uses fallible released-display RAM.
@@ -619,6 +590,50 @@ SyncWorkResult LiveSync::run() {
       return SyncWorkResult::Unavailable;
   }
   if (!storage::RefreshControl::change(storage::RefreshControl::Worker)) return SyncWorkResult::Unavailable;
+  return SyncWorkResult::Complete;
+}
+SyncWorkResult LiveSync::preserveNative() {
+  auto producer = reader::capturedJournal();
+  auto archive = makeUniqueNoThrow<storage::NativeArchive>(
+      storage::PublishPaths{"/.booksync/reader.history", "/.booksync/reader.history.tmp",
+                            "/.booksync/reader.history.bak"},
+      "/.booksync/reader-visit-");
+  if (!producer || !archive) {
+    LOG_ERR("BSS", "Sync archive owner unavailable");
+    return SyncWorkResult::Memory;
+  }
+  if (archive->preserve(*producer, journalScratch_->data(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
+    return SyncWorkResult::Unavailable;
+  nativeRecords_ = archive->count() || producer->pending();
+  archive.reset();  // Preserve/count is complete; catalog does not need this owner.
+  if (!backfill()) return SyncWorkResult::Unavailable;
+  return SyncWorkResult::Complete;
+}
+bool LiveSync::syncCopies(bool resumeOnly) {
+  if (!adapter_.copies_) return true;
+  CopyBorrow borrow{catalogFrame_->store, *bindings_, catalogFrame_->row, catalogFrame_->record, *journalScratch_};
+  return adapter_.copies_->runBorrowed(adapter_, http_, login_, request_, scope_.scopeTokens(), resumeOnly, borrow);
+}
+SyncWorkResult LiveSync::run() {
+  ledger_.begin();
+  // A plaintext server cannot use this arena (redirects are not followed).
+  // Return any early-boot TLS reserve before allocating the catalog owner.
+  const bool needsTls = login_.usesTls();
+  if (!needsTls && !releaseSyncTls()) return SyncWorkResult::Memory;
+  if (!select()) return memoryFailed_ ? SyncWorkResult::Memory : SyncWorkResult::Unavailable;
+  reportMemory("sync selected");
+  bool readOnlyProfile = false;
+#if BOOKSYNC_REFRESH_PROFILE
+  // Emulator-only measurement on a disposable card. This flag has no UI or
+  // production behavior and cannot upload native captures to a real account.
+  readOnlyProfile = Storage.exists("/.booksync/profile-delta-readonly");
+#endif
+  if (!readOnlyProfile) {
+    const auto preserved = preserveNative();
+    if (preserved != SyncWorkResult::Complete) return preserved;
+  }
+  const auto prepared = prepareCatalog();
+  if (prepared != SyncWorkResult::Complete) return prepared;
   if (needsTls && !reserveSyncTls()) return SyncWorkResult::Memory;
   tlsReserved_ = needsTls;
   reportMemory("sync catalog");
@@ -636,12 +651,9 @@ SyncWorkResult LiveSync::run() {
       request_.progress->finishRefresh(catalogFrame_->store.index().count(), request_.millis ? request_.millis() : 0);
     return SyncWorkResult::Complete;
   }
-  CopyBorrow copyBorrow{catalogFrame_->store, *bindings_, catalogFrame_->row, catalogFrame_->record, *journalScratch_};
   // Resume/link a published copy before inspection can issue identity for its
   // new revision. Account-scoped native captures remain untouched on failure.
-  if (adapter_.copies_ &&
-      !adapter_.copies_->runBorrowed(adapter_, http_, login_, request_, scope_.scopeTokens(), true, copyBorrow))
-    return SyncWorkResult::Unavailable;
+  if (!syncCopies(true)) return SyncWorkResult::Unavailable;
   if (!catalog())
     return storage::RefreshControl::flags() & storage::RefreshControl::Quarantine ? SyncWorkResult::Quarantined
                                                                                   : SyncWorkResult::Unavailable;
@@ -655,9 +667,7 @@ SyncWorkResult LiveSync::run() {
     return storage::RefreshControl::flags() & storage::RefreshControl::Quarantine ? SyncWorkResult::Quarantined
                                                                                   : SyncWorkResult::Unavailable;
   ledger_.phase(7);
-  if ((adapter_.copies_ &&
-       !adapter_.copies_->runBorrowed(adapter_, http_, login_, request_, scope_.scopeTokens(), false, copyBorrow)) ||
-      !catalog())
+  if (!syncCopies(false) || !catalog())
     return storage::RefreshControl::flags() & storage::RefreshControl::Quarantine ? SyncWorkResult::Quarantined
                                                                                   : SyncWorkResult::Unavailable;
   if (request_.progress) {
