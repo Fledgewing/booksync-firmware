@@ -1258,7 +1258,9 @@ class CatalogActivity final : public Activity {
           mappedInput.isPressed(MappedInputManager::Button::Confirm) && mappedInput.getHeldTime() >= 1000) {
         longConfirmHandled_ = true;
         mappedInput.suppressNextConfirmRelease();
-        if (catalog_->catalogPanel() == CatalogSurface::Panel::Groups && catalog_->catalogRoot() == CatalogRoot::Series)
+        if (catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard && catalog_->catalogFocus() == 14)
+          catalog_->activateCatalog(true);
+        else if (catalog_->catalogPanel() == CatalogSurface::Panel::Groups && catalog_->catalogRoot() == CatalogRoot::Series)
           catalog_->catalogSeries(catalog_->catalogFocus());
         else
           catalog_->catalogDetails(catalog_->catalogFocus());
@@ -1319,7 +1321,7 @@ class CatalogActivity final : public Activity {
                 catalog_->catalogDetails(h.index);
               else {
                 catalog_->selectCatalogControl(h.action == 4 ? catalog_->catalogVisibleRows() + 3 + h.index : h.index);
-                catalog_->activateCatalog();
+                catalog_->activateCatalog(heldMs >= 1000);
               }
               break;
             }

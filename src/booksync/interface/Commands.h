@@ -13,7 +13,10 @@ enum class Intent : uint8_t {
   Sync,
   ConnectReminderTime,
   OpenStorage,
-  ResumeSavedReading
+  ResumeSavedReading,
+  QuickSync
 };
+// UI activation duration chooses intent; adapters never reinterpret a short activation as Full.
+constexpr Intent refreshIntent(bool full) { return full ? Intent::Sync : Intent::QuickSync; }
 enum class CommandStatus : uint8_t { Unsupported, Unavailable, Accepted };
 }  // namespace booksync

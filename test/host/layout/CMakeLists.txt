@@ -15,3 +15,5 @@ foreach(check progress back memory)
   add_test(NAME BookSyncRefreshPresentation_${check} COMMAND ${Python3_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/refresh_presentation_test.py --check ${check})
 endforeach()
+add_test(NAME refresh_intent_contract
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/refresh_intent_test.py)
