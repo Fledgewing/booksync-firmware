@@ -19,6 +19,7 @@ class MatchBindings final {
   // Rebuild only at a worker boundary with catalog readers retired. After a
   // receipt mutation, reads conservatively use normal recovery until rebuild.
   bool prepareRegistryHints();
+  bool registryKnownEmpty() const { return registryHintsEnabled_ && registryHints_.knownEmpty(); }
   void enableRegistryHints() {
     registryHintsEnabled_ = true;
     registryHints_.reset();

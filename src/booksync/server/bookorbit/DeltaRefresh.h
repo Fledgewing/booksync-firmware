@@ -55,10 +55,10 @@ class DeltaRefresh {
   storage::IndexRecord& record_;
   void* scratch_;
   size_t capacity_;
-  bool recent(uint64_t since);
-  bool inventory(std::string_view);
-  bool state();
-  bool stage(std::string_view, bool);
+  __attribute__((noinline)) bool recent(uint64_t since);
+  __attribute__((noinline)) bool inventory(std::string_view);
+  __attribute__((noinline)) bool state();
+  __attribute__((noinline)) bool stage(std::string_view, bool);
   bool oldMetadata(uint32_t& ordinal, bool& different);
   static bool marked(const std::array<uint8_t, DeltaWorkspace::Bits>&, uint32_t);
   static void set(std::array<uint8_t, DeltaWorkspace::Bits>&, uint32_t);
