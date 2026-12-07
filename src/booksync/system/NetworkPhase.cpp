@@ -3,7 +3,6 @@
 
 #include <FontCacheManager.h>
 #include <HalDisplay.h>
-#include <HalSyncNetwork.h>
 #include <Logging.h>
 #include <WiFi.h>
 
@@ -11,6 +10,7 @@
 #include "activities/Activity.h"
 #include "booksync/services/LocalLibrary.h"
 #ifndef SIMULATOR
+#include <HalSyncNetwork.h>
 #include "Tailnet.h"
 #endif
 extern FontCacheManager fontCacheManager;

@@ -40,6 +40,8 @@
 
 - Signed emulator gates detect concurrent copies of the same network identity and replay interrupted attempts from fresh state.
 
+- Native simulator profiles no longer require the physical-only network-control HAL header.
+
 - Refresh inventories local match-journal routes once per stable worker phase, avoiding repeated missing-file recovery while retaining complete binding checks.
 
 - Native refresh and stack-budget checks use the current borrowed-scratch API and memory helper include path.
