@@ -1339,7 +1339,19 @@ class CatalogActivity final : public Activity {
     BookKey detailKey;
     if (takeBookDetailRequest(detailKey)) {
       auto screen = createBookDetailScreen(renderer, mappedInput, library_, detailKey);
-      if (screen) startActivityForResult(std::move(screen), [this](const ActivityResult&) { requestUpdate(); });
+      if (screen) {
+        // The cached page/navigation stays with this covered activity; its
+        // 40 KiB query scanner is idle until the detail child returns.
+        {
+          RenderLock lock;
+          catalog_->suspendCatalogLookup();
+        }
+        startActivityForResult(std::move(screen), [this](const ActivityResult&) {
+          RenderLock lock;
+          if (catalog_) catalog_->resumeCatalogLookup();
+          requestUpdate();
+        });
+      }
       return;
     }
     std::array<char, 64> detailSeriesKey{};

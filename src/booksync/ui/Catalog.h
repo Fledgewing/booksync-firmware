@@ -11,6 +11,8 @@ class CatalogSurface {
   explicit CatalogSurface(Library& library) : library_(library) {}
   auto enterCatalog(bool textOnly = false, CatalogRoute entry = {}) -> void;
   auto retireCatalog() -> void;
+  auto suspendCatalogLookup() -> void;
+  auto resumeCatalogLookup() -> void;
   auto pollCatalog() -> bool;
   // Compact grouping is used by Browse; the Library tile keeps its F36c cover cards.
   auto browseCatalog(CatalogRoot root, bool seriesCards = false) -> void;
@@ -143,6 +145,7 @@ class CatalogSurface {
   uint8_t requestedCovers_ = 0;
   bool coverChanged_ = false, preparing_ = false, availabilityUnknown_ = false;
   uint8_t returnFocus_ = 0, focus_ = 0, depth_ = 0, bitmapCount_ = 0;
+  bool lookupSuspended_ = false;
   bool textOnly_ = false, pending_ = false, queryAccepted_ = false, autoOpen_ = false, connecting_ = false;
   DownloadError inlineError_ = DownloadError::None;
   // Keep this foreground domain separate from per-Series query counters, so

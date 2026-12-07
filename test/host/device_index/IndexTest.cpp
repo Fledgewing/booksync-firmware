@@ -1394,6 +1394,17 @@ TEST_F(IndexTest, DetailEmptyMetadataPagesUseTheSavedProjectionAndDoNoPaintIo) {
   card.files[record.path.data()] = "synthetic book";
   enterLocalLibrary();
   auto& library = offlineLibrary();
+  QueryRequest browsing;
+  browsing.requestId = 901;
+  browsing.limit = 3;
+  browsing.filter.where = QueryWhere::OnDevice;
+  ASSERT_TRUE(library.requestQuery(browsing));
+  for (unsigned tick = 0; tick < 10; ++tick) workLocalLibrary();
+  QueryResult listed;
+  library.readQuery(listed);
+  ASSERT_EQ(listed.availability, Availability::Ready);
+  ASSERT_EQ(listed.count, 1u);
+  library.retireQuery(browsing.requestId);  // Covered parent releases only scan scratch.
   DetailRequest request;
   request.book = {runtime.provenance(), 0};
   request.owner = library.accountView().ticket;
@@ -1426,6 +1437,13 @@ TEST_F(IndexTest, DetailEmptyMetadataPagesUseTheSavedProjectionAndDoNoPaintIo) {
   }
   EXPECT_TRUE(card.events.empty());
   EXPECT_EQ(library.detailAction(request), CommandStatus::Unavailable);  // stale page revision
+  ++browsing.requestId;
+  ASSERT_TRUE(library.requestQuery(browsing));
+  for (unsigned tick = 0; tick < 10; ++tick) workLocalLibrary();
+  library.readQuery(listed);
+  EXPECT_EQ(listed.requestId, browsing.requestId);
+  EXPECT_EQ(listed.availability, Availability::Ready);
+  EXPECT_EQ(listed.count, 1u);
   leaveLocalLibrary();
 }
 TEST_F(IndexTest, NativeOpenFacadeDistinguishesMissingAndParseFailureAndRejectsOldCompletion) {

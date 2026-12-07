@@ -19,6 +19,12 @@ class Fixture : public Library {
   CatalogSources sources{};
   DownloadChoices choices{};
   DownloadStatus job{};
+  unsigned retires = 0;
+  uint64_t retiredId = 0;
+  void retireQuery(uint64_t id) override {
+    ++retires;
+    retiredId = id;
+  }
   unsigned queries = 0, batches = 0, opens = 0, starts = 0, cancels = 0, connects = 0, syncs = 0;
   mutable unsigned reads = 0;
   Capabilities capabilities() const override { return {}; }
@@ -80,6 +86,41 @@ class Fixture : public Library {
     result.entries[0].book.key.provenance.accountEpoch = owner.accountEpoch;
   }
 };
+TEST(CatalogSurface, CoveredDetailRetiresOnlyLookupAndResumesSamePageWithFreshIdentity) {
+  Fixture f;
+  CatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::OnCard);
+  f.ready();
+  ui.pollCatalog();
+  const auto id = f.wanted.requestId;
+  const auto panel = ui.catalogPanel();
+  const auto offset = ui.catalogOffset();
+  ui.suspendCatalogLookup();
+  EXPECT_EQ(f.retiredId, id);
+  EXPECT_EQ(f.retires, 1u);
+  ui.suspendCatalogLookup();
+  EXPECT_EQ(f.retires, 1u);
+  const auto reads = f.reads;
+  f.result.clear();  // The production facade has destroyed its query worker.
+  EXPECT_FALSE(ui.pollCatalog());
+  EXPECT_EQ(f.reads, reads);
+  EXPECT_EQ(ui.catalogPanel(), panel);
+  ui.resumeCatalogLookup();
+  EXPECT_GT(f.wanted.requestId, id);
+  EXPECT_EQ(ui.catalogRoot(), CatalogRoot::OnCard);
+  EXPECT_EQ(ui.catalogOffset(), offset);
+  const auto queries = f.queries;
+  ui.resumeCatalogLookup();
+  EXPECT_EQ(f.queries, queries);
+  f.ready();
+  EXPECT_TRUE(ui.pollCatalog());
+  EXPECT_STREQ(ui.catalogResult().entries[0].book.title.data(), "A");
+  ui.suspendCatalogLookup();
+  ++f.owner.accountEpoch;
+  ui.resumeCatalogLookup();
+  EXPECT_FALSE(ui.catalogLive());
+}
 TEST(CatalogSurface, EntryIsCachedAndNeverConnects) {
   Fixture f;
   CatalogSurface ui(f);

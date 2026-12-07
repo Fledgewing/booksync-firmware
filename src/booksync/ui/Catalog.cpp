@@ -16,6 +16,7 @@ CatalogSurface::State CatalogSurface::catalogAvailabilityState(Availability valu
   return rows ? State::Ready : State::Empty;
 }
 void CatalogSurface::enterCatalog(bool textOnly, CatalogRoute entry) {
+  lookupSuspended_ = false;
   sourceAccount_ = library_.accountView().ticket;
   sourceCursorCount_ = 0;
   sourceOpenPending_ = false;
@@ -53,6 +54,7 @@ void CatalogSurface::enterCatalog(bool textOnly, CatalogRoute entry) {
   requestCatalogPage();
 }
 void CatalogSurface::retireCatalog() {
+  lookupSuspended_ = false;
   if (sourceOpenPending_) library_.retireOpen(selected_.key);
   sourceOpenPending_ = false;
   if (catalogLive() && request_.requestId) library_.retireQuery(request_.requestId);
@@ -66,6 +68,23 @@ void CatalogSurface::retireCatalog() {
   selected_ = {};
   references_.fill({});
   bitmapCount_ = 0;
+}
+void CatalogSurface::suspendCatalogLookup() {
+  if (!catalogLive() || lookupSuspended_) return;
+  lookupSuspended_ = true;
+  if (request_.requestId) library_.retireQuery(request_.requestId);
+}
+void CatalogSurface::resumeCatalogLookup() {
+  if (!catalogLive() || !lookupSuspended_) return;
+  lookupSuspended_ = false;
+  const auto owner = library_.accountView().ticket;
+  if (library_.snapshot().accountEpoch != accountEpoch_ ||
+      (entry_.destination == CatalogDestination::BookList &&
+       (owner.owner != sourceAccount_.owner || owner.epoch != sourceAccount_.epoch))) {
+    retireCatalog();
+    return;
+  }
+  requestCatalogPage();  // Fresh request identity; preserve location/history/focus.
 }
 bool CatalogSurface::catalogKeyValid(BookKey key) const {
   if (!catalogLive()) return false;
@@ -391,7 +410,7 @@ void CatalogSurface::loadCatalogCovers() {
   }
 }
 bool CatalogSurface::pollCatalog() {
-  if (!catalogLive()) return false;
+  if (!catalogLive() || lookupSuspended_) return false;
   const auto currentSourceAccount = library_.accountView().ticket;
   if (library_.snapshot().accountEpoch != accountEpoch_ ||
       (entry_.destination == CatalogDestination::BookList &&

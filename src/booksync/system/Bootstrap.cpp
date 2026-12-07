@@ -4999,7 +4999,7 @@ class ShellActivity final : public Activity {
         initialRefresh(refresh) {
     if (reviewUpgrade) notice.review();
   }
-  bool networkCachesParked = false;
+  bool networkCachesParked = false, childCachesParked = false;
   uint8_t networkPage = 0;
   void parkNetworkCaches() override {
     if (networkCachesParked || !widgets) return;
@@ -5008,12 +5008,27 @@ class ShellActivity final : public Activity {
     networkCachesParked = true;
   }
   void restoreNetworkCaches() override {
-    if (!networkCachesParked) return;
+    if (!networkCachesParked || childCachesParked) return;
     widgets = makeUniqueNoThrow<WidgetHost>(library);
-    if (!widgets) { LOG_ERR("BSH", "Cannot restore widget host"); return; }
+    if (!widgets) {
+      LOG_ERR("BSH", "Cannot restore widget host");
+      return;
+    }
     widgets->enter(networkPage);
     networkCachesParked = false;
     requestUpdate();
+  }
+  void parkChildCaches() {
+    RenderLock lock;
+    childCachesParked = true;
+    parkNetworkCaches();
+    networkCachesParked = true;
+  }
+  void restoreChildCaches() {
+    RenderLock lock;
+    if (!childCachesParked) return;
+    childCachesParked = false;
+    if (!networkAdmission().busy()) restoreNetworkCaches();
   }
   bool isHomeActivity() const override { return !editorOnly; }
   bool allowsReminderOverlay() const override {
@@ -5314,12 +5329,10 @@ class ShellActivity final : public Activity {
       if (catalogRoute.source == WindowSource::NamedList && !catalogRoute.caption[0])
         std::snprintf(catalogRoute.caption.data(), catalogRoute.caption.size(), "%s", tr(STR_HOME_BOOK_LIST));
       auto destination = createCatalogScreen(renderer, mappedInput, library, catalogRoute);
-      if (destination)
-        startActivityForResult(std::move(destination), [this](const ActivityResult&) {
-          RenderLock lock;
-          if (widgets) widgets->enter(widgets->page().page);
-          requestUpdate();
-        });
+      if (destination) {
+        parkChildCaches();
+        startActivityForResult(std::move(destination), [this](const ActivityResult&) { restoreChildCaches(); });
+      }
     }
     WindowSource browseSource;
     if (takeSourceBrowseRequest(browseSource)) {
@@ -5328,26 +5341,26 @@ class ShellActivity final : public Activity {
       sourceRoute.source = browseSource;
       std::snprintf(sourceRoute.caption.data(), sourceRoute.caption.size(), "%s", shelfTitle(browseSource));
       auto destination = createCatalogScreen(renderer, mappedInput, library, sourceRoute);
-      if (destination)
-        startActivityForResult(std::move(destination), [this](const ActivityResult&) {
-          RenderLock lock;
-          if (widgets) widgets->enter(widgets->page().page);
-          requestUpdate();
-        });
+      if (destination) {
+        parkChildCaches();
+        startActivityForResult(std::move(destination), [this](const ActivityResult&) { restoreChildCaches(); });
+      }
     }
     if (takeCatalogRequest()) {
       auto screen = createCatalogScreen(renderer, mappedInput, library);
-      if (screen)
-        startActivityForResult(std::move(screen), [this](const ActivityResult&) {
-          if (widgets) widgets->enter(widgets->page().page);
-          requestUpdate();
-        });
+      if (screen) {
+        parkChildCaches();
+        startActivityForResult(std::move(screen), [this](const ActivityResult&) { restoreChildCaches(); });
+      }
       return;
     }
     BookKey detailKey;
     if (takeBookDetailRequest(detailKey)) {
       auto screen = createBookDetailScreen(renderer, mappedInput, library, detailKey);
-      if (screen) startActivityForResult(std::move(screen), [this](const ActivityResult&) { requestUpdate(); });
+      if (screen) {
+        parkChildCaches();
+        startActivityForResult(std::move(screen), [this](const ActivityResult&) { restoreChildCaches(); });
+      }
       return;
     }
     std::string indexedPath;

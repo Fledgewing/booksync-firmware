@@ -238,3 +238,21 @@ remain findings; they do not establish full timing acceptance. Synthetic parts
 of the contemporaneous Pro I/O run also require a fresh gate. Real Pro timing
 diagnostics use a different server and retain their evidence. No result files
 were changed into passes or discarded.
+
+## Covered foreground owners
+
+Home now parks its 15,640 B widget cache while Library or Book detail covers
+it; it restores the same page on return. Network cleanup cannot eagerly
+restore a covered Home. Library keeps its 26,120 B cached presentation and
+navigation, but retires the idle 41,512 B query scanner before Book detail
+allocates. Returning creates a fresh query identity for the same location and
+focus; account changes close the stale view. The native provider still resolves
+the same BookKey after query retirement. No catalog limits or features change.
+
+Native coverage passes the production cache-hook ownership harness, 99 catalog
+surface tests, 65 provider/index tests, 25 UI boundary cases and the UI compile/
+link/offline guard. Copied-state X3 tour verification remains pending. Hardware
+verification: Home → Library → On card → Book detail → Back, including a paged
+or filtered list. Check that Back restores its page/focus and Home restores its
+original widget page; no allocation errors, clipped screens or cache reset are
+expected.

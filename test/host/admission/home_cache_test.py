@@ -1,7 +1,8 @@
 """Exercise production Home cache hooks for stacked and current activities."""
 
+import subprocess
+import tempfile
 from pathlib import Path
-import subprocess, tempfile
 
 root = Path(__file__).resolve().parents[3]
 
@@ -26,9 +27,14 @@ code = r"""
 #define LOG_ERR(...) ((void)0)
 template<typename T,typename... A> auto makeUniqueNoThrow(A&&... a){return std::make_unique<T>(std::forward<A>(a)...);}
 struct WidgetHost { struct Page { unsigned char page; } value{3}; explicit WidgetHost(int&){}; auto page(){return value;} void enter(unsigned char page){value.page=page;} };
+struct RenderLock {~RenderLock(){}};
+bool networkBusy=false;
+struct Admission {bool busy(){return networkBusy;}} admission;
+Admission& networkAdmission(){return admission;}
 struct Activity { virtual ~Activity()=default; virtual void parkNetworkCaches(){} virtual void restoreNetworkCaches(){} };
 struct Shell:Activity {
  int library=0; std::unique_ptr<WidgetHost> widgets=std::make_unique<WidgetHost>(library);
+ bool childCachesParked=false;
  bool networkCachesParked=false; unsigned char networkPage=0; unsigned updates=0;
  void requestUpdate(){++updates;}
 """
@@ -36,6 +42,10 @@ code += (
     method(shell, "  void parkNetworkCaches() override")
     + "\n"
     + method(shell, "  void restoreNetworkCaches() override")
+    + "\n"
+    + method(shell, "  void parkChildCaches()")
+    + "\n"
+    + method(shell, "  void restoreChildCaches()")
     + "\n};\n"
 )
 code += r"""
@@ -54,8 +64,14 @@ int main(){
  manager.parkNetworkCaches(); assert(ptr->networkPage==3);
  manager.restoreNetworkCaches(); assert(ptr->widgets && ptr->widgets->page().page==3 && !ptr->networkCachesParked && ptr->updates==1);
  manager.restoreNetworkCaches(); assert(ptr->updates==1);
+ ptr->parkChildCaches();assert(!ptr->widgets&&ptr->childCachesParked);
+ manager.restoreNetworkCaches();assert(!ptr->widgets); // Covered Home must stay parked.
+ ptr->restoreChildCaches();assert(ptr->widgets&&ptr->widgets->page().page==3&&!ptr->childCachesParked);
+ ptr->parkChildCaches();networkBusy=true;ptr->restoreChildCaches();assert(!ptr->widgets);
+ networkBusy=false;manager.restoreNetworkCaches();assert(ptr->widgets);
+ const auto restored=ptr->updates;
  manager.currentActivity=std::move(manager.stackActivities.back()); manager.stackActivities.clear();
- manager.parkNetworkCaches(); assert(!ptr->widgets); manager.restoreNetworkCaches(); assert(ptr->widgets && ptr->updates==2);
+ manager.parkNetworkCaches(); assert(!ptr->widgets); manager.restoreNetworkCaches(); assert(ptr->widgets && ptr->updates==restored+1);
 }
 """
 with tempfile.TemporaryDirectory(prefix="emu012-home-cache-") as directory:
