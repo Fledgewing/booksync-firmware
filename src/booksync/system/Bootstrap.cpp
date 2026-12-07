@@ -434,7 +434,15 @@ class ShellActivity final : public Activity {
   HomeGesture homeGesture;
   uint8_t cardFirst = 0;
   char nativeClock[16]{};
-  bool deviceHome() const { return !editorOnly && homeEditorClosed(); }
+#ifdef SIMULATOR
+  bool widgetGridScene = false;
+#endif
+  bool deviceHome() const {
+#ifdef SIMULATOR
+    if (widgetGridScene) return false;
+#endif
+    return !editorOnly && homeEditorClosed();
+  }
   int physicalTarget() const { return DeviceMetrics::target(gpio.deviceIsX3()); }
   Rect deviceHeader() const {
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
@@ -4997,6 +5005,9 @@ class ShellActivity final : public Activity {
         initialRefresh(refresh) {
     if (reviewUpgrade) notice.review();
   }
+#ifdef SIMULATOR
+  void setSceneLayout(HomeSceneLayout layout) { widgetGridScene = layout == HomeSceneLayout::WidgetGrid; }
+#endif
   bool networkCachesParked = false, childCachesParked = false;
   uint8_t networkPage = 0;
   void parkNetworkCaches() override {
@@ -5777,12 +5788,13 @@ bool noticeControlCenter(uint8_t index, int& x, int& y) {
   return true;
 }
 uint32_t homeScenePaints() { return scenePaints; }
-void showHomeScene(GfxRenderer& renderer, MappedInputManager& input, Library& library, bool edit) {
+void showHomeScene(GfxRenderer& renderer, MappedInputManager& input, Library& library, bool edit, HomeSceneLayout layout) {
   auto shell = makeUniqueNoThrow<ShellActivity>(renderer, input, HalDisplay::FULL_REFRESH, library, edit);
   if (!shell) {
     LOG_ERR("BSH", "Cannot allocate Home scene");
     return;
   }
+  shell->setSceneLayout(layout);
   activityManager.replaceActivity(std::move(shell));
 }
 #endif

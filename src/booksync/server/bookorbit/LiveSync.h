@@ -21,8 +21,7 @@ class LiveSync final {
  public:
   LiveSync(Account&, LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, SyncPublication&);
   ~LiveSync();
-  // LTO must keep the lifecycle frame out of the public wrapper as well.
-  __attribute__((noinline)) SyncWorkResult run();
+  SyncWorkResult run();
   static bool reserveBoot();
   static void releaseBoot();
   PhaseOutcome finish(const SyncWriterToken&, const FinishRequest&);
@@ -60,8 +59,8 @@ class LiveSync final {
   storage::PageJournal pages_{"/.booksync/pages"};
   std::unique_ptr<storage::LifecycleJournal> journal_;
   std::unique_ptr<NativeDelivery> delivery_;
-  bool select();
-  __attribute__((noinline)) SyncWorkResult prepareCatalog();
+  // Keep account-scope selection temporaries out of the network lifecycle frame.
+  __attribute__((noinline)) bool select();
   bool nativeWorkspace();
   bool deliverNative();
   bool nativeRecords_ = false;

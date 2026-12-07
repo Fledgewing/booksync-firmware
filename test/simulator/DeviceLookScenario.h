@@ -125,7 +125,7 @@ inline bool tick() {
       if (bool(footerInk) == bool(CROSSINK_APP_CAP_TOUCH)) std::_Exit(3);
     }
     fixture.configure(0);
-    booksync::showHomeScene(renderer, mappedInputManager, fixture);
+    booksync::showHomeScene(renderer, mappedInputManager, fixture, false, booksync::HomeSceneLayout::Device);
   }
   if (frame == 40) {
 #if BOOKSYNC_WIDGET_C3
@@ -150,7 +150,7 @@ inline bool tick() {
     booksync::showCatalogScene(renderer, mappedInputManager, catalog);
 #else
     fixture.configure(1);
-    booksync::showHomeScene(renderer, mappedInputManager, fixture);
+    booksync::showHomeScene(renderer, mappedInputManager, fixture, false, booksync::HomeSceneLayout::Device);
 #endif
   }
   if (frame == 85 && !std::getenv("BOOKSYNC_DEVICE_LOOK_REPORT")) capture("library");
