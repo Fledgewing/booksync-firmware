@@ -100,6 +100,27 @@ def external_signed_copies(base, own_state=None):
     return conflicts
 
 
+def acquire_legacy_identity(runner, args):
+    """Queue only lock acquisition; never retry or replay a guest scenario."""
+    lease = contextlib.ExitStack()
+    announced = False
+    try:
+        while True:
+            try:
+                lease.enter_context(runner.identity_lock(args))
+                return lease
+            except runner.LoopFailure as error:
+                if str(error) not in ("emulator state is already in use", "emulator identity is already in use"):
+                    raise
+                if not announced:
+                    print("[EMU-IDENTITY] waiting for legacy runner lease", flush=True)
+                    announced = True
+                time.sleep(1)
+    except BaseException:
+        lease.close()
+        raise
+
+
 def wait_signed_identity(base):
     announced = False
     while external_signed_copies(base):

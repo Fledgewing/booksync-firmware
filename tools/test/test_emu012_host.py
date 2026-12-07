@@ -16,6 +16,33 @@ spec.loader.exec_module(host)
 
 
 class IsolationTests(unittest.TestCase):
+    def test_legacy_lease_queues_before_guest_and_releases(self):
+        import contextlib
+        from types import SimpleNamespace
+        events = []
+        class Busy(Exception): pass
+        @contextlib.contextmanager
+        def lock(args):
+            self.assertEqual(args, 'copy')
+            events.append('acquire')
+            if len(events) == 1: raise Busy('emulator identity is already in use')
+            try: yield
+            finally: events.append('release')
+        runner = SimpleNamespace(LoopFailure=Busy, identity_lock=lock)
+        with patch.object(host.time, 'sleep') as pause:
+            with host.acquire_legacy_identity(runner, 'copy'):
+                events.append('guest')
+        self.assertEqual(events, ['acquire', 'acquire', 'guest', 'release'])
+        pause.assert_called_once_with(1)
+        @contextlib.contextmanager
+        def invalid(args):
+            raise Busy('invalid state')
+            yield
+        runner.identity_lock = invalid
+        with patch.object(host.time, 'sleep') as pause, self.assertRaisesRegex(Busy, 'invalid state'):
+            host.acquire_legacy_identity(runner, 'copy')
+        pause.assert_not_called()
+
     def test_nvs_identity_is_read_only_and_missing_or_foreign_namespace_is_not_a_match(self):
         import struct
         def flash(key, namespace=b"microlink"):
