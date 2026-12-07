@@ -149,6 +149,19 @@ TEST_F(DeltaFixture, NoChangeReusesAllPayloadsAndCommitsWatermark) {
   EXPECT_EQ(store.totals().updatedThrough, clockValue);
   verify(599);
 }
+TEST_F(DeltaFixture, CatalogWithoutWatermarkRequestsOneFullBaseline) {
+  ASSERT_TRUE(store.begin());
+  for (const auto& r : live) {
+    record = {};
+    record.title = r.title;
+    ASSERT_TRUE(store.append(r, record));
+  }
+  ASSERT_TRUE(store.commit(totals()));
+  store.cancel();
+  ASSERT_EQ(run(), server::DeltaResult::BaselineNeeded);
+  EXPECT_EQ(calls, 0u);
+  verify(599);
+}
 TEST_F(DeltaFixture, MoreThanOnePageOfClockedChanges) {
   for (size_t n = 0; n < 500; ++n) {
     strcpy(live[n].updated.data(), "2026-12-06T12:09:59.000Z");

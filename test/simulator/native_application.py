@@ -141,7 +141,10 @@ with tempfile.TemporaryDirectory(prefix='booksync-native-app-', dir=out) as temp
         run(sd, mode, mode)
         after = {path.name: path.read_bytes() for path in (sd / '.booksync').iterdir() if path.is_file()}
         if before != after:
-            raise SystemExit('Rejected native application mutated private authority')
+            changed = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
+            # Fixture-only names; redact opaque scope tokens even in diagnostics.
+            names = ','.join(re.sub(r'[a-fA-F0-9]{16,}', '<token>', name) for name in changed)
+            raise SystemExit(f'Rejected native application mutated private authority: {mode}; files={names}')
         inspect(sd)
 (out / 'native-application.json').write_text(json.dumps({
     'profile': profile, 'result': 'PASS', 'processes': processes, 'deliberate_cuts': len(cuts) + len(annotation_cuts) + len(provider_cuts),
