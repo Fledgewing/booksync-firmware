@@ -1,10 +1,9 @@
 # 0.12 r6 emulator fix round
 
-No final bin is qualified yet. The speed-port candidate `99371eeff` now passes
-the full tour and all 20 settings cycles on both profiles, including actual
-synthetic HTTP 200s and 401s. Its signed-in and 10k refresh scenarios are still
-under investigation. Candidate `137d2b35b` includes the validated numeric lookup and match-journal
-absence hints. Its fresh gates are pending; no binary is promoted.
+Final artifacts are not promoted yet. The frozen `137d2b35b` default binary now
+passes the complete synthetic X3 invocation (exit 0), including both 10,020-book
+refreshes. The Pro invocation is restarting with the shared runner identity
+lease after verified interference invalidated its first signed-in attempt.
 
 The real Pro 8 KiB-stack/gzip diagnostic reached metadata row 8,700, then
 received an incomplete status -1 response and settled Unreachable; minimum
@@ -36,7 +35,7 @@ HTTP 200 responses, retained login/Wi-Fi imports, no job restart and main-loop
 1,754.625 seconds. Selection-to-terminal is 784.238 guest seconds. The stronger
 boot-to-terminal timing audit is **791.350 guest seconds (13.19 minutes)**.
 `upgrade/timing-audit.json` retains that stricter evaluation without changing
-the original result. The separate cold full-refresh scenario is still running.
+the original result. The separate cold full-refresh scenario also passes; the complete table follows below.
 
 Both profiles have passed the six-screen tour and all 20 settings cycles. X3
 connected/rejected stress records 17 guest HTTP 200s / one guest 401; Pro records
@@ -53,7 +52,7 @@ shared-identity-interference
 
 Its numeric receipt names external PIDs 77492/77498 and a key-match boolean,
 never key bytes or process arguments. No signed screenshot was permitted. It
-remains inconclusive and the gate is queued for a fresh copy. No firmware fault
+remains inconclusive; it was superseded by the fresh shared-lease invocation. No firmware fault
 or success is inferred from that interrupted attempt.
 
 The timer now counts dedicated guest boot through first main-loop success.
@@ -1455,12 +1454,44 @@ fallback. Its live-process comparison remains for legacy callers.
 The queued Pro owner 66665 was superseded with no active guest; its independent
 screen/stress results and interrupted signed attempt remain under their original
 capture directory with `superseded.json` and `qualified=false`. No external
-worker was stopped. Fresh complete gates will use the shared lease and the
-stronger boot-to-terminal time policy. The original X3 run remains useful
-evidence but will not substitute for the final invocation.
+worker was stopped. The fresh Pro gate uses the shared lease and the stronger boot-to-terminal
+policy. X3's completed synthetic gate remains valid: that lease path is unused
+for its e2e baseline, every recorded runner hash matches the loaded source, and
+both captured terminal times pass the stronger audit. No firmware bytes changed.
 
 The adapter also caches and executes the same runner source bytes at import.
 Previously its later telemetry reread the mutable shared file to compute a hash;
 that could misidentify which version ran. Host regressions cover shared-lease
 wait/release, invalid identity rejection without fallback, legacy fallback, and
 retaining the actual executed runner hash after a simulated file edit.
+
+## Complete X3 qualification on the frozen candidate
+
+Command: `tools/emu012 all <work/hints-137d2b35b/default/firmware.bin> --device x3 --x3-baseline e2e --fixture-state <owned shape>`.
+The wrapper observed child exit 0, all six scenarios pass, and the original
+signed snapshot is unchanged. Evidence is
+`~/booksync-review/captures/emu012/20261207-000427-59194/x3/`.
+`qualification-audit.json` and each `timing-audit.json` apply the stronger policy
+without changing the original results. The synthetic account is not a real X3
+Tailscale pairing; no such pairing is claimed.
+
+| Scenario | Result | Internal min / largest B | Boot-to-complete guest s | Host s |
+| --- | --- | ---: | ---: | ---: |
+| screens | PASS | 34,748 / 19,444 | — | 235.515 |
+| settings-no-wifi | PASS | 66,032 / 61,428 | — | 387.722 |
+| settings-wifi | PASS | 33,088 / 19,444 | — | 522.011 |
+| settings-failed-sign-in | PASS | 34,808 / 19,444 | — | 418.893 |
+| upgrade | PASS | 32,964 / 19,628 | 791.350 | 1754.625 |
+| full-refresh | PASS | 32,948 / 19,628 | 790.900 | 1536.536 |
+
+Connected stress records 17 guest HTTP 200s; rejected-sign-in stress records one
+actual guest 401. Each refresh records 459 guest HTTP 200s, no job restart and
+first main-loop `result=0 catalog=1`. The six reviewed screenshots and their
+hashes are in `screens/visual-review.json`. The exact default SHA-256 is
+`a636ce391bd936107528aaa2490a95e2bd61574d989fde0b4aa63d2fadf59a6d`.
+
+The earlier 993 upgrade's complete HTTP 500 remains a retained failure at
+`~/booksync-review/captures/emu012/20261206-224334-28850/x3/upgrade/`.
+It did not recur in either successful refresh above. No server or API change
+is claimed as a fix. Its safe initial screenshot is `home.png`; the sanitized
+log records framing status 500 followed by sync result 6 / catalog 0.

@@ -188,9 +188,8 @@ must continue to avoid physical devices and serial ports.
 
 ## Runner generalizations needed
 
-- Coordinate by copied network identity across runner versions. The local
-  adapter waits for the existing 0.11 isolation controller before signed-state
-  work. It observes interruption receipts independently and rejects an affected
+- Require every signed-state caller to use the shared runner identity lease.
+  The .12 adapter now does so and also waits for existing 0.11 isolation controllers. It observes interruption receipts independently and rejects an affected
   run. It never resumes a process deliberately paused by another identity gate.
 
 - Initial Pro USB wake must observe the modeled RTC sleep flag instead of
@@ -238,8 +237,8 @@ the gate and is never automatically retried. Zero still requires all selected
 scenarios to have uninterrupted passing results, and `--only` remains diagnostic.
 The observer never signals another process. Stale receipts do not
 block, and observer shutdown is acknowledged. No guest clock, firmware retry or
-heap threshold changes are involved. A shared cross-runner lease should replace
-this compatibility adapter when both runners can adopt it.
+heap threshold changes are involved. The adapter now uses the shared runner key lease. This observer remains only
+for compatibility with older controllers and callers that bypass that API.
 
 ### Shape-matched synthetic acceptance
 

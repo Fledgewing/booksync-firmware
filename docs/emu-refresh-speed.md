@@ -466,3 +466,40 @@ checks also pass with hints enabled; all existing publication barriers remain.
 Emulator phase/heap verification is pending. Hardware: cold/warm refresh with
 no local copies, then with matched copies and after replacing one local file;
 server-only rows must stay server-only and changed files must be revalidated.
+
+## Complete X3 cold refresh: 993 before / 137 after
+
+The before attempt uses frozen `99371eeff`, the after attempt `137d2b35b`, both
+against the owned 10,020-book shape. Before failed on guest-clock control during
+local-copy reconciliation; later phases are unavailable, rather than assigned a
+successful total. After passes the entire gate and reaches first main-loop
+success at **790.900 guest seconds from boot (13.18 minutes)**, with
+32,948/19,628 B internal minimum/largest. Selection-to-terminal is 783.788 s.
+
+| Phase | Before guest s | After guest s | Before reads | After reads | Before metadata calls | After metadata calls |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 6.842 | 6.844 | 12 | 12 | 3969 | 3977 |
+| 1 | 107.223 | 106.965 | 69343 | 69343 | 10608 | 10608 |
+| 2 | 361.917 | 121.980 | 217587 | 83660 | 131645 | 61505 |
+| 3 | 0.001 | 0.001 | 0 | 0 | 3 | 3 |
+| 4 | 0.000 | 0.000 | 0 | 0 | 3 | 3 |
+| 5 | 127.859 | 121.413 | 109622 | 109622 | 60733 | 60733 |
+| 6 | 442.546 | 141.434 | 257759 | 123829 | 181518 | 111378 |
+| 7 | incomplete | 29.758 | — | 40214 | — | 50120 |
+| 8 | unreached | 122.042 | — | 109619 | — | 60727 |
+| 9 | unreached | 138.819 | — | 123832 | — | 111386 |
+| 10 | unreached | 0.001 | — | 0 | — | 3 |
+| 11 | unreached | 0.114 | — | 10 | — | 18 |
+
+The first metadata pass loses 70,140 metadata calls and 133,927 reads; the
+second loses 70,140 metadata calls and 133,930 reads. These are the bounded
+negative-route inventory and validated numeric lookup mechanisms described
+above. There is no additional catalog-sized RAM cache. Explicit sync counts
+for phases 1/2/5/6 remain **442/1049/462/889** before and after. First-inventory
+write bytes remain 16,484,570 and second-inventory write bytes 9,194,842.
+Metadata payload byte totals vary slightly with the per-device API state;
+no byte-identical metadata payload claim is made.
+
+The complete numeric timing/CPU/HTTP/storage ledgers are retained in
+`~/booksync-review/captures/emu012/20261207-000427-59194/x3/phase-comparison-993-to-137.json`.
+The Pro real-server ledger remains pending an exclusive signed-in run.
