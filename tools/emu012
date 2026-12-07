@@ -370,7 +370,16 @@ def startup_command(command, args):
     if getattr(args, "monitor_refresh", False):
         # A resumed explicit refresh owns foreground/storage admission. The
         # legacy runner's Home press revokes it; terminal/heap gates still apply.
-        return ["wait:5" if x == "ready" else x for x in command if x != "press:home"]
+        bounded = []
+        for step in command:
+            if step == "press:home":
+                continue
+            if step == "ready":
+                step = "wait:5"
+            elif isinstance(step, str) and step.startswith("wait-quiet:"):
+                step = "wait:" + step.split(":", 1)[1]
+            bounded.append(step)
+        return bounded
     if args.device == "x3" and "1025-bookorbit.1" not in args.binary.name:
         return ["wait:5" if x == "ready" else x for x in command]
     return command

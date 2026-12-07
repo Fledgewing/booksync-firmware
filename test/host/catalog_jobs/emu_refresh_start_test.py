@@ -14,7 +14,8 @@ steps = ["run", "image", "wait:5", "press:power", "ready", "press:home", "wait-q
 args = SimpleNamespace(device="x4pro", binary=Path("firmware.bin"), monitor_refresh=True)
 monitored = startup(steps, args)
 assert "press:home" not in monitored and "press:power" not in monitored and "ready" not in monitored
-assert monitored[-2:] == ["wait-quiet:2", "heap:boot"]
+assert monitored[-2:] == ["wait:2", "heap:boot"]
+assert not any(str(step).startswith("wait-quiet:") for step in monitored)
 assert steps[3] == "press:power"
 args.monitor_refresh = False
 assert "press:home" in startup(steps, args) and "ready" in startup(steps, args)
