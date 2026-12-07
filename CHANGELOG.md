@@ -22,6 +22,8 @@
 
 - Constrained Home screens release storage for widgets excluded by their existing profile, preserving contiguous heap after refresh without changing enabled widgets.
 
+- Retained catalog reads share their bounded payload window across the compact index and row, preserving both checksums while avoiding a duplicate SD prefetch and seek.
+
 - Switching Library pages or cancelling a pending query clears its old result without reporting a storage failure; genuine query failures remain errors.
 
 - Copied synthetic loaded tours restore capture permission only after origin and identity validation, and reject existing targets.

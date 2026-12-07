@@ -628,6 +628,31 @@ visually reviewed; the small one-book plural-count wording remains documented.
 The real X3 sign-in remains unproven, and required Pro after timing is still
 pending the shared signed-identity lease. No final artifact is promoted yet.
 
+## Adjacent compact-record read window
+
+The device-1108 port at `e602349d4` completed the real Pro upgrade refresh at
+**981.724 guest seconds** from boot. Its only qualification failure was the
+unchanged 900-second timing limit; internal minimum/largest were
+**34,496/29,684 B**. The retained case is
+`~/booksync-review/captures/emu012/20261207-060549-22478/x4pro/upgrade/`.
+It is a failed qualification, not a passing refresh candidate.
+
+The compact-index decoder and row decoder previously each prefetched and
+rewound the same payload file. They now share a window of up to 1 KiB borrowed
+from existing worker/caller scratch across those adjacent records. Prefetch
+stops at the validated reference's end. Each record still resets and validates
+its own checksum; the caller checks the exact logical extent and alias before
+returning any unused prefetch once. No allocation, retained cache or disk format
+changes.
+
+The regression for a small retained row fails before the change with three
+reads, four seeks and 1,027 read bytes. Afterward it meets two reads, two seeks
+and exactly 192 bytes, including its index reference. All 64 catalog/refresh
+lifecycle tests pass, including multi-window rows, corruption, read failure,
+recovery and unchanged publication bytes. This I/O result does not establish a
+whole-refresh speedup; rebuilt Pro/X3 candidates must pass complete fresh
+qualification.
+
 ## Repeated and reverse joins (r6 follow-up)
 
 `Index::findReference` predicted only the next physical row. Metadata can walk
