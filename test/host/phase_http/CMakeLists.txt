@@ -30,6 +30,12 @@ target_include_directories(BookSyncPhaseHttpTest BEFORE PRIVATE ${REPO_ROOT}/lib
 target_link_libraries(BookSyncPhaseHttpTest PRIVATE GTest::gtest_main)
 gtest_discover_tests(BookSyncPhaseHttpTest)
 
+# CopyWorkspace uses the production fallible allocation helpers. Do not let a
+# platform SDK's unrelated Memory.h satisfy this include on native hosts.
+foreach(target BookSyncPhasePayloadTest BookSyncPhaseHttpTest)
+  target_include_directories(${target} BEFORE PRIVATE ${REPO_ROOT}/lib/Memory)
+endforeach()
+
 # Optional real-server runner, invoked explicitly with an owned E2E fixture.
 # libcurl is a host test dependency only; firmware uses its pinned SDK/HAL.
 find_package(PkgConfig QUIET)
