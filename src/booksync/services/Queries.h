@@ -98,7 +98,9 @@ class Queries {
       result.requestId = request_.requestId;
       result.pending = true;
     } else {
-      result = result_;
+      result.clear();
+      result_.copyTo(result);
+      for (uint16_t i = 0; i < result.count; ++i) result.entries[i] = selected_[i].value;
       if (result.availability == Availability::Ready) {
         const auto now = source_.state(source_.context);
         if (!now.ready || now.provenance != result.provenance || now.fields != state_.fields ||
@@ -119,10 +121,40 @@ class Queries {
     uint32_t sourceRank = 0;
     bool known = true;
   };
+  // Published rows already live in selected_ until the next request. Keep only
+  // their settlement metadata here, rather than another maximum-sized page.
+  struct Publication {
+    Provenance provenance{};
+    uint64_t publication = 0, requestId = 0;
+    uint32_t matchedBooks = 0, optionTotal = 0, bytes = 0;
+    uint16_t count = 0;
+    Availability availability = Availability::NotSaved;
+    std::array<uint32_t, 9> statuses{};
+    std::array<uint32_t, 3> deviceCounts{};
+    bool statusCountsKnown = false, deviceCountsKnown = false;
+    bool hasMore = false, membershipComplete = true;
+    void clear() { *this = {}; }
+    void copyTo(QueryResult& result) const {
+      result.provenance = provenance;
+      result.publication = publication;
+      result.requestId = requestId;
+      result.matchedBooks = matchedBooks;
+      result.optionTotal = optionTotal;
+      result.bytes = bytes;
+      result.count = count;
+      result.availability = availability;
+      result.statuses = statuses;
+      result.deviceCounts = deviceCounts;
+      result.statusCountsKnown = statusCountsKnown;
+      result.deviceCountsKnown = deviceCountsKnown;
+      result.hasMore = hasMore;
+      result.membershipComplete = membershipComplete;
+    }
+  };
   QuerySource source_{};
   QueryState state_{};
   QueryRequest request_{};
-  QueryResult result_{};
+  Publication result_{};
   QueryRecord row_{};
   // Ranked rows scale with the admitted page, not the maximum public result.
   std::unique_ptr<Ranked[]> selected_;

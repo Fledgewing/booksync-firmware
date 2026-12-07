@@ -455,7 +455,6 @@ void Queries::finishPass() {
   }
   result_.count = selectedCount_;
   result_.hasMore = extra_;
-  for (unsigned i = 0; i < selectedCount_; ++i) result_.entries[i] = selected_[i].value;
   finish(Availability::Ready);
 }
 bool Queries::tick(uint16_t allowance) {
@@ -548,7 +547,6 @@ void Queries::publishResult(Availability value) {
     result_.count = 0;
     result_.matchedBooks = 0;
     result_.hasMore = false;
-    for (auto& entry : result_.entries) entry.clear();
   }
   result_.bytes = sizeof(QueryResult);
   result_.statusCountsKnown = value == Availability::Ready && (state_.fields & queryField(QueryField::Status));

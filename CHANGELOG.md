@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Saved-library queries reuse their settled page instead of keeping a second maximum-sized page, leaving more internal memory for constrained readers after networking.
+
 - Large library refreshes avoid rereading stored data between decoding steps, without another heap buffer.
 
 - PSRAM readers keep short-lived native inspection and delivery metadata out of internal packet memory; constrained readers retain their existing allocation policy.

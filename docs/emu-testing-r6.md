@@ -1,11 +1,48 @@
 # 0.12 r6 emulator fix round
 
-The latest completed firmware source is `c2e6d4461`: the full synthetic X3
-gate and Pro loaded tour pass, while real Pro upgrade refresh completes but
-fails only the 900-second time target at 921.255 seconds. Its heap floors pass.
-The shared compact-record read-window fix is now host-validated and awaits fresh
-builds and complete gates. No final download directories have been promoted.
+The `f16116732` X3 gate fails its progress-screen fixture at a 16,372-byte
+largest block, despite both complete 10,020-book refreshes passing at about
+720 guest seconds. Its supplemental Pro loaded tour passes; the real Pro gate
+is still running. The next query ownership fix is host-validated and awaits
+fresh builds and gates. No final download directories have been promoted.
 Historical results below qualify only their named exact binaries.
+
+## `f16116732` X3 transient contiguous-heap failure
+
+The exact default binary
+`6c11229a32ed6a45707df0184b2bbfc82e891e57634c17b76a9b12b9a71f55a8`
+passes upgrade and independent full refresh at **719.760 / 719.623 guest
+seconds**, minimum **32,992 / 33,036 B**, largest **28,336 B** in both cases,
+and **1303.179 / 1306.717 host seconds**. Both settle on the main loop with
+result 0/catalog 1 and no restart. This does not qualify the whole command:
+the later progress fixture fails `progress-fixture-internal-block-floor`.
+
+```text
+[13265] [ADMISSION] worker joined: internal free=96840 largest=34804 psram free=0 stack never-used=3684 bytes
+[21319] [MEM] heap free=43364 total=222664 min=33364 maxAlloc=16372
+[31350] [MEM] heap free=76100 total=222664 min=33364 maxAlloc=45044
+```
+
+Evidence is `~/booksync-review/captures/emu012/20261207-124117-44866/x3/`;
+the six synthetic screens are inspected. `screens/refresh-progress.png` fits
+cleanly, but neither that image nor the passing refreshes overrides the failed
+heap verdict. Settings stress is not reached. The existing singular-count
+copy finding remains in `screens/library.png`.
+
+Investigation found a separate avoidable foreground-query peak:
+`Queries` retains both its ranked rows and a fixed 24-row `QueryResult` copy.
+The frozen target ELF reports **18,112 B** for the engine, including **9,792 B**
+of duplicate row storage. The next fix retains only settlement metadata and
+copies rows from the existing selected page into caller-owned results. It adds
+no allocation, changes no public result layout, and preserves complete-page
+capacity. This reduces the known query budget; a fresh focused emulator replay
+must establish its effect on the transient contiguous-block failure.
+
+All **38 query tests** and the production query stack contract pass. New
+regressions enforce a sub-9-KiB engine budget, independent repeat copies with
+complete counts/metadata and cleared tails, plus pending/restarted/cancelled
+publications. No framebuffer, widget, result capacity or acceptance threshold
+is disabled or reduced.
 
 ## Last completed candidate
 

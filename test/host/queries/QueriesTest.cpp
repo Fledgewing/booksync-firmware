@@ -100,6 +100,69 @@ TEST_F(QueryFixture, PageSizedRankingHandlesGrowthFailureWithoutReducingFullCapa
   run();
   EXPECT_EQ(result.count, LibraryRows);
 }
+TEST_F(QueryFixture, SettledPageCopiesWithoutRetainingAnotherMaximumPage) {
+  // C3 must restore its framebuffer alongside a small Home query. Keeping a
+  // second 24-row result in the engine needlessly consumes nearly 10 KiB.
+  EXPECT_LT(sizeof(Queries), 9u * 1024u);
+  request.limit = 3;
+  request.requestId = 123;
+  run();
+  ASSERT_EQ(result.availability, Availability::Ready);
+  ASSERT_EQ(result.count, 3u);
+  const auto publication = result.publication;
+  const auto first = result.entries[0].book.key;
+  AllocationFaultReset reset;
+  denyQueryArrays = true;
+  result.clear();  // Caller storage is independent of the settled engine.
+  result.count = LibraryRows;
+  std::strcpy(result.entries.back().book.title.data(), "stale caller row");
+  query.copyResult(result);
+  EXPECT_EQ(result.publication, publication);
+  EXPECT_EQ(result.requestId, 123u);
+  EXPECT_EQ(result.bytes, sizeof(QueryResult));
+  EXPECT_EQ(result.count, 3u);
+  EXPECT_EQ(result.entries[0].book.key, first);
+  EXPECT_EQ(result.entries.back().book.title[0], '\0');
+  EXPECT_EQ(result.matchedBooks, books);
+  EXPECT_TRUE(result.statusCountsKnown);
+  EXPECT_TRUE(result.deviceCountsKnown);
+  EXPECT_EQ(result.statuses[unsigned(QueryShow::Unread)], books / 2);
+  EXPECT_EQ(result.deviceCounts[unsigned(QueryTruth::Yes)], books / 2);
+  EXPECT_TRUE(result.hasMore);
+  EXPECT_TRUE(result.membershipComplete);
+  EXPECT_FALSE(result.pending);
+  EXPECT_FALSE(query.tick());
+  query.copyResult(result);
+  EXPECT_EQ(result.publication, publication);
+  EXPECT_EQ(result.entries[0].book.key, first);
+}
+TEST_F(QueryFixture, RestartAndCancellationRetireSettledRowsAndCounts) {
+  request.limit = LibraryRows;
+  run();
+  ASSERT_EQ(result.count, LibraryRows);
+  request.limit = 1;
+  request.requestId = 456;
+  ASSERT_TRUE(query.start(request));
+  query.copyResult(result);
+  EXPECT_TRUE(result.pending);
+  EXPECT_EQ(result.requestId, 456u);
+  EXPECT_EQ(result.count, 0u);
+  EXPECT_EQ(result.entries[0].book.title[0], '\0');
+  query.cancel();
+  query.copyResult(result);
+  EXPECT_EQ(result.availability, Availability::Unavailable);
+  EXPECT_FALSE(result.pending);
+  EXPECT_EQ(result.count, 0u);
+  EXPECT_EQ(result.matchedBooks, 0u);
+  EXPECT_FALSE(result.statusCountsKnown);
+  EXPECT_FALSE(result.deviceCountsKnown);
+  EXPECT_EQ(result.statuses[unsigned(QueryShow::Unread)], 0u);
+  EXPECT_EQ(result.entries.back().book.title[0], '\0');
+  run();
+  EXPECT_EQ(result.availability, Availability::Ready);
+  EXPECT_EQ(result.count, 1u);
+  EXPECT_EQ(result.requestId, 456u);
+}
 TEST_F(QueryFixture, RealCatalogCountAndStorageBoundRemainQueryableWithBoundedTicks) {
   books = 10020;
   request.limit = 3;
