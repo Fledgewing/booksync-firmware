@@ -16,6 +16,7 @@ bool DeviceIndex::tick() {
     const auto step = source_.next(source_.context, scratch_);
     if (step == ScanStep::End) {
       busy_ = false;
+      source_ = {};
       if (!index_.commit()) return false;
       model_.invalidate(Invalidation::Generation);
       return true;

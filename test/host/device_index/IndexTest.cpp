@@ -6,14 +6,21 @@
 #include <new>
 
 #include "booksync/services/LayoutEditor.h"
+#include "booksync/services/SdIndexSource.h"
 namespace {
 bool denyLayoutOwner = false;
 unsigned layoutOwnerAllocations = 0;
+bool denyScanOwner = false;
+unsigned scanOwnerAllocations = 0;
 }  // namespace
 void* operator new(size_t bytes, const std::nothrow_t&) noexcept {
   if (bytes == sizeof(booksync::LayoutEditor)) {
     ++layoutOwnerAllocations;
     if (denyLayoutOwner) return nullptr;
+  }
+  if (bytes == sizeof(booksync::SdIndexSource)) {
+    ++scanOwnerAllocations;
+    if (denyScanOwner) return nullptr;
   }
   return ::operator new(bytes);
 }
@@ -765,6 +772,60 @@ TEST_F(IndexTest, LayoutEditorIsAdmittedOnlyByAnExplicitEditAndReusedAfterRetry)
   workLocalLibrary();
   EXPECT_EQ(library.layoutEditResult().status, LayoutEditStatus::Saved);
   EXPECT_EQ(layoutOwnerAllocations, allocations);
+}
+TEST_F(IndexTest, DirectoryWalkerIsColdScanStorageAndAdmissionFailureKeepsSavedIndex) {
+  struct Cleanup {
+    ~Cleanup() {
+      denyScanOwner = false;
+      leaveLocalLibrary();
+    }
+  } cleanup;
+  leaveLocalLibrary();
+  publishAccountView({});
+  card.files["/"] = "";  // The minimal HAL fixture exposes an empty scan root.
+  scanOwnerAllocations = 0;
+  enterLocalLibrary();
+  EXPECT_EQ(scanOwnerAllocations, 1u);
+  for (unsigned tick = 0; tick < 16; ++tick) workLocalLibrary();
+  auto& library = offlineLibrary();
+  const auto saved = library.snapshot().generation;
+  ASSERT_EQ(saved, 1u);
+  EXPECT_EQ(scanOwnerAllocations, 1u);
+  EXPECT_EQ(card.handles, 0);
+  denyScanOwner = true;
+  ASSERT_EQ(library.submit(Intent::Refresh), CommandStatus::Accepted);
+  workLocalLibrary();
+  EXPECT_EQ(scanOwnerAllocations, 2u);  // Completion retired the first owner.
+  EXPECT_EQ(library.snapshot().generation, saved);
+  EXPECT_EQ(card.handles, 0);
+  denyScanOwner = false;
+  ASSERT_EQ(library.submit(Intent::Refresh), CommandStatus::Accepted);
+  for (unsigned tick = 0; tick < 16; ++tick) workLocalLibrary();
+  EXPECT_EQ(scanOwnerAllocations, 3u);
+  EXPECT_EQ(library.snapshot().generation, saved + 1);
+  EXPECT_EQ(card.handles, 0);
+}
+TEST_F(IndexTest, SavedLibraryEntryAndNetworkRestoreNeedNoDirectoryWalker) {
+  struct Cleanup {
+    ~Cleanup() { leaveLocalLibrary(); }
+  } cleanup;
+  leaveLocalLibrary();
+  publishAccountView({});
+  Index runtime{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
+                "/.booksync/device.a",
+                "/.booksync/device.b"};
+  ASSERT_TRUE(runtime.begin({1, 1, 0, 0}));
+  row(0);
+  ASSERT_TRUE(runtime.append(record));
+  ASSERT_TRUE(runtime.commit());
+  scanOwnerAllocations = 0;
+  enterLocalLibrary();
+  EXPECT_EQ(scanOwnerAllocations, 0u);
+  parkLocalLibrary();
+  restoreLocalLibrary();
+  EXPECT_EQ(scanOwnerAllocations, 0u);
+  EXPECT_EQ(offlineLibrary().snapshot().generation, 1u);
+  EXPECT_EQ(card.handles, 0);
 }
 TEST_F(IndexTest, RealLibraryPaintIsIoFreeAndOpenResolvesInWorker) {
   Index runtime{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},

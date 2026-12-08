@@ -61,7 +61,7 @@
 - Emulator gates record numeric heap watermarks at screen transitions and stop live refreshes beyond the 30-minute ceiling.
 - Home and Library short touch or Confirm activations run fast delta refresh. Hold for one second for Full refresh. First sync, older baselines and required repair offer Back / Full refresh with Back selected.
 - Counted book labels use “book” for one item across Home, Library, Series and refresh progress.
-- Reduce the memory held by Library indexes during refresh on X3.
+- Reduce Library memory on X3 by releasing scan buffers after use and keeping saved-library restore within a smaller allocation.
 
 - Library releases its cached presentation beneath Book detail and restores the same navigation on return, reducing the foreground peak on X3.
 

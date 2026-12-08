@@ -157,19 +157,24 @@ struct LocalState {
   uint8_t wantedPage = 0;
   ReadModel model{index};
   DeviceIndex worker{index, model};
-  SdIndexSource source;
+  // Directory handles/path buffers are cold scan state, not a warm Home cache.
+  std::unique_ptr<SdIndexSource> source;
   NativeHistory history;
   WindowBatchRequest pending{};
+#if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
   TimeWidgetBatch time{};
+#endif
   SyncWidget sync{};
   DeviceWidgetBatch deviceCards{};
   uint64_t deviceRevision = 0;
   DeviceOutcome deviceOutcome = DeviceOutcome::None;
   AccountView deviceAccount{};
+#if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
   int64_t timeMinute = -1;
   ClockEvidence timeEvidence = ClockEvidence::Unknown;
   int32_t timeOffset = 0;
   bool twelveHour = false;
+#endif
   storage::IndexRecord openRecord{};
   BookKey openKey{};
   std::unique_ptr<BookListProjection> bookListScratch;  // <=1 KiB, allocated once for an X4 preview only.
@@ -208,6 +213,25 @@ struct LocalState {
   bool requested = false, rescan = false, resolveOpen = false, openReady = false;
 };
 static_assert(sizeof(LocalState) <= 30 * 1024);
+#if BOOKSYNC_WIDGET_C3
+// The 32-bit C3 owner must fit an existing 16-KiB allocator class after the
+// framebuffer returns, rather than splitting the remaining large free extent.
+static_assert(sizeof(void*) != 4 || sizeof(LocalState) <= 16 * 1024 - 16);
+#endif
+bool startLocalScan(LocalState& state, Provenance provenance) {
+  if (state.worker.busy()) return true;
+  // ~1.5 KiB of directory handles/path scratch exceed the task-frame budget.
+  // Allocate once per requested scan, reuse across ticks, release at completion.
+  if (!state.source) state.source = makeUniqueNoThrow<SdIndexSource>();
+  if (!state.source) {
+    LOG_ERR("BSI", "Cannot allocate directory scan workspace (%u bytes)", unsigned(sizeof(SdIndexSource)));
+    return false;
+  }
+  if (state.source->start() && state.worker.start(state.source->source(), provenance)) return true;
+  state.source->close();
+  state.source.reset();
+  return false;
+}
 // One fallible allocation per Home lifetime, <=30 KiB. These codec/window/history
 // buffers and the <=4 KiB editor splice workspace exceed the task stack; releasing them before reader entry keeps C3
 // buffers out of the reader lifetime. HAL owns its bounded directory-handle allocations.
@@ -443,7 +467,13 @@ class OfflineLibrary final : public Library {
     return syncPorts.status ? syncPorts.status(syncPorts.context) : SyncStatus::Idle;
   }
   SyncWidget syncWidget() const override { return local ? local->sync : SyncWidget{}; }
-  void readTimeWidgets(TimeWidgetBatch& out) const override { out = local ? local->time : TimeWidgetBatch{}; }
+  void readTimeWidgets(TimeWidgetBatch& out) const override {
+#if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
+    out = local ? local->time : TimeWidgetBatch{};
+#else
+    out = {};
+#endif
+  }
   AccountView accountView() const override { return accountPresentation; }
   CommandStatus selectService(ServiceSelection selection) override {
     if (!settingsMutationAllowed()) return CommandStatus::Unavailable;
@@ -1620,8 +1650,7 @@ void enterLocalLibrary(ServerAdapter* savedStatsSource) {
   LOG_INF("BSI", "Local worker bounded allocation: %u bytes", unsigned(sizeof(LocalState)));
   // Warm entry reads a saved manifest/window only. Cold scans yield to input
   // after sixteen entries and stop before any reader/storage handoff.
-  if (!local->index.ready() && local->source.start() && !local->worker.start(local->source.source(), {1, 1, 0, 0}))
-    local->source.close();
+  if (!local->index.ready()) (void)startLocalScan(*local, {1, 1, 0, 0});
 }
 void bindDustSource(DustCapture* (*source)(), void (*changed)()) {
   dustSource = source;
@@ -1647,7 +1676,7 @@ void parkLocalLibrary() {
   parkedStatsSource = local->savedStatsSource;
   parkedPage = local->wantedPage;
   local->worker.cancel();
-  local->source.close();
+  if (local->source) local->source->close();
   local.reset();
   localParked = true;
 }
@@ -1667,7 +1696,7 @@ void leaveLocalLibrary() {
   shellLibrary().requestedSource = WindowSource::Unknown;
   if (!local) return;
   local->worker.cancel();
-  local->source.close();
+  if (local->source) local->source->close();
   local.reset();
 }
 void workDeviceWidgets() {
@@ -1698,7 +1727,7 @@ void workDeviceWidgets() {
   state.model.notifyQueryPublication();
 }
 void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
-  if constexpr (!(BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH)) return;
+#if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
   if (!local) return;
   auto& state = *local;
   if (state.pending.syncWidget && !state.page.textOnly) {
@@ -1740,6 +1769,11 @@ void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
     }
     state.model.notifyQueryPublication();
   }
+#else
+  (void)twelveHour;
+  (void)probe;
+  (void)context;
+#endif
 }
 // Serialized worker, at most eight cached-image rows per tick. Close the
 // reader on every tick before another Library worker can use storage.
@@ -2000,7 +2034,7 @@ void workLocalLibrary() {
     state.rescan = false;
     auto provenance = state.index.provenance();
     ++provenance.generation;
-    if (state.source.start() && !state.worker.start(state.source.source(), provenance)) state.source.close();
+    (void)startLocalScan(state, provenance);
   }
   if (state.resolveOpen) {
     state.resolveOpen = false;
@@ -2165,9 +2199,10 @@ void workLocalLibrary() {
     }
   }
   const bool scanning = state.worker.busy();
-  if (scanning && !state.worker.tick()) state.source.close();
+  if (scanning && !state.worker.tick() && state.source) state.source->close();
   if (scanning && !state.worker.busy()) {
-    state.source.close();
+    if (state.source) state.source->close();
+    state.source.reset();
     state.requested =
         state.pending.count != 0 || state.pending.personalWidgets || (BOOKSYNC_WIDGET_DUST && state.pending.dust);
   }
@@ -2229,16 +2264,18 @@ void workLocalLibrary() {
     state.personalPending =
         (BOOKSYNC_WIDGET_HIGHLIGHT || BOOKSYNC_WIDGET_YEAR_AGO) && state.pending.personalWidgets != 0;
     if (!state.personalPending) state.personal.reset();
+#if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
     state.time.requested =
         state.page.textOnly
             ? 0
             : ((BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH) ? state.pending.timeWidgets
                                                                                         : 0);
+    state.timeMinute = -1;
+#endif
     if (!state.pending.syncWidget || state.page.textOnly) state.sync = {};
     if (!((BOOKSYNC_WIDGET_LIGHT || BOOKSYNC_WIDGET_QUICK_CONTROLS) ? state.pending.deviceWidgets : 0) ||
         state.page.textOnly)
       state.deviceCards = {};
-    state.timeMinute = -1;
     state.batteryPending = (BOOKSYNC_WIDGET_BATTERY && state.pending.battery) && !state.page.textOnly;
     if (!state.batteryPending) {
       state.battery.reset();
