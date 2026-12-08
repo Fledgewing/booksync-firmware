@@ -27,6 +27,15 @@ class AdapterTests(unittest.TestCase):
         self.assertFalse(m.qualify_transport_ledger(trace(4))["ok"])
         self.assertFalse(m.qualify_transport_ledger("")["ok"])
 
+    def test_whole_sync_handshake_budget_includes_non_catalog_phases(self):
+        catalog = "[REFRESH] R012 phase=1 us=1 cpuUs=1 httpUs=1 requests=156 received=1\n[REFRESH] RHT12 phase=1 connections=1 handshakes=1\n"
+        allowed = m.qualify_transport_ledger(catalog + "[REFRESH] RHT12 phase=4 connections=3 handshakes=3\n")
+        self.assertTrue(allowed["ok"])
+        self.assertEqual(allowed["handshakes"], 4)
+        rejected = m.qualify_transport_ledger(catalog + "[REFRESH] RHT12 phase=4 connections=4 handshakes=4\n")
+        self.assertFalse(rejected["ok"])
+        self.assertEqual(rejected["reason"], "sync-handshake-budget")
+
     def test_control_capacity_admission_precedes_execution_and_never_delays_cleanup(self):
         from types import SimpleNamespace
         from unittest.mock import patch

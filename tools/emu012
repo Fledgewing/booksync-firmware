@@ -650,11 +650,14 @@ def qualify_transport_ledger(log):
     requests = [(int(p), int(n)) for p, n in re.findall(r"\[REFRESH\] R012 phase=(\d+) us=\d+ cpuUs=\d+ httpUs=\d+ requests=(\d+) received=\d+\s*$", log, re.MULTILINE)]
     count = sum(n for phase, n in requests if phase in catalog)
     handshakes = sum(row["handshakes"] for row in rows if row["phase"] in catalog)
-    reason = "transport-ledger-missing" if not rows or not count else "catalog-handshake-budget" if handshakes > 3 else "ok"
+    total = sum(row["handshakes"] for row in rows)
+    reason = ("transport-ledger-missing" if not rows or not count else
+              "catalog-handshake-budget" if handshakes > 3 else
+              "sync-handshake-budget" if total > 4 else "ok")
     return {"ok": reason == "ok", "reason": reason, "catalogRequests": count,
             "catalogHandshakes": handshakes, "maximumCatalogHandshakes": 3,
             "connections": sum(row["connections"] for row in rows),
-            "handshakes": sum(row["handshakes"] for row in rows), "phases": rows}
+            "handshakes": total, "maximumSyncHandshakes": 4, "phases": rows}
 
 
 def drive(args, binary, scenario, steps, monitor=False):
