@@ -74,6 +74,13 @@ int main(){
 '''
 with tempfile.TemporaryDirectory(prefix="booksync-home-pools-") as directory:
     folder = Path(directory)
+    # macOS has an unrelated system Memory.h; do not let it mask a dependency
+    # absent on Linux. Portable consumers need only the standard smart pointer.
+    (folder / "Memory.h").write_text('#error "Portable domain headers must not require embedded Memory.h"\n')
+    (folder / "portable.cpp").write_text('#include "booksync/services/DeviceIndex.h"\n')
+    subprocess.run(["c++", "-std=c++20", "-I" + str(folder),
+                    "-I" + str(ROOT / "test/host/file_publish/stubs"), "-I" + str(ROOT / "src"),
+                    "-fsyntax-only", str(folder / "portable.cpp")], check=True)
     (folder / "test.cpp").write_text(code)
     subprocess.run(["c++", "-std=c++20", "-DARDUINO_ARCH_ESP32=1", "-DFREEINK_FB_PSRAM=1",
                     "-DCROSSINK_MEMORY_TEST=1", "-I" + str(ROOT / "test/host/file_publish/stubs"),

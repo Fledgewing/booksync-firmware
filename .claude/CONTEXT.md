@@ -89,3 +89,5 @@ Refer to https://freeink.org/llms.txt for guidance.
 - Verify S3 `malloc_alwaysinternal_limit` at runtime: the Pro precompiled framework used 4096 bytes despite a 1024 custom sdkconfig setting. Use `CopyWorkspace` for cold worker metadata requiring explicit PSRAM; never move stacks, DMA or ISR storage with it.
 
 - Split Home scan/history/path workspaces must retain explicit PSRAM ownership on physical S3 profiles. X4 Pro defaults sub-4-KiB allocations to internal RAM, so extracting a small buffer from a PSRAM owner can consume packet headroom. C3 keeps the bounded internal path; frame restoration reserves a separate foreground extent instead of requiring one combined free block.
+
+- Portable service headers need `<Memory.h>` only in the physical PSRAM variant; native/C3 smart pointers use `<memory>`. macOS has an unrelated system `Memory.h` that can hide the missing dependency on Linux; keep the poisoned-header compile regression.
