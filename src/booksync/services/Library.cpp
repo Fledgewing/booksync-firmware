@@ -158,7 +158,11 @@ struct LocalState {
   ReadModel model{index};
   DeviceIndex worker{index, model};
   // Directory handles/path buffers are cold scan state, not a warm Home cache.
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  HeapObject<SdIndexSource> source;
+#else
   std::unique_ptr<SdIndexSource> source;
+#endif
   NativeHistory history;
   WindowBatchRequest pending{};
 #if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
@@ -177,7 +181,11 @@ struct LocalState {
 #endif
   // Warm path scratch has its own small allocation so Home does not need
   // one contiguous 16-KiB extent after the framebuffer returns.
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  HeapObject<storage::IndexRecord> openRecord;
+#else
   std::unique_ptr<storage::IndexRecord> openRecord;
+#endif
   BookKey openKey{};
   std::unique_ptr<BookListProjection> bookListScratch;  // <=1 KiB, allocated once for an X4 preview only.
   std::unique_ptr<LocalQueryState> query;
@@ -224,7 +232,13 @@ bool startLocalScan(LocalState& state, Provenance provenance) {
   if (state.worker.busy()) return true;
   // ~1.5 KiB of directory handles/path scratch exceed the task-frame budget.
   // Allocate once per requested scan, reuse across ticks, release at completion.
-  if (!state.source) state.source = makeUniqueNoThrow<SdIndexSource>();
+  if (!state.source) {
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+    state.source.init(MemoryPool::Psram);
+#else
+    state.source = makeUniqueNoThrow<SdIndexSource>();
+#endif
+  }
   if (!state.source) {
     LOG_ERR("BSI", "Cannot allocate directory scan workspace (%u bytes)", unsigned(sizeof(SdIndexSource)));
     return false;
@@ -1629,7 +1643,13 @@ void enterLocalLibrary(ServerAdapter* savedStatsSource) {
   }
   local = makeUniqueNoThrow<LocalState>();
   if (local) {
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+    // These records previously lived inside the PSRAM Home owner. Splitting
+    // them must not move sub-4-KiB allocations into scarce packet memory.
+    local->openRecord.init(MemoryPool::Psram);
+#else
     local->openRecord = makeUniqueNoThrow<storage::IndexRecord>();
+#endif
     if (!local->openRecord) {
       LOG_ERR("BSI", "Cannot allocate local path record");
       local.reset();

@@ -6,7 +6,11 @@
 namespace booksync {
 bool DeviceIndex::start(IndexSource source, Provenance provenance) {
   if (busy_ || !source.next) return false;
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  scratch_.init(MemoryPool::Psram);
+#else
   scratch_ = makeUniqueNoThrow<storage::IndexRecord>();
+#endif
   if (!scratch_) {
     LOG_ERR("BSI", "Cannot allocate scan record");
     return false;

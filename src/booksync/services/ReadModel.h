@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <Memory.h>
+
 #include "HistorySource.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/storage/Index.h"
@@ -140,7 +142,11 @@ class ReadModel {
   };
   // One fallible, reused workspace only for a native history walk. Empty
   // saved Home projections retain no scan/path/history codec buffers.
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  HeapObject<HistoryWorkspace> historyScratch_;
+#else
   std::unique_ptr<HistoryWorkspace> historyScratch_;
+#endif
   HistorySource history_{};
   Provenance historyProvenance_{};
   uint64_t historyRevision_ = 0;

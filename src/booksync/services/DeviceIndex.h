@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <Memory.h>
+
 #include "ReadModel.h"
 namespace booksync {
 enum class ScanStep { Record, Skip, End, Error };
@@ -25,7 +27,11 @@ class DeviceIndex {
   IndexSource source_{};
   // Cold scan record, not part of the warm Home allocation. Reused for the
   // complete scan and released when it ends; too large for the task stack.
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  HeapObject<storage::IndexRecord> scratch_;
+#else
   std::unique_ptr<storage::IndexRecord> scratch_;
+#endif
   bool busy_ = false;
   uint16_t lastWork_ = 0;
 };

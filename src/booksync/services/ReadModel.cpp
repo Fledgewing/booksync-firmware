@@ -470,7 +470,13 @@ bool ReadModel::beginHistory(HistorySource source) {
       source.owner != index_.provenance().owner || source.accountEpoch != index_.provenance().accountEpoch)
     return false;
   historyBusy_ = false;
-  if (!historyScratch_) historyScratch_ = makeUniqueNoThrow<HistoryWorkspace>();
+  if (!historyScratch_) {
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+    historyScratch_.init(MemoryPool::Psram);
+#else
+    historyScratch_ = makeUniqueNoThrow<HistoryWorkspace>();
+#endif
+  }
   if (!historyScratch_) {
     LOG_ERR("BSI", "Cannot allocate native history projection");
     return false;
