@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include <Logging.h>
 #include "booksync/interface/DeviceMetrics.h"
+#include <Logging.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -10,7 +10,6 @@
 #include "ApprovedWidgetSamples.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
-#include "booksync/interface/DeviceMetrics.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Records.h"
 #include "booksync/services/widgets/When.h"

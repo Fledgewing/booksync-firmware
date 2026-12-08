@@ -1659,7 +1659,7 @@ void setup() {
   // Convert the RTC's UTC calendar without depending on the display timezone.
   uint16_t rtcYear;
   uint8_t rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond;
-  if (halClock.getReadingDateTime(rtcYear, rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond)) {
+  if (halClock.readRtcDateTime(rtcYear, rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond)) {
     int year = rtcYear - (rtcMonth <= 2);
     const int era = year / 400;
     const unsigned yoe = year - era * 400;
@@ -2496,6 +2496,16 @@ void loop() {
 #endif
 
   const unsigned long loopDuration = millis() - loopStartTime;
+#ifdef SIMULATOR
+  // A large boot maximum must not hide later foreground reader stalls.
+  static bool readerLoopMonitorActive = false;
+  const bool readerLoopActive = activityManager.isReaderActivity();
+  if (readerLoopActive && !readerLoopMonitorActive) LOG_DBG("LOOP", "Reader loop monitor armed");
+  readerLoopMonitorActive = readerLoopActive;
+  if (readerLoopActive && loopDuration > 50) {
+    LOG_DBG("LOOP", "Reader loop duration: %lu ms (activity: %lu ms)", loopDuration, activityDuration);
+  }
+#endif
   if (loopDuration > maxLoopDuration) {
     maxLoopDuration = loopDuration;
     if (maxLoopDuration > 50) {

@@ -33,8 +33,10 @@ constexpr uint32_t CacheEpoch = 1;  // Durable cache domain, never a process-loc
 struct ReadWindow {
   uint8_t* buffer;
   size_t buffered = 0, readAt = 0;
+  size_t capacity = 512;
+  uint64_t limit = 0;
 };
-static_assert(sizeof(ReadWindow) <= 3 * sizeof(size_t));
+static_assert(sizeof(ReadWindow) <= 4 * sizeof(size_t) + sizeof(uint64_t));
 bool finishReadWindow(FsFile& file, size_t buffered, size_t readAt) {
   if (readAt > buffered) {
     LOG_ERR("BSC", "Invalid compact read cursor");
@@ -114,8 +116,17 @@ struct Codec {
     size_t at = 0;
     while (ok && at < n) {
       if (cursor == available) {
-        const int got = file.read(buffer, 512);
-        ok = got > 0 && got <= 512;
+        size_t wanted = shared ? shared->capacity : 512;
+        if (shared && shared->limit) {
+          const auto position = file.position();
+          if (position >= shared->limit) {
+            ok = false;
+            break;
+          }
+          wanted = static_cast<size_t>(std::min<uint64_t>(wanted, shared->limit - position));
+        }
+        const int got = file.read(buffer, wanted);
+        ok = got > 0 && size_t(got) <= wanted;
         available = ok ? size_t(got) : 0;
         cursor = 0;
       }
@@ -170,21 +181,24 @@ struct Codec {
       for (size_t i = 0; i < n; ++i) v |= uint64_t(b[i]) << (8 * i);
     }
   }
-  template <size_t N>
-  void text(std::array<char, N>& value) {
+  // Share the bounded wire decoder across field capacities, retaining exactly
+  // the same lengths, zero fill and checksum inputs without template copies.
+  __attribute__((noinline)) void text(char* value, size_t capacity) {
     if (!compact) {
-      bytes(value.data(), N);
-      ok = ok && memchr(value.data(), 0, N);
+      bytes(value, capacity);
+      ok = ok && memchr(value, 0, capacity);
       return;
     }
-    uint64_t n = writing ? strnlen(value.data(), N) : 0;
+    uint64_t n = writing ? strnlen(value, capacity) : 0;
     number(n, 2);
-    ok = ok && n < N;
+    ok = ok && n < capacity;
     if (!ok) return;
-    if (!writing) value.fill(0);
-    bytes(value.data(), size_t(n));
-    ok = ok && (writing || !memchr(value.data(), 0, size_t(n)));
+    if (!writing) memset(value, 0, capacity);
+    bytes(value, size_t(n));
+    ok = ok && (writing || !memchr(value, 0, size_t(n)));
   }
+  template <size_t N>
+  void text(std::array<char, N>& value) { text(value.data(), N); }
   void skipText(size_t bound) {
     uint64_t n = 0;
     number(n, 2);
@@ -814,6 +828,8 @@ bool ProjectionStore::samePayload(const IndexReference& ref, const CatalogRow& r
   auto* shared = scratch ? &window : nullptr;
   const auto end = file.position();
   const uint64_t at = ref.offset & ~PackBit;
+  if (scratch) window.capacity = std::min<size_t>(1024, checkpointScratch_->bytes.size());
+  window.limit = at + ref.bytes;
   const bool same =
       file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
       file.seekSet(size_t(at)) &&
@@ -835,15 +851,23 @@ bool ProjectionStore::fingerprints(const CatalogRow& row, CatalogFingerprints& o
                   nullptr, false, true, &hash) &&
          hash.finish(out.metadata.data());
 }
-bool ProjectionStore::sameIndexPayload(const IndexReference& ref, const IndexRecord& record) {
+bool ProjectionStore::sameIndexPayload(const IndexReference& ref, const IndexRecord& record, size_t indexBytes) {
   auto& file = payload_;
   const auto end = file.position();
   const auto at = ref.offset & ~PackBit;
   auto* buffer = checkpointScratch_ ? checkpointScratch_->bytes.data() : nullptr;
+  // The fingerprint path compares only the measured native index section.
+  // Bound its buffer too: a standalone codec otherwise prefetches 512 bytes
+  // through row payloads and even adjacent records before restoring the cursor.
+  ReadWindow window{buffer};
+  if (buffer) window.capacity = std::min<size_t>(1024, checkpointScratch_->bytes.size());
+  window.limit = at + indexBytes;
+  auto* shared = buffer ? &window : nullptr;
   const bool same =
       file && uint8_t(ref.offset >> 63) == packSlot_ && at >= HeaderBytes && at <= file.fileSize() &&
-      ref.bytes <= file.fileSize() - at && file.seekSet(size_t(at)) &&
-      compactIndexCodec(file, const_cast<IndexRecord*>(&record), true, false, true, nullptr, nullptr, buffer);
+      indexBytes <= ref.bytes && ref.bytes <= file.fileSize() - at && file.seekSet(size_t(at)) &&
+      compactIndexCodec(file, const_cast<IndexRecord*>(&record), true, false, true, nullptr, nullptr, buffer, shared) &&
+      (!shared || finishReadWindow(file, window.buffered, window.readAt)) && file.position() == at + indexBytes;
   const bool restored = file.seekSet(end);
   if (!restored) failed_ = true;
   return same && restored;
@@ -885,7 +909,7 @@ bool ProjectionStore::stageRow(const CatalogRow& row, const IndexRecord& record,
     const bool reused =
         located && prior.rowHash == ref.rowHash && prior.indexHash == ref.indexHash && prior.bytes == ref.bytes &&
         (index_.hasFingerprints()
-             ? prior.fingerprints == ref.fingerprints && (inventoryOnly_ || sameIndexPayload(prior, record))
+             ? prior.fingerprints == ref.fingerprints && (inventoryOnly_ || sameIndexPayload(prior, record, indexBytes))
              : samePayload(prior, row, record));
     if (reused)
       ref.offset = prior.offset;
@@ -1036,7 +1060,7 @@ bool ProjectionStore::read(BookKey key, CatalogRow& row, void* scratch, size_t c
     return false;
   if (compact_) {
     IndexReference ref;
-    return index_.reference(key, ref) && readCompactRow(ref, row, static_cast<uint8_t*>(scratch));
+    return index_.reference(key, ref) && readCompactRow(ref, row, static_cast<uint8_t*>(scratch), capacity);
   }
   auto file = Storage.open(paths_[5 + (key.provenance.generation % 2)].data(), O_RDONLY);
   bool exactStatus = false;
@@ -1062,13 +1086,15 @@ bool ProjectionStore::readCompactIndex(void* raw, const IndexReference& ref, Ind
                   hash == ref.indexHash;
   return self.finishRead(file, ok);
 }
-bool ProjectionStore::readCompactRow(const IndexReference& ref, CatalogRow& row, uint8_t* borrowed) {
+bool ProjectionStore::readCompactRow(const IndexReference& ref, CatalogRow& row, uint8_t* borrowed, size_t capacity) {
   const uint8_t slot = ref.offset >> 63;
   const uint64_t at = ref.offset & ~PackBit;
   FsFile local;
   auto& file = packFile(slot, local);
   auto* scratch = borrowed ? borrowed : retainReads_ && checkpointScratch_ ? checkpointScratch_->bytes.data() : nullptr;
   ReadWindow window{scratch};
+  if (scratch) window.capacity = std::min<size_t>(1024, borrowed ? capacity : checkpointScratch_->bytes.size());
+  window.limit = at + ref.bytes;
   auto* shared = scratch ? &window : nullptr;
   uint32_t indexHash = 0, rowHash = 0;
   const bool ok =

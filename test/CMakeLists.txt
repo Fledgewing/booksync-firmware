@@ -415,3 +415,9 @@ include(ProgressSupport.cmake)
 add_subdirectory(host/device_gestures)
 
 add_subdirectory(host/gzip)
+
+add_test(NAME SimulatorRendererFallback
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_simulator_renderer.py)
+
+add_test(NAME ReaderRefreshStorageRegression
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_reader_refresh_storage.py ${REPO_ROOT})

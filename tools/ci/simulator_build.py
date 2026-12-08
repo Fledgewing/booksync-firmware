@@ -5,18 +5,21 @@ import sys
 Import("env")  # noqa: F821 (PlatformIO/SCons)
 
 simulator = Path(env.subst("$PROJECT_LIBDEPS_DIR")) / env.subst("$PIOENV") / "simulator/src"
-# SDL's dummy video driver cannot supply an accelerated renderer. Retain the
-# real SDL panel/texture path and use its software backend when acceleration is
-# unavailable, rather than letting native capture assertions read a null panel.
-# This edits only the fetched simulator dependency, never the pinned SDK.
+def software_renderer_fallback(source):
+    original = "  sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);"
+    patched = original + "\n  if (!sdl_renderer) sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);"
+    if patched in source:
+        return source
+    if source.count(original) != 1:
+        raise ValueError("reviewed simulator renderer initialization changed")
+    return source.replace(original, patched)
+
+
 display = simulator / "HalDisplay.cpp"
 source = display.read_text()
-original = "  sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);"
-replacement = original + "\n  if (!sdl_renderer) sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);"
-if replacement not in source:
-    if source.count(original) != 1:
-        raise RuntimeError("pinned SDL renderer creation changed")
-    display.write_text(source.replace(original, replacement))
+patched = software_renderer_fallback(source)
+if patched != source:
+    display.write_text(patched)
 
 if sys.platform != "linux":
     Return()  # noqa: F821 (SCons)

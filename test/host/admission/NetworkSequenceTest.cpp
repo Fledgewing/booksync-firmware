@@ -67,10 +67,13 @@ TEST_F(NetworkSequence, AssociationTimeoutIsBounded) {
   EXPECT_EQ(clockMs, 15000u);
 }
 TEST_F(NetworkSequence, PersistentControlInitializationCanFailBeforeRadioUse) {
+  networkControlStarts = 0;
   EXPECT_TRUE(HalSyncNetwork::prepareControl());
   EXPECT_FALSE(station);
+  EXPECT_EQ(networkControlStarts, 1u);
   controlReady = false;
   EXPECT_FALSE(HalSyncNetwork::prepareControl());
   EXPECT_FALSE(station);
+  EXPECT_EQ(networkControlStarts, 2u);
   controlReady = true;
 }

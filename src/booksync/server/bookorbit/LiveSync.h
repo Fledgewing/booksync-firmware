@@ -63,6 +63,7 @@ class LiveSync final {
   storage::PageJournal pages_{"/.booksync/pages"};
   std::unique_ptr<storage::LifecycleJournal> journal_;
   std::unique_ptr<NativeDelivery> delivery_;
+  // Keep account-scope selection temporaries out of the network lifecycle frame.
   __attribute__((noinline)) bool select();
   bool nativeWorkspace();
   bool catalogClock(uint64_t&);

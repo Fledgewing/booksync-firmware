@@ -74,9 +74,9 @@ class ProjectionStore {
   uint64_t packEnd_ = 0;
   static constexpr uint64_t PackBit = uint64_t(1) << 63;
   static bool readCompactIndex(void*, const IndexReference&, IndexRecord&);
-  bool readCompactRow(const IndexReference&, CatalogRow&, uint8_t* scratch = nullptr);
+  bool readCompactRow(const IndexReference&, CatalogRow&, uint8_t* scratch = nullptr, size_t capacity = 512);
   bool samePayload(const IndexReference&, const CatalogRow&, const IndexRecord&);
-  bool sameIndexPayload(const IndexReference&, const IndexRecord&);
+  bool sameIndexPayload(const IndexReference&, const IndexRecord&, size_t indexBytes);
   __attribute__((noinline)) bool fingerprints(const CatalogRow&, CatalogFingerprints&);
   bool openPack(bool truncate, uint64_t at = 0);
   bool flushPayload();

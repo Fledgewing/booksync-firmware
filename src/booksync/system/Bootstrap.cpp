@@ -1,3 +1,4 @@
+#include "booksync/system/ClockLabel.h"
 #include "Bootstrap.h"
 
 #include <BitmapHelpers.h>
@@ -532,10 +533,7 @@ class ShellActivity final : public Activity {
   bool deviceHomeInput() {
     if (!deviceHome()) return false;
     char clock[sizeof(nativeClock)]{};
-    if (!halClock.formatTime(clock, sizeof(clock), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1)) {
-      const auto value = library.clockStatus();
-      if (value.hasDateTime()) std::snprintf(clock, sizeof(clock), "%02u:%02u", value.local.hour, value.local.minute);
-    }
+    clockLabel(library.clockStatus(), clock, sizeof(clock), SETTINGS.clockFormat == 1);
     if (std::strcmp(clock, nativeClock)) {
       std::memcpy(nativeClock, clock, sizeof(clock));
       requestUpdate();
@@ -760,7 +758,7 @@ class ShellActivity final : public Activity {
     BookSyncPresentation::nativeSmallText(font, scale, bold);
     if ((font != UI_10_FONT_ID && font != SMALL_FONT_ID) || scale > 256) return;
     const bool small = font == SMALL_FONT_ID;
-    font = scale <= 210 ? (bold    ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel)
+    font = scale <= 210 ? (bold    ? BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetLabel)
                            : small ? BOOKSYNC_CAPTION_FONT_ID
                                    : BOOKSYNC_VALUE_FONT_ID)
                         : BOOKSYNC_BODY_FONT_ID;
@@ -935,7 +933,7 @@ class ShellActivity final : public Activity {
     renderer.endTextClip();
   }
   void highlightExcerpt(Rect rect, WidgetCell cell, const char* text,
-                        int font = BookSyncPresentation::font(BookSyncPresentation::Type::Serif),
+                        int font = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Serif),
                         int scale = 181) const {
     if (!cell.width || !cell.height) return;
     // Bounded display scratch; the complete 901-byte saved passage stays in the
@@ -1399,7 +1397,7 @@ class ShellActivity final : public Activity {
       renderer.drawRoundedRect(rect.x + c.x, rect.y + c.y, c.width, c.height, 1, 23, true);
       if (!mappedInput.hasTouch()) paintActionFocus(rect, c, 23);
       const char* caption = button ? tr(STR_HOME_DUST_NEXT) : tr(STR_OPEN);
-      const int actionFont = BOOKSYNC_WIDGET_ACTION_FONT_ID;
+      const int actionFont = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction);
       const auto actionWeight = BookSyncPresentation::weight(BookSyncPresentation::Type::WidgetAction);
       const int textWidth =
           std::min(renderer.getTextWidth(actionFont, caption, actionWeight), c.width - (button ? 28 : 12));
@@ -1437,7 +1435,7 @@ class ShellActivity final : public Activity {
     auto& self = *static_cast<ShellActivity*>(context);
     if (cp < 65 || cp > 90) return false;
     const auto& fonts = self.renderer.getFontMap();
-    const auto serif = fonts.find(BookSyncPresentation::font(BookSyncPresentation::Type::Serif));
+    const auto serif = fonts.find(BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Serif));
     if (serif == fonts.end()) return false;
     const auto* actual = serif->second.getData(EpdFontFamily::REGULAR);
     const auto recovery = fonts.find(UI_12_FONT_ID);
@@ -1832,7 +1830,7 @@ class ShellActivity final : public Activity {
     }
     if (glyph && drawing.glyph.width) {
       const auto& cell = drawing.glyph;
-      const int serif = BookSyncPresentation::font(BookSyncPresentation::Type::Serif);
+      const int serif = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Serif);
       const char sample[] = {static_cast<char>(glyph->codepoint), 0};
       const auto ink = renderer.getTextVerticalBounds(serif, sample);
       const int height = ink.bottom - ink.top;
@@ -1965,7 +1963,7 @@ class ShellActivity final : public Activity {
         const bool date = mark.line == widgets::TimeLine::Date;
         const bool value = mark.line == widgets::TimeLine::Value;
         const bool phase = mark.line == widgets::TimeLine::TimePhase;
-        const int font = value           ? BOOKSYNC_WIDGET_ACTION_FONT_ID
+        const int font = value           ? BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction)
                          : phase         ? BOOKSYNC_CAPTION_FONT_ID
                          : title || date ? UI_10_FONT_ID
                                          : SMALL_FONT_ID;
@@ -1981,7 +1979,7 @@ class ShellActivity final : public Activity {
         const WidgetCell textCell{c.x, c.y, c.width, phase ? 16 : c.height};
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
         if (value && kind == WidgetKind::Clock && BookSyncPresentation::clockDigits(text)) {
-          paintTimeText(rect, c, text, BOOKSYNC_CLOCK_FONT_ID, 256, true);
+          paintTimeText(rect, c, text, BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Clock), 256, true);
           continue;
         }
 #endif
@@ -2298,7 +2296,7 @@ class ShellActivity final : public Activity {
       }
       if (command.kind == widgets::Drawing::Title || command.kind == widgets::Drawing::SerifTitle) {
         int face = command.kind == widgets::Drawing::SerifTitle ? BITTER_10_FONT_ID
-                   : command.bold ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetTitle)
+                   : command.bold ? BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetTitle)
                                   : BOOKSYNC_VALUE_FONT_ID;
         int scale = command.scale;
         if (command.kind != widgets::Drawing::SerifTitle && scale) {
@@ -2552,7 +2550,7 @@ class ShellActivity final : public Activity {
       int scale = command.scale ? command.scale : 192;
       bool rightAligned = false;
       if (command.label == widgets::Label::Progress) {
-        font = BookSyncPresentation::font(BookSyncPresentation::Type::Body);
+        font = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Body);
         scale = 256;
         rightAligned = true;
       }
@@ -2572,12 +2570,12 @@ class ShellActivity final : public Activity {
         rightAligned = true;
       }
       if (command.label == widgets::Label::ListBooksNumber) {
-        font = BOOKSYNC_WIDGET_ACTION_FONT_ID;
+        font = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction);
         scale = 427;
         rightAligned = true;
       }
       if (command.label == widgets::Label::ListBooksCaption) {
-        font = BOOKSYNC_WIDGET_ACTION_FONT_ID;
+        font = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction);
         scale = 213;  // 10px/600, including the small books caption.
         rightAligned = true;
       }
@@ -2603,7 +2601,7 @@ class ShellActivity final : public Activity {
         scale = 256;
       }
       if (command.label == widgets::Label::ListBooksCaption) {
-        font = BOOKSYNC_WIDGET_COUNT_FONT_ID;  // Compact captions retain their native 13px face.
+        font = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetCount);
         scale = 256;
       }
       if (command.label == widgets::Label::NamedList) scale = 144;
@@ -2647,7 +2645,7 @@ class ShellActivity final : public Activity {
       }
       if (command.label == widgets::Label::AuthorsLink || command.label == widgets::Label::SeriesLink ||
           command.label == widgets::Label::CollectionsLink) {
-        font = BOOKSYNC_WIDGET_ACTION_FONT_ID;
+        font = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction);
         scale = 256;
       }
       if (numberValue || rightAligned) {
@@ -3265,7 +3263,8 @@ class ShellActivity final : public Activity {
       }
       return;
     }
-    datedText(rect, d.book, value->book.title.data(), BOOKSYNC_WIDGET_ACTION_FONT_ID, 277, true);
+    datedText(rect, d.book, value->book.title.data(),
+              BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction), 277, true);
     char caption[96];
     auto metric = [&](WidgetCell c, const char* number, const char* unit, int gap = 4) {
       int width = 0;
@@ -3795,7 +3794,7 @@ class ShellActivity final : public Activity {
           std::snprintf(text, sizeof(text), tr(STR_HOME_BATTERY_USED_FORMAT),
                         static_cast<unsigned long>((metric.value + 50) / 100));
         const int valueWidth = renderer.getTextWidth(
-            BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel), text, EpdFontFamily::BOLD);
+            BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetLabel), text, EpdFontFamily::BOLD);
         batteryText(r, {r.width - 10 - valueWidth, y, valueWidth, 20}, text, 192, true);
       }
       if (batteryValue->lastChargeLocalKnown) {
@@ -3906,7 +3905,7 @@ class ShellActivity final : public Activity {
     auto& drawing = wordDrawing;
     if (!widgets::Word::layoutWord(*wordValue, widgetBox(index), drawing)) return;
     wordText(r, drawing.title, tr(STR_HOME_WORD), 256, true,
-             BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel));
+             BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetLabel));
     const int iconX = r.x + r.width - 29, iconY = r.y + 5;
     auto iconStroke = [&](int ax, int ay, int bx, int by) {
       renderer.drawLine(iconX + ax * 21 / 24, iconY + ay * 21 / 24, iconX + bx * 21 / 24, iconY + by * 21 / 24);
@@ -3919,7 +3918,7 @@ class ShellActivity final : public Activity {
     const auto state = wordValue ? widgets::Word::wordCardState(*wordValue) : StatsCardState::NotSaved;
     if (state == StatsCardState::Ready) {
       wordText(r, drawing.word, wordValue->word.data(), 256, false,
-               BookSyncPresentation::font(BookSyncPresentation::Type::Serif));
+               BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Serif));
 #if BOOKSYNC_WIDGET_WORD
       if (wordValue->definition[0])
         wordText(r, drawing.definition, wordValue->definition.data(), 208, false, BOOKSYNC_CAPTION_FONT_ID);
@@ -5512,7 +5511,7 @@ class ShellActivity final : public Activity {
         std::snprintf(status, sizeof(status), tr(STR_HOME_CLOCK_TIME_FORMAT), clock.local.hour, clock.local.minute);
       else
         std::snprintf(status, sizeof(status), "%s", tr(STR_HOME_CLOCK_EMPTY));
-      const int statusFont = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+      const int statusFont = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction);
       const auto statusWeight = BookSyncPresentation::weight(BookSyncPresentation::Type::WidgetAction);
       const int timeWidth = std::min(130, renderer.getTextWidth(statusFont, status, statusWeight));
       const int timeTop = renderer.getTextVerticalBounds(statusFont, status, statusWeight).top;

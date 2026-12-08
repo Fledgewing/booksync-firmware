@@ -10,6 +10,12 @@
 
 ### Fixed
 
+- Share bounded catalog and queue string codecs across field capacities to retain the firmware flash reserve without changing wire formats or capabilities.
+
+- Bound fingerprinted catalog comparisons to the measured native index section, retaining the fast-delta path without prefetching unrelated payloads. Cover both current and legacy reference formats.
+
+- Keep the verified state CRC across reloads and avoid publishing sync-index/cache metadata from deferred reader statistics, preventing synchronous SD writes under the reader render lock. Simulator reader-loop monitoring now reports stalls even below an earlier boot maximum.
+
 - Read-only catalog decoding checks the exact buffered record end without rewinding the file, reducing SD operations while preserving checksums and append recovery.
 
 - Sequential catalog joins reuse the proven position of their retained reader, avoiding redundant SD seeks while preserving checked fallback after other probes.
@@ -23,8 +29,11 @@
 - Catalog joins reuse a validated reference across repeated aliases and follow either feed direction, reducing SD reads without changing publication files.
 
 - Signed emulator gates wait on the existing shared key lease without polling windows that let later gates repeatedly overtake them.
+- Boot reads an RTC-only UTC calendar without substituting retained system time; display readers keep the preferred system clock and missing RTC hardware cannot establish RTC provenance.
 
 - Constrained Home screens release storage for widgets excluded by their existing profile, preserving contiguous heap after refresh without changing enabled widgets.
+
+- Retained catalog reads share their bounded payload window across the compact index and row, preserving both checksums while avoiding a duplicate SD prefetch and seek.
 
 - Switching Library pages or cancelling a pending query clears its old result without reporting a storage failure; genuine query failures remain errors.
 
@@ -41,8 +50,14 @@
 - Emulator qualification shares the upstream identity lease and records the runner bytes actually executed when another worker updates the shared checkout.
 
 - Emulator refresh timing includes early recovery before the selection marker, preventing an understated end-to-end result.
+- Native Library retains touch paging controls, black digits in gray placeholders, and complete titles inside their text slots.
+- Compact widget/status typography stays separate from native screen sizing; wrapped download explanations leave room for their actions.
+- Integration CI installs the retained host dependencies and uses platform-appropriate dead-code linker flags, while keeping strict visual and memory checks.
+
 
 - Signed emulator gates detect concurrent copies of the same network identity and replay interrupted attempts from fresh state.
+
+- Native simulator profiles no longer require the physical-only network-control HAL header.
 
 - Refresh inventories local match-journal routes once per stable worker phase, avoiding repeated missing-file recovery while retaining complete binding checks.
 
@@ -66,6 +81,8 @@
 - Counted book labels use “book” for one item across Home, Library, Series and refresh progress.
 - Reduce Library memory on X3 by releasing scan buffers after use and keeping saved-library restore within a smaller allocation.
 - Emulator gates wait for host CPU headroom before control operations, keeping oversubscribed hosts from exhausting control deadlines while retaining the guest-time and heap limits.
+
+- Device clocks apply the configured UTC offset to synchronized system time, and catalog pagination keeps unknown totals open while more rows remain.
 
 - Library releases its cached presentation beneath Book detail and restores the same navigation on return, reducing the foreground peak on X3.
 

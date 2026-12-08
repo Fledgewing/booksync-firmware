@@ -148,15 +148,20 @@ def _process_project_deps_with_tailnet(env):
             source = str(event_api["prepare"](Path(source), Path(build_dir) / "event-src" / name))
         objs.append(ml_env.Object(os.path.join(build_dir, "ml", name.replace(".c", ".o")),
                                   source))
+    # Generated WireGuard copies no longer have their original source directory
+    # as the quote-include root. Prefer its crypto.h over ESP-IDF Bluetooth's
+    # unrelated header with the same basename.
+    wg_env = ml_env.Clone()
+    wg_env.Prepend(CPPPATH=[wg_dir])
     for name in WG_SRCS:
         source = os.path.join(wg_dir, name)
         if name == "wireguardif.c":
             source = str(recovery_api["prepare"](Path(source), Path(build_dir) / "recovery-src" / name))
         if name in event_api["EVENTS"]:
             source = str(event_api["prepare"](Path(source), Path(build_dir) / "event-src" / name))
-        objs.append(ml_env.Object(os.path.join(build_dir, "wg", name.replace(".c", ".o")),
+        objs.append(wg_env.Object(os.path.join(build_dir, "wg", name.replace(".c", ".o")),
                                   source))
-    hot_env = ml_env.Clone()
+    hot_env = wg_env.Clone()
     hot_env.Append(CCFLAGS=["-O2"])  # WireGuard + DISCO crypto, as MicroLink's CMake does
     for name in WG_CRYPTO:
         objs.append(hot_env.Object(os.path.join(build_dir, "wg", name.replace(".c", ".o")),

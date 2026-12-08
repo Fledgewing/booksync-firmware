@@ -390,6 +390,9 @@ CatalogCount CatalogSurface::catalogPageCount() const {
       total = rootCountValue.value;
     }
   }
+  // A lower bound cannot identify the last page. Keep the footer unknown
+  // while the producer explicitly says more rows follow that bound.
+  if (catalogHasMore() && total <= current_.offset + catalogVisibleRows()) return {};
   const auto rows = catalogPageRows();
   return {std::max<uint32_t>(1, total / rows + (total % rows != 0)), Availability::Ready};
 }

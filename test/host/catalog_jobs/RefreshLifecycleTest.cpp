@@ -385,10 +385,18 @@ TEST_F(RefreshLifecycle, WorkerPrefetchKeepsLogicalExtentsAndReducesFieldReads) 
     data.files[0].destination.fill('x');
     data.files[0].destination.back() = 0;
     data.fileCount = 1;
+    data.authorCount = data.authors.size();
+    for (auto& author : data.authors) {
+      author.fill('a');
+      author.back() = 0;
+    }
     ASSERT_TRUE(store.append(data, index));
   }
   ASSERT_TRUE(store.commit());
   const auto provenance = store.index().provenance();
+  storage::IndexReference extent;
+  ASSERT_TRUE(store.index().reference({provenance, 1}, extent));
+  ASSERT_GT(extent.bytes, 1024u);
   auto reads = []() { return std::count(card.events.begin(), card.events.end(), "read"); };
   const auto before = reads();
   ASSERT_TRUE(store.read({provenance, 1}, data));
@@ -417,6 +425,39 @@ TEST_F(RefreshLifecycle, WorkerPrefetchKeepsLogicalExtentsAndReducesFieldReads) 
   ASSERT_EQ(card.events[size_t(card.fail)], "seek");
   card.fail = -1;
   ASSERT_TRUE(store.read({provenance, 0}, data));
+  store.cancel();
+  EXPECT_EQ(card.handles, 0);
+}
+TEST_F(RefreshLifecycle, WorkerSharesPrefetchAcrossTheTwoIndependentRecordChecksums) {
+  static CatalogRow data;
+  IndexRecord index;
+  ProjectionCheckpointScratch scratch;
+  ProjectionStore store(7, 1, Scope, {}, &scratch);
+  store.retainReads();
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 1; n <= 2; ++n) {
+    row(n, data, index);
+    ASSERT_TRUE(store.append(data, index));
+  }
+  ASSERT_TRUE(store.commit());
+  const auto provenance = store.index().provenance();
+  ASSERT_TRUE(store.read({provenance, 0}, data));  // Warm the two validated read leases.
+  storage::IndexReference ref;
+  const auto beforeReference = card.bytesRead;
+  ASSERT_TRUE(store.index().reference({provenance, 1}, ref));
+  const auto referenceBytes = card.bytesRead - beforeReference;
+  ASSERT_LT(ref.bytes, 512u);
+  const auto bytes = card.files;
+  const auto start = card.events.size();
+  const auto before = card.bytesRead;
+  ASSERT_TRUE(store.read({provenance, 1}, data));
+  const auto begin = card.events.begin() + start;
+  EXPECT_LE(std::count(begin, card.events.end(), "read"), 2);
+  EXPECT_LE(std::count(begin, card.events.end(), "seek"), 2);
+  EXPECT_EQ(card.bytesRead - before, referenceBytes + ref.bytes);
+  EXPECT_STREQ(data.alias.data(), "2");
+  EXPECT_STREQ(data.title.data(), "Book 2");
+  EXPECT_EQ(card.files, bytes);
   store.cancel();
   EXPECT_EQ(card.handles, 0);
 }
