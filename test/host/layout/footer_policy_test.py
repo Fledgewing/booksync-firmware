@@ -16,13 +16,13 @@ code=r'''
 #include <string>
 #include <vector>
 struct Rect { int x,y,width,height; };
-struct Frame { bool touch=false, paginationFooter=false; Rect footer() const { return {0,0,480,50}; } int unit(int n) const { return n; } };
+struct Frame { bool touch=false; Rect footer() const { return {0,0,480,50}; } int unit(int n) const { return n; } };
 struct GfxRenderer { void drawLine(int,int,int,int) const {} };
 enum class Type { Caption };
 enum Key { STR_BACK, STR_SELECT, STR_HOME_PREV, STR_HOME_NEXT, STR_BOOKSYNC_FOOTER_HINT, STR_BOOKSYNC_FOOTER_BRAND };
 const char* tr(Key key) { static const char* labels[]={"Back","Select","Previous","Next","Tap a choice","BookSync"}; return labels[key]; }
 std::vector<std::string> painted;
-void text(const GfxRenderer&,const Frame&,Rect,const char* label,Type,bool centered=false) { if(*label) { painted.emplace_back(label); } }
+void text(const GfxRenderer&,const Frame&,Rect,const char* label,Type,bool centered=false) { if(*label) { assert(centered); painted.emplace_back(label); } }
 int roleFont(Type,const Frame&) { return 1; } int weight(Type) { return 1; }
 int textWidth(const GfxRenderer&,int,const char*,int,int) { return 50; }
 '''+production+r'''
@@ -35,10 +35,12 @@ int main() {
  }
  painted.clear();footer(renderer,frame,"","Tap a choice",nullptr);
  assert(painted.empty() == bool(CROSSINK_APP_CAP_TOUCH));
- frame.paginationFooter=true;
+ // The current native kit combines bezel hints. Touch pagination controls
+ // are drawn/hit-tested by CatalogScreen, independently of optional footer copy.
  for(bool touch:{false,true}) {
   frame.touch=touch; painted.clear();footer(renderer,frame,"","Library","‹ 1 / 6 ›");
-  assert(painted.size()==2 && painted[0]=="Library" && painted[1]=="‹ 1 / 6 ›");
+  if(touch || CROSSINK_APP_CAP_TOUCH) assert(painted.empty());
+  else assert(painted.size()==1 && painted[0]=="Library · ‹ 1 / 6 ›");
  }
 }
 '''
