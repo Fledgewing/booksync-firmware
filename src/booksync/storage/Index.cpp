@@ -318,7 +318,7 @@ bool Index::flushReferences() {
   return true;
 }
 bool Index::closeReads() {
-  referenceCache_.fill(0);
+  if (auto* cache = referenceCache()) memset(cache, 0, ReferenceBytes);
   referenceCursorAtHint_ = false;
   cachedFirst_ = UINT32_MAX;
   cachedCount_ = 0;
@@ -337,8 +337,10 @@ FsFile& Index::referenceFile(FsFile& local) {
 bool Index::finishReference(FsFile& file, bool valid) {
   const bool retained = retainReads_ && valid;
   if (!retained) {
-    referenceCache_.fill(0);
+    if (auto* cache = referenceCache()) memset(cache, 0, ReferenceBytes);
     referenceCursorAtHint_ = false;
+    cachedFirst_ = UINT32_MAX;
+    cachedCount_ = 0;
   }
   const bool closed = retained || file.close();
   return valid && closed;
@@ -350,7 +352,7 @@ bool Index::readReference(FsFile& file, uint32_t ordinal, IndexReference& out) {
     return file.seekSet(DataHeaderBytes + size_t(ordinal) * width) && file.read(scratch_.data(), width) == int(width) &&
            decodeReference(scratch_.data(), out, fingerprints_);
   if (cachedFirst_ == UINT32_MAX || ordinal < cachedFirst_ || ordinal - cachedFirst_ >= cachedCount_) {
-    const auto perBlock = uint32_t(readingBlock_->size() / width);
+    const auto perBlock = uint32_t((readingBlock_->size() - ReferenceBytes) / width);
     const auto first = ordinal / perBlock * perBlock;
     const auto count = std::min(perBlock, count_ - first);
     const auto bytes = size_t(count) * width;
@@ -365,9 +367,9 @@ bool Index::readReference(FsFile& file, uint32_t ordinal, IndexReference& out) {
 }
 bool Index::reference(BookKey key, IndexReference& r) {
   if (!ready_ || !compact_ || key.provenance != provenance_ || key.ordinal >= count_) return false;
-  if (retainReads_ && reading_ && referenceHint_ && key.ordinal == referenceHint_ - 1 &&
-      get(referenceCache_.data() + 8, 8))
-    return decodeReference(referenceCache_.data(), r, fingerprints_);
+  auto* cache = referenceCache();
+  if (retainReads_ && reading_ && cache && referenceHint_ && key.ordinal == referenceHint_ - 1 && get(cache + 8, 8))
+    return decodeReference(cache, r, fingerprints_);
   FsFile local;
   auto& f = referenceFile(local);
   referenceCursorAtHint_ = false;
@@ -375,9 +377,10 @@ bool Index::reference(BookKey key, IndexReference& r) {
 }
 bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) {
   if (!ready_ || !compact_ || !alias || !count_) return false;
-  const auto cachedAlias = retainReads_ && reading_ && referenceHint_ ? get(referenceCache_.data() + 8, 8) : 0;
+  auto* cache = referenceCache();
+  const auto cachedAlias = retainReads_ && reading_ && cache && referenceHint_ ? get(cache + 8, 8) : 0;
   if (cachedAlias == alias && referenceHint_ <= count_) {
-    if (!decodeReference(referenceCache_.data(), r, fingerprints_)) return false;
+    if (!decodeReference(cache, r, fingerprints_)) return false;
     if (ordinal) *ordinal = referenceHint_ - 1;
     return true;
   }
@@ -458,7 +461,7 @@ bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) 
   if (!finishReference(f, ok) || !found) return false;
   referenceHint_ = selected + 1;
   if (retainReads_) {
-    referenceCache_ = scratch_;
+    if (cache) memcpy(cache, scratch_.data(), ReferenceBytes);
     referenceCursorAtHint_ = true;
   }
   if (ordinal) *ordinal = selected;

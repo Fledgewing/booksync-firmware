@@ -85,18 +85,21 @@ class Index {
   bool referenceRangeKnown_ = false;
   bool referenceCursorAtHint_ = false;  // Retained file is exactly after the validated reference.
   uint32_t referenceHint_ = 0;          // One past the last exact ordinal; never identity.
-  // One validated wire record while an immutable read lease is held. Separate
-  // from scratch_: positional probes and pending-generation writes reuse it.
-  std::array<uint8_t, 96> referenceCache_{};
   CompactReader compactReader_ = nullptr;
   void* compactContext_ = nullptr;
   static constexpr size_t LegacyReferenceBytes = 32, ReferenceBytes = 96;
   static bool decodeReference(const uint8_t*, IndexReference&, bool fingerprints);
   std::array<uint8_t, ReferenceBytes> scratch_{};
   using ReferenceBlock = std::array<uint8_t, 512>;
+  static_assert(sizeof(ReferenceBlock) >= 2 * ReferenceBytes);
   // Worker-only SD transfer blocks. UI owners retain neither; internal
   // storage permits physical SD DMA. Owners are fallible, never per book.
   std::unique_ptr<ReferenceBlock> readingBlock_, writingBlock_;
+  // The last checked alias shares the existing worker-only block. UI indexes
+  // pay no resident cache cost; positional prefetch uses only the prefix.
+  uint8_t* referenceCache() {
+    return readingBlock_ ? readingBlock_->data() + readingBlock_->size() - ReferenceBytes : nullptr;
+  }
   uint32_t cachedFirst_ = UINT32_MAX;
   uint16_t cachedCount_ = 0;
   size_t bufferedReferences_ = 0;
@@ -112,4 +115,7 @@ class Index {
   static bool validate(FsFile&, void*);
   bool fail(const char*);
 };
+// File-handle size varies by HAL. Keep the remaining persistent controls and
+// wire scratch bounded; read-lease caches belong in the optional worker block.
+static_assert(sizeof(Index) <= 2 * sizeof(FsFile) + 320);
 }  // namespace booksync::storage

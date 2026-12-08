@@ -297,7 +297,10 @@ TEST_F(IndexTest, ReverseRepeatedGappedJoinsDoNotRepeatTheReferenceSearchAfterAP
     ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
     for (unsigned n = 0; n < count; ++n) {
       const auto alias = descending ? UINT64_MAX - value(n) : value(n);
-      ASSERT_TRUE(compact.appendReference({n, alias, 1, 2, 30}));
+      IndexReference reference{n, alias, 1, 2, 30};
+      reference.fingerprints.inventory.fill(uint8_t(n % 251));
+      reference.fingerprints.metadata.fill(uint8_t((n + 17) % 251));
+      ASSERT_TRUE(compact.appendReference(reference));
     }
     ASSERT_TRUE(compact.commit());
     compact.retainReads(true);
@@ -310,12 +313,17 @@ TEST_F(IndexTest, ReverseRepeatedGappedJoinsDoNotRepeatTheReferenceSearchAfterAP
       ASSERT_TRUE(compact.findReference(alias, found, &ordinal));
       EXPECT_EQ(ordinal, position);
       EXPECT_EQ(found.alias, alias);
+      EXPECT_EQ(found.fingerprints.inventory[0], position % 251);
+      EXPECT_EQ(found.fingerprints.metadata[31], (position + 17) % 251);
       // Metadata restore and append can revisit the same alias around a
       // different positional-reuse probe in the current immutable generation.
       ASSERT_TRUE(compact.reference({compact.provenance(), n}, positional));
       ASSERT_TRUE(compact.findReference(alias, found, &ordinal));
       EXPECT_EQ(ordinal, position);
       EXPECT_EQ(found.alias, alias);
+      // Positional prefetch must never overwrite the cached alias/fingerprints.
+      EXPECT_EQ(found.fingerprints.inventory[0], position % 251);
+      EXPECT_EQ(found.fingerprints.metadata[31], (position + 17) % 251);
     }
     RecordProperty(descending ? "descendingRepeatedBytes" : "ascendingRepeatedBytes", card.bytesRead - before);
     EXPECT_LE(card.bytesRead - before, 2u * count * 96u + 8u * 96u);
