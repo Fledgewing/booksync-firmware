@@ -4723,9 +4723,10 @@
         "HalGPIO.h",
         "HalSpiBus.h",
         "Logging.h",
+        "Memory.h",
         "XteinkDetect.h"
       ],
-      "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission.",
+      "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. Memory provides a temporary internal foreground reservation during single-frame placement; separate heap regions are valid.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalDisplay.h": {
