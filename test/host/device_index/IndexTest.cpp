@@ -12,8 +12,15 @@ bool denyLayoutOwner = false;
 unsigned layoutOwnerAllocations = 0;
 bool denyScanOwner = false;
 unsigned scanOwnerAllocations = 0;
+bool denyNextOwner = false;
+unsigned ownerAllocations = 0;
 }  // namespace
 void* operator new(size_t bytes, const std::nothrow_t&) noexcept {
+  ++ownerAllocations;
+  if (denyNextOwner) {
+    denyNextOwner = false;
+    return nullptr;
+  }
   if (bytes == sizeof(booksync::LayoutEditor)) {
     ++layoutOwnerAllocations;
     if (denyLayoutOwner) return nullptr;
@@ -878,6 +885,43 @@ TEST_F(IndexTest, CrossAccountHistoryRejectedBeforeProviderRead) {
   EXPECT_FALSE(model.beginHistory(source));
   EXPECT_EQ(calls, 0u);
   EXPECT_TRUE(card.events.empty());
+}
+TEST_F(IndexTest, HistoryScratchIsColdReusableAndAllocationFailureKeepsPublishedWindow) {
+  publish(1);
+  const auto before = ownerAllocations;
+  ReadModel model{index};
+  EXPECT_EQ(ownerAllocations, before);
+  ASSERT_TRUE(model.materialize({0, 1, 16384}));
+  const auto saved = model.window();
+  HistorySource source{[](void*, ReadingVisit&) { return HistoryStep::End; }, nullptr, 7, 1};
+  denyNextOwner = true;
+  EXPECT_FALSE(model.beginHistory(source));
+  EXPECT_FALSE(model.historyBusy());
+  EXPECT_EQ(model.window().publication, saved.publication);
+  EXPECT_EQ(model.window().rows[0].key, saved.rows[0].key);
+  ASSERT_TRUE(model.beginHistory(source));
+  ASSERT_TRUE(model.historyTick());
+  const auto allocated = ownerAllocations;
+  ASSERT_TRUE(model.beginHistory(source));
+  ASSERT_TRUE(model.historyTick());
+  EXPECT_EQ(ownerAllocations, allocated);
+}
+TEST_F(IndexTest, ScanRecordIsColdAndFailureCannotStartAnIndexGeneration) {
+  publish(1);
+  ReadModel model{index};
+  const auto before = ownerAllocations;
+  DeviceIndex worker{index, model};
+  EXPECT_EQ(ownerAllocations, before);
+  static_assert(sizeof(DeviceIndex) <= 128);
+  IndexSource source{[](void*, IndexRecord&) { return ScanStep::End; }};
+  denyNextOwner = true;
+  EXPECT_FALSE(worker.start(source, {2, 1, 7, 11}));
+  EXPECT_FALSE(worker.busy());
+  EXPECT_EQ(index.provenance().generation, 1u);
+  ASSERT_TRUE(worker.start(source, {2, 1, 7, 11}));
+  ASSERT_TRUE(worker.tick());
+  EXPECT_FALSE(worker.busy());
+  EXPECT_EQ(index.provenance().generation, 2u);
 }
 }  // namespace
 namespace {

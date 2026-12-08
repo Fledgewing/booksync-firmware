@@ -66,8 +66,8 @@ int main(){
  assert(restore(nullptr));assert(frame&&home&&library&&renderer.bound);assert(radioStarts==0);
  reset();failControl=true;assert(!park(nullptr));assert(frame&&home&&library);
  reset();failRelease=true;assert(!park(nullptr));assert(frame&&home&&library);
- // Exact failing X3 extent: taking 48 KiB now would leave only 15,348
- // contiguous bytes, too small for the warm 16,328-byte Home owner.
+ // Exact failing X3 extent: restoring the frame now would leave only
+ // 15,348 contiguous bytes, below the existing foreground floor.
  reset();assert(park(nullptr));heap.internalLargest=48000+15348;
  assert(!restore(nullptr));assert(!frame&&!home&&!library&&!renderer.bound);
  // Deferred network frees coalesce on a later main-loop turn.

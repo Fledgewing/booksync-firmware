@@ -175,7 +175,9 @@ struct LocalState {
   int32_t timeOffset = 0;
   bool twelveHour = false;
 #endif
-  storage::IndexRecord openRecord{};
+  // Warm path scratch has its own small allocation so Home does not need
+  // one contiguous 16-KiB extent after the framebuffer returns.
+  std::unique_ptr<storage::IndexRecord> openRecord;
   BookKey openKey{};
   std::unique_ptr<BookListProjection> bookListScratch;  // <=1 KiB, allocated once for an X4 preview only.
   std::unique_ptr<LocalQueryState> query;
@@ -214,9 +216,9 @@ struct LocalState {
 };
 static_assert(sizeof(LocalState) <= 30 * 1024);
 #if BOOKSYNC_WIDGET_C3
-// The 32-bit C3 owner must fit an existing 16-KiB allocator class after the
+// The 32-bit C3 owner must fit an existing 12-KiB allocator class after the
 // framebuffer returns, rather than splitting the remaining large free extent.
-static_assert(sizeof(void*) != 4 || sizeof(LocalState) <= 16 * 1024 - 16);
+static_assert(sizeof(void*) != 4 || sizeof(LocalState) <= 12 * 1024 - 16);
 #endif
 bool startLocalScan(LocalState& state, Provenance provenance) {
   if (state.worker.busy()) return true;
@@ -1627,7 +1629,13 @@ void enterLocalLibrary(ServerAdapter* savedStatsSource) {
   }
   local = makeUniqueNoThrow<LocalState>();
   if (local) {
-    // One optional ~18 KiB worker projection scratch, shared by queries/Home;
+    local->openRecord = makeUniqueNoThrow<storage::IndexRecord>();
+    if (!local->openRecord) {
+      LOG_ERR("BSI", "Cannot allocate local path record");
+      local.reset();
+      return;
+    }
+    // One optional small worker projection scratch, shared by queries/Home;
     // too large for task/static storage, released on reader entry.
 #if FREEINK_FB_PSRAM && !defined(SIMULATOR)
     local->progress.init(MemoryPool::Psram);
@@ -1796,8 +1804,8 @@ void workCachedCover(LocalState& state) {
     auto& entry = cache.entries[slot];
     entry.pending = false;
     entry.retryAt = 0;
-    if (!index.read(entry.key, state.openRecord) || (selectedRemote() && !storage::valid(state.openRecord.source)) ||
-        !state.openRecord.path[0] || !nativeCoverRoot) {
+    if (!index.read(entry.key, *state.openRecord) || (selectedRemote() && !storage::valid(state.openRecord->source)) ||
+        !state.openRecord->path[0] || !nativeCoverRoot) {
       // Local binding can arrive after the dashboard publication (e.g. after
       // Home recreated the index). Retry at most once per 256 worker ticks.
       entry.retryAt = (cache.tick + 256) | 1;
@@ -1805,7 +1813,7 @@ void workCachedCover(LocalState& state) {
     }
     // Reuse the native EPUB cache identity and legacy-path resolver. These
     // bounded path strings are cold intent setup, never a row/paint hot path.
-    const auto root = nativeCoverRoot(state.openRecord.path.data());
+    const auto root = nativeCoverRoot(state.openRecord->path.data());
     if (root.empty()) {
       entry.retryAt = (cache.tick + 256) | 1;
       return;
@@ -1929,16 +1937,16 @@ void workLocalLibrary() {
                                                       : storage::ScopeView{"device", "local"};
     if (work.request.action == BookRemovalAction::Preview) {
       auto& index = selectedRemote() ? state.remote->index() : state.index;
-      bool found = index.read(work.request.book, state.openRecord);
-      if (found && !state.openRecord.path[0] && selectedRemote()) {
+      bool found = index.read(work.request.book, *state.openRecord);
+      if (found && !state.openRecord->path[0] && selectedRemote()) {
         if (!state.acquisition) state.acquisition = makeUniqueNoThrow<AcquisitionWorkspace>();
         found = state.acquisition && state.savedStatsSource &&
                 state.remote->read(work.request.book, state.acquisition->row) &&
-                state.savedStatsSource->localCopyClaim(scope, state.acquisition->row, state.openRecord);
+                state.savedStatsSource->localCopyClaim(scope, state.acquisition->row, *state.openRecord);
       }
-      if (found && state.openRecord.path[0])
-        work.published = work.engine.previewRemoval(work.request, scope, state.openRecord.path.data(),
-                                                    state.openRecord.source.revision);
+      if (found && state.openRecord->path[0])
+        work.published = work.engine.previewRemoval(work.request, scope, state.openRecord->path.data(),
+                                                    state.openRecord->source.revision);
       else {
         work.published = {};
         work.published.owner = work.request.owner;
@@ -2039,9 +2047,9 @@ void workLocalLibrary() {
   if (state.resolveOpen) {
     state.resolveOpen = false;
     auto& index = selectedRemote() ? state.remote->index() : state.index;
-    const bool indexed = index.read(state.openKey, state.openRecord);
-    if (indexed && !state.openRecord.path[0] && selectedRemote()) resolveSavedCopy(state.openKey, state.openRecord);
-    state.openReady = indexed && state.openRecord.path[0] && Storage.exists(state.openRecord.path.data());
+    const bool indexed = index.read(state.openKey, *state.openRecord);
+    if (indexed && !state.openRecord->path[0] && selectedRemote()) resolveSavedCopy(state.openKey, *state.openRecord);
+    state.openReady = indexed && state.openRecord->path[0] && Storage.exists(state.openRecord->path.data());
     state.openResult.state = state.openReady ? NativeOpenState::Resolved : NativeOpenState::Missing;
     if (!state.openReady) {
       LOG_ERR("BSI", "Indexed file unavailable; scheduling bounded device-index refresh");
@@ -2070,14 +2078,14 @@ void workLocalLibrary() {
     auto& index = selectedRemote() ? state.remote->index() : state.index;
     if (request.owner.owner != accountPresentation.ticket.owner ||
         request.owner.epoch != accountPresentation.ticket.epoch || !index.summary(request.book, out.book) ||
-        !index.read(request.book, state.openRecord)) {
+        !index.read(request.book, *state.openRecord)) {
       LOG_ERR("BSD", "Detail book is unavailable or retired");
       out.availability = Availability::Unavailable;
     } else {
       out.availability = Availability::Ready;
-      if (!state.openRecord.path[0] && selectedRemote() && bookWriterIdle())
-        resolveSavedCopy(request.book, state.openRecord);
-      out.canOpen = state.openRecord.path[0] && Storage.exists(state.openRecord.path.data());
+      if (!state.openRecord->path[0] && selectedRemote() && bookWriterIdle())
+        resolveSavedCopy(request.book, *state.openRecord);
+      out.canOpen = state.openRecord->path[0] && Storage.exists(state.openRecord->path.data());
       out.canRemove = out.canOpen;
       out.online = selectedRemote() && savedCatalogOnline;
       out.canDownload = selectedRemote() && state.savedStatsSource && state.savedStatsSource->capabilities().delivery;
@@ -2210,13 +2218,13 @@ void workLocalLibrary() {
       !state.linkedFailed) {
     auto& index = state.remote->index();
     for (unsigned n = 0; n < 16 && state.linkedOrdinal < index.count(); ++n, ++state.linkedOrdinal) {
-      if (!index.read({index.provenance(), state.linkedOrdinal}, state.openRecord)) {
+      if (!index.read({index.provenance(), state.linkedOrdinal}, *state.openRecord)) {
         LOG_ERR("BSC", "Linked catalog count interrupted");
         state.linkedFailed = true;
         break;
       }
-      if (storage::valid(state.openRecord.source) && state.openRecord.path[0] &&
-          Storage.exists(state.openRecord.path.data()))
+      if (storage::valid(state.openRecord->source) && state.openRecord->path[0] &&
+          Storage.exists(state.openRecord->path.data()))
         ++state.linkedCount;
     }
     if (!state.linkedFailed && state.linkedOrdinal == index.count()) {
@@ -2435,12 +2443,12 @@ void workLocalLibrary() {
     for (uint32_t i = 0; i < count; ++i) {
       const auto rank = (seed % index.count() + i * index.count() / count) % index.count();
       const BookKey key{index.provenance(), rank};
-      if (!index.summary(key, out.rows[out.count]) || !index.read(key, state.openRecord)) {
+      if (!index.summary(key, out.rows[out.count]) || !index.read(key, *state.openRecord)) {
         out.availability = discover.availability = Availability::Unavailable;
         break;
       }
-      out.fileAvailability[out.count] = storage::valid(state.openRecord.source) && state.openRecord.path[0] &&
-                                                Storage.exists(state.openRecord.path.data())
+      out.fileAvailability[out.count] = storage::valid(state.openRecord->source) && state.openRecord->path[0] &&
+                                                Storage.exists(state.openRecord->path.data())
                                             ? FileAvailability::OnCard
                                             : FileAvailability::ServerOnly;
       ++out.count;
@@ -2497,7 +2505,7 @@ bool takeIndexedOpenRequest(std::string& path) {
   const auto& index = selectedRemote() ? local->remote->index() : local->index;
   if (local->openKey.provenance != index.provenance()) return false;
   // One user-initiated navigation string, copied into ActivityManager ownership.
-  path = local->openRecord.path.data();
+  path = local->openRecord->path.data();
   return true;
 }
 void invalidateLocalCapture() {

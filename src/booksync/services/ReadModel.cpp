@@ -2,6 +2,7 @@
 #include "ReadModel.h"
 
 #include <Logging.h>
+#include <Memory.h>
 
 #include "ProgressView.h"
 #include "booksync/interface/Achievements.h"
@@ -469,13 +470,18 @@ bool ReadModel::beginHistory(HistorySource source) {
       source.owner != index_.provenance().owner || source.accountEpoch != index_.provenance().accountEpoch)
     return false;
   historyBusy_ = false;
+  if (!historyScratch_) historyScratch_ = makeUniqueNoThrow<HistoryWorkspace>();
+  if (!historyScratch_) {
+    LOG_ERR("BSI", "Cannot allocate native history projection");
+    return false;
+  }
   historyEnded_ = false;
   history_ = source;
   historyProvenance_ = index_.provenance();
   historyRevision_ = 0;
-  reading_.fill({});
+  historyScratch_->reading.fill({});
   for (unsigned i = 0; i < window_.count; ++i) {
-    auto& value = reading_[i];
+    auto& value = historyScratch_->reading[i];
     auto& row = window_.rows[i];
     if (row.key.provenance != index_.provenance()) {
       // Continue may carry native state without an indexed identity. Preserve
@@ -488,12 +494,12 @@ bool ReadModel::beginHistory(HistorySource source) {
       value.statsKnown = row.statsKnown;
       continue;
     }
-    if (!index_.read(row.key, record_)) return false;
+    if (!index_.read(row.key, historyScratch_->record)) return false;
     if (progress_) {
-      progress_->apply(progressScope_, record_.source, record_.path.data(), row);
+      progress_->apply(progressScope_, historyScratch_->record.source, historyScratch_->record.path.data(), row);
       row.progressKnown = false;  // Remote freshness is resolved after the complete native history pass.
     }
-    value.hash = pathHash(record_.path.data());
+    value.hash = pathHash(historyScratch_->record.path.data());
     value.page = row.page;
     value.pages = row.pages;
     value.seconds = row.seconds;
@@ -511,7 +517,7 @@ bool ReadModel::historyTick(uint16_t allowance) {
     historyBusy_ = false;
     return false;
   }
-  auto& visit = visit_;
+  auto& visit = historyScratch_->visit;
   for (; lastHistoryWork_ < allowance; ++lastHistoryWork_) {
     const auto step = historyEnded_ ? HistoryStep::End : history_.next(history_.context, visit);
     if (step == HistoryStep::Error) {
@@ -526,15 +532,16 @@ bool ReadModel::historyTick(uint16_t allowance) {
       }
       historyBusy_ = false;
       for (unsigned i = 0; i < window_.count; ++i) {
-        const auto& v = reading_[i];
+        const auto& v = historyScratch_->reading[i];
         auto& row = window_.rows[i];
         row.page = v.page;
         row.pages = v.pages;
         row.seconds = v.seconds;
         row.readingKnown = v.known;
         row.statsKnown = v.statsKnown;
-        if (progress_ && row.key.provenance == index_.provenance() && index_.read(row.key, record_))
-          progress_->apply(progressScope_, record_.source, record_.path.data(), row, v.at);
+        if (progress_ && row.key.provenance == index_.provenance() && index_.read(row.key, historyScratch_->record))
+          progress_->apply(progressScope_, historyScratch_->record.source, historyScratch_->record.path.data(), row,
+                           v.at);
         else if (progress_ && row.identityKnown && !continuePath_.empty())
           progress_->apply(progressScope_, {{row.book}, {row.edition}, {row.revision}}, continuePath_, row, v.at);
       }
@@ -559,7 +566,7 @@ bool ReadModel::historyTick(uint16_t allowance) {
     if (visit.revision > historyRevision_) historyRevision_ = visit.revision;
     for (unsigned i = 0; i < window_.count; ++i) {
       if (window_.rows[i].key.provenance != historyProvenance_ && continuePath_.empty()) continue;
-      auto& value = reading_[i];
+      auto& value = historyScratch_->reading[i];
       if (value.hash != hash || (value.known && value.revision >= visit.revision)) continue;
       const auto& row = window_.rows[i];
       if (visit.source.book.bytes != row.book || visit.source.edition.bytes != row.edition ||
@@ -569,11 +576,11 @@ bool ReadModel::historyTick(uint16_t allowance) {
       // path before overlaying native display state; it never authorizes replay.
       if (row.key.provenance != historyProvenance_) {
         if (visit.path != continuePath_) continue;
-      } else if (!index_.read(window_.rows[i].key, record_)) {
+      } else if (!index_.read(window_.rows[i].key, historyScratch_->record)) {
         historyBusy_ = false;
         return false;
       }
-      if (row.key.provenance == historyProvenance_ && visit.path != record_.path.data()) continue;
+      if (row.key.provenance == historyProvenance_ && visit.path != historyScratch_->record.path.data()) continue;
       value.revision = visit.revision;
       value.at = visit.sample.observedAt;
       value.page = visit.sample.page;
