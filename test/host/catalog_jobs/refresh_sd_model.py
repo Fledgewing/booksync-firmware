@@ -9,6 +9,8 @@ from pathlib import Path
 import argparse
 import subprocess
 import tempfile
+import os
+import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 p = argparse.ArgumentParser(description=__doc__)
@@ -35,8 +37,10 @@ code = r'''
 #include <cstdlib>
 #include <string>
 #include "booksync/server/bookorbit/Catalog.h"
+#include "booksync/server/bookorbit/DeltaRefresh.h"
 #include "booksync/storage/ProjectionStore.h"
 using namespace booksync;
+using server::DeltaWorkspace;
 FRAME
 struct Reply : server::CatalogTransport {
   unsigned total, requests=0;
@@ -122,7 +126,7 @@ with tempfile.TemporaryDirectory(prefix='refresh-sd-model-') as temp:
     sources = [ROOT/'src/booksync'/s for s in (
         'server/bookorbit/Catalog.cpp', 'storage/ProjectionStore.cpp',
         'storage/Index.cpp', 'storage/Identity.cpp', 'storage/FilePublish.cpp')]
-    subprocess.run(['c++', '-std=c++20', '-O2', '-I'+str(ROOT/'test/host/file_publish/stubs'),
+    subprocess.run([os.environ.get('CXX','c++'), '-std=c++20', '-O2', '-I'+str(ROOT/'test/host/file_publish/stubs'),
                     '-I'+str(ROOT/'src'), str(temp/'probe.cpp'), *map(str,sources),
-                    '-o',str(temp/'probe')],check=True)
+                    '-o',str(temp/'probe'),*([ ] if sys.platform=='darwin' else ['-lcrypto'])],check=True)
     subprocess.run([str(temp/'probe'),str(a.books)],check=True)

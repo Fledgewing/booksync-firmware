@@ -33,7 +33,7 @@ constexpr char kSummaryCountFeed[] = R"(<?xml version="1.0" encoding="UTF-8"?>
   <entry>
     <id>urn:example:branch:b</id>
     <title>Branch B</title>
-    <summary type="text">1 books</summary>
+    <summary type="text">1 book</summary>
     <link rel="subsection" href="/opds/branch/b" type="application/atom+xml;profile=opds-catalog;kind=acquisition"></link>
   </entry>
   <entry>

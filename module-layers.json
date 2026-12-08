@@ -4723,9 +4723,10 @@
         "HalGPIO.h",
         "HalSpiBus.h",
         "Logging.h",
+        "Memory.h",
         "XteinkDetect.h"
       ],
-      "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission.",
+      "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. Memory provides a temporary internal foreground reservation during single-frame placement; separate heap regions are valid.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalDisplay.h": {
@@ -4921,9 +4922,11 @@
         "cstddef",
         "cstdint",
         "esp_random.h",
+        "lwip/sockets.h",
+        "mbedtls/sha256.h",
         "openssl/rand.h"
       ],
-      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work. Prepares persistent SDK TCP/IP/event control without enabling or joining the radio, allowing a caller to establish long-lived allocations before lending transient framebuffer memory.",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work. Prepares persistent SDK TCP/IP/event control without enabling or joining the radio, allowing a caller to establish long-lived allocations before lending transient framebuffer memory. C3 warms an unconnected socket and bounded SHA operation before display lending to place persistent first-use locks outside the framebuffer extent; neither operation sends network traffic.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalSystem.cpp": {
@@ -11577,6 +11580,7 @@
     "src/booksync/server/bookorbit/Catalog.cpp": {
       "includes": [
         "Catalog.h",
+        "CatalogClock.h",
         "Logging.h",
         "algorithm",
         "cstdio",
@@ -11807,6 +11811,7 @@
     "src/booksync/server/bookorbit/LiveSync.cpp": {
       "includes": [
         "AnnotationNativeSD.h",
+        "DeltaRefresh.h",
         "KOReaderDocumentId.h",
         "LiveBookStatus.h",
         "LiveSync.h",
@@ -12012,11 +12017,11 @@
       "role": "server"
     },
     "src/booksync/server/bookorbit/NativeTrust.cpp": {
-      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, per-request reload and no insecure fallback, mutation, UI or worker scheduling.",
+      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, ownership-bound catalog snapshots and no insecure fallback, mutation, UI or worker scheduling.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/NativeTrust.h": {
-      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, per-request reload and no insecure fallback, mutation, UI or worker scheduling.",
+      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, ownership-bound catalog snapshots and no insecure fallback, mutation, UI or worker scheduling.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/PhaseHttp.cpp": {
@@ -19798,6 +19803,34 @@
       ],
       "rationale": "Reusable gzip framing/header/CRC/ISIZE/EOF validation and bounded pull decoding; no application, server or credential dependency. ESP ROM CRC accelerates the same generic checksum.",
       "role": "retained-library"
+    },
+    "src/booksync/server/bookorbit/CatalogClock.h": {
+      "includes": [
+        "cstdint",
+        "string_view"
+      ],
+      "rationale": "Approved 0.12 private fast delta: bounded protocol translation, exact ID census and one ProjectionStore commit; no UI/API coupling or catalog-sized allocation.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/DeltaRefresh.cpp": {
+      "includes": [
+        "DeltaRefresh.h",
+        "Logging.h",
+        "algorithm",
+        "cstdio",
+        "cstring",
+        "new"
+      ],
+      "rationale": "Approved 0.12 private fast delta: bounded protocol translation, exact ID census and one ProjectionStore commit; no UI/API coupling or catalog-sized allocation.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/DeltaRefresh.h": {
+      "includes": [
+        "Catalog.h",
+        "booksync/storage/ProjectionStore.h"
+      ],
+      "rationale": "Approved 0.12 private fast delta: bounded protocol translation, exact ID census and one ProjectionStore commit; no UI/API coupling or catalog-sized allocation.",
+      "role": "server"
     }
   },
   "generators": {
@@ -19807,7 +19840,7 @@
     "web": "scripts/build_web.py"
   },
   "pinned": {
-    "freeink-sdk": "b54c3c2a4e8b6e126a32b7574961ee1fcd3103a8",
+    "freeink-sdk": "e35e7680ea4852e91fbede2b851244b4ae9165b9",
     "freeink-sdk-inputs": [
       ".gitattributes",
       ".github/FUNDING.yml",

@@ -1,12 +1,114 @@
 # 0.12 r6 emulator fix round
 
-The `f16116732` X3 gate fails its progress-screen fixture at a 16,372-byte
-largest block, despite both complete 10,020-book refreshes passing at about
-720 guest seconds. Its supplemental Pro loaded tour passes; the real Pro gate
-is still running. The query ownership fix passes its focused X3 replay; a
-further checked-cursor optimization is host-validated and awaits fresh builds
-and complete gates. No final download directories have been promoted.
-Historical results below qualify only their named exact binaries.
+Both complete `tools/emu012 all` commands pass with observed child exit 0.
+The exact firmware source is `bcdde394c`; the final binaries and qualification
+receipts are in `~/booksync-review/dl/dev012-r6/{x4-pro,default}/`.
+The real Pro account is retained from build 1025; X3 uses an owned synthetic
+10,020-book account because the Pro peer cache cannot transfer to C3.
+Original signed-in snapshot integrity passes for both commands.
+
+## Final exact artifacts and gate results
+
+| Profile | Application binary | SHA-256 |
+| --- | --- | --- |
+| x4-pro | `~/booksync-review/dl/dev012-r6/x4-pro/firmware.bin` | `d738570ad771a8869e690cbbfe9b23a74e3891f978d8e56c4e1a7ccf4b83e855` |
+| default | `~/booksync-review/dl/dev012-r6/default/firmware.bin` | `897c8447eff574c53b350c238146dd13bc065f770dff7e4b81e0b4487b44355c` |
+
+| Device | Scenario | Result | Internal min / largest B | Guest / host s |
+| --- | --- | --- | ---: | ---: |
+| x4pro | upgrade | PASS | 35,524 / 29,684 | 895.792 / 3638.511 |
+| x4pro | full-refresh | PASS | 35,524 / 29,684 | 841.748 / 3212.543 |
+| x4pro | screens | PASS | 70,180 / 31,732 | — / 332.497 |
+| x4pro | settings-no-wifi | PASS | 132,860 / 90,100 | 141.800 / 561.339 |
+| x4pro | settings-wifi | PASS | 70,296 / 31,732 | 193.757 / 728.325 |
+| x4pro | settings-failed-sign-in | PASS | 73,956 / 40,948 | 166.573 / 593.935 |
+| x3 | upgrade | PASS | 33,052 / 28,336 | 717.680 / 1306.151 |
+| x3 | full-refresh | PASS | 33,032 / 27,636 | 718.268 / 1287.308 |
+| x3 | screens | PASS | 33,312 / 27,636 | — / 226.394 |
+| x3 | settings-no-wifi | PASS | 67,568 / 61,428 | 164.127 / 393.998 |
+| x3 | settings-wifi | PASS | 33,244 / 19,444 | 212.249 / 473.855 |
+| x3 | settings-failed-sign-in | PASS | 36,120 / 20,468 | 186.438 / 422.320 |
+
+Both refresh scenarios per profile settle on the main loop with result 0/catalog 1,
+no restart, progress within 60 guest seconds and the unchanged 32,768/16,384 B
+heap floors. Both Pro scenarios prove WireGuard ready and use the existing
+read-only BookOrbit plugin API. Upgrade proves build-1025 boot and retained
+login/Wi-Fi without re-entry. Host timings exclude shared-identity lease wait.
+
+Pro completed 20 settings cycles (7/7/6), with 30 connected guest HTTP
+successes and one rejected guest HTTP 401. X3 completed the same 20 cycles,
+with 18 connected successes and one guest 401. All six screen images per
+profile and the five-image populated Pro tour are visually reviewed, with
+image hashes in their `visual-review.json` receipts.
+
+Evidence roots:
+
+- `~/booksync-review/captures/emu012/20261207-140018-93564/x4pro/`
+- `~/booksync-review/captures/emu012/20261207-135847-92957/x3/`
+- `~/booksync-review/captures/emu012/20261207-140020-93615/x4pro/loaded-tour/`
+
+Remaining limits: real X3 Tailnet pairing is unproven; its existing 52,272-byte
+framebuffer lease pauses repaint during network work, with progress and display
+restoration checked. X4 Classic is blocked by the missing S3 Classic machine.
+The non-gating Library singular-count wording `1 books` remains on both profiles.
+
+For hardware verification, use these exact application binaries on the matching
+profiles. Test retained-sign-in upgrade, then Settings → Sync now → Full,
+Library → Book detail and Device settings; expect terminal completion, restored
+navigation and no credential re-entry. No cache reset is required by these
+format-preserving fixes. This agent performed emulator checks only.
+
+The sections below retain the investigation and historical failures by exact
+source/hash. Their older “current” headings do not override the final table.
+
+## Current `bcdde394c` X3 qualification
+
+Exact default binary:
+`897c8447eff574c53b350c238146dd13bc065f770dff7e4b81e0b4487b44355c`.
+Evidence: `~/booksync-review/captures/emu012/20261207-135847-92957/x3/`.
+
+| Scenario | Result | Internal min / largest B | Guest / host s |
+| --- | --- | ---: | ---: |
+| Upgrade from synthetic 1025 | PASS | 33,052 / 28,336 | 717.680 / 1306.151 |
+| Independent full refresh | PASS | 33,032 / 27,636 | 718.268 / 1287.308 |
+| Six screens plus connected progress fixture | PASS | 33,312 / 27,636 | — / 226.394 |
+| No-Wi-Fi settings, 7 cycles | PASS | 67,568 / 61,428 | — / 393.998 |
+| Connected settings, 7 cycles | PASS | 33,244 / 19,444 | — / 473.855 |
+| Rejected-sign-in settings, 6 cycles | PASS | 36,120 / 20,468 | — / 422.320 |
+
+Both refreshes settle on the main loop with result 0/catalog 1 and no restart.
+Upgrade proves the old boot plus retained login/Wi-Fi imports. Each complete
+10,020-book refresh records 459 guest HTTP successes. Connected stress records
+18 guest HTTP successes; rejected stress records one guest HTTP 401. The
+observed whole-command exit is 0, not a partial-scenario verdict.
+
+This is an owned e2e account. Real X3 Tailnet pairing remains unproven because
+the retained Pro peer cache exceeds the C3 format bound (740 versus 280 B).
+The existing 52,272-byte C3 framebuffer lease pauses repaint during networking;
+worker progress and display restoration are checked. The non-gating `1 books`
+wording remains in `screens/library.png`.
+
+The exact combined Pro binary
+`d738570ad771a8869e690cbbfe9b23a74e3891f978d8e56c4e1a7ccf4b83e855`
+passes the supplemental populated tour: **592.022 guest / 2129.673 host s**,
+minimum/largest **70,552/32,024 B**, observed exit 0. Five selected images are
+inspected and hashed, including populated All books and Book detail. Evidence:
+`~/booksync-review/captures/emu012/20261207-140020-93615/x4pro/loaded-tour/`.
+This does not replace the required real retained-account gate.
+
+## Current Pro upgrade result on `bcdde394c`
+
+The real 10,020-book upgrade refresh passes in **895.792 guest / 3638.511
+host seconds**: internal minimum **35,524 B**, largest **29,684 B**, main-loop
+result 0/catalog 1, no restart, retained login/Wi-Fi imports and WireGuard ready.
+The old build-1025 baseline boot also passes. This is 4.208 seconds under the
+900-second target. The independent refresh and remaining cases also pass, as
+recorded in the final table above.
+
+Evidence: `~/booksync-review/captures/emu012/20261207-140018-93564/x4pro/upgrade/`.
+No signed-state screenshot is taken. The exact binary's inspected synthetic
+reference is `20261207-140020-93615/x4pro/loaded-tour/loaded-all-books.png`.
+
 
 ## `f16116732` X3 transient contiguous-heap failure
 
@@ -53,7 +155,7 @@ previously failing transition. It is deliberately a partial invocation, not an
 optimization, with explicit interrupted receipts. No result from those
 unfinished commands qualifies the binary.
 
-## Last completed candidate
+## Historical `c2e6d4461` candidate
 
 | Profile | Firmware SHA-256 | Qualification |
 | --- | --- | --- |
@@ -456,11 +558,11 @@ no such constants are reproduced in this report.
 
 | Work item | Cause and change | Regression and emulator evidence |
 | --- | --- | --- |
-| Inventory 0%, TLS retention, repeated activity pushes | Failed TCP setup leaked an SDK TLS method; queued navigation dispatched its requester repeatedly. Transfer TLS ownership only after TCP setup; process pending navigation before redispatch and allow a progress observer to keep its job. | Production allocation-failure/cancellation and ActivityManager dispatch tests; copied-state terminal refresh remains the required acceptance check. |
-| 1025 publication-open error and retained connectivity | First publication incorrectly opened missing current authority files. Check existence before validation, while still rejecting corrupt existing files. | 14 FilePublish tests, including absent current/backup rejection; actual 1025 app-only upgrade must independently prove imports, Wi-Fi, WireGuard and terminal refresh. |
+| Inventory 0%, TLS retention, repeated activity pushes | Failed TCP setup leaked an SDK TLS method; queued navigation dispatched its requester repeatedly. Transfer TLS ownership only after TCP setup; process pending navigation before redispatch and allow a progress observer to keep its job. | Production allocation-failure/cancellation and ActivityManager dispatch tests; both final real Pro refresh cases settle successfully above the heap floors. |
+| 1025 publication-open error and retained connectivity | First publication incorrectly opened missing current authority files. Check existence before validation, while still rejecting corrupt existing files. | 14 FilePublish tests, including absent current/backup rejection; the final real Pro 1025 app-only upgrade proves imports, Wi-Fi, WireGuard and terminal refresh. |
 | Upgrade notice overlap | A 25-pixel heading advanced only 16 pixels. Measure and paint each wrapped block with the same paragraph layout. | Six production simulator Now/Later/Back flows across Pro/X3; inspected notice and actual tour captures. |
-| Pro packet-allocation exception | A 2 KiB HTTP body buffer consumed a large part of the sync task's stack; the fault persisted with the reviewed Wi-Fi RX/reset patches. Reuse a fallible client-owned buffer outside the task stack. | Actual production reader frame drops from 2,160 to 96/80 bytes; allocation, framing and 8,193-byte body regressions. Patched-QEMU scenarios must remain panic-free. |
-| X3 memory and teardown | Multiple phase workspaces and idle display caches overlapped network work; bound their lifetimes, lazy scratch, streaming row ownership and radio queues. Remaining default-build failure is documented below with exact byte deficits. | Production 10,020-book/three-pass workload, Library park/restore and allocation-failure tests. Current synthetic X3 refresh fails 11,720 B minimum and cannot restore its framebuffer; it is optional under the overnight Pro fallback and is not qualified. |
+| Pro packet-allocation exception | A 2 KiB HTTP body buffer consumed a large part of the sync task's stack; the fault persisted with the reviewed Wi-Fi RX/reset patches. Reuse a fallible client-owned buffer outside the task stack. | Actual production reader frame drops from 2,160 to 96/80 bytes; allocation, framing and 8,193-byte body regressions. Both final profile gates remain panic-free with the reviewed patched QEMU. |
+| X3 memory and teardown | Multiple phase workspaces and idle display caches overlapped network work; bound their lifetimes, lazy scratch, streaming row ownership and radio queues. Historical deficits and the final bounded owners are documented below; the current X3 gate passes. | Production 10,020-book/three-pass workload, Library park/restore and allocation-failure tests. The historical 11,720-byte failure remains recorded; the current complete synthetic X3 gate passes all floors and restores its framebuffer. Real X3 Tailnet remains unproven under the overnight Pro fallback. |
 | Library/Book detail tour | Text-only Browse intent was not delegated to the actual Library route. Fix delegation and verify each destination before capture. | 63 Library/index tests and actual local publication fixture; six permitted screenshots reviewed, including `tour-home.png`, Library and Book detail. |
 | Connected/rejected stress proof | Host health checks did not prove guest requests. Record responses at an owned synthetic proxy; inject a scoped 401 only there. | Adapter regressions plus 20-cycle gate requiring actual guest HTTP 200 and 401 receipts. Never send rejected sign-ins to the real account. |
 | Sign-in reasons | 0.12 discarded transport/HTTP reasons. Port the bounded reason enum and status; translated screens distinguish credentials, reachability and other HTTP replies, logging fixed reason codes only. | 42 account/service and nine password/reason tests; synthetic rejected-sign-in gate verifies HTTP 401 and the service rejection result. |
@@ -1915,3 +2017,27 @@ heap, and preserves file format, padding and synchronization/commit order. Four
 new I/O/integrity regressions plus the existing suites total 196 passing host
 cases; all three stack/lifecycle contracts pass. New builds and full gates must
 independently establish the remaining time reduction.
+
+## `f16116732` real Pro: terminal success still misses 900 seconds
+
+The real 10,020-book upgrade refresh completes in **902.294 guest seconds**
+(**3001.300 host seconds**) with internal minimum **35,564 B**, largest
+**29,684 B**, main-loop result 0/catalog 1 and no restart. The required command
+exits **1**, solely for `refresh-time-budget`; being only 2.294 seconds over
+the target does not qualify it. Retained login/Wi-Fi imports, the old 1025 boot
+and WireGuard readiness all pass; the original signed snapshot is unchanged.
+The exact Pro binary is
+`59428ec3ec2ac494427dd8dfae8aab81581e175465665240125473bbe04b7db1`.
+
+```text
+[901602] [REFRESH] R012 phase=9 us=173494583 cpuUs=60259121 httpUs=59244108 requests=102 received=422658
+[902294] [SYNC] result=0 catalog=1
+```
+
+Evidence: `~/booksync-review/captures/emu012/20261207-124352-45831/x4pro/upgrade/`.
+All 12 completed phases and comparison with `c2e6d4461` are retained there.
+No signed-state screenshot is taken. The same binary's inspected synthetic
+reference is `20261207-124353-45845/x4pro/loaded-tour/loaded-all-books.png`.
+The full invocation stops at this failed upgrade; its independent refresh and
+stress cases are not passed. The later combined candidate must qualify itself
+with fresh exact artifacts.

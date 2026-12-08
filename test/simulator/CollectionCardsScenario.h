@@ -469,8 +469,10 @@ inline bool tick() {
         "BookSync collection cards PASS: %u scenes, both sizes, eight states, source destinations and sibling Resume",
         typographyOnly ? 4 : capacityOnly ? 1 : cycle);
     std::fflush(nullptr);
-    captureTextReference(output, "books.reference", "books", BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetCount), 256, true);
-    widgetActionReference(output, "expanded-count.reference", "84 ›", BookSyncPresentation::Type::Value, 274);
+    if (!text) {
+      captureTextReference(output, "books.reference", "books", BOOKSYNC_WIDGET_COUNT_FONT_ID, 256, true);
+      widgetActionReference(output, "expanded-count.reference", "84 ›", BookSyncPresentation::Type::Value, 274);
+    }
     std::_Exit(0);
   }
   return true;

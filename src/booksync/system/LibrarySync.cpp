@@ -144,6 +144,7 @@ bool start(void*, const SyncContext& state) {
     return false;
   }
   if (active || !StatsIdentity::readerId(device.data(), device.size())) return false;
+  startOver = startOver || (storage::RefreshControl::flags() & storage::RefreshControl::Full);
   if (!adapter->recoverSyncCopies(state.owner)) return false;
   memoryPrepared = false;
   const auto admitted = networkAdmission().begin(TAILNET_JOB_CATALOG);
@@ -281,6 +282,9 @@ SyncCompletion poll(void*) {
     if (!publication.scope().server.empty() && !publication.scope().account.empty())
       reader::setCaptureContext(publication.scope(), HalSyncNetwork::entropy);
   }
+#if BOOKSYNC_REFRESH_PROFILE
+  reportMemory("sync published");
+#endif
   return result == SyncWorkResult::SignInRequired ? SyncCompletion::SignInRequired
          : result == SyncWorkResult::RateLimited  ? SyncCompletion::RateLimited
          : result == SyncWorkResult::Memory       ? SyncCompletion::Memory
@@ -305,14 +309,29 @@ bool select(void*, uint8_t value) {
   runtime.observe(context());
   return true;
 }
-bool submit(void*, DeliveryTicket owner) {
+bool submitRefresh(DeliveryTicket owner, bool full);
+bool submitQuick(void*, DeliveryTicket owner) {
+  if (!account || !adapter || context().reading) return false;
+  const auto current = account->snapshot().ticket;
+  if (owner.owner != current.owner || owner.epoch != current.epoch) return false;
+  const auto flags = storage::RefreshControl::flags();
+  const auto reason = flags & (storage::RefreshControl::Quarantine | storage::RefreshControl::Active)
+                          ? FullRefreshReason::Repair
+                      : !offlineLibrary().snapshot().quickRefreshReady ? FullRefreshReason::FirstSync
+                                                                       : FullRefreshReason::QuickUnavailable;
+  if (adapter->capabilities().quickRefresh && reason == FullRefreshReason::QuickUnavailable)
+    return submitRefresh(owner, false);
+  return offerFullRefresh(renderer, mappedInputManager, owner, reason);
+}
+bool submitRefresh(DeliveryTicket owner, bool full) {
   if (active || networkAdmission().busy()) {
     if (!visibleRefresh) {
       visibleRefresh = showLibraryRefresh(renderer, mappedInputManager);
     }
     return active;  // Coalesce without touching physical recovery while the worker owns SD.
   }
-  if (!storage::RefreshControl::request()) return false;
+  if (!storage::RefreshControl::request(full)) return false;
+  startOver = full;
   if (!visibleRefresh) {
     visibleRefresh = true;
     presented = false;
@@ -327,6 +346,7 @@ bool submit(void*, DeliveryTicket owner) {
   if (!runtime.running()) status = SyncStatus::Waiting;
   return true;
 }
+bool submit(void*, DeliveryTicket owner) { return submitRefresh(owner, true); }
 }  // namespace
 bool connectLibraryNetwork(bool (*allowed)()) { return allowed && connectSavedWifi(allowed); }
 bool recoverLibraryCopiesAtBoot() {
@@ -354,7 +374,7 @@ void initializeLibrarySync(Account& value, ServerAdapter& service, bool imported
   view.selectedService = selected;
   publishAccountView(view);
   status = SyncStatus::Idle;
-  bindLibrarySync({nullptr, select, submit, [](void*) { return status; }});
+  bindLibrarySync({nullptr, select, submit, [](void*) { return status; }, submitQuick});
   initializeLibraryAccount(value, service);
   if (storage::RefreshControl::resumedBoot && value.snapshot().syncReady) {
     visibleRefresh = true;
@@ -388,6 +408,13 @@ void librarySyncTick() {
     visibleRefresh = showLibraryRefresh(renderer, mappedInputManager);
     bootScreenPending = !visibleRefresh;
     if (bootScreenPending) return;
+  }
+  DeliveryTicket approved;
+  if (takeFullRefreshApproval(approved) && account) {
+    const auto state = context();
+    if (!state.reading && state.selected && state.credentials && approved.owner == state.owner.owner &&
+        approved.epoch == state.owner.epoch)
+      offlineLibrary().submit(Intent::Sync);
   }
   libraryAccountTick();
   if (!account || (libraryAccountBusy() && !active)) return;

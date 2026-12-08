@@ -8,6 +8,10 @@
 #include <Network.h>
 #include <WiFi.h>
 #include <esp_random.h>
+#if defined(ARDUINO_ARCH_ESP32) && !FREEINK_FB_PSRAM
+#include <lwip/sockets.h>
+#include <mbedtls/sha256.h>
+#endif
 #endif
 // Generic worker radio boundary; no service, credentials store or UI policy.
 namespace HalSyncNetwork {
@@ -17,7 +21,29 @@ inline bool prepareControl() {
 #ifdef SIMULATOR
   return true;
 #else
-  return Network.begin();
+  if (!Network.begin()) return false;
+#if defined(ARDUINO_ARCH_ESP32) && !FREEINK_FB_PSRAM
+  // First-use socket and hardware-SHA locks outlive a radio session. Establish
+  // their small control allocations before lending the contiguous framebuffer.
+  // The unconnected socket sends nothing and closes without TCP TIME_WAIT.
+  const int socket = lwip_socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+  if (socket < 0) return false;
+  const bool closed = lwip_close(socket) == 0;
+  mbedtls_sha256_context state;
+  mbedtls_sha256_init(&state);
+  // Flash input takes the SDK block-mode fallback. This bounded internal
+  // stack block exceeds C3's 128-byte threshold and is DMA-accessible.
+  alignas(4) uint8_t block[192]{};
+  uint8_t digest[32];
+  bool hashed = mbedtls_sha256_starts(&state, 0) == 0;
+  // A single update above the SDK DMA threshold warms shared GDMA channels.
+  hashed = hashed && mbedtls_sha256_update(&state, block, sizeof(block)) == 0;
+  hashed = hashed && mbedtls_sha256_finish(&state, digest) == 0;
+  mbedtls_sha256_free(&state);
+  return closed && hashed;
+#else
+  return true;
+#endif
 #endif
 }
 inline bool connected() {

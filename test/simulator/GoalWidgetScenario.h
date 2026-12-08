@@ -4,6 +4,7 @@
 #include "CaptureTextReference.h"
 #include "WidgetActionReference.h"
 #include <Logging.h>
+#include "booksync/interface/DeviceMetrics.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -163,8 +164,7 @@ inline bool tick() {
 #if CROSSINK_APP_CAP_TOUCH
       if (mappedInputManager.hasTouch()) {
         const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-        // The native Home menu uses fixed device rows, independent of font height.
-        const int row = booksync::DeviceMetrics::target(false);
+        const int row = booksync::DeviceMetrics::target(gpio.deviceIsX3());
         const int y = safe.y + row + 24 + row / 2;
         mappedInputManager.simulatorInjectTouchDown(safe.x + 50, y);
         mappedInputManager.simulatorInjectTouchRelease(safe.x + 50, y);

@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Compile the production Home/Library input handlers against event-only ports."""
+from pathlib import Path
+import os
+import subprocess
+import sys
+import tempfile
+
+root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[3]
+home = (root / 'src/booksync/system/Bootstrap.cpp').read_text()
+library = (root / 'src/booksync/system/CatalogScreen.cpp').read_text()
+
+def method(source, signature):
+    start = source.index(signature)
+    opening = source.index('{', start)
+    depth = 1
+    end = opening + 1
+    while depth:
+        depth += (source[end] == '{') - (source[end] == '}')
+        end += 1
+    return source[start:end]
+
+home_input = method(home, 'bool refreshHoldInput()')
+start = library.index('if (!longConfirmHandled_ &&')
+end = library.index('      if (!catalog_->catalogLive())', start)
+library_input = library[start:end]
+code = r'''
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <vector>
+struct Rect {int x,y,width,height;};
+enum class WidgetKind {Sync,QuickControls,Browse};
+enum class CatalogRoot {Series};
+struct Input {
+ enum class Button {Confirm,Back,Down,Up,Right,Left};
+ bool pressed=false,release=false,candidate=false,tap=false,confirmSuppressed=false;
+ unsigned long duration=0; int x=0,y=0;unsigned confirmSuppressions=0,touchSuppressions=0;
+ bool isPressed(Button b) const {return b==Button::Confirm && pressed;}
+ unsigned long getHeldTime() const {return duration;}
+ Button menuButton(Button b) const {return b;}
+ bool wasReleased(Button b) {
+  if(b!=Button::Confirm || !release)return false;
+  release=false;
+  if(confirmSuppressed){confirmSuppressed=false;return false;}
+  return true;
+ }
+ void suppressNextConfirmRelease(){confirmSuppressed=true;++confirmSuppressions;}
+ void suppressCurrentTouchContact(){candidate=false;tap=false;++touchSuppressions;}
+ bool isScreenTouchTapCandidate(int& a,int& b,unsigned long& t) const {
+  a=x;b=y;t=duration;return candidate;
+ }
+ bool wasScreenTapped(int& a,int& b,unsigned long& t){a=x;b=y;t=duration;bool v=tap;tap=false;return v;}
+};
+using MappedInputManager=Input;
+struct Widgets {
+ struct Widget {WidgetKind kind=WidgetKind::Sync;};
+ struct Page {unsigned count=1;Widget widgets[1];} value;
+ std::vector<bool> dispatched;
+ unsigned row=0;
+ Page& page(){return value;}
+ unsigned hitWidgetRow(uint8_t,Rect,int,int) const{return row;}
+ void dispatchWidget(uint8_t,unsigned,bool full){dispatched.push_back(full);}
+};
+struct Home {
+ Input mappedInput; Widgets storage;Widgets* widgets=&storage;
+ unsigned focus=0,focusRow=0,cardFirst=0;bool refreshConfirmHeld=false,native=false;
+ bool deviceHome() const{return native;}
+ unsigned visibleCards() const{return 1;}
+ int physicalTarget() const{return 44;}
+ Rect deviceCard(unsigned) const{return {0,0,480,800};}
+ Rect tileRect(unsigned) const{return {0,0,480,800};}
+ Rect widgetBox(unsigned) const{return {0,0,480,800};}
+''' + home_input + r'''
+};
+struct CatalogSurface {
+ enum class Panel {Dashboard,Groups,Books};enum class Dialog {None,Other};
+};
+struct Catalog {
+ std::vector<bool> dispatched;
+ CatalogSurface::Panel catalogPanel() const{return CatalogSurface::Panel::Dashboard;}
+ CatalogSurface::Dialog catalogDialog() const{return CatalogSurface::Dialog::None;}
+ unsigned catalogFocus() const{return 14;}
+ unsigned catalogVisibleRows() const{return 0;}
+ CatalogRoot catalogRoot() const{return CatalogRoot::Series;}
+ void activateCatalog(bool full=false){dispatched.push_back(full);}
+ void selectCatalogControl(unsigned){}
+ void backCatalog(){assert(false);} void stepCatalog(int){assert(false);}
+ void catalogDetails(unsigned){assert(false);} void catalogSeries(unsigned){assert(false);}
+ void activateCatalogGroupPreview(unsigned,unsigned){assert(false);}
+ void catalogFilter(){assert(false);}
+};
+struct Presentation {Rect backLink() const{return {0,0,44,44};}};
+struct Library {
+ Input mappedInput;Catalog storage;Catalog* catalog_=&storage;
+ bool longConfirmHandled_=false,inputFocus_=false;
+ struct Hit {Rect box;unsigned index,action;};
+ Hit hits_[1]={{{100,100,100,80},14,0}};uint8_t hitCount_=1;
+ Presentation presentation() const{return {};}
+ void input(){bool update=false;const bool errorActions=false;
+  if(!mappedInput.isPressed(Input::Button::Confirm))longConfirmHandled_=false;
+''' + library_input + r'''
+ }
+};
+int main(){
+ for(bool native:{false,true})for(auto kind:{WidgetKind::Sync,WidgetKind::QuickControls})
+ for(unsigned long duration:{100ul,600ul,999ul,1000ul,1200ul}){
+  const unsigned row=kind==WidgetKind::Sync?0:3;
+  Home touch;touch.native=native;touch.storage.value.widgets[0].kind=kind;touch.storage.row=row;
+  touch.mappedInput.candidate=true;touch.mappedInput.duration=duration;
+  touch.mappedInput.x=20;touch.mappedInput.y=52+row*44;
+  assert(touch.refreshHoldInput());
+  assert(touch.storage.dispatched.size()==unsigned(duration>=1000));
+  assert(touch.mappedInput.touchSuppressions==unsigned(duration>=1000));
+  if(duration>=1000){assert(touch.storage.dispatched[0]);touch.refreshHoldInput();assert(touch.storage.dispatched.size()==1);}
+  Home button;button.native=native;button.storage.value.widgets[0].kind=kind;button.focusRow=row;
+  button.mappedInput.pressed=true;button.mappedInput.duration=duration;
+  assert(button.refreshHoldInput()==(duration>=1000));
+  assert(button.storage.dispatched.size()==unsigned(duration>=1000));
+  if(duration>=1000){assert(button.storage.dispatched[0]);assert(button.refreshHoldInput());assert(button.storage.dispatched.size()==1);}
+  assert(button.mappedInput.confirmSuppressions==unsigned(duration>=1000));
+  button.mappedInput.pressed=false;button.mappedInput.release=true;button.refreshHoldInput();
+  assert(button.mappedInput.wasReleased(Input::Button::Confirm)==(duration<1000));
+ }
+ for(unsigned long duration:{100ul,600ul,999ul,1000ul,1200ul}){
+  Library touch;touch.mappedInput.tap=true;touch.mappedInput.x=130;touch.mappedInput.y=130;touch.mappedInput.duration=duration;
+  touch.input();assert(touch.storage.dispatched.size()==1);assert(touch.storage.dispatched[0]==(duration>=1000));
+  touch.input();assert(touch.storage.dispatched.size()==1);
+  Library button;button.mappedInput.pressed=true;button.mappedInput.duration=duration;
+  button.input();assert(button.storage.dispatched.size()==unsigned(duration>=1000));
+  button.input();assert(button.storage.dispatched.size()==unsigned(duration>=1000));
+  button.mappedInput.pressed=false;button.mappedInput.release=true;button.input();
+  assert(button.storage.dispatched.size()==1);assert(button.storage.dispatched[0]==(duration>=1000));
+  assert(button.mappedInput.confirmSuppressions==unsigned(duration>=1000));
+ }
+ Home other;other.storage.value.widgets[0].kind=WidgetKind::Browse;other.mappedInput.candidate=true;other.mappedInput.duration=1200;
+ assert(!other.refreshHoldInput());assert(other.storage.dispatched.empty());
+}
+'''
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory)
+    (path/'test.cpp').write_text(code)
+    subprocess.run([os.environ.get('CXX','c++'),'-std=c++17',str(path/'test.cpp'),'-o',str(path/'test')],check=True)
+    subprocess.run([str(path/'test')],check=True)
+print('PASS production Home Sync/Quick Controls and Library touch/Confirm handlers: durations, full holds, release suppression and unrelated widgets')

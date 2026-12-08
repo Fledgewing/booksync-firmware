@@ -1,0 +1,53 @@
+"""Compile the physical control warm-up with SDK seams and a DMA-input oracle."""
+from pathlib import Path
+import subprocess
+import tempfile
+root=Path(__file__).resolve().parents[3]
+code=r'''
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#define ARDUINO_ARCH_ESP32 1
+#define FREEINK_FB_PSRAM 0
+bool control=true, socketOk=true, hashOk=true, dma=false;
+unsigned radio=0, sockets=0, closes=0, freed=0;
+struct Control {bool begin(){return control;}} Network;
+struct Wifi {int status(){return 0;} bool mode(int){++radio;return true;} void begin(const char*,const char*){}} WiFi;
+constexpr int WL_CONNECTED=1,WIFI_STA=1,AF_INET=2,SOCK_STREAM=1,IPPROTO_TCP=6;
+unsigned millis(){return 0;} void delay(unsigned){}
+void esp_fill_random(void*,size_t){}
+int lwip_socket(int,int,int){++sockets;return socketOk?3:-1;}
+int lwip_close(int fd){assert(fd==3);++closes;return 0;}
+struct mbedtls_sha256_context {};
+void mbedtls_sha256_init(mbedtls_sha256_context*){}
+void mbedtls_sha256_free(mbedtls_sha256_context*){++freed;}
+int mbedtls_sha256_starts(mbedtls_sha256_context*,int){return 0;}
+int mbedtls_sha256_update(mbedtls_sha256_context*,const uint8_t* p,size_t n){
+ uint8_t stack=0;
+ auto a=reinterpret_cast<uintptr_t>(p),b=reinterpret_cast<uintptr_t>(&stack);
+ // Flash/static input is not DMA accessible. Both pointers must be in this
+ // bounded stack neighborhood, and the complete update must cross 128 bytes.
+ dma=(a>b?a-b:b-a)<65536 && n>128 && n<=256 && a%4==0;
+ return dma&&hashOk?0:-1;
+}
+int mbedtls_sha256_finish(mbedtls_sha256_context*,uint8_t*){return 0;}
+#include "HalSyncNetwork.h"
+int main(){
+ assert(HalSyncNetwork::prepareControl());
+ assert(dma&&sockets==1&&closes==1&&freed==1&&radio==0);
+ control=false;assert(!HalSyncNetwork::prepareControl());assert(sockets==1);
+ control=true;socketOk=false;assert(!HalSyncNetwork::prepareControl());assert(closes==1&&freed==1);
+ socketOk=true;hashOk=false;assert(!HalSyncNetwork::prepareControl());assert(closes==2&&freed==2&&radio==0);
+}
+'''
+with tempfile.TemporaryDirectory(prefix='network-control-warmup-') as temporary:
+    path=Path(temporary)
+    for name in ('Network.h','WiFi.h','esp_random.h','lwip/sockets.h','mbedtls/sha256.h'):
+        target=path/name
+        target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_text('#pragma once\n')
+    (path/'test.cpp').write_text(code)
+    subprocess.run(['c++','-std=c++20','-I'+str(path),'-I'+str(root/'lib/hal'),str(path/'test.cpp'),'-o',str(path/'test')],check=True)
+    subprocess.run([str(path/'test')],check=True)
+print('Physical warm-up: DMA-capable bounded input, no radio, socket/hash failure cleanup PASS')

@@ -95,7 +95,9 @@ class HalDisplay {
 
   // Network phase only, caller holds RenderLock and has excluded all renderers.
   bool releaseNetworkBuffers();
-  bool restoreNetworkBuffers();
+  // Optionally preserve a contiguous internal-heap extent while placing the
+  // sole frame. Pending headroom keeps the display leased without an error.
+  bool restoreNetworkBuffers(size_t reserveInternalBytes = 0, bool* deferred = nullptr);
 
   // Access to frame buffer
   uint8_t* getFrameBuffer() const;

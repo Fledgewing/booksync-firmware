@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
 
 namespace booksync::server {
+struct HttpLogin;
+bool httpLoginFingerprint(const HttpLogin&, std::array<uint8_t, 32>&);
 enum class TrustEvidence : uint8_t { PublicRoots, RetainedAnchor, RejectedAnchor };
 // Worker-owned, read-only snapshot of the retained native trust decision. The
 // native record is never migrated or repaired here. TLS still verifies the

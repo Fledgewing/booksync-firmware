@@ -35,6 +35,13 @@ int main() {
  }
  painted.clear();footer(renderer,frame,"","Tap a choice",nullptr);
  assert(painted.empty() == bool(CROSSINK_APP_CAP_TOUCH));
+ // The current native kit combines bezel hints. Touch pagination controls
+ // are drawn/hit-tested by CatalogScreen, independently of optional footer copy.
+ for(bool touch:{false,true}) {
+  frame.touch=touch; painted.clear();footer(renderer,frame,"","Library","‹ 1 / 6 ›");
+  if(touch || CROSSINK_APP_CAP_TOUCH) assert(painted.empty());
+  else assert(painted.size()==1 && painted[0]=="Library · ‹ 1 / 6 ›");
+ }
 }
 '''
 with tempfile.TemporaryDirectory() as d:

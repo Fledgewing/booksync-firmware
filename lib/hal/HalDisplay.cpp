@@ -1,6 +1,7 @@
 #include <HalDisplay.h>
 #include <HalGPIO.h>
 #include <Logging.h>
+#include <Memory.h>
 #include <XteinkDetect.h>
 
 #include "HalSpiBus.h"
@@ -313,11 +314,37 @@ bool HalDisplay::releaseNetworkBuffers() {
   return true;
 #endif
 }
-bool HalDisplay::restoreNetworkBuffers() {
+bool HalDisplay::restoreNetworkBuffers(size_t reserveInternalBytes, bool* deferred) {
+  if (deferred) *deferred = false;
 #ifndef SIMULATOR
   HalSpiBus::Lock spiLock;
+#if !FREEINK_FB_PSRAM
+  HeapByteBuffer reserve;
+  if (!einkDisplay.getFrameBuffer() && reserveInternalBytes) {
+    // A heap reservation proves two separate extents can coexist. Requiring
+    // frame + reserve in one block unnecessarily rejects fragmented heaps.
+    // This short-lived owner is not another frame or payload buffer; stack or
+    // static storage cannot reserve the internal heap used by foreground owners.
+    if (byteHeapSnapshot(MemoryPool::Internal).largest < reserveInternalBytes) {
+      if (deferred) *deferred = true;
+      return false;
+    }
+    reserve = makeInternalByteBufferNoThrow(reserveInternalBytes);
+    if (!reserve) {
+      LOG_ERR("DISPLAY", "Foreground heap reservation failed");
+      return false;
+    }
+    if (byteHeapSnapshot(MemoryPool::Internal).largest < getBufferSize()) {
+      if (deferred) *deferred = true;
+      return false;
+    }
+  }
+#else
+  (void)reserveInternalBytes;
+#endif
   return einkDisplay.reallocBuffers();
 #else
+  (void)reserveInternalBytes;
   clearScreen();
   return true;
 #endif

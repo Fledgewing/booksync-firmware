@@ -2496,6 +2496,16 @@ void loop() {
 #endif
 
   const unsigned long loopDuration = millis() - loopStartTime;
+#ifdef SIMULATOR
+  // A large boot maximum must not hide later foreground reader stalls.
+  static bool readerLoopMonitorActive = false;
+  const bool readerLoopActive = activityManager.isReaderActivity();
+  if (readerLoopActive && !readerLoopMonitorActive) LOG_DBG("LOOP", "Reader loop monitor armed");
+  readerLoopMonitorActive = readerLoopActive;
+  if (readerLoopActive && loopDuration > 50) {
+    LOG_DBG("LOOP", "Reader loop duration: %lu ms (activity: %lu ms)", loopDuration, activityDuration);
+  }
+#endif
   if (loopDuration > maxLoopDuration) {
     maxLoopDuration = loopDuration;
     if (maxLoopDuration > 50) {

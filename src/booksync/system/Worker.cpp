@@ -12,6 +12,9 @@
 #else
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#if defined(ARDUINO_ARCH_ESP32)
+#include <lwip/api.h>
+#endif
 #endif
 namespace booksync {
 namespace {
@@ -34,6 +37,11 @@ HeapByteBuffer stack;
 #endif
 void run(void*) {
   work(context);
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  // This is a raw FreeRTOS task, not a pthread. All clients have returned;
+  // retire its lwIP TLS semaphore before advertising terminal suspension.
+  netconn_thread_cleanup();
+#endif
   complete.store(true);
 #ifndef SIMULATOR
   // Completion is not a join: on S3 the main core may see it before this core

@@ -1,9 +1,11 @@
 # 0.12 refresh performance
 
-The next candidate removes redundant seeks between neighboring compact
-references and verifies read-only logical extents without rewinding. Its 202
-selected host regressions pass; complete emulator gates remain required.
-The superseded query-ownership candidate passes the focused
+The current `bcdde394c` candidate removes redundant seeks between neighboring
+compact references and verifies read-only logical extents without rewinding.
+Its 202 selected host regressions and complete synthetic X3 gate pass; the
+required real Pro gate also passes, including upgrade, independent refresh and
+settings stress. Exact artifacts and complete results are in
+[emu-testing-r6.md](emu-testing-r6.md). The superseded query-ownership candidate passes the focused
 X3 screens/progress replay at 33,236/27,636 B but is not a qualified artifact.
 
 This work ports the applicable mechanisms from
@@ -17,7 +19,7 @@ synthetic workload within 1,800 guest seconds. Both profiles retain internal
 minimum/largest-block floors of 32,768/16,384 B, progress within 60 guest
 seconds, successful main-loop settlement and no unexpected restart. Final
 artifacts require the complete copied-state `tools/emu012 all` gate, including
-upgrade and settings stress. No final artifact is currently qualified.
+upgrade and settings stress. Both exact final downloads have passed their complete gates.
 
 The original signed-in X3 transfer is not usable. X3 uses an owned e2e account
 and a copied 1025 baseline; the Pro gate uses the retained real sign-in. All
@@ -856,3 +858,91 @@ Hardware verification after the emulator gate: Full refresh, open Library and
 Book detail, repeat a refresh with unchanged books, then restart and verify the
 saved catalog. Interrupt network connectivity during a repeat and retry;
 previously published rows must remain readable. No cache reset is required.
+
+## Complete `bcdde394c` X3 phase ledger
+
+Both cases use the same owned 10,020-book fixture. The before `f16116732`
+independent refresh completes in **719.623 guest seconds**, the after case in
+**718.268**; this is a small observed reduction, not a claimed large gain from
+seek counts. The after binary passes the whole `all` command. Earlier larger
+speed reductions and their separate causes remain above.
+
+| Phase | Before guest s | After guest s | Before reads | After reads | Before seeks | After seeks |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 6.844362 | 6.844362 | 12 | 12 | 0 | 0 |
+| 1 | 107.023488 | 107.015851 | 69343 | 69343 | 1 | 1 |
+| 2 | 112.607438 | 112.509885 | 63626 | 63626 | 30064 | 20044 |
+| 3 | 0.001641 | 0.001635 | 0 | 0 | 0 | 0 |
+| 4 | 0.000430 | 0.000431 | 0 | 0 | 0 | 0 |
+| 5 | 113.386968 | 113.331290 | 99606 | 99606 | 40085 | 30066 |
+| 6 | 120.545121 | 120.233951 | 93815 | 93815 | 70147 | 50108 |
+| 7 | 21.783744 | 21.490099 | 30234 | 30234 | 30059 | 20040 |
+| 8 | 114.119720 | 114.020477 | 99603 | 99603 | 40085 | 30066 |
+| 9 | 121.663345 | 121.175212 | 93819 | 93820 | 70147 | 50108 |
+| 10 | 0.000778 | 0.001636 | 0 | 0 | 0 | 0 |
+| 11 | 0.115434 | 0.114270 | 10 | 10 | 0 | 0 |
+
+Complete CPU/HTTP/HAL/request/byte/sync measurements and the source comparison
+are in `full-refresh/complete-phase-ledger.json` and
+`full-refresh/phase-comparison-f16-to-bcdd.json` under
+`~/booksync-review/captures/emu012/20261207-135847-92957/x3/`.
+The real Pro before/after table must come from its own completed cases.
+
+## Complete `bcdde394c` Pro upgrade phase ledger
+
+Both cases complete the real 10,020-book catalog. Before `f16116732` fails its
+900-second target at **902.294 guest seconds**; after `bcdde394c` passes this
+scenario at **895.792**, with 35,524/29,684 B internal heap and no restart.
+The independent Pro refresh and whole command remain pending. Host elapsed
+rises from 3001.300 to 3638.511 seconds; no host-time improvement is claimed.
+
+| Phase | Before guest s | After guest s | Before reads | After reads | Before seeks | After seeks |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 8.978817 | 9.598307 | 12 | 12 | 0 | 0 |
+| 1 | 118.468382 | 117.685373 | 1004 | 1004 | 1 | 1 |
+| 2 | 161.143746 | 159.451128 | 31231 | 31231 | 30064 | 20044 |
+| 3 | 0.029176 | 0.029465 | 7 | 7 | 0 | 0 |
+| 4 | 1.106853 | 1.032724 | 182 | 182 | 28 | 28 |
+| 5 | 117.551870 | 116.810219 | 31280 | 31280 | 40085 | 30066 |
+| 6 | 175.190677 | 172.146285 | 61590 | 61590 | 70147 | 50108 |
+| 7 | 25.791129 | 25.468052 | 30402 | 30402 | 30059 | 20040 |
+| 8 | 117.932221 | 117.834276 | 31277 | 31277 | 40085 | 30066 |
+| 9 | 173.494583 | 173.083390 | 61593 | 61593 | 70147 | 50108 |
+| 10 | 0.087673 | 0.086628 | 8 | 8 | 0 | 0 |
+| 11 | 0.226932 | 0.222995 | 11 | 11 | 0 | 0 |
+
+Full CPU/HTTP/HAL/request/byte/sync fields are in the complete phase ledger and
+`phase-comparison-f16-to-bcdd.json` under
+`~/booksync-review/captures/emu012/20261207-140018-93564/x4pro/upgrade/`.
+The before failure remains failed; a passing individual scenario does not
+qualify the complete Pro command.
+
+## Final real Pro full-refresh ledger
+
+Completed real 10,020-book refresh: **1,205.477 → 841.748 guest seconds**
+(`137d2b35b` before, `bcdde394c` after). The before run completed but failed its
+time/error-line gate; it is a timing denominator, not a qualified artifact.
+The after run passes its complete gate, with internal min/largest
+**35,524/29,684 B**, no restart and main-loop
+result 0/catalog 1. CPU/HTTP/HAL values overlap and must not be added.
+
+| Phase | Before guest s | After guest s | After CPU s | After HTTP s | Before / after reads | Before / after seeks |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 7.022412 | 8.829199 | 0.910513 | 0.000000 | 12 / 12 | 0 / 0 |
+| 1 | 114.084520 | 103.886855 | 33.160123 | 38.549605 | 1004 / 1004 | 1 / 1 |
+| 2 | 246.169627 | 151.250375 | 48.904212 | 53.260231 | 173001 / 31231 | 171851 / 20044 |
+| 3 | 0.028161 | 0.028570 | 0.006711 | 0.000000 | 7 / 7 | 0 / 0 |
+| 4 | 2.063363 | 1.081829 | 0.371407 | 0.549548 | 182 / 182 | 28 / 28 |
+| 5 | 122.989127 | 111.358990 | 37.861226 | 37.790343 | 41283 / 31280 | 50105 / 30066 |
+| 6 | 271.617205 | 161.473492 | 54.102998 | 54.466917 | 213188 / 61590 | 221954 / 50108 |
+| 7 | 35.262666 | 24.160801 | 5.262308 | 0.000000 | 40230 / 30402 | 40079 / 20040 |
+| 8 | 123.163815 | 110.198235 | 37.810658 | 35.552027 | 41280 / 31277 | 50105 / 30066 |
+| 9 | 280.668880 | 166.910215 | 54.090474 | 58.619399 | 213191 / 61593 | 221954 / 50108 |
+| 10 | 0.083006 | 0.083047 | 0.013796 | 0.000000 | 8 / 8 | 0 / 0 |
+| 11 | 0.217084 | 0.221191 | 0.027479 | 0.000000 | 11 / 11 | 0 / 0 |
+
+Complete numeric bytes, writes, opens, metadata calls, closes and explicit
+syncs are in `full-refresh/complete-phase-ledger.json` and
+`full-refresh/phase-comparison-137-to-bcdd.json` under the final Pro evidence
+root. No publication format, padding, single commit pointer or durability
+ordering is changed. No API/server change is needed.

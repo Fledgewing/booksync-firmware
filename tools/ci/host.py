@@ -13,6 +13,8 @@ run(sys.executable, 'tools/ci/test_size_report.py')
 run(sys.executable, 'tools/ci/test_harness.py')
 run(sys.executable, 'tools/ci/test_size.py')
 run(sys.executable, 'tools/ci/check_workflow.py')
+run(sys.executable, 'tools/test/test_emu012_host.py')
+run(sys.executable, 'tools/test/test_emu012_identity_wait.py')
 guards = [root / 'tools/test' / name for name in
           ('test-ui-boundary.py', 'test-server-boundary.py')]
 if (root / 'module-layers.json').exists() or any(p.exists() for p in guards):
@@ -22,6 +24,7 @@ if (root / 'module-layers.json').exists() or any(p.exists() for p in guards):
         run(sys.executable, str(guard))
 else:
     print('F01 not landed: boundary guards pending', flush=True)
+run(sys.executable, 'scripts/gen_i18n.py', '--strip-unused')
 run('cmake', '-S', 'test', '-B', 'build/host', '-DPython3_EXECUTABLE=' + sys.executable)
 run('cmake', '--build', 'build/host', '-j', '2')
 # Explicitly run every widget executable; CTest test-name collisions must not

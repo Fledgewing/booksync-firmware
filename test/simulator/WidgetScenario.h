@@ -118,8 +118,7 @@ inline bool tick() {
   }
   // Grid specimens include the Book list's All action. The native device
   // list starts on its first book, so its second book takes one fewer move.
-  // Exercise both layouts; X3 has only the shelf, so native takes one
-  // move and its retained text list takes two (including All).
+  // X3 starts on a shelf too: grid includes All, native starts on book one.
   if (scene == 0) {
     if (fixture.page.textOnly ? (frame == 15 || (!nativeLayout && frame == 18))
                               : (frame >= 15 && frame <= (nativeLayout ? 30u : 33u) && (frame - 15) % 3 == 0))

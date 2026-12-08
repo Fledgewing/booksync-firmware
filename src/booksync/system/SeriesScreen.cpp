@@ -41,7 +41,10 @@ bool geometryOverflow_ = false;
 #endif
 #ifdef SIMULATOR
 void recordSeriesGeometry(Rect bounds, const char* label, bool contained) {
-  if (!contained || textBoxCount_ == textBoxes_.size()) {
+  if (!contained) geometryOverflow_ = true;
+  // Retain clipped boxes too: their overlap remains useful diagnostic evidence.
+  // Acceptance still rejects the clipping flag after checking all bounded boxes.
+  if (textBoxCount_ == textBoxes_.size()) {
     geometryOverflow_ = true;
     return;
   }
@@ -52,7 +55,6 @@ void recordSeriesGeometry(Rect bounds, const char* label, bool contained) {
   std::snprintf(box.label, sizeof(box.label), "%s", label);
 }
 bool textGeometryInvariant() {
-  if (geometryOverflow_) return false;
   for (unsigned i = 0; i < textBoxCount_; ++i)
     for (unsigned j = i + 1; j < textBoxCount_; ++j) {
       const auto& a = textBoxes_[i];
@@ -63,6 +65,10 @@ bool textGeometryInvariant() {
         return false;
       }
     }
+  if (geometryOverflow_) {
+    LOG_ERR("BSS", "Series text geometry clipped or capacity exceeded");
+    return false;
+  }
   LOG_INF("BSS", "Series text geometry PASS: %u boxes", textBoxCount_);
   return true;
 }
@@ -196,8 +202,9 @@ class SeriesActivity final : public Activity {
   int cardListTop() const { return cardTop() + seriesTextLine() + smallLine() + seriesScale(47); }
   int cardTitleStep() const {
 #ifdef SIMULATOR
-    // Regression probe recreates the former fixed-pitch overlap; never in hardware images.
-    if (std::getenv("BOOKSYNC_SERIES_GEOMETRY_NEGATIVE")) return seriesScale(18);
+    // Force adjacent rows to overlap regardless of the current native font size.
+    // This oracle probe is never built into hardware images.
+    if (std::getenv("BOOKSYNC_SERIES_GEOMETRY_NEGATIVE")) return 1;
 #endif
     return smallLine() + seriesScale(2);
   }
@@ -349,7 +356,21 @@ class SeriesActivity final : public Activity {
     }
     if (series_.scene() == SeriesScene::Review) {
       const int y = r.y + r.height - seriesScale(68);
-      return Rect{r.x + seriesScale(18) + i * (r.width - seriesScale(27)) / 2, y, (r.width - seriesScale(45)) / 2,
+      const int gap = seriesScale(9), available = r.width - seriesScale(36) - gap;
+      int firstWidth = available / 2;
+      if (!CROSSINK_APP_CAP_TOUCH) {
+        // The native button face and focus prefix can exceed half the row on
+        // Classic. Preserve both complete action labels before splitting it.
+        const int face = BookSyncPresentation::font(BookSyncPresentation::Type::SurfaceButton);
+        const auto style = BookSyncPresentation::weight(BookSyncPresentation::Type::SurfaceButton);
+        char focused[128];
+        std::snprintf(focused, sizeof(focused), "› %s", tr(STR_SERIES_START));
+        const int startWidth = renderer.getTextWidth(face, focused, style) + seriesScale(26);
+        std::snprintf(focused, sizeof(focused), "› %s", tr(STR_BACK));
+        const int backWidth = renderer.getTextWidth(face, focused, style) + seriesScale(26);
+        firstWidth = std::min(std::max(firstWidth, startWidth), available - backWidth);
+      }
+      return Rect{r.x + seriesScale(18) + (i ? firstWidth + gap : 0), y, i ? available - firstWidth : firstWidth,
                   seriesScale(50)};
     }
     return Rect{r.x + seriesScale(18), r.y + r.height - seriesScale(9) - (actionCount() - i) * seriesScale(59),
@@ -421,10 +442,13 @@ class SeriesActivity final : public Activity {
     const auto back = chrome().back();
     const int backX = s.x + seriesScale(16);
     renderer.drawIcon(icon_booksync_back_25.bits, backX, cy - 12, 25);
-    BookSyncPresentation::text(renderer, chrome(), Rect{s.x + seriesScale(44), back.y, seriesScale(44), back.height},
+    const int backWidth = renderer.getTextWidth(BookSyncPresentation::font(BookSyncPresentation::Type::Back),
+                                                tr(STR_BACK), EpdFontFamily::BOLD);
+    const int titleX = s.x + seriesScale(44) + backWidth + seriesScale(16);
+    BookSyncPresentation::text(renderer, chrome(), Rect{s.x + seriesScale(44), back.y, backWidth, back.height},
                                tr(STR_BACK), BookSyncPresentation::Type::Back);
     const auto titleInk = renderer.getTextVerticalBounds(titleFont(), tr(STR_SERIES_TITLE), EpdFontFamily::BOLD);
-    text(Rect{s.x + seriesScale(92), cy - (titleInk.top + titleInk.bottom) / 2, s.width - seriesScale(160),
+    text(Rect{titleX, cy - (titleInk.top + titleInk.bottom) / 2, target.x - titleX - seriesScale(12),
               std::max(titleLine_, titleInk.bottom)},
          tr(STR_SERIES_TITLE), true, titleFont());
     const bool focused =
@@ -439,7 +463,8 @@ class SeriesActivity final : public Activity {
     const auto s = seriesCanvas();
     const auto& plan = series_.plan();
     const uint32_t values[] = {plan.total, plan.read, plan.reading};
-    const char* labels[] = {tr(STR_SERIES_BOOKS), tr(STR_SERIES_READ), tr(STR_SERIES_READING)};
+    const char* labels[] = {(plan.total == 1 ? tr(STR_SERIES_BOOK) : tr(STR_SERIES_BOOKS)), tr(STR_SERIES_READ),
+                            tr(STR_SERIES_READING)};
     for (uint8_t i = 0; i < 3; ++i) {
       // The compact Pro/Classic stats place the reading column at logical x188.
       // Retain the existing X3 reflow and inactive sheet backdrops.
@@ -789,7 +814,9 @@ class SeriesActivity final : public Activity {
         title = buffer;
         break;
       case SeriesScene::Review:
-        std::snprintf(buffer, sizeof(buffer), tr(STR_SERIES_REVIEW_FORMAT), unsigned(f.plan.count));
+        std::snprintf(buffer, sizeof(buffer),
+                      (f.plan.count == 1 ? tr(STR_SERIES_REVIEW_ONE_FORMAT) : tr(STR_SERIES_REVIEW_FORMAT)),
+                      unsigned(f.plan.count));
         title = buffer;
         break;
       case SeriesScene::Count:

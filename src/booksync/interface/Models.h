@@ -19,6 +19,7 @@ struct Snapshot {
   bool canOpenLastBook = false;
   bool upgradeNoticePending = false;
   bool upgradeRecoveryRequired = false;
+  bool quickRefreshReady = false;  // Committed remote baseline has comparison data and a watermark.
 };
 }  // namespace booksync
 

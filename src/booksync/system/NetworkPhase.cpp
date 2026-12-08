@@ -2,6 +2,7 @@
 #include "NetworkPhase.h"
 
 #include <FontCacheManager.h>
+#include <GfxRenderer.h>
 #include <HalDisplay.h>
 #include <Logging.h>
 #include <WiFi.h>
@@ -11,9 +12,11 @@
 #include "booksync/services/LocalLibrary.h"
 #ifndef SIMULATOR
 #include <HalSyncNetwork.h>
+
 #include "Tailnet.h"
 #endif
 extern FontCacheManager fontCacheManager;
+extern GfxRenderer renderer;
 namespace booksync {
 namespace {
 unsigned foregroundOwners = 0;
@@ -39,7 +42,13 @@ bool park(void*) {
     LOG_ERR("ADMISSION", "Network control preparation failed");
     return false;
   }
+  // A later lazy-worker admission can be the first Tailnet flag lookup.
+  // Prime its persistent NVS controls while the framebuffer still owns its
+  // extent; an unrelated Wi-Fi event must not move that first use into it.
+  (void)tailnet_enabled();
+  (void)tailnet_joined();
   const bool released = display.releaseNetworkBuffers();
+  if (released) renderer.detachFrameBufferBinding();
   if (!released) {
     restoreLocalLibrary();
     activityManager.restoreNetworkCaches();
@@ -50,17 +59,32 @@ bool park(void*) {
 }
 bool restore(void*) {
   RenderLock lock;
+  bool deferred = false;
 #ifdef SIMULATOR
   display.clearScreen();
   const bool ready = true;
 #else
-  const bool ready = display.restoreNetworkBuffers();
+  size_t reserve = 0;
+#if !FREEINK_FB_PSRAM
+  // Wi-Fi OFF can return before deferred socket/radio frees coalesce. Taking
+  // the framebuffer from that temporary extent can strand Home's next owner
+  // below the existing contiguous-memory floor. Reserve that separate extent
+  // during frame placement; never require both to fit in the same free block.
+  if (!display.getFrameBuffer()) {
+    const auto heap = memorySnapshot();
+    const size_t frame = display.getBufferSize();
+    reserve = Admission::minimumLargest;
+    if (heap.internalFree < frame + Admission::minimumFree + reserve || heap.internalLargest < frame) return false;
+  }
+#endif
+  const bool ready = display.restoreNetworkBuffers(reserve, &deferred) && renderer.restoreFrameBufferBinding();
 #endif
   if (ready) {
+    reportMemory("display restored");
     restoreLocalLibrary();
     activityManager.restoreNetworkCaches();
     activityManager.requestUpdate();
-  } else
+  } else if (!deferred)
     LOG_ERR("ADMISSION", "Framebuffer restore deferred; display remains leased");
   return ready;
 }

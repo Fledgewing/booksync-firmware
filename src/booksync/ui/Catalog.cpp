@@ -968,11 +968,11 @@ CommandStatus CatalogSurface::catalogDialogAction(uint8_t action) {
              ? library_.resumeDownload(job_.id)
              : library_.cancelDownload(job_.id);
 }
-CommandStatus CatalogSurface::activateCatalog() {
+CommandStatus CatalogSurface::activateCatalog(bool fullRefresh) {
   if (!catalogLive() || !catalogControlEnabled(focus_)) return CommandStatus::Unavailable;
   if (dialog_ != Dialog::None) return catalogDialogAction(focus_);
   if (panel_ == Panel::Dashboard) {
-    if (focus_ == 14) return library_.submit(Intent::Sync);
+    if (focus_ == 14) return library_.submit(refreshIntent(fullRefresh));
     if (focus_ == 0 || focus_ == 5) {
       const uint8_t shelf = focus_ == 5 ? 1 : 0;
       if ((state_ != State::Ready && state_ != State::Empty) ||

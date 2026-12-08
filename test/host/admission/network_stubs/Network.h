@@ -1,7 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+inline bool controlReady = true;
 inline unsigned networkControlStarts = 0;
-inline bool networkControlReady = true;
-struct FakeNetworkControl {
-  bool begin() { ++networkControlStarts; return networkControlReady; }
+struct FakeNetwork {
+  bool begin() { ++networkControlStarts; return controlReady; }
 };
-inline FakeNetworkControl Network;
+inline FakeNetwork Network;

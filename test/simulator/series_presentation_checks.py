@@ -69,7 +69,9 @@ def check_emphasis(capture, boxes, profile):
     label = SECONDARY.get(state)
     if label is None:
         return
-    box = [b for b in boxes if b['text'].lstrip('› ') == label][-1]
+    matches = [b for b in boxes if b['text'].lstrip('› ') == label]
+    assert matches, (profile, state, 'complete action label missing', label)
+    box = matches[-1]
     # Sample blank button interior below the measured text, not a glyph or
     # outline. Every approved preview and page action here is secondary.
     x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] + 4
@@ -120,7 +122,8 @@ def check_download_layout(capture, boxes):
     if state in ('series-count', 'series-count-invalid'):
         # The download icon shares the Count heading's 30px inset, not the
         # generic modal's 18px inset. This crop contains only icon ink.
-        points = [(x, y) for y in range(94, 145) for x in range(width - 49, width - 20)
+        title = next(b for b in boxes if b['layer'] == 1 and b['text'].startswith('Download how many?'))
+        points = [(x, y) for y in range(title['y'] - 2, title['y'] + 34) for x in range(width - 49, width - 20)
                   if pixels[y * width + x] == 0]
         assert points and 130 <= min(y for x, y in points) <= 138, (state, 'count icon inset', points[:1])
     if state == 'series-review':

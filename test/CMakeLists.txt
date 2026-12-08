@@ -25,6 +25,8 @@ FetchContent_MakeAvailable(googletest)
 set(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 add_library(crosspoint_test_common INTERFACE)
+find_package(OpenSSL REQUIRED)
+target_link_libraries(crosspoint_test_common INTERFACE OpenSSL::Crypto)
 target_include_directories(crosspoint_test_common INTERFACE
   ${REPO_ROOT}
   ${REPO_ROOT}/lib
@@ -416,3 +418,6 @@ add_subdirectory(host/gzip)
 
 add_test(NAME SimulatorRendererFallback
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_simulator_renderer.py)
+
+add_test(NAME ReaderRefreshStorageRegression
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_reader_refresh_storage.py ${REPO_ROOT})

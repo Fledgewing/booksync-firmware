@@ -192,7 +192,7 @@ inline bool tick() {
             unsigned(sizeof(WidgetHost)));
     std::fflush(nullptr);
     if (!fixture.page.textOnly) {
-      widgetActionReference(output, "specimen-role.pgm", "No frontlight", BookSyncPresentation::Type::Body, 284, true);
+      widgetActionReference(output, "specimen-role.pgm", "No frontlight", BookSyncPresentation::Type::Body, 284, true, false, BOOKSYNC_BODY_FONT_ID);
       captureTextReference(output, "off-copy.pgm", "Light off · 0%", BookSyncPresentation::sansFace(10).id, 256, false, EpdFontFamily::REGULAR, true);
       captureTextReference(output, "control-title.reference", "Wi-Fi", BookSyncPresentation::sansFace(13, false, true).id, 256, false, EpdFontFamily::BOLD);
       captureTextReference(output, "control-status.reference", "Off", BookSyncPresentation::sansFace(10).id, 256, false);

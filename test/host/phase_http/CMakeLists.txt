@@ -30,6 +30,12 @@ target_include_directories(BookSyncPhaseHttpTest BEFORE PRIVATE ${REPO_ROOT}/lib
 target_link_libraries(BookSyncPhaseHttpTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(BookSyncPhaseHttpTest)
 
+# CopyWorkspace uses the production fallible allocation helpers. Do not let a
+# platform SDK's unrelated Memory.h satisfy this include on native hosts.
+foreach(target BookSyncPhasePayloadTest BookSyncPhaseHttpTest)
+  target_include_directories(${target} BEFORE PRIVATE ${REPO_ROOT}/lib/Memory)
+endforeach()
+
 # Optional real-server runner, invoked explicitly with an owned E2E fixture.
 # libcurl is a host test dependency only; firmware uses its pinned SDK/HAL.
 find_package(PkgConfig QUIET)
@@ -61,3 +67,9 @@ if(BOOKSYNC_TEST_CURL_FOUND)
   target_include_directories(BookSyncHostPhaseE2E BEFORE PRIVATE ${REPO_ROOT}/lib/Memory)
   target_link_libraries(BookSyncHostPhaseE2E PRIVATE crosspoint_test_common PkgConfig::BOOKSYNC_TEST_CURL Threads::Threads)
 endif()
+
+# CopyWorkspace is a production header; do not accidentally resolve Apple's
+# unrelated system Memory.h or rely on a different target's include search path.
+foreach(target BookSyncPhasePayloadTest BookSyncPhaseHttpTest)
+  target_include_directories(${target} BEFORE PRIVATE ${REPO_ROOT}/lib/Memory)
+endforeach()

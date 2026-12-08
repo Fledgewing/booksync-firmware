@@ -72,6 +72,7 @@ struct LibrarySyncPorts {
   bool (*select)(void*, uint8_t) = nullptr;
   bool (*request)(void*, DeliveryTicket) = nullptr;
   SyncStatus (*status)(void*) = nullptr;
+  bool (*quickRequest)(void*, DeliveryTicket) = nullptr;
 };
 // Main-loop composition only. Selection must persist before public adoption;
 // request queues work and performs no transport or filesystem operation.

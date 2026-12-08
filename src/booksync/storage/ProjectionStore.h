@@ -23,7 +23,12 @@ class ProjectionStore {
   bool recover();
   bool matches(DeliveryTicket ticket) const;
   bool accepts(ScopeView scope) const;
-  bool begin();
+  bool begin(bool preservePayload = false);
+  bool stageRow(const CatalogRow&, const IndexRecord&, IndexReference&);
+  bool appendReference(const IndexReference&);
+  bool inventoryMatches(const IndexReference&, const CatalogRow&);
+  bool metadataMatches(const IndexReference&, const CatalogRow&, bool& known);
+  bool hasFingerprints() const { return index_.hasFingerprints(); }
   bool beginResume(CatalogCheckpoint&, CatalogRow& scratch);
   bool checkpoint(const CatalogCheckpoint&);
   bool retireStage();
@@ -53,7 +58,7 @@ class ProjectionStore {
   const uint64_t epoch_;
   std::array<char, 129> server_{}, account_{};
   uint64_t namespace_ = 0;
-  bool scopeValid_ = false;
+  bool scopeValid_ = false, inventoryOnly_ = false;
   // Stable path storage outlives Index. 10*96 bytes are object storage, never
   // copied onto a worker task stack or allocated per record.
   std::array<std::array<char, 96>, 12> paths_{};
@@ -64,13 +69,15 @@ class ProjectionStore {
   bool closeReads();
   FsFile& packFile(uint8_t slot, FsFile& local);
   bool finishRead(FsFile&, bool valid);
-  bool compact_ = false, writingCompact_ = false, compacting_ = false;
+  bool compact_ = false, writingCompact_ = false, compacting_ = false, writingWatermark_ = true;
   uint8_t packSlot_ = 0;
   uint64_t packEnd_ = 0;
   static constexpr uint64_t PackBit = uint64_t(1) << 63;
   static bool readCompactIndex(void*, const IndexReference&, IndexRecord&);
   bool readCompactRow(const IndexReference&, CatalogRow&, uint8_t* scratch = nullptr, size_t capacity = 512);
   bool samePayload(const IndexReference&, const CatalogRow&, const IndexRecord&);
+  bool sameIndexPayload(const IndexReference&, const IndexRecord&);
+  __attribute__((noinline)) bool fingerprints(const CatalogRow&, CatalogFingerprints&);
   bool openPack(bool truncate, uint64_t at = 0);
   bool flushPayload();
   CatalogTotals totals_{};

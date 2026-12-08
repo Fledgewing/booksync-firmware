@@ -1,0 +1,233 @@
+{
+  "schema": 1,
+  "sourceHead": "877ad7b740d4cd917b9ad8a3981a726edea230cb",
+  "fixtureBooks": 10020,
+  "syntheticSeedVerified": true,
+  "units": "Guest seconds from normal job selection through successful publication; boot-inclusive time separately.",
+  "minimumInternalBytes": 32768,
+  "minimumLargestBlockBytes": 16384,
+  "method": "Sequential mutations on identical committed BSI5 baseline copies, no Full flag. Numeric heap walks and SDK phase/integrity evidence; failed attempts retained separately. Instrumented physical firmware in ESP32 emulation.",
+  "cases": [
+    {
+      "case": "n0",
+      "device": "x4pro",
+      "ok": true,
+      "refreshGuestSeconds": 75.542,
+      "bootThroughSuccessGuestSeconds": 85.68,
+      "internalMin": 68328,
+      "internalLargest": 31732,
+      "sdkIntegrity": true,
+      "firmwareSHA256": "4fa7fb5a41feee876d2dec7fb98d5b58dffbe350fbc6abf39b05e9126ce31ab1",
+      "engineMs": 72115,
+      "changed": 0,
+      "removed": 0,
+      "rows": 10020
+    },
+    {
+      "case": "n0",
+      "device": "x3",
+      "ok": true,
+      "refreshGuestSeconds": 125.451,
+      "bootThroughSuccessGuestSeconds": 136.271,
+      "internalMin": 33136,
+      "internalLargest": 17396,
+      "sdkIntegrity": true,
+      "firmwareSHA256": "dac87667eea2acf9c95d3b86ebd15ea256cf7d93a9a0ad87553cd23db3874fcf",
+      "engineMs": 123928,
+      "changed": 0,
+      "removed": 0,
+      "rows": 10020
+    },
+    {
+      "case": "n10",
+      "device": "x4pro",
+      "ok": true,
+      "refreshGuestSeconds": 73.48,
+      "bootThroughSuccessGuestSeconds": 83.615,
+      "internalMin": 68152,
+      "internalLargest": 31732,
+      "sdkIntegrity": true,
+      "firmwareSHA256": "4fa7fb5a41feee876d2dec7fb98d5b58dffbe350fbc6abf39b05e9126ce31ab1",
+      "engineMs": 71246,
+      "changed": 10,
+      "removed": 0,
+      "rows": 10020
+    },
+    {
+      "case": "n10",
+      "device": "x3",
+      "ok": true,
+      "refreshGuestSeconds": 125.927,
+      "bootThroughSuccessGuestSeconds": 136.73,
+      "internalMin": 33128,
+      "internalLargest": 17396,
+      "sdkIntegrity": true,
+      "firmwareSHA256": "dac87667eea2acf9c95d3b86ebd15ea256cf7d93a9a0ad87553cd23db3874fcf",
+      "engineMs": 124394,
+      "changed": 10,
+      "removed": 0,
+      "rows": 10020
+    },
+    {
+      "case": "n500",
+      "device": "x4pro",
+      "ok": true,
+      "refreshGuestSeconds": 84.895,
+      "bootThroughSuccessGuestSeconds": 95.025,
+      "internalMin": 67984,
+      "internalLargest": 31732,
+      "sdkIntegrity": true,
+      "firmwareSHA256": "4fa7fb5a41feee876d2dec7fb98d5b58dffbe350fbc6abf39b05e9126ce31ab1",
+      "engineMs": 81478,
+      "changed": 500,
+      "removed": 0,
+      "rows": 10020
+    },
+    {
+      "case": "n500",
+      "device": "x3",
+      "ok": true,
+      "refreshGuestSeconds": 136.422,
+      "bootThroughSuccessGuestSeconds": 147.225,
+      "internalMin": 33076,
+      "internalLargest": 17396,
+      "sdkIntegrity": true,
+      "firmwareSHA256": "dac87667eea2acf9c95d3b86ebd15ea256cf7d93a9a0ad87553cd23db3874fcf",
+      "engineMs": 134902,
+      "changed": 500,
+      "removed": 0,
+      "rows": 10020
+    },
+    {
+      "case": "removal",
+      "device": "x4pro",
+      "ok": true,
+      "refreshGuestSeconds": 74.5,
+      "bootThroughSuccessGuestSeconds": 84.637,
+      "internalMin": 67956,
+      "internalLargest": 31732,
+      "sdkIntegrity": true,
+      "firmwareSHA256": "4fa7fb5a41feee876d2dec7fb98d5b58dffbe350fbc6abf39b05e9126ce31ab1",
+      "engineMs": 71069,
+      "changed": 0,
+      "removed": 1,
+      "rows": 10019
+    },
+    {
+      "case": "removal",
+      "device": "x3",
+      "ok": true,
+      "refreshGuestSeconds": 125.838,
+      "bootThroughSuccessGuestSeconds": 136.641,
+      "internalMin": 33096,
+      "internalLargest": 17396,
+      "sdkIntegrity": true,
+      "firmwareSHA256": "dac87667eea2acf9c95d3b86ebd15ea256cf7d93a9a0ad87553cd23db3874fcf",
+      "engineMs": 124301,
+      "changed": 0,
+      "removed": 1,
+      "rows": 10019
+    },
+    {
+      "case": "library-move",
+      "device": "x4pro",
+      "ok": true,
+      "refreshGuestSeconds": 73.479,
+      "bootThroughSuccessGuestSeconds": 83.615,
+      "internalMin": 67964,
+      "internalLargest": 31732,
+      "sdkIntegrity": true,
+      "firmwareSHA256": "4fa7fb5a41feee876d2dec7fb98d5b58dffbe350fbc6abf39b05e9126ce31ab1",
+      "engineMs": 70649,
+      "changed": 1,
+      "removed": 0,
+      "rows": 10019
+    },
+    {
+      "case": "library-move",
+      "device": "x3",
+      "ok": true,
+      "refreshGuestSeconds": 125.841,
+      "bootThroughSuccessGuestSeconds": 136.644,
+      "internalMin": 33116,
+      "internalLargest": 17396,
+      "sdkIntegrity": true,
+      "firmwareSHA256": "dac87667eea2acf9c95d3b86ebd15ea256cf7d93a9a0ad87553cd23db3874fcf",
+      "engineMs": 124316,
+      "changed": 1,
+      "removed": 0,
+      "rows": 10019
+    }
+  ],
+  "libraryMoveObservation": {
+    "visible": true,
+    "updatedClockAdvanced": true,
+    "manifestChanged": true
+  },
+  "limitations": [
+    "No-change exceeds the one-minute goal: complete manifest and reading-state census have fixed linear cost.",
+    "Classic has no corresponding QEMU machine; shared S3 implementation is built and exercised natively.",
+    "These heap floors qualify the requested unbound synthetic catalog; they do not establish every local-copy workload or physical-device behavior."
+  ],
+  "realNoChange": {
+    "report": "PR #140, separately from this synthetic receipt",
+    "method": "Owned signed-in snapshot copy, shared identity lease, existing plugin GETs only; original hashes checked before and after."
+  },
+  "failureHistory": [
+    {
+      "case": "synthetic upload 7912",
+      "result": "failed setup retained",
+      "fix": "Drained owned loopback connection reuse; failed POST never replayed. Fresh 10020 seed verified."
+    },
+    {
+      "case": "early X3 admission and heap samples",
+      "result": "failed attempts retained",
+      "fix": "Deferred TLS/catalog owners, idle scratch lifetime, lazy exact-binding workspace and cursor reuse."
+    },
+    {
+      "case": "X3 repaint corruption",
+      "result": "incomplete heap and integrity failure retained",
+      "fix": "Rebind renderer to restored framebuffer; moved-buffer canary regression."
+    },
+    {
+      "case": "X3 post-publication fragmentation",
+      "result": "largest block failure retained",
+      "fix": "Prewarm DMA with internal RAM before display lending; release worker lwIP thread semaphore. SDK phase evidence now participates in gate."
+    },
+    {
+      "case": "synthetic library move setup",
+      "result": "two SSE failures, no book moved",
+      "fix": "Give owned disposable destination directory application write permission; validate SSE and plugin-visible destination before guest run."
+    },
+    {
+      "case": "real signed-in no-change after successful 10020-book baseline",
+      "result": "first TCP connection failed before any response; original snapshot unchanged",
+      "fix": "Preserve lazy Tailnet link readiness across unrelated Wi-Fi events; production callback regression fails before and passes after. Post-fix real timing is reported separately in PR #140."
+    },
+    {
+      "case": "post-integration X3 no-change on post-move card",
+      "result": "catalog committed but largest-block qualification failed at 12276 B; retained as failure",
+      "fix": "Prime persistent Tailnet NVS flag controls before lending the framebuffer; the same case passes at 33132 B internal minimum and 17396 B largest block. No threshold changed."
+    },
+    {
+      "case": "next boot after successful real read-only baseline",
+      "result": "identity audit rejected one newly written derived cache",
+      "fix": "Accept the existing typed relay_regions cache without changing identity fingerprints. Unknown keys and wrong types remain rejected; two-boot read-only audit regression passes."
+    }
+  ],
+  "postIntegrationChecks": [
+    {
+      "sourceHead": "0ee52c6b082d82603c79a192edd75a1169414814",
+      "device": "x3",
+      "case": "no-change after library move; post-integration check",
+      "books": 10019,
+      "refreshGuestSeconds": 125.768,
+      "bootThroughSuccessGuestSeconds": 136.588,
+      "internalMin": 33132,
+      "internalLargest": 17396,
+      "firmwareSHA256": "7529d0504f899771f66925d8ead75d8d61dd248e4ada6f5c42fc2c0160dba233",
+      "sdkIntegrity": true,
+      "ok": true
+    }
+  ]
+}
