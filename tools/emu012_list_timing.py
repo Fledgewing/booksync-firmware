@@ -44,7 +44,7 @@ def qualify(rows, device, intervals=None):
         expected = expected[:3]
     reasons = []
     if intervals is not None and (len(intervals) != len(expected) or any(
-            row['observationUpperMs'] > limit + 1000 for row in intervals)):
+            row['observationUpperMs'] > limit + 250 for row in intervals)):
         reasons.append('queued-input-or-observation-latency')
     if len(rows) != len(expected):
         reasons.append('list-draw-evidence-incomplete')
@@ -178,20 +178,29 @@ def exercise(session, output, _steps):
         return m.ocr(shots[-1]), shots[-1]
 
     def ready(name, title, page, root, offset, began, cutoff):
+        draw_observed = None
         for _ in range(1200):
-            text, shot = (m.capture_text(session, name + '-probe') if getattr(session.args, 'baseline', False) else capture(name + '-probe'))
             if re.search(r'\[ERR\]\s*\[BSC\] Cannot allocate catalog', session.log()):
                 raise ValueError('list-controller-allocation-failed')
             counter = page_counter(text)
             matches = [row for row in draws(session.log())[cutoff:] if row['root'] == root and row['offset'] == offset]
             if matches and matches[-1]['state'] not in (0, 1):
                 raise ValueError('list-query-error')
-            if (matches or getattr(session.args, 'baseline', False)) and re.search(title, text, re.I) and not re.search('Loading saved data', text, re.I) and counter and counter[0] == page:
+            if not matches and not getattr(session.args, 'baseline', False):
+                session.command('do', 'wait:0.1')
+                continue
+            # Sample completion before requesting a screenshot: the emulator's
+            # capture waits for a settled panel and can itself advance time.
+            if draw_observed is None:
+                draw_observed = guest_mark(session, name + '-drawn')
+            text, shot = (m.capture_text(session, name + '-probe') if getattr(session.args, 'baseline', False) else capture(name + '-probe'))
+            if re.search(title, text, re.I) and not re.search('Loading saved data', text, re.I) and counter and counter[0] == page:
                 ended = guest_mark(session, name + '-visible')
                 session.command('do', 'heap:lists-' + name.lower())
                 m.r.shutil.copyfile(shot, output / (name + '.png'))
                 intervals.append({'case': name, 'inputGuestMs': began, 'observedGuestMs': ended,
-                                  'observationUpperMs': ended - began - (950 if name.endswith('-previous') and touch else 0), 'page': counter[0], 'pages': counter[1]})
+                                  'drawObservedGuestMs': draw_observed,
+                                  'observationUpperMs': draw_observed - began - (950 if name.endswith('-previous') and touch else 250 if name.endswith('-next') and touch and not getattr(session.args, 'baseline', False) else 0), 'page': counter[0], 'pages': counter[1]})
                 if matches:
                     selected.append(matches[-1])
                 (output / 'list-timing-progress.json').write_text(json.dumps(

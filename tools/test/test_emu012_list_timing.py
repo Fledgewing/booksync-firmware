@@ -21,6 +21,13 @@ class ListTimingTest(unittest.TestCase):
         self.assertTrue(m.qualify(rows(4000)[:3], 'x3')['ok'])
         self.assertFalse(m.qualify(rows(4001)[:3], 'x3')['ok'])
 
+    def test_independent_draw_clock_checks_queue_latency_before_capture(self):
+        intervals = [dict(observationUpperMs=2250, screenshotObservedGuestMs=9000)] * 9
+        self.assertTrue(m.qualify(rows(), 'x4pro', intervals)['ok'])
+        intervals[0] = dict(observationUpperMs=2251)
+        self.assertFalse(m.qualify(rows(), 'x4pro', intervals)['ok'])
+        self.assertFalse(m.qualify(rows(), 'x4pro', intervals[:-1])['ok'])
+
     def test_missing_or_unchanged_swipe_and_error_pages_cannot_pass(self):
         for change in ('missing', 'unchanged', 'empty', 'error', 'wrong-root'):
             sample = rows(500)
