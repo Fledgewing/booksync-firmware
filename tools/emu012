@@ -410,6 +410,7 @@ class Session(r.Session):
                 SUPERVISOR.unregister(self.process)
 
     def start(self):
+        self.host_admissions = [host_diag.wait_host_capacity()]
         self.identity_stopping = False
         self.identity_conflicts = []
         self.identity_started = time.monotonic()
@@ -471,6 +472,11 @@ def check_identity(session):
 def audited_command(self, verb, *steps):
     try:
         check_identity(self)
+        if not getattr(self, "identity_stopping", False):
+            admission = host_diag.wait_host_capacity()
+            if admission["waited"]:
+                self.host_admissions.append(admission)
+            check_identity(self)
         value = original_command(self, verb, *steps)
         check_identity(self)
         return value
@@ -685,6 +691,7 @@ def drive(args, binary, scenario, steps, monitor=False):
         # Upstream telemetry retains all error/reset/heap gates. Home detection
         # uses 0.11 logs and is superseded only by explicit OCR below.
         result = r.telemetry(args, session, "boot", output)
+        result["hostAdmissions"] = getattr(session, "host_admissions", [])
         result["heapTimeline"] = numeric_heap_timeline(session.out)
         if any(not row.get("complete", True) for row in result["heapTimeline"]):
             result["reasons"].append("heap-snapshot-incomplete")

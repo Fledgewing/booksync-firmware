@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import math
 import os
 import re
 import select
@@ -11,6 +12,36 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+
+
+def wait_host_capacity():
+    """Queue control work under host pressure; guest limits remain unchanged."""
+    cpus = os.cpu_count()
+    if not cpus or not hasattr(os, "getloadavg"):
+        raise RuntimeError("host capacity cannot be measured")
+    ceiling = cpus * 0.75
+    waited = False
+    below = 0
+    samples = 0
+    maximum = 0.0
+    while True:
+        load = os.getloadavg()[0]
+        if not math.isfinite(load) or load < 0:
+            raise RuntimeError("host capacity measurement invalid")
+        samples += 1
+        maximum = max(maximum, load)
+        if load <= ceiling:
+            if not waited or below:
+                if waited:
+                    print("[EMU-CAPACITY] host headroom available", flush=True)
+                return {"waited": waited, "samples": samples, "maximumLoad": maximum, "logicalCPUs": cpus}
+            below = 1
+        else:
+            below = 0
+        if not waited:
+            print("[EMU-CAPACITY] waiting for host CPU headroom", flush=True)
+            waited = True
+        time.sleep(2)
 
 
 # Identity bytes remain in this process only: callers retain PID/bool receipts,

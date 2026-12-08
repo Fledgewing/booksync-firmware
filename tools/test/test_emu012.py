@@ -18,6 +18,29 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_control_capacity_admission_precedes_execution_and_never_delays_cleanup(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        events = []
+        session = SimpleNamespace(identity_stopping=False, host_admissions=[])
+        admission = {"waited": True, "samples": 3, "maximumLoad": 63.48, "logicalCPUs": 18}
+        def capacity():
+            events.append("capacity")
+            return admission
+        def command(*args):
+            events.append("execute")
+            return "done"
+        with patch.object(m, "check_identity", side_effect=lambda _: events.append("identity")), patch.object(
+            m.host_diag, "wait_host_capacity", side_effect=capacity
+        ) as gate, patch.object(m, "original_command", side_effect=command):
+            self.assertEqual(m.audited_command(session, "do", "wait:5"), "done")
+            self.assertEqual(events, ["identity", "capacity", "identity", "execute", "identity"])
+            self.assertEqual(session.host_admissions, [admission])
+            session.identity_stopping = True
+            gate.reset_mock()
+            self.assertEqual(m.audited_command(session, "stop"), "done")
+            gate.assert_not_called()
+
     def test_normal_match_marker_is_numeric_idempotent_and_cannot_hide_an_error(self):
         raw = "[42] [BSM] Match deferred reason=1; captured evidence retained"
         safe = m.sanitize(raw, parser)

@@ -16,6 +16,28 @@ spec.loader.exec_module(host)
 
 
 class IsolationTests(unittest.TestCase):
+    def test_host_pressure_queues_until_two_clear_samples_without_guest_work(self):
+        with patch.object(host.os, 'cpu_count', return_value=18), patch.object(
+            host.os, 'getloadavg', side_effect=[(63.48, 0, 0), (12, 0, 0), (20, 0, 0), (12, 0, 0), (11, 0, 0)]
+        ), patch.object(host.time, 'sleep') as pause:
+            result = host.wait_host_capacity()
+        self.assertEqual(pause.call_count, 4)
+        self.assertEqual(result, {'waited': True, 'samples': 5, 'maximumLoad': 63.48, 'logicalCPUs': 18})
+
+    def test_host_headroom_admits_immediately_and_invalid_measurements_fail_closed(self):
+        with patch.object(host.os, 'cpu_count', return_value=18), patch.object(
+            host.os, 'getloadavg', return_value=(0.5, 0, 0)
+        ), patch.object(host.time, 'sleep') as pause:
+            self.assertFalse(host.wait_host_capacity()['waited'])
+            pause.assert_not_called()
+        for load in [float('nan'), float('inf'), -1]:
+            with patch.object(host.os, 'cpu_count', return_value=18), patch.object(
+                host.os, 'getloadavg', return_value=(load, 0, 0)
+            ), self.assertRaisesRegex(RuntimeError, 'invalid'):
+                host.wait_host_capacity()
+        with patch.object(host.os, 'cpu_count', return_value=None), self.assertRaisesRegex(RuntimeError, 'cannot'):
+            host.wait_host_capacity()
+
     def test_legacy_lease_queues_before_guest_and_releases(self):
         import contextlib
         from types import SimpleNamespace
@@ -279,14 +301,18 @@ with api['Supervisor'](Path({str(log)!r})) as observer:
         observer.register(SimpleNamespace(pid=owner,poll=lambda:None))
         raise AssertionError('non-child ownership accepted')
     except ValueError:pass
-    child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(1)'],start_new_session=True)
+    child=subprocess.Popen([sys.executable,'-c','import sys;sys.stdin.buffer.read(1)'],stdin=subprocess.PIPE,start_new_session=True)
     observer.register(child)
-    time.sleep(0.6)
+    deadline=time.monotonic()+5
+    while not Path({str(log)!r}).exists():
+        if time.monotonic() >= deadline:raise AssertionError('observer receipt absent')
+        time.sleep(0.01)
+    child.stdin.write(b'x');child.stdin.flush()
     child.wait(timeout=3)
     observer.unregister(child)
 print('shutdown acknowledged')
 """
-            result = subprocess.run([sys.executable, "-c", program], capture_output=True, text=True, start_new_session=True, timeout=10, check=True)
+            result = subprocess.run([sys.executable, "-c", program], capture_output=True, text=True, start_new_session=True, timeout=15, check=True)
             self.assertEqual(result.stdout.strip(), "shutdown acknowledged")
             records = [json.loads(line) for line in log.read_text().splitlines()]
             self.assertEqual(len(records), 1)
