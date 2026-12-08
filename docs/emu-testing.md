@@ -1,6 +1,9 @@
 # BookSync 0.12 emulator gate
 
 Run the emulator gate on every candidate before handing a build to a human.
+The qualified r6 binaries, exact hashes and complete per-profile results are in
+[emu-testing-r6.md](emu-testing-r6.md); the measured speed port is in
+[emu-refresh-speed.md](emu-refresh-speed.md).
 A failed or incomplete required scenario blocks handoff. Retain the evidence,
 find the cause, add its regression, rebuild and repeat the gate. A diagnostic
 replay used to distinguish a transient failure also retains the earlier result.
@@ -217,8 +220,15 @@ must continue to avoid physical devices and serial ports.
 
 7. Locks by retained network identity in addition to per-copy state locks;
    copied Tailscale nodes must not move each other's endpoints concurrently.
+   Expose a public blocking wait option and a reentrant batch lease for related
+   signed-state cases, released before purely synthetic work. The current Pro
+   command has to queue again between its passing upgrade and independent
+   refresh. The local shim preserves state-copy locks and restores the runner's
+   module binding before guest execution; it is not a replacement for that API.
 8. Positive guest traffic and expected-failure receipts from isolated proxies,
    and explicit cross-profile state-format compatibility checks.
+9. Fingerprints of the actual executed dependency bundle, plus explicit child
+   exit/interruption and state-integrity receipts for each case and whole gate.
 
 See [the fix-round evidence](emu-testing-r6.md) for firmware causes, regressions
 and the current candidate verdict. [The first-round findings](emu-testing-findings.md)
