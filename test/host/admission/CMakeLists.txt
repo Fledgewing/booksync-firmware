@@ -14,6 +14,7 @@ add_test(NAME AdmissionStackContract COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRE
 add_executable(AdmissionWorkerTest WorkerTest.cpp
   ${REPO_ROOT}/src/booksync/system/Worker.cpp ${REPO_ROOT}/src/booksync/system/Admission.cpp
   ${REPO_ROOT}/tailnet/shim/TailnetNetPhase.cpp)
+target_compile_definitions(AdmissionWorkerTest PRIVATE ARDUINO_ARCH_ESP32=1)
 target_include_directories(AdmissionWorkerTest PRIVATE stubs ${REPO_ROOT}/src ${REPO_ROOT}/tailnet/shim)
 target_link_libraries(AdmissionWorkerTest PRIVATE GTest::gtest_main)
 gtest_discover_tests(AdmissionWorkerTest)
@@ -55,3 +56,7 @@ add_test(NAME TailnetControlWait COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_S
 add_test(NAME NativePhaseBudget COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../catalog_jobs/native_phase_budget_test.py)
 
 add_test(NAME FramebufferControlLifetime COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/frame_restore_test.py)
+add_test(NAME HomeWorkspacePools COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/home_workspace_pool_test.py)
+
+add_test(NAME NetworkFramebufferBinding COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/framebuffer_binding_test.py)
+add_test(NAME NetworkPersistentWarmup COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/network_warmup_test.py)

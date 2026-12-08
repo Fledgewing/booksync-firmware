@@ -8,6 +8,10 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <new>
+#include <type_traits>
+
+#include "DeltaRefresh.h"
 #ifdef SIMULATOR
 #include <cstdlib>
 #endif
@@ -43,18 +47,40 @@ struct LiveSync::CatalogFrame {
   storage::ProjectionStore inventory;
   CatalogRow row{};
   storage::IndexRecord record{};
-  CatalogCheckpoint checkpoint{};
+  union {
+    CatalogCheckpoint checkpoint;
+    DeltaWorkspace delta;
+  };
+  bool deltaActive = false;
+  void useDelta() {
+    if (!deltaActive) {
+      ::new (static_cast<void*>(&delta)) DeltaWorkspace;
+      deltaActive = true;
+    }
+  }
+  void useBaseline() {
+    if (deltaActive) {
+      ::new (static_cast<void*>(&checkpoint)) CatalogCheckpoint;
+      deltaActive = false;
+    }
+  }
+  static_assert(std::is_trivially_destructible_v<CatalogCheckpoint> &&
+                std::is_trivially_destructible_v<DeltaWorkspace>);
+
   storage::ProjectionStore* writing = nullptr;
   const SyncWorkRequest* request = nullptr;
   uint8_t pass = 0;
   bool metadata = false;
+  uint64_t watermark = 0;
+  uint32_t confirmedAt = 0;
   static void rejected(CatalogError error) {
     if (error == CatalogError::RestartRequired || error == CatalogError::Invalid)
       storage::RefreshControl::quarantine(false);  // Remote enumeration no longer accepts this stage.
   }
   static bool save(void* raw, const CatalogCheckpoint& cp) {
     auto& self = *static_cast<CatalogFrame*>(raw);
-    return self.writing && self.writing->checkpoint(cp) && self.update(cp);
+    if (self.metadata) self.checkpoint.updatedThrough = self.watermark;
+    return self.writing && self.writing->checkpoint(self.checkpoint) && self.update(self.checkpoint);
   }
   bool update(const CatalogCheckpoint& cp) {
     auto& self = *this;
@@ -69,7 +95,8 @@ struct LiveSync::CatalogFrame {
   }
   CatalogFrame(DeliveryTicket ticket, storage::ScopeView scope)
       : store(ticket.owner, ticket.epoch, scope, {}, &checkpointScratch),
-        inventory(ticket.owner, ticket.epoch, scope, "inventory-v1", &checkpointScratch) {
+        inventory(ticket.owner, ticket.epoch, scope, "inventory-v1", &checkpointScratch),
+        checkpoint{} {
     store.retainReads();
     inventory.retainReads();
   }
@@ -86,6 +113,12 @@ CopyWorkspace<MatchBindings>& LiveSync::bootBindings() {
 }
 bool LiveSync::reserveBoot() {
   static_assert(sizeof(CatalogFrame) <= 32 * 1024);
+#if !FREEINK_FB_PSRAM
+  // C3 parks its framebuffer and completes radio startup before reserving the
+  // large catalog owners. Holding both during radio initialization violates
+  // the internal floor; prepareCatalog checks the post-radio budget instead.
+  return true;
+#else
   // One early reservation of the exact runtime owners. Scope is installed in
   // place by the admitted worker; constructors never decode or allocate.
   if (!bootCatalog().init(DeliveryTicket{}, storage::ScopeView{}) ||
@@ -95,6 +128,7 @@ bool LiveSync::reserveBoot() {
     return false;
   }
   return true;
+#endif
 }
 void LiveSync::releaseBoot() {
   bootBindings().reset();
@@ -167,6 +201,12 @@ bool LiveSync::select() {
   if (journal_->recover() != storage::JournalResult::Ok || pages_.recover() != storage::JournalResult::Ok) return false;
   return true;
 }
+bool LiveSync::catalogClock(uint64_t& out) {
+  if (!clockPrepared_) return adapter_.readCatalogClock(out);
+  clockPrepared_ = false;
+  out = preparedClock_;
+  return clockValid_;
+}
 bool LiveSync::nativeWorkspace() {
   if (!statusScratch_) statusScratch_.init();
   if (!output_) output_.init();
@@ -191,6 +231,12 @@ bool LiveSync::catalog() {
   output_.reset();
   auto* frame = catalogFrame_.get();
   if (!frame || !workerPermitted(this)) return false;
+  // One incoming snapshot per quiet run. Later local delivery passes only
+  // rebuild it when this run actually changed bound state/paths.
+  const bool rebind = bindingsDirty_ || (adapter_.copies_ && adapter_.copies_->bindingsChanged());
+  const bool remoteChanged = frame->confirmedAt != publication_.confirmedChanges;
+  if (frame->pass && !rebind && !remoteChanged) return true;
+  frame->confirmedAt = publication_.confirmedChanges;
   // Directory enumeration opens child handles. Retire both catalog leases
   // before rebuilding absence hints, preserving one reader per SD path.
   frame->store.retainReads(false);
@@ -199,6 +245,76 @@ bool LiveSync::catalog() {
   frame->store.retainReads();
   frame->inventory.retainReads();
   if (!hints) return false;
+  // An exact empty registry needs no full lifecycle decoder during paging.
+  // Return that owner before HTTP allocations, retaining only metadata merge
+  // scratch. Restore it before any native/copy phase can consume the journal.
+  const bool unbound = bindings_->registryKnownEmpty();
+  if (unbound) {
+    journalScratch_.reset();
+    if (!catalogScratch_.init()) {
+      memoryFailed_ = true;
+      LOG_ERR("BSC", "Catalog metadata scratch unavailable");
+      return false;
+    }
+  }
+  const bool result = acquireCatalog(rebind);
+  http_.release();  // End the catalog burst before native work/trust ownership changes.
+  catalogScratch_.reset();
+  if (unbound && !journalScratch_.init()) {
+    memoryFailed_ = true;
+    LOG_ERR("BSC", "Native journal scratch unavailable after catalog");
+    return false;
+  }
+  return result;
+}
+bool LiveSync::acquireCatalog(bool rebind) {
+  auto* frame = catalogFrame_.get();
+  if (!request_.startOver) {
+    struct Port final : DeltaPort {
+      LiveSync& owner;
+      explicit Port(LiveSync& o) : owner(o) {}
+      bool permitted() override { return workerPermitted(&owner); }
+      bool clock(uint64_t& out) override { return owner.catalogClock(out); }
+      uint32_t milliseconds() const override { return owner.request_.millis ? owner.request_.millis() : 0; }
+      bool start(CatalogRequest request) override { return owner.adapter_.startCatalogFeed(request); }
+      bool bind(const CatalogRow& row, storage::IndexRecord& record) override {
+        return owner.bindings_->bind(row, record, owner.catalogBytes(), owner.catalogCapacity());
+      }
+      void progress(unsigned phase, uint32_t done, uint32_t total) override {
+        const auto pass = owner.catalogFrame_->pass;
+        owner.ledger_.phase(phase == 3 ? 12 + pass : (pass == 0 ? 1 : pass == 1 ? 5 : 8) + (phase == 2));
+        if (owner.request_.progress)
+          owner.request_.progress->sample(phase == 1 ? RefreshStep::Inventory : RefreshStep::Metadata, done, total,
+                                          uint8_t(phase == 1   ? 5 + done * 15 / std::max<uint32_t>(1, total)
+                                                  : phase == 2 ? 20 + done * 25 / std::max<uint32_t>(1, total)
+                                                               : 45 + done * 24 / std::max<uint32_t>(1, total)),
+                                          owner.request_.millis ? owner.request_.millis() : 0);
+      }
+    } port{*this};
+    auto* source = adapter_.catalogSource();
+    if (!source) return false;
+    ledger_.phase(frame->pass ? 5 : 1);
+    frame->useDelta();
+    DeltaRefresh delta(frame->store, frame->inventory, *source, port, frame->delta, frame->row, frame->record,
+                       catalogBytes(), catalogCapacity());
+    const auto result = delta.run(request_.device, rebind);
+    if (result != DeltaResult::BaselineNeeded) {
+      if (result == DeltaResult::Complete) {
+        ++frame->pass;
+        bindingsDirty_ = false;
+        publication_.catalog = true;
+        if (adapter_.copies_) adapter_.copies_->bindingsAdopted();
+        adapter_.refreshCatalogAchievements();
+      }
+      return result == DeltaResult::Complete;
+    }
+  }
+  frame->useBaseline();
+  frame->watermark = 0;
+  // Read server time before acquisition. A completed run never skips edits
+  // which occurred while it was enumerating. Missing server time keeps a full
+  // baseline usable but cannot mint a delta checkpoint.
+  (void)catalogClock(frame->watermark);
   frame->writing = &frame->inventory;
   frame->request = &request_;
   frame->metadata = false;
@@ -218,6 +334,7 @@ bool LiveSync::catalog() {
     }
     frame->record = {};
     frame->record.title = frame->row.title;
+    frame->record.titleTruncated = frame->row.titleTruncated;
     if (!frame->inventory.append(frame->row, frame->record) || !source->checkpoint()) break;
   }
   frame->rejected(source->error());
@@ -227,8 +344,13 @@ bool LiveSync::catalog() {
   frame->writing = &frame->store;
   frame->metadata = true;
   ledger_.phase(frame->pass == 0 ? 2 : frame->pass == 1 ? 6 : 9);
-  if (!frame->store.beginResume(frame->checkpoint, frame->row) || !frame->update(frame->checkpoint) ||
-      !adapter_.resumeCatalog(request_.device, CatalogFeed::Metadata, frame->checkpoint, CatalogFrame::save, frame))
+  if (!frame->store.beginResume(frame->checkpoint, frame->row) || !frame->update(frame->checkpoint) || !([&] {
+        if (frame->checkpoint.rows &&
+            (!frame->checkpoint.updatedThrough || frame->checkpoint.updatedThrough < frame->watermark))
+          frame->watermark = frame->checkpoint.updatedThrough;
+        return adapter_.resumeCatalog(request_.device, CatalogFeed::Metadata, frame->checkpoint, CatalogFrame::save,
+                                      frame);
+      })())
     return false;
   auto* bindings = bindings_.get();
   if (!bindings) return false;
@@ -237,14 +359,16 @@ bool LiveSync::catalog() {
     const auto step = source->next(frame->row);
     if (step == CatalogStep::Error) break;
     if (step == CatalogStep::End) {
-      committed = !frame->store.pending() || frame->store.commit(source->totals());
+      auto totals = source->totals();
+      totals.updatedThrough = frame->watermark;
+      committed = !frame->store.pending() || frame->store.commit(totals);
       break;
     }
     frame->record = {};
     frame->record.title = frame->row.title;
     frame->record.titleTruncated = frame->row.titleTruncated;
-    if (!frame->files(journalScratch_->data(), journalScratch_->size()) ||
-        !bindings->bind(frame->row, frame->record, journalScratch_->data(), SyncOwner::ScratchBytes) ||
+    if (!frame->files(catalogBytes(), catalogCapacity()) ||
+        !bindings->bind(frame->row, frame->record, catalogBytes(), catalogCapacity()) ||
         !frame->store.append(frame->row, frame->record) || !source->checkpoint())
       break;
   }
@@ -254,6 +378,8 @@ bool LiveSync::catalog() {
   frame->rejected(error);
   if (committed) committed = frame->store.retireStage() && frame->inventory.retireStage();
   if (committed) {
+    bindingsDirty_ = false;
+    if (adapter_.copies_) adapter_.copies_->bindingsAdopted();
     ++frame->pass;
     adapter_.refreshCatalogAchievements();
   }
@@ -495,35 +621,27 @@ bool LiveSync::inspectSource(const char* path, uint16_t format, const storage::S
   std::memcpy(inspection->payload.data(), inspection->entry.payload.data(), size);
   if (!drain(true)) return false;
   if (journal_->pending()) return true;  // Exact attempt/capture remains available for later reconciliation.
+  bindingsDirty_ = true;  // A newly inspected local source can now bind to an existing catalog alias.
   CopyWorkspace<reader::PreparedCapture> prepared;
   prepared.init(scope_.scopeTokens(), path);
   return prepared && prepared->save({inspection->payload.data(), size});
 }
-SyncWorkResult LiveSync::run() {
-  ledger_.begin();
-  // A plaintext server cannot use this arena (redirects are not followed).
-  // Return any early-boot TLS reserve before allocating the catalog owner.
-  const bool needsTls = login_.usesTls();
-  if (!needsTls && !releaseSyncTls()) return SyncWorkResult::Memory;
-  if (!select()) return memoryFailed_ ? SyncWorkResult::Memory : SyncWorkResult::Unavailable;
-  reportMemory("sync selected");
-  auto producer = reader::capturedJournal();
-  auto archive = makeUniqueNoThrow<storage::NativeArchive>(
-      storage::PublishPaths{"/.booksync/reader.history", "/.booksync/reader.history.tmp",
-                            "/.booksync/reader.history.bak"},
-      "/.booksync/reader-visit-");
-  if (!producer || !archive) {
-    LOG_ERR("BSS", "Sync archive owner unavailable");
+SyncWorkResult LiveSync::prepareCatalog() {
+#if !FREEINK_FB_PSRAM
+  const auto available = memorySnapshot();
+  // Include the two fallible SD read blocks and allocator overhead. Fail before
+  // any BookOrbit request rather than borrowing the required heap floors.
+  constexpr size_t owners = sizeof(CatalogFrame) + sizeof(MatchBindings) + 2 * 512 + 256;
+  if (available.internalFree < owners + 32768 || available.internalLargest < sizeof(CatalogFrame) + 16384) {
+    LOG_ERR("BSC", "Catalog owner budget unavailable: free=%u largest=%u needed=%u", unsigned(available.internalFree),
+            unsigned(available.internalLargest), unsigned(owners + 32768));
     return SyncWorkResult::Memory;
   }
-  if (archive->preserve(*producer, journalScratch_->data(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
-    return SyncWorkResult::Unavailable;
-  nativeRecords_ = archive->count() || producer->pending();
-  archive.reset();  // Preserve/count is complete; catalog does not need this owner.
-  if (!backfill()) return SyncWorkResult::Unavailable;
+#endif
   // <32 KiB catalog frame plus bounded receipt workspace, held once for all
-  // three passes. Too large for the 6 KiB task stack; reserve before Wi-Fi/TLS
-  // fragmentation. S3 uses strict PSRAM; C3 uses fallible released-display RAM.
+  // three passes. Too large for the worker stack. S3 reserves PSRAM before
+  // networking; C3 reserves fallible released-display RAM after radio startup,
+  // before any BookOrbit request, to avoid that transient allocation peak.
   const bool earlyCatalog = bool(bootCatalog()), earlyBinding = bool(bootBindings());
   if (earlyCatalog) catalogFrame_.swap(bootCatalog());
   if (earlyBinding) bindings_.swap(bootBindings());
@@ -547,6 +665,52 @@ SyncWorkResult LiveSync::run() {
       return SyncWorkResult::Unavailable;
   }
   if (!storage::RefreshControl::change(storage::RefreshControl::Worker)) return SyncWorkResult::Unavailable;
+  return SyncWorkResult::Complete;
+}
+SyncWorkResult LiveSync::preserveNative() {
+  auto producer = reader::capturedJournal();
+  auto archive = makeUniqueNoThrow<storage::NativeArchive>(
+      storage::PublishPaths{"/.booksync/reader.history", "/.booksync/reader.history.tmp",
+                            "/.booksync/reader.history.bak"},
+      "/.booksync/reader-visit-");
+  if (!producer || !archive) {
+    LOG_ERR("BSS", "Sync archive owner unavailable");
+    return SyncWorkResult::Memory;
+  }
+  if (archive->preserve(*producer, journalScratch_->data(), SyncOwner::ScratchBytes) != storage::JournalResult::Ok)
+    return SyncWorkResult::Unavailable;
+  nativeRecords_ = archive->count() || producer->pending();
+  archive.reset();  // Preserve/count is complete; catalog does not need this owner.
+  if (!backfill()) return SyncWorkResult::Unavailable;
+  return SyncWorkResult::Complete;
+}
+bool LiveSync::syncCopies(bool resumeOnly) {
+  if (!adapter_.copies_) return true;
+  CopyBorrow borrow{catalogFrame_->store, *bindings_, catalogFrame_->row, catalogFrame_->record, *journalScratch_};
+  return adapter_.copies_->runBorrowed(adapter_, http_, login_, request_, scope_.scopeTokens(), resumeOnly, borrow);
+}
+SyncWorkResult LiveSync::run() {
+  ledger_.begin();
+  // A plaintext server cannot use this arena (redirects are not followed).
+  // Return any early-boot TLS reserve before allocating the catalog owner.
+  const bool needsTls = login_.usesTls();
+  if (!needsTls && !releaseSyncTls()) return SyncWorkResult::Memory;
+  if (!select()) return memoryFailed_ ? SyncWorkResult::Memory : SyncWorkResult::Unavailable;
+  reportMemory("sync selected");
+  bool readOnlyProfile = false;
+#if BOOKSYNC_REFRESH_PROFILE
+  // Emulator-only measurement on a disposable card. This flag has no UI or
+  // production behavior and cannot upload native captures to a real account.
+  readOnlyProfile = Storage.exists("/.booksync/profile-delta-readonly");
+#endif
+  if (!readOnlyProfile) {
+    const auto preserved = preserveNative();
+    if (preserved != SyncWorkResult::Complete) return preserved;
+  }
+#if FREEINK_FB_PSRAM
+  const auto prepared = prepareCatalog();
+  if (prepared != SyncWorkResult::Complete) return prepared;
+#endif
   if (needsTls && !reserveSyncTls()) return SyncWorkResult::Memory;
   tlsReserved_ = needsTls;
   reportMemory("sync catalog");
@@ -558,12 +722,24 @@ SyncWorkResult LiveSync::run() {
   if (!workerPermitted(this)) return SyncWorkResult::Unavailable;
   if (request_.connect && !request_.connect()) return SyncWorkResult::Unreachable;
   reportMemory("sync network");
-  CopyBorrow copyBorrow{catalogFrame_->store, *bindings_, catalogFrame_->row, catalogFrame_->record, *journalScratch_};
+#if !FREEINK_FB_PSRAM
+  // Read the acquisition clock and warm network control state before the
+  // large temporary catalog owner. TCP control state must not divide the
+  // framebuffer extent once those owners are returned at teardown.
+  clockValid_ = adapter_.readCatalogClock(preparedClock_);
+  clockPrepared_ = true;
+  const auto prepared = prepareCatalog();
+  if (prepared != SyncWorkResult::Complete) return prepared;
+#endif
+  if (readOnlyProfile) {
+    if (!catalog()) return SyncWorkResult::Unavailable;
+    if (request_.progress)
+      request_.progress->finishRefresh(catalogFrame_->store.index().count(), request_.millis ? request_.millis() : 0);
+    return SyncWorkResult::Complete;
+  }
   // Resume/link a published copy before inspection can issue identity for its
   // new revision. Account-scoped native captures remain untouched on failure.
-  if (adapter_.copies_ &&
-      !adapter_.copies_->runBorrowed(adapter_, http_, login_, request_, scope_.scopeTokens(), true, copyBorrow))
-    return SyncWorkResult::Unavailable;
+  if (!syncCopies(true)) return SyncWorkResult::Unavailable;
   if (!catalog())
     return storage::RefreshControl::flags() & storage::RefreshControl::Quarantine ? SyncWorkResult::Quarantined
                                                                                   : SyncWorkResult::Unavailable;
@@ -577,9 +753,7 @@ SyncWorkResult LiveSync::run() {
     return storage::RefreshControl::flags() & storage::RefreshControl::Quarantine ? SyncWorkResult::Quarantined
                                                                                   : SyncWorkResult::Unavailable;
   ledger_.phase(7);
-  if ((adapter_.copies_ &&
-       !adapter_.copies_->runBorrowed(adapter_, http_, login_, request_, scope_.scopeTokens(), false, copyBorrow)) ||
-      !catalog())
+  if (!syncCopies(false) || !catalog())
     return storage::RefreshControl::flags() & storage::RefreshControl::Quarantine ? SyncWorkResult::Quarantined
                                                                                   : SyncWorkResult::Unavailable;
   if (request_.progress) {

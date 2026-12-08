@@ -25,6 +25,8 @@ FetchContent_MakeAvailable(googletest)
 set(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 add_library(crosspoint_test_common INTERFACE)
+find_package(OpenSSL REQUIRED)
+target_link_libraries(crosspoint_test_common INTERFACE OpenSSL::Crypto)
 target_include_directories(crosspoint_test_common INTERFACE
   ${REPO_ROOT}
   ${REPO_ROOT}/lib

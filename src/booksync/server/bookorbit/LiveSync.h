@@ -21,7 +21,7 @@ class LiveSync final {
  public:
   LiveSync(Account&, LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, SyncPublication&);
   ~LiveSync();
-  SyncWorkResult run();
+  __attribute__((noinline)) SyncWorkResult run();
   static bool reserveBoot();
   static void releaseBoot();
   PhaseOutcome finish(const SyncWriterToken&, const FinishRequest&);
@@ -56,16 +56,26 @@ class LiveSync final {
   // Run-owned non-DMA data: S3 uses PSRAM, C3 uses fallible internal RAM.
   CopyWorkspace<std::array<char, SyncOwner::ScratchBytes>> journalScratch_, statusScratch_;
   CopyWorkspace<std::array<char, storage::LifecycleJournal::MaxCheckpoint>> output_;
+  CopyWorkspace<std::array<char, sizeof(CatalogMetadata) + alignof(CatalogMetadata)>> catalogScratch_;
+  char* catalogBytes() { return catalogScratch_ ? catalogScratch_->data() : journalScratch_->data(); }
+  size_t catalogCapacity() const { return catalogScratch_ ? catalogScratch_->size() : journalScratch_->size(); }
+  __attribute__((noinline)) bool acquireCatalog(bool rebind);
   storage::PageJournal pages_{"/.booksync/pages"};
   std::unique_ptr<storage::LifecycleJournal> journal_;
   std::unique_ptr<NativeDelivery> delivery_;
-  bool select();
+  __attribute__((noinline)) bool select();
   bool nativeWorkspace();
+  bool catalogClock(uint64_t&);
+  uint64_t preparedClock_ = 0;
+  bool clockPrepared_ = false, clockValid_ = false;
   bool deliverNative();
-  bool nativeRecords_ = false;
-  bool catalog();
-  bool sweep();
-  bool backfill();
+  bool nativeRecords_ = false, bindingsDirty_ = false;
+  __attribute__((noinline)) bool catalog();
+  __attribute__((noinline)) SyncWorkResult prepareCatalog();
+  __attribute__((noinline)) SyncWorkResult preserveNative();
+  __attribute__((noinline)) bool syncCopies(bool resumeOnly);
+  __attribute__((noinline)) bool sweep();
+  __attribute__((noinline)) bool backfill();
   __attribute__((noinline)) bool inspect();
   bool drain(bool inspection = false);
   bool pending_ = false, matchAbsent_ = false, network_ = false, tlsReserved_ = false, memoryFailed_ = false;

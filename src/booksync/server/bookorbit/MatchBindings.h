@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "BindingRegistryHint.h"
+#include "CopyWorkspace.h"
 #include "LifecycleMatch.h"
 #include "booksync/reader/Capture.h"
 #include "booksync/services/CatalogSource.h"
@@ -15,10 +16,11 @@ class MatchBindings final {
  public:
   MatchBindings(storage::ScopeView scope, storage::SourceFile::Closed admitted, void* context,
                 bool (*closed)(void*, const char*) = nullptr)
-      : scope_(scope), admitted_(admitted), context_(context), closed_(closed), probe_(admitted, context) {}
+      : scope_(scope), admitted_(admitted), context_(context), closed_(closed) {}
   // Rebuild only at a worker boundary with catalog readers retired. After a
   // receipt mutation, reads conservatively use normal recovery until rebuild.
   bool prepareRegistryHints();
+  bool registryKnownEmpty() const { return registryHintsEnabled_ && registryHints_.knownEmpty(); }
   void enableRegistryHints() {
     registryHintsEnabled_ = true;
     registryHints_.reset();
@@ -39,23 +41,27 @@ class MatchBindings final {
   storage::SourceFile::Closed admitted_;
   void* context_;
   bool (*closed_)(void*, const char*);
-  std::array<std::array<char, 128>, 3> paths_{};
-  std::array<char, 1025> candidate_{};
-  // Reused for every catalog row. The decoded full tuples exceed the small
-  // worker-stack policy; retaining metadata avoids a heap allocation per row.
-  struct Workspace {
-    MatchCheckpoint matched{}, priorProof{};
-    reader::OpenCapture opened{}, priorOpened{};
-    storage::JournalEntry entry{};
-  } workspace_;
+  struct ExactBindingWorkspace {
+    std::array<std::array<char, 128>, 3> paths{};
+    std::array<char, 1025> candidate{};
+    struct Workspace {
+      MatchCheckpoint matched{}, priorProof{};
+      reader::OpenCapture opened{}, priorOpened{};
+      storage::JournalEntry entry{};
+    } workspace;
+    storage::SourcePaths sourcePaths;
+    storage::SourceFile probe;
+    ExactBindingWorkspace(storage::SourceFile::Closed admitted, void* context) : probe(admitted, context) {}
+  };
+  // Created once only when exact receipt work is possible, never per row.
+  CopyWorkspace<ExactBindingWorkspace> details_;
+  bool prepareExactWorkspace();
   bool link(const DownloadSpec&, char*, size_t, bool first);
   bool storeReceipt(const storage::JournalEntry&, char* scratch, size_t capacity, std::string_view document);
   bool route(std::string_view book);
-  storage::SourcePaths sourcePaths_;
-  // <2 KiB retained in the already-owned binding workspace, not allocated per
-  // catalog row. Its optional hash context is created only for a real receipt.
-  storage::SourceFile probe_;
   bool retainSource(const storage::JournalEntry&);
-  storage::PublishPaths paths() const { return {paths_[0].data(), paths_[1].data(), paths_[2].data()}; }
+  storage::PublishPaths paths() const {
+    return {details_->paths[0].data(), details_->paths[1].data(), details_->paths[2].data()};
+  }
 };
 }  // namespace booksync::server

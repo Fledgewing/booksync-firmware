@@ -737,11 +737,11 @@ void workerTask(void*) {
 }
 
 void onWifiEvent(arduino_event_id_t event) {
-#if TAILNET_LAZY_WORKER
-  s_link_up.store(event == ARDUINO_EVENT_WIFI_STA_GOT_IP);
-#endif
   switch (event) {
     case ARDUINO_EVENT_WIFI_STA_GOT_IP:
+#if TAILNET_LAZY_WORKER
+      s_link_up.store(true);
+#endif
       // lwIP's DNS cache outlives a change of network: a name answered by
       // the home network's split DNS (a LAN address) would be reused on
       // another network until its TTL ran out. Start each network clean.
@@ -751,6 +751,9 @@ void onWifiEvent(arduino_event_id_t event) {
     case ARDUINO_EVENT_WIFI_STA_LOST_IP:
     case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
     case ARDUINO_EVENT_WIFI_STA_STOP:
+#if TAILNET_LAZY_WORKER
+      s_link_up.store(false);
+#endif
       post(REQ_WIFI_DOWN);
       break;
     default:

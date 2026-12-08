@@ -183,6 +183,13 @@ bool reserveSyncTls() {
   return true;
 }
 bool reserveSyncTlsEarly() {
+#if !FREEINK_FB_PSRAM
+  // C3 still owns its framebuffer during boot. Reserving another 32 KiB here
+  // violates the internal floor before F11 can park it, even for plaintext.
+  // The admitted worker reserves its arena after display parking and before
+  // opening any network connection, through reserveSyncTls().
+  return installNetworkMemory();
+#else
   if (!reserveSyncTls()) return false;
 #if BOOKSYNC_TLS_ALLOCATOR
   std::lock_guard<std::mutex> lock(arenaMutex);
@@ -190,6 +197,7 @@ bool reserveSyncTlsEarly() {
   earlyTls = true;
 #endif
   return true;
+#endif
 }
 bool releaseSyncTls() {
 #if BOOKSYNC_TLS_ALLOCATOR
@@ -214,6 +222,11 @@ void reportMemory(const char* phase, size_t stackHighWaterBytes) {
   LOG_INF("ADMISSION", "%s: internal free=%u largest=%u psram free=%u stack never-used=%u bytes", phase,
           static_cast<unsigned>(heap.internalFree), static_cast<unsigned>(heap.internalLargest),
           static_cast<unsigned>(heap.psramFree), static_cast<unsigned>(stackHighWaterBytes));
+#if BOOKSYNC_REFRESH_PROFILE
+  LOG_INF("ADMISSION", "Heap proof: internalMin=%u integrity=%u",
+          unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+          unsigned(heap_caps_check_integrity_all(false)));
+#endif
 #endif
 }
 }  // namespace booksync

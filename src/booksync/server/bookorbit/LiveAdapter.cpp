@@ -233,6 +233,12 @@ bool LiveAdapter::resumeCatalog(std::string_view device, CatalogFeed feed, Catal
 void LiveAdapter::refreshCatalogAchievements() {
   if (selected_ && cursor_ && selected_->awardsWanted) refreshAchievementSummary();
 }
+bool LiveAdapter::readCatalogClock(uint64_t& milliseconds) {
+  return selected_ && cursor_ && cursor_->catalog.readClock(milliseconds);
+}
+bool LiveAdapter::startCatalogFeed(CatalogRequest request) {
+  return selected_ && cursor_ && cursor_->catalog.start(request);
+}
 bool LiveAdapter::startCatalog(std::string_view device) {
   refreshCatalogAchievements();
   return selected_ && cursor_ && cursor_->catalog.start({device, "original", CatalogFeed::Inventory});

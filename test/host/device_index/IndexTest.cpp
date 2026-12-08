@@ -6,14 +6,28 @@
 #include <new>
 
 #include "booksync/services/LayoutEditor.h"
+#include "booksync/services/SdIndexSource.h"
 namespace {
 bool denyLayoutOwner = false;
 unsigned layoutOwnerAllocations = 0;
+bool denyScanOwner = false;
+unsigned scanOwnerAllocations = 0;
+bool denyNextOwner = false;
+unsigned ownerAllocations = 0;
 }  // namespace
 void* operator new(size_t bytes, const std::nothrow_t&) noexcept {
+  ++ownerAllocations;
+  if (denyNextOwner) {
+    denyNextOwner = false;
+    return nullptr;
+  }
   if (bytes == sizeof(booksync::LayoutEditor)) {
     ++layoutOwnerAllocations;
     if (denyLayoutOwner) return nullptr;
+  }
+  if (bytes == sizeof(booksync::SdIndexSource)) {
+    ++scanOwnerAllocations;
+    if (denyScanOwner) return nullptr;
   }
   return ::operator new(bytes);
 }
@@ -62,7 +76,9 @@ TEST_F(IndexTest, SequentialCompactJoinsReadOneReferenceAndSparseQueriesKeepExac
       ASSERT_TRUE(compact.appendReference({n, alias, 1, 2, 30}));
     }
     ASSERT_TRUE(compact.commit());
+    compact.retainReads();
     const auto before = card.bytesRead;
+    const auto reads = std::count(card.events.begin(), card.events.end(), "read");
     IndexReference ref;
     for (unsigned n = 0; n < 100; ++n) {
       const auto alias = descending ? 1000 - 3 * n : 1 + 3 * n;
@@ -71,7 +87,9 @@ TEST_F(IndexTest, SequentialCompactJoinsReadOneReferenceAndSparseQueriesKeepExac
       EXPECT_EQ(ref.alias, alias);
       EXPECT_EQ(ordinal, n);
     }
-    EXPECT_EQ(card.bytesRead - before, 100u * 32);
+    EXPECT_EQ(card.bytesRead - before, 100u * 96);
+    EXPECT_EQ(std::count(card.events.begin(), card.events.end(), "read") - reads,
+              100);  // One exact reference per join; the proven cursor avoids seeks.
     EXPECT_FALSE(compact.findReference(2, ref));
     ASSERT_TRUE(compact.findReference(descending ? 850 : 151, ref));
     EXPECT_EQ(ref.alias, descending ? 850u : 151u);
@@ -107,7 +125,7 @@ TEST_F(IndexTest, RetainedForwardReferencesConsumeTheProvenCursorWithoutSeeking)
       ASSERT_TRUE(compact.findReference(alias(n), ref));
       ASSERT_TRUE(compact.reference({compact.provenance(), n}, ref));
     }
-    EXPECT_EQ(card.bytesRead - bytes, (count - 1u) * 32u);
+    EXPECT_EQ(card.bytesRead - bytes, (count - 1u) * 96u);
     const auto seeks = std::count(card.events.begin(), card.events.end(), "seek");
     RecordProperty(descending ? "descendingForwardSeeks" : "ascendingForwardSeeks", seeks);
     EXPECT_EQ(seeks, 0);
@@ -152,7 +170,7 @@ TEST_F(IndexTest, MissingAndDamagedProbesCannotLeaveASequentialCursorProof) {
   uint32_t ordinal = UINT32_MAX;
   ASSERT_TRUE(compact.findReference(195, ref, &ordinal));
   EXPECT_EQ(ordinal, 2u);
-  auto& damaged = card.files["/data-a"][Index::DataHeaderBytes + 3 * 32 + 31];
+  auto& damaged = card.files["/data-a"][Index::DataHeaderBytes + 3 * 96 + 95];
   damaged ^= 1;
   EXPECT_FALSE(compact.findReference(292, ref));
   damaged ^= 1;
@@ -167,6 +185,60 @@ TEST_F(IndexTest, MissingAndDamagedProbesCannotLeaveASequentialCursorProof) {
   ASSERT_TRUE(compact.findReference(389, ref));
   EXPECT_EQ(ref.offset, 400u);
   EXPECT_GT(std::count(card.events.begin(), card.events.end(), "seek"), 0);
+}
+TEST_F(IndexTest, ReverseCensusReusesReferenceBlocksInsteadOfReadingTwicePerBook) {
+  Index compact{Paths, "/data-a", "/data-b", true};
+  compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+  ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+  for (unsigned n = 0; n < 10020; ++n) ASSERT_TRUE(compact.appendReference({n, uint64_t(n) + 1, 1, 2, 30}));
+  ASSERT_TRUE(compact.commit());
+  compact.retainReads();
+  const auto before = card.bytesRead;
+  for (unsigned n = 10020; n > 0; --n) {
+    IndexReference ref;
+    ASSERT_TRUE(compact.findReference(n, ref));
+    EXPECT_EQ(ref.alias, n);
+  }
+  EXPECT_LE(card.bytesRead - before, 10020u * 96u + 5u * 512u);
+}
+TEST_F(IndexTest, FingerprintsSurvivePublicationAndLegacyCompactReferencesRemainReadable) {
+  Index compact{Paths, "/data-a", "/data-b", true};
+  compact.compactReader([](void*, const IndexReference&, IndexRecord&) { return true; }, nullptr);
+  ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
+  IndexReference reference{100, 41, 1, 2, 30};
+  reference.fingerprints.inventory.fill(0x71);
+  reference.fingerprints.metadata.fill(0xc9);
+  ASSERT_TRUE(compact.appendReference(reference));
+  ASSERT_TRUE(compact.commit());
+  Index recovered{Paths, "/data-a", "/data-b", true};
+  ASSERT_TRUE(recovered.recover());
+  ASSERT_TRUE(recovered.hasFingerprints());
+  IndexReference read;
+  ASSERT_TRUE(recovered.reference({recovered.provenance(), 0}, read));
+  EXPECT_EQ(read.fingerprints, reference.fingerprints);
+  // Rebuild a genuine prior-version map: 32-byte records and checked headers.
+  auto seal = [](std::string& bytes, size_t end) {
+    uint32_t hash = 2166136261u;
+    for (size_t n = 0; n < end; ++n) hash = (hash ^ uint8_t(bytes[n])) * 16777619u;
+    for (size_t n = 0; n < 4; ++n) bytes[end + n] = char(hash >> (8 * n));
+  };
+  auto& manifest = card.files.at("/index");
+  auto& data = card.files.at("/data-a");
+  manifest[3] = data[3] = '4';
+  manifest[36] = data[28] = 32;
+  seal(manifest, 44);
+  seal(data, 36);
+  data.resize(40 + 32);
+  auto oldReference = data.substr(40);
+  seal(oldReference, 28);
+  data.replace(40, 32, oldReference);
+  Index legacy{Paths, "/data-a", "/data-b", true};
+  ASSERT_TRUE(legacy.recover());
+  EXPECT_FALSE(legacy.hasFingerprints());
+  ASSERT_TRUE(legacy.reference({legacy.provenance(), 0}, read));
+  EXPECT_EQ(read.alias, 41u);
+  EXPECT_EQ(read.bytes, 30u);
+  EXPECT_EQ(read.fingerprints, CatalogFingerprints{});
 }
 TEST_F(IndexTest, ShuffledNumericJoinsUseValidatedInterpolationAndOverflowSafeFallback) {
   for (const bool descending : {false, true}) {
@@ -187,7 +259,7 @@ TEST_F(IndexTest, ShuffledNumericJoinsUseValidatedInterpolationAndOverflowSafeFa
       EXPECT_EQ(ordinal, position);
       EXPECT_EQ(ref.alias, alias);
     }
-    EXPECT_LE(card.bytesRead - before, 2u * 10020u * 32u + 64u);
+    EXPECT_LE(card.bytesRead - before, 2u * 10020u * 96u + 192u);
     ASSERT_TRUE(compact.begin({2, 1, 7, 12}));
     for (const uint64_t alias : {uint64_t(1), uint64_t(2), UINT64_MAX - 1})
       ASSERT_TRUE(compact.appendReference({0, alias, 3, 4, 50}));
@@ -224,7 +296,7 @@ TEST_F(IndexTest, GappedShuffledNumericJoinsRefineTheValidatedBracket) {
     }
     // Includes the speculative sequential probe and both initial endpoints.
     RecordProperty(descending ? "descendingReferenceBytes" : "ascendingReferenceBytes", card.bytesRead - before);
-    EXPECT_LE(card.bytesRead - before, 6u * count * 32u + 64u);
+    EXPECT_LE(card.bytesRead - before, 6u * count * 96u + 192u);
     IndexReference ref;
     EXPECT_FALSE(compact.findReference(descending ? UINT64_MAX - 18 : 18, ref));
   }
@@ -239,7 +311,10 @@ TEST_F(IndexTest, ReverseRepeatedGappedJoinsDoNotRepeatTheReferenceSearchAfterAP
     ASSERT_TRUE(compact.begin({1, 1, 7, 11}));
     for (unsigned n = 0; n < count; ++n) {
       const auto alias = descending ? UINT64_MAX - value(n) : value(n);
-      ASSERT_TRUE(compact.appendReference({n, alias, 1, 2, 30}));
+      IndexReference reference{n, alias, 1, 2, 30};
+      reference.fingerprints.inventory.fill(uint8_t(n % 251));
+      reference.fingerprints.metadata.fill(uint8_t((n + 17) % 251));
+      ASSERT_TRUE(compact.appendReference(reference));
     }
     ASSERT_TRUE(compact.commit());
     compact.retainReads(true);
@@ -252,15 +327,20 @@ TEST_F(IndexTest, ReverseRepeatedGappedJoinsDoNotRepeatTheReferenceSearchAfterAP
       ASSERT_TRUE(compact.findReference(alias, found, &ordinal));
       EXPECT_EQ(ordinal, position);
       EXPECT_EQ(found.alias, alias);
+      EXPECT_EQ(found.fingerprints.inventory[0], position % 251);
+      EXPECT_EQ(found.fingerprints.metadata[31], (position + 17) % 251);
       // Metadata restore and append can revisit the same alias around a
       // different positional-reuse probe in the current immutable generation.
       ASSERT_TRUE(compact.reference({compact.provenance(), n}, positional));
       ASSERT_TRUE(compact.findReference(alias, found, &ordinal));
       EXPECT_EQ(ordinal, position);
       EXPECT_EQ(found.alias, alias);
+      // Positional prefetch must never overwrite the cached alias/fingerprints.
+      EXPECT_EQ(found.fingerprints.inventory[0], position % 251);
+      EXPECT_EQ(found.fingerprints.metadata[31], (position + 17) % 251);
     }
     RecordProperty(descending ? "descendingRepeatedBytes" : "ascendingRepeatedBytes", card.bytesRead - before);
-    EXPECT_LE(card.bytesRead - before, 2u * count * 32u + 8u * 32u);
+    EXPECT_LE(card.bytesRead - before, 2u * count * 96u + 8u * 96u);
     compact.retainReads(false);
   }
 }
@@ -700,6 +780,60 @@ TEST_F(IndexTest, LayoutEditorIsAdmittedOnlyByAnExplicitEditAndReusedAfterRetry)
   EXPECT_EQ(library.layoutEditResult().status, LayoutEditStatus::Saved);
   EXPECT_EQ(layoutOwnerAllocations, allocations);
 }
+TEST_F(IndexTest, DirectoryWalkerIsColdScanStorageAndAdmissionFailureKeepsSavedIndex) {
+  struct Cleanup {
+    ~Cleanup() {
+      denyScanOwner = false;
+      leaveLocalLibrary();
+    }
+  } cleanup;
+  leaveLocalLibrary();
+  publishAccountView({});
+  card.files["/"] = "";  // The minimal HAL fixture exposes an empty scan root.
+  scanOwnerAllocations = 0;
+  enterLocalLibrary();
+  EXPECT_EQ(scanOwnerAllocations, 1u);
+  for (unsigned tick = 0; tick < 16; ++tick) workLocalLibrary();
+  auto& library = offlineLibrary();
+  const auto saved = library.snapshot().generation;
+  ASSERT_EQ(saved, 1u);
+  EXPECT_EQ(scanOwnerAllocations, 1u);
+  EXPECT_EQ(card.handles, 0);
+  denyScanOwner = true;
+  ASSERT_EQ(library.submit(Intent::Refresh), CommandStatus::Accepted);
+  workLocalLibrary();
+  EXPECT_EQ(scanOwnerAllocations, 2u);  // Completion retired the first owner.
+  EXPECT_EQ(library.snapshot().generation, saved);
+  EXPECT_EQ(card.handles, 0);
+  denyScanOwner = false;
+  ASSERT_EQ(library.submit(Intent::Refresh), CommandStatus::Accepted);
+  for (unsigned tick = 0; tick < 16; ++tick) workLocalLibrary();
+  EXPECT_EQ(scanOwnerAllocations, 3u);
+  EXPECT_EQ(library.snapshot().generation, saved + 1);
+  EXPECT_EQ(card.handles, 0);
+}
+TEST_F(IndexTest, SavedLibraryEntryAndNetworkRestoreNeedNoDirectoryWalker) {
+  struct Cleanup {
+    ~Cleanup() { leaveLocalLibrary(); }
+  } cleanup;
+  leaveLocalLibrary();
+  publishAccountView({});
+  Index runtime{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
+                "/.booksync/device.a",
+                "/.booksync/device.b"};
+  ASSERT_TRUE(runtime.begin({1, 1, 0, 0}));
+  row(0);
+  ASSERT_TRUE(runtime.append(record));
+  ASSERT_TRUE(runtime.commit());
+  scanOwnerAllocations = 0;
+  enterLocalLibrary();
+  EXPECT_EQ(scanOwnerAllocations, 0u);
+  parkLocalLibrary();
+  restoreLocalLibrary();
+  EXPECT_EQ(scanOwnerAllocations, 0u);
+  EXPECT_EQ(offlineLibrary().snapshot().generation, 1u);
+  EXPECT_EQ(card.handles, 0);
+}
 TEST_F(IndexTest, RealLibraryPaintIsIoFreeAndOpenResolvesInWorker) {
   Index runtime{{"/.booksync/device.index", "/.booksync/device.index.tmp", "/.booksync/device.index.bak"},
                 "/.booksync/device.a",
@@ -751,6 +885,43 @@ TEST_F(IndexTest, CrossAccountHistoryRejectedBeforeProviderRead) {
   EXPECT_FALSE(model.beginHistory(source));
   EXPECT_EQ(calls, 0u);
   EXPECT_TRUE(card.events.empty());
+}
+TEST_F(IndexTest, HistoryScratchIsColdReusableAndAllocationFailureKeepsPublishedWindow) {
+  publish(1);
+  const auto before = ownerAllocations;
+  ReadModel model{index};
+  EXPECT_EQ(ownerAllocations, before);
+  ASSERT_TRUE(model.materialize({0, 1, 16384}));
+  const auto saved = model.window();
+  HistorySource source{[](void*, ReadingVisit&) { return HistoryStep::End; }, nullptr, 7, 1};
+  denyNextOwner = true;
+  EXPECT_FALSE(model.beginHistory(source));
+  EXPECT_FALSE(model.historyBusy());
+  EXPECT_EQ(model.window().publication, saved.publication);
+  EXPECT_EQ(model.window().rows[0].key, saved.rows[0].key);
+  ASSERT_TRUE(model.beginHistory(source));
+  ASSERT_TRUE(model.historyTick());
+  const auto allocated = ownerAllocations;
+  ASSERT_TRUE(model.beginHistory(source));
+  ASSERT_TRUE(model.historyTick());
+  EXPECT_EQ(ownerAllocations, allocated);
+}
+TEST_F(IndexTest, ScanRecordIsColdAndFailureCannotStartAnIndexGeneration) {
+  publish(1);
+  ReadModel model{index};
+  const auto before = ownerAllocations;
+  DeviceIndex worker{index, model};
+  EXPECT_EQ(ownerAllocations, before);
+  static_assert(sizeof(DeviceIndex) <= 128);
+  IndexSource source{[](void*, IndexRecord&) { return ScanStep::End; }};
+  denyNextOwner = true;
+  EXPECT_FALSE(worker.start(source, {2, 1, 7, 11}));
+  EXPECT_FALSE(worker.busy());
+  EXPECT_EQ(index.provenance().generation, 1u);
+  ASSERT_TRUE(worker.start(source, {2, 1, 7, 11}));
+  ASSERT_TRUE(worker.tick());
+  EXPECT_FALSE(worker.busy());
+  EXPECT_EQ(index.provenance().generation, 2u);
 }
 }  // namespace
 namespace {

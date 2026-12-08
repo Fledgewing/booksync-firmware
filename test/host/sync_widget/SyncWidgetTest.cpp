@@ -219,12 +219,14 @@ TEST(SyncHost, OneBatchCopiesOnceAndPaintReadsNothing) {
   EXPECT_EQ(lib.reads, 1u);
   EXPECT_EQ(lib.commands, 0u);
 }
-TEST(SyncHost, DispatchUsesSyncIntentAndRejectsOldAccountView) {
+TEST(SyncHost, DispatchSeparatesQuickAndFullIntentAndRejectsOldAccountView) {
   FixtureLibrary lib;
   WidgetHost host(lib);
   host.enter();
   host.pollWidgets();
   EXPECT_EQ(host.dispatchWidget(0), CommandStatus::Accepted);
+  EXPECT_EQ(lib.last, Intent::QuickSync);
+  EXPECT_EQ(host.dispatchWidget(0, 0, true), CommandStatus::Accepted);
   EXPECT_EQ(lib.last, Intent::Sync);
   ++lib.account.ticket.epoch;
   EXPECT_EQ(host.dispatchWidget(0), CommandStatus::Unavailable);
@@ -232,7 +234,7 @@ TEST(SyncHost, DispatchUsesSyncIntentAndRejectsOldAccountView) {
   EXPECT_EQ(host.dispatchWidget(0), CommandStatus::Unavailable);
   lib.account.ticket.owner = 7;
   EXPECT_EQ(host.dispatchWidget(0), CommandStatus::Unavailable);
-  EXPECT_EQ(lib.commands, 1u);
+  EXPECT_EQ(lib.commands, 2u);
 }
 TEST(SyncHost, ExplicitActionTargetAndOversizeRetryLeaveSiblingUsable) {
   FixtureLibrary lib;

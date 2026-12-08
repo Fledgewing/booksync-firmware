@@ -1,6 +1,6 @@
 """Keep 0.11 physical sizing and device-first navigation independent of profile."""
 from pathlib import Path
-import subprocess, tempfile
+import re, subprocess, tempfile
 root=Path(__file__).resolve().parents[3]
 with tempfile.TemporaryDirectory() as d:
  p=Path(d)
@@ -16,7 +16,7 @@ assert 'StrId::STR_SETTINGS_TITLE,' not in menu
 # Compile the exact production destinations and labels in both report states.
 with tempfile.TemporaryDirectory() as d:
  p=Path(d)
- labels=['STR_HOME_WIDGETS','STR_REMINDERS','STR_C4_HUB_TITLE','STR_HOME_SYNC_NOW',
+ labels=['STR_HOME_WIDGETS','STR_REMINDERS','STR_C4_HUB_TITLE','STR_REFRESH_FULL',
          'STR_SAVED_CHANGES','STR_C4_STORAGE','STR_SAVED_RESET','STR_RECOVERY_CRASH_SUMMARY_TITLE','STR_BACK']
  (p/'I18nKeys.h').write_text('enum class StrId { '+','.join(labels)+' };\n')
  pairs=list(zip(('Widgets','RemindersPage','Device','Sync','ChangesPage','StoragePage','Reset'),labels))
@@ -38,5 +38,10 @@ home=s[s.index('void paintDeviceHome()'):s.index('const char* pageLabel')]
 assert 'tr(STR_HOME_PREV)' not in home and 'tr(STR_HOME_NEXT)' not in home
 assert 'std::min(maximum, 50 + rows * physicalTarget() + 12)' in s
 catalog=(root/'src/booksync/system/CatalogScreen.cpp').read_text()
-assert 'const bool nativeBody = face == UI_10_FONT_ID' in catalog and 'nativeBody ? 256' in catalog
+# A role qualifier may precede the native-face check. Inspect the selector,
+# rather than requiring a particular conjunction order at its declaration.
+selector = re.search(r'const bool nativeBody\s*=\s*([^;]+);', catalog)
+assert selector and 'face == UI_10_FONT_ID' in selector.group(1)
+assert '!paintingDialog_' in selector.group(1) and 'size >= 18' in selector.group(1)
+assert 'size < 29' in selector.group(1) and 'nativeBody ? 256' in catalog
 print('Device sizing/navigation: 44px rows, 12px padding, 8px gap, native font IDs, exact normal/report menus (7/8 destinations) and touch hints PASS')

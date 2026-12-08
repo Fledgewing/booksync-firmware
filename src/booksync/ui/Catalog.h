@@ -48,7 +48,7 @@ class CatalogSurface {
   auto backCatalog() -> bool;
   auto stepCatalog(int direction) -> void;
   auto pageCatalog(int direction) -> bool;
-  CommandStatus activateCatalog();
+  CommandStatus activateCatalog(bool fullRefresh = false);
   CommandStatus activateCatalogRow(uint8_t catalogRow);
   CommandStatus activateCatalogShelfBook(uint8_t index);
   CommandStatus activateCatalogGroupBook(uint8_t index);

@@ -53,12 +53,14 @@ struct CatalogRow : CatalogMetadata {
 struct CatalogTotals {
   uint32_t books = 0, authors = 0, series = 0, collections = 0, libraries = 0, lists = 0, reading = 0;
   bool known = false;
+  uint64_t updatedThrough = 0;  // Committed with the projection, never a separate cursor file.
 };
 struct CatalogCheckpoint {
   std::array<char, 1025> cursor{};
   uint32_t rows = 0, page = 1, total = 0;
   uint64_t lastId = 0;
   bool complete = false;
+  uint64_t updatedThrough = 0;
 };
 enum class CatalogStep : uint8_t { Record, End, Error };
 enum class CatalogError : uint8_t { None, Unavailable, PermissionLost, Invalid, Oversized, RestartRequired, Canceled };

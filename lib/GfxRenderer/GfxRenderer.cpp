@@ -322,6 +322,13 @@ bool GfxRenderer::ensureBitmapScratchBuffers(const size_t outputRowSize, const s
   return true;
 }
 
+void GfxRenderer::detachFrameBufferBinding() { frameBuffer = nullptr; }
+
+bool GfxRenderer::restoreFrameBufferBinding() {
+  frameBuffer = display.getFrameBuffer();
+  return frameBuffer != nullptr;
+}
+
 void GfxRenderer::releaseFrameBufferForBuild() {
   // Lend the framebuffer's bytes IN PLACE: the allocation is never freed, so
   // it cannot move and repeated loans cannot fragment the heap (the previous

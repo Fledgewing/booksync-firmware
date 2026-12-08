@@ -145,6 +145,28 @@ TEST_F(LiveAcquisitionTest, ReplacementWalkBorrowsCommittedSyncStateAndRejectsWr
   EXPECT_FALSE(copies.runBorrowed(adapter, http, login, request, {"foreign", "account"}, false, borrow));
   EXPECT_EQ(card.handles, 0);
 }
+TEST_F(LiveAcquisitionTest, EmptyBindingRegistrySkipsPayloadReadsButCompletesProgress) {
+  storage::ProjectionStore projection(7, 1, scope.scopeTokens());
+  ASSERT_TRUE(projection.recover());
+  MatchBindings bindings(scope.scopeTokens(), [](void*) { return true; }, nullptr);
+  bindings.enableRegistryHints();
+  ASSERT_TRUE(bindings.prepareRegistryHints());
+  ASSERT_TRUE(bindings.registryKnownEmpty());
+  storage::IndexRecord record;
+  std::array<char, SyncOwner::ScratchBytes> scratch;
+  CopyBorrow borrow{projection, bindings, row, record, scratch};
+  RefreshProgress progress;
+  progress.catalogSample(1, true, 1, 1, 0);
+  request.progress = &progress;
+  const auto bytes = card.bytesRead;
+  ASSERT_TRUE(copies.runBorrowed(adapter, http, login, request, scope.scopeTokens(), false, borrow));
+  EXPECT_EQ(card.bytesRead, bytes);
+  EXPECT_EQ(progress.read().done, 3u);
+  EXPECT_EQ(progress.read().total, 5u);
+  EXPECT_EQ(http.binaries, 0u);
+  request.permitted = []() { return false; };
+  EXPECT_FALSE(copies.runBorrowed(adapter, http, login, request, scope.scopeTokens(), false, borrow));
+}
 TEST_F(LiveAcquisitionTest, LocalReplacementWalkReportsCompletedRowsWithoutDownloading) {
   RefreshProgress progress;
   progress.catalogSample(1, true, 1, 1, 0);

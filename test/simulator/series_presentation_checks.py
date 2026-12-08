@@ -55,7 +55,9 @@ def check_header(capture, boxes):
         for x in range(max(0, back['x'] - 30), title['x'] - 4):
             if back['x'] - 1 <= x <= back['x'] + back['width'] and back['y'] - 1 <= y <= back['y'] + back['height']:
                 continue
-            if back['x'] - 26 <= x <= back['x'] - 10 and back['y'] - 4 <= y <= back['y'] + back['height'] + 4:
+            # Native header: 24px status band + 7px inset + a 44px
+            # Back target, with the same full 25px chevron as the device.
+            if back['x'] - 28 <= x < back['x'] - 3 and 41 <= y < 66:
                 arrow_ink |= pixels[y * width + x] == 0
                 continue
             assert pixels[y * width + x] == 255, (capture.stem, 'Back link has surrounding ink', x, y)
@@ -67,7 +69,9 @@ def check_emphasis(capture, boxes, profile):
     label = SECONDARY.get(state)
     if label is None:
         return
-    box = [b for b in boxes if b['text'].lstrip('› ') == label][-1]
+    matches = [b for b in boxes if b['text'].lstrip('› ') == label]
+    assert matches, (profile, state, 'complete action label missing', label)
+    box = matches[-1]
     # Sample blank button interior below the measured text, not a glyph or
     # outline. Every approved preview and page action here is secondary.
     x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] + 4
@@ -76,13 +80,19 @@ def check_emphasis(capture, boxes, profile):
     assert pixels[y * width + x] == 255, (profile, state, 'secondary button emphasis')
 
 
-def check_footer(state, boxes, profile):
+def check_footer(state, boxes, profile, capture):
+    if profile == 'x4-pro-simulator':
+        # Touch has a zero-height footer and lends that space to content
+        # (including the numeric keypad). Explicitly reject old footer copy.
+        assert not any('BookSync · Series' in b['text'] or b['text'] == 'Tap to choose' or
+                       b['text'].startswith('‹ 1–3 of 8 ›') for b in boxes), (state, 'touch footer hints returned')
+        return
     bottom = max(b['y'] for b in boxes)
     # Caption glyph ascenders can shift measured ink within the same footer line.
     labels = {b['text'] for b in boxes if b['y'] >= bottom - 2}
     leading = ('‹ 1–3 of 8 ›' if state in PAGED else 'Tap to choose'
                if profile == 'x4-pro-simulator' else 'Back · Select · Previous · Next')
-    assert labels == {leading, 'BookSync · Series'}, (profile, state, 'footer', labels)
+    assert labels == {leading + ' · BookSync · Series'}, (profile, state, 'footer', labels)
 
 
 def check_download_layout(capture, boxes):
@@ -101,20 +111,21 @@ def check_download_layout(capture, boxes):
     if state in PAGED:
         heading = next(b for b in boxes if b['text'] in ('Download the next 3', 'Series downloads'))
         # Specimen card-heading ink begins at 248..251 on all profiles.
-        assert 245 <= ink(heading)[1] <= 255, (state, 'card heading inset', ink(heading))
+        assert 261 <= ink(heading)[1] <= 271, (state, 'card heading inset', ink(heading))
         if state in ('series-saved', 'series-unknown'):
             helper = next(b for b in boxes if b['y'] > heading['y'] and
                           b['text'] in ('Every remaining book is on this device.',
                                         'Device state not saved'))
             bounds = ink(helper)
-            assert 299 <= bounds[1] <= 310, (state, 'helper position', bounds)
+            assert 315 <= bounds[1] <= 326, (state, 'helper position', bounds)
             assert bounds[3] - bounds[1] >= 13, (state, 'body helper size', bounds)
     if state in ('series-count', 'series-count-invalid'):
         # The download icon shares the Count heading's 30px inset, not the
         # generic modal's 18px inset. This crop contains only icon ink.
-        points = [(x, y) for y in range(94, 145) for x in range(width - 49, width - 20)
+        title = next(b for b in boxes if b['layer'] == 1 and b['text'].startswith('Download how many?'))
+        points = [(x, y) for y in range(title['y'] - 2, title['y'] + 34) for x in range(width - 49, width - 20)
                   if pixels[y * width + x] == 0]
-        assert points and 110 <= min(y for x, y in points) <= 118, (state, 'count icon inset', points[:1])
+        assert points and 130 <= min(y for x, y in points) <= 138, (state, 'count icon inset', points[:1])
     if state == 'series-review':
         value = next(b for b in boxes if b['layer'] == 1 and b['text'] == 'Configured Books folder')
         previous = next(b for b in boxes if b['layer'] == 1 and b['text'] == 'No supported file · will fail')

@@ -19,6 +19,7 @@ enum class Kind : uint8_t { Read, Write, Open, Metadata, Seek, Close, Sync, Http
 struct Snapshot {
   uint64_t calls[unsigned(Kind::Count)]{};
   uint64_t readBytes = 0, writeBytes = 0, receivedBytes = 0, storageUs = 0, httpUs = 0;
+  uint64_t connections = 0, handshakes = 0;
 };
 #if BOOKSYNC_REFRESH_PROFILE
 #if defined(ESP_PLATFORM)
@@ -38,6 +39,11 @@ inline uint64_t now() {
 #endif
 inline std::atomic<uint64_t> calls[unsigned(Kind::Count)]{};
 inline std::atomic<uint64_t> readBytes{}, writeBytes{}, receivedBytes{}, storageUs{}, httpUs{};
+inline std::atomic<uint64_t> connectionCount{}, handshakeCount{};
+inline void connections(uint32_t count, uint32_t tls) {
+  connectionCount += count;
+  handshakeCount += tls;
+}
 inline Snapshot snapshot() {
   Snapshot out;
   for (unsigned i = 0; i < unsigned(Kind::Count); ++i) out.calls[i] = calls[i].load();
@@ -46,6 +52,8 @@ inline Snapshot snapshot() {
   out.receivedBytes = receivedBytes.load();
   out.storageUs = storageUs.load();
   out.httpUs = httpUs.load();
+  out.connections = connectionCount.load();
+  out.handshakes = handshakeCount.load();
   return out;
 }
 class Call {
@@ -72,6 +80,7 @@ class Call {
   ~Call() { finish(); }
 };
 #else
+inline void connections(uint32_t, uint32_t) {}
 inline Snapshot snapshot() { return {}; }
 class Call {
  public:

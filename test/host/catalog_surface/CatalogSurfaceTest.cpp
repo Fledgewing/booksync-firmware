@@ -26,7 +26,7 @@ class Fixture : public Library {
     ++retires;
     retiredId = id;
   }
-  unsigned queries = 0, batches = 0, opens = 0, starts = 0, cancels = 0, connects = 0, syncs = 0;
+  unsigned queries = 0, batches = 0, opens = 0, starts = 0, cancels = 0, connects = 0, syncs = 0, fullSyncs = 0;
   mutable unsigned reads = 0;
   Capabilities capabilities() const override { return {}; }
   Snapshot snapshot() const override {
@@ -34,7 +34,8 @@ class Fixture : public Library {
     return owner;
   }
   CommandStatus submit(Intent intent) override {
-    if (intent == Intent::Sync) ++syncs;
+    if (intent == Intent::QuickSync) ++syncs;
+    if (intent == Intent::Sync) ++fullSyncs;
     return CommandStatus::Accepted;
   }
   CatalogSummary catalogSummary() const override {
@@ -1215,6 +1216,9 @@ TEST(CatalogSurface, FailedServerExposesAnExplicitSyncRetryWithoutChangingSavedN
     ui.selectCatalogControl(14);
     EXPECT_EQ(ui.activateCatalog(), CommandStatus::Accepted);
     EXPECT_EQ(f.syncs, 1);
+    EXPECT_EQ(f.fullSyncs, 0);
+    EXPECT_EQ(ui.activateCatalog(true), CommandStatus::Accepted);
+    EXPECT_EQ(f.fullSyncs, 1);
     EXPECT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Dashboard);
   }
 }

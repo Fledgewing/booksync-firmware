@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
     negative_log = negative.stdout + negative.stderr
     (out/'geometry-negative.log').write_text(negative_log)
     if negative.returncode != 36 or 'Overlapping text geometry:' not in negative_log:
-        raise SystemExit(f'geometry regression probe failed to reject the former title spacing: {profile}\n{negative_log[-2500:]}')
+        raise SystemExit(f'geometry regression probe failed to reject the former title spacing: {profile} (exit {negative.returncode})\n{negative_log[-2500:]}')
     result=subprocess.run([str(root/'.pio/build'/profile/'program')],cwd=directory,env=env,capture_output=True,text=True,timeout=180)
     log=result.stdout+result.stderr;(out/'scenario.log').write_text(log)
     if result.returncode or 'BookSync F36c surfaces PASS' not in log:
@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
             assert number['x'] == 188 and reading['x'] == 206, (profile, capture.stem, number, reading)
         check_header(capture, boxes)
         check_emphasis(capture, boxes, profile)
-        check_footer(capture.stem, boxes, profile)
+        check_footer(capture.stem, boxes, profile, capture)
         check_download_layout(capture, boxes)
         for index, a in enumerate(boxes):
             assert a['width'] > 0 and a['height'] > 0, (geometry.name, a)

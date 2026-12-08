@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <memory>
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+#include <Memory.h>
+#endif
+
 #include "HistorySource.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/storage/Index.h"
@@ -133,10 +138,19 @@ class ReadModel {
     uint32_t page = 0, pages = 0, seconds = 0;
     bool known = false, statsKnown = false;
   };
-  std::array<ReadingValue, LibraryRows> reading_{};
-  storage::IndexRecord record_{};  // Reused path scratch; never resident catalog/history.
+  struct HistoryWorkspace {
+    std::array<ReadingValue, LibraryRows> reading{};
+    storage::IndexRecord record{};
+    ReadingVisit visit{};
+  };
+  // One fallible, reused workspace only for a native history walk. Empty
+  // saved Home projections retain no scan/path/history codec buffers.
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  HeapObject<HistoryWorkspace> historyScratch_;
+#else
+  std::unique_ptr<HistoryWorkspace> historyScratch_;
+#endif
   HistorySource history_{};
-  ReadingVisit visit_{};  // Reused cursor item keeps worker task frames small.
   Provenance historyProvenance_{};
   uint64_t historyRevision_ = 0;
   uint16_t lastHistoryWork_ = 0;

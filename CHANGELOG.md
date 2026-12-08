@@ -1,4 +1,8 @@
-## [Unreleased] - 2026-11-27
+## [Unreleased] - 2026-12-06
+
+### Changed
+
+- Normal library refresh uses a fast delta with a timestamp overlap, author/ID census and library-move detection. Tag/genre-only edits and equal-count opaque-list swaps remain Full refresh repairs.
 
 ### Added
 
@@ -55,6 +59,13 @@
 - Empty native history no longer retains a 5.5 KiB decoding buffer; nonempty history admits one buffer for its read-only walk and releases it at the end.
 
 - Emulator gates record numeric heap watermarks at screen transitions and stop live refreshes beyond the 30-minute ceiling.
+- Catalog Full and fast delta refreshes reuse only clean, fully consumed connections within an unchanged ownership/trust session. Errors and ownership changes close TLS before releasing borrowed trust. Numeric phase ledgers include connection and handshake counts.
+- Constrained readers preserve foreground heap headroom while restoring the framebuffer after refresh, including heaps with separate free regions.
+- Home keeps native-history and directory-scan scratch out of its warm allocation and uses a separate bounded path record, reducing contiguous memory required after networking. Small S3 workspaces retain PSRAM allocation instead of consuming internal packet memory.
+- Home and Library short touch or Confirm activations run fast delta refresh. Hold for one second for Full refresh. First sync, older baselines and required repair offer Back / Full refresh with Back selected.
+- Counted book labels use “book” for one item across Home, Library, Series and refresh progress.
+- Reduce Library memory on X3 by releasing scan buffers after use and keeping saved-library restore within a smaller allocation.
+- Emulator gates wait for host CPU headroom before control operations, keeping oversubscribed hosts from exhausting control deadlines while retaining the guest-time and heap limits.
 
 - Library releases its cached presentation beneath Book detail and restores the same navigation on return, reducing the foreground peak on X3.
 

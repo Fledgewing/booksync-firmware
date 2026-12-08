@@ -230,8 +230,25 @@ inline bool tick() {
     SDL_PushEvent(&up);
   }
   if (f == 231 && mappedInputManager.hasTouch() && reminderSceneInputCount() != inputBaseline + 2) std::_Exit(69);
-  if (f == 232) activityManager.goHome();
+  static uint32_t homeStarted = 0;
+  static bool setupBack = false;
+  if (f == 232) { activityManager.goHome(); homeStarted = millis(); }
+  // This fresh fixture can still owe its optional first-run notice. Use the
+  // real Back input, then await durable retirement before testing Home intent guards.
+  if (f == 233) {
+    if (!setupBack && activityManager.isCurrentActivityNamed("Recovery")) {
+      mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+      setupBack = true;
+    }
+    if (millis() - homeStarted < 200 || !activityManager.isCurrentActivityNamed("Home") ||
+        offlineLibrary().recoveryNoticePending()) {
+      if (millis() - homeStarted > 5000) std::_Exit(71);
+      --frame;
+      return true;
+    }
+  }
   if (f == 236) {
+    if (!activityManager.isCurrentActivityNamed("Home")) std::_Exit(71);
     if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) std::_Exit(70);
     RenderLock lock;
     paintReminderScene(renderer, fixture, 0);

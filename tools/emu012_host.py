@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import math
 import os
 import re
 import select
@@ -11,6 +12,36 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+
+
+def wait_host_capacity():
+    """Queue control work under host pressure; guest limits remain unchanged."""
+    cpus = os.cpu_count()
+    if not cpus or not hasattr(os, "getloadavg"):
+        raise RuntimeError("host capacity cannot be measured")
+    ceiling = cpus * 0.75
+    waited = False
+    below = 0
+    samples = 0
+    maximum = 0.0
+    while True:
+        load = os.getloadavg()[0]
+        if not math.isfinite(load) or load < 0:
+            raise RuntimeError("host capacity measurement invalid")
+        samples += 1
+        maximum = max(maximum, load)
+        if load <= ceiling:
+            if not waited or below:
+                if waited:
+                    print("[EMU-CAPACITY] host headroom available", flush=True)
+                return {"waited": waited, "samples": samples, "maximumLoad": maximum, "logicalCPUs": cpus}
+            below = 1
+        else:
+            below = 0
+        if not waited:
+            print("[EMU-CAPACITY] waiting for host CPU headroom", flush=True)
+            waited = True
+        time.sleep(2)
 
 
 # Identity bytes remain in this process only: callers retain PID/bool receipts,
@@ -98,6 +129,27 @@ def external_signed_copies(base, own_state=None):
         except (OSError, ValueError, IndexError, struct.error):
             continue
     return conflicts
+
+
+def acquire_legacy_identity(runner, args):
+    """Queue only lock acquisition; never retry or replay a guest scenario."""
+    lease = contextlib.ExitStack()
+    announced = False
+    try:
+        while True:
+            try:
+                lease.enter_context(runner.identity_lock(args))
+                return lease
+            except runner.LoopFailure as error:
+                if str(error) not in ("emulator state is already in use", "emulator identity is already in use"):
+                    raise
+                if not announced:
+                    print("[EMU-IDENTITY] waiting for legacy runner lease", flush=True)
+                    announced = True
+                time.sleep(1)
+    except BaseException:
+        lease.close()
+        raise
 
 
 def wait_signed_identity(base):

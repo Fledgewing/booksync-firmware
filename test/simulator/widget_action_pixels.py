@@ -15,7 +15,7 @@ def assert_widget_prefix(path,box,reference):
     width=max(x for x,y in expected)+1
     actual=shape(path,box)
     actual={(x,y) for x,y in actual if x<width}
-    assert actual==expected,(path,'prefix must use shared regular 400 serif')
+    assert actual==expected,(path,'prefix must use the expected native excerpt face and regular weight')
 
 
 def assert_widget_subtitle(path, box, reference):

@@ -9,6 +9,8 @@ class LiveCopies final : public LiveCopyCoordinator {
  public:
   LiveCopies();
   bool recover(DeliveryTicket) override;
+  bool bindingsChanged() const override { return bindingsChanged_; }
+  void bindingsAdopted() override { bindingsChanged_ = false; }
   bool recovered(storage::ScopeView, const CatalogRow&, DownloadStatus&, uint8_t&) const override;
   bool reservesFile(const char*) const override;
   bool claim(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) override;
@@ -25,7 +27,7 @@ class LiveCopies final : public LiveCopyCoordinator {
                CopyBorrow*);
   CopyJobs jobs_;
   DeliveryTicket owner_{};
-  bool acquisition_ = false;
+  bool acquisition_ = false, bindingsChanged_ = false;
   bool ready_ = false, replaced_ = false;
 };
 }  // namespace booksync::server

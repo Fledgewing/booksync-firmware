@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <Utf8.h>
+#include "fontIds.h"
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include "activities/RenderLock.h"
 #include "components/BookSyncPresentation.h"
+#include "fontIds.h"
 extern GfxRenderer renderer;
 // Simulator-only independent reference: the shared role, not the consumer's
 // compact-caption adapter. Compare normalized ink to catch a 700 override.
 inline void widgetActionReference(const char* output, const char* name, const char* label,
                                   BookSyncPresentation::Type role = BookSyncPresentation::Type::WidgetAction,
-                                  int scale = 256, bool forceBold = false, bool positionedRun = false) {
+                                  int scale = 256, bool forceBold = false, bool positionedRun = false, int specimenFont = 0) {
   renderer.clearScreen();
-  const int font = BookSyncPresentation::font(role);
+  const int font = specimenFont ? specimenFont : BookSyncPresentation::widgetFont(role);
   const auto style = forceBold ? EpdFontFamily::BOLD : BookSyncPresentation::weight(role);
   if (role == BookSyncPresentation::Type::Clock) {
     renderer.drawTextCss(font, 2, 70 - renderer.getFontAscenderSize(font), label, -87, true, style);

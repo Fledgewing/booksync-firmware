@@ -156,6 +156,8 @@ class LiveCopyCoordinator {
  public:
   virtual ~LiveCopyCoordinator() = default;
   virtual bool recover(DeliveryTicket) = 0;
+  virtual bool bindingsChanged() const { return false; }
+  virtual void bindingsAdopted() {}
   virtual bool recovered(storage::ScopeView, const CatalogRow&, DownloadStatus&, uint8_t&) const { return false; }
   virtual bool reservesFile(const char*) const { return true; }
   virtual bool claim(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) { return false; }
@@ -197,6 +199,7 @@ class LiveAdapter final : public ServerAdapter {
   Capabilities capabilities() const override {
     Capabilities value{true, true, bool(copyFactory_ && runner_)};
     value.bookStatus = statusFactory_ && runner_;
+    value.quickRefresh = true;
     return value;
   }
   Snapshot cachedSnapshot() const override { return {}; }
@@ -204,6 +207,8 @@ class LiveAdapter final : public ServerAdapter {
   bool selectSyncSession(uint32_t owner) override;
   void endSyncSession() override;
   bool startCatalog(std::string_view device) override;
+  bool startCatalogFeed(CatalogRequest request);
+  bool readCatalogClock(uint64_t& milliseconds);
   bool resumeCatalog(std::string_view, CatalogFeed, CatalogCheckpoint&, bool (*)(void*, const CatalogCheckpoint&),
                      void*);
   bool startMetadata(std::string_view device);

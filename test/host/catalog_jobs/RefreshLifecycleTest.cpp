@@ -407,8 +407,14 @@ TEST_F(RefreshLifecycle, WorkerPrefetchKeepsLogicalExtentsAndReducesFieldReads) 
   EXPECT_STREQ(data.alias.data(), "3");
   EXPECT_EQ(card.files, cardBytes);
   // Failed repositioning must reject the row and retire the cached payload.
-  card.fail = int(card.events.size()) + 3;
+  const auto probeStart = card.events.size();
+  ASSERT_TRUE(store.read({provenance, 0}, data));
+  const auto seek = std::find(card.events.begin() + probeStart, card.events.end(), "seek");
+  ASSERT_NE(seek, card.events.end());
+  const auto seekOffset = size_t(seek - card.events.begin()) - probeStart;
+  card.fail = int(card.events.size() + seekOffset);
   EXPECT_FALSE(store.read({provenance, 0}, data));
+  ASSERT_EQ(card.events[size_t(card.fail)], "seek");
   card.fail = -1;
   ASSERT_TRUE(store.read({provenance, 0}, data));
   store.cancel();
@@ -522,7 +528,8 @@ TEST_F(RefreshLifecycle, CompactDeltaReusesPayloadAndWritesOnlyChangedRows) {
   EXPECT_EQ(store.index().count(), 10020u);
   ASSERT_TRUE(store.commit());
   EXPECT_EQ(packs(), initial);
-  EXPECT_LT(card.bytesWritten - before, 400000u);  // New map only, not 10,020 payloads.
+  EXPECT_LT(card.bytesWritten - before,
+            10020u * 96u + 4096u);  // SHA/reference map plus bounded headers and sector seal.
   ASSERT_TRUE(store.begin());
   for (unsigned n = 1; n <= 10020; ++n) {
     row(n, data, index);
@@ -812,3 +819,17 @@ TEST(RefreshProgress, EtaSmoothsBurstsAndSaturatesInsteadOfOverflowing) {
 }
 
 }  // namespace
+
+TEST_F(RefreshLifecycle, FullIntentSurvivesBootAndClearsOnlyAtCompletionOrCancellation) {
+  ASSERT_TRUE(RefreshControl::request(true));
+  ASSERT_TRUE(RefreshControl::prepareRestart());
+  ASSERT_TRUE(RefreshControl::boot(false));
+  EXPECT_TRUE(RefreshControl::flags() & RefreshControl::Full);
+  ASSERT_TRUE(RefreshControl::request());
+  EXPECT_TRUE(RefreshControl::flags() & RefreshControl::Full);
+  ASSERT_TRUE(RefreshControl::finishProgress());
+  EXPECT_FALSE(RefreshControl::flags() & RefreshControl::Full);
+  ASSERT_TRUE(RefreshControl::request(true));
+  ASSERT_TRUE(RefreshControl::cancel());
+  EXPECT_FALSE(RefreshControl::flags() & RefreshControl::Full);
+}

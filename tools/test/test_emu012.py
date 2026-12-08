@@ -18,6 +18,47 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_actual_sync_handshake_ledger_fails_connection_per_response(self):
+        def trace(n):
+            return f"[REFRESH] R012 phase=1 us=1 cpuUs=1 httpUs=1 requests=156 received=1\n[REFRESH] RHT12 phase=1 connections={n} handshakes={n}\n"
+        self.assertFalse(m.qualify_transport_ledger(trace(156))["ok"])
+        self.assertTrue(m.qualify_transport_ledger(trace(1))["ok"])
+        self.assertTrue(m.qualify_transport_ledger(trace(3))["ok"])
+        self.assertFalse(m.qualify_transport_ledger(trace(4))["ok"])
+        self.assertFalse(m.qualify_transport_ledger("")["ok"])
+
+    def test_whole_sync_handshake_budget_includes_non_catalog_phases(self):
+        catalog = "[REFRESH] R012 phase=1 us=1 cpuUs=1 httpUs=1 requests=156 received=1\n[REFRESH] RHT12 phase=1 connections=1 handshakes=1\n"
+        allowed = m.qualify_transport_ledger(catalog + "[REFRESH] RHT12 phase=4 connections=3 handshakes=3\n")
+        self.assertTrue(allowed["ok"])
+        self.assertEqual(allowed["handshakes"], 4)
+        rejected = m.qualify_transport_ledger(catalog + "[REFRESH] RHT12 phase=4 connections=4 handshakes=4\n")
+        self.assertFalse(rejected["ok"])
+        self.assertEqual(rejected["reason"], "sync-handshake-budget")
+
+    def test_control_capacity_admission_precedes_execution_and_never_delays_cleanup(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        events = []
+        session = SimpleNamespace(identity_stopping=False, host_admissions=[])
+        admission = {"waited": True, "samples": 3, "maximumLoad": 63.48, "logicalCPUs": 18}
+        def capacity():
+            events.append("capacity")
+            return admission
+        def command(*args):
+            events.append("execute")
+            return "done"
+        with patch.object(m, "check_identity", side_effect=lambda _: events.append("identity")), patch.object(
+            m.host_diag, "wait_host_capacity", side_effect=capacity
+        ) as gate, patch.object(m, "original_command", side_effect=command):
+            self.assertEqual(m.audited_command(session, "do", "wait:5"), "done")
+            self.assertEqual(events, ["identity", "capacity", "identity", "execute", "identity"])
+            self.assertEqual(session.host_admissions, [admission])
+            session.identity_stopping = True
+            gate.reset_mock()
+            self.assertEqual(m.audited_command(session, "stop"), "done")
+            gate.assert_not_called()
+
     def test_normal_match_marker_is_numeric_idempotent_and_cannot_hide_an_error(self):
         raw = "[42] [BSM] Match deferred reason=1; captured evidence retained"
         safe = m.sanitize(raw, parser)
@@ -151,7 +192,7 @@ class AdapterTests(unittest.TestCase):
             with (patch.object(m, "Session", Session), patch.object(m, "SUPERVISOR", None),
                   patch.object(m.r, "compose"), patch.object(m.r, "telemetry", return_value={"reasons": []}),
                   patch.object(m, "RUNNER", SimpleNamespace(read_bytes=changed_source))):
-                result = m.drive(SimpleNamespace(reports=root), binary, "probe", [])
+                result = m.drive(SimpleNamespace(reports=root, min_internal=32768, min_block=16384), binary, "probe", [])
             self.assertEqual(result["runnerSHA256"], hashlib.sha256(m.RUNNER_SOURCE).hexdigest())
 
     def test_numeric_heap_timeline_discards_payload_addresses_and_bad_names(self):
@@ -169,6 +210,40 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(receipt, [{"name": "screen-library", "guestMs": 10,
                                        "internalMin": 40000, "internalLargest": 20000}])
             self.assertNotIn("PRIVATE", json.dumps(receipt))
+
+    def test_incomplete_heap_is_not_a_floor_measurement(self):
+        import json
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "heaps").mkdir()
+            (root / "run.jsonl").write_text(json.dumps({"step": "heap", "ok": True,
+                "name": "terminal", "guest_ms": 42}) + "\n")
+            (root / "heaps/terminal.json").write_text(json.dumps({"missing": 1, "heaps": [
+                {"caps": ["INTERNAL"], "infoMinFree": 4, "largest": 2}]}))
+            self.assertEqual(m.numeric_heap_timeline(root), [{"name": "terminal", "guestMs": 42,
+                             "complete": False, "missingRegions": 1}])
+
+    def test_sdk_heap_proof_is_numeric_and_rejects_private_suffix(self):
+        line = "[12] [INF] [ADMISSION] Heap proof: internalMin=33180 integrity=1"
+        safe = m.sanitize(line, parser)
+        self.assertIn("internalMin=33180 integrity=1", safe)
+        self.assertEqual(m.sanitize(safe, parser), safe)
+        self.assertNotIn("PRIVATE", m.sanitize(line + " PRIVATE", parser) or "")
+
+    def test_tunnel_state_is_numeric_and_rejects_private_suffix(self):
+        line = "[12] tailnet: Session state=3 internal=70000 largest=31000"
+        safe = m.sanitize(line, parser)
+        self.assertIn("[TAILNET-STATE] 3 70000 31000", safe)
+        self.assertEqual(m.sanitize(safe, parser), safe)
+        self.assertNotIn("TAILNET-STATE", m.sanitize(line + " PRIVATE", parser) or "")
+
+    def test_sdk_publication_fragmentation_cannot_hide_behind_heap_walk(self):
+        log = ("[ADMISSION] Heap proof: internalMin=33180 integrity=1\n"
+               "[ADMISSION] sync published: internal free=35000 largest=13300 psram free=0 stack never-used=2048 bytes")
+        evidence, reasons = m.sdk_heap_evidence(log, 32768, 16384)
+        self.assertEqual(evidence['internalLargest'], 13300)
+        self.assertEqual(reasons, ['largest-block-floor'])
+        self.assertEqual(m.sdk_heap_evidence(log.replace('13300', '17396'), 32768, 16384)[1], [])
 
     def test_hard_guest_time_budget_stops_a_live_refresh_despite_progress(self):
         result = self.monitor_samples([(1801000, 5, 9000, 80, 1, "")])
@@ -235,6 +310,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_refresh_ledger_is_numeric_only_and_idempotent(self):
         groups = {
+            "RHT12": ["phase", "connections", "handshakes"],
             "R012": ["phase", "us", "cpuUs", "httpUs", "requests", "received"],
             "RIO12": ["phase", "halUs", "reads", "readBytes", "writes", "writeBytes"],
             "RFS12": ["phase", "opens", "metadata", "seeks", "closes", "syncs"],
@@ -477,6 +553,7 @@ class AdapterTests(unittest.TestCase):
                 patch.object(m, "clone", side_effect=clone) as copies,
                 patch.object(m, "arguments", return_value=args),
                 patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m.host_diag, "acquire_legacy_identity", return_value=__import__("contextlib").ExitStack()),
                 patch.object(m, "drive", side_effect=drive) as drives,
             ):
                 self.assertEqual(m.run_all(ns, output, root / "states"), 1)
@@ -532,6 +609,7 @@ class AdapterTests(unittest.TestCase):
                 patch.object(m, "clone"),
                 patch.object(m, "arguments", return_value=SimpleNamespace()),
                 patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m.host_diag, "acquire_legacy_identity", return_value=__import__("contextlib").ExitStack()),
                 patch.object(m, "drive", return_value=failed) as drive,
             ):
                 self.assertEqual(m.run_all(ns, output, root / "states"), 1)
@@ -579,6 +657,14 @@ class AdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "firmware binary absent"):
                 m.run_all(args, path / "captures", path / "state")
             self.assertEqual(list(path.iterdir()), [])
+
+    def test_delta_numbers_survive_real_log_prefix_and_second_sanitization(self):
+        safe = "[123] [BSC] Delta committed: elapsedMs=102000 changed=0 removed=0 rows=10020"
+        raw = safe.replace("[BSC]", "[INF] [BSC]")
+        self.assertEqual(m.sanitize(raw, parser), safe)
+        self.assertEqual(m.sanitize(safe, parser), safe)
+        self.assertNotIn("private-name", m.sanitize(raw + " private-name", parser))
+        self.assertNotIn("PRIVATE", m.sanitize(raw.replace("changed=0", "changed=PRIVATE"), parser))
 
     def test_transport_counters_keep_numbers_only(self):
         line = "[TAILNET-RATE] " + " ".join(str(n) for n in range(11))

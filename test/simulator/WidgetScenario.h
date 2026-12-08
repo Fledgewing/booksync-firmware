@@ -90,6 +90,7 @@ inline bool tick() {
   const char* output = std::getenv("BOOKSYNC_WIDGET_CAPTURES");
   if (!output) return false;
   mappedInputManager.simulatorClearInputFrame();
+  const bool nativeLayout = std::getenv("BOOKSYNC_WIDGET_NATIVE") != nullptr;
   static Fixture fixture;
   static unsigned frame = 0, scene = 0;
   if (frame++ == 0) {
@@ -112,14 +113,15 @@ inline bool tick() {
     }
 #endif
     fixture.batches = fixture.reads = 0;
-    showHomeScene(renderer, mappedInputManager, fixture);
+    showHomeScene(renderer, mappedInputManager, fixture, false,
+                  nativeLayout ? HomeSceneLayout::Device : HomeSceneLayout::WidgetGrid);
   }
-  // The approved graphical Home has Continue + four summary tiles before
-  // its Book list. Focus its All action, then its first and second books.
-  // The retained X3 text layout still reaches its second book in two moves.
+  // Grid specimens include the Book list's All action. The native device
+  // list starts on its first book, so its second book takes one fewer move.
+  // X3 starts on a shelf too: grid includes All, native starts on book one.
   if (scene == 0) {
-    if (fixture.page.textOnly ? (frame == 15 || frame == 18)
-                              : (frame >= 15 && frame <= 33 && (frame - 15) % 3 == 0))
+    if (fixture.page.textOnly ? (frame == 15 || (!nativeLayout && frame == 18))
+                              : (frame >= 15 && frame <= (nativeLayout ? 30u : 33u) && (frame - 15) % 3 == 0))
       mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
     if (frame == (fixture.page.textOnly ? 23u : 36u))
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
