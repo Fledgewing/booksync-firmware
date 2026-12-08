@@ -911,8 +911,9 @@ TEST(StoredBrowseIndex, InterruptedPreparationRebuildsWithoutChangingSourceCatal
       if (name.find("/.booksync/catalog-") == 0) EXPECT_EQ(card.files.at(name), bytes) << cut;
     QueryEntry entry{};
     uint32_t total = 0;
-    std::array<uint8_t, 512> scratch{};
-    ASSERT_EQ(repaired.read(QueryGroup::Author, 0, entry, total, scratch.data(), scratch.size()), Availability::Ready);
+    alignas(4) std::array<uint8_t, 513> scratch{};
+    ASSERT_EQ(repaired.read(QueryGroup::Author, 0, entry, total, scratch.data() + 1, scratch.size() - 1),
+              Availability::Ready);
     EXPECT_EQ(total, 3u);
     EXPECT_EQ(entry.books, 3u);
     EXPECT_EQ(card.handles, 0);

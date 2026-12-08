@@ -271,7 +271,10 @@ Availability BrowseIndex::read(QueryGroup group, uint32_t ordinal, QueryEntry& o
   bool ok = validHeader(f, store_, group, total, bytes);
   if (ok && ordinal < total) {
     // Decode directly into compact scratch borrowed from the query owner.
-    auto* entry = ::new (static_cast<void*>(bytes + Width)) Entry;
+    // Callers lend byte windows, whose address need not align Entry on C3.
+    const auto address =
+        (reinterpret_cast<uintptr_t>(bytes + Width) + alignof(Entry) - 1) & ~uintptr_t(alignof(Entry) - 1);
+    auto* entry = ::new (reinterpret_cast<void*>(address)) Entry;
     ok = f.seekSet(Header + uint64_t(ordinal) * Width) && decode(f, *entry, bytes, store_.index().count());
     if (ok) {
       out.clear();
