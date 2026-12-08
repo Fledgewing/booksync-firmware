@@ -828,10 +828,10 @@ bool ProjectionStore::fingerprints(const CatalogRow& row, CatalogFingerprints& o
   FingerprintHash hash;
   return hash.begin() && hash.add("catalog-inventory-v1", 20) &&
          rowCodec(catalog_, const_cast<CatalogRow&>(row), true, true, true, true, false, nullptr, nullptr, nullptr,
-                  true, false, &hash) &&
+                  nullptr, true, false, &hash) &&
          hash.finish(out.inventory.data()) && hash.begin() && hash.add("catalog-metadata-v1", 19) &&
          rowCodec(catalog_, const_cast<CatalogRow&>(row), true, true, true, true, false, nullptr, nullptr, nullptr,
-                  false, true, &hash) &&
+                  nullptr, false, true, &hash) &&
          hash.finish(out.metadata.data());
 }
 bool ProjectionStore::sameIndexPayload(const IndexReference& ref, const IndexRecord& record) {

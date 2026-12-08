@@ -4,7 +4,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 import os
-root=Path(__file__).resolve().parents[3]
+import sys
+root=Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).resolve().parents[3]
 def read(name):return (root/name).read_text()
 commands=read('src/booksync/interface/Commands.h')
 widgets=read('src/booksync/ui/WidgetHost.cpp')
@@ -86,4 +87,53 @@ with tempfile.TemporaryDirectory() as directory:
  d=Path(directory);(d/'test.cpp').write_text(code)
  subprocess.run([os.environ.get('CXX','c++'),'-std=c++17','-I'+str(root/'src'),str(d/'test.cpp'),'-o',str(d/'test')],check=True)
  subprocess.run([str(d/'test')],check=True)
+
+# Compile the shipping dispatch decision too: a short input must reach delta,
+# while first sync/repair can only offer Full, never silently launch it.
+quick_method=quick[quick.index('bool submitQuick('):]
+dispatch=r"""
+#include <cassert>
+#include <cstdint>
+#include "booksync/interface/Commands.h"
+using namespace booksync;
+struct DeliveryTicket{uint32_t owner;uint64_t epoch;};
+enum class Availability{Ready,Missing};
+enum class FullRefreshReason{FirstSync,Repair,QuickUnavailable};
+namespace storage {struct RefreshControl{
+ enum{Quarantine=1,Active=2};inline static unsigned state=0;static unsigned flags(){return state;}
+};}
+struct Context{bool reading=false;};Context state;Context context(){return state;}
+struct Snapshot{DeliveryTicket ticket{7,19};Availability catalog=Availability::Ready;bool quickRefreshReady=true;};
+struct Account{Snapshot value;Snapshot snapshot(){return value;}} accountValue,*account=&accountValue;
+struct Adapter{struct Capabilities{bool quickRefresh=true;} value;Capabilities capabilities(){return value;}} adapterValue,*adapter=&adapterValue;
+struct Library{Snapshot value;Snapshot snapshot(){return value;}} library;
+Library& offlineLibrary(){return library;}
+int renderer=0,mappedInputManager=0,delta=0,offers=0;FullRefreshReason offered;
+bool submitRefresh(DeliveryTicket,bool full){assert(!full);++delta;return true;}
+bool offerFullRefresh(int,int,DeliveryTicket,FullRefreshReason reason){++offers;offered=reason;return true;}
+"""+quick_method+r"""
+int main(){
+ for(unsigned entry=0;entry<4;++entry)for(unsigned ms:{100u,600u,999u,1000u,1200u}){
+  (void)entry;delta=offers=0;library.value.catalog=Availability::Ready;library.value.quickRefreshReady=true;storage::RefreshControl::state=0;
+  const auto intent=refreshIntent(ms>=1000);
+  if(ms<1000){assert(intent==Intent::QuickSync);assert(submitQuick(nullptr,{7,19}));assert(delta==1&&offers==0);}
+  else assert(intent==Intent::Sync);
+  for(auto flags:{0u,unsigned(storage::RefreshControl::Quarantine),unsigned(storage::RefreshControl::Active)}){
+   delta=offers=0;storage::RefreshControl::state=flags;library.value.catalog=Availability::Missing;library.value.quickRefreshReady=false;
+   assert(submitQuick(nullptr,{7,19}));assert(delta==0&&offers==1);
+   assert(offered==(flags?FullRefreshReason::Repair:FullRefreshReason::FirstSync));
+  }
+ }
+ // A readable old catalog without a watermark/fingerprints still needs approval.
+ delta=offers=0;storage::RefreshControl::state=0;library.value.catalog=Availability::Ready;
+ library.value.quickRefreshReady=false;assert(submitQuick(nullptr,{7,19}));
+ assert(delta==0&&offers==1&&offered==FullRefreshReason::FirstSync);
+ delta=offers=0;assert(!submitQuick(nullptr,{8,19}));assert(!delta&&!offers);
+ state.reading=true;assert(!submitQuick(nullptr,{7,19}));assert(!delta&&!offers);
+}
+"""
+with tempfile.TemporaryDirectory() as directory:
+ d=Path(directory);(d/'dispatch.cpp').write_text(dispatch)
+ subprocess.run([os.environ.get('CXX','c++'),'-std=c++17','-include','initializer_list','-I'+str(root/'src'),str(d/'dispatch.cpp'),'-o',str(d/'dispatch')],check=True)
+ subprocess.run([str(d/'dispatch')],check=True)
 print('PASS Home/Library touch/Confirm duration intent; explicit first-sync/repair/unsupported offer, Back and same-account one-use approval')

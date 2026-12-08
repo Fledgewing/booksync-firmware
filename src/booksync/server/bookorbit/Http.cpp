@@ -114,7 +114,7 @@ class DeviceHttp final : public HttpPort {
                                    trust_.selectedRoots(), upload,
                                    {0, nullptr, nullptr, health,
                                     static_cast<uint16_t>(path == "/koreader/plugin/catalog/dashboard" ? 45000 : 15000),
-                                    45000, catalogGet, catalogGet});
+                                    45000, catalogGet});
     started_ = http_.requestStarted();
     // A handshake can succeed before the response fails under fragmentation.
     // Sample before teardown releases TLS buffers and hides that evidence.

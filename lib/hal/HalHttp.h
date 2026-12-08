@@ -23,7 +23,6 @@ struct HalHttpOptions {
   uint16_t timeoutMs = 15000;
   uint16_t bodyIdleMs = 0;       // Zero inherits connection/header timeout.
   bool captureEncoding = false;  // Retain only a fixed encoding enum.
-  bool keepConnection = false;   // Clean framed catalog GETs within one worker only.
 };
 struct HalHttpUpload {
   size_t size = 0;
@@ -46,7 +45,6 @@ class HalHttp final {
   int exchangeMemory(const std::string& url, const char* method, const HalHttpHeader* headers, size_t count,
                      char* output, size_t capacity, size_t& bytes, const char* roots, HalHttpUpload upload,
                      bool (*allowed)(void*), void* context) {
-    keepConnection_ = false;
     close();
     bytes = 0;
     const auto permitted = [&] { return allowed && allowed(context); };
@@ -101,11 +99,8 @@ class HalHttp final {
   void close() {
     body_.close();
     if (http_) {
-      if (!keepConnection_ || (permitted_ && !permitted_())) {
-        keepConnection_ = false;
-        http_->end();
-      }
-      http_->begin("");  // Clear private request headers even on a clean kept socket.
+      http_->end();
+      http_->begin("");
     }
     complete_ = false;
     status_ = 0;
@@ -116,7 +111,6 @@ class HalHttp final {
     htmlResponse_ = hostnameMismatch_ = false;
   }
   void reset() {
-    keepConnection_ = false;
     close();
     http_.reset();
   }
@@ -128,7 +122,7 @@ class HalHttp final {
   int status_ = 0, responseStatus_ = 0;
   HalHttpEncoding encoding_ = HalHttpEncoding::Identity;
   bool htmlResponse_ = false, hostnameMismatch_ = false;
-  bool complete_ = false, requestStarted_ = false, resourceFailure_ = false, keepConnection_ = false;
+  bool complete_ = false, requestStarted_ = false, resourceFailure_ = false;
   size_t read_ = 0, size_ = 0;
 };
 

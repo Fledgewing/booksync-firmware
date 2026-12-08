@@ -706,7 +706,7 @@ class ShellActivity final : public Activity {
               const int used =
                   std::snprintf(value, sizeof(value), "%llu ", static_cast<unsigned long long>(stats->value.value));
               if (used > 0 && unsigned(used) < sizeof(value))
-                std::snprintf(value + used, sizeof(value) - used, tr(STR_HOME_STATS_GOAL_TARGET_FORMAT),
+                std::snprintf(value + used, sizeof(value) - used, (stats->best.value == 1 ? tr(STR_HOME_STATS_GOAL_TARGET_ONE_FORMAT) : tr(STR_HOME_STATS_GOAL_TARGET_FORMAT)),
                               static_cast<unsigned long long>(stats->best.value));
             } else
               std::snprintf(value, sizeof(value), "%llu", static_cast<unsigned long long>(stats->value.value));
@@ -724,7 +724,7 @@ class ShellActivity final : public Activity {
           else if (kind == WidgetKind::Library && widgets->libraryValues().booksKnown) {
             const auto& summary = widgets->libraryValues();
             if (summary.onCardKnown)
-              std::snprintf(value, sizeof(value), tr(STR_HOME_BOOK_COUNT_FORMAT),
+              std::snprintf(value, sizeof(value), (summary.onCard == 1 ? tr(STR_HOME_BOOK_COUNT_ONE_FORMAT) : (view.total == 1 ? tr(STR_HOME_BOOK_COUNT_ONE_FORMAT) : tr(STR_HOME_BOOK_COUNT_FORMAT))),
                             static_cast<unsigned long>(summary.onCard));
             else
               std::snprintf(value, sizeof(value), "%lu", static_cast<unsigned long>(summary.books));
@@ -1201,7 +1201,7 @@ class ShellActivity final : public Activity {
                     value->progress, value->threshold);
       const auto* unit = value->unit == AchievementUnit::Days    ? tr(STR_HOME_AWARDS_DAYS)
                          : value->unit == AchievementUnit::Pages ? tr(STR_HOME_AWARDS_PAGES)
-                         : value->unit == AchievementUnit::Books ? tr(STR_HOME_AWARDS_BOOKS)
+                         : value->unit == AchievementUnit::Books ? (value->threshold == 1 ? tr(STR_HOME_AWARDS_BOOK) : tr(STR_HOME_AWARDS_BOOKS))
                                                                  : "";
       const size_t used = std::strlen(awardCaptionBuffer);
       if (*unit) std::snprintf(awardCaptionBuffer + used, sizeof(awardCaptionBuffer) - used, " %s", unit);
@@ -3112,7 +3112,7 @@ class ShellActivity final : public Activity {
     // Keep the specimen's two-digit value column despite face advance differences.
     const int width =
         std::max(38 * unit / 108, paintStatsNumber(31, r.x + 10, r.y + 29 * unit / 108, number, r.width * 2 / 3, unit));
-    std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_GOAL_TARGET_FORMAT), (unsigned long long)card.best.value);
+    std::snprintf(text, sizeof(text), (card.best.value == 1 ? tr(STR_HOME_STATS_GOAL_TARGET_ONE_FORMAT) : tr(STR_HOME_STATS_GOAL_TARGET_FORMAT)), (unsigned long long)card.best.value);
     paintStatText(UI_10_FONT_ID, r.x + 16 + width, r.y + 41 * unit / 108, text, r.width - width - 26, 192 * unit / 108);
     widgets::StatsMark bar;
     if (widgets::Goal::progressBar(card, *goal, widgetBox(index), bar)) {
@@ -4224,7 +4224,7 @@ class ShellActivity final : public Activity {
         boundedNativeText(font, r.x + 12, y + line + 8, tr(STR_RETRY), !hero);
     } else if (p.kind == WidgetKind::Browse) {
       char text[80];
-      std::snprintf(text, sizeof(text), tr(STR_HOME_BOOK_COUNT_FORMAT), static_cast<unsigned long>(view.total));
+      std::snprintf(text, sizeof(text), (view.total == 1 ? tr(STR_HOME_BOOK_COUNT_ONE_FORMAT) : tr(STR_HOME_BOOK_COUNT_FORMAT)), static_cast<unsigned long>(view.total));
       boundedNativeText(font, r.x + 12, y, text);
       // Root links use named Library intents; their surfaces land in F36.
       y += line + 8;

@@ -532,6 +532,8 @@ class OfflineLibrary final : public Library {
     value.upgradeRecoveryRequired = upgradeRecovery;
     if (local) {
       value.catalog = local->model.availability();
+      value.quickRefreshReady = selectedRemote() && local->remote->index().compact() &&
+                                local->remote->hasFingerprints() && local->remote->totals().updatedThrough;
       value.generation = local->index.provenance().generation;
       value.accountEpoch = local->index.provenance().accountEpoch;
     }

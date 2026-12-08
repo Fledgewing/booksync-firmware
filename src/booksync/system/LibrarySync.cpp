@@ -317,7 +317,7 @@ bool submitQuick(void*, DeliveryTicket owner) {
   const auto flags = storage::RefreshControl::flags();
   const auto reason =
       flags & (storage::RefreshControl::Quarantine | storage::RefreshControl::Active) ? FullRefreshReason::Repair
-      : offlineLibrary().snapshot().catalog != Availability::Ready ? FullRefreshReason::FirstSync
+      : !offlineLibrary().snapshot().quickRefreshReady ? FullRefreshReason::FirstSync
                                                                    : FullRefreshReason::QuickUnavailable;
   if (adapter->capabilities().quickRefresh && reason == FullRefreshReason::QuickUnavailable)
     return submitRefresh(owner, false);

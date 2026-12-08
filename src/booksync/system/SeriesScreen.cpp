@@ -102,9 +102,7 @@ class SeriesActivity final : public Activity {
   int seriesTextLine() const { return textLine_; }
   int seriesTop() const { return chrome().header().y + chrome().header().height + seriesScale(6); }
   BookSyncPresentation::Frame chrome() const {
-    auto f = BookSyncPresentation::surfaceFrame(renderer, CROSSINK_APP_CAP_TOUCH, CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS);
-    f.paginationFooter = true;
-    return f;
+    return BookSyncPresentation::surfaceFrame(renderer, CROSSINK_APP_CAP_TOUCH, CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS);
   }
   int bottom() const { return chrome().footer().y; }
   void text(Rect r, const char* value, bool bold = false, int font = 0) const {
@@ -465,7 +463,7 @@ class SeriesActivity final : public Activity {
     const auto s = seriesCanvas();
     const auto& plan = series_.plan();
     const uint32_t values[] = {plan.total, plan.read, plan.reading};
-    const char* labels[] = {tr(STR_SERIES_BOOKS), tr(STR_SERIES_READ), tr(STR_SERIES_READING)};
+    const char* labels[] = {(plan.total == 1 ? tr(STR_SERIES_BOOK) : tr(STR_SERIES_BOOKS)), tr(STR_SERIES_READ), tr(STR_SERIES_READING)};
     for (uint8_t i = 0; i < 3; ++i) {
       // The compact Pro/Classic stats place the reading column at logical x188.
       // Retain the existing X3 reflow and inactive sheet backdrops.
@@ -815,7 +813,7 @@ class SeriesActivity final : public Activity {
         title = buffer;
         break;
       case SeriesScene::Review:
-        std::snprintf(buffer, sizeof(buffer), tr(STR_SERIES_REVIEW_FORMAT), unsigned(f.plan.count));
+        std::snprintf(buffer, sizeof(buffer), (f.plan.count == 1 ? tr(STR_SERIES_REVIEW_ONE_FORMAT) : tr(STR_SERIES_REVIEW_FORMAT)), unsigned(f.plan.count));
         title = buffer;
         break;
       case SeriesScene::Count:
