@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include "../../../lib/hal/HalHttp.h"
+#include "../../../lib/hal/HalTransferMetrics.h"
 #include "../transport_trust/Fixture.h"
 #include "booksync/server/bookorbit/LiveAdapter.h"
 #include "booksync/server/bookorbit/PhasePayload.h"
@@ -12,6 +13,8 @@
 // Use the pinned SDK's scripted socket to fault the production HTTP parser;
 // production body spooling, framing and admission checks remain linked.
 unsigned insecureCalls = 0;
+unsigned handshakeCalls = 0;
+bool checkTrustLifetime = false, trustLifetimeValid = true;
 unsigned memoryReads = 0;
 bool lowAfterTrust = false;
 bool failBulkRead = false;
@@ -28,6 +31,7 @@ void SecureClient::setCACert(const char* roots) {
 void SecureClient::setInsecure() { ++insecureCalls; }
 int SecureClient::connect(IPAddress ip, uint16_t port) { return _transport.connect(ip, port); }
 int SecureClient::connect(const char* host, uint16_t port) {
+  ++handshakeCalls;
   _resourceFailure = false;
   _hostnameMismatch = fakeHostnameMismatch;
   return _hostnameMismatch ? 0 : _transport.connect(host, port);
@@ -50,7 +54,10 @@ int SecureClient::read(uint8_t* p, size_t n) {
 }
 int SecureClient::peek() { return _transport.peek(); }
 void SecureClient::flush() {}
-void SecureClient::stop() { _transport.stop(); }
+void SecureClient::stop() {
+  if (checkTrustLifetime && observedRoots) trustLifetimeValid &= std::string_view(observedRoots) == observedRootBytes;
+  _transport.stop();
+}
 uint8_t SecureClient::connected() { return _transport.connected(); }
 bool SecureClient::tls13Available() { return false; }
 bool hostResolves(const char*) { return true; }
@@ -75,7 +82,9 @@ class HttpTest : public testing::Test {
   HttpPort& http = deviceHttpPort();
   HttpLogin login;
   void SetUp() override {
-    http.close();
+    http.release();
+    handshakeCalls = 0;
+    FakeNet::reuseReplies() = false;
     insecureCalls = 0;
     memoryReads = 0;
     lowAfterTrust = false;
@@ -604,9 +613,81 @@ TEST_F(HttpTest, CatalogReconnectsAfterLocalWorkEvenWhenIdleSocketAppearsConnect
   unsigned requests = 0;
   for (const auto& wire : FakeNet::requests())
     for (size_t at = 0; (at = wire.find("GET ", at)) != std::string::npos; at += 4) ++requests;
-  EXPECT_EQ(requests, 2u);  // No stale request before the fresh request.
+  EXPECT_EQ(requests, 3u);  // One stale clean-socket attempt, then a fresh connection.
   http.release();
   response("third");
   ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books", {}, 1024), 200);
   EXPECT_EQ(FakeNet::hosts().size(), 3u);
+}
+
+TEST_F(HttpTest, CatalogSyncHasConstantHandshakeCountFor156CleanResponses) {
+  strcpy(login.origin.data(), "https://synthetic");
+  FakeNet::holdOpen() = FakeNet::reuseReplies() = true;
+  const auto metricsBefore = hal_transfer_metrics::snapshot();
+  for (unsigned page = 0; page < 156; ++page) {
+    response("page", "Connection: keep-alive\r\n");
+    ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books", {}, 1024), 200);
+    char body[8]{};
+    ASSERT_EQ(http.read(body, sizeof(body)), 4);
+    ASSERT_EQ(http.finish(), 200);
+    http.close();
+  }
+  EXPECT_EQ(hal_transfer_metrics::snapshot().handshakes - metricsBefore.handshakes, 1u);
+  EXPECT_EQ(handshakeCalls, 1u);
+  EXPECT_LE(handshakeCalls, 3u);
+  http.release();
+  FakeNet::reuseReplies() = false;
+}
+TEST_F(HttpTest, CatalogOwnershipChangeAndPartialConsumptionRetireTlsBeforeTrust) {
+  strcpy(login.origin.data(), "https://synthetic");
+  card.files[NativeTrust::Path] = trust_fixture::record("synthetic");
+  FakeNet::holdOpen() = FakeNet::reuseReplies() = true;
+  char body[8]{};
+  checkTrustLifetime = true;
+  trustLifetimeValid = true;
+  struct Cleanup {
+    ~Cleanup() {
+      deviceHttpPort().release();
+      checkTrustLifetime = false;
+    }
+  } cleanup;
+  for (unsigned step = 0; step < 4; ++step) {
+    response("page", "Connection: keep-alive\r\n");
+    ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books", {}, 1024), 200);
+    if (step != 1) {
+      ASSERT_EQ(http.read(body, sizeof(body)), 4);
+      ASSERT_EQ(http.finish(), 200);
+    }
+    http.close();
+    if (!step) ++login.owner;
+    if (step == 2) login.secret[0] = login.secret[0] == 'a' ? 'b' : 'a';
+  }
+  EXPECT_EQ(handshakeCalls, 4u);
+  http.release();
+  EXPECT_TRUE(trustLifetimeValid);
+  EXPECT_EQ(card.handles, 0);
+  FakeNet::reuseReplies() = false;
+}
+
+TEST_F(HttpTest, CatalogErrorsTimeoutAndTruncatedBodiesAlwaysNeedANewHandshake) {
+  strcpy(login.origin.data(), "https://synthetic");
+  FakeNet::holdOpen() = FakeNet::reuseReplies() = true;
+  for (const auto& broken : {std::string("HTTP/1.1 500 Error\r\nContent-Length: 1\r\n\r\nx"),
+                             std::string("HTTP/1.1 200 OK\r\nContent-Length: 12\r\n\r\nshort"), std::string{}}) {
+    http.release();
+    const auto before = handshakeCalls;
+    FakeNet::replies().push_back(broken);
+    response("fresh", "Connection: keep-alive\r\n");
+    EXPECT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books", {}, 1024),
+              broken.find("500") != broken.npos ? 500 : 0);
+    EXPECT_EQ(FakeNet::replies().size(), 1u);  // Never replay a fresh/partial failure.
+    http.close();
+    ASSERT_EQ(http.open(login, "GET", "/koreader/plugin/catalog/books", {}, 1024), 200);
+    char body[8]{};
+    ASSERT_EQ(http.read(body, sizeof(body)), 5);
+    ASSERT_EQ(http.finish(), 200);
+    EXPECT_EQ(handshakeCalls - before, 2u);
+  }
+  http.release();
+  FakeNet::reuseReplies() = false;
 }

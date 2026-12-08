@@ -7,7 +7,16 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
                                      const HalHttpHeader* headers, size_t count, const char* spool, size_t maximum,
                                      Permitted permitted, const char* trustedRoots, HalHttpUpload upload,
                                      HalHttpOptions options) {
-  close();
+  if (!options.reuse || retainedRoots_ != trustedRoots || retainedPermit_ != permitted || !closeResponse()) close();
+  retainedRoots_ = trustedRoots;
+  retainedPermit_ = permitted;
+  struct Failure {
+    HalHttp& self;
+    bool done = false;
+    ~Failure() {
+      if (!done) self.disconnect();
+    }
+  } failure{*this};
   requestStarted_ = false;
   resourceFailure_ = false;
   responseStatus_ = 0;
@@ -42,7 +51,7 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
 #endif
   http_->setFollowRedirects(options.redirects <= 3 ? options.redirects : 3);
   http_->setAllowRedirectDowngrade(false);
-  http_->setReuse(false);
+  http_->setReuse(options.reuse);
   http_->setCACert(trustedRoots);
   http_->setUserAgent("BookSync");
   for (size_t i = 0; i < count; ++i) http_->addHeader(std::string(headers[i].name), std::string(headers[i].value));
@@ -66,11 +75,15 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
     return !options.progress || options.progress(options.context, bytes);
   };
   const auto abort = [permitted] { return !permitted(); };
+  const auto connectionsBefore = http_->transportConnections();
+  const auto handshakesBefore = http_->tlsHandshakes();
   requestStarted_ = true;  // Conservative: the SDK may have sent bytes even on failure.
   const auto status = upload.read
                           ? http_->sendRequestStream(method, upload.size, upload.read, upload.context, receive, abort)
                           : http_->sendRequest(method, reinterpret_cast<const uint8_t*>(payload.data()), payload.size(),
                                                receive, abort);
+  hal_transfer_metrics::connections(http_->transportConnections() - connectionsBefore,
+                                    http_->tlsHandshakes() - handshakesBefore);
   networkMetric.finish();
   responseStatus_ = status;
   if (options.captureEvidence) {
@@ -85,7 +98,7 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
   if (options.captureEncoding) encoding_ = halHttpEncoding(http_->getHeader("content-encoding"));
   resourceFailure_ = http_->resourceFailure();
   const bool canceled = http_->aborted() || !permitted();
-  complete_ = written && http_->responseComplete() && !http_->callbackAborted() && !http_->aborted();
+  complete_ = written && http_->responseComplete() && !http_->callbackAborted() && !http_->aborted() && permitted();
   LOG_INF("HTTP", "Framing status=%d bytes=%u complete=%u aborted=%u callback=%u resource=%u", status, unsigned(bytes),
           unsigned(complete_), unsigned(http_->aborted()), unsigned(http_->callbackAborted()),
           unsigned(resourceFailure_));
@@ -93,16 +106,18 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
     LOG_ERR("HTTP", "Response spool close failed");
     complete_ = false;
   }
-  http_->end();
-  http_->begin("");  // Release SDK-owned private header references.
+  reusable_ = options.reuse && complete_ && !resourceFailure_ && status >= 200 && status < 300;
+  if (!reusable_) {
+    http_->end();
+    http_->begin("");  // Release SDK-owned private header references.
+  }
   status_ = complete_ ? status : 0;
   size_ = bytes;
   if (complete_) {
     body_ = Storage.open(spool, O_RDONLY);
     if (!body_) {
       LOG_ERR("HTTP", "Cannot reopen complete response spool");
-      complete_ = false;
-      status_ = 0;
+      close();
     }
   } else {
     if (canceled)
@@ -110,6 +125,7 @@ HAL_HTTP_BODY_ATTR int HalHttp::open(const std::string& url, const char* method,
     else
       LOG_ERR("HTTP", "Response incomplete; no body cursor published");
   }
+  failure.done = complete_ && status_ >= 200 && status_ < 300;
   return status_;
 }
 

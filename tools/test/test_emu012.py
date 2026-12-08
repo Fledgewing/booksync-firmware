@@ -18,6 +18,15 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_actual_sync_handshake_ledger_fails_connection_per_response(self):
+        def trace(n):
+            return f"[REFRESH] R012 phase=1 us=1 cpuUs=1 httpUs=1 requests=156 received=1\n[REFRESH] RHT12 phase=1 connections={n} handshakes={n}\n"
+        self.assertFalse(m.qualify_transport_ledger(trace(156))["ok"])
+        self.assertTrue(m.qualify_transport_ledger(trace(1))["ok"])
+        self.assertTrue(m.qualify_transport_ledger(trace(3))["ok"])
+        self.assertFalse(m.qualify_transport_ledger(trace(4))["ok"])
+        self.assertFalse(m.qualify_transport_ledger("")["ok"])
+
     def test_control_capacity_admission_precedes_execution_and_never_delays_cleanup(self):
         from types import SimpleNamespace
         from unittest.mock import patch
@@ -292,6 +301,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_refresh_ledger_is_numeric_only_and_idempotent(self):
         groups = {
+            "RHT12": ["phase", "connections", "handshakes"],
             "R012": ["phase", "us", "cpuUs", "httpUs", "requests", "received"],
             "RIO12": ["phase", "halUs", "reads", "readBytes", "writes", "writeBytes"],
             "RFS12": ["phase", "opens", "metadata", "seeks", "closes", "syncs"],

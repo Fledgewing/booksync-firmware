@@ -25,6 +25,8 @@ class RefreshLedger {
             phase_, now() - at_, uint32_t(cpu - cpuAt_), after.httpUs - before_.httpUs,
             after.calls[unsigned(Kind::Http)] - before_.calls[unsigned(Kind::Http)],
             after.receivedBytes - before_.receivedBytes);
+    LOG_INF("BSS", "RHT12 phase=%u connections=%" PRIu64 " handshakes=%" PRIu64, phase_,
+            after.connections - before_.connections, after.handshakes - before_.handshakes);
     LOG_INF("BSS",
             "RIO12 phase=%u halUs=%" PRIu64 " reads=%" PRIu64 " readBytes=%" PRIu64 " writes=%" PRIu64
             " writeBytes=%" PRIu64,
@@ -54,6 +56,7 @@ class RefreshLedger {
   }
   void phase(unsigned next) {
 #if BOOKSYNC_REFRESH_PROFILE
+    if (active_ && phase_ == next) return;
     if (active_) report();
     before_ = hal_transfer_metrics::snapshot();
     at_ = hal_transfer_metrics::now();

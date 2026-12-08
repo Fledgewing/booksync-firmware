@@ -71,7 +71,7 @@ def sanitize(line, redactor):
     stamp = re.match(r"^\[(\d+)\]", line)
     prefix = "[" + stamp[1] + "] " if stamp else ""
     ledger = re.search(
-        r"\[(?:BSS|REFRESH)\] ((?:R012 phase=\d+ us=\d+ cpuUs=\d+ httpUs=\d+ requests=\d+ received=\d+|RIO12 phase=\d+ halUs=\d+ reads=\d+ readBytes=\d+ writes=\d+ writeBytes=\d+|RFS12 phase=\d+ opens=\d+ metadata=\d+ seeks=\d+ closes=\d+ syncs=\d+))$",
+        r"\[(?:BSS|REFRESH)\] ((?:RHT12 phase=\d+ connections=\d+ handshakes=\d+|R012 phase=\d+ us=\d+ cpuUs=\d+ httpUs=\d+ requests=\d+ received=\d+|RIO12 phase=\d+ halUs=\d+ reads=\d+ readBytes=\d+ writes=\d+ writeBytes=\d+|RFS12 phase=\d+ opens=\d+ metadata=\d+ seeks=\d+ closes=\d+ syncs=\d+))$",
         line,
     )
     if ledger:
@@ -643,6 +643,20 @@ def sdk_heap_evidence(log, min_internal, min_block):
     return evidence, reasons
 
 
+def qualify_transport_ledger(log):
+    catalog = {1, 2, 5, 6, 8, 9, 12, 13, 14}
+    rows = [dict(zip(("phase", "connections", "handshakes"), map(int, row)))
+            for row in re.findall(r"\[REFRESH\] RHT12 phase=(\d+) connections=(\d+) handshakes=(\d+)\s*$", log, re.MULTILINE)]
+    requests = [(int(p), int(n)) for p, n in re.findall(r"\[REFRESH\] R012 phase=(\d+) us=\d+ cpuUs=\d+ httpUs=\d+ requests=(\d+) received=\d+\s*$", log, re.MULTILINE)]
+    count = sum(n for phase, n in requests if phase in catalog)
+    handshakes = sum(row["handshakes"] for row in rows if row["phase"] in catalog)
+    reason = "transport-ledger-missing" if not rows or not count else "catalog-handshake-budget" if handshakes > 3 else "ok"
+    return {"ok": reason == "ok", "reason": reason, "catalogRequests": count,
+            "catalogHandshakes": handshakes, "maximumCatalogHandshakes": 3,
+            "connections": sum(row["connections"] for row in rows),
+            "handshakes": sum(row["handshakes"] for row in rows), "phases": rows}
+
+
 def drive(args, binary, scenario, steps, monitor=False):
     """Use upstream composition, QMP, ingress privacy filter and heap walker."""
     import tempfile
@@ -692,6 +706,11 @@ def drive(args, binary, scenario, steps, monitor=False):
         # uses 0.11 logs and is superseded only by explicit OCR below.
         result = r.telemetry(args, session, "boot", output)
         result["hostAdmissions"] = getattr(session, "host_admissions", [])
+        if monitor:
+            result["transportLedger"] = qualify_transport_ledger((output / "firmware.log").read_text())
+            if not result["transportLedger"]["ok"]:
+                result["reasons"].append(result["transportLedger"]["reason"])
+                result["ok"] = False
         result["heapTimeline"] = numeric_heap_timeline(session.out)
         if any(not row.get("complete", True) for row in result["heapTimeline"]):
             result["reasons"].append("heap-snapshot-incomplete")

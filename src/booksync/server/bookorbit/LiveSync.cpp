@@ -258,6 +258,7 @@ bool LiveSync::catalog() {
     }
   }
   const bool result = acquireCatalog(rebind);
+  http_.release();  // End the catalog burst before native work/trust ownership changes.
   catalogScratch_.reset();
   if (unbound && !journalScratch_.init()) {
     memoryFailed_ = true;
@@ -280,6 +281,8 @@ bool LiveSync::acquireCatalog(bool rebind) {
         return owner.bindings_->bind(row, record, owner.catalogBytes(), owner.catalogCapacity());
       }
       void progress(unsigned phase, uint32_t done, uint32_t total) override {
+        const auto pass = owner.catalogFrame_->pass;
+        owner.ledger_.phase(phase == 3 ? 12 + pass : (pass == 0 ? 1 : pass == 1 ? 5 : 8) + (phase == 2));
         if (owner.request_.progress)
           owner.request_.progress->sample(phase == 1 ? RefreshStep::Inventory : RefreshStep::Metadata, done, total,
                                           uint8_t(phase == 1   ? 5 + done * 15 / std::max<uint32_t>(1, total)
