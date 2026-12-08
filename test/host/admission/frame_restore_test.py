@@ -1,4 +1,4 @@
-"""Run production park/restore bodies with a persistent-allocation lifetime oracle."""
+"""Run production park/restore and HAL placement with a heap extent oracle."""
 import subprocess
 import tempfile
 from pathlib import Path
@@ -17,65 +17,87 @@ def method(source, signature):
 
 
 source = (ROOT / "src/booksync/system/NetworkPhase.cpp").read_text()
+hal = (ROOT / "lib/hal/HalDisplay.cpp").read_text()
 code = r'''
 #include <cassert>
 #include <cstdint>
 #include <cstddef>
-bool frame = true, permanent = false, fragment = false, failControl = false, failRelease = false;
-bool home = true, library = true;
-unsigned radioStarts = 0;
-struct MemorySnapshot { size_t internalFree=160000,internalLargest=100000; } heap;
-MemorySnapshot memorySnapshot(){return heap;}
-struct Admission { static constexpr size_t minimumFree=32768,minimumLargest=16384; };
-bool identityWarm=false;
+#include <array>
+#include <algorithm>
+#include <memory>
+#include <new>
+bool frame=true,permanent=false,fragment=false,failControl=false,failRelease=false;
+bool home=true,library=true,identityWarm=false,denyReserve=false;
+unsigned radioStarts=0,errors=0,frameAllocations=0;
+std::array<size_t,4> blocks{100000,60000,20000,13000};
+size_t reserveSlot=0,reserveHeld=0;
+struct MemorySnapshot {size_t internalFree=0,internalLargest=0;};
+MemorySnapshot memorySnapshot(){MemorySnapshot h;for(auto n:blocks){h.internalFree+=n;h.internalLargest=std::max(h.internalLargest,n);}return h;}
+struct Admission {static constexpr size_t minimumFree=32768,minimumLargest=16384;};
+size_t fit(size_t bytes){size_t slot=blocks.size();for(size_t i=0;i<blocks.size();++i)if(blocks[i]>=bytes&&(slot==blocks.size()||blocks[i]<blocks[slot]))slot=i;return slot;}
+struct ReturnReserve {void operator()(uint8_t* p)const{if(p){blocks[reserveSlot]+=reserveHeld;reserveHeld=0;delete[]p;}}};
+using HeapByteBuffer=std::unique_ptr<uint8_t[],ReturnReserve>;
+HeapByteBuffer makeInternalByteBufferNoThrow(size_t bytes){
+ if(denyReserve)return {};
+ const auto slot=fit(bytes);if(slot==blocks.size())return {};
+ auto p=new(std::nothrow)uint8_t[1];if(!p)return {};
+ assert(!reserveHeld);reserveHeld=bytes;reserveSlot=slot;blocks[slot]-=bytes;return HeapByteBuffer(p);
+}
+enum class MemoryPool {Internal};
+struct ByteHeapSnapshot {size_t largest;};
+ByteHeapSnapshot byteHeapSnapshot(MemoryPool){return {memorySnapshot().internalLargest};}
 bool tailnet_enabled(){identityWarm=true;if(!frame)fragment=true;return false;}
 bool tailnet_joined(){identityWarm=true;if(!frame)fragment=true;return false;}
-struct NetworkControl {
- bool begin() { if (failControl) return false; if (!permanent) { permanent=true; fragment=!frame; } return true; }
-} Network;
-struct Wifi { int status(){return 0;} bool mode(int){++radioStarts;return true;} void begin(const char*,const char*){} } WiFi;
+struct NetworkControl {bool begin(){if(failControl)return false;if(!permanent){permanent=true;fragment=!frame;}return true;}} Network;
+struct Wifi {int status(){return 0;}bool mode(int){++radioStarts;return true;}void begin(const char*,const char*){}} WiFi;
 constexpr int WL_CONNECTED=1,WIFI_STA=1;
-unsigned millis(){return 0;} void delay(unsigned){}
+unsigned millis(){return 0;}void delay(unsigned){}
 void esp_fill_random(void*,size_t){}
 #include "HalSyncNetwork.h"
 struct RenderLock {};
-#define LOG_ERR(...) ((void)0)
+struct HalSpiBus {struct Lock {};};
+#define LOG_ERR(...) (++errors)
 void reportMemory(const char*){}
-struct Fonts { void releaseSdFontCaches(){} } fontCacheManager;
-struct Display {
- void* getFrameBuffer(){return frame?this:nullptr;}
+struct Fonts {void releaseSdFontCaches(){}} fontCacheManager;
+struct Eink {
+ uint8_t* getFrameBuffer(){return frame?reinterpret_cast<uint8_t*>(this):nullptr;}
+ bool reallocBuffers(){if(fragment)return false;if(frame)return true;auto slot=fit(48000);if(slot==blocks.size())return false;blocks[slot]-=48000;frame=true;++frameAllocations;return true;}
+} einkDisplay;
+struct HalDisplay {
+ void* getFrameBuffer(){return einkDisplay.getFrameBuffer();}
  size_t getBufferSize(){return 48000;}
  bool releaseNetworkBuffers(){if(failRelease)return false;frame=false;return true;}
- bool restoreNetworkBuffers(){if(fragment)return false;if(!frame){heap.internalFree-=getBufferSize();heap.internalLargest-=getBufferSize();}frame=true;return true;}
+ bool restoreNetworkBuffers(size_t reserveInternalBytes=0,bool* deferred=nullptr);
 } display;
-struct Renderer {
- bool bound=true;
- void detachFrameBufferBinding(){bound=false;}
- bool restoreFrameBufferBinding(){bound=frame;return bound;}
-} renderer;
-struct Activities {void parkNetworkCaches(){home=false;}void restoreNetworkCaches(){home=true;}void requestUpdate(){} } activityManager;
-void parkLocalLibrary(){library=false;}void restoreLocalLibrary(){library=heap.internalLargest>=Admission::minimumLargest;}
+struct Renderer {bool bound=true;void detachFrameBufferBinding(){bound=false;}bool restoreFrameBufferBinding(){bound=frame;return bound;}} renderer;
+struct Activities {void parkNetworkCaches(){home=false;}void restoreNetworkCaches(){home=true;}void requestUpdate(){}} activityManager;
+void parkLocalLibrary(){library=false;}
+void restoreLocalLibrary(){library=memorySnapshot().internalLargest>=Admission::minimumLargest;}
 '''
+code += method(hal, "bool HalDisplay::restoreNetworkBuffers(") + "\n"
 code += method(source, "bool park(void*)") + "\n" + method(source, "bool restore(void*)")
 code += r'''
-void reset(){frame=true;permanent=fragment=failControl=failRelease=false;home=library=true;renderer.bound=true;radioStarts=0;identityWarm=false;heap={};}
+void reset(){assert(!reserveHeld);frame=true;permanent=fragment=failControl=failRelease=false;home=library=true;renderer.bound=true;radioStarts=errors=frameAllocations=0;identityWarm=denyReserve=false;blocks={100000,60000,20000,13000};}
 int main(){
  reset();assert(park(nullptr));assert(!frame&&!home&&!library&&!renderer.bound&&identityWarm);
- // Wi-Fi would initialize the shared control layer here if park did not.
  assert(HalSyncNetwork::prepareControl());
- assert(restore(nullptr));assert(frame&&home&&library&&renderer.bound);assert(radioStarts==0);
+ assert(restore(nullptr));assert(frame&&home&&library&&renderer.bound);assert(radioStarts==0&&frameAllocations==1&&!reserveHeld);
  reset();failControl=true;assert(!park(nullptr));assert(frame&&home&&library);
  reset();failRelease=true;assert(!park(nullptr));assert(frame&&home&&library);
- // Exact failing X3 extent: restoring the frame now would leave only
- // 15,348 contiguous bytes, below the existing foreground floor.
- reset();assert(park(nullptr));heap.internalLargest=48000+15348;
- assert(!restore(nullptr));assert(!frame&&!home&&!library&&!renderer.bound);
- // Deferred network frees coalesce on a later main-loop turn.
- heap.internalLargest=48000+22516;
- assert(restore(nullptr));assert(frame&&home&&library&&renderer.bound);
- // Enough contiguous space alone must not spend the existing free-heap floor.
- reset();assert(park(nullptr));heap.internalFree=48000+Admission::minimumFree-1;
- assert(!restore(nullptr));assert(!frame&&!home&&!library);
+ // One 63,348-byte extent cannot supply both frame and foreground floor.
+ reset();assert(park(nullptr));blocks={63348,13000,13000,13000};
+ assert(!restore(nullptr));assert(!frame&&!home&&!library&&!renderer.bound&&!reserveHeld&&errors==0);
+ blocks[0]=70516;assert(restore(nullptr));assert(frame&&home&&library&&renderer.bound&&!reserveHeld);
+ // Separate extents suffice: never wait for one frame+reserve-sized block.
+ reset();assert(park(nullptr));blocks={59380,22000,13000,13000};
+ assert(restore(nullptr));assert(frame&&home&&library&&renderer.bound&&!reserveHeld&&errors==0);
+ assert(memorySnapshot().internalLargest>=Admission::minimumLargest);
+ // Protect total free heap even while the temporary reservation is held.
+ reset();assert(park(nullptr));blocks={70516,10,10,10};
+ assert(!restore(nullptr));assert(!frame&&!home&&!library&&!reserveHeld);
+ // Actual allocation failure remains an observable error, not a soft defer.
+ reset();assert(park(nullptr));denyReserve=true;
+ assert(!restore(nullptr));assert(!frame&&!home&&!library&&!reserveHeld&&errors>0);
 }
 '''
 with tempfile.TemporaryDirectory(prefix="booksync-frame-restore-") as temporary:
@@ -86,4 +108,4 @@ with tempfile.TemporaryDirectory(prefix="booksync-frame-restore-") as temporary:
     subprocess.run(["c++", "-std=c++20", "-I" + str(folder), "-I" + str(ROOT / "lib/hal"),
                     str(folder / "test.cpp"), "-o", str(folder / "test")], check=True)
     subprocess.run([str(folder / "test")], check=True)
-print("PASS persistent network control precedes framebuffer release; failures restore foreground owners")
+print("PASS production framebuffer reservation, separate heap regions, retry and allocation failure")

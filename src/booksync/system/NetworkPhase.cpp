@@ -59,30 +59,32 @@ bool park(void*) {
 }
 bool restore(void*) {
   RenderLock lock;
+  bool deferred = false;
 #ifdef SIMULATOR
   display.clearScreen();
   const bool ready = true;
 #else
+  size_t reserve = 0;
 #if !FREEINK_FB_PSRAM
   // Wi-Fi OFF can return before deferred socket/radio frees coalesce. Taking
   // the framebuffer from that temporary extent can strand Home's next owner
-  // below the existing contiguous-memory floor. Keep the display leased and
-  // let Admission retry on the main loop; no delay, allocation or second frame.
+  // below the existing contiguous-memory floor. Reserve that separate extent
+  // during frame placement; never require both to fit in the same free block.
   if (!display.getFrameBuffer()) {
     const auto heap = memorySnapshot();
     const size_t frame = display.getBufferSize();
-    if (heap.internalFree < frame + Admission::minimumFree || heap.internalLargest < frame + Admission::minimumLargest)
-      return false;
+    reserve = Admission::minimumLargest;
+    if (heap.internalFree < frame + Admission::minimumFree + reserve || heap.internalLargest < frame) return false;
   }
 #endif
-  const bool ready = display.restoreNetworkBuffers() && renderer.restoreFrameBufferBinding();
+  const bool ready = display.restoreNetworkBuffers(reserve, &deferred) && renderer.restoreFrameBufferBinding();
 #endif
   if (ready) {
     reportMemory("display restored");
     restoreLocalLibrary();
     activityManager.restoreNetworkCaches();
     activityManager.requestUpdate();
-  } else
+  } else if (!deferred)
     LOG_ERR("ADMISSION", "Framebuffer restore deferred; display remains leased");
   return ready;
 }
