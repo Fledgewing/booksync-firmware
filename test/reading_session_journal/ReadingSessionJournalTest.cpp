@@ -5,6 +5,7 @@
 #include <set>
 
 #include "ReadingSessionJournal.h"
+#include "sync/BookSyncFile.h"
 using namespace ReadingSessionJournal;
 class Journal : public ::testing::Test {
  protected:
@@ -307,4 +308,15 @@ TEST_F(Journal, ExplicitFlushBypassesDeferralBeforeFiveMinutes) {
   ASSERT_TRUE(uploadPending(collect, &rows));
   ASSERT_EQ(rows.size(), 1u);
   EXPECT_EQ(rows[0].seconds, 20u);
+}
+
+TEST_F(Journal, DeferredIntervalsDoNotPublishSyncMetadata) {
+  BookSyncFile::publishingCalls = 0;
+  Session s;
+  s.start(dt(), 48);
+  ASSERT_TRUE(s.accept("/book.epub", dt(12, 5), 48, 300, false));
+  EXPECT_EQ(BookSyncFile::publishingCalls, 0u);
+  EXPECT_TRUE(Storage.files.empty());
+  ASSERT_TRUE(s.checkpointIfDue());
+  EXPECT_EQ(BookSyncFile::publishingCalls, 0u);
 }
