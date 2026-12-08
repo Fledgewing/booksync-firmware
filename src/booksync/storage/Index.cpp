@@ -72,7 +72,6 @@ bool Index::validate(FsFile& f, void* context) {
 bool Index::recover() {
   if (!closeReads()) return fail("reader close before recovery");
   referenceHint_ = 0;
-  lastReference_ = UINT32_MAX;
   referenceRangeKnown_ = false;
   if (active_) return fail("recover during scan");
   ready_ = false;
@@ -214,7 +213,6 @@ void Index::cancel() {
   writingBlock_.reset();
   if (!closeReads()) LOG_ERR("BSI", "Index reader close failed");
   referenceHint_ = 0;
-  lastReference_ = UINT32_MAX;
   referenceRangeKnown_ = false;
   if (writing_ && !writing_.close()) LOG_ERR("BSI", "Index close failed");
   active_ = false;
@@ -254,7 +252,6 @@ bool Index::commit() {
     return fail("manifest publish");
   }
   referenceHint_ = 0;
-  lastReference_ = UINT32_MAX;
   referenceRangeKnown_ = false;
   slot_ = pendingSlot_;
   compact_ = pendingCompact_;
@@ -389,8 +386,12 @@ bool Index::findReference(uint64_t alias, IndexReference& r, uint32_t* ordinal) 
   auto read = [&](uint32_t n) {
     const bool contiguous = retainReads_ && referenceCursorAtHint_ && n == referenceHint_;
     referenceCursorAtHint_ = false;  // Any probe consumes the proof, including failed or fallback reads.
-    return f && (contiguous || f.seekSet(DataHeaderBytes + size_t(n) * (fingerprints_ ? ReferenceBytes : LegacyReferenceBytes))) &&
-           f.read(scratch_.data(), fingerprints_ ? ReferenceBytes : LegacyReferenceBytes) == int(fingerprints_ ? ReferenceBytes : LegacyReferenceBytes) && decodeReference(scratch_.data(), r, fingerprints_);
+    return f &&
+           (contiguous ||
+            f.seekSet(DataHeaderBytes + size_t(n) * (fingerprints_ ? ReferenceBytes : LegacyReferenceBytes))) &&
+           f.read(scratch_.data(), fingerprints_ ? ReferenceBytes : LegacyReferenceBytes) ==
+               int(fingerprints_ ? ReferenceBytes : LegacyReferenceBytes) &&
+           decodeReference(scratch_.data(), r, fingerprints_);
   };
   uint32_t selected = referenceHint_;
   bool ok = true;

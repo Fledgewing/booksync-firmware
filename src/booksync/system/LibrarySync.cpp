@@ -315,10 +315,10 @@ bool submitQuick(void*, DeliveryTicket owner) {
   const auto current = account->snapshot().ticket;
   if (owner.owner != current.owner || owner.epoch != current.epoch) return false;
   const auto flags = storage::RefreshControl::flags();
-  const auto reason =
-      flags & (storage::RefreshControl::Quarantine | storage::RefreshControl::Active) ? FullRefreshReason::Repair
-      : !offlineLibrary().snapshot().quickRefreshReady ? FullRefreshReason::FirstSync
-                                                                   : FullRefreshReason::QuickUnavailable;
+  const auto reason = flags & (storage::RefreshControl::Quarantine | storage::RefreshControl::Active)
+                          ? FullRefreshReason::Repair
+                      : !offlineLibrary().snapshot().quickRefreshReady ? FullRefreshReason::FirstSync
+                                                                       : FullRefreshReason::QuickUnavailable;
   if (adapter->capabilities().quickRefresh && reason == FullRefreshReason::QuickUnavailable)
     return submitRefresh(owner, false);
   return offerFullRefresh(renderer, mappedInputManager, owner, reason);
@@ -413,7 +413,8 @@ void librarySyncTick() {
   if (takeFullRefreshApproval(approved) && account) {
     const auto state = context();
     if (!state.reading && state.selected && state.credentials && approved.owner == state.owner.owner &&
-        approved.epoch == state.owner.epoch) offlineLibrary().submit(Intent::Sync);
+        approved.epoch == state.owner.epoch)
+      offlineLibrary().submit(Intent::Sync);
   }
   libraryAccountTick();
   if (!account || (libraryAccountBusy() && !active)) return;

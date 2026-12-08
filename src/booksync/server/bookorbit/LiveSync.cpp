@@ -720,7 +720,7 @@ SyncWorkResult LiveSync::run() {
   if (request_.connect && !request_.connect()) return SyncWorkResult::Unreachable;
   reportMemory("sync network");
 #if !FREEINK_FB_PSRAM
-  // Read the acquisition clock and establish its kept connection before the
+  // Read the acquisition clock and warm network control state before the
   // large temporary catalog owner. TCP control state must not divide the
   // framebuffer extent once those owners are returned at teardown.
   clockValid_ = adapter_.readCatalogClock(preparedClock_);

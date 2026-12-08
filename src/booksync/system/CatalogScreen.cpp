@@ -530,7 +530,10 @@ class CatalogActivity final : public Activity {
                                                                                        : nullptr;
     if (!message || retry) {
       formatCatalogCount(count, sizeof(count), summary.books.value, true);
-      std::snprintf(label, sizeof(label), (summary.books.value == 1 ? tr(STR_CATALOG_SAVED_COUNT_ONE_FORMAT) : tr(STR_CATALOG_SAVED_COUNT_FORMAT)), count);
+      std::snprintf(
+          label, sizeof(label),
+          (summary.books.value == 1 ? tr(STR_CATALOG_SAVED_COUNT_ONE_FORMAT) : tr(STR_CATALOG_SAVED_COUNT_FORMAT)),
+          count);
     }
     if (retry) {
       auto& age = count_;  // The book count has already been formatted into label_.
@@ -631,7 +634,10 @@ class CatalogActivity final : public Activity {
       text(catalogRect(x + 11, y + 7, 164, 26), I18n::getInstance().get(titles[n]), 20, true);
       icon(tile, n);
       number(catalogRect(x + 11, y + 34, 190, 36), counts[n]);
-      const char* subtitle = n == 0 || n == 3 ? (counts[n].availability == Availability::Ready && counts[n].value == 1 ? tr(STR_CATALOG_BOOK_UNIT) : tr(STR_CATALOG_BOOKS_UNIT)) : tr(STR_HOME_BROWSE);
+      const char* subtitle = n == 0 || n == 3 ? (counts[n].availability == Availability::Ready && counts[n].value == 1
+                                                     ? tr(STR_CATALOG_BOOK_UNIT)
+                                                     : tr(STR_CATALOG_BOOKS_UNIT))
+                                              : tr(STR_HOME_BROWSE);
       if (!n && summary.collections.availability == Availability::Ready) {
         std::snprintf(
             label, sizeof(label),
@@ -883,16 +889,25 @@ class CatalogActivity final : public Activity {
       std::snprintf(label, sizeof(label), "%s", tr(STR_CATALOG_INCOMPLETE));
     else {
       formatCatalogCount(numberValue, sizeof(numberValue), catalog_->catalogTotal(), true);
-      std::snprintf(label, sizeof(label),
-                    sources                                          ? tr(STR_CATALOG_LISTS_COUNT_FORMAT)
-                    : catalog_->catalogRoot() == CatalogRoot::OnCard ? (catalog_->catalogTotal() == 1 ? tr(STR_CATALOG_VERIFIED_ONE_FORMAT) : tr(STR_CATALOG_VERIFIED_FORMAT))
-                    : groups ? (catalog_->catalogRoot() == CatalogRoot::Authors ? (catalog_->catalogTotal() == 1 ? tr(STR_CATALOG_AUTHOR_COUNT_ONE_FORMAT) : tr(STR_CATALOG_AUTHOR_COUNT_FORMAT))
-                                                                                : (catalog_->catalogTotal() == 1 ? tr(STR_CATALOG_SERIES_COUNT_ONE_FORMAT) : tr(STR_CATALOG_SERIES_COUNT_FORMAT)))
-                    : state == State::Empty                                     ? (catalog_->catalogTotal() == 1 ? tr(STR_CATALOG_EMPTY_COUNT_ONE_FORMAT) : tr(STR_CATALOG_EMPTY_COUNT_FORMAT))
-                    : catalog_->catalogScoped()                                 ? (catalog_->catalogTotal() == 1 ? tr(STR_CATALOG_SCOPE_COUNT_ONE_FORMAT) : tr(STR_CATALOG_SCOPE_COUNT_FORMAT))
-                    : catalog_->catalogDialog() != CatalogSurface::Dialog::None ? tr(STR_CATALOG_ALL_COUNT_FORMAT)
-                                                                                : (catalog_->catalogTotal() == 1 ? tr(STR_CATALOG_ORDER_COUNT_ONE_FORMAT) : tr(STR_CATALOG_ORDER_COUNT_FORMAT)),
-                    numberValue);
+      std::snprintf(
+          label, sizeof(label),
+          sources ? tr(STR_CATALOG_LISTS_COUNT_FORMAT)
+          : catalog_->catalogRoot() == CatalogRoot::OnCard
+              ? (catalog_->catalogTotal() == 1 ? tr(STR_CATALOG_VERIFIED_ONE_FORMAT) : tr(STR_CATALOG_VERIFIED_FORMAT))
+          : groups                    ? (catalog_->catalogRoot() == CatalogRoot::Authors
+                                             ? (catalog_->catalogTotal() == 1 ? tr(STR_CATALOG_AUTHOR_COUNT_ONE_FORMAT)
+                                                                              : tr(STR_CATALOG_AUTHOR_COUNT_FORMAT))
+                                             : (catalog_->catalogTotal() == 1 ? tr(STR_CATALOG_SERIES_COUNT_ONE_FORMAT)
+                                                                              : tr(STR_CATALOG_SERIES_COUNT_FORMAT)))
+          : state == State::Empty     ? (catalog_->catalogTotal() == 1 ? tr(STR_CATALOG_EMPTY_COUNT_ONE_FORMAT)
+                                                                       : tr(STR_CATALOG_EMPTY_COUNT_FORMAT))
+          : catalog_->catalogScoped() ? (catalog_->catalogTotal() == 1 ? tr(STR_CATALOG_SCOPE_COUNT_ONE_FORMAT)
+                                                                       : tr(STR_CATALOG_SCOPE_COUNT_FORMAT))
+          : catalog_->catalogDialog() != CatalogSurface::Dialog::None
+              ? tr(STR_CATALOG_ALL_COUNT_FORMAT)
+              : (catalog_->catalogTotal() == 1 ? tr(STR_CATALOG_ORDER_COUNT_ONE_FORMAT)
+                                               : tr(STR_CATALOG_ORDER_COUNT_FORMAT)),
+          numberValue);
     }
     text(catalogRect(16, sources ? 68 : 130, 448, 22), label, 14);
     if ((state == State::NotSaved || state == State::Error || state == State::Unsupported || state == State::Empty) &&
@@ -917,7 +932,10 @@ class CatalogActivity final : public Activity {
         const auto& source = catalog_->catalogSourcesValue().rows[i];
         text(catalogRect(29, y + 20, 255, 28), source.title.data(), 18, true);
         if (source.books.availability == Availability::Ready)
-          std::snprintf(label, sizeof(label), (source.books.value == 1 ? tr(STR_CATALOG_SOURCE_BOOKS_ONE_FORMAT) : tr(STR_CATALOG_SOURCE_BOOKS_FORMAT)), unsigned(source.books.value));
+          std::snprintf(
+              label, sizeof(label),
+              (source.books.value == 1 ? tr(STR_CATALOG_SOURCE_BOOKS_ONE_FORMAT) : tr(STR_CATALOG_SOURCE_BOOKS_FORMAT)),
+              unsigned(source.books.value));
         else
           std::snprintf(label, sizeof(label), "— ›");
         text(catalogRect(290, y + 22, 161, 22), label, 15, false, 2);
@@ -1292,7 +1310,8 @@ class CatalogActivity final : public Activity {
         mappedInput.suppressNextConfirmRelease();
         if (catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard && catalog_->catalogFocus() == 14)
           catalog_->activateCatalog(true);
-        else if (catalog_->catalogPanel() == CatalogSurface::Panel::Groups && catalog_->catalogRoot() == CatalogRoot::Series)
+        else if (catalog_->catalogPanel() == CatalogSurface::Panel::Groups &&
+                 catalog_->catalogRoot() == CatalogRoot::Series)
           catalog_->catalogSeries(catalog_->catalogFocus());
         else
           catalog_->catalogDetails(catalog_->catalogFocus());

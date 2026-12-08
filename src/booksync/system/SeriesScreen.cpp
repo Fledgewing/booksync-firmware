@@ -370,8 +370,8 @@ class SeriesActivity final : public Activity {
         const int backWidth = renderer.getTextWidth(face, focused, style) + seriesScale(26);
         firstWidth = std::min(std::max(firstWidth, startWidth), available - backWidth);
       }
-      return Rect{r.x + seriesScale(18) + (i ? firstWidth + gap : 0), y,
-                  i ? available - firstWidth : firstWidth, seriesScale(50)};
+      return Rect{r.x + seriesScale(18) + (i ? firstWidth + gap : 0), y, i ? available - firstWidth : firstWidth,
+                  seriesScale(50)};
     }
     return Rect{r.x + seriesScale(18), r.y + r.height - seriesScale(9) - (actionCount() - i) * seriesScale(59),
                 r.width - seriesScale(36), seriesScale(50)};
@@ -443,7 +443,7 @@ class SeriesActivity final : public Activity {
     const int backX = s.x + seriesScale(16);
     renderer.drawIcon(icon_booksync_back_25.bits, backX, cy - 12, 25);
     const int backWidth = renderer.getTextWidth(BookSyncPresentation::font(BookSyncPresentation::Type::Back),
-                                               tr(STR_BACK), EpdFontFamily::BOLD);
+                                                tr(STR_BACK), EpdFontFamily::BOLD);
     const int titleX = s.x + seriesScale(44) + backWidth + seriesScale(16);
     BookSyncPresentation::text(renderer, chrome(), Rect{s.x + seriesScale(44), back.y, backWidth, back.height},
                                tr(STR_BACK), BookSyncPresentation::Type::Back);
@@ -463,7 +463,8 @@ class SeriesActivity final : public Activity {
     const auto s = seriesCanvas();
     const auto& plan = series_.plan();
     const uint32_t values[] = {plan.total, plan.read, plan.reading};
-    const char* labels[] = {(plan.total == 1 ? tr(STR_SERIES_BOOK) : tr(STR_SERIES_BOOKS)), tr(STR_SERIES_READ), tr(STR_SERIES_READING)};
+    const char* labels[] = {(plan.total == 1 ? tr(STR_SERIES_BOOK) : tr(STR_SERIES_BOOKS)), tr(STR_SERIES_READ),
+                            tr(STR_SERIES_READING)};
     for (uint8_t i = 0; i < 3; ++i) {
       // The compact Pro/Classic stats place the reading column at logical x188.
       // Retain the existing X3 reflow and inactive sheet backdrops.
@@ -813,7 +814,9 @@ class SeriesActivity final : public Activity {
         title = buffer;
         break;
       case SeriesScene::Review:
-        std::snprintf(buffer, sizeof(buffer), (f.plan.count == 1 ? tr(STR_SERIES_REVIEW_ONE_FORMAT) : tr(STR_SERIES_REVIEW_FORMAT)), unsigned(f.plan.count));
+        std::snprintf(buffer, sizeof(buffer),
+                      (f.plan.count == 1 ? tr(STR_SERIES_REVIEW_ONE_FORMAT) : tr(STR_SERIES_REVIEW_FORMAT)),
+                      unsigned(f.plan.count));
         title = buffer;
         break;
       case SeriesScene::Count:

@@ -74,7 +74,8 @@ TEST_F(IndexTest, SequentialCompactJoinsReadOneReferenceAndSparseQueriesKeepExac
       EXPECT_EQ(ordinal, n);
     }
     EXPECT_EQ(card.bytesRead - before, 100u * 96);
-    EXPECT_EQ(std::count(card.events.begin(), card.events.end(), "read") - reads, 20);
+    EXPECT_EQ(std::count(card.events.begin(), card.events.end(), "read") - reads,
+              100);  // One exact reference per join; the proven cursor avoids seeks.
     EXPECT_FALSE(compact.findReference(2, ref));
     ASSERT_TRUE(compact.findReference(descending ? 850 : 151, ref));
     EXPECT_EQ(ref.alias, descending ? 850u : 151u);
@@ -317,7 +318,7 @@ TEST_F(IndexTest, ReverseRepeatedGappedJoinsDoNotRepeatTheReferenceSearchAfterAP
       EXPECT_EQ(found.alias, alias);
     }
     RecordProperty(descending ? "descendingRepeatedBytes" : "ascendingRepeatedBytes", card.bytesRead - before);
-    EXPECT_LE(card.bytesRead - before, 2u * count * 32u + 8u * 32u);
+    EXPECT_LE(card.bytesRead - before, 2u * count * 96u + 8u * 96u);
     compact.retainReads(false);
   }
 }

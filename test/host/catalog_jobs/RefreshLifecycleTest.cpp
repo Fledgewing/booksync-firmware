@@ -407,8 +407,14 @@ TEST_F(RefreshLifecycle, WorkerPrefetchKeepsLogicalExtentsAndReducesFieldReads) 
   EXPECT_STREQ(data.alias.data(), "3");
   EXPECT_EQ(card.files, cardBytes);
   // Failed repositioning must reject the row and retire the cached payload.
-  card.fail = int(card.events.size()) + 3;
+  const auto probeStart = card.events.size();
+  ASSERT_TRUE(store.read({provenance, 0}, data));
+  const auto seek = std::find(card.events.begin() + probeStart, card.events.end(), "seek");
+  ASSERT_NE(seek, card.events.end());
+  const auto seekOffset = size_t(seek - card.events.begin()) - probeStart;
+  card.fail = int(card.events.size() + seekOffset);
   EXPECT_FALSE(store.read({provenance, 0}, data));
+  ASSERT_EQ(card.events[size_t(card.fail)], "seek");
   card.fail = -1;
   ASSERT_TRUE(store.read({provenance, 0}, data));
   store.cancel();

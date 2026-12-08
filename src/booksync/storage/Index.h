@@ -88,7 +88,6 @@ class Index {
   // One validated wire record while an immutable read lease is held. Separate
   // from scratch_: positional probes and pending-generation writes reuse it.
   std::array<uint8_t, 96> referenceCache_{};
-  uint32_t lastReference_ = UINT32_MAX;
   CompactReader compactReader_ = nullptr;
   void* compactContext_ = nullptr;
   static constexpr size_t LegacyReferenceBytes = 32, ReferenceBytes = 96;

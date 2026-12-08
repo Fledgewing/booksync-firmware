@@ -19,14 +19,15 @@ class FullRefreshOffer final : public Activity {
   OptionPopup popup_;
   DeliveryTicket owner_;
   FullRefreshReason reason_;
+
  public:
   FullRefreshOffer(GfxRenderer& r, MappedInputManager& i, DeliveryTicket owner, FullRefreshReason reason)
       : Activity("Full refresh offer", r, i), owner_(owner), reason_(reason) {}
   void onEnter() override {
     Activity::onEnter();
-    const auto reason = reason_ == FullRefreshReason::Repair ? StrId::STR_REFRESH_QUICK_REPAIR
+    const auto reason = reason_ == FullRefreshReason::Repair      ? StrId::STR_REFRESH_QUICK_REPAIR
                         : reason_ == FullRefreshReason::FirstSync ? StrId::STR_REFRESH_QUICK_FIRST
-                                                                 : StrId::STR_REFRESH_QUICK_UNAVAILABLE;
+                                                                  : StrId::STR_REFRESH_QUICK_UNAVAILABLE;
     const char* options[] = {tr(STR_BACK), tr(STR_REFRESH_FULL)};
     popup_.show(I18N.get(reason), options, 2, 0, [this](int index) {
       if (index == 1) fullApproval = owner_;
@@ -172,14 +173,19 @@ class RefreshScreen final : public Activity {
     if (painted_.step != RefreshStep::Preparing && painted_.step != RefreshStep::Memory) {
       char text[80];
       if (painted_.step == RefreshStep::Complete)
-        snprintf(text, sizeof(text), (painted_.done == 1 ? tr(STR_REFRESH_DISCOVERED_ONE_FORMAT) : tr(STR_REFRESH_DISCOVERED_FORMAT)), static_cast<unsigned long>(painted_.done));
+        snprintf(text, sizeof(text),
+                 (painted_.done == 1 ? tr(STR_REFRESH_DISCOVERED_ONE_FORMAT) : tr(STR_REFRESH_DISCOVERED_FORMAT)),
+                 static_cast<unsigned long>(painted_.done));
       else if (painted_.total)
         snprintf(text, sizeof(text),
                  (painted_.step == RefreshStep::Finishing ? tr(STR_REFRESH_CHECK_COUNT_FORMAT)
-                                                          : (painted_.total == 1 ? tr(STR_REFRESH_STEP_COUNT_ONE_FORMAT) : tr(STR_REFRESH_STEP_COUNT_FORMAT))),
+                                                          : (painted_.total == 1 ? tr(STR_REFRESH_STEP_COUNT_ONE_FORMAT)
+                                                                                 : tr(STR_REFRESH_STEP_COUNT_FORMAT))),
                  static_cast<unsigned long>(painted_.done), static_cast<unsigned long>(painted_.total));
       else if (painted_.done)
-        snprintf(text, sizeof(text), (painted_.done == 1 ? tr(STR_REFRESH_DISCOVERED_ONE_FORMAT) : tr(STR_REFRESH_DISCOVERED_FORMAT)), static_cast<unsigned long>(painted_.done));
+        snprintf(text, sizeof(text),
+                 (painted_.done == 1 ? tr(STR_REFRESH_DISCOVERED_ONE_FORMAT) : tr(STR_REFRESH_DISCOVERED_FORMAT)),
+                 static_cast<unsigned long>(painted_.done));
       else
         snprintf(text, sizeof(text), "%s", tr(STR_REFRESH_WAITING_PAGE));
       if (painted_.step == RefreshStep::Complete ||
@@ -206,11 +212,15 @@ class RefreshScreen final : public Activity {
   }
 };
 }  // namespace
-bool offerFullRefresh(GfxRenderer& renderer, MappedInputManager& input, DeliveryTicket owner, FullRefreshReason reason) {
+bool offerFullRefresh(GfxRenderer& renderer, MappedInputManager& input, DeliveryTicket owner,
+                      FullRefreshReason reason) {
   if (activityManager.hasActivityNamed("Full refresh offer")) return true;
   // One small foreground popup owner; no network buffers or catalog allocations.
   auto offer = makeUniqueNoThrow<FullRefreshOffer>(renderer, input, owner, reason);
-  if (!offer) { LOG_ERR("BSC", "Full refresh offer unavailable"); return false; }
+  if (!offer) {
+    LOG_ERR("BSC", "Full refresh offer unavailable");
+    return false;
+  }
   fullApproval = {};
   activityManager.pushActivity(std::move(offer));
   return true;

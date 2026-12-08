@@ -231,7 +231,8 @@ struct Codec {
 };
 bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = true, bool compact = false,
               bool measure = false, bool compare = false, uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr,
-              uint8_t* buffer = nullptr, ReadWindow* shared = nullptr, bool inventoryOnly = false, bool metadataOnly = false, FingerprintHash* digest = nullptr) {
+              uint8_t* buffer = nullptr, ReadWindow* shared = nullptr, bool inventoryOnly = false,
+              bool metadataOnly = false, FingerprintHash* digest = nullptr) {
   if (shared && (measure || (writing && !compare) || !buffer || shared->buffer != buffer)) {
     LOG_ERR("BSC", "Invalid shared compact read window");
     return false;
@@ -936,7 +937,8 @@ bool ProjectionStore::inventoryMatches(const IndexReference& ref, const CatalogR
   const bool same =
       file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at && file.seekSet(at) &&
       compactIndexCodec(file, nullptr, false, false, false, &hash, nullptr, scratch) && hash == ref.indexHash &&
-      rowCodec(file, const_cast<CatalogRow&>(row), true, true, true, false, true, nullptr, nullptr, scratch, nullptr, true);
+      rowCodec(file, const_cast<CatalogRow&>(row), true, true, true, false, true, nullptr, nullptr, scratch, nullptr,
+               true);
   return finishRead(file, same);
 }
 bool ProjectionStore::metadataMatches(const IndexReference& ref, const CatalogRow& row, bool& known) {
