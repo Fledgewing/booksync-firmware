@@ -63,6 +63,18 @@ bool restore(void*) {
   display.clearScreen();
   const bool ready = true;
 #else
+#if !FREEINK_FB_PSRAM
+  // Wi-Fi OFF can return before deferred socket/radio frees coalesce. Taking
+  // the framebuffer from that temporary extent can strand Home's next owner
+  // below the existing contiguous-memory floor. Keep the display leased and
+  // let Admission retry on the main loop; no delay, allocation or second frame.
+  if (!display.getFrameBuffer()) {
+    const auto heap = memorySnapshot();
+    const size_t frame = display.getBufferSize();
+    if (heap.internalFree < frame + Admission::minimumFree || heap.internalLargest < frame + Admission::minimumLargest)
+      return false;
+  }
+#endif
   const bool ready = display.restoreNetworkBuffers() && renderer.restoreFrameBufferBinding();
 #endif
   if (ready) {
