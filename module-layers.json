@@ -12016,11 +12016,11 @@
       "role": "server"
     },
     "src/booksync/server/bookorbit/NativeTrust.cpp": {
-      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, per-request reload and no insecure fallback, mutation, UI or worker scheduling.",
+      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, ownership-bound catalog snapshots and no insecure fallback, mutation, UI or worker scheduling.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/NativeTrust.h": {
-      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, per-request reload and no insecure fallback, mutation, UI or worker scheduling.",
+      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, ownership-bound catalog snapshots and no insecure fallback, mutation, UI or worker scheduling.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/PhaseHttp.cpp": {
@@ -19835,7 +19835,7 @@
     "web": "scripts/build_web.py"
   },
   "pinned": {
-    "freeink-sdk": "b54c3c2a4e8b6e126a32b7574961ee1fcd3103a8",
+    "freeink-sdk": "e35e7680ea4852e91fbede2b851244b4ae9165b9",
     "freeink-sdk-inputs": [
       ".gitattributes",
       ".github/FUNDING.yml",
