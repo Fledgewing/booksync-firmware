@@ -13,6 +13,8 @@ run(sys.executable, 'tools/ci/test_size_report.py')
 run(sys.executable, 'tools/ci/test_harness.py')
 run(sys.executable, 'tools/ci/test_size.py')
 run(sys.executable, 'tools/ci/check_workflow.py')
+run(sys.executable, 'tools/test/test_emu012_host.py')
+run(sys.executable, 'tools/test/test_emu012_identity_wait.py')
 guards = [root / 'tools/test' / name for name in
           ('test-ui-boundary.py', 'test-server-boundary.py')]
 if (root / 'module-layers.json').exists() or any(p.exists() for p in guards):
