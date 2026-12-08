@@ -15,7 +15,7 @@ program = r'''
 using namespace hal_transfer_metrics;
 int main() {
   booksync::server::RefreshLedger ledger;
-  ledger.begin(); ledger.phase(1);
+  ledger.begin(); ledger.phase(1); ledger.phase(1);
   const auto before = snapshot();
   auto work = [] {
     for (unsigned i=0;i<10000;++i) {
@@ -26,7 +26,7 @@ int main() {
   std::thread a(work), b(work); a.join(); b.join();
   { Call shortRead(Kind::Read); shortRead.bytes(0); }
   { Call deniedOpen(Kind::Open); }
-  { Call request(Kind::Http); request.bytes(11); request.bytes(5); }
+  { Call request(Kind::Http); request.bytes(11); request.bytes(5); connections(1, 1); }
   const auto after = snapshot();
   ledger.phase(2); ledger.finish();
 #if BOOKSYNC_REFRESH_PROFILE
@@ -38,6 +38,8 @@ int main() {
   assert(after.calls[unsigned(Kind::Open)]-before.calls[unsigned(Kind::Open)]==1);
   assert(after.calls[unsigned(Kind::Http)]-before.calls[unsigned(Kind::Http)]==1);
   assert(after.receivedBytes-before.receivedBytes==16);
+  assert(after.connections-before.connections==1);
+  assert(after.handshakes-before.handshakes==1);
   assert(after.storageUs>=before.storageUs && after.httpUs>=before.httpUs);
 #else
   static_assert(sizeof(Call)==1);
@@ -72,7 +74,7 @@ inline void profileLog(const char*, const char* format, ...) {
                         "-DBOOKSYNC_REFRESH_PROFILE=" + str(enabled), str(path / "test.cpp"),
                         "-o", str(binary)], check=True)
         completed = subprocess.run([str(binary)], check=True, capture_output=True, text=True)
-        assert len(completed.stdout.splitlines()) == (9 if enabled else 0)
+        assert len(completed.stdout.splitlines()) == (12 if enabled else 0)
 
 class Environment:
     def __init__(self):
@@ -81,14 +83,18 @@ class Environment:
     def Append(self, **values):
         self.values.update(values)
 
-for value in ('0', '1', 'invalid'):
+for value in ('0', '1', 'invalid', None):
     environment = Environment()
-    with patch.dict(os.environ, {'BOOKSYNC_REFRESH_PROFILE': value}):
+    with patch.dict(os.environ):
+        if value is None:
+            os.environ.pop('BOOKSYNC_REFRESH_PROFILE', None)
+        else:
+            os.environ['BOOKSYNC_REFRESH_PROFILE'] = value
         try:
             runpy.run_path(str(root / 'scripts/booksync_refresh_profile.py'),
                            init_globals={'Import': lambda _: None, 'env': environment})
             assert value != 'invalid'
         except ValueError:
             assert value == 'invalid'
-    assert bool(environment.values) == (value == '1')
+    assert bool(environment.values) == (value in ('1', None))
 print("Refresh metric counters and disabled footprint pass")
