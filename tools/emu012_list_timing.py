@@ -171,6 +171,7 @@ def exercise(session, output, _steps):
     intervals = []
     selected = []
     browse_focus = 0
+    prior_images = {}
 
     def capture(name):
         session.command('do', 'wait:0.1', 'shot:' + name)
@@ -194,13 +195,20 @@ def exercise(session, output, _steps):
             if draw_observed is None:
                 draw_observed = guest_mark(session, name + '-drawn')
             text, shot = (m.capture_text(session, name + '-probe') if getattr(session.args, 'baseline', False) else capture(name + '-probe'))
-            if re.search(title, text, re.I) and not re.search('Loading saved data', text, re.I) and counter and counter[0] == page:
+            # Primary-series coverage is explicitly incomplete: the production
+            # footer says Saved view rather than claiming an exact page count.
+            saved_series = bool(root == 2 and matches and re.search(r'Saved view', text, re.I))
+            image_hash = hashlib.sha256(shot.read_bytes()).hexdigest()
+            changed = offset == 0 or prior_images.get(root) != image_hash
+            if re.search(title, text, re.I) and not re.search('Loading saved data', text, re.I) and changed and ((counter and counter[0] == page) or saved_series):
+                prior_images[root] = image_hash
                 ended = guest_mark(session, name + '-visible')
                 session.command('do', 'heap:lists-' + name.lower())
                 m.r.shutil.copyfile(shot, output / (name + '.png'))
                 intervals.append({'case': name, 'inputGuestMs': began, 'observedGuestMs': ended,
                                   'drawObservedGuestMs': draw_observed,
-                                  'observationUpperMs': draw_observed - began - (950 if name.endswith('-previous') and touch else 250 if name.endswith('-next') and touch and not getattr(session.args, 'baseline', False) else 0), 'page': counter[0], 'pages': counter[1]})
+                                  'observationUpperMs': draw_observed - began - (950 if name.endswith('-previous') and touch else 250 if name.endswith('-next') and touch and not getattr(session.args, 'baseline', False) else 0), 'page': page, 'pages': counter[1] if counter else None,
+                                  'pageEvidence': 'visible counter' if counter else 'checked draw offset and changed Series screenshot'})
                 if matches:
                     selected.append(matches[-1])
                 (output / 'list-timing-progress.json').write_text(json.dumps(
