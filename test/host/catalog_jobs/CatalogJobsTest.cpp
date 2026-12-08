@@ -804,48 +804,86 @@ TEST(ProjectionStore, BufferedLogicalExtentRejectsCheckedReferencesWithWrongLeng
     }
   }
 }
-TEST(ProjectionStore, WorkerDeltaCompareSharesTheWholeRecordWindow) {
-  card = {};
-  storage::ProjectionStore store(7, 1, StableScope);
-  static CatalogRow row;
-  row = {};
-  storage::IndexRecord record{};
-  std::strcpy(row.title.data(), "Window boundary");
-  record.title = row.title;
-  ASSERT_TRUE(store.begin());
-  constexpr unsigned count = 17;
-  for (unsigned n = 1; n <= count; ++n) {
-    std::snprintf(row.alias.data(), row.alias.size(), "%u", n);
+TEST(ProjectionStore, WorkerDeltaCompareReadsOnlyItsCheckedSectionInBothFormats) {
+  for (const bool fingerprints : {false, true}) {
+    SCOPED_TRACE(fingerprints);
+    card = {};
+    storage::ProjectionStore store(7, 1, StableScope);
+    static CatalogRow row;
+    row = {};
+    storage::IndexRecord record{};
+    std::strcpy(row.title.data(), "Window boundary");
+    record.title = row.title;
+    ASSERT_TRUE(store.begin());
+    constexpr unsigned count = 17;
+    for (unsigned n = 1; n <= count; ++n) {
+      std::snprintf(row.alias.data(), row.alias.size(), "%u", n);
+      ASSERT_TRUE(store.append(row, record));
+    }
+    ASSERT_TRUE(store.commit());
+    if (!fingerprints) {
+      // Encode the preceding 32-byte compact-reference format so its full-row
+      // comparison remains covered alongside the new fingerprint/index path.
+      auto checksum = [](const char* data, size_t count) {
+        uint32_t sum = 2166136261u;
+        for (size_t i = 0; i < count; ++i) sum = (sum ^ static_cast<uint8_t>(data[i])) * 16777619u;
+        return sum;
+      };
+      auto put = [](char* out, uint32_t value) {
+        for (unsigned i = 0; i < 4; ++i) out[i] = value >> (8 * i);
+      };
+      for (auto& [path, bytes] : card.files) {
+        if (bytes.size() >= 48 && !memcmp(bytes.data(), "BSI5", 4)) {
+          bytes[3] = '4';
+          put(bytes.data() + 36, 32);
+          put(bytes.data() + 44, checksum(bytes.data(), 44));
+        } else if (bytes.size() >= 40 && !memcmp(bytes.data(), "BSD5", 4)) {
+          auto legacy = std::string(bytes.begin(), bytes.begin() + 40);
+          legacy[3] = '4';
+          put(legacy.data() + 28, 32);
+          put(legacy.data() + 36, checksum(legacy.data(), 36));
+          for (size_t at = 40; at + 96 <= bytes.size(); at += 96) {
+            const auto start = legacy.size();
+            legacy.insert(legacy.end(), bytes.begin() + at, bytes.begin() + at + 32);
+            put(legacy.data() + start + 28, checksum(legacy.data() + start, 28));
+          }
+          bytes = std::move(legacy);
+        }
+      }
+      ASSERT_TRUE(store.recover());
+    }
+    ASSERT_EQ(store.index().hasFingerprints(), fingerprints);
+    uint64_t boundedBytes = 0;
+    for (unsigned n = 1; n < count; ++n) {
+      storage::IndexReference ref;
+      ASSERT_TRUE(store.index().reference({store.index().provenance(), n}, ref));
+      // Fingerprints retain a 96-byte reference and compare only the native
+      // index section: source IDs, counted path/title, progress, flags and CRC.
+      const auto indexBytes = 64 + 2 + strlen(record.path.data()) + 2 + strlen(record.title.data()) + 12 + 3 + 4;
+      boundedBytes += fingerprints ? 96 + indexBytes : 32 + ref.bytes;
+    }
+    const auto previous = card.files;
+    store.retainReads();
+    ASSERT_TRUE(store.begin());
+    std::strcpy(row.alias.data(), "1");
     ASSERT_TRUE(store.append(row, record));
+    card.events.clear();
+    const auto before = card.bytesRead;
+    for (unsigned n = 2; n <= count; ++n) {
+      std::snprintf(row.alias.data(), row.alias.size(), "%u", n);
+      ASSERT_TRUE(store.append(row, record));
+    }
+    const auto reads = std::count(card.events.begin(), card.events.end(), "read");
+    RecordProperty("readCalls", int(reads));
+    RecordProperty("bytesRead", card.bytesRead - before);
+    EXPECT_LE(reads, 2 * (count - 1));  // One reference + one exact comparison window.
+    EXPECT_EQ(card.bytesRead - before, boundedBytes);  // Never prefetch the next record.
+    ASSERT_TRUE(store.commit());
+    for (const auto& [path, bytes] : previous)
+      if (path.find(".pack-") != path.npos) EXPECT_EQ(card.files.at(path), bytes);
+    store.cancel();
+    EXPECT_EQ(card.handles, 0);
   }
-  ASSERT_TRUE(store.commit());
-  uint64_t boundedBytes = 0;
-  for (unsigned n = 1; n < count; ++n) {
-    storage::IndexReference ref;
-    ASSERT_TRUE(store.index().reference({store.index().provenance(), n}, ref));
-    boundedBytes += 32 + ref.bytes;  // Wire reference plus exactly its payload.
-  }
-  const auto previous = card.files;
-  store.retainReads();
-  ASSERT_TRUE(store.begin());
-  std::strcpy(row.alias.data(), "1");
-  ASSERT_TRUE(store.append(row, record));
-  card.events.clear();
-  const auto before = card.bytesRead;
-  for (unsigned n = 2; n <= count; ++n) {
-    std::snprintf(row.alias.data(), row.alias.size(), "%u", n);
-    ASSERT_TRUE(store.append(row, record));
-  }
-  const auto reads = std::count(card.events.begin(), card.events.end(), "read");
-  RecordProperty("readCalls", int(reads));
-  RecordProperty("bytesRead", card.bytesRead - before);
-  EXPECT_LE(reads, 2 * (count - 1));  // One reference + one exact comparison window.
-  EXPECT_EQ(card.bytesRead - before, boundedBytes);  // Never prefetch the next record.
-  ASSERT_TRUE(store.commit());
-  for (const auto& [path, bytes] : previous)
-    if (path.find(".pack-") != path.npos) EXPECT_EQ(card.files.at(path), bytes);
-  store.cancel();
-  EXPECT_EQ(card.handles, 0);
 }
 
 TEST(ProjectionStore, SharedReadWindowChecksBothSectionsAndRetiresOnFailure) {

@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- Share bounded catalog and queue string codecs across field capacities to retain the firmware flash reserve without changing wire formats or capabilities.
+
+- Bound fingerprinted catalog comparisons to the measured native index section, retaining the fast-delta path without prefetching unrelated payloads. Cover both current and legacy reference formats.
+
 - Keep the verified state CRC across reloads and avoid publishing sync-index/cache metadata from deferred reader statistics, preventing synchronous SD writes under the reader render lock. Simulator reader-loop monitoring now reports stalls even below an earlier boot maximum.
 
 - Read-only catalog decoding checks the exact buffered record end without rewinding the file, reducing SD operations while preserving checksums and append recovery.
