@@ -267,7 +267,7 @@ TEST(StoredQueryBudget, RemoteRowAllocationFailureIsExplicitAndRetryKeepsExactPr
   StoredQuerySource stored(store);
   const auto source = stored.source();
   QueryRecord output;
-  deniedObjectBytes = sizeof(CatalogRow);
+  deniedObjectBytes = sizeof(CatalogMetadata);
   EXPECT_FALSE(source.read(source.context, {store.index().provenance(), 0}, output));
   deniedObjectBytes = 0;
   ASSERT_TRUE(source.read(source.context, {store.index().provenance(), 0}, output));
@@ -792,8 +792,83 @@ TEST(StoredQueries, RemoteQueryReadsAreBoundedAndVerifiedDeviceMembershipSurvive
   EXPECT_EQ(out.onDevice, QueryTruth::No);
 }
 
+TEST(QueryPageBudget, CopyAndMoveKeepOwnedRowsAndRespectBorrowedCapacity) {
+  QueryResult source;
+  source.count = 5;
+  source.availability = Availability::Ready;
+  std::strcpy(source.entries[0].label.data(), "Owned first row");
+  QueryResult copy = source;
+  QueryResult moved = std::move(copy);
+  source.clear();
+  copy.clear();
+  EXPECT_STREQ(moved.entries[0].label.data(), "Owned first row");
+  CompactQueryResult page;
+  static_cast<QueryResultInfo&>(page) = moved;
+  for (unsigned i = 0; i < page.entries.size(); ++i) page.entries[i] = moved.entries[i];
+  moved.clear();
+  EXPECT_STREQ(page.entries[0].label.data(), "Owned first row");
+  EXPECT_EQ(page.count, 5);
+  EXPECT_EQ(page.entries.size(), 5);
+  static_assert(sizeof(CompactQueryResult) < 3 * 1024);
+}
+
+TEST(StoredQueries, MetadataProjectionValidatesDiscardedInventoryAcrossSectorBoundaries) {
+  card = {};
+  storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
+  CatalogRow row{};
+  storage::IndexRecord record{};
+  std::strcpy(row.alias.data(), "1");
+  std::strcpy(row.title.data(), "Retained metadata");
+  std::strcpy(row.authors[0].data(), "Écrivain");
+  row.authorCount = 1;
+  row.reading = CatalogReading::OnHold;
+  row.fractionKnown = true;
+  row.fraction = 0.25;
+  row.fileCount = 4;
+  for (auto& file : row.files) {
+    std::strcpy(file.format.data(), "epub");
+    file.destination.fill('d');
+    file.destination.back() = 0;
+    file.acquisition.fill('a');
+    file.acquisition.back() = 0;
+    file.selection.fill('s');
+    file.selection.back() = 0;
+    file.bytes = 123456;
+    file.sizeKnown = true;
+  }
+  record.title = row.title;
+  ASSERT_TRUE(store.begin());
+  ASSERT_TRUE(store.append(row, record));
+  ASSERT_TRUE(store.commit());
+  CatalogMetadata metadata{};
+  std::array<uint8_t, 768> scratch{};
+  const BookKey key{store.index().provenance(), 0};
+  ASSERT_TRUE(store.readMetadata(key, metadata, &record, scratch.data(), scratch.size()));
+  EXPECT_EQ(metadata.title, row.title);
+  EXPECT_EQ(metadata.authors, row.authors);
+  EXPECT_EQ(metadata.authorCount, 1);
+  EXPECT_EQ(metadata.reading, row.reading);
+  EXPECT_EQ(metadata.fractionKnown, row.fractionKnown);
+  EXPECT_EQ(metadata.fraction, row.fraction);
+  EXPECT_EQ(record.title, row.title);
+  bool changed = false;
+  for (auto& [path, bytes] : card.files) {
+    if (path.find("pack-") == std::string::npos) continue;
+    const std::string marker(100, 'a');
+    const auto found = std::search(bytes.begin(), bytes.end(), marker.begin(), marker.end());
+    if (found != bytes.end()) {
+      *found ^= 1;
+      changed = true;
+    }
+  }
+  ASSERT_TRUE(changed);
+  EXPECT_FALSE(store.readMetadata(key, metadata, nullptr, scratch.data(), scratch.size()));
+  EXPECT_FALSE(store.readQuery(key, row, record, scratch.data(), scratch.size()));
+}
+
 TEST(StoredBrowseIndex, ExternalRunsProduceExactUnicodeGroupsAndConstantPageReads) {
   card = {};
+  card.caseInsensitive = true;  // Real FAT: cleanup must preserve published -A and -S.
   card.recordEvents = false;
   storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
   CatalogRow row{};
@@ -813,11 +888,22 @@ TEST(StoredBrowseIndex, ExternalRunsProduceExactUnicodeGroupsAndConstantPageRead
   }
   ASSERT_TRUE(store.commit());
   storage::BrowseIndex browse(store);
-  ASSERT_TRUE(browse.prepare());
+  ASSERT_TRUE(browse.prepare(storage::BrowseIndex::BuildMode::External));
   EXPECT_EQ(card.handles, 0);
   const auto writes = card.bytesWritten;
   ASSERT_TRUE(browse.prepare());
   EXPECT_EQ(card.bytesWritten, writes);  // Reopening a catalog only checks headers.
+  std::map<std::string, std::string> expectedDirectories;
+  for (auto it = card.files.begin(); it != card.files.end();) {
+    if (it->first.find("/.booksync/browse-") == 0 && (it->first.ends_with("-a") || it->first.ends_with("-s"))) {
+      expectedDirectories.emplace(*it);
+      it = card.files.erase(it);
+    } else
+      ++it;
+  }
+  ASSERT_EQ(expectedDirectories.size(), 2);
+  ASSERT_TRUE(browse.prepare());  // S3-style compact memory sort, same canonical bytes.
+  for (const auto& [path, bytes] : expectedDirectories) EXPECT_EQ(card.files.at(path), bytes);
   StoredQuerySource source(store);
   Queries query(source.source());
   QueryRequest request{};
@@ -848,6 +934,47 @@ TEST(StoredBrowseIndex, ExternalRunsProduceExactUnicodeGroupsAndConstantPageRead
     }
     EXPECT_EQ(card.handles, 0);
   }
+  // A no-op delta advances the publication but preserves exact ordered metadata.
+  std::array<uint8_t, 32> priorSignature{}, currentSignature{};
+  ASSERT_TRUE(store.metadataSignature(priorSignature));
+  const auto prior = store.index().provenance();
+  ASSERT_TRUE(store.begin(true));
+  for (unsigned i = 0; i < books; ++i) {
+    storage::IndexReference ref;
+    ASSERT_TRUE(store.index().reference({prior, i}, ref));
+    ASSERT_TRUE(store.appendReference(ref));
+  }
+  ASSERT_TRUE(store.commit());
+  ASSERT_TRUE(store.metadataSignature(currentSignature));
+  EXPECT_EQ(currentSignature, priorSignature);
+  const auto afterCommit = card.bytesWritten;
+  ASSERT_TRUE(browse.prepare());
+  EXPECT_EQ(card.bytesWritten, afterCommit);  // No directory rewrite for identical content.
+  EXPECT_NE(store.index().provenance(), prior);
+  request.offset = 0;
+  ASSERT_TRUE(query.start(request));
+  while (query.busy()) query.tick();
+  query.copyResult(result);
+  EXPECT_EQ(result.provenance, store.index().provenance());
+  ASSERT_EQ(result.count, 3);
+  EXPECT_EQ(result.entries[0].book.key.provenance, store.index().provenance());
+  // Older firmware has no optional signature sidecar. Rebuild its signature
+  // from checked references, preserving the already-valid browse directories.
+  for (auto it = card.files.begin(); it != card.files.end();) {
+    if (it->first.ends_with(".signature"))
+      it = card.files.erase(it);
+    else
+      ++it;
+  }
+  storage::ProjectionStore recovered(7, 1, {"fixture-server", "fixture-account"});
+  ASSERT_TRUE(recovered.recover());
+  ASSERT_TRUE(recovered.prepareMetadataSignature());
+  ASSERT_TRUE(recovered.metadataSignature(currentSignature));
+  EXPECT_EQ(currentSignature, priorSignature);
+  const auto afterSignatureRepair = card.bytesWritten;
+  storage::BrowseIndex recoveredBrowse(recovered);
+  ASSERT_TRUE(recoveredBrowse.prepare());
+  EXPECT_EQ(card.bytesWritten, afterSignatureRepair);
   request.offset = 0;
   request.filter.group = QueryGroup::Series;
   ASSERT_TRUE(query.start(request));
@@ -876,6 +1003,7 @@ TEST(StoredBrowseIndex, ExternalRunsProduceExactUnicodeGroupsAndConstantPageRead
 
 TEST(StoredBrowseIndex, InterruptedPreparationRebuildsWithoutChangingSourceCatalog) {
   card = {};
+  card.caseInsensitive = true;
   card.eager = true;
   storage::ProjectionStore original(7, 1, {"fixture-server", "fixture-account"});
   CatalogRow row{};

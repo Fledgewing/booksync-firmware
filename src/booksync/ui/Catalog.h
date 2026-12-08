@@ -2,6 +2,22 @@
 #pragma once
 #include "booksync/interface/Library.h"
 namespace booksync {
+// A view of this Activity's own fixed row buffer, never a service-owned handle.
+struct CatalogResultView : QueryResultInfo {
+  struct CatalogVisibleRows {
+    QueryEntry* data;
+    size_t count;
+    QueryEntry& operator[](size_t i) { return data[i]; }
+    const QueryEntry& operator[](size_t i) const { return data[i]; }
+    size_t size() const { return count; }
+  } entries;
+  template <size_t N>
+  explicit CatalogResultView(std::array<QueryEntry, N>& rows) : entries{rows.data(), N} {}
+  void clear() {
+    for (size_t i = 0; i < entries.size(); ++i) entries[i].clear();
+    clearInfo();
+  }
+};
 // One foreground owner; input/poll under RenderLock, cached accessors during paint.
 class CatalogSurface {
  public:
@@ -35,8 +51,10 @@ class CatalogSurface {
   };
   auto saveCatalogReturn(ReturnState&) -> void;
   auto restoreCatalogReturn(const ReturnState&) -> bool;
-  CatalogSurface(Library& library, QueryResult& result, LibraryWindow& covers)
-      : library_(library), result_(result), covers_(covers) {}
+  CatalogSurface(Library& library, QueryResult& catalogResult, LibraryWindow& covers)
+      : library_(library), result_(catalogResult.entries), fullResult_(&catalogResult), covers_(&covers) {}
+  CatalogSurface(Library& library, CompactQueryResult& catalogResult)
+      : library_(library), result_(catalogResult.entries), compactResult_(&catalogResult), covers_(nullptr) {}
   static constexpr size_t allocationBytes() {
     return sizeof(CatalogSurface) + sizeof(QueryResult) + sizeof(LibraryWindow);
   }
@@ -88,9 +106,9 @@ class CatalogSurface {
   uint32_t catalogOffset() const { return current_.offset; }
   uint64_t catalogRequestId() const { return request_.requestId; }
   const CatalogSummary& catalogSummaryValue() const { return summary_; }
-  const QueryResult& catalogResult() const { return result_; }
+  const CatalogResultView& catalogResult() const { return result_; }
   const CatalogSources& catalogSourcesValue() const { return sources_; }
-  const LibraryWindow& catalogCovers() const { return covers_; }
+  const LibraryWindow& catalogCovers() const { return *covers_; }
   const DownloadChoices& catalogChoices() const { return choices_; }
   const DownloadStatus& catalogTransferValue() const { return job_; }
   const BookRow& catalogSelectedBook() const { return selected_; }
@@ -99,7 +117,7 @@ class CatalogSurface {
   }
   uint8_t catalogGroupPreviewCount(uint8_t group) const { return group < 2 ? groupPreviewCounts_[group] : 0; }
   const BookRow& catalogGroupPreview(uint8_t group, uint8_t item) const {
-    return group < 2 && item < groupPreviewCounts_[group] ? covers_.rows[group * 4 + item] : emptyPreview_;
+    return group < 2 && item < groupPreviewCounts_[group] ? covers_->rows[group * 4 + item] : emptyPreview_;
   }
   uint8_t catalogGroupProgressCount(uint8_t group) const { return group < 2 ? groupProgressCounts_[group] : 0; }
   QueryShow catalogGroupProgress(uint8_t group, uint8_t item) const {
@@ -134,8 +152,19 @@ class CatalogSurface {
   Library& library_;
   CatalogSummary summary_{};
   QueryRequest request_{};  // Reused, never a multi-KiB task-stack temporary.
-  QueryResult& result_;
-  LibraryWindow& covers_;
+  CatalogResultView result_;
+  QueryResult* fullResult_ = nullptr;
+  CompactQueryResult* compactResult_ = nullptr;
+  void readCatalogResult() {
+    if (fullResult_) {
+      library_.readQuery(*fullResult_);
+      static_cast<QueryResultInfo&>(result_) = *fullResult_;
+    } else {
+      result_.clear();
+      result_.availability = Availability::Unsupported;
+    }
+  }
+  LibraryWindow* covers_;
   // Dashboard reuses the otherwise idle result entries for eight last-good
   // previews; these descriptors are the only additional cache storage.
   std::array<WindowSpan, 2> retainedShelves_{};
@@ -185,5 +214,6 @@ class CatalogSurface {
 };
 // Allocated once by the foreground activity and released before reader entry.
 static_assert(sizeof(CatalogSurface) <= 12 * 1024);
+static_assert(sizeof(CatalogSurface) + sizeof(CompactQueryResult) <= 12 * 1024);
 static_assert(CatalogSurface::allocationBytes() <= 32 * 1024);
 }  // namespace booksync

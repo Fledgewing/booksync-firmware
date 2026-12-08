@@ -672,14 +672,20 @@ bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
     // Reading-page totals are layout-dependent, not bibliographic length metadata.
     return true;
   }
-  if (!self.catalogRow_) self.catalogRow_ = makeUniqueNoThrow<CatalogRow>();
   if (!self.catalogRow_) {
-    LOG_ERR("BSQ", "Remote query row allocation failed: %u bytes", unsigned(sizeof(CatalogRow)));
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+    self.catalogRow_.init(MemoryPool::Psram);
+#else
+    self.catalogRow_ = makeUniqueNoThrow<CatalogMetadata>();
+#endif
+  }
+  if (!self.catalogRow_) {
+    LOG_ERR("BSQ", "Remote query row allocation failed: %u bytes", unsigned(sizeof(CatalogMetadata)));
     return false;
   }
   // Tags are not present in the persisted projection. Borrow this otherwise
   // idle output space for a sector window, then clear it before publication.
-  if (!self.catalog_->readQuery(key, *self.catalogRow_, self.localRecord_, out.tags.data(), sizeof(out.tags)))
+  if (!self.catalog_->readMetadata(key, *self.catalogRow_, &self.localRecord_, out.tags.data(), sizeof(out.tags)))
     return false;
   out.tags.fill({});
   const auto& row = *self.catalogRow_;

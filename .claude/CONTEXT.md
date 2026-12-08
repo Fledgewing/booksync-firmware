@@ -91,3 +91,5 @@ Refer to https://freeink.org/llms.txt for guidance.
 - Split Home scan/history/path workspaces must retain explicit PSRAM ownership on physical S3 profiles. X4 Pro defaults sub-4-KiB allocations to internal RAM, so extracting a small buffer from a PSRAM owner can consume packet headroom. C3 keeps the bounded internal path; frame restoration reserves a separate foreground extent instead of requiring one combined free block.
 
 - Portable service headers need `<Memory.h>` only in the physical PSRAM variant; native/C3 smart pointers use `<memory>`. macOS has an unrelated system `Memory.h` that can hide the missing dependency on Linux; keep the poisoned-header compile regression.
+
+- FAT paths are case-insensitive: scratch `-a` aliases published `-A`. Use distinct run prefixes for derived indexes; the native fake card has an opt-in `caseInsensitive` mode for regression coverage.

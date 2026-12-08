@@ -143,17 +143,28 @@ class CatalogActivity final : public Activity {
   // Separate <=10 KiB blocks preserve the same aggregate storage while
   // avoiding a single 27 KiB allocation in C3's fragmented internal heap.
   std::unique_ptr<QueryResult> queryPage_;
+  std::unique_ptr<CompactQueryResult> compactQueryPage_;
   std::unique_ptr<LibraryWindow> coverPage_;
   std::unique_ptr<CatalogSurface> catalog_;
   bool allocateCatalog() {
-    queryPage_ = makeUniqueNoThrow<QueryResult>();
-    coverPage_ = makeUniqueNoThrow<LibraryWindow>();
-    if (queryPage_ && coverPage_) catalog_ = makeUniqueNoThrow<CatalogSurface>(library_, *queryPage_, *coverPage_);
+    // Text-only native Book lists admit five rows and borrow the already
+    // published source window only while copying them. No second 7.4 KiB window.
+    const bool compact = textOnly_ && entry_.destination == CatalogDestination::BookList;
+    if (compact) {
+      compactQueryPage_ = makeUniqueNoThrow<CompactQueryResult>();
+      if (compactQueryPage_) catalog_ = makeUniqueNoThrow<CatalogSurface>(library_, *compactQueryPage_);
+    } else {
+      queryPage_ = makeUniqueNoThrow<QueryResult>();
+      coverPage_ = makeUniqueNoThrow<LibraryWindow>();
+      if (queryPage_ && coverPage_) catalog_ = makeUniqueNoThrow<CatalogSurface>(library_, *queryPage_, *coverPage_);
+    }
     if (catalog_) return true;
     LOG_ERR("BSC", "Cannot allocate catalog blocks: controller=%u query=%u covers=%u", unsigned(sizeof(CatalogSurface)),
-            unsigned(sizeof(QueryResult)), unsigned(sizeof(LibraryWindow)));
+            unsigned(compact ? sizeof(CompactQueryResult) : sizeof(QueryResult)),
+            unsigned(compact ? 0 : sizeof(LibraryWindow)));
     coverPage_.reset();
     queryPage_.reset();
+    compactQueryPage_.reset();
     return false;
   }
   CatalogSurface::ReturnState catalogReturn_{};
@@ -206,13 +217,19 @@ class CatalogActivity final : public Activity {
   }
   uint64_t timedRequest_ = 0;
   unsigned long listStarted_ = 0, listQueryMs_ = 0, listPaintMs_ = 0;
-  bool listTimingPending_ = false;
+  bool listTimingPending_ = false, listLoadingShown_ = false;
+  bool deferCatalogLoading() const {
+    return listTimingPending_ && !listLoadingShown_ && !textOnly_ &&
+           catalog_->catalogState() == CatalogSurface::State::Loading && renderer.supportsDirectGrayscale() &&
+           !renderer.isDisplayInverted() && millis() - listStarted_ < 250;
+  }
   void observeListRequest(unsigned long started) {
     if (catalog_ && catalog_->catalogRequestId() != timedRequest_) {
       timedRequest_ = catalog_->catalogRequestId();
       listStarted_ = started;
       listQueryMs_ = 0;
       listTimingPending_ = true;
+      listLoadingShown_ = false;
     }
   }
   void finishListTiming(unsigned long displayMs) {
@@ -1295,7 +1312,9 @@ class CatalogActivity final : public Activity {
         LOG_ERR("BSC", "Cannot allocate thumbnails (%u bytes); using placeholders", unsigned(8 * sizeof(CoverBitmap)));
     }
     LOG_INF("BSC", "Catalog bounded allocation: controller=%u thumbnails=%u",
-            unsigned(CatalogSurface::allocationBytes()), unsigned(bitmaps_ ? 8 * sizeof(CoverBitmap) : 0));
+            unsigned(compactQueryPage_ ? sizeof(CatalogSurface) + sizeof(CompactQueryResult)
+                                       : CatalogSurface::allocationBytes()),
+            unsigned(bitmaps_ ? 8 * sizeof(CoverBitmap) : 0));
     const auto entered = millis();
     catalog_->enterCatalog(textOnly_, entry_);
     observeListRequest(entered);
@@ -1315,6 +1334,7 @@ class CatalogActivity final : public Activity {
     catalog_.reset();
     coverPage_.reset();
     queryPage_.reset();
+    compactQueryPage_.reset();
     if (ownsLocal_) leaveLocalLibrary();
     Activity::onExit();
   }
@@ -1366,12 +1386,11 @@ class CatalogActivity final : public Activity {
 #endif
   void loop() override {
     if (!catalog_ || !networkDisplayReady()) return;
-    if (!networkAdmission().busy()) {
-      RenderLock lock(RenderLock::Mode::Try);
-      if (lock.ownsLock()) workLocalLibrary();
-    }
     {
       RenderLock lock;
+      // Settle the admitted window before polling it under the same lock. A
+      // failed try-lock must not turn a previous owner's window into an error.
+      if (!networkAdmission().busy()) workLocalLibrary();
       bool update = catalog_->pollCatalog();
       if (listTimingPending_ && !listQueryMs_ && catalog_->catalogState() != CatalogSurface::State::Loading)
         listQueryMs_ = millis() - listStarted_;
@@ -1492,8 +1511,11 @@ class CatalogActivity final : public Activity {
         finish();
         return;
       }
-      if (update) requestUpdate();
       observeListRequest(inputStarted);
+      if (listTimingPending_ && !listLoadingShown_ && catalog_->catalogState() == CatalogSurface::State::Loading &&
+          millis() - listStarted_ >= 250)
+        update = true;
+      if (update) requestUpdate();
     }
     if (takeCatalogAccountRequest()) {
       showServiceChoice(renderer, mappedInput, library_);
@@ -1511,6 +1533,7 @@ class CatalogActivity final : public Activity {
           catalog_.reset();
           coverPage_.reset();
           queryPage_.reset();
+          compactQueryPage_.reset();
           bitmaps_.reset();
           loaded_.fill({});
 #ifdef SIMULATOR
@@ -1594,8 +1617,14 @@ class CatalogActivity final : public Activity {
     paintCatalogFooter();
     if (catalog_->catalogDialog() != CatalogSurface::Dialog::None) paintCatalogDialog();
   }
+  void paintGrayRegions() const {
+    for (uint8_t i = 0; i < placeholderCount_; ++i)
+      paintPlaceholder(placeholders_[i].box, placeholders_[i].number, true);
+    for (uint8_t i = 0; i < grayTileCount_; ++i) paintCachedImage(grayTiles_[i].box, grayTiles_[i].index);
+  }
   void render(RenderLock&&) override {
-    if (!catalog_ || !catalog_->catalogLive()) return;
+    if (!catalog_ || !catalog_->catalogLive() || deferCatalogLoading()) return;
+    if (catalog_->catalogState() == CatalogSurface::State::Loading) listLoadingShown_ = true;
 #ifdef SIMULATOR
     ++paints;
 #endif
@@ -1611,14 +1640,14 @@ class CatalogActivity final : public Activity {
       finishListTiming(millis() - displayStarted);
       return;
     }
-    // The HAL's complete-plane path folds the B/W base into one activation.
-    // Replay the same scene into the single framebuffer, uploading each plane
-    // before reusing it; do not retain a second 48 KiB page or gray buffers.
-    if (!modalGray && renderer.supportsAbsoluteGrayscale() &&
-        renderer.displayAbsoluteGrayscaleBase(HalDisplay::HALF_REFRESH)) {
+    // Direct explicitly combines the base and gray activation. The initial BW
+    // frame already encodes both absolute planes outside the gray rectangles;
+    // replace only those rectangles in-place, then restore their BW masks.
+    if (!modalGray && !renderer.isDisplayInverted() && renderer.supportsDirectGrayscale() &&
+        renderer.displayDirectGrayscaleBase(HalDisplay::HALF_REFRESH)) {
       for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
         renderer.setRenderMode(mode);
-        paintFrame();
+        paintGrayRegions();
         if (mode == GfxRenderer::GRAYSCALE_LSB)
           renderer.copyGrayscaleLsbBuffers();
         else
@@ -1626,7 +1655,7 @@ class CatalogActivity final : public Activity {
       }
       renderer.displayGrayBuffer();
       renderer.setRenderMode(GfxRenderer::BW);
-      paintFrame();
+      paintGrayRegions();
       renderer.cleanupGrayscaleWithFrameBuffer();
       finishListTiming(millis() - displayStarted);
       return;

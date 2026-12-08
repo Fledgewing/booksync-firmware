@@ -12,7 +12,7 @@
 #endif
 namespace booksync::storage {
 namespace {
-constexpr size_t Header = 48, Width = 176;
+constexpr size_t Header = 80, Width = 176;
 constexpr uint8_t Missing = 1, End = 2;
 void cooperate(uint32_t work) {
 #if defined(ARDUINO) && !defined(SIMULATOR)
@@ -37,16 +37,18 @@ struct Entry {
   uint8_t flags = End;
 };
 struct Workspace {
-  CatalogRow row{};
-  IndexRecord index{};
+  CatalogMetadata row{};
   Entry left{}, right{}, pending{};
   std::array<Entry, 16> run{};
   uint8_t runCount = 0;
+  uint8_t* authorSeeds = nullptr;
+  uint8_t* seriesSeeds = nullptr;
+  uint32_t authorCount = 0, seriesCount = 0, sourceCount = 0;
   std::array<FsFile, 4> files{};
   std::array<uint8_t, 768> scratch{};
   std::array<std::array<char, 96>, 8> paths{};
 };
-static_assert(sizeof(Workspace) <= 16 * 1024);
+static_assert(sizeof(Workspace) <= 8 * 1024);
 uint32_t hash(const uint8_t* bytes, size_t n) {
   uint32_t h = 2166136261u;
   for (size_t i = 0; i < n; ++i) h = (h ^ bytes[i]) * 16777619u;
@@ -61,11 +63,14 @@ void put(uint8_t* p, uint64_t v, unsigned n) {
   for (unsigned i = 0; i < n; ++i) p[i] = uint8_t(v >> (8 * i));
 }
 void path(char* p, size_t n, uint64_t owner, char suffix) {
-  std::snprintf(p, n, "/.booksync/browse-%016llx-%c", static_cast<unsigned long long>(owner), suffix);
+  // FAT folds case: scratch -a must never alias the published Authors -A.
+  std::snprintf(p, n,
+                suffix >= 'a' && suffix <= 'f' ? "/.booksync/browse-%016llx-run-%c" : "/.booksync/browse-%016llx-%c",
+                static_cast<unsigned long long>(owner), suffix);
 }
 void header(uint8_t* p, const ProjectionStore& store, QueryGroup group, uint32_t count) {
   std::memset(p, 0, Header);
-  std::memcpy(p, "BSG1", 4);
+  std::memcpy(p, "BSG2", 4);
   const auto v = store.index().provenance();
   put(p + 4, v.generation, 4);
   put(p + 8, v.accountEpoch, 4);
@@ -74,15 +79,22 @@ void header(uint8_t* p, const ProjectionStore& store, QueryGroup group, uint32_t
   put(p + 28, store.index().count(), 4);
   put(p + 32, count, 4);
   p[36] = unsigned(group);
-  put(p + 44, hash(p, 44), 4);
+  std::array<uint8_t, 32> signature{};
+  if (store.metadataSignature(signature)) std::memcpy(p + 44, signature.data(), signature.size());
+  put(p + 76, hash(p, 76), 4);
 }
 bool validHeader(FsFile& f, ProjectionStore& store, QueryGroup group, uint32_t& count, uint8_t* bytes) {
   if (!f || f.read(bytes, Header) != int(Header)) return false;
   count = get(bytes + 32, 4);
   if (count > store.index().count() || f.fileSize() != Header + uint64_t(count) * Width) return false;
-  // Recreate the expected scoped header in its unused second half-window.
+  if (get(bytes + 76, 4) != hash(bytes, 76)) return false;
+  // Recreate the expected header. A checked canonical metadata signature also
+  // proves unchanged row order across a no-op generation; hydrate current keys.
   header(bytes + Header, store, group, count);
-  return !std::memcmp(bytes, bytes + Header, Header);
+  if (!std::memcmp(bytes, bytes + Header, Header)) return true;
+  bool known = false;
+  for (unsigned i = 44; i < 76; ++i) known = known || bytes[Header + i];
+  return known && !std::memcmp(bytes, bytes + Header, 4) && !std::memcmp(bytes + 28, bytes + Header + 28, 48);
 }
 bool encode(FsFile& f, Entry& e, uint8_t* p) {
   std::memset(p, 0, Width);
@@ -247,6 +259,95 @@ bool publish(Workspace& w, ProjectionStore& store, unsigned input, QueryGroup gr
   if (Storage.exists(w.paths[target].data()) && !Storage.remove(w.paths[target].data())) return false;
   return Storage.rename(temporary, w.paths[target].data());
 }
+// RAM seeds omit group counts and the unused author identity column: 100 bytes
+// per author and 164 per series. The high ordinal bit carries missing-author.
+constexpr uint32_t MissingOrdinal = 1u << 31;
+constexpr size_t AuthorSeed = 100, SeriesSeed = 164;
+uint32_t seedOrdinal(const uint8_t* p, size_t stride) { return get(p + stride - 4, 4) & ~MissingOrdinal; }
+int seedCompare(const uint8_t* a, const uint8_t* b, bool series, bool ordinal = false) {
+  for (size_t i = 0; i < 96; ++i) {
+    const auto x = fold(a[i]), y = fold(b[i]);
+    if (x != y) return x < y ? -1 : 1;
+    if (!x) break;
+  }
+  const int c = std::strcmp(reinterpret_cast<const char*>(a + (series ? 96 : 0)),
+                            reinterpret_cast<const char*>(b + (series ? 96 : 0)));
+  if (c || !ordinal) return c;
+  const auto x = seedOrdinal(a, series ? SeriesSeed : AuthorSeed), y = seedOrdinal(b, series ? SeriesSeed : AuthorSeed);
+  return x < y ? -1 : x != y;
+}
+void sortSeeds(Workspace& w, uint8_t* data, uint32_t count, bool series) {
+  const auto width = series ? SeriesSeed : AuthorSeed;
+  const auto node = [&](uint32_t n) { return data + size_t(n) * width; };
+  const auto sift = [&](uint32_t root, uint32_t end) {
+    std::memcpy(w.scratch.data(), node(root), width);
+    for (uint32_t child = root * 2 + 1; child < end; child = root * 2 + 1) {
+      if (child + 1 < end && seedCompare(node(child), node(child + 1), series, true) < 0) ++child;
+      if (seedCompare(w.scratch.data(), node(child), series, true) >= 0) break;
+      std::memcpy(node(root), node(child), width);
+      root = child;
+    }
+    std::memcpy(node(root), w.scratch.data(), width);
+  };
+  for (uint32_t root = count / 2; root;) sift(--root, count);
+  for (uint32_t end = count; end > 1;) {
+    --end;
+    std::memcpy(w.scratch.data() + Width, node(end), width);
+    std::memcpy(node(end), node(0), width);
+    std::memcpy(node(0), w.scratch.data() + Width, width);
+    sift(0, end);
+    cooperate(end);
+  }
+}
+bool collectSeed(void* context, uint32_t ordinal, const CatalogMetadata& row) {
+  auto& w = *static_cast<Workspace*>(context);
+  if (!(ordinal % 256)) progress(0, ordinal, w.sourceCount);
+  auto* author = w.authorSeeds + size_t(w.authorCount++) * AuthorSeed;
+  std::memset(author, 0, AuthorSeed);
+  if (row.authorCount)
+    std::memcpy(author, row.authors[0].data(), 96);
+  else
+    std::strcpy(reinterpret_cast<char*>(author), "Unknown author");
+  put(author + 96, ordinal | (row.authorCount ? 0 : MissingOrdinal), 4);
+  if (row.series[0]) {
+    auto* series = w.seriesSeeds + size_t(w.seriesCount++) * SeriesSeed;
+    std::memcpy(series, row.series.data(), 96);
+    std::memcpy(series + 96, row.seriesAlias.data(), 64);
+    put(series + 160, ordinal, 4);
+  }
+  return true;
+}
+bool publishSeeds(Workspace& w, ProjectionStore& store, uint8_t* data, uint32_t count, QueryGroup group) {
+  const bool series = group == QueryGroup::Series;
+  const auto width = series ? SeriesSeed : AuthorSeed;
+  uint32_t groups = 0;
+  for (uint32_t i = 0; i < count; ++i)
+    if (!i || seedCompare(data + size_t(i - 1) * width, data + size_t(i) * width, series)) ++groups;
+  const unsigned target = series ? 7 : 6;
+  char temporary[100];
+  std::snprintf(temporary, sizeof(temporary), "%s.tmp", w.paths[target].data());
+  auto& file = w.files[0];
+  file = Storage.open(temporary, O_WRONLY | O_CREAT | O_TRUNC);
+  header(w.scratch.data(), store, group, groups);
+  bool ok = file && file.write(w.scratch.data(), Header) == Header;
+  for (uint32_t i = 0; ok && i < count;) {
+    const auto* seed = data + size_t(i) * width;
+    w.pending = {};
+    std::memcpy(w.pending.label.data(), seed, 96);
+    if (series) std::memcpy(w.pending.key.data(), seed + 96, 64);
+    w.pending.ordinal = seedOrdinal(seed, width);
+    w.pending.flags = get(seed + width - 4, 4) & MissingOrdinal ? Missing : 0;
+    uint32_t next = i + 1;
+    while (next < count && !seedCompare(seed, data + size_t(next) * width, series)) ++next;
+    w.pending.books = next - i;
+    if (next == count) w.pending.flags |= End;
+    ok = encode(file, w.pending, w.scratch.data());
+    i = next;
+  }
+  const bool synced = ok && file.sync(), closed = file.close();
+  return synced && closed && (!Storage.exists(w.paths[target].data()) || Storage.remove(w.paths[target].data())) &&
+         Storage.rename(temporary, w.paths[target].data());
+}
 bool ready(ProjectionStore& store, QueryGroup group) {
   char filename[64];
   uint8_t bytes[Header * 2];
@@ -289,12 +390,18 @@ Availability BrowseIndex::read(QueryGroup group, uint32_t ordinal, QueryEntry& o
   const bool closed = f.close();
   return ok && closed ? Availability::Ready : Availability::NotSaved;
 }
-bool BrowseIndex::prepare() {
+bool BrowseIndex::prepare(BuildMode mode) {
   if (!store_.index().ready()) return true;
-  if (ready(store_, QueryGroup::Author) && ready(store_, QueryGroup::Series)) return true;
 #if defined(ARDUINO) && !defined(SIMULATOR)
   const auto began = millis();
 #endif
+  if (!store_.prepareMetadataSignature()) return false;
+  if (ready(store_, QueryGroup::Author) && ready(store_, QueryGroup::Series)) {
+#if defined(ARDUINO) && !defined(SIMULATOR)
+    LOG_INF("BSGI", "Prepared books=%u ms=%lu", unsigned(store_.index().count()), millis() - began);
+#endif
+    return true;
+  }
   // Cold, transient workspace: metadata + three merge heads cannot fit on the
   // task stack. No catalog-sized array survives preparation, including on C3.
 #if FREEINK_FB_PSRAM && !defined(SIMULATOR)
@@ -310,6 +417,51 @@ bool BrowseIndex::prepare() {
   auto& w = *owner;
   for (unsigned i = 0; i < 8; ++i)
     path(w.paths[i].data(), w.paths[i].size(), store_.cacheNamespace(), i < 6 ? char('a' + i) : i == 6 ? 'A' : 'S');
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  constexpr auto pool = MemoryPool::Psram;
+#else
+  constexpr auto pool = MemoryPool::Internal;
+#endif
+  const auto books = store_.index().count();
+  const auto seedBytes = size_t(books) * (AuthorSeed + SeriesSeed);
+  const auto required = seedBytes + size_t(books) * Index::ReferenceBytes + 32 * 1024 + 512 * 1024;
+  const auto memory = byteHeapSnapshot(pool);
+  if (mode == BuildMode::Automatic && books && books <= 12000 && store_.index().hasFingerprints() &&
+      memory.free >= required && memory.largest >= seedBytes) {
+    // <=3.02 MiB at the 12,000-book limit, transient S3 PSRAM only. Sorting
+    // compact seeds avoids hundreds of full external SD passes/activations.
+    auto seeds = makeAlignedByteBufferNoThrow(seedBytes, pool);
+    if (!seeds) {
+      LOG_ERR("BSGI", "Memory sort seeds unavailable: %u bytes", unsigned(seedBytes));
+      return false;
+    }
+    w.authorSeeds = seeds.get();
+    w.seriesSeeds = seeds.get() + size_t(books) * AuthorSeed;
+    w.sourceCount = books;
+    progress(0, 0, books);
+    bool ok = store_.scanMetadata(w.row, &w, collectSeed);
+    if (ok) {
+      progress(1, 0, 32);
+      sortSeeds(w, w.authorSeeds, w.authorCount, false);
+      progress(1, 1, 32);
+      ok = publishSeeds(w, store_, w.authorSeeds, w.authorCount, QueryGroup::Author);
+    }
+    if (ok) {
+      progress(2, 0, 32);
+      sortSeeds(w, w.seriesSeeds, w.seriesCount, true);
+      progress(2, 1, 32);
+      ok = publishSeeds(w, store_, w.seriesSeeds, w.seriesCount, QueryGroup::Series);
+    }
+    if (!ok) LOG_ERR("BSGI", "Memory browse preparation failed; source retained");
+#if defined(ARDUINO) && !defined(SIMULATOR)
+    if (ok) LOG_INF("BSGI", "Prepared books=%u ms=%lu", unsigned(books), millis() - began);
+#endif
+    return ok;
+  }
+#else
+  (void)mode;
+#endif
   auto& seeds = w.files;
   bool ok = true;
   for (unsigned i = 0; i < 4; ++i) {
@@ -322,7 +474,7 @@ bool BrowseIndex::prepare() {
   for (uint32_t i = 0; ok && i < store_.index().count(); ++i) {
     if (i && !(i % 256)) progress(0, i, store_.index().count());
     cooperate(i);
-    ok = store_.readQuery({store_.index().provenance(), i}, w.row, w.index, w.scratch.data(), w.scratch.size());
+    ok = store_.readMetadata({store_.index().provenance(), i}, w.row, nullptr, w.scratch.data(), w.scratch.size());
     if (!ok) break;
     w.pending = {};
     w.pending.ordinal = i;

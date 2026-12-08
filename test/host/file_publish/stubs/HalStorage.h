@@ -21,7 +21,14 @@ struct FakeCard {
   int cutWrite = -1, prefix = 0, writes = 0;
   bool readOnly = false, full = false, eager = false, dead = false, present = true;
   int handles = 0, maxHandles = 0, readers = 0, maxReaders = 0;
-  bool oneReader = false;
+  bool oneReader = false, caseInsensitive = false;
+  std::string key(const char* path) const {
+    std::string value(path);
+    if (caseInsensitive)
+      for (auto& c : value)
+        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    return value;
+  }
   size_t reportedSize = 0;
   uint64_t capacityBytes = 1024ull * 1024 * 1024;
   // Optional counters let large catalog models measure real I/O without keeping
@@ -178,9 +185,11 @@ class HalStorage {
   }
   bool exists(const char* path) {
     ++card.lookups;
-    return card.files.count(path);
+    return card.files.count(card.key(path));
   }
   FsFile open(const char* path, int flags = O_RDONLY) {
+    const auto normalized = card.key(path);
+    path = normalized.c_str();
     if (!card.event("open") || (card.oneReader && !(flags & (O_WRONLY | O_RDWR)) && card.readers)) return {};
     if (flags & (O_WRONLY | O_RDWR)) {
       if (card.readOnly || card.full) return {};
@@ -210,14 +219,15 @@ class HalStorage {
   }
   bool remove(const char* path) {
     if (!card.event("remove:before") || card.readOnly) return false;
-    card.files.erase(path);
+    card.files.erase(card.key(path));
     card.metadata();
     return card.event("remove:after");
   }
   bool rename(const char* from, const char* to) {
     if (!card.event("rename:before") || card.readOnly || !exists(from) || exists(to)) return false;
-    card.files[to] = card.files.at(from);
-    card.files.erase(from);
+    const auto source = card.key(from), target = card.key(to);
+    card.files[target] = card.files.at(source);
+    card.files.erase(source);
     card.metadata();
     return card.event("rename:after");
   }

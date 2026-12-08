@@ -42,6 +42,7 @@ class ProjectionStore {
   // Synchronous borrowed read window; never retained and must not overlap row.
   bool read(BookKey key, CatalogRow& row, void* scratch, size_t capacity);
   // Decode index and metadata in one checked pack read for foreground queries.
+  bool readMetadata(BookKey, CatalogMetadata&, IndexRecord*, void* scratch, size_t capacity);
   bool readQuery(BookKey key, CatalogRow& row, IndexRecord& record, void* scratch, size_t capacity);
   // Sorted inventory lookup. Probe only alias bytes, then validate the complete
   // matching record before exposing transfer hints.
@@ -55,6 +56,9 @@ class ProjectionStore {
   ScopeView scope() const { return {server_.data(), account_.data()}; }
   bool exactStatus() const { return exactStatus_; }
   uint64_t cacheNamespace() const { return namespace_; }
+  bool scanMetadata(CatalogMetadata& scratch, void* context, bool (*visit)(void*, uint32_t, const CatalogMetadata&));
+  bool prepareMetadataSignature();
+  bool metadataSignature(std::array<uint8_t, 32>& out) const;
 
  private:
   const uint32_t owner_;
@@ -87,6 +91,12 @@ class ProjectionStore {
   CatalogTotals totals_{};
   uint32_t pendingGeneration_ = 0, pendingCount_ = 0;
   bool failed_ = false, exactStatus_ = false;
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+  std::array<uint8_t, 32> metadataSignature_{}, pendingMetadataSignature_{};
+  bool metadataSignatureKnown_ = false, pendingMetadataSignatureKnown_ = false;
+  bool loadMetadataSignature();
+  bool saveMetadataSignature();
+#endif
   ProjectionCheckpointScratch* checkpointScratch_ = nullptr;
   std::unique_ptr<ProjectionCheckpointScratch> ownedCheckpoint_;
   bool prepareCheckpoint();

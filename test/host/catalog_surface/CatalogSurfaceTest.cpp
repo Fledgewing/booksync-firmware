@@ -1021,6 +1021,35 @@ TEST(CatalogWidgetEntry, SavedSourceUsesApprovedFiveRowBooksAndPreservesItsOrder
   EXPECT_EQ(library.window.windows[0].request.source, WindowSource::WantToRead);
   EXPECT_EQ(ui.catalogOffset(), 4u);
 }
+TEST(CatalogWidgetEntry, CompactSourceBorrowsWindowAndOwnsOnlyItsFiveRows) {
+  for (bool damaged : {false, true}) {
+    catalogFixture::SceneLibrary library;
+    CompactQueryResult rows;
+    CatalogSurface ui(library, rows);
+    CatalogRoute route;
+    route.destination = CatalogDestination::BookList;
+    route.source = WindowSource::OnDevice;
+    ui.enterCatalog(true, route);
+    if (damaged) library.window.bytes = LibraryBytes + 1;
+    ASSERT_TRUE(ui.pollCatalog());
+    if (damaged) {
+      EXPECT_EQ(ui.catalogState(), CatalogSurface::State::Error);
+      EXPECT_EQ(ui.catalogVisibleRows(), 0);
+    } else {
+      EXPECT_EQ(ui.catalogState(), CatalogSurface::State::Ready);
+      EXPECT_EQ(ui.catalogTotal(), 24u);
+      EXPECT_EQ(ui.catalogVisibleRows(), 4);
+      EXPECT_EQ(ui.catalogResult().entries[0].book.key, library.window.rows[0].key);
+      ASSERT_TRUE(ui.pageCatalog(1));
+      ASSERT_TRUE(ui.pollCatalog());
+      EXPECT_EQ(ui.catalogOffset(), 4u);
+      ASSERT_TRUE(ui.pageCatalog(-1));
+      ASSERT_TRUE(ui.pollCatalog());
+      EXPECT_EQ(ui.catalogOffset(), 0u);
+    }
+  }
+}
+
 TEST(CatalogWidgetEntry, SourceMismatchAndOversizeCannotLeakUnrelatedRows) {
   for (bool oversize : {false, true}) {
     catalogFixture::SceneLibrary library;

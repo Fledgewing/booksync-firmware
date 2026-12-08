@@ -31,6 +31,7 @@ class Index {
   static constexpr uint32_t MaxBooks = 20000;
   static constexpr size_t RecordBytes = 1224;
   static constexpr size_t DataHeaderBytes = 40;
+  static constexpr size_t ReferenceBytes = 96;
   Index(PublishPaths paths, const char* a, const char* b, bool catalogRecords = false)
       : catalogRecords_(catalogRecords), paths_(paths), slots_{a, b} {}
   ~Index();
@@ -45,6 +46,10 @@ class Index {
     compactContext_ = context;
   }
   bool appendReference(const IndexReference&);
+  // Worker-only bounded bulk copy. Every consumer must decode/check each
+  // reference before using it; no serialized bytes are cast to C++ records.
+  bool copyReferenceBytes(void* buffer, size_t capacity);
+  bool decodeReferenceBytes(const uint8_t* bytes, IndexReference& out) const;
   bool reference(BookKey, IndexReference&);
   bool findReference(uint64_t alias, IndexReference&, uint32_t* ordinal = nullptr);
   // Serialized worker lease only; every generation transition retires it.
@@ -87,7 +92,7 @@ class Index {
   uint32_t referenceHint_ = 0;          // One past the last exact ordinal; never identity.
   CompactReader compactReader_ = nullptr;
   void* compactContext_ = nullptr;
-  static constexpr size_t LegacyReferenceBytes = 32, ReferenceBytes = 96;
+  static constexpr size_t LegacyReferenceBytes = 32;
   static bool decodeReference(const uint8_t*, IndexReference&, bool fingerprints);
   std::array<uint8_t, ReferenceBytes> scratch_{};
   using ReferenceBlock = std::array<uint8_t, 512>;

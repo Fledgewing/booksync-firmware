@@ -356,14 +356,16 @@ plus the existing adapter/isolation suite pass (63 cases total).
 Use `--device x3` for the constrained profile. The tool freezes the matching bin,
 ELF, map and partitions, clones only a validated synthetic state under emu-runs,
 and preserves the accurate timing mode. No real account screenshot is allowed.
-Pro navigates through Home's Library card. The constrained Home does not expose
-that card: the supplemental X3 test sets only the existing pending catalog
-navigation byte in the stopped owned synthetic guest, using its matching ELF,
-and lets the firmware construct and run the actual screen. This is deliberately
-reported separately from normal X3 `all` flow coverage.
+Pro navigates through Home's Library card. X3 uses Home's exposed On-card card
+and normal physical buttons. The tool adds enough small TXT books to a fresh
+validated synthetic SD copy to total 10,020 local books, retires only that copy's
+local device index, and waits for a checksummed 10,020-book publication before
+starting the list-open timer. Account/NVS and remote catalog files are preserved.
+Cold indexing is setup work and is reported separately. The X3 profile's remote
+Library card remains excluded by its existing capability policy.
 
-For All books, Authors and Series it requires first page, next page, and previous
-page, checking both the visible counter and a fresh numeric `[BSLIST] Draw`
+For Pro All books, Authors and Series, and X3 On-card, it requires first page,
+next page, and previous page, checking both the visible counter and a fresh numeric `[BSLIST] Draw`
 record. Pro uses an upward 250 ms swipe and downward 950 ms swipe; X3 uses the
 footer buttons. Draw duration includes query settlement, paint and completed
 display activation. Limits are 2,000 ms on Pro and 4,000 ms on X3; independent

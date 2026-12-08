@@ -372,6 +372,25 @@ bool Index::readReference(FsFile& file, uint32_t ordinal, IndexReference& out) {
   }
   return decodeReference(readingBlock_->data() + size_t(ordinal - cachedFirst_) * width, out, fingerprints_);
 }
+bool Index::copyReferenceBytes(void* buffer, size_t capacity) {
+  referenceCursorAtHint_ = false;
+  cachedFirst_ = UINT32_MAX;
+  cachedCount_ = 0;
+  const auto bytes = size_t(count_) * ReferenceBytes;
+  if (!ready_ || !fingerprints_ || !buffer || capacity < bytes) {
+    LOG_ERR("BSI", "Bulk reference buffer unavailable");
+    return false;
+  }
+  FsFile local;
+  auto& file = referenceFile(local);
+  const bool ok = file && file.seekSet(DataHeaderBytes) && file.read(buffer, bytes) == int(bytes);
+  const bool done = finishReference(file, ok);
+  if (!done) LOG_ERR("BSI", "Bulk reference read failed");
+  return done;
+}
+bool Index::decodeReferenceBytes(const uint8_t* bytes, IndexReference& out) const {
+  return bytes && fingerprints_ && decodeReference(bytes, out, true);
+}
 bool Index::reference(BookKey key, IndexReference& r) {
   if (!ready_ || !compact_ || key.provenance != provenance_ || key.ordinal >= count_) return false;
   auto* cache = referenceCache();

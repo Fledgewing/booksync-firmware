@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <memory>
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+#include <Memory.h>
+#endif
 
 #include "booksync/interface/Queries.h"
 namespace booksync {
@@ -102,6 +105,11 @@ class Queries {
     } else {
       result.clear();
       result_.copyTo(result);
+      if (result.count > result.entries.size()) {
+        result.clear();
+        result.availability = Availability::Unavailable;
+        return;
+      }
       for (uint16_t i = 0; i < result.count; ++i) result.entries[i] = selected_[i].value;
       if (result.availability == Availability::Ready) {
         const auto now = source_.state(source_.context);
@@ -215,7 +223,11 @@ class StoredQuerySource {
   storage::ProjectionStore* catalog_ = nullptr;
   // Local-only queries never decode a remote catalog row. One fallible remote
   // owner is reused across the entire scan, never allocated per record.
-  std::unique_ptr<CatalogRow> catalogRow_;
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  HeapObject<CatalogMetadata> catalogRow_;
+#else
+  std::unique_ptr<CatalogMetadata> catalogRow_;
+#endif
   storage::IndexRecord localRecord_{};
   static QueryState state(void*);
   static bool read(void*, BookKey, QueryRecord&);

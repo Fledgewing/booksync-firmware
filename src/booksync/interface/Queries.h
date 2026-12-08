@@ -73,8 +73,8 @@ struct QueryEntry {
     ratingKnown = wantToRead = seriesPositionKnown = selected = missing = false;
   }
 };
-struct QueryResult {
-  std::array<QueryEntry, LibraryRows> entries{};
+// Settlement metadata is independent of the caller's admitted row capacity.
+struct QueryResultInfo {
   Provenance provenance{};
   uint64_t publication = 0, requestId = 0;
   uint32_t matchedBooks = 0, optionTotal = 0, bytes = 0;
@@ -85,8 +85,7 @@ struct QueryResult {
   bool statusCountsKnown = false, deviceCountsKnown = false;
   bool hasMore = false;
   bool membershipComplete = true, pending = false;
-  void clear() {
-    for (uint16_t i = 0; i < LibraryRows; ++i) entries[i].clear();
+  void clearInfo() {
     provenance = {};
     publication = requestId = 0;
     matchedBooks = optionTotal = bytes = 0;
@@ -96,6 +95,21 @@ struct QueryResult {
     deviceCounts.fill(0);
     statusCountsKnown = deviceCountsKnown = hasMore = pending = false;
     membershipComplete = true;
+  }
+};
+struct QueryResult : QueryResultInfo {
+  std::array<QueryEntry, LibraryRows> entries{};
+  void clear() {
+    for (uint16_t i = 0; i < entries.size(); ++i) entries[i].clear();
+    clearInfo();
+  }
+};
+// Native text-only lists admit five visible rows, without a maximum-size page.
+struct CompactQueryResult : QueryResultInfo {
+  std::array<QueryEntry, 5> entries{};
+  void clear() {
+    for (uint16_t i = 0; i < entries.size(); ++i) entries[i].clear();
+    clearInfo();
   }
 };
 static_assert(sizeof(QueryResult) <= LibraryBytes);

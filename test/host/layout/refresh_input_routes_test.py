@@ -25,6 +25,7 @@ start = library.index('if (!longConfirmHandled_ &&')
 end = library.index('      if (!catalog_->catalogLive())', start)
 library_input = library[start:end]
 library_swipe = method(library, 'MappedInputManager::SwipeDir catalogSwipe()')
+library_loading = method(library, 'bool deferCatalogLoading() const')
 code = r'''
 #include <algorithm>
 #include <cassert>
@@ -86,11 +87,13 @@ struct Home {
 ''' + home_input + r'''
 };
 struct CatalogSurface {
- enum class Panel {Dashboard,Groups,Books};enum class Dialog {None,Other};
+ enum class Panel {Dashboard,Groups,Books};enum class Dialog {None,Other};enum class State {Loading,Ready};
 };
 struct Catalog {
  std::vector<bool> dispatched;
  std::vector<int> pages;
+ CatalogSurface::State state=CatalogSurface::State::Ready;
+ CatalogSurface::State catalogState() const{return state;}
  bool pageCatalog(int direction){pages.push_back(direction);return true;}
  CatalogSurface::Panel catalogPanel() const{return CatalogSurface::Panel::Dashboard;}
  CatalogSurface::Dialog catalogDialog() const{return CatalogSurface::Dialog::None;}
@@ -112,9 +115,11 @@ struct Library {
  Hit hits_[1]={{{100,100,100,80},14,0}};uint8_t hitCount_=1;
  booksync::HomeGesture listGesture_;
  struct GPIO {bool multi=false;struct Snapshot {int reportedCount;};Snapshot getTouchSnapshot(){return {multi?2:1};}} gpio;
- struct Renderer {int getScreenHeight(){return 800;}} renderer;
+ struct Renderer {bool direct=true,inverted=false;int getScreenHeight(){return 800;}
+  bool supportsDirectGrayscale() const{return direct;}bool isDisplayInverted() const{return inverted;}} renderer;
+ bool listTimingPending_=true,listLoadingShown_=false,textOnly_=false;unsigned long listStarted_=0;
  int catalogPixels(int v){return v;}
-''' + library_swipe + r'''
+''' + library_swipe + '\n' + library_loading + r'''
  Presentation presentation() const{return {};}
  void input(){bool update=false;const bool errorActions=false;
   if(!mappedInput.isPressed(Input::Button::Confirm))longConfirmHandled_=false;
@@ -159,6 +164,17 @@ int main(){
    assert(list.storage.pages[0]==(swipe==Input::SwipeDir::Up ? 1 : -1));
   } else assert(list.storage.pages.empty());
   assert(list.storage.dispatched.empty());
+ }
+ // The physical combined-gray path retains the old frame for one short query,
+ // while genuine loading, fallback and night mode retain their normal paints.
+ { Library list;list.storage.state=CatalogSurface::State::Loading;
+   tick=0;assert(list.deferCatalogLoading());tick=249;assert(list.deferCatalogLoading());
+   tick=250;assert(!list.deferCatalogLoading());tick=0;
+   list.renderer.direct=false;assert(!list.deferCatalogLoading());list.renderer.direct=true;
+   list.renderer.inverted=true;assert(!list.deferCatalogLoading());list.renderer.inverted=false;
+   list.textOnly_=true;assert(!list.deferCatalogLoading());list.textOnly_=false;
+   list.listLoadingShown_=true;assert(!list.deferCatalogLoading());list.listLoadingShown_=false;
+   list.listStarted_=~0ul-100;tick=100;assert(list.deferCatalogLoading());tick=200;assert(!list.deferCatalogLoading());
  }
  // Exercise the actual gesture adapter, including a queued down whose latest
  // held point has already moved, slow strokes, repeat release and multi-touch.

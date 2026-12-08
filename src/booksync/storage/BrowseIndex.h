@@ -4,11 +4,12 @@
 #include "booksync/interface/Queries.h"
 namespace booksync::storage {
 // Disposable, generation-scoped primary-author/series directories. Building
-// uses bounded external merge runs, never a catalog-sized RAM allocation.
+// uses transient bounded PSRAM sorting on S3, with external merge fallback.
 class BrowseIndex {
  public:
   explicit BrowseIndex(ProjectionStore& store) : store_(store) {}
-  bool prepare();
+  enum class BuildMode : uint8_t { Automatic, External };
+  bool prepare(BuildMode mode = BuildMode::Automatic);
   Availability read(QueryGroup, uint32_t ordinal, QueryEntry&, uint32_t& total, void* scratch, size_t capacity);
 
  private:

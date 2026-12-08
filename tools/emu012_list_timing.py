@@ -9,10 +9,12 @@ import os
 from pathlib import Path
 import re
 import shutil
-import socket
+import subprocess
+import struct
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+TIMING_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 m = None
 
 
@@ -38,6 +40,8 @@ def qualify(rows, device, intervals=None):
     expected = [(3, 0, 0, 5), (3, 0, 5, 5), (3, 0, 0, 5),
                 (4, 1, 0, 3), (4, 1, 3, 3), (4, 1, 0, 3),
                 (4, 2, 0, 3), (4, 2, 3, 3), (4, 2, 0, 3)]
+    if device == 'x3':
+        expected = expected[:3]
     reasons = []
     if intervals is not None and (len(intervals) != len(expected) or any(
             row['observationUpperMs'] > limit + 1000 for row in intervals)):
@@ -64,65 +68,58 @@ def page_counter(text):
                  for a, b in reversed(pairs) if int(b) > 10), None)
 
 
-def request_x3_catalog(session):
-    """Exercise the shared screen without enabling excluded C3 Home widgets.
+def prepare_x3_files(state):
+    """Populate only a fresh, validated synthetic SD copy; preserve its account."""
+    image = str(state / 'x3' / 'sd.img') + '@@1048576'
+    listing = m.quiet(['mdir', '-b', '-s', '-i', image, '::/'])
+    files = [name for name in listing.splitlines()
+             if re.search(r'\.(?:epub|txt|xtc|xtch)$', name, re.I)
+             and not any(part.startswith('.') for part in name.replace('::/', '').split('/'))
+             and not name.lower().endswith('/booksync/recovery/reports.txt')]
+    if len(files) > 10020:
+        raise ValueError('synthetic native fixture too large')
+    if len(files) == 10020:
+        return
+    folder = state / 'native-fixture' / 'ListTiming'
+    folder.mkdir(parents=True)
+    used = {name.rsplit('/', 1)[-1].lower() for name in files}
+    n = 0
+    for _ in range(10020 - len(files)):
+        while ('B%07d.txt' % n).lower() in used: n += 1
+        (folder / ('B%07d.txt' % n)).write_text('Synthetic list timing book.\n')
+        n += 1
+    m.quiet(['mcopy', '-s', '-i', image, folder, '::/'])
+    # These are disposable local index artifacts in this copy, never account,
+    # remote catalog, NVS or source-snapshot state.
+    for name in ('device.index', 'device.index.tmp', 'device.index.bak', 'device.a', 'device.b'):
+        subprocess.run(['mdel', '-i', image, '::/.booksync/' + name], capture_output=True)
 
-    Set only the existing navigation-request byte while this owned synthetic
-    guest is stopped. The main loop still constructs, queries and renders the
-    real activity. No catalog, result, timing or progress memory is changed.
-    """
-    if session.args.device != 'x3' or not session.capture or getattr(session.args, 'signed_identity', True):
-        raise ValueError('owned synthetic X3 required')
-    binary = session.args.binary
-    elf = binary.with_suffix('.elf')
-    if hashlib.sha256(elf.read_bytes()).digest() != binary.read_bytes()[176:208]:
-        raise ValueError('matching catalog ELF required')
-    nm = Path.home() / '.platformio/packages/toolchain-riscv32-esp/bin/riscv32-esp-elf-nm'
-    symbols = m.quiet([nm, '-S', elf])
-    matches = re.findall(r'^([0-9a-f]+) 0*1 [bB] _ZN8booksync12_GLOBAL__N_116catalogRequestedE(?:\.lto_priv\.\d+)?$', symbols, re.M)
-    if len(matches) != 1:
-        raise ValueError('catalog request symbol unavailable')
-    address = int(matches[0], 16)
-    endpoint = session.directory / 'catalog-gdb.sock'
-    session.command('do', 'hmp:gdbserver unix:' + str(endpoint) + ',server=on,wait=off')
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-        client.settimeout(15)
-        client.connect(str(endpoint))
 
-        def packet():
-            while True:
-                byte = client.recv(1)
-                if not byte:
-                    raise ValueError('debug response ended')
-                if byte == b'$':
-                    break
-            body = bytearray()
-            while (byte := client.recv(1)) != b'#':
-                if not byte:
-                    raise ValueError('debug response ended')
-                body += byte
-            checksum = bytearray()
-            while len(checksum) < 2:
-                part = client.recv(2 - len(checksum))
-                if not part:
-                    raise ValueError('debug checksum ended')
-                checksum += part
-            if int(checksum, 16) != sum(body) % 256:
-                raise ValueError('debug response checksum')
-            client.sendall(b'+')
-            return bytes(body)
+def native_count(data):
+    if len(data) != 48 or data[:4] != b'BSI1' or data[4] > 1 or any(data[5:8]):
+        return None
+    checksum = 2166136261
+    for byte in data[:44]:
+        checksum = ((checksum ^ byte) * 16777619) & 0xffffffff
+    count = struct.unpack_from('<I', data, 32)[0]
+    if (struct.unpack_from('<I', data, 44)[0] != checksum or count > 100000
+            or not struct.unpack_from('<I', data, 8)[0] or not struct.unpack_from('<I', data, 12)[0]
+            or struct.unpack_from('<I', data, 36)[0] != 1224 or any(data[40:44])):
+        return None
+    return count
 
-        def command(body):
-            client.sendall(b'$' + body + b'#' + format(sum(body) % 256, '02x').encode())
-            return packet()
 
-        if not command(b'?').startswith((b'T', b'S')):
-            raise ValueError('guest did not stop')
-        if command(('M%x,1:01' % address).encode()) != b'OK':
-            raise ValueError('navigation request write failed')
-        if command(b'D') != b'OK':
-            raise ValueError('guest detach failed')
-    session.command('do', 'wait:1')
+def wait_native_index(session):
+    began = guest_mark(session, 'native-index-wait')
+    image = str(session.args.state / 'x3' / 'sd.img') + '@@1048576'
+    for _ in range(600):
+        # Observe a checked publication; no guest memory or index is changed.
+        record = subprocess.run(['mtype', '-i', image, '::/.booksync/device.index'], capture_output=True)
+        if record.returncode == 0 and native_count(record.stdout) == 10020:
+            session.command('do', 'wait:1')
+            return guest_mark(session, 'native-index-ready') - began
+        session.command('do', 'wait:1')
+    raise ValueError('native-10020-index-not-ready')
 
 
 def exercise(session, output, _steps):
@@ -136,6 +133,19 @@ def exercise(session, output, _steps):
                 session.command('do', *nav['settings'], 'wait:3', *nav['back'], 'wait:3')
                 break
             session.command('do', *nav['back'])
+    if not touch:
+        native_wait_ms = wait_native_index(session)
+        home_began = guest_mark(session, 'native-home-wait')
+        for _ in range(600):
+            text, _ = m.capture_text(session, 'native-home-ready')
+            if re.search(r'A familiar place for your books|Use saved books', text, re.I):
+                session.command('do', 'press:confirm')
+            elif re.search(r'(?m)^Home\s*$', text):
+                break
+            if guest_mark(session, 'native-home-probe') - home_began > 600000:
+                raise ValueError('native-home-not-ready')
+        else:
+            raise ValueError('native-home-not-ready')
     m.ensure_home(session, output)
     if touch:
         for _ in range(20):
@@ -145,21 +155,19 @@ def exercise(session, output, _steps):
             session.command('do', 'touch:90%,97%')
         else:
             raise ValueError('library-page-unavailable')
-    else:
-        request_x3_catalog(session)
     if touch:
         session.command('do', *nav['library'])
-    for _ in range(12):
-        text, shot = m.capture_text(session, 'list-library-entry')
-        if re.search(r'Authors.*Series.*On card', text, re.I | re.S):
-            m.r.shutil.copyfile(shot, output / 'list-library.png')
-            break
-        if re.search(r'A familiar place for your books|Use saved books', text, re.I):
-            session.command('do', 'touch:240,416' if touch else 'press:confirm')
-    else:
-        raise ValueError('catalog-dashboard-unavailable')
-    session.command('do', *(['touch:120,560'] if touch else ['press:confirm']))
-    m.screen(session, output, 'list-browse', r'All books.*Collections')
+        for _ in range(12):
+            text, shot = m.capture_text(session, 'list-library-entry')
+            if re.search(r'Authors.*Series.*On card', text, re.I | re.S):
+                m.r.shutil.copyfile(shot, output / 'list-library.png')
+                break
+            if re.search(r'A familiar place for your books|Use saved books', text, re.I):
+                session.command('do', 'touch:240,416' if touch else 'press:confirm')
+        else:
+            raise ValueError('catalog-dashboard-unavailable')
+        session.command('do', *(['touch:120,560'] if touch else ['press:confirm']))
+        m.screen(session, output, 'list-browse', r'All books.*Collections')
     intervals = []
     selected = []
     browse_focus = 0
@@ -172,8 +180,12 @@ def exercise(session, output, _steps):
     def ready(name, title, page, root, offset, began, cutoff):
         for _ in range(1200):
             text, shot = (m.capture_text(session, name + '-probe') if getattr(session.args, 'baseline', False) else capture(name + '-probe'))
+            if re.search(r'\[ERR\]\s*\[BSC\] Cannot allocate catalog', session.log()):
+                raise ValueError('list-controller-allocation-failed')
             counter = page_counter(text)
             matches = [row for row in draws(session.log())[cutoff:] if row['root'] == root and row['offset'] == offset]
+            if matches and matches[-1]['state'] not in (0, 1):
+                raise ValueError('list-query-error')
             if (matches or getattr(session.args, 'baseline', False)) and re.search(title, text, re.I) and not re.search('Loading saved data', text, re.I) and counter and counter[0] == page:
                 ended = guest_mark(session, name + '-visible')
                 session.command('do', 'heap:lists-' + name.lower())
@@ -187,9 +199,11 @@ def exercise(session, output, _steps):
                 return
         raise ValueError('list-page-not-drawn')
 
-    cases = [(0, 'All books', 0, 5), (1, 'Authors', 6, 3), (2, 'Series', 7, 3)]
+    cases = ([(0, 'All books', 0, 5), (1, 'Authors', 6, 3), (2, 'Series', 7, 3)]
+             if touch else [(0, 'On.?card|On device', 2, 5)])
     baseline = getattr(session.args, 'baseline', False)
     for root, title, browse_index, row_count in (cases[:1] if baseline else cases):
+        case_name = title.replace(' ', '-') if touch else 'On-card'
         if not touch:
             session.command('do', *(['press:right'] * (browse_index - browse_focus)))
             browse_focus = browse_index
@@ -199,13 +213,13 @@ def exercise(session, output, _steps):
             session.command('do', 'touch:120,140' if root == 0 else 'touch:120,450' if root == 1 else 'touch:350,450')
         else:
             session.command('do', 'press:confirm')
-        ready(title.replace(' ', '-') + '-first', title, 1, root, 0, began, cutoff)
+        ready(case_name + '-first', title, 1, root, 0, began, cutoff)
         if not touch:
             session.command('do', *(['press:right'] * (row_count + 1)))
         cutoff = len(draws(session.log()))
         began = guest_mark(session, 'list-next')
         session.command('do', *(['touch:90%,97%' if baseline else 'swipe:up:250'] if touch else ['press:confirm']))
-        ready(title.replace(' ', '-') + '-next', title, 2, root, row_count, began, cutoff)
+        ready(case_name + '-next', title, 2, root, row_count, began, cutoff)
         if baseline:
             break
         if not touch:
@@ -213,13 +227,14 @@ def exercise(session, output, _steps):
         cutoff = len(draws(session.log()))
         began = guest_mark(session, 'list-previous')
         session.command('do', *(['swipe:down:950'] if touch else ['press:confirm']))
-        ready(title.replace(' ', '-') + '-previous', title, 1, root, 0, began, cutoff)
+        ready(case_name + '-previous', title, 1, root, 0, began, cutoff)
         session.command('do', *nav['back'])
-        m.screen(session, output, 'list-browse-return', r'All books.*Collections')
+        if touch: m.screen(session, output, 'list-browse-return', r'All books.*Collections')
     result = qualify(selected, session.args.device, intervals)
     result.update({'mode': 'accurate', 'syntheticOnly': True, 'screenIntervals': intervals,
                    'swipeInput': touch and not baseline, 'baselineOnly': baseline, 'catalogBooks': 10020,
-                   'entry': 'Home Library card' if touch else 'existing catalog navigation request (synthetic debugger)'})
+                   'nativeIndexPreparationWaitMs': 0 if touch else native_wait_ms,
+                   'entry': 'Home Library card' if touch else 'Home On-card card (physical buttons)'})
     (output / 'list-timing.json').write_text(json.dumps(result, indent=2) + '\n')
     return {'screensVerified': True, 'listTiming': result}
 
@@ -246,6 +261,7 @@ def main():
         shutil.copyfile(binary if name == 'firmware.bin' else binary.parent / name, frozen / name)
     binary = frozen / 'firmware.bin'
     port = m.clone_synthetic(ns.synthetic_state, ns.device, state, allow_x3=ns.device == 'x3')
+    if ns.device == 'x3': prepare_x3_files(state)
     proxy = m.start_test_proxy(False, m.fixture_ports(ns.fixture_state), port)
     args = m.arguments(state, ns.device, output, binary, True, ns.timeout)
     args.signed_identity = False
@@ -260,7 +276,7 @@ def main():
     timing = result.get('evidence', {}).get('listTiming', {})
     report = {'ok': result['ok'] and timing.get('ok', False), 'headBinarySHA256': result['firmwareSHA256'],
               'runnerSHA256': result['runnerSHA256'], 'adapterSHA256': result['adapterSHA256'],
-              'timingScriptSHA256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+              'timingScriptSHA256': TIMING_SHA256,
               'timing': timing, 'gateReasons': result['reasons']}
     (output / 'summary.json').write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps({'ok': report['ok'], 'report': str(output / 'summary.json'),

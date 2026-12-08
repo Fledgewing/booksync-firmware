@@ -9,6 +9,7 @@
 #include <limits>
 #include <type_traits>
 #if defined(ARDUINO) && !defined(SIMULATOR)
+#include <Arduino.h>
 #include <mbedtls/sha256.h>
 #elif defined(__APPLE__)
 #include <CommonCrypto/CommonDigest.h>
@@ -96,6 +97,24 @@ struct FingerprintHash {
 #endif
 };
 static_assert(sizeof(FingerprintHash) <= 256);
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+bool extendMetadataSignature(std::array<uint8_t, 32>& value, const IndexReference& ref) {
+  bool known = false;
+  for (const auto byte : ref.fingerprints.metadata) known = known || byte;
+  if (!known) return false;
+  static constexpr char domain[] = "BSGI metadata v1";
+  uint8_t alias[8];
+  RefreshControl::put(alias, ref.alias, sizeof(alias));
+  FingerprintHash digest;
+  const bool ok = digest.begin() && digest.add(domain, sizeof(domain) - 1) && digest.add(value.data(), value.size()) &&
+                  digest.add(alias, sizeof(alias)) &&
+                  digest.add(ref.fingerprints.metadata.data(), ref.fingerprints.metadata.size()) &&
+                  digest.finish(value.data());
+  if (!ok) LOG_ERR("BSGI", "Metadata signature hashing unavailable");
+  return ok;
+}
+#endif
+
 struct Codec {
   FsFile& file;
   bool writing, compact = false, measure = false, compare = false, ok = true;
@@ -202,18 +221,24 @@ struct Codec {
     text(value.data(), N);
   }
   void skipText(size_t bound) {
-    uint64_t n = 0;
-    number(n, 2);
-    if (n >= bound) {
+    uint64_t n = compact ? 0 : bound;
+    if (compact) number(n, 2);
+    if (compact && n >= bound) {
       ok = false;
       return;
     }
+    bool terminated = false;
     uint8_t chunk[64];
     while (ok && n) {
       const size_t size = std::min<uint64_t>(n, sizeof(chunk));
       bytes(chunk, size);
+      if (!ok) return;
+      const bool zero = memchr(chunk, 0, size);
+      terminated = terminated || zero;
+      if (compact && zero) ok = false;
       n -= size;
     }
+    ok = ok && (compact || terminated);
   }
   void scopeText(const char* expected) {
     if (writing)
@@ -245,10 +270,11 @@ struct Codec {
     return ok && (writing || sum == expected);
   }
 };
-bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = true, bool compact = false,
-              bool measure = false, bool compare = false, uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr,
-              uint8_t* buffer = nullptr, ReadWindow* shared = nullptr, bool inventoryOnly = false,
-              bool metadataOnly = false, FingerprintHash* digest = nullptr) {
+bool rowCodecCore(FsFile& file, CatalogMetadata& row, std::array<CatalogFile, 4>* files, uint8_t& fileCount,
+                  bool writing, bool exactStatus = true, bool compact = false, bool measure = false,
+                  bool compare = false, uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr,
+                  uint8_t* buffer = nullptr, ReadWindow* shared = nullptr, bool inventoryOnly = false,
+                  bool metadataOnly = false, FingerprintHash* digest = nullptr) {
   if (shared && (measure || (writing && !compare) || !buffer || shared->buffer != buffer)) {
     LOG_ERR("BSC", "Invalid shared compact read window");
     return false;
@@ -257,23 +283,23 @@ bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = tr
   c.buffer = buffer;
   c.shared = shared;
   c.digest = digest;
-  uint64_t a = row.authorCount, f = row.formatCount, n = metadataOnly ? 0 : row.fileCount;
+  uint64_t a = row.authorCount, f = row.formatCount, n = metadataOnly ? 0 : fileCount;
   if (compact) {
     c.number(a, 1);
     c.number(f, 1);
     c.number(n, 1);
   }
-  c.ok = c.ok && a <= row.authors.size() && f <= row.formats.size() && n <= row.files.size();
+  c.ok = c.ok && a <= row.authors.size() && f <= row.formats.size() && n <= 4;
   if (!c.ok) return false;
   if (!writing && compact) {
     row.authorCount = a;
     row.formatCount = f;
-    row.fileCount = n;
+    fileCount = n;
     for (auto& value : row.authors) value.fill(0);
     for (auto& value : row.formats) value.fill(0);
     static_assert(std::is_trivially_copyable_v<CatalogFile>);
     // Plain byte arrays, flags and integers: clear in place, without a large aggregate temporary.
-    memset(static_cast<void*>(row.files.data()), 0, sizeof(row.files));
+    if (files) memset(static_cast<void*>(files->data()), 0, sizeof(*files));
   }
   c.text(row.alias);
   c.text(row.title);
@@ -281,21 +307,41 @@ bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = tr
   c.text(row.sequence);
   for (size_t i = 0; i < (compact ? a : row.authors.size()); ++i) c.text(row.authors[i]);
   for (size_t i = 0; i < (compact ? f : row.formats.size()); ++i) c.text(row.formats[i]);
-  for (size_t i = 0; i < (compact ? n : row.files.size()); ++i) {
-    auto& f = row.files[i];
-    c.text(f.alias);
-    c.text(f.version);
-    c.text(f.digest);
-    c.text(f.format);
-    c.text(f.destination);
-    c.text(f.acquisition);
-    c.text(f.rendition);
-    c.text(f.requestedRendition);
-    c.text(f.selection);
-    c.flag(f.sourceAudio);
-    c.flag(f.playableAudio);
-    c.number(f.bytes, 8);
-    c.flag(f.sizeKnown);
+  for (size_t i = 0; i < (compact ? n : 4); ++i) {
+    if (files) {
+      auto& f = (*files)[i];
+      c.text(f.alias);
+      c.text(f.version);
+      c.text(f.digest);
+      c.text(f.format);
+      c.text(f.destination);
+      c.text(f.acquisition);
+      c.text(f.rendition);
+      c.text(f.requestedRendition);
+      c.text(f.selection);
+      c.flag(f.sourceAudio);
+      c.flag(f.playableAudio);
+      c.number(f.bytes, 8);
+      c.flag(f.sizeKnown);
+    } else {
+      // Metadata queries still validate every inventory byte and checksum,
+      // without retaining four large URL/path records in the C3 heap.
+      c.skipText(sizeof(CatalogFile::alias));
+      c.skipText(sizeof(CatalogFile::version));
+      c.skipText(sizeof(CatalogFile::digest));
+      c.skipText(sizeof(CatalogFile::format));
+      c.skipText(sizeof(CatalogFile::destination));
+      c.skipText(sizeof(CatalogFile::acquisition));
+      c.skipText(sizeof(CatalogFile::rendition));
+      c.skipText(sizeof(CatalogFile::requestedRendition));
+      c.skipText(sizeof(CatalogFile::selection));
+      bool flag = false;
+      uint64_t bytes = 0;
+      c.flag(flag);
+      c.flag(flag);
+      c.number(bytes, 8);
+      c.flag(flag);
+    }
   }
   if (inventoryOnly) return c.ok;  // Exact manifest prefix; retained metadata follows it.
   if (!compact) {
@@ -303,11 +349,11 @@ bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = tr
     c.number(f, 1);
     c.number(n, 1);
   }
-  c.ok = c.ok && a <= row.authors.size() && f <= row.formats.size() && n <= row.files.size();
+  c.ok = c.ok && a <= row.authors.size() && f <= row.formats.size() && n <= 4;
   if (!writing) {
     row.authorCount = a;
     row.formatCount = f;
-    row.fileCount = n;
+    fileCount = n;
   }
   c.text(row.seriesAlias);
   c.text(row.added);
@@ -334,6 +380,14 @@ bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = tr
   c.ok = c.ok && !reserved;
   return c.finish(sumOut, bytesOut);
 }
+bool rowCodec(FsFile& file, CatalogRow& row, bool writing, bool exactStatus = true, bool compact = false,
+              bool measure = false, bool compare = false, uint32_t* sumOut = nullptr, size_t* bytesOut = nullptr,
+              uint8_t* buffer = nullptr, ReadWindow* shared = nullptr, bool inventoryOnly = false,
+              bool metadataOnly = false, FingerprintHash* digest = nullptr) {
+  return rowCodecCore(file, row, &row.files, row.fileCount, writing, exactStatus, compact, measure, compare, sumOut,
+                      bytesOut, buffer, shared, inventoryOnly, metadataOnly, digest);
+}
+
 bool header(FsFile& file, uint64_t namespaceId, const char* server, const char* account, uint32_t generation,
             bool writing, bool* exactStatus = nullptr, bool* hasTotals = nullptr, int* compactSlot = nullptr,
             bool writeCompact = false, uint8_t slot = 0, bool* hasWatermark = nullptr) {
@@ -541,6 +595,9 @@ bool ProjectionStore::recover() {
     recovered = false;
   }
   if (guarded && !RefreshControl::change(0, RefreshControl::Decode)) return false;
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+  metadataSignatureKnown_ = recovered && index_.ready() && loadMetadataSignature();
+#endif
   return recovered;
 }
 bool ProjectionStore::openIndexWriter(Provenance value, bool resume, uint32_t count) {
@@ -563,6 +620,10 @@ bool ProjectionStore::begin(bool preservePayload) {
   }
   pendingGeneration_ = generation + 1;
   pendingCount_ = 0;
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+  pendingMetadataSignature_.fill(0);
+  pendingMetadataSignatureKnown_ = true;
+#endif
   failed_ = false;
   writingCompact_ = true;
   writingWatermark_ = true;
@@ -677,6 +738,9 @@ bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
     LOG_ERR("BSC", "Stage decode bypassed by quarantine");
     return false;
   }
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+  pendingMetadataSignatureKnown_ = false;  // Prefix may predate fingerprints; recover a checked sidecar later.
+#endif
   if (!recover()) return false;
   const auto selected = FilePublish::select(stagePaths(), validStage, this);
   if (selected == PublishedFile::Missing) return begin();
@@ -948,6 +1012,10 @@ bool ProjectionStore::appendReference(const IndexReference& ref) {
     LOG_ERR("BSC", "Delta reference publication failed");
     return false;
   }
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+  if (pendingMetadataSignatureKnown_)
+    pendingMetadataSignatureKnown_ = extendMetadataSignature(pendingMetadataSignature_, ref);
+#endif
   ++pendingCount_;
   return true;
 }
@@ -1007,6 +1075,14 @@ bool ProjectionStore::commit(CatalogTotals totals) {
     exactStatus_ = true;
     compact_ = writingCompact_;
     totals_ = totals;
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+    metadataSignature_ = pendingMetadataSignature_;
+    metadataSignatureKnown_ = pendingMetadataSignatureKnown_;
+    if (metadataSignatureKnown_ && !saveMetadataSignature()) {
+      metadataSignatureKnown_ = false;
+      LOG_ERR("BSGI", "Metadata signature publication failed; source catalog retained");
+    }
+#endif
   }
   return committed;
 }
@@ -1089,6 +1165,208 @@ bool ProjectionStore::readCompactIndex(void* raw, const IndexReference& ref, Ind
                   compactIndexCodec(file, &record, false, false, false, &hash, nullptr, scratch) &&
                   hash == ref.indexHash;
   return self.finishRead(file, ok);
+}
+bool ProjectionStore::metadataSignature(std::array<uint8_t, 32>& out) const {
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+  out = metadataSignature_;
+  return metadataSignatureKnown_ && index_.ready();
+#else
+  out.fill(0);
+  return false;
+#endif
+}
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+bool ProjectionStore::loadMetadataSignature() {
+  char name[64];
+  std::snprintf(name, sizeof(name), "/.booksync/browse-%016llx.signature", static_cast<unsigned long long>(namespace_));
+  if (!Storage.exists(name)) return false;
+  auto file = Storage.open(name, O_RDONLY);
+  uint8_t bytes[68]{};
+  const auto p = index_.provenance();
+  const bool read = file && file.fileSize() == sizeof(bytes) && file.read(bytes, sizeof(bytes)) == sizeof(bytes);
+  const bool closed = file.close();
+  const bool valid =
+      read && closed && !std::memcmp(bytes, "BSM1", 4) && RefreshControl::get(bytes + 4, 4) == p.generation &&
+      RefreshControl::get(bytes + 8, 4) == p.accountEpoch && RefreshControl::get(bytes + 12, 8) == p.owner &&
+      RefreshControl::get(bytes + 20, 8) == p.capture && RefreshControl::get(bytes + 28, 4) == index_.count() &&
+      RefreshControl::get(bytes + 64, 4) == RefreshControl::sum(bytes, 64);
+  if (valid) std::memcpy(metadataSignature_.data(), bytes + 32, metadataSignature_.size());
+  return valid;
+}
+bool ProjectionStore::saveMetadataSignature() {
+  // Small checked sidecar and two FAT names; no catalog-sized commit scratch.
+  char name[64], temporary[68];
+  std::snprintf(name, sizeof(name), "/.booksync/browse-%016llx.signature", static_cast<unsigned long long>(namespace_));
+  std::snprintf(temporary, sizeof(temporary), "%s.tmp", name);
+  uint8_t bytes[68]{};
+  std::memcpy(bytes, "BSM1", 4);
+  const auto p = index_.provenance();
+  RefreshControl::put(bytes + 4, p.generation, 4);
+  RefreshControl::put(bytes + 8, p.accountEpoch, 4);
+  RefreshControl::put(bytes + 12, p.owner, 8);
+  RefreshControl::put(bytes + 20, p.capture, 8);
+  RefreshControl::put(bytes + 28, index_.count(), 4);
+  std::memcpy(bytes + 32, metadataSignature_.data(), metadataSignature_.size());
+  RefreshControl::put(bytes + 64, RefreshControl::sum(bytes, 64), 4);
+  auto file = Storage.open(temporary, O_WRONLY | O_CREAT | O_TRUNC);
+  const bool saved = file && file.write(bytes, sizeof(bytes)) == sizeof(bytes) && file.sync();
+  const bool closed = file.close();
+  return saved && closed && (!Storage.exists(name) || Storage.remove(name)) && Storage.rename(temporary, name);
+}
+#endif
+bool ProjectionStore::prepareMetadataSignature() {
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+  if (metadataSignatureKnown_ || !index_.ready() || !index_.hasFingerprints()) return true;
+  metadataSignature_.fill(0);
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  constexpr auto pool = MemoryPool::Psram;
+#else
+  constexpr auto pool = MemoryPool::Internal;
+#endif
+  // One cold contiguous transfer avoids evicting the SD cache per reference.
+  const auto bytes = size_t(index_.count()) * Index::ReferenceBytes;
+  auto references = makeAlignedByteBufferNoThrow(bytes, pool);
+  if (bytes && !references) {
+    LOG_ERR("BSGI", "Signature reference buffer unavailable");
+    return false;
+  }
+  bool ok = !bytes || index_.copyReferenceBytes(references.get(), bytes), known = true;
+  for (uint32_t i = 0; ok && known && i < index_.count(); ++i) {
+    IndexReference ref;
+    ok = index_.decodeReferenceBytes(references.get() + size_t(i) * Index::ReferenceBytes, ref);
+    if (ok) known = extendMetadataSignature(metadataSignature_, ref);
+#if defined(ARDUINO) && !defined(SIMULATOR)
+    if (!(i % 64)) delay(1);
+#endif
+  }
+  if (!ok) {
+    LOG_ERR("BSGI", "Metadata signature read failed");
+    return false;
+  }
+  metadataSignatureKnown_ = known;
+  if (known && !saveMetadataSignature()) {
+    metadataSignatureKnown_ = false;
+    LOG_ERR("BSGI", "Metadata signature write failed");
+    return false;
+  }
+#endif
+  return true;
+}
+bool ProjectionStore::scanMetadata(CatalogMetadata& row, void* context,
+                                   bool (*visit)(void*, uint32_t, const CatalogMetadata&)) {
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+  if (!visit || !compact_ || !index_.ready() || !index_.hasFingerprints()) return false;
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  constexpr auto pool = MemoryPool::Psram;
+#else
+  constexpr auto pool = MemoryPool::Internal;
+#endif
+  // Cold S3-only scan: <=1.92 MiB of references plus 32 KiB streaming window.
+  // Owned PSRAM buffers avoid small alternating index/pack SD reads; neither
+  // could fit a task stack. Both retire before the foreground page is admitted.
+  const auto bytes = size_t(index_.count()) * Index::ReferenceBytes;
+  auto references = makeAlignedByteBufferNoThrow(bytes, pool);
+  auto buffer = makeAlignedByteBufferNoThrow(32 * 1024, pool);
+  if ((bytes && !references) || !buffer) {
+    LOG_ERR("BSGI", "Metadata scan buffers unavailable");
+    return false;
+  }
+  if (bytes && !index_.copyReferenceBytes(references.get(), bytes)) return false;
+  if (!retainReads()) return false;
+  ReadWindow window{buffer.get()};
+  window.capacity = 32 * 1024;
+  uint8_t previousSlot = 2;
+  uint64_t logical = 0, packSize = 0;
+  bool ok = true;
+  for (uint32_t i = 0; ok && i < index_.count(); ++i) {
+    IndexReference ref;
+    ok = index_.decodeReferenceBytes(references.get() + size_t(i) * Index::ReferenceBytes, ref);
+    if (!ok) break;
+    const uint8_t slot = ref.offset >> 63;
+    const auto at = ref.offset & ~PackBit;
+    FsFile local;
+    auto& file = packFile(slot, local);
+    if (!file) {
+      ok = false;
+      break;
+    }
+    if (slot == previousSlot && logical >= window.readAt && at >= logical - window.readAt &&
+        at <= logical + window.buffered - window.readAt) {
+      window.readAt = size_t(at - (logical - window.readAt));
+    } else {
+      window.buffered = window.readAt = 0;
+      packSize = file.fileSize();
+      window.limit = packSize;
+      ok = file.seekSet(size_t(at));
+    }
+    uint32_t indexHash = 0, rowHash = 0;
+    uint8_t files = 0;
+    ok = ok && at >= HeaderBytes && at <= packSize && ref.bytes <= packSize - at &&
+         compactIndexCodec(file, nullptr, false, false, false, &indexHash, nullptr, buffer.get(), &window) &&
+         indexHash == ref.indexHash &&
+         rowCodecCore(file, row, nullptr, files, false, true, true, false, false, &rowHash, nullptr, buffer.get(),
+                      &window) &&
+         rowHash == ref.rowHash && readWindowEndsAt(file, &window, at + ref.bytes) &&
+         (!ref.alias || numericAlias({row.alias.data(), strnlen(row.alias.data(), row.alias.size())}) == ref.alias) &&
+         visit(context, i, row);
+    previousSlot = slot;
+    logical = at + ref.bytes;
+#if defined(ARDUINO) && !defined(SIMULATOR)
+    if (!(i % 64)) delay(1);
+#endif
+  }
+  ok = retainReads(false) && ok;
+  if (!ok) LOG_ERR("BSGI", "Metadata scan validation failed");
+  return ok;
+#else
+  (void)row;
+  (void)context;
+  (void)visit;
+  return false;
+#endif
+}
+bool ProjectionStore::readMetadata(BookKey key, CatalogMetadata& row, IndexRecord* record, void* scratch,
+                                   size_t capacity) {
+  const auto buffer = reinterpret_cast<uintptr_t>(scratch);
+  const auto overlaps = [&](const void* object, size_t bytes) {
+    const auto at = reinterpret_cast<uintptr_t>(object);
+    return buffer <= at ? at - buffer < capacity : buffer - at < bytes;
+  };
+  if (!index_.ready() || key.provenance != index_.provenance() || key.ordinal >= index_.count() || !scratch ||
+      capacity < 512 || overlaps(&row, sizeof(row)) || (record && overlaps(record, sizeof(*record)))) {
+    LOG_ERR("BSC", "Metadata record or read window unavailable");
+    return false;
+  }
+  uint8_t fileCount = 0;
+  if (!compact_) {
+    bool exact = false;
+    auto f = Storage.open(paths_[5 + (key.provenance.generation % 2)].data(), O_RDONLY);
+    const bool ok = f &&
+                    header(f, namespace_, server_.data(), account_.data(), key.provenance.generation, false, &exact) &&
+                    f.seekSet(HeaderBytes + size_t(key.ordinal) * RowBytes) &&
+                    rowCodecCore(f, row, nullptr, fileCount, false, exact);
+    const bool closed = f.close();
+    return ok && closed && (!record || index_.read(key, *record));
+  }
+  IndexReference ref;
+  if (!index_.reference(key, ref)) return false;
+  const auto at = ref.offset & ~PackBit;
+  FsFile local;
+  auto& file = packFile(ref.offset >> 63, local);
+  ReadWindow window{static_cast<uint8_t*>(scratch)};
+  window.capacity = std::min<size_t>(1024, capacity);
+  window.limit = at + ref.bytes;
+  uint32_t indexHash = 0, rowHash = 0;
+  const bool ok =
+      file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
+      file.seekSet(size_t(at)) &&
+      compactIndexCodec(file, record, false, false, false, &indexHash, nullptr, window.buffer, &window) &&
+      indexHash == ref.indexHash &&
+      rowCodecCore(file, row, nullptr, fileCount, false, true, true, false, false, &rowHash, nullptr, window.buffer,
+                   &window) &&
+      rowHash == ref.rowHash && readWindowEndsAt(file, &window, at + ref.bytes) &&
+      (!ref.alias || numericAlias({row.alias.data(), strnlen(row.alias.data(), row.alias.size())}) == ref.alias);
+  return finishRead(file, ok);
 }
 bool ProjectionStore::readQuery(BookKey key, CatalogRow& row, IndexRecord& record, void* scratch, size_t capacity) {
   const auto buffer = reinterpret_cast<uintptr_t>(scratch);

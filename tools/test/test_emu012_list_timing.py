@@ -18,8 +18,8 @@ class ListTimingTest(unittest.TestCase):
     def test_real_guest_draws_must_fit_each_device_budget(self):
         self.assertTrue(m.qualify(rows(), 'x4pro')['ok'])
         self.assertFalse(m.qualify(rows(2001), 'x4pro')['ok'])
-        self.assertTrue(m.qualify(rows(4000), 'x3')['ok'])
-        self.assertFalse(m.qualify(rows(4001), 'x3')['ok'])
+        self.assertTrue(m.qualify(rows(4000)[:3], 'x3')['ok'])
+        self.assertFalse(m.qualify(rows(4001)[:3], 'x3')['ok'])
 
     def test_missing_or_unchanged_swipe_and_error_pages_cannot_pass(self):
         for change in ('missing', 'unchanged', 'empty', 'error', 'wrong-root'):
@@ -30,6 +30,21 @@ class ListTimingTest(unittest.TestCase):
             if change == 'error': sample[3]['state'] = 4
             if change == 'wrong-root': sample[4]['root'] = 0
             self.assertFalse(m.qualify(sample, 'x4pro')['ok'], change)
+
+    def test_native_fixture_wait_requires_a_checked_complete_count(self):
+        import struct
+        header = bytearray(48)
+        header[:4] = b'BSI1'
+        for offset, value in ((8, 1), (12, 1), (32, 10020), (36, 1224)):
+            struct.pack_into('<I', header, offset, value)
+        checksum = 2166136261
+        for byte in header[:44]: checksum = ((checksum ^ byte) * 16777619) & 0xffffffff
+        struct.pack_into('<I', header, 44, checksum)
+        self.assertEqual(m.native_count(header), 10020)
+        self.assertIsNone(m.native_count(header[:-1]))
+        header[32] ^= 1
+        self.assertIsNone(m.native_count(header))
+        self.assertFalse(m.qualify(rows(500), 'x3')['ok'])
 
     def test_parser_retains_only_fixed_vocabulary_numeric_evidence(self):
         line = '[42] [INF] [BSLIST] Draw ' + ' '.join(k + '=' + str(rows()[0][k]) for k in m.FIELDS)
