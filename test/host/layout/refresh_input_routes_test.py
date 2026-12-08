@@ -24,11 +24,16 @@ home_input = method(home, 'bool refreshHoldInput()')
 start = library.index('if (!longConfirmHandled_ &&')
 end = library.index('      if (!catalog_->catalogLive())', start)
 library_input = library[start:end]
+library_swipe = method(library, 'MappedInputManager::SwipeDir catalogSwipe()')
 code = r'''
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <vector>
+#include "booksync/ui/HomeGesture.h"
+using booksync::HomeGesture;
+unsigned long tick=0;
+unsigned long millis(){return tick;}
 struct Rect {int x,y,width,height;};
 enum class WidgetKind {Sync,QuickControls,Browse};
 enum class CatalogRoot {Series};
@@ -36,6 +41,10 @@ struct Input {
  enum class Button {Confirm,Back,Down,Up,Right,Left};
  enum class SwipeDir {None,Up,Down,Left,Right};
  SwipeDir swipe=SwipeDir::None;
+ bool down=false,held=false,released=false;int startX=240,startY=600;
+ bool wasScreenTouchDown(int& a,int& b){a=startX;b=startY;bool v=down;down=false;return v;}
+ bool isScreenTouchHeld(int& a,int& b){a=x;b=y;return held;}
+ bool wasScreenTouchReleased(){return released;}
  SwipeDir wasSwipe() const {return swipe;}
  bool pressed=false,release=false,candidate=false,tap=false,confirmSuppressed=false;
  unsigned long duration=0; int x=0,y=0;unsigned confirmSuppressions=0,touchSuppressions=0;
@@ -101,7 +110,11 @@ struct Library {
  bool longConfirmHandled_=false,inputFocus_=false;
  struct Hit {Rect box;unsigned index,action;};
  Hit hits_[1]={{{100,100,100,80},14,0}};uint8_t hitCount_=1;
- MappedInputManager::SwipeDir catalogSwipe(){return mappedInput.wasSwipe();}
+ booksync::HomeGesture listGesture_;
+ struct GPIO {bool multi=false;struct Snapshot {int reportedCount;};Snapshot getTouchSnapshot(){return {multi?2:1};}} gpio;
+ struct Renderer {int getScreenHeight(){return 800;}} renderer;
+ int catalogPixels(int v){return v;}
+''' + library_swipe + r'''
  Presentation presentation() const{return {};}
  void input(){bool update=false;const bool errorActions=false;
   if(!mappedInput.isPressed(Input::Button::Confirm))longConfirmHandled_=false;
@@ -147,6 +160,17 @@ int main(){
   } else assert(list.storage.pages.empty());
   assert(list.storage.dispatched.empty());
  }
+ // Exercise the actual gesture adapter, including a queued down whose latest
+ // held point has already moved, slow strokes, repeat release and multi-touch.
+ for(unsigned duration:{250u,950u})for(bool up:{false,true})for(bool multi:{false,true}) {
+  Library list;list.gpio.multi=multi;list.mappedInput.down=true;list.mappedInput.held=true;
+  list.mappedInput.startY=up?600:200;list.mappedInput.x=240;list.mappedInput.y=up?300:500;
+  tick=0;list.input();assert(list.storage.pages.empty());
+  list.mappedInput.held=false;list.mappedInput.released=true;tick=duration;list.input();
+  if(multi)assert(list.storage.pages.empty());
+  else {assert(list.storage.pages.size()==1);assert(list.storage.pages[0]==(up?1:-1));}
+  list.input();assert(list.storage.pages.size()==unsigned(!multi));
+ }
  Home other;other.storage.value.widgets[0].kind=WidgetKind::Browse;other.mappedInput.candidate=true;other.mappedInput.duration=1200;
  assert(!other.refreshHoldInput());assert(other.storage.dispatched.empty());
 }
@@ -154,6 +178,6 @@ int main(){
 with tempfile.TemporaryDirectory() as directory:
     path = Path(directory)
     (path/'test.cpp').write_text(code)
-    subprocess.run([os.environ.get('CXX','c++'),'-std=c++17',str(path/'test.cpp'),'-o',str(path/'test')],check=True)
+    subprocess.run([os.environ.get('CXX','c++'),'-std=c++17','-I'+str(root/'src'),str(path/'test.cpp'),'-o',str(path/'test')],check=True)
     subprocess.run([str(path/'test')],check=True)
 print('PASS production Home Sync/Quick Controls and Library touch/Confirm handlers: durations, full holds, release suppression and unrelated widgets')
