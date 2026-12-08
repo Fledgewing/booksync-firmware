@@ -2568,3 +2568,9 @@ STR_REFRESH_QUICK_UNAVAILABLE: "Quick refresh is not available with this connect
 STR_CATALOG_BOOK_UNIT: "book"
 STR_SERIES_BOOK: "book"
 STR_HOME_AWARDS_BOOK: "book"
+
+STR_CATALOG_COLLECTION_BOOK_ONE_FORMAT: "book · %u collection"
+STR_CATALOG_COLLECTIONS_BOOK_ONE_FORMAT: "book · %u collections"
+STR_CATALOG_SOURCE_BOOK_ONE_FORMAT: "book · %u %s"
+STR_HOME_LIBRARY_BOOK: "library book"
+STR_HOME_STATS_RECORD_BOOK: "book finished"

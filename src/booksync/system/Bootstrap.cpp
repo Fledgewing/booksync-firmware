@@ -2359,7 +2359,7 @@ class ShellActivity final : public Activity {
             value = tr(STR_HOME_UNKNOWN_COUNT);
           break;
         case widgets::Label::LibraryBooksCaption:
-          value = tr(STR_HOME_LIBRARY_BOOKS);
+          value = command.second && command.first == 1 ? tr(STR_HOME_LIBRARY_BOOK) : tr(STR_HOME_LIBRARY_BOOKS);
           break;
         case widgets::Label::OnCardCaption:
           value = tr(STR_HOME_ON_CARD);
@@ -3089,8 +3089,10 @@ class ShellActivity final : public Activity {
         std::snprintf(text, sizeof(text), "%s", number);
       }
       paintStatText(UI_12_FONT_ID, r.x + cell.x, r.y + cell.y, text, cell.width, 224 * unit / 108, true);
-      paintStatText(UI_10_FONT_ID, r.x + cell.x, r.y + 64 * unit / 108, I18N.get(labels[column]), cell.width,
-                    datedCaptionCell);
+      paintStatText(
+          UI_10_FONT_ID, r.x + cell.x, r.y + 64 * unit / 108,
+          (column == 3 && value.known && value.value == 1 ? tr(STR_HOME_STATS_RECORD_BOOK) : I18N.get(labels[column])),
+          cell.width, datedCaptionCell);
     }
     renderer.drawLine(r.x + 10, r.y + 85 * unit / 108, r.x + r.width - 10, r.y + 85 * unit / 108);
     paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 90 * unit / 108,

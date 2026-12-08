@@ -639,14 +639,19 @@ class CatalogActivity final : public Activity {
                                                      : tr(STR_CATALOG_BOOKS_UNIT))
                                               : tr(STR_HOME_BROWSE);
       if (!n && summary.collections.availability == Availability::Ready) {
-        std::snprintf(
-            label, sizeof(label),
-            summary.collections.value == 1 ? tr(STR_CATALOG_COLLECTION_ONE_FORMAT) : tr(STR_CATALOG_COLLECTIONS_FORMAT),
-            unsigned(summary.collections.value));
+        std::snprintf(label, sizeof(label),
+                      summary.books.value == 1
+                          ? (summary.collections.value == 1 ? tr(STR_CATALOG_COLLECTION_BOOK_ONE_FORMAT)
+                                                            : tr(STR_CATALOG_COLLECTIONS_BOOK_ONE_FORMAT))
+                          : (summary.collections.value == 1 ? tr(STR_CATALOG_COLLECTION_ONE_FORMAT)
+                                                            : tr(STR_CATALOG_COLLECTIONS_FORMAT)),
+                      unsigned(summary.collections.value));
         subtitle = label;
       } else if (n == 3 && summary.linked.availability == Availability::Ready && summary.sourceLabel[0]) {
-        std::snprintf(label, sizeof(label), tr(STR_CATALOG_SOURCE_FORMAT), unsigned(summary.linked.value),
-                      summary.sourceLabel.data());
+        std::snprintf(
+            label, sizeof(label),
+            (summary.onCard.value == 1 ? tr(STR_CATALOG_SOURCE_BOOK_ONE_FORMAT) : tr(STR_CATALOG_SOURCE_FORMAT)),
+            unsigned(summary.linked.value), summary.sourceLabel.data());
         subtitle = label;
       }
       text(catalogRect(x + 11, y + (textOnly_ ? 73 : 75), 196, 19), subtitle, 14);
