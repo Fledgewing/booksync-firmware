@@ -18,6 +18,14 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_browse_preparation_requires_bounded_numeric_work_and_finishes(self):
+        prefix = "[12] [INF] [BSGI] Stage stage=0 done=256 total=10020"
+        self.assertEqual(m.browse_preparation(prefix), {"active": True, "token": (0, 256, 10020)})
+        self.assertFalse(m.browse_preparation(prefix + " PRIVATE")["active"])
+        self.assertFalse(m.browse_preparation(prefix.replace("256", "20000"))["active"])
+        self.assertFalse(m.browse_preparation(prefix.replace("total=10020", "total=100001"))["active"])
+        self.assertFalse(m.browse_preparation(prefix + "\n[30] [INF] [BSGI] Prepared books=10020 ms=18000")["active"])
+
     def test_actual_sync_handshake_ledger_fails_connection_per_response(self):
         def trace(n):
             return f"[REFRESH] R012 phase=1 us=1 cpuUs=1 httpUs=1 requests=156 received=1\n[REFRESH] RHT12 phase=1 connections={n} handshakes={n}\n"

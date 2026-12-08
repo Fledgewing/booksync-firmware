@@ -48,7 +48,7 @@ class Index {
   bool reference(BookKey, IndexReference&);
   bool findReference(uint64_t alias, IndexReference&, uint32_t* ordinal = nullptr);
   // Serialized worker lease only; every generation transition retires it.
-  void retainReads(bool enabled = true);
+  bool retainReads(bool enabled = true);
   bool compact() const { return compact_; }
   bool hasFingerprints() const { return fingerprints_; }
   bool pendingCompact() const { return pendingCompact_; }

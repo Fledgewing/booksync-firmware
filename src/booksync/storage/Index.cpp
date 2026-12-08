@@ -324,10 +324,17 @@ bool Index::closeReads() {
   cachedCount_ = 0;
   return !reading_ || reading_.close();
 }
-void Index::retainReads(bool enabled) {
-  if (!enabled && !closeReads()) LOG_ERR("BSI", "Index reader retirement failed");
+bool Index::retainReads(bool enabled) {
+  const bool closed = enabled || closeReads();
+  if (!closed) LOG_ERR("BSI", "Index reader retirement failed");
   retainReads_ = enabled;
-  if (enabled && !readingBlock_) readingBlock_ = makeUniqueNoThrow<ReferenceBlock>();
+  // One 512-byte cache per query owner, reused across batches rather than
+  // placed on the constrained worker stack. Unbuffered reads remain valid on OOM.
+  if (enabled && !readingBlock_) {
+    readingBlock_ = makeUniqueNoThrow<ReferenceBlock>();
+    if (!readingBlock_) LOG_ERR("BSI", "Reference read buffer unavailable (512 bytes)");
+  }
+  return closed;
 }
 FsFile& Index::referenceFile(FsFile& local) {
   auto& file = retainReads_ ? reading_ : local;

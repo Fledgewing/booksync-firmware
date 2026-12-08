@@ -7,6 +7,17 @@
 
 namespace {
 using namespace booksync;
+// Native tests own the same buffers as CatalogActivity, without hardware
+// allocation policy leaking into the portable UI controller.
+struct CatalogTestBuffers {
+  QueryResult result;
+  LibraryWindow covers;
+};
+class TestCatalogSurface : private CatalogTestBuffers, public CatalogSurface {
+ public:
+  explicit TestCatalogSurface(Library& library)
+      : CatalogTestBuffers(), CatalogSurface(library, CatalogTestBuffers::result, CatalogTestBuffers::covers) {}
+};
 class Fixture : public Library {
  public:
   Fixture() {
@@ -92,7 +103,7 @@ TEST(CatalogSurface, CoveredChildReleasesPresentationAndRestoresOnlySameOwnerNav
   static_assert(sizeof(CatalogSurface::ReturnState) < 2048);
   Fixture f;
   CatalogSurface::ReturnState saved;
-  auto ui = std::make_unique<CatalogSurface>(f);
+  auto ui = std::make_unique<TestCatalogSurface>(f);
   ui->enterCatalog();
   ui->browseCatalog(CatalogRoot::OnCard);
   f.ready();
@@ -109,7 +120,7 @@ TEST(CatalogSurface, CoveredChildReleasesPresentationAndRestoresOnlySameOwnerNav
   EXPECT_EQ(f.retiredId, id);
   ui.reset();  // The activity releases all 26 KiB while its child is visible.
   f.result.clear();
-  ui = std::make_unique<CatalogSurface>(f);
+  ui = std::make_unique<TestCatalogSurface>(f);
   ASSERT_TRUE(ui->restoreCatalogReturn(saved));
   EXPECT_GT(f.wanted.requestId, id);
   EXPECT_EQ(ui->catalogRoot(), CatalogRoot::OnCard);
@@ -122,13 +133,13 @@ TEST(CatalogSurface, CoveredChildReleasesPresentationAndRestoresOnlySameOwnerNav
   ui->saveCatalogReturn(saved);
   ui.reset();
   ++f.owner.accountEpoch;
-  ui = std::make_unique<CatalogSurface>(f);
+  ui = std::make_unique<TestCatalogSurface>(f);
   EXPECT_FALSE(ui->restoreCatalogReturn(saved));
   EXPECT_FALSE(ui->catalogLive());
 }
 TEST(CatalogSurface, CoveredDetailRetiresOnlyLookupAndResumesSamePageWithFreshIdentity) {
   Fixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::OnCard);
   f.ready();
@@ -163,7 +174,7 @@ TEST(CatalogSurface, CoveredDetailRetiresOnlyLookupAndResumesSamePageWithFreshId
 }
 TEST(CatalogSurface, EntryIsCachedAndNeverConnects) {
   Fixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   EXPECT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Dashboard);
   EXPECT_EQ(f.batches, 1u);
@@ -177,7 +188,7 @@ TEST(CatalogSurface, EntryIsCachedAndNeverConnects) {
 }
 TEST(CatalogSurface, LocalBookOpensWithoutDownload) {
   Fixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::OnCard);
   f.ready();
@@ -188,7 +199,7 @@ TEST(CatalogSurface, LocalBookOpensWithoutDownload) {
 }
 TEST(CatalogSurface, OfflineCancelStartsNothing) {
   Fixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::All);
   f.ready(QueryTruth::No);
@@ -202,7 +213,7 @@ TEST(CatalogSurface, OfflineCancelStartsNothing) {
 }
 TEST(CatalogSurface, RetiredControllerNeverReadsOrOpens) {
   Fixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.retireCatalog();
   const auto reads = f.reads;
@@ -219,7 +230,7 @@ class CatalogApprovedScenes : public testing::TestWithParam<unsigned> {};
 TEST_P(CatalogApprovedScenes, CachedStateAndNoImplicitConnection) {
   catalogFixture::SceneLibrary library;
   library.configureScene(GetParam());
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   catalogFixture::arrange(ui, library);
   EXPECT_TRUE(ui.catalogLive());
@@ -261,7 +272,7 @@ INSTANTIATE_TEST_SUITE_P(Approved, CatalogApprovedScenes, testing::Range(0u, 30u
 TEST(CatalogStateMachine, CancelConnectAndAccountChangeDoNotResurrect) {
   catalogFixture::SceneLibrary f;
   f.configureScene(19);
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   catalogFixture::arrange(ui, f);
   ui.backCatalog();
@@ -287,13 +298,13 @@ TEST(CatalogStateMachine, CoveredPresentationRestoresNestedSourceHistory) {
   catalogFixture::SceneLibrary f;
   f.configureScene(12);
   CatalogSurface::ReturnState saved;
-  auto ui = std::make_unique<CatalogSurface>(f);
+  auto ui = std::make_unique<TestCatalogSurface>(f);
   ui->enterCatalog();
   catalogFixture::arrange(*ui, f);
   ASSERT_EQ(ui->catalogOffset(), 5u);
   ui->saveCatalogReturn(saved);
   ui.reset();
-  ui = std::make_unique<CatalogSurface>(f);
+  ui = std::make_unique<TestCatalogSurface>(f);
   ASSERT_TRUE(ui->restoreCatalogReturn(saved));
   EXPECT_EQ(ui->catalogOffset(), 5u);
   EXPECT_STREQ(ui->catalogScopeTitle(), "Short reads");
@@ -307,7 +318,7 @@ TEST(CatalogStateMachine, CoveredPresentationRestoresNestedSourceHistory) {
 TEST(CatalogStateMachine, NestedBackRestoresScopeCursorAndFocus) {
   catalogFixture::SceneLibrary f;
   f.configureScene(12);
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   catalogFixture::arrange(ui, f);
   EXPECT_EQ(ui.catalogOffset(), 5u);
@@ -322,7 +333,7 @@ TEST(CatalogStateMachine, NestedBackRestoresScopeCursorAndFocus) {
 TEST(CatalogStateMachine, RetiredOpenIntentCannotOpenCompletedDownload) {
   catalogFixture::SceneLibrary f;
   f.configureScene(18);
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   catalogFixture::arrange(ui, f);
   ui.chooseCatalogDownload(1);
@@ -337,7 +348,7 @@ TEST(CatalogStateMachine, RetiredOpenIntentCannotOpenCompletedDownload) {
 TEST(CatalogStateMachine, ActiveVerifiedCompletionOpensOnce) {
   catalogFixture::SceneLibrary f;
   f.configureScene(18);
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   catalogFixture::arrange(ui, f);
   ui.chooseCatalogDownload(1);
@@ -350,7 +361,7 @@ TEST(CatalogStateMachine, ActiveVerifiedCompletionOpensOnce) {
 }
 TEST(CatalogStateMachine, OversizeAndUnterminatedValuesDoNotBecomeActions) {
   Fixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::All);
   f.ready();
@@ -371,7 +382,7 @@ TEST(CatalogStateMachine, OversizeAndUnterminatedValuesDoNotBecomeActions) {
 namespace {
 TEST(CatalogStateMachine, DashboardFileTruthDoesNotComeFromCoverIdentity) {
   catalogFixture::SceneLibrary f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.pollCatalog();
   EXPECT_EQ(ui.activateCatalogShelfBook(0), CommandStatus::Accepted);
@@ -386,7 +397,7 @@ TEST(CatalogStateMachine, DashboardFileTruthDoesNotComeFromCoverIdentity) {
 }
 TEST(CatalogStateMachine, BusyAndMissingRemainDifferent) {
   Fixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::All);
   f.result.pending = true;
@@ -395,7 +406,7 @@ TEST(CatalogStateMachine, BusyAndMissingRemainDifferent) {
 }
 TEST(CatalogStateMachine, PreviousPageIsNotADeadFocusStop) {
   catalogFixture::SceneLibrary f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::All);
   ui.pollCatalog();
@@ -405,7 +416,7 @@ TEST(CatalogStateMachine, PreviousPageIsNotADeadFocusStop) {
 }
 TEST(CatalogStateMachine, NestedQueryOwnerRestoresTheParentRequest) {
   catalogFixture::SceneLibrary f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::All);
   ui.pollCatalog();
@@ -420,7 +431,7 @@ TEST(CatalogStateMachine, NestedQueryOwnerRestoresTheParentRequest) {
 TEST(CatalogStateMachine, TransferDialogBackRestoresTheSelectedRow) {
   catalogFixture::SceneLibrary f;
   f.configureScene(19);
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   catalogFixture::arrange(ui, f);
   EXPECT_EQ(ui.catalogFocus(), 0);
@@ -432,7 +443,7 @@ TEST(CatalogStateMachine, TransferDialogBackRestoresTheSelectedRow) {
 namespace {
 TEST(CatalogStateMachine, ReadFailureKeepsLastGoodLocalRowsWithoutRemoteActions) {
   catalogFixture::SceneLibrary f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::All);
   ui.pollCatalog();
@@ -452,7 +463,7 @@ TEST(CatalogStateMachine, ReadFailureKeepsLastGoodLocalRowsWithoutRemoteActions)
 namespace {
 TEST(CatalogStateMachine, CoverRequestsYieldAtFourAndX3RequestsNone) {
   catalogFixture::SceneLibrary f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.pollCatalog();
   EXPECT_EQ(f.coverRequests, 4u);
@@ -467,7 +478,7 @@ TEST(CatalogStateMachine, CoverRequestsYieldAtFourAndX3RequestsNone) {
 TEST(CatalogStateMachine, GroupBookAndAllLinkHaveDifferentActions) {
   catalogFixture::SceneLibrary f;
   f.configureScene(6);
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   catalogFixture::arrange(ui, f);
   ui.selectCatalogControl(0);
@@ -485,7 +496,7 @@ namespace {
 TEST(CatalogStateMachine, ForeignJobCompletionCannotUseTheOriginalOpenIntent) {
   catalogFixture::SceneLibrary f;
   f.configureScene(18);
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   catalogFixture::arrange(ui, f);
   ui.chooseCatalogDownload(0);
@@ -502,7 +513,7 @@ TEST(CatalogStateMachine, ForeignJobCompletionCannotUseTheOriginalOpenIntent) {
 TEST(CatalogStateMachine, ChunkProgressOnlyRedrawsCoarseSteps) {
   catalogFixture::SceneLibrary f;
   f.configureScene(21);
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   catalogFixture::arrange(ui, f);
   ++f.status.sequence;
@@ -517,7 +528,7 @@ TEST(CatalogStateMachine, ChunkProgressOnlyRedrawsCoarseSteps) {
 TEST(CatalogStateMachine, FailedShelfRetryStaysInLibraryAndRequiresExplicitInput) {
   catalogFixture::SceneLibrary library;
   library.configureScene(5);
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   ui.pollCatalog();
   const auto batches = library.batches;
@@ -532,7 +543,7 @@ TEST(CatalogStateMachine, FailedShelfRetryStaysInLibraryAndRequiresExplicitInput
 
 TEST(CatalogStateMachine, LibraryFailureKeepsSameAccountCachedLocalPreviews) {
   catalogFixture::SceneLibrary library;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   library.window.fileAvailability[1] = FileAvailability::ServerOnly;
   ui.pollCatalog();
@@ -562,7 +573,7 @@ TEST(CatalogStateMachine, BrowseUsesPublishedCountsAndOmitsOnlyUnsupportedRoots)
   catalogFixture::SceneLibrary library;
   library.summary.libraries.availability = Availability::Unsupported;
   library.summary.collections.availability = Availability::Unsupported;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   ui.pollCatalog();
   ui.browseCatalogIndex();
@@ -580,7 +591,7 @@ TEST(CatalogStateMachine, BrowseUsesPublishedCountsAndOmitsOnlyUnsupportedRoots)
 TEST(CatalogStateMachine, ForeignAccountSummaryNeverPublishesCountsOrDownloadCapabilities) {
   catalogFixture::SceneLibrary library;
   ++library.summary.provenance.accountEpoch;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   ui.pollCatalog();
   EXPECT_EQ(ui.catalogSummaryValue().books.availability, Availability::NotSaved);
@@ -590,7 +601,7 @@ TEST(CatalogStateMachine, ForeignAccountSummaryNeverPublishesCountsOrDownloadCap
 }
 TEST(CatalogStateMachine, ForeignLateSummaryKeepsOnlyLastOwnAccountCounts) {
   catalogFixture::SceneLibrary library;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   ui.pollCatalog();
   ++library.summary.provenance.accountEpoch;
@@ -604,7 +615,7 @@ TEST(CatalogStateMachine, ForeignLateSummaryKeepsOnlyLastOwnAccountCounts) {
 }
 TEST(CatalogStateMachine, EmptyForeignWindowCannotPublishItsShelfTotals) {
   catalogFixture::SceneLibrary library;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   ui.pollCatalog();
   ++library.window.provenance.accountEpoch;
@@ -622,7 +633,7 @@ TEST(CatalogStateMachine, EmptyForeignWindowCannotPublishItsShelfTotals) {
 
 TEST(CatalogStateMachine, SelectingLocalBookRetiresPreviousDownloadAutoOpen) {
   catalogFixture::SceneLibrary library;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   ui.pollCatalog();
   ui.browseCatalog(CatalogRoot::All);
@@ -643,7 +654,7 @@ TEST(CatalogStateMachine, SelectingLocalBookRetiresPreviousDownloadAutoOpen) {
 
 TEST(CatalogStateMachine, UnknownAuthorAllUsesMissingMembershipAndRestoresParent) {
   catalogFixture::SceneLibrary library;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   ui.pollCatalog();
   ui.browseCatalog(CatalogRoot::Authors);
@@ -661,7 +672,7 @@ TEST(CatalogStateMachine, UnknownAuthorAllUsesMissingMembershipAndRestoresParent
 
 TEST(CatalogStateMachine, DashboardDetailsUsesDisplayedCoverWithoutCatalogQuery) {
   catalogFixture::SceneLibrary library;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   ui.pollCatalog();
   ASSERT_EQ(ui.catalogDetails(6), CommandStatus::Accepted);
@@ -671,7 +682,7 @@ TEST(CatalogStateMachine, DashboardDetailsUsesDisplayedCoverWithoutCatalogQuery)
 }
 TEST(CatalogStateMachine, SourceRootsCannotReuseStaleBookDetailEntries) {
   catalogFixture::SceneLibrary library;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   ui.pollCatalog();
   ui.browseCatalog(CatalogRoot::All);
@@ -684,7 +695,7 @@ TEST(CatalogStateMachine, SourceRootsCannotReuseStaleBookDetailEntries) {
 TEST(CatalogStateMachine, DetailsRetiresPendingManifestPresentation) {
   catalogFixture::SceneLibrary library;
   library.configureScene(20);
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   ui.pollCatalog();
   catalogFixture::arrange(ui, library);
@@ -701,7 +712,7 @@ TEST(CatalogStateMachine, DetailsRetiresPendingManifestPresentation) {
 TEST(CatalogStateMachine, IncompleteZeroRowsDoNotClaimCompleteEmptyMembership) {
   catalogFixture::SceneLibrary library;
   library.configureScene(15);
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   ui.pollCatalog();
   ui.browseCatalog(CatalogRoot::Series);
@@ -717,7 +728,7 @@ TEST(CatalogStateMachine, IncompleteZeroRowsDoNotClaimCompleteEmptyMembership) {
 
 TEST(CatalogStateMachine, RemovingGroupingRequeriesBooksWithoutOpeningAnotherSurface) {
   catalogFixture::SceneLibrary f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::Authors);
   ui.pollCatalog();
@@ -730,7 +741,7 @@ TEST(CatalogStateMachine, RemovingGroupingRequeriesBooksWithoutOpeningAnotherSur
 }
 TEST(CatalogStateMachine, ApprovedTextRowsAndSourcePagesRemainBounded) {
   catalogFixture::SceneLibrary f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog(true);
   ui.browseCatalog(CatalogRoot::All);
   EXPECT_EQ(f.wanted.limit, 5u);
@@ -746,7 +757,7 @@ TEST(CatalogStateMachine, ApprovedTextRowsAndSourcePagesRemainBounded) {
 TEST(CatalogStateMachine, MissingListKeepsFilterAndRetryAsSeparateActions) {
   catalogFixture::SceneLibrary f;
   f.configureScene(14);
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   catalogFixture::arrange(ui, f);
   ASSERT_EQ(ui.catalogState(), CatalogSurface::State::NotSaved);
@@ -762,7 +773,7 @@ TEST(CatalogStateMachine, MissingListKeepsFilterAndRetryAsSeparateActions) {
 
 TEST(CatalogStateMachine, CompleteSixSourcePublicationStillPagesAllThreeRowWindows) {
   catalogFixture::SceneLibrary f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::Lists);
   ui.pollCatalog();
@@ -779,7 +790,7 @@ TEST(CatalogStateMachine, CompleteSixSourcePublicationStillPagesAllThreeRowWindo
 
 TEST(CatalogStateMachine, SavedSourceFocusSkipsTheAbsentRefineControl) {
   catalogFixture::SceneLibrary f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::Lists);
   ui.pollCatalog();
@@ -793,7 +804,7 @@ TEST(CatalogStateMachine, SavedSourceFocusSkipsTheAbsentRefineControl) {
 TEST(CatalogStateMachine, PagingRetiresInlinePresentationWithoutCancelingDurableWork) {
   catalogFixture::SceneLibrary f;
   f.configureScene(20);
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   catalogFixture::arrange(ui, f);
   ASSERT_TRUE(ui.catalogPreparing());
@@ -855,7 +866,7 @@ class SeriesGroupsFixture final : public Fixture {
 };
 TEST(SeriesGroupPreviews, CachesTwoFourBookWindowsAndProgressWithoutPaintReads) {
   SeriesGroupsFixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::Series, true);
   EXPECT_EQ(f.wanted.limit, 2);
@@ -883,7 +894,7 @@ TEST(SeriesGroupPreviews, FailedOrForeignPreviewDoesNotInventBooks) {
     SeriesGroupsFixture f;
     f.previewFailure = !foreign;
     f.foreignPreview = foreign;
-    CatalogSurface ui(f);
+    TestCatalogSurface ui(f);
     ui.enterCatalog();
     ui.browseCatalog(CatalogRoot::Series, true);
     for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
@@ -896,7 +907,7 @@ TEST(SeriesGroupPreviews, FailedOrForeignPreviewDoesNotInventBooks) {
 TEST(SeriesGroupPreviews, PendingReplyAndDepartureRetireTheScopedRequest) {
   SeriesGroupsFixture f;
   f.pendingPreview = true;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::Series, true);
   ui.pollCatalog();
@@ -911,7 +922,7 @@ TEST(SeriesGroupPreviews, PendingReplyAndDepartureRetireTheScopedRequest) {
 namespace {
 TEST(SeriesGroupPreviews, ExplicitBookOpenAndAllRemainSeparateFromHeaderEntry) {
   SeriesGroupsFixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::Series, true);
   for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
@@ -924,7 +935,7 @@ TEST(SeriesGroupPreviews, ExplicitBookOpenAndAllRemainSeparateFromHeaderEntry) {
 }
 TEST(SeriesGroupPreviews, ReturnFromSeriesRefreshesTheSameGroupAndFocus) {
   SeriesGroupsFixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::Series, true);
   for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
@@ -941,7 +952,7 @@ TEST(SeriesGroupPreviews, ReturnFromSeriesRefreshesTheSameGroupAndFocus) {
 }
 TEST(SeriesGroupPreviews, CatalogGenerationChangeRebuildsTheScopedPreviews) {
   SeriesGroupsFixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::Series, true);
   for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
@@ -959,7 +970,7 @@ namespace {
 TEST(SeriesGroupPreviews, UnknownSnapshotGenerationDoesNotLoopOnSavedPreviews) {
   SeriesGroupsFixture f;
   f.owner.generation = 0;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::Series, true);
   for (unsigned i = 0; i < 8; ++i) ui.pollCatalog();
@@ -972,7 +983,7 @@ TEST(SeriesGroupPreviews, UnknownSnapshotGenerationDoesNotLoopOnSavedPreviews) {
 namespace {
 TEST(SeriesGroupPreviews, LateChildReplyCannotBecomeAParentGroupHeader) {
   SeriesGroupsFixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::Series, true);
   for (unsigned i = 0; i < 5; ++i) ui.pollCatalog();
@@ -992,7 +1003,7 @@ TEST(SeriesGroupPreviews, LateChildReplyCannotBecomeAParentGroupHeader) {
 
 TEST(CatalogWidgetEntry, SavedSourceUsesApprovedFiveRowBooksAndPreservesItsOrder) {
   catalogFixture::SceneLibrary library;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   CatalogRoute route;
   route.destination = CatalogDestination::BookList;
   route.source = WindowSource::WantToRead;
@@ -1013,7 +1024,7 @@ TEST(CatalogWidgetEntry, SavedSourceUsesApprovedFiveRowBooksAndPreservesItsOrder
 TEST(CatalogWidgetEntry, SourceMismatchAndOversizeCannotLeakUnrelatedRows) {
   for (bool oversize : {false, true}) {
     catalogFixture::SceneLibrary library;
-    CatalogSurface ui(library);
+    TestCatalogSurface ui(library);
     CatalogRoute route;
     route.destination = CatalogDestination::BookList;
     route.source = WindowSource::Recent;
@@ -1029,7 +1040,7 @@ TEST(CatalogWidgetEntry, SourceMismatchAndOversizeCannotLeakUnrelatedRows) {
 }
 TEST(CatalogWidgetEntry, RetiredAccountClosesSavedSourceBeforeOpen) {
   catalogFixture::SceneLibrary library;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   CatalogRoute route;
   route.destination = CatalogDestination::BookList;
   route.source = WindowSource::OnDevice;
@@ -1044,7 +1055,7 @@ TEST(CatalogWidgetEntry, RetiredAccountClosesSavedSourceBeforeOpen) {
 
 TEST(CatalogWidgetEntry, BackRetiresPendingSavedSourceOpen) {
   catalogFixture::SceneLibrary library;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   CatalogRoute route;
   route.destination = CatalogDestination::BookList;
   route.source = WindowSource::OnDevice;
@@ -1058,7 +1069,7 @@ TEST(CatalogWidgetEntry, BackRetiresPendingSavedSourceOpen) {
 }
 TEST(CatalogWidgetEntry, PreviousRestoresExactPartialPageCursor) {
   catalogFixture::SceneLibrary library;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   CatalogRoute route;
   route.destination = CatalogDestination::BookList;
   route.source = WindowSource::Recent;
@@ -1077,7 +1088,7 @@ TEST(CatalogWidgetEntry, AccountSourceUsesItsTicketEpochIndependentlyOfNativeInd
   for (bool changeOwner : {false, true}) {
     catalogFixture::SceneLibrary library;
     library.savedAccount.ticket = {17, 4};
-    CatalogSurface ui(library);
+    TestCatalogSurface ui(library);
     CatalogRoute route;
     route.destination = CatalogDestination::BookList;
     route.source = WindowSource::Recent;
@@ -1101,7 +1112,7 @@ TEST(CatalogWidgetEntry, AccountSourceUsesItsTicketEpochIndependentlyOfNativeInd
 TEST(CatalogCollectionEntry, AuthorAndSeriesEnterGroupsWithoutDashboardAcquisition) {
   for (const auto destination : {CatalogDestination::Authors, CatalogDestination::Series}) {
     catalogFixture::SceneLibrary library;
-    CatalogSurface ui(library);
+    TestCatalogSurface ui(library);
     ui.enterCatalog(false, {destination});
     EXPECT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Groups);
     EXPECT_EQ(ui.catalogRoot(),
@@ -1114,7 +1125,7 @@ TEST(CatalogCollectionEntry, AuthorAndSeriesEnterGroupsWithoutDashboardAcquisiti
 TEST(CatalogCollectionEntry, CollectionsAndListsEnterSourcesWithoutDashboardAcquisition) {
   for (const auto destination : {CatalogDestination::Collections, CatalogDestination::Lists}) {
     catalogFixture::SceneLibrary library;
-    CatalogSurface ui(library);
+    TestCatalogSurface ui(library);
     ui.enterCatalog(false, {destination});
     EXPECT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Sources);
     EXPECT_EQ(ui.catalogRoot(),
@@ -1126,7 +1137,7 @@ TEST(CatalogCollectionEntry, CollectionsAndListsEnterSourcesWithoutDashboardAcqu
 }
 TEST(CatalogCollectionEntry, SavedListPassesExactOpaqueKeyToItsOwnBookQuery) {
   catalogFixture::SceneLibrary library;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   const ListKey key{{91, 1, 17, 3}, 42};
   ui.enterCatalog(false, {CatalogDestination::SavedList, key});
   EXPECT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Books);
@@ -1138,7 +1149,7 @@ TEST(CatalogCollectionEntry, SavedListPassesExactOpaqueKeyToItsOwnBookQuery) {
 TEST(CatalogSurface, PublishedAuthorTotalsDeterminePagesWhenQueryTotalIsAbsent) {
   Fixture f;
   f.summary.authors = {24, Availability::Ready};
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::Authors);
   f.ready();
@@ -1149,7 +1160,7 @@ TEST(CatalogSurface, PublishedAuthorTotalsDeterminePagesWhenQueryTotalIsAbsent) 
 }
 TEST(CatalogSurface, UnknownGroupTotalStaysUnknownUntilACompleteLastPage) {
   Fixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::Authors);
   f.ready();
@@ -1164,7 +1175,7 @@ TEST(CatalogSurface, UnknownGroupTotalStaysUnknownUntilACompleteLastPage) {
 }
 TEST(CatalogSurface, ABookWithoutATitleStillOpensThroughItsVerifiedKey) {
   Fixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::OnCard);
   f.ready();
@@ -1178,7 +1189,7 @@ TEST(CatalogStateMachine, CompactSeriesRetainsThreeGroupsAndIncompleteCounts) {
   for (unsigned scene : {7u, 15u}) {
     catalogFixture::SceneLibrary library;
     library.configureScene(scene);
-    CatalogSurface ui(library);
+    TestCatalogSurface ui(library);
     ui.enterCatalog();
     catalogFixture::arrange(ui, library);
     ASSERT_EQ(ui.catalogVisibleRows(), 3);
@@ -1197,7 +1208,7 @@ TEST(CatalogStateMachine, ApprovedFixtureFooterTotalsUseTheOrdinaryPager) {
   for (const unsigned scene : {10u, 11u, 12u}) {
     catalogFixture::SceneLibrary library;
     library.configureScene(scene);
-    CatalogSurface ui(library);
+    TestCatalogSurface ui(library);
     ui.enterCatalog();
     catalogFixture::arrange(ui, library);
     EXPECT_EQ(ui.catalogPageCount().value, scene == 11 ? 806u : 28u);
@@ -1209,7 +1220,7 @@ TEST(CatalogSurface, FailedServerExposesAnExplicitSyncRetryWithoutChangingSavedN
   for (auto issue : {SyncIssue::Unreachable, SyncIssue::ServerBusy}) {
     Fixture f;
     f.summary.syncIssue = issue;
-    CatalogSurface ui(f);
+    TestCatalogSurface ui(f);
     ui.enterCatalog();
     ASSERT_EQ(ui.catalogControls(), 15);
     EXPECT_EQ(f.syncs, 0);
@@ -1225,7 +1236,7 @@ TEST(CatalogSurface, FailedServerExposesAnExplicitSyncRetryWithoutChangingSavedN
 
 TEST(CatalogSurface, AChangedFailureRepaintsOnceEvenWithoutANewCatalogGeneration) {
   Fixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.pollCatalog();
   f.summary.syncIssue = SyncIssue::Unreachable;
@@ -1240,7 +1251,7 @@ TEST(CatalogSurface, AChangedFailureRepaintsOnceEvenWithoutANewCatalogGeneration
 
 TEST(CatalogSurface, FailureAgeChangesOnceAndUnknownDoesNotInventAClock) {
   Fixture library;
-  CatalogSurface ui(library);
+  TestCatalogSurface ui(library);
   ui.enterCatalog();
   ui.pollCatalog();
   library.summary.syncIssue = SyncIssue::Unreachable;
@@ -1255,7 +1266,7 @@ TEST(CatalogSurface, FailureAgeChangesOnceAndUnknownDoesNotInventAClock) {
 
 TEST(CatalogSurface, UnknownBookTotalCannotClaimTheLastPageWhileMoreRemain) {
   Fixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::OnCard);
   f.ready();
@@ -1266,7 +1277,7 @@ TEST(CatalogSurface, UnknownBookTotalCannotClaimTheLastPageWhileMoreRemain) {
 }
 TEST(CatalogSurface, KnownBookTotalIsStableFromFirstPage) {
   Fixture f;
-  CatalogSurface ui(f);
+  TestCatalogSurface ui(f);
   ui.enterCatalog();
   ui.browseCatalog(CatalogRoot::OnCard);
   f.ready();

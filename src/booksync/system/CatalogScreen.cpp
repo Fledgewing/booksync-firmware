@@ -21,6 +21,7 @@
 #include "booksync/services/LocalLibrary.h"
 #include "booksync/system/NetworkPhase.h"
 #include "booksync/ui/Catalog.h"
+#include "booksync/ui/HomeGesture.h"
 #include "components/BookSyncPresentation.h"
 #include "components/UITheme.h"
 #include "components/icons/booksyncIcons.h"
@@ -139,7 +140,22 @@ class CatalogActivity final : public Activity {
   Library& library_;
   SeriesHeaderStatus headerStatus_{};
   CatalogRoute entry_{};
+  // Separate <=10 KiB blocks preserve the same aggregate storage while
+  // avoiding a single 27 KiB allocation in C3's fragmented internal heap.
+  std::unique_ptr<QueryResult> queryPage_;
+  std::unique_ptr<LibraryWindow> coverPage_;
   std::unique_ptr<CatalogSurface> catalog_;
+  bool allocateCatalog() {
+    queryPage_ = makeUniqueNoThrow<QueryResult>();
+    coverPage_ = makeUniqueNoThrow<LibraryWindow>();
+    if (queryPage_ && coverPage_) catalog_ = makeUniqueNoThrow<CatalogSurface>(library_, *queryPage_, *coverPage_);
+    if (catalog_) return true;
+    LOG_ERR("BSC", "Cannot allocate catalog blocks: controller=%u query=%u covers=%u", unsigned(sizeof(CatalogSurface)),
+            unsigned(sizeof(QueryResult)), unsigned(sizeof(LibraryWindow)));
+    coverPage_.reset();
+    queryPage_.reset();
+    return false;
+  }
   CatalogSurface::ReturnState catalogReturn_{};
   // S3-only optional decoded thumbnails: <=24.1 KiB, once per foreground
   // activity, too large for the task stack. X3 never allocates this workspace.
@@ -172,6 +188,41 @@ class CatalogActivity final : public Activity {
   // Keeping it off the C3 render-task stack avoids large nested formatting frames.
   mutable char label_[160]{}, detail_[96]{}, count_[24]{}, total_[24]{};
   bool ownsLocal_ = false, textOnly_ = true, longConfirmHandled_ = false, inputFocus_ = false;
+  HomeGesture listGesture_;
+  MappedInputManager::SwipeDir catalogSwipe() {
+    int x = 0, y = 0;
+    const bool multiple = gpio.getTouchSnapshot().reportedCount > 1;
+    // Preserve the queued down origin before sampling the latest held point.
+    if (mappedInput.wasScreenTouchDown(x, y))
+      listGesture_.trackHomeContact(true, false, false, multiple, x, y, millis(), renderer.getScreenHeight(),
+                                    catalogPixels(44));
+    const bool held = mappedInput.isScreenTouchHeld(x, y);
+    const auto action = listGesture_.trackHomeContact(false, held, mappedInput.wasScreenTouchReleased(), multiple, x, y,
+                                                      millis(), renderer.getScreenHeight(), catalogPixels(44));
+    if (action == HomeGesture::Action::Up || action == HomeGesture::Action::Settings)
+      return MappedInputManager::SwipeDir::Up;
+    if (action == HomeGesture::Action::Down) return MappedInputManager::SwipeDir::Down;
+    return mappedInput.wasSwipe();
+  }
+  uint64_t timedRequest_ = 0;
+  unsigned long listStarted_ = 0, listQueryMs_ = 0, listPaintMs_ = 0;
+  bool listTimingPending_ = false;
+  void observeListRequest(unsigned long started) {
+    if (catalog_ && catalog_->catalogRequestId() != timedRequest_) {
+      timedRequest_ = catalog_->catalogRequestId();
+      listStarted_ = started;
+      listQueryMs_ = 0;
+      listTimingPending_ = true;
+    }
+  }
+  void finishListTiming(unsigned long displayMs) {
+    if (!listTimingPending_ || catalog_->catalogState() == CatalogSurface::State::Loading) return;
+    listTimingPending_ = false;
+    LOG_INF("BSLIST", "Draw panel=%u root=%u offset=%u rows=%u state=%u ms=%lu queryMs=%lu paintMs=%lu displayMs=%lu",
+            unsigned(catalog_->catalogPanel()), unsigned(catalog_->catalogRoot()), unsigned(catalog_->catalogOffset()),
+            unsigned(catalog_->catalogVisibleRows()), unsigned(catalog_->catalogState()), millis() - listStarted_,
+            listQueryMs_, listPaintMs_, displayMs);
+  }
   Rect safe() const { return UITheme::getInstance().getScreenSafeArea(renderer, false, false); }
   int catalogPixels(int value) const { return presentation().unit(value); }
   Rect catalogRect(int x, int y, int width, int height) const {
@@ -233,6 +284,7 @@ class CatalogActivity final : public Activity {
   int text(Rect r, const char* label, int size = 18, bool bold = false, int align = 0, int face = UI_10_FONT_ID,
            bool black = true, bool measure = false, bool reinforce = false, bool monochromeMask = false) const {
     if (!label || !*label || r.width <= 0 || r.height <= 0) return 0;
+    monochromeMask = monochromeMask || renderer.grayPlanesAreAbsolute();
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     // Catalog/list body uses the native UI_10 face on every profile.
     // Dialog copy, cover lettering and compact metadata keep their own sizes.
@@ -283,8 +335,8 @@ class CatalogActivity final : public Activity {
       // all its ink fits. Place that ink inside the slot rather than dropping
       // titles or letting ascenders escape the declared hit/layout rectangle.
       if (bottomOffset - topOffset > r.y + r.height - y) break;
-      const int baseline = std::clamp(y + (line * 10 + pixels * 7 + 10) / 20,
-                                      y - topOffset, r.y + r.height - bottomOffset);
+      const int baseline =
+          std::clamp(y + (line * 10 + pixels * 7 + 10) / 20, y - topOffset, r.y + r.height - bottomOffset);
 #ifdef SIMULATOR
       // Audit the actual scaled glyphs/custom markers, not the fallback
       // font's logical ellipsis box (the marker is painted as three squares).
@@ -310,8 +362,8 @@ class CatalogActivity final : public Activity {
       const int inkTop = baseline + bounds.top;
       const int inkBottom = baseline + bounds.bottom;
       if (!measure)
-        recordCatalogText(Rect{x, inkTop, inkWidth, inkBottom - inkTop}, r, textContainer_, part,
-                          geometryLayer, baseline);
+        recordCatalogText(Rect{x, inkTop, inkWidth, inkBottom - inkTop}, r, textContainer_, part, geometryLayer,
+                          baseline);
 #endif
       const auto* glyph = reinterpret_cast<const unsigned char*>(part);
       int pen = x;
@@ -320,7 +372,8 @@ class CatalogActivity final : public Activity {
         if (catalogSymbol(cp)) {
           pen += paintCatalogSymbol(cp, pen, baseline, pixels);
         } else {
-          const int advance = renderer.drawScaledCodepoint(face, cp, style, pen, baseline, scale, black, monochromeMask);
+          const int advance =
+              renderer.drawScaledCodepoint(face, cp, style, pen, baseline, scale, black, monochromeMask);
           if (reinforce) renderer.drawScaledCodepoint(face, cp, style, pen + 1, baseline, scale, black, monochromeMask);
           pen += advance;
         }
@@ -484,7 +537,8 @@ class CatalogActivity final : public Activity {
       for (unsigned x = 0; x < size.width; ++x) {
         const auto gray = cover::gray(bitmap, x, y, size);
         if (bitmap.bitsPerPixel != 2 || !grayAllowed()) {
-          if (mode == GfxRenderer::BW && cover::ditherBlack(gray, x, y)) renderer.drawPixel(left + x, top + y);
+          if ((mode == GfxRenderer::BW || renderer.grayPlanesAreAbsolute()) && cover::ditherBlack(gray, x, y))
+            renderer.drawPixel(left + x, top + y);
           continue;
         }
         const auto level =
@@ -1201,8 +1255,8 @@ class CatalogActivity final : public Activity {
     const int navigationWidth = (footer.width - 3 * frame.unit(18)) / 2;
     const int navigationX = footer.x + footer.width - frame.unit(18) - navigationWidth;
     if (frame.touch && (catalog_->catalogHasMore() || catalog_->catalogOffset()))
-      BookSyncPresentation::text(renderer, frame, Rect{navigationX, footer.y, navigationWidth, footer.height},
-                                label, BookSyncPresentation::Type::Caption, true);
+      BookSyncPresentation::text(renderer, frame, Rect{navigationX, footer.y, navigationWidth, footer.height}, label,
+                                 BookSyncPresentation::Type::Caption, true);
     if (panel != CatalogSurface::Panel::Dashboard && panel != CatalogSurface::Panel::Browse) {
       const auto count = catalog_->catalogVisibleRows();
       if (catalog_->catalogOffset()) hit(Rect{navigationX, footer.y, navigationWidth / 2, footer.height}, count + 1);
@@ -1213,6 +1267,10 @@ class CatalogActivity final : public Activity {
   }
 
  public:
+  // Loading is foreground work: idle polling both delays each batch and drops
+  // the CPU clock during a long scan. Restore ordinary idle policy after draw.
+  bool skipLoopDelay() override { return catalog_ && catalog_->catalogState() == CatalogSurface::State::Loading; }
+  bool allowGlobalHomeSwipeGesture() const override { return false; }
   CatalogActivity(GfxRenderer& renderer, MappedInputManager& input, Library& library, CatalogRoute entry)
       : Activity("Library", renderer, input), library_(library), entry_(entry) {}
   void onEnter() override {
@@ -1227,9 +1285,7 @@ class CatalogActivity final : public Activity {
 #endif
     // <=32 KiB reused projection/filter/cursor workspace exceeds the small task
     // stack and is per-owner, so static shared storage would leak between screens.
-    catalog_ = makeUniqueNoThrow<CatalogSurface>(library_);
-    if (!catalog_) {
-      LOG_ERR("BSC", "Cannot allocate catalog surface (%u bytes)", unsigned(sizeof(CatalogSurface)));
+    if (!allocateCatalog()) {
       finish();
       return;
     }
@@ -1238,9 +1294,11 @@ class CatalogActivity final : public Activity {
       if (!bitmaps_)
         LOG_ERR("BSC", "Cannot allocate thumbnails (%u bytes); using placeholders", unsigned(8 * sizeof(CoverBitmap)));
     }
-    LOG_INF("BSC", "Catalog bounded allocation: controller=%u thumbnails=%u", unsigned(sizeof(CatalogSurface)),
-            unsigned(bitmaps_ ? 8 * sizeof(CoverBitmap) : 0));
+    LOG_INF("BSC", "Catalog bounded allocation: controller=%u thumbnails=%u",
+            unsigned(CatalogSurface::allocationBytes()), unsigned(bitmaps_ ? 8 * sizeof(CoverBitmap) : 0));
+    const auto entered = millis();
     catalog_->enterCatalog(textOnly_, entry_);
+    observeListRequest(entered);
 #ifdef SIMULATOR
     sceneController = catalog_.get();
     sceneActivity = this;
@@ -1255,6 +1313,8 @@ class CatalogActivity final : public Activity {
     if (catalog_) catalog_->retireCatalog();
     bitmaps_.reset();
     catalog_.reset();
+    coverPage_.reset();
+    queryPage_.reset();
     if (ownsLocal_) leaveLocalLibrary();
     Activity::onExit();
   }
@@ -1266,7 +1326,8 @@ class CatalogActivity final : public Activity {
     for (uint8_t i = 0; i < hitCount_; ++i) {
       const auto& h = hits_[i];
       if (h.action || h.index != index || h.box.height < 44) continue;
-      x = h.box.x + h.box.width / 2; y = h.box.y + h.box.height / 2;
+      x = h.box.x + h.box.width / 2;
+      y = h.box.y + h.box.height / 2;
       return true;
     }
     return false;
@@ -1312,6 +1373,8 @@ class CatalogActivity final : public Activity {
     {
       RenderLock lock;
       bool update = catalog_->pollCatalog();
+      if (listTimingPending_ && !listQueryMs_ && catalog_->catalogState() != CatalogSurface::State::Loading)
+        listQueryMs_ = millis() - listStarted_;
       if (catalog_->catalogSeriesGroups()) {
         const auto status = readSeriesHeaderStatus(library_);
         update = (status != headerStatus_) || update;
@@ -1340,6 +1403,7 @@ class CatalogActivity final : public Activity {
           update = true;
         }
       }
+      const auto inputStarted = millis();
       if (!mappedInput.isPhysicalPressed(MappedInputManager::Button::Confirm)) longConfirmHandled_ = false;
       const auto issue = catalog_->catalogSummaryValue().syncIssue;
       const bool errorActions =
@@ -1381,6 +1445,11 @@ class CatalogActivity final : public Activity {
       } else if (mappedInput.wasReleased(MappedInputManager::Button::Left)) {
         catalog_->catalogSeries(catalog_->catalogFocus());
         update = true;
+      }
+      const auto swipe = catalogSwipe();
+      if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
+        inputFocus_ = false;
+        update = catalog_->pageCatalog(swipe == MappedInputManager::SwipeDir::Up ? 1 : -1) || update;
       }
       int x = 0, y = 0;
       unsigned long heldMs = 0;
@@ -1424,6 +1493,7 @@ class CatalogActivity final : public Activity {
         return;
       }
       if (update) requestUpdate();
+      observeListRequest(inputStarted);
     }
     if (takeCatalogAccountRequest()) {
       showServiceChoice(renderer, mappedInput, library_);
@@ -1439,6 +1509,8 @@ class CatalogActivity final : public Activity {
           RenderLock lock;
           catalog_->saveCatalogReturn(catalogReturn_);
           catalog_.reset();
+          coverPage_.reset();
+          queryPage_.reset();
           bitmaps_.reset();
           loaded_.fill({});
 #ifdef SIMULATOR
@@ -1447,7 +1519,7 @@ class CatalogActivity final : public Activity {
         }
         startActivityForResult(std::move(screen), [this](const ActivityResult&) {
           RenderLock lock;
-          catalog_ = makeUniqueNoThrow<CatalogSurface>(library_);
+          allocateCatalog();
           if (!catalog_) {
             LOG_ERR("BSC", "Cannot restore catalog surface (%u bytes)", unsigned(sizeof(CatalogSurface)));
             finish();
@@ -1527,12 +1599,36 @@ class CatalogActivity final : public Activity {
 #ifdef SIMULATOR
     ++paints;
 #endif
+    const auto frameStarted = millis();
     renderer.setRenderMode(GfxRenderer::BW);
     paintFrame();
+    listPaintMs_ = millis() - frameStarted;
+    const auto displayStarted = millis();
     const bool modalGray =
         catalog_->catalogDialog() != CatalogSurface::Dialog::None && renderer.supportsTextGrayscale();
     if (!grayTileCount_ && !placeholderCount_ && !modalGray) {
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+      finishListTiming(millis() - displayStarted);
+      return;
+    }
+    // The HAL's complete-plane path folds the B/W base into one activation.
+    // Replay the same scene into the single framebuffer, uploading each plane
+    // before reusing it; do not retain a second 48 KiB page or gray buffers.
+    if (!modalGray && renderer.supportsAbsoluteGrayscale() &&
+        renderer.displayAbsoluteGrayscaleBase(HalDisplay::HALF_REFRESH)) {
+      for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+        renderer.setRenderMode(mode);
+        paintFrame();
+        if (mode == GfxRenderer::GRAYSCALE_LSB)
+          renderer.copyGrayscaleLsbBuffers();
+        else
+          renderer.copyGrayscaleMsbBuffers();
+      }
+      renderer.displayGrayBuffer();
+      renderer.setRenderMode(GfxRenderer::BW);
+      paintFrame();
+      renderer.cleanupGrayscaleWithFrameBuffer();
+      finishListTiming(millis() - displayStarted);
       return;
     }
     // Same base + LSB/MSB overlay contract as reader images. Repaint the cheap
@@ -1564,6 +1660,7 @@ class CatalogActivity final : public Activity {
     renderer.setRenderMode(GfxRenderer::BW);
     paintFrame();
     renderer.cleanupGrayscaleWithFrameBuffer();
+    finishListTiming(millis() - displayStarted);
   }
 };
 }  // namespace

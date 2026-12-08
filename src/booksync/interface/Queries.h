@@ -43,6 +43,7 @@ struct QueryRequest {
   uint16_t limit = 12;
   QueryKind kind = QueryKind::Books;
   QueryFacet field = QueryFacet::Author;
+  bool includeCounts = true;  // Filter sheets need global facets; plain browse does not.
 };
 struct QueryEntry {
   BookRow book{};

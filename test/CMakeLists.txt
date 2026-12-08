@@ -224,6 +224,10 @@ add_test(NAME BookmarkListMemoryRegression
 add_subdirectory(bookmark_store)
 add_test(NAME UpstreamPortRegressions
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_upstream_ports.py)
+add_test(NAME ListTimingBudget
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/tools/test/test_emu012_list_timing.py)
+add_test(NAME ScalableAssetCompression
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_scalable_asset_compression.py)
 add_test(NAME SharedBuiltinFontTables
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_shared_builtin_font_tables.py)
 add_subdirectory(gif_support)

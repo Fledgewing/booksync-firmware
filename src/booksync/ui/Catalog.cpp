@@ -206,6 +206,7 @@ void CatalogSurface::requestCatalogPage() {
     request_.requestId = ++nextRequest_;
     request_.limit = catalogPageRows();
     request_.kind = panel_ == Panel::Groups ? QueryKind::Groups : QueryKind::Books;
+    request_.includeCounts = false;
     result_.clear();
     if (entry_.destination == CatalogDestination::BookList) {
       WindowRequest sourceRequest;

@@ -35,7 +35,11 @@ class CatalogSurface {
   };
   auto saveCatalogReturn(ReturnState&) -> void;
   auto restoreCatalogReturn(const ReturnState&) -> bool;
-  explicit CatalogSurface(Library& library) : library_(library) {}
+  CatalogSurface(Library& library, QueryResult& result, LibraryWindow& covers)
+      : library_(library), result_(result), covers_(covers) {}
+  static constexpr size_t allocationBytes() {
+    return sizeof(CatalogSurface) + sizeof(QueryResult) + sizeof(LibraryWindow);
+  }
   auto enterCatalog(bool textOnly = false, CatalogRoute entry = {}) -> void;
   auto retireCatalog() -> void;
   auto suspendCatalogLookup() -> void;
@@ -82,6 +86,7 @@ class CatalogSurface {
   const char* catalogScopeTitle() const { return current_.title.data(); }
   bool catalogScoped() const { return current_.scope[0] || current_.author[0] || current_.withoutAuthor; }
   uint32_t catalogOffset() const { return current_.offset; }
+  uint64_t catalogRequestId() const { return request_.requestId; }
   const CatalogSummary& catalogSummaryValue() const { return summary_; }
   const QueryResult& catalogResult() const { return result_; }
   const CatalogSources& catalogSourcesValue() const { return sources_; }
@@ -129,8 +134,8 @@ class CatalogSurface {
   Library& library_;
   CatalogSummary summary_{};
   QueryRequest request_{};  // Reused, never a multi-KiB task-stack temporary.
-  QueryResult result_{};
-  LibraryWindow covers_{};
+  QueryResult& result_;
+  LibraryWindow& covers_;
   // Dashboard reuses the otherwise idle result entries for eight last-good
   // previews; these descriptors are the only additional cache storage.
   std::array<WindowSpan, 2> retainedShelves_{};
@@ -179,5 +184,6 @@ class CatalogSurface {
   CommandStatus selectCatalogBook(const BookRow&, QueryTruth);
 };
 // Allocated once by the foreground activity and released before reader entry.
-static_assert(sizeof(CatalogSurface) <= 32 * 1024);
+static_assert(sizeof(CatalogSurface) <= 12 * 1024);
+static_assert(CatalogSurface::allocationBytes() <= 32 * 1024);
 }  // namespace booksync

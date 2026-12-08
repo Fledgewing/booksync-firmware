@@ -347,3 +347,34 @@ fallback. Upstream should expose `identity_lock(..., wait=True)` so this narrow
 adapter hook can be removed. A wait does not promise OS-level FIFO scheduling.
 No active guest is stopped or rekeyed. Three cross-process/cleanup regressions
 plus the existing adapter/isolation suite pass (63 cases total).
+
+
+### Accurate list latency regression
+
+`tools/emu012_list_timing.py <firmware.bin> --synthetic-state <completed-state>
+--fixture-state <owned-fixture>` supplements `all` with the 10,020-book catalog.
+Use `--device x3` for the constrained profile. The tool freezes the matching bin,
+ELF, map and partitions, clones only a validated synthetic state under emu-runs,
+and preserves the accurate timing mode. No real account screenshot is allowed.
+Pro navigates through Home's Library card. The constrained Home does not expose
+that card: the supplemental X3 test sets only the existing pending catalog
+navigation byte in the stopped owned synthetic guest, using its matching ELF,
+and lets the firmware construct and run the actual screen. This is deliberately
+reported separately from normal X3 `all` flow coverage.
+
+For All books, Authors and Series it requires first page, next page, and previous
+page, checking both the visible counter and a fresh numeric `[BSLIST] Draw`
+record. Pro uses an upward 250 ms swipe and downward 950 ms swipe; X3 uses the
+footer buttons. Draw duration includes query settlement, paint and completed
+display activation. Limits are 2,000 ms on Pro and 4,000 ms on X3; independent
+input-to-observation bounds catch delayed input dispatch. Heap samples are taken
+with each populated page active. Missing draws, errors or a threshold failure
+fail qualification. `--baseline` is diagnostic only and can never qualify.
+
+Cold recovery prepares disposable browse directories once per catalog generation.
+Report its `[BSGI] Prepared` duration separately from list-open latency: moving
+work into recovery does not make that work disappear. `all` and the loaded test
+accept only bounded numeric source-record/merge-pass progress while this work
+runs. A progress stall still fails after 60 guest seconds; the existing overall
+boot/refresh deadlines and memory floors remain enforced. Cached recovery checks
+headers rather than rebuilding. Gates still require their original six scenarios.

@@ -6,6 +6,7 @@
 #include <new>
 
 #include "booksync/services/Queries.h"
+#include "booksync/storage/BrowseIndex.h"
 #include "booksync/storage/ProjectionStore.h"
 namespace {
 bool denyQueryArrays = false;
@@ -31,6 +32,8 @@ struct QueryFixture : testing::Test {
   QueryRequest request{};
   uint32_t generation = 1, books = 80, reads = 0;
   QueryFields fields = QueryAllFields;
+  bool leased = false, failLeaseClose = false;
+  unsigned leaseBegins = 0, leaseEnds = 0;
   bool fail = false, missingAuthors = false, primarySeries = false, missingPrimarySeries = false;
   QuerySource source() {
     return {this,
@@ -40,6 +43,7 @@ struct QueryFixture : testing::Test {
             },
             [](void* p, BookKey key, QueryRecord& row) {
               auto& f = *static_cast<QueryFixture*>(p);
+              EXPECT_TRUE(f.leased);
               ++f.reads;
               if (f.fail) return false;
               row = {};
@@ -67,6 +71,16 @@ struct QueryFixture : testing::Test {
               std::strcpy(row.scopes[0].data(), key.ordinal % 2 ? "scope-b" : "scope-a");
               row.scopeCount = 1;
               return true;
+            },
+            [](void* p, bool enabled) {
+              auto& f = *static_cast<QueryFixture*>(p);
+              EXPECT_NE(f.leased, enabled);
+              f.leased = enabled;
+              if (enabled)
+                ++f.leaseBegins;
+              else
+                ++f.leaseEnds;
+              return enabled || !f.failLeaseClose;
             }};
   }
   Queries query{source()};
@@ -81,6 +95,69 @@ struct QueryFixture : testing::Test {
     query.copyResult(result);
   }
 };
+TEST_F(QueryFixture, ReadLeaseRetiresAtEveryTickIncludingErrorAndInvalidation) {
+  request.limit = 5;
+  ASSERT_TRUE(query.start(request));
+  query.tick();
+  EXPECT_FALSE(leased);
+  EXPECT_EQ(leaseBegins, 1u);
+  EXPECT_EQ(leaseEnds, 1u);
+  fail = true;
+  query.tick();
+  EXPECT_FALSE(leased);
+  EXPECT_FALSE(query.busy());
+  EXPECT_EQ(leaseBegins, leaseEnds);
+  fail = false;
+  ASSERT_TRUE(query.start(request));
+  ++generation;
+  query.tick();
+  EXPECT_FALSE(leased);
+  EXPECT_FALSE(query.busy());
+  EXPECT_EQ(leaseBegins, leaseEnds);
+}
+TEST_F(QueryFixture, FailedLeaseCloseCannotPublishAReadyPage) {
+  request.includeCounts = false;
+  request.limit = 5;
+  failLeaseClose = true;
+  run();
+  EXPECT_FALSE(leased);
+  EXPECT_EQ(result.availability, Availability::Unavailable);
+  EXPECT_EQ(result.count, 0u);
+}
+TEST_F(QueryFixture, PlainBrowseReadsOnlyItsPageAtAnyCatalogDepth) {
+  books = 10020;
+  request.includeCounts = false;
+  request.limit = 5;
+  for (bool descending : {false, true}) {
+    request.filter.descending = descending;
+    for (uint32_t offset : {0u, 5u, 10015u, 10020u, UINT32_MAX}) {
+      request.offset = offset;
+      reads = 0;
+      run();
+      const auto count = offset < books ? std::min(5u, books - offset) : 0u;
+      ASSERT_EQ(result.availability, Availability::Ready);
+      ASSERT_EQ(result.count, count);
+      EXPECT_EQ(reads, count);
+      EXPECT_EQ(result.matchedBooks, books);
+      EXPECT_EQ(result.hasMore, offset < books && books - offset > count);
+      EXPECT_FALSE(result.statusCountsKnown);
+      EXPECT_FALSE(result.deviceCountsKnown);
+      for (unsigned n = 0; n < count; ++n)
+        EXPECT_EQ(result.entries[n].book.key.ordinal, descending ? books - 1 - offset - n : offset + n);
+    }
+  }
+}
+TEST_F(QueryFixture, BrowseWithoutFacetCountsStillEvaluatesPredicatesBeforePaging) {
+  request.includeCounts = false;
+  request.limit = 5;
+  request.offset = 5;
+  request.filter.where = QueryWhere::OnDevice;
+  run();
+  EXPECT_EQ(result.matchedBooks, 40u);
+  ASSERT_EQ(result.count, 5u);
+  for (unsigned n = 0; n < 5; ++n) EXPECT_EQ(result.entries[n].book.key.ordinal, 10 + n * 2);
+  EXPECT_GT(reads, 5u);
+}
 TEST_F(QueryFixture, PageSizedRankingHandlesGrowthFailureWithoutReducingFullCapacity) {
   static_assert(sizeof(Queries) < 24 * 1024);
   static_assert(sizeof(StoredQuerySource) < 2048);
@@ -230,6 +307,36 @@ TEST_F(QueryFixture, CountedFacetsCountEachBookOnceAndHonorScope) {
   ASSERT_EQ(result.count, 2);
   EXPECT_STREQ(result.entries[1].label.data(), "Secondary");
   EXPECT_EQ(result.entries[1].books, 40u);
+}
+TEST_F(QueryFixture, GroupCountsNeedOnePassEvenWithEvictionAndEarlierPreviewReplacement) {
+  books = 6;
+  auto port = source();
+  port.read = [](void* p, BookKey key, QueryRecord& row) {
+    if (!static_cast<QueryFixture*>(p)->source().read(p, key, row)) return false;
+    static constexpr const char* labels[] = {"C", "B", "A", "C", "B", "A"};
+    std::strcpy(row.series[0].data(), labels[key.ordinal]);
+    row.seriesPositions[0] = 10 - key.ordinal;
+    row.seriesPositionsKnown[0] = true;
+    return true;
+  };
+  Queries worker(port);
+  request.kind = QueryKind::Groups;
+  request.filter.group = QueryGroup::Series;
+  request.limit = 1;
+  for (uint32_t offset = 0; offset < 3; ++offset) {
+    request.offset = offset;
+    reads = 0;
+    ASSERT_TRUE(worker.start(request));
+    while (worker.busy()) worker.tick();
+    worker.copyResult(result);
+    ASSERT_EQ(result.availability, Availability::Ready);
+    ASSERT_EQ(result.count, 1u);
+    EXPECT_EQ(result.entries[0].label[0], 'A' + offset);
+    EXPECT_EQ(result.entries[0].books, 2u);
+    EXPECT_EQ(result.entries[0].book.key.ordinal, 5 - offset);
+    EXPECT_EQ(result.matchedBooks, books);
+    EXPECT_EQ(reads, books * (offset + 1));
+  }
 }
 TEST_F(QueryFixture, GroupsUseFirstAuthorAndPrimarySeries) {
   request.kind = QueryKind::Groups;
@@ -683,6 +790,133 @@ TEST(StoredQueries, RemoteQueryReadsAreBoundedAndVerifiedDeviceMembershipSurvive
   card.files.erase("/fixture.epub");
   ASSERT_TRUE(port.read(port.context, {store.index().provenance(), 0}, out));
   EXPECT_EQ(out.onDevice, QueryTruth::No);
+}
+
+TEST(StoredBrowseIndex, ExternalRunsProduceExactUnicodeGroupsAndConstantPageReads) {
+  card = {};
+  card.recordEvents = false;
+  storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
+  CatalogRow row{};
+  storage::IndexRecord index{};
+  std::strcpy(row.title.data(), "Book");
+  index.title = row.title;
+  row.authorCount = 1;
+  ASSERT_TRUE(store.begin());
+  constexpr unsigned books = 10020, groups = 37;
+  for (unsigned n = 0; n < books; ++n) {
+    std::snprintf(row.alias.data(), row.alias.size(), "%u", n + 1);
+    // Reverse/repeated input exercises every merge boundary and duplicate.
+    std::snprintf(row.authors[0].data(), row.authors[0].size(), "Écrivain %02u", groups - 1 - n % groups);
+    std::strcpy(row.series.data(), n % 2 ? "Same label" : "");
+    std::strcpy(row.seriesAlias.data(), n % 4 == 1 ? "series-b" : "series-a");
+    ASSERT_TRUE(store.append(row, index));
+  }
+  ASSERT_TRUE(store.commit());
+  storage::BrowseIndex browse(store);
+  ASSERT_TRUE(browse.prepare());
+  EXPECT_EQ(card.handles, 0);
+  const auto writes = card.bytesWritten;
+  ASSERT_TRUE(browse.prepare());
+  EXPECT_EQ(card.bytesWritten, writes);  // Reopening a catalog only checks headers.
+  StoredQuerySource source(store);
+  Queries query(source.source());
+  QueryRequest request{};
+  QueryResult result{};
+  request.kind = QueryKind::Groups;
+  request.filter.group = QueryGroup::Author;
+  request.includeCounts = false;
+  request.limit = 3;
+  for (unsigned offset : {0u, 3u, 33u, 36u, 37u}) {
+    request.offset = offset;
+    const auto before = card.bytesRead;
+    ASSERT_TRUE(query.start(request));
+    while (query.busy()) query.tick();
+    query.copyResult(result);
+    ASSERT_EQ(result.availability, Availability::Ready);
+    const auto count = std::min(3u, groups - offset);
+    ASSERT_EQ(result.count, count);
+    EXPECT_EQ(result.optionTotal, groups);
+    EXPECT_EQ(result.matchedBooks, books);
+    EXPECT_LT(card.bytesRead - before, 24 * 1024u);
+    for (unsigned n = 0; n < count; ++n) {
+      char expected[96];
+      std::snprintf(expected, sizeof(expected), "Écrivain %02u", offset + n);
+      EXPECT_STREQ(result.entries[n].label.data(), expected);
+      const unsigned remainder = groups - 1 - offset - n;
+      EXPECT_EQ(result.entries[n].books, books / groups + (remainder < books % groups));
+      EXPECT_EQ(result.entries[n].book.key.ordinal, remainder);
+    }
+    EXPECT_EQ(card.handles, 0);
+  }
+  request.offset = 0;
+  request.filter.group = QueryGroup::Series;
+  ASSERT_TRUE(query.start(request));
+  while (query.busy()) query.tick();
+  query.copyResult(result);
+  ASSERT_EQ(result.count, 2u);
+  EXPECT_STREQ(result.entries[0].groupKey.data(), "series-a");
+  EXPECT_STREQ(result.entries[1].groupKey.data(), "series-b");
+  EXPECT_EQ(result.entries[0].books + result.entries[1].books, books / 2);
+  EXPECT_FALSE(result.membershipComplete);
+  // New source generations cannot reuse stale group counts or row ordinals.
+  ASSERT_TRUE(store.begin());
+  row.authorCount = 0;
+  row.series.fill(0);
+  ASSERT_TRUE(store.append(row, index));
+  ASSERT_TRUE(store.commit());
+  ASSERT_TRUE(browse.prepare());
+  request.filter.group = QueryGroup::Author;
+  ASSERT_TRUE(query.start(request));
+  while (query.busy()) query.tick();
+  query.copyResult(result);
+  ASSERT_EQ(result.count, 1u);
+  EXPECT_TRUE(result.entries[0].missing);
+  EXPECT_EQ(result.entries[0].books, 1u);
+}
+
+TEST(StoredBrowseIndex, InterruptedPreparationRebuildsWithoutChangingSourceCatalog) {
+  card = {};
+  card.eager = true;
+  storage::ProjectionStore original(7, 1, {"fixture-server", "fixture-account"});
+  CatalogRow row{};
+  storage::IndexRecord index{};
+  std::strcpy(row.title.data(), "Book");
+  index.title = row.title;
+  row.authorCount = 1;
+  ASSERT_TRUE(original.begin());
+  for (unsigned n = 0; n < 7; ++n) {
+    std::snprintf(row.alias.data(), row.alias.size(), "%u", n + 1);
+    std::snprintf(row.authors[0].data(), row.authors[0].size(), "Writer %u", n % 3);
+    ASSERT_TRUE(original.append(row, index));
+  }
+  ASSERT_TRUE(original.commit());
+  const auto baseline = card;
+  for (int cut : {0, 1, 10, 30, 100, 250, 500, 1000}) {
+    card = baseline;
+    try {
+      storage::ProjectionStore attempt(7, 1, {"fixture-server", "fixture-account"});
+      ASSERT_TRUE(attempt.recover());
+      card.events.clear();
+      card.stop = cut;
+      storage::BrowseIndex interrupted(attempt);
+      interrupted.prepare();
+    } catch (PowerCut&) {
+    }
+    card.restart();
+    storage::ProjectionStore recovered(7, 1, {"fixture-server", "fixture-account"});
+    ASSERT_TRUE(recovered.recover()) << cut;
+    storage::BrowseIndex repaired(recovered);
+    ASSERT_TRUE(repaired.prepare()) << cut;
+    for (const auto& [name, bytes] : baseline.files)
+      if (name.find("/.booksync/catalog-") == 0) EXPECT_EQ(card.files.at(name), bytes) << cut;
+    QueryEntry entry{};
+    uint32_t total = 0;
+    std::array<uint8_t, 512> scratch{};
+    ASSERT_EQ(repaired.read(QueryGroup::Author, 0, entry, total, scratch.data(), scratch.size()), Availability::Ready);
+    EXPECT_EQ(total, 3u);
+    EXPECT_EQ(entry.books, 3u);
+    EXPECT_EQ(card.handles, 0);
+  }
 }
 
 TEST(StoredQueries, OlderCatalogRetainsRowsWithoutClaimingExactStatusEvidence) {

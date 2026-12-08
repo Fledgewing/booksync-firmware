@@ -34,6 +34,9 @@ enum class WidgetKind {Sync,QuickControls,Browse};
 enum class CatalogRoot {Series};
 struct Input {
  enum class Button {Confirm,Back,Down,Up,Right,Left};
+ enum class SwipeDir {None,Up,Down,Left,Right};
+ SwipeDir swipe=SwipeDir::None;
+ SwipeDir wasSwipe() const {return swipe;}
  bool pressed=false,release=false,candidate=false,tap=false,confirmSuppressed=false;
  unsigned long duration=0; int x=0,y=0;unsigned confirmSuppressions=0,touchSuppressions=0;
  bool isPressed(Button b) const {return b==Button::Confirm && pressed;}
@@ -78,6 +81,8 @@ struct CatalogSurface {
 };
 struct Catalog {
  std::vector<bool> dispatched;
+ std::vector<int> pages;
+ bool pageCatalog(int direction){pages.push_back(direction);return true;}
  CatalogSurface::Panel catalogPanel() const{return CatalogSurface::Panel::Dashboard;}
  CatalogSurface::Dialog catalogDialog() const{return CatalogSurface::Dialog::None;}
  unsigned catalogFocus() const{return 14;}
@@ -96,6 +101,7 @@ struct Library {
  bool longConfirmHandled_=false,inputFocus_=false;
  struct Hit {Rect box;unsigned index,action;};
  Hit hits_[1]={{{100,100,100,80},14,0}};uint8_t hitCount_=1;
+ MappedInputManager::SwipeDir catalogSwipe(){return mappedInput.wasSwipe();}
  Presentation presentation() const{return {};}
  void input(){bool update=false;const bool errorActions=false;
   if(!mappedInput.isPressed(Input::Button::Confirm))longConfirmHandled_=false;
@@ -132,6 +138,14 @@ int main(){
   button.mappedInput.pressed=false;button.mappedInput.release=true;button.input();
   assert(button.storage.dispatched.size()==1);assert(button.storage.dispatched[0]==(duration>=1000));
   assert(button.mappedInput.confirmSuppressions==unsigned(duration>=1000));
+ }
+ for(auto swipe:{Input::SwipeDir::Up,Input::SwipeDir::Down,Input::SwipeDir::Left,Input::SwipeDir::Right}) {
+  Library list;list.mappedInput.swipe=swipe;list.input();
+  if(swipe==Input::SwipeDir::Up || swipe==Input::SwipeDir::Down) {
+   assert(list.storage.pages.size()==1);
+   assert(list.storage.pages[0]==(swipe==Input::SwipeDir::Up ? 1 : -1));
+  } else assert(list.storage.pages.empty());
+  assert(list.storage.dispatched.empty());
  }
  Home other;other.storage.value.widgets[0].kind=WidgetKind::Browse;other.mappedInput.candidate=true;other.mappedInput.duration=1200;
  assert(!other.refreshHoldInput());assert(other.storage.dispatched.empty());

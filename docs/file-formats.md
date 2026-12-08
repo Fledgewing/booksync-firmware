@@ -3583,3 +3583,29 @@ creates fingerprints before the first fast delta. Worker-only fallible 512-byte
 transfer buffers coalesce reference I/O and retire on generation transitions.
 
 BRC2 flag bit 7 (`Full`) preserves explicit Full refresh intent across warm restart. Completion and cancellation clear it; quick requests never set it. All existing recovery bits retain their meanings.
+
+
+### Disposable primary browse directories (BSG1)
+
+`/.booksync/browse-<projection-namespace>-A` and `-S` are derived primary-author
+and primary-series directories. They do not change the BCP/BSI publication
+formats. Their 48-byte little-endian header contains magic BSG1 (0), generation
+u32 (4), account epoch u32 (8), owner u64 (12), capture u64 (20), source books
+u32 (28), group count u32 (32), QueryGroup u8 (36), zero reserved bytes (37–43),
+and FNV-1a u32 over bytes 0–43 (44). Scope, generation and exact file size must
+match the selected catalog before a directory is used.
+
+Each 176-byte record contains terminated label[96] (0), series key[64] (96),
+preview source ordinal u32 (160), book count u32 (164), flags u8 (168: missing=1,
+merge-run-end=2), zero reserved bytes (169–171), and FNV-1a u32 over bytes 0–171
+(172). Ordinals and counts are checked against the source catalog. Labels use
+the existing ASCII case-folded byte ordering, retaining distinct case variants
+and distinct series identities; Unicode labels remain byte-preserving.
+
+Recovery rebuilds absent/stale directories using bounded sorted seed runs and
+external merge scratch files with suffixes a–f. A complete `.tmp` file is synced
+and closed before replacing a directory. Interrupted replacement can discard
+only this derived data: the source catalog remains authoritative and recovery
+rebuilds the directory. Scratch files are cleaned after preparation. Existing
+valid directories need only a header check at recovery, and a page reads only
+its directory records and visible book metadata.

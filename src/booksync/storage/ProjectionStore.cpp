@@ -27,7 +27,7 @@ constexpr size_t RowBytes =
 constexpr size_t HeaderBytes = 288;
 constexpr size_t TotalsBytes = 36;
 constexpr size_t DeltaTotalsBytes = TotalsBytes + 8;  // Checksummed watermark trailer.
-constexpr uint32_t CacheEpoch = 1;  // Durable cache domain, never a process-local account epoch.
+constexpr uint32_t CacheEpoch = 1;                    // Durable cache domain, never a process-local account epoch.
 // A record's independently checked sections share one caller-owned read buffer.
 // This control state is local; no heap allocation or durable encoding changes.
 struct ReadWindow {
@@ -198,7 +198,9 @@ struct Codec {
     ok = ok && (writing || !memchr(value, 0, size_t(n)));
   }
   template <size_t N>
-  void text(std::array<char, N>& value) { text(value.data(), N); }
+  void text(std::array<char, N>& value) {
+    text(value.data(), N);
+  }
   void skipText(size_t bound) {
     uint64_t n = 0;
     number(n, 2);
@@ -475,10 +477,12 @@ bool ProjectionStore::closeReads() {
   readingSlot_ = 2;
   return !reading_ || reading_.close();
 }
-void ProjectionStore::retainReads(bool enabled) {
-  if (!enabled && !closeReads()) LOG_ERR("BSC", "Catalog reader retirement failed");
+bool ProjectionStore::retainReads(bool enabled) {
+  const bool closed = enabled || closeReads();
+  if (!closed) LOG_ERR("BSC", "Catalog reader retirement failed");
   retainReads_ = enabled;
-  index_.retainReads(enabled);
+  const bool indexClosed = index_.retainReads(enabled);
+  return closed && indexClosed;
 }
 FsFile& ProjectionStore::packFile(uint8_t slot, FsFile& local) {
   // A writer owns its payload path exclusively. Leases are only for immutable,
@@ -1086,7 +1090,23 @@ bool ProjectionStore::readCompactIndex(void* raw, const IndexReference& ref, Ind
                   hash == ref.indexHash;
   return self.finishRead(file, ok);
 }
-bool ProjectionStore::readCompactRow(const IndexReference& ref, CatalogRow& row, uint8_t* borrowed, size_t capacity) {
+bool ProjectionStore::readQuery(BookKey key, CatalogRow& row, IndexRecord& record, void* scratch, size_t capacity) {
+  const auto buffer = reinterpret_cast<uintptr_t>(scratch);
+  const auto overlaps = [&](const void* object, size_t bytes) {
+    const auto at = reinterpret_cast<uintptr_t>(object);
+    return buffer <= at ? at - buffer < capacity : buffer - at < bytes;
+  };
+  if (!index_.ready() || key.provenance != index_.provenance() || key.ordinal >= index_.count() || !scratch ||
+      capacity < 512 || overlaps(&row, sizeof(row)) || overlaps(&record, sizeof(record))) {
+    LOG_ERR("BSC", "Query record or read window unavailable");
+    return false;
+  }
+  if (!compact_) return read(key, row, scratch, capacity) && index_.read(key, record);
+  IndexReference ref;
+  return index_.reference(key, ref) && readCompactRow(ref, row, static_cast<uint8_t*>(scratch), capacity, &record);
+}
+bool ProjectionStore::readCompactRow(const IndexReference& ref, CatalogRow& row, uint8_t* borrowed, size_t capacity,
+                                     IndexRecord* record) {
   const uint8_t slot = ref.offset >> 63;
   const uint64_t at = ref.offset & ~PackBit;
   FsFile local;
@@ -1100,7 +1120,7 @@ bool ProjectionStore::readCompactRow(const IndexReference& ref, CatalogRow& row,
   const bool ok =
       file && at >= HeaderBytes && at <= file.fileSize() && ref.bytes <= file.fileSize() - at &&
       file.seekSet(size_t(at)) &&
-      compactIndexCodec(file, nullptr, false, false, false, &indexHash, nullptr, scratch, shared) &&
+      compactIndexCodec(file, record, false, false, false, &indexHash, nullptr, scratch, shared) &&
       indexHash == ref.indexHash &&
       rowCodec(file, row, false, true, true, false, false, &rowHash, nullptr, scratch, shared) &&
       rowHash == ref.rowHash && readWindowEndsAt(file, shared, at + ref.bytes) &&

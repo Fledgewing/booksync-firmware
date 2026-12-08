@@ -32,6 +32,7 @@
 #include "SdIndexSource.h"
 #include "UpdateBinding.h"
 #include "WordWorker.h"
+#include "booksync/storage/BrowseIndex.h"
 #include "booksync/storage/LayoutStore.h"
 #include "widgets/AchievementsWorker.h"
 #include "widgets/Buddy.h"
@@ -316,6 +317,9 @@ void recoverRemote() {
   if (!local->remote || !local->remote->recover()) {
     local->remote.reset();
     LOG_ERR("BSC", "Saved scoped Library projection unavailable");
+  } else {
+    storage::BrowseIndex browse(*local->remote);
+    if (!browse.prepare()) LOG_ERR("BSC", "Saved browse directories unavailable");
   }
   local->model.notifyQueryPublication();
 }
