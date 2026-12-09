@@ -67,6 +67,20 @@ def guest_mark(session, name):
     return guest_snapshot(session, name)['guest_ms']
 
 
+def deliver_input(session, before, *steps):
+    response = session.command('do', *steps)
+    rows = [json.loads(line) for line in response.splitlines() if line.startswith('{')]
+    delivered = [row for row in rows if row.get('step') in ('touch', 'swipe', 'press')
+                 and isinstance(row.get('guest_ms'), (int, float))]
+    if not delivered:
+        raise ValueError('delivered-input-clock-unavailable')
+    # The runner waits for CPU/log quiet BEFORE injecting input. Start at its
+    # delivered release, not at our earlier request to the harness. This keeps
+    # actual user/input dispatch in the measured interval and excludes only
+    # the test runner's pre-injection pacing.
+    return dict(before, preInputGuestMs=before['guest_ms'], guest_ms=delivered[-1]['guest_ms'])
+
+
 def page_counter(text):
     pairs = re.findall(r'([0-9Il|]+)\s*/\s*(\d+)', text)
     return next(((int(a.replace('I', '1').replace('l', '1').replace('|', '1')), int(b))
@@ -199,9 +213,17 @@ def exercise(session, output, _steps):
     prior_images = {}
 
     def capture(name):
-        session.command('do', 'wait:0.1', 'shot:' + name)
-        shots = sorted((session.out / 'shots').glob(name + '*.png'), key=lambda p: p.stat().st_mtime_ns)
-        return m.ocr(shots[-1]), shots[-1]
+        from PIL import Image
+        # A settled CLI shot may wait through a subsequent cover repaint. Read
+        # the current QEMU panel directly after its completed-activation count.
+        # This script admits only copied synthetic state, never real identities.
+        ppm = session.out / 'shots' / (name + '-' + str(time.monotonic_ns()) + '.ppm')
+        png = ppm.with_suffix('.png')
+        session.command('do', 'hmp:screendump ' + str(ppm))
+        with Image.open(ppm) as picture:
+            picture.save(png)
+        ppm.unlink()
+        return m.ocr(png), png
 
     def ready(name, title, page, root, offset, began, cutoff):
         baseline = getattr(session.args, 'baseline', False)
@@ -238,10 +260,12 @@ def exercise(session, output, _steps):
                 ended = guest_mark(session, name + '-visible')
                 session.command('do', 'heap:lists-' + name.lower())
                 m.r.shutil.copyfile(shot, output / (name + '.png'))
-                gesture = 950 if name.endswith('-previous') and touch else 250 if name.endswith('-next') and touch and not baseline else 0
                 intervals.append({'case': name, 'inputGuestMs': began['guest_ms'], 'observedGuestMs': ended,
                                   'drawObservedGuestMs': draw_observed, 'panelCompletionCount': completion_count,
-                                  'observationUpperMs': draw_observed - began['guest_ms'] - gesture,
+                                  'observationUpperMs': draw_observed - began['guest_ms'],
+                                  'harnessRequestGuestMs': began['preInputGuestMs'],
+                                  'inputOrigin': 'delivered release; runner pre-injection quiet wait excluded',
+                                  'capture': 'raw QEMU panel after completed activation',
                                   'page': page, 'pages': counter[1] if counter else None,
                                   'pageEvidence': 'visible counter' if counter else 'checked draw offset and changed Series screenshot'})
                 if matches:
@@ -263,15 +287,15 @@ def exercise(session, output, _steps):
         cutoff = len(draws(session.log()))
         began = guest_snapshot(session, 'list-open')
         if touch:
-            session.command('do', 'touch:120,140' if root == 0 else 'touch:120,450' if root == 1 else 'touch:350,450')
+            began = deliver_input(session, began, 'touch:120,140' if root == 0 else 'touch:120,450' if root == 1 else 'touch:350,450')
         else:
-            session.command('do', 'press:confirm')
+            began = deliver_input(session, began, 'press:confirm')
         ready(case_name + '-first', title, 1, root, 0, began, cutoff)
         if not touch:
             session.command('do', *(['press:right'] * (row_count + 1)))
         cutoff = len(draws(session.log()))
         began = guest_snapshot(session, 'list-next')
-        session.command('do', *(['touch:90%,97%' if baseline else 'swipe:up:250'] if touch else ['press:confirm']))
+        began = deliver_input(session, began, *(['touch:90%,97%' if baseline else 'swipe:up:250'] if touch else ['press:confirm']))
         ready(case_name + '-next', title, 2, root, row_count, began, cutoff)
         if baseline:
             break
@@ -279,7 +303,7 @@ def exercise(session, output, _steps):
             session.command('do', *(['press:right'] * (row_count + 1)))
         cutoff = len(draws(session.log()))
         began = guest_snapshot(session, 'list-previous')
-        session.command('do', *(['swipe:down:950'] if touch else ['press:confirm']))
+        began = deliver_input(session, began, *(['swipe:down:950'] if touch else ['press:confirm']))
         ready(case_name + '-previous', title, 1, root, 0, began, cutoff)
         session.command('do', *nav['back'])
         if touch: m.screen(session, output, 'list-browse-return', r'All books.*Collections')

@@ -65,15 +65,15 @@ class ListTimingTest(unittest.TestCase):
                         elif step.startswith('swipe:'):
                             self.offset = (5 if self.root == 0 else 3) if ':up:' in step else 0
                         else:
-                            if step.startswith('shot:'):
-                                (out / 'shots' / (step[5:] + '.png')).write_bytes(bytes((self.root, self.offset)))
+                            if step.startswith('hmp:screendump '):
+                                Path(step[len('hmp:screendump '):]).write_bytes(b'P6\n1 1\n255\n' + bytes((self.root, self.offset, 0)))
                             continue
                         data = dict(panel=3 if self.root == 0 else 4, root=self.root, offset=self.offset,
                                     rows=5 if self.root == 0 else 3, state=1, ms=500,
                                     queryMs=10, paintMs=20, displayMs=470)
                         self.records.append((self.now + 2000, '[BSLIST] Draw ' + ' '.join(k + '=' + str(data[k]) for k in m.FIELDS)))
                         self.activations.append(self.now + 500)
-                    return json.dumps(dict(guest_ms=self.now, panel_refreshes=sum(at <= self.now for at in self.activations)))
+                    return json.dumps(dict(step=steps[-1].split(':')[0], guest_ms=self.now, panel_refreshes=sum(at <= self.now for at in self.activations)))
             session = Session()
             navigation = iter(('Home', 'Library', 'Authors Series On card'))
             def ocr(_):
@@ -88,8 +88,17 @@ class ListTimingTest(unittest.TestCase):
             self.assertTrue(all(row['observationUpperMs'] < 800 for row in result['listTiming']['screenIntervals']))
             self.assertIsNone(result['listTiming']['screenIntervals'][-1]['pages'])
             for i, event in enumerate(session.events):
-                if event.startswith('shot:'):
+                if event.startswith('hmp:screendump '):
                     self.assertTrue(any(e.endswith('-panel') for e in session.events[max(0, i - 2):i]))
+
+    def test_delivery_clock_excludes_only_runner_pre_injection_wait(self):
+        from types import SimpleNamespace
+        before = dict(guest_ms=100, panel_refreshes=3)
+        session = SimpleNamespace(command=lambda *_: '{"step":"press","guest_ms":1400}')
+        self.assertEqual(m.deliver_input(session, before, 'press:confirm'),
+                         dict(guest_ms=1400, preInputGuestMs=100, panel_refreshes=3))
+        session.command = lambda *_: '{"step":"wait","guest_ms":1400}'
+        with self.assertRaises(ValueError): m.deliver_input(session, before, 'press:confirm')
 
     def test_x3_native_fixture_selects_existing_local_only_service(self):
         import struct

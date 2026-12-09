@@ -370,9 +370,12 @@ and visible page counters. Primary Series truthfully uses its existing Saved vie
 footer; there, checked offsets plus changed screenshots prove paging. Pro uses an upward 250 ms swipe and downward 950 ms swipe; X3 uses the
 footer buttons. Draw duration includes query settlement, paint and completed
 display activation. Limits are 2,000 ms on Pro and 4,000 ms on X3; independent
-input-to-completed-panel bounds catch delayed input dispatch. Sample the
-emulator completed-activation counter before screenshot capture and correlate
-it with a fresh firmware draw and the populated pixels. Console receipt and
+delivered-release-to-completed-panel bounds catch delayed input dispatch. The
+runner performs a CPU/log quiet wait before injecting each input; keep its
+earlier harness-request clock separately and exclude that pre-injection pacing. Sample the
+emulator completed-activation counter, capture the current QEMU panel with
+`screendump` (without the CLI settled-screen wait), and correlate it with a
+fresh firmware draw and the populated pixels. Console receipt and
 settled-panel capture can occur later; report those observations separately.
 If a second activation completes during capture, use its later clock sample as
 the conservative bound. Heap samples are taken
