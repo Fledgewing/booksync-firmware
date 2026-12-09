@@ -2,6 +2,8 @@
 
 ### Changed
 
+- Store the bundled Bitter Regular reader font losslessly compressed in firmware, preserving the font and its cache identity while restoring OTA flash reserve.
+
 - Normal library refresh uses a fast delta with a timestamp overlap, author/ID census and library-move detection. Tag/genre-only edits and equal-count opaque-list swaps remain Full refresh repairs.
 
 ### Added
@@ -9,6 +11,10 @@
 - Catalog refresh can use validated compressed responses on PSRAM readers, reducing transfer bytes while retaining bounded memory and framing checks.
 
 ### Fixed
+
+- Open and page unfiltered saved All books, Authors and Series views from bounded page reads and checked browse directories instead of rescanning the catalog for each page. Reuse those directories after an unchanged refresh.
+- Restore vertical swipe paging in Library lists, including slower swipes, and complete native grayscale list redraws in one display activation.
+- Split Library screen storage into smaller fallible allocations for constrained readers, and avoid retaining file-transfer hints during metadata-only query/index work.
 
 - Share bounded catalog and queue string codecs across field capacities to retain the firmware flash reserve without changing wire formats or capabilities.
 

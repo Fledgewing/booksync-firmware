@@ -186,6 +186,28 @@ class SceneLibrary final : public Library {
     window.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + window.count * sizeof(BookRow);
     return true;
   }
+  void readBookList(WindowRequest request, uint64_t requestId, CompactQueryResult& out) const override {
+    ++reads;
+    out.clear();
+    out.requestId = requestId;
+    const auto& value = window;
+    out.publication = value.publication;
+    out.provenance = value.provenance;
+    out.availability = Availability::Unavailable;
+    if (value.windowCount != 1 || value.bytes > LibraryBytes) return;
+    const auto& span = value.windows[0];
+    if (!(span.request == request) || span.count > 5 || span.first + span.count > value.count) return;
+    out.availability = span.availability;
+    out.matchedBooks = span.total;
+    out.count = span.count;
+    out.bytes = out.count * sizeof(QueryEntry);
+    out.hasMore = request.offset + out.count < span.total;
+    for (unsigned i = 0; i < out.count; ++i) {
+      out.entries[i].book = value.rows[span.first + i];
+      out.entries[i].onDevice =
+          value.fileAvailability[span.first + i] == FileAvailability::OnCard ? QueryTruth::Yes : QueryTruth::No;
+    }
+  }
   void readWindow(LibraryWindow& out) const override {
     ++reads;
     out = window;

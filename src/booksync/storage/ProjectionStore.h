@@ -19,7 +19,7 @@ class ProjectionStore {
   ProjectionStore(const ProjectionStore&) = delete;
   ProjectionStore& operator=(const ProjectionStore&) = delete;
   // Opt-in worker read lease; no UI owner retains an SD handle.
-  void retainReads(bool enabled = true);
+  bool retainReads(bool enabled = true);
   bool recover();
   bool matches(DeliveryTicket ticket) const;
   bool accepts(ScopeView scope) const;
@@ -41,6 +41,9 @@ class ProjectionStore {
   bool read(BookKey key, CatalogRow& row);
   // Synchronous borrowed read window; never retained and must not overlap row.
   bool read(BookKey key, CatalogRow& row, void* scratch, size_t capacity);
+  // Decode index and metadata in one checked pack read for foreground queries.
+  bool readMetadata(BookKey, CatalogMetadata&, IndexRecord*, void* scratch, size_t capacity);
+  bool readQuery(BookKey key, CatalogRow& row, IndexRecord& record, void* scratch, size_t capacity);
   // Sorted inventory lookup. Probe only alias bytes, then validate the complete
   // matching record before exposing transfer hints.
   bool findNumericAlias(std::string_view alias, CatalogRow& row);
@@ -49,9 +52,13 @@ class ProjectionStore {
   bool mergeFiles(CatalogRow&, void* scratch, size_t capacity);
   ~ProjectionStore() { cancel(); }
   Index& index() { return index_; }
+  const Index& index() const { return index_; }
   ScopeView scope() const { return {server_.data(), account_.data()}; }
   bool exactStatus() const { return exactStatus_; }
   uint64_t cacheNamespace() const { return namespace_; }
+  bool scanMetadata(CatalogMetadata& scratch, void* context, bool (*visit)(void*, uint32_t, const CatalogMetadata&));
+  bool prepareMetadataSignature();
+  bool metadataSignature(std::array<uint8_t, 32>& out) const;
 
  private:
   const uint32_t owner_;
@@ -74,7 +81,8 @@ class ProjectionStore {
   uint64_t packEnd_ = 0;
   static constexpr uint64_t PackBit = uint64_t(1) << 63;
   static bool readCompactIndex(void*, const IndexReference&, IndexRecord&);
-  bool readCompactRow(const IndexReference&, CatalogRow&, uint8_t* scratch = nullptr, size_t capacity = 512);
+  bool readCompactRow(const IndexReference&, CatalogRow&, uint8_t* scratch = nullptr, size_t capacity = 512,
+                      IndexRecord* record = nullptr);
   bool samePayload(const IndexReference&, const CatalogRow&, const IndexRecord&);
   bool sameIndexPayload(const IndexReference&, const IndexRecord&, size_t indexBytes);
   __attribute__((noinline)) bool fingerprints(const CatalogRow&, CatalogFingerprints&);
@@ -83,6 +91,12 @@ class ProjectionStore {
   CatalogTotals totals_{};
   uint32_t pendingGeneration_ = 0, pendingCount_ = 0;
   bool failed_ = false, exactStatus_ = false;
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+  std::array<uint8_t, 32> metadataSignature_{}, pendingMetadataSignature_{};
+  bool metadataSignatureKnown_ = false, pendingMetadataSignatureKnown_ = false;
+  bool loadMetadataSignature();
+  bool saveMetadataSignature();
+#endif
   ProjectionCheckpointScratch* checkpointScratch_ = nullptr;
   std::unique_ptr<ProjectionCheckpointScratch> ownedCheckpoint_;
   bool prepareCheckpoint();

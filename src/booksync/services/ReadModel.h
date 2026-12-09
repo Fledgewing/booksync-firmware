@@ -34,6 +34,7 @@ class ReadModel {
   void setContinue(const BookRow& row, bool available, const PersonalCard* resolved = nullptr,
                    std::string_view path = {});
   void copyWindow(LibraryWindow& out) const { out = window_; }
+  const LibraryWindow& windowValue() const { return window_; }
   void setBookListScratch(BookListProjection* scratch) { bookListScratch_ = scratch; }
   void setLibraryWidgetSource(const LibraryWidgetInput* input, ReadingScope scope) {
     libraryInput_ = input;

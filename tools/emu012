@@ -70,6 +70,14 @@ def sanitize(line, redactor):
 
     stamp = re.match(r"^\[(\d+)\]", line)
     prefix = "[" + stamp[1] + "] " if stamp else ""
+    list_draw = re.fullmatch(
+        r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Draw panel=[0-5] root=\d+ offset=\d+ rows=\d+ state=[0-5] ms=\d+ queryMs=\d+ paintMs=\d+ displayMs=\d+",
+        line.strip(),
+    )
+    if list_draw:
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSGI\] (?:Prepared books=\d+ ms=\d+|Stage stage=[0-2] done=\d+ total=\d+)", line.strip()):
+        return line.strip()
     ledger = re.search(
         r"\[(?:BSS|REFRESH)\] ((?:RHT12 phase=\d+ connections=\d+ handshakes=\d+|R012 phase=\d+ us=\d+ cpuUs=\d+ httpUs=\d+ requests=\d+ received=\d+|RIO12 phase=\d+ halUs=\d+ reads=\d+ readBytes=\d+ writes=\d+ writeBytes=\d+|RFS12 phase=\d+ opens=\d+ metadata=\d+ seeks=\d+ closes=\d+ syncs=\d+))$",
         line,
@@ -860,8 +868,26 @@ def screen(session, output, name, pattern):
     raise ValueError("screen verification failed")
 
 
+def browse_preparation(log):
+    """Only actual bounded source reads / completed external merge runs advance."""
+    active, token = False, None
+    for line in log.splitlines():
+        match = re.search(r"\[BSGI\] Stage stage=([0-2]) done=(\d+) total=(\d+)\s*$", line)
+        if match:
+            stage, done, total = map(int, match.groups())
+            if total > 100000 or done > total or (stage and total != 32):
+                continue
+            active, token = True, (stage, done, total)
+        elif re.search(r"\[BSGI\] Prepared books=\d+ ms=\d+\s*$", line):
+            active = False
+    return {"active": active, "token": token}
+
+
 def ensure_home(session, output):
-    for attempt in range(6):
+    idle_attempts = 0
+    previous = None
+    advanced = None
+    for attempt in range(600):
         text, shot = capture_text(session, "home-probe-" + str(attempt))
         if re.search(r"^Home\s*$", text, re.MULTILINE) and re.search(
             r"Continue Reading", text, re.IGNORECASE
@@ -869,6 +895,19 @@ def ensure_home(session, output):
             session.command("do", "heap:screen-home")
             r.shutil.copyfile(shot, output / "tour-home.png")
             return
+        preparation = browse_preparation(session.log())
+        if preparation["active"]:
+            response = session.command("do", "mark:browse-preparation")
+            rows = [json.loads(line) for line in response.splitlines() if line.startswith("{")]
+            guest = max(row["guest_ms"] for row in rows if isinstance(row.get("guest_ms"), (int, float))) / 1000
+            if preparation["token"] != previous:
+                previous, advanced = preparation["token"], guest
+            if advanced is not None and guest - advanced > 60:
+                raise ValueError("browse-preparation-stalled")
+            continue
+        idle_attempts += 1
+        if idle_attempts > 6:
+            break
         if re.search(
             r"Use saved books|A familiar place for your books", text, re.IGNORECASE
         ):
@@ -1110,6 +1149,7 @@ def refresh_monitor(session, binary, output=None):
     samples = []
     last = None
     high = -1
+    browse_seen = None
     # This dedicated session runs one initial refresh. Anchor it before polling;
     # a slow emulated refresh can finish after the periodic interval has elapsed,
     # allowing the next job to start before the next progress sample.
@@ -1161,6 +1201,11 @@ def refresh_monitor(session, binary, output=None):
         # Main-loop settlement follows publication and resource/display adoption.
         # Its durable marker cannot be lost when the progress view is cleared.
         log = session.log()
+        preparation = browse_preparation(log)
+        token = preparation["token"]
+        if token is not None and token != browse_seen:
+            browse_seen, last = token, guest
+            samples[-1]["browsePreparation"] = dict(zip(("stage", "done", "total"), token))
         if job_started_ms is None:
             starts = re.findall(
                 r"^\[(\d+)\] \[ADMISSION\] sync selected:", log, re.MULTILINE
@@ -1859,12 +1904,12 @@ def run_all(ns, output, states):
     return 0 if summary["ok"] and ns.only is None else 1
 
 
-def synthetic_copy_port(state, device):
+def synthetic_copy_port(state, device, *, allow_x3=False):
     from urllib.parse import urlsplit
 
     try:
         state = state.resolve()
-        if device != "x4pro" or not state.is_relative_to((BASE / "emu-runs").resolve()):
+        if (device != "x4pro" and not (allow_x3 and device == "x3")) or not state.is_relative_to((BASE / "emu-runs").resolve()):
             raise ValueError()
         if not (state / device / "test-only").is_file():
             raise ValueError()
@@ -1882,11 +1927,11 @@ def synthetic_copy_port(state, device):
         raise ValueError("owned synthetic state required") from None
 
 
-def clone_synthetic(state, device, target):
+def clone_synthetic(state, device, target, *, allow_x3=False):
     target = target.resolve()
     if target.exists() or not target.is_relative_to((BASE / "emu-runs").resolve()):
         raise ValueError("fresh synthetic copy target required")
-    port = synthetic_copy_port(state, device)
+    port = (synthetic_copy_port(state, device, allow_x3=True) if allow_x3 else synthetic_copy_port(state, device))
     clone(state / device, target / device)
     # clone() deliberately omits trust markers for signed-state use. Restore
     # this marker only after the independent synthetic origin/key checks.

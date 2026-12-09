@@ -32,6 +32,7 @@
 #include "SdIndexSource.h"
 #include "UpdateBinding.h"
 #include "WordWorker.h"
+#include "booksync/storage/BrowseIndex.h"
 #include "booksync/storage/LayoutStore.h"
 #include "widgets/AchievementsWorker.h"
 #include "widgets/Buddy.h"
@@ -317,6 +318,14 @@ void recoverRemote() {
     local->remote.reset();
     LOG_ERR("BSC", "Saved scoped Library projection unavailable");
   }
+#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+  else {
+    // Remote author/series browsing is excluded by the constrained X3 profile.
+    // Its exposed On-card list uses the existing native device index directly.
+    storage::BrowseIndex browse(*local->remote);
+    if (!browse.prepare()) LOG_ERR("BSC", "Saved browse directories unavailable");
+  }
+#endif
   local->model.notifyQueryPublication();
 }
 // One fixed <=368-byte cached form plus an 8-byte monotonic counter: avoids
@@ -1195,6 +1204,34 @@ class OfflineLibrary final : public Library {
     return previewGeometry(draft, index, step);
   }
   LayoutEditResult layoutEditResult() const override { return local ? local->editResult : LayoutEditResult{}; }
+  void readBookList(WindowRequest request, uint64_t requestId, CompactQueryResult& out) const override {
+    out.clear();
+    out.requestId = requestId;
+    if (!local) return;
+    const auto& window = local->model.windowValue();
+    out.publication = window.publication;
+    out.provenance = window.provenance;
+    if (window.windowCount != 1) return;
+    out.availability = Availability::Unavailable;
+    const auto& span = window.windows[0];
+    const bool valid = span.request == request && span.count <= out.entries.size() && span.first <= window.count &&
+                       span.count <= window.count - span.first && window.count <= LibraryRows &&
+                       window.bytes <= LibraryBytes && span.bytes <= LibraryBytes;
+    if (!valid) return;
+    out.availability = span.availability;
+    out.matchedBooks = span.total;
+    if (span.availability != Availability::Ready) return;
+    out.count = span.count;
+    out.bytes = out.count * sizeof(QueryEntry);
+    out.hasMore = request.offset < span.total && out.count < span.total - request.offset;
+    for (uint16_t i = 0; i < out.count; ++i) {
+      out.entries[i].book = window.rows[span.first + i];
+      const auto file = window.fileAvailability[span.first + i];
+      out.entries[i].onDevice = file == FileAvailability::OnCard       ? QueryTruth::Yes
+                                : file == FileAvailability::ServerOnly ? QueryTruth::No
+                                                                       : QueryTruth::Unknown;
+    }
+  }
   void readWindow(LibraryWindow& out) const override {
     if (local && local->shelves) {
       if (local->shelves->stage == 2)

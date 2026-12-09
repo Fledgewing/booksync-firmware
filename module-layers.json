@@ -4031,9 +4031,10 @@
     "lib/ScalableFont/ScalableAssets.generated.h": {
       "generated_by": "scripts/build_scalable_font_assets.py",
       "includes": [
+        "cstddef",
         "cstdint"
       ],
-      "rationale": "Build-generated input; scanned after generation, source reviewed through the named generator.",
+      "rationale": "Generated font bytes, fingerprint and uncompressed length; cstddef supplies size_t for the retained lossless outline expansion.",
       "role": "generated"
     },
     "lib/ScalableFont/ScalableBuiltins.cpp": {
@@ -4042,12 +4043,14 @@
         "../../src/fontIds.h",
         "GfxRenderer.h",
         "HalScalableFont.h",
+        "InflateReader.h",
         "Logging.h",
+        "Memory.h",
         "ScalableAssets.generated.h",
         "ScalableBuiltins.h",
         "optional"
       ],
-      "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
+      "rationale": "Retained reader font loader; the existing InflateReader expands the losslessly stored Bitter Regular outline once into fallible S3 PSRAM. Memory ownership lasts for the FreeType view; identical source font bytes and cache fingerprint are preserved. No product service or network dependency.",
       "role": "retained-library"
     },
     "lib/ScalableFont/ScalableBuiltins.h": {
@@ -19831,6 +19834,27 @@
       ],
       "rationale": "Approved 0.12 private fast delta: bounded protocol translation, exact ID census and one ProjectionStore commit; no UI/API coupling or catalog-sized allocation.",
       "role": "server"
+    },
+    "src/booksync/storage/BrowseIndex.cpp": {
+      "includes": [
+        "Arduino.h",
+        "BrowseIndex.h",
+        "Logging.h",
+        "Memory.h",
+        "algorithm",
+        "cstdio",
+        "cstring"
+      ],
+      "rationale": "Disposable generation-scoped primary author/series directories. Serialized worker-only SD access uses bounded external merge runs and checked provenance/checksums; no transport or UI policy. Cold C3 workspace projects metadata without retaining inventory hints.",
+      "role": "storage"
+    },
+    "src/booksync/storage/BrowseIndex.h": {
+      "includes": [
+        "ProjectionStore.h",
+        "booksync/interface/Queries.h"
+      ],
+      "rationale": "Disposable generation-scoped primary author/series directories. Serialized worker-only SD access uses bounded external merge runs and checked provenance/checksums; no transport or UI policy. Cold C3 workspace projects metadata without retaining inventory hints.",
+      "role": "storage"
     }
   },
   "generators": {

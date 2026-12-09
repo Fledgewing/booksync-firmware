@@ -3583,3 +3583,47 @@ creates fingerprints before the first fast delta. Worker-only fallible 512-byte
 transfer buffers coalesce reference I/O and retire on generation transitions.
 
 BRC2 flag bit 7 (`Full`) preserves explicit Full refresh intent across warm restart. Completion and cancellation clear it; quick requests never set it. All existing recovery bits retain their meanings.
+
+
+### Disposable primary browse directories (BSG2 / BSM1)
+
+`/.booksync/browse-<projection-namespace>-A` and `-S` are derived primary-author
+and primary-series directories. They do not change BCP/BSI publication layouts.
+Their 80-byte little-endian BSG2 header contains magic (0), generation u32 (4),
+account epoch u32 (8), owner u64 (12), capture u64 (20), source books u32 (28),
+group count u32 (32), QueryGroup u8 (36), zero reserved bytes (37–43), metadata
+signature[32] (44), and FNV-1a u32 over bytes 0–75 (76). BSG1 is rebuilt.
+
+Each 176-byte record contains terminated label[96] (0), series key[64] (96),
+preview source ordinal u32 (160), book count u32 (164), flags u8 (168: missing=1,
+merge-run-end=2), zero reserved bytes (169–171), and FNV-1a u32 over bytes 0–171
+(172). Ordinals and counts are checked against the current source catalog.
+Labels retain the existing case-folded byte ordering, distinct case variants and
+series identities, with byte-preserving Unicode labels.
+
+A nonzero metadata signature proves unchanged ordered aliases and metadata across
+a no-op generation; the reader hydrates current-provenance book keys. Otherwise
+all provenance fields must match exactly. The signature chains SHA-256 over the
+16 ASCII bytes `BSGI metadata v1`, previous digest[32] (initially zeros), alias
+u64 little endian, and each checked reference's metadata SHA-256[32], in ordinal
+order. An unknown legacy fingerprint disables this reuse proof. Inventory-only
+changes do not change group membership; visible rows still use current metadata.
+
+`browse-<namespace>.signature` is an optional 68-byte BSM1 sidecar: magic (0),
+generation u32 (4), epoch u32 (8), owner u64 (12), capture u64 (20), source count
+u32 (28), signature[32] (32), FNV-1a u32 over bytes 0–63 (64). It must match the
+selected index exactly. Ordinary writers compute it while appending references;
+older or resumed generations can reconstruct it from checked references. It is
+derived comparison evidence, never a catalog publication or authorization pointer.
+
+S3 recovery can bulk-read checked references and stream immutable pack metadata
+through a 32 KiB PSRAM window, sorting compact 100/164-byte seeds in transient
+PSRAM. The 12,000-book admission limit and a free/largest-block check retain
+headroom; larger/low-memory cases use bounded sorted runs and external merge
+scratch files with suffixes run-a–run-f (distinct from A/S on FAT). A complete `.tmp` file is synced
+and closed before replacement. Interrupted replacement can discard only derived
+data; source catalog publication is independent and recovery repairs the cache.
+Scratch files are cleaned after preparation. Matching headers/signatures allow
+constant-size recovery checks and page reads proportional to visible records.
+Constrained X3 native On-card browsing uses its existing device index and does
+not prepare the remote author/series directories.

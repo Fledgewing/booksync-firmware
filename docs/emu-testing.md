@@ -347,3 +347,46 @@ fallback. Upstream should expose `identity_lock(..., wait=True)` so this narrow
 adapter hook can be removed. A wait does not promise OS-level FIFO scheduling.
 No active guest is stopped or rekeyed. Three cross-process/cleanup regressions
 plus the existing adapter/isolation suite pass (63 cases total).
+
+
+### Accurate list latency regression
+
+`tools/emu012_list_timing.py <firmware.bin> --synthetic-state <completed-state>
+--fixture-state <owned-fixture>` supplements `all` with the 10,020-book catalog.
+Use `--device x3` for the constrained profile. The tool freezes the matching bin,
+ELF, map and partitions, clones only a validated synthetic state under emu-runs,
+and preserves the accurate timing mode. No real account screenshot is allowed.
+Pro navigates through Home's Library card. X3 uses Home's exposed On-card card
+and normal physical buttons. The tool adds enough small TXT books to a fresh
+validated synthetic SD copy to total 10,020 local books, retires only that copy's
+local device index, selects the existing local-only service in that copy, and waits for a checksummed 10,020-book publication before
+starting the list-open timer. Account/NVS and remote catalog files are preserved.
+This avoids an unrelated remote import of the generated files. Cold indexing is setup work and is reported separately. The X3 profile's remote
+Library card remains excluded by its existing capability policy.
+
+For Pro All books, Authors and Series, and X3 On-card, it requires first page,
+next page, and previous page, checking a fresh numeric `[BSLIST] Draw` record
+and visible page counters. Primary Series truthfully uses its existing Saved view
+footer; there, checked offsets plus changed screenshots prove paging. Pro uses an upward 250 ms swipe and downward 950 ms swipe; X3 uses the
+footer buttons. Draw duration includes query settlement, paint and completed
+display activation. Limits are 2,000 ms on Pro and 4,000 ms on X3; independent
+delivered-release-to-completed-panel bounds catch delayed input dispatch. The
+runner performs a CPU/log quiet wait before injecting each input; keep its
+earlier harness-request clock separately and exclude that pre-injection pacing. Sample the
+emulator completed-activation counter, capture the current QEMU panel with
+`screendump <file> panel` (without the CLI settled-screen wait; X3 also has
+a blank RGB primary console), and correlate it with a
+fresh firmware draw and the populated pixels. Console receipt and
+settled-panel capture can occur later; report those observations separately.
+If a second activation completes during capture, use its later clock sample as
+the conservative bound. Heap samples are taken
+with each populated page active. Missing draws, errors or a threshold failure
+fail qualification. `--baseline` is diagnostic only and can never qualify.
+
+Cold recovery prepares disposable browse directories once per catalog generation.
+Report its `[BSGI] Prepared` duration separately from list-open latency: moving
+work into recovery does not make that work disappear. `all` and the loaded test
+accept only bounded numeric source-record/merge-pass progress while this work
+runs. A progress stall still fails after 60 guest seconds; the existing overall
+boot/refresh deadlines and memory floors remain enforced. Cached recovery checks
+headers rather than rebuilding. Gates still require their original six scenarios.

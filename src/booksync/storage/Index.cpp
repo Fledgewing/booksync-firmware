@@ -324,10 +324,17 @@ bool Index::closeReads() {
   cachedCount_ = 0;
   return !reading_ || reading_.close();
 }
-void Index::retainReads(bool enabled) {
-  if (!enabled && !closeReads()) LOG_ERR("BSI", "Index reader retirement failed");
+bool Index::retainReads(bool enabled) {
+  const bool closed = enabled || closeReads();
+  if (!closed) LOG_ERR("BSI", "Index reader retirement failed");
   retainReads_ = enabled;
-  if (enabled && !readingBlock_) readingBlock_ = makeUniqueNoThrow<ReferenceBlock>();
+  // One 512-byte cache per query owner, reused across batches rather than
+  // placed on the constrained worker stack. Unbuffered reads remain valid on OOM.
+  if (enabled && !readingBlock_) {
+    readingBlock_ = makeUniqueNoThrow<ReferenceBlock>();
+    if (!readingBlock_) LOG_ERR("BSI", "Reference read buffer unavailable (512 bytes)");
+  }
+  return closed;
 }
 FsFile& Index::referenceFile(FsFile& local) {
   auto& file = retainReads_ ? reading_ : local;
@@ -364,6 +371,25 @@ bool Index::readReference(FsFile& file, uint32_t ordinal, IndexReference& out) {
     cachedCount_ = uint16_t(count);
   }
   return decodeReference(readingBlock_->data() + size_t(ordinal - cachedFirst_) * width, out, fingerprints_);
+}
+bool Index::copyReferenceBytes(void* buffer, size_t capacity) {
+  referenceCursorAtHint_ = false;
+  cachedFirst_ = UINT32_MAX;
+  cachedCount_ = 0;
+  const auto bytes = size_t(count_) * ReferenceBytes;
+  if (!ready_ || !fingerprints_ || !buffer || capacity < bytes) {
+    LOG_ERR("BSI", "Bulk reference buffer unavailable");
+    return false;
+  }
+  FsFile local;
+  auto& file = referenceFile(local);
+  const bool ok = file && file.seekSet(DataHeaderBytes) && file.read(buffer, bytes) == int(bytes);
+  const bool done = finishReference(file, ok);
+  if (!done) LOG_ERR("BSI", "Bulk reference read failed");
+  return done;
+}
+bool Index::decodeReferenceBytes(const uint8_t* bytes, IndexReference& out) const {
+  return bytes && fingerprints_ && decodeReference(bytes, out, true);
 }
 bool Index::reference(BookKey key, IndexReference& r) {
   if (!ready_ || !compact_ || key.provenance != provenance_ || key.ordinal >= count_) return false;

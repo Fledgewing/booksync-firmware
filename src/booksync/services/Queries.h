@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <memory>
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+#include <Memory.h>
+#endif
 
 #include "booksync/interface/Queries.h"
 namespace booksync {
@@ -70,6 +73,8 @@ struct QuerySource {
   void* context = nullptr;
   QueryState (*state)(void*) = nullptr;
   bool (*read)(void*, BookKey, QueryRecord&) = nullptr;
+  bool (*lease)(void*, bool) = nullptr;  // Scoped to one serialized worker tick.
+  Availability (*group)(void*, QueryGroup, uint32_t, QueryEntry&, QueryRecord&, uint32_t&) = nullptr;
 };
 // Worker-only, externally serialized with generation/capture writers. No I/O in
 // copyResult. Fixed query workspace; source/HAL handle lifetimes remain external.
@@ -100,6 +105,11 @@ class Queries {
     } else {
       result.clear();
       result_.copyTo(result);
+      if (result.count > result.entries.size()) {
+        result.clear();
+        result.availability = Availability::Unavailable;
+        return;
+      }
       for (uint16_t i = 0; i < result.count; ++i) result.entries[i] = selected_[i].value;
       if (result.availability == Availability::Ready) {
         const auto now = source_.state(source_.context);
@@ -166,7 +176,9 @@ class Queries {
   bool labelFound_ = false, discovering_ = true;
   uint32_t ordinal_ = 0, skipped_ = 0;
   uint16_t selectedCount_ = 0, lastWork_ = 0;
-  bool busy_ = false, cursorSet_ = false, countingFacets_ = false, firstPass_ = true, extra_ = false;
+  bool busy_ = false, cursorSet_ = false, firstPass_ = true, extra_ = false;
+  bool direct_ = false, directGroups_ = false;
+  uint32_t groupTotal_ = 0;
   inline static uint64_t publication_ = 0;
   QueryFields required() const;
   bool matches(bool omitFacet = false) const;
@@ -182,6 +194,7 @@ class Queries {
   void insert();
   void projectLabels();
   void finishPass();
+  bool tickLeased(uint16_t allowance);
   void finish(Availability);
   void publishResult(Availability);
 };
@@ -202,7 +215,7 @@ class StoredQuerySource {
     progress_ = view;
     progressScope_ = scope;
   }
-  QuerySource source() { return {this, state, read}; }
+  QuerySource source() { return {this, state, read, lease, group}; }
 
  private:
   ProgressView* progress_ = nullptr;
@@ -211,10 +224,16 @@ class StoredQuerySource {
   storage::ProjectionStore* catalog_ = nullptr;
   // Local-only queries never decode a remote catalog row. One fallible remote
   // owner is reused across the entire scan, never allocated per record.
-  std::unique_ptr<CatalogRow> catalogRow_;
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  HeapObject<CatalogMetadata> catalogRow_;
+#else
+  std::unique_ptr<CatalogMetadata> catalogRow_;
+#endif
   storage::IndexRecord localRecord_{};
   static QueryState state(void*);
   static bool read(void*, BookKey, QueryRecord&);
+  static bool lease(void*, bool);
+  static Availability group(void*, QueryGroup, uint32_t, QueryEntry&, QueryRecord&, uint32_t&);
 };
 static_assert(sizeof(StoredQuerySource) <= 16 * 1024);
 }  // namespace booksync

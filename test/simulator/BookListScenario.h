@@ -42,6 +42,28 @@ class Fixture final : public Library {
   HomePage homePage() const override { return page; }
   bool requestHomePage(uint8_t) override { return true; }
   Subscription subscribe() const override { return {data.publication, 1, true}; }
+  void readBookList(WindowRequest request, uint64_t requestId, CompactQueryResult& out) const override {
+    ++copies;
+    out.clear();
+    out.requestId = requestId;
+    const auto& value = data;
+    out.publication = value.publication;
+    out.provenance = value.provenance;
+    out.availability = Availability::Unavailable;
+    if (value.windowCount != 1 || value.bytes > LibraryBytes) return;
+    const auto& span = value.windows[0];
+    if (!(span.request == request) || span.count > 5 || span.first + span.count > value.count) return;
+    out.availability = span.availability;
+    out.matchedBooks = span.total;
+    out.count = span.count;
+    out.bytes = out.count * sizeof(QueryEntry);
+    out.hasMore = request.offset + out.count < span.total;
+    for (unsigned i = 0; i < out.count; ++i) {
+      out.entries[i].book = value.rows[span.first + i];
+      out.entries[i].onDevice =
+          value.fileAvailability[span.first + i] == FileAvailability::OnCard ? QueryTruth::Yes : QueryTruth::No;
+    }
+  }
   void readWindow(LibraryWindow& out) const override {
     ++copies;
     out = data;

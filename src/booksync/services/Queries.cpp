@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "ProgressView.h"
+#include "booksync/storage/BrowseIndex.h"
 namespace booksync {
 namespace {
 char fold(char c) { return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c; }
@@ -52,7 +53,7 @@ void copy(std::array<char, N>& to, const char* from) {
 bool validSelection(const QuerySelection& s) {
   if (s.count > s.values.size()) return false;
   for (unsigned i = 0; i < s.count; ++i)
-    if (!s.values[i][0] || !ascii(s.values[i])) return false;
+    if (!s.values[i][0] || !queryTextTerminated(s.values[i])) return false;
   return true;
 }
 bool range(double v, bool known, const QueryRange& r) {
@@ -143,8 +144,9 @@ bool Queries::start(const QueryRequest& request) {
   result_.clear();
   selectedCount_ = lastWork_ = 0;
   ordinal_ = skipped_ = 0;
-  cursorSet_ = countingFacets_ = extra_ = false;
+  cursorSet_ = extra_ = false;
   firstPass_ = true;
+  direct_ = directGroups_ = false;
   state_ = source_.state(source_.context);
   result_.provenance = state_.provenance;
   result_.requestId = request_.requestId;
@@ -191,6 +193,25 @@ bool Queries::start(const QueryRequest& request) {
   labelFound_ = false;
   discovering_ = true;
   if (request.kind == QueryKind::Facets) seedLabel();
+  direct_ = !request.includeCounts && request.kind == QueryKind::Books && f.sort == QuerySort::Order &&
+            f.group == QueryGroup::None && f.show == QueryShow::All && f.where == QueryWhere::Anywhere &&
+            !f.wantToRead && !f.withoutSeries && !f.withoutAuthor && !f.authors.count && !f.series.count &&
+            !f.tags.count && !f.text[0] && !f.pages.hasMin && !f.pages.hasMax && !f.rating.hasMin && !f.rating.hasMax &&
+            !f.added.min[0] && !f.added.max[0] && !request.scope[0] && !request.seriesKey[0];
+  directGroups_ = source_.group && !request.includeCounts && request.kind == QueryKind::Groups &&
+                  f.show == QueryShow::All && f.where == QueryWhere::Anywhere && !f.wantToRead && !f.withoutSeries &&
+                  !f.withoutAuthor && !f.authors.count && !f.series.count && !f.tags.count && !f.text[0] &&
+                  !f.pages.hasMin && !f.pages.hasMax && !f.rating.hasMin && !f.rating.hasMax && !f.added.min[0] &&
+                  !f.added.max[0] && !request.scope[0] && !request.seriesKey[0];
+  if (directGroups_) {
+    const auto available = source_.group(source_.context, f.group, UINT32_MAX, candidate_.value, row_, groupTotal_);
+    directGroups_ = available == Availability::Ready;
+  }
+  if (direct_) {
+    ordinal_ = std::min(request.offset, state_.count);
+    result_.matchedBooks = state_.count;
+    firstPass_ = false;
+  }
   busy_ = true;
   return true;
 }
@@ -268,8 +289,7 @@ bool Queries::validRow() const {
   if ((bits & queryField(QueryField::Title)) && (!ascii(row_.book.title) || row_.book.titleTruncated)) return false;
   auto texts = [&](QueryField field, const auto& values, unsigned count) {
     for (unsigned i = 0; i < count; ++i)
-      if (!queryTextTerminated(values[i]) || ((bits & queryField(field)) && (!values[i][0] || !ascii(values[i]))))
-        return false;
+      if (!queryTextTerminated(values[i]) || ((bits & queryField(field)) && (!values[i][0]))) return false;
     return true;
   };
   return texts(QueryField::Author, row_.authors, row_.authorCount) &&
@@ -409,29 +429,26 @@ void Queries::projectLabels() {
     candidate_.value.seriesPosition = row_.seriesPositions[0];
     candidate_.value.seriesPositionKnown = row_.seriesPositionsKnown[0];
   }
-  if (countingFacets_) {
-    for (unsigned i = 0; i < selectedCount_; ++i)
-      if (!compare(candidate_, selected_[i])) ++selected_[i].value.books;
-    return;
-  }
+  // Selection keeps the smallest labels seen so far. Once a label is
+  // evicted it cannot re-enter that same pass, so every final selected group
+  // has been present since its first occurrence. Count it here, without a
+  // second full-catalog scan (and retain the count when its preview changes).
+  candidate_.value.books = 1;
   for (unsigned i = 0; i < selectedCount_; ++i)
     if (!compare(candidate_, selected_[i])) {
       const auto& preview = selected_[i].value;
       const bool earlier = series && candidate_.value.seriesPositionKnown &&
                            (!preview.seriesPositionKnown || candidate_.value.seriesPosition < preview.seriesPosition);
-      if (earlier) selected_[i].value = candidate_.value;
+      candidate_.value.books = selected_[i].value.books + 1;
+      if (earlier)
+        selected_[i].value = candidate_.value;
+      else
+        ++selected_[i].value.books;
       return;
     }
   insert();
 }
 void Queries::finishPass() {
-  const bool labels = request_.kind == QueryKind::Groups;
-  if (labels && !countingFacets_) {
-    countingFacets_ = true;
-    firstPass_ = false;
-    ordinal_ = 0;
-    return;
-  }
   if (request_.kind != QueryKind::Counts && skipped_ < request_.offset) {
     skipped_ += selectedCount_;
     if (selectedCount_ && extra_) {
@@ -447,7 +464,6 @@ void Queries::finishPass() {
         seedLabel();
         discovering_ = true;
       }
-      if (request_.kind == QueryKind::Groups) countingFacets_ = false;
       return;
     }
     selectedCount_ = 0;
@@ -460,14 +476,59 @@ void Queries::finishPass() {
 bool Queries::tick(uint16_t allowance) {
   lastWork_ = 0;
   if (!busy_) return false;
-  const auto now = source_.state(source_.context);
-  if (!now.ready || now.provenance != state_.provenance || now.count != state_.count || now.fields != state_.fields) {
-    finish(Availability::Unavailable);
-    return false;
+  struct Lease {
+    Queries& query;
+    explicit Lease(Queries& q) : query(q) {
+      if (query.source_.lease && !query.source_.lease(query.source_.context, true))
+        query.finish(Availability::Unavailable);
+    }
+    ~Lease() {
+      if (query.source_.lease && !query.source_.lease(query.source_.context, false))
+        query.finish(Availability::Unavailable);
+    }
+  } lease(*this);
+  if (!busy_) return false;
+  return tickLeased(allowance);
+}
+// Keep the lease's cleanup frame separate from callback return/key scratch on
+// every compiler ABI. This adds no owner/buffer and retains all exit cleanup.
+[[gnu::noinline]] bool Queries::tickLeased(uint16_t allowance) {
+  {
+    // End the callback's returned snapshot before row processing so its ABI
+    // return storage can share a stack slot with the subsequent book key.
+    const auto now = source_.state(source_.context);
+    if (!now.ready || now.provenance != state_.provenance || now.count != state_.count || now.fields != state_.fields) {
+      finish(Availability::Unavailable);
+      return false;
+    }
+  }
+  if (directGroups_) {
+    while (lastWork_ < std::min(allowance, Batch) && selectedCount_ < request_.limit && request_.offset < groupTotal_ &&
+           selectedCount_ < groupTotal_ - request_.offset) {
+      auto& entry = selected_[selectedCount_].value;
+      ++lastWork_;
+      if (source_.group(source_.context, request_.filter.group, request_.offset + selectedCount_, entry, row_,
+                        groupTotal_) != Availability::Ready ||
+          !validRow()) {
+        finish(Availability::Unavailable);
+        return false;
+      }
+      ++selectedCount_;
+    }
+    if (selectedCount_ == request_.limit || request_.offset >= groupTotal_ ||
+        selectedCount_ == groupTotal_ - request_.offset) {
+      result_.count = selectedCount_;
+      result_.matchedBooks = state_.count;
+      result_.optionTotal = groupTotal_;
+      result_.hasMore = request_.offset < groupTotal_ && selectedCount_ < groupTotal_ - request_.offset;
+      finish(Availability::Ready);
+    }
+    return busy_;
   }
   allowance = std::min(allowance, Batch);
   while (lastWork_ < allowance && ordinal_ < state_.count) {
-    const BookKey key{state_.provenance, ordinal_++};
+    const uint32_t ordinal = ordinal_++;
+    const BookKey key{state_.provenance, direct_ && request_.filter.descending ? state_.count - 1 - ordinal : ordinal};
     ++lastWork_;
     if (!source_.read(source_.context, key, row_) || !(row_.book.key == key)) {
       finish(Availability::Unavailable);
@@ -525,11 +586,20 @@ bool Queries::tick(uint16_t allowance) {
       rank();
       insert();
     }
+    if (direct_ && selectedCount_ == request_.limit) {
+      result_.count = selectedCount_;
+      result_.hasMore = ordinal_ < state_.count;
+      finish(Availability::Ready);
+      return false;
+    }
   }
   if (ordinal_ == state_.count) {
     if (request_.kind == QueryKind::Facets)
       advanceLabel();
-    else
+    else if (direct_) {
+      result_.count = selectedCount_;
+      finish(Availability::Ready);
+    } else
       finishPass();
   }
   return busy_;
@@ -549,8 +619,10 @@ void Queries::publishResult(Availability value) {
     result_.hasMore = false;
   }
   result_.bytes = sizeof(QueryResult);
-  result_.statusCountsKnown = value == Availability::Ready && (state_.fields & queryField(QueryField::Status));
-  result_.deviceCountsKnown = value == Availability::Ready && (state_.fields & queryField(QueryField::Device));
+  result_.statusCountsKnown =
+      value == Availability::Ready && !direct_ && !directGroups_ && (state_.fields & queryField(QueryField::Status));
+  result_.deviceCountsKnown =
+      value == Availability::Ready && !direct_ && !directGroups_ && (state_.fields & queryField(QueryField::Device));
   if (value != Availability::Ready) {
     result_.statuses = {};
     result_.deviceCounts = {};
@@ -576,11 +648,30 @@ QueryState StoredQuerySource::state(void* context) {
     fields |= queryField(QueryField::Device);
   return {self.index_.provenance(), self.index_.count(), fields, self.index_.ready(), self.catalog_ != nullptr};
 }
+bool StoredQuerySource::lease(void* context, bool enabled) {
+  auto& self = *static_cast<StoredQuerySource*>(context);
+  return !self.catalog_ || self.catalog_->retainReads(enabled);
+}
+Availability StoredQuerySource::group(void* context, QueryGroup group, uint32_t ordinal, QueryEntry& entry,
+                                      QueryRecord& row, uint32_t& total) {
+  auto& self = *static_cast<StoredQuerySource*>(context);
+  if (!self.catalog_) return Availability::NotSaved;
+  storage::BrowseIndex browse(*self.catalog_);
+  const auto available =
+      browse.read(group, ordinal, entry, total, self.localRecord_.path.data(), self.localRecord_.path.size());
+  if (available != Availability::Ready || ordinal >= total) return available;
+  const auto key = entry.book.key;
+  if (!read(context, key, row)) return Availability::Unavailable;
+  entry.book = row.book;
+  entry.onDevice = row.onDevice;
+  entry.status = row.status;
+  return Availability::Ready;
+}
 bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
   auto& self = *static_cast<StoredQuerySource*>(context);
   out.clear();
-  if (!self.index_.summary(key, out.book)) return false;
   if (!self.catalog_) {
+    if (!self.index_.summary(key, out.book)) return false;
     // A committed device-index path proves membership, but not current file
     // existence or complete author/series metadata; refresh invalidates it.
     out.onDevice = QueryTruth::Yes;
@@ -590,18 +681,36 @@ bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
     // Reading-page totals are layout-dependent, not bibliographic length metadata.
     return true;
   }
-  if (!self.catalogRow_) self.catalogRow_ = makeUniqueNoThrow<CatalogRow>();
   if (!self.catalogRow_) {
-    LOG_ERR("BSQ", "Remote query row allocation failed: %u bytes", unsigned(sizeof(CatalogRow)));
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+    self.catalogRow_.init(MemoryPool::Psram);
+#else
+    self.catalogRow_ = makeUniqueNoThrow<CatalogMetadata>();
+#endif
+  }
+  if (!self.catalogRow_) {
+    LOG_ERR("BSQ", "Remote query row allocation failed: %u bytes", unsigned(sizeof(CatalogMetadata)));
     return false;
   }
-  // The previous row's local path is idle until the index read below replaces
-  // it. Borrow its first sector for synchronous metadata decoding, avoiding
-  // field-sized SD reads without adding a query allocation or stack buffer.
-  if (!self.catalog_->read(key, *self.catalogRow_, self.localRecord_.path.data(), self.localRecord_.path.size()))
+  // Tags are not present in the persisted projection. Borrow this otherwise
+  // idle output space for a sector window, then clear it before publication.
+  if (!self.catalog_->readMetadata(key, *self.catalogRow_, &self.localRecord_, out.tags.data(), sizeof(out.tags)))
     return false;
+  out.tags.fill({});
   const auto& row = *self.catalogRow_;
-  if (!self.index_.read(key, self.localRecord_)) return false;
+  const auto& record = self.localRecord_;
+  out.book.key = key;
+  out.book.book = record.source.book.bytes;
+  out.book.edition = record.source.edition.bytes;
+  out.book.revision = record.source.revision.bytes;
+  out.book.title = record.title;
+  out.book.identityKnown = storage::valid(record.source);
+  out.book.page = record.page;
+  out.book.pages = record.pages;
+  out.book.seconds = record.seconds;
+  out.book.readingKnown = record.readingKnown;
+  out.book.statsKnown = record.statsKnown;
+  out.book.titleTruncated = record.titleTruncated;
   out.onDevice = out.book.identityKnown && self.localRecord_.path[0] && Storage.exists(self.localRecord_.path.data())
                      ? QueryTruth::Yes
                      : QueryTruth::No;
