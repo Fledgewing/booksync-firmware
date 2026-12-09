@@ -359,17 +359,20 @@ and preserves the accurate timing mode. No real account screenshot is allowed.
 Pro navigates through Home's Library card. X3 uses Home's exposed On-card card
 and normal physical buttons. The tool adds enough small TXT books to a fresh
 validated synthetic SD copy to total 10,020 local books, retires only that copy's
-local device index, and waits for a checksummed 10,020-book publication before
+local device index, selects the existing local-only service in that copy, and waits for a checksummed 10,020-book publication before
 starting the list-open timer. Account/NVS and remote catalog files are preserved.
-Cold indexing is setup work and is reported separately. The X3 profile's remote
+This avoids an unrelated remote import of the generated files. Cold indexing is setup work and is reported separately. The X3 profile's remote
 Library card remains excluded by its existing capability policy.
 
 For Pro All books, Authors and Series, and X3 On-card, it requires first page,
-next page, and previous page, checking both the visible counter and a fresh numeric `[BSLIST] Draw`
-record. Pro uses an upward 250 ms swipe and downward 950 ms swipe; X3 uses the
+next page, and previous page, checking a fresh numeric `[BSLIST] Draw` record
+and visible page counters. Primary Series truthfully uses its existing Saved view
+footer; there, checked offsets plus changed screenshots prove paging. Pro uses an upward 250 ms swipe and downward 950 ms swipe; X3 uses the
 footer buttons. Draw duration includes query settlement, paint and completed
 display activation. Limits are 2,000 ms on Pro and 4,000 ms on X3; independent
-input-to-observation bounds catch delayed input dispatch. Heap samples are taken
+input-to-completed-draw bounds catch delayed input dispatch. Sample this guest
+clock before screenshot capture, whose settled-panel wait can advance guest
+time after the firmware draw completes. Heap samples are taken
 with each populated page active. Missing draws, errors or a threshold failure
 fail qualification. `--baseline` is diagnostic only and can never qualify.
 

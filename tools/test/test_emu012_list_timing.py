@@ -38,6 +38,66 @@ class ListTimingTest(unittest.TestCase):
             if change == 'wrong-root': sample[4]['root'] = 0
             self.assertFalse(m.qualify(sample, 'x4pro')['ok'], change)
 
+    def test_pro_exercise_samples_draw_before_capture_and_pages_saved_series(self):
+        import json
+        import shutil
+        import tempfile
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            (out / 'shots').mkdir()
+            seed = out / 'seed.png'
+            seed.write_bytes(b'fixture')
+            class Session:
+                args = SimpleNamespace(device='x4pro', baseline=False)
+                def __init__(self):
+                    self.out, self.now, self.root, self.offset = out, 0, 0, 0
+                    self.records, self.events = [], []
+                def log(self): return '\n'.join(self.records)
+                def command(self, verb, *steps):
+                    for step in steps:
+                        self.events.append(step)
+                        self.now += 20
+                        if step in ('touch:120,140', 'touch:120,450', 'touch:350,450'):
+                            self.root = {'touch:120,140': 0, 'touch:120,450': 1, 'touch:350,450': 2}[step]
+                            self.offset = 0
+                        elif step.startswith('swipe:'):
+                            self.offset = (5 if self.root == 0 else 3) if ':up:' in step else 0
+                        else:
+                            if step.startswith('shot:'):
+                                (out / 'shots' / (step[5:] + '.png')).write_bytes(bytes((self.root, self.offset)))
+                            continue
+                        data = dict(panel=3 if self.root == 0 else 4, root=self.root, offset=self.offset,
+                                    rows=5 if self.root == 0 else 3, state=1, ms=500,
+                                    queryMs=10, paintMs=20, displayMs=470)
+                        self.records.append('[BSLIST] Draw ' + ' '.join(k + '=' + str(data[k]) for k in m.FIELDS))
+                    return json.dumps(dict(guest_ms=self.now))
+            session = Session()
+            navigation = iter(('Home', 'Library', 'Authors Series On card'))
+            def ocr(_):
+                if session.root == 2: return 'Series\nSaved view'
+                title = 'All books' if session.root == 0 else 'Authors'
+                return title + ('\n2 / 2004' if session.offset else '\n1 / 2004')
+            fake = SimpleNamespace(capture_text=lambda *_: (next(navigation), seed), ensure_home=lambda *_: None,
+                                   screen=lambda *_: None, ocr=ocr, r=SimpleNamespace(shutil=shutil))
+            with patch.object(m, 'm', fake): result = m.exercise(session, out, ['tour'])
+            self.assertTrue(result['listTiming']['ok'])
+            self.assertEqual(len(result['listTiming']['draws']), 9)
+            self.assertIsNone(result['listTiming']['screenIntervals'][-1]['pages'])
+            for i, event in enumerate(session.events):
+                if event.startswith('shot:'):
+                    self.assertTrue(any(e.endswith('-drawn') for e in session.events[max(0, i - 2):i]))
+
+    def test_x3_native_fixture_selects_existing_local_only_service(self):
+        import struct
+        data = m.local_choice()
+        self.assertEqual(len(data), 16)
+        self.assertEqual(data[:12], b'BSV1\1' + b'\0' * 7)
+        checksum = 2166136261
+        for byte in data[:12]: checksum = ((checksum ^ byte) * 16777619) & 0xffffffff
+        self.assertEqual(struct.unpack_from('<I', data, 12)[0], checksum)
+
     def test_native_fixture_wait_requires_a_checked_complete_count(self):
         import struct
         header = bytearray(48)

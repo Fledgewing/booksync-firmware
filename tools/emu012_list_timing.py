@@ -68,9 +68,27 @@ def page_counter(text):
                  for a, b in reversed(pairs) if int(b) > 10), None)
 
 
+def local_choice():
+    # NativeServiceChoice BSV1, selected=0 (existing local-only service).
+    data = bytearray(b'BSV1\1' + b'\0' * 11)
+    checksum = 2166136261
+    for byte in data[:12]: checksum = ((checksum ^ byte) * 16777619) & 0xffffffff
+    struct.pack_into('<I', data, 12, checksum)
+    return data
+
+
 def prepare_x3_files(state):
     """Populate only a fresh, validated synthetic SD copy; preserve its account."""
     image = str(state / 'x3' / 'sd.img') + '@@1048576'
+    # This profile exposes native On-card lists. Select its existing local-only
+    # service in this disposable copy so boot does not import 10,020 synthetic
+    # files into the unrelated remote connector before the native index exists.
+    # Credentials, NVS and the remote catalog remain intact.
+    choice = state / 'native-service.choice'
+    choice.write_bytes(local_choice())
+    m.quiet(['mcopy', '-o', '-i', image, choice, '::/.booksync/service.choice'])
+    for name in ('service.choice.tmp', 'service.choice.bak'):
+        subprocess.run(['mdel', '-i', image, '::/.booksync/' + name], capture_output=True)
     listing = m.quiet(['mdir', '-b', '-s', '-i', image, '::/'])
     files = [name for name in listing.splitlines()
              if re.search(r'\.(?:epub|txt|xtc|xtch)$', name, re.I)
@@ -183,7 +201,6 @@ def exercise(session, output, _steps):
         for _ in range(1200):
             if re.search(r'\[ERR\]\s*\[BSC\] Cannot allocate catalog', session.log()):
                 raise ValueError('list-controller-allocation-failed')
-            counter = page_counter(text)
             matches = [row for row in draws(session.log())[cutoff:] if row['root'] == root and row['offset'] == offset]
             if matches and matches[-1]['state'] not in (0, 1):
                 raise ValueError('list-query-error')
@@ -195,6 +212,7 @@ def exercise(session, output, _steps):
             if draw_observed is None:
                 draw_observed = guest_mark(session, name + '-drawn')
             text, shot = (m.capture_text(session, name + '-probe') if getattr(session.args, 'baseline', False) else capture(name + '-probe'))
+            counter = page_counter(text)
             # Primary-series coverage is explicitly incomplete: the production
             # footer says Saved view rather than claiming an exact page count.
             saved_series = bool(root == 2 and matches and re.search(r'Saved view', text, re.I))
@@ -251,7 +269,7 @@ def exercise(session, output, _steps):
     result.update({'mode': 'accurate', 'syntheticOnly': True, 'screenIntervals': intervals,
                    'swipeInput': touch and not baseline, 'baselineOnly': baseline, 'catalogBooks': 10020,
                    'nativeIndexPreparationWaitMs': 0 if touch else native_wait_ms,
-                   'entry': 'Home Library card' if touch else 'Home On-card card (physical buttons)'})
+                   'entry': 'Home Library card' if touch else 'Home On-card card (physical buttons, local-only source)'})
     (output / 'list-timing.json').write_text(json.dumps(result, indent=2) + '\n')
     return {'screensVerified': True, 'listTiming': result}
 
