@@ -488,6 +488,11 @@ bool Queries::tick(uint16_t allowance) {
     }
   } lease(*this);
   if (!busy_) return false;
+  return tickLeased(allowance);
+}
+// Keep the lease's cleanup frame separate from callback return/key scratch on
+// every compiler ABI. This adds no owner/buffer and retains all exit cleanup.
+[[gnu::noinline]] bool Queries::tickLeased(uint16_t allowance) {
   {
     // End the callback's returned snapshot before row processing so its ABI
     // return storage can share a stack slot with the subsequent book key.

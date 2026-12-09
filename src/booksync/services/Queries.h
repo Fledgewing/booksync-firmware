@@ -194,6 +194,7 @@ class Queries {
   void insert();
   void projectLabels();
   void finishPass();
+  bool tickLeased(uint16_t allowance);
   void finish(Availability);
   void publishResult(Availability);
 };
