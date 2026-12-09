@@ -30,6 +30,7 @@ RUNNER_SHA256 = hashlib.sha256(RUNNER_SOURCE).hexdigest()
 # Import the trusted runner from the same bytes whose hash is retained.
 exec(compile(RUNNER_SOURCE, str(RUNNER), "exec"), r.__dict__)  # noqa: S102
 host_diag = r.module(ROOT / "tools/emu012_host.py", "emu012_control_diagnostics")
+peer_cache = r.module(ROOT / "tools/emu012_peer_cache.py", "emu012_portable_peer_cache")
 original_sanitize = r.sanitize_console
 ERROR_TEMPLATES = []
 for source in list((ROOT / "src").rglob("*")) + list((ROOT / "lib").rglob("*")):
@@ -90,6 +91,8 @@ def sanitize(line, redactor):
         return line
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] (?:Ready books=\d+ textBytes=\d+|Start books=\d+)", line.strip()):
         return line
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] Plan gatherMs=\d+ sortMs=\d+ pageMs=\d+", line.strip()):
+        return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] (?:Progress done=\d+ total=\d+ phase=[0-6]|Stats slices=\d+ maxSliceMs=\d+ restored=[01]|Input preparing=[01] action=1)", line.strip()):
         return line.strip()
     ledger = re.search(
@@ -1530,6 +1533,10 @@ def transfer_pro_state_to_x3(state, binary):
         "<I", page, 28, zlib.crc32(bytes(page[4:28]), 0xFFFFFFFF) & 0xFFFFFFFF
     )
     data[free_page : free_page + 4096] = page
+    if not any(data[off:off + 4096] == b"\xff" * 4096 for off in range(0, len(data), 4096)):
+        raise ValueError("copied NVS has no erased spare page after board preparation")
+    data, routing = peer_cache.compact_peer_cache(data)
+    (state / "routing-cache-conversion.json").write_text(json.dumps(routing, indent=2) + "\n")
     flash[new_nvs[2] : new_nvs[2] + new_nvs[3]] = data
     (target / "flash.bin").write_bytes(flash)
     return {"sdCopied": True, "nvsCopied": True, "c3BoardSeedAdded": True}

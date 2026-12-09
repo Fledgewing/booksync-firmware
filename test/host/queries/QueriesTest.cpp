@@ -1184,6 +1184,10 @@ TEST(QueryDirectory, SlicedPreparationAndEverySupportedPredicatePreserveScannerR
       metadata.added.fill(0);
       metadata.lastOpened.fill(0);
     }
+    if (n == 8) std::strcpy(metadata.added.data(), "2026-11-");
+    if (n == 9) std::strcpy(metadata.added.data(), "2026-11-01T12:34:56");
+    if (n == 10) std::strcpy(metadata.added.data(), "2026-11-01t12:34:56");
+    if (n == 11) std::strcpy(metadata.lastOpened.data(), "2026-12-");
     metadata.reading = static_cast<CatalogReading>(n % 8);
     ASSERT_TRUE(store.append(metadata, record));
   }

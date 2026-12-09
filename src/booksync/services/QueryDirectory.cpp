@@ -27,6 +27,13 @@ constexpr auto Pool = MemoryPool::Psram;
 #else
 constexpr auto Pool = MemoryPool::Internal;
 #endif
+uint32_t queryClock() {
+#if defined(ARDUINO) && !defined(SIMULATOR)
+  return millis();
+#else
+  return 0;
+#endif
+}
 int compareText(const char* a, const char* b) {
   for (;; ++a, ++b) {
     const auto fold = [](unsigned char c) { return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c; };
@@ -463,7 +470,9 @@ QueryResult* QueryDirectory::plan(const QueryRequest& request, QueryRecord& deco
   uint32_t length = 0;
   const bool facets = request.kind == QueryKind::Facets, groups = request.kind == QueryKind::Groups;
   scratch_->selectionRequest = request;
+  [[maybe_unused]] const auto began = queryClock();
   length = gather(request, decoded, context, test);
+  [[maybe_unused]] const auto gathered = queryClock();
   if (!test(context, QueryPlanValidity)) {
     scratch_->selectionReady = false;
     out.clear();
@@ -473,12 +482,16 @@ QueryResult* QueryDirectory::plan(const QueryRequest& request, QueryRecord& deco
     return &out;
   }
   sortSelection(request, length);
+  [[maybe_unused]] const auto sorted = queryClock();
   out.optionTotal = groups || facets ? length : 0;
   scratch_->selectionRequest = request;
   scratch_->selectionInfo = out;
   scratch_->selectionLength = length;
   scratch_->selectionReady = true;
-  return page(request, decoded, context, test, length);
+  auto* result = page(request, decoded, context, test, length);
+  LOG_INF("BSQI", "Plan gatherMs=%u sortMs=%u pageMs=%u", unsigned(gathered - began), unsigned(sorted - gathered),
+          unsigned(queryClock() - sorted));
+  return result;
 }
 uint32_t QueryDirectory::gather(const QueryRequest& request, QueryRecord& decoded, void* context, Test test) {
   auto& out = scratch_->result;
@@ -529,37 +542,58 @@ uint32_t QueryDirectory::gather(const QueryRequest& request, QueryRecord& decode
                          1,
                          0,
                          groups && (series ? !v.series : !v.authorCount)};
-    if (!groups) sortPrefix(entries[length - 1], v);
   }
   return length;
 }
-void QueryDirectory::sortPrefix(Entry& entry, const Row& v) const {
-  const auto& request = scratch_->selectionRequest;
-  const char* value = "";
-  switch (request.filter.sort) {
+const char* QueryDirectory::sortText(const Row& v) const {
+  switch (sortMode_) {
     case QuerySort::Title:
-      value = text(v.title);
-      break;
+      return text(v.title);
     case QuerySort::Author:
-      value = text(v.authorCount ? v.authors[0] : 0);
-      break;
+      return text(v.authorCount ? v.authors[0] : 0);
     case QuerySort::Added:
-      value = text(v.added);
-      break;
+      return text(v.added);
     case QuerySort::Last:
-      value = text(v.last);
-      break;
+      return text(v.last);
     default:
-      break;
+      return "";
   }
-  entry.label = entry.key = 0;
-  bool ended = false;
-  for (unsigned i = 0; i < 8; ++i) {
-    unsigned char c = ended ? 0 : static_cast<unsigned char>(value[i]);
-    ended = ended || !c;
-    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
-    auto& word = i < 4 ? entry.label : entry.key;
-    word = (word << 8) | c;
+}
+void QueryDirectory::prepareSortPrefixes(uint32_t length) {
+  auto* entries = reinterpret_cast<Entry*>(entries_.get());
+  const auto fold = [](unsigned char c) { return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c; };
+  // Timestamps share their leading year/month. Remove only a prefix proven
+  // identical across all present values, so the existing eight cached bytes
+  // distinguish dates instead of repeatedly rereading PSRAM during sorting.
+  const char* first = nullptr;
+  uint8_t common = 0;
+  for (uint32_t n = 0; n < length; ++n) {
+    const auto* value = sortText(row(entries[n].ordinal));
+    if (!*value) continue;
+    if (!first) {
+      first = value;
+      common = uint8_t(std::min<size_t>(255, std::strlen(value)));
+    } else {
+      uint8_t i = 0;
+      while (i < common && value[i] && fold(first[i]) == fold(value[i])) ++i;
+      common = i;
+    }
+    if (!common) break;
+  }
+  for (uint32_t n = 0; n < length; ++n) {
+    auto& entry = entries[n];
+    const auto* value = sortText(row(entry.ordinal));
+    entry.option = bool(*value);  // Presence is independent of the omitted prefix.
+    if (entry.option) value += common;
+    entry.label = entry.key = 0;
+    bool ended = false;
+    for (unsigned i = 0; i < 8; ++i) {
+      unsigned char c = ended ? 0 : static_cast<unsigned char>(value[i]);
+      ended = ended || !c;
+      c = fold(c);
+      auto& word = i < 4 ? entry.label : entry.key;
+      word = (word << 8) | c;
+    }
   }
 }
 struct QueryDirectory::Order {
@@ -596,7 +630,7 @@ bool QueryDirectory::before(const Entry& a, const Entry& b) const {
   }
   const bool optional = sortMode_ == QuerySort::Author || sortMode_ == QuerySort::Added || sortMode_ == QuerySort::Last;
   const auto prefixOrder = [&]() {
-    if (optional && bool(a.label) != bool(b.label)) return bool(a.label) ? -2 : 2;
+    if (optional && bool(a.option) != bool(b.option)) return a.option ? -2 : 2;
     if (a.label != b.label) return a.label < b.label ? -1 : 1;
     if (a.key != b.key) return a.key < b.key ? -1 : 1;
     return 0;
@@ -621,22 +655,8 @@ bool QueryDirectory::before(const Entry& a, const Entry& b) const {
     if (prefix == 2 || prefix == -2) return prefix < 0;
     if (prefix) return sortDescending_ ? prefix > 0 : prefix < 0;
   }
-  const auto order = [&](const Row& v) {
-    switch (sortMode_) {
-      case QuerySort::Title:
-        return text(v.title);
-      case QuerySort::Author:
-        return text(v.authorCount ? v.authors[0] : 0);
-      case QuerySort::Added:
-        return text(v.added);
-      case QuerySort::Last:
-        return text(v.last);
-      default:
-        return "";
-    }
-  };
-  const auto* x = order(av);
-  const auto* y = order(bv);
+  const auto* x = sortText(av);
+  const auto* y = sortText(bv);
   if (optional && bool(*x) != bool(*y)) return bool(*x);
   const int c = compareText(x, y);
   if (c) return sortDescending_ ? c > 0 : c < 0;
@@ -656,6 +676,7 @@ void QueryDirectory::sortSelection(const QueryRequest& request, uint32_t& length
                            : sortField_ == QueryFacet::Series ? request.filter.series
                                                               : request.filter.tags;
   sortPresence_ = false;
+  if (!groups && !facets) prepareSortPrefixes(length);
   if (facets && sortField_ > QueryFacet::Tags) {
     length = sortField_ == QueryFacet::Show ? 5 : sortField_ == QueryFacet::Where ? 3 : 4;
     for (unsigned i = 0; i < length; ++i) entries[i] = {0, 0, 0, out.entries[i].books, uint8_t(i)};

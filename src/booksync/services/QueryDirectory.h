@@ -42,7 +42,8 @@ class QueryDirectory {
   QuerySort sortMode_ = QuerySort::Order;
   QueryGroup sortGroup_ = QueryGroup::None;
   bool sortDescending_ = false, sortPresence_ = false;
-  void sortPrefix(Entry&, const Row&) const;
+  const char* sortText(const Row&) const;
+  void prepareSortPrefixes(uint32_t);
   struct Scratch;
   struct Order;
   storage::ProjectionStore& store_;

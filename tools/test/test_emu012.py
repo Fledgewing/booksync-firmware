@@ -27,6 +27,7 @@ class AdapterTests(unittest.TestCase):
                      '[BSQI] Progress done=32 total=10020 phase=3',
                      '[BSQI] Stats slices=350 maxSliceMs=80 restored=0',
                      '[BSQI] Input preparing=1 action=1',
+                     '[BSQI] Plan gatherMs=177 sortMs=364 pageMs=0',
                      '[BSLIST] Meta matched=10020 total=10020 known=1 more=1 entry=0 source=0 scoped=0 loading=0'):
             self.assertEqual(m.sanitize(body,parser),body)
             self.assertNotIn('PRIVATE',m.sanitize(body+' PRIVATE',parser))

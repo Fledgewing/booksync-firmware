@@ -14,8 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('route_clocks', ROOT/'tools/emu012_list_timing.py')
 t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
-m = t.adapter()
-t.m = m
+m = None  # Budget/navigation regressions also run on CI without the local emulator checkout.
 SCRIPT_SHA = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 META = re.compile(r'\[BSLIST\] Meta matched=(\d+) total=(\d+) known=([01]) more=([01]) entry=(\d+) source=(\d+) scoped=([01]) loading=([01])\s*$')
 META_FIELDS = ('matched','total','known','more','entry','source','scoped','loading')
@@ -266,7 +265,9 @@ def exercise(session, output, steps):
 
 
 def main():
-    global BASELINE,ACTIVE_ROUTES,COLD
+    global BASELINE,ACTIVE_ROUTES,COLD,m
+    m = t.adapter()
+    t.m = m
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary',type=Path)
     parser.add_argument('--device',choices=('x4pro','x3'),default='x4pro')

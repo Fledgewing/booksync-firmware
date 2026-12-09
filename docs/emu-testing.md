@@ -9,29 +9,33 @@ find the cause, add its regression, rebuild and repeat the gate. A diagnostic
 replay used to distinguish a transient failure also retains the earlier result.
 Never qualify a candidate by discarding a failed run.
 
-The required real-account gate is signed-in X4 Pro. X3's performance run uses
-an owned e2e baseline and a 10,020-book synthetic catalog. Pro's peer-cache blob is 740 bytes; the
-compiled X3 cache accepts 280 bytes and rejects that larger blob. BookOrbit
-credentials import, but real retained X3 WireGuard connectivity remains unproved.
-No user sign-in is awaited or required for the synthetic X3 gate.
+The real-account gate uses signed-in X4 Pro and the retained-identity X3 transfer.
+The transfer keeps C3's bootloader/table and copies portable SD/NVS state. Pro's
+740-byte public peer cache is compacted to C3's existing 280-byte capacity in
+place, preserving the saved server peer before filling remaining slots by LRU.
+It preserves identity records and the erased NVS page reserve; it never reads
+an authentication-key file. A copy is not connectivity proof: upgrade and refresh
+must still pass the retained-network, heap and terminal-settlement checks.
+The owned 10,020-book synthetic X3 baseline remains an explicitly labeled
+auxiliary test, not proof of real-account connectivity.
 
 Each monitored scenario starts a fresh guest; its timing gate counts guest boot
 through the first successful main-loop settlement, including pre-selection
 recovery. Selection-to-terminal timing is retained separately.
 
-Refresh timing targets are 900 guest seconds on real Pro and 1,800 on synthetic
+Refresh timing targets are 900 guest seconds on real Pro and 1,800 on
 X3; Pro also has an absolute 1,800-second ceiling. Both retain the same heap,
 progress, terminal-settlement and restart checks. Measurement definitions,
 per-phase ledgers and the native ProjectionStore port plan are in
-[emu-refresh-speed.md](emu-refresh-speed.md). The overnight fallback still applies when retained real X3 sign-in cannot
-transfer; synthetic X3 results are reported separately. A synthetic X3 pass does not
+[emu-refresh-speed.md](emu-refresh-speed.md). A failed real transfer blocks the
+real-account handoff; synthetic results are reported separately and do not
 claim that the user's real X3 account has been paired.
 
 ```sh
 pio run -e x4-pro -j 6
 tools/emu012 all .pio/build/x4-pro/firmware.bin
 pio run -e default -j 6
-tools/emu012 all .pio/build/default/firmware.bin --device x3 --x3-baseline e2e
+tools/emu012 all .pio/build/default/firmware.bin --device x3
 python3 tools/test/test_emu012.py
 python3 tools/test/test_emu012_host.py
 ```
@@ -171,10 +175,12 @@ proofs, while all six Tailnet key blobs stay in NVS. Reading history and other
 legacy queues are not imported. No partition migration is documented or needed
 for this supplied image pair.
 
-The X3 transfer diagnostic copies SD and compatible NVS bytes while retaining
-C3's own bootloader, table and application. Its copied BookOrbit credentials
-import, but the oversized Pro peer cache cannot load in the X3 profile. The
-required overnight gate therefore uses the supplied Pro signed-in snapshot.
+The X3 transfer copies SD and compatible NVS bytes while retaining C3's own
+bootloader, table and application. `routing-cache-conversion.json` records only
+numeric/boolean proof of the copied public cache adaptation. CRC, count, chunk,
+identity-byte and erased-page checks guard the conversion. Keeping only recent
+peers can drop the saved server route and force an unnecessary control session;
+appending a new NVS page can exhaust its garbage-collection reserve.
 `--device x3 --x3-baseline e2e` creates an independent 1025 synthetic baseline
 with 10,020 books and tests its app-only upgrade; this does not claim real X3
 pairing or user-server coverage. X4 Classic builds ESP32-S3 (image chip ID 9),
