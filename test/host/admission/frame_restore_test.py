@@ -48,6 +48,7 @@ struct ByteHeapSnapshot {size_t largest;};
 ByteHeapSnapshot byteHeapSnapshot(MemoryPool){return {memorySnapshot().internalLargest};}
 bool tailnet_enabled(){identityWarm=true;if(!frame)fragment=true;return false;}
 bool tailnet_joined(){identityWarm=true;if(!frame)fragment=true;return false;}
+void tailnet_permit_on_demand(){assert(!frame);}
 struct NetworkControl {bool begin(){if(failControl)return false;if(!permanent){permanent=true;fragment=!frame;}return true;}} Network;
 struct Wifi {int status(){return 0;}bool mode(int){++radioStarts;return true;}void begin(const char*,const char*){}} WiFi;
 constexpr int WL_CONNECTED=1,WIFI_STA=1;

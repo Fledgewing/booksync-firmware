@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <memory>
 namespace booksync {
+constexpr size_t syncMinimumFree = 32 * 1024;
+constexpr size_t syncMinimumLargest = 16 * 1024;
 struct MemorySnapshot {
   size_t internalFree;
   size_t internalLargest;
@@ -12,8 +14,8 @@ struct MemorySnapshot {
 MemorySnapshot memorySnapshot();
 // Before the first TLS connection. Other tasks retain their crypto allocator.
 bool installNetworkMemory();
-// Sole sync worker reserves once before connect; strict TLS arena on every
-// profile. Retire only after every HTTP/TLS client has closed. No reader loan.
+// Sole sync worker claims once before connect: PSRAM arena on S3, capped live
+// TLS allocations on C3. Retire after every HTTP/TLS client has closed.
 bool reserveSyncTls();
 bool reserveSyncTlsEarly();
 // Adapter-owned bounded boot owners; foreground policy stays backend independent.

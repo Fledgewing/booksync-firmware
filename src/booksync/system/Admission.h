@@ -21,8 +21,8 @@ enum class AdmissionResult : uint8_t { Admitted, Reading, Busy, Memory, Display,
 enum class Resource : uint8_t { Tls, Catalog, Cover, Worker };
 class Admission {
  public:
-  static constexpr size_t minimumFree = 32 * 1024;
-  static constexpr size_t minimumLargest = 16 * 1024;
+  static constexpr size_t minimumFree = syncMinimumFree;
+  static constexpr size_t minimumLargest = syncMinimumLargest;
   static constexpr size_t internalFloor = 12 * 1024;
   static constexpr size_t largestFloor = 8 * 1024;
   class Token {

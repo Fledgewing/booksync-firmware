@@ -13,7 +13,7 @@ extern "C" void* __wrap_esp_mbedtls_mem_calloc(size_t, size_t);
 extern "C" void tailnet_log_emit(const char*, ...) {}
 namespace {
 size_t freeInternal, largestInternal;
-bool psramOk, internalOk;
+bool psramOk, internalOk, accountAllocations;
 unsigned attempts[2], frees;
 std::unordered_map<void*, size_t> allocations;
 void* (*tlsAllocate)(size_t) = nullptr;
@@ -23,6 +23,7 @@ void reset() {
   freeInternal = 128 * 1024;
   largestInternal = 64 * 1024;
   psramOk = internalOk = true;
+  accountAllocations = false;
   attempts[0] = attempts[1] = frees = 0;
 }
 class Memory : public testing::Test {
@@ -38,12 +39,22 @@ extern "C" void* heap_caps_malloc(size_t bytes, unsigned caps) {
   ++attempts[external ? 1 : 0];
   if (!(external ? psramOk : internalOk)) return nullptr;
   void* result = std::malloc(bytes);
-  if (result) allocations[result] = bytes;
+  if (result) {
+    allocations[result] = bytes;
+    if (accountAllocations && !external) {
+      freeInternal -= bytes;
+      largestInternal = std::min(largestInternal, freeInternal);
+    }
+  }
   return result;
 }
 extern "C" void* heap_caps_calloc(size_t n, size_t bytes, unsigned caps) { return heap_caps_malloc(n * bytes, caps); }
 extern "C" void heap_caps_free(void* p) {
   if (p) ++frees;
+  if (accountAllocations && p) {
+    freeInternal += allocations.at(p);
+    largestInternal = freeInternal;
+  }
   allocations.erase(p);
   std::free(p);
 }
@@ -159,6 +170,7 @@ TEST_F(Memory, C3TlsOverflowAndReserve) {
 }
 #endif
 
+#if FREEINK_FB_PSRAM
 TEST_F(Memory, ReservedTlsSurvivesFragmentationWithoutHeapFallback) {
   ASSERT_TRUE(installNetworkMemory());
   fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
@@ -203,6 +215,8 @@ TEST_F(Memory, ReservedTlsIsTaskScopedAndReserveFailureIsFallible) {
   EXPECT_TRUE(allocations.empty());
 }
 
+#endif
+
 #if !FREEINK_FB_PSRAM
 TEST_F(Memory, C3UnreservedCryptoKeepsItsOriginalSmallAllocationBehavior) {
   ASSERT_TRUE(installNetworkMemory());
@@ -217,6 +231,7 @@ TEST_F(Memory, C3UnreservedCryptoKeepsItsOriginalSmallAllocationBehavior) {
 }
 #endif
 
+#if FREEINK_FB_PSRAM
 TEST_F(Memory, BootTlsReserveTransfersToWorkerWithoutASecondAllocation) {
   fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
   ASSERT_TRUE(reserveSyncTlsEarly());
@@ -240,3 +255,95 @@ TEST_F(Memory, BootTlsReserveTransfersToWorkerWithoutASecondAllocation) {
   EXPECT_TRUE(releaseSyncTls());
   EXPECT_TRUE(allocations.empty());
 }
+#endif
+
+#if !FREEINK_FB_PSRAM
+TEST_F(Memory, C3TlsLeaseIsFallibleWithoutHoldingAnUnusedArena) {
+  ASSERT_TRUE(installNetworkMemory());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  internalOk = false;
+  EXPECT_FALSE(reserveSyncTls());
+  EXPECT_TRUE(releaseSyncTls());
+  internalOk = true;
+  largestInternal = 4096;
+  EXPECT_FALSE(reserveSyncTls());
+  largestInternal = 64 * 1024;
+  ASSERT_TRUE(reserveSyncTls());
+  ASSERT_EQ(allocations.size(), 1u);
+  EXPECT_LT(allocations.begin()->second, 256u);
+  EXPECT_TRUE(releaseSyncTls());
+  EXPECT_TRUE(allocations.empty());
+}
+TEST_F(Memory, C3LiveBudgetDoesNotCaptureAnotherTasksCrypto) {
+  ASSERT_TRUE(installNetworkMemory());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  ASSERT_TRUE(reserveSyncTls());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(2);
+  freeInternal = 4044;
+  largestInternal = 2292;
+  auto* other = tlsAllocate(1024);
+  ASSERT_NE(other, nullptr);
+  EXPECT_TRUE(releaseSyncTls());  // Another task's allocation does not pin this lease.
+  tlsRelease(other);
+  EXPECT_TRUE(allocations.empty());
+}
+TEST_F(Memory, C3TlsKeepsLiveCapAndBothHeapFloorsAndDeferredCleanup) {
+  ASSERT_TRUE(installNetworkMemory());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  ASSERT_TRUE(reserveSyncTls());
+  auto* p = static_cast<unsigned char*>(tlsAllocate(2048));
+  ASSERT_NE(p, nullptr);
+  std::memset(p, 0x5a, 2048);
+  auto* grown = static_cast<unsigned char*>(tlsResize(p, 4096));
+  ASSERT_NE(grown, nullptr);
+  for (unsigned i = 0; i < 2048; ++i) EXPECT_EQ(grown[i], 0x5a);
+  auto before = attempts[0];
+  EXPECT_EQ(tlsAllocate(32 * 1024), nullptr);
+  auto* record = tlsAllocate(16 * 1024);
+  ASSERT_NE(record, nullptr);
+  before = attempts[0];
+  EXPECT_EQ(tlsAllocate(16 * 1024), nullptr);  // Aggregate live cap, not just one oversized request.
+  EXPECT_EQ(attempts[0], before);
+  EXPECT_EQ(tlsResize(grown, 32 * 1024), nullptr);
+  for (unsigned i = 0; i < 2048; ++i) EXPECT_EQ(grown[i], 0x5a);  // Failed growth preserves its owner.
+  tlsRelease(record);
+  freeInternal = syncMinimumFree + 64;
+  EXPECT_EQ(tlsAllocate(128), nullptr);
+  freeInternal = 128 * 1024;
+  largestInternal = syncMinimumLargest;
+  EXPECT_EQ(tlsAllocate(128), nullptr);
+  EXPECT_EQ(attempts[0], before);
+  EXPECT_FALSE(releaseSyncTls());
+  EXPECT_FALSE(reserveSyncTls());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(2);
+  tlsRelease(grown);
+  EXPECT_TRUE(releaseSyncTls());
+  EXPECT_TRUE(allocations.empty());
+}
+TEST_F(Memory, C3HandshakeScratchReturnsBeforeTheCatalogOwnerAndKeepsFullRecordSupport) {
+  ASSERT_TRUE(installNetworkMemory());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  accountAllocations = true;
+  freeInternal = 70724;  // Measured post-Wi-Fi budget before an unused 32 KiB arena.
+  largestInternal = 69620;
+  ASSERT_TRUE(reserveSyncTls());
+  auto* handshake = tlsAllocate(24 * 1024);
+  auto* session = tlsAllocate(4096);
+  ASSERT_NE(handshake, nullptr);
+  ASSERT_NE(session, nullptr);
+  EXPECT_GE(freeInternal, syncMinimumFree);
+  tlsRelease(handshake);
+  auto* fullRecord = tlsAllocate(16384);
+  ASSERT_NE(fullRecord, nullptr);  // No reduction of TLS record capacity.
+  tlsRelease(fullRecord);
+  auto* catalog = heap_caps_malloc(22136 + 296 + 1280, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  ASSERT_NE(catalog, nullptr);
+  EXPECT_GE(freeInternal, syncMinimumFree);
+  EXPECT_GE(largestInternal, syncMinimumLargest);
+  heap_caps_free(catalog);
+  tlsRelease(session);
+  EXPECT_TRUE(releaseSyncTls());
+  EXPECT_EQ(freeInternal, 70724u);
+  EXPECT_TRUE(allocations.empty());
+}
+#endif

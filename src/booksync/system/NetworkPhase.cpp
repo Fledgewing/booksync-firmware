@@ -48,7 +48,15 @@ bool park(void*) {
   (void)tailnet_enabled();
   (void)tailnet_joined();
   const bool released = display.releaseNetworkBuffers();
-  if (released) renderer.detachFrameBufferBinding();
+  if (released) {
+    renderer.detachFrameBufferBinding();
+#if !FREEINK_FB_PSRAM
+    // Lite transport may start only after the sole framebuffer is lent. The
+    // first actual tailnet lookup/connect starts it under the active lease;
+    // enabling Wi-Fi alone must not spend this storage on a tunnel.
+    tailnet_permit_on_demand();
+#endif
+  }
   if (!released) {
     restoreLocalLibrary();
     activityManager.restoreNetworkCaches();

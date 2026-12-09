@@ -5,6 +5,7 @@
 
 #include <Logging.h>
 
+#include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #if defined(ARDUINO_ARCH_ESP32) && defined(FREEINK_NET_WOLFSSL) && !defined(SIMULATOR)
@@ -71,7 +72,57 @@ DataBuffer allocateData(size_t bytes) {
 #if BOOKSYNC_TLS_ALLOCATOR
 namespace {
 std::mutex arenaMutex;
+#if FREEINK_FB_PSRAM
 memory::FixedArena tlsArena;
+#else
+// C3 cannot keep an unused 32 KiB backing allocation alongside its catalog
+// owner. Retain the same cap on live TLS storage, returning handshake scratch
+// immediately. Metadata is intrusive: no table, extra task or second buffer.
+struct alignas(std::max_align_t) TlsBlock {
+  TlsBlock* next;
+  size_t bytes;
+};
+TlsBlock* tlsBlocks = nullptr;
+size_t tlsBytes = 0;
+constexpr size_t TlsLimit = 32 * 1024;
+size_t tlsOwnedSize(void* pointer) {
+  for (auto* p = tlsBlocks; p; p = p->next)
+    if (p + 1 == pointer) return p->bytes - sizeof(TlsBlock);
+  return 0;
+}
+void* allocateOwnedTls(size_t bytes) {
+  constexpr size_t alignment = alignof(TlsBlock);
+  if (bytes > TlsLimit - sizeof(TlsBlock)) {
+    LOG_ERR("ADMISSION", "Sync TLS live budget unavailable: %u bytes", unsigned(bytes));
+    return nullptr;
+  }
+  const size_t charged = (bytes + sizeof(TlsBlock) + alignment - 1) & ~(alignment - 1);
+  const auto heap = memorySnapshot();
+  // Include allocator overhead, preserving the same raw heap floors as the
+  // worker admission gate. A failed allocation leaves every live block owned.
+  if (charged > TlsLimit - tlsBytes || heap.internalFree < charged + syncMinimumFree + 64 ||
+      heap.internalLargest < charged + syncMinimumLargest + 64) {
+    LOG_ERR("ADMISSION", "Sync TLS live budget unavailable: %u bytes", unsigned(bytes));
+    return nullptr;
+  }
+  auto* block = static_cast<TlsBlock*>(heap_caps_malloc(charged, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+  if (!block) {
+    LOG_ERR("ADMISSION", "Sync TLS allocation failed: %u bytes", unsigned(bytes));
+    return nullptr;
+  }
+  *block = {tlsBlocks, charged};
+  tlsBlocks = block;
+  tlsBytes += charged;
+  return block + 1;  // wolfSSL transfers ownership back through tlsFree.
+}
+#endif
+size_t syncTlsInUse() {
+#if FREEINK_FB_PSRAM
+  return tlsArena.inUse();
+#else
+  return tlsBytes;
+#endif
+}
 DataBuffer tlsBacking;
 TaskHandle_t tlsOwner = nullptr;
 bool earlyTls = false;
@@ -80,9 +131,13 @@ void* tlsAllocate(size_t bytes) {
   {
     std::lock_guard<std::mutex> lock(arenaMutex);
     if (tlsOwner && tlsOwner == xTaskGetCurrentTaskHandle()) {
+#if FREEINK_FB_PSRAM
       void* result = tlsArena.allocate(bytes);
       if (!result) LOG_ERR("ADMISSION", "Reserved sync TLS arena exhausted");
       return result;  // Strict: never fall back to the fragmented live heap.
+#else
+      return allocateOwnedTls(bytes);
+#endif
     }
   }
   // wolfSSL owns these runtime-sized allocations, including protected-book
@@ -111,10 +166,21 @@ void* tlsAllocate(size_t bytes) {
 void tlsFree(void* pointer) {
   {
     std::lock_guard<std::mutex> lock(arenaMutex);
+#if FREEINK_FB_PSRAM
     if (tlsArena.owns(pointer)) {
       tlsArena.release(pointer);
       return;  // Pointer ownership permits deferred cleanup from another task.
     }
+#else
+    for (auto** p = &tlsBlocks; *p; p = &(*p)->next) {
+      auto* block = *p;
+      if (block + 1 != pointer) continue;
+      *p = block->next;
+      tlsBytes -= block->bytes;
+      heap_caps_free(block);
+      return;  // Search ownership before reading any allocation prefix.
+    }
+#endif
   }
   DataDeleter{}(static_cast<uint8_t*>(pointer));
 }
@@ -129,7 +195,12 @@ void* tlsReallocate(void* pointer, size_t bytes) {
     size_t oldSize;
     {
       std::lock_guard<std::mutex> lock(arenaMutex);
+#if FREEINK_FB_PSRAM
       oldSize = tlsArena.owns(pointer) ? tlsArena.size(pointer) : heap_caps_get_allocated_size(pointer);
+#else
+      oldSize = tlsOwnedSize(pointer);
+      if (!oldSize) oldSize = heap_caps_get_allocated_size(pointer);
+#endif
     }
     std::memcpy(replacement.get(), pointer, bytes < oldSize ? bytes : oldSize);
     tlsFree(pointer);
@@ -155,29 +226,43 @@ bool reserveSyncTls() {
 #if BOOKSYNC_TLS_ALLOCATOR
   if (!installNetworkMemory()) return false;
   std::lock_guard<std::mutex> lock(arenaMutex);
-  if (tlsBacking && earlyTls && !tlsArena.inUse()) {
+  if (tlsBacking && earlyTls && !syncTlsInUse()) {
     earlyTls = false;
     tlsOwner = xTaskGetCurrentTaskHandle();
     return true;
   }
-  if (tlsBacking && !tlsOwner && !tlsArena.inUse()) {
+  if (tlsBacking && !tlsOwner && !syncTlsInUse()) {
+#if FREEINK_FB_PSRAM
     tlsArena.reset(nullptr, 0);
+#endif
     tlsBacking.reset();  // Deferred cleanup finished since the last release.
   }
   if (tlsBacking) {
     LOG_ERR("ADMISSION", "Sync TLS reserve still owned");
     return false;
   }
-  // One run-scoped arena, too large for the worker stack. C3 can use the
-  // framebuffer RAM already parked by F11; S3 never consumes internal RAM.
-  constexpr size_t bytes = FREEINK_FB_PSRAM ? 64 * 1024 : 32 * 1024;
+  // S3 owns one PSRAM arena. C3 owns a small fallible lease and caps live
+  // allocations instead: unused/returned handshake bytes remain available to
+  // catalog decoding. No TLS record-size or cipher limit is reduced.
+#if FREEINK_FB_PSRAM
+  constexpr size_t bytes = 64 * 1024;
+#else
+  constexpr size_t bytes = sizeof(TlsBlock);
+  const auto heap = memorySnapshot();
+  if (heap.internalFree < bytes + syncMinimumFree + 64 || heap.internalLargest < bytes + syncMinimumLargest + 64) {
+    LOG_ERR("ADMISSION", "Sync TLS ownership budget unavailable");
+    return false;
+  }
+#endif
   constexpr unsigned caps = (FREEINK_FB_PSRAM ? MALLOC_CAP_SPIRAM : MALLOC_CAP_INTERNAL) | MALLOC_CAP_8BIT;
   tlsBacking.reset(static_cast<uint8_t*>(heap_caps_malloc(bytes, caps)));
   if (!tlsBacking) {
     LOG_ERR("ADMISSION", "Cannot reserve sync TLS arena before networking");
     return false;
   }
+#if FREEINK_FB_PSRAM
   tlsArena.reset(tlsBacking.get(), bytes);
+#endif
   tlsOwner = xTaskGetCurrentTaskHandle();
 #endif
   return true;
@@ -204,11 +289,13 @@ bool releaseSyncTls() {
   std::lock_guard<std::mutex> lock(arenaMutex);
   tlsOwner = nullptr;
   earlyTls = false;
-  if (tlsArena.inUse()) {
+  if (syncTlsInUse()) {
     LOG_ERR("ADMISSION", "Sync TLS cleanup pending; reserve retained");
     return false;
   }
+#if FREEINK_FB_PSRAM
   tlsArena.reset(nullptr, 0);
+#endif
   tlsBacking.reset();
 #endif
   return true;

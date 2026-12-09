@@ -60,3 +60,4 @@ add_test(NAME HomeWorkspacePools COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_S
 
 add_test(NAME NetworkFramebufferBinding COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/framebuffer_binding_test.py)
 add_test(NAME NetworkPersistentWarmup COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/network_warmup_test.py)
+add_test(NAME NetworkOnDemandHandoff COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/network_on_demand_test.py)
