@@ -664,9 +664,11 @@ void QueryDirectory::sortSelection(const QueryRequest& request, uint32_t& length
       for (unsigned i = 0; i < selections.count; ++i) entries[length++] = {UINT32_MAX, i, 0, 0};
     // The comparator is one pointer, not a chain of captured sort closures.
     // std::sort may copy it onto recursive frames on constrained workers.
+    // Catalog timestamps often tie or already follow the requested order.
+    // Keep their stable ordinal ties without repeating an O(N log N) sort.
     if (!groups && !facets && sortMode_ == QuerySort::Order && sortGroup_ == QueryGroup::None) {
       if (sortDescending_) std::reverse(entries, entries + length);
-    } else
+    } else if (!std::is_sorted(entries, entries + length, Order{*this}))
       std::sort(entries, entries + length, Order{*this});
     if (groups || facets) {
       uint32_t unique = 0;

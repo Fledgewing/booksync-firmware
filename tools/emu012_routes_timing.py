@@ -223,7 +223,10 @@ def exercise(session, output, steps):
                                   paging='not available: no production member provider'))
                 (output/'route-progress.json').write_text(json.dumps(dict(cases=cases),indent=2)+'\n')
                 return
-            if snap['guest_ms']-began['guest_ms']>6000:raise ValueError('series-route-draw-deadline')
+            if snap['guest_ms']-began['guest_ms']>6000:
+                (output/'series-failure.json').write_text(json.dumps(dict(before=before,began=began,last=snap,
+                    newDraws=[list(map(int,match.groups())) for match in found[cutoff:]]),indent=2)+'\n')
+                raise ValueError('series-route-draw-deadline')
             time.sleep(.01)
         raise ValueError('series-route-observation-exhausted')
 

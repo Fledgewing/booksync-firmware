@@ -1428,22 +1428,26 @@ class SeriesActivity final : public Activity {
                           renderer.displayDirectGrayscaleBase(HalDisplay::HALF_REFRESH);
       if (!direct) renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
       for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
-        renderer.setRenderMode(GfxRenderer::BW);
-        paintFrame();
         const bool modal = series_.scene() != SeriesScene::Page;
-        const int top = chrome().header().y + chrome().header().height;
-        const auto panel = modal ? seriesPanel() : Rect{};
-        const int radius = modal && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? seriesScale(13) : 0;
-        const Rect shadow = modal ? Rect{panel.x, panel.y + seriesScale(3), panel.width, panel.height} : Rect{};
-        BookSyncPresentation::encodePlane(renderer,
-                                          modal ? Rect{0, top, renderer.getScreenWidth(), bottom() - top} : Rect{},
-                                          panel, mode == GfxRenderer::GRAYSCALE_MSB, shadow, radius, radius);
+        if (!direct) {
+          renderer.setRenderMode(GfxRenderer::BW);
+          paintFrame();
+          const int top = chrome().header().y + chrome().header().height;
+          const auto panel = modal ? seriesPanel() : Rect{};
+          const int radius = modal && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS ? seriesScale(13) : 0;
+          const Rect shadow = modal ? Rect{panel.x, panel.y + seriesScale(3), panel.width, panel.height} : Rect{};
+          BookSyncPresentation::encodePlane(renderer,
+                                            modal ? Rect{0, top, renderer.getScreenWidth(), bottom() - top} : Rect{},
+                                            panel, mode == GfxRenderer::GRAYSCALE_MSB, shadow, radius, radius);
+        }
+        // Direct already supplied the complete BW base. Switching back to BW
+        // here would cancel that transaction; replace only the cover regions.
+        renderer.setRenderMode(mode);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
         if (!modal)
           for (unsigned i = 0; i < std::min<unsigned>(3, series_.members().count); ++i)
             if (references_[i].id) paintMemberCover(coverRects_[i], i, mode);
 #endif
-        renderer.setRenderMode(mode);
         if (mode == GfxRenderer::GRAYSCALE_LSB)
           renderer.copyGrayscaleLsbBuffers();
         else
