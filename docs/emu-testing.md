@@ -390,3 +390,30 @@ accept only bounded numeric source-record/merge-pass progress while this work
 runs. A progress stall still fails after 60 guest seconds; the existing overall
 boot/refresh deadlines and memory floors remain enforced. Cached recovery checks
 headers rather than rebuilding. Gates still require their original six scenarios.
+
+
+### Other list-route timing (0.12)
+
+`tools/emu012_routes_timing.py` complements the required `tools/emu012 all` gate.
+Use matching firmware/ELF/map/partitions from CI. Pro qualification uses
+`--signed-state` pointing to a completed, unvisited copied `full-refresh` result;
+it waits for the shared signed identity and records numeric evidence only.
+X3 uses `--device x3 --synthetic-state <owned-copy> --fixture-state <fixture>`.
+All state origins and outputs must remain under the review emulator-runs folder.
+`--baseline` records old behavior without qualifying it. Synthetic Pro fixture
+navigation may use OCR; signed-account timing never captures account/book screens.
+`--cold-preparation` is synthetic Pro only and checks visible progress plus a
+Settings input accepted while preparation is active, with CLI input pacing disabled.
+
+The production route inventory is narrower than the generic interfaces. Pro has
+All, Authors, primary Series groups, author books, Reading, Recently added and
+On card. Dashboard Recently added uses the same recent-book query. Next/Previous
+are exercised only when checked membership exposes another page. X3 exposes its
+native On-card list; excluded remote widgets are not enabled by the test.
+Libraries, Collections and Lists currently have no bound production providers and
+show unavailable/saved-view states. `showCatalogFilter` has no production implementation. Series navigation exists,
+but `requestSeries` has no production provider; saved-list membership providers
+and Home collection/book-list sources have no production binding. Consequently search,
+SmartScope, collection members, series members and paged Finished/Continue views
+cannot be qualified as working list routes. Empty or unavailable screens must be
+reported explicitly, never counted as a successful data-page timing.

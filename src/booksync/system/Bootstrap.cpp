@@ -1,4 +1,3 @@
-#include "booksync/system/ClockLabel.h"
 #include "Bootstrap.h"
 
 #include <BitmapHelpers.h>
@@ -24,6 +23,7 @@
 #include "RecoveryScreen.h"
 #include "booksync/import/Activation.h"
 #include "booksync/services/ServerAdapter.h"
+#include "booksync/system/ClockLabel.h"
 #include "booksync/system/WidgetCopy.h"
 #include "booksync/system/WidgetFocus.h"
 #include "booksync/system/WidgetText.h"
@@ -143,20 +143,28 @@ class HomeSettingsActivity;
 #ifdef SIMULATOR
 HomeSettingsActivity* homeSettingsScene = nullptr;
 #endif
-constexpr StrId settingsMenuLabel(SettingsMenuLabel value){
- switch(value){
- case SettingsMenuLabel::WidgetsMenu:return StrId::STR_HOME_WIDGETS;
- case SettingsMenuLabel::RemindersMenu:return StrId::STR_REMINDERS;
- case SettingsMenuLabel::DeviceMenu:return StrId::STR_C4_HUB_TITLE;
- case SettingsMenuLabel::SyncMenu:
-   return StrId::STR_REFRESH_FULL;
- case SettingsMenuLabel::ChangesMenu:return StrId::STR_SAVED_CHANGES;
- case SettingsMenuLabel::StorageMenu:return StrId::STR_C4_STORAGE;
- case SettingsMenuLabel::ResetMenu:return StrId::STR_SAVED_RESET;
- case SettingsMenuLabel::RestartMenu:return StrId::STR_RECOVERY_CRASH_SUMMARY_TITLE;
- case SettingsMenuLabel::BackMenu:return StrId::STR_BACK;
- }
- return StrId::STR_BACK;
+constexpr StrId settingsMenuLabel(SettingsMenuLabel value) {
+  switch (value) {
+    case SettingsMenuLabel::WidgetsMenu:
+      return StrId::STR_HOME_WIDGETS;
+    case SettingsMenuLabel::RemindersMenu:
+      return StrId::STR_REMINDERS;
+    case SettingsMenuLabel::DeviceMenu:
+      return StrId::STR_C4_HUB_TITLE;
+    case SettingsMenuLabel::SyncMenu:
+      return StrId::STR_REFRESH_FULL;
+    case SettingsMenuLabel::ChangesMenu:
+      return StrId::STR_SAVED_CHANGES;
+    case SettingsMenuLabel::StorageMenu:
+      return StrId::STR_C4_STORAGE;
+    case SettingsMenuLabel::ResetMenu:
+      return StrId::STR_SAVED_RESET;
+    case SettingsMenuLabel::RestartMenu:
+      return StrId::STR_RECOVERY_CRASH_SUMMARY_TITLE;
+    case SettingsMenuLabel::BackMenu:
+      return StrId::STR_BACK;
+  }
+  return StrId::STR_BACK;
 }
 class HomeSettingsActivity final : public Activity {
   uint8_t focus = 0;
@@ -586,6 +594,7 @@ class ShellActivity final : public Activity {
     if (mappedInput.wasScreenTapped(x, y)) {
       const auto h = deviceHeader();
       if (y >= h.y && y < h.y + h.height && x >= h.x + h.width - 160) {
+        LOG_INF("BSQI", "Input preparing=%u action=1", unsigned(library.catalogPreparation().preparingCatalog));
         showHomeSettings(renderer, mappedInput);
         return true;
       }
@@ -657,6 +666,15 @@ class ShellActivity final : public Activity {
     const int target = physicalTarget();
     kit::text(renderer, f, Rect{h.x + 12, h.y, h.width - 24, 36},
               nativeClock[0] ? nativeClock : tr(STR_HOME_CLOCK_EMPTY), kit::Type::Body);
+    {
+      const auto preparation = library.catalogPreparation();
+      if (preparation.preparingCatalog) {
+        char progress[48];
+        std::snprintf(progress, sizeof(progress), "%s %u/%u", tr(STR_INDEXING), unsigned(preparation.preparedBooks),
+                      unsigned(preparation.preparationBooks));
+        kit::text(renderer, f, Rect{h.x + 120, h.y, h.width - 132, 36}, progress, kit::Type::Caption, true);
+      }
+    }
     kit::text(renderer, f, Rect{h.x + 12, h.y + 40, h.width - 184, target},
               widgets ? pageLabel(widgets->page()) : tr(STR_HOME), kit::Type::Title);
     const Rect settings{h.x + h.width - 160, h.y + 40, 148, target};
@@ -1504,9 +1522,7 @@ class ShellActivity final : public Activity {
               value->issue == SyncIssue::ClockUnknown ? tr(STR_HOME_SYNC_TIME_UNKNOWN) : tr(STR_HOME_SYNC_LAST_CHECK);
           break;
         case widgets::SyncLine::Action:
-          text = syncRetryAvailable(value->issue)
-                     ? tr(STR_RETRY)
-                     : tr(STR_HOME_SYNC_NOW);
+          text = syncRetryAvailable(value->issue) ? tr(STR_RETRY) : tr(STR_HOME_SYNC_NOW);
           font = UI_10_FONT_ID;
           break;
         case widgets::SyncLine::Stale:
@@ -1538,8 +1554,7 @@ class ShellActivity final : public Activity {
         deviceMessage(rect, c, text);
         continue;
       }
-      if (mark.line == widgets::SyncLine::Action &&
-          (syncRetryAvailable(value->issue))) {
+      if (mark.line == widgets::SyncLine::Action && (syncRetryAvailable(value->issue))) {
         const auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), false);
         BookSyncPresentation::text(renderer, f, Rect{rect.x + c.x, rect.y + c.y, c.width, c.height}, text,
                                    BookSyncPresentation::Type::WidgetAction);
@@ -5175,6 +5190,12 @@ class ShellActivity final : public Activity {
       return;
     }
 
+    const auto preparation = library.catalogPreparation();
+    const auto bucket = preparation.preparingCatalog ? preparation.preparedBooks / 2048 : UINT32_MAX;
+    if (bucket != preparedBucket) {
+      preparedBucket = bucket;
+      requestUpdate();
+    }
     bool localWorked = false;
     // Keep the local index's SD work outside the admitted network worker phase.
     if (!networkAdmission().busy()) {
@@ -5440,6 +5461,8 @@ class ShellActivity final : public Activity {
     }
     if (takeIndexedOpenRequest(indexedPath)) activityManager.goToReader(indexedPath);
   }
+  bool skipLoopDelay() override { return library.catalogPreparation().preparingCatalog; }
+  uint32_t preparedBucket = UINT32_MAX;
   void paintHomeFrame() {
 #ifdef SIMULATOR
     struct AuditScope {
@@ -5566,8 +5589,14 @@ class ShellActivity final : public Activity {
       const int offlineY =
           compactHome() ? headerGridLayout.statusTextTop(header.y + 42, renderer.getLineHeight(SMALL_FONT_ID), safe.y)
                         : header.y + renderer.getLineHeight(BITTER_14_FONT_ID) + 6;
+      const auto preparation = library.catalogPreparation();
+      if (preparation.preparingCatalog)
+        std::snprintf(pageIndicator, sizeof(pageIndicator), "%s %u/%u", tr(STR_INDEXING),
+                      unsigned(preparation.preparedBooks), unsigned(preparation.preparationBooks));
       renderer.drawText(compactHome() ? SMALL_FONT_ID : UI_10_FONT_ID, header.x + 12, offlineY,
-                        editing ? "" : tr(STR_HOME_OFFLINE));
+                        editing                        ? ""
+                        : preparation.preparingCatalog ? pageIndicator
+                                                       : tr(STR_HOME_OFFLINE));
       renderer.endTextClip();
     }
 #if CROSSINK_APP_CAP_HOME_EDITOR
@@ -5602,9 +5631,7 @@ class ShellActivity final : public Activity {
         action = controlLabel(focusRow);
       else if (kind == WidgetKind::Sync && focusedAction) {
         const auto* sync = widgets->syncCard(focus);
-        action = sync && (syncRetryAvailable(sync->issue))
-                     ? tr(STR_RETRY)
-                     : tr(STR_HOME_SYNC_NOW);
+        action = sync && (syncRetryAvailable(sync->issue)) ? tr(STR_RETRY) : tr(STR_HOME_SYNC_NOW);
       } else if (!isStatsWidget(kind) && state == WidgetState::Known && !light && !controls && focusedAction)
         action = kind == WidgetKind::Highlight ? tr(STR_HOME_OPEN_BOOK)
                  : kind == WidgetKind::Word    ? tr(STR_HOME_WORD_LOOKUP)

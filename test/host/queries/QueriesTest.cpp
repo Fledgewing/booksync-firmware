@@ -6,6 +6,7 @@
 #include <new>
 
 #include "booksync/services/Queries.h"
+#include "booksync/services/QueryDirectory.h"
 #include "booksync/storage/BrowseIndex.h"
 #include "booksync/storage/ProjectionStore.h"
 namespace {
@@ -1152,4 +1153,247 @@ TEST(QueryCancellation, NavigationRetiresPublicationQuietlyButSourceFailureRemai
   EXPECT_EQ(result.availability, Availability::Unavailable);
   EXPECT_EQ(result.count, 0u);
   EXPECT_GT(queryErrorLogs, errors);
+}
+
+TEST(QueryDirectory, SlicedPreparationAndEverySupportedPredicatePreserveScannerResults) {
+  card = {};
+  card.recordEvents = false;
+  storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
+  CatalogRow metadata{};
+  storage::IndexRecord record{};
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 0; n < 93; ++n) {
+    std::snprintf(metadata.alias.data(), metadata.alias.size(), "%u", n + 1);
+    std::snprintf(record.title.data(), record.title.size(), "Book %03u", 92 - n);
+    metadata.title = record.title;
+    metadata.authorCount = n % 11 ? 2 : 0;
+    std::snprintf(metadata.authors[0].data(), 96, "Writer %02u", n % 7);
+    std::snprintf(metadata.authors[1].data(), 96, "Second %02u", n % 3);
+    std::strcpy(metadata.series.data(), n % 3 ? "Series" : "");
+    std::strcpy(metadata.seriesAlias.data(), n % 5 ? "series-a" : "series-b");
+    std::snprintf(metadata.added.data(), 40, "2026-11-%02u", n % 28 + 1);
+    std::snprintf(metadata.lastOpened.data(), 40, "2026-12-%02u", n % 8 + 1);
+    if (n == 7) {
+      metadata.added.fill(0);
+      metadata.lastOpened.fill(0);
+    }
+    metadata.reading = static_cast<CatalogReading>(n % 8);
+    ASSERT_TRUE(store.append(metadata, record));
+  }
+  ASSERT_TRUE(store.commit());
+  QueryDirectory directory(store);
+  unsigned slices = 0;
+  while (!directory.ready() && !directory.failed()) {
+    const auto before = directory.done();
+    ASSERT_TRUE(directory.tick());
+    EXPECT_LE(directory.done() - before, 32u);
+    EXPECT_EQ(card.handles, 0);
+    ++slices;
+  }
+  ASSERT_TRUE(directory.ready());
+  EXPECT_GE(slices, 3);
+  EXPECT_LE(slices, 6);
+  while (directory.busy()) {
+    directory.tick();
+    EXPECT_EQ(card.handles, 0);
+  }
+  const auto beforeRestore = card.bytesRead;
+  QueryDirectory restored(store);
+  unsigned restoreSlices = 0;
+  while (restored.busy()) {
+    ASSERT_TRUE(restored.tick());
+    EXPECT_EQ(card.handles, 0);
+    ASSERT_LT(++restoreSlices, 100u);
+  }
+  ASSERT_TRUE(restored.ready());
+  EXPECT_LT(card.bytesRead - beforeRestore, 64 * 1024u);
+  StoredQuerySource slow(store), fast(store);
+  fast.directory(&directory);
+  Queries baseline(slow.source()), indexed(fast.source());
+  QueryRequest request{};
+  QueryResult a{}, b{};
+  request.limit = 5;
+  request.includeCounts = false;
+  const auto compare = [&]() {
+    ASSERT_TRUE(baseline.start(request));
+    while (baseline.busy()) baseline.tick();
+    baseline.copyResult(a);
+    const auto before = card.bytesRead;
+    ASSERT_TRUE(indexed.start(request));
+    while (indexed.busy()) indexed.tick();
+    indexed.copyResult(b);
+    EXPECT_EQ(b.availability, a.availability);
+    ASSERT_EQ(b.count, a.count);
+    EXPECT_EQ(b.matchedBooks, a.matchedBooks);
+    EXPECT_EQ(b.hasMore, a.hasMore);
+    EXPECT_EQ(b.statuses, a.statuses);
+    EXPECT_EQ(b.deviceCounts, a.deviceCounts);
+    for (unsigned i = 0; i < a.count; ++i) {
+      EXPECT_EQ(b.entries[i].book.key, a.entries[i].book.key);
+      EXPECT_EQ(b.entries[i].book.title, a.entries[i].book.title);
+      EXPECT_EQ(b.entries[i].label, a.entries[i].label);
+      EXPECT_EQ(b.entries[i].groupKey, a.entries[i].groupKey);
+      EXPECT_EQ(b.entries[i].books, a.entries[i].books);
+      EXPECT_EQ(b.entries[i].option, a.entries[i].option);
+      EXPECT_EQ(b.entries[i].selected, a.entries[i].selected);
+      EXPECT_EQ(b.entries[i].status, a.entries[i].status);
+      EXPECT_EQ(b.entries[i].onDevice, a.entries[i].onDevice);
+    }
+    EXPECT_LT(card.bytesRead - before, 64 * 1024u);
+    EXPECT_EQ(card.handles, 0);
+  };
+  for (auto sort : {QuerySort::Order, QuerySort::Title, QuerySort::Author, QuerySort::Added, QuerySort::Last})
+    for (bool descending : {false, true})
+      for (auto offset : {0u, 5u, 10u, 85u, 93u}) {
+        request.filter.sort = sort;
+        request.filter.descending = descending;
+        request.offset = offset;
+        compare();
+      }
+  for (auto group : {QueryGroup::Author, QueryGroup::Series}) {
+    request.filter.group = group;
+    request.filter.sort = QuerySort::Order;
+    request.offset = 5;
+    compare();
+  }
+  request = {};
+  request.limit = 5;
+  request.filter.authors.count = 1;
+  std::strcpy(request.filter.authors.values[0].data(), "Writer 03");
+  compare();
+  request.filter.authors.count = 0;
+  std::strcpy(request.seriesKey.data(), "series-a");
+  request.filter.sort = QuerySort::Series;
+  compare();
+  request.seriesKey.fill(0);
+  for (unsigned state = 0; state < 9; ++state) {
+    request.filter.show = static_cast<QueryShow>(state);
+    compare();
+  }
+  request = {};
+  request.limit = 3;
+  request.kind = QueryKind::Groups;
+  for (auto group : {QueryGroup::Author, QueryGroup::Series})
+    for (auto offset : {0u, 3u, 6u}) {
+      request.filter.group = group;
+      request.offset = offset;
+      compare();
+    }
+  request = {};
+  request.limit = 12;
+  request.kind = QueryKind::Facets;
+  for (auto facet : {QueryFacet::Author, QueryFacet::Show, QueryFacet::Where, QueryFacet::Added}) {
+    request.field = facet;
+    request.utcDay = 20796;
+    compare();
+  }
+  request.filter.authors.count = 2;
+  std::strcpy(request.filter.authors.values[0].data(), "Writer 03");
+  std::strcpy(request.filter.authors.values[1].data(), "Missing");
+  request.field = QueryFacet::Author;
+  compare();
+}
+
+TEST(QueryDirectory, LargeFilteredPagesUseBoundedReadsAndRetireWithTheirGeneration) {
+  card = {};
+  card.recordEvents = false;
+  storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
+  CatalogRow metadata{};
+  storage::IndexRecord record{};
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 0; n < 10020; ++n) {
+    std::snprintf(metadata.alias.data(), metadata.alias.size(), "%u", n + 1);
+    std::snprintf(record.title.data(), record.title.size(), "Book %05u", 10019 - n);
+    metadata.title = record.title;
+    metadata.authorCount = 1;
+    std::strcpy(metadata.authors[0].data(), "Writer");
+    std::strcpy(metadata.added.data(), "2026-12-01");
+    metadata.reading = CatalogReading::InProgress;
+    ASSERT_TRUE(store.append(metadata, record));
+  }
+  ASSERT_TRUE(store.commit());
+  QueryDirectory directory(store);
+  unsigned slices = 0;
+  while (directory.busy()) {
+    const auto before = directory.done();
+    ASSERT_TRUE(directory.tick());
+    EXPECT_LE(directory.done() - before, 32u);
+    EXPECT_EQ(card.handles, 0);
+    ASSERT_LT(++slices, 1000u);
+  }
+  ASSERT_TRUE(directory.ready());
+  StoredQuerySource source(store);
+  source.directory(&directory);
+  Queries query(source.source());
+  QueryRequest request{};
+  request.limit = 5;
+  request.filter.show = QueryShow::Reading;
+  request.filter.sort = QuerySort::Added;
+  QueryResult result{};
+  for (auto offset : {0u, 5u, 0u, 10015u, 10010u}) {
+    request.offset = offset;
+    ++request.requestId;
+    const auto before = card.bytesRead;
+    ASSERT_TRUE(query.start(request));
+    unsigned ticks = 0;
+    while (query.busy()) {
+      query.tick();
+      ASSERT_LT(++ticks, 4u);
+    }
+    query.copyResult(result);
+    ASSERT_EQ(result.availability, Availability::Ready);
+    EXPECT_EQ(result.count, 5u);
+    EXPECT_EQ(result.matchedBooks, 10020u);
+    EXPECT_EQ(result.entries[0].book.key.ordinal, offset);
+    EXPECT_LT(card.bytesRead - before, 64 * 1024u);
+    EXPECT_EQ(card.handles, 0);
+  }
+  store.index().retire();
+  EXPECT_FALSE(directory.ready());
+  directory.tick();
+  EXPECT_TRUE(directory.failed());
+}
+
+TEST(QueryDirectory, CorruptedDisposableCacheRebuildsWithoutChangingCatalog) {
+  card = {};
+  card.recordEvents = false;
+  storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
+  CatalogRow metadata{};
+  storage::IndexRecord record{};
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 0; n < 70; ++n) {
+    std::snprintf(metadata.alias.data(), metadata.alias.size(), "%u", n + 1);
+    std::strcpy(record.title.data(), "Title");
+    metadata.title = record.title;
+    ASSERT_TRUE(store.append(metadata, record));
+  }
+  ASSERT_TRUE(store.commit());
+  {
+    QueryDirectory directory(store);
+    while (directory.busy()) ASSERT_TRUE(directory.tick());
+    ASSERT_TRUE(directory.ready());
+  }
+  std::string cache;
+  for (const auto& [path, bytes] : card.files)
+    if (path.ends_with(".dir")) cache = path;
+  ASSERT_FALSE(cache.empty());
+  const auto good = card.files[cache];
+  for (unsigned kind = 0; kind < 4; ++kind) {
+    card.files[cache] = good;
+    if (kind == 0) card.files[cache][0] ^= 1;
+    if (kind == 1) card.files[cache].resize(100);
+    if (kind == 2) card.files[cache][80] ^= 1;
+    if (kind == 3) card.files[cache].back() ^= 1;
+    const auto catalog = card.files;
+    QueryDirectory directory(store);
+    unsigned slices = 0;
+    while (directory.busy()) {
+      ASSERT_TRUE(directory.tick());
+      EXPECT_EQ(card.handles, 0);
+      ASSERT_LT(++slices, 100u);
+    }
+    ASSERT_TRUE(directory.ready());
+    for (const auto& [path, bytes] : catalog)
+      if (!path.ends_with(".dir") && !path.ends_with(".tmp")) EXPECT_EQ(card.files[path], bytes);
+  }
 }

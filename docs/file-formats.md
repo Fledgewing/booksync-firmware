@@ -3627,3 +3627,32 @@ Scratch files are cleaned after preparation. Matching headers/signatures allow
 constant-size recovery checks and page reads proportional to visible records.
 Constrained X3 native On-card browsing uses its existing device index and does
 not prepare the remote author/series directories.
+
+
+### Disposable saved-query directory (BQD1)
+
+PSRAM readers may store `/.booksync/query-<namespace>.dir` to avoid decoding every
+saved metadata record after each Home entry. This is a disposable query accelerator,
+not catalog authority. A missing, stale, malformed or truncated directory rebuilds
+from the checked projection. No transfer inventory or account credentials appear
+in it. A `.tmp` sibling is replaced only after the completed cache is synced.
+
+The little-endian 80-byte header contains magic `BQD1`, version 1 (u32 at 4),
+book count (u32 at 8), row width 56 (u32 at 12), used string bytes (u32 at 16),
+namespace (u64 at 20), checked source-reference fingerprint (u64 at 28),
+body fingerprint (u64 at 36), reserved zeros, and header fingerprint (u64 at 72).
+Fingerprints use FNV-1a 64 for accidental corruption and cache identity, not
+security. Source proof covers the complete ordered checked 96-byte references,
+including their catalog/index checksums and pack offsets.
+
+The body holds count 56-byte rows followed by a NUL-terminated string pool.
+Each row contains five u32 offsets (title, primary series, primary series key,
+added, last opened), eight u32 author offsets, then four bytes: author count,
+reading-state enum, title-truncated boolean and local-path candidate boolean.
+Offsets, string bounds, enums and boolean encodings are validated in bounded
+slices before publication. Native status/file existence is still checked live.
+The directory never grants unsupported scope, search or series capabilities.
+
+Preparation closes every file handle between UI turns. Reference proof, metadata
+construction, restore, validation and optional persistence all run in bounded
+slices. Failed allocation retains the existing checked query implementation.

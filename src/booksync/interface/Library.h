@@ -84,6 +84,7 @@ class Library {
   virtual void connectionsPainted(uint64_t, uint64_t) {}
   virtual SavedChangesView savedChanges() const { return {}; }
   virtual CommandStatus savedChangesAction(SavedChangesRequest) { return CommandStatus::Unavailable; }
+  virtual CatalogPreparation catalogPreparation() const { return {}; }
   virtual Snapshot snapshot() const = 0;
   virtual UpdateView updateView() const { return {}; }
   virtual bool updateCommand(UpdateRequest) { return false; }

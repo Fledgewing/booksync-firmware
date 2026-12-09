@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "ProgressView.h"
+#include "QueryDirectory.h"
 #include "booksync/storage/BrowseIndex.h"
 namespace booksync {
 namespace {
@@ -490,6 +491,46 @@ bool Queries::tick(uint16_t allowance) {
   if (!busy_) return false;
   return tickLeased(allowance);
 }
+bool Queries::tryPlan() {
+  if (direct_ || directGroups_) return false;
+  if (source_.plan) {
+    planInvalid_ = false;
+    const auto* planned = source_.plan(source_.context, request_, row_, this, [](void* p, uint8_t mode) {
+      auto& q = *static_cast<Queries*>(p);
+      if (mode < 2 && !q.validRow()) {
+        q.planInvalid_ = true;
+        return false;
+      }
+      return mode < 2    ? q.matches(mode == 1)
+             : mode < 64 ? q.facetOptionMatches(mode - 2)
+                         : q.facetOptionSelected(mode - 64);
+    });
+    if (planned) {
+      if (planned->pending) return true;
+      if (planInvalid_) {
+        finish(Availability::Unsupported);
+        return true;
+      }
+      result_.provenance = planned->provenance;
+      result_.matchedBooks = planned->matchedBooks;
+      result_.optionTotal = planned->optionTotal;
+      result_.statuses = planned->statuses;
+      result_.deviceCounts = planned->deviceCounts;
+      result_.membershipComplete = planned->membershipComplete;
+      selectedCount_ = planned->count;
+      for (unsigned i = 0; i < selectedCount_; ++i) selected_[i].value = planned->entries[i];
+      result_.count = selectedCount_;
+      result_.hasMore = planned->hasMore;
+      if (direct_ || directGroups_) {
+        result_.statuses = {};
+        result_.deviceCounts = {};
+      }
+      finish(planned->availability);
+      return true;
+    }
+  }
+  return false;
+}
 // Keep the lease's cleanup frame separate from callback return/key scratch on
 // every compiler ABI. This adds no owner/buffer and retains all exit cleanup.
 [[gnu::noinline]] bool Queries::tickLeased(uint16_t allowance) {
@@ -502,6 +543,7 @@ bool Queries::tick(uint16_t allowance) {
       return false;
     }
   }
+  if (tryPlan()) return busy_;
   if (directGroups_) {
     while (lastWork_ < std::min(allowance, Batch) && selectedCount_ < request_.limit && request_.offset < groupTotal_ &&
            selectedCount_ < groupTotal_ - request_.offset) {
@@ -666,6 +708,45 @@ Availability StoredQuerySource::group(void* context, QueryGroup group, uint32_t 
   entry.onDevice = row.onDevice;
   entry.status = row.status;
   return Availability::Ready;
+}
+const QueryResult* StoredQuerySource::plan(void* p, const QueryRequest& request, QueryRecord& row, void* query,
+                                           QueryPlanTest test) {
+  auto& self = *static_cast<StoredQuerySource*>(p);
+  if (!self.directory_) return nullptr;
+  struct Evaluation {
+    StoredQuerySource& source;
+    QueryRecord& row;
+    void* query;
+    QueryPlanTest test;
+    bool failed = false;
+  } evaluation{self, row, query, test};
+  auto* result = self.directory_->plan(request, row, &evaluation, [](void* p, uint8_t mode) {
+    auto& e = *static_cast<Evaluation*>(p);
+    // Native overlays can advance independently of remote metadata. Never use
+    // a cached status/path to decide membership of a locally held book.
+    if (mode == 0 && e.row.onDevice == QueryTruth::Yes && !read(&e.source, e.row.book.key, e.row)) {
+      e.failed = true;
+      return false;
+    }
+    return e.test(e.query, mode);
+  });
+  if (result && evaluation.failed) {
+    result->clear();
+    result->availability = Availability::Unavailable;
+  }
+  if (!result || request.kind == QueryKind::Facets || result->availability != Availability::Ready) return result;
+  for (unsigned i = 0; i < result->count; ++i) {
+    auto& entry = result->entries[i];
+    if (!read(p, entry.book.key, row)) {
+      result->clear();
+      result->availability = Availability::Unavailable;
+      break;
+    }
+    entry.book = row.book;
+    entry.status = row.status;
+    entry.onDevice = row.onDevice;
+  }
+  return result;
 }
 bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
   auto& self = *static_cast<StoredQuerySource*>(context);

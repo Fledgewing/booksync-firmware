@@ -1,5 +1,6 @@
 add_executable(QueriesTest QueriesTest.cpp
   ${REPO_ROOT}/src/booksync/services/Queries.cpp
+  ${REPO_ROOT}/src/booksync/services/QueryDirectory.cpp
   ${REPO_ROOT}/src/booksync/storage/BrowseIndex.cpp
   ${REPO_ROOT}/src/booksync/storage/Index.cpp
   ${REPO_ROOT}/src/booksync/storage/Identity.cpp

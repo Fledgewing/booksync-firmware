@@ -25,6 +25,7 @@
 #include "PersonalWorker.h"
 #include "ProgressView.h"
 #include "Queries.h"
+#include "QueryDirectory.h"
 #include "Recovery.h"
 #include "RemindersFacade.h"
 #include "SavedChanges.h"
@@ -129,6 +130,7 @@ struct DetailWorkspace {
 };
 static_assert(sizeof(DetailWorkspace) <= 16 * 1024);
 struct LocalState {
+  std::unique_ptr<QueryDirectory> directory;
 #if FREEINK_FB_PSRAM && !defined(SIMULATOR)
   HeapObject<ProgressView> progress;
 #else
@@ -307,6 +309,7 @@ void recoverRemote() {
   local->covers.reset();
   local->query.reset();
   local->queryChanged = true;
+  local->directory.reset();
   local->remote.reset();
   if (!accountPresentation.selectedService || !savedServer[0] || !savedAccount[0] ||
       accountPresentation.ticket.owner != savedCatalogOwner.owner ||
@@ -318,12 +321,14 @@ void recoverRemote() {
     local->remote.reset();
     LOG_ERR("BSC", "Saved scoped Library projection unavailable");
   }
-#if !defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)
+#if (!defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)) && !BOOKSYNC_WIDGET_C3
   else {
     // Remote author/series browsing is excluded by the constrained X3 profile.
     // Its exposed On-card list uses the existing native device index directly.
-    storage::BrowseIndex browse(*local->remote);
-    if (!browse.prepare()) LOG_ERR("BSC", "Saved browse directories unavailable");
+    // Preparation is sliced in workLocalLibrary; never perform a full scan
+    // while Home entry holds the render lock. The UI stays navigable.
+    local->directory = makeUniqueNoThrow<QueryDirectory>(*local->remote);
+    if (!local->directory) LOG_ERR("BSQI", "Directory owner allocation failed");
   }
 #endif
   local->model.notifyQueryPublication();
@@ -580,6 +585,16 @@ class OfflineLibrary final : public Library {
   void remindersRetire(uint64_t owner) override {
     if (reminders) reminders->retire(owner);
   }
+  CatalogPreparation catalogPreparation() const override {
+    CatalogPreparation value;
+    if (local && local->directory) {
+      value.preparingCatalog = !local->directory->ready() && !local->directory->failed();
+      value.preparedBooks = local->directory->done();
+      value.preparationBooks = local->directory->total();
+      value.failed = local->directory->failed();
+    }
+    return value;
+  }
   Snapshot snapshot() const override {
     Snapshot value;
     value.canOpenLastBook = available;
@@ -781,6 +796,7 @@ class OfflineLibrary final : public Library {
         return false;
       }
     }
+    local->query->source.directory(local->directory.get());
     local->query->source.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
     const bool accepted = local->query->worker.start(request);
     if (accepted) {
@@ -1113,6 +1129,7 @@ class OfflineLibrary final : public Library {
         return false;
       }
     }
+    local->query->source.directory(local->directory.get());
     local->query->source.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
     const bool accepted = local->query->worker.startSavedScope(request, scope);
     if (accepted) {
@@ -1987,6 +2004,13 @@ void workLocalLibrary() {
   }
   if (!local) return;
   auto& state = *local;
+  if (state.directory && state.directory->busy()) {
+    const bool wasReady = state.directory->ready();
+    const bool wasFailed = state.directory->failed();
+    state.directory->tick();
+    if (wasReady != state.directory->ready() || wasFailed != state.directory->failed())
+      state.model.notifyQueryPublication();
+  }
   if (state.removal && state.removal->pending && bookWriterIdle()) {
     auto& work = *state.removal;
     work.pending = false;
@@ -2517,6 +2541,7 @@ void workLocalLibrary() {
     shelf.request.limit = std::min<uint16_t>(4, out.windows[1].request.limit);
     shelf.request.filter.sort = QuerySort::Added;
     shelf.request.filter.descending = true;
+    state.query->source.directory(state.directory.get());
     state.query->worker.start(shelf.request);
     shelf.stage = 1;
   }

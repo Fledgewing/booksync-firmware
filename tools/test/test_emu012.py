@@ -18,6 +18,15 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def test_query_progress_and_membership_telemetry_allow_only_fixed_numeric_fields(self):
+        for body in ('[BSQI] Ready books=10020 textBytes=1000',
+                     '[BSQI] Progress done=32 total=10020 phase=3',
+                     '[BSQI] Stats slices=350 maxSliceMs=80 restored=0',
+                     '[BSQI] Input preparing=1 action=1',
+                     '[BSLIST] Meta matched=10020 total=10020 known=1 more=1 entry=0 source=0 scoped=0 loading=0'):
+            self.assertEqual(m.sanitize(body,parser),body)
+            self.assertNotIn('PRIVATE',m.sanitize(body+' PRIVATE',parser))
+
     def test_browse_preparation_requires_bounded_numeric_work_and_finishes(self):
         prefix = "[12] [INF] [BSGI] Stage stage=0 done=256 total=10020"
         self.assertEqual(m.browse_preparation(prefix), {"active": True, "token": (0, 256, 10020)})
@@ -25,6 +34,13 @@ class AdapterTests(unittest.TestCase):
         self.assertFalse(m.browse_preparation(prefix.replace("256", "20000"))["active"])
         self.assertFalse(m.browse_preparation(prefix.replace("total=10020", "total=100001"))["active"])
         self.assertFalse(m.browse_preparation(prefix + "\n[30] [INF] [BSGI] Prepared books=10020 ms=18000")["active"])
+
+    def test_query_directory_progress_uses_real_bounded_source_work_and_terminal(self):
+        line='[BSQI] Progress done=2048 total=10020 phase=3'
+        self.assertEqual(m.browse_preparation(line),{'active':True,'token':(6,2048,10020)})
+        self.assertFalse(m.browse_preparation(line+' PRIVATE')['active'])
+        self.assertFalse(m.browse_preparation(line.replace('2048','20000'))['active'])
+        self.assertFalse(m.browse_preparation(line+'\n[BSQI] Ready books=10020 textBytes=1000')['active'])
 
     def test_actual_sync_handshake_ledger_fails_connection_per_response(self):
         def trace(n):
